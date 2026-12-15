@@ -11,12 +11,15 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The guided course of a new colony, in the fixed order Duncan chose (fiche tutoriel-1): its steps, and the pure arithmetic
+ * The guided course of a new colony, in the fixed order of conception tutoriel-1b (2.5): its steps, and the pure arithmetic
  * of where a player stands. No MineColonies class here, so JUnit can test every rule.
  * <p>
- * A step has an objective of the colony (built once for everyone: a building at a level, or a first action) and/or a visit
- * of the player (each member does his own). It is done for a player when both are done; his current step is the first one
- * not done. An objective reached early is simply found done when the guiding gets there.
+ * A step has an objective of the colony (built once for everyone: a building at a level, a number of buildings placed, or a
+ * first action) and/or a visit of the player (each member does his own). It is done for a player when both are done; his
+ * current step is the first one not done. An objective reached early is simply found done when the guiding gets there.
+ * <p>
+ * A visit is the player opening the window of a building of the step's type himself (clic on its hut block) and reading its
+ * walkthrough: never before the objective is reached, so nothing is shown while the site is still running (Duncan's point 4).
  */
 public final class Parcours
 {
@@ -53,7 +56,8 @@ public final class Parcours
          */
         BUILDING,
         /**
-         * A first action of the colony (Récolte at the Dépôt, Filons at the Mine), reported by its own hook.
+         * A first action of the colony (Récolte at the Dépôt, Filons at the Mine, first recruit at the Académie de combat),
+         * reported by its own hook.
          */
         ACTION
     }
@@ -61,18 +65,31 @@ public final class Parcours
     /**
      * One step.
      *
-     * @param id       stable id, saved in {@link TutorialData}
-     * @param chapitre its chapter
-     * @param kind     its colony objective
-     * @param building MineColonies building id ("warehouse", "cook"…) for {@link Kind#BUILDING}, else null
-     * @param level    level to reach for {@link Kind#BUILDING}, else 0
-     * @param visit    whether each player must also make the visit of this step
+     * @param id            stable id, saved in {@link TutorialData}
+     * @param chapitre      its chapter
+     * @param kind          its colony objective
+     * @param building      MineColonies building id ("warehouse", "cook"…) for {@link Kind#BUILDING}, else null
+     * @param level         level to reach for {@link Kind#BUILDING}, else 0
+     * @param visit         whether each player must also make the visit of this step
+     * @param count         buildings of the type the objective asks; above 1, they only need to be placed (site finished or
+     *                      not), and {@code level} is not asked (Duncan's point 10: 5 habitations)
+     * @param visitBuilding the building type whose window gives the visit (the step's own building, the Dépôt for the
+     *                      Récolte…), or null for a visit tied to no building ({@code fin})
      */
-    public record Etape(String id, Chapitre chapitre, Kind kind, @Nullable String building, int level, boolean visit)
+    public record Etape(String id, Chapitre chapitre, Kind kind, @Nullable String building, int level, boolean visit, int count,
+                        @Nullable String visitBuilding)
     {
         public boolean hasObjective()
         {
             return kind != Kind.NONE;
+        }
+
+        /**
+         * Whether the objective counts buildings placed rather than one building at a level.
+         */
+        public boolean counts()
+        {
+            return kind == Kind.BUILDING && count > 1;
         }
     }
 
@@ -97,44 +114,66 @@ public final class Parcours
     public static final String BUCHERON         = "bucheron";
     public static final String POULAILLER       = "poulailler";
     public static final String HOTEL_DE_VILLE_2 = "hotel_de_ville_2";
+    public static final String TAVERNE          = "taverne";
+    public static final String RELAIS           = "relais";
+    public static final String CASERNE          = "caserne";
+    public static final String TOUR_DE_GARDE    = "tour_de_garde";
+    public static final String ACADEMIE         = "academie";
+    public static final String RECRUTEMENT      = "recrutement";
     public static final String FIN              = "fin";
+
+    /**
+     * Habitations the course asks (Duncan's point 10): placed, site finished or not.
+     */
+    public static final int HABITATIONS = 5;
 
     private static final List<Etape> STEPS = new ArrayList<>();
     private static final Map<String, Etape> BY_ID = new LinkedHashMap<>();
 
     static
     {
-        building(HOTEL_DE_VILLE, "townhall", 1);
-        visit(HUB);
-        building(ENTREPOT, "warehouse", 1);
-        building(DEPOT, "depot_regional", 1);
+        // The town hall's own window is the hub (step 2): no visit here, the hub is opened once the site is finished
+        add(new Etape(HOTEL_DE_VILLE, Chapitre.COLONIE, Kind.BUILDING, "townhall", 1, false, 1, null));
+        add(new Etape(HUB, Chapitre.COLONIE, Kind.NONE, null, 0, true, 1, "townhall"));
+        building(ENTREPOT, "warehouse");
+        building(DEPOT, "depot_regional");
         // The Récolte: whoever cashes the reserve also made the visit; a 2nd player only opens the Dépôt's window
-        add(new Etape(RECOLTE, Chapitre.COLONIE, Kind.ACTION, null, 0, true));
+        action(RECOLTE, "depot_regional");
         // The Banque before the Mine: the Mine's Ramasser button is greyed without a bank
-        building(BANQUE, "banque_regionale", 1);
-        building(MINE, "mine_couronnes", 1);
-        add(new Etape(FILONS, Chapitre.COLONIE, Kind.ACTION, null, 0, true));
-        building(RESIDENCE, "residence", 1);
-        building(RESTAURANT, "cook", 1);
-        building(FERME, "farmer", 1);
-        building(BUCHERON, "lumberjack", 1);
-        building(POULAILLER, "chickenherder", 1);
-        building(HOTEL_DE_VILLE_2, "townhall", 2);
-        visit(FIN);
+        building(BANQUE, "banque_regionale");
+        building(MINE, "mine_couronnes");
+        action(FILONS, "mine_couronnes");
+        add(new Etape(RESIDENCE, Chapitre.COLONIE, Kind.BUILDING, "residence", 1, true, HABITATIONS, "residence"));
+        building(RESTAURANT, "cook");
+        building(FERME, "farmer");
+        building(BUCHERON, "lumberjack");
+        building(POULAILLER, "chickenherder");
+        // The action is in the hub (Améliorer): no visit of its own
+        add(new Etape(HOTEL_DE_VILLE_2, Chapitre.COLONIE, Kind.BUILDING, "townhall", 2, false, 1, null));
+        // All five unlocked by the town hall's level 2 (BuildingUnlocks): civil life first, then the army in the order the
+        // recruiting needs it (places in the Caserne and the tower, the school that sells legionaries, a real recruit)
+        building(TAVERNE, "tavern");
+        building(RELAIS, "relais_commercial");
+        building(CASERNE, "barracks");
+        building(TOUR_DE_GARDE, "guardtower");
+        building(ACADEMIE, "combatacademy");
+        // A 2nd player's visit is opening the Académie: he is never made to buy a second legionary from the treasury
+        action(RECRUTEMENT, "combatacademy");
+        add(new Etape(FIN, Chapitre.COLONIE, Kind.NONE, null, 0, true, 1, null));
     }
 
     private Parcours()
     {
     }
 
-    private static void building(final String id, final String building, final int level)
+    private static void building(final String id, final String building)
     {
-        add(new Etape(id, Chapitre.COLONIE, Kind.BUILDING, building, level, false));
+        add(new Etape(id, Chapitre.COLONIE, Kind.BUILDING, building, 1, true, 1, building));
     }
 
-    private static void visit(final String id)
+    private static void action(final String id, final String visitBuilding)
     {
-        add(new Etape(id, Chapitre.COLONIE, Kind.NONE, null, 0, true));
+        add(new Etape(id, Chapitre.COLONIE, Kind.ACTION, null, 0, true, 1, visitBuilding));
     }
 
     private static void add(final Etape etape)
@@ -171,7 +210,7 @@ public final class Parcours
     }
 
     /**
-     * Position of a step, from 1, among all steps ("Étape n/15"); 0 for an unknown id.
+     * Position of a step, from 1, among all steps ("Étape n/21"); 0 for an unknown id.
      */
     public static int number(final String id)
     {
@@ -223,14 +262,12 @@ public final class Parcours
     }
 
     /**
-     * Whether the server accepts this visit from the player. Only the current step's visit counts, so a forged packet
-     * cannot skip steps; the one exception is the hub, opened by the founding itself while the town hall is being built
-     * (conception 2.6).
-     *
-     * @param townHallExists whether the town hall of his colony is placed (under construction or built)
+     * Whether the server accepts this visit from the player. Only the current step's visit counts, so a forged packet cannot
+     * skip steps, and only once the step's objective is reached: no window is shown while its site is still running
+     * (Duncan's point 4). For a second player the objective is usually already reached, so his visit (opening any building of
+     * the type, or the Académie for the recruiting) is accepted without doing the action again.
      */
-    public static boolean acceptsVisit(final String stepId, final Set<String> objectifs, final Set<String> visites,
-      final boolean townHallExists)
+    public static boolean acceptsVisit(final String stepId, final Set<String> objectifs, final Set<String> visites)
     {
         final Etape etape = BY_ID.get(stepId);
         if (etape == null || !etape.visit() || visites.contains(stepId))
@@ -238,29 +275,64 @@ public final class Parcours
             return false;
         }
         final Etape current = current(objectifs, visites);
-        if (current == null)
+        return current == etape && (!etape.hasObjective() || objectifs.contains(stepId));
+    }
+
+    /**
+     * The 1st version's signature, kept until {@code Tutorial} moves to {@link #acceptsVisit(String, Set, Set)}. The town hall
+     * no longer matters: the hub is accepted only once the town hall is finished, like every other visit.
+     *
+     * @deprecated the hub's exception during the town hall's site is gone (conception tutoriel-1b, 2.5)
+     */
+    @Deprecated
+    public static boolean acceptsVisit(final String stepId, final Set<String> objectifs, final Set<String> visites,
+      final boolean townHallExists)
+    {
+        return acceptsVisit(stepId, objectifs, visites);
+    }
+
+    /**
+     * Whether opening the window of a building of this type is the visit of this step: any building of the type will do (a
+     * second player opens whichever habitation he likes), never another type.
+     *
+     * @param buildingType MineColonies building id of the window opened
+     */
+    public static boolean visitOpenedBy(final Etape etape, final String buildingType)
+    {
+        return etape.visit() && buildingType.equals(etape.visitBuilding());
+    }
+
+    /**
+     * Whether the step's visit is held as done because nothing is left to visit: its objective is reached, but the colony no
+     * longer has any building of the visit's type (demolished with « Réparer, démolir… »). The player is never stuck with
+     * « Passer le tuto » as the only way out.
+     *
+     * @param buildings the colony's buildings, type id to their levels, sites at level 0 included
+     */
+    public static boolean visitWaived(final Etape etape, final Set<String> objectifs,
+      final Map<String, ? extends Collection<Integer>> buildings)
+    {
+        if (!etape.visit() || etape.visitBuilding() == null || etape.hasObjective() && !objectifs.contains(etape.id()))
         {
             return false;
         }
-        if (current.id().equals(stepId))
-        {
-            return true;
-        }
-        return HUB.equals(stepId) && HOTEL_DE_VILLE.equals(current.id()) && townHallExists;
+        final Collection<Integer> levels = buildings.get(etape.visitBuilding());
+        return levels == null || levels.isEmpty();
     }
 
     // --- Objectives and speed ---
 
     /**
-     * The building objectives a building of this type at this level satisfies: a town hall at level 2 satisfies both town
-     * hall steps.
+     * The building objectives one building of this type at this level satisfies on its own: a town hall at level 2 satisfies
+     * both town hall steps. A step that counts several buildings (the 5 habitations) is never satisfied by one: use
+     * {@link #objectivesReachedBy(Map)} on the whole colony.
      */
     public static List<String> objectivesReachedBy(final String building, final int level)
     {
         final List<String> ids = new ArrayList<>();
         for (final Etape etape : STEPS)
         {
-            if (etape.kind() == Kind.BUILDING && building.equals(etape.building()) && level >= etape.level())
+            if (etape.kind() == Kind.BUILDING && !etape.counts() && building.equals(etape.building()) && level >= etape.level())
             {
                 ids.add(etape.id());
             }
@@ -269,14 +341,35 @@ public final class Parcours
     }
 
     /**
-     * The objectives already met by a colony's existing buildings (type id to its levels), read the first time the server
-     * meets a colony.
+     * The building objectives a colony's buildings meet (type id to their levels). Sites not finished yet are entries at level
+     * 0: they never meet a level, but they count among the buildings placed (5 habitations, site finished or not).
      */
     public static Set<String> objectivesReachedBy(final Map<String, ? extends Collection<Integer>> buildings)
     {
         final Set<String> ids = new HashSet<>();
         buildings.forEach((building, levels) -> levels.forEach(level -> ids.addAll(objectivesReachedBy(building, level))));
+        for (final Etape etape : STEPS)
+        {
+            if (etape.counts() && placed(etape, buildings) >= etape.count())
+            {
+                ids.add(etape.id());
+            }
+        }
         return ids;
+    }
+
+    /**
+     * Buildings of the step's type the colony has placed, site finished or not ("Habitations posées : n / 5"); 0 for a step
+     * without a building.
+     */
+    public static int placed(final Etape etape, final Map<String, ? extends Collection<Integer>> buildings)
+    {
+        if (etape.building() == null)
+        {
+            return 0;
+        }
+        final Collection<Integer> levels = buildings.get(etape.building());
+        return levels == null ? 0 : levels.size();
     }
 
     /**

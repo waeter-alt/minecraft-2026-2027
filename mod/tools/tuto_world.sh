@@ -19,7 +19,9 @@
 #
 # Avec --scenario : même monde plat, nommé Tuto_scenario et refait à chaque fois, mais le scénario `tutoriel`
 # (dev/TutorielScenario) y joue le parcours complet sur une vraie colonie ; le script affiche done.txt et échoue s'il
-# manque une ligne PASS par étape 1 à 15 et pour le 2e joueur. Rien n'est copié dans les saves.
+# manque une ligne PASS pour la fondation (sans ouverture du hub), pour chaque étape 1 à 21, pour la dotation de
+# l'entrepôt relue dans ses rayons, et pour le 2e joueur (arrivée, Encaisser, une étape de bâtiment, recrutement sans
+# achat), ou la ligne finale « PASS n/n phases ». Rien n'est copié dans les saves.
 #
 # Pourquoi l'herbe en Y -40 : la Mine à couronnes et certaines fermes creusent sous le sol ; le monde plat par défaut
 # (herbe en Y -61, trois couches de terre sur la bedrock) n'en laisse pas la place.
@@ -95,13 +97,21 @@ fi
 
 if [ "$MODE" = scenario ]; then
   manque=0
-  for n in $(seq 1 15); do
+  for n in $(seq 1 21); do
     grep -qE "^PASS étape $n " "$DONE" || { echo "ÉCHEC : pas de ligne PASS pour l'étape $n" >&2; manque=1; }
   done
-  grep -qE '^PASS 2e joueur :' "$DONE" || { echo "ÉCHEC : pas de ligne PASS pour le 2e joueur" >&2; manque=1; }
-  grep -qE '^PASS 2e joueur, Encaisser' "$DONE" || { echo "ÉCHEC : pas de ligne PASS pour l'Encaisser du 2e joueur" >&2; manque=1; }
+  exige() {
+    grep -qE "^PASS $1" "$DONE" || { echo "ÉCHEC : pas de ligne PASS pour $2" >&2; manque=1; }
+  }
+  exige 'fondation sans hub' 'la fondation sans ouverture du hub'
+  exige "dotation de l'entrepôt" "la dotation de l'entrepôt"
+  exige '2e joueur :' "l'arrivée du 2e joueur"
+  exige '2e joueur, Encaisser' "l'Encaisser du 2e joueur"
+  exige '2e joueur, étape de bâtiment' "la visite d'une étape de bâtiment par le 2e joueur"
+  exige '2e joueur, recrutement sans achat' 'le recrutement sans achat du 2e joueur'
+  exige '[0-9]+/[0-9]+ phases du parcours' 'le bilan des phases'
   [ "$manque" = 0 ] || exit 1
-  echo "tuto_world : scénario tutoriel vert (15 étapes + 2e joueur)"
+  echo "tuto_world : scénario tutoriel vert (fondation sans hub, 21 étapes, dotation, 2e joueur)"
   exit 0
 fi
 

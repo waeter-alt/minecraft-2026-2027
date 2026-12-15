@@ -23,6 +23,9 @@ import org.joml.Matrix4f;
  * turning slowly and bobbing. Same size up to 16 blocks away, then it grows with the distance (up to ×15, 240 blocks), so
  * it keeps the same size on screen, about an eighth of its height: a 1.5 block arrow was a few pixels at 56 blocks. A
  * grown arrow also floats higher, so the roof's front edge, seen from the ground far away, does not hide its point.
+ * <p>
+ * Close to the hut block, or under a roof near it ({@link ArrowAim}), it shrinks to 0.4 and turns just over the hut block:
+ * inside the building it shows the block to click, not the ceiling.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class WorldArrows
@@ -48,11 +51,29 @@ public final class WorldArrows
     }
 
     /**
-     * Where the arrow's tip floats above this building, at its normal size: 4 blocks over the highest roof around it (sampled on the loaded
-     * height map), or 8 blocks over the hut block when its chunk is not loaded. The HUD's edge arrow aims at the same point.
+     * Where the arrow's tip floats for this hut block, close or far as the camera stands now ({@link #near}). The HUD's
+     * edge arrow aims at the same point.
      */
     public static Vec3 arrowPoint(final BlockPos target)
     {
+        return arrowPoint(target, near(target));
+    }
+
+    /**
+     * Where the arrow's tip floats for this hut block, at its normal size.
+     * <ul>
+     * <li>close: just over the hut block itself ({@link ArrowAim#NEAR_TIP}), so inside the building it points at the block
+     * the player must click, not at the ceiling (Duncan's point 6);</li>
+     * <li>far: 4 blocks over the highest roof around it (sampled on the loaded height map), or 8 blocks over the hut block
+     * when its chunk is not loaded.</li>
+     * </ul>
+     */
+    public static Vec3 arrowPoint(final BlockPos target, final boolean near)
+    {
+        if (near)
+        {
+            return new Vec3(target.getX() + 0.5, target.getY() + ArrowAim.NEAR_TIP, target.getZ() + 0.5);
+        }
         final ClientLevel level = Minecraft.getInstance().level;
         int top = target.getY() + NO_ROOF;
         if (level != null && level.hasChunkAt(target))
@@ -74,6 +95,23 @@ public final class WorldArrows
         return new Vec3(target.getX() + 0.5, top + ABOVE_ROOF, target.getZ() + 0.5);
     }
 
+    /**
+     * Whether the camera is close to this hut block ({@link ArrowAim#near}): in the open within 10 blocks, or under a roof
+     * within 16.
+     */
+    public static boolean near(final BlockPos target)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        final ClientLevel level = minecraft.level;
+        if (level == null)
+        {
+            return false;
+        }
+        final Vec3 eye = minecraft.gameRenderer.getMainCamera().getPosition();
+        final boolean underRoof = !level.canSeeSky(BlockPos.containing(eye));
+        return ArrowAim.near(target.getX() + 0.5 - eye.x, target.getY() + 0.5 - eye.y, target.getZ() + 0.5 - eye.z, underRoof);
+    }
+
     @SubscribeEvent
     public static void onRender(final RenderLevelStageEvent event)
     {
@@ -86,16 +124,17 @@ public final class WorldArrows
         {
             return;
         }
-        final Vec3 tip = arrowPoint(target);
+        final boolean near = near(target);
+        final Vec3 tip = arrowPoint(target, near);
         final Vec3 camera = event.getCamera().getPosition();
         final double distance = camera.distanceTo(tip);
-        final float scale = distance <= SAME_SIZE ? 1f : (float) Math.min(MAX_SCALE, distance / SAME_SIZE);
+        final float scale = near ? ArrowAim.NEAR_SCALE : distance <= SAME_SIZE ? 1f : (float) Math.min(MAX_SCALE, distance / SAME_SIZE);
         final float time = (System.currentTimeMillis() % 100_000L) / 1000f;
         final float bob = 0.25f * scale * (float) Math.sin(time * 3f);
 
         final PoseStack pose = event.getPoseStack();
         pose.pushPose();
-        pose.translate(tip.x - camera.x, tip.y - camera.y + LIFT * (scale - 1) + bob, tip.z - camera.z);
+        pose.translate(tip.x - camera.x, tip.y - camera.y + LIFT * Math.max(0, scale - 1) + bob, tip.z - camera.z);
         pose.scale(scale, scale, scale);
         pose.mulPose(Axis.YP.rotationDegrees(time * 45f % 360f));
         final Matrix4f m = pose.last().pose();

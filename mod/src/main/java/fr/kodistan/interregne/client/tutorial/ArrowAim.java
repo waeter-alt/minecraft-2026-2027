@@ -1,0 +1,36 @@
+package fr.kodistan.interregne.client.tutorial;
+
+/**
+ * Whether the tutorial's arrow aims at the hut block itself rather than above the roof (Duncan's point 6, capture 22):
+ * inside the building, an arrow 4 blocks over the roof pointed at the ceiling. Pure, so {@code ArrowAimTest} covers it.
+ */
+public final class ArrowAim
+{
+    /** Close in the open: within this many blocks horizontally of the hut block… */
+    static final double NEAR_HORIZONTAL = 10;
+    /** …and this many vertically. */
+    static final double NEAR_VERTICAL   = 6;
+    /** Under a roof (the eye cannot see the sky): within this many blocks horizontally, whatever the height. */
+    static final double ROOF_HORIZONTAL = 16;
+    /** Close: the arrow's tip floats this high over the hut block's base, a fifth of a block over its top face. */
+    public static final double NEAR_TIP = 1.2;
+    /** Close: the arrow's fixed scale (3 blocks tall at 1), a small arrow turning just over the block. */
+    public static final float NEAR_SCALE = 0.4f;
+
+    private ArrowAim()
+    {
+    }
+
+    /**
+     * @param dx        the hut block's centre minus the player's eye, east-west
+     * @param dy        the same, up-down
+     * @param dz        the same, north-south
+     * @param underRoof the player's eye cannot see the sky
+     * @return whether the arrow points at the hut block itself
+     */
+    public static boolean near(final double dx, final double dy, final double dz, final boolean underRoof)
+    {
+        final double horizontal = Math.sqrt(dx * dx + dz * dz);
+        return horizontal <= NEAR_HORIZONTAL && Math.abs(dy) <= NEAR_VERTICAL || underRoof && horizontal <= ROOF_HORIZONTAL;
+    }
+}

@@ -22,7 +22,7 @@ import java.util.UUID;
  * Where everyone stands in the tutorial, saved with the world (overworld, like the regional treasuries).
  * <ul>
  *     <li>per colony, keyed like {@code RegionalTreasury.keyOf}: the objectives reached, the steps already rewarded, the
- *     crates the warehouse refused, whether the colony is out of the tutorial (test tools), whether its course is done;</li>
+ *     crates and items the warehouse refused, whether the colony is out of the tutorial (test tools), whether its course is done;</li>
  *     <li>per player: his visits, the first-open tutorials he has seen, whether he skipped the tutorial, whether he read
  *     the end message.</li>
  * </ul>
@@ -42,6 +42,7 @@ public final class TutorialData extends SavedData
         private final Set<String> objectifs = new LinkedHashSet<>();
         private final Set<String> recompensees = new LinkedHashSet<>();
         private final Map<String, Integer> caissesEnAttente = new LinkedHashMap<>();
+        private final Map<String, Integer> objetsEnAttente = new LinkedHashMap<>();
         private boolean horsTuto;
         private boolean fini;
 
@@ -79,6 +80,23 @@ public final class TutorialData extends SavedData
         public int caissesEnAttenteTotal()
         {
             return caissesEnAttente.values().stream().mapToInt(Integer::intValue).sum();
+        }
+
+        /**
+         * Items (registry id to count) waiting for room in the warehouse racks: the warehouse's starting stock when it did
+         * not fit. Read-only view.
+         */
+        public Map<String, Integer> objetsEnAttente()
+        {
+            return Collections.unmodifiableMap(objetsEnAttente);
+        }
+
+        /**
+         * Whether anything (crates or items) still waits to be stored.
+         */
+        public boolean enAttente()
+        {
+            return !caissesEnAttente.isEmpty() || !objetsEnAttente.isEmpty();
         }
 
         public boolean horsTuto()
@@ -244,6 +262,36 @@ public final class TutorialData extends SavedData
         setDirty();
     }
 
+    public void queueItems(final Colony colony, final String itemId, final int count)
+    {
+        if (count > 0)
+        {
+            colony.objetsEnAttente.merge(itemId, count, Integer::sum);
+            setDirty();
+        }
+    }
+
+    /**
+     * Take items off the waiting list once stored (or dropped as unknown).
+     */
+    public void unqueueItems(final Colony colony, final String itemId, final int count)
+    {
+        final Integer left = colony.objetsEnAttente.get(itemId);
+        if (left == null || count <= 0)
+        {
+            return;
+        }
+        if (left <= count)
+        {
+            colony.objetsEnAttente.remove(itemId);
+        }
+        else
+        {
+            colony.objetsEnAttente.put(itemId, left - count);
+        }
+        setDirty();
+    }
+
     /**
      * A colony made by a test tool: no speed-up, no reward, no message.
      */
@@ -357,6 +405,9 @@ public final class TutorialData extends SavedData
             final CompoundTag crates = new CompoundTag();
             entry.caissesEnAttente.forEach(crates::putInt);
             one.put("caissesEnAttente", crates);
+            final CompoundTag items = new CompoundTag();
+            entry.objetsEnAttente.forEach(items::putInt);
+            one.put("objetsEnAttente", items);
             one.putBoolean("horsTuto", entry.horsTuto);
             one.putBoolean("fini", entry.fini);
             list.put(key, one);
@@ -393,6 +444,15 @@ public final class TutorialData extends SavedData
                 if (count > 0)
                 {
                     entry.caissesEnAttente.put(crate, count);
+                }
+            }
+            final CompoundTag items = one.getCompound("objetsEnAttente");
+            for (final String item : items.getAllKeys())
+            {
+                final int count = items.getInt(item);
+                if (count > 0)
+                {
+                    entry.objetsEnAttente.put(item, count);
                 }
             }
             entry.horsTuto = one.getBoolean("horsTuto");

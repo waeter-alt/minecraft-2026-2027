@@ -3,6 +3,8 @@ package fr.kodistan.interregne.mixin;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.buildings.IBuilding;
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import com.minecolonies.core.network.messages.client.colony.OpenBuildingUIMessage;
 import com.minecolonies.core.network.messages.server.CreateColonyMessage;
 import fr.kodistan.interregne.colony.BuildContext;
 import net.minecraft.core.BlockPos;
@@ -24,6 +26,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * <p>
  * Founding also orders the town hall's first level, as if the player had clicked "Build" in its window, so the
  * colony starts without a trip back to the hut block.
+ * <p>
+ * During the tutorial the town hall's window is not opened by the founding: no window ever opens by itself, the player
+ * opens the hub from the hut block once the site is finished (Duncan's point 4, conception tutoriel-1b 2.6).
  */
 @Mixin(value = CreateColonyMessage.class, remap = false)
 public abstract class CreateColonyMessageMixin
@@ -59,5 +64,13 @@ public abstract class CreateColonyMessageMixin
         {
             BuildContext.end();
         }
+    }
+
+    @WrapWithCondition(method = "onExecute", at = @At(value = "INVOKE",
+      target = "Lcom/minecolonies/core/network/messages/client/colony/OpenBuildingUIMessage;sendToPlayer(Lnet/minecraft/server/level/ServerPlayer;)V"))
+    private boolean interregne$holdTownHallWindow(final OpenBuildingUIMessage message, final ServerPlayer player)
+    {
+        final IBuilding building = IColonyManager.getInstance().getBuilding(player.level(), townHall);
+        return !fr.kodistan.interregne.tutorial.Tutorial.holdsFoundingWindow(player, building == null ? null : building.getColony());
     }
 }

@@ -4,15 +4,15 @@ import com.ldtteam.structurize.api.RotationMirror;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
 import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import com.ldtteam.structurize.storage.StructurePacks;
-import com.minecolonies.api.IMinecoloniesAPI;
 import com.minecolonies.api.blocks.ModBlocks;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.buildings.IBuilding;
-import com.minecolonies.api.eventbus.events.colony.ColonyCreatedModEvent;
 import com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding;
 import com.minecolonies.api.util.ColonyUtils;
 import com.minecolonies.core.colony.Colony;
+import com.minecolonies.core.network.messages.client.colony.OpenBuildingUIMessage;
+import com.minecolonies.core.network.messages.server.CreateColonyMessage;
 import com.minecolonies.core.util.ChunkDataHelper;
 import com.mojang.authlib.GameProfile;
 import io.netty.buffer.Unpooled;
@@ -20,12 +20,15 @@ import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.colony.BuildContext;
 import fr.kodistan.interregne.colony.BuildCosts;
 import fr.kodistan.interregne.colony.ConstructionManager;
+import fr.kodistan.interregne.commerce.Commerce;
 import fr.kodistan.interregne.economy.RegionalBanks;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.economy.mine.BuildingMineCouronnes;
 import fr.kodistan.interregne.economy.mine.MineCollect;
 import fr.kodistan.interregne.economy.mine.MineCouronnes;
 import fr.kodistan.interregne.economy.mine.MineTuning;
+import fr.kodistan.interregne.garrison.CaserneRules;
+import fr.kodistan.interregne.garrison.Garrison;
 import fr.kodistan.interregne.network.MineActionPayload;
 import fr.kodistan.interregne.network.RegionActionPayload;
 import fr.kodistan.interregne.network.TutorialActionPayload;
@@ -42,9 +45,11 @@ import fr.kodistan.interregne.tutorial.Parcours;
 import fr.kodistan.interregne.tutorial.Tutorial;
 import fr.kodistan.interregne.tutorial.TutorialData;
 import fr.kodistan.interregne.tutorial.TutorialHooks;
+import fr.kodistan.interregne.tutorial.TutorialRewards;
 import fr.kodistan.interregne.tutorial.TutorialSpeed;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.Connection;
 import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.FriendlyByteBuf;
@@ -55,12 +60,14 @@ import net.minecraft.network.protocol.BundlePacket;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Tuple;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
@@ -68,8 +75,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.Nullable;
 
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -79,16 +89,26 @@ import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
 /**
- * The whole tutorial course on a real colony, without a client (conception tutoriel-1, section 7): the server side's
+ * The whole tutorial course on a real colony, without a client (conception tutoriel-1b, 2.5 and 5): the server side's
  * proof that GameTests cannot give, since their server has no MineColonies colony.
- * <p>
- * A fake player founds a colony at the world spawn as a player does, every construction of the course goes through the
- * real {@code InstantBuilder} (its site's length measured in ticks), the Récolte and the Filons go through the real
- * {@link DepotCollect#onAction} and {@link MineCollect#onAction} (their games judged in real time, so the scenario waits
- * {@code GAME_MIN_MS} + 500 ms of wall clock), the hub and end visits through {@link Tutorial#handle} after the real
- * {@link Tutorial#referenceColony}, and the warehouse is read back for the crates given. A second fake player is added
- * to the colony's permissions halfway: his reference colony must change within 100 ticks, he redoes only the visits, and
- * cashes the Dépôt with « Encaisser ». One PASS / FAIL line per step 1 to 15, and for the second player.
+ * <ul>
+ *     <li>A fake player founds the colony at the world spawn through MineColonies' own {@code CreateColonyMessage}, as the
+ *     founding window does: the town hall's level 1 is ordered by our mixin, and its connection must receive no
+ *     {@code OpenBuildingUIMessage} (no window ever opens by itself, Duncan's point 4); a control message sent afterwards
+ *     shows the connection does catch one.</li>
+ *     <li>Every construction of the course goes through the real {@code InstantBuilder} (its site's length measured in
+ *     ticks). Its visit (the player opening the building's window, {@link Tutorial#handle}) is refused while the site runs,
+ *     then accepted once it is built, and moves the player on.</li>
+ *     <li>The warehouse's starting stock is read back in its racks; the 5 habitations are counted placed (4 do not reach
+ *     the step); the Caserne is put near the centre and must fit the colony ({@link CaserneRules}).</li>
+ *     <li>The Récolte and the Filons go through the real {@link DepotCollect#onAction} and {@link MineCollect#onAction} (their
+ *     games judged in real time, so the scenario waits {@code GAME_MIN_MS} + 500 ms of wall clock), the recruiting through
+ *     the real {@link Garrison#buy}, the end through {@link Tutorial#handle}.</li>
+ *     <li>A second fake player is added to the colony's permissions halfway: his reference colony must change within 100
+ *     ticks, he redoes only the visits (a building step: the Banque), cashes the Dépôt with « Encaisser », and at the
+ *     recruiting only opens the Académie: no second legionary bought from the treasury.</li>
+ * </ul>
+ * One PASS / FAIL line per step 1 to 21, for the founding, the warehouse's stock, and for the second player.
  * <p>
  * Every construction also checks the duration the player's client shows: the first player's connection keeps the
  * {@link TutorialSyncPayload} the server really sends him ({@link Tutorial#sync}), read back through its wire codec, and
@@ -220,6 +240,8 @@ final class TutorielScenario implements ScenarioRunner.WithoutColony
     {
         @Nullable
         private TutorialSyncPayload last;
+        /** Simple class names of every custom payload sent to the player, in order. */
+        private final List<String> payloads = new ArrayList<>();
 
         Listening(final MinecraftServer server, final ServerPlayer player)
         {
@@ -246,9 +268,13 @@ final class TutorielScenario implements ScenarioRunner.WithoutColony
 
         private void keep(final Packet<?> packet)
         {
-            if (packet instanceof ClientboundCustomPayloadPacket custom && custom.payload() instanceof TutorialSyncPayload sync)
+            if (packet instanceof ClientboundCustomPayloadPacket custom)
             {
-                last = sync;
+                payloads.add(custom.payload().getClass().getSimpleName());
+                if (custom.payload() instanceof TutorialSyncPayload sync)
+                {
+                    last = sync;
+                }
             }
             else if (packet instanceof BundlePacket<?> bundle)
             {
@@ -311,14 +337,16 @@ final class TutorielScenario implements ScenarioRunner.WithoutColony
     // ---- founding ----
 
     /**
-     * The town hall's hut block at the world spawn, a colony founded on it by the first player, its treasury given as
-     * founding does ({@code CreateColonyMessageMixin}). The town hall's level 1 is ordered by the first phase.
+     * The town hall's hut block at the world spawn, and the colony founded on it by the first player through MineColonies'
+     * own {@code CreateColonyMessage} handler, as the founding window's confirmation does. Our mixin gives the founding
+     * treasury and orders the town hall's level 1; during the tutorial it must not send the town hall's window
+     * ({@code OpenBuildingUIMessage}): the player opens the hub himself once the site is finished.
      */
     private void found(final ServerLevel level)
     {
         final BlockPos spawn = level.getSharedSpawnPos();
         level.getChunk(spawn.getX() >> 4, spawn.getZ() >> 4);
-        // Built at level 1, room kept for level 2, the last of the course
+        // Built at level 1, room kept for level 2
         final int anchor = BlueprintTagUtils.getGroundAnchorOffset(blueprint(level, ORIGINAL, "fundamentals/townhall1.blueprint"), 1);
         final Blueprint top = blueprint(level, ORIGINAL, "fundamentals/townhall2.blueprint");
         final int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawn.getX(), spawn.getZ());
@@ -326,26 +354,53 @@ final class TutorielScenario implements ScenarioRunner.WithoutColony
         final BlockState state = ModBlocks.blockHutTownHall.defaultBlockState();
         level.setBlock(pos, state, Block.UPDATE_ALL);
         ModBlocks.blockHutTownHall.setPlacedBy(level, pos, state, null, ItemStack.EMPTY);
-        if (!(level.getBlockEntity(pos) instanceof AbstractTileEntityColonyBuilding hut))
+        if (!(level.getBlockEntity(pos) instanceof AbstractTileEntityColonyBuilding))
         {
             throw new IllegalStateException("pas d'entité de hutte d'hôtel de ville en " + pos.toShortString());
         }
-        hut.setStructurePack(StructurePacks.getStructurePack(ORIGINAL));
-        hut.setBlueprintPath("fundamentals/townhall1.blueprint");
-        colony = IColonyManager.getInstance().createColony(level, pos, p1, "Colonie du tutoriel", ORIGINAL);
-        townHall = colony.getBuildingManager().addNewBuilding(hut, level);
+        final Listening listening = (Listening) p1.connection;
+        listening.payloads.clear();
+        try
+        {
+            final Method execute = CreateColonyMessage.class.getDeclaredMethod("onExecute", IPayloadContext.class, ServerPlayer.class);
+            execute.setAccessible(true);
+            execute.invoke(new CreateColonyMessage(pos, true, "Colonie du tutoriel", ORIGINAL, "fundamentals/townhall1.blueprint"), null, p1);
+        }
+        catch (final ReflectiveOperationException e)
+        {
+            throw new IllegalStateException("CreateColonyMessage.onExecute : " + (e.getCause() != null ? e.getCause() : e), e);
+        }
+        colony = IColonyManager.getInstance().getIColonyByOwner(level, p1);
+        if (colony == null)
+        {
+            throw new IllegalStateException("CreateColonyMessage n'a pas fondé de colonie (" + listening.payloads + ")");
+        }
+        townHall = colony.getBuildingManager().getBuilding(pos);
         if (townHall == null)
         {
             throw new IllegalStateException("hôtel de ville non enregistré");
         }
-        IMinecoloniesAPI.getInstance().getEventBus().post(new ColonyCreatedModEvent(colony));
-        RegionalTreasury.get(level.getServer()).credit(colony, Config.FOUNDING_TREASURY.get());
+        final List<String> sent = List.copyOf(listening.payloads);
+        final boolean held = Tutorial.holdsFoundingWindow(p1, colony);
+        final long treasury = treasury();
+
+        // Control: the same message sent by hand does reach the listening connection, so its absence above means something
+        new OpenBuildingUIMessage(townHall).sendToPlayer(p1);
+        final boolean control = listening.payloads.contains(OpenBuildingUIMessage.class.getSimpleName());
+        final boolean ok = !sent.contains(OpenBuildingUIMessage.class.getSimpleName()) && control && held && treasury == Config.FOUNDING_TREASURY.get();
         forceAndClaim(level, pos);
         final Tuple<BlockPos, BlockPos> corners = ColonyUtils.calculateCorners(pos, level, top, RotationMirror.NONE);
         taken.add(AABB.encapsulatingFullBlocks(corners.getA(), corners.getB()).inflate(4));
         p1.moveTo(pos.getX() + 0.5, ground, pos.getZ() + 6.5);
-        lines.add("colonie « " + colony.getName() + " » (id " + colony.getID() + ") fondée en " + pos.toShortString() + " par " + p1.getGameProfile().getName()
-                    + " (survie), trésor de fondation " + Config.FOUNDING_TREASURY.get());
+        lines.add((ok ? "PASS " : "FAIL ") + "fondation sans hub : colonie « " + colony.getName() + " » (id " + colony.getID() + ") fondée en " + pos.toShortString()
+                    + " par " + p1.getGameProfile().getName() + " (survie) via CreateColonyMessage, paquets reçus " + sent + ", OpenBuildingUIMessage "
+                    + (sent.contains(OpenBuildingUIMessage.class.getSimpleName()) ? "ENVOYÉ" : "retenu") + " (témoin envoyé à la main "
+                    + (control ? "bien reçu" : "PAS REÇU") + "), décision du tuto " + (held ? "retenir" : "OUVRIR") + ", trésor de fondation " + treasury
+                    + " (attendu " + Config.FOUNDING_TREASURY.get() + "), niveau 1 de l'hôtel de ville commandé par la fondation seule (son chantier est l'étape 1)");
+        if (!ok)
+        {
+            fails++;
+        }
     }
 
     /**
@@ -453,6 +508,7 @@ final class TutorielScenario implements ScenarioRunner.WithoutColony
         phases.add(new Build(Parcours.HOTEL_DE_VILLE, 1, () -> townHall));
         phases.add(new HubVisit());
         phases.add(new Build(Parcours.ENTREPOT, 1, () -> placeHut(level(), ModBlocks.blockHutWareHouse, ORIGINAL, "craftsmanship/storage/warehouse1.blueprint")));
+        phases.add(new Dotation());
         phases.add(new Build(Parcours.DEPOT, 1, () -> {
             final IBuilding depot = placeHut(level(), Crates.DEPOT.get(), OURS, "regions/depot1.blueprint");
             depotPos = depot.getPosition();
@@ -463,18 +519,27 @@ final class TutorielScenario implements ScenarioRunner.WithoutColony
         phases.add(new SecondPlayer());
         phases.add(new Encaisser());
         phases.add(new Build(Parcours.BANQUE, 1, () -> placeHut(level(), RegionalBanks.BANK.get(), OURS, "regions/banque1.blueprint")));
+        phases.add(new SecondBuilding());
         phases.add(new Build(Parcours.MINE, 1, () -> {
             final IBuilding mine = placeHut(level(), MineCouronnes.BLOCK.get(), OURS, "mine/mine1.blueprint");
             minePos = mine.getPosition();
             return mine;
         }));
         phases.add(new Filons());
-        phases.add(new Build(Parcours.RESIDENCE, 1, () -> placeHut(level(), ModBlocks.blockHutHome, ORIGINAL, "fundamentals/residence1.blueprint")));
+        phases.add(new Habitations());
         phases.add(new Build(Parcours.RESTAURANT, 1, () -> placeHut(level(), ModBlocks.blockHutCook, ORIGINAL, "fundamentals/cook1.blueprint")));
         phases.add(new Farm());
         phases.add(new Build(Parcours.BUCHERON, 1, () -> placeHut(level(), ModBlocks.blockHutLumberjack, ORIGINAL, "fundamentals/lumberjack1.blueprint")));
         phases.add(new Poulailler());
         phases.add(new Build(Parcours.HOTEL_DE_VILLE_2, 2, () -> townHall));
+        // Unlocked by the town hall's level 2 (BuildingUnlocks)
+        phases.add(new Build(Parcours.TAVERNE, 1, () -> placeHut(level(), ModBlocks.blockHutTavern, ORIGINAL, "fundamentals/tavern1.blueprint")));
+        phases.add(new Build(Parcours.RELAIS, 1, () -> placeHut(level(), Commerce.RELAIS_BLOCK.get(), OURS, "commerce/relais1.blueprint")));
+        phases.add(new CaserneBuild());
+        phases.add(new Build(Parcours.TOUR_DE_GARDE, 1, () -> placeHut(level(), ModBlocks.blockHutGuardTower, ORIGINAL, "military/guardtower1.blueprint")));
+        phases.add(new Build(Parcours.ACADEMIE, 1, () -> placeHut(level(), ModBlocks.blockHutCombatAcademy, ORIGINAL, "military/combatacademy1.blueprint")));
+        phases.add(new Recrutement());
+        phases.add(new SecondRecrutement());
         phases.add(new Fin());
     }
 
@@ -556,9 +621,38 @@ final class TutorielScenario implements ScenarioRunner.WithoutColony
     }
 
     /**
-     * A construction of the course: hut put (or already there), level asked, the site watched from its first to its last tick.
+     * The step after this one, "aucune" after the last.
      */
-    private final class Build extends Phase
+    private static String next(final String id)
+    {
+        final int number = Parcours.number(id);
+        return number < Parcours.count() ? Parcours.steps().get(number).id() : "aucune";
+    }
+
+    /**
+     * The first player opens the window of the step's building (what the client reports with a visit packet): refused while
+     * the objective is not reached, else accepted, moving him to the next step and paying nothing.
+     *
+     * @return the text of what happened, starting with "ok" when the visit went as expected.
+     */
+    private String visit(final ServerPlayer player, final String id, final boolean expected)
+    {
+        final String before = current(player);
+        final long treasuryBefore = treasury();
+        Tutorial.handle(player, Tutorial.referenceColony(player), TutorialActionPayload.visit(id));
+        final boolean visited = visites(player).contains(id);
+        final String after = current(player);
+        final boolean ok = visited == expected && treasury() == treasuryBefore && (expected ? next(id).equals(after) : before.equals(after));
+        return (ok ? "ok" : "FAUX") + " (visite " + id + " " + (visited ? "acceptée" : "refusée") + ", étape " + before + " -> " + after + ", trésor "
+                 + treasuryBefore + " -> " + treasury() + ")";
+    }
+
+    /**
+     * A construction of the course: hut put (or already there), level asked, the site watched from its first to its last tick.
+     * The visit of a step that has one is tried while the site runs (refused: no window before the building exists), then
+     * made once it is built: the step waits for it, and it moves the player on.
+     */
+    private class Build extends Phase
     {
         private final String id;
         private final int levelWanted;
@@ -570,6 +664,9 @@ final class TutorielScenario implements ScenarioRunner.WithoutColony
         private int target;
         private int shownBefore = -1;
         private int shownDuring = -1;
+        /** The visit tried while the site runs, refused as it must be; null before it is tried. */
+        @Nullable
+        private String earlyVisit;
 
         Build(final String id, final int levelWanted, final Supplier<IBuilding> hut)
         {
@@ -585,7 +682,13 @@ final class TutorielScenario implements ScenarioRunner.WithoutColony
             building = hut.get();
             treasuryBefore = treasury();
             showBefore();
-            request(building);
+            // The founding already ordered the town hall's level 1 (CreateColonyMessageMixin): its site starts once its
+            // blueprint is loaded, a tick or so later. Ordering it again would run two sites on the same plan
+            if (building != townHall || building.getBuildingLevel() > 0)
+            {
+                request(building);
+            }
+            tryEarlyVisit();
         }
 
         /** Build window and catalogue card: the duration shown on the button, before the click. */
@@ -593,6 +696,34 @@ final class TutorielScenario implements ScenarioRunner.WithoutColony
         {
             target = building.getBuildingLevel() + 1;
             shownBefore = shownSeconds(p1, building, target);
+        }
+
+        /**
+         * The window opened while the site runs: the step's own visit, or the hub's while the town hall is built.
+         */
+        void tryEarlyVisit()
+        {
+            final Parcours.Etape etape = Parcours.byId(id);
+            final String visitId = etape != null && etape.visit() ? id : Parcours.HOTEL_DE_VILLE.equals(id) ? Parcours.HUB : null;
+            earlyVisit = visitId == null ? "" : visit(p1, visitId, false);
+        }
+
+        /**
+         * The step's visit once built; "" for a step without one.
+         */
+        String lateVisit()
+        {
+            final Parcours.Etape etape = Parcours.byId(id);
+            if (etape == null || !etape.visit())
+            {
+                return next(id).equals(current(p1)) ? "ok" : "FAUX (étape suivante " + current(p1) + ", attendue " + next(id) + ")";
+            }
+            final String waiting = current(p1);
+            if (!id.equals(waiting))
+            {
+                return "FAUX (bâtiment fini, l'étape devrait attendre la visite, étape en cours " + waiting + ")";
+            }
+            return visit(p1, id, true);
         }
 
         @Override
@@ -618,13 +749,18 @@ final class TutorielScenario implements ScenarioRunner.WithoutColony
             // Once reached, a second one of this type and level is no longer sped up: the client must show the base again
             final int shownAfter = shownSeconds(p1, building, target);
             final boolean shown = target == levelWanted && Math.abs(measured - shownBefore * 20L) <= MARGIN && shownDuring == shownBefore && shownAfter * 20 == base;
+            final long treasuryBuilt = treasury();
+            final String late = lateVisit();
+            final boolean visits = earlyVisit != null && (earlyVisit.isEmpty() || earlyVisit.startsWith("ok")) && late.startsWith("ok");
             final String what = fr.kodistan.interregne.production.Huts.id(building) + " niveau " + building.getBuildingLevel() + " en "
                                   + building.getPosition().toShortString() + ", chantier " + measured + " ticks (accéléré attendu " + expected + ", base " + base
                                   + "), objectif " + (entry().objectifs().contains(id) ? "atteint" : "MANQUANT") + ", récompense "
-                                  + (entry().recompensees().contains(id) ? "versée" : "MANQUANTE") + ", trésor " + treasuryBefore + " -> " + treasury()
-                                  + ", étape en cours du joueur 1 : " + current(p1) + ", durée affichée au client " + shownBefore + " s avant la commande, "
-                                  + shownDuring + " s pendant le chantier, " + shownAfter + " s une fois l'étape atteinte" + (shown ? "" : " (FAUSSE)");
-            return (fast && paid && shown ? "PASS " : "FAIL ") + label + " : " + what;
+                                  + (entry().recompensees().contains(id) ? "versée" : "MANQUANTE") + ", trésor " + treasuryBefore + " -> " + treasuryBuilt
+                                  + ", durée affichée au client " + shownBefore + " s avant la commande, " + shownDuring + " s pendant le chantier, " + shownAfter
+                                  + " s une fois l'étape atteinte" + (shown ? "" : " (FAUSSE)") + ", pendant le chantier "
+                                  + (earlyVisit == null || earlyVisit.isEmpty() ? "pas de visite" : earlyVisit) + ", une fois construit " + late
+                                  + ", étape en cours du joueur 1 : " + current(p1);
+            return (fast && paid && shown && visits ? "PASS " : "FAIL ") + label + " : " + what;
         }
 
         @Override
@@ -656,6 +792,7 @@ final class TutorielScenario implements ScenarioRunner.WithoutColony
             build.treasuryBefore = treasury();
             build.showBefore();
             FarmFieldScenario.request(p1, build.building);
+            build.tryEarlyVisit();
             answerAt = tick + FarmFieldScenario.ANSWER_TICKS;
         }
 
@@ -815,11 +952,17 @@ final class TutorielScenario implements ScenarioRunner.WithoutColony
             final long delay = tick - addedAt;
             final String atHub = current(p2);
             final long treasuryBefore = treasury();
-            Tutorial.handle(p2, Tutorial.referenceColony(p2), TutorialActionPayload.visit(Parcours.HUB));
-            final String afterHub = current(p2);
-            final boolean ok = delay <= 100 && Parcours.HUB.equals(atHub) && Parcours.RECOLTE.equals(afterHub) && treasury() == treasuryBefore;
+            // His visits of the steps already built by the colony: he opens each window himself, nothing is paid again
+            final List<String> path = new ArrayList<>();
+            for (final String id : List.of(Parcours.HUB, Parcours.ENTREPOT, Parcours.DEPOT))
+            {
+                Tutorial.handle(p2, Tutorial.referenceColony(p2), TutorialActionPayload.visit(id));
+                path.add(id + " -> " + current(p2));
+            }
+            final String after = current(p2);
+            final boolean ok = delay <= 100 && Parcours.HUB.equals(atHub) && Parcours.RECOLTE.equals(after) && treasury() == treasuryBefore;
             return (ok ? "PASS " : "FAIL ") + "2e joueur : étape " + before + " sans colonie, colonie de référence changée en " + delay
-                     + " tick(s) après l'ajout dans Permissions (100 au plus), puis étape " + atHub + " (constructions déjà faites), visite du hub -> " + afterHub
+                     + " tick(s) après l'ajout dans Permissions (100 au plus), puis étape " + atHub + " (constructions déjà faites), visites " + path
                      + ", trésor " + treasuryBefore + " -> " + treasury() + " (pas de 2e récompense)";
         }
     }
@@ -947,7 +1090,298 @@ final class TutorielScenario implements ScenarioRunner.WithoutColony
         }
     }
 
-    /** Step 15: the end message read, the course over for the first player, the second chantier's hook called. */
+    /**
+     * Items of this id in the warehouse's racks.
+     */
+    private int warehouseItems(final String itemId)
+    {
+        final IItemHandler racks = CrateStores.warehouseRacks(colony);
+        if (racks == null)
+        {
+            return 0;
+        }
+        final Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemId));
+        int count = 0;
+        for (int slot = 0; slot < racks.getSlots(); slot++)
+        {
+            final ItemStack stack = racks.getStackInSlot(slot);
+            if (stack.is(item))
+            {
+                count += stack.getCount();
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Step 3's reward read back in the warehouse's racks (Duncan's point 7): its crates and its items, nothing left waiting.
+     */
+    private final class Dotation extends Phase
+    {
+        Dotation()
+        {
+            super("dotation de l'entrepôt", 20);
+        }
+
+        @Override
+        void begin(final ServerLevel level, final long tick)
+        {
+        }
+
+        @Override
+        String poll(final ServerLevel level, final long tick)
+        {
+            final int waitingBefore = entry().caissesEnAttenteTotal() + entry().objetsEnAttente().values().stream().mapToInt(Integer::intValue).sum();
+            // What the tutorial's 100-tick pass does for an online member (a fake player is not in the player list)
+            Tutorial.flushCrates(server(), colony, entry());
+            final StringBuilder read = new StringBuilder();
+            boolean ok = true;
+            for (final var wanted : TutorialRewards.DOTATION_CAISSES.entrySet())
+            {
+                final Crate crate = Crate.byId(wanted.getKey());
+                final int there = crate == null ? 0 : warehouseCrates(crate);
+                ok &= there >= wanted.getValue();
+                read.append(", caisses ").append(wanted.getKey()).append(' ').append(there).append('/').append(wanted.getValue());
+            }
+            for (final var wanted : TutorialRewards.DOTATION_OBJETS.entrySet())
+            {
+                final int there = warehouseItems(wanted.getKey());
+                ok &= there == wanted.getValue();
+                read.append(", ").append(wanted.getKey()).append(' ').append(there).append('/').append(wanted.getValue());
+            }
+            final int waiting = entry().caissesEnAttenteTotal() + entry().objetsEnAttente().values().stream().mapToInt(Integer::intValue).sum();
+            ok &= waiting == 0;
+            return (ok ? "PASS " : "FAIL ") + label + " : relue dans les rayons" + read + ", en attente " + waitingBefore + " -> " + waiting;
+        }
+    }
+
+    /**
+     * The second player's visit of a building step (the Banque, built by the first one): he opens its window, it counts for
+     * him, pays nothing, and moves him on.
+     */
+    private final class SecondBuilding extends Phase
+    {
+        SecondBuilding()
+        {
+            super("2e joueur, étape de bâtiment", 20);
+        }
+
+        @Override
+        void begin(final ServerLevel level, final long tick)
+        {
+        }
+
+        @Override
+        String poll(final ServerLevel level, final long tick)
+        {
+            final String result = visit(p2, Parcours.BANQUE, true);
+            return (result.startsWith("ok") ? "PASS " : "FAIL ") + label + " : Banque construite par le joueur 1, " + result;
+        }
+    }
+
+    /**
+     * Step 9 (Duncan's point 10): the habitations are counted placed. Four placed and one built do not reach the step; the
+     * fifth placed and built does, accelerated, and the step then waits for the visit of one of them.
+     */
+    private final class Habitations extends Phase
+    {
+        private final List<IBuilding> placed = new ArrayList<>();
+        private Build fifth;
+        private String four;
+
+        Habitations()
+        {
+            super(step(Parcours.RESIDENCE), TIMEOUT * 2);
+        }
+
+        private IBuilding place()
+        {
+            final IBuilding residence = placeHut(level(), ModBlocks.blockHutHome, ORIGINAL, "fundamentals/residence1.blueprint");
+            placed.add(residence);
+            return residence;
+        }
+
+        @Override
+        void begin(final ServerLevel level, final long tick)
+        {
+            for (int i = 0; i < Parcours.HABITATIONS - 1; i++)
+            {
+                place();
+            }
+            request(placed.get(0));
+        }
+
+        @Override
+        String poll(final ServerLevel level, final long tick)
+        {
+            if (fifth == null)
+            {
+                final IBuilding first = placed.get(0);
+                if (first.getBuildingLevel() < 1 || ConstructionManager.siteLevel(first) != null)
+                {
+                    return null;
+                }
+                final boolean reached = entry().objectifs().contains(Parcours.RESIDENCE);
+                four = (reached ? "FAUX" : "ok") + " (" + placed.size() + " posées, une construite : objectif " + (reached ? "ATTEINT trop tôt" : "pas atteint")
+                         + ", étape " + current(p1) + ")";
+                fifth = new Build(Parcours.RESIDENCE, 1, this::place);
+                fifth.startedAt = tick;
+                fifth.begin(level, tick);
+                return null;
+            }
+            final String line = fifth.poll(level, tick);
+            if (line == null)
+            {
+                return null;
+            }
+            final String text = line + ", avant la 5e : " + four + ", habitations posées " + placed.size() + "/" + Parcours.HABITATIONS;
+            return four.startsWith("ok") || !line.startsWith("PASS") ? text : "FAIL" + text.substring(4);
+        }
+
+        @Override
+        String stuck()
+        {
+            return fifth == null ? "première habitation pas finie" : fifth.stuck();
+        }
+    }
+
+    /**
+     * Step 17: the Caserne put as near the centre as it fits (a player is told to put it near the centre), its whole footprint,
+     * towers included, inside the colony ({@link CaserneRules}: refused otherwise), then built and visited.
+     */
+    private final class CaserneBuild extends Phase
+    {
+        private final Build build;
+        private String fits = "";
+
+        CaserneBuild()
+        {
+            super(step(Parcours.CASERNE), TIMEOUT);
+            build = new Build(Parcours.CASERNE, 1, () -> {
+                final IBuilding caserne = placeHut(level(), ModBlocks.blockHutBarracks, ORIGINAL, "military/barracks1.blueprint");
+                final String refusal = CaserneRules.refusal(colony, caserne);
+                final Tuple<BlockPos, BlockPos> corners = caserne.getCorners();
+                final BlockPos c = colony.getCenter();
+                int far = 0;
+                if (corners != null)
+                {
+                    for (final BlockPos corner : List.of(corners.getA(), corners.getB()))
+                    {
+                        far = Math.max(far, Math.max(Math.abs(corner.getX() - c.getX()), Math.abs(corner.getZ() - c.getZ())));
+                    }
+                }
+                fits = (refusal == null ? "ok" : "FAUX") + " (empreinte avec ses tours " + (corners == null ? "inconnue"
+                         : corners.getA().toShortString() + " / " + corners.getB().toShortString()) + ", à " + far + " blocs au plus du centre, "
+                         + (refusal == null ? "acceptée par CaserneRules" : "refusée : " + refusal) + ")";
+                return caserne;
+            });
+        }
+
+        @Override
+        void begin(final ServerLevel level, final long tick)
+        {
+            build.begin(level, tick);
+        }
+
+        @Override
+        String poll(final ServerLevel level, final long tick)
+        {
+            final String line = build.poll(level, tick);
+            if (line == null)
+            {
+                return null;
+            }
+            final String text = line + ", caserne " + fits + ", places de garnison " + Garrison.cap(colony);
+            return fits.startsWith("ok") || !line.startsWith("PASS") ? text : "FAIL" + text.substring(4);
+        }
+
+        @Override
+        String stuck()
+        {
+            return build.stuck() + " " + fits;
+        }
+    }
+
+    /**
+     * Step 20: a real recruit through {@link Garrison#buy}, what the Académie's button sends. Its visit is refused before (an
+     * action step is done by its action), the legionary is paid from the treasury, enlisted in a free place, and the step is
+     * reached and paid once.
+     */
+    private final class Recrutement extends Phase
+    {
+        Recrutement()
+        {
+            super(step(Parcours.RECRUTEMENT), 20);
+        }
+
+        @Override
+        void begin(final ServerLevel level, final long tick)
+        {
+        }
+
+        @Override
+        String poll(final ServerLevel level, final long tick)
+        {
+            final String early = visit(p1, Parcours.RECRUTEMENT, false);
+            final long treasuryBefore = treasury();
+            final int guards = Garrison.count(colony, -1);
+            final int cap = Garrison.cap(colony);
+            final int troop = Garrison.troopLevel(colony, Garrison.LEGIONNAIRE);
+            final long price = Garrison.price(troop);
+            final String refusal = Garrison.buy(p1, colony, Garrison.LEGIONNAIRE);
+            final long reward = TutorialRewards.of(Parcours.RECRUTEMENT).couronnes();
+            final boolean ok = early.startsWith("ok") && refusal == null && Garrison.count(colony, -1) == guards + 1
+                                 && treasury() == treasuryBefore - price + reward && reachedAndPaid(Parcours.RECRUTEMENT)
+                                 && visites(p1).contains(Parcours.RECRUTEMENT) && Parcours.FIN.equals(current(p1));
+            return (ok ? "PASS " : "FAIL ") + label + " : avant l'achat " + early + ", Garrison.buy légionnaire niveau " + troop + " -> "
+                     + (refusal == null ? "accepté" : "refusé : " + refusal) + ", gardes " + guards + " -> " + Garrison.count(colony, -1) + " (places " + cap
+                     + "), trésor " + treasuryBefore + " -> " + treasury() + " (prix " + price + ", récompense " + reward + "), objectif "
+                     + (entry().objectifs().contains(Parcours.RECRUTEMENT) ? "atteint" : "MANQUANT") + ", étape en cours du joueur 1 : " + current(p1);
+        }
+    }
+
+    /**
+     * The second player catches up with his visits (he opens each building's window), then at the recruiting only opens the
+     * Académie: his visit counts without buying anything, the treasury and the garrison do not move.
+     */
+    private final class SecondRecrutement extends Phase
+    {
+        SecondRecrutement()
+        {
+            super("2e joueur, recrutement sans achat", 20);
+        }
+
+        @Override
+        void begin(final ServerLevel level, final long tick)
+        {
+        }
+
+        @Override
+        String poll(final ServerLevel level, final long tick)
+        {
+            final long treasuryBefore = treasury();
+            final int guards = Garrison.count(colony, -1);
+            final List<String> path = new ArrayList<>();
+            String at = current(p2);
+            boolean caughtUp = true;
+            while (!Parcours.RECRUTEMENT.equals(at) && !"aucune".equals(at) && path.size() < Parcours.count())
+            {
+                Tutorial.handle(p2, Tutorial.referenceColony(p2), TutorialActionPayload.visit(at));
+                final String after = current(p2);
+                // A step without a visit (the town hall's level 2) is skipped: the colony reached it
+                caughtUp &= visites(p2).contains(at) && !after.equals(at);
+                path.add(at);
+                at = after;
+            }
+            final String result = Parcours.RECRUTEMENT.equals(at) ? visit(p2, Parcours.RECRUTEMENT, true) : "FAUX (jamais arrivé au recrutement, étape " + at + ")";
+            final boolean ok = caughtUp && result.startsWith("ok") && treasury() == treasuryBefore && Garrison.count(colony, -1) == guards
+                                 && Parcours.FIN.equals(current(p2));
+            return (ok ? "PASS " : "FAIL ") + label + " : visites rattrapées " + path + ", Académie ouverte " + result + ", gardes " + guards + " -> "
+                     + Garrison.count(colony, -1) + ", étape en cours du 2e joueur : " + current(p2);
+        }
+    }
+
+    /** Step 21: the end message read, the course over for the first player, the second chantier's hook called. */
     private final class Fin extends Phase
     {
         Fin()
@@ -966,10 +1400,14 @@ final class TutorielScenario implements ScenarioRunner.WithoutColony
             final String before = current(p1);
             Tutorial.handle(p1, Tutorial.referenceColony(p1), TutorialActionPayload.of(TutorialActionPayload.Kind.FIN_LUE));
             final TutorialData.Colony entry = entry();
-            final boolean ok = Parcours.FIN.equals(before) && "aucune".equals(current(p1)) && entry.recompensees().contains(Parcours.FIN) && entry.fini() && hookCalled;
+            final List<String> missing = Parcours.steps(Parcours.Chapitre.COLONIE).stream().map(Parcours.Etape::id)
+              .filter(id -> !entry.recompensees().contains(id)).toList();
+            final boolean ok = Parcours.FIN.equals(before) && "aucune".equals(current(p1)) && missing.isEmpty() && entry.fini() && hookCalled
+                                 && Parcours.FIN.equals(current(p2));
             return (ok ? "PASS " : "FAIL ") + label + " : étape " + before + " -> " + current(p1) + ", parcours de la colonie " + (entry.fini() ? "fini" : "PAS FINI")
-                     + ", " + entry.recompensees().size() + " récompenses versées, accroche du chantier n°2 " + (hookCalled ? "appelée" : "PAS APPELÉE")
-                     + ", trésor final " + treasury() + ", 2e joueur à l'étape " + current(p2);
+                     + ", " + entry.recompensees().size() + " récompenses versées" + (missing.isEmpty() ? "" : " (MANQUENT " + missing + ")")
+                     + ", accroche du chantier n°2 " + (hookCalled ? "appelée" : "PAS APPELÉE") + ", trésor final " + treasury()
+                     + ", 2e joueur à l'étape " + current(p2);
         }
     }
 

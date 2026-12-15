@@ -1,0 +1,74 @@
+package fr.kodistan.interregne.client.build;
+
+import fr.kodistan.interregne.client.build.PlacementClose.Outcome;
+import fr.kodistan.interregne.colony.UniqueHuts;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class PlacementCloseTest
+{
+    @Test
+    void outsideTheTutorialEveryUniqueBuildingCloses()
+    {
+        assertEquals(6, UniqueHuts.ids().size(), "la liste des bâtiments uniques a changé : relire ce test");
+        for (final String id : UniqueHuts.ids())
+        {
+            final Outcome expected = PlacementClose.TOWN_HALL.equals(id) ? Outcome.FOUNDING : Outcome.CLOSE;
+            assertEquals(expected, PlacementClose.after(id, null, 1, 0), id);
+        }
+    }
+
+    @Test
+    void outsideTheTutorialOtherBuildingsStay()
+    {
+        for (final String id : new String[] {"residence", "lumberjack", "farmer", "cook", "mine_couronnes"})
+        {
+            assertTrue(!UniqueHuts.isUnique(id), id + " est devenu unique : relire ce test");
+            assertEquals(Outcome.STAY, PlacementClose.after(id, null, 1, 0), id);
+            assertEquals(Outcome.STAY, PlacementClose.after(id, null, 1, 3), id);
+        }
+    }
+
+    @Test
+    void theTownHallNeverArmsTheDelay()
+    {
+        assertEquals(Outcome.FOUNDING, PlacementClose.after("townhall", null, 1, 0));
+        assertEquals(Outcome.FOUNDING, PlacementClose.after("townhall", "townhall", 1, 0));
+    }
+
+    @Test
+    void theStepsBuildingCloses()
+    {
+        assertEquals(Outcome.CLOSE, PlacementClose.after("lumberjack", "lumberjack", 1, 0));
+        assertEquals(Outcome.CLOSE, PlacementClose.after("farmer", "farmer", 1, 0));
+        assertEquals(Outcome.CLOSE, PlacementClose.after("warehouse", "warehouse", 1, 0));
+    }
+
+    @Test
+    void theHabitationsStayOpenUntilTheFifth()
+    {
+        for (int placed = 0; placed < 4; placed++)
+        {
+            assertEquals(Outcome.STAY, PlacementClose.after("residence", "residence", 5, placed), "habitation n° " + (placed + 1));
+        }
+        assertEquals(Outcome.CLOSE, PlacementClose.after("residence", "residence", 5, 4), "5e habitation");
+        // Already more than asked (a 6th while the 5 are being built): nothing left to place
+        assertEquals(Outcome.CLOSE, PlacementClose.after("residence", "residence", 5, 7));
+    }
+
+    @Test
+    void anotherBuildingDuringAStepFollowsTheGeneralRule()
+    {
+        assertEquals(Outcome.STAY, PlacementClose.after("residence", "lumberjack", 1, 0));
+        assertEquals(Outcome.CLOSE, PlacementClose.after("depot_regional", "lumberjack", 1, 0));
+    }
+
+    @Test
+    void noBuildingStays()
+    {
+        assertEquals(Outcome.STAY, PlacementClose.after(null, "lumberjack", 1, 0));
+        assertEquals(Outcome.STAY, PlacementClose.after("", null, 1, 0));
+    }
+}

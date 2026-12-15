@@ -8,6 +8,8 @@ import fr.kodistan.interregne.client.build.BuildModeScreen;
 import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
 import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
 import fr.kodistan.interregne.client.hut.ColonyHubScreen;
+import fr.kodistan.interregne.client.hut.HutScreen;
+import fr.kodistan.interregne.client.tutorial.walk.Walks;
 import fr.kodistan.interregne.colony.BuildingUnlocks;
 import fr.kodistan.interregne.tutorial.FirstOpen;
 import fr.kodistan.interregne.tutorial.Parcours;
@@ -23,81 +25,152 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.jetbrains.annotations.Nullable;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
- * What to show, screen by screen, to guide the player through his current step: the sub-steps of the course (« ouvre la
- * catégorie Fondamentaux », « choisis l'Entrepôt », « Placer », « Valider la construction »), the card on the HUD outside
- * screens, and where the arrows in the world point.
+ * The tutorial's engine: which sub-step to show on the open screen, the card on the HUD outside screens, and where the
+ * arrows in the world point. The content of each screen's walkthrough lives in {@code walk/} ({@link Walks}); this class
+ * composes it into the course's guides and the first-open guides.
  * <p>
- * A sub-step is only help: it is done when the real state says so (the screen open, the catalogue's selection, the hub's
- * page, the build mode active…), never by a « Suivant » button. A reading sub-step (a price to look at) is done when the
- * mouse hovers its target, or after {@link #READ_MS}. The step itself is validated by the server alone.
- * <p>
- * The course goes before a first-open tutorial: a screen never has two guides at once. First-open guides are registered
- * by {@link #registerFirstOpen}; this class only runs them.
+ * Two kinds of sub-steps (conception tutoriel-1b, 2.1), and no timer any more:
+ * <ul>
+ * <li>an <b>explanation</b>: a lit zone (or none), a bubble and « Suivant ». Done when the player clicks « Suivant »
+ * ({@link #next}), and only so;</li>
+ * <li>an <b>action</b>: no « Suivant ». Done when the real state says so (a screen, a signal, the build mode, the
+ * server).</li>
+ * </ul>
+ * The course goes before a first-open tutorial: a screen the course guides never gets a first-open guide. No screen is
+ * ever opened from here: the player opens each window himself (Duncan's point 4), the course waits for him.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class Guides
 {
-    /** A reading sub-step is done after this long even without hovering its target. */
-    public static final long READ_MS = 8000;
-    /** After the build mode closes, how long before a missing site counts as a refused placement. */
+    /** After the build mode closes, how long before a missing site counts as a refused placement (a wait, not a bubble). */
     public static final long PLACE_WAIT_MS = 3000;
-    /** How long the « pose refusée » line stays on the card. */
-    public static final long REFUSED_SHOW_MS = 8000;
-    /** The end message stays this long, then the last step is validated. */
-    public static final long FIN_MS = 10000;
 
     /**
      * One sub-step of a guide.
      *
      * @param screen  the screen it shows on
      * @param anchor  the target lit on that screen ({@link Anchors}), or null for the bubble alone
-     * @param text    what to do, short and practical
-     * @param done    whether the real state says it is done
-     * @param reading a reading sub-step: done by hovering its target, or after {@link #READ_MS}
+     * @param text    what it explains or what to do, short and practical
+     * @param done    for an action, whether the real state says it is done (unused for an explanation)
+     * @param explain an explanation, done by « Suivant » alone; false for an action
      */
-    public record GuideStep(Predicate<Screen> screen, @Nullable String anchor, String text, BooleanSupplier done, boolean reading)
+    public record GuideStep(Predicate<Screen> screen, @Nullable String anchor, String text, BooleanSupplier done, boolean explain)
     {
         public static GuideStep action(final Predicate<Screen> screen, @Nullable final String anchor, final String text, final BooleanSupplier done)
         {
             return new GuideStep(screen, anchor, text, done, false);
         }
 
-        public static GuideStep reading(final Predicate<Screen> screen, final String anchor, final String text)
+        public static GuideStep explain(final Predicate<Screen> screen, @Nullable final String anchor, final String text)
         {
             return new GuideStep(screen, anchor, text, () -> false, true);
         }
+
+        /**
+         * The same sub-step, shown only on the screens that also match {@code also}.
+         */
+        public GuideStep on(final Predicate<Screen> also)
+        {
+            return new GuideStep(screen.and(also), anchor, text, done, explain);
+        }
+    }
+
+    /**
+     * A sub-step placed in a guide.
+     *
+     * @param segment the walk it comes from ({@link Walks} id): with {@code local}, its stable key in the guide, so a
+     *                segment dropped once seen does not shift the others' acknowledgements
+     * @param local   its position in the segment
+     * @param seen    the once-only id ({@code FirstOpen}) sent when the whole segment is done, or null
+     */
+    public record Part(String segment, int local, @Nullable String seen, GuideStep step)
+    {
     }
 
     /**
      * A guide: its sub-steps in order, and what happens once they are all done.
      *
-     * @param id       stable key: {@code parcours:<step>} or {@code premiere:<id>}
-     * @param header   the bubble's first line (« Étape 3/15 », or the system's name)
-     * @param steps    the sub-steps
+     * @param id       stable key: {@code parcours:<step>:<part>} or {@code premiere:<id>}
+     * @param header   the bubble's first line (« Étape 3/21 », or the system's name)
+     * @param parts    the sub-steps
      * @param onFinish called once when every sub-step is done (send a visit, mark a first-open tutorial seen)
      */
-    public record Guide(String id, String header, List<GuideStep> steps, Runnable onFinish)
+    public record Guide(String id, String header, List<Part> parts, Runnable onFinish)
     {
+    }
+
+    /**
+     * Composes a guide from walks, segment by segment.
+     */
+    public static final class Builder
+    {
+        private final String id;
+        private final String header;
+        private final List<Part> parts = new ArrayList<>();
+
+        public Builder(final String id, final String header)
+        {
+            this.id = id;
+            this.header = header;
+        }
+
+        /**
+         * Appends a walk's sub-steps under the key {@code segment}; when they are all done, {@code seen} (if not null) is sent
+         * to the server once.
+         */
+        public Builder add(final String segment, @Nullable final String seen, final List<GuideStep> steps)
+        {
+            for (int i = 0; i < steps.size(); i++)
+            {
+                parts.add(new Part(segment, i, seen, steps.get(i)));
+            }
+            return this;
+        }
+
+        public Guide build(final Runnable onFinish)
+        {
+            return new Guide(id, header, List.copyOf(parts), onFinish);
+        }
     }
 
     /**
      * What the overlay draws on the open screen.
      *
-     * @param anchor the target to light, or null
-     * @param text   the bubble's text
-     * @param header the bubble's first line
+     * @param guideId the guide's id
+     * @param index   the sub-step's position in the guide
+     * @param anchor  the target to light, or null
+     * @param text    the bubble's text
+     * @param header  the bubble's first line
+     * @param explain an explanation: the bubble has « Suivant », and only « Suivant » is clickable
+     * @param segment the walk the sub-step comes from
+     * @param local   its position in that walk
      */
-    public record Shown(String guideId, int index, @Nullable String anchor, String text, String header, boolean reading)
+    public record Shown(String guideId, int index, @Nullable String anchor, String text, String header, boolean explain, String segment, int local)
     {
+        /**
+         * The 1st version's name of {@link #explain}, kept for the test tools until they move.
+         *
+         * @deprecated a reading is now an explanation with « Suivant »
+         */
+        @Deprecated
+        public boolean reading()
+        {
+            return explain;
+        }
     }
 
     /**
@@ -109,18 +182,15 @@ public final class Guides
     {
     }
 
-    private record FirstOpenGuide(String id, String title, Predicate<Screen> trigger, java.util.function.Supplier<List<GuideStep>> steps,
-                                  BooleanSupplier keepAlive)
+    private record FirstOpenGuide(String id, String title, Predicate<Screen> trigger, Consumer<Builder> compose, BooleanSupplier keepAlive)
     {
     }
 
     private static final Map<String, FirstOpenGuide> FIRST_OPEN = new LinkedHashMap<>();
 
-    /** When each reading sub-step was first shown ({@code guide#index}). */
-    private static final Map<String, Long> readingSince = new HashMap<>();
-    /** Reading sub-steps whose target was hovered. */
-    private static final java.util.Set<String> hovered = new java.util.HashSet<>();
-    private static final java.util.Set<String> finished = new java.util.HashSet<>();
+    /** The explanations acknowledged with « Suivant », keyed {@code guide|segment#local}. */
+    private static final Walkthrough WALK = new Walkthrough();
+    private static final Set<String> finished = new HashSet<>();
 
     @Nullable
     private static String activeFirstOpen;
@@ -128,8 +198,13 @@ public final class Guides
     private static long leftBuildModeAt;
     @Nullable
     private static String leftBuildModeFor;
-    private static long refusedAt;
-    private static long finShownAt;
+    /** The step whose placement was refused: the line stays until the catalogue opens again, or the step changes. */
+    @Nullable
+    private static String refusedFor;
+
+    @Nullable
+    private static Field hutBuilding;
+    private static boolean hutBuildingLooked;
 
     private Guides()
     {
@@ -141,54 +216,65 @@ public final class Guides
      * Registers the first-open tutorial {@code id} ({@link FirstOpen}): it starts the first time a screen matching
      * {@code trigger} opens while the course has no guide there, and is marked seen once its sub-steps are done or the
      * player leaves (no screen of its sub-steps open, and {@code keepAlive} false: the catalogue's guide lives on in the
-     * build mode).
+     * build mode). A guide without any sub-step (its walk not registered) does not start.
      */
-    public static void registerFirstOpen(final String id, final String title, final Predicate<Screen> trigger,
-      final java.util.function.Supplier<List<GuideStep>> steps, final BooleanSupplier keepAlive)
+    public static void registerFirstOpen(final String id, final String title, final Predicate<Screen> trigger, final Supplier<List<GuideStep>> steps,
+      final BooleanSupplier keepAlive)
     {
-        FIRST_OPEN.put(id, new FirstOpenGuide(id, title, trigger, steps, keepAlive));
+        registerFirstOpen(id, title, trigger, b -> b.add(id, null, steps.get()), keepAlive);
+    }
+
+    /**
+     * Same, the guide composed of several walks (the common visit of a hut's window, then the building's own one), each
+     * sending its own « seen » when done.
+     */
+    public static void registerFirstOpen(final String id, final String title, final Predicate<Screen> trigger, final Consumer<Builder> compose,
+      final BooleanSupplier keepAlive)
+    {
+        FIRST_OPEN.put(id, new FirstOpenGuide(id, title, trigger, compose, keepAlive));
     }
 
     // --- State ---
 
     /**
-     * The server's state changed: transient guide state of a step that is over is dropped.
+     * The server's state changed: the walkthrough state of a step that is over is dropped.
      */
     static void onState()
     {
         final Parcours.Etape etape = ClientTutorial.current();
-        final String prefix = etape == null ? "" : "parcours:" + etape.id();
-        readingSince.keySet().removeIf(k -> k.startsWith("parcours:") && !k.startsWith(prefix + "#"));
-        hovered.removeIf(k -> k.startsWith("parcours:") && !k.startsWith(prefix + "#"));
-        finished.removeIf(k -> k.startsWith("parcours:") && !k.equals(prefix));
-        if (etape == null || !Parcours.FIN.equals(etape.id()))
+        final String prefix = etape == null ? "\0" : "parcours:" + etape.id() + ":";
+        WALK.forgetIf(k -> k.startsWith("parcours:") && !k.startsWith(prefix));
+        finished.removeIf(k -> k.startsWith("parcours:") && !k.startsWith(prefix));
+        if (etape == null || !etape.id().equals(refusedFor))
         {
-            finShownAt = 0;
+            refusedFor = null;
         }
     }
 
     static void reset()
     {
-        readingSince.clear();
-        hovered.clear();
+        WALK.clear();
         finished.clear();
         activeFirstOpen = null;
         wasBuildMode = false;
         leftBuildModeAt = 0;
         leftBuildModeFor = null;
-        refusedAt = 0;
-        finShownAt = 0;
+        refusedFor = null;
     }
 
     /**
-     * The overlay saw the mouse over the target of a reading sub-step.
+     * « Suivant » was clicked on this sub-step: an explanation is acknowledged, an action never is.
+     *
+     * @return whether the walkthrough moved on
      */
-    static void hover(final Shown shown)
+    public static boolean next(final Shown shown)
     {
-        if (shown.reading())
-        {
-            hovered.add(shown.guideId() + "#" + shown.index());
-        }
+        return WALK.next(walkKey(shown.guideId(), shown.segment()), shown.local(), shown.explain());
+    }
+
+    private static String walkKey(final String guideId, final String segment)
+    {
+        return guideId + "|" + segment;
     }
 
     // --- The guide on the open screen ---
@@ -209,20 +295,15 @@ public final class Guides
             final Shown shown = pick(course, screen);
             if (shown != null)
             {
-                // The course guides these screens itself: their first-open tutorial never comes on top later
-                if (screen instanceof CatalogueScreen || screen instanceof BuildModeScreen)
-                {
-                    ClientTutorial.markSeen(FirstOpen.CATALOGUE);
-                }
-                else if (screen instanceof ColonyHubScreen)
-                {
-                    ClientTutorial.markSeen(FirstOpen.HUB);
-                }
                 return shown;
             }
-            if (screen instanceof ColonyHubScreen && course.id().equals("parcours:" + Parcours.HUB))
+            for (final Part part : course.parts())
             {
-                return null;
+                if (part.step().screen().test(screen))
+                {
+                    // A screen the course guides gets no first-open guide on top, even between two of its sub-steps
+                    return null;
+                }
             }
         }
         final Guide first = firstOpenGuide(screen);
@@ -232,26 +313,39 @@ public final class Guides
     @Nullable
     private static Shown pick(final Guide guide, final Screen screen)
     {
-        final List<GuideStep> steps = guide.steps();
+        final List<Part> parts = guide.parts();
+        final Map<String, Boolean> segmentDone = new HashMap<>();
+        Shown found = null;
         boolean all = true;
-        for (int i = 0; i < steps.size(); i++)
+        for (int i = 0; i < parts.size(); i++)
         {
-            final GuideStep step = steps.get(i);
-            if (isDone(guide, i, step))
+            final Part part = parts.get(i);
+            final boolean done = isDone(guide, part);
+            segmentDone.merge(part.segment(), done, Boolean::logicalAnd);
+            if (done)
             {
                 continue;
             }
             all = false;
-            // Undone again (the hub reopened before the server took the visit): it may finish, and send, once more
+            // Undone again (a window reopened before the server took the visit): it may finish, and send, once more
             finished.remove(guide.id());
-            if (step.screen().test(screen))
+            if (found == null && part.step().screen().test(screen))
             {
-                if (step.reading())
-                {
-                    readingSince.putIfAbsent(guide.id() + "#" + i, System.currentTimeMillis());
-                }
-                return new Shown(guide.id(), i, step.anchor(), step.text(), guide.header(), step.reading());
+                final GuideStep step = part.step();
+                found = new Shown(guide.id(), i, step.anchor(), step.text(), guide.header(), step.explain(), part.segment(), part.local());
             }
+        }
+        // A once-only walk read to its last bubble is remembered by the server (SEEN), whatever else the guide still asks
+        for (final Part part : parts)
+        {
+            if (part.seen() != null && segmentDone.getOrDefault(part.segment(), false))
+            {
+                ClientTutorial.markSeen(part.seen());
+            }
+        }
+        if (found != null)
+        {
+            return found;
         }
         if (all && finished.add(guide.id()))
         {
@@ -260,15 +354,13 @@ public final class Guides
         return null;
     }
 
-    private static boolean isDone(final Guide guide, final int index, final GuideStep step)
+    private static boolean isDone(final Guide guide, final Part part)
     {
-        if (step.reading())
+        if (part.step().explain())
         {
-            final String key = guide.id() + "#" + index;
-            final Long since = readingSince.get(key);
-            return hovered.contains(key) || since != null && System.currentTimeMillis() - since >= READ_MS;
+            return WALK.acknowledged(walkKey(guide.id(), part.segment()), part.local());
         }
-        return step.done().getAsBoolean();
+        return part.step().done().getAsBoolean();
     }
 
     @Nullable
@@ -287,8 +379,13 @@ public final class Guides
         {
             if (!ClientTutorial.seen(guide.id()) && guide.trigger().test(screen))
             {
+                final Guide built = firstOpen(guide);
+                if (built.parts().isEmpty())
+                {
+                    continue;
+                }
                 activeFirstOpen = guide.id();
-                return firstOpen(guide);
+                return built;
             }
         }
         return null;
@@ -296,10 +393,81 @@ public final class Guides
 
     private static Guide firstOpen(final FirstOpenGuide guide)
     {
-        return new Guide("premiere:" + guide.id(), guide.title(), guide.steps().get(), () -> {
+        final Builder builder = new Builder("premiere:" + guide.id(), guide.title());
+        guide.compose().accept(builder);
+        return builder.build(() -> {
             ClientTutorial.markSeen(guide.id());
             activeFirstOpen = null;
         });
+    }
+
+    // --- Whose window is open ---
+
+    /**
+     * The building type whose window is open ({@code "warehouse"}, {@code "townhall"} for the hub), or null for any other
+     * screen. Our hut window's building is private: read by reflection rather than opening it for the tutorial alone. A
+     * MineColonies window kept as it is fires {@link Signals#HUT_TYPE}.
+     */
+    @Nullable
+    public static String hutType(@Nullable final Screen screen)
+    {
+        if (screen == null)
+        {
+            return null;
+        }
+        if (screen instanceof ColonyHubScreen)
+        {
+            return "townhall";
+        }
+        if (screen instanceof HutScreen)
+        {
+            final IBuildingView view = hutBuilding(screen);
+            if (view != null && view.getBuildingType() != null)
+            {
+                return view.getBuildingType().getRegistryName().getPath();
+            }
+            return null;
+        }
+        return Signals.current(Signals.HUT_TYPE);
+    }
+
+    @Nullable
+    private static IBuildingView hutBuilding(final Screen screen)
+    {
+        if (!hutBuildingLooked)
+        {
+            hutBuildingLooked = true;
+            try
+            {
+                final Field field = HutScreen.class.getDeclaredField("building");
+                field.setAccessible(true);
+                hutBuilding = field;
+            }
+            catch (final ReflectiveOperationException | RuntimeException e)
+            {
+                InterregneMod.LOGGER.warn("Tutoriel : bâtiment de la fenêtre de hutte illisible, les visites ne la reconnaîtront pas", e);
+            }
+        }
+        if (hutBuilding == null)
+        {
+            return null;
+        }
+        try
+        {
+            return (IBuildingView) hutBuilding.get(screen);
+        }
+        catch (final ReflectiveOperationException | RuntimeException e)
+        {
+            return null;
+        }
+    }
+
+    /**
+     * The window of a building of this type, whichever one (a second player opens the habitation he likes).
+     */
+    public static Predicate<Screen> windowOf(final String buildingType)
+    {
+        return s -> buildingType.equals(hutType(s));
     }
 
     // --- The course's guide for the current step ---
@@ -308,12 +476,14 @@ public final class Guides
     private static final Predicate<Screen> BUILD     = s -> s instanceof BuildModeScreen;
     private static final Predicate<Screen> HUB       = s -> s instanceof ColonyHubScreen;
     private static final Predicate<Screen> DEPOT     = s -> Anchors.present(Anchors.DEPOT_HARVEST);
+    private static final Predicate<Screen> DEPOT_BONUS = s -> Anchors.present(Anchors.DEPOT_BONUS);
     private static final Predicate<Screen> MINE_HOME = s -> Anchors.present(Anchors.MINE_PLAY);
     private static final Predicate<Screen> MINE_CASH = s -> Anchors.present(Anchors.MINE_CASH);
     private static final Predicate<Screen> CROPS     = s -> s instanceof CropChoiceScreen;
+    private static final Predicate<Screen> ACADEMY   = windowOf("combatacademy");
 
     /**
-     * The guide of the player's current step, or null (nothing known, course done).
+     * The guide of the player's current step, or null (nothing to do on a screen now: a site running, the course done).
      */
     @Nullable
     public static Guide courseGuide()
@@ -323,76 +493,203 @@ public final class Guides
         {
             return null;
         }
-        // The hub opened by the founding itself, town hall under construction (conception 2.6)
-        if (Parcours.HOTEL_DE_VILLE.equals(etape.id()) && ClientTutorial.building("townhall") != null
-              && !ClientTutorial.visites().contains(Parcours.HUB))
-        {
-            return hubGuide(header(etape), "Pendant que ton hôtel de ville se construit, découvre le hub. ");
-        }
         final String header = header(etape);
-        if (Parcours.HUB.equals(etape.id()))
+        final String id = etape.id();
+        switch (id)
         {
-            return hubGuide(header, "");
-        }
-        if (Parcours.RECOLTE.equals(etape.id()))
-        {
-            final List<GuideStep> steps = new ArrayList<>();
-            final String text = "Récolter : un petit jeu qui ajoute un bonus. Encaisser : sans jeu, sans bonus.";
-            if (ClientTutorial.objectiveDone(Parcours.RECOLTE))
-            {
-                // Someone of the colony already cashed: this player only gets the guided visit of the button
-                steps.add(GuideStep.reading(DEPOT, Anchors.DEPOT_HARVEST, text));
-                return new Guide(id(etape), header, steps, () -> ClientTutorial.visit(Parcours.RECOLTE));
+            case Parcours.HUB -> {
+                // Only once the town hall is finished: the player opens the hub himself (Duncan's point 4)
+                final IBuildingView townHall = ClientTutorial.building("townhall");
+                if (townHall == null || townHall.getBuildingLevel() < 1)
+                {
+                    return null;
+                }
+                final Walks.Context ctx = new Walks.Context(etape, "townhall", name(id), false);
+                return new Builder(gid(etape, "visite"), header)
+                  .add(Walks.HUB, FirstOpen.HUB, restrict(Walks.steps(Walks.HUB, ctx, Guides::hubFallback), HUB))
+                  .build(() -> ClientTutorial.visit(Parcours.HUB));
             }
-            steps.add(GuideStep.action(DEPOT, Anchors.DEPOT_HARVEST, text, () -> false));
-            return new Guide(id(etape), header, steps, () -> {
-            });
-        }
-        if (Parcours.FILONS.equals(etape.id()))
-        {
-            final List<GuideStep> steps = new ArrayList<>();
-            if (ClientTutorial.objectiveDone(Parcours.FILONS))
-            {
-                steps.add(GuideStep.reading(MINE_HOME, Anchors.MINE_PLAY, "Ramasser lance le jeu des Filons, qui ajoute un bonus à ce que tu ramasses."));
-                return new Guide(id(etape), header, steps, () -> ClientTutorial.visit(Parcours.FILONS));
+            case Parcours.RECOLTE -> {
+                return recolte(etape, header);
             }
-            // Two sub-steps: « Retour » on the result leaves without cashing, and the guide goes back to the first one
-            steps.add(GuideStep.action(MINE_HOME, Anchors.MINE_PLAY, "Clique sur Ramasser : le jeu des Filons ajoute un bonus à ce que tu ramasses.",
-              () -> Anchors.present(Anchors.MINE_CASH)));
-            steps.add(GuideStep.action(MINE_CASH, Anchors.MINE_CASH, "Encaisse ton ramassage, bonus compris.", () -> false));
-            return new Guide(id(etape), header, steps, () -> {
-            });
+            case Parcours.FILONS -> {
+                return filons(etape, header);
+            }
+            case Parcours.HOTEL_DE_VILLE_2 -> {
+                if (ClientTutorial.objectiveDone(id) || site(etape) != null)
+                {
+                    return null;
+                }
+                final Walks.Context ctx = new Walks.Context(etape, "townhall", name(id), false);
+                return new Builder(gid(etape, "action"), header)
+                  .add(Walks.HUB_AMELIORER, null, Walks.steps(Walks.HUB_AMELIORER, ctx, () -> List.of(GuideStep.action(HUB, Anchors.HUB_UPGRADE_BUTTON,
+                    "Clique sur Améliorer : l'hôtel de ville passe au niveau 2.", () -> false))))
+                  .build(() -> {
+                  });
+            }
+            case Parcours.RECRUTEMENT -> {
+                return recrutement(etape, header);
+            }
+            case Parcours.FIN -> {
+                // Outside screens the mouse belongs to the game: the end shows on a window the player has open, the
+                // Académie just after the recruit, or the hub he opens (conception 0.3)
+                // BROUILLON (fiche tutoriel-1) : la seule phrase d'envie, sans rien décrire de la cité
+                final List<GuideStep> steps = List.of(GuideStep.explain(ACADEMY.or(HUB), null,
+                  "Bravo : ta colonie est lancée, le tuto est fini. Pense à aller visiter la cité impériale."));
+                return new Builder(gid(etape, "fin"), header).add("fin", null, steps).build(ClientTutorial::finLue);
+            }
+            default -> {
+            }
         }
-        if (Parcours.HOTEL_DE_VILLE_2.equals(etape.id()))
+        if (etape.kind() != Parcours.Kind.BUILDING || etape.building() == null)
         {
-            final List<GuideStep> steps = new ArrayList<>();
-            steps.add(GuideStep.action(HUB, null, "Sur la vue d'ensemble, lance l'amélioration de l'hôtel de ville au niveau 2.", () -> false));
-            return new Guide(id(etape), header, steps, () -> {
-            });
+            return null;
         }
-        if (etape.kind() == Parcours.Kind.BUILDING && etape.building() != null)
+        if (!ClientTutorial.objectiveDone(id))
         {
+            if (etape.counts())
+            {
+                // The habitations: placing goes on until the count, sites running or not (Duncan's point 10)
+                return ClientTutorial.placed(etape.building()) >= etape.count() ? null : poseGuide(etape, header);
+            }
             // Site already running: nothing to place again, the server validates the step when it ends
-            return site(etape) != null ? null : buildingGuide(etape, header, etape.building());
+            return site(etape) != null ? null : poseGuide(etape, header);
         }
-        return null;
+        return etape.visit() ? visitGuide(etape, header) : null;
     }
 
-    private static Guide hubGuide(final String header, final String intro)
+    /**
+     * Placing the step's building: the catalogue's visit (first time), its actions, the build mode's visit (first time),
+     * then the ground and Valider.
+     */
+    private static Guide poseGuide(final Parcours.Etape etape, final String header)
+    {
+        final Walks.Context ctx = new Walks.Context(etape, etape.building(), name(etape.id()), false);
+        final Builder builder = new Builder(gid(etape, "pose"), header);
+        if (!ClientTutorial.seen(FirstOpen.CATALOGUE))
+        {
+            builder.add(Walks.CATALOGUE, FirstOpen.CATALOGUE, Walks.steps(Walks.CATALOGUE, ctx, List::of));
+        }
+        builder.add(Walks.POSE, null, Walks.steps(Walks.POSE, ctx, () -> poseFallback(etape)));
+        if (!ClientTutorial.seen(FirstOpen.CONSTRUCTION))
+        {
+            builder.add(Walks.CONSTRUCTION, FirstOpen.CONSTRUCTION, Walks.steps(Walks.CONSTRUCTION, ctx, List::of));
+        }
+        builder.add(Walks.POSE_BUILD, null, Walks.steps(Walks.POSE_BUILD, ctx, () -> poseBuildFallback(etape)));
+        return builder.build(() -> {
+        });
+    }
+
+    /**
+     * The step's building is there: the player enters, clicks its hut block, and the window's visit plays (the common one
+     * of a hut window the first time, then the building's own). Only on a window of the step's type.
+     */
+    @Nullable
+    private static Guide visitGuide(final Parcours.Etape etape, final String header)
+    {
+        final String type = etape.visitBuilding();
+        if (type == null)
+        {
+            return null;
+        }
+        final IBuildingView view = ClientTutorial.building(type);
+        if (view == null || view.getBuildingLevel() < 1)
+        {
+            // The habitations: the visit waits for one of the five to be finished
+            return null;
+        }
+        final Predicate<Screen> window = windowOf(type);
+        final Walks.Context ctx = new Walks.Context(etape, type, name(etape.id()), ClientTutorial.objectiveDone(etape.id()));
+        final Builder builder = new Builder(gid(etape, "visite"), header);
+        if (!ClientTutorial.seen(FirstOpen.HUTTE))
+        {
+            builder.add(Walks.HUTTE, FirstOpen.HUTTE, restrict(Walks.steps(Walks.HUTTE, ctx, List::of), window));
+        }
+        // The building's own walk is always there: the visit needs at least one bubble on the window, or it would be sent
+        // without the window ever opened
+        List<GuideStep> own = Walks.steps(Walks.batiment(type), ctx, List::of);
+        if (own.isEmpty())
+        {
+            own = List.of(GuideStep.explain(window, null, "Voici la fenêtre " + of(etape.id()) + "."));
+        }
+        builder.add(Walks.batiment(type), Walks.seenIdOf(type), restrict(own, window));
+        final String id = etape.id();
+        return builder.build(() -> ClientTutorial.visit(id));
+    }
+
+    @Nullable
+    private static Guide recolte(final Parcours.Etape etape, final String header)
+    {
+        final String text = "Récolter : un petit jeu qui ajoute un bonus. Encaisser : sans jeu, sans bonus.";
+        if (ClientTutorial.objectiveDone(Parcours.RECOLTE))
+        {
+            // Someone of the colony already cashed: this player only gets the guided visit of the button
+            return new Builder(gid(etape, "visite"), header).add("recolte", null, List.of(GuideStep.explain(DEPOT, Anchors.DEPOT_HARVEST, text)))
+              .build(() -> ClientTutorial.visit(Parcours.RECOLTE));
+        }
+        // Two sub-steps, like the Filons: the step is validated only when the result is cashed, so its « Encaisser » is
+        // shown too; « Retour » on the result leaves without cashing, and the guide goes back to the first one
+        final List<GuideStep> steps = List.of(
+          GuideStep.action(DEPOT, Anchors.DEPOT_HARVEST, text, () -> Anchors.present(Anchors.DEPOT_BONUS)),
+          GuideStep.action(DEPOT_BONUS, Anchors.DEPOT_BONUS, "Encaisse ta récolte, bonus compris : les caisses partent à l'entrepôt.", () -> false));
+        return new Builder(gid(etape, "action"), header).add("recolte", null, steps).build(() -> {
+        });
+    }
+
+    @Nullable
+    private static Guide filons(final Parcours.Etape etape, final String header)
+    {
+        if (ClientTutorial.objectiveDone(Parcours.FILONS))
+        {
+            return new Builder(gid(etape, "visite"), header).add("filons", null, List.of(GuideStep.explain(MINE_HOME, Anchors.MINE_PLAY,
+              "Ramasser lance le jeu des Filons, qui ajoute un bonus à ce que tu ramasses."))).build(() -> ClientTutorial.visit(Parcours.FILONS));
+        }
+        // Two sub-steps: « Retour » on the result leaves without cashing, and the guide goes back to the first one
+        final List<GuideStep> steps = List.of(
+          GuideStep.action(MINE_HOME, Anchors.MINE_PLAY, "Clique sur Ramasser : le jeu des Filons ajoute un bonus à ce que tu ramasses.",
+            () -> Anchors.present(Anchors.MINE_CASH)),
+          GuideStep.action(MINE_CASH, Anchors.MINE_CASH, "Encaisse ton ramassage, bonus compris.", () -> false));
+        return new Builder(gid(etape, "action"), header).add("filons", null, steps).build(() -> {
+        });
+    }
+
+    /**
+     * The real recruit at the Académie de combat, validated by the server. A 2nd player (the colony already recruited) is
+     * shown the explanations only: he is never made to spend the treasury again.
+     */
+    private static Guide recrutement(final Parcours.Etape etape, final String header)
+    {
+        final boolean done = ClientTutorial.objectiveDone(Parcours.RECRUTEMENT);
+        final Walks.Context ctx = new Walks.Context(etape, "combatacademy", name(etape.id()), done);
+        final List<GuideStep> fallback = List.of(done
+          ? GuideStep.explain(ACADEMY, Anchors.GARRISON_RECRUIT, "Ici, on recrute un légionnaire : le prix est dans le bouton.")
+          : GuideStep.action(ACADEMY, Anchors.GARRISON_RECRUIT, "Recrute un légionnaire : le prix est dans le bouton.", () -> false));
+        List<GuideStep> steps = restrict(Walks.steps(Walks.RECRUTEMENT, ctx, () -> fallback), ACADEMY);
+        if (steps.isEmpty())
+        {
+            steps = fallback;
+        }
+        return new Builder(gid(etape, done ? "visite" : "action"), header).add(Walks.RECRUTEMENT, null, steps)
+          .build(done ? () -> ClientTutorial.visit(Parcours.RECRUTEMENT) : () -> {
+          });
+    }
+
+    private static List<GuideStep> hubFallback()
     {
         final List<GuideStep> steps = new ArrayList<>();
-        steps.add(GuideStep.action(HUB, Anchors.hubPage("buildings"), intro + "Ouvre la page Bâtiments : tous les bâtiments de ta colonie.",
-          () -> Signals.seen(Signals.HUB_PAGE, "BUILDINGS") || Signals.seen(Signals.HUB_PAGE, "INTENDANCE")));
-        steps.add(GuideStep.action(HUB, Anchors.hubPage("intendance"), "Puis l'Intendance : ce que réclament tes citoyens.",
-          () -> Signals.seen(Signals.HUB_PAGE, "INTENDANCE")));
-        return new Guide("parcours:" + Parcours.HUB, header, steps, () -> ClientTutorial.visit(Parcours.HUB));
+        steps.add(GuideStep.explain(HUB, Anchors.hubPage("buildings"), "La page Bâtiments : tous les bâtiments de ta colonie."));
+        steps.add(GuideStep.explain(HUB, Anchors.hubPage("intendance"), "L'Intendance : ce que réclament tes citoyens."));
+        return steps;
     }
 
-    private static Guide buildingGuide(final Parcours.Etape etape, final String header, final String building)
+    /**
+     * The catalogue's actions when no {@link Walks#POSE} is registered: category, card, Placer.
+     */
+    private static List<GuideStep> poseFallback(final Parcours.Etape etape)
     {
+        final String building = etape.building();
         final CatalogueIndex.Need need = CatalogueIndex.Need.of(BuildingUnlocks.groupOf(building));
         final String name = name(etape.id());
-        final boolean townHall = Parcours.HOTEL_DE_VILLE.equals(etape.id());
         final List<GuideStep> steps = new ArrayList<>();
         steps.add(GuideStep.action(CATALOGUE, Anchors.category(need.name()), "Ouvre la catégorie " + need.label() + ".",
           () -> need.name().equals(Signals.current(Signals.CATALOGUE_CATEGORY)) || Anchors.visible(Anchors.card(building))
@@ -400,20 +697,39 @@ public final class Guides
         steps.add(GuideStep.action(CATALOGUE, Anchors.card(building), "Choisis " + name + ". Son prix et la durée du chantier sont sur la carte.",
           () -> building.equals(Signals.current(Signals.CATALOGUE_SELECT)) || BuildMode.active()));
         steps.add(GuideStep.action(CATALOGUE, Anchors.CATALOGUE_PLACE, "Clique sur Placer.", BuildMode::active));
+        return steps;
+    }
+
+    /**
+     * The build mode's actions when no {@link Walks#POSE_BUILD} is registered: ground, Valider, the farm's crop.
+     */
+    private static List<GuideStep> poseBuildFallback(final Parcours.Etape etape)
+    {
+        final boolean townHall = Parcours.HOTEL_DE_VILLE.equals(etape.id());
+        final List<GuideStep> steps = new ArrayList<>();
         steps.add(GuideStep.action(BUILD, null, townHall ? "Clique sur le sol, là où tu veux fonder ta colonie."
-          : "Clique sur le sol pour poser " + name + " près de l'hôtel de ville.", () -> Anchors.visible(Anchors.BUILD_CONFIRM)));
+          : "Clique sur le sol pour poser " + name(etape.id()) + ".", () -> Anchors.visible(Anchors.BUILD_CONFIRM)));
         steps.add(GuideStep.action(BUILD, Anchors.BUILD_CONFIRM, "Valider la construction lance le chantier.", () -> false));
         if (Parcours.FERME.equals(etape.id()))
         {
             steps.add(GuideStep.action(CROPS, Anchors.FARM_CROP, "Choisis ce que ta ferme va cultiver.", () -> false));
         }
-        return new Guide(id(etape), header, steps, () -> {
-        });
+        return steps;
     }
 
-    private static String id(final Parcours.Etape etape)
+    private static List<GuideStep> restrict(final List<GuideStep> steps, final Predicate<Screen> screen)
     {
-        return "parcours:" + etape.id();
+        final List<GuideStep> out = new ArrayList<>(steps.size());
+        for (final GuideStep step : steps)
+        {
+            out.add(step.on(screen));
+        }
+        return out;
+    }
+
+    private static String gid(final Parcours.Etape etape, final String part)
+    {
+        return "parcours:" + etape.id() + ":" + part;
     }
 
     private static String header(final Parcours.Etape etape)
@@ -434,7 +750,7 @@ public final class Guides
             return null;
         }
         final Parcours.Etape etape = ClientTutorial.current();
-        if (etape == null || Parcours.FIN.equals(etape.id()))
+        if (etape == null)
         {
             return null;
         }
@@ -446,25 +762,56 @@ public final class Guides
             return new Card(etape, title, icon, "Fonde ta colonie avec la baguette de construction (clic droit), ou demande à un ami "
               + "de t'ajouter à la sienne (hub, Permissions).", status(etape));
         }
-        if (Parcours.HOTEL_DE_VILLE.equals(id) && ClientTutorial.building("townhall") != null && !ClientTutorial.visites().contains(Parcours.HUB))
+        if (etape.kind() == Parcours.Kind.BUILDING && etape.building() != null)
         {
-            return new Card(etape, title, icon, "Pendant le chantier, ouvre ton hôtel de ville (clic droit sur son bloc) pour découvrir le hub.",
-              status(etape));
-        }
-        if (etape.kind() == Parcours.Kind.BUILDING && site(etape) != null)
-        {
-            return new Card(etape, title, icon, "Le chantier " + of(id) + " avance tout seul : patiente quelques secondes.", status(etape));
+            final boolean reached = ClientTutorial.objectiveDone(id);
+            if (etape.counts() && !reached)
+            {
+                // One counter for the player, the same as the build mode's (Duncan's point 10); a refused placement shows first.
+                // No-break spaces: « 0 / 5 » never splits over two lines
+                final String status = status(etape);
+                return new Card(etape, title, icon, "Pose " + etape.count() + " habitations avec la baguette de construction.",
+                  status != null ? status : "Habitations posées\u00a0: " + ClientTutorial.placed(etape.building()) + "\u00a0/\u00a0" + etape.count());
+            }
+            if (!reached && site(etape) != null)
+            {
+                return new Card(etape, title, icon, "Le chantier " + of(id) + " avance tout seul : va le voir.", status(etape));
+            }
+            if (reached && etape.visit())
+            {
+                final IBuildingView view = ClientTutorial.building(etape.visitBuilding());
+                if (view == null && ClientTutorial.colony() != null)
+                {
+                    // Demolished since: the server holds the visit as done (Parcours.visitWaived) and moves on at its next sync
+                    return new Card(etape, title, icon, "Ta colonie n'a plus ce bâtiment : la visite " + of(id) + " est passée, le tuto continue.", null);
+                }
+                final String action;
+                if (view == null || view.getBuildingLevel() < 1)
+                {
+                    action = etape.counts() ? "Les chantiers des habitations avancent tout seuls : va en voir un."
+                      : "Le chantier " + of(id) + " avance tout seul : va le voir.";
+                }
+                else
+                {
+                    action = etape.counts() ? "Entre dans une habitation et fais un clic droit sur son bloc de hutte."
+                      : "Entre dans " + name(id) + " et fais un clic droit sur son bloc de hutte.";
+                }
+                return new Card(etape, title, icon, action, null);
+            }
         }
         final String action = switch (id)
         {
-            case Parcours.HUB -> "Ouvre ton hôtel de ville (clic droit sur son bloc) : c'est le hub de ta colonie.";
+            case Parcours.HUB -> "Entre dans ton hôtel de ville et fais un clic droit sur son bloc de hutte : c'est le hub de ta colonie.";
             case Parcours.RECOLTE -> ClientTutorial.objectiveDone(Parcours.RECOLTE) ? "Ouvre le Dépôt régional pour voir la Récolte."
               : "Ouvre le Dépôt régional et clique sur Récolter.";
             case Parcours.FILONS -> ClientTutorial.objectiveDone(Parcours.FILONS) ? "Ouvre la Mine à couronnes pour voir les Filons."
               : "Ouvre la Mine à couronnes et clique sur Ramasser.";
-            case Parcours.HOTEL_DE_VILLE_2 -> "Ouvre ton hôtel de ville et améliore-le au niveau 2.";
+            case Parcours.HOTEL_DE_VILLE_2 -> "Ouvre ton hôtel de ville et clique sur Améliorer.";
             case Parcours.HOTEL_DE_VILLE -> "Fonde ta colonie : clic droit avec la baguette de construction.";
-            default -> "Construis " + name(id) + " près de l'hôtel de ville : clic droit avec la baguette de construction.";
+            case Parcours.RECRUTEMENT -> ClientTutorial.objectiveDone(Parcours.RECRUTEMENT) ? "Ouvre l'Académie de combat pour voir le recrutement."
+              : "Ouvre l'Académie de combat et recrute un légionnaire.";
+            case Parcours.FIN -> "Ouvre ton hôtel de ville pour lire la fin du tuto.";
+            default -> "Construis " + name(id) + " : clic droit avec la baguette de construction.";
         };
         return new Card(etape, title, icon, action, status(etape));
     }
@@ -479,7 +826,7 @@ public final class Guides
         {
             return null;
         }
-        if (site(etape) != null)
+        if (site(etape) != null && !etape.counts())
         {
             return "Chantier en cours…";
         }
@@ -488,7 +835,7 @@ public final class Guides
         {
             return "Pose envoyée…";
         }
-        if (refusedAt > 0 && now - refusedAt < REFUSED_SHOW_MS)
+        if (etape.id().equals(refusedFor))
         {
             return "La pose n'a pas été acceptée : le message est dans le chat. Réessaie.";
         }
@@ -531,10 +878,6 @@ public final class Guides
             return null;
         }
         final String id = etape.id();
-        if (Parcours.FIN.equals(id))
-        {
-            return null;
-        }
         if (Parcours.HOTEL_DE_VILLE.equals(id))
         {
             final IBuildingView townHall = ClientTutorial.building("townhall");
@@ -548,50 +891,46 @@ public final class Guides
         {
             return position("mine_couronnes");
         }
+        if (Parcours.RECRUTEMENT.equals(id))
+        {
+            return position("combatacademy");
+        }
         if (etape.kind() == Parcours.Kind.BUILDING)
         {
+            if (etape.visit() && ClientTutorial.objectiveDone(id))
+            {
+                // The visit: the hut block to click (the most advanced of its type, a finished habitation among the five),
+                // or nothing when the colony has none left (the server waives the visit)
+                return position(etape.visitBuilding());
+            }
             final IBuildingView site = site(etape);
             if (site != null && !Parcours.HOTEL_DE_VILLE_2.equals(id))
             {
                 return site.getPosition();
             }
         }
+        // The hub and the end: the town hall, where the player opens his hub; a step to place: the town hall, the colony's
+        // centre
         return position("townhall");
     }
 
     @Nullable
-    private static BlockPos position(final String type)
+    private static BlockPos position(@Nullable final String type)
     {
-        final IBuildingView view = ClientTutorial.building(type);
+        final IBuildingView view = type == null ? null : ClientTutorial.building(type);
         return view == null ? null : view.getPosition();
     }
 
-    // --- The end message ---
-
     /**
-     * Whether the end bubble shows now. It starts the first time it is asked for and the player is in the game, stays
-     * {@link #FIN_MS}, and closes earlier when a screen opens; either way the last step is validated.
+     * The 1st version's end bubble on the HUD. The end is now a bubble with « Suivant » on the window the player has
+     * open ({@link #courseGuide()}, step « fin »): nothing shows on the HUD by itself any more.
+     *
+     * @deprecated no bubble disappears by itself any more (fiche tutoriel-1b)
      */
+    @Deprecated
     public static boolean finShowing()
     {
-        if (!ClientTutorial.showing())
-        {
-            return false;
-        }
-        final Parcours.Etape etape = ClientTutorial.current();
-        if (etape == null || !Parcours.FIN.equals(etape.id()))
-        {
-            return false;
-        }
-        if (finShownAt == 0)
-        {
-            if (Minecraft.getInstance().screen != null)
-            {
-                return false;
-            }
-            finShownAt = System.currentTimeMillis();
-        }
-        return System.currentTimeMillis() - finShownAt < FIN_MS;
+        return false;
     }
 
     // --- Ticks ---
@@ -622,18 +961,17 @@ public final class Guides
         }
         if (leftBuildModeAt > 0 && now - leftBuildModeAt >= PLACE_WAIT_MS)
         {
-            if (etape != null && etape.id().equals(leftBuildModeFor) && site(etape) == null && !buildMode)
+            if (etape != null && etape.id().equals(leftBuildModeFor) && site(etape) == null && !buildMode && !ClientTutorial.objectiveDone(etape.id()))
             {
-                refusedAt = now;
+                refusedFor = etape.id();
             }
             leftBuildModeAt = 0;
             leftBuildModeFor = null;
         }
-
-        // End message: shown long enough, or closed by a screen
-        if (finShownAt > 0 && (now - finShownAt >= FIN_MS || minecraft.screen != null))
+        // The refused line stays until the player tries again
+        if (refusedFor != null && minecraft.screen instanceof CatalogueScreen)
         {
-            ClientTutorial.finLue();
+            refusedFor = null;
         }
 
         // A first-open tutorial the player left without finishing it is seen all the same: it never starts again
@@ -644,9 +982,9 @@ public final class Guides
             boolean still = guide != null && guide.keepAlive().getAsBoolean();
             if (guide != null && !still && screen != null)
             {
-                for (final GuideStep step : guide.steps().get())
+                for (final Part part : firstOpen(guide).parts())
                 {
-                    if (step.screen().test(screen))
+                    if (part.step().screen().test(screen))
                     {
                         still = true;
                         break;
@@ -688,6 +1026,12 @@ public final class Guides
             case Parcours.BUCHERON -> "le Bûcheron";
             case Parcours.POULAILLER -> "le Poulailler";
             case Parcours.HOTEL_DE_VILLE_2 -> "l'hôtel de ville niveau 2";
+            case Parcours.TAVERNE -> "la Taverne";
+            case Parcours.RELAIS -> "le Relais commercial";
+            case Parcours.CASERNE -> "la Caserne";
+            case Parcours.TOUR_DE_GARDE -> "la Tour de garde";
+            case Parcours.ACADEMIE -> "l'Académie de combat";
+            case Parcours.RECRUTEMENT -> "le recrutement";
             case Parcours.FIN -> "la fin";
             default -> stepId;
         };
@@ -717,7 +1061,7 @@ public final class Guides
     {
         return switch (stepId)
         {
-            case Parcours.HOTEL_DE_VILLE, Parcours.HOTEL_DE_VILLE_2 -> Items.BELL;
+            case Parcours.HOTEL_DE_VILLE, Parcours.HOTEL_DE_VILLE_2, Parcours.FIN -> Items.BELL;
             case Parcours.HUB -> Items.WRITABLE_BOOK;
             case Parcours.ENTREPOT -> Items.CHEST;
             case Parcours.DEPOT, Parcours.RECOLTE -> Items.BARREL;
@@ -728,6 +1072,11 @@ public final class Guides
             case Parcours.FERME -> Items.WHEAT;
             case Parcours.BUCHERON -> Items.IRON_AXE;
             case Parcours.POULAILLER -> Items.EGG;
+            case Parcours.TAVERNE -> Items.HONEY_BOTTLE;
+            case Parcours.RELAIS -> Items.EMERALD;
+            case Parcours.CASERNE -> Items.SHIELD;
+            case Parcours.TOUR_DE_GARDE -> Items.BOW;
+            case Parcours.ACADEMIE, Parcours.RECRUTEMENT -> Items.IRON_SWORD;
             default -> Items.MAP;
         };
     }

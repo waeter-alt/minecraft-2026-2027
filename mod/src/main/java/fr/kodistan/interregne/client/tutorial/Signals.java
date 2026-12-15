@@ -32,6 +32,12 @@ public final class Signals
     public static final String SHOP_CATEGORY      = "boutique.categorie";
     /** The skill tree's category ({@code class_skills}…), read by reflection on Puffish Skills. */
     public static final String SKILLS_CATEGORY    = "arbre.categorie";
+    /**
+     * The building type ({@code "tavern"}) of a hut window that is not our {@code HutScreen} (a MineColonies window kept as
+     * it is): fired by the screen when it opens, so the course knows whose window the player opened. Our {@code HutScreen}
+     * and the hub need not fire it: the engine reads their building itself.
+     */
+    public static final String HUT_TYPE           = "hutte.type";
 
     private record Fired(WeakReference<Screen> screen, String value, Set<String> history)
     {

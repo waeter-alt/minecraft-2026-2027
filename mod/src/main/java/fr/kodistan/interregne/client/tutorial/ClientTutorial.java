@@ -202,6 +202,55 @@ public final class ClientTutorial
         return best;
     }
 
+    /**
+     * How many buildings of this type the colony has placed, sites not finished included (« Habitations posées : n / 5 »).
+     */
+    public static int placed(@Nullable final String type)
+    {
+        final IColonyView colony = colony();
+        if (colony == null || type == null)
+        {
+            return 0;
+        }
+        int count = 0;
+        for (final IBuildingView view : colony.getBuildings())
+        {
+            if (view.getBuildingType() != null && type.equals(view.getBuildingType().getRegistryName().getPath()))
+            {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Whether the catalogue opens with nothing selected (Duncan's points 1 and 12): the tutorial shows, and the current step
+     * is a placing whose objective is not reached (the habitations until 5 are placed, even with the 1st site running), or
+     * the catalogue's first-open walk is not seen yet. Read at each opening by {@code CatalogueScreen}.
+     */
+    public static boolean freshCatalogue()
+    {
+        if (!showing())
+        {
+            return false;
+        }
+        if (!seen(fr.kodistan.interregne.tutorial.FirstOpen.CATALOGUE))
+        {
+            return true;
+        }
+        final Parcours.Etape etape = current();
+        return etape != null && placing(etape) && !objectiveDone(etape.id())
+               && (!etape.counts() || placed(etape.building()) < etape.count());
+    }
+
+    /**
+     * Whether a step is placed from the catalogue: a building step, not an upgrade (the town hall's level 2 is in the hub).
+     */
+    static boolean placing(final Parcours.Etape etape)
+    {
+        return etape.kind() == Parcours.Kind.BUILDING && etape.building() != null && (etape.counts() || etape.level() <= 1);
+    }
+
     // --- What the player did ---
 
     /**
@@ -228,7 +277,7 @@ public final class ClientTutorial
     }
 
     /**
-     * The end message was shown.
+     * The end bubble was read (« Suivant »).
      */
     public static void finLue()
     {
