@@ -53,8 +53,8 @@ public final class HitMarkerHud implements HudPart
         final Minecraft mc = Minecraft.getInstance();
         switch (payload.kind())
         {
-            case NORMAL -> mc.getSoundManager().play(SimpleSoundInstance.forUI(HIT, 1.0F, 0.55F));
-            case CRITICAL -> mc.getSoundManager().play(SimpleSoundInstance.forUI(HIT, 1.0F, 0.75F));
+            case NORMAL -> mc.getSoundManager().play(SimpleSoundInstance.forUI(HIT, 1.7F, 0.55F));
+            case CRITICAL -> mc.getSoundManager().play(SimpleSoundInstance.forUI(HIT, 2.0F, 0.75F));
             case KILL ->
             {
                 mc.getSoundManager().play(SimpleSoundInstance.forUI(KILL, 1.0F, 1.0F));

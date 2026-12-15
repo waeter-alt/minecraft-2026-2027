@@ -21,9 +21,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Every {@code arene.*} event of {@code sounds.json} is in exactly one of two lists: the material sounds, which may stay
- * Minecraft's own, and all the others, which must play a sound of ours. A new key fails here until someone says which it
- * is: the material list is not widened by accident ({@code mod/tools/controle_sons.py} holds the same one).
+ * Every {@code arene.*} event of {@code sounds.json} is in exactly one of four lists, after Duncan chose by ear
+ * (2026-12-15): the material sounds, which are Minecraft's own; the ones he kept as Minecraft's; the ones for which
+ * nothing suited him yet; and the ones that play a file of ours. A new key fails here until someone says which it is
+ * ({@code mod/tools/controle_sons.py} holds the same lists).
  */
 class ArenaSoundsReplacedTest
 {
@@ -36,45 +37,33 @@ class ArenaSoundsReplacedTest
       objet.grenade objet.grenade_grave objet.grenade_queue objet.fumigene objet.foudre objet.perle
       """);
 
-    private static final Set<String> TO_REPLACE = keys("""
-      tremplin zone.repousse zone.ejection zone.tictac
-      objectif.capture objectif.conteste prime serie.recompense eclat touche kill
-      evenement.preavis frenesie foule.kill foule.grand
-      socle.courant socle.rare socle.epique socle.legendaire socle.dore
-      cristal hate bond rage.debut rage.pop bouclier.absorbe bouclier.brise
-      batte.charge batte.tictac batte.homerun objet.totem influence.gain
-      largage.annonce largage.descente largage.ouvre
-      coeur coeur_or
-      ramassage.bonus ramassage.grand_bonus ramassage.objet ramassage.dore ramassage.relique
-      coffre.fissure coffre.sortie
-      roue.tic roue.verrou roue.recompense
-      ko.coup ko.fusee ko.eclat ko.explosion ko.scintillement
+    /** He keeps the sound heard before. */
+    private static final Set<String> KEPT = keys("""
+      tremplin zone.ejection zone.tictac objectif.capture eclat cristal touche kill
+      socle.courant socle.rare socle.epique rage.debut rage.pop batte.tictac
+      ramassage.bonus ramassage.grand_bonus ramassage.objet ramassage.relique
+      largage.descente largage.ouvre roue.tic
+      ko.coup ko.eclat ko.scintillement
       piege.signal piege.alarme piege.arc piege.pret piege.transfert noyau.surcharge
       piege.surtension_preavis piege.surtension_debut piege.surtension_foudre piege.surtension_fin
-      glace.blizzard glace.feu glace.feu_souffle
-      jungle.orage jungle.benediction
-      portes.passage portes.brouillage portes.doree portes.doree_gain
+      glace.blizzard jungle.orage portes.passage portes.doree
       feu.eruption feu.forge_ardente feu.grondement feu.fin_eruption
       feu.cheminee_entree feu.cheminee_sortie feu.bombe_depart feu.bombe_impact
-      feu.forge_prise feu.lame feu.lame_enclume feu.lame_fin feu.forge_tiedit feu.forge_cloche
+      feu.forge_prise feu.lame_enclume feu.lame_fin feu.forge_tiedit feu.forge_cloche
       tenebres.panne tenebres.bruit tenebres.preavis tenebres.vacille tenebres.sanctuaire tenebres.flamme tenebres.retour
-      abysses.maelstrom abysses.maelstrom_grondement abysses.pulsation abysses.capture
+      abysses.maelstrom abysses.maelstrom_grondement abysses.pulsation
       """);
 
-    /**
-     * To be replaced, still on Minecraft's sound for want of a file (see {@code mod/docs/arenes-retours-3/sons.md}).
-     * This list only shrinks.
-     */
-    private static final Set<String> AWAITED = keys("""
-      tremplin bond hate rage.pop
-      socle.courant socle.dore cristal coeur eclat ramassage.objet ramassage.relique
-      kill bouclier.absorbe ko.coup ko.fusee ko.eclat
-      objectif.conteste frenesie largage.annonce largage.ouvre coffre.fissure roue.verrou
-      piege.arc piege.transfert noyau.surcharge
-      piege.surtension_preavis piege.surtension_debut piege.surtension_fin
-      feu.eruption feu.grondement feu.fin_eruption feu.forge_tiedit
-      tenebres.panne tenebres.preavis tenebres.vacille tenebres.retour
-      abysses.maelstrom abysses.maelstrom_grondement
+    /** Nothing suited him: the sound heard before (the golden heart keeps its Minecraft one) until another is found. */
+    private static final Set<String> TO_FIND = keys("""
+      foule.kill foule.grand coeur_or largage.annonce roue.verrou
+      """);
+
+    private static final Set<String> OURS = keys("""
+      ko.fusee ko.explosion serie.recompense prime influence.gain evenement.preavis frenesie
+      socle.legendaire socle.dore coeur ramassage.dore hate bond bouclier.absorbe bouclier.brise objet.totem
+      coffre.fissure coffre.sortie roue.recompense objectif.conteste zone.repousse batte.charge batte.homerun
+      jungle.benediction glace.feu glace.feu_souffle portes.brouillage portes.doree_gain feu.lame abysses.capture
       """);
 
     private static Set<String> keys(final String list)
@@ -128,12 +117,11 @@ class ArenaSoundsReplacedTest
     @Test
     void everyArenaKeyIsInExactlyOneList() throws IOException
     {
-        final Set<String> both = new TreeSet<>(MATERIAL);
-        both.retainAll(TO_REPLACE);
-        assertEquals(Set.of(), both, "clés dans les deux listes");
-        final Set<String> listed = new TreeSet<>(MATERIAL);
-        listed.addAll(TO_REPLACE);
-        assertEquals(listed, new TreeSet<>(arenaSounds().keySet()), "les deux listes et sounds.json ne disent pas la même chose");
+        final List<String> listed = new ArrayList<>();
+        List.of(MATERIAL, KEPT, TO_FIND, OURS).forEach(listed::addAll);
+        final Set<String> once = new TreeSet<>(listed);
+        assertEquals(once.size(), listed.size(), "une clé est dans deux listes");
+        assertEquals(once, new TreeSet<>(arenaSounds().keySet()), "les listes et sounds.json ne disent pas la même chose");
     }
 
     @Test
@@ -150,15 +138,22 @@ class ArenaSoundsReplacedTest
     }
 
     @Test
-    void everyKeyToReplacePlaysOurOwnFilesOnlyOrIsStillAwaited() throws IOException
+    void ourFilesArePlayedByTheChosenKeysAndNoOther() throws IOException
     {
-        final Set<String> vanilla = new TreeSet<>();
+        final Set<String> ours = new TreeSet<>();
+        final List<String> mixed = new ArrayList<>();
         arenaSounds().forEach((key, event) -> {
-            if (TO_REPLACE.contains(key) && ownFiles(event).size() != event.getAsJsonArray("sounds").size())
+            final int files = ownFiles(event).size();
+            if (files > 0)
             {
-                vanilla.add(key);
+                ours.add(key);
+                if (files != event.getAsJsonArray("sounds").size())
+                {
+                    mixed.add(key);
+                }
             }
         });
-        assertEquals(AWAITED, vanilla, "clés sur un son du jeu : une clé posée se retire de la liste en attente, aucune ne s'y ajoute");
+        assertEquals(OURS, ours, "les clés qui jouent un de nos fichiers ne sont pas celles choisies");
+        assertEquals(List.of(), mixed, "clés qui mêlent notre fichier et un son du jeu");
     }
 }

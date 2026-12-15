@@ -10,8 +10,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 
@@ -342,18 +345,26 @@ public final class AirdropRevealScreen extends Screen
         if (centred > lastCentred && !AirdropReveal.locked(t))
         {
             lastCentred = centred;
-            play(ArenaSounds.WHEEL_TICK, 0.8F + 0.45F * centred / AirdropReveal.SPIN_ITEMS, 0.8F);
+            play(ArenaSounds.WHEEL_TICK, 1.0F + 0.06F * centred, 0.6F);
         }
         if (AirdropReveal.locked(t) && !lockPlayed)
         {
             lockPlayed = true;
-            play(ArenaSounds.WHEEL_LOCK, 1.0F, 1.0F);
+            play(rewardSound(reward), 1.0F, 2.0F);
         }
         if (t >= AirdropReveal.LOCK_TICKS + 2 && !rewardPlayed)
         {
             rewardPlayed = true;
             play(ArenaSounds.WHEEL_REWARD, 1.0F, 1.0F);
         }
+    }
+
+    /** GachaAddiction's sound for this rarity (0 to 4 in its table), the level-up sound without the mod. */
+    private static SoundEvent rewardSound(final ItemStack stack)
+    {
+        final int level = Math.min(4, stack.getRarity().ordinal());
+        final SoundEvent sound = BuiltInRegistries.SOUND_EVENT.get(ResourceLocation.fromNamespaceAndPath("gachaaddiction", "level" + level));
+        return sound == null ? SoundEvents.PLAYER_LEVELUP : sound;
     }
 
     private static void play(final SoundEvent sound, final float pitch, final float volume)

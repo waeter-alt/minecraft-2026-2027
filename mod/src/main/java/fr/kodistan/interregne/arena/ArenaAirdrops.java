@@ -293,7 +293,7 @@ public final class ArenaAirdrops
         // A chest of the ground had its own sound on the way up
         if (!crate.fromGround())
         {
-            crate.level().playSound(null, crate.getX(), crate.getY(), crate.getZ(), ArenaSounds.AIRDROP_FALL, SoundSource.NEUTRAL, 2.0F, 1.0F);
+            crate.level().playSound(null, crate.getX(), crate.getY(), crate.getZ(), ArenaSounds.AIRDROP_FALL, SoundSource.NEUTRAL, 2.0F, 0.6F);
         }
         final Drop current = drop;
         if (current != null && current.crate == crate)

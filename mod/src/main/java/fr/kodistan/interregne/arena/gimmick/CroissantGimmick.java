@@ -206,7 +206,7 @@ public final class CroissantGimmick implements ArenaGimmick
             {
                 for (final ServerPlayer player : ArenaSessions.playersIn(level.getServer(), arena.id()))
                 {
-                    player.playNotifySound(BLIZZARD_SOUND, SoundSource.WEATHER, 0.6F, 1F);
+                    player.playNotifySound(BLIZZARD_SOUND, SoundSource.WEATHER, 0.6F, 0.7F);
                 }
             }
             case ACTIVE ->

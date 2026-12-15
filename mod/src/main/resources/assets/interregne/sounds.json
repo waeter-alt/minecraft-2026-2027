@@ -20,7 +20,8 @@
     "subtitle": "subtitles.interregne.arene.zone.ejection",
     "sounds": [
       {
-        "name": "interregne:arene/zone_ejection"
+        "name": "minecraft:entity.breeze.wind_burst",
+        "type": "event"
       }
     ]
   },
@@ -28,8 +29,8 @@
     "subtitle": "subtitles.interregne.arene.zone.tictac",
     "sounds": [
       {
-        "name": "interregne:arene/zone_tictac",
-        "volume": 0.6
+        "name": "minecraft:block.note_block.hat",
+        "type": "event"
       }
     ]
   },
@@ -37,7 +38,8 @@
     "subtitle": "subtitles.interregne.arene.objectif.capture",
     "sounds": [
       {
-        "name": "interregne:arene/objectif_capture"
+        "name": "minecraft:ui.toast.challenge_complete",
+        "type": "event"
       }
     ]
   },
@@ -45,8 +47,7 @@
     "subtitle": "subtitles.interregne.arene.objectif.conteste",
     "sounds": [
       {
-        "name": "minecraft:block.note_block.bass",
-        "type": "event"
+        "name": "interregne:arene/objectif_conteste"
       }
     ]
   },
@@ -54,7 +55,7 @@
     "subtitle": "subtitles.interregne.arene.prime",
     "sounds": [
       {
-        "name": "interregne:arene/prime"
+        "name": "interregne:arene/pieces"
       }
     ]
   },
@@ -79,8 +80,8 @@
     "subtitle": "subtitles.interregne.arene.touche",
     "sounds": [
       {
-        "name": "interregne:arene/touche",
-        "volume": 0.55
+        "name": "minecraft:block.note_block.hat",
+        "type": "event"
       }
     ]
   },
@@ -97,7 +98,8 @@
     "subtitle": "subtitles.interregne.arene.piege.signal",
     "sounds": [
       {
-        "name": "interregne:arene/piege_signal"
+        "name": "minecraft:block.note_block.pling",
+        "type": "event"
       }
     ]
   },
@@ -158,8 +160,7 @@
     "subtitle": "subtitles.interregne.arene.frenesie",
     "sounds": [
       {
-        "name": "minecraft:event.raid.horn",
-        "type": "event"
+        "name": "interregne:arene/frenesie"
       }
     ]
   },
@@ -167,7 +168,8 @@
     "subtitle": "subtitles.interregne.arene.glace.blizzard",
     "sounds": [
       {
-        "name": "interregne:arene/glace_blizzard"
+        "name": "minecraft:entity.breeze.idle_air",
+        "type": "event"
       }
     ]
   },
@@ -193,7 +195,8 @@
     "subtitle": "subtitles.interregne.arene.jungle.orage",
     "sounds": [
       {
-        "name": "interregne:arene/tonnerre"
+        "name": "minecraft:entity.lightning_bolt.thunder",
+        "type": "event"
       }
     ]
   },
@@ -201,7 +204,8 @@
     "subtitle": "subtitles.interregne.arene.portes.passage",
     "sounds": [
       {
-        "name": "interregne:arene/portes_passage"
+        "name": "minecraft:entity.enderman.teleport",
+        "type": "event"
       }
     ]
   },
@@ -226,7 +230,8 @@
     "subtitle": "subtitles.interregne.arene.tenebres.bruit",
     "sounds": [
       {
-        "name": "interregne:arene/tenebres_bruit"
+        "name": "minecraft:entity.warden.heartbeat",
+        "type": "event"
       }
     ]
   },
@@ -243,7 +248,8 @@
     "subtitle": "subtitles.interregne.arene.abysses.pulsation",
     "sounds": [
       {
-        "name": "interregne:arene/abysses_pulsation"
+        "name": "minecraft:block.conduit.activate",
+        "type": "event"
       }
     ]
   },
@@ -251,8 +257,8 @@
     "subtitle": "subtitles.interregne.arene.foule.kill",
     "sounds": [
       {
-        "name": "interregne:arene/foule_kill",
-        "volume": 0.8
+        "name": "minecraft:entity.firework_rocket.blast_far",
+        "type": "event"
       }
     ]
   },
@@ -260,8 +266,8 @@
     "subtitle": "subtitles.interregne.arene.foule.grand",
     "sounds": [
       {
-        "name": "interregne:arene/foule_grand",
-        "volume": 0.8
+        "name": "minecraft:ui.toast.challenge_complete",
+        "type": "event"
       }
     ]
   },
@@ -278,7 +284,8 @@
     "subtitle": "subtitles.interregne.arene.socle.rare",
     "sounds": [
       {
-        "name": "interregne:arene/socle_rare"
+        "name": "minecraft:entity.experience_orb.pickup",
+        "type": "event"
       }
     ]
   },
@@ -286,7 +293,8 @@
     "subtitle": "subtitles.interregne.arene.socle.epique",
     "sounds": [
       {
-        "name": "interregne:arene/socle_epique"
+        "name": "minecraft:entity.player.levelup",
+        "type": "event"
       }
     ]
   },
@@ -302,8 +310,7 @@
     "subtitle": "subtitles.interregne.arene.socle.dore",
     "sounds": [
       {
-        "name": "minecraft:block.beacon.activate",
-        "type": "event"
+        "name": "interregne:arene/cloche_fee"
       }
     ]
   },
@@ -320,8 +327,7 @@
     "subtitle": "subtitles.interregne.arene.hate",
     "sounds": [
       {
-        "name": "minecraft:block.beacon.power_select",
-        "type": "event"
+        "name": "interregne:arene/charge"
       }
     ]
   },
@@ -329,8 +335,7 @@
     "subtitle": "subtitles.interregne.arene.bond",
     "sounds": [
       {
-        "name": "minecraft:entity.goat.long_jump",
-        "type": "event"
+        "name": "interregne:arene/bond"
       }
     ]
   },
@@ -338,7 +343,8 @@
     "subtitle": "subtitles.interregne.arene.rage.debut",
     "sounds": [
       {
-        "name": "interregne:arene/rage_debut"
+        "name": "minecraft:entity.ravager.roar",
+        "type": "event"
       }
     ]
   },
@@ -364,8 +370,7 @@
     "subtitle": "subtitles.interregne.arene.bouclier.absorbe",
     "sounds": [
       {
-        "name": "minecraft:item.shield.block",
-        "type": "event"
+        "name": "interregne:arene/bouclier_absorbe"
       }
     ]
   },
@@ -381,7 +386,7 @@
     "subtitle": "subtitles.interregne.arene.batte.charge",
     "sounds": [
       {
-        "name": "interregne:arene/batte_charge"
+        "name": "interregne:arene/charge"
       }
     ]
   },
@@ -389,8 +394,8 @@
     "subtitle": "subtitles.interregne.arene.batte.tictac",
     "sounds": [
       {
-        "name": "interregne:arene/batte_tictac",
-        "volume": 0.6
+        "name": "minecraft:block.note_block.hat",
+        "type": "event"
       }
     ]
   },
@@ -451,7 +456,8 @@
     "subtitle": "subtitles.interregne.arene.largage.descente",
     "sounds": [
       {
-        "name": "interregne:arene/largage_descente"
+        "name": "minecraft:entity.phantom.flap",
+        "type": "event"
       }
     ]
   },
@@ -684,8 +690,8 @@
     "subtitle": "subtitles.interregne.arene.piege.alarme",
     "sounds": [
       {
-        "name": "interregne:arene/piege_alarme",
-        "volume": 0.8
+        "name": "minecraft:block.note_block.bit",
+        "type": "event"
       }
     ]
   },
@@ -711,7 +717,8 @@
     "subtitle": "subtitles.interregne.arene.feu.forge_ardente",
     "sounds": [
       {
-        "name": "interregne:arene/feu_forge_ardente"
+        "name": "minecraft:block.fire.ambient",
+        "type": "event"
       }
     ]
   },
@@ -719,7 +726,7 @@
     "subtitle": "subtitles.interregne.arene.jungle.benediction",
     "sounds": [
       {
-        "name": "interregne:arene/jungle_benediction"
+        "name": "interregne:arene/cloche_fee"
       }
     ]
   },
@@ -736,7 +743,7 @@
     "subtitle": "subtitles.interregne.arene.influence.gain",
     "sounds": [
       {
-        "name": "interregne:arene/influence_gain"
+        "name": "interregne:arene/carillon"
       }
     ]
   },
@@ -806,8 +813,7 @@
     "subtitle": "subtitles.interregne.arene.coeur",
     "sounds": [
       {
-        "name": "minecraft:block.amethyst_block.chime",
-        "type": "event"
+        "name": "interregne:arene/coeur"
       }
     ]
   },
@@ -815,7 +821,8 @@
     "subtitle": "subtitles.interregne.arene.coeur_or",
     "sounds": [
       {
-        "name": "interregne:arene/coeur_or"
+        "name": "minecraft:block.beacon.power_select",
+        "type": "event"
       }
     ]
   },
@@ -823,7 +830,8 @@
     "subtitle": "subtitles.interregne.arene.ramassage.bonus",
     "sounds": [
       {
-        "name": "interregne:arene/ramassage_bonus"
+        "name": "minecraft:entity.experience_orb.pickup",
+        "type": "event"
       }
     ]
   },
@@ -831,7 +839,8 @@
     "subtitle": "subtitles.interregne.arene.ramassage.grand_bonus",
     "sounds": [
       {
-        "name": "interregne:arene/ramassage_grand_bonus"
+        "name": "minecraft:entity.player.levelup",
+        "type": "event"
       }
     ]
   },
@@ -839,7 +848,7 @@
     "subtitle": "subtitles.interregne.arene.ramassage.objet",
     "sounds": [
       {
-        "name": "minecraft:entity.item.pickup",
+        "name": "minecraft:entity.experience_orb.pickup",
         "type": "event"
       }
     ]
@@ -848,7 +857,7 @@
     "subtitle": "subtitles.interregne.arene.ramassage.dore",
     "sounds": [
       {
-        "name": "interregne:arene/ramassage_dore"
+        "name": "interregne:arene/pieces"
       }
     ]
   },
@@ -865,8 +874,7 @@
     "subtitle": "subtitles.interregne.arene.coffre.fissure",
     "sounds": [
       {
-        "name": "minecraft:entity.warden.dig",
-        "type": "event"
+        "name": "interregne:arene/coffre_fissure"
       }
     ]
   },
@@ -882,8 +890,8 @@
     "subtitle": "subtitles.interregne.arene.roue.tic",
     "sounds": [
       {
-        "name": "interregne:arene/roue_tic",
-        "volume": 0.6
+        "name": "minecraft:ui.button.click",
+        "type": "event"
       }
     ]
   },
@@ -909,7 +917,8 @@
     "sounds": [
       {
         "name": "minecraft:entity.player.attack.crit",
-        "type": "event"
+        "type": "event",
+        "pitch": 0.7
       }
     ]
   },
@@ -917,8 +926,7 @@
     "subtitle": "subtitles.interregne.arene.ko.fusee",
     "sounds": [
       {
-        "name": "minecraft:entity.firework_rocket.launch",
-        "type": "event"
+        "name": "interregne:arene/ko_fusee"
       }
     ]
   },
@@ -943,7 +951,8 @@
     "subtitle": "subtitles.interregne.arene.ko.scintillement",
     "sounds": [
       {
-        "name": "interregne:arene/ko_scintillement"
+        "name": "minecraft:entity.firework_rocket.twinkle_far",
+        "type": "event"
       }
     ]
   },
@@ -951,7 +960,9 @@
     "subtitle": "subtitles.interregne.arene.piege.pret",
     "sounds": [
       {
-        "name": "interregne:arene/piege_pret"
+        "name": "minecraft:block.note_block.chime",
+        "type": "event",
+        "pitch": 1.6
       }
     ]
   },
@@ -960,7 +971,8 @@
     "sounds": [
       {
         "name": "minecraft:block.beacon.power_select",
-        "type": "event"
+        "type": "event",
+        "pitch": 0.6
       }
     ]
   },
@@ -969,7 +981,8 @@
     "sounds": [
       {
         "name": "minecraft:block.beacon.activate",
-        "type": "event"
+        "type": "event",
+        "pitch": 1.4
       }
     ]
   },
@@ -977,7 +990,9 @@
     "subtitle": "subtitles.interregne.arene.piege.surtension_foudre",
     "sounds": [
       {
-        "name": "interregne:arene/tonnerre"
+        "name": "minecraft:entity.lightning_bolt.thunder",
+        "type": "event",
+        "pitch": 1.8
       }
     ]
   },
@@ -995,7 +1010,8 @@
     "sounds": [
       {
         "name": "minecraft:entity.enderman.teleport",
-        "type": "event"
+        "type": "event",
+        "pitch": 1.3
       }
     ]
   },
@@ -1028,7 +1044,8 @@
     "sounds": [
       {
         "name": "minecraft:ambient.basalt_deltas.mood",
-        "type": "event"
+        "type": "event",
+        "pitch": 0.6
       }
     ]
   },
@@ -1037,7 +1054,8 @@
     "sounds": [
       {
         "name": "minecraft:block.lava.extinguish",
-        "type": "event"
+        "type": "event",
+        "pitch": 0.7
       }
     ]
   },
@@ -1045,7 +1063,9 @@
     "subtitle": "subtitles.interregne.arene.feu.cheminee_entree",
     "sounds": [
       {
-        "name": "interregne:arene/feu_cheminee_entree"
+        "name": "minecraft:item.firecharge.use",
+        "type": "event",
+        "pitch": 0.7
       }
     ]
   },
@@ -1053,7 +1073,8 @@
     "subtitle": "subtitles.interregne.arene.feu.cheminee_sortie",
     "sounds": [
       {
-        "name": "interregne:arene/feu_cheminee_sortie"
+        "name": "minecraft:entity.blaze.shoot",
+        "type": "event"
       }
     ]
   },
@@ -1061,7 +1082,8 @@
     "subtitle": "subtitles.interregne.arene.feu.bombe_depart",
     "sounds": [
       {
-        "name": "interregne:arene/feu_bombe_depart"
+        "name": "minecraft:entity.blaze.shoot",
+        "type": "event"
       }
     ]
   },
@@ -1069,7 +1091,8 @@
     "subtitle": "subtitles.interregne.arene.feu.bombe_impact",
     "sounds": [
       {
-        "name": "interregne:arene/feu_bombe_impact"
+        "name": "minecraft:entity.generic.explode",
+        "type": "event"
       }
     ]
   },
@@ -1077,7 +1100,9 @@
     "subtitle": "subtitles.interregne.arene.feu.forge_prise",
     "sounds": [
       {
-        "name": "interregne:arene/enclume"
+        "name": "minecraft:block.anvil.use",
+        "type": "event",
+        "pitch": 0.6
       }
     ]
   },
@@ -1093,7 +1118,9 @@
     "subtitle": "subtitles.interregne.arene.feu.lame_enclume",
     "sounds": [
       {
-        "name": "interregne:arene/enclume"
+        "name": "minecraft:block.anvil.land",
+        "type": "event",
+        "pitch": 1.4
       }
     ]
   },
@@ -1101,7 +1128,8 @@
     "subtitle": "subtitles.interregne.arene.feu.lame_fin",
     "sounds": [
       {
-        "name": "interregne:arene/feu_lame_fin"
+        "name": "minecraft:block.fire.extinguish",
+        "type": "event"
       }
     ]
   },
@@ -1110,7 +1138,8 @@
     "sounds": [
       {
         "name": "minecraft:block.fire.extinguish",
-        "type": "event"
+        "type": "event",
+        "pitch": 0.6
       }
     ]
   },
@@ -1118,7 +1147,9 @@
     "subtitle": "subtitles.interregne.arene.feu.forge_cloche",
     "sounds": [
       {
-        "name": "interregne:arene/feu_forge_cloche"
+        "name": "minecraft:block.note_block.bell",
+        "type": "event",
+        "pitch": 0.7
       }
     ]
   },
@@ -1126,7 +1157,8 @@
     "subtitle": "subtitles.interregne.arene.portes.doree",
     "sounds": [
       {
-        "name": "interregne:arene/portes_doree"
+        "name": "minecraft:entity.firework_rocket.large_blast",
+        "type": "event"
       }
     ]
   },
@@ -1134,7 +1166,7 @@
     "subtitle": "subtitles.interregne.arene.portes.doree_gain",
     "sounds": [
       {
-        "name": "interregne:arene/portes_doree_gain"
+        "name": "interregne:arene/carillon"
       }
     ]
   },
@@ -1143,7 +1175,8 @@
     "sounds": [
       {
         "name": "minecraft:block.redstone_torch.burnout",
-        "type": "event"
+        "type": "event",
+        "pitch": 0.6
       }
     ]
   },
@@ -1160,7 +1193,8 @@
     "subtitle": "subtitles.interregne.arene.tenebres.sanctuaire",
     "sounds": [
       {
-        "name": "interregne:arene/tenebres_sanctuaire"
+        "name": "minecraft:block.sculk_shrieker.shriek",
+        "type": "event"
       }
     ]
   },
@@ -1168,7 +1202,9 @@
     "subtitle": "subtitles.interregne.arene.tenebres.flamme",
     "sounds": [
       {
-        "name": "interregne:arene/tenebres_flamme"
+        "name": "minecraft:block.beacon.power_select",
+        "type": "event",
+        "pitch": 1.3
       }
     ]
   },
@@ -1177,7 +1213,8 @@
     "sounds": [
       {
         "name": "minecraft:block.beacon.activate",
-        "type": "event"
+        "type": "event",
+        "pitch": 1.4
       }
     ]
   }

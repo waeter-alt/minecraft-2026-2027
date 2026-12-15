@@ -296,7 +296,7 @@ public final class ArenaSafeZones
         final int left = stay.deadline - now;
         if (left <= 60 && left % 20 == 0)
         {
-            player.playNotifySound(TICK_SOUND, SoundSource.MASTER, 1, left == 20 ? 1.25F : 1.0F);
+            player.playNotifySound(TICK_SOUND, SoundSource.MASTER, 1, left == 20 ? 1.4F : 1.0F);
         }
     }
 

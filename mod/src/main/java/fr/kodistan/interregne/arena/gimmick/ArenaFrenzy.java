@@ -69,7 +69,7 @@ public final class ArenaFrenzy
                 {
                     full(player);
                     level.sendParticles(ParticleTypes.FLAME, player.getX(), player.getY() + 1, player.getZ(), 12, 0.3, 0.5, 0.3, 0.02);
-                    player.playNotifySound(HORN, SoundSource.MASTER, 0.6F, 1.25F);
+                    player.playNotifySound(HORN, SoundSource.MASTER, 0.6F, 1F);
                 }
                 InterregneMod.LOGGER.info("Arène {} : Frénésie, {} socle(s) de cristal rechargé(s), {} combattant(s)", arena.id(), crystals,
                   fighters.size());

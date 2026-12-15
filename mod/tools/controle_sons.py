@@ -3,7 +3,8 @@
   python -I mod/tools/controle_sons.py
 
 Code 1 si un fichier sort des bornes (Ogg Vorbis mono, 0,05 à 8 s, crête et niveau moyen), s'il manque ou ne sert à
-rien, ou si une clé arene.* qui n'est pas de la matière (liste ci-dessous) pointe encore vers un son de Minecraft.
+rien, ou si une clé arene.* absente des listes ci-dessous pointe vers un son de Minecraft (ou si une clé d'une de ces
+listes joue un de nos fichiers).
 """
 import json
 import sys
@@ -25,6 +26,25 @@ MATIERE = {
     "arene.objet.grenade", "arene.objet.grenade_grave", "arene.objet.grenade_queue", "arene.objet.fumigene",
     "arene.objet.foudre", "arene.objet.perle",
 }
+
+# Choix de Duncan à l'oreille (2026-12-15), les mêmes listes que dans ArenaSoundsReplacedTest
+GARDE = {f"arene.{n}" for n in """
+  tremplin zone.ejection zone.tictac objectif.capture eclat cristal touche kill
+  socle.courant socle.rare socle.epique rage.debut rage.pop batte.tictac
+  ramassage.bonus ramassage.grand_bonus ramassage.objet ramassage.relique
+  largage.descente largage.ouvre roue.tic
+  ko.coup ko.eclat ko.scintillement
+  piege.signal piege.alarme piege.arc piege.pret piege.transfert noyau.surcharge
+  piege.surtension_preavis piege.surtension_debut piege.surtension_foudre piege.surtension_fin
+  glace.blizzard jungle.orage portes.passage portes.doree
+  feu.eruption feu.forge_ardente feu.grondement feu.fin_eruption
+  feu.cheminee_entree feu.cheminee_sortie feu.bombe_depart feu.bombe_impact
+  feu.forge_prise feu.lame_enclume feu.lame_fin feu.forge_tiedit feu.forge_cloche
+  tenebres.panne tenebres.bruit tenebres.preavis tenebres.vacille tenebres.sanctuaire tenebres.flamme tenebres.retour
+  abysses.maelstrom abysses.maelstrom_grondement abysses.pulsation
+""".split()}
+A_TROUVER = {f"arene.{n}" for n in "foule.kill foule.grand coeur_or largage.annonce roue.verrou".split()}
+
 
 DUREE = (0.05, 8.0)
 CRETE_DB = (-6.0, -0.1)
@@ -73,7 +93,9 @@ def controle(mod: Path = MOD) -> int:
                 used.add(file)
                 if not file.is_file():
                     errors.append(f"{key} : fichier absent {sound['name']}")
-            elif key not in MATIERE and key not in vanilla:
+                if key in MATIERE | GARDE | A_TROUVER:
+                    errors.append(f"{key} : joue un de nos fichiers, à retirer de sa liste")
+            elif key not in MATIERE | GARDE | A_TROUVER and key not in vanilla:
                 vanilla.append(key)
     errors += [f"{key} : dans la liste matière mais pas dans sounds.json" for key in sorted(MATIERE - events.keys())]
     files = sorted((assets / "sounds/arene").glob("*.ogg"))
@@ -90,6 +112,7 @@ def controle(mod: Path = MOD) -> int:
         print(f"ENCORE VANILLA : {len(vanilla)} clé(s) à remplacer")
         for key in vanilla:
             print(f"  {key}")
+    print(f"À TROUVER (aucun candidat n'a convenu) : {', '.join(sorted(A_TROUVER))}")
     if not errors and not vanilla:
         print("OK")
     return 1 if errors or vanilla else 0
