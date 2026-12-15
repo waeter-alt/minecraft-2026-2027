@@ -729,6 +729,13 @@ public final class CatalogueScreen extends ParchmentScreen
         return List.of();
     }
 
+    @Override
+    protected boolean showWallet()
+    {
+        // Gold and Influence belong to a town: the town hall, the only thing to build before, is free
+        return hasTown();
+    }
+
     private static boolean hasTown()
     {
         return fr.kodistan.interregne.client.colony.VilleJoueur.aUneVille();
