@@ -119,7 +119,8 @@ final class DepotBody implements HutBody
     @Override
     public void tick(final IBuildingView building)
     {
-        if (++ticks % 20 == 0 && secondsLeft > 0)
+        // UiShot's fake data stays still: its layout check gathers several frames, a moving timer overlapped itself there
+        if (++ticks % 20 == 0 && secondsLeft > 0 && live)
         {
             secondsLeft--;
         }
