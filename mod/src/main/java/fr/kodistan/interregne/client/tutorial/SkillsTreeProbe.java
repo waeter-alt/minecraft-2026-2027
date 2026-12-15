@@ -47,8 +47,12 @@ public final class SkillsTreeProbe
     /** Room Puffish keeps at the right of the tab row for its arrows (8 + 12 + 3). */
     private static final int TAB_RIGHT  = 23;
     private static final int XP_W       = 182;
-    /** Share of the tree's area kept as its core, around the centre where Puffish opens the tree (conception 2.3). */
-    private static final double CORE_SHARE = 0.3;
+    /**
+     * Shares of the tree's area kept as its core (the part lit), around the centre where Puffish opens the tree. Wide
+     * enough to take in the first ring of skills at GUI scale 4: at 0.3 the lit rectangle fell between them, on nothing.
+     */
+    private static final double CORE_SHARE_W = 0.55;
+    private static final double CORE_SHARE_H = 0.42;
 
     private static boolean resolved;
     private static boolean failed;
@@ -200,8 +204,8 @@ public final class SkillsTreeProbe
         {
             return;
         }
-        final int coreW = Math.max(1, (int) Math.round(width * CORE_SHARE));
-        final int coreH = Math.max(1, (int) Math.round(height * CORE_SHARE));
+        final int coreW = Math.max(1, (int) Math.round(width * CORE_SHARE_W));
+        final int coreH = Math.max(1, (int) Math.round(height * CORE_SHARE_H));
         Anchors.mark(Anchors.SKILLS_ZONE, left, top, width, height, left + (width - coreW) / 2, top + (height - coreH) / 2, coreW, coreH);
     }
 

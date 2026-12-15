@@ -38,6 +38,8 @@ class BubblePlacementTest
     private static final String WORST = "L'entrepôt sert de salle des coffres : tout ce que tes citoyens rangent s'y retrouve, et tu peux le reprendre depuis "
       + "cet écran. La barre de recherche trouve un objet par son nom, sans faire défiler les rayons un par un.";
     private static final String[] TEXTS = {SHORT, CAPTURE_30, LONGEST_N1, WORST};
+    private static final String TREE  =
+      "L'arbre de compétences de ton personnage. Ses niveaux sont les tiens : ce n'est ni le niveau de ta colonie ni celui de ton hôtel de ville.";
 
     // The overlay's arrow (Overlay: ARROW, ARROW_GAP, BOUNCE, ARROW_MIN)
     private static final int ARROW     = 16;
@@ -185,7 +187,8 @@ class BubblePlacementTest
 
     /**
      * The skill tree is lit by the centre of its area only (contrôle 4a: lit whole, the area left the bubble no place off
-     * it, ! bubble-over-spot at every scale): that centre is never covered, with the arrow, at every size.
+     * it, ! bubble-over-spot at every scale): that centre is never covered, with the arrow, at every size. Only the text the
+     * walk shows on that zone is placed (SkillsWalk): the longest texts of other screens never appear there.
      */
     @Test
     void skillTreeCentreIsNeverCovered()
@@ -199,10 +202,11 @@ class BubblePlacementTest
             final int top = 58;
             final int aw = w - 2 * left;
             final int ah = h - top - 17;
-            final int cw = (int) Math.round(aw * 0.3);
-            final int ch = (int) Math.round(ah * 0.3);
+            // SkillsTreeProbe.CORE_SHARE_W and _H
+            final int cw = (int) Math.round(aw * 0.55);
+            final int ch = (int) Math.round(ah * 0.42);
             final Box lit = new Box(left + (aw - cw) / 2, top + (ah - ch) / 2, cw, ch);
-            for (final String text : TEXTS)
+            for (final String text : new String[] {SHORT, TREE})
             {
                 final Scene scene = scene(w, h, lit, null, null, List.of());
                 assertFalse(scene.largeZone());
