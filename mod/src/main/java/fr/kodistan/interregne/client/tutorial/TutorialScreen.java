@@ -67,7 +67,10 @@ public final class TutorialScreen extends ModuleScreen
         final int rx = stacked ? x : x + toggleW + 4;
         final int ry = stacked ? y + 16 : y;
         button(graphics, mouseX, mouseY, rx, ry, Ui.fit(font, replay, width - 10), Ui.ButtonStyle.SECONDARY, true,
-          "Les conseils reviennent. Ce qui est construit reste construit.", ClientTutorial::replay);
+          "Les conseils reviennent. Ce qui est construit reste construit.", () -> {
+            ClientTutorial.replay();
+            Conseils.oublier();
+        });
         y = ry + 18;
         y = Ui.wrapped(graphics, font, Component.literal("Objectifs : pour toute la ville. Conseils : pour chaque joueur."),
           x + 2, y, width - 4, Palette.MUTED, 10);

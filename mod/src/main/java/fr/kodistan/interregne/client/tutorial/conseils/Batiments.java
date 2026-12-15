@@ -1,0 +1,125 @@
+package fr.kodistan.interregne.client.tutorial.conseils;
+
+import fr.kodistan.interregne.client.tutorial.Anchors;
+import fr.kodistan.interregne.client.tutorial.Conseil;
+import fr.kodistan.interregne.client.tutorial.Contexte;
+import fr.kodistan.interregne.tutorial.Parcours;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The tips of the town hall and of the buildings' windows (conception tuto-refonte 4, moments 9, 11, 14, 16, 17, 19; 8.7,
+ * 8.11, 8.12), then their first openings ({@link Premieres}). Pure.
+ * <p>
+ * Facts read: {@code hutte} (building type of the window), {@code loin} (opened from more than 24 blocks: the warehouse's
+ * « Un » / « Un stack » are refused from afar), {@code niveau} (its level), {@code peutAmeliorer} (the town hall's level 2
+ * can be bought now), {@code chantier} (a site is under way on it).
+ */
+public final class Batiments
+{
+    public static final String BUT       = "Ton grand but : le niveau 2. Loge et nourris tes habitants : chacun te rapporte une caisse.";
+    public static final String ENTREPOT  = "Voici tout ce que ta ville possède. Prends ce qu'il te faut.";
+    public static final String BANQUE_DABORD = "Construis d'abord la banque.";
+    public static final String PEPITES   = "Clique les pépites : plus tu en touches, plus tu gagnes.";
+    public static final String RECOLTE   = "Attrape ce qui tombe : plus tu en attrapes, plus tu gagnes.";
+    public static final String SOLDAT    = "Ton premier soldat. Il rejoint la garnison.";
+
+    public static final String ID_BUT = "hub.but";
+    public static final String ID_ENTREPOT = "entrepot.liste";
+
+    private Batiments()
+    {
+    }
+
+    /**
+     * The town hall's window (the hub).
+     */
+    @Nullable
+    public static Conseil hub(final Contexte ctx)
+    {
+        final boolean niveau1 = ctx.etat().niveau("townhall") == 1 && !ctx.oui("chantier");
+        if (niveau1 && !ctx.fait(Parcours.NIVEAU2) && (ctx.suit(Parcours.NIVEAU2) || ctx.oui("peutAmeliorer")) && ctx.visible(Anchors.HUB_UPGRADE_BUTTON))
+        {
+            // Moment 17: the first upgrade, accompanied
+            return Conseil.cadre("hub.ameliorer", Anchors.HUB_UPGRADE_BUTTON);
+        }
+        if (niveau1 && !ctx.fait(Parcours.NIVEAU2) && !ctx.vu(ID_BUT))
+        {
+            // Moment 9 (8.7): the big goal, once
+            return new Conseil(ID_BUT, Conseil.Zone.ancre(Anchors.HUB_UPGRADE), BUT, null, true, true);
+        }
+        return null;
+    }
+
+    /**
+     * A building's window.
+     */
+    @Nullable
+    public static Conseil hutte(final Contexte ctx)
+    {
+        final String type = ctx.fait("hutte", "");
+        final Parcours.Tache tache = ctx.tache();
+        switch (type)
+        {
+            case "warehouse" ->
+            {
+                if (!ctx.oui("loin") && !ctx.vu(ID_ENTREPOT) && ctx.visible(Anchors.WAREHOUSE_LIST))
+                {
+                    return Conseil.premiere(ID_ENTREPOT, Anchors.WAREHOUSE_LIST, ENTREPOT);
+                }
+                return null;
+            }
+            case "mine_couronnes" ->
+            {
+                if (ctx.ouvert(Parcours.OR) && ctx.etat().niveau("banque_regionale") < 1 && ctx.visible(Anchors.MINE_PLAY))
+                {
+                    // 8.12: « Ramasser » is greyed « Banque requise »
+                    return Conseil.sur("mine.banque", Anchors.MINE_PLAY, BANQUE_DABORD).enAlerte();
+                }
+                if (action(tache, Parcours.FILONS))
+                {
+                    if (ctx.visible(Anchors.MINE_CASH))
+                    {
+                        return Conseil.cadre("mine.encaisser", Anchors.MINE_CASH);
+                    }
+                    if (ctx.visible(Anchors.MINE_PLAY))
+                    {
+                        return Conseil.sur("mine.jouer", Anchors.MINE_PLAY, PEPITES);
+                    }
+                }
+                return null;
+            }
+            case "depot_regional" ->
+            {
+                if (action(tache, Parcours.RECOLTE))
+                {
+                    if (ctx.visible(Anchors.DEPOT_BONUS))
+                    {
+                        return Conseil.cadre("depot.encaisser", Anchors.DEPOT_BONUS);
+                    }
+                    if (ctx.visible(Anchors.DEPOT_HARVEST))
+                    {
+                        return Conseil.sur("depot.recolter", Anchors.DEPOT_HARVEST, RECOLTE);
+                    }
+                }
+                return null;
+            }
+            case "combatacademy" ->
+            {
+                if (action(tache, Parcours.RECRUTEMENT) && ctx.visible(Anchors.GARRISON_RECRUIT))
+                {
+                    return Conseil.sur("academie.recruter", Anchors.GARRISON_RECRUIT, SOLDAT);
+                }
+                return Premieres.batiment(ctx, type);
+            }
+            default ->
+            {
+                return type.isEmpty() ? null : Premieres.batiment(ctx, type);
+            }
+        }
+    }
+
+    private static boolean action(@Nullable final Parcours.Tache tache, final String id)
+    {
+        return tache != null && tache.type() == Parcours.Tache.Type.ACTION && tache.cle().equals(id);
+    }
+}

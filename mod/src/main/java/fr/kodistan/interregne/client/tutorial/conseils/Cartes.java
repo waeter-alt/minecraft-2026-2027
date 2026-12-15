@@ -1,0 +1,205 @@
+package fr.kodistan.interregne.client.tutorial.conseils;
+
+import fr.kodistan.interregne.client.tutorial.Carte;
+import fr.kodistan.interregne.client.tutorial.Contexte;
+import fr.kodistan.interregne.tutorial.Parcours;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
+
+/**
+ * What the HUD card says for a state (conception tuto-refonte 3.1, 4 and 8): pure, tested by JUnit.
+ * <ul>
+ * <li>act 1: the objective alone, unfolded, and for a player without town « Un ami a déjà une ville ? … » (8.4);</li>
+ * <li>act 2: « Passe ta ville au niveau 2 » on top, the short list (✓ done, ▶ followed, ○ to do), the followed one
+ * unfolded with where to do it; « Tu as tout ! » once the crates and the Couronnes are really there (8.7);</li>
+ * <li>act 3: « Défends ta ville » and its three tasks;</li>
+ * <li>the end: « Et maintenant ? » and three leads;</li>
+ * <li>an optional objective: « À découvrir » and its line.</li>
+ * </ul>
+ * Facts read from {@link Contexte#faits}: {@code peutAmeliorer} (the town hall's level 2 can be bought now).
+ */
+public final class Cartes
+{
+    public static final String AMI = "Un ami a déjà une ville ? Demande-lui de t'y ajouter.";
+    public static final String FLECHE = "Suis la flèche dorée.";
+    public static final String TOUT = "Tu as tout ! Améliore ton hôtel de ville.";
+    public static final List<String> FIN = List.of(
+      "Améliore tes bâtiments, vise le niveau 3.",
+      "Trouve des alliés : hôtel de ville › Diplomatie.",
+      "Un jour, voyage jusqu'à la cité impériale.");
+    public static final String FIN_NOTE = "D'autres idées : hôtel de ville › Tutoriel.";
+
+    /**
+     * A catalogue category, for « où » : its label and its id ({@code CatalogueIndex.Need} name).
+     */
+    public record Categorie(String nom, String id)
+    {
+    }
+
+    private Cartes()
+    {
+    }
+
+    /**
+     * The card for this state, or null when nothing is followed.
+     *
+     * @param categorie the catalogue category of a building type, or null when unknown
+     */
+    @Nullable
+    public static Carte carte(final Contexte ctx, final Function<String, Categorie> categorie)
+    {
+        final Parcours.Objectif suivi = ctx.suivi();
+        if (suivi == null)
+        {
+            return null;
+        }
+        if (suivi.id().equals(Parcours.FIN))
+        {
+            final List<Carte.Ligne> idees = new ArrayList<>();
+            for (int i = 0; i < FIN.size(); i++)
+            {
+                idees.add(new Carte.Ligne("fin" + i, FIN.get(i), Carte.Marque.A_FAIRE, null));
+            }
+            return new Carte("Ta ville tient debout !", idees, new Carte.Detail("Et maintenant ?", null, List.of(), null, null), FIN_NOTE, true);
+        }
+        if (suivi.facultatif())
+        {
+            return new Carte("À découvrir", List.of(), detail(ctx, suivi, categorie), null, false);
+        }
+        return switch (suivi.acte())
+        {
+            case FONDER -> new Carte(null, List.of(), detail(ctx, suivi, categorie), ctx.ville() ? null : AMI, false);
+            case NIVEAU_2 -> niveau2(ctx, suivi, categorie);
+            default -> new Carte(null, List.of(), detail(ctx, suivi, categorie), null, false);
+        };
+    }
+
+    private static Carte niveau2(final Contexte ctx, final Parcours.Objectif suivi, final Function<String, Categorie> categorie)
+    {
+        final Parcours.Objectif but = Parcours.byId(Parcours.NIVEAU2);
+        final boolean tout = ctx.oui("peutAmeliorer") && but != null && Parcours.ouvert(but, ctx.etat());
+        final List<Carte.Ligne> lignes = new ArrayList<>();
+        for (final String id : List.of(Parcours.DIRIGER, Parcours.STOCK, Parcours.LOGER, Parcours.OR, Parcours.NOURRIR, Parcours.CAISSES))
+        {
+            final Parcours.Objectif o = Parcours.byId(id);
+            if (o == null)
+            {
+                continue;
+            }
+            final boolean fait = Parcours.fait(o, ctx.etat());
+            // « diriger » is listed only while it is still to do
+            if (id.equals(Parcours.DIRIGER) && fait)
+            {
+                continue;
+            }
+            final Carte.Marque marque = fait ? Carte.Marque.FAIT : o.equals(suivi) && !tout ? Carte.Marque.SUIVI : Carte.Marque.A_FAIRE;
+            lignes.add(new Carte.Ligne(id, court(o), marque, compte(o, ctx.etat())));
+        }
+        if (tout)
+        {
+            return new Carte(but.titre(), lignes, new Carte.Detail(TOUT, null, List.of(), "Hôtel de ville › Améliorer", null), null, false);
+        }
+        if (suivi.id().equals(Parcours.NIVEAU2))
+        {
+            return new Carte(but.titre(), lignes, detail(ctx, suivi, categorie), null, false);
+        }
+        return new Carte(but == null ? null : but.titre(), lignes, detail(ctx, suivi, categorie), null, false);
+    }
+
+    /**
+     * The short name of an objective in the list.
+     */
+    static String court(final Parcours.Objectif o)
+    {
+        return switch (o.id())
+        {
+            case Parcours.DIRIGER -> "Hôtel de ville";
+            case Parcours.STOCK -> "Entrepôt";
+            case Parcours.LOGER -> "Loger";
+            case Parcours.OR -> "Or";
+            case Parcours.NOURRIR -> "Nourrir";
+            case Parcours.CAISSES -> "Caisses";
+            default -> o.titre();
+        };
+    }
+
+    @Nullable
+    private static String compte(final Parcours.Objectif o, final Parcours.Etat etat)
+    {
+        for (final Parcours.Tache t : o.taches())
+        {
+            if (t.nombre() > 1 && !Parcours.tacheFaite(t, etat))
+            {
+                return Parcours.avancement(t, etat) + "/" + t.nombre();
+            }
+        }
+        return null;
+    }
+
+    private static Carte.Detail detail(final Contexte ctx, final Parcours.Objectif o, final Function<String, Categorie> categorie)
+    {
+        final Parcours.Tache suivie = Parcours.tache(o, ctx.etat());
+        final List<Carte.Ligne> taches = new ArrayList<>();
+        for (final Parcours.Tache t : o.taches())
+        {
+            final boolean fait = Parcours.tacheFaite(t, ctx.etat());
+            final String compte = t.nombre() > 1 ? Parcours.avancement(t, ctx.etat()) + "/" + t.nombre() : null;
+            taches.add(new Carte.Ligne(t.cle(), texte(t, ctx), fait ? Carte.Marque.FAIT : t.equals(suivie) ? Carte.Marque.SUIVI : Carte.Marque.A_FAIRE, compte));
+        }
+        String ou = null;
+        String icone = null;
+        if (suivie != null)
+        {
+            switch (suivie.type())
+            {
+                case BATIR ->
+                {
+                    if (suivie.nombre() == 1 && suivie.niveau() > 1)
+                    {
+                        ou = suivie.cle().equals("townhall") ? "Hôtel de ville › Améliorer" : FLECHE;
+                    }
+                    else
+                    {
+                        final Categorie c = categorie.apply(suivie.cle());
+                        if (c != null)
+                        {
+                            ou = "Catalogue › " + c.nom();
+                            icone = c.id();
+                        }
+                    }
+                }
+                case OUVRIR, ACTION -> ou = FLECHE;
+            }
+        }
+        return new Carte.Detail(o.titre(), o.raison(), taches, ou, icone);
+    }
+
+    /**
+     * A task as the card writes it: the course's text, except where the game's gesture changed (8.15: a right click on the
+     * building opens it) or where the order matters (8.12: the Mine needs the bank).
+     */
+    static String texte(final Parcours.Tache t, final Contexte ctx)
+    {
+        return switch (t.type())
+        {
+            case OUVRIR -> switch (t.cle())
+            {
+                case "townhall" -> "Clique (droit) sur ton hôtel de ville";
+                case "warehouse" -> "Clique (droit) dessus : un cadeau t'attend";
+                default -> t.texte();
+            };
+            case ACTION -> switch (t.cle())
+            {
+                case Parcours.FILONS -> "Ramasse l'or de la mine";
+                case Parcours.RECOLTE -> "Récolte les caisses du dépôt";
+                case Parcours.RECRUTEMENT -> "Recrute un légionnaire à l'académie";
+                default -> t.texte();
+            };
+            case BATIR -> t.cle().equals("banque_regionale") && ctx.etat().poses("mine_couronnes") > 0 && ctx.etat().poses("banque_regionale") == 0
+                            ? "Construis d'abord la banque" : t.texte();
+        };
+    }
+}
