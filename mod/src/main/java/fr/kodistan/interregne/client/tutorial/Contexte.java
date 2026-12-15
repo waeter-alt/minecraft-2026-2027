@@ -102,7 +102,9 @@ public record Contexte(Parcours.Etat etat, @Nullable Parcours.Objectif suivi, @N
      */
     public boolean batirAuCatalogue()
     {
-        return tache != null && tache.type() == Parcours.Tache.Type.BATIR && !(tache.nombre() == 1 && tache.niveau() > 1);
+        // Placed already (its site under way): nothing left to take from the catalogue
+        return tache != null && tache.type() == Parcours.Tache.Type.BATIR && !(tache.nombre() == 1 && tache.niveau() > 1)
+          && etat.poses(tache.cle()) < tache.nombre();
     }
 
     /**

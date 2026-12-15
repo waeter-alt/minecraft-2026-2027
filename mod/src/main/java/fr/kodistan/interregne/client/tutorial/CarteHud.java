@@ -75,6 +75,10 @@ public final class CarteHud
     {
     }
 
+    /** The card's box last drawn, {x0, y0, x1, y1}. */
+    @Nullable
+    private static int[] derniere;
+
     static void render(final GuiGraphics g, final DeltaTracker delta)
     {
         final Minecraft minecraft = Minecraft.getInstance();
@@ -87,11 +91,15 @@ public final class CarteHud
         final int width = g.guiWidth();
         final int height = g.guiHeight();
         final Contexte ctx = contexte();
-        final Carte carte = Bandeaux.grandVisible() ? null : Cartes.carte(ctx, CarteHud::categorie);
+        // A banner announces the step done: the card steps aside while they would overlap, then comes back with the next one
+        final int[] bandeau = Bandeaux.boitePetit();
+        final boolean cache = Bandeaux.grandVisible() || bandeau != null && derniere != null && hits(derniere, bandeau);
+        final Carte carte = cache ? null : Cartes.carte(ctx, CarteHud::categorie);
         int[] box = null;
         if (carte != null)
         {
             box = dessiner(g, font, width, height, carte, ctx);
+            derniere = box;
             fin(carte);
         }
         final BlockPos cible = ClientTutorial.cibleMonde();

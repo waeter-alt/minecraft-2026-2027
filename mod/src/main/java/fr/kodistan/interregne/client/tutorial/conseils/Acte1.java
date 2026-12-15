@@ -39,7 +39,7 @@ public final class Acte1
 
     private static boolean guide(final Contexte ctx)
     {
-        return ctx.suit(Parcours.FONDER) || !ctx.ville();
+        return !ctx.ville() || ctx.suit(Parcours.FONDER) && ctx.etat().poses("townhall") == 0;
     }
 
     // --- Style gallery (moment 2, 8.1) ---
@@ -150,7 +150,7 @@ public final class Acte1
         }
         if (guide(ctx) && (batiment.isEmpty() || batiment.equals("townhall")))
         {
-            return pose ? Conseil.sur("pose.fonder.valider", Anchors.BUILD_CONFIRM, VALIDER)
+            return pose ? Conseil.sur("pose.fonder.valider", Anchors.BUILD_DOCK, VALIDER)
                      : new Conseil("pose.fonder.choisir", null, POSER, null, false, false);
         }
         final int maisons = ctx.etat().poses("residence");

@@ -32,8 +32,6 @@ import java.util.Map;
  */
 public final class Contenu
 {
-    /** Beyond this, a warehouse window is « opened from afar » (its « Tout ranger » greys at 24 blocks). */
-    private static final double LOIN = 24;
 
     private Contenu()
     {
@@ -124,8 +122,7 @@ public final class Contenu
         if (view != null)
         {
             faits.put("niveau", String.valueOf(view.getBuildingLevel()));
-            final var player = Minecraft.getInstance().player;
-            faits.put("loin", player != null && player.blockPosition().distSqr(view.getPosition()) > LOIN * LOIN ? "oui" : "non");
+            faits.put("loin", dedans(view) ? "non" : "oui");
         }
         return faits;
     }
@@ -161,6 +158,26 @@ public final class Contenu
         {
             return null;
         }
+    }
+
+    /**
+     * Whether the player stands inside the building (its corners grown by 1), as the warehouse's register asks
+     * ({@code Terminal}: « Il faut être dans l'entrepôt ») before it hands anything out.
+     */
+    private static boolean dedans(final IBuildingView view)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null
+              || !(mc.level.getBlockEntity(view.getPosition()) instanceof com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding hut))
+        {
+            return false;
+        }
+        final var corners = hut.getInWorldCorners();
+        if (corners == null || corners.getA() == null || corners.getB() == null)
+        {
+            return false;
+        }
+        return net.minecraft.world.phys.AABB.encapsulatingFullBlocks(corners.getA(), corners.getB()).inflate(1).contains(mc.player.position());
     }
 
     private static boolean murailles(final Screen screen)

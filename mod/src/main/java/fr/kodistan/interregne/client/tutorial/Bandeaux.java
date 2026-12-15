@@ -27,6 +27,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import org.jetbrains.annotations.Nullable;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -61,7 +62,9 @@ public final class Bandeaux
      */
     public static void montrer(final String titre, final String sousTitre, final boolean grand)
     {
-        FILE.add(new Bandeau(titre, sousTitre == null ? "" : sousTitre, grand));
+        // The small banner draws its own tick: the server's « ✓ » would show twice
+        final String sansCoche = titre.startsWith("✓") ? titre.substring(1).strip() : titre;
+        FILE.add(new Bandeau(sansCoche, sousTitre == null ? "" : sousTitre, grand));
     }
 
     /**
@@ -83,6 +86,19 @@ public final class Bandeaux
     /**
      * Whether a big banner (a new level) is on screen: the card steps aside for it.
      */
+    /** Where the small banner was drawn last, {x0, y0, x1, y1}, or null. */
+    @Nullable
+    private static int[] boite;
+
+    /**
+     * The small banner on screen now, {x0, y0, x1, y1}, or null: the card steps aside when they would overlap.
+     */
+    @Nullable
+    public static int[] boitePetit()
+    {
+        return courant != null && !courant.grand() ? boite : null;
+    }
+
     public static boolean grandVisible()
     {
         return courant != null && courant.grand();
@@ -211,6 +227,7 @@ public final class Bandeaux
         final int h = 8 + titleLines.size() * 10 + (subLines.isEmpty() ? 0 : 2 + subLines.size() * 10) + 4;
         final int x = (width - w) / 2;
         final int y = top;
+        boite = new int[] {x, y, x + w, y + h};
         g.fill(x + 2, y + h, x + w + 1, y + h + 2, Dessin.alpha(0x40000000, alpha));
         InterregneHud.roundedPlate(g, x, y, x + w, y + h, Dessin.alpha(Palette.PAPER, alpha), Dessin.alpha(Palette.EDGE, alpha),
           Dessin.alpha(Palette.PAPER_LIGHT, alpha));

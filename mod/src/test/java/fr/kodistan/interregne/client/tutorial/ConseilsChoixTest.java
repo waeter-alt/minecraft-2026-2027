@@ -194,7 +194,7 @@ class ConseilsChoixTest
         assertNull(poser.petit(), "les touches sont sur la fiche Raccourcis");
         assertFalse(poser.compris(), "poser est une action, pas une lecture");
         final Conseil valider = Acte1.construction(avec(ctx, "pose", "oui", "batiment", "townhall"));
-        assertEquals(Anchors.BUILD_CONFIRM, valider.ancre());
+        assertEquals(Anchors.BUILD_DOCK, valider.ancre(), "les deux boutons dont parle la phrase");
     }
 
     @Test

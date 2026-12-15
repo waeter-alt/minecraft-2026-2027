@@ -139,9 +139,11 @@ public final class Bulle
         }
         if (texte == null && !confirmer)
         {
-            if (cible != null)
+            // A frame alone: its arrow from the first side that hides no other target, or none (the frame is enough)
+            final int libre = cible == null ? -1 : coteLibre(cible, width, height, cote);
+            if (libre >= 0)
             {
-                fleche(g, cible, cote, rebond(now), width, height, entree);
+                fleche(g, cible, libre, rebond(now), width, height, entree);
             }
             return new Rendu(null, null, null, null, null, target, null, false, List.of());
         }
@@ -149,6 +151,11 @@ public final class Bulle
         if (eviter != null)
         {
             busy.add(eviter);
+        }
+        if (cible != null)
+        {
+            // The buttons beside the target stay visible whenever another place exists
+            busy.addAll(voisins(cible, width, height));
         }
         final String phrase = confirmer ? QUESTION : texte;
         final String petit = confirmer ? null : conseil.petit();
@@ -159,11 +166,34 @@ public final class Bulle
             // First the bubble where it fits best, then the arrow on the target's side that faces it, so the two read as one
             final BubblePlacement.Placement libre = BubblePlacement.placeSized(new BubblePlacement.Scene(width, height, target, core, null, panel, busy),
               w -> hauteur(mesure(font, phrase, petit, boutons, w)));
-            final int face = libre == null ? -1 : face(cible, libre.box(), width, height);
+            final int face = libre == null ? -1 : face(cible, libre.box(), voisins(cible, width, height), width, height);
             if (face >= 0)
             {
                 at = libre;
                 cote = face;
+            }
+        }
+        if (at == null && cible != null)
+        {
+            // Each side for the arrow, the window's nearest edge first: the first whose bubble lands on that same side
+            final List<Box> voisins = voisins(cible, width, height);
+            final int[] sides = {cote, 0, 1, 2, 3};
+            for (final int side : sides)
+            {
+                final Box fleche = Box.of(boiteFleche(cible, side, width, height));
+                if (taille(cible, side, width, height) <= 0 || voisins.stream().anyMatch(fleche::intersects))
+                {
+                    continue;
+                }
+                final BubblePlacement.Placement p = BubblePlacement.placeSized(new BubblePlacement.Scene(width, height, target, core, fleche, panel, busy),
+                  w -> hauteur(mesure(font, phrase, petit, boutons, w)));
+                if (p != null && duCote(cible, p.box(), side))
+                {
+                    at = p;
+                    cote = side;
+                    arrowBox = fleche;
+                    break;
+                }
             }
         }
         if (at == null)
@@ -315,7 +345,7 @@ public final class Bulle
      * The side of the target that faces the bubble (0 right, 1 left, 2 below, 3 above), if the arrow fits there without
      * touching the bubble; -1 otherwise.
      */
-    static int face(final Anchors.Rect rect, final Box bulle, final int width, final int height)
+    static int face(final Anchors.Rect rect, final Box bulle, final List<Box> voisins, final int width, final int height)
     {
         final int dy = bulle.centerY() - (rect.y() + rect.height() / 2);
         final int[] order;
@@ -333,12 +363,63 @@ public final class Bulle
         }
         for (final int side : order)
         {
-            if (taille(rect, side, width, height) > 0 && !Box.of(boiteFleche(rect, side, width, height)).intersects(bulle))
+            final Box fleche = Box.of(boiteFleche(rect, side, width, height));
+            if (taille(rect, side, width, height) > 0 && !fleche.intersects(bulle) && voisins.stream().noneMatch(fleche::intersects))
             {
                 return side;
             }
         }
         return -1;
+    }
+
+    /**
+     * The other targets marked this frame beside this one (the next category, the next card): the arrow keeps off them.
+     * A zone holding the target, or held by it, or as big as a screen's area, is not a neighbour.
+     */
+    private static List<Box> voisins(final Anchors.Rect rect, final int width, final int height)
+    {
+        final Box t = box(rect);
+        final List<Box> out = new ArrayList<>();
+        for (final Anchors.Rect r : Anchors.all().values())
+        {
+            final Box b = box(r);
+            // A whole area (a list, a column) is no neighbour: only things of a target's size
+            if (r.hidden() == 0 && !contient(b, t) && !contient(t, b) && b.width() * b.height() <= width * height / 12)
+            {
+                out.add(b);
+            }
+        }
+        return out;
+    }
+
+    private static int coteLibre(final Anchors.Rect rect, final int width, final int height, final int prefere)
+    {
+        final List<Box> voisins = voisins(rect, width, height);
+        for (final int side : new int[] {prefere, 0, 1, 2, 3})
+        {
+            final Box fleche = Box.of(boiteFleche(rect, side, width, height));
+            if (taille(rect, side, width, height) > 0 && voisins.stream().noneMatch(fleche::intersects))
+            {
+                return side;
+            }
+        }
+        return -1;
+    }
+
+    private static boolean duCote(final Anchors.Rect rect, final Box bulle, final int side)
+    {
+        return switch (side)
+        {
+            case 0 -> bulle.x() >= rect.x() + rect.width();
+            case 1 -> bulle.right() <= rect.x();
+            case 2 -> bulle.y() >= rect.y() + rect.height();
+            default -> bulle.bottom() <= rect.y();
+        };
+    }
+
+    private static boolean contient(final Box a, final Box b)
+    {
+        return a.x() <= b.x() && a.y() <= b.y() && a.right() >= b.right() && a.bottom() >= b.bottom();
     }
 
     static int cote(final Anchors.Rect rect, final int width, final int height, @Nullable final Box panel)

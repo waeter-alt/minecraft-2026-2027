@@ -177,7 +177,7 @@ public final class TutoShots
                 etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), Set.of("townhall"), Set.of(Parcours.FONDER, Parcours.DIRIGER),
                   Parcours.STOCK);
                 final var p = warehouse.getPosition();
-                mc.player.connection.sendCommand("tp @s " + (p.getX() + 3) + " " + (p.getY() + 1) + " " + (p.getZ() + 3));
+                mc.player.connection.sendCommand("tp @s " + p.getX() + " " + (p.getY() + 1) + " " + p.getZ());
                 HutScreen.open(warehouse);
             });
         }
