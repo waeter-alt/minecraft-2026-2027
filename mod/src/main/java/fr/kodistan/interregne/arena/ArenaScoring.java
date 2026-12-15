@@ -183,14 +183,14 @@ public final class ArenaScoring
             return 0;
         }
         final int earned = SCORE.objective(player.getUUID(), id, points, settings());
-        if (earned > 0)
+        final int paid = (int) pay(player, earned, "arène : objectif " + id);
+        if (paid > 0)
         {
-            Influence.add(player.server, player.getUUID(), earned, "arène : objectif " + id);
             // The new total first, then the gain: the gauge counts it once arrived
             ArenaHud.push(player);
-            sendGain(player, GAIN_OBJECTIVE, earned);
+            sendGain(player, GAIN_OBJECTIVE, paid);
         }
-        return earned;
+        return paid;
     }
 
     /**
@@ -290,10 +290,8 @@ public final class ArenaScoring
         }
         final boolean sameAddress = victim instanceof ServerPlayer player && sameAddress(killer, player);
         final ArenaScore.Result result = SCORE.kill(killer.getUUID(), victim.getUUID(), now, reinforcement, sameAddress, settings());
-        if (result.influence() > 0)
-        {
-            Influence.add(killer.server, killer.getUUID(), result.influence(), "arène : " + result.describe());
-        }
+        // Only the killer, a player, earns, for their colony; the victim (a player or the dummy) loses nothing
+        final int paid = (int) pay(killer, result.influence(), "arène : " + result.describe());
         InterregneMod.LOGGER.info("Arène : {} -> {} : {}", killer.getGameProfile().getName(), nameOf(victim),
           result.paid() ? result.describe() + " (+" + result.influence() + ")" : "sans gain (" + result.unpaid() + ")");
         final UUID killerId = killer.getUUID();
@@ -316,8 +314,30 @@ public final class ArenaScoring
         // The killer's streak and Influence went up, the victim's streak back to 0
         ArenaHud.push(killer);
         pushHud(victim);
-        sendGain(killer, gainKind(result), result.influence());
+        sendGain(killer, gainKind(result), paid);
         tellListeners(victim, killer, result);
+    }
+
+    /**
+     * The Influence of an arena player's colony: the one of their session ({@link ArenaCamps#colonyOf}, read at the
+     * entry), 0 without a colony. Influence belongs to colonies (politics/Influence), never to a player.
+     */
+    public static long colonyInfluence(final ServerPlayer player)
+    {
+        final Integer colony = ArenaCamps.colonyOf(player);
+        return colony == null ? 0 : Influence.get(player.server, colony);
+    }
+
+    /** Credits the player's session colony; a player without one earns nothing. Returns what the colony received. */
+    private static long pay(final ServerPlayer player, final long amount, final String reason)
+    {
+        final Integer colony = ArenaCamps.colonyOf(player);
+        if (colony == null || amount <= 0)
+        {
+            return 0;
+        }
+        final long before = Influence.get(player.server, colony);
+        return Influence.add(player.server, colony, amount, reason) - before;
     }
 
     /** The source a kill's gain is shown as: a shutdown is the bounty on a streak, then a kill in a streak, else a kill. */

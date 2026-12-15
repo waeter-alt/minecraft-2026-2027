@@ -15,6 +15,13 @@ Les fichiers utilisés sont sous `mod/src/main/resources/assets/interregne/sound
 Seules les voix d'archère `hurt` et `shoot` ne sont pas CC0. Si la licence pose problème, les remplacer par des
 sons CC0 (ou retirer `archer.hurt` / `archer.shoot` de `sounds.json`).
 
+## Sons de la montée de niveau (RPG)
+
+`sounds/rpg/montee_niveau.ogg` (fanfare, environ 4 s) et `sounds/rpg/badge.ogg` (carillon, moins d'une seconde) sont
+de la synthèse maison : `mod/tools/gen_sons_niveau.py` les génère avec numpy (souffle, impact grave, cloches, nappe,
+repris du WebAudio de `mod/docs/maquette-montee-niveau.html`), puis ffmpeg les encode en Ogg Vorbis. Aucune source
+externe, aucune licence à créditer. Les icônes 9x9 de `textures/gui/rpg/` viennent de `mod/tools/gen_icones_niveau.py`.
+
 ## Arène (mode PvP)
 
 Les bruitages de l'arène sont les événements `interregne:arene.*` de `sounds.json`. Duncan les a choisis à l'oreille :

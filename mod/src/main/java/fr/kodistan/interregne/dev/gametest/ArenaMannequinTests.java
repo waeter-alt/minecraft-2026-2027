@@ -83,7 +83,7 @@ public final class ArenaMannequinTests
         final MinecraftServer server = helper.getLevel().getServer();
         ArenaScoring.reset();
         ArenaScoring.newOpening();
-        ArenaCamps.setResolver(p -> null);
+        ArenaCamps.setResolver(ArenaSessionTests::alone);
         ArenaLayouts.override("portes", ArenaLayout.EMPTY);
         ArenaSessionTests.open(helper);
         final ServerPlayer killer = ArenaSessionTests.player(helper);
@@ -114,7 +114,7 @@ public final class ArenaMannequinTests
             helper.assertTrue(ArenaScoring.objectiveUnpaid(killer) != ArenaScore.ObjectiveUnpaid.NO_OPPONENT,
               "le mannequin ne compte pas comme adversaire pour la garde anti-farm");
 
-            final long influence = Influence.get(server, killer.getUUID());
+            final long influence = ArenaScoring.colonyInfluence(killer);
             final int kills = ArenaScoring.stats(killer).kills();
             final int knockOuts = ArenaKO.playedForTest();
             dummy.hurt(dummy.damageSources().playerAttack(killer), 1000);
@@ -129,7 +129,7 @@ public final class ArenaMannequinTests
             helper.assertTrue(events.stream().anyMatch(e -> e.kind() == ArenaEventPayload.Kind.FIRST_BLOOD),
               "pas de premier sang (la voix de l'annonceuse) : " + events);
             helper.assertTrue(ArenaScoring.stats(killer).kills() == kills + 1, "le score du tueur n'a pas bougé");
-            final long earned = Influence.get(server, killer.getUUID()) - influence;
+            final long earned = ArenaScoring.colonyInfluence(killer) - influence;
             helper.assertTrue(earned > 0, "aucune Influence pour le kill du mannequin");
             helper.assertTrue(gains.stream().anyMatch(g -> ArenaScoring.INFLUENCE_CHANNEL.equals(g.channel()) && g.strength() == earned),
               "la jauge n'a pas reçu le gain de " + earned + " : " + gains);

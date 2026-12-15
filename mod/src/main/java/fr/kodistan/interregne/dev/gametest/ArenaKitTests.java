@@ -1,5 +1,7 @@
 package fr.kodistan.interregne.dev.gametest;
 
+import fr.kodistan.interregne.arena.ArenaScoring;
+
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaDeath;
@@ -126,7 +128,7 @@ public final class ArenaKitTests
 
     private static long influence(final ServerPlayer player)
     {
-        return Influence.get(player.server, player.getUUID());
+        return ArenaScoring.colonyInfluence(player);
     }
 
     private static void finish(final GameTestHelper helper, final ServerPlayer player)
@@ -166,7 +168,8 @@ public final class ArenaKitTests
         ArenaSessionTests.openPlain(helper);
         final ServerPlayer player = ArenaSessionTests.player(helper);
         step(helper, player, () -> {
-            Influence.add(player.server, player.getUUID(), 40, "test");
+            fr.kodistan.interregne.arena.ArenaCamps.setResolver(ArenaSessionTests::alone);
+            Influence.add(player.server, ArenaSessionTests.aloneId(player), 40, "test");
             ArenaSessionTests.enter(helper, player);
             helper.assertTrue(player.getInventory().getItem(0).is(Items.IRON_SWORD), "pas de kit de base à l'entrée");
             kill(helper, player);
@@ -226,7 +229,8 @@ public final class ArenaKitTests
         ArenaSessionTests.openPlain(helper);
         final ServerPlayer player = ArenaSessionTests.player(helper);
         step(helper, player, () -> {
-            Influence.add(player.server, player.getUUID(), 5, "test");
+            fr.kodistan.interregne.arena.ArenaCamps.setResolver(ArenaSessionTests::alone);
+            Influence.add(player.server, ArenaSessionTests.aloneId(player), 5, "test");
             ArenaSessionTests.enter(helper, player);
             kill(helper, player);
             final String refusal = ArenaLoadout.choose(player, MELEE, ArenaKitsPayload.Context.RESPAWN);
@@ -246,7 +250,8 @@ public final class ArenaKitTests
         ArenaSessionTests.openPlain(helper);
         final ServerPlayer player = ArenaSessionTests.player(helper);
         step(helper, player, () -> {
-            Influence.add(player.server, player.getUUID(), 40, "test");
+            fr.kodistan.interregne.arena.ArenaCamps.setResolver(ArenaSessionTests::alone);
+            Influence.add(player.server, ArenaSessionTests.aloneId(player), 40, "test");
             ArenaSessionTests.enter(helper, player);
             final String refusal = ArenaLoadout.choose(player, ARCHER, ArenaKitsPayload.Context.RESPAWN);
             helper.assertTrue("interregne.arena.kit.refused.alive".equals(refusal), "refus attendu, obtenu : " + refusal);
@@ -267,7 +272,8 @@ public final class ArenaKitTests
         ArenaSessionTests.openPlain(helper);
         final ServerPlayer player = ArenaSessionTests.player(helper);
         step(helper, player, () -> {
-            Influence.add(player.server, player.getUUID(), 40, "test");
+            fr.kodistan.interregne.arena.ArenaCamps.setResolver(ArenaSessionTests::alone);
+            Influence.add(player.server, ArenaSessionTests.aloneId(player), 40, "test");
             ArenaSessionTests.enter(helper, player);
             final ItemStack rare = new ItemStack(Items.TOTEM_OF_UNDYING);
             player.getInventory().setItem(5, rare.copy());
@@ -305,7 +311,8 @@ public final class ArenaKitTests
         ArenaSessionTests.openPlain(helper);
         final ServerPlayer player = ArenaSessionTests.player(helper);
         step(helper, player, () -> {
-            Influence.add(player.server, player.getUUID(), 40, "test");
+            fr.kodistan.interregne.arena.ArenaCamps.setResolver(ArenaSessionTests::alone);
+            Influence.add(player.server, ArenaSessionTests.aloneId(player), 40, "test");
             ArenaSessionTests.enter(helper, player);
             kill(helper, player);
         });
@@ -345,7 +352,8 @@ public final class ArenaKitTests
         player.getInventory().setItem(20, new ItemStack(Items.OAK_LOG, 64));
         final ListTag before = player.getInventory().save(new ListTag());
         step(helper, player, () -> {
-            Influence.add(player.server, player.getUUID(), 40, "test");
+            fr.kodistan.interregne.arena.ArenaCamps.setResolver(ArenaSessionTests::alone);
+            Influence.add(player.server, ArenaSessionTests.aloneId(player), 40, "test");
             ArenaSessionTests.enter(helper, player);
             kill(helper, player);
             helper.assertTrue(ArenaLoadout.choose(player, ARCHER, ArenaKitsPayload.Context.RESPAWN) == null, "achat refusé");

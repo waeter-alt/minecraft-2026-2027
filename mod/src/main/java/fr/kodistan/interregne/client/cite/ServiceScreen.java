@@ -3,39 +3,51 @@ package fr.kodistan.interregne.client.cite;
 import fr.kodistan.interregne.cite.services.ServiceActionPayload;
 import fr.kodistan.interregne.cite.services.ServiceStatePayload;
 import fr.kodistan.interregne.cite.services.ServiceStatePayload.Row;
-import fr.kodistan.interregne.client.ui.PageScreen;
-import fr.kodistan.interregne.client.ui.Palette;
-import fr.kodistan.interregne.client.ui.Ui;
+import fr.kodistan.interregne.cite.shop.ShopStatePayload;
+import fr.kodistan.interregne.client.dev.DevOverrides;
+import fr.kodistan.interregne.client.tutorial.Anchors;
+import fr.kodistan.interregne.client.tutorial.Signals;
+import fr.kodistan.interregne.client.ui.CatalogEntry;
+import fr.kodistan.interregne.client.ui.CatalogScreen;
 import fr.kodistan.interregne.economy.Wallet;
-import net.minecraft.ChatFormatting;
+import fr.kodistan.interregne.rarete.Raretes;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The window of the city's special vendors, one layout for all: the auction house (a "Acheter" tab with the
- * resale catalogue and a "Vendre" tab with what the Empire will take from the bag). The price is inside the button, green when the purse holds it, grey with what you have / what it costs
- * in red otherwise; every click goes to the server, which checks it all again and answers with the new state.
+ * The auction house (Hôtel des Ventes) on the common {@link CatalogScreen}: what the Empire resells, one unit per click,
+ * and a « Vendre à l'Empire » tab with the bag, each slot at the Empire's fixed price. « Tout vendre » takes only the
+ * bag (never the hotbar) and only what the Empire lists, and asks a second click. The price is inside the button; every
+ * click goes to the server, which checks it all again (the price seen is sent with it) and answers with the new state.
  */
-public final class ServiceScreen extends PageScreen
+public final class ServiceScreen extends CatalogScreen
 {
-    private static final int PRICE_ICON = 12;
-    private static final int BUTTON_W   = 92;
-
     private ServiceStatePayload state;
-    private int tab;
+    private List<CatalogEntry> offers = List.of();
 
     private ServiceScreen(final ServiceStatePayload state)
     {
-        super(Component.literal(state.name()), null, 330);
-        this.state = state;
+        super(Component.literal(state.name()));
+        accept(state);
+    }
+
+    private void accept(final ServiceStatePayload payload)
+    {
+        state = payload;
+        final List<CatalogEntry> entries = new ArrayList<>();
+        for (final Row row : payload.first())
+        {
+            entries.add(new CatalogEntry(row.index(), row.item(), row.title(), row.price(), -1, "", Raretes.of(row.item()), false, row.detail(), 0, 1,
+              row.enabled(), row.why()));
+        }
+        offers = entries;
     }
 
     public static void receive(final ServiceStatePayload payload)
@@ -43,42 +55,10 @@ public final class ServiceScreen extends PageScreen
         final Minecraft mc = Minecraft.getInstance();
         if (mc.screen instanceof ServiceScreen open && open.state.entity() == payload.entity())
         {
-            open.state = payload;
+            open.accept(payload);
             return;
         }
         mc.setScreen(new ServiceScreen(payload));
-    }
-
-    /**
-     * UiShot (screen=services): each window with fake lines.
-     */
-    public static void openForUiShot(final String which)
-    {
-        final ServiceStatePayload payload = auction(which.equals("hdv-vente"));
-        final ServiceScreen screen = new ServiceScreen(payload);
-        screen.tab = which.equals("hdv-vente") ? 1 : 0;
-        Minecraft.getInstance().setScreen(screen);
-    }
-
-    private static ServiceStatePayload auction(final boolean selling)
-    {
-        final List<Integer> none = List.of();
-        return new ServiceStatePayload(-1, "commissaire_priseur", "Commissaire-priseur", List.of(
-          new Row(1, new ItemStack(Items.DIAMOND), "Diamant", "En stock : 6", 32, true, "", none, 0),
-          new Row(2, new ItemStack(Items.IRON_INGOT), "Lingot de fer", "En stock : 140", 4, true, "", none, 0),
-          new Row(3, new ItemStack(Items.AMETHYST_SHARD), "Éclat d'améthyste", "En stock : 1", 72, true, "", none, 0),
-          new Row(4, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE), "Pomme d'or enchantée", "En stock : 2", 400, true, "", none, 0)),
-          List.of(
-            new Row(0, new ItemStack(Items.WHEAT, 48), "48 × Blé", "1 la pièce", 48, true, "", none, 0),
-            new Row(1, new ItemStack(Items.EMERALD, 12), "12 × Émeraude", "8 la pièce", 96, true, "", none, 0),
-            new Row(2, new ItemStack(Items.BOOK), "Livre", "", 1, true, "", none, 0)),
-          selling ? "Vendu : 48 × Blé pour 48 Couronnes." : "", true);
-    }
-
-    @Override
-    public boolean isPauseScreen()
-    {
-        return false;
     }
 
     private boolean auction()
@@ -86,156 +66,238 @@ public final class ServiceScreen extends PageScreen
         return state.vendor().equals("commissaire_priseur");
     }
 
-    private long purse()
+    /**
+     * The Hôtel des ventes' window (the tutorial's first-open guide is for it).
+     */
+    public boolean isAuction()
     {
-        if (fr.kodistan.interregne.client.dev.DevOverrides.purse != null)
-        {
-            return fr.kodistan.interregne.client.dev.DevOverrides.purse;
-        }
-        return minecraft == null || minecraft.player == null ? 0 : Wallet.value(new PlayerMainInvWrapper(minecraft.player.getInventory()));
-    }
-
-    @Override
-    protected int renderTop(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width)
-    {
-        int ty = y;
-        if (auction())
-        {
-            segmented(graphics, mouseX, mouseY, x, ty, List.of("Acheter", "Vendre à l'Empire"), tab, i -> {
-                tab = i;
-                resetScroll();
-            });
-            ty += 18;
-        }
-        if (!state.notice().isEmpty())
-        {
-            final String text = Ui.fit(font, state.notice(), width - 8);
-            Ui.chip(graphics, font, x, ty, text, state.ok() ? Ui.State.OK : Ui.State.BAD);
-            ty += 15;
-        }
-        return ty;
-    }
-
-    private static String emptyText(final boolean selling)
-    {
-        return selling ? "Rien que l'Empire puisse acheter dans votre sac." : "Les étagères sont vides : elles se remplissent de ce que vous vendez à l'Empire.";
-    }
-
-    @Override
-    protected int renderBody(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width)
-    {
-        final boolean selling = auction() && tab == 1;
-        final List<Row> rows = selling ? state.second() : state.first();
-        if (rows.isEmpty())
-        {
-            return Ui.wrapped(graphics, font, Component.literal(emptyText(selling)), x + 2, y + 2, width - 4, Palette.MUTED, 10) + 4;
-        }
-        final long purse = purse();
-        int ry = y;
-        for (final Row row : rows)
-        {
-            final int height = rowHeight(row);
-            ry += drawRow(graphics, mouseX, mouseY, x, ry, width, height, row, purse, selling) ;
-        }
-        return ry;
-    }
-
-    private static int rowHeight(final Row row)
-    {
-        return row.stats().size() == 1 ? 30 : 24;
-    }
-
-    private int drawRow(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int ry, final int width, final int height, final Row row,
-      final long purse, final boolean selling)
-    {
-        final boolean over = Ui.inside(mouseX, mouseY, x, ry, width, height - 2);
-        Ui.card(graphics, x, ry, width, height - 2, false, over, false);
-        final int iconY = ry + (height - 2 - 16) / 2;
-        graphics.renderItem(row.item(), x + 3, iconY);
-        addSlot(x + 3, iconY, 16, row.item(), mouseY);
-
-        final int buttonW = Math.min(BUTTON_W, width / 2);
-        final int textX = x + 24;
-        final int textW = width - 24 - buttonW - 10;
-        int nameX = textX;
-        if (row.tint() != 0)
-        {
-            graphics.fill(nameX, ry + 3, nameX + 8, ry + 11, Palette.EDGE);
-            graphics.fill(nameX + 1, ry + 4, nameX + 7, ry + 10, row.tint());
-            nameX += 11;
-        }
-        graphics.drawString(font, Ui.fit(font, row.title(), textW - (nameX - textX)), nameX, ry + 3, Palette.INK, false);
-        if (!row.detail().isEmpty())
-        {
-            graphics.drawString(font, Ui.fit(font, row.detail(), textW), textX, ry + 13, Palette.MUTED, false);
-        }
-        if (row.stats().size() == 1)
-        {
-            final int pct = row.stats().getFirst();
-            Ui.progressBar(graphics, textX, ry + 23, textW, 3, pct / 100f, pct > 50 ? Palette.GREEN_LIGHT : pct > 20 ? Palette.AMBER : Palette.RED, Palette.RULE);
-        }
-
-        final int bx = x + width - buttonW - 3;
-        final int by = ry + (height - 2 - 18) / 2;
-        final String verb = selling ? "Vendre" : "";
-        final boolean payable = selling || (row.price() > 0 && purse >= row.price());
-        final int action = selling ? ServiceActionPayload.SELL_SLOT : ServiceActionPayload.BUY_LOT;
-        priceButton(graphics, mouseX, mouseY, bx, by, buttonW, verb, row.price(), row.enabled() && payable, row.why().isEmpty() ? null : row.why(),
-          payable ? row.price() : purse, selling, () -> PacketDistributor.sendToServer(new ServiceActionPayload(state.entity(), action, row.index(), row.price())));
-        return height;
+        return auction();
     }
 
     /**
-     * The price inside the button: coin and figure, green when it can be done; grey otherwise, with what the player
-     * has / what it costs in red when money is what lacks. A sale shows what the player will receive, never in red.
+     * On the « Vendre à l'Empire » tab.
      */
-    private void priceButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width, final String verb, final long cost,
-      final boolean enabled, @Nullable final String why, final long have, final boolean earning, final Runnable action)
+    public boolean sellingTab()
     {
-        final int height = 18;
-        final boolean over = Ui.inside(mouseX, mouseY, x, y, width, height);
-        if (enabled)
+        return auction() && onSellTab();
+    }
+
+    @Override
+    protected void tabAnchor(final String key, final boolean current, final int x, final int y, final int width, final int height, final int clipTop,
+      final int clipBottom)
+    {
+        if (SELL.equals(key) && !current)
         {
-            Ui.plate(graphics, x, y, x + width, y + height, over ? Palette.GREEN_HOVER : Palette.GREEN, Palette.EDGE, Palette.GREEN_LIGHT);
-            addHit(x, y, width, height, action);
+            Anchors.mark(Anchors.HDV_TAB_SELL, x, y, width, height, clipTop, clipBottom);
         }
-        else
+    }
+
+    @Override
+    protected void tabChosen(final String key)
+    {
+        Signals.fire(Signals.SERVICE_TAB, SELL.equals(key) ? "vendre" : "acheter");
+    }
+
+    @Override
+    protected void buyAnchor(final int x, final int y, final int width, final int height, final int clipTop, final int clipBottom)
+    {
+        Anchors.mark(Anchors.HDV_BUY, x, y, width, height, clipTop, clipBottom);
+    }
+
+    @Nullable
+    private Row sellRow(final int slot)
+    {
+        for (final Row row : state.second())
         {
-            Ui.plate(graphics, x, y, x + width, y + height, Palette.PAPER_DARK, Palette.EDGE, Palette.PAPER_DARK);
-        }
-        final boolean short_ = !earning && have < cost;
-        String shownVerb = verb;
-        String figure = short_ ? Wallet.format(have) + "/" + Wallet.format(cost) : Wallet.format(cost);
-        while ((shownVerb.isEmpty() ? 0 : font.width(Component.literal(shownVerb).withStyle(ChatFormatting.BOLD)) + 6) + PRICE_ICON + 3 + font.width(figure) > width - 8)
-        {
-            if (!shownVerb.isEmpty())
+            if (row.index() == slot)
             {
-                shownVerb = "";
-            }
-            else if (!figure.equals(Wallet.format(cost)))
-            {
-                figure = Wallet.format(cost);
-            }
-            else
-            {
-                break;
+                return row;
             }
         }
-        final Component verbText = Component.literal(shownVerb).withStyle(ChatFormatting.BOLD);
-        final int total = (shownVerb.isEmpty() ? 0 : font.width(verbText) + 6) + PRICE_ICON + 3 + font.width(figure);
-        int cx = x + (width - total) / 2;
-        final int textY = y + (height - 8) / 2;
-        if (!shownVerb.isEmpty())
+        return null;
+    }
+
+    // ---------------------------------------------------------------- CatalogScreen
+
+    @Override
+    protected List<CatalogEntry> offers()
+    {
+        return offers;
+    }
+
+    @Nullable
+    @Override
+    protected String sellTabLabel()
+    {
+        return auction() ? "Vendre à l'Empire" : null;
+    }
+
+    @Override
+    protected SellSlot appraise(final int slot, final ItemStack stack)
+    {
+        final Row row = sellRow(slot);
+        if (row == null || !ItemStack.isSameItem(row.item(), stack))
         {
-            graphics.drawString(font, verbText, cx, textY, enabled ? Palette.GREEN_TEXT : Palette.MUTED, false);
-            cx += font.width(verbText) + 6;
+            return new SellSlot(slot, stack, 0, 1, slot, true);
         }
-        Ui.coinTight(graphics, cx, y + (height - PRICE_ICON) / 2, PRICE_ICON);
-        cx += PRICE_ICON + 3;
-        graphics.drawString(font, figure, cx, textY, short_ ? Palette.RED : enabled ? Palette.GREEN_TEXT : Palette.INK, false);
-        if (over && why != null)
+        return new SellSlot(slot, stack, row.price(), stack.getCount(), slot, true);
+    }
+
+    @Override
+    protected int sellMax(final SellSlot slot)
+    {
+        return slot.wanted() ? 1 : 0;
+    }
+
+    @Override
+    protected List<String> sellLines(final SellSlot slot)
+    {
+        final Row row = sellRow(slot.slot());
+        final List<String> lines = new ArrayList<>();
+        if (row != null && !row.detail().isEmpty())
         {
-            hint = why;
+            lines.add("L'Empire paie " + row.detail());
         }
+        lines.add("Vend la case entière : " + slot.stack().getCount());
+        if (slot.slot() < 9)
+        {
+            lines.add("Barre d'action : vendue seulement ici, jamais par « Tout vendre ».");
+        }
+        return lines;
+    }
+
+    @Override
+    protected String bagTitle()
+    {
+        return "Votre sac : prix fixé par l'Empire";
+    }
+
+    @Override
+    protected long sellAllTotal()
+    {
+        return state.sellAllTotal();
+    }
+
+    @Override
+    protected boolean sellAllConfirm()
+    {
+        return true;
+    }
+
+    @Override
+    protected String sellAllNote()
+    {
+        return "Hors barre d'action, seulement ce que l'Empire répertorie.";
+    }
+
+    @Override
+    protected List<ShopStatePayload.Recent> recent()
+    {
+        return state.recent();
+    }
+
+    @Override
+    protected String notice()
+    {
+        return state.notice();
+    }
+
+    @Override
+    protected boolean noticeOk()
+    {
+        return state.ok();
+    }
+
+    @Override
+    protected String vendor()
+    {
+        return state.vendor();
+    }
+
+    @Override
+    protected void buy(final CatalogEntry entry, final int count)
+    {
+        send(ServiceActionPayload.BUY_LOT, entry.actionId(), entry.price());
+    }
+
+    @Override
+    protected void sell(final SellSlot slot, final int lots)
+    {
+        send(ServiceActionPayload.SELL_SLOT, slot.actionId(), slot.price());
+    }
+
+    @Override
+    protected void sellAll()
+    {
+        send(ServiceActionPayload.SELL_ALL, 0, state.sellAllTotal());
+    }
+
+    @Override
+    protected void buyBack(final ShopStatePayload.Recent sale)
+    {
+        send(ServiceActionPayload.BUY_BACK, sale.id(), sale.price());
+    }
+
+    private void send(final int action, final int index, final long quote)
+    {
+        if (state.entity() >= 0)
+        {
+            PacketDistributor.sendToServer(new ServiceActionPayload(state.entity(), action, index, quote));
+        }
+    }
+
+    // ---------------------------------------------------------------- UiShot
+
+    /**
+     * UiShot (screen=services): the auction house with fake lines, on its buy tab ({@code hdv-achat}) or its selling tab
+     * ({@code hdv-vente}), with a lot selected ({@code sheet}) or recent sales to buy back ({@code recent}).
+     */
+    public static void openForUiShot(final String which, final boolean sheet, final boolean recent)
+    {
+        final boolean selling = which.equals("hdv-vente");
+        final List<Integer> none = List.of();
+        final List<Row> resale = List.of(
+          new Row(1, new ItemStack(Items.DIAMOND), "Diamant", "En stock : 6", 32, true, "", none, 0),
+          new Row(2, new ItemStack(Items.IRON_INGOT), "Lingot de fer", "En stock : 140", 4, true, "", none, 0),
+          new Row(3, new ItemStack(Items.AMETHYST_SHARD), "Éclat d'améthyste", "En stock : 1", 72, true, "", none, 0),
+          new Row(4, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE), "Pomme d'or enchantée", "En stock : 2", 400, true, "", none, 0),
+          new Row(5, new ItemStack(Items.DIAMOND_CHESTPLATE), "Plastron en diamant", "En stock : 1", 1_850, true, "", none, 0),
+          new Row(6, new ItemStack(Items.SADDLE), "Selle", "En stock : 3", 60, true, "", none, 0));
+        // The bag: wheat and emeralds in the bag, a book, and a sword in the hotbar (sold one by one only)
+        final List<ItemStack> bag = new ArrayList<>();
+        for (int i = 0; i < 36; i++)
+        {
+            bag.add(ItemStack.EMPTY);
+        }
+        bag.set(9, new ItemStack(Items.WHEAT, 48));
+        bag.set(10, new ItemStack(Items.EMERALD, 12));
+        bag.set(11, new ItemStack(Items.BOOK));
+        bag.set(12, new ItemStack(Items.COBBLESTONE, 64));
+        bag.set(0, new ItemStack(Items.IRON_SWORD));
+        DevOverrides.bag = bag;
+        final List<Row> sellable = List.of(
+          new Row(9, bag.get(9).copy(), "48 × Blé", "1 la pièce", 48, true, "", none, 0),
+          new Row(10, bag.get(10).copy(), "12 × Émeraude", "8 la pièce", 96, true, "", none, 0),
+          new Row(11, bag.get(11).copy(), "Livre", "", 1, true, "", none, 0),
+          new Row(0, bag.get(0).copy(), "Épée en fer", "", 12, true, "", none, 0));
+        final List<ShopStatePayload.Recent> sales = recent
+          ? List.of(new ShopStatePayload.Recent(7, new ItemStack(Items.WHEAT, 48), 48, 48), new ShopStatePayload.Recent(8, new ItemStack(Items.EMERALD, 12), 12, 96))
+          : List.of();
+        final String notice = recent ? "Vendu : 48 × Blé pour " + Wallet.format(48) + " couronnes." : "";
+        final ServiceScreen screen = new ServiceScreen(new ServiceStatePayload(-1, "commissaire_priseur", "Commissaire-priseur", resale, sellable, notice, true,
+          sales, 144));
+        if (selling)
+        {
+            screen.showTab(SELL);
+            if (sheet)
+            {
+                screen.preselectSlot(10);
+            }
+        }
+        else if (sheet)
+        {
+            screen.preselect(5);
+        }
+        Minecraft.getInstance().setScreen(screen);
     }
 }

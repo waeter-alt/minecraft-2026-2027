@@ -1,5 +1,7 @@
 package fr.kodistan.interregne.dev.gametest;
 
+import fr.kodistan.interregne.arena.ArenaScoring;
+
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.permissions.IPermissions;
 import com.minecolonies.api.colony.permissions.Rank;
@@ -272,7 +274,7 @@ public final class ArenaReinforcementTests
         }, owner, enemy);
         final long[] before = new long[1];
         helper.runAfterDelay(LANDED, () -> {
-            before[0] = Influence.get(owner.server, owner.getUUID());
+            before[0] = ArenaScoring.colonyInfluence(owner);
             poll(helper, POLL_TICKS, () -> {
                 final ArenaSoldier soldier = ArenaReinforcements.troopsOf(owner.getUUID()).get(0);
                 if (!ArenaDeath.isDead(enemy))
@@ -284,7 +286,7 @@ public final class ArenaReinforcementTests
                 helper.assertTrue(ArenaDeath.isDead(enemy), "l'ennemi n'est pas mort : " + describe(List.of(soldier), enemy));
                 final ArenaKillCredit.Kill kill = ArenaKillCredit.lastKill(enemy.getUUID());
                 helper.assertTrue(kill != null && owner.getUUID().equals(kill.killer()), "kill pas crédité au propriétaire : " + kill);
-                final long earned = Influence.get(owner.server, owner.getUUID()) - before[0];
+                final long earned = ArenaScoring.colonyInfluence(owner) - before[0];
                 final long expected = Config.ARENA_INFLUENCE_REINFORCEMENT_KILL.get();
                 helper.assertTrue(earned == expected, "kill par renfort payé " + earned + " au lieu de " + expected);
                 done(owner, enemy);

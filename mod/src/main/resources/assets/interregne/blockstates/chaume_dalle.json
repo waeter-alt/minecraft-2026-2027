@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "interregne:block/chaume_dalle"
+    },
+    "type=top": {
+      "model": "interregne:block/chaume_dalle_haut"
+    },
+    "type=double": {
+      "model": "interregne:block/chaume"
+    }
+  }
+}

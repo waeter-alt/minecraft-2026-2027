@@ -1,4 +1,12 @@
 {
+    "music.minijeu.stand_de_tir": {
+        "sounds": [
+            {
+                "name": "interregne:music/minijeu/stand_de_tir",
+                "stream": true
+            }
+        ]
+    },
     "music.cite.commons_classic": {
         "sounds": [
             {

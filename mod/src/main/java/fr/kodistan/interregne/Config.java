@@ -140,7 +140,7 @@ public final class Config
       .defineInRange("mealCost", 3, 0, 100_000);
 
     public static final ModConfigSpec.IntValue INTENDANCE_CROWNS_PER_INFLUENCE = BUILDER
-      .comment("Settling with the Intendance also costs the player one Influence per this many Couronnes (at least one)")
+      .comment("Settling with the Intendance also costs the colony one Influence per this many Couronnes (at least one)")
       .defineInRange("crownsPerInfluence", 10, 1, 100_000);
 
     public static final ModConfigSpec.IntValue GRACE_SECONDS = BUILDER
@@ -260,12 +260,8 @@ public final class Config
       .comment("When killed by a player, every Couronne carried drops for the killer to loot")
       .define("pvpDropsCoins", true);
 
-    public static final ModConfigSpec.LongValue PVP_INFLUENCE_LOSS = BUILDER
-      .comment("Influence lost when killed by a player (never below zero)")
-      .defineInRange("pvpInfluenceLoss", 5L, 0L, Long.MAX_VALUE);
-
     public static final ModConfigSpec.LongValue WAR_DECLARATION_COST = BUILDER
-      .comment("Influence the player who declares war on another colony pays (refused if they cannot)")
+      .comment("Influence the colony that declares war on another colony pays (refused if they cannot)")
       .defineInRange("warDeclarationCost", 20L, 0L, Long.MAX_VALUE);
 
     public static final ModConfigSpec.IntValue CARAVAN_BLOCKS_PER_SECOND = BUILDER
@@ -458,15 +454,15 @@ public final class Config
       .defineInRange("foundingTreasury", 500L, 0L, Long.MAX_VALUE);
 
     public static final ModConfigSpec.LongValue IMPERIAL_ROAD_COST = BUILDER
-      .comment("Couronnes taken from a colony's treasury to open its road to the Marché impérial (refused without them, given back if no road can be traced)")
+      .comment("Couronnes taken from a colony's treasury to open its road to the Entrepôts de la Couronne (refused without them, given back if no road can be traced)")
       .defineInRange("imperialRoadCost", 400L, 0L, Long.MAX_VALUE);
 
     public static final ModConfigSpec.IntValue IMPERIAL_ROAD_SECONDS = BUILDER
-      .comment("Seconds the road to the Marché impérial takes to build")
+      .comment("Seconds the road to the Entrepôts de la Couronne takes to build")
       .defineInRange("imperialRoadSeconds", 60, 5, 3600);
 
     public static final ModConfigSpec.IntValue IMPERIAL_MAX_CRATES = BUILDER
-      .comment("Most crates one caravan to the Marché impérial may carry")
+      .comment("Most crates one caravan to the Entrepôts de la Couronne may carry")
       .defineInRange("imperialMaxCrates", 64, 1, 256);
 
     public static final ModConfigSpec.ConfigValue<String> COMPTOIR_SECONDS = BUILDER
@@ -502,11 +498,11 @@ public final class Config
       .define("cratesLevel5", "bois:3,brique:3,ble:3,pierre:3,minerai:3");
 
     public static final ModConfigSpec.IntValue MARKET_BUY_PRICE = BUILDER
-      .comment("Base price, in Couronnes, at which the Marché impérial sells a crate to players")
+      .comment("Base price, in Couronnes, at which the Entrepôts de la Couronne sell a crate to players")
       .defineInRange("marketBuyPrice", 60, 1, 1_000_000);
 
     public static final ModConfigSpec.IntValue MARKET_SELL_PRICE = BUILDER
-      .comment("Base price, in Couronnes, at which the Marché impérial buys a crate from players")
+      .comment("Base price, in Couronnes, at which the Entrepôts de la Couronne buy a crate from players")
       .defineInRange("marketSellPrice", 25, 1, 1_000_000);
 
     public static final ModConfigSpec.IntValue MARKET_BASE_STOCK = BUILDER
@@ -540,15 +536,15 @@ public final class Config
     }
 
     public static final ModConfigSpec.IntValue PRESENCE_MINUTES = BUILDER
-      .comment("Online minutes for each point of presence Influence")
+      .comment("Online minutes for each point of presence Influence (credited to the player's colony)")
       .defineInRange("presenceMinutes", 10, 1, 1440);
 
     public static final ModConfigSpec.IntValue PRESENCE_CAP = BUILDER
-      .comment("Most presence Influence a player can earn per real day")
+      .comment("Most presence Influence a colony can earn per real day from each of its players")
       .defineInRange("presenceDailyCap", 12, 0, 10_000);
 
     public static final ModConfigSpec.IntValue FAVOR_CAP = BUILDER
-      .comment("Most Influence the Intendants can grant or remove with one edict")
+      .comment("Most Influence the Intendants can grant to or remove from a colony with one edict")
       .defineInRange("favorCap", 10, 1, 10_000);
 
     public static final ModConfigSpec.IntValue TITHE_HOURS = BUILDER
@@ -560,11 +556,11 @@ public final class Config
       .defineInRange("tithePerType", 2, 0, 64);
 
     public static final ModConfigSpec.IntValue TITHE_BONUS = BUILDER
-      .comment("Influence earned per crate delivered to the tithe")
+      .comment("Influence the colony earns per crate delivered to the tithe")
       .defineInRange("titheInfluencePerCrate", 1, 0, 100);
 
     public static final ModConfigSpec.IntValue TITHE_PENALTY = BUILDER
-      .comment("Influence the colony owner loses when the tithe is not fully paid at the deadline")
+      .comment("Influence the colony loses when the tithe is not fully paid at the deadline")
       .defineInRange("tithePenalty", 10, 0, 10_000);
 
     static
@@ -681,6 +677,59 @@ public final class Config
     static
     {
         BUILDER.pop();
+        BUILDER.push("tutorial");
+    }
+
+    public static final ModConfigSpec.BooleanValue TUTORIAL = BUILDER
+      .comment("Whether new players are guided through founding their colony (steps, rewards, faster first constructions)",
+        "and through the first opening of each system. Off: no guide, no reward, no speed-up (tutorial/Tutorial.java)")
+      .define("enabled", true);
+
+    // RPG (docs/rpg.md): only read when Spell Engine or Puffish Skills are loaded, harmless otherwise
+    static
+    {
+        BUILDER.pop();
+        BUILDER.push("rpg");
+    }
+
+    public static final ModConfigSpec.ConfigValue<String> RPG_SPELL_BINDING_COSTS = BUILDER
+      .comment("Couronnes paid to bind a spell to a wand or staff at the Spell Binding Table, by spell rank: the first price for ranks 0 and 1,",
+        "then one per rank up to 4; higher ranks pay the last one. Replaces vanilla levels and lapis")
+      .define("spellBindingCosts", "80,200,500,1200");
+
+    static
+    {
+        BUILDER.push("xpColonie");
+    }
+
+    public static final ModConfigSpec.IntValue XP_COLONIE_HDV_PAR_NIVEAU = BUILDER
+      .comment("Skill tree (K) XP given to the colony's members when the town hall reaches level N: this value times N")
+      .defineInRange("hotelDeVilleParNiveau", 250, 0, 100_000);
+
+    public static final ModConfigSpec.IntValue XP_COLONIE_BATIMENT_PAR_NIVEAU = BUILDER
+      .comment("Skill tree XP when another building is built or upgraded to level N: this value times N")
+      .defineInRange("batimentParNiveau", 30, 0, 100_000);
+
+    public static final ModConfigSpec.IntValue XP_COLONIE_ROUTE = BUILDER
+      .comment("Skill tree XP to each linked colony's members when a new trade road (alliance or imperial) is finished")
+      .defineInRange("route", 200, 0, 100_000);
+
+    public static final ModConfigSpec.IntValue XP_COLONIE_RELAIS = BUILDER
+      .comment("Skill tree XP when a Relais commercial is built (level 1), instead of the building XP; its upgrades count as buildings")
+      .defineInRange("relais", 200, 0, 100_000);
+
+    public static final ModConfigSpec.IntValue XP_COLONIE_SIEGE = BUILDER
+      .comment("Skill tree XP to each player of the winning side present at the end of a siege, attacking or defending")
+      .defineInRange("siege", 400, 0, 100_000);
+
+    static
+    {
+        BUILDER.pop(2);
+    }
+
+    // Arena (docs/arenes-gameplay.md)
+    static
+    {
         BUILDER.push("arena");
     }
 

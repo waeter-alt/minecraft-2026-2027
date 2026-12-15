@@ -137,6 +137,8 @@ key_key.structurize.rotate_ccw:key.keyboard.left:SHIFT
 key_key.structurize.mirror:key.keyboard.m
 key_key.structurize.place:key.keyboard.enter
 key_key.minecolonies.toggle_goggles:key.keyboard.unknown
+key_key.puffish_skills.open:key.keyboard.k
+key_iris.keybind.toggleShaders:key.keyboard.unknown
 soundCategory_master:0.1291390728476821
 soundCategory_music:0.0
 soundCategory_record:1.0

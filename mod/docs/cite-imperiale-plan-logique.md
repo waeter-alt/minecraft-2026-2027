@@ -905,3 +905,171 @@ Le dernier commit de code est `c436e8c0` (2026-12-07 15:31Z, GameTest de l'étal
 | `./gradlew checkEnv` | 2026-12-07 17:44Z | Aucun `PROBLÈME`, mods conformes à `env/mods.txt`. Deux avertissements, les mêmes qu'en B1 : 6 configs modifiées et 27 fichiers locaux (FancyMenu surtout) écrits dans le `run/` du worktree par les clients et serveurs de test ; non recapturés, `captureConfig` publierait ces réglages de test. |
 
 **Rien n'a été testé en jeu par un humain.** Les preuves sont le contrôleur, les tests et les captures.
+
+## 12. B2a : urbanisme et vie de la cité (chantier `cite-b2a`)
+
+Chantier `cite-b2a`, workflow lancé le 2026-12-08 à 16:10Z, branche `feature/cite-b2a` tirée de `origin/main` (`a461e537`, cité 80 % mergée en PR #139). Il traite les retours 1 à 4, 8 à 16 et 22 de Duncan du 2026-12-08. La conception est `docs/oneshot/cite-b2a-conception.md`, la visite et les questions sont dans [`passation-cite-b2a.md`](passation-cite-b2a.md). Rien n'est poussé, aucune PR n'est ouverte. Les heures sont en UTC.
+
+**Rien n'a été testé en jeu par un humain.** Les preuves sont le contrôleur, les tests (JUnit, GameTests) et des captures RouteShot et UiShot sur une copie jetable du monde `Cite_b2a`, qui n'est pas publié (c'est B2b qui publie).
+
+### 12.1 Ce qui est fait
+
+| Critère de la fiche | Ce qui change | Commits |
+|---|---|---|
+| 1. Remparts | Tours au double de leur hauteur, du pied au deck (`Tour.ECHELLE_HAUTEUR`), vis ou échelles à paliers, courtines travaillées ; sortie sud refaite (tours à bec, corps en 3 plans, salle de garde, revers, abords). Détail : `cite-imperiale-murailles.md`, section B2a. | `16af6af9`, `87b6d099` |
+| 2. Transitions | Tour-porte carrée à chaque percement d'un mur intérieur (`PortesDeVille`), seuils en escalier large calculés dans `Rues.level`, habillés par `Seuils`. | `69349b6a`, `ec518514` |
+| 3. HdV et casino | Façade nord, porte (±44,5…45,5, 12), parvis entre l'anneau et la façade ; les anciens parvis deviennent `abords_sud_fontaine`. | `b4e72d0d` |
+| 4. Marché | 8 étals sur l'anneau `etals_de_la_fontaine` (`ring [0, 0, 18, 25]`), 3 + 3 au sud, 1 + 1 au nord (la Rue du Croissant et le canal n'en laissent qu'un par arc), comptoir vers la fontaine ; le croissant garde son décor, hors du cercle r 31. 8 marchands et leurs catalogues, 7 caisses de marchandises et 8 peaux faites dans Blockbench. | `b4e72d0d`, `ead7bd5a`, `66f3585c`, `b8a509fa`, `2c5f1d54` |
+| 5. Crieur | En (4, 16), hors de la fontaine ; `CiteSpawnsClearTest` sur toutes les apparitions, filet à l'exécution dans `CiteSpawns`. | `66f3585c`, `2c5f1d54` |
+| 6. Quartiers | 1 parcelle de maisons sur 3 gardée en serpentin, terrasse par terrasse ; les autres deviennent des parcelles de hutte (`HUT_PLOT`), herbe à plat, sans arbre. | `56d8cc74`, `cb1253d4` |
+| 7. Auberge | Aucun objet `minecraft:`, plats et boissons MineColonies avec les effets reportés. | `56d8cc74` |
+| 8. Portails | 4 portails (arène 0, donjons 7 à 9, index gardés), l'arène du jour en heure de Paris, file liée à son jour. | `b1657ea8`, `5b97f16d` |
+| 9. Bancs | Clic droit = assis sur un siège invisible non sauvegardé, Maj relève. | `eeb7344f` |
+| 10. Bornes | `borne` à lumière 9. | `eeb7344f` |
+| 11. Onglet | Un seul onglet « Cité impériale » : kit, église et portails, guichet, trône, tableau des intendants. | `eeb7344f` |
+| 12. Environnement | `syncEnv` installe les shaderpacks du pack (`launcher/pack/shaderpacks/*.pw.toml`) dans `run/client/shaderpacks/`, et `mod/env/config/iris.properties` active Complementary Unbound. | `a21cefe8` |
+
+**Le piège de l'anneau.** `CitePlan.Shape.inAngle` (Java) et `Shape._in_angle` (Python) comparent l'angle brut d'`atan2`, de -180 à 180, aux bornes d'un arc. Un arc de 0 à 360 ne couvre donc que la moitié sud, et un quart de 180 à 270 doit s'écrire de -180 à -90. C'est pour cela que le marché est un `ring` et pas un arc complet.
+
+**`reduire_plan.py --verifier`** compare le plan à la sortie du script de la réduction du 2026-12-07. Après B2a il signale forcément un écart (étals, parvis, façades) : le script et `reference_100/` sont figés à la réduction et ne servent plus à vérifier le plan courant.
+
+### 12.2 Intégration (T10)
+
+Le premier build complet (JUnit compris) a trouvé trois tests rouges, que les tâches n'avaient pas lancés en entier. Ils sont corrigés dans `ec518514` :
+1. `CiteStructuresTest › portes_de_ville` : 122 blocs « flottants » sur les toits des deux tours-portes du V. Sur un mur en diagonale, les rangs d'un toit tramé en biais ne se touchent que par les coins. Pas d'avant-toit sur une diagonale, et chaque marche est remplie jusqu'à sa voisine du dessous. Le toit d'une tour-porte sur un mur droit ne change pas.
+2. `CiteStructuresTest › seuils` : 38 marches posées sur une rue relevée reposaient sur le remblai de `Rues`, une autre structure. `Seuils` pose maintenant son propre remblai, la même pierre, sous chaque marche, talus pavé et mur de soutènement.
+3. `CiteDoorsTest › doorsReachPath` : `etal_viande`, « rien où poser le pied devant ». Le test prenait le premier bloc de comptoir trouvé, qui était parfois le bout du comptoir, derrière un poteau d'angle de l'étal tourné. Il essaie maintenant les blocs de comptoir du plus proche au plus loin de l'entrée déclarée, et marche depuis le premier qui a de la place devant. Un étal dont aucun bloc de comptoir n'a de place devant échoue toujours.
+
+### 12.3 Preuves, datées
+
+Tout ce qui suit a été lancé sur `ec518514`, le dernier commit de code.
+
+| Preuve | Heure (UTC) | Résultat |
+|---|---|---|
+| `./gradlew syncEnv` | 2026-12-08 18:24Z | Mods, configs, mondes, musiques ; `↓ + shaderpacks/ComplementaryUnbound_r5.6.1.zip`, hash SHA-512 vérifié. |
+| `./gradlew build` (JUnit compris) | 18:50Z → 19:08Z | BUILD SUCCESSFUL ; **518 tests, 0 échec, 0 erreur**. Dont `CiteWallsOpeningsTest`, `MurailleTest`, `PorteSudTest`, `PortesDeVilleTest`, `SeuilsTest`, `CitePathsTest` (`pathsClear`), `CiteDoorsTest` (`doorsReachPath`), `MarcheEtalsTest`, `CiteSpawnsClearTest`, `AubergisteSansVanillaTest`, `ArenaDuJourTest`, `QuartiersResidentielsTest`, `CiteItemsTest`, `CiteVieTest`, `KitResourcesTest`. |
+| `check_plan_logique.py --variante toutes`, sur le JSON | 19:09Z | « rigole » et « suppression » : **0 erreur**, 4 avertissements, 42 à valider ; le témoin « actuel » échoue comme prévu. Sortie 0. C11 (25 tours, percements des portes de ville) compris. |
+| `check_plan_logique.py --res build/cite-plan-effectif` (export `CitePlanExport` du build ci-dessus) | 19:09Z | **0 erreur**, 42 à valider. Sortie 0. |
+| `test_check_plan_logique.py` | 18:47Z | 62 tests, OK. |
+| `./gradlew runGameTestServer` | 19:08Z → 19:10Z | « **All 125 required tests passed** » (`run/gametest.log`), dont `KitTests.sitOnBenchThenStandUp`, `KitTests.citeTabHoldsEveryCiteItem`, `BoutiquesTests.everyInnDishIsEdible` et les GameTests des portails. |
+| `bash tools/cite_test_world.sh Cite_b2a` (sans `publishSave`) | 19:10Z → 19:12Z | Tous les PASS ; 83 structures, 332 PNJ, animaux et comptoirs, fontaine en 3000 -26 0. Monde jetable, non publié. |
+| Relevé de lumière de bloc (lecture des `.mca` de `Cite_b2a`) | 19:14Z | Voir §12.4. |
+| RouteShot « après », copie jetable de `Cite_b2a`, client du worktree, Complementary Unbound actif | 19:13Z → 19:56Z | 73 poses (dont 3 de chauffe), 35 de jour et les mêmes à minuit : `img/cite-b2a/Cite_b2a/`. Chaque pose signale « TIMEOUT : 128 chunks missing » (distance 20 au-delà de ce que le serveur intégré envoie) ; les images, regardées une à une, montrent la ville entière. |
+| RouteShot « avant », copie jetable de `Cite_test_80` publié | 19:57Z → 20:03Z | 8 poses aux mêmes points : `img/cite-b2a/Cite_test_80/`. |
+| Vues hors jeu `MurailleVueTest` (build ci-dessus) | 19:08Z | 13 vues et coupes : `img/cite-b2a/murailles/`. |
+| UiShot (copie jetable de `SandboxV2`) : `boutique:aubergiste`, `portails`, échelles GUI 2, 3, 4 | 20:04Z | 15 captures, « Layout problems: 0 » : `img/cite-b2a/uishot/`. |
+| `./gradlew checkEnv` | 20:06Z | Aucun PROBLÈME. Avertissements : configs de `run/` modifiées par les clients de test (dont `iris.properties`, qu'Iris réécrit avec une ligne de date à chaque lancement), configs locales FancyMenu non versionnées, monde local `Cite_b2a` non partagé (c'est B2b qui le publie). |
+
+### 12.4 Lumière, doutes, trous
+
+**Lumière de bloc**, lue dans les `.mca` de `Cite_b2a` (8 410 tronçons, lumière calculée sur 3 878) :
+
+- `interregne:lanterne_rue` : 273 dans la save ; sur 20 relevées réparties dans la ville, chacune émet 15 et sa voisine la plus claire est à **14, partout** (moyenne 14,0, min 14). Dans `Cite_test_80` publié, les lampadaires étaient déjà à 14.
+- `interregne:borne` : 30 dans la save ; sur 20 relevées, chacune émet 9 (10 ou 11 là où deux lumières se cumulent), voisine la plus claire en moyenne 8,1, max 12, **min 0** : la borne de `2794 -13 -165` est emmurée (briques de deepslate tout autour, au-dessus d'une `dalle_quai`, sous un soubassement). Elle l'était déjà avant B2a. Dans `Cite_test_80`, les bornes donnaient 0 (sans lumière).
+
+Le moteur calcule donc bien la lumière : aucune correction de calcul n'a été faite. Si les rues paraissent noires la nuit chez Duncan (capture 06), c'est le rendu sous son shader ; les vues `_nuit` montrent le rendu sous Complementary Unbound (nuit sombre, façades et rues éclairées autour des lampadaires).
+
+**Doutes visuels** (détail dans `passation-cite-b2a.md`) : le seuil en escalier sur le mur en biais du V (`porte_ville_ouest_place`), le revers plat de la porte sud (`porte_sud_dos`), les toits sans avant-toit des tours-portes en biais, la lisibilité des caisses des étals de près, l'intérieur sombre de la vis (`vis_dessous`).
+
+**Pas capturé** : l'onglet créatif (UiShot n'ouvre pas l'inventaire créatif vanilla) et un joueur assis sur un banc (RouteShot ne fait que la vue du joueur). Les preuves sont les GameTests `KitTests.citeTabHoldsEveryCiteItem` et `KitTests.sitOnBenchThenStandUp`.
+
+**Rien n'a été testé en jeu par un humain.**
+
+## 13. B2b : des boutiques qui disent ce qu'elles sont (chantier `cite-b2b`)
+
+Branche `feature/cite-b2b`, tirée de la fin de B2a. Fiche : `.claude/oneshot/cite-b2b/fiche.md`. Passation pour Duncan : [`passation-cite-b2b.md`](passation-cite-b2b.md). Ce qui est construit, concept par concept : §9 de [`cite-imperiale-concepts.md`](cite-imperiale-concepts.md) (puces « Depuis B2b »). Les blocs : [`cite-imperiale-kit.md`](cite-imperiale-kit.md), régénéré par `art/cite-kit/gen_kit.py` (153 blocs, sections « Blocs en Java » et « Pièces géantes »).
+
+### 13.1 Ce qui est fait
+
+- **Entrées** : chaque bâtiment du plan déclare son entrée de parcelle (`porte`), sa vraie porte (`porte_batiment`) ou une entrée ouverte (`entree_ouverte` : Hôtel des Ventes, forge). Plus aucun portail de parcelle : `sud/Portail.java` est supprimé (T10). Le seul portail restant est celui de la cour d'honneur du palais. Il est écrit directement dans `palais/Cour.java` : les mêmes 4 vantaux, mais posés depuis le correctif en deux paires `Brush.doubleDoor` (voir §13.5).
+- **Portes** : les doubles portes passent par `Brush.doubleDoor` (charnières aux bords). La reproduction (`build/cite-portes-reproduction.txt`) a montré que les portes simples étaient déjà dans le bon sens et que les fautes des captures 02 à 04 venaient des charnières des doubles portes (14 paires fautives mesurées avant correction).
+- **Enseignes, pièces géantes, auvents, becs, horloge, bannières** : voir la passation §1 et les puces concept par concept.
+- **Garde `CITE_B2B_STRICT` retirée** (T10) : `CiteDoorsTest`, `CiteKitDecorTest` et `CiteSignsTest` s'exécutent sans condition sur la ville entière.
+
+### 13.2 Preuves, datées (2026-12-09, heures UTC)
+
+| Preuve | Heure | Résultat |
+|---|---|---|
+| `./gradlew syncEnv` | 01:51Z | OK. |
+| `./gradlew build` (JUnit complet, sans la garde) | 02:04Z | **Rouge** : 293 tests exécutés, 20 en échec, 1 ignoré, et l'exécuteur de tests « Gradle Test Executor » est mort en cours de route (sortie 2, sans `hs_err`) : 37 classes n'ont pas tourné. Détail au §13.3. |
+| `./gradlew test --tests …` sur les 37 classes non exécutées | 03:30Z | **Rouge** : 245 tests, 5 en échec, tous dans `SudBuildTest.sudBuildings` (apothicaire, atelier d'armes, bijouterie, forge, écuries), même cause que `nothingFloats` (§13.3). Toutes les autres classes (palais, place, rues, services, colonie, économie, routes, murailles, musique…) sont vertes. Au total : 538 tests JUnit, 25 en échec. |
+| `check_plan_logique.py --res build/cite-plan-effectif` | 02:05Z | Variantes rigole et suppression : **0 erreur**, 42 à valider ; le témoin « actuel » échoue comme prévu. Sortie 0. (`build/t10/controleur.txt`) |
+| `test_check_plan_logique.py` | 02:05Z | 64 tests, OK. |
+| `check_concepts.py` | 02:06Z | 15 concepts, **0 erreur**. |
+| `check_blueprints.py` | 02:06Z | OK. |
+| `./gradlew runGameTestServer` | 02:06Z | **Rouge** : 129 GameTests, « 1 required tests failed » : `everykitblockisregisteredandplaceable`, « neon_cyan should give light 15 ». |
+| `bash tools/cite_test_world.sh Cite_b2b` (jetable, non publié) | 02:08Z | Tous les PASS ; 83 structures, 333 PNJ ; apparition en 3000 -5 138. |
+| Relevé de lumière de bloc dans les 14 bâtiments (lecture des `.mca`) | 02:12Z | 1 160 cases à lumière 0, détail au §13.4. |
+| RouteShot lot A (copie jetable `_shot_b2b`) | 02:13Z → 02:57Z | 76 poses : 45 de jour (face à 30 blocs, près, dos), 15 de nuit, et les vues particulières. `img/cite-b2b/vues/`. Chaque pose signale « TIMEOUT : 54 chunks missing » ; les images, regardées, montrent la ville. `latest.log` : 0 « Failed to load model ». |
+| RouteShot lot B (copie jetable `_shot_b2b_coupe`, datapack qui retire la moitié de chaque bâtiment et ouvre la porte de la banque) | 02:58Z → 03:10Z | 14 coupes et la porte ouverte (rue, dedans) : `img/cite-b2b/coupes/`. 0 « Failed to load model ». |
+| RouteShot lot C (vues particulières refaites de jour) | 03:11Z → 03:18Z | 10 images (captures 07 et 13, porte du palais, bannières, horloge à deux heures, porte de la banque fermée). 0 « Failed to load model ». |
+| PlayDriver (copie jetable `_shot_b2b_pd`) | 03:19Z → 03:23Z, puis 03:25Z → 03:29Z | Premier passage raté : `Cite_b2b` sort d'un serveur dédié, `allowCommands` = 0, toutes les commandes refusées. Second passage sur une copie dont le `level.dat` a reçu `allowCommands` = 1 : 115 images, aucune commande refusée, 0 « Failed to load model ». Casino gelé (`/tick freeze`) à t0, t10, t20 ; porte de la banque fermée, ouverte à la main, refermée ; planches de chaque objet nouveau du kit (en main, posé, au sol) ; pièces géantes ensemble ; onglet « Cité impériale » ; les 14 coupes, prises dans la moitié vidée (`img/cite-b2b/coupes/`). |
+| `bash tools/cite_test_world.sh Cite_test_80` | 03:31Z → 03:32Z | Tous les PASS (83 structures, 333 PNJ, apparition en 3000 -5 138). Monde prêt dans `run/client/saves/` du worktree. **Non publié** : `publishSave` envoie le monde sur une release du dépôt public, ce qui attend l'accord de Duncan ; `mod/env/saves.json` n'est donc pas modifié (`gh` est connecté). Son `level.dat` a `allowCommands` = 0, comme tout monde sorti du serveur dédié. |
+| `./gradlew checkEnv` | 03:32Z | Aucun PROBLÈME. Avertissements : 7 configs de `run/` modifiées par les clients de test, 26 configs locales FancyMenu non versionnées, monde local `Cite_b2b` non partagé (jetable). |
+
+### 13.3 Ce qui restait rouge à l'intégration (corrigé, voir §13.5)
+
+À la fin de l'intégration (03:33Z), il restait 25 JUnit et 1 GameTest en rouge. Ils avaient été laissés en l'état au motif que les fichiers en cause sortaient du périmètre. Or le mandat de T10 comprenait « toute retouche demandée par un test rouge ». Tous sont corrigés au §13.5 :
+
+- `CiteDoorsTest.noDoubleEntry` : une porte devant rien en `-50 101 -270`, dans `courtine_5`.
+- `CiteDoorsTest.doorsOpenInward` : une porte de `courtine_6` à l'envers (`-56 85 -88`), et 3 paires de charnières fautives au palais. Il s'agit de la porte du trésor (`-28 103 -221`) et des deux paires du portail de la cour d'honneur (y 101, z -191).
+- `CiteKitDecorTest.bigBannersHaveRoomInTheWholeCity` : la grande bannière de la cathédrale en `-33 92 -98` n'avait pas de mur derrière elle.
+- `CiteSignsTest.giantPiecesFreeAndSeenFromTheStreet` : la rosace, `nom_casino`, `enclume_geante` et `marteau_geant`.
+- `nothingFloats` : 16 cas dans `CiteStructuresTest` et 5 dans `SudBuildTest`.
+- Le GameTest `everyKitBlockIsRegisteredAndPlaceable` : `neon_cyan` n'émettait aucune lumière.
+- L'exécuteur de tests mourait en cours de route, et 37 classes ne tournaient pas : c'était un `OutOfMemoryError` (tas de 512 Mo par défaut).
+
+### 13.4 Lumière
+
+Relevé grossier (cases sous le sommet de la colonne dans chaque parcelle, combles compris) : **1 160 cases à lumière de bloc 0**. Banque 25, Hôtel des Ventes 7, casino 47, taverne 143, église 309, enchanteur 67, tour du mage 132, atelier d'armes 117, forge 0, apothicaire 16, écuries 154, stand de tir 13, bijouterie 0, bazar 130. Une partie est dans des combles où l'on ne va pas ; aucun luminaire n'a été ajouté en T10 (générateurs hors périmètre).
+
+Depuis `c4f70633`, `Bati.eclairer` (dans `sud/Bati.java`) calcule la lumière de bloc sur le canevas et pose des lanternes jusqu'à ce qu'aucune case couverte où un monstre tient ne reste à 0 ; `Bati.releverObscurite` en donne le relevé. Elle compile (build du contrôle du tour 2, §13.6) mais n'était pas branchée à ce commit : le branchement d'une ligne dans `CiteRegistry.Job.build` relève d'une autre zone du tour 2. Tant qu'il n'est pas commité et prouvé, le relevé ci-dessus reste valable.
+
+### 13.5 Correctifs des rouges (2026-12-09, après l'intégration)
+
+Tous ces correctifs sont dans un seul commit (`a106a147`). Chacun traite la cause, aucun ne pose de garde. Les contrôles portes, bannières et enseignes tournent toujours sur la ville entière.
+
+| Rouge | Cause | Correctif |
+|---|---|---|
+| `nothingFloats` : 21 cas sur 25 | Une tuile ancrée dans une case vide de sa pièce (coin de fiole, de gemme…) ne touche aucune autre case. | `CiteChecks.nothingFloats` relie toutes les cases d'une même pièce géante, à l'aide de `Geant.poseOf`. Le contrôle a alors trouvé deux pièces qui flottaient vraiment : l'arc du stand (posé 1 bloc au-dessus de ses poteaux, la colonne du second poteau n'ayant aucune case de l'arc) et la tête des écuries (à côté du faîtage). Les poteaux du stand montent désormais jusqu'à la flèche, et le second est avancé d'un bloc, sous l'empennage. La tête est décalée de 2 blocs : son encolure repose sur le faîtage. |
+| Portail de la cour d'honneur, charnières ouest/ouest | Les 4 vantaux étaient posés par `Brush.door(..., false)`. | Deux paires `Brush.doubleDoor`. |
+| Porte du trésor du palais (`-28 103 -221`), charnières inversées | Le côté de la charnière était choisi à la main. | `Brush.doubleDoor`. |
+| `courtine_6`, porte à l'envers (`-56 85 -88`) | Sur un mur en biais, la couche de façade fait 2 blocs à l'entrée de l'escalier : deux portes l'une derrière l'autre, la seconde vue à l'envers. | `Escaliers.carve` ne pose la porte que dans la case qui donne sur la rue. L'autre devient le vestibule. |
+| `courtine_5`, porte devant rien (`-50 101 -270`) | Là où le chemin de ronde n'est qu'à 3 blocs au-dessus de la rue, le vestibule (3 de haut) perçait le sol du chemin : il y avait du ciel des deux côtés de la porte. | Le vestibule ne monte plus jamais jusqu'au sol du chemin de ronde (2 de haut à cet endroit). L'escalier reste en place, c'est le seul de ce mur (`MurailleTest`). |
+| Grande bannière de la cathédrale (`-33 92 -98`) | Elle était posée devant le vitrail de l'abside, que le contrôle ne compte pas comme un mur. | Une grande bannière se pose seulement si ses 3 rangs ont un mur plein derrière. Celle du milieu disparaît. |
+| Rosace vue d'un seul point | Le parvis est une place déclarée par `ref` (`parvis_de_l_eglise`) : `CiteSignsTest.onStreet` ne la reconnaissait pas, et 3 des 4 points de rue n'avaient « nulle part où se tenir ». | `onStreet` lit la forme de l'élément référencé. La rosace est vue depuis le parvis. |
+| `nom_casino` caché depuis l'entrée | Le dais de 4 rangs couvrait tout le regard levé vers le panneau. | Le dais passe à 3 rangs. |
+| Enclume et marteau cachés depuis l'entrée | Ils étaient posés sur une console de 4 rangs, à l'aplomb de l'entrée : depuis la rue, on ne voit que le dessous de la console. | La console passe à 2 rangs et monte au niveau de l'égout du toit. L'enclume est posée de l'égout jusqu'à un rang au-delà de la console, et le marteau dépasse l'enclume d'un rang vers la rue. |
+| GameTest `neon_cyan` | `KitBlocks.create` n'appliquait `light` qu'aux blocs décorés, pas aux blocs `full`. | La lumière déclarée s'applique à tous les genres de blocs. |
+| Exécuteur de tests mort | `OutOfMemoryError: Java heap space` dans `MemoryCanvas` (scène de la ville entière). | `maxHeapSize = "4g"` pour la tâche `test` (`mod/build.gradle`). |
+
+Preuves (heures UTC) :
+
+| Preuve | Heure | Résultat |
+|---|---|---|
+| `./gradlew build` (JUnit complet, sans garde) | 04:15Z | **Vert** : 79 classes, 551 tests, 0 échec, 0 ignoré. |
+| `./gradlew runGameTestServer` | 04:16Z | **Vert** : « All 129 required tests passed ». |
+| `check_plan_logique.py --res build/cite-plan-effectif` | 04:02Z | Variantes rigole et suppression : **0 erreur**. Le témoin « actuel » échoue comme prévu. |
+| `test_check_plan_logique.py`, `check_concepts.py`, `check_blueprints.py` | 04:02Z | 64 tests OK. 15 concepts, 0 erreur. Blueprints OK. |
+| `bash tools/cite_test_world.sh Cite_test_80` | 04:18Z | Tous les PASS. Le monde est prêt dans `run/client/saves/` du worktree, **non publié** (§13.2, question 15 de la passation). |
+| RouteShot lot D (copie jetable `_shot_b2b_t11` du monde ci-dessus, supprimée ensuite) | 04:19Z → 04:30Z | 16 images `img/cite-b2b/vues/*_t11.jpg` : forge (dont la vue levée depuis l'entrée, enclume et marteau visibles), casino, stand de tir (l'arc sur ses poteaux), écuries (la tête sur le faîtage), église et rosace depuis le parvis, portail du palais, deux portes de rempart. Chaque pose signale « TIMEOUT : chunks missing », comme aux lots A à C ; les images, regardées, montrent la ville. `latest.log` : 0 « Failed to load model ». Poses : `docs/oneshot/cite-b2b-poses.txt`, lot D. |
+| `./gradlew checkEnv` | 04:31Z | Aucun PROBLÈME. Les avertissements sont ceux du §13.2 (configs de `run/` modifiées par les clients de test, configs FancyMenu locales, monde jetable `Cite_b2b`). |
+
+### 13.6 Après le contrôle du tour 1 (2026-12-09)
+
+| Commit | Ce qui change |
+|---|---|
+| `cc77f06c` | Solas V3.9 déclaré dans `launcher/pack/shaderpacks/solas-shader.pw.toml` (hash SHA-512 du fichier essayé par Duncan, Modrinth `IsqhVpb8`). `syncEnv` l'installe ; `mod/env/config/iris.properties` garde `enableShaders=false`, le client de test démarre donc sans shader. |
+| `12a7b5ed` | `HorlogeRenderer.SENS` passe de -1 à 1 : les aiguilles montraient le reflet de l'heure (5 h à 7 h, 9 h à 15 h), au clocher comme au lanternon de l'Hôtel des Ventes. `AiguillesTest.theTwoCaptureHours` fixe 1000 → 7 h et 9000 → 15 h. |
+| `c4f70633` | `Bati.eclairer` et `Bati.releverObscurite` (§13.4), non branchés à ce commit. |
+| `f6830c00` | Lot E de `docs/oneshot/cite-b2b-poses.txt` : `face30` recalculées avec une ligne de vue dégagée, capture 13 tournée vers le nord, vues rapprochées des auvents, becs et grandes bannières, bannière en tissu à deux instants, coupes des étals et de l'Hôtel des Ventes. |
+| `b5784c7a` | Planches PlayDriver refaites sans le chat, pièces géantes posées en entier, 22 planches ajoutées. |
+
+Preuves (heures UTC) :
+
+| Preuve | Heure | Résultat |
+|---|---|---|
+| RouteShot sous Solas (copie jetable de `Cite_test_80`, Iris actif) | 05:16Z → 05:36Z | 36 images, jour et nuit des 15 concepts, 3 vues rapprochées de nuit, 3 de chauffe. PNG hors git : `run/client/routeshot/out_solas/`, poses `run/client/routeshot/shots_solas.txt`. |
+| `./gradlew test` (contrôle du tour 2) | 07:03Z → 07:15Z | **Vert** : 79 classes, **552 tests** (les 551 du §13.5 et `theTwoCaptureHours`), 0 échec, 0 ignoré (`build/test-results/test/*.xml`). |
+| `./gradlew runGameTestServer` (contrôle du tour 2) | 07:16Z | **Vert** : « All 129 required tests passed » (`run/gametest-ctl3.log`). |
+| RouteShot du contrôle du tour 2 | 07:45Z | 47 images `c3_*` dans `run/client/routeshot/out_ctl3/`, hors git. `c3_horloge_pres_1000` montre 7 h et `c3_horloge_pres_9000` 15 h. Les `img/cite-b2b/vues/horloge_*` (lot C, avant `12a7b5ed`) montrent encore l'ancien sens. `latest.log` : 0 « Failed to load model ». |

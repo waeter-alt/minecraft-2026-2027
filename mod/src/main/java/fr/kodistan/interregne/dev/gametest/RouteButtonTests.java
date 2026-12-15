@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.dev.gametest;
 
 import com.minecolonies.api.colony.IColony;
+import com.minecolonies.api.colony.permissions.IPermissions;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.commerce.ImperialGate;
@@ -27,7 +28,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * A road a player can open without any admin: « Tracer la route » between two allies (Diplomatie tab), and the road to
- * the Marché impérial the server sets on a new world (Relais commercial), each studied, built and recorded for real.
+ * the Entrepôts de la Couronne the server sets on a new world (Relais commercial), each studied, built and recorded for real.
  * <p>
  * There is no colony on the test server: the colonies are stand-ins that know their id, dimension, name and centre,
  * and each end of a road is given where the real button would work it out from the colony (its gate, its town hall's
@@ -51,6 +52,15 @@ public final class RouteButtonTests
     {
     }
 
+    private static final IPermissions NOBODY = (IPermissions) Proxy.newProxyInstance(RouteButtonTests.class.getClassLoader(), new Class<?>[] {IPermissions.class},
+      (proxy, method, args) -> switch (method.getName())
+      {
+          case "getRank" -> null;
+          case "hashCode" -> 0;
+          case "equals" -> proxy == args[0];
+          default -> throw new UnsupportedOperationException(method.getName());
+      });
+
     private static IColony colony(final int id, final BlockPos center)
     {
         return (IColony) Proxy.newProxyInstance(RouteButtonTests.class.getClassLoader(), new Class<?>[] {IColony.class}, (proxy, method, args) -> switch (method.getName())
@@ -59,6 +69,8 @@ public final class RouteButtonTests
             case "getDimension" -> Level.OVERWORLD;
             case "getName" -> "Colonie d'essai " + id;
             case "getCenter" -> center;
+            // the finished road pays colony XP to the members, read from the permissions: nobody here
+            case "getPermissions" -> NOBODY;
             case "hashCode" -> id;
             case "equals" -> proxy == args[0];
             case "toString" -> "colonie d'essai " + id;
@@ -186,7 +198,7 @@ public final class RouteButtonTests
         }
         if (!(helper.getLevel().getBlockState(marketPos).getBlock() instanceof MarketBlock))
         {
-            helper.fail("the Marché impérial must stand where it was set");
+            helper.fail("the Entrepôts de la Couronne must stand where it was set");
             return;
         }
         final BlockPos market = ImperialGate.find(server, colony, marketPos.asLong());

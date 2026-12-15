@@ -29,6 +29,10 @@ public final class TrackPools
      * The creative-mode tracks of Minecraft, added to the survival music.
      */
     public static final String CREATIVE = "creatif";
+    /**
+     * Pool of the mini-games of the city (the archery range...): each game asks for its own track by name.
+     */
+    public static final String MINIGAME = "minijeu";
 
     /**
      * A track named like this is a stand-in (a Minecraft track used while the real file is missing). It is dropped
@@ -124,6 +128,19 @@ public final class TrackPools
     public static String theme(final List<String> cityPool)
     {
         return cityPool.isEmpty() ? null : cityPool.get(0);
+    }
+
+    /**
+     * The track a mini-game asks for ({@code music.minijeu.<name>}), else the first of the pool, so a game whose own
+     * track is missing still has music when the pool has any.
+     *
+     * @return null for an empty pool: the game is played in silence
+     */
+    @Nullable
+    public static String minigameTrack(final List<String> minigamePool, final String name)
+    {
+        final String wanted = EVENT_PREFIX + MINIGAME + "." + name;
+        return minigamePool.contains(wanted) ? wanted : theme(minigamePool);
     }
 
     /**

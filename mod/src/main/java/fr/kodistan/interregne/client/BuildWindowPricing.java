@@ -20,6 +20,8 @@ import fr.kodistan.interregne.colony.BuildCosts;
 import fr.kodistan.interregne.economy.Wallet;
 import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 import fr.kodistan.interregne.colony.Yields;
+import fr.kodistan.interregne.client.tutorial.ClientTutorial;
+import fr.kodistan.interregne.tutorial.TutorialSpeed;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
@@ -102,7 +104,9 @@ public final class BuildWindowPricing
             final boolean repair = level == building.getBuildingMaxLevel();
             final int cost = repair ? BuildCosts.forRepair() : BuildCosts.forLevel(building.getBuildingType().getRegistryName().getPath(), level + 1);
             final String action = repair ? "Réparer" : level == 0 ? "Construire" : "Améliorer";
-            final int seconds = repair ? BuildCosts.secondsForFlat() : BuildCosts.secondsForLevel(level + 1);
+            // Sped up like the server's site while it is one of the tutorial's objectives
+            final int seconds = repair ? BuildCosts.secondsForFlat()
+              : TutorialSpeed.apply(BuildCosts.secondsForLevel(level + 1), ClientTutorial.isAccelerated(building.getBuildingType().getRegistryName().getPath(), level + 1));
             final String text = repair ? "Réparer"
                                   : level == 0 ? "Construire (niveau 1)"
                                       : "Améliorer au niveau " + (level + 1);

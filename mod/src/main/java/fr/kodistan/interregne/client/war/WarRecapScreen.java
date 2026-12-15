@@ -85,7 +85,7 @@ public final class WarRecapScreen extends ParchmentScreen
         tiles.add(new Tile(item(Items.CLOCK), "Durée", recap.durationTicks(), WarRecapScreen::duration, Tone.NEUTRAL));
         if (won && recap.influence() > 0)
         {
-            tiles.add(new Tile((g, x, y) -> Ui.influence(g, x, y, 16), "Influence", recap.influence(), v -> "+" + v, Tone.INFLUENCE));
+            tiles.add(new Tile((g, x, y) -> Ui.influence(g, x, y, 16), "Influence (colonie)", recap.influence(), v -> "+" + v, Tone.INFLUENCE));
         }
     }
 

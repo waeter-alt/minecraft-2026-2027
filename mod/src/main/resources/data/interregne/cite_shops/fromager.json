@@ -1,0 +1,14 @@
+{
+  "nom": "Fromager",
+  "offres": [
+    {"objet": "minecolonies:cheddar_cheese", "quantite": 4, "prix": 24, "categorie": "Fromages"},
+    {"objet": "minecolonies:feta_cheese", "quantite": 4, "prix": 24, "categorie": "Fromages"},
+    {"objet": "minecolonies:creamcheese", "quantite": 4, "prix": 20, "categorie": "Fromages"},
+    {"objet": "minecolonies:butter", "quantite": 4, "prix": 16, "categorie": "Fromages"},
+    {"objet": "minecraft:milk_bucket", "prix": 12, "categorie": "Fromages"},
+    {"objet": "minecolonies:large_milk_bottle", "prix": 10, "categorie": "Fromages"}
+  ],
+  "rachat": [
+    {"objet": "minecraft:milk_bucket", "quantite": 1, "prix": 4}
+  ]
+}

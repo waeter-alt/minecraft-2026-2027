@@ -100,6 +100,7 @@
     "client.MouseHandlerMixin",
     "client.WindowArrierePlanMixin",
     "client.MinecraftArrierePlanMixin",
+    "client.OptionsArrierePlanMixin",
     "client.OpenBuildWindowMessageMixin",
     "client.SettingsModuleWindowAccessor",
     "client.SubtitleOverlayAccessor",

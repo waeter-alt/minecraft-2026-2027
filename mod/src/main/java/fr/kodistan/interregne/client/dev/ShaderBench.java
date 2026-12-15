@@ -2,6 +2,7 @@ package fr.kodistan.interregne.client.dev;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -43,14 +44,33 @@ import java.util.stream.Stream;
  * pack=Solas Shader V3.9.zip     (the shaderpack in shaderpacks/ whose options file is swapped)
  * configs=shaderbench/configs    (a folder of option files, one *.txt per configuration, in the format Iris writes
  *                                 next to the pack; a file named off.txt means shaders disabled, the vanilla baseline)
- * poses=shaderbench/poses.txt    (one pose per line: "name x y z yaw pitch [time]", the camera's own position)
+ * poses=shaderbench/poses.txt    (one pose per line: "name x y z yaw pitch [time [x2 y2 z2]]", the camera's own
+ *                                 position; with x2 y2 z2, a crossing: while the crowd is watched, the camera walks in a
+ *                                 straight line to there, through the crowd and across the model/impostor swap)
  * size=1920x1080                 (optional: window size, default 1920x1080)
  * distance=12                    (optional: render distance in chunks, default 12)
  * frames=150                     (optional: frames measured per pose and configuration)
  * baseline=00_defaut             (optional: this configuration is measured again before each of the others, named
  *                                 00_defaut@0, 00_defaut@1..., so drift can be taken out of the comparison)
  * quit=true                      (optional: close the game once done)
+ * repeat=3                       (optional: the whole list of configurations measured this many times over, named
+ *                                 off#1, off#2..., so the noise between two identical measures can be read)
+ * final=shaderbench/solas.txt     (optional: one more configuration, measured once at the end; with a shaderpack, the
+ *                                 crowd's look under it is judged on its pictures)
+ * foule_budget=160               (optional: the crowd's settings for this run, see client/cite/foule/FouleNiveaux)
+ * foule_proche=24
+ * foule_ticks=200                (optional: ticks the crowd's steps are watched at each pose, however fast the frames go)
+ * rafale=8                       (optional: at a pose whose name holds "rafale", this many pictures taken while the crowd
+ * rafale_pas=2                    is watched, one every rafale_pas ticks, same camera: &lt;config&gt;__&lt;pose&gt;__r01.png…)
  * </pre>
+ * Each line of the results also gives {@code cpu_ms}, the CPU time of a frame from {@link RenderFrameEvent.Pre} to
+ * {@link RenderFrameEvent.Post} of that same frame (the wait for the GPU and the frame-rate cap are outside it),
+ * {@code mspt}, the integrated server's mean tick time while frames are measured, and the passers-by within 128 blocks of
+ * the camera: the old crowd's strollers as entities, the crowd walked by the client, and how many of the latter were drawn
+ * as a model and as impostors on the last frame (mod/docs/cite-imperiale-foule.md, measure before and after); then
+ * {@code foule_pas_max}, the longest step in plan a passer-by within 64 blocks took in a tick while the crowd was
+ * watched (the model/impostor swap at 48 blocks inside that range), {@code foule_sauts}, how many steps were longer than
+ * 0.25 block in 3D (a jump: none is expected), and {@code foule_ticks}, how many ticks were watched.
  * For each configuration, the options file is written and Iris reloads the pack; at each pose the chunks are left to
  * settle, then the GPU time of every frame is read with OpenGL timer queries, which do not depend on the frame-rate cap
  * of the background mode. Results go to {@code shaderbench/out/results.csv} with one picture per pose and
@@ -72,8 +92,13 @@ public final class ShaderBench
         IDLE, LOADING, CONFIG, RELOADING, MOVE, SETTLE, MEASURE, DONE
     }
 
-    private record Pose(String name, double x, double y, double z, float yaw, float pitch, long time)
+    /** {@code tx ty tz}: where the camera walks to while the crowd is watched; NaN for a still camera. */
+    private record Pose(String name, double x, double y, double z, float yaw, float pitch, long time, double tx, double ty, double tz)
     {
+        boolean traverse()
+        {
+            return !Double.isNaN(tx);
+        }
     }
 
     private record Config(String name, String options)
@@ -81,6 +106,7 @@ public final class ShaderBench
     }
 
     private static Phase phase = Phase.IDLE;
+    private static boolean savedTutorial;
     private static int ticks;
     private static String world;
     private static String pack;
@@ -90,6 +116,9 @@ public final class ShaderBench
     private static int height;
     private static int distance;
     private static int frames;
+    private static int crowdTicksWanted;
+    private static int burst;
+    private static int burstStep;
     private static final List<Pose> poses = new ArrayList<>();
     private static final List<Config> configs = new ArrayList<>();
     private static int configIndex;
@@ -109,9 +138,22 @@ public final class ShaderBench
     private static int[] endQueries;
     private static final boolean[] pending = new boolean[RING];
     private static int frameIndex;
-    private static long lastFrameNanos;
     private static final List<Double> gpuMs = new ArrayList<>();
     private static final List<Double> cpuMs = new ArrayList<>();
+    private static long frameStartNanos;
+    private static final List<Double> msptSamples = new ArrayList<>();
+    private static final double CROWD_RANGE = 128;
+    /**
+     * The crowd's steps are watched within this range of the camera: the model is drawn within 48 blocks, so the swap to
+     * the impostor happens inside it.
+     */
+    private static final double STEP_RANGE = 64;
+    /** A step longer than this in a tick (3D) counts as a jump: the walk and both offsets never go past 0.15. */
+    private static final double JUMP = 0.25;
+    private static double crowdStepMax;
+    private static int crowdJumps;
+    private static int crowdTicks;
+    private static int burstShots;
 
     private ShaderBench()
     {
@@ -157,12 +199,7 @@ public final class ShaderBench
                 gpuMs.add((end - begin) / 1_000_000.0);
             }
         }
-        final long now = System.nanoTime();
-        if (lastFrameNanos != 0 && frameIndex >= WARMUP_FRAMES)
-        {
-            cpuMs.add((now - lastFrameNanos) / 1_000_000.0);
-        }
-        lastFrameNanos = now;
+        frameStartNanos = System.nanoTime();
         GL33C.glQueryCounter(startQueries[slot], GL33C.GL_TIMESTAMP);
     }
 
@@ -175,6 +212,11 @@ public final class ShaderBench
         }
         final int slot = frameIndex % RING;
         GL33C.glQueryCounter(endQueries[slot], GL33C.GL_TIMESTAMP);
+        if (frameStartNanos != 0 && frameIndex >= WARMUP_FRAMES)
+        {
+            cpuMs.add((System.nanoTime() - frameStartNanos) / 1_000_000.0);
+        }
+        frameStartNanos = 0;
         pending[slot] = true;
         frameIndex++;
     }
@@ -260,6 +302,13 @@ public final class ShaderBench
         height = Integer.parseInt(size[1]);
         distance = Integer.parseInt(props.getProperty("distance", "12").trim());
         frames = Integer.parseInt(props.getProperty("frames", "150").trim());
+        crowdTicksWanted = Integer.parseInt(props.getProperty("foule_ticks", "200").trim());
+        burst = Integer.parseInt(props.getProperty("rafale", "8").trim());
+        burstStep = Math.max(1, Integer.parseInt(props.getProperty("rafale_pas", "2").trim()));
+        fr.kodistan.interregne.client.cite.foule.FouleRenderer.niveaux = new fr.kodistan.interregne.client.cite.foule.FouleNiveaux(
+          Integer.parseInt(props.getProperty("foule_budget", String.valueOf(fr.kodistan.interregne.client.cite.foule.FouleNiveaux.DEFAUT.budget)).trim()),
+          Double.parseDouble(props.getProperty("foule_proche", String.valueOf(fr.kodistan.interregne.client.cite.foule.FouleNiveaux.DEFAUT.proche)).trim()),
+          fr.kodistan.interregne.client.cite.foule.FouleNiveaux.DEFAUT.moyen, fr.kodistan.interregne.client.cite.foule.FouleNiveaux.DEFAUT.loin);
 
         final Path poseFile = mc.gameDirectory.toPath().resolve(props.getProperty("poses", "shaderbench/poses.txt").trim());
         for (final String line : Files.readAllLines(poseFile, StandardCharsets.UTF_8))
@@ -271,7 +320,9 @@ public final class ShaderBench
             }
             final String[] p = l.split("\\s+");
             poses.add(new Pose(p[0], Double.parseDouble(p[1]), Double.parseDouble(p[2]), Double.parseDouble(p[3]),
-              Float.parseFloat(p[4]), Float.parseFloat(p[5]), p.length > 6 ? Long.parseLong(p[6]) : 6000));
+              Float.parseFloat(p[4]), Float.parseFloat(p[5]), p.length > 6 ? Long.parseLong(p[6]) : 6000,
+              p.length > 9 ? Double.parseDouble(p[7]) : Double.NaN, p.length > 9 ? Double.parseDouble(p[8]) : Double.NaN,
+              p.length > 9 ? Double.parseDouble(p[9]) : Double.NaN));
         }
         final Path configDir = mc.gameDirectory.toPath().resolve(props.getProperty("configs", "shaderbench/configs").trim());
         try (Stream<Path> files = Files.list(configDir))
@@ -302,6 +353,26 @@ public final class ShaderBench
             configs.clear();
             configs.addAll(interleaved);
         }
+        final int repeat = Integer.parseInt(props.getProperty("repeat", "1").trim());
+        if (repeat > 1)
+        {
+            final List<Config> rounds = new ArrayList<>();
+            for (int r = 1; r <= repeat; r++)
+            {
+                for (final Config config : configs)
+                {
+                    rounds.add(new Config(config.name() + "#" + r, config.options()));
+                }
+            }
+            configs.clear();
+            configs.addAll(rounds);
+        }
+        final String last = props.getProperty("final", "").trim();
+        if (!last.isEmpty())
+        {
+            final Path file = mc.gameDirectory.toPath().resolve(last);
+            configs.add(new Config(file.getFileName().toString().replace(".txt", ""), Files.readString(file, StandardCharsets.UTF_8)));
+        }
         if (pack.isEmpty() || poses.isEmpty() || configs.isEmpty())
         {
             report.add("ERROR pack, poses and configs are all required");
@@ -315,10 +386,13 @@ public final class ShaderBench
             Files.copy(savedOptions, dir().resolve("options-saved.txt"), StandardCopyOption.REPLACE_EXISTING);
         }
         savedShadersOn = IrisBridge.shadersEnabled();
-        csv.add("config,pose,gpu_ms_avg,gpu_ms_median,gpu_ms_p95,cpu_ms_avg,frames");
+        csv.add("config,pose,gpu_ms_avg,gpu_ms_median,gpu_ms_p95,cpu_ms_avg,frames,mspt,passants_entites,passants_foule,foule_modele,foule_imposteurs,foule_pas_max,foule_sauts,foule_ticks");
         InterregneMod.LOGGER.info("ShaderBench: {} configurations x {} poses, world '{}'", configs.size(), poses.size(), world);
         worldAsked = false;
         configIndex = 0;
+        // The tutorial's HUD card and 3D arrow would be in the pictures and in the measured frames
+        savedTutorial = ClientTutorial.suspended();
+        ClientTutorial.setSuspended(true);
         ticks = 0;
         phase = Phase.LOADING;
     }
@@ -376,7 +450,7 @@ public final class ShaderBench
             return;
         }
         final Config config = configs.get(configIndex);
-        final boolean off = config.name().equals("off");
+        final boolean off = config.name().equals("off") || config.name().startsWith("off#");
         if (!off)
         {
             Files.writeString(savedOptions, config.options(), StandardCharsets.UTF_8);
@@ -438,8 +512,13 @@ public final class ShaderBench
         }
         gpuMs.clear();
         cpuMs.clear();
+        msptSamples.clear();
+        crowdStepMax = 0;
+        crowdJumps = 0;
+        crowdTicks = 0;
+        burstShots = 0;
+        frameStartNanos = 0;
         frameIndex = 0;
-        lastFrameNanos = 0;
         Arrays.fill(pending, false);
         measuring = true;
         ticks = 0;
@@ -448,13 +527,50 @@ public final class ShaderBench
 
     private static void measure(final Minecraft mc) throws IOException
     {
-        if (gpuMs.size() < frames && ticks < 20 * 60)
+        final IntegratedServer server = mc.getSingleplayerServer();
+        if (server != null)
+        {
+            msptSamples.add(server.getAverageTickTimeNanos() / 1_000_000.0);
+        }
+        final Config config = configs.get(configIndex);
+        final Pose pose = poses.get(poseIndex);
+        if (crowdTicks < crowdTicksWanted)
+        {
+            final net.minecraft.world.phys.Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
+            final double[] steps = fr.kodistan.interregne.client.cite.foule.FouleClient.pasDuTick(eye.x, eye.z, STEP_RANGE, JUMP);
+            crowdStepMax = Math.max(crowdStepMax, steps[0]);
+            crowdJumps += (int) steps[1];
+            crowdTicks++;
+            if (pose.traverse() && server != null)
+            {
+                // One even step per tick, from the pose to its end: the player walks through the crowd
+                final double f = Math.min(1, crowdTicks / (double) Math.max(1, crowdTicksWanted));
+                final double x = pose.x() + (pose.tx() - pose.x()) * f;
+                final double y = pose.y() + (pose.ty() - pose.y()) * f;
+                final double z = pose.z() + (pose.tz() - pose.z()) * f;
+                final UUID id = mc.player.getUUID();
+                server.execute(() -> {
+                    final ServerPlayer player = server.getPlayerList().getPlayer(id);
+                    if (player != null)
+                    {
+                        player.teleportTo(server.overworld(), x, y - player.getEyeHeight(), z, pose.yaw(), pose.pitch());
+                    }
+                });
+            }
+            if (pose.name().contains("rafale") && burstShots < burst && crowdTicks % burstStep == 0)
+            {
+                burstShots++;
+                try (NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget()))
+                {
+                    image.writeToFile(dir().resolve("out").resolve(String.format(Locale.ROOT, "%s__%s__r%02d.png", config.name(), pose.name(), burstShots)));
+                }
+            }
+        }
+        if ((gpuMs.size() < frames || crowdTicks < crowdTicksWanted) && ticks < 20 * 60)
         {
             return;
         }
         measuring = false;
-        final Config config = configs.get(configIndex);
-        final Pose pose = poses.get(poseIndex);
         final double[] gpu = gpuMs.stream().mapToDouble(Double::doubleValue).sorted().toArray();
         final double cpu = cpuMs.stream().mapToDouble(Double::doubleValue).average().orElse(0);
         if (gpu.length == 0)
@@ -464,8 +580,22 @@ public final class ShaderBench
         else
         {
             final double avg = Arrays.stream(gpu).average().orElse(0);
-            csv.add(String.format(Locale.ROOT, "%s,%s,%.3f,%.3f,%.3f,%.3f,%d", config.name(), pose.name(), avg, gpu[gpu.length / 2],
-              gpu[Math.min(gpu.length - 1, (int) (gpu.length * 0.95))], cpu, gpu.length));
+            final double mspt = msptSamples.stream().mapToDouble(Double::doubleValue).average().orElse(0);
+            final net.minecraft.world.phys.Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+            int strollers = 0;
+            for (final net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering())
+            {
+                if (e instanceof fr.kodistan.interregne.cite.shop.ShopkeeperEntity keeper && fr.kodistan.interregne.cite.shop.Vendors.STROLLERS.contains(keeper.vendor())
+                      && e.distanceToSqr(cam) <= CROWD_RANGE * CROWD_RANGE)
+                {
+                    strollers++;
+                }
+            }
+            final int crowd = fr.kodistan.interregne.client.cite.foule.FouleClient.autour(cam.x, cam.z, CROWD_RANGE);
+            csv.add(String.format(Locale.ROOT, "%s,%s,%.3f,%.3f,%.3f,%.3f,%d,%.3f,%d,%d,%d,%d,%.4f,%d,%d", config.name(), pose.name(), avg, gpu[gpu.length / 2],
+              gpu[Math.min(gpu.length - 1, (int) (gpu.length * 0.95))], cpu, gpu.length, mspt, strollers, crowd,
+              fr.kodistan.interregne.client.cite.foule.FouleRenderer.dessinesModele(), fr.kodistan.interregne.client.cite.foule.FouleRenderer.dessinesImposteurs(),
+              crowdStepMax, crowdJumps, crowdTicks));
         }
         try (NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget()))
         {
@@ -511,6 +641,7 @@ public final class ShaderBench
             InterregneMod.LOGGER.error("ShaderBench could not write its report", e);
         }
         InterregneMod.LOGGER.info("ShaderBench done");
+        ClientTutorial.setSuspended(savedTutorial);
         phase = Phase.IDLE;
         if (quit)
         {

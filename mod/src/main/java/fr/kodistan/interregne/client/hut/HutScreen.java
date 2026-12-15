@@ -26,6 +26,7 @@ import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.ParchmentScreen;
 import fr.kodistan.interregne.client.ui.Ui;
+import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.colony.BuildCosts;
 import fr.kodistan.interregne.colony.Yields;
 import net.minecraft.ChatFormatting;
@@ -152,6 +153,12 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
     public void hint(final String text)
     {
         hint = text;
+    }
+
+    @Override
+    public void anchor(final String id, final int x, final int y, final int width, final int height)
+    {
+        Anchors.mark(id, x, y, width, height, mainTop(), mainBottom());
     }
 
     @Override
@@ -458,7 +465,20 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
 
     private void renderNav(final GuiGraphics graphics, final int mouseX, final int mouseY)
     {
+        final int before = hits.size();
         HutNav.nav(graphics, font, x0, y0, w, h, building, this, tab.isEmpty() ? HutNav.OVERVIEW : HutNav.tabKey(tab), mouseX, mouseY, (x, y, w, h, a) -> hits.add(new Hit(x, y, w, h, a)));
+        // The tools are the last rows, one under the other at the column's foot; the pages end 4 or more above them
+        int first = hits.size() - 1;
+        while (first > before && hits.get(first - 1).y() + Ui.NAV_ROW + 1 == hits.get(first).y())
+        {
+            first--;
+        }
+        final int toolsTop = first >= before ? hits.get(first).y() : y0 + h - 6;
+        Anchors.mark(Anchors.HUT_NAV, x0 + 5, y0 + 23, navW() - 8, Math.max(1, toolsTop - 4 - (y0 + 23)));
+        if (first >= before)
+        {
+            Anchors.mark(Anchors.HUT_TOOLS, x0 + 5, toolsTop, navW() - 8, hits.get(hits.size() - 1).y() + Ui.NAV_ROW - toolsTop);
+        }
     }
 
     boolean fromHub()
@@ -503,6 +523,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         scroll = body != null && body.busy() ? 0 : Math.max(0, Math.min(scroll, contentHeight - (bottom - top)));
         final boolean overMain = Ui.inside(mouseX, mouseY, x, top, width, bottom - top);
         final int my = overMain ? mouseY : Integer.MIN_VALUE;
+        Anchors.mark(Anchors.HUT_BODY, x, top, width, bottom - top);
 
         if (isWarehouse(building))
         {
@@ -597,6 +618,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             final boolean near = Minecraft.getInstance().player != null
                                    && Minecraft.getInstance().player.blockPosition().distSqr(building.getPosition()) <= DEPOSIT_RANGE * DEPOSIT_RANGE;
             Ui.button(graphics, font, x, top, bw, 14, deposit, Ui.ButtonStyle.PRIMARY, near, over);
+            Anchors.mark(Anchors.WAREHOUSE_STORE, x, top, bw, 14);
             if (near)
             {
                 hits.add(new Hit(x, top, bw, 14, () -> {
@@ -621,6 +643,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             stockSearch.setX(x + width - 110);
             stockSearch.setY(top + 1);
             stockSearch.render(graphics, mouseX, mouseY, 0);
+            Anchors.mark(Anchors.WAREHOUSE_SEARCH, stockSearch.getX(), stockSearch.getY(), stockSearch.getWidth(), stockSearch.getHeight());
         }
 
         final int listTop = top + 19;
@@ -628,6 +651,8 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         final int my = Ui.inside(mouseX, mouseY, x, listTop, width, bottom - listTop) ? mouseY : Integer.MIN_VALUE;
         final String query = stockSearch == null ? "" : stockSearch.getValue().trim().toLowerCase(Locale.ROOT);
         graphics.enableScissor(x, listTop, x + width, bottom);
+        // Its core is the first line, whatever the list holds
+        Anchors.mark(Anchors.WAREHOUSE_LIST, x, listTop, width, bottom - listTop, x, listTop, width, Math.min(22, bottom - listTop));
         int y = listTop - scroll;
         int shown = 0;
         for (final ItemStorage storage : stock)
@@ -1171,6 +1196,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
     private void renderSide(final GuiGraphics graphics, final int mouseX, final int mouseY)
     {
         final int left = detailPanel(graphics, sideW());
+        Anchors.mark(Anchors.HUT_LEVEL, left, y0 + 20, x0 + w - 3 - left, h - 23);
         final int x = left + 6;
         final int width = sideW() - 14;
         int y = y0 + 26;
@@ -1199,6 +1225,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             {
                 Ui.wrapped(graphics, font, Component.literal(desc), x, y, width, Palette.MUTED, 9);
             }
+            Anchors.mark(Anchors.HUT_REPAIR, x, secondaryY, width, Ui.BUTTON_H);
             sideButton(graphics, mouseX, mouseY, x, secondaryY, width, secondary, Ui.ButtonStyle.SECONDARY, true, this::openBuildWindow);
             return;
         }
@@ -1256,6 +1283,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             y = Ui.crateLine(graphics, font, x, y, width, row);
         }
 
+        Anchors.mark(Anchors.HUT_REPAIR, x, secondaryY, width, Ui.BUTTON_H);
         sideButton(graphics, mouseX, mouseY, x, secondaryY, width, secondary, Ui.ButtonStyle.SECONDARY, true, this::openBuildWindow);
         // Green when it can be done now, grey with the reason otherwise
         sideButton(graphics, mouseX, mouseY, x, buttonY, width, offer.action(font, width - 6), Ui.ButtonStyle.PRIMARY, offer.canBuy(), () ->
@@ -1302,7 +1330,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         {
             heading = level == 0 ? "Construction en cours" : "Amélioration en cours";
             sub = level == 0 ? "Niveau 1" : "Niveau " + level + " → " + (level + 1);
-            seconds = BuildCosts.secondsForLevel(level + 1);
+            seconds = UpgradeOffer.siteSeconds(building, level + 1);
         }
         // Demolition is red like its site bar; repair keeps the current level's colour
         final int colourLevel = building.isRepairing() || building.isDeconstructing() ? level : level + 1;

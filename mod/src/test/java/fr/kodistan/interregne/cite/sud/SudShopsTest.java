@@ -62,6 +62,53 @@ class SudShopsTest
         }
     }
 
+    /**
+     * The stalls around the fountain: each vendor of place/Etals has a catalogue whose vanilla lines read cleanly, buys
+     * something back, and sells at least the basics of its trade (fiche B2a, point 9).
+     */
+    @Test
+    void everyStallOfTheMarketSellsItsBasics() throws IOException
+    {
+        final java.util.Map<String, List<String>> basics = java.util.Map.of(
+          "fruitier", List.of("minecraft:apple"),
+          "poissonnier", List.of("minecraft:cod", "minecraft:salmon"),
+          "boucher", List.of("minecraft:beef", "minecraft:porkchop", "minecraft:mutton"),
+          "fromager", List.of("minecolonies:cheddar_cheese"),
+          "boulanger", List.of("minecraft:wheat", "minecraft:bread"),
+          "maraicher", List.of("minecolonies:tomato", "minecolonies:onion", "minecolonies:garlic", "minecolonies:corn", "minecolonies:rice",
+            "minecolonies:eggplant", "minecolonies:bell_pepper", "minecolonies:cabbage", "minecolonies:chickpea", "minecolonies:durum",
+            "minecolonies:soybean", "minecolonies:peas", "minecolonies:mint", "minecolonies:nether_pepper", "minecolonies:butternut_squash"),
+          "volailler", List.of("minecraft:chicken", "minecraft:egg"),
+          "epicier", List.of("minecraft:sugar"));
+        for (final var metier : fr.kodistan.interregne.cite.place.Etals.METIERS.values())
+        {
+            final String vendor = metier.vendeur();
+            final ShopCatalog catalog = shipped(vendor);
+            assertTrue(!catalog.offers().isEmpty(), vendor + " sells nothing with the mods absent");
+            assertTrue(!catalog.buyback().isEmpty(), vendor + " buys nothing back");
+            final List<String> sold = new ArrayList<>();
+            final File file = new File(shippedFolder(), vendor + ".json");
+            JsonParser.parseString(Files.readString(file.toPath(), StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonArray("offres")
+              .forEach(e -> sold.add(e.getAsJsonObject().get("objet").getAsString()));
+            assertTrue(basics.containsKey(vendor), "no basics listed for " + vendor);
+            for (final String item : basics.get(vendor))
+            {
+                assertTrue(sold.contains(item), vendor + " does not sell " + item);
+            }
+        }
+    }
+
+    private static File shippedFolder()
+    {
+        File build = new File(java.net.URLDecoder.decode(SudShopsTest.class.getProtectionDomain().getCodeSource().getLocation().getPath(), java.nio.charset.StandardCharsets.UTF_8));
+        while (build != null && !build.getName().equals("build"))
+        {
+            build = build.getParentFile();
+        }
+        assertNotNull(build);
+        return new File(build.getParentFile(), "src/main/resources/data/interregne/cite_shops");
+    }
+
     @Test
     void optionalModItemsVanishWithoutAWarning()
     {

@@ -404,9 +404,9 @@ final class CitadelPlan
         set(x1 + 5, 0, z1 + 2, Blocks.GOLD_BLOCK);
         sign(x1 + 5, 1, z1 + 4, Direction.SOUTH, "Ici :", "Guichet de la", "Banque", "impériale");
         set(x1 + 12, 0, z1 + 2, Blocks.GOLD_BLOCK);
-        sign(x1 + 12, 1, z1 + 4, Direction.SOUTH, "Ici :", "Marché", "impérial", "");
+        sign(x1 + 12, 1, z1 + 4, Direction.SOUTH, "Ici :", "Entrepôts de", "la Couronne", "");
         landmarks.put("Guichet de la Banque impériale", new BlockPos(x1 + 5, 0, z1 + 2));
-        landmarks.put("Marché impérial", new BlockPos(x1 + 12, 0, z1 + 2));
+        landmarks.put("Entrepôts de la Couronne", new BlockPos(x1 + 12, 0, z1 + 2));
         // Central lounge
         for (int x = x1 + 6; x <= x1 + 12; x++)
         {

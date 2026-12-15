@@ -17,15 +17,22 @@ import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The "zone libre" terraces of the plan, where the players' huts will stand: the city builds no house there, but it does
  * not leave a lawn. Paved lanes in a grid cut the terrace into plots of 27 x 19 blocks, hedged along the streets, lit,
- * with benches; a wood of trees thickens along the terrace edges. Plots are, about one time in six, left bare for a hut (grass, flowers, a corner post),
- * mostly built with a pair of town houses, and otherwise given a pretty use: a lily pond
+ * with benches; a wood of trees thickens along the terrace edges. Plots are, about one time in six, left bare (grass, flowers, a corner post),
+ * mostly meant for a pair of town houses, and otherwise given a pretty use: a lily pond
  * under a willow, an orchard, a flower meadow with a gazebo, a birch grove, a kitchen garden, a sheep pen.
+ * Of the house plots, only one in three keeps its houses (Duncan, 2026-12-08: the quarters must leave room for the huts):
+ * the others become hut plots, flat grass with a corner post, no tree on them or next to them.
  */
 public final class ZonesLibres implements CiteStructure
 {
@@ -38,7 +45,9 @@ public final class ZonesLibres implements CiteStructure
     private static final int CD   = PZ - LANE;
 
     private static final int BARE = -1;
-    private static final int HOUSES = 6;
+    static final int HOUSES = 6;
+    /** A house plot left free for a player's hut: flat grass, a corner post, nothing growing on it. */
+    static final int HUT_PLOT = 7;
 
     private final MaisonColombages house = new MaisonColombages();
 
@@ -107,10 +116,25 @@ public final class ZonesLibres implements CiteStructure
         return x < 0 || z < 0 || x >= a.length || z >= a[0].length ? 0 : a[x][z];
     }
 
-    @Override
-    public void build(final Site site)
+    /**
+     * What the terrace becomes, before anything is drawn: the free columns, their distance to the edge, the lane grid's
+     * offset, each plot's kind, and the sort of the house plots (in serpentine order, and those kept).
+     */
+    record Layout(boolean[][] ok, int[][] edge, int ox, int oz, Map<Long, Integer> plots, List<Long> houses, Set<Long> kept)
     {
-        final Canvas c = site.canvas();
+        int x0(final long key)
+        {
+            return ox + (int) (key >> 32) * PX + LANE;
+        }
+
+        int z0(final long key)
+        {
+            return oz + (int) key * PZ + LANE;
+        }
+    }
+
+    static Layout layout(final Site site)
+    {
         final CitePlan plan = site.plan();
         final int w = site.width();
         final int d = site.depth();
@@ -142,6 +166,138 @@ public final class ZonesLibres implements CiteStructure
                 }
             }
         }
+
+        // One house plot in three keeps its houses. Only the plots where a house really fits are sorted: the cut ones carry
+        // most of the houses of these narrow terraces (7 whole house plots out of the six terraces on 2026-12-08), but a cut
+        // plot with no room for a house, once "kept", left a whole street without a roof (terrace y78). Those stay bare
+        final List<Long> houses = new ArrayList<>();
+        for (final Map.Entry<Long, Integer> plot : plots.entrySet())
+        {
+            if (plot.getValue() == HOUSES)
+            {
+                final int cx = (int) (plot.getKey() >> 32);
+                final int cz = (int) (long) plot.getKey();
+                if (housable(ok, edge, ox + cx * PX + LANE, oz + cz * PZ + LANE))
+                {
+                    houses.add(plot.getKey());
+                }
+                else
+                {
+                    plot.setValue(BARE);
+                }
+            }
+        }
+        houses.sort(Comparator.<Long>comparingInt(k -> (int) (long) k).thenComparingInt(k -> (int) (k >> 32)));
+        final Set<Long> kept = keep(site, houses, ox, oz, seed);
+        // Every plot given back is a hut plot, cut ones too: left bare, they would fill with the edge wood's trees
+        for (final long k : houses)
+        {
+            if (!kept.contains(k))
+            {
+                plots.put(k, HUT_PLOT);
+            }
+        }
+        return new Layout(ok, edge, ox, oz, plots, List.copyOf(houses), Set.copyOf(kept));
+    }
+
+    /**
+     * Which house plots keep their houses: one in three, rounded, at least one. Sorting the plots in a serpentine and taking
+     * every third one (2026-12-08) left the houses wherever the count fell, often on corner plots cut by the terrace's edge,
+     * and the street the players walk had one side all grass. Here the plots are picked one by one, in checkerboard: a plot
+     * never stands next to a kept one in its row, is two plots from every kept one when it can, else only touches them by a
+     * corner; then a street (row of plots) with no kept plot yet, the longest first, so every lane gets houses; then the
+     * plot closest to a road of the plan, the one seen from the street.
+     */
+    private static Set<Long> keep(final Site site, final List<Long> houses, final int ox, final int oz, final long seed)
+    {
+        final int want = houses.isEmpty() ? 0 : Math.max(1, Math.round(houses.size() / 3f));
+        final Map<Long, Double> front = new HashMap<>();
+        for (final long k : houses)
+        {
+            front.put(k, frontage(site, ox + (int) (k >> 32) * PX + LANE, oz + (int) k * PZ + LANE));
+        }
+        final Map<Integer, Integer> rowSize = new HashMap<>();
+        for (final long k : houses)
+        {
+            rowSize.merge((int) k, 1, Integer::sum);
+        }
+        final Set<Long> kept = new HashSet<>();
+        final Set<Integer> keptRows = new HashSet<>();
+        while (kept.size() < want)
+        {
+            Long best = null;
+            int bestSpread = -1;
+            int bestRow = 0;
+            double bestFront = 0;
+            long bestTie = 0;
+            for (final long k : houses)
+            {
+                final int cx = (int) (k >> 32);
+                final int cz = (int) k;
+                if (kept.contains(k) || kept.contains(key(cx - 1, cz)) || kept.contains(key(cx + 1, cz)))
+                {
+                    continue;
+                }
+                // 4: two plots away or more, 3: a corner touches, 2: a side touches
+                int spread = 4;
+                for (final long o : kept)
+                {
+                    final int dx = Math.abs((int) (o >> 32) - cx);
+                    final int dz = Math.abs((int) o - cz);
+                    spread = Math.min(spread, Math.max(dx, dz) >= 2 ? 4 : dx == 1 && dz == 1 ? 3 : 2);
+                }
+                final int row = keptRows.contains(cz) ? 0 : rowSize.get(cz);
+                final double f = front.get(k);
+                final long tie = Long.rotateLeft(k * 0x9E3779B97F4A7C15L ^ seed, 17);
+                if (best == null || spread > bestSpread
+                  || spread == bestSpread && (row > bestRow
+                  || row == bestRow && (f < bestFront || f == bestFront && tie < bestTie)))
+                {
+                    best = k;
+                    bestSpread = spread;
+                    bestRow = row;
+                    bestFront = f;
+                    bestTie = tie;
+                }
+            }
+            if (best == null)
+            {
+                break;
+            }
+            kept.add(best);
+            keptRows.add((int) (long) best);
+        }
+        return kept;
+    }
+
+    /** Distance from a plot to the nearest road of the plan, measured on a ring four blocks round it, past its lanes. */
+    private static double frontage(final Site site, final int x0, final int z0)
+    {
+        double best = Double.MAX_VALUE;
+        for (int i = -4; i <= CW + 4; i += 2)
+        {
+            best = Math.min(best, Math.min(site.roadDistance(x0 + i, z0 - 4), site.roadDistance(x0 + i, z0 + CD + 4)));
+        }
+        for (int i = -4; i <= CD + 4; i += 2)
+        {
+            best = Math.min(best, Math.min(site.roadDistance(x0 - 4, z0 + i), site.roadDistance(x0 + CW + 4, z0 + i)));
+        }
+        return Math.max(0, best);
+    }
+
+    @Override
+    public void build(final Site site)
+    {
+        final Canvas c = site.canvas();
+        final int w = site.width();
+        final int d = site.depth();
+        final long seed = site.seed();
+        final Layout layout = layout(site);
+        final boolean[][] ok = layout.ok();
+        final int[][] edge = layout.edge();
+        final int ox = layout.ox();
+        final int oz = layout.oz();
+        final Map<Long, Integer> plots = layout.plots();
 
         for (int x = 0; x < w; x++)
         {
@@ -190,6 +346,7 @@ public final class ZonesLibres implements CiteStructure
                         bare(site, c, ok, edge, x0, z0, seed);
                     }
                 }
+                case HUT_PLOT -> hutPlot(site, c, ok, edge, x0, z0);
                 default -> bare(site, c, ok, edge, x0, z0, seed);
             }
         }
@@ -234,25 +391,83 @@ public final class ZonesLibres implements CiteStructure
         {
             return BARE;
         }
-        boolean whole = true;
-        for (int x = x0; x < x0 + CW && whole; x++)
+        // Most plots are for a pair of town houses (the district must read as a town, not a lawn); the rest keep a pretty use.
+        // A plot cut by the terrace's edge is a house plot too: layout() makes it bare when no house fits on it
+        if (!whole(edge, cx, cz, ox, oz) || n < 0.76)
+        {
+            return HOUSES;
+        }
+        return Math.min(5, (int) ((n - 0.76) / 0.24 * 6));
+    }
+
+    /** Whether the whole plot, with three blocks of margin, stands inside the zone. */
+    private static boolean whole(final int[][] edge, final int cx, final int cz, final int ox, final int oz)
+    {
+        final int x0 = ox + cx * PX + LANE;
+        final int z0 = oz + cz * PZ + LANE;
+        for (int x = x0; x < x0 + CW; x++)
         {
             for (int z = z0; z < z0 + CD; z++)
             {
                 if (at(edge, x, z) < 4)
                 {
-                    whole = false;
-                    break;
+                    return false;
                 }
             }
         }
-        // Most plots carry a pair of town houses (the district must read as a town, not a lawn); the rest keep a pretty use
-        // A plot cut by the terrace's edge still tries its houses (each lot is checked on its own); bare only when none fits
-        if (!whole || n < 0.76)
+        return true;
+    }
+
+    /**
+     * A house plot given back to the players' huts: the whole plot levelled in grass at the terrace's ground, nothing on
+     * it but the lantern post on its north-west corner, so a hut's blueprint goes down on it as it is. The paved lanes of
+     * the grid run all round it.
+     */
+    private static void hutPlot(final Site site, final Canvas c, final boolean[][] ok, final int[][] edge, final int x0, final int z0)
+    {
+        final int level = hutLevel(site, ok, x0, z0);
+        for (int x = x0; x < x0 + CW; x++)
         {
-            return HOUSES;
+            for (int z = z0; z < z0 + CD; z++)
+            {
+                if (x < 0 || z < 0 || x >= ok.length || z >= ok[0].length || !ok[x][z])
+                {
+                    continue;
+                }
+                final int g = site.ground(x, z);
+                for (int y = g + 1; y < level; y++)
+                {
+                    c.set(x, y, z, Blocks.DIRT.defaultBlockState());
+                }
+                if (g > level)
+                {
+                    c.clear(x, level + 1, z, x, g, z);
+                }
+                c.set(x, level, z, Blocks.GRASS_BLOCK.defaultBlockState());
+            }
         }
-        return Math.min(5, (int) ((n - 0.76) / 0.24 * 6));
+        if (x0 >= 0 && z0 >= 0 && x0 < ok.length && z0 < ok[0].length && ok[x0][z0] && edge[x0][z0] >= 3)
+        {
+            post(c, x0, level, z0);
+        }
+    }
+
+    /** The ground most of a hut plot's free columns stand on (a plot cut by the terrace's edge may have its centre off the terrace). */
+    static int hutLevel(final Site site, final boolean[][] ok, final int x0, final int z0)
+    {
+        final Map<Integer, Integer> counts = new HashMap<>();
+        for (int x = Math.max(0, x0); x < Math.min(ok.length, x0 + CW); x++)
+        {
+            for (int z = Math.max(0, z0); z < Math.min(ok[0].length, z0 + CD); z++)
+            {
+                if (ok[x][z])
+                {
+                    counts.merge(site.ground(x, z), 1, Integer::sum);
+                }
+            }
+        }
+        return counts.entrySet().stream().max(Map.Entry.<Integer, Integer>comparingByValue().thenComparing(Map.Entry.comparingByKey()))
+          .map(Map.Entry::getKey).orElse(site.y());
     }
 
     /**
@@ -340,6 +555,26 @@ public final class ZonesLibres implements CiteStructure
             }
         }
         return built > 0;
+    }
+
+    /**
+     * Whether houses() finds a lot for at least one house on the plot: its smallest lot, at every place its search tries.
+     * The plots kept for houses are taken among these, so a kept plot always shows a roof.
+     */
+    static boolean housable(final boolean[][] ok, final int[][] edge, final int x0, final int z0)
+    {
+        for (int back = 0; back <= 4; back++)
+        {
+            final int lz = z0 + CD - MaisonColombages.MIN_D - back;
+            for (int lx = x0; lx + MaisonColombages.MIN_W <= x0 + CW; lx++)
+            {
+                if (lz >= z0 && lotFree(ok, edge, lx, lz, MaisonColombages.MIN_W, MaisonColombages.MIN_D))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static boolean lotFree(final boolean[][] ok, final int[][] edge, final int x0, final int z0, final int w, final int d)

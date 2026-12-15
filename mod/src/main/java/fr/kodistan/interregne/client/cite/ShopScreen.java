@@ -1,44 +1,73 @@
 package fr.kodistan.interregne.client.cite;
 
+import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.cite.shop.ShopActionPayload;
+import fr.kodistan.interregne.cite.shop.ShopCatalog;
+import fr.kodistan.interregne.cite.shop.ShopCatalogs;
+import fr.kodistan.interregne.cite.shop.ShopService;
 import fr.kodistan.interregne.cite.shop.ShopStatePayload;
-import fr.kodistan.interregne.client.ui.PageScreen;
-import fr.kodistan.interregne.client.ui.Palette;
-import fr.kodistan.interregne.client.ui.Ui;
+import fr.kodistan.interregne.cite.sud.SudShops;
+import fr.kodistan.interregne.client.dev.DevOverrides;
+import fr.kodistan.interregne.client.tutorial.Anchors;
+import fr.kodistan.interregne.client.tutorial.Signals;
+import fr.kodistan.interregne.client.ui.CatalogEntry;
+import fr.kodistan.interregne.client.ui.CatalogScreen;
 import fr.kodistan.interregne.economy.Wallet;
-import net.minecraft.ChatFormatting;
+import fr.kodistan.interregne.rarete.Rarete;
+import fr.kodistan.interregne.rarete.Raretes;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
+import net.minecraft.world.item.component.CustomData;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A city vendor's shop: one line per offer (item, stock left, and the price inside the buy button, green when the
- * purse holds it, grey with what you have / what it costs in red otherwise), and a "Revendre" tab when the vendor
- * buys things back. Every click goes to the server, which answers with the new state and a notice.
+ * A city vendor's shop on the common {@link CatalogScreen}: the vendor's offers on their shelves, a « Revendre » tab
+ * (« Encaisser » at the casino's changer) when the vendor buys things back, and what the player just sold here, which
+ * they may buy back at the price received. Every click goes to the server, which answers with the new state.
  */
-public final class ShopScreen extends PageScreen
+public class ShopScreen extends CatalogScreen
 {
-    private static final int ROW_H      = 24;
-    private static final int PRICE_ICON = 12;
-    private static final int BUTTON_W   = 92;
-
-    /** Beyond this many lines a search field helps. */
-    private static final int SEARCH_FROM = 9;
-
     private ShopStatePayload state;
-    private int tab;
-    private String category = "";
+    private List<CatalogEntry> offers = List.of();
+    private List<CatalogEntry> buyback = List.of();
 
-    private ShopScreen(final ShopStatePayload state)
+    protected ShopScreen(final ShopStatePayload state)
     {
-        super(Component.literal(state.name()), null, 330);
-        this.state = state;
+        super(Component.literal(state.name()));
+        accept(state);
+    }
+
+    private void accept(final ShopStatePayload payload)
+    {
+        state = payload;
+        offers = entries(payload.offers());
+        buyback = entries(payload.buyback());
+    }
+
+    private static List<CatalogEntry> entries(final List<ShopStatePayload.Row> rows)
+    {
+        final List<CatalogEntry> entries = new ArrayList<>();
+        for (final ShopStatePayload.Row row : rows)
+        {
+            final ItemStack item = row.item();
+            final String title = (item.getCount() > 1 ? item.getCount() + " × " : "") + ShopCatalog.label(item);
+            final Rarete rarete = Raretes.of(item);
+            entries.add(new CatalogEntry(row.index(), item, title, row.price(), row.stock(), row.category(), rarete, row.service(), row.detail(),
+              row.restockMinutes(), row.maxCount(), true, ""));
+        }
+        return entries;
+    }
+
+    /** The stable-master's shop is the stables window (horse preview and stats); every other vendor's, the plain one. */
+    private static ShopScreen of(final ShopStatePayload payload)
+    {
+        return SudShops.STABLE.equals(payload.vendor()) ? new StableScreen(payload) : new ShopScreen(payload);
     }
 
     public static void receive(final ShopStatePayload payload)
@@ -46,15 +75,186 @@ public final class ShopScreen extends PageScreen
         final Minecraft mc = Minecraft.getInstance();
         if (mc.screen instanceof ShopScreen open && open.state.entity() == payload.entity())
         {
-            open.state = payload;
+            open.accept(payload);
             return;
         }
-        mc.setScreen(new ShopScreen(payload));
+        mc.setScreen(of(payload));
     }
+
+    // ---------------------------------------------------------------- CatalogScreen
+
+    @Override
+    protected List<CatalogEntry> offers()
+    {
+        return offers;
+    }
+
+    @Override
+    protected List<CatalogEntry> buybackLines()
+    {
+        return buyback;
+    }
+
+    @Nullable
+    @Override
+    protected String sellTabLabel()
+    {
+        if (buyback.isEmpty())
+        {
+            return null;
+        }
+        return "croupier".equals(state.vendor()) ? "Encaisser" : "Revendre";
+    }
+
+    @Override
+    protected SellSlot appraise(final int slot, final ItemStack stack)
+    {
+        for (final CatalogEntry line : buyback)
+        {
+            if (ItemStack.isSameItemSameComponents(stack, line.stack()))
+            {
+                return new SellSlot(slot, stack, line.price(), line.stack().getCount(), line.actionId(), false);
+            }
+        }
+        return new SellSlot(slot, stack, 0, 1, -1, false);
+    }
+
+    @Override
+    protected int sellMax(final SellSlot slot)
+    {
+        return Math.min(64, held(slot.stack()) / Math.max(1, slot.lot()));
+    }
+
+    @Override
+    protected List<String> sellLines(final SellSlot slot)
+    {
+        return List.of("Rachète par lots de " + slot.lot(), Wallet.format(slot.price()) + " le lot", "Vous en avez " + held(slot.stack()));
+    }
+
+    @Override
+    protected String bagTitle()
+    {
+        return "Votre sac : en vert ce qu'il rachète";
+    }
+
+    @Override
+    protected long sellAllTotal()
+    {
+        if (state.entity() >= 0)
+        {
+            return state.sellAllTotal();
+        }
+        // UiShot: no server, the total is worked out here as the server would
+        final long[] prices = buyback.stream().mapToLong(CatalogEntry::price).toArray();
+        final int[] lots = ShopService.sellAllLots(buyback.stream().map(CatalogEntry::stack).toList(), prices, this::held);
+        long total = 0;
+        for (int i = 0; i < lots.length; i++)
+        {
+            total += prices[i] * lots[i];
+        }
+        return total;
+    }
+
+    @Override
+    protected List<ShopStatePayload.Recent> recent()
+    {
+        return state.recent();
+    }
+
+    @Override
+    protected String notice()
+    {
+        return state.notice();
+    }
+
+    @Override
+    protected boolean noticeOk()
+    {
+        return state.ok();
+    }
+
+    @Override
+    protected String vendor()
+    {
+        return state.vendor();
+    }
+
+    @Override
+    protected void buy(final CatalogEntry entry, final int count)
+    {
+        send(ShopActionPayload.BUY, entry.actionId(), count, ShopActionPayload.NO_QUOTE);
+    }
+
+    @Override
+    protected void sell(final SellSlot slot, final int lots)
+    {
+        send(ShopActionPayload.SELL, slot.actionId(), lots, ShopActionPayload.NO_QUOTE);
+    }
+
+    @Override
+    protected void sellAll()
+    {
+        send(ShopActionPayload.SELL_ALL, 0, 1, ShopActionPayload.NO_QUOTE);
+    }
+
+    @Override
+    protected void buyBack(final ShopStatePayload.Recent sale)
+    {
+        send(ShopActionPayload.BUY_BACK, sale.id(), 1, sale.price());
+    }
+
+    private void send(final int action, final int index, final int count, final long quote)
+    {
+        if (state.entity() >= 0)
+        {
+            PacketDistributor.sendToServer(new ShopActionPayload(state.entity(), action, index, count, quote));
+        }
+    }
+
+    // ---------------------------------------------------------------- UiShot
 
     /**
      * UiShot (screen=boutique): a shop with fake lines, on its buy or its buy-back tab.
      */
+    /**
+     * The offers can be sorted by category (the tutorial's first-open guide points at one).
+     */
+    public boolean hasCategories()
+    {
+        return !categories().isEmpty();
+    }
+
+    /**
+     * The vendor buys things back (« vendre » tab).
+     */
+    public boolean hasBuyback()
+    {
+        return !buyback.isEmpty();
+    }
+
+    @Override
+    protected void tabAnchor(final String key, final boolean current, final int x, final int y, final int width, final int height, final int clipTop,
+      final int clipBottom)
+    {
+        // The last tab that would change what shows: the selling tab when there is one, else a category
+        if (!current)
+        {
+            Anchors.mark(Anchors.SHOP_CATEGORY, x, y, width, height, clipTop, clipBottom);
+        }
+    }
+
+    @Override
+    protected void tabChosen(final String key)
+    {
+        Signals.fire(Signals.SHOP_CATEGORY, SELL.equals(key) ? "revendre" : key.isEmpty() ? "tout" : key);
+    }
+
+    @Override
+    protected void buyAnchor(final int x, final int y, final int width, final int height, final int clipTop, final int clipBottom)
+    {
+        Anchors.mark(Anchors.SHOP_BUY, x, y, width, height, clipTop, clipBottom);
+    }
+
     public static void openForUiShot(final boolean buyback)
     {
         final List<ShopStatePayload.Row> offers = List.of(
@@ -65,334 +265,143 @@ public final class ShopScreen extends PageScreen
         final List<ShopStatePayload.Row> rachat = List.of(
           new ShopStatePayload.Row(0, new ItemStack(net.minecraft.world.item.Items.WHEAT, 16), 6, -1),
           new ShopStatePayload.Row(1, new ItemStack(net.minecraft.world.item.Items.LEATHER, 4), 8, -1));
-        final ShopScreen screen = new ShopScreen(new ShopStatePayload(-1, "Colporteur", offers, rachat, "Acheté : 4 × Pain.", true));
-        screen.tab = buyback ? 1 : 0;
+        final ShopScreen screen = new ShopScreen(new ShopStatePayload(-1, "Colporteur", offers, rachat, "Acheté : 4 × Pain.", true, "colporteur", List.of(), 0));
+        if (buyback)
+        {
+            fakeBag(screen.buyback);
+            screen.showTab(SELL);
+        }
         Minecraft.getInstance().setScreen(screen);
     }
 
     /**
-     * UiShot (screen=boutique:&lt;vendeur&gt;): the vendor's real catalogue, read from the mod's own data, on its first
-     * category (or the nth) and, once, on its buy-back tab.
+     * UiShot (screen=boutique:&lt;vendeur&gt;): the vendor's real catalogue, read from the mod's own data, on « Tout » (or
+     * its nth shelf), on its selling tab with a faked bag, with an article selected ({@code sheet}), or with recent sales
+     * to buy back ({@code recent}).
      */
-    public static void openForUiShot(final String vendor, final int categoryIndex, final boolean buyback)
+    public static void openForUiShot(final String vendor, final int categoryIndex, final boolean selling, final boolean sheet, final boolean recent)
+    {
+        openForUiShot(vendor, categoryIndex, selling, sheet, recent, -1);
+    }
+
+    /** Same, with the catalogue's line {@code article} selected (-1: none). */
+    public static void openForUiShot(final String vendor, final int categoryIndex, final boolean selling, final boolean sheet, final boolean recent,
+      final int article)
     {
         final Minecraft mc = Minecraft.getInstance();
-        final String path = "/data/interregne/" + fr.kodistan.interregne.cite.shop.ShopCatalogs.FOLDER + "/" + vendor + ".json";
+        final String path = "/data/interregne/" + ShopCatalogs.FOLDER + "/" + vendor + ".json";
         try (var in = ShopScreen.class.getResourceAsStream(path))
         {
             if (in == null || mc.level == null)
             {
+                InterregneMod.LOGGER.warn("UiShot : pas de catalogue {}", vendor);
                 return;
             }
-            final com.google.gson.JsonObject json = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
-            final var catalog = fr.kodistan.interregne.cite.shop.ShopCatalog.parse(vendor, json, mc.level.registryAccess(), w -> fr.kodistan.interregne.InterregneMod.LOGGER.warn("UiShot : {}", w));
-            final List<ShopStatePayload.Row> offers = new java.util.ArrayList<>();
-            for (final var offer : catalog.offers())
+            final com.google.gson.JsonObject json = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8))
+              .getAsJsonObject();
+            final ShopCatalog catalog = ShopCatalog.parse(vendor, json, mc.level.registryAccess(), w -> InterregneMod.LOGGER.warn("UiShot : {}", w));
+            final List<ShopStatePayload.Row> offers = new ArrayList<>();
+            for (final ShopCatalog.Offer offer : catalog.offers())
             {
-                offers.add(new ShopStatePayload.Row(offer.index(), offer.item(), offer.price(), offer.stock(), offer.category()));
+                final CustomData data = offer.item().get(DataComponents.CUSTOM_DATA);
+                final boolean service = (data != null && data.contains("service")) || "Services".equalsIgnoreCase(offer.category());
+                // A horse goes one per click, as the stables' behaviour tells the real window
+                final boolean horse = SudShops.STABLE.equals(vendor) && offer.index() < SudShops.HORSES.size();
+                offers.add(new ShopStatePayload.Row(offer.index(), offer.item(), offer.price(), offer.stock(), offer.category(), service, "", offer.restockMinutes(),
+                  service || horse ? 1 : 64));
+                if (!net.minecraft.client.resources.language.I18n.exists(offer.item().getDescriptionId()))
+                {
+                    InterregneMod.LOGGER.warn("UiShot : {} sans nom traduit ({})", offer.item().getDescriptionId(), vendor);
+                }
             }
-            final List<ShopStatePayload.Row> rachat = new java.util.ArrayList<>();
-            for (final var line : catalog.buyback())
+            final List<ShopStatePayload.Row> rachat = new ArrayList<>();
+            for (final ShopCatalog.Offer line : catalog.buyback())
             {
-                rachat.add(new ShopStatePayload.Row(line.index(), line.item(), line.price(), -1));
+                rachat.add(new ShopStatePayload.Row(line.index(), line.item(), line.price(), -1, line.category(), false, "", 0, 64));
             }
-            final ShopScreen screen = new ShopScreen(new ShopStatePayload(-1, catalog.displayName(), offers, rachat, "", true));
+            final List<ShopStatePayload.Recent> sales = new ArrayList<>();
+            if (recent)
+            {
+                int id = 1;
+                for (final ShopCatalog.Offer line : catalog.buyback().subList(0, Math.min(3, catalog.buyback().size())))
+                {
+                    sales.add(new ShopStatePayload.Recent(id, line.item().copyWithCount(Math.min(64, line.item().getCount() * 2)), line.item().getCount() * 2,
+                      line.price() * 2));
+                    id++;
+                }
+                if (sales.isEmpty() && !catalog.offers().isEmpty())
+                {
+                    final ShopCatalog.Offer first = catalog.offers().getFirst();
+                    sales.add(new ShopStatePayload.Recent(1, first.item().copy(), first.item().getCount(), first.price() / 2));
+                }
+            }
+            final String notice = recent && !sales.isEmpty() ? "Vendu : " + sales.getFirst().units() + " × " + sales.getFirst().item().getHoverName().getString() + "." : "";
+            final ShopScreen screen = of(new ShopStatePayload(-1, catalog.displayName(), offers, rachat, notice, true, vendor, sales, 0));
             final List<String> categories = screen.categories();
             if (categoryIndex >= 0 && categoryIndex < categories.size())
             {
-                screen.category = categories.get(categoryIndex);
+                screen.showTab(categories.get(categoryIndex));
             }
-            screen.tab = buyback ? 1 : 0;
+            if (selling && !screen.buyback.isEmpty())
+            {
+                fakeBag(screen.buyback);
+                screen.showTab(SELL);
+                screen.preselectSlot(9);
+            }
+            if (sheet && !screen.offers.isEmpty())
+            {
+                screen.preselect(showcase(screen.offers).actionId());
+            }
+            if (article >= 0)
+            {
+                screen.preselect(article);
+            }
+            if (screen instanceof StableScreen stable)
+            {
+                // A still preview: every size of the capture shows the horse at the same angle
+                stable.holdStill();
+            }
             mc.setScreen(screen);
         }
         catch (final java.io.IOException e)
         {
-            fr.kodistan.interregne.InterregneMod.LOGGER.warn("UiShot : catalogue {} illisible", vendor, e);
+            InterregneMod.LOGGER.warn("UiShot : catalogue {} illisible", vendor, e);
         }
     }
 
-    @Override
-    protected void init()
+    /** The article a sheet capture shows: the rarest piece of gear, else the rarest article, else the first. */
+    private static CatalogEntry showcase(final List<CatalogEntry> entries)
     {
-        super.init();
-        if (state.offers().size() >= SEARCH_FROM || state.buyback().size() >= SEARCH_FROM)
+        CatalogEntry best = entries.getFirst();
+        for (final CatalogEntry entry : entries)
         {
-            addSearch(0);
+            final boolean gear = Raretes.estEquipement(entry.stack().getItem());
+            final boolean bestGear = Raretes.estEquipement(best.stack().getItem());
+            if (gear && !bestGear || gear == bestGear && entry.rarete().ordinal() > best.rarete().ordinal())
+            {
+                best = entry;
+            }
         }
+        return best;
     }
 
-    @Override
-    public boolean isPauseScreen()
+    /** A bag for the selling tab: some of what the vendor buys back (enough for a few lots), and things it does not. */
+    private static void fakeBag(final List<CatalogEntry> buyback)
     {
-        return false;
-    }
-
-    private long purse()
-    {
-        if (fr.kodistan.interregne.client.dev.DevOverrides.purse != null)
+        final List<ItemStack> bag = new ArrayList<>();
+        for (int i = 0; i < 36; i++)
         {
-            return fr.kodistan.interregne.client.dev.DevOverrides.purse;
+            bag.add(ItemStack.EMPTY);
         }
-        return minecraft == null || minecraft.player == null ? 0 : Wallet.value(new PlayerMainInvWrapper(minecraft.player.getInventory()));
-    }
-
-    private int held(final ItemStack wanted)
-    {
-        if (minecraft == null || minecraft.player == null)
+        int slot = 9;
+        for (final CatalogEntry line : buyback.subList(0, Math.min(4, buyback.size())))
         {
-            return 0;
+            bag.set(slot++, line.stack().copyWithCount(Math.min(line.stack().getMaxStackSize(), line.stack().getCount() * 3)));
         }
-        int count = 0;
-        for (final ItemStack stack : minecraft.player.getInventory().items)
-        {
-            if (ItemStack.isSameItemSameComponents(stack, wanted))
-            {
-                count += stack.getCount();
-            }
-        }
-        return count;
-    }
-
-    @Override
-    protected int renderTop(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width)
-    {
-        int ty = y;
-        if (!state.buyback().isEmpty())
-        {
-            segmented(graphics, mouseX, mouseY, x, ty, List.of("Acheter", "Revendre"), tab, i -> {
-                tab = i;
-                resetScroll();
-            });
-            ty += 18;
-        }
-        if (!state.notice().isEmpty())
-        {
-            final String text = Ui.fit(font, state.notice(), width - 8);
-            Ui.chip(graphics, font, x, ty, text, state.ok() ? Ui.State.OK : Ui.State.BAD);
-            ty += 15;
-        }
-        final List<String> categories = categories();
-        if (!categories.isEmpty())
-        {
-            ty = categoryChips(graphics, mouseX, mouseY, x, ty, width, categories);
-        }
-        return ty;
-    }
-
-    /**
-     * The categories of the offers, in the order the catalogue first names them; none when the buy tab is hidden or
-     * the catalogue does not sort its lines.
-     */
-    private List<String> categories()
-    {
-        if (tab == 1 && !state.buyback().isEmpty())
-        {
-            return List.of();
-        }
-        final java.util.LinkedHashSet<String> found = new java.util.LinkedHashSet<>();
-        for (final ShopStatePayload.Row row : state.offers())
-        {
-            if (!row.category().isEmpty())
-            {
-                found.add(row.category());
-            }
-        }
-        return found.size() < 2 ? List.of() : List.copyOf(found);
-    }
-
-    /**
-     * « Tout » then one chip per category, wrapped onto as many lines as the width needs; returns the next free y.
-     */
-    private int categoryChips(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width, final List<String> categories)
-    {
-        if (!category.isEmpty() && !categories.contains(category))
-        {
-            category = "";
-        }
-        int bx = x;
-        int by = y;
-        for (int i = -1; i < categories.size(); i++)
-        {
-            final String key = i < 0 ? "" : categories.get(i);
-            final String label = i < 0 ? "Tout" : key;
-            final int bw = font.width(label) + 10;
-            if (bx > x && bx + bw > x + width)
-            {
-                bx = x;
-                by += 16;
-            }
-            final boolean on = key.equals(category);
-            final boolean over = Ui.inside(mouseX, mouseY, bx, by, bw, 14);
-            if (on)
-            {
-                Ui.plate(graphics, bx, by, bx + bw, by + 14, Palette.GREEN, Palette.EDGE, Palette.GREEN_LIGHT);
-            }
-            else
-            {
-                Ui.plate(graphics, bx, by, bx + bw, by + 14, over ? Palette.CARD_HOVER : Palette.PAPER_LIGHT, Palette.RULE, Palette.PAPER_LIGHT);
-                addHit(bx, by, bw, 14, () -> {
-                    category = key;
-                    resetScroll();
-                });
-            }
-            graphics.drawString(font, label, bx + 5, by + 3, on ? Palette.GREEN_TEXT : Palette.INK, false);
-            bx += bw + 2;
-        }
-        return by + 18;
-    }
-
-    /**
-     * The grey second line of a line without stock news: the first line of the item's own tooltip text (a dish's
-     * effects).
-     */
-    private static String detail(final ItemStack stack)
-    {
-        final var lore = stack.get(net.minecraft.core.component.DataComponents.LORE);
-        return lore == null || lore.lines().isEmpty() ? "" : lore.lines().get(0).getString();
-    }
-
-    private boolean shown(final ShopStatePayload.Row row, final boolean selling)
-    {
-        if (!selling && !category.isEmpty() && !category.equals(row.category()))
-        {
-            return false;
-        }
-        final String query = query();
-        return query.isEmpty() || fr.kodistan.interregne.cite.shop.ShopCatalog.label(row.item()).toLowerCase(java.util.Locale.ROOT).contains(query);
-    }
-
-    @Override
-    protected int renderBody(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width)
-    {
-        final boolean selling = tab == 1 && !state.buyback().isEmpty();
-        final List<ShopStatePayload.Row> all = selling ? state.buyback() : state.offers();
-        final List<ShopStatePayload.Row> rows = all.stream().filter(row -> shown(row, selling)).toList();
-        if (rows.isEmpty())
-        {
-            final String none = !all.isEmpty() ? "Aucun article ne correspond." : selling ? "Rien à revendre ici." : "Rien à vendre pour l'instant.";
-            graphics.drawString(font, none, x + 2, y + 2, Palette.MUTED, false);
-            return y + 14;
-        }
-        final long purse = purse();
-        int ry = y;
-        for (final ShopStatePayload.Row row : rows)
-        {
-            final boolean over = Ui.inside(mouseX, mouseY, x, ry, width, ROW_H - 2);
-            Ui.card(graphics, x, ry, width, ROW_H - 2, false, over, false);
-            graphics.renderItem(row.item(), x + 3, ry + 3);
-            graphics.renderItemDecorations(font, row.item(), x + 3, ry + 3);
-            addSlot(x + 3, ry + 3, 16, row.item(), mouseY);
-
-            final int buttonW = Math.min(BUTTON_W, width / 2);
-            final int textX = x + 24;
-            final int textW = width - 24 - buttonW - 10;
-            final String name = (row.item().getCount() > 1 ? row.item().getCount() + " × " : "") + fr.kodistan.interregne.cite.shop.ShopCatalog.label(row.item());
-            final String sub;
-            final boolean soldOut = !selling && row.stock() == 0;
-            final int have = selling ? held(row.item()) : 0;
-            if (selling)
-            {
-                sub = "Vous en avez " + have;
-            }
-            else if (row.stock() < 0)
-            {
-                sub = detail(row.item());
-            }
-            else
-            {
-                sub = soldOut ? "Épuisé" : "Stock : " + row.stock();
-            }
-            final var wrapped = font.split(Component.literal(name), textW);
-            if (wrapped.size() > 1 && sub.isEmpty())
-            {
-                // A long name (« Protection contre les explosions IV ») takes the two lines of the row rather than an ellipsis
-                graphics.drawString(font, wrapped.get(0), textX, ry + 3, Palette.INK, false);
-                graphics.drawString(font, wrapped.get(1), textX, ry + 12, Palette.INK, false);
-            }
-            else
-            {
-                graphics.drawString(font, Ui.fit(font, name, textW), textX, ry + 3, Palette.INK, false);
-            }
-            if (!sub.isEmpty())
-            {
-                graphics.drawString(font, Ui.fit(font, sub, textW), textX, ry + 12, soldOut || (selling && have < row.item().getCount()) ? Palette.RED : Palette.MUTED, false);
-            }
-
-            final int bx = x + width - buttonW - 3;
-            final int by = ry + 2;
-            if (selling)
-            {
-                final boolean enough = have >= row.item().getCount();
-                priceButton(graphics, mouseX, mouseY, bx, by, buttonW, "Vendre", row.price(), enough, enough ? null : "Il vous en faut " + row.item().getCount() + ".",
-                  row.price(), () -> send(ShopActionPayload.SELL, row.index()));
-            }
-            else
-            {
-                final boolean payable = purse >= row.price();
-                priceButton(graphics, mouseX, mouseY, bx, by, buttonW, "", row.price(), payable && !soldOut, soldOut ? "Épuisé : revenez plus tard." : null,
-                  payable ? row.price() : purse, () -> send(ShopActionPayload.BUY, row.index()));
-            }
-            ry += ROW_H;
-        }
-        return ry;
-    }
-
-    /**
-     * The price inside the button: coin and figure, green when it can be done; grey otherwise, with what the player
-     * has / what it costs in red when money is what lacks.
-     */
-    private void priceButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width, final String verb, final long cost,
-      final boolean enabled, @Nullable final String why, final long have, final Runnable action)
-    {
-        final int height = 18;
-        final boolean over = Ui.inside(mouseX, mouseY, x, y, width, height);
-        if (enabled)
-        {
-            Ui.plate(graphics, x, y, x + width, y + height, over ? Palette.GREEN_HOVER : Palette.GREEN, Palette.EDGE, Palette.GREEN_LIGHT);
-            addHit(x, y, width, height, action);
-        }
-        else
-        {
-            Ui.plate(graphics, x, y, x + width, y + height, Palette.PAPER_DARK, Palette.EDGE, Palette.PAPER_DARK);
-        }
-        final boolean short_ = have < cost;
-        String shownVerb = verb;
-        String figure = short_ ? Wallet.format(have) + "/" + Wallet.format(cost) : Wallet.format(cost);
-        while ((shownVerb.isEmpty() ? 0 : font.width(Component.literal(shownVerb).withStyle(ChatFormatting.BOLD)) + 6) + PRICE_ICON + 3 + font.width(figure) > width - 8)
-        {
-            if (!shownVerb.isEmpty())
-            {
-                shownVerb = "";
-            }
-            else if (!figure.equals(Wallet.format(cost)))
-            {
-                figure = Wallet.format(cost);
-            }
-            else
-            {
-                break;
-            }
-        }
-        final Component verbText = Component.literal(shownVerb).withStyle(ChatFormatting.BOLD);
-        final int total = (shownVerb.isEmpty() ? 0 : font.width(verbText) + 6) + PRICE_ICON + 3 + font.width(figure);
-        int cx = x + (width - total) / 2;
-        final int textY = y + (height - 8) / 2;
-        if (!shownVerb.isEmpty())
-        {
-            graphics.drawString(font, verbText, cx, textY, enabled ? Palette.GREEN_TEXT : Palette.MUTED, false);
-            cx += font.width(verbText) + 6;
-        }
-        Ui.coinTight(graphics, cx, y + (height - PRICE_ICON) / 2, PRICE_ICON);
-        cx += PRICE_ICON + 3;
-        graphics.drawString(font, figure, cx, textY, short_ ? Palette.RED : enabled ? Palette.GREEN_TEXT : Palette.INK, false);
-        if (over && why != null)
-        {
-            hint = why;
-        }
-    }
-
-    private void send(final int action, final int index)
-    {
-        PacketDistributor.sendToServer(new ShopActionPayload(state.entity(), action, index));
+        bag.set(slot++, new ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 37));
+        bag.set(slot, new ItemStack(net.minecraft.world.item.Items.TORCH, 12));
+        bag.set(0, new ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
+        bag.set(1, new ItemStack(net.minecraft.world.item.Items.BREAD, 9));
+        DevOverrides.bag = bag;
     }
 }

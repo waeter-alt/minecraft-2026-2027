@@ -21,13 +21,18 @@
 # au bord de la zone (docs/oneshot/cite-b1-conception.md §5.1). CiteScenario refuse de générer sur un autre sol.
 #
 # Ensuite, pour partager le monde : ./gradlew publishSave -Psave="<nom>", puis commit de env/saves.json.
+#
+# --foule-entites (mesure seulement, jamais pour un monde publié) : génère avec l'ancienne foule en entités, marcheurs
+# compris, par ./gradlew runServer -Pinterregne.fouleEntites=true (docs/cite-imperiale-foule.md, mesure avant/après).
 set -euo pipefail
 
 NOM=""
 ECRASER_CITE_TEST=0
+FOULE_ENTITES=0
 for arg in "$@"; do
   case "$arg" in
     --ecraser-cite-test) ECRASER_CITE_TEST=1 ;;
+    --foule-entites) FOULE_ENTITES=1 ;;
     -*) echo "REFUS : option inconnue $arg" >&2; exit 2 ;;
     *)
       if [ -n "$NOM" ]; then echo "REFUS : un seul nom de monde attendu" >&2; exit 2; fi
@@ -88,8 +93,13 @@ echo "eula=true" > "$SERVER/eula.txt"
 printf 'scenario=cite\nticks=60000\nevery=500\nstop=true\n' > "$SERVER/scenario/request.properties"
 
 LOG="$SERVER/cite_test_world_$NOM.log"
+GRADLE_OPTS_FOULE=()
+if [ "$FOULE_ENTITES" -eq 1 ]; then
+  GRADLE_OPTS_FOULE=(-Pinterregne.fouleEntites=true)
+  echo "cite_test_world : ancienne foule en entités (--foule-entites), monde de mesure seulement"
+fi
 echo "cite_test_world : génération de $NOM par ./gradlew runServer (journal : $LOG)"
-./gradlew runServer --console=plain > "$LOG" 2>&1 || true
+./gradlew runServer --console=plain "${GRADLE_OPTS_FOULE[@]}" > "$LOG" 2>&1 || true
 
 DONE="$SERVER/scenario/done.txt"
 if [ ! -f "$DONE" ]; then

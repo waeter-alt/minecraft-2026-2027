@@ -41,6 +41,21 @@ public final class RobeLayer extends RenderLayer<Horse, HorseModel<Horse>>
         COATS.put(entity, coat);
     }
 
+    /**
+     * Drops the coat of an entity that never leaves a level: the stables window's preview horse, which is never added to
+     * one, so {@link #onLeave} never sees it go.
+     */
+    public static void forget(final int entity)
+    {
+        COATS.remove(entity);
+    }
+
+    @org.jetbrains.annotations.Nullable
+    static String coat(final int entity)
+    {
+        return COATS.get(entity);
+    }
+
     @SubscribeEvent
     @SuppressWarnings("unchecked")
     public static void onLayers(final EntityRenderersEvent.AddLayers event)

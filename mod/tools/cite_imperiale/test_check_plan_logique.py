@@ -158,6 +158,29 @@ class Controles(unittest.TestCase):
         c["batiments"]["boutique"]["porte"] = [5, -15]
         self.assertIn("boutique", ids(self.run_plan(p, c), 4))
 
+    def test_porte_du_batiment_en_retrait(self):
+        # Boutique [0, -20, 10, -2], façade sud, entrée de parcelle en (5, -2) : profondeur 18, retrait admis jusqu'à 9.
+        p, c = self.mini_rue()
+        p["elements"][0]["rect"] = [0, -20, 10, -2]
+        c["batiments"]["boutique"]["porte"] = [5, -2]
+        c["batiments"]["boutique"]["porte_batiment"] = [5, -6]
+        self.assertNotIn("boutique", ids(self.run_plan(p, c), 4))
+        c["batiments"]["boutique"]["porte_batiment"] = [5, -15]
+        self.assertIn("boutique", ids(self.run_plan(p, c), 4))  # côté arrière
+        c["batiments"]["boutique"]["porte_batiment"] = [5, -25]
+        self.assertIn("boutique", ids(self.run_plan(p, c), 4))  # hors de l'emprise
+        c["batiments"]["boutique"]["porte_batiment"] = "au fond"
+        self.assertIn("boutique", ids(self.run_plan(p, c), 4))  # pas un point
+
+    def test_entree_ouverte_booleenne(self):
+        p, c = self.mini_rue()
+        p["elements"][0]["rect"] = [0, -20, 10, -2]
+        c["batiments"]["boutique"]["porte"] = [5, -2]
+        c["batiments"]["boutique"]["entree_ouverte"] = True
+        self.assertNotIn("boutique", ids(self.run_plan(p, c), 4))
+        c["batiments"]["boutique"]["entree_ouverte"] = "oui"
+        self.assertIn("boutique", ids(self.run_plan(p, c), 4))
+
     # 5
     def test_facade_vers_un_mur(self):
         p, c = self.mini_rue()
@@ -528,6 +551,25 @@ class Lots(unittest.TestCase):
         r = cpl.run(sources(p, c))
         self.assertEqual(ids(r, 4) | ids(r, 5), set())
 
+    def test_etal_sur_l_eau(self):
+        # Le cercle de l'étal frôle le canal ; c'est le coin du 5 × 5 tourné vers sa porte qui tombe dedans.
+        p = base_plan()
+        p["elements"].append({"name": "Etals", "kind": "marche", "y": 70, "arc": [0, 0, 40, 46, 60, 120]})
+        p["eau"].append({"name": "Canal", "line": [[-30, 45.2], [30, 45.2]], "largeur": 1})
+        c = base_circ()
+        c["hub"] = [[500, 500], [501, 500], [501, 501]]
+        c["places"] = [{"id": "place", "circle": [0, 0, 40]}]
+        a = math.radians(80)
+        lot = {"id": "e1", "circle": [42.5 * math.cos(a), 42.5 * math.sin(a), 2.5],
+               "porte": [40 * math.cos(a), 40 * math.sin(a)], "facade": "vers la place", "regarde": "place"}
+        c["batiments"] = {"etals": {"categorie": "service", "lots": [lot]}}
+        m = cpl.Model(sources(p, c), False, "rigole", cpl.Report("t"))
+        e = m.elements["etals.e1"]
+        self.assertFalse(e.shape.cells() & m.water_cells, "le cercle seul reste hors de l'eau")
+        self.assertIn("etals.e1", ids(cpl.run(sources(p, c)), 3))
+        p["eau"][0]["line"] = [[-30, 49], [30, 49]]
+        self.assertNotIn("etals.e1", ids(cpl.run(sources(p, c)), 3))
+
     def test_ruelle_est_un_chemin(self):
         p = base_plan()
         p["elements"].append(bat("Ruelle", [0, 0, 20, 5]))
@@ -621,6 +663,34 @@ class Enceinte(unittest.TestCase):
         self.assertIn("forge", ids(r, 11))
         self.assertTrue(any("murs.json" in i for i in r.infos))
 
+    def test_tour_porte_d_un_mur_interieur(self):
+        # Mur intérieur x = 0 (cases x -3..2), percé en z = 0 par une rue de 6 (demi-percement 5) : la tour-porte de
+        # PortesDeVille couvre s 192..208 (z -8..7) et d -5..5 (x -5..4), son passage voûté |s - 200| <= 4,5 (z -5..4).
+        p = base_plan()
+        p["enceinte"]["murs_interieurs"] = [{"name": "Mur du test", "line": [[0, -200], [0, 200]]}]
+        p["routes"].append({"name": "Rue du test", "line": [[-100, 0], [100, 0]], "largeur": 6})
+        p["elements"].append(bat("Echoppe", [4, 6, 10, 12]))
+        m = cpl.Model(sources(p, base_circ()), False, "rigole", cpl.Report("t"))
+        r = cpl.Rempart(m)
+        self.assertIn((4, 7), r.tours_portes)
+        self.assertNotIn((4, 8), r.tours_portes)
+        self.assertNotIn((5, 7), r.tours_portes)
+        self.assertIn((-5, 4), r.tours_portes_passages)
+        self.assertNotIn((-5, 5), r.tours_portes_passages)
+        # La tour sort du mur : l'échoppe collée à sa face est sur l'emprise, la rue passe sous la voûte
+        rep = cpl.run(sources(p, base_circ()))
+        self.assertIn("echoppe", ids(rep, 11))
+        self.assertIn("tour-porte", self.msgs(rep))
+        self.assertNotIn("rue_du_test", ids(rep, 11))
+        p["elements"][0]["rect"] = [4, 10, 10, 16]
+        self.assertNotIn("echoppe", ids(cpl.run(sources(p, base_circ())), 11))
+        # Une allée qui longe la face du mur passe sous la voûte mais bute sur les piles de la tour
+        c = base_circ()
+        c["chemins"] = [chemin("allee_du_test", [[4.5, -50], [4.5, 50]], largeur=1, rang=3)]
+        rep = cpl.run(sources(p, c))
+        self.assertIn("allee_du_test", ids(rep, 11))
+        self.assertIn("tour-porte", self.msgs(rep))
+
     def test_flancs_comme_le_java(self):
         # Rempart.flanks : un côté de 600 blocs porte round(600 / 52) = 12 flancs, à 3 blocs vers la campagne.
         m = cpl.Model(sources(base_plan(), base_circ()), False, "rigole", cpl.Report("t"))
@@ -650,12 +720,23 @@ class EnceinteReelle(unittest.TestCase):
                          "plan 80 % pas encore livré (tâche T1)")
     def test_lots_apres_retrait_de_la_rangee(self):
         # 25 lots à 100 % : rangée 4, colombages ouest 3 (m1, m2, m3). À 80 % : rangée retirée, m3 seul sur son emprise.
+        # B2a : les 14 étals de l'arc du croissant laissent la place aux 8 étals de la fontaine (7 maisons + 8 étals).
         m = cpl.Model(cpl.load_sources(), False, "rigole", cpl.Report("t"))
-        self.assertEqual(sum(len(v) for v in m.lots.values()), 21)
+        self.assertEqual(sum(len(v) for v in m.lots.values()), 15)
+        self.assertEqual(len(m.lots["etals_de_la_fontaine"]), 8)
+        self.assertNotIn("etals_du_marche", m.lots)
+        self.assertEqual(m.elements["etals_du_marche"].kind, "place")
         self.assertNotIn("rangee_grand_rue_ouest", m.elements)
         self.assertEqual(sorted(l.rsplit(".", 1)[1] for l in m.lots["maisons_a_colombages_ouest"]), ["m1", "m2"])
         seuls = [p for p, v in m.lots.items() if p != "maisons_a_colombages_ouest" and len(v) == 1 and "m3" in (p + v[0])]
         self.assertEqual(len(seuls), 1, f"m3 autonome introuvable : {sorted(m.lots)}")
+
+    def test_etals_de_la_fontaine_hors_de_l_eau(self):
+        # Revue B2a : les étals du nord mordaient sur le Canal du Croissant (z -20 à -23), cercle déclaré et 5 × 5 tourné.
+        for v in ("rigole", "suppression"):
+            m = cpl.Model(cpl.load_sources(), False, v, cpl.Report("t"))
+            for lid in m.lots["etals_de_la_fontaine"]:
+                self.assertEqual(cpl.emprise_posee(m.elements[lid]) & m.water_cells, set(), f"{lid} ({v})")
 
 
 if __name__ == "__main__":

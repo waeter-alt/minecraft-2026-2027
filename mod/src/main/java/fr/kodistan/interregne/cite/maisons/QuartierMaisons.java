@@ -3,6 +3,7 @@ package fr.kodistan.interregne.cite.maisons;
 import fr.kodistan.interregne.cite.CiteCirculation;
 import fr.kodistan.interregne.cite.CitePlan;
 import fr.kodistan.interregne.cite.CitePlan.Element;
+import fr.kodistan.interregne.cite.build.Auvent;
 import fr.kodistan.interregne.cite.build.Brush;
 import fr.kodistan.interregne.cite.build.Canvas;
 import fr.kodistan.interregne.cite.build.CiteStructure;
@@ -427,9 +428,9 @@ public final class QuartierMaisons implements CiteStructure
             c.clear(x + dx, g + 1, z - 1, x + dx, g + 3, z - 1);
             c.set(x + dx, g + 1, z, dx == 0 ? Blocks.BARREL.defaultBlockState() : Blocks.SPRUCE_PLANKS.defaultBlockState());
             c.set(x + dx, g + 2, z, dx == 0 ? Brush.pottedFlower(site.seed(), x, g, z) : Palettes.RAMBARDE.get());
-            c.set(x + dx, g + 4, z, (dx == 0 ? Blocks.WHITE_WOOL : Blocks.RED_WOOL).defaultBlockState());
-            c.set(x + dx, g + 4, z - 1, (dx == 0 ? Blocks.WHITE_WOOL : Blocks.RED_WOOL).defaultBlockState());
         }
+        // The awning: sloped over the peddler, flat over his counter (Duncan's point 17)
+        Auvent.pose(c, x - 1, x + 1, g + 4, z - 1, Direction.SOUTH, "rouge", 2);
         for (final int dx : new int[] {-1, 1})
         {
             c.set(x + dx, g + 1, z - 1, Palettes.RAMBARDE.get());

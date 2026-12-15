@@ -686,6 +686,22 @@
       }
     ]
   },
+  "rpg.montee_niveau": {
+    "sounds": [
+      {
+        "name": "interregne:rpg/montee_niveau",
+        "volume": 1.0
+      }
+    ]
+  },
+  "rpg.badge": {
+    "sounds": [
+      {
+        "name": "interregne:rpg/badge",
+        "volume": 0.9
+      }
+    ]
+  },
   "arene.presse.monte": {
     "subtitle": "subtitles.interregne.arene.presse.monte",
     "sounds": [

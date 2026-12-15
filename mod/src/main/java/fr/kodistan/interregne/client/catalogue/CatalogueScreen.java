@@ -11,6 +11,9 @@ import fr.kodistan.interregne.client.build.BuildMode;
 import fr.kodistan.interregne.client.build.BuildModeScreen;
 import fr.kodistan.interregne.client.dev.DevOverrides;
 import fr.kodistan.interregne.client.hut.ColonyHubScreen;
+import fr.kodistan.interregne.client.tutorial.Anchors;
+import fr.kodistan.interregne.client.tutorial.ClientTutorial;
+import fr.kodistan.interregne.client.tutorial.Signals;
 import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.ParchmentScreen;
@@ -27,6 +30,7 @@ import fr.kodistan.interregne.client.build.BuildMode;
 import fr.kodistan.interregne.client.build.BuildModeScreen;
 import fr.kodistan.interregne.client.build.PathCard;
 import fr.kodistan.interregne.network.WallSyncPayload;
+import fr.kodistan.interregne.tutorial.TutorialSpeed;
 import fr.kodistan.interregne.region.Crate;
 import fr.kodistan.interregne.region.CrateRequirements;
 import fr.kodistan.interregne.walls.WallLevels;
@@ -94,11 +98,17 @@ public final class CatalogueScreen extends ParchmentScreen
     private int[] wallPlanButton;
     @Nullable
     private int[] wallHubButton;
+    /**
+     * Opened with nothing chosen (Duncan's points 1 and 12): no category, no card, « Placer » greyed, until the player
+     * clicks a category himself. Set at each opening while {@link ClientTutorial#freshCatalogue()} says so.
+     */
+    private boolean fresh;
 
     private CatalogueScreen(final BlockPos anchor, @Nullable final Screen parent)
     {
         super(Component.literal("Que voulez-vous construire ?"), parent);
         this.anchor = anchor;
+        this.fresh = ClientTutorial.freshCatalogue();
     }
 
     /**
@@ -134,6 +144,24 @@ public final class CatalogueScreen extends ParchmentScreen
         {
             reload();
         }
+        if (!fresh)
+        {
+            Signals.fire(Signals.CATALOGUE_CATEGORY, need.name());
+        }
+    }
+
+    /**
+     * Whether a card is chosen for the player (a category opened, the catalogue loaded): never during the tutorial's
+     * course, where he clicks the card himself (Duncan's point 12). Outside it (course done, skipped), as before.
+     */
+    private static boolean autoSelect()
+    {
+        return !inCourse();
+    }
+
+    private static boolean inCourse()
+    {
+        return ClientTutorial.showing() && ClientTutorial.current() != null;
     }
 
     void reload()
@@ -166,7 +194,7 @@ public final class CatalogueScreen extends ParchmentScreen
             selected = null;
             variant = 0;
             visible().stream().filter(e -> e.key().equals(previous)).findFirst()
-              .or(() -> visible().stream().findFirst()).ifPresent(this::select);
+              .or(() -> autoSelect() ? visible().stream().findFirst() : java.util.Optional.empty()).ifPresent(this::select);
         }
     }
 
@@ -246,7 +274,7 @@ public final class CatalogueScreen extends ParchmentScreen
      */
     private List<CatalogueIndex.Entry> visible()
     {
-        if (need == CatalogueIndex.Need.WALLS || categoryLocked(need))
+        if (fresh || need == CatalogueIndex.Need.WALLS || categoryLocked(need))
         {
             return List.of();
         }
@@ -284,6 +312,15 @@ public final class CatalogueScreen extends ParchmentScreen
     {
         selected = entry;
         variant = 0;
+        Signals.fire(Signals.CATALOGUE_SELECT, selectionId(entry));
+    }
+
+    /**
+     * How the tutorial names a card: its building id, or the plan's name for a plan without hut.
+     */
+    private static String selectionId(final CatalogueIndex.Entry entry)
+    {
+        return entry.hut() != null ? entry.buildingId() : entry.name();
     }
 
     /**
@@ -485,17 +522,31 @@ public final class CatalogueScreen extends ParchmentScreen
         return new int[] {x0 + 6 + (index % columns) * RAIL_CELL, top + (index / columns) * (ROW + 1), RAIL_CELL};
     }
 
+    /**
+     * The i-th category's clickable cell, {x, y, width, height}: drawn, clicked and pointed at by the tutorial from this one place.
+     */
+    private int[] categoryRect(final int index)
+    {
+        final int[] cell = navCell(index);
+        return new int[] {cell[0], cell[1], cell[2], ROW};
+    }
+
     private void renderLeft(final GuiGraphics graphics, final int mouseX, final int mouseY)
     {
         renderStyleButton(graphics, mouseX, mouseY);
+        final int[] style = styleRect();
+        Anchors.mark(Anchors.CATALOGUE_STYLE, style[0], style[1], style[2], style[3]);
+        int[] nav = null;
         final CatalogueIndex.Need[] needs = CatalogueIndex.Need.values();
         for (int i = 0; i < needs.length; i++)
         {
             final CatalogueIndex.Need each = needs[i];
-            final int[] cell = navCell(i);
-            final boolean on = each == need;
+            final int[] cell = categoryRect(i);
+            final boolean on = each == need && !fresh;
             Ui.navItem(graphics, font, cell[0], cell[1], cell[2], Icon.of(each.icon()), rail() ? railLabel(each) : each.label(), on,
-              inside(mouseX, mouseY, cell[0], cell[1], cell[2], ROW));
+              inside(mouseX, mouseY, cell[0], cell[1], cell[2], cell[3]));
+            Anchors.mark(Anchors.category(each.name()), cell[0], cell[1], cell[2], cell[3]);
+            nav = nav == null ? cell.clone() : union(nav, cell);
             if (categoryLocked(each))
             {
                 if (rail())
@@ -511,7 +562,22 @@ public final class CatalogueScreen extends ParchmentScreen
                 }
             }
         }
+        if (nav != null)
+        {
+            // The whole column (large zone): its core is the first tabs, down to Fondamentaux at least
+            Anchors.mark(Anchors.CATALOGUE_CATEGORIES, nav[0], nav[1], nav[2], nav[3], nav[0], nav[1], nav[2], Math.min(nav[3], 2 * (ROW + 1)));
+        }
         verticalRule(graphics, x0 + leftW());
+    }
+
+    /**
+     * The rectangle {x, y, width, height} holding both.
+     */
+    private static int[] union(final int[] a, final int[] b)
+    {
+        final int x = Math.min(a[0], b[0]);
+        final int y = Math.min(a[1], b[1]);
+        return new int[] {x, y, Math.max(a[0] + a[2], b[0] + b[2]) - x, Math.max(a[1] + a[3], b[1] + b[3]) - y};
     }
 
     /**
@@ -578,7 +644,7 @@ public final class CatalogueScreen extends ParchmentScreen
 
     private List<FormattedCharSequence> needDesc()
     {
-        return font.split(Component.literal(need.desc()), centerWidth());
+        return font.split(Component.literal(fresh ? "Choisis une catégorie à gauche." : need.desc()), centerWidth());
     }
 
     /**
@@ -586,6 +652,10 @@ public final class CatalogueScreen extends ParchmentScreen
      */
     private List<FormattedCharSequence> statusLines()
     {
+        if (fresh)
+        {
+            return List.of();
+        }
         if (need.group() != null)
         {
             final String text = BuildingUnlocks.unlocked(need.group(), townHallLevel) + " / " + BuildingUnlocks.total(need.group()) + " débloqués · "
@@ -609,7 +679,7 @@ public final class CatalogueScreen extends ParchmentScreen
     /** The hand-traced path card heads the amenities, once that category is unlocked. */
     private boolean pathCardShown()
     {
-        return need == CatalogueIndex.Need.GROUNDS && !categoryLocked(need);
+        return !fresh && need == CatalogueIndex.Need.GROUNDS && !categoryLocked(need);
     }
 
     private boolean overPathCard(final double mouseX, final double mouseY)
@@ -625,6 +695,41 @@ public final class CatalogueScreen extends ParchmentScreen
         return grid;
     }
 
+    /**
+     * The i-th card of the category, {x, y, width, height}, scrolled: drawn, clicked and pointed at by the tutorial from this one
+     * place. The grid must be laid out ({@link #grid()}) this frame.
+     */
+    private int[] cardRect(final int index)
+    {
+        return new int[] {grid.x(index), grid.y(index), grid.cardWidth(), CARD_H};
+    }
+
+    /**
+     * The visible card under the mouse, or -1.
+     */
+    private int cardAt(final double mouseX, final double mouseY, final int count)
+    {
+        final ScrollGrid laid = grid();
+        laid.clamp(count);
+        for (int i = laid.first(); i < laid.end(count); i++)
+        {
+            final int[] r = cardRect(i);
+            if (inside(mouseX, mouseY, r[0], r[1], r[2], r[3]))
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * The « Placer » button under the selected card's detail, {x, y, width, height}.
+     */
+    private int[] placeRect()
+    {
+        return new int[] {x0 + w - RIGHT_W + 6, actionY(), RIGHT_W - 14, Ui.BUTTON_H};
+    }
+
     private void renderCards(final GuiGraphics graphics, final int mouseX, final int mouseY)
     {
         wallPlanButton = null;
@@ -633,7 +738,7 @@ public final class CatalogueScreen extends ParchmentScreen
         int descY = y0 + 25;
         for (final FormattedCharSequence line : needDesc())
         {
-            graphics.drawString(font, line, left, descY, Palette.MUTED, false);
+            graphics.drawString(font, line, left, descY, fresh ? Palette.INK : Palette.MUTED, false);
             descY += 9;
         }
         for (final FormattedCharSequence line : statusLines())
@@ -642,6 +747,13 @@ public final class CatalogueScreen extends ParchmentScreen
             descY += 9;
         }
         final int top = cardsTop();
+        // The grid of cards (large zone): its core is the first row
+        Anchors.mark(Anchors.CATALOGUE_LIST, left, top, centerWidth(), Math.max(CARD_H, y0 + h - 6 - top), left, top, centerWidth(),
+          Math.min(CARD_H + GAP, Math.max(CARD_H, y0 + h - 6 - top)));
+        if (fresh)
+        {
+            return;
+        }
         if (need == CatalogueIndex.Need.WALLS)
         {
             renderWalls(graphics, mouseX, mouseY, left, top);
@@ -679,11 +791,18 @@ public final class CatalogueScreen extends ParchmentScreen
         final int cardW = grid.cardWidth();
         final long owned = owned();
         final boolean free = minecraft.player != null && minecraft.player.isCreative();
+        // Every card, even scrolled away: the tutorial then says « Fais défiler » instead of losing its target
+        for (int i = 0; i < list.size(); i++)
+        {
+            final int[] r = cardRect(i);
+            Anchors.mark(Anchors.card(selectionId(list.get(i))), r[0], r[1], r[2], r[3], cardsTop(), y0 + h - 6);
+        }
         for (int i = grid.first(); i < grid.end(list.size()); i++)
         {
             final CatalogueIndex.Entry entry = list.get(i);
-            final int cx = grid.x(i);
-            final int cy = grid.y(i);
+            final int[] rect = cardRect(i);
+            final int cx = rect[0];
+            final int cy = rect[1];
             final var built = existing(entry);
             final boolean byLevel = built == null && levelLocked(entry);
             final boolean capped = built == null && atQuota(entry);
@@ -844,6 +963,7 @@ public final class CatalogueScreen extends ParchmentScreen
         final int x = left + 6;
         final int width = RIGHT_W - 14;
         int y = y0 + 26;
+        final int descTop = y - 2;
         for (final FormattedCharSequence line : font.split(Component.literal(selected.name()).withStyle(ChatFormatting.BOLD), width))
         {
             graphics.drawString(font, line, x, y, Palette.INK, false);
@@ -887,6 +1007,8 @@ public final class CatalogueScreen extends ParchmentScreen
         }
 
         y = Ui.separator(graphics, x, y, width);
+        Anchors.mark(Anchors.CATALOGUE_DESCRIPTION, x - 2, descTop, width + 4, Math.max(10, y - 4 - descTop));
+        final int priceTop = y - 2;
         Ui.label(graphics, font, "PRIX", x, y);
         y += 11;
         final boolean free = minecraft.player != null && minecraft.player.isCreative();
@@ -896,9 +1018,13 @@ public final class CatalogueScreen extends ParchmentScreen
         {
             y = Ui.crateLine(graphics, font, x, y, width, row);
         }
-        final int seconds = selected.hut() != null ? BuildCosts.secondsForLevel(1) : BuildCosts.secondsForFlat();
+        // The course's first constructions go faster: the card says so, as the site will
+        final int seconds = selected.hut() != null
+          ? TutorialSpeed.apply(BuildCosts.secondsForLevel(1), ClientTutorial.isAccelerated(selected.buildingId(), 1))
+          : BuildCosts.secondsForFlat();
         graphics.drawString(font, "⌛ " + BuildCosts.formatSeconds(seconds), x, y + 1, Palette.INK, false);
         y += 11;
+        Anchors.mark(Anchors.CATALOGUE_PRICE, x - 2, priceTop, width + 4, y - priceTop);
 
         if (selected.variants().size() > 1)
         {
@@ -917,7 +1043,8 @@ public final class CatalogueScreen extends ParchmentScreen
         }
 
         final List<MutableComponent> missing = requirementsOf(selected);
-        final int buttonY = actionY();
+        final int[] place = placeRect();
+        final int buttonY = place[1];
         if (!missing.isEmpty())
         {
             y += 4;
@@ -935,11 +1062,12 @@ public final class CatalogueScreen extends ParchmentScreen
         }
 
         final boolean canPlace = missing.isEmpty();
-        final boolean hover = canPlace && inside(mouseX, mouseY, x, buttonY, width, 18);
+        final boolean hover = canPlace && inside(mouseX, mouseY, place[0], place[1], place[2], place[3]);
         final int quotaLevel = atQuota(selected) ? HutQuotas.nextLevel(selected.buildingId(), townHallLevel) : 0;
         final String action = canPlace ? "Placer" : levelLocked(selected) ? "Niveau " + selected.unlockLevel() + " requis"
           : quotaLevel > 0 ? "Niveau " + quotaLevel + " requis" : quotaLevel < 0 ? "Maximum atteint" : "Verrouillé";
-        Ui.button(graphics, font, x, buttonY, width, Ui.BUTTON_H, fit(action, width - 6), Ui.ButtonStyle.PRIMARY, canPlace, hover);
+        Ui.button(graphics, font, place[0], place[1], place[2], place[3], fit(action, place[2] - 6), Ui.ButtonStyle.PRIMARY, canPlace, hover);
+        Anchors.mark(Anchors.CATALOGUE_PLACE, place[0], place[1], place[2], place[3]);
 
         for (final Ui.Slot slot : flowSlots)
         {
@@ -978,6 +1106,11 @@ public final class CatalogueScreen extends ParchmentScreen
             Ui.wrapped(graphics, font, Component.literal("Chaque niveau demande un hôtel de ville du même niveau."), x, y + 2, width, Palette.MUTED, 9);
             return;
         }
+        if (fresh || inCourse() && !categoryLocked(need))
+        {
+            renderNothingChosen(graphics, x, y, width);
+            return;
+        }
         if (categoryLocked(need))
         {
             Ui.lock(graphics, x, y, Palette.AMBER_TEXT);
@@ -986,6 +1119,42 @@ public final class CatalogueScreen extends ParchmentScreen
             Ui.wrapped(graphics, font, Component.literal("Améliorez l'hôtel de ville au niveau " + need.unlockLevel() + " pour débloquer " + need.label().toLowerCase() + "."),
               x, y, width, Palette.MUTED, 9);
         }
+    }
+
+    /**
+     * The right panel with no card chosen, in the tutorial: where the description and the price will show, and « Placer »
+     * greyed, so its walkthrough can light each of them.
+     */
+    private void renderNothingChosen(final GuiGraphics graphics, final int x, final int top, final int width)
+    {
+        int y = Ui.wrapped(graphics, font, Component.literal("Choisis un bâtiment pour voir sa description et son prix."), x, top, width, Palette.MUTED, 9);
+        Anchors.mark(Anchors.CATALOGUE_DESCRIPTION, x - 2, top - 2, width + 4, Math.max(10, y - top + 2));
+        y = Ui.separator(graphics, x, y, width);
+        final int priceTop = y - 2;
+        Ui.label(graphics, font, "PRIX", x, y);
+        y += 11;
+        graphics.drawString(font, "—", x, y + 1, Palette.MUTED, false);
+        y += 11;
+        Anchors.mark(Anchors.CATALOGUE_PRICE, x - 2, priceTop, width + 4, y - priceTop);
+        final int[] place = placeRect();
+        Ui.button(graphics, font, place[0], place[1], place[2], place[3], "Placer", Ui.ButtonStyle.PRIMARY, false, false);
+        Anchors.mark(Anchors.CATALOGUE_PLACE, place[0], place[1], place[2], place[3]);
+    }
+
+    /**
+     * The card chosen, for the UiShot tool's report: its building id (or plan name), or {@code "aucune"}.
+     */
+    public String selectionForUiShot()
+    {
+        return selected == null ? "aucune" : selectionId(selected);
+    }
+
+    /**
+     * Whether the catalogue still waits for a category to be chosen (the tutorial's opening without preselection).
+     */
+    public boolean freshForUiShot()
+    {
+        return fresh;
     }
 
     // --- Clicks ---
@@ -1003,13 +1172,23 @@ public final class CatalogueScreen extends ParchmentScreen
         for (int i = 0; i < needs.length; i++)
         {
             final CatalogueIndex.Need each = needs[i];
-            final int[] cell = navCell(i);
-            if (inside(mouseX, mouseY, cell[0], cell[1], cell[2], ROW))
+            final int[] cell = categoryRect(i);
+            if (inside(mouseX, mouseY, cell[0], cell[1], cell[2], cell[3]))
             {
+                fresh = false;
                 need = each;
                 lastNeed = each;
+                Signals.fire(Signals.CATALOGUE_CATEGORY, each.name());
                 grid.reset();
-                visible().stream().findFirst().ifPresentOrElse(this::select, () -> selected = null);
+                if (autoSelect())
+                {
+                    visible().stream().findFirst().ifPresentOrElse(this::select, () -> selected = null);
+                }
+                else
+                {
+                    selected = null;
+                    Signals.fire(Signals.CATALOGUE_SELECT, "");
+                }
                 return true;
             }
         }
@@ -1038,7 +1217,7 @@ public final class CatalogueScreen extends ParchmentScreen
             return true;
         }
         final List<CatalogueIndex.Entry> list = visible();
-        final int hit = grid().hit(mouseX, mouseY, list.size());
+        final int hit = cardAt(mouseX, mouseY, list.size());
         if (hit >= 0)
         {
             select(list.get(hit));
@@ -1047,10 +1226,8 @@ public final class CatalogueScreen extends ParchmentScreen
 
         if (selected != null)
         {
-            final int x = x0 + w - RIGHT_W + 6;
-            final int width = RIGHT_W - 14;
-            final int buttonY = actionY();
-            if (inside(mouseX, mouseY, x, buttonY, width, 18) && requirementsOf(selected).isEmpty())
+            final int[] place = placeRect();
+            if (inside(mouseX, mouseY, place[0], place[1], place[2], place[3]) && requirementsOf(selected).isEmpty())
             {
                 place();
                 return true;
@@ -1078,7 +1255,7 @@ public final class CatalogueScreen extends ParchmentScreen
     {
         if (BuildMode.begin(selected, variant))
         {
-            minecraft.setScreen(new BuildModeScreen());
+            minecraft.setScreen(new BuildModeScreen(selected.hut() != null ? selected.buildingId() : null));
         }
     }
 

@@ -1,0 +1,16 @@
+{
+  "values": [
+    {
+      "id": "interregne:rambarde",
+      "required": false
+    },
+    {
+      "id": "interregne:porte_cloutee",
+      "required": false
+    },
+    {
+      "id": "interregne:porte_sombre",
+      "required": false
+    }
+  ]
+}

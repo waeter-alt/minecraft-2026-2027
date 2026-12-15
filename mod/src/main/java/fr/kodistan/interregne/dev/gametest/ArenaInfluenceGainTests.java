@@ -52,7 +52,7 @@ public final class ArenaInfluenceGainTests
         final MinecraftServer server = helper.getLevel().getServer();
         server.setPvpAllowed(true);
         ArenaScoring.reset();
-        ArenaCamps.setResolver(p -> null);
+        ArenaCamps.setResolver(ArenaSessionTests::alone);
         final List<Map.Entry<ServerPlayer, ArenaFxPayload>> sent = new ArrayList<>();
         ArenaScoring.gainSinkForTest((player, payload) -> sent.add(Map.entry(player, payload)));
         openPlain(helper);

@@ -131,7 +131,9 @@ public final class InstantBuilder
         {
             return true;
         }
-        final int cost = player == null || player.isCreative() || BuildContext.prepaid() ? 0 : costOf(colony, order);
+        // Free because nobody pays (creative, or no player), not because "Tout reconstruire" already paid: no colony XP then
+        final boolean free = !BuildContext.prepaid() && (player == null || player.isCreative());
+        final int cost = free || BuildContext.prepaid() ? 0 : costOf(colony, order);
         // Regional treasury: the colony's treasury pays first, the coins carried make up the rest
         final TreasuryPayment payment = TreasuryPayment.pay(player, colony, cost);
         if (payment == null)
@@ -188,12 +190,16 @@ public final class InstantBuilder
                 return;
             }
 
+            if (free && (order.getWorkOrderType() == WorkOrderType.BUILD || order.getWorkOrderType() == WorkOrderType.UPGRADE))
+            {
+                fr.kodistan.interregne.rpg.xp.ChantiersGratuits.marquer(colony, order.getLocation());
+            }
             ConstructionManager.start(new ConstructionSite(level, colony, order, building, blueprint, player));
             if (player != null)
             {
                 player.sendSystemMessage(Component.literal("Chantier lancé : ")
                                            .append(DecoNames.of(order))
-                                           .append(" (durée " + BuildCosts.formatSeconds(ConstructionSite.durationSeconds(order)) + ")")
+                                           .append(" (durée " + BuildCosts.formatSeconds(ConstructionSite.durationSeconds(colony, order)) + ")")
                                            .withStyle(ChatFormatting.GOLD));
             }
         }));
@@ -325,7 +331,7 @@ public final class InstantBuilder
             {
                 player.sendSystemMessage(Component.literal("Chantier lancé : ")
                                            .append(DecoNames.of(order))
-                                           .append(" (durée " + BuildCosts.formatSeconds(ConstructionSite.durationSeconds(order)) + ")")
+                                           .append(" (durée " + BuildCosts.formatSeconds(ConstructionSite.durationSeconds(colony, order)) + ")")
                                            .withStyle(ChatFormatting.GOLD));
             }
         }));

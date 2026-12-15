@@ -231,7 +231,7 @@ public final class ArenaCroissantTests
         final MinecraftServer server = helper.getLevel().getServer();
         server.setPvpAllowed(true);
         ArenaScoring.reset();
-        ArenaCamps.setResolver(player -> null);
+        ArenaCamps.setResolver(ArenaSessionTests::alone);
         final ArenaDefinition arena = ArenaSessionTests.open(helper);
         final ServerLevel level = ArenaImporter.level(server, arena);
         ArenaObjectives.manualForTest(true);

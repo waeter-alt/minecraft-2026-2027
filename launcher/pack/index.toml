@@ -62,8 +62,16 @@ hash = "0e00f2be4d0a79bf6c1df7776f594bb04ec959eed591d05fc6bc36c56ede469a"
 preserve = true
 
 [[files]]
+file = "config/kirriscasino.json"
+hash = "22a7e25ffd5ffbbbb568a3da479e6a9c284e2723acc6321653dd723d8576afc3"
+
+[[files]]
 file = "config/particular-common.toml"
 hash = "b7de211ece2532797292aa52e091b95b9b14049d87d7ff5f9ff5565b64df2330"
+
+[[files]]
+file = "config/spell_engine/hud_config.json"
+hash = "c65a253cac2640328ae5712e74c6ab660940236370757f71a70c42599a6f5be1"
 
 [[files]]
 file = "config/spell_engine/server.json5"
@@ -71,7 +79,7 @@ hash = "1fc9009b102848824861b1ce4f5d68e9155edfb6d73f44533bfef65b140332bb"
 
 [[files]]
 file = "interregne/musiques/assets/interregne/sounds.json"
-hash = "5fc2ced8eca6026b976292b280d04864ffa32040425595354416a9176931b126"
+hash = "4120eef73a3ceeb1e3d6158f589dcedcff25443314e84e187598a3323a94b363"
 
 [[files]]
 file = "interregne/musiques/assets/interregne/sounds/music/arene/blizzard_kalopsia.ogg.pw.toml"
@@ -111,6 +119,11 @@ metafile = true
 [[files]]
 file = "interregne/musiques/assets/interregne/sounds/music/cite/commons_classic.ogg.pw.toml"
 hash = "d0033abc138d66450731324b94cda3c8efc32132b008b063a15b4acd63d5d65e"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/minijeu/stand_de_tir.ogg.pw.toml"
+hash = "c1e8ed9592e57821ff19308175f2c256f3f59b6c4c0b9723a1b1219ebe1fb54c"
 metafile = true
 
 [[files]]
@@ -219,7 +232,7 @@ metafile = true
 
 [[files]]
 file = "mods/donjon.pw.toml"
-hash = "21735aa15053bbbf3c7840274b7f0bcdabccc1d46a66a68fb766faa895be5d88"
+hash = "31737368c78d4a5acf325023806ab22b51d6ae2f25142e6e827300019296d8be"
 metafile = true
 
 [[files]]

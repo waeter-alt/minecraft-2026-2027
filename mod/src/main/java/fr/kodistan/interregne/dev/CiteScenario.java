@@ -109,11 +109,37 @@ public final class CiteScenario implements ScenarioRunner.WithoutColony
           !level.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DAYLIGHT)
           && !level.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_WEATHER_CYCLE)
           && !level.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING)));
+        lines.add(check("commandes activées dans level.dat (monde de test visité en créatif)", allowCommands(level.getServer())));
         level.getServer().saveEverything(false, true, true);
         return lines;
     }
 
     /** Collects what the generator says (its end, or its failure), which the default console source would only log. */
+    /**
+     * Un serveur dédié crée le monde avec allowCommands=false, et PrimaryLevelData n'a pas de setter : sans cette
+     * réécriture, le monde publié refuse les commandes en solo (docs : feedback « visit world creative + commands »).
+     */
+    private static boolean allowCommands(final MinecraftServer server)
+    {
+        try
+        {
+            final java.lang.reflect.Field field = net.minecraft.world.level.storage.PrimaryLevelData.class.getDeclaredField("settings");
+            field.setAccessible(true);
+            final net.minecraft.world.level.storage.PrimaryLevelData data = (net.minecraft.world.level.storage.PrimaryLevelData) server.getWorldData();
+            final net.minecraft.world.level.LevelSettings old = (net.minecraft.world.level.LevelSettings) field.get(data);
+            if (!old.allowCommands())
+            {
+                field.set(data, new net.minecraft.world.level.LevelSettings(old.levelName(), old.gameType(), old.hardcore(), old.difficulty(),
+                  true, old.gameRules(), old.getDataConfiguration(), old.getLifecycle()));
+            }
+            return data.isAllowCommands();
+        }
+        catch (final ReflectiveOperationException | ClassCastException e)
+        {
+            return false;
+        }
+    }
+
     private CommandSourceStack source(final MinecraftServer server, final ServerLevel level)
     {
         final CommandSource collector = new CommandSource()

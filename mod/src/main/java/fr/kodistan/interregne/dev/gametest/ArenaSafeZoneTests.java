@@ -192,7 +192,7 @@ public final class ArenaSafeZoneTests
     static ServerPlayer fighter(final GameTestHelper helper)
     {
         final ServerPlayer player = player(helper);
-        ArenaCamps.setResolver(p -> null);
+        ArenaCamps.setResolver(ArenaSessionTests::alone);
         enter(helper, player);
         return player;
     }

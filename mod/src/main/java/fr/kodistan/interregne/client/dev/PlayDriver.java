@@ -8,6 +8,7 @@ import com.ldtteam.blockui.controls.TextField;
 import com.ldtteam.blockui.views.View;
 import com.mojang.blaze3d.platform.NativeImage;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -70,6 +71,7 @@ import java.util.Locale;
  * useitem      hit [type]      (attack the nearest entity in reach, optionally whose type id contains [type])
  * slot 0-8     look yaw pitch     walk ticks     sneak on|off
  * shot name                    (playdriver/out/name.png)      state      inv      close      log text
+ * tuto on|off                  (the tutorial's overlay, HUD card and arrows; off by default in a driven client)
  * </pre>
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
@@ -110,6 +112,8 @@ public final class PlayDriver
                     InterregneMod.LOGGER.warn("[playdriver] dossier", e);
                 }
                 InterregneMod.LOGGER.info("[playdriver] actif ({})", dir());
+                // A driven client plays scripted tests: the tutorial would come over its screens (« tuto on » shows it)
+                ClientTutorial.setSuspended(true);
             }
         }
         return active;
@@ -228,6 +232,9 @@ public final class PlayDriver
         {
             case "log":
                 return "ok";
+            case "tuto":
+                ClientTutorial.setSuspended(!arg.trim().equals("on"));
+                return ClientTutorial.suspended() ? "ok, tuto caché" : "ok, tuto visible";
             case "wait":
                 return waited >= Integer.parseInt(a[0]) ? "ok" : null;
             case "connect":
@@ -447,9 +454,9 @@ public final class PlayDriver
                 {
                     return "hors jeu, écran " + describe(mc.screen);
                 }
-                return String.format(Locale.ROOT, "%s pos %.1f %.1f %.1f, vie %.1f%s, %s, %s, main %s, écran %s", player.getName().getString(), player.getX(),
+                return String.format(Locale.ROOT, "%s pos %.1f %.1f %.1f, vie %.1f%s, %s, %s, main %s, vue %s, écran %s", player.getName().getString(), player.getX(),
                   player.getY(), player.getZ(), player.getHealth(), player.isDeadOrDying() ? " (MORT)" : "", mc.gameMode == null ? "?" : mc.gameMode.getPlayerMode(),
-                  player.level().dimension().location(), player.getMainHandItem(), describe(mc.screen));
+                  player.level().dimension().location(), player.getMainHandItem(), mc.options.getCameraType(), describe(mc.screen));
             case "inv":
             {
                 if (player == null)

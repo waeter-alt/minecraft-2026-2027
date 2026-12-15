@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ZoneTrackerTest
 {
     private static final String OVERWORLD = "minecraft:overworld";
-    private static final CityZone CITY = new CityZone(OVERWORLD, 0, 0, 100);
+    private static final CityZone CITY = CityZone.square(OVERWORLD, 0, 0, 100);
 
     private ZoneTracker tracker;
 
@@ -70,17 +70,17 @@ class ZoneTrackerTest
     @Test
     void theArenaBeatsTheCityAndTheColony()
     {
-        assertEquals(MusicSource.ARENE, tracker.update(CITY, OVERWORLD, 0, 0, true, true, true, true, true), "in an arena: its pool, whatever the zone");
-        assertEquals(MusicSource.ARENE, tracker.update(null, "interregne:arene_portes", 0, 0, false, false, false, true, true));
+        assertEquals(MusicSource.ARENE, tracker.update(CITY, OVERWORLD, 0, 0, true, true, true, false, true, true), "in an arena: its pool, whatever the zone");
+        assertEquals(MusicSource.ARENE, tracker.update(null, "interregne:arene_portes", 0, 0, false, false, false, false, true, true));
         assertTrue(tracker.silencesVanilla(), "the arena's music holds Minecraft's back");
-        assertEquals(MusicSource.CITY, tracker.update(CITY, OVERWORLD, 0, 0, true, true, true, false, true), "out of the arena: the usual order");
+        assertEquals(MusicSource.CITY, tracker.update(CITY, OVERWORLD, 0, 0, true, true, true, false, false, true), "out of the arena: the usual order");
     }
 
     @Test
     void anEmptyArenaPoolNeverWins()
     {
-        assertEquals(MusicSource.CITY, tracker.update(CITY, OVERWORLD, 0, 0, true, true, true, true, false), "no arena track yet: the next source plays");
-        assertEquals(MusicSource.SURVIVAL, tracker.update(null, "interregne:arene_portes", 0, 0, false, false, false, true, false), "nothing at all: Minecraft's music");
+        assertEquals(MusicSource.CITY, tracker.update(CITY, OVERWORLD, 0, 0, true, true, true, false, true, false), "no arena track yet: the next source plays");
+        assertEquals(MusicSource.SURVIVAL, tracker.update(null, "interregne:arene_portes", 0, 0, false, false, false, false, true, false), "nothing at all: Minecraft's music");
     }
 
     @Test

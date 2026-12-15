@@ -2,6 +2,8 @@ package fr.kodistan.interregne.client.cite;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.cite.kit.KitBlockEntities;
+import fr.kodistan.interregne.cite.kit.KitEntities;
 import fr.kodistan.interregne.cite.shop.ShopEntities;
 import fr.kodistan.interregne.cite.shop.ShopkeeperEntity;
 import net.minecraft.client.Minecraft;
@@ -10,6 +12,7 @@ import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
+import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.resources.ResourceLocation;
@@ -17,6 +20,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.ModelEvent;
 
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -39,6 +43,21 @@ public final class ShopRenderers
     public static void onRenderers(final EntityRenderersEvent.RegisterRenderers event)
     {
         event.registerEntityRenderer(ShopEntities.VENDEUR.get(), Vendor::new);
+        event.registerEntityRenderer(KitEntities.SIEGE.get(), NoopRenderer::new);
+        event.registerBlockEntityRenderer(KitBlockEntities.AMPOULE.get(), AmpouleRenderer::new);
+        event.registerBlockEntityRenderer(KitBlockEntities.HORLOGE_CLOCHER.get(), context -> new HorlogeRenderer(true));
+        event.registerBlockEntityRenderer(KitBlockEntities.HORLOGE_LANTERNON.get(), context -> new HorlogeRenderer(false));
+        event.registerBlockEntityRenderer(KitBlockEntities.BANNIERE_TISSU.get(), context -> new BanniereTissuRenderer());
+    }
+
+    /**
+     * The casino bulbs' globes, drawn by {@link AmpouleRenderer} and not by any blockstate.
+     */
+    @SubscribeEvent
+    public static void onModels(final ModelEvent.RegisterAdditional event)
+    {
+        event.register(AmpouleRenderer.ALLUME);
+        event.register(AmpouleRenderer.ETEINT);
     }
 
     private static final class Vendor extends HumanoidMobRenderer<ShopkeeperEntity, PlayerModel<ShopkeeperEntity>>

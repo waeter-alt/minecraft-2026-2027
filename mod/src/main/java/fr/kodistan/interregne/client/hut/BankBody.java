@@ -2,6 +2,7 @@ package fr.kodistan.interregne.client.hut;
 
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import fr.kodistan.interregne.client.ClientTreasury;
+import fr.kodistan.interregne.client.tutorial.walk.BuildingAnchors;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.network.OpenRegionalBankPayload;
@@ -52,13 +53,14 @@ final class BankBody implements HutBody
         final int top = y;
         y = kit.heroCapped(graphics, x, y, width, "TRÉSOR DE LA COLONIE", bank.balance(), bank.capacity());
         kit.heroGauge(graphics, x, top, width, bank.balance(), bank.capacity());
+        kit.anchor(BuildingAnchors.BANQUE_TRESOR, x, top, width, y - 6 - top);
 
         final long purse = kit.purse();
         final String depositWhy = !bank.member() ? "Réservé aux membres de la colonie." : full ? "Le trésor est plein : améliore la banque."
           : purse <= 0 ? "Tu ne portes aucune couronne." : null;
         y = kit.bigButton(graphics, mouseX, mouseY, x, y, width, purse > 0 ? "Verser mes " + BodyKit.couronnes(Math.min(purse, room)) + " au trésor" : "Rien à verser",
           depositWhy == null, depositWhy == null ? (purse > room ? "Le trésor ne prend que " + BodyKit.couronnes(room) + " de plus." : null) : depositWhy,
-          () -> send(bank, RegionalBankActionPayload.DEPOSIT, 0));
+          () -> send(bank, RegionalBankActionPayload.DEPOSIT, 0), BuildingAnchors.BANQUE_VERSER);
 
         y = kit.panel(graphics, mouseX, mouseY, x, y, width, "Retirer", bank.manager() ? null : "officiers seulement", BodyKit.AMOUNTS,
           amount -> !bank.manager() ? MANAGERS : BodyKit.notMore(amount, bank.balance(), "dans le trésor"),

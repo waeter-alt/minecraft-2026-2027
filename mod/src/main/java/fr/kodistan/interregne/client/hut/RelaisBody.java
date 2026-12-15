@@ -3,6 +3,7 @@ package fr.kodistan.interregne.client.hut;
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import fr.kodistan.interregne.client.ClientCrateStock;
 import fr.kodistan.interregne.client.commerce.KingdomMapScreen;
+import fr.kodistan.interregne.client.tutorial.walk.BuildingAnchors;
 import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
@@ -122,8 +123,8 @@ final class RelaisBody implements HutBody
     }
 
     /**
-     * Selling to the Empire: open the road to a Marché impérial (paid by the treasury), then send caravans of crates along it.
-     * The Empire always accepts; the price is the Marché's on arrival, so it can only be estimated here.
+     * Selling to the Empire: open the road to the Entrepôts de la Couronne (paid by the treasury), then send caravans of crates along it.
+     * The Empire always accepts; the price is the Entrepôts' on arrival, so it can only be estimated here.
      */
     private static int empire(final BodyKit kit, final GuiGraphics graphics, final int mouseX, final int mouseY, final RelaisStatePayload relais, final int x, int y,
       final int width)
@@ -133,12 +134,12 @@ final class RelaisBody implements HutBody
         final List<RelaisStatePayload.Dock> docks = imperial.docks();
         if (docks.isEmpty())
         {
-            return kit.note(graphics, x + 2, y, width - 4, "Aucun Marché impérial dans ce monde, donc aucune route possible : il est posé au démarrage du serveur, "
-                                                             + "près du point d'apparition. S'il a disparu, prévenez un Intendant pour qu'il le repose.", Palette.RED) + 4;
+            return kit.note(graphics, x + 2, y, width - 4, "Pas d'Entrepôts de la Couronne dans ce monde, donc aucune route possible : ils sont posés au démarrage du serveur, "
+                                                             + "près du point d'apparition. S'ils ont disparu, prévenez un Intendant pour qu'il les repose.", Palette.RED) + 4;
         }
         dock = Math.clamp(dock, 0, docks.size() - 1);
         final RelaisStatePayload.Dock target = docks.get(dock);
-        Ui.label(graphics, font, "MARCHÉ IMPÉRIAL", x, y);
+        Ui.label(graphics, font, kit.fit("ENTREPÔTS DE LA COURONNE", width), x, y);
         y += 12;
         final int count = docks.size();
         final String where = (count > 1 ? (dock + 1) + "/" + count + " · " : "") + "à " + target.distance() + " blocs";
@@ -162,13 +163,13 @@ final class RelaisBody implements HutBody
             }
             if (target.state() == RelaisStatePayload.Dock.TOO_FAR)
             {
-                return kit.note(graphics, x + 2, y, width - 4, "Ce Marché est trop loin : une route ne dépasse pas " + fr.kodistan.interregne.routes.RoutePlanning.MAX_DISTANCE
-                                                                 + " blocs à vol d'oiseau. Aucune route possible jusqu'à lui.", Palette.RED) + 4;
+                return kit.note(graphics, x + 2, y, width - 4, "Ces Entrepôts sont trop loin : une route ne dépasse pas " + fr.kodistan.interregne.routes.RoutePlanning.MAX_DISTANCE
+                                                                 + " blocs à vol d'oiseau. Aucune route possible jusqu'à eux.", Palette.RED) + 4;
             }
             final boolean failed = target.state() == RelaisStatePayload.Dock.FAILED;
             y = kit.note(graphics, x + 2, y, width - 4, failed
-              ? "La dernière étude n'a trouvé aucun tracé jusqu'à ce Marché (relief, eau, colonies sur le chemin) : le prix a été rendu au trésor. Vous pouvez réessayer."
-              : "Aucune route jusqu'à ce Marché : il en faut une pour envoyer des caravanes. Elle reste ouverte pour toujours.", failed ? Palette.RED : Palette.MUTED) + 4;
+              ? "La dernière étude n'a trouvé aucun tracé jusqu'à ces Entrepôts (relief, eau, colonies sur le chemin) : le prix a été rendu au trésor. Vous pouvez réessayer."
+              : "Aucune route jusqu'à ces Entrepôts : il en faut une pour envoyer des caravanes. Elle reste ouverte pour toujours.", failed ? Palette.RED : Palette.MUTED) + 4;
             final long missing = imperial.routeCost() - imperial.treasury();
             return kit.priceButton(graphics, mouseX, mouseY, x, y, width, failed ? "Réessayer la route impériale" : "Ouvrir la route impériale", imperial.routeCost(),
               imperial.treasury(), missing > 0 ? "Il manque " + BodyKit.couronnes(missing) + " au trésor régional pour ouvrir la route impériale." : null,
@@ -221,10 +222,13 @@ final class RelaisBody implements HutBody
     private static int contracts(final BodyKit kit, final GuiGraphics graphics, final int mouseX, final int mouseY, final RelaisStatePayload relais, final int x, int y,
       final int width)
     {
+        final int heroTop = y;
         y = kit.hero(graphics, x, y, width, Crate.values()[0].stack(1), "CONTRATS EN COURS", relais.contracts().size() + " / " + relais.capacity(),
           "Chaque niveau du Relais ouvre deux contrats de plus.");
+        kit.anchor(BuildingAnchors.RELAIS_CONTRATS, x, heroTop, width, y - 6 - heroTop);
         Ui.label(graphics, kit.font(), "CONTRATS", x, y);
         final String map = "Carte du royaume";
+        kit.anchor(BuildingAnchors.RELAIS_CARTE, x + width - kit.buttonWidth(map), y - 3, kit.buttonWidth(map), 14);
         kit.button(graphics, mouseX, mouseY, x + width - kit.buttonWidth(map), y - 3, map, Ui.ButtonStyle.SECONDARY, true, "Voir les routes et les caravanes en route (touche M)",
           () -> Minecraft.getInstance().setScreen(new KingdomMapScreen(Minecraft.getInstance().screen)));
         y += 12;

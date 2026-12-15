@@ -88,7 +88,9 @@ public final class CentreTests
         {
             final CiteStructure.Sample sample = structure.samples().get(0);
             final MemoryCanvas canvas = new MemoryCanvas();
-            structure.build(Site.flat(canvas, sample.width(), sample.depth(), origin.getY(), sample.seed(), "essai/" + sample.name()));
+            // 80 blocks up, as the casino (60) and the shooting range (40): these buildings are far wider than the 5-block
+            // template and, at ground level, spilled into the neighbouring tests
+            structure.build(Site.flat(canvas, sample.width(), sample.depth(), origin.getY() + 80, sample.seed(), "essai/" + sample.name()));
             ShapeFix.apply(canvas);
             final int ox = origin.getX() + offset;
             final int oz = origin.getZ() + 8;

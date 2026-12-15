@@ -36,6 +36,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import fr.kodistan.interregne.tutorial.TutorialSpeed;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -117,7 +118,7 @@ public final class ConstructionSite implements Site
         this.handler = new InstantBuildHandler(level, blueprint, colony, order, building, this);
         this.operation = new PlaceStructureOperation(new StructurePlacer(handler), player);
         this.expected = Math.max(1, countChanges(level, order.getLocation(), handler.getBluePrint()));
-        this.durationTicks = durationSeconds(order) * 20;
+        this.durationTicks = durationSeconds(colony, order) * 20;
         this.area = areaOf(order, blueprint);
 
         final boolean leveled = order instanceof WorkOrderBuilding && order.getWorkOrderType() != WorkOrderType.REPAIR;
@@ -141,6 +142,14 @@ public final class ConstructionSite implements Site
             return BuildCosts.secondsForLevel(order.getTargetLevel());
         }
         return BuildCosts.secondsForFlat();
+    }
+
+    /**
+     * Construction time of an order in this colony: the course's first constructions go faster during the tutorial.
+     */
+    public static int durationSeconds(final IColony colony, final IServerWorkOrder order)
+    {
+        return TutorialSpeed.seconds(colony, order, durationSeconds(order));
     }
 
     /**

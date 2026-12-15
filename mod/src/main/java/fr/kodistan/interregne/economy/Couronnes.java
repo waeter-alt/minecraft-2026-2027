@@ -68,9 +68,7 @@ public final class Couronnes
       .icon(() -> COURONNE.get().getDefaultInstance())
       .displayItems((parameters, output) -> {
           TIERS_DESCENDING.reversed().forEach(tier -> output.accept(tier.get()));
-          output.accept(GUICHET_ITEM.get());
-          output.accept(TRONE_ITEM.get());
-          output.accept(TABLEAU_ITEM.get());
+          // the counter, the throne and the Intendants' board are city blocks: tab « Cité impériale » (CiteItems)
           output.accept(RegionalBanks.BANK_ITEM.get());
           output.accept(fr.kodistan.interregne.economy.mine.MineCouronnes.ITEM.get());
       })

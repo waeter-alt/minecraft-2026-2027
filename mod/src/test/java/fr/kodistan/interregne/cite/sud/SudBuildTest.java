@@ -64,7 +64,8 @@ class SudBuildTest
                 problems.addAll(CiteChecks.insidePlot(canvas, job.element().shape()::containsBlock));
                 if (job.structure().structure().needsDoor())
                 {
-                    problems.addAll(CiteChecks.doorOnEntrance(canvas, Site.entrance(PLAN, job.element()), job.element().shape()::containsBlock, TERRAIN::ground));
+                    problems.addAll(CiteChecks.entrance(canvas, job.structure().structure(), Site.entrance(PLAN, job.element()), job.element().shape()::containsBlock,
+                      TERRAIN::ground));
                 }
                 final List<String> wanted = VENDORS.getOrDefault(job.element().id(), List.of());
                 for (final String vendor : wanted)

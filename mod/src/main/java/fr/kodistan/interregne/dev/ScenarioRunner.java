@@ -1,8 +1,10 @@
 package fr.kodistan.interregne.dev;
 
 import com.minecolonies.api.colony.IColony;
+import com.minecolonies.api.colony.IColonyManager;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.production.Huts;
+import fr.kodistan.interregne.tutorial.Tutorial;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -36,6 +38,9 @@ import java.util.function.Supplier;
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class ScenarioRunner
 {
+    /** The one scenario that follows the tutorial: every other one runs on colonies taken out of it. */
+    private static final String TUTORIEL = "tutoriel";
+
     private static final Map<String, Supplier<Scenario>> SCENARIOS = Map.ofEntries(
       Map.entry("restaurant", () -> new RestaurantScenario(false)),
       Map.entry("restaurant-healthy", () -> new RestaurantScenario(true)),
@@ -50,7 +55,10 @@ public final class ScenarioRunner
       Map.entry("cite", CiteScenario::new),
       Map.entry("citemap", CiteMapScenario::new),
       Map.entry("ferme-champ", FarmFieldScenario::new),
-      Map.entry("fermes-galerie", FarmGalleryScenario::new));
+      Map.entry("fermes-galerie", FarmGalleryScenario::new),
+      Map.entry(TUTORIEL, TutorielScenario::new),
+      Map.entry("tuto-monde", TutorielScenario.Monde::new),
+      Map.entry("rpg", RpgScenario::new));
 
     /**
      * A scenario that runs on any world, a fresh one included: no colony is looked for (the colony passed to it is
@@ -174,6 +182,14 @@ public final class ScenarioRunner
             return;
         }
         colony = null;
+        if (!TUTORIEL.equals(name))
+        {
+            // Otherwise a colony of a test world would get the tutorial's faster sites and rewards, and the measures would drift
+            for (final IColony existing : IColonyManager.getInstance().getAllColonies())
+            {
+                Tutorial.exempt(existing);
+            }
+        }
         final ServerLevel level;
         if (scenario instanceof WithoutColony free && !free.needsColony())
         {

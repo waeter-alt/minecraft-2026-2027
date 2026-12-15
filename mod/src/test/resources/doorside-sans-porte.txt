@@ -1,0 +1,48 @@
+# Plans de hutte sans côté d'entrée (DoorSide.find rend null), recopiés à la main depuis build/doorside-sans-porte.txt
+# le 2026-12-12 (tutoriel 1b, D1). Pas de flèche verte sur leur fantôme. Un chemin par ligne, # pour un commentaire.
+# DoorSideCatalogueTest échoue si un plan sans côté manque ici, si un plan listé a trouvé un côté, si la liste
+# dépasse 5 % des plans de hutte, ou si un plan de notre pack blueprints/interregne/ y figure.
+#
+# Ouverts avant de les recopier (lecture NBT, coupe au niveau de la hutte) :
+# - interregne_fermes/original/.../farmer4 : pièce fermée par un mur plein tout autour, au niveau de la hutte ;
+# - lostcity/fundamentals/tavern1 : la hutte est dans un réduit de 2 x 2 muré, sans porte ni échelle ;
+# - incan/fundamentals/residence1 : pièce close, la seule ouverture est un bloc plus haut, sous un plafond trop bas.
+# Les autres n'ont pas été ouverts un par un : la marche simulée (pas d'un bloc, chute, échelle) ne sort pas de la
+# hutte jusqu'au bord de la boîte.
+#
+blueprints/minecolonies/ancientathens/craftsmanship/masonry/stonemason5.blueprint
+blueprints/minecolonies/birch/fundamentals/miner5.blueprint
+blueprints/minecolonies/birch/mystic/nethermine4.blueprint
+blueprints/minecolonies/birch/mystic/nethermine5.blueprint
+blueprints/minecolonies/colonial/craftsmanship/metallurgy/smeltery4.blueprint
+blueprints/minecolonies/colonial/craftsmanship/metallurgy/smeltery5.blueprint
+blueprints/minecolonies/colonial/mystic/mysticalsite4.blueprint
+blueprints/minecolonies/colonial/mystic/mysticalsite5.blueprint
+blueprints/minecolonies/incan/craftsmanship/carpentry/fletcher3.blueprint
+blueprints/minecolonies/incan/craftsmanship/carpentry/fletcher4.blueprint
+blueprints/minecolonies/incan/craftsmanship/carpentry/fletcher5.blueprint
+blueprints/minecolonies/incan/craftsmanship/metallurgy/blacksmith4.blueprint
+blueprints/minecolonies/incan/craftsmanship/metallurgy/blacksmith5.blueprint
+blueprints/minecolonies/incan/fundamentals/residence1.blueprint
+blueprints/minecolonies/incan/fundamentals/residence2.blueprint
+blueprints/minecolonies/incan/fundamentals/residence3.blueprint
+blueprints/minecolonies/incan/fundamentals/residence4.blueprint
+blueprints/minecolonies/incan/fundamentals/residence5.blueprint
+blueprints/minecolonies/lostcity/craftsmanship/metallurgy/mechanic4.blueprint
+blueprints/minecolonies/lostcity/craftsmanship/metallurgy/mechanic5.blueprint
+blueprints/minecolonies/lostcity/fundamentals/tavern1.blueprint
+blueprints/minecolonies/lostcity/fundamentals/tavern2.blueprint
+blueprints/minecolonies/lostcity/fundamentals/tavern3.blueprint
+blueprints/minecolonies/lostcity/fundamentals/townhall4.blueprint
+blueprints/minecolonies/nordic/mystic/netherworker3.blueprint
+blueprints/minecolonies/nordic/mystic/netherworker4.blueprint
+blueprints/minecolonies/nordic/mystic/netherworker5.blueprint
+blueprints/minecolonies/sandstone/mystic/mysticalsite4.blueprint
+blueprints/minecolonies/sandstone/mystic/mysticalsite5.blueprint
+blueprints/minecolonies/shire/military/guardtoweralt4.blueprint
+blueprints/minecolonies/shire/military/guardtoweralt5.blueprint
+blueprints/minecolonies/shire/mystic/mountdoom5.blueprint
+interregne_caserne/incan/military/barracks5.blueprint
+interregne_caserne/medievalbirch/military/altbarracks4.blueprint
+interregne_fermes/original/agriculture/horticulture/farmer4.blueprint
+interregne_fermes/original/agriculture/horticulture/farmer5.blueprint

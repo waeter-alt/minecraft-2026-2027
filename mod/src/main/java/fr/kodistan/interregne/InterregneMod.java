@@ -82,6 +82,8 @@ public class InterregneMod
         fr.kodistan.interregne.cite.shop.ShopEntities.register(modEventBus);
         fr.kodistan.interregne.cite.kit.KitBlocks.register(modEventBus);
         fr.kodistan.interregne.cite.eglise.Eglise.register(modEventBus);
+        // Spell Engine and Puffish Skills are optional: only wired when loaded
+        fr.kodistan.interregne.rpg.RpgCompat.register(modEventBus);
     }
 
     private void registerPayloads(final RegisterPayloadHandlersEvent event)
@@ -93,6 +95,7 @@ public class InterregneMod
         fr.kodistan.interregne.cite.eglise.Eglise.registerPayloads(registrar);
         fr.kodistan.interregne.cite.services.Services.register(registrar);
         fr.kodistan.interregne.cite.jeux.Jeux.registerPayloads(registrar);
+        fr.kodistan.interregne.cite.editeur.PnjEditeur.register(registrar);
         fr.kodistan.interregne.commerce.CommerceNetwork.register(registrar);
         fr.kodistan.interregne.garrison.GarrisonNetwork.register(registrar);
         fr.kodistan.interregne.music.MusicNetwork.register(registrar);
@@ -104,6 +107,11 @@ public class InterregneMod
         WallsNetwork.register(registrar);
         WarNetwork.register(registrar);
         WarehouseNetwork.register(registrar);
+        registrar.playToServer(fr.kodistan.interregne.network.TutorialActionPayload.TYPE, fr.kodistan.interregne.network.TutorialActionPayload.STREAM_CODEC,
+          fr.kodistan.interregne.tutorial.Tutorial::onAction);
+        fr.kodistan.interregne.network.Net.toClient(registrar, fr.kodistan.interregne.network.TutorialSyncPayload.TYPE,
+          fr.kodistan.interregne.network.TutorialSyncPayload.STREAM_CODEC, p -> fr.kodistan.interregne.network.TutorialSyncPayload.deliver(p));
+        fr.kodistan.interregne.rpg.RpgCompat.registerPayloads(registrar);
     }
 
     /**
@@ -139,5 +147,6 @@ public class InterregneMod
         }
         LOGGER.info("L'Interregne: {} MineColonies mixin targets loaded", targets.size());
         fr.kodistan.interregne.colony.ColonyColors.subscribe();
+        fr.kodistan.interregne.tutorial.Tutorial.subscribe();
     }
 }

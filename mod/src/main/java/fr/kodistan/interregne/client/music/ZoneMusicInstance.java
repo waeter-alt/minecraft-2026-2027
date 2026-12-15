@@ -3,6 +3,7 @@ package fr.kodistan.interregne.client.music;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.dev.ArrierePlan;
 import fr.kodistan.interregne.music.Fade;
+import fr.kodistan.interregne.music.Voice;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
@@ -32,14 +33,15 @@ final class ZoneMusicInstance extends AbstractTickableSoundInstance
     private static final Set<ResourceLocation> REHEARSED = new HashSet<>();
 
     private final ResourceLocation event;
-    private float level = Fade.FLOOR;
-    private boolean fadingOut;
+    private final Voice voice;
     private int age;
+    private int polls;
 
     /**
-     * @param loop true for the city's theme, which plays until the player leaves
+     * @param loop    true for the city's theme, which plays until the player leaves
+     * @param waiting true while another track is still fading out: this one plays on in silence until it is gone
      */
-    ZoneMusicInstance(final ResourceLocation event, final boolean loop)
+    ZoneMusicInstance(final ResourceLocation event, final boolean loop, final boolean waiting)
     {
         super(SoundEvent.createVariableRangeEvent(event), SoundSource.MUSIC, SoundInstance.createUnseededRandom());
         this.event = event;
@@ -48,16 +50,18 @@ final class ZoneMusicInstance extends AbstractTickableSoundInstance
         // Music, not a sound in the world: heard the same everywhere, wherever the player stands
         this.attenuation = SoundInstance.Attenuation.NONE;
         this.relative = true;
-        this.volume = level;
+        this.voice = new Voice(waiting);
+        // Never zero when handed to the engine, which skips a sound that starts silent; the first tick sets the real volume
+        this.volume = Fade.FLOOR;
     }
 
     @Override
     public void tick()
     {
         age++;
-        level = Fade.step(level, fadingOut);
-        volume = Math.max(level, Fade.FLOOR);
-        if (fadingOut && level <= 0F)
+        voice.tick();
+        volume = voice.volume();
+        if (voice.gone())
         {
             stop();
         }
@@ -115,11 +119,16 @@ final class ZoneMusicInstance extends AbstractTickableSoundInstance
     }
 
     /**
-     * Lets the track fade away, then stops it.
+     * Lets the track fade away over this many ticks, then stops it.
      */
-    void fadeOut()
+    void fadeOut(final int ticks)
     {
-        fadingOut = true;
+        voice.fadeOut(ticks);
+    }
+
+    Voice voice()
+    {
+        return voice;
     }
 
     /**
@@ -130,6 +139,15 @@ final class ZoneMusicInstance extends AbstractTickableSoundInstance
         stop();
     }
 
+    /**
+     * Counts ClientMusic's looks at this track, which go on even when the engine never plays it (Music slider at zero):
+     * such a track never ticks, so its own age stays at zero.
+     */
+    int poll()
+    {
+        return ++polls;
+    }
+
     ResourceLocation event()
     {
         return event;
@@ -137,12 +155,25 @@ final class ZoneMusicInstance extends AbstractTickableSoundInstance
 
     float level()
     {
-        return level;
+        return voice.level();
+    }
+
+    /**
+     * The volume handed to the sound engine this tick, before the event's own volume and the sliders.
+     */
+    float rawVolume()
+    {
+        return volume;
     }
 
     boolean isFadingOut()
     {
-        return fadingOut;
+        return voice.fadingOut();
+    }
+
+    boolean isHeld()
+    {
+        return voice.held();
     }
 
     /**

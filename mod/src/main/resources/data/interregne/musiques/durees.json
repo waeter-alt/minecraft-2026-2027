@@ -1,0 +1,34 @@
+{
+    "arene/karacho": {
+        "echantillons": 6919290,
+        "frequence": 44100
+    },
+    "arene/megalomaniac": {
+        "echantillons": 11104380,
+        "frequence": 44100
+    },
+    "arene/rally_in_game_2": {
+        "echantillons": 8409871,
+        "frequence": 44100
+    },
+    "arene/rally_in_game_7": {
+        "echantillons": 8859690,
+        "frequence": 44100
+    },
+    "arene/spider_eggs": {
+        "echantillons": 12903661,
+        "frequence": 44100
+    },
+    "arene/starjunk_lx_777": {
+        "echantillons": 7003080,
+        "frequence": 44100
+    },
+    "cite/commons_classic": {
+        "echantillons": 5411070,
+        "frequence": 44100
+    },
+    "minijeu/stand_de_tir": {
+        "echantillons": 2761248,
+        "frequence": 44100
+    }
+}

@@ -36,7 +36,7 @@ import java.util.function.Predicate;
  * {@link #COUNTER_WINDOW_TICKS} for one change; the protection is too short to check it at the choice, and staying in
  * the menu does not protect longer. Changing at the counter swaps the kit's items (no kit has ammunition since
  * 2026-12-11: nothing to carry over); {@code kitSwapCooldownSeconds} between two such changes. The client is never trusted: every
- * check is made here, the payment in the same call as the balance check ({@link Influence#tryRemove}).
+ * check is made here, the payment in the same call as the balance check ({@link Influence#trySpend}).
  * <p>
  * While the kits are free (/arene freekit), a kit is taken without being bought: it is lost once they cost again.
  */
@@ -423,9 +423,11 @@ public final class ArenaLoadout
             return null;
         }
         final MinecraftServer server = player.server;
-        if (!Influence.tryRemove(server, player.getUUID(), kit.price(), "kit d'arène " + kit.id()))
+        // Paid from the colony of the player's session; a free kit needs no colony
+        final Integer colony = ArenaCamps.colonyOf(player);
+        if (kit.price() > 0 && (colony == null || !Influence.trySpend(server, colony, kit.price(), "kit d'arène " + kit.id())))
         {
-            return new Refusal("interregne.arena.kit.refused.influence", Influence.get(server, player.getUUID()), kit.price());
+            return new Refusal("interregne.arena.kit.refused.influence", ArenaScoring.colonyInfluence(player), kit.price());
         }
         session.owned.add(kit.id());
         return null;
@@ -471,7 +473,7 @@ public final class ArenaLoadout
         {
             window = session.counter == null ? 0 : Math.max(0, COUNTER_WINDOW_TICKS - (now - session.counter.openedAt()));
         }
-        return new ArenaKitsPayload(kits, List.copyOf(session.owned), current(player).id(), Influence.get(player.server, player.getUUID()),
+        return new ArenaKitsPayload(kits, List.copyOf(session.owned), current(player).id(), ArenaScoring.colonyInfluence(player),
           context, window, cooldownTicks(session, now));
     }
 

@@ -105,6 +105,21 @@ class TestVagues(Base):
         self.assertIn("glowing", t)
         self.assertIn(f"as @e[tag=suspendu_sv,distance={sv.RAYON + 3}..] run tp @s {cx} {cy} {cz}", t)
 
+    def test_barre_vague_et_monstres_restants(self):
+        # demande de Luca : en haut de l'ecran, le numero de la vague et le nombre de monstres restants
+        cx, cy, cz = sv.CENTRE
+        self.assertIn("bossbar add atelier:suspendu_sv", self.lire("suspendu_sv_debut"))
+        for n, total in ((1, 8), (2, 12), (3, 16)):
+            self.assertIn(f"bossbar set atelier:suspendu_sv max {total}", self.lire(f"suspendu_sv_vague_{n}"))
+        t = self.lire("suspendu_sv_tick")
+        self.assertIn("execute if score #sv suspendu matches 1 store result bossbar atelier:suspendu_sv value run scoreboard players get #vreste suspendu", t)
+        nom = next(l for l in t.splitlines() if "bossbar set atelier:suspendu_sv name" in l and "#vpret suspendu matches 1" in l)
+        self.assertIn('{"score":{"name":"#vague","objective":"suspendu"}}', nom)
+        self.assertIn('{"score":{"name":"#vreste","objective":"suspendu"}}', nom)
+        self.assertIn(f"positioned {cx} {cy} {cz} run bossbar set atelier:suspendu_sv players @a[distance=..{sv.RAYON + 6}]", t)
+        self.assertIn("bossbar remove atelier:suspendu_sv", self.lire("suspendu_sv_fin"))
+        self.assertIn("bossbar remove atelier:suspendu_sv", self.lire("suspendu_sv_reset"))
+
     def test_remise_a_zero(self):
         self.assertIn("function atelier:suspendu_sv_reset", self.lire("suspendu_reset"))
         r = self.lire("suspendu_sv_reset")

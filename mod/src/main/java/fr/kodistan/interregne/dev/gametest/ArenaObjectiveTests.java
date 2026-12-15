@@ -82,7 +82,7 @@ public final class ArenaObjectiveTests
 
         long influence(final ServerPlayer player)
         {
-            return Influence.get(server, player.getUUID());
+            return ArenaScoring.colonyInfluence(player);
         }
 
         void cleanup()
@@ -109,7 +109,7 @@ public final class ArenaObjectiveTests
         final MinecraftServer server = helper.getLevel().getServer();
         server.setPvpAllowed(true);
         ArenaScoring.reset();
-        ArenaCamps.setResolver(player -> null);
+        ArenaCamps.setResolver(ArenaSessionTests::alone);
         final ArenaDefinition arena = ArenaSessionTests.openPlain(helper);
         final ServerLevel level = ArenaImporter.level(server, arena);
         // A player an earlier batch left in the arena (a failed test) would be an opponent here: « no gain » is part of the checks

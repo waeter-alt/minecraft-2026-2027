@@ -1,0 +1,369 @@
+{
+  "format_version": "1.9.0",
+  "credit": "Made with Blockbench",
+  "parent": "minecraft:block/block",
+  "textures": {
+    "0": "interregne:block/mat_auvent_jaune",
+    "1": "interregne:block/mat_lambrequin_jaune",
+    "2": "interregne:block/mat_bois_sombre",
+    "3": "interregne:block/mat_fer",
+    "particle": "interregne:block/mat_auvent_jaune"
+  },
+  "elements": [
+    {
+      "name": "toile",
+      "from": [
+        0,
+        7.9,
+        0
+      ],
+      "to": [
+        16,
+        8.9,
+        16
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          8,
+          8,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            7.1,
+            16,
+            8.1
+          ],
+          "texture": "#0"
+        },
+        "east": {
+          "uv": [
+            0,
+            7.1,
+            16,
+            8.1
+          ],
+          "texture": "#0"
+        },
+        "south": {
+          "uv": [
+            0,
+            7.1,
+            16,
+            8.1
+          ],
+          "texture": "#0"
+        },
+        "west": {
+          "uv": [
+            0,
+            7.1,
+            16,
+            8.1
+          ],
+          "texture": "#0"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#0"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#0"
+        }
+      }
+    },
+    {
+      "name": "tringle",
+      "from": [
+        0,
+        7.7,
+        -0.4
+      ],
+      "to": [
+        16,
+        9.1,
+        0.6
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          8,
+          8,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            1.4
+          ],
+          "texture": "#2"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            1,
+            1.4
+          ],
+          "texture": "#2"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            1.4
+          ],
+          "texture": "#2"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            1,
+            1.4
+          ],
+          "texture": "#2"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            1
+          ],
+          "texture": "#2"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            1
+          ],
+          "texture": "#2"
+        }
+      }
+    },
+    {
+      "name": "lambrequin",
+      "from": [
+        0,
+        3.9,
+        -0.1
+      ],
+      "to": [
+        16,
+        7.7,
+        0.5
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          8,
+          8,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            16,
+            0,
+            0,
+            4
+          ],
+          "texture": "#1"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            4
+          ],
+          "texture": "#1"
+        }
+      }
+    },
+    {
+      "name": "longeron_g",
+      "from": [
+        0.4,
+        7.2,
+        0.6
+      ],
+      "to": [
+        1.2,
+        7.9,
+        16
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          8,
+          8,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            14.8,
+            8.1,
+            15.6,
+            8.8
+          ],
+          "texture": "#3"
+        },
+        "east": {
+          "uv": [
+            0,
+            8.1,
+            15.4,
+            8.8
+          ],
+          "texture": "#3"
+        },
+        "south": {
+          "uv": [
+            0.4,
+            8.1,
+            1.2,
+            8.8
+          ],
+          "texture": "#3"
+        },
+        "west": {
+          "uv": [
+            0.6,
+            8.1,
+            16,
+            8.8
+          ],
+          "texture": "#3"
+        },
+        "up": {
+          "uv": [
+            0.4,
+            0.6,
+            1.2,
+            16
+          ],
+          "texture": "#3"
+        },
+        "down": {
+          "uv": [
+            0.4,
+            0,
+            1.2,
+            15.4
+          ],
+          "texture": "#3"
+        }
+      }
+    },
+    {
+      "name": "longeron_d",
+      "from": [
+        14.8,
+        7.2,
+        0.6
+      ],
+      "to": [
+        15.6,
+        7.9,
+        16
+      ],
+      "rotation": {
+        "angle": 0,
+        "axis": "y",
+        "origin": [
+          8,
+          8,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            0.4,
+            8.1,
+            1.2,
+            8.8
+          ],
+          "texture": "#3"
+        },
+        "east": {
+          "uv": [
+            0,
+            8.1,
+            15.4,
+            8.8
+          ],
+          "texture": "#3"
+        },
+        "south": {
+          "uv": [
+            14.8,
+            8.1,
+            15.6,
+            8.8
+          ],
+          "texture": "#3"
+        },
+        "west": {
+          "uv": [
+            0.6,
+            8.1,
+            16,
+            8.8
+          ],
+          "texture": "#3"
+        },
+        "up": {
+          "uv": [
+            14.8,
+            0.6,
+            15.6,
+            16
+          ],
+          "texture": "#3"
+        },
+        "down": {
+          "uv": [
+            14.8,
+            0,
+            15.6,
+            15.4
+          ],
+          "texture": "#3"
+        }
+      }
+    }
+  ],
+  "render_type": "minecraft:cutout"
+}

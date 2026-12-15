@@ -1212,6 +1212,14 @@ class TestVaguesDuPoste(unittest.TestCase):
         self.assertIn("scoreboard players set #vg station 0", e)
         self.assertIn("powered=false", e)
 
+    def test_la_barre_dit_la_vague_et_les_monstres_restants(self):
+        import json
+        ligne = [x for x in lignes("station_vagues_tick") if x.startswith("bossbar set atelier:station_vagues name ")]
+        self.assertEqual(len(ligne), 1)
+        noms = [c.get("score", {}).get("name") for c in json.loads(ligne[0].split(" name ", 1)[1])]
+        self.assertIn("#vg", noms)
+        self.assertIn("#vgr", noms)
+
     def test_sans_texte_et_remis_a_zero(self):
         self.assertIn('bossbar add atelier:station_vagues ""', F["station_charger"])
         self.assertIn("scoreboard players set #vg station 0", F["station_reset"])

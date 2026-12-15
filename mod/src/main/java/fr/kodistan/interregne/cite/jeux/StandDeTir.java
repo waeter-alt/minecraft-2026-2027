@@ -1,554 +1,308 @@
 package fr.kodistan.interregne.cite.jeux;
 
 import fr.kodistan.interregne.cite.build.Brush;
-import fr.kodistan.interregne.cite.build.Devanture;
 import fr.kodistan.interregne.cite.build.Brush.RoofKind;
 import fr.kodistan.interregne.cite.build.Brush.Timber;
 import fr.kodistan.interregne.cite.build.Canvas;
 import fr.kodistan.interregne.cite.build.CiteStructure;
+import fr.kodistan.interregne.cite.build.Devanture;
+import fr.kodistan.interregne.cite.build.Geant;
 import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
-import fr.kodistan.interregne.cite.sud.Portail;
-import fr.kodistan.interregne.cite.build.Spots;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.properties.Half;
 
 import java.util.List;
-import java.util.Random;
 
 /**
- * The archery range (n° 25), 45 × 20: a two-storey timber lodge at one end with the master archer's counter and the board
- * of the best shooters, a deck under a flowering pergola where the single {@code pas_de_tir} block marks the shooting
- * position, and 30 blocks of lawn to the backstop where the targets slide. A terraced bench stand with an awning
- * watches the lane, hedges and cherry trees line it, flags mark 10, 20 and 30 blocks.
+ * The archery range (n° 25), a closed hall after the shooting gallery of Ocarina of Time (cite-retouches-1): timber frame
+ * over a stone base, red tiles, the giant target sign on the front. Its plot is the back of the lot it shares with the
+ * Entrepôts de la Couronne: 27 × 17, the door on the passage along the lot's north edge (plan-circulation.json).
  * <p>
- * It is drawn in a canonical frame, the lane running toward +x: on a plot whose long side is not along x it is drawn in a
- * rotated lot (the street is then the lodge's west end). The lodge has a door on its south side and one on its west
- * side, so whichever way the plan turns the plot, one of them faces the street.
+ * Frame (facing south, the door at z = 15): walls x 1…25, z 3…15. Inside, one room: the hall x 2…7 (the shooting master's
+ * counter facing the door, the master archer's corner with his bows, the board of the best shooters), then, past a low
+ * arch, the lane x 8…24, z 4…14 under a ceiling at the floor + 9, closed at its far end by the painted desert backdrop.
  * <p>
- * Contract with the game ({@link ArcheryRange}): the pas de tir block faces the targets, 13 blocks from the lodge's west
- * edge, on the lane's axis (z = 9); targets slide 29 and 30 blocks ahead of it, up to 7 blocks to each side; the
- * backstop is right behind them. Nothing is built in that space.
+ * Contract with the game: the single {@code pas_de_tir} block stands at ({@link #ANCHOR_X}, {@link #ANCHOR_Z}) facing +x;
+ * nothing is built in the shooting volume, x {@link #ANCHOR_X} + 1 … {@link #LANE_FREE_END}, z {@link #ANCHOR_Z} ±
+ * {@link #LANE_HALF}, from the floor + 1 to the floor + {@link #SHOT_HEIGHT}. The targets of {@link ArcheryRange} must stay
+ * in it: a depth of at most {@link #MAX_DEPTH}, a run of at most {@link #LANE_HALF} - 0.5 to each side of the axis.
  */
 public final class StandDeTir implements CiteStructure
 {
     public static final String ID = "stand_de_tir";
 
-    public static final int WIDTH = 45;
-    public static final int DEPTH = 20;
-    /** Position of the pas de tir block on the lane's axis. */
-    public static final int ANCHOR_X = 13;
+    public static final int WIDTH = 27;
+    public static final int DEPTH = 17;
+    /** The pas de tir block, at the hall's edge, on the lane's axis. */
+    public static final int ANCHOR_X = 7;
     public static final int ANCHOR_Z = 9;
+    /** The lane reaches LANE_HALF blocks to each side of its axis (11 wide). */
+    public static final int LANE_HALF = 5;
+    /** The last column of the shooting volume; the backdrop hangs one column further, against the far wall. */
+    public static final int LANE_FREE_END = 23;
+    /** The shooting volume rises this high above the floor. */
+    public static final int SHOT_HEIGHT = 4;
+    /** Farthest target plane the lane leaves room for (one free column behind it). */
+    public static final int MAX_DEPTH = LANE_FREE_END - ANCHOR_X - 1;
+    /** The door bay in the front wall, x DOOR_X … DOOR_X + 3, the floor + 1 … + DOOR_H: the size of the other shops' doors. */
+    public static final int DOOR_X = 2;
+    public static final int DOOR_H = 5;
 
-    private static final int X0 = 1;
-    private static final int X1 = 11;
-    private static final int Z0 = 2;
-    private static final int Z1 = 17;
+    static final int X0 = 1;
+    static final int X1 = 25;
+    static final int ZB = 3;
+    static final int ZF = 15;
+    private static final int BACKDROP_X = LANE_FREE_END + 1;
+    /** The target rows of the design (7, 11-12 and 15 blocks out): dark rails in the floor, under the targets. */
+    public static final List<Integer> TARGET_ROWS = List.of(7, 11, 12, 15);
+    /**
+     * The lane's lamps hang at the floor + LAMP_Y, just over the shooting volume, under cross beams at these x (one over each
+     * target plane but 19, which takes the light of 18): a lustre on the axis, a lantern by each wall (z ZB + 2 and ZF - 2).
+     */
+    public static final int LAMP_Y = SHOT_HEIGHT + 1;
+    public static final List<Integer> LAMP_X = List.of(10, 14, 18, 22);
+
+    @Override
+    public int clearHeight()
+    {
+        return 34;
+    }
 
     @Override
     public List<Sample> samples()
     {
-        return List.of(new Sample("stand", WIDTH, DEPTH, 25), new Sample("stand-b", WIDTH, DEPTH, 99));
+        return List.of(new Sample("stand", WIDTH, DEPTH, 25));
     }
 
     @Override
-    public void build(final Site site)
-    {
-        if (site.width() >= site.depth())
-        {
-            draw(site);
-        }
-        else
-        {
-            // The lane runs along the plot's z: the same stand in a lot turned so that its +x is the plot's north
-            final Site lot = site.lot(0, 0, site.width(), site.depth(), Direction.EAST, site.seed(), "stand");
-            draw(lot);
-            if (Portail.declared(site))
-            {
-                porch(lot);
-            }
-        }
-    }
-
-    private static void draw(final Site s)
+    public void build(final Site s)
     {
         final Canvas c = s.canvas();
-        final Random r = s.random();
         final long seed = s.seed();
         final int g = s.y();
-        final Palette p = Palettes.COLOMBAGES.withRoof(Palettes.TUILE_ROUGE).withTimber(Palettes.COLOMBAGE).withShutter(Palettes.VOLET_VERT).withDoor(Palettes.PORTE_SOMBRE);
+        final Palette p = Palettes.COLOMBAGES.withRoof(Palettes.TUILE_ROUGE).withTimber(Palettes.COLOMBAGE).withShutter(Palettes.VOLET_ROUGE)
+          .withDoor(Palettes.PORTE_SOMBRE);
+        final int ceiling = g + 9;
 
         ground(c, s, g, seed);
-        lane(c, g, seed);
-        backstop(c, g, seed);
-        bleachers(c, g, seed);
-        lodge(c, s, g, p, seed, r);
-        deck(c, g, p, seed);
-        edges(c, g, seed);
+        shell(c, g, ceiling, p, seed);
+        lane(c, g, ceiling);
+        hall(c, s, g, ceiling);
+        front(c, g, p);
+        yard(c, g);
+        Brush.roof(c, X0, ZB, X1, ZF, ceiling + 1, RoofKind.PIGNON_X, 1, 1, p.roof(), p.plaster());
 
         // The shooting position: the marker block the game reads, facing the targets
         c.set(ANCHOR_X, g + 1, ANCHOR_Z, Deco.PAS_DE_TIR.facing(Direction.EAST));
         s.counter(ANCHOR_X, g + 1, ANCHOR_Z, Direction.EAST, "interregne:" + ArcheryRange.BLOCK);
         c.set(ANCHOR_X, g + 1, ANCHOR_Z, Blocks.AIR.defaultBlockState());
-
-        // Who lives here: the master archer behind his counter, a cat on the bleachers, the board on the wall
-        s.vendor(8, g + 1, 9, Direction.WEST, ArcheryService.VENDOR);
-        s.animal(24, g + 2, 3, "minecraft:cat", "chat");
-        // Spectators on the bleachers and an archer waiting for his turn on the deck, all looking at the targets
-        Spots.figurant(s, 20, g + 2, 3, Direction.EAST, "passant", "gradins-1");
-        Spots.figurant(s, 22, g + 2, 3, Direction.EAST, "passante", "gradins-2");
-        Spots.figurant(s, 12, g + 1, 6, Direction.EAST, "ouvrier", "attente");
-        s.animal(4, g + 2, Z0 + 1, "minecraft:text_display", ArcheryBoard.MARKER);
     }
 
-    /**
-     * The door the logical plan declares on the plot's edge (the street end, x = 0, the lodge's west wall standing a block
-     * back): a porch in front of the west door, a door between two posts under the little roof.
-     */
-    private static void porch(final Site s)
-    {
-        final Canvas c = s.canvas();
-        final int g = s.y();
-        final Palette p = Palettes.COLOMBAGES.withDoor(Palettes.PORTE_SOMBRE);
-        // The lodge's west door becomes the porch's open doorway: the porch door is the way in
-        c.clear(X0, g + 1, ANCHOR_Z, X0, g + 2, ANCHOR_Z);
-        c.set(0, g, ANCHOR_Z, Palettes.PAVE.get());
-        c.clear(0, g + 1, ANCHOR_Z, 0, g + 2, ANCHOR_Z);
-        Brush.door(c, 0, g + 1, ANCHOR_Z, Direction.WEST, p.door(), false);
-        for (final int z : new int[] {ANCHOR_Z - 1, ANCHOR_Z + 1})
-        {
-            for (int y = g + 1; y <= g + 3; y++)
-            {
-                c.set(0, y, z, p.timber().axis(Direction.Axis.Y));
-            }
-        }
-        c.set(0, g + 3, ANCHOR_Z, p.timber().axis(Direction.Axis.Z));
-    }
-
-    /** Level ground under everything, with grass, a gravel lane and flowers; the earth is made up to the pad. */
+    /** Level ground under the plot, grass behind the hall, a paved strip along the front. */
     private static void ground(final Canvas c, final Site s, final int g, final long seed)
     {
         for (int x = 0; x < WIDTH; x++)
         {
             for (int z = 0; z < DEPTH; z++)
             {
-                for (int y = Math.min(s.ground(x, z), g) ; y < g; y++)
+                for (int y = Math.min(s.ground(x, z), g); y < g; y++)
                 {
                     c.set(x, y, z, Blocks.DIRT.defaultBlockState());
                 }
-                c.set(x, g, z, Blocks.GRASS_BLOCK.defaultBlockState());
-                c.clear(x, g + 1, z, x, g + 12, z);
+                c.set(x, g, z, z > ZF ? Deco.PAVE_B.get() : Blocks.GRASS_BLOCK.defaultBlockState());
+                c.clear(x, g + 1, z, x, g + 22, z);
             }
         }
-        Deco.meadow(c, 0, 0, WIDTH - 1, DEPTH - 1, g, seed, 0.12);
+        Deco.meadow(c, 0, 0, WIDTH - 1, ZB - 2, g, seed, 0.25);
     }
 
-    /** The lane: a gravel path along the axis, white lines at the shooting position, distance flags, the target rails. */
-    private static void lane(final Canvas c, final int g, final long seed)
+    /** Stone base, timber-framed storey, the ceiling over the whole room, windows. */
+    private static void shell(final Canvas c, final int g, final int ceiling, final Palette p, final long seed)
     {
-        for (int x = 15; x <= 43; x++)
+        c.fill(X0, g, ZB, X1, g, ZF, p.base().get());
+        final int[][] walls = {{X0, ZF, X1, ZF}, {X0, ZB, X1, ZB}, {X0, ZB, X0, ZF}, {X1, ZB, X1, ZF}};
+        for (final int[] w : walls)
         {
-            for (int z = ANCHOR_Z - 1; z <= ANCHOR_Z + 1; z++)
-            {
-                final double n = Brush.noise(seed, x, g, z);
-                c.set(x, g, z, n < 0.55 ? Blocks.DIRT_PATH.defaultBlockState() : n < 0.85 ? Blocks.COARSE_DIRT.defaultBlockState() : Blocks.GRAVEL.defaultBlockState());
-                c.clear(x, g + 1, z, x, g + 3, z);
-            }
+            Brush.stoneWall(c, w[0], w[1], w[2], w[3], g + 1, g + 3, p, seed);
+            Brush.timberWall(c, w[0], w[1], w[2], w[3], g + 4, ceiling, Timber.CROIX, p);
         }
-        // Flags every ten blocks, one pair each side of the path: lime, yellow, red
-        final Mat[] pennants = {Mat.of(Blocks.LIME_BANNER), Mat.of(Blocks.YELLOW_BANNER), Mat.of(Blocks.RED_BANNER)};
-        final int[] marks = {ANCHOR_X + 10, ANCHOR_X + 20, ANCHOR_X + 26};
-        for (int i = 0; i < marks.length; i++)
+        c.clear(X0 + 1, g + 1, ZB + 1, X1 - 1, ceiling - 1, ZF - 1);
+        c.fill(X0 + 1, ceiling, ZB + 1, X1 - 1, ceiling, ZF - 1, p.floor().get());
+
+        // High windows over the lane (above the shooting volume), low ones in the hall's end wall
+        for (final int x : new int[] {11, 15, 19, 23})
         {
-            for (final int z : new int[] {ANCHOR_Z - 3, ANCHOR_Z + 3})
-            {
-                final int x = marks[i];
-                for (int h = 1; h <= 3; h++)
-                {
-                    c.set(x, g + h, z, Blocks.DARK_OAK_FENCE.defaultBlockState());
-                }
-                c.set(x, g + 4, z, pennants[i].get());
-            }
-            // The mark itself on the path: a line of white stone across it
-            final int x = marks[i];
-            for (int z = ANCHOR_Z - 1; z <= ANCHOR_Z + 1; z++)
-            {
-                c.set(x, g, z, Blocks.SMOOTH_QUARTZ.defaultBlockState());
-            }
+            Brush.window(c, x, g + 6, ZB, 1, 2, Direction.NORTH, p, true, false);
         }
-        // The rails of the two target rows: a dark strip the whole width of their run
-        for (int row = 0; row < ArcheryRange.TARGETS; row++)
+        for (final int x : new int[] {20, 23})
         {
-            final int x = ANCHOR_X + ArcheryRange.depth(row);
-            for (int z = 2; z <= DEPTH - 4; z++)
-            {
-                c.set(x, g, z, Blocks.POLISHED_BLACKSTONE.defaultBlockState());
-            }
+            Brush.window(c, x, g + 6, ZF, 1, 2, Direction.SOUTH, p, true, false);
+        }
+        for (final int z : new int[] {6, 12})
+        {
+            Brush.window(c, X0, g + 2, z, 1, 2, Direction.WEST, p, true, true);
         }
     }
 
-    /** The backstop behind the targets: hay and stone, red and white pennants at its ends. */
-    private static void backstop(final Canvas c, final int g, final long seed)
+    /**
+     * The lane: sand underfoot with the dark rails of the target rows, the low arch that frames the view from the pas de
+     * tir, the lit cross beams, lamps hung high along the walls, the desert backdrop over the whole far wall. Nothing in the
+     * shooting volume.
+     * <p>
+     * Lighting (cite-retouches-3: the room was too dark under Solas). Block light loses 1 per block of Manhattan distance,
+     * so a lamp must be within 4 blocks of a target: the lamps hang at the floor + {@link #LAMP_Y}, right over the shooting
+     * volume, from a timber cross beam at the floor + 6 at each x of {@link #LAMP_X}, like the arch's beam. Computed source by
+     * source (beams, arch, counter and backdrop as obstacles), checked by the GameTest tirSalleEclairee: at the centre of the
+     * target planes x 14 / 18 / 19 / 22, 11 / 11 / 10 / 11 at the floor + 1 and 12 / 12 / 11 / 12 at the floor + 2; on the
+     * lane's sand at the floor + 1, 7 at the least (between two rows of lamps) and 11 at most, so the targets stand out
+     * without the floor glaring; 14 only just under a lamp, at the top of the shooting volume.
+     */
+    private static void lane(final Canvas c, final int g, final int ceiling)
     {
-        final int x = WIDTH - 1;
-        for (int z = 1; z <= DEPTH - 2; z++)
+        for (int x = ANCHOR_X + 1; x <= BACKDROP_X; x++)
         {
-            c.set(x, g, z, Blocks.STONE_BRICKS.defaultBlockState());
-            c.set(x, g + 1, z, Blocks.HAY_BLOCK.defaultBlockState());
-            c.set(x, g + 2, z, Blocks.HAY_BLOCK.defaultBlockState());
-            c.set(x, g + 3, z, Palettes.PIERRE.get());
-            c.set(x, g + 4, z, z % 2 == 0 ? Mat.kit("merlon_cite", Blocks.STONE_BRICK_WALL).facing(Direction.WEST) : Blocks.AIR.defaultBlockState());
-        }
-        for (final int z : new int[] {1, DEPTH - 2})
-        {
-            for (int h = 1; h <= 5; h++)
+            for (int z = ZB + 1; z <= ZF - 1; z++)
             {
-                c.set(x - 1, g + h, z, Blocks.DARK_OAK_FENCE.defaultBlockState());
+                c.set(x, g, z, (x + z) % 5 == 0 ? Blocks.SANDSTONE.defaultBlockState() : Blocks.SMOOTH_SANDSTONE.defaultBlockState());
             }
-            c.set(x - 1, g + 6, z, (z == 1 ? Blocks.RED_BANNER : Blocks.WHITE_BANNER).defaultBlockState());
         }
-        // Spare targets and quiver barrels in the corners, out of the targets' way
-        for (final int z : new int[] {0, DEPTH - 1})
+        for (final int depth : TARGET_ROWS)
         {
-            c.set(x - 1, g + 1, z, Deco.CIBLE.facing(Direction.WEST));
-            c.set(x - 3, g + 1, z, Blocks.BARREL.defaultBlockState());
+            for (int z = ANCHOR_Z - LANE_HALF + 1; z <= ANCHOR_Z + LANE_HALF - 1; z++)
+            {
+                c.set(ANCHOR_X + depth, g, z, Blocks.POLISHED_BLACKSTONE.defaultBlockState());
+            }
+        }
+        // The arch: a beam at the floor + 6 and its header up to the ceiling, a corbel against each wall
+        final int ax = ANCHOR_X + 1;
+        for (int z = ZB + 1; z <= ZF - 1; z++)
+        {
+            c.set(ax, g + 6, z, Palettes.COLOMBAGE.axis(Direction.Axis.Z));
+            for (int y = g + 7; y < ceiling; y++)
+            {
+                c.set(ax, y, z, Palettes.CREPI_CREME.get());
+            }
+        }
+        c.set(ax, g + 5, ZB + 1, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH).setValue(StairBlock.HALF, Half.TOP));
+        c.set(ax, g + 5, ZF - 1, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH).setValue(StairBlock.HALF, Half.TOP));
+        // Cross beams over the lane, each with a lustre on the axis and a lantern by each wall, all over the shooting volume
+        for (final int x : LAMP_X)
+        {
+            for (int z = ZB + 1; z <= ZF - 1; z++)
+            {
+                c.set(x, g + LAMP_Y + 1, z, Palettes.COLOMBAGE.axis(Direction.Axis.Z));
+            }
+            c.set(x, g + LAMP_Y, ANCHOR_Z, Deco.LUSTRE.get());
+            Brush.hangingLantern(c, x, g + LAMP_Y, ZB + 2);
+            Brush.hangingLantern(c, x, g + LAMP_Y, ZF - 2);
+        }
+        // Lamps hung from the ceiling along both walls, well above the shooting volume
+        for (int x = 11; x <= 23; x += 4)
+        {
+            Brush.hangingLantern(c, x, ceiling - 1, ZB + 1);
+            Brush.hangingLantern(c, x, ceiling - 1, ZF - 1);
+        }
+        // The painted desert over the far wall, its anchor on the lane's axis
+        Geant.put(c, "toile_desert", BACKDROP_X, g + 1, ANCHOR_Z, Direction.WEST);
+    }
+
+    /**
+     * The hall: the shooting master's counter facing the door, the master archer's corner (fletching table, mannequin,
+     * stock), the board of the best shooters on the end wall, lanterns. The way from the door to the pas de tir stays clear.
+     */
+    private static void hall(final Canvas c, final Site s, final int g, final int ceiling)
+    {
+        c.fill(X0 + 1, g, ZB + 1, ANCHOR_X, g, ZF - 1, Palettes.PLANCHER.get());
+        final int y = g + 1;
+        // The shooting master behind his counter, facing the door
+        for (int x = X0 + 1; x <= X0 + 4; x++)
+        {
+            c.set(x, y, ZB + 3, Blocks.SPRUCE_PLANKS.defaultBlockState());
+            c.set(x, y + 1, ZB + 3, Blocks.SPRUCE_SLAB.defaultBlockState());
+        }
+        s.vendor(X0 + 2, y, ZB + 2, Direction.SOUTH, "maitre_du_tir");
+        c.set(X0 + 1, y, ZB + 1, Blocks.BARREL.defaultBlockState());
+        c.set(X0 + 4, y, ZB + 1, Blocks.BARREL.defaultBlockState());
+        c.set(X0 + 4, y + 1, ZB + 1, Blocks.HAY_BLOCK.defaultBlockState());
+        c.set(X0 + 1, y, ZB + 2, Deco.CIBLE.facing(Direction.SOUTH));
+
+        // The master archer's corner, by the front wall: his counter, a fletching table, a mannequin, his stock
+        for (int z = ZF - 3; z <= ZF - 1; z++)
+        {
+            c.set(ANCHOR_X - 1, y, z, Blocks.SPRUCE_PLANKS.defaultBlockState());
+            c.set(ANCHOR_X - 1, y + 1, z, Blocks.SPRUCE_SLAB.defaultBlockState());
+        }
+        c.set(ANCHOR_X - 1, y + 1, ZF - 3, Blocks.FLETCHING_TABLE.defaultBlockState());
+        s.vendor(ANCHOR_X, y, ZF - 2, Direction.WEST, ArcheryService.VENDOR);
+        c.set(ANCHOR_X, y, ZF - 1, Deco.MANNEQUIN.facing(Direction.WEST));
+        c.set(ANCHOR_X, y, ZF - 3, Blocks.BARREL.defaultBlockState());
+
+        // The board of the best shooters on the end wall, facing the room
+        for (int z = ANCHOR_Z - 1; z <= ANCHOR_Z + 1; z++)
+        {
+            for (int h = y; h <= y + 2; h++)
+            {
+                c.set(X0 + 1, h, z, Deco.TABLEAU.facing(Direction.EAST));
+            }
+        }
+        s.animal(X0 + 1, y + 1, ANCHOR_Z, "minecraft:text_display", ArcheryBoard.MARKER);
+        // The bench under the end wall's front window, out of the way in from the wide door
+        c.set(X0 + 1, y, ZF - 3, Deco.BANC.facing(Direction.EAST));
+
+        for (final int[] l : new int[][] {{4, 6}, {4, 12}, {6, 9}})
+        {
+            Brush.hangingLantern(c, l[0], ceiling - 1, l[1]);
+        }
+        // Two lanterns lower down on chains, over the counter and beside the pas de tir, above head height: 10 in front of the
+        // counter and 9 on the pas de tir at the floor + 1 (cite-retouches-3). The second hangs two blocks off the lane's
+        // axis, on the counter's side: on the axis it stood in the middle of the shooter's view down the lane
+        for (final int[] l : new int[][] {{X0 + 2, ZB + 3}, {ANCHOR_X, ANCHOR_Z - 2}})
+        {
+            for (int h = g + LAMP_Y + 1; h < ceiling; h++)
+            {
+                c.set(l[0], h, l[1], Blocks.CHAIN.defaultBlockState());
+            }
+            Brush.hangingLantern(c, l[0], g + LAMP_Y, l[1]);
         }
     }
 
-    /** Terraced benches along the north side, with a striped awning, for those who watch. */
-    private static void bleachers(final Canvas c, final int g, final long seed)
+    /**
+     * The front on the passage: the great door of the shops (4 × 5) near the hall's end, a lantern beside it, the name
+     * sign over it, the trade's emblem beside the door, the giant target on the lane's side of the wall, pennants under
+     * the eaves, flower boxes either side of the door.
+     */
+    private static void front(final Canvas c, final int g, final Palette p)
     {
-        for (int x = 17; x <= 31; x++)
+        c.clear(DOOR_X, g + 1, ZF, DOOR_X + 3, g + DOOR_H, ZF);
+        Geant.put(c, "vantail_bois_4x5", DOOR_X + 1, g + 1, ZF, Direction.SOUTH);
+        Brush.doubleDoor(c, DOOR_X + 1, g + 1, ZF, Direction.SOUTH, p.door());
+        Brush.wallLantern(c, X0, g + 3, ZF, Direction.SOUTH, p);
+        // The name sign under the eaves (x 1…9, the floor + 7 … + 9), the emblem one column clear of it and of the door
+        Geant.put(c, "enseigne_stand_tir", X0 + 4, g + 7, ZF + 1, Direction.SOUTH);
+        Devanture.put(c, DOOR_X + 5, g + 5, ZF + 1, Direction.SOUTH, "stand_de_tir");
+        // The giant target hangs on the wall over the lane's side of the front
+        Geant.put(c, "enseigne_cible_geante", 13, g + 2, ZF + 1, Direction.SOUTH);
+        for (int x = 18; x <= 24; x++)
         {
-            // Steps: three rows rising to the north
-            c.set(x, g, 4, Palettes.PIERRE.get());
-            c.set(x, g, 3, Palettes.PIERRE.get());
-            c.set(x, g + 1, 3, Palettes.PLANCHER.get());
-            c.set(x, g, 2, Palettes.PIERRE.get());
-            c.set(x, g + 1, 2, Palettes.PIERRE.get());
-            c.set(x, g + 2, 2, Palettes.PLANCHER.get());
-            if ((x - 17) % 5 != 4)
-            {
-                c.set(x, g + 1, 4, Deco.BANC.facing(Direction.SOUTH));
-                c.set(x, g + 2, 3, Deco.BANC.facing(Direction.SOUTH));
-                c.set(x, g + 3, 2, Deco.BANC.facing(Direction.SOUTH));
-            }
+            c.setIfAir(x, g + 9, ZF + 1, Mat.kit("fanion", Blocks.AIR).facing(Direction.SOUTH));
         }
-        // Posts and an awning of red stripes over the rows
-        for (final int x : new int[] {17, 24, 31})
-        {
-            c.set(x, g + 1, 1, Palettes.PIERRE.get());
-            for (int h = 2; h <= 7; h++)
-            {
-                c.set(x, g + h, 1, Blocks.DARK_OAK_FENCE.defaultBlockState());
-            }
-        }
-        for (int x = 17; x <= 31; x++)
-        {
-            c.set(x, g + 8, 1, Palettes.COLOMBAGE.axis(Direction.Axis.X));
-            c.set(x, g + 8, 2, Mat.kit("auvent_raye_rouge", Blocks.RED_WOOL).facing(Direction.SOUTH));
-            c.set(x, g + 8, 3, Mat.kit("auvent_raye_rouge", Blocks.WHITE_WOOL).facing(Direction.SOUTH));
-        }
-        for (final int x : new int[] {20, 28})
-        {
-            Brush.hangingLantern(c, x, g + 7, 2);
-        }
-        // Spectators' flower boxes along the front of the steps
-        for (int x = 18; x <= 30; x += 4)
-        {
-            c.set(x, g + 1, 5, Palettes.JARDINIERE.get());
-        }
+        c.set(DOOR_X - 1, g + 1, ZF + 1, Palettes.JARDINIERE.get());
+        c.set(DOOR_X + 4, g + 1, ZF + 1, Palettes.JARDINIERE.get());
     }
 
-    /** The two-storey lodge: stone below, timber above, the lane side open in arcades, a balcony over the deck. */
-    private static void lodge(final Canvas c, final Site s, final int g, final Palette p, final long seed, final Random r)
+    /** Behind the hall: hay, barrels of arrows and a spare target against the back wall. */
+    private static void yard(final Canvas c, final int g)
     {
-        final int mid = g + 5;
-        final int top = g + 9;
-        final Timber pattern = Timber.CHEVRONS;
-
-        // Foundation and floor
-        c.fill(X0, g, Z0, X1, g, Z1, p.base().get());
-        c.fill(X0 + 1, g, Z0 + 1, X1 - 1, g, Z1 - 1, p.floor().get());
-        // Ground floor
-        Brush.stoneWall(c, X0, Z1, X1, Z1, g + 1, mid - 1, p, seed);
-        Brush.stoneWall(c, X0, Z0, X1, Z0, g + 1, mid - 1, p, seed);
-        Brush.stoneWall(c, X0, Z0, X0, Z1, g + 1, mid - 1, p, seed);
-        Brush.stoneWall(c, X1, Z0, X1, Z1, g + 1, mid - 1, p, seed);
-        c.clear(X0 + 1, g + 1, Z0 + 1, X1 - 1, mid - 1, Z1 - 1);
-        // Upper storey
-        Brush.timberWall(c, X0, Z1, X1, Z1, mid, top, pattern, p);
-        Brush.timberWall(c, X0, Z0, X1, Z0, mid, top, pattern, p);
-        Brush.timberWall(c, X0, Z0, X0, Z1, mid, top, pattern, p);
-        Brush.timberWall(c, X1, Z0, X1, Z1, mid, top, pattern, p);
-        c.fill(X0 + 1, mid, Z0 + 1, X1 - 1, mid, Z1 - 1, p.floor().get());
-        c.clear(X0 + 1, mid + 1, Z0 + 1, X1 - 1, top - 1, Z1 - 1);
-        c.fill(X0 + 1, top, Z0 + 1, X1 - 1, top, Z1 - 1, p.floor().get());
-
-        // The east arcade: a wide opening on the lane's axis, two smaller ones with sills
-        for (final int[] arch : new int[][] {{4, 6}, {8, 10}, {12, 14}})
+        for (final int x : new int[] {3, 9, 16})
         {
-            final boolean centre = arch[0] == 8;
-            c.clear(X1, g + 1, arch[0], X1, g + 3, arch[1]);
-            if (!centre)
-            {
-                for (int z = arch[0]; z <= arch[1]; z++)
-                {
-                    c.set(X1, g + 1, z, p.trim().get());
-                    c.set(X1 + 1, g + 1, z, Palettes.JARDINIERE.get().hasProperty(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING)
-                                              ? Palettes.JARDINIERE.get().setValue(net.minecraft.world.level.block.HorizontalDirectionalBlock.FACING, Direction.EAST)
-                                              : Palettes.JARDINIERE.get());
-                }
-            }
-            for (int z = arch[0] - 1; z <= arch[1] + 1; z++)
-            {
-                c.set(X1, g + 4, z, p.trim().get());
-            }
+            c.set(x, g + 1, ZB - 1, Blocks.HAY_BLOCK.defaultBlockState());
+            c.set(x + 1, g + 1, ZB - 1, Blocks.BARREL.defaultBlockState());
         }
-        // The upper east wall opens on the balcony
-        Brush.door(c, X1, mid + 1, ANCHOR_Z, Direction.EAST, p.door(), false);
-        Brush.balcony(c, X1, mid, ANCHOR_Z - 2, 5, Direction.EAST, p, seed);
-        // Banners on both sides of the balcony door
-        c.set(X1 + 1, mid + 2, ANCHOR_Z - 3, Deco.BANNIERE.facing(Direction.EAST));
-        c.set(X1 + 1, mid + 2, ANCHOR_Z + 3, Deco.BANNIERE.facing(Direction.EAST));
-
-        // Doors toward the street, south and west, with a small roof, a lantern and flowers each
-        entrance(c, X0 + 5, Z1, Direction.SOUTH, 2, g, p, seed);
-        entrance(c, ANCHOR_Z, X0, Direction.WEST, 1, g, p, seed);
-
-        // Windows: the north wall and the corners get glazing, the street walls keep theirs beside the doors
-        for (final int x : new int[] {3, 9})
-        {
-            Brush.window(c, x, g + 2, Z0, 2, 2, Direction.NORTH, p, true, true);
-        }
-        Brush.window(c, 3, g + 2, Z1, 2, 2, Direction.SOUTH, p, true, true);
-        Brush.window(c, 8, g + 2, Z1, 2, 2, Direction.SOUTH, p, true, false);
-        Brush.window(c, X0, g + 2, 4, 2, 2, Direction.WEST, p, true, true);
-        Brush.window(c, X0, g + 2, 13, 2, 2, Direction.WEST, p, true, false);
-        for (final int x : new int[] {3, 6, 9})
-        {
-            Brush.window(c, x, mid + 1, Z1, 1, 2, Direction.SOUTH, p, true, true);
-            Brush.window(c, x, mid + 1, Z0, 1, 2, Direction.NORTH, p, true, false);
-        }
-        for (final int z : new int[] {4, 7, 12, 15})
-        {
-            Brush.window(c, X0, mid + 1, z, 1, 2, Direction.WEST, p, true, z % 2 == 0);
-        }
-
-        // The sign over the south door and the west one
-        Devanture.put(c, X0 + 2, g + 5, Z1 + 1, Direction.SOUTH, "stand_de_tir");
-        c.set(X0 - 1, g + 4, Z0 + 3, Deco.ENSEIGNE_CIBLE.facing(Direction.WEST));
-
-        // Roof: ridge along the lane's cross axis, the east slope passing over the pergola's front beam
-        Brush.roof(c, X0, Z0, X1, Z1, top, RoofKind.PIGNON_Z, 1, 1, p.roof(), p.plaster());
-        gableWindows(c, top, p);
-        Brush.chimney(c, X0 + 1, Z0 + 3, top + 1, top + 5, p);
-
-        interior(c, g, mid, top, p, seed);
-        pergola(c, g, mid);
-    }
-
-    private static void entrance(final Canvas c, final int a, final int b, final Direction out, final int reach, final int g, final Palette p, final long seed)
-    {
-        // (a, b): the door's cell in the wall; the wall's coordinate along z or x as the direction says
-        final boolean south = out == Direction.SOUTH;
-        final int x = south ? a : b;
-        final int z = south ? b : a;
-        Brush.door(c, x, g + 1, z, out, p.door(), south);
-        // A small roof over the door, and with room enough for it two posts, flowers and a lantern
-        final int[] along = Brush.alongOf(out);
-        for (int i = -1; i <= 1; i++)
-        {
-            for (int step = 1; step <= reach; step++)
-            {
-                c.setIfAir(x + out.getStepX() * step + along[0] * i, g + 3, z + out.getStepZ() * step + along[1] * i, p.roof().slab().slab(false));
-            }
-        }
-        if (reach >= 2)
-        {
-            for (final int i : new int[] {-2, 2})
-            {
-                final int ox = x + out.getStepX() * 2 + along[0] * i;
-                final int oz = z + out.getStepZ() * 2 + along[1] * i;
-                c.set(ox, g + 1, oz, Palettes.COLOMBAGE.axis(Direction.Axis.Y));
-                c.set(ox, g + 2, oz, Palettes.COLOMBAGE.axis(Direction.Axis.Y));
-                c.set(ox, g + 3, oz, p.roof().slab().slab(false));
-                c.set(x + out.getStepX() + along[0] * i, g + 1, z + out.getStepZ() + along[1] * i, Brush.pottedFlower(seed, x + i, g, z));
-            }
-        }
-        Brush.wallLantern(c, x + along[0] * 2, g + 2, z + along[1] * 2, out, p);
-    }
-
-    private static void gableWindows(final Canvas c, final int top, final Palette p)
-    {
-        final int cx = (X0 + X1) / 2;
-        for (final int z : new int[] {Z0, Z1})
-        {
-            if (c.get(cx, top + 2, z).is(p.plaster().get().getBlock()))
-            {
-                c.set(cx, top + 2, z, p.window().get());
-                c.set(cx, top + 3, z, p.window().get());
-            }
-        }
-    }
-
-    /** The lodge's inside: counter, vendor, fletching table, barrels, hay, mannequins, the board; the stairs; the loft. */
-    private static void interior(final Canvas c, final int g, final int mid, final int top, final Palette p, final long seed)
-    {
-        // Stairs up along the west wall, from the south end
-        Brush.flight(c, X0 + 1, Z1 - 1, g, mid, Direction.NORTH, Mat.of(Blocks.SPRUCE_STAIRS));
-        for (int z = Z1 - 1; z >= Z1 - 5; z--)
-        {
-            c.set(X0 + 1, mid + 1, z, Blocks.AIR.defaultBlockState());
-        }
-        // Counter: a row of spruce with slabs on top, across the room, a gap at the south end to walk round
-        for (int z = 6; z <= 12; z++)
-        {
-            c.set(6, g + 1, z, Blocks.SPRUCE_PLANKS.defaultBlockState());
-            c.set(6, g + 2, z, Blocks.SPRUCE_SLAB.defaultBlockState());
-        }
-        c.set(6, g + 2, 6, Blocks.FLETCHING_TABLE.defaultBlockState());
-        c.set(6, g + 1, 13, Blocks.BARREL.defaultBlockState());
-        // Behind the counter: stock
-        for (final int z : new int[] {4, 14})
-        {
-            c.set(9, g + 1, z, Blocks.BARREL.defaultBlockState());
-            c.set(9, g + 2, z, Blocks.HAY_BLOCK.defaultBlockState());
-        }
-        c.set(10, g + 1, 3, Deco.MANNEQUIN.facing(Direction.WEST));
-        c.set(10, g + 1, 15, Deco.MANNEQUIN.facing(Direction.WEST));
-        c.set(3, g + 1, 4, Deco.CIBLE.facing(Direction.EAST));
-        c.set(3, g + 1, 14, Deco.BANC.facing(Direction.WEST));
-        c.set(3, g + 1, 11, Deco.BANC.facing(Direction.WEST));
-        // The board of the best shooters: three blocks wide, three high, on the north wall, facing the room
-        for (int x = 3; x <= 5; x++)
-        {
-            for (int y = g + 1; y <= g + 3; y++)
-            {
-                c.set(x, y, Z0 + 1, Deco.TABLEAU.facing(Direction.SOUTH));
-            }
-        }
-        // Lights
-        for (final int[] l : new int[][] {{4, 9}, {8, 9}, {6, 14}, {4, 5}})
-        {
-            c.set(l[0], mid - 1, l[1], Palettes.COLOMBAGE.axis(Direction.Axis.X));
-            Brush.hangingLantern(c, l[0], mid - 2, l[1]);
-        }
-        // Loft: bed of hay, a bench, a chest, a lantern
-        for (int x = 3; x <= 5; x++)
-        {
-            c.set(x, mid + 1, Z0 + 1, Blocks.HAY_BLOCK.defaultBlockState());
-        }
-        c.set(9, mid + 1, Z0 + 1, Blocks.BARREL.defaultBlockState());
-        c.set(9, mid + 1, Z0 + 2, Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, Direction.SOUTH));
-        c.set(5, mid + 1, 9, Deco.BANC.facing(Direction.EAST));
-        c.set(5, mid + 1, 11, Deco.BANC.facing(Direction.EAST));
-        c.set(7, top - 1, 9, Palettes.COLOMBAGE.axis(Direction.Axis.X));
-        Brush.hangingLantern(c, 7, top - 2, 9);
-    }
-
-    /** The deck in front of the arcade, a pergola over it dressed in leaves and flowers, lanterns, a rack of bows. */
-    private static void deck(final Canvas c, final int g, final Palette p, final long seed)
-    {
-        for (int x = 12; x <= 15; x++)
-        {
-            for (int z = 3; z <= 15; z++)
-            {
-                c.set(x, g, z, Palettes.PLANCHER.get());
-            }
-        }
-        // The step down at the front edge
-        for (int z = 3; z <= 15; z++)
-        {
-            c.set(16, g, z, Blocks.SPRUCE_SLAB.defaultBlockState());
-        }
-        // Planters on the corners, a pair of benches by the wall
-        for (final int z : new int[] {3, 15})
-        {
-            c.set(15, g + 1, z, Palettes.JARDINIERE.get());
-        }
-        c.set(12, g + 1, 4, Deco.BANC.facing(Direction.EAST));
-        c.set(12, g + 1, 14, Deco.BANC.facing(Direction.EAST));
-    }
-
-    private static void pergola(final Canvas c, final int g, final int mid)
-    {
-        final int y = g + 4;
-        for (final int z : new int[] {3, 6, 9, 12, 15})
-        {
-            for (int h = 1; h <= 3; h++)
-            {
-                c.set(15, g + h, z, Blocks.DARK_OAK_FENCE.defaultBlockState());
-            }
-            c.set(15, y, z, Palettes.COLOMBAGE.axis(Direction.Axis.X));
-            for (int x = 12; x <= 14; x++)
-            {
-                c.set(x, y, z, Palettes.COLOMBAGE.axis(Direction.Axis.X));
-            }
-        }
-        for (int z = 3; z <= 15; z++)
-        {
-            c.set(15, y, z, Palettes.COLOMBAGE.axis(Direction.Axis.Z));
-            if (z % 3 != 0)
-            {
-                c.set(14, y, z, Blocks.AIR.defaultBlockState());
-            }
-            if (z % 2 == 0)
-            {
-                c.setIfAir(15, y + 1, z, Deco.leaves(Blocks.FLOWERING_AZALEA_LEAVES));
-            }
-            else
-            {
-                c.setIfAir(15, y + 1, z, Deco.leaves(Blocks.AZALEA_LEAVES));
-            }
-        }
-        for (final int z : new int[] {5, 8, 11, 13})
-        {
-            Brush.hangingLantern(c, 15, y - 1, z);
-        }
-    }
-
-    /** The lane's edges: stone walls topped with hedges, lamp posts, cherry trees along the street, flowers. */
-    private static void edges(final Canvas c, final int g, final long seed)
-    {
-        final BlockState base = Palettes.PIERRE_USEE.get();
-        for (int x = 13; x <= WIDTH - 2; x++)
-        {
-            for (final int z : new int[] {1, DEPTH - 2})
-            {
-                if (z == 1 && x >= 16 && x <= 32)
-                {
-                    continue; // the bleachers' posts stand there
-                }
-                c.set(x, g + 1, z, base);
-            }
-        }
-        Deco.hedge(c, 13, DEPTH - 2, WIDTH - 2, DEPTH - 2, g + 1, 1);
-        Deco.hedge(c, 33, 1, WIDTH - 2, 1, g + 1, 1);
-        Deco.hedge(c, 13, 1, 15, 1, g + 1, 1);
-        // Lamp posts at intervals, on the wall
-        for (int x = 18; x <= WIDTH - 4; x += 8)
-        {
-            Deco.lamp(c, x, g + 1, DEPTH - 2, 2);
-        }
-        // Trees on the street side and at the far corners
-        Deco.tree(c, 21, g, DEPTH - 3, seed, true);
-        Deco.tree(c, 30, g, DEPTH - 3, seed + 3, false);
-        Deco.tree(c, 37, g, DEPTH - 3, seed + 5, true);
-        Deco.tree(c, 36, g, 3, seed + 9, true);
-        // A yard of flowers between the two doors
-        for (int x = 0; x <= 12; x++)
-        {
-            for (final int z : new int[] {0, DEPTH - 1})
-            {
-                if (Brush.noise(seed, x, g, z) < 0.6)
-                {
-                    c.set(x, g + 1, z, Brush.flower(seed, x, g, z));
-                }
-            }
-        }
+        c.set(22, g + 1, ZB - 1, Deco.CIBLE.facing(Direction.NORTH));
     }
 }

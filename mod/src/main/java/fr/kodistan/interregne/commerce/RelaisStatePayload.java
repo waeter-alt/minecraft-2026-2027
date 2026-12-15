@@ -59,7 +59,7 @@ public record RelaisStatePayload(int colony, String colonyName, int level, int c
     }
 
     /**
-     * One Marché impérial a road can lead to.
+     * One Entrepôts de la Couronne block a road can lead to.
      *
      * @param pos      its packed position
      * @param distance blocks from the colony

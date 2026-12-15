@@ -1,0 +1,27 @@
+{
+  "nom": "Maraîcher",
+  "offres": [
+    {"objet": "minecolonies:tomato", "quantite": 8, "prix": 12, "categorie": "Légumes"},
+    {"objet": "minecolonies:onion", "quantite": 8, "prix": 12, "categorie": "Légumes"},
+    {"objet": "minecolonies:garlic", "quantite": 8, "prix": 12, "categorie": "Légumes"},
+    {"objet": "minecolonies:corn", "quantite": 8, "prix": 12, "categorie": "Légumes"},
+    {"objet": "minecolonies:rice", "quantite": 8, "prix": 12, "categorie": "Légumes"},
+    {"objet": "minecolonies:eggplant", "quantite": 8, "prix": 12, "categorie": "Légumes"},
+    {"objet": "minecolonies:bell_pepper", "quantite": 8, "prix": 12, "categorie": "Légumes"},
+    {"objet": "minecolonies:cabbage", "quantite": 8, "prix": 12, "categorie": "Légumes"},
+    {"objet": "minecolonies:chickpea", "quantite": 8, "prix": 12, "categorie": "Légumes"},
+    {"objet": "minecolonies:durum", "quantite": 8, "prix": 12, "categorie": "Légumes"},
+    {"objet": "minecolonies:soybean", "quantite": 8, "prix": 12, "categorie": "Légumes"},
+    {"objet": "minecolonies:peas", "quantite": 8, "prix": 12, "categorie": "Légumes"},
+    {"objet": "minecolonies:mint", "quantite": 8, "prix": 12, "categorie": "Légumes"},
+    {"objet": "minecolonies:nether_pepper", "quantite": 8, "prix": 12, "categorie": "Légumes"},
+    {"objet": "minecolonies:butternut_squash", "quantite": 8, "prix": 12, "categorie": "Légumes"},
+    {"objet": "minecraft:potato", "quantite": 16, "prix": 20, "categorie": "Racines"},
+    {"objet": "minecraft:carrot", "quantite": 16, "prix": 20, "categorie": "Racines"},
+    {"objet": "minecraft:beetroot", "quantite": 16, "prix": 20, "categorie": "Racines"}
+  ],
+  "rachat": [
+    {"objet": "minecraft:potato", "quantite": 16, "prix": 10},
+    {"objet": "minecraft:carrot", "quantite": 16, "prix": 10}
+  ]
+}

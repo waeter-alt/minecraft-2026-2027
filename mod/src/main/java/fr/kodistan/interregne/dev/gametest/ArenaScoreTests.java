@@ -50,7 +50,7 @@ public final class ArenaScoreTests
         final MinecraftServer server = helper.getLevel().getServer();
         server.setPvpAllowed(true);
         ArenaScoring.reset();
-        ArenaCamps.setResolver(p -> null);
+        ArenaCamps.setResolver(ArenaSessionTests::alone);
         openPlain(helper);
         final ServerPlayer killer = player(helper);
         final ServerPlayer first = player(helper);
@@ -67,18 +67,18 @@ public final class ArenaScoreTests
         }
         helper.runAfterDelay(JOINED, () -> {
             final long kill = Config.ARENA_INFLUENCE_KILL.get();
-            helper.assertTrue(Influence.get(server, killer.getUUID()) == 0, "de l'Influence avant le premier kill");
+            helper.assertTrue(ArenaScoring.colonyInfluence(killer) == 0, "de l'Influence avant le premier kill");
             kill(first, killer);
-            final long afterFirst = Influence.get(server, killer.getUUID());
+            final long afterFirst = ArenaScoring.colonyInfluence(killer);
             final long expectedFirst = kill + Config.ARENA_INFLUENCE_FIRST_BLOOD.get();
             helper.assertTrue(afterFirst == expectedFirst, "premier kill : " + afterFirst + " Influence au lieu de " + expectedFirst);
-            helper.assertTrue(Influence.get(server, first.getUUID()) == 0, "la victime a gagné ou perdu de l'Influence");
-            helper.assertTrue(Influence.get(server, second.getUUID()) == 0, "un témoin a gagné de l'Influence");
+            helper.assertTrue(ArenaScoring.colonyInfluence(first) == 0, "la victime a gagné ou perdu de l'Influence");
+            helper.assertTrue(ArenaScoring.colonyInfluence(second) == 0, "un témoin a gagné de l'Influence");
 
             // Within the multi-kill window, another victim: a double kill, no second first blood
             kill(second, killer);
             final long expectedSecond = expectedFirst + kill + Config.ARENA_INFLUENCE_DOUBLE.get();
-            final long afterSecond = Influence.get(server, killer.getUUID());
+            final long afterSecond = ArenaScoring.colonyInfluence(killer);
             helper.assertTrue(afterSecond == expectedSecond, "double kill : " + afterSecond + " Influence au lieu de " + expectedSecond);
 
             final ArenaScore.Stats killerStats = ArenaScoring.stats(killer);

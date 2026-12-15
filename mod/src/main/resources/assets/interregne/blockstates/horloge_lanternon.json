@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "interregne:block/horloge_lanternon"
+    },
+    "facing=east": {
+      "model": "interregne:block/horloge_lanternon",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "interregne:block/horloge_lanternon",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "interregne:block/horloge_lanternon",
+      "y": 270
+    }
+  }
+}

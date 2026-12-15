@@ -49,7 +49,7 @@ public final class ArenaIdleTests
         final MinecraftServer server = helper.getLevel().getServer();
         server.setPvpAllowed(true);
         ArenaScoring.reset();
-        ArenaCamps.setResolver(p -> null);
+        ArenaCamps.setResolver(ArenaSessionTests::alone);
         openPlain(helper);
         final ServerPlayer killer = player(helper);
         final ServerPlayer victim = player(helper);
@@ -67,8 +67,8 @@ public final class ArenaIdleTests
             hit(victim, killer, 1);
             hit(victim, killer, 1000);
             final ArenaScore.Stats stats = ArenaScoring.stats(killer);
-            helper.assertTrue(Influence.get(server, killer.getUUID()) == 0, "kill d'une victime inactive payé : "
-              + Influence.get(server, killer.getUUID()) + " Influence");
+            helper.assertTrue(ArenaScoring.colonyInfluence(killer) == 0, "kill d'une victime inactive payé : "
+              + ArenaScoring.colonyInfluence(killer) + " Influence");
             helper.assertTrue(stats.kills() == 1 && stats.influence() == 0, "score du tueur : " + stats);
             finish(helper, killer, victim);
         });
@@ -156,8 +156,8 @@ public final class ArenaIdleTests
         helper.runAfterDelay(killedAt, () -> {
             hit(victim, killer, 1000);
             helper.assertTrue(ArenaDeath.isDead(victim), "victime pas morte d'arène");
-            helper.assertTrue(Influence.get(server, killer.getUUID()) == 0, "kill de la victime inactive payé : "
-              + Influence.get(server, killer.getUUID()) + " Influence");
+            helper.assertTrue(ArenaScoring.colonyInfluence(killer) == 0, "kill de la victime inactive payé : "
+              + ArenaScoring.colonyInfluence(killer) + " Influence");
         });
         final int wait = Config.ARENA_RESPAWN_SECONDS.get() * 20 + 40;
         final int protection = Config.ARENA_SPAWN_PROTECTION_TICKS.get();
@@ -175,8 +175,8 @@ public final class ArenaIdleTests
                 {
                     hit(victim, second, 1000);
                     helper.assertTrue(ArenaDeath.isDead(victim), "victime pas tuée après la protection");
-                    helper.assertTrue(Influence.get(server, second.getUUID()) == 0, "kill d'une victime restée immobile depuis sa réapparition payé : "
-                      + Influence.get(server, second.getUUID()) + " Influence");
+                    helper.assertTrue(ArenaScoring.colonyInfluence(second) == 0, "kill d'une victime restée immobile depuis sa réapparition payé : "
+                      + ArenaScoring.colonyInfluence(second) + " Influence");
                     finish(helper, killer, second, victim);
                 }
             });
@@ -188,7 +188,7 @@ public final class ArenaIdleTests
     {
         helper.getLevel().getServer().setPvpAllowed(true);
         ArenaScoring.reset();
-        ArenaCamps.setResolver(p -> null);
+        ArenaCamps.setResolver(ArenaSessionTests::alone);
         openPlain(helper);
         return player(helper);
     }
@@ -198,13 +198,13 @@ public final class ArenaIdleTests
       final ServerPlayer idle, final ServerPlayer active)
     {
         hit(idle, killer, 1000);
-        helper.assertTrue(Influence.get(server, killer.getUUID()) == 0, "kill de la victime inactive payé : "
-          + Influence.get(server, killer.getUUID()) + " Influence");
+        helper.assertTrue(ArenaScoring.colonyInfluence(killer) == 0, "kill de la victime inactive payé : "
+          + ArenaScoring.colonyInfluence(killer) + " Influence");
         hit(active, killer, 1000);
         final long expected = Config.ARENA_INFLUENCE_KILL.get() + Config.ARENA_INFLUENCE_FIRST_BLOOD.get();
         final ArenaScore.Stats stats = ArenaScoring.stats(killer);
-        helper.assertTrue(Influence.get(server, killer.getUUID()) == expected, "kill de la victime active : "
-          + Influence.get(server, killer.getUUID()) + " Influence au lieu de " + expected);
+        helper.assertTrue(ArenaScoring.colonyInfluence(killer) == expected, "kill de la victime active : "
+          + ArenaScoring.colonyInfluence(killer) + " Influence au lieu de " + expected);
         helper.assertTrue(stats.kills() == 2 && stats.influence() == expected, "score du tueur : " + stats);
     }
 

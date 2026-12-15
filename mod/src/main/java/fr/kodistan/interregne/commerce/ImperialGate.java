@@ -13,9 +13,9 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Where a colony's caravans to the Empire arrive: for now a Marché impérial block placed by the Intendants. This is
- * the only place that knows it: when the imperial city gets its own colony, the destination is redefined here and
- * the roads and caravans follow.
+ * Where a colony's caravans to the Empire arrive: for now an Entrepôts de la Couronne block ({@code marche_imperial},
+ * a dock; the counter inside the city is not one). This is the only place that knows it: when the imperial city gets
+ * its own colony, the destination is redefined here and the roads and caravans follow.
  */
 public final class ImperialGate
 {
@@ -40,7 +40,7 @@ public final class ImperialGate
         final List<Dock> docks = new ArrayList<>();
         for (final BlockPos pos : sites.all())
         {
-            if (level.isLoaded(pos) && !(level.getBlockState(pos).getBlock() instanceof MarketBlock))
+            if (level.isLoaded(pos) && !(level.getBlockState(pos).getBlock() instanceof MarketBlock market && market.dock()))
             {
                 sites.remove(pos);
                 continue;

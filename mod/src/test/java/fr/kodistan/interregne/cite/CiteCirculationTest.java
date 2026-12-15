@@ -78,10 +78,10 @@ class CiteCirculationTest
                 paved.add(o.get("id").getAsString());
             }
         }
-        assertEquals(36, plan.circulation.paths.size());
+        assertEquals(37, plan.circulation.paths.size());
         assertEquals(2, stairs);
         assertEquals(3, lanes);
-        assertEquals(31, paved.size());
+        assertEquals(32, paved.size());
         for (final String id : paved)
         {
             assertTrue(roads.contains(id), "path " + id + " is not a road");
@@ -91,7 +91,7 @@ class CiteCirculationTest
             assertFalse(roads.contains(kept), kept + " must not be paved as a road");
             assertNotNull(plan.circulation.path(kept), kept + " is kept for the mask");
         }
-        assertEquals(before.roads.size() - 8 + 31, plan.roads.size(), "roads: 8 replaced, 31 paths added");
+        assertEquals(before.roads.size() - 8 + 32, plan.roads.size(), "roads: 8 replaced, 32 paths added");
         assertEquals(names(before.roads), names(plan.circulation.originalRoads), "original roads kept for the export");
     }
 
@@ -137,8 +137,9 @@ class CiteCirculationTest
         assertEquals(14, moves);
         assertEquals(14, plan.circulation.moved.size());
         // 24 in the conception, 23 since the group board left the plan (T1). Cité 80 %: the row left the plan, its null move
-        // taken over by the m3 house on its footprint (maisons_a_colombages_ancienne_rangee)
-        assertEquals(23, nulls, "the plan loads in spite of the null moves");
+        // taken over by the m3 house on its footprint (maisons_a_colombages_ancienne_rangee). B2a: one more, the fountain's
+        // stalls (etals_de_la_fontaine). cite-retouches-1: one more, the Entrepôts de la Couronne on the front of the archery lot
+        assertEquals(25, nulls, "the plan loads in spite of the null moves");
     }
 
     @Test
@@ -153,8 +154,8 @@ class CiteCirculationTest
             assertEquals(side, Site.entrance(plan, e), f.getKey() + " faces " + f.getValue());
             facades++;
         }
-        // 19 in the conception, 18 since the group board left the plan (T1)
-        assertEquals(18, facades);
+        // 19 in the conception, 18 since the group board left the plan (T1), 19 with the Entrepôts de la Couronne (cite-retouches-1)
+        assertEquals(19, facades);
         // Off-centre doors keep their place: the auction house and the casino open 6 blocks from the middle of their side
         assertTrue(plan.element("hotel_des_ventes").entree().isJsonArray());
         assertTrue(plan.element("casino").entree().isJsonArray());
@@ -187,16 +188,18 @@ class CiteCirculationTest
     @Test
     void lotsKeepTheirRawFacade()
     {
-        final var stalls = plan.circulation.lotsOf("etals_du_marche");
-        assertFalse(stalls.isEmpty());
-        assertEquals("vers le croissant", stalls.get(0).facade());
+        // B2a: the crescent's arc carries no stall any more, the eight stalls stand around the fountain, counters toward it
+        assertTrue(plan.circulation.lotsOf("etals_du_marche").isEmpty());
+        final var stalls = plan.circulation.lotsOf("etals_de_la_fontaine");
+        assertEquals(8, stalls.size());
+        assertEquals("vers la fontaine", stalls.get(0).facade());
         assertNotNull(stalls.get(0).door());
         // Cité 80 %: the m3 house stands alone on the footprint of the row removed on 2026-12-07, its door to the west
         assertNotNull(plan.element("maisons_a_colombages_ancienne_rangee"));
         assertEquals(1, plan.circulation.lotsOf("maisons_a_colombages_ancienne_rangee").size());
         assertEquals("ouest", plan.circulation.lotsOf("maisons_a_colombages_ancienne_rangee").get(0).facade());
         assertEquals("m3", plan.circulation.lotsOf("maisons_a_colombages_ancienne_rangee").get(0).id());
-        assertEquals(new CiteCirculation.Door(28, 27, "ouest", "parvis_hdv"), plan.circulation.doors.get("hotel_des_ventes"));
+        assertEquals(new CiteCirculation.Door(44.5, 12, "nord", "parvis_hdv"), plan.circulation.doors.get("hotel_des_ventes"));
     }
 
     @Test

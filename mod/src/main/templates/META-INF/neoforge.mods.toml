@@ -14,6 +14,10 @@ Mode de jeu L'Interregne : refonte de MineColonies et systemes du serveur Kodist
 [[mixins]]
 config="${mod_id}.mixins.json"
 
+# Mixins sur Spell Engine : config à part, facultative, appliquée seulement si spell_engine est chargé
+[[mixins]]
+config="${mod_id}.spellengine.mixins.json"
+
 [[accessTransformers]]
 file="META-INF/accesstransformer.cfg"
 
@@ -59,5 +63,21 @@ file="META-INF/accesstransformer.cfg"
     modId="skill_tree_rpgs"
     type="optional"
     versionRange="[1.6,)"
+    ordering="AFTER"
+    side="BOTH"
+
+# Mods RPG : facultatifs, car le JUnit et le dossier GameTest de base chargent le mod sans eux. Le code qui touche
+# leurs classes ne se branche que s'ils sont là (rpg/RpgCompat), et chargé après eux pour lire leurs registres.
+[[dependencies.${mod_id}]]
+    modId="spell_engine"
+    type="optional"
+    versionRange="[1.10,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="puffish_skills"
+    type="optional"
+    versionRange="[0.19,)"
     ordering="AFTER"
     side="BOTH"
