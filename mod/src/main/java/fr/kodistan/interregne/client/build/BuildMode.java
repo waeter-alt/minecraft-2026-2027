@@ -229,6 +229,15 @@ public final class BuildMode
      */
     public static void openFor(final Block hutBlock, final BlockPos at)
     {
+        openFor(hutBlock, at, true);
+    }
+
+    /**
+     * @param setDown false to have the ghost follow the mouse from {@code at} (another spot is wanted: the founding window's
+     *                « Choisir un autre endroit »), true to leave it set down there
+     */
+    public static void openFor(final Block hutBlock, final BlockPos at, final boolean setDown)
+    {
         final Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null)
         {
@@ -237,7 +246,7 @@ public final class BuildMode
         if (ChoixStyle.doitChoisir())
         {
             // A hut block set by hand: the style first too, then this very hut in that style
-            minecraft.setScreen(StyleScreen.premierChoix(() -> openFor(hutBlock, at)));
+            minecraft.setScreen(StyleScreen.premierChoix(() -> openFor(hutBlock, at, setDown)));
             return;
         }
         StructurePacks.ensureSelectedPack();
@@ -254,8 +263,8 @@ public final class BuildMode
             {
                 surface = at.below();
                 applyPosition();
-                placed = true;
-                minecraft.setScreen(new BuildModeScreen());
+                placed = setDown;
+                minecraft.setScreen(new BuildModeScreen(entry.buildingId()));
             }
             else
             {

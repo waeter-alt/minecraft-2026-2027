@@ -73,6 +73,8 @@
   },
   "client": [
     "client.AbstractBlockHutMixin",
+    "client.CantFoundColonyMixin",
+    "client.FoundingCovenantMixin",
     "client.AbstractBlueprintManipulationWindowAccessor",
     "client.AbstractWindowModuleBuildingAccessor",
     "client.AbstractWindowModuleBuildingMixin",
