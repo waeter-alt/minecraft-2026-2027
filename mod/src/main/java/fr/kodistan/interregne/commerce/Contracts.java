@@ -10,6 +10,7 @@ import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.economy.TreasuryPayment;
 import fr.kodistan.interregne.politics.Alliances;
 import fr.kodistan.interregne.politics.Diplomacy;
+import fr.kodistan.interregne.politics.Membership;
 import fr.kodistan.interregne.region.Crate;
 import fr.kodistan.interregne.region.CrateStores;
 import fr.kodistan.interregne.region.ImperialMarket;
@@ -156,7 +157,7 @@ public final class Contracts extends SavedData
     public String offer(@Nullable final ServerPlayer player, final MinecraftServer server, final IColony seller, final IColony buyer, final Crate crate, final int quantity,
       final long unitPrice, final int escort)
     {
-        if (player != null && !seller.getPermissions().isColonyMember(player))
+        if (player != null && !Membership.isMember(seller, player))
         {
             return "Vous ne faites pas partie de cette colonie.";
         }
@@ -228,7 +229,7 @@ public final class Contracts extends SavedData
         {
             return "Cette offre n'existe plus.";
         }
-        if (player != null && !buyer.getPermissions().isColonyMember(player))
+        if (player != null && !Membership.isMember(buyer, player))
         {
             return "Vous ne faites pas partie de cette colonie.";
         }
@@ -310,7 +311,7 @@ public final class Contracts extends SavedData
         {
             return "Cette offre n'existe plus.";
         }
-        if (player != null && !colony.getPermissions().isColonyMember(player))
+        if (player != null && !Membership.isMember(colony, player))
         {
             return "Vous ne faites pas partie de cette colonie.";
         }
@@ -1058,7 +1059,7 @@ public final class Contracts extends SavedData
     public String sellImperial(@Nullable final ServerPlayer player, final MinecraftServer server, final IColony seller, final BlockPos market, final Crate crate,
       final int quantity)
     {
-        if (player != null && !seller.getPermissions().isColonyMember(player))
+        if (player != null && !Membership.isMember(seller, player))
         {
             return "Vous ne faites pas partie de cette colonie.";
         }
