@@ -7,7 +7,10 @@ import com.minecolonies.api.blocks.AbstractBlockHut;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.util.SoundUtils;
+import com.minecolonies.core.blocks.huts.BlockHutTownHall;
 import fr.kodistan.interregne.colony.BuildNow;
+import fr.kodistan.interregne.colony.Fondation;
+import fr.kodistan.interregne.colony.FondationLimites;
 import fr.kodistan.interregne.colony.BuildingUnlocks;
 import fr.kodistan.interregne.colony.HutQuotas;
 import fr.kodistan.interregne.colony.PlacementOverlap;
@@ -52,6 +55,36 @@ public abstract class SurvivalHandlerMixin
     private void interregne$keepInventory(final IItemHandler handler, final ItemStack stack, final int quantity)
     {
         // No hut block is consumed
+    }
+
+    /**
+     * A town hall where no town may be founded (too close to the imperial city or to another town, out of the kingdom:
+     * colony.Fondation) is refused before anything is placed, creative or Intendant alike: the hut block never stands there,
+     * so nothing has to be picked up again. The build mode already greyed it with the same sentence.
+     */
+    @Inject(method = "handle", at = @At("HEAD"), cancellable = true)
+    private void interregne$foundingLimits(
+      final Blueprint blueprint,
+      final String packName,
+      final String blueprintPath,
+      final boolean clientPack,
+      final Level world,
+      final Player player,
+      final BlockPos blockPos,
+      final RotationMirror rotMir,
+      final CallbackInfo ci)
+    {
+        if (blueprint == null || !(blueprint.getBlockState(blueprint.getPrimaryBlockOffset()).getBlock() instanceof BlockHutTownHall))
+        {
+            return;
+        }
+        final FondationLimites.Refus refus = Fondation.refus(world, blockPos);
+        if (refus != null)
+        {
+            player.sendSystemMessage(Component.literal(refus.phrase()).withStyle(ChatFormatting.RED));
+            SoundUtils.playErrorSound(player, player.blockPosition());
+            ci.cancel();
+        }
     }
 
     /**

@@ -1,5 +1,7 @@
 package fr.kodistan.interregne.client.colony;
 
+import fr.kodistan.interregne.colony.FondationLimites;
+
 /**
  * MineColonies' refusals of a founding spot, said in one plain sentence (its own texts tell a story of Herobrine's family and
  * trade routes). Pure: {@code RefusFondationTest}.
@@ -31,6 +33,13 @@ public final class RefusFondation
                                           : "Trop loin du point de départ du monde : rapproche-toi.";
             case TROP_PRES_VILLE -> n > 0 ? "Une autre ville est trop proche : laisse au moins " + n * CHUNK + " blocs entre vous."
                                           : "Une autre ville est trop proche : éloigne-toi.";
+            // Ours (colony.Fondation): the blocks still missing
+            case FondationLimites.CLE_CITE -> n > 0 ? FondationLimites.Refus.phrase(FondationLimites.Regle.CITE, n)
+                                                    : "Trop près de la cité impériale : éloigne-toi encore.";
+            case FondationLimites.CLE_VILLE -> n > 0 ? FondationLimites.Refus.phrase(FondationLimites.Regle.VILLE, n)
+                                                     : "Trop près d'une autre ville : éloigne-toi encore.";
+            case FondationLimites.CLE_ROYAUME -> n > 0 ? FondationLimites.Refus.phrase(FondationLimites.Regle.ROYAUME, n)
+                                                       : "Trop loin de la cité impériale : rapproche-toi.";
             default -> "Impossible de fonder une ville ici : essaie un autre endroit.";
         };
     }

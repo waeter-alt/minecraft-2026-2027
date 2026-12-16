@@ -6,7 +6,11 @@ import com.minecolonies.api.colony.buildings.IBuilding;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.minecolonies.core.network.messages.client.colony.OpenBuildingUIMessage;
 import com.minecolonies.core.network.messages.server.CreateColonyMessage;
+import com.minecolonies.core.network.messages.client.OpenCantFoundColonyWarningMessage;
 import fr.kodistan.interregne.colony.BuildContext;
+import fr.kodistan.interregne.colony.Fondation;
+import fr.kodistan.interregne.colony.FondationLimites;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -36,6 +40,25 @@ public abstract class CreateColonyMessageMixin
     @Shadow
     @Final
     private BlockPos townHall;
+
+    /**
+     * Last net for a founding where no town may stand (colony.Fondation), whatever window sent it: refused with the same
+     * window as the click on the town hall, which picks the block up. Creative or not.
+     */
+    @Inject(method = "onExecute", at = @At("HEAD"), cancellable = true)
+    private void interregne$foundingLimits(final IPayloadContext ctx, final ServerPlayer sender, final CallbackInfo ci)
+    {
+        if (sender == null)
+        {
+            return;
+        }
+        final FondationLimites.Refus refus = Fondation.refus(sender.level(), townHall);
+        if (refus != null)
+        {
+            new OpenCantFoundColonyWarningMessage(Component.translatable(refus.cle(), refus.manque()), townHall, false).sendToPlayer(sender);
+            ci.cancel();
+        }
+    }
 
     @Redirect(method = "onExecute", at = @At(value = "INVOKE",
       target = "Lcom/minecolonies/api/colony/IColonyManager;getIColonyByOwner(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;)Lcom/minecolonies/api/colony/IColony;"))

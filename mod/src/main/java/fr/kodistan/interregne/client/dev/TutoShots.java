@@ -12,7 +12,12 @@ import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
 import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
 import fr.kodistan.interregne.client.catalogue.StylePacks;
 import fr.kodistan.interregne.client.catalogue.StyleScreen;
+import fr.kodistan.interregne.client.colony.ClientFondation;
 import fr.kodistan.interregne.client.colony.NomVilleScreen;
+import fr.kodistan.interregne.client.music.ClientMusic;
+import fr.kodistan.interregne.colony.FondationLimites;
+import fr.kodistan.interregne.colony.FondationPayload;
+import fr.kodistan.interregne.music.CityZone;
 import fr.kodistan.interregne.client.hut.ColonyHubScreen;
 import fr.kodistan.interregne.client.hut.HutScreen;
 import fr.kodistan.interregne.client.tutorial.Anchors;
@@ -144,6 +149,19 @@ public final class TutoShots
             mc.setScreen(null);
         }));
 
+        // Founding too close to the imperial city: the card « sors de la cité », then the build mode's red line
+        targets.add(new UiScenarios.Target("tuto-carte-sortie", SETTLE, () -> {
+            sansVille();
+            citeAutour();
+            mc.player.getInventory().selected = 0;
+            mc.setScreen(null);
+        }));
+        target(targets, "tuto-pose-cite", "pose.fonder.choisir", List.of(), () -> {
+            sansVille();
+            citeAutour();
+            construction("townhall");
+        });
+
         // --- Act 2: the player's town ---
         if (colony == null)
         {
@@ -237,9 +255,19 @@ public final class TutoShots
 
     private static void sansVille()
     {
+        ClientMusic.setCityZone(null);
+        ClientFondation.set(new FondationPayload(FondationLimites.Limites.AUCUNE, List.of()));
         ClientTutorial.setSuspended(false);
         Conseils.oublier();
         appliquer(new TutorialSyncPayload("", "", true, false, false, Map.of(), Set.of(), Set.of(), Set.of(), Set.of(), Parcours.FONDER, 0));
+    }
+
+    /** A 40-block imperial city around the player and the default founding limits: he stands inside its walls' square. */
+    private static void citeAutour()
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        ClientMusic.setCityZone(CityZone.square(mc.level.dimension().location().toString(), mc.player.getX(), mc.player.getZ() - 10, 20));
+        ClientFondation.set(new FondationPayload(new FondationLimites.Limites(500, 900, 3000), List.of()));
     }
 
     private static void loger(final String key, final int maisons)

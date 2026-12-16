@@ -1,5 +1,11 @@
 package fr.kodistan.interregne.client.tutorial;
 
+import fr.kodistan.interregne.client.colony.ClientFondation;
+import fr.kodistan.interregne.client.music.ClientMusic;
+import fr.kodistan.interregne.colony.FondationLimites;
+import fr.kodistan.interregne.music.CityZone;
+import net.minecraft.world.level.levelgen.Heightmap;
+
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.IColonyView;
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
@@ -373,6 +379,11 @@ public final class ClientTutorial
         {
             return null;
         }
+        final BlockPos sortie = cibleSortie();
+        if (sortie != null)
+        {
+            return sortie;
+        }
         final Parcours.Tache tache = tache();
         if (tache == null)
         {
@@ -392,6 +403,55 @@ public final class ClientTutorial
         };
         final IBuildingView view = type == null ? null : building(type);
         return view == null ? null : view.getPosition();
+    }
+
+    // --- Out of the imperial city (pretest-complet C) ---
+
+    /**
+     * The blocks a player without a town still has to walk away from the imperial city before he may found, while « Fonde ta
+     * ville » is followed: 0 otherwise, and always in a world without a city (tutorial world, SandboxV2). Read each frame
+     * from where he stands, so it shrinks as he walks and nothing is remembered across a logout.
+     */
+    public static int sortieCite()
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        final Parcours.Objectif suivi = actif() && !villeFondee() ? suivi() : null;
+        if (suivi == null || !suivi.id().equals(Parcours.FONDER) || minecraft.player == null || minecraft.level == null)
+        {
+            return 0;
+        }
+        return ClientFondation.resteAvantCite(minecraft.level, minecraft.player.getX(), minecraft.player.getZ());
+    }
+
+    /**
+     * Whether the founder still stands in the city's own zone (walls, barbican, bridge): the card sends him to the drawbridge.
+     */
+    public static boolean dansLesMurs()
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        final CityZone zone = ClientMusic.cityZone();
+        return minecraft.player != null && minecraft.level != null && zone != null
+               && zone.contains(minecraft.level.dimension().location().toString(), minecraft.player.getX(), minecraft.player.getZ(), false);
+    }
+
+    /**
+     * Where the arrow sends the founder still too close to the city: the far end of the south gate's bridge, then straight
+     * away (FondationLimites.sortie), on the ground when it is loaded. Null when he may found where he stands.
+     */
+    @Nullable
+    static BlockPos cibleSortie()
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        final CityZone zone = ClientMusic.cityZone();
+        if (zone == null || sortieCite() <= 0)
+        {
+            return null;
+        }
+        final FondationLimites.Point p = FondationLimites.sortie(zone, minecraft.player.getX(), minecraft.player.getZ(),
+          ClientFondation.limites().citeExclusion());
+        final int y = minecraft.level.hasChunk(p.x() >> 4, p.z() >> 4)
+                      ? minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, p.x(), p.z()) : minecraft.player.getBlockY();
+        return new BlockPos(p.x(), y, p.z());
     }
 
     // --- What the player did ---

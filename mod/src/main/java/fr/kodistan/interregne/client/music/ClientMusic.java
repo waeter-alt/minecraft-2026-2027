@@ -455,8 +455,11 @@ public final class ClientMusic
         return TRACKER;
     }
 
+    /**
+     * The imperial city's zone as the server last said it, null in a world without one: the founding rules read it too.
+     */
     @Nullable
-    static CityZone cityZone()
+    public static CityZone cityZone()
     {
         return cityZone;
     }

@@ -142,6 +142,12 @@ public final class CarteHud
         final Contexte ctx = base.avecFait("peutAmeliorer", peutAmeliorer() ? "oui" : "non");
         final String type = GesteHud.cibleType();
         final BlockPos cible = ClientTutorial.cibleMonde();
+        final int sortie = ClientTutorial.sortieCite();
+        if (sortie > 0)
+        {
+            return ctx.avecFaits(Map.of(Cartes.SORTIE, Integer.toString(sortie), "dansLesMurs", ClientTutorial.dansLesMurs() ? "oui" : "non",
+              "fleche", cible != null && !WorldArrows.cachee(cible) ? "oui" : "non"));
+        }
         if (type == null || cible == null)
         {
             return ctx;
