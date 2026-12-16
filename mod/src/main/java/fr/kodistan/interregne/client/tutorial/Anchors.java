@@ -131,6 +131,8 @@ public final class Anchors
     public static final String STYLE_CHOOSE       = "style.choisir";
     /** The name field of our founding window. */
     public static final String TOWN_NAME_FIELD    = "ville.nom";
+    /** The second button of a pair whose main one is a target (« Rejouer »): only there for the arrows to avoid it. */
+    public static final String PAIR_SECOND        = "paire.second";
     /** The « Fonder la ville » button. */
     public static final String TOWN_NAME_CONFIRM  = "ville.fonder";
 
@@ -139,7 +141,7 @@ public final class Anchors
       MINE_PLAY, MINE_CASH, HUT_NAV, HUT_TOOLS, HUT_LEVEL, HUT_REPAIR, HUT_BODY, WAREHOUSE_SEARCH, WAREHOUSE_STORE, WAREHOUSE_LIST,
       GARRISON_PLACES, GARRISON_RECRUIT, HUB_TOOL_TUTORIAL, HUB_TREASURY, HUB_LEVEL, HUB_SETTLE, HUB_UPGRADE, HUB_UPGRADE_BUTTON, HUB_TILES,
       HUB_TOOLS, HDV_BUY, HDV_TAB_SELL, SHOP_BUY, SHOP_CATEGORY, SKILLS_TABS, SKILLS_POINTS, SKILLS_ZONE, STYLE_CARDS, STYLE_CHOOSE, TOWN_NAME_FIELD,
-      TOWN_NAME_CONFIRM);
+      TOWN_NAME_CONFIRM, PAIR_SECOND);
     private static final Set<String> PREFIXES = Set.of(CATALOGUE_CATEGORY, CATALOGUE_CARD, HUB_PAGE, PREFIX_BANQUE, PREFIX_RELAIS, PREFIX_CASERNE,
       PREFIX_TOUR, PREFIX_TAVERNE);
     /** Targets that are text fields: keys reach the screen while one of them is the target of an action. */
