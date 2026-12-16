@@ -28,6 +28,7 @@
     "ArenaDeadPlayerMixin",
     "ArenaFireBlockMixin",
     "CiteFireBlockMixin",
+    "LecternMenuMixin",
     "ChunkClaimCiteMixin",
     "CreateColonyMessageInvoker",
     "ArenaFrozenLavaMixin",

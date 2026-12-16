@@ -6,6 +6,7 @@ import fr.kodistan.interregne.music.CityZone;
 import fr.kodistan.interregne.politics.Empire;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -17,9 +18,16 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.LecternMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LecternBlock;
+import net.minecraft.world.level.block.entity.LecternBlockEntity;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -103,6 +111,29 @@ public final class NeuCiteTests
             check(CommonHooks.onAnvilRepair(forgeron, epee, epee, ItemStack.EMPTY) == 0f, "une enclume de la cité s'use");
             forgeron.moveTo(DEHORS.getX() + 0.5, DEHORS.getY(), DEHORS.getZ() + 0.5);
             check(CommonHooks.onAnvilRepair(forgeron, epee, epee, ItemStack.EMPTY) > 0f, "une enclume hors de la cité ne s'use plus");
+        });
+    }
+
+    /** NEU-04: a lectern of the city opens for reading, but its book stays on it. */
+    @GameTest(template = "empty")
+    public static void aLecternReadsButKeepsItsBook(final GameTestHelper helper)
+    {
+        avecCite(helper, level -> {
+            final BlockPos pupitre = B.offset(1, 0, 0);
+            level.setBlock(pupitre.below(), Blocks.STONE.defaultBlockState(), 3);
+            level.setBlock(pupitre, Blocks.LECTERN.defaultBlockState(), 3);
+            final LecternBlockEntity lectern = (LecternBlockEntity) level.getBlockEntity(pupitre);
+            LecternBlock.tryPlaceBook(null, level, pupitre, level.getBlockState(pupitre), new ItemStack(Items.WRITABLE_BOOK));
+            check(lectern.hasBook(), "set-up: le livre est posé");
+
+            final ServerPlayer lecteur = joueur(level, "lecteur");
+            lecteur.moveTo(B.getX() + 0.5, B.getY(), B.getZ() + 0.5);
+            lecteur.gameMode.useItemOn(lecteur, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND,
+              new BlockHitResult(Vec3.atCenterOf(pupitre).add(0, 0.5, 0), Direction.UP, pupitre, false));
+            check(lecteur.containerMenu instanceof LecternMenu, "un pupitre de la cité ne se lit pas");
+            check(!lecteur.containerMenu.clickMenuButton(lecteur, 3) && lectern.hasBook(), "le livre d'un pupitre de la cité se prend");
+            lecteur.closeContainer();
+            level.removeBlock(pupitre, false);
         });
     }
 }

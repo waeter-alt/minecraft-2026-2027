@@ -356,6 +356,12 @@ public final class CiteGarde
             return;
         }
         final BlockState state = event.getLevel().getBlockState(event.getPos());
+        if (state.getBlock() instanceof LecternBlock && state.getValue(LecternBlock.HAS_BOOK))
+        {
+            // A book on a lectern is there to be read; taking it is refused in its menu (LecternMenuMixin)
+            event.setUseItem(TriState.FALSE);
+            return;
+        }
         if (decorFige(state, event.getLevel().getBlockEntity(event.getPos())))
         {
             event.setCanceled(true);
@@ -426,6 +432,17 @@ public final class CiteGarde
     }
 
     // --- Entities ---
+
+    /** Whether this player may not take the book of the lectern he reads: he stands in the lands and is not free there. */
+    public static boolean livreRefuse(final Player player)
+    {
+        if (protege(player) && !libre(player))
+        {
+            dire(player, DECOR);
+            return true;
+        }
+        return false;
+    }
 
     /** The decor's anvils are used by everyone all evening: they never wear out under a visitor. */
     @SubscribeEvent
