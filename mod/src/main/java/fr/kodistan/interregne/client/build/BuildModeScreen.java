@@ -546,7 +546,10 @@ public final class BuildModeScreen extends Screen
         final Component refusal = BuildMode.recentMessage();
         if (refusal != null)
         {
-            y = bubble(graphics, font.split(refusal, room), left, y, Palette.RED_SOFT, Palette.RED) + GAP;
+            // The server's good news (site started, done, paid) is not a refusal: green, not the red plate
+            final boolean bon = bonneNouvelle(refusal.getString());
+            y = bubble(graphics, font.split(bon ? Component.literal(refusal.getString()) : refusal, room), left, y,
+              bon ? Palette.GREEN_SOFT : Palette.RED_SOFT, bon ? Palette.GREEN : Palette.RED) + GAP;
         }
         if (status != null && Util.getMillis() - statusAt < STATUS_MS)
         {
@@ -722,7 +725,7 @@ public final class BuildModeScreen extends Screen
             return;
         }
         final Component said = BuildMode.recentMessage();
-        if (said != null && !siteStarted(said.getString()))
+        if (said != null && !siteStarted(said.getString()) && !bonneNouvelle(said.getString()))
         {
             closeRefused = true;
         }
@@ -745,6 +748,11 @@ public final class BuildModeScreen extends Screen
     private static boolean siteStarted(final String line)
     {
         return line.startsWith("Chantier lancé") || line.startsWith("Écarte-toi du chantier");
+    }
+
+    static boolean bonneNouvelle(final String line)
+    {
+        return line.startsWith("Chantier lancé") || line.startsWith("Chantier terminé") || line.startsWith("Payé");
     }
 
     @Override
