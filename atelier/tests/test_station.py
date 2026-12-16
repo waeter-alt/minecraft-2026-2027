@@ -1144,6 +1144,17 @@ class TestCoffreDeLaStation(unittest.TestCase):
             self.assertIn(cle, F[fn])
 
 
+class TestCapeEnTrouvaille(unittest.TestCase):
+    """Luca, 16/12 : la cape sort du casier dans une scene facon Zelda (le mod, donjon 4.39.0). La cape n'arrive qu'a la fin de cette scene ;
+    la scene du levier attend une seconde de plus, pour ne pas partir pendant que le mod rend la vue au joueur."""
+
+    def test_la_scene_du_levier_attend_la_fin_de_la_trouvaille(self):
+        prise = F["station_cape_prise"]
+        self.assertIn("schedule function atelier:station_scene_levier_sas 20t", prise)
+        self.assertNotIn("\nfunction atelier:station_scene_levier_sas", prise)
+        self.assertIn("schedule clear atelier:station_scene_levier_sas", F["station_reset"])
+
+
 class TestAnguillesHorsDesLits(unittest.TestCase):
     """Luca, 11/12 : une anguille coincee dans un lit (les cuves montent au plafond) bloquait le verrou de la pompe A."""
 

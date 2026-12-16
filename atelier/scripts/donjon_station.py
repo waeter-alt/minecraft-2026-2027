@@ -224,7 +224,7 @@ def fonctions(infos, decalages):
         f"setblock {txt(lv)} donjon:levier_station[{a1.LEVIER_SAS_ETAT}]",
         f"execute positioned {txt(lv)} run particle minecraft:end_rod ~0.5 ~1 ~0.5 0.3 0.6 0.3 0.05 40 force",
         f"execute positioned {txt(lv)} run playsound minecraft:block.beacon.activate master @a[distance=..80] ~ ~ ~ 2 1.4",
-        "function atelier:station_scene_levier_sas"]) + "\n"
+        "schedule function atelier:station_scene_levier_sas 20t"]) + "\n"          # la cape arrive a la fin de la scene du mod (donjon 4.39.0) : une seconde pour rendre la vue au joueur
     f["station_levier_sas"] = "\n".join([
         "# [claude-build] Le levier du Sas est tire : la porte du Sas monte, en cinematique (ou tout de suite si une autre est en cours).",
         "scoreboard players set #sasp station 1", "scoreboard players set #etape station 0", "scoreboard players set #calme station 0",
@@ -295,7 +295,7 @@ def fonctions(infos, decalages):
         "function atelier:station_cine_fin", "kill @e[tag=station_emb]",
         *[f"setblock {txt(p)} minecraft:waxed_copper_bulb[lit=false,powered=false]" for p in infos["temoins_sas"] + infos["temoins_pompes"]],
         "kill @e[type=minecraft:marker,tag=station_trait_1]", "kill @e[type=minecraft:marker,tag=station_trait_2]", "kill @e[type=minecraft:marker,tag=station_trait_3]",
-        "schedule clear atelier:station_vestiaire_barriere", "schedule clear atelier:station_sas_barriere",
+        "schedule clear atelier:station_vestiaire_barriere", "schedule clear atelier:station_sas_barriere", "schedule clear atelier:station_scene_levier_sas",
         "kill @e[type=donjon:porte_station]",
         *[f"summon donjon:porte_station {txt((p['x'], p['y'], p['z']))} {{Tags:[\"station_porte_{nom}\"],Rotation:[{p['yaw']}f,0f],Largeur:{p['largeur']}f,Hauteur:{p['hauteur']}f,Ouverte:0b}}" for nom, p in portes.items()],
         f"fill {va} {vb} minecraft:barrier", f"fill {txt(min(cases_v))} {txt(max(cases_v))} minecraft:barrier",
