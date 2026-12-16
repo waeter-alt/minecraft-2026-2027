@@ -355,7 +355,7 @@ class ConseilsChoixTest
         assertEquals(Carte.Marque.SUIVI, c.lignes().get(0).marque());
         assertEquals(Carte.Marque.A_FAIRE, c.lignes().get(1).marque());
         assertEquals("0 / 2", c.avance());
-        assertEquals("Construis la caserne : loge tes soldats", c.detail().taches().get(0).texte());
+        assertEquals("Construis la caserne, qui loge tes soldats", c.detail().taches().get(0).texte());
     }
 
     @Test
