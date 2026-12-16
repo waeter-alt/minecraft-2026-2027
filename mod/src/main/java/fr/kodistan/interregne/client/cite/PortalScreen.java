@@ -149,7 +149,7 @@ public final class PortalScreen extends PageScreen
         }
         else if (row.mine() > 0)
         {
-            sub = "Votre place : " + row.mine() + (row.queue() > 1 ? " sur " + row.queue() : "");
+            sub = "Ta place : " + row.mine() + (row.queue() > 1 ? " sur " + row.queue() : "");
             color = Palette.AMBER_TEXT;
         }
         else if (row.status() == PortalStatePayload.UNAVAILABLE)
