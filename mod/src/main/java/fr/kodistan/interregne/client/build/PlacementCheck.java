@@ -9,10 +9,12 @@ import net.minecraft.world.entity.player.Player;
 import com.minecolonies.api.colony.IColonyView;
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding;
+import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.colony.HutQuotas;
 import fr.kodistan.interregne.colony.UniqueHuts;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Tuple;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -86,7 +88,8 @@ final class PlacementCheck
         final int drop = slope(level, box);
         if (drop >= STEEP)
         {
-            rows.add(new Row(Ui.State.WAIT, "Terrain en pente : " + drop + " blocs"));
+            // « Terrain en pente : 12 blocs » was cut on the plate
+            rows.add(new Row(Ui.State.WAIT, "Pente : " + drop + " blocs"));
         }
         else if (drop >= 0)
         {
@@ -168,7 +171,9 @@ final class PlacementCheck
             }
             if (box.intersects(footprint(building.getPosition(), corners.getA(), corners.getB())))
             {
-                return building.getBuildingType().getRegistryName().getPath().replace('_', ' ');
+                // The catalogue's name: the registry id read « Touche : warehouse » (integ-1)
+                return CatalogueIndex.buildingName(building.getBuildingType().getRegistryName().getPath(),
+                  Component.translatable(building.getBuildingDisplayName()).getString());
             }
         }
         return null;
