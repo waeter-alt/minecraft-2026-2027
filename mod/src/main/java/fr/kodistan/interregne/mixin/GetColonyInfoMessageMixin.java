@@ -20,8 +20,8 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Opening the founding window of a town hall: a creative player is never sent to the "destroy your old colony"
- * warning, so they can found several colonies (see {@link CreateColonyMessageMixin}).
+ * Opening the founding window of a town hall: a creative player, or an admin's test player with his pass, is never sent
+ * to the "destroy your old colony" warning, so they can found several colonies (see {@link CreateColonyMessageMixin}).
  * <p>
  * A town hall standing where no town may be founded (colony.Fondation: a starting camp unpacked too close to the city, a
  * hut block set by hand) gets our « cannot found » window with the missing distance, and is picked up as MineColonies' own
@@ -52,6 +52,6 @@ public abstract class GetColonyInfoMessageMixin
       target = "Lcom/minecolonies/api/colony/IColonyManager;getIColonyByOwner(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;)Lcom/minecolonies/api/colony/IColony;"))
     private IColony interregne$creativeMayFoundSeveral(final IColonyManager manager, final Level world, final Player sender)
     {
-        return sender.isCreative() ? null : manager.getIColonyByOwner(world, sender);
+        return fr.kodistan.interregne.admin.AdminTesteur.mayFoundSeveral(sender) ? null : manager.getIColonyByOwner(world, sender);
     }
 }

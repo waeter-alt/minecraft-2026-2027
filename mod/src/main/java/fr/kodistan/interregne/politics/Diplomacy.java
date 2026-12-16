@@ -372,6 +372,16 @@ public final class Diplomacy
         }
         final java.util.Set<java.util.UUID> players = new java.util.HashSet<>(attacker.getPermissions().getPlayers().keySet());
         players.addAll(defender.getPermissions().getPlayers().keySet());
+        // An ally who died helping would otherwise still come back at the defender's hall (NEU-06)
+        for (final int[] pair : Alliances.get(server).alliedPairs())
+        {
+            final int ally = pair[0] == a || pair[0] == d ? pair[1] : pair[1] == a || pair[1] == d ? pair[0] : -1;
+            final IColony allied = ally < 0 ? null : IColonyManager.getInstance().getColonyByWorld(ally, server.overworld());
+            if (allied != null)
+            {
+                players.addAll(allied.getPermissions().getPlayers().keySet());
+            }
+        }
         fr.kodistan.interregne.war.AssaultRespawn.forget(players);
         switch (issue)
         {

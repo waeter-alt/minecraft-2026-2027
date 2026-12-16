@@ -67,6 +67,10 @@ import java.util.Locale;
  * wait 40                      waitchat 600 text      waitscreen 200 ScreenName
  * screen                       (open screen, its title, the buttons it drew last frame)
  * click Label                  (the first enabled button whose label contains Label, clicked in its middle)
+ * clicknth 2 Label             (the second such button: seven arenas each have their « Ouvrir »)
+ * double Label                 (a double click: the button clicked, then the same spot again two ticks later)
+ * scroll 3                     (mouse wheel down 3 notches on the open screen, up when negative)
+ * waitnote 200 text            (like waitchat, from the start of the order before: a screen's answer to the click just made)
  * clickat x y                  (GUI coordinates)     type text     key 256 (GLFW key on the open screen)
  * press key.map                (a key binding whose name contains the text, as if tapped)
  * use x y z [face]             (right-click that block's face, default up: opens huts, places the held block)
@@ -96,6 +100,9 @@ public final class PlayDriver
     private static int     waited;
     private static int     seq;
     private static int     chatMark;
+    private static int     previousMark;
+    /** Where « double » clicked first. */
+    private static int[]   doubleAt;
     private static long    ticks;
 
     private PlayDriver()
@@ -128,6 +135,19 @@ public final class PlayDriver
     private static Path dir()
     {
         return Minecraft.getInstance().gameDirectory.toPath().resolve("playdriver");
+    }
+
+    /**
+     * A line of the client's own (an admin screen's answer…), written to the outbox and searchable like chat by
+     * {@code waitchat} and {@code waitnote}.
+     */
+    public static void note(final String line)
+    {
+        if (active())
+        {
+            CHAT.add(line);
+            log(line);
+        }
     }
 
     /** Called by the mod's button painters ({@code Ui}) so a button can be found by its label. */
@@ -220,6 +240,7 @@ public final class PlayDriver
             current = QUEUE.poll();
             waited = 0;
             seq++;
+            previousMark = chatMark;
             chatMark = CHAT.size();
         }
         if (current != null)
@@ -316,6 +337,18 @@ public final class PlayDriver
                 }
                 return waited >= Integer.parseInt(a[0]) ? "ERREUR rien reçu contenant « " + needle + " »" : null;
             }
+            case "waitnote":
+            {
+                final String needle = arg.substring(arg.indexOf(' ') + 1).toLowerCase(Locale.ROOT);
+                for (int i = Math.min(previousMark, CHAT.size()); i < CHAT.size(); i++)
+                {
+                    if (CHAT.get(i).toLowerCase(Locale.ROOT).contains(needle))
+                    {
+                        return "ok : " + CHAT.get(i);
+                    }
+                }
+                return waited >= Integer.parseInt(a[0]) ? "ERREUR rien reçu contenant « " + needle + " »" : null;
+            }
             case "waitscreen":
             {
                 final String needle = arg.substring(arg.indexOf(' ') + 1).toLowerCase(Locale.ROOT);
@@ -351,6 +384,47 @@ public final class PlayDriver
                 }
                 return waited >= 40 ? "ERREUR pas de bouton « " + arg + " » sur " + describe(screen) + " | " + buttons(screen) : null;
             }
+            case "clicknth":
+            {
+                final Screen screen = mc.screen;
+                final int[] at = screen == null ? null : find(screen, arg.substring(arg.indexOf(' ') + 1), Integer.parseInt(a[0]));
+                if (at != null)
+                {
+                    click(screen, at[0], at[1]);
+                    return "ok (" + at[0] + "," + at[1] + ")";
+                }
+                return waited >= 40 ? "ERREUR pas de bouton n°" + a[0] + " « " + arg + " » sur " + describe(screen) + " | " + buttons(screen) : null;
+            }
+            case "double":
+            {
+                final Screen screen = mc.screen;
+                if (waited == 0)
+                {
+                    doubleAt = screen == null ? null : find(screen, arg);
+                    if (doubleAt == null)
+                    {
+                        return "ERREUR pas de bouton « " + arg + " » sur " + describe(screen) + " | " + buttons(screen);
+                    }
+                    click(screen, doubleAt[0], doubleAt[1]);
+                    return null;
+                }
+                if (waited < 2)
+                {
+                    return null;
+                }
+                if (screen != null)
+                {
+                    click(screen, doubleAt[0], doubleAt[1]);
+                }
+                return "ok (" + doubleAt[0] + "," + doubleAt[1] + ") ×2";
+            }
+            case "scroll":
+                if (mc.screen == null)
+                {
+                    return "ERREUR aucun écran";
+                }
+                mc.screen.mouseScrolled(mc.getWindow().getGuiScaledWidth() / 2.0, mc.getWindow().getGuiScaledHeight() / 2.0, 0, -Double.parseDouble(a[0]));
+                return "ok";
             case "clickat":
                 if (mc.screen == null)
                 {
@@ -511,13 +585,24 @@ public final class PlayDriver
 
     private static int[] find(final Screen screen, final String label)
     {
+        return find(screen, label, 1);
+    }
+
+    /** The middle of the nth enabled button whose label contains {@code label}, painted buttons first. */
+    private static int[] find(final Screen screen, final String label, final int nth)
+    {
         final String needle = label.toLowerCase(Locale.ROOT);
+        int left = nth;
         for (final Seen seen : lastFrame)
         {
-            if (seen.enabled() && seen.label() != null && seen.label().toLowerCase(Locale.ROOT).contains(needle))
+            if (seen.enabled() && seen.label() != null && seen.label().toLowerCase(Locale.ROOT).contains(needle) && --left == 0)
             {
                 return new int[] {seen.x() + seen.w() / 2, seen.y() + seen.h() / 2};
             }
+        }
+        if (nth > 1)
+        {
+            return null;
         }
         for (final GuiEventListener child : screen.children())
         {

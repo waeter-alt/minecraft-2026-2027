@@ -200,6 +200,7 @@ final class AdminTestsPage extends AdminPage
                 Ui.plate(g, cx - 1, y - 1, cx + 17, y + 15, on ? Palette.PAPER_LIGHT : Palette.CARD_HOVER, on ? Palette.SELECTED : Palette.RULE, Palette.PAPER_LIGHT);
             }
             Icon.of(c.stack(1)).draw(g, cx, y - 1, 16);
+            fr.kodistan.interregne.client.dev.PlayDriver.seen("caisse " + c.id(), cx - 1, y - 1, 18, 16, !on);
             s.addHit(cx - 1, y - 1, 18, 16, () -> crate = c);
             if (over)
             {
@@ -252,7 +253,8 @@ final class AdminTestsPage extends AdminPage
             final int bw = s.confirmW("Finir", "Confirmer");
             Ui.card(g, x, y, width, 26, false, false, false);
             final int textW = width - bw - 16;
-            g.drawString(s.font(), s.fitText(row.nom(), textW), x + 5, y + 4, Palette.INK, false);
+            final String nom = net.minecraft.client.resources.language.I18n.exists(row.nom()) ? net.minecraft.client.resources.language.I18n.get(row.nom()) : row.nom();
+            g.drawString(s.font(), s.fitText(nom, textW), x + 5, y + 4, Palette.INK, false);
             final int badge = Ui.levelBadge(g, s.font(), x + 5, y + 13, "Niv. " + row.niveauVise(), row.niveauVise());
             final String pct = row.avancement() + " %";
             final int barX = x + 5 + badge + 5;

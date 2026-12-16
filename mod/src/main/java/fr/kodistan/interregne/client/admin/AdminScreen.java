@@ -4,6 +4,7 @@ import com.minecolonies.api.blocks.ModBlocks;
 import fr.kodistan.interregne.admin.net.AdminRequestPayload;
 import fr.kodistan.interregne.admin.net.AdminResultPayload;
 import fr.kodistan.interregne.admin.net.AdminVillesPayload;
+import fr.kodistan.interregne.client.dev.PlayDriver;
 import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.ParchmentField;
@@ -70,6 +71,12 @@ public final class AdminScreen extends ParchmentScreen
     {
     }
 
+    /**
+     * A second click on the same button sooner than this is the other half of a double click, not a decision: ignored,
+     * or a double click would arm and confirm an irreversible button at once, and give twice (ADM-02).
+     */
+    static final long DOUBLE_CLICK_MS = 400;
+
     Page page = Page.TESTS;
     final ConfirmButton confirm = new ConfirmButton();
     private final List<Hit> hits = new ArrayList<>();
@@ -80,6 +87,9 @@ public final class AdminScreen extends ParchmentScreen
     int viewTop;
     int viewBottom;
     private int refresh;
+    @Nullable
+    private Hit lastHit;
+    private long lastHitAt;
     /** The town list of the shared picker is unfolded. */
     boolean pickerOpen;
 
@@ -315,6 +325,8 @@ public final class AdminScreen extends ParchmentScreen
             final boolean on = p == page;
             final boolean over = !on && Ui.inside(mouseX, mouseY, x, y, width, Ui.NAV_ROW);
             Ui.navItem(graphics, font, x, y, width, p.icon, p.label, on, over);
+            // A rail draws no label: named for the PlayDriver, which clicks by name
+            PlayDriver.seen("onglet " + p.label, x, y, width, Ui.NAV_ROW, !on);
             if (!on)
             {
                 hits.add(new Hit(x, y, width, Ui.NAV_ROW, () -> show(p)));
@@ -450,7 +462,7 @@ public final class AdminScreen extends ParchmentScreen
             fill = over ? Palette.GREEN_HOVER : Palette.GREEN;
             ink = Palette.GREEN_TEXT;
         }
-        fr.kodistan.interregne.client.dev.PlayDriver.seen(shown, x, y, width, BH, enabled);
+        PlayDriver.seen(shown, x, y, width, BH, enabled);
         Ui.plate(graphics, x, y, x + width, y + BH, fill, Palette.EDGE, enabled && !armed ? Palette.GREEN_LIGHT : fill);
         if (armed && over)
         {
@@ -503,6 +515,7 @@ public final class AdminScreen extends ParchmentScreen
                 Ui.plate(graphics, bx, y, bx + bw, y + BH, over ? Palette.CARD_HOVER : Palette.PAPER_LIGHT, Palette.RULE, Palette.PAPER_LIGHT);
             }
             graphics.drawString(font, label, bx + 5, y + 3, on ? Palette.GREEN_TEXT : Palette.INK, false);
+            PlayDriver.seen(label, bx, y, bw, BH, !on);
             if (!on)
             {
                 final int index = i;
@@ -616,6 +629,7 @@ public final class AdminScreen extends ParchmentScreen
         final boolean over = over(mouseX, mouseY, cx, y, cw, BH);
         Ui.plate(graphics, cx, y, cx + cw, y + BH, over ? Palette.CARD_HOVER : Palette.PAPER_LIGHT, Palette.SELECTED, Palette.PAPER_LIGHT);
         graphics.drawString(font, name, cx + 5, y + 3, Palette.INK, false);
+        PlayDriver.seen("ville ▾", cx, y, cw, BH, true);
         addHit(cx, y, cw, BH, () -> pickerOpen = !pickerOpen);
         if (over)
         {
@@ -643,6 +657,7 @@ public final class AdminScreen extends ParchmentScreen
             }
             final String shown = fit(row.nom(), cellW - 8);
             graphics.drawString(font, shown, rx + 4, ry + 2, on ? Palette.GOLD_TEXT : Palette.INK, false);
+            PlayDriver.seen("ville : " + row.nom(), rx, ry, cellW, 12, true);
             if (rowOver && !shown.equals(row.nom()))
             {
                 hint = row.nom();
@@ -675,6 +690,15 @@ public final class AdminScreen extends ParchmentScreen
         {
             if (Ui.inside(mouseX, mouseY, hit.x(), hit.y(), hit.width(), hit.height()))
             {
+                final long now = net.minecraft.Util.getMillis();
+                final boolean again = lastHit != null && lastHit.x() == hit.x() && lastHit.y() == hit.y() && lastHit.width() == hit.width()
+                                        && now - lastHitAt < DOUBLE_CLICK_MS;
+                lastHit = hit;
+                lastHitAt = now;
+                if (again)
+                {
+                    return true;
+                }
                 // A click anywhere else disarms the armed button; its own action re-arms or acts
                 confirm.disarm();
                 minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));

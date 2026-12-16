@@ -5,8 +5,8 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
- * Server to client: opens the admin screen (or refreshes its header). Sent by {@code /admin} and in answer to a request
- * of the {@code SERVEUR} page.
+ * Server to client: opens the admin screen ({@code ouvrir}, from {@code /admin}) or refreshes its header (in answer to a
+ * request of the {@code SERVEUR} page or to an action).
  *
  * @param paused         the game pause is on
  * @param pausedBy       who put it on ("" when off)
@@ -19,10 +19,12 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param arriveeCite    an arrival point of the city was set (otherwise the world spawn)
  * @param dimeEnCours    a tithe is running
  * @param dimeDefaut     towns that have not delivered it yet (settling now takes Influence from them)
+ * @param ouvrir         sent by {@code /admin}: opens the window; otherwise only refreshes it (an answer never reopens a
+ *                       window just closed, whatever the server's lag, ADM-03)
  */
 public record AdminOpenPayload(boolean paused, String pausedBy, String arenaOpen, byte arenaMode, int wars, int online,
                                boolean testeur, boolean passage, boolean arriveeCite, boolean dimeEnCours,
-                               int dimeDefaut) implements CustomPacketPayload
+                               int dimeDefaut, boolean ouvrir) implements CustomPacketPayload
 {
     public static final Type<AdminOpenPayload> TYPE = Wire.type("open");
 
@@ -45,9 +47,10 @@ public record AdminOpenPayload(boolean paused, String pausedBy, String arenaOpen
           buf.writeBoolean(p.arriveeCite());
           buf.writeBoolean(p.dimeEnCours());
           buf.writeVarInt(p.dimeDefaut());
+          buf.writeBoolean(p.ouvrir());
       },
       buf -> new AdminOpenPayload(buf.readBoolean(), buf.readUtf(16), buf.readUtf(32), buf.readByte(), buf.readVarInt(), buf.readVarInt(),
-        buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readVarInt()));
+        buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readVarInt(), buf.readBoolean()));
 
     @Override
     public Type<? extends CustomPacketPayload> type()

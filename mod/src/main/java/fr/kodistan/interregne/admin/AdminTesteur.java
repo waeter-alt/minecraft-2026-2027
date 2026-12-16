@@ -59,6 +59,16 @@ public final class AdminTesteur
                                         + (t.reference() >= 0 ? ". La ville de test reste." : "."), AdminRequestPayload.SERVEUR);
     }
 
+    /**
+     * Whether MineColonies' « one town per owner » is lifted for this player: in creative, or a test player's pass. Both
+     * the town hall's window (GetColonyInfoMessage) and the founding (CreateColonyMessage) ask here: if only the second
+     * did, the first would offer the test player to delete or abandon his real town (NEU-01).
+     */
+    public static boolean mayFoundSeveral(final net.minecraft.world.entity.player.Player player)
+    {
+        return player.isCreative() || player.getServer() != null && AdminData.get(player.getServer()).mayFoundAgain(player.getUUID());
+    }
+
     private static IColony ownedTown(final ServerPlayer actor)
     {
         for (final IColony colony : Membership.overworldColonies(actor.server))

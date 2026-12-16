@@ -65,8 +65,7 @@ public abstract class CreateColonyMessageMixin
     private IColony interregne$creativeMayFoundSeveral(final IColonyManager manager, final Level world, final Player sender)
     {
         // An admin playing as a test player holds a pass for one more town (admin/AdminTesteur)
-        final boolean pass = sender.getServer() != null && fr.kodistan.interregne.admin.AdminData.get(sender.getServer()).mayFoundAgain(sender.getUUID());
-        return sender.isCreative() || pass ? null : manager.getIColonyByOwner(world, sender);
+        return fr.kodistan.interregne.admin.AdminTesteur.mayFoundSeveral(sender) ? null : manager.getIColonyByOwner(world, sender);
     }
 
     /** Right before the town hall window opens, so it already shows the work under way. */
