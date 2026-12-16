@@ -186,7 +186,7 @@ public final class MonteeNiveauHud
     /**
      * While the tutorial runs (not finished, not skipped) the level-ups wait: banner, chat line and badge.
      */
-    static boolean retenu()
+    public static boolean retenu()
     {
         final fr.kodistan.interregne.network.TutorialSyncPayload tuto = fr.kodistan.interregne.client.tutorial.ClientTutorial.state();
         return tuto != null && tuto.actif() && !tuto.passe() && !tuto.fini();

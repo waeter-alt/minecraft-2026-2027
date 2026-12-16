@@ -99,6 +99,13 @@ public final class Bandeaux
         return courant != null && !courant.grand() ? boite : null;
     }
 
+    /** The big banner's box, or null: the world arrow never passes under it (tour 2, 017). */
+    @Nullable
+    public static int[] boiteGrand()
+    {
+        return courant != null && courant.grand() ? boite : null;
+    }
+
     public static boolean grandVisible()
     {
         return courant != null && courant.grand();
@@ -184,7 +191,7 @@ public final class Bandeaux
     /**
      * Below the boss bars (a site's bar is there while it builds).
      */
-    private static int haut(final Minecraft minecraft)
+    static int haut(final Minecraft minecraft)
     {
         int bars = 0;
         try
@@ -291,6 +298,7 @@ public final class Bandeaux
         final int h = 10 + titleLines.size() * 18 + (subLines.isEmpty() ? 0 : 4 + subLines.size() * 10) + 8;
         final int x = (width - w) / 2;
         final int y = top;
+        boite = new int[] {x, y, x + w, y + h + 2};
         g.fill(x + 2, y + h, x + w + 1, y + h + 2, Dessin.alpha(0x50000000, alpha));
         InterregneHud.roundedPlate(g, x, y, x + w, y + h, Dessin.alpha(Palette.LEATHER, alpha), Dessin.alpha(Palette.EDGE, alpha),
           Dessin.alpha(Palette.LEATHER_LIGHT, alpha));

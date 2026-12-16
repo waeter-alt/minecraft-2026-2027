@@ -117,6 +117,11 @@ public final class CarteHud
             {
                 obstacles.add(bandeau);
             }
+            final int[] grand = Bandeaux.boiteGrand();
+            if (grand != null)
+            {
+                obstacles.add(grand);
+            }
             edgeArrow(g, font, width, height, minecraft, WorldArrows.pointe(cible), WorldArrows.distance(cible), !WorldArrows.cachee(cible), obstacles);
         }
     }
@@ -251,7 +256,9 @@ public final class CarteHud
         // pixels lower instead of sliding it in from the left (tour 1, T4: caught half outside the screen)
         final float glisse = Dessin.doux((now - suiviDepuis) / (float) GLISSE_MS);
         final int x = 4;
-        final int y = 4 + Math.round((1 - glisse) * 6);
+        // Never under a site's bar at the top centre (naif-3, 156): below the bars when its right edge would reach them
+        final boolean barres = x + cw >= width / 2 - 100 && Bandeaux.haut(Minecraft.getInstance()) > 6;
+        final int y = (barres ? Bandeaux.haut(Minecraft.getInstance()) + 2 : 4) + Math.round((1 - glisse) * 6);
         Dessin.parchemin(g, x, y, x + cw, y + ch, false);
         g.fill(x + 3, y + 2, x + cw - 3, y + 3, Dessin.alpha(Dessin.GOLD_DARK, 0.55f));
         if (carte.but() != null && carte.avance() != null)
