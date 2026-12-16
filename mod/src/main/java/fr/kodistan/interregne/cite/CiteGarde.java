@@ -24,6 +24,7 @@ import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ArmorStandItem;
+import net.minecraft.world.entity.vehicle.VehicleEntity;
 import net.minecraft.world.item.BoatItem;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.EndCrystalItem;
@@ -66,6 +67,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import net.neoforged.neoforge.event.entity.player.AnvilRepairEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityMobGriefingEvent;
@@ -117,6 +119,8 @@ public final class CiteGarde
     /** Spawns that are someone's will (an operator's command, an egg he was allowed to use), not the world's. */
     private static final Set<MobSpawnType> VOULUS = Set.of(MobSpawnType.COMMAND, MobSpawnType.SPAWN_EGG, MobSpawnType.BUCKET);
 
+    /** Who boarded a boat or minecart last, outside the lands (saved with the entity). */
+    private static final String PROPRIO = "interregne_proprio";
     private static final Map<UUID, String> LAST_TEXT = new HashMap<>();
     private static final Map<UUID, Long> LAST_TICK = new HashMap<>();
 
@@ -454,10 +458,29 @@ public final class CiteGarde
         }
     }
 
+    /**
+     * A boat or minecart a player boards outside the lands is his: placing one is refused in the lands, so this is how
+     * his own comes in (by river or rail), and he may still break it there.
+     */
+    @SubscribeEvent
+    public static void onMount(final EntityMountEvent event)
+    {
+        if (event.isMounting() && event.getEntityMounting() instanceof final Player player && event.getEntityBeingMounted() instanceof final VehicleEntity vehicle
+              && !event.getLevel().isClientSide() && !protege(vehicle))
+        {
+            vehicle.getPersistentData().putUUID(PROPRIO, player.getUUID());
+        }
+    }
+
+    private static boolean sonVehicule(final Player player, final Entity target)
+    {
+        return target instanceof VehicleEntity && target.getPersistentData().hasUUID(PROPRIO) && player.getUUID().equals(target.getPersistentData().getUUID(PROPRIO));
+    }
+
     @SubscribeEvent
     public static void onAttack(final AttackEntityEvent event)
     {
-        if (decorVivant(event.getTarget()) && protege(event.getTarget()) && !libre(event.getEntity()))
+        if (decorVivant(event.getTarget()) && protege(event.getTarget()) && !libre(event.getEntity()) && !sonVehicule(event.getEntity(), event.getTarget()))
         {
             event.setCanceled(true);
             dire(event.getEntity(), DECOR);

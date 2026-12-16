@@ -19,6 +19,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.inventory.LecternMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -134,6 +135,37 @@ public final class NeuCiteTests
             check(!lecteur.containerMenu.clickMenuButton(lecteur, 3) && lectern.hasBook(), "le livre d'un pupitre de la cité se prend");
             lecteur.closeContainer();
             level.removeBlock(pupitre, false);
+        });
+    }
+
+    /** NEU-05: a boat its owner rode into the lands is still his to break; the decor's and another's are not. */
+    @GameTest(template = "empty")
+    public static void aPlayersOwnBoatIsHisToBreak(final GameTestHelper helper)
+    {
+        avecCite(helper, level -> {
+            final ServerPlayer marin = joueur(level, "marin");
+            final Boat sien = new Boat(level, DEHORS.getX() + 0.5, DEHORS.getY(), DEHORS.getZ() + 0.5);
+            level.addFreshEntity(sien);
+            marin.moveTo(DEHORS.getX() + 0.5, DEHORS.getY(), DEHORS.getZ() + 0.5);
+            check(marin.startRiding(sien), "set-up: le marin monte dans son bateau");
+            marin.stopRiding();
+            sien.moveTo(B.getX() + 0.5, B.getY(), B.getZ() + 0.5);
+            marin.moveTo(B.getX() + 1.5, B.getY(), B.getZ() + 0.5);
+
+            final Boat decor = new Boat(level, B.getX() - 1.5, B.getY(), B.getZ() + 0.5);
+            level.addFreshEntity(decor);
+            marin.attack(decor);
+            check(decor.getDamage() == 0, "un bateau du décor s'abîme");
+
+            final ServerPlayer autre = joueur(level, "voleur");
+            autre.moveTo(B.getX() + 0.5, B.getY(), B.getZ() + 1.5);
+            autre.attack(sien);
+            check(sien.getDamage() == 0, "le bateau d'un autre s'abîme dans la cité");
+
+            marin.attack(sien);
+            check(sien.getDamage() > 0 || sien.isRemoved(), "son propre bateau ne se casse plus dans la cité");
+            sien.discard();
+            decor.discard();
         });
     }
 }
