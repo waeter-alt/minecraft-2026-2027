@@ -9,16 +9,22 @@ import java.util.List;
  * and the followed one unfolded. Built by a pure function of the state ({@code conseils.Cartes}), drawn by {@link CarteHud}.
  *
  * @param but    the big goal (« Passe ta ville au niveau 2 »), or null in act 1 where the objective is the goal
- * @param lignes the short list, the followed one marked; empty for a single objective
+ * @param lignes the short list of what is left, the followed one marked; empty for a single objective
  * @param detail the followed objective unfolded
  * @param note   a small line at the bottom (« Un ami a déjà une ville ? … »), or null
  * @param fin    the end card « Et maintenant ? »: its lines are ideas, not tasks
+ * @param avance the objectives of the big goal done, folded into its header (« 2 / 4 »), or null
  */
-public record Carte(@Nullable String but, List<Ligne> lignes, @Nullable Detail detail, @Nullable String note, boolean fin)
+public record Carte(@Nullable String but, List<Ligne> lignes, @Nullable Detail detail, @Nullable String note, boolean fin, @Nullable String avance)
 {
     public Carte
     {
         lignes = List.copyOf(lignes);
+    }
+
+    public Carte(@Nullable final String but, final List<Ligne> lignes, @Nullable final Detail detail, @Nullable final String note, final boolean fin)
+    {
+        this(but, lignes, detail, note, fin, null);
     }
 
     public enum Marque

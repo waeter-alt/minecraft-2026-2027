@@ -40,9 +40,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The card on the HUD (conception tuto-refonte 3.1): the big goal and the followed objective with its tasks, on the left
- * edge, only when no screen is open. Its words come from {@link Cartes} (pure); here they are drawn, with small motions: the
- * card slides in when the followed objective changes, a tick lands on what was just done, a counter climbs.
+ * The card on the HUD (conception tuto-refonte 3.1): the big goal and the followed objective with its tasks, in the top
+ * left corner, only when no screen is open. Its words come from {@link Cartes} (pure); here they are drawn, with small motions: the
+ * card drops in when the followed objective changes, a tick lands on what was just done, a counter climbs.
  * <p>
  * Also the arrow on the screen's edge when the building to go into is out of sight (the gold arrow in the world shows it
  * once in sight). The end card « Et maintenant ? » stays until the player opens his town hall, or 3 min.
@@ -112,7 +112,12 @@ public final class CarteHud
                 obstacles.add(box);
             }
             obstacles.add(keyHintsBox(minecraft, width, height));
-            edgeArrow(g, font, width, height, minecraft, WorldArrows.arrowPoint(cible, WorldArrows.near(cible)), obstacles);
+            // Never under a banner (T10)
+            if (bandeau != null)
+            {
+                obstacles.add(bandeau);
+            }
+            edgeArrow(g, font, width, height, minecraft, WorldArrows.pointe(cible), obstacles);
         }
     }
 
@@ -208,7 +213,9 @@ public final class CarteHud
         final List<Rang> rangs = new ArrayList<>();
         if (carte.but() != null)
         {
-            rangs.add(new Rang(font.split(Component.literal(Dessin.insecables(carte.but())).withStyle(ChatFormatting.BOLD), inner), Palette.AMBER_TEXT, null, 0, false));
+            // The objectives done fold into the header: « Passe ta ville au niveau 2  2 / 4 »
+            final int avanceW = carte.avance() == null ? 0 : font.width(carte.avance()) + 6;
+            rangs.add(new Rang(font.split(Component.literal(Dessin.insecables(carte.but())).withStyle(ChatFormatting.BOLD), inner - avanceW), Palette.AMBER_TEXT, null, 0, false));
         }
         for (final Carte.Ligne l : carte.lignes())
         {
@@ -240,11 +247,17 @@ public final class CarteHud
             ch += r.lignes().size() * LINE + 2;
         }
         ch += PAD - 3;
+        // Anchored top left, above the chat, never cut by the screen's edge: a change of objective rises it in from a few
+        // pixels lower instead of sliding it in from the left (tour 1, T4: caught half outside the screen)
         final float glisse = Dessin.doux((now - suiviDepuis) / (float) GLISSE_MS);
-        final int x = 4 - Math.round((1 - glisse) * (cw + 6));
-        final int y = Math.max(4, (height - ch) / 2);
+        final int x = 4;
+        final int y = 4 + Math.round((1 - glisse) * 6);
         Dessin.parchemin(g, x, y, x + cw, y + ch, false);
         g.fill(x + 3, y + 2, x + cw - 3, y + 3, Dessin.alpha(Dessin.GOLD_DARK, 0.55f));
+        if (carte.but() != null && carte.avance() != null)
+        {
+            g.drawString(font, carte.avance(), x + cw - PAD - font.width(carte.avance()), y + PAD - 1, Palette.MUTED, false);
+        }
         int ly = y + PAD - 1;
         for (final Rang r : rangs)
         {
@@ -375,7 +388,7 @@ public final class CarteHud
 
     private static final java.util.Set<String> OBJECTIFS = java.util.Set.of(fr.kodistan.interregne.tutorial.Parcours.DIRIGER,
       fr.kodistan.interregne.tutorial.Parcours.STOCK, fr.kodistan.interregne.tutorial.Parcours.LOGER, fr.kodistan.interregne.tutorial.Parcours.OR,
-      fr.kodistan.interregne.tutorial.Parcours.NOURRIR, fr.kodistan.interregne.tutorial.Parcours.CAISSES);
+      fr.kodistan.interregne.tutorial.Parcours.NOURRIR, fr.kodistan.interregne.tutorial.Parcours.CAISSES, fr.kodistan.interregne.tutorial.Parcours.GARNISON);
 
     private static boolean isTache(final Carte.Ligne l)
     {

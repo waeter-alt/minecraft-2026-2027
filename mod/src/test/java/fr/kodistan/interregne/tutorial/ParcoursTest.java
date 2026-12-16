@@ -94,7 +94,7 @@ class ParcoursTest
     @Test
     void table()
     {
-        assertEquals(List.of("fonder", "diriger", "stock", "loger", "or", "nourrir", "caisses", "niveau2", "garnison", "fin",
+        assertEquals(List.of("fonder", "diriger", "stock", "loger", "or", "nourrir", "niveau2", "garnison", "caisses", "fin",
           "ferme", "bucheron", "tour_de_garde", "taverne", "relais"), ids(Parcours.objectifs()));
         for (final Parcours.Objectif objectif : Parcours.objectifs())
         {
@@ -157,12 +157,15 @@ class ParcoursTest
     void theFourInAnyOrderThenNiveau2()
     {
         final Ville ville = new Ville().fondee();
-        assertEquals(List.of("loger", "or", "nourrir", "caisses", "niveau2", "ferme", "bucheron"), ids(Parcours.ouverts(ville.etat())));
-        // The card proposes « loger » first, « niveau2 » after the four
+        assertEquals(List.of("loger", "or", "nourrir", "niveau2", "ferme", "bucheron"), ids(Parcours.ouverts(ville.etat())));
+        // The card proposes « loger » first, « niveau2 » after the three
         assertEquals("loger", Parcours.suivi(ville.etat(), null).id());
-        // Reversed order
+        // As soon as the town has what level 2 costs, the card follows it (T1)
+        assertEquals("niveau2", Parcours.suivi(ville.etat(), Parcours.NOURRIR, true).id());
+        // « caisses » done early still counts, without being open
         ville.batir("depot_regional", 1).agir(Parcours.RECOLTE);
         assertEquals(List.of("caisses"), ville.payer());
+        assertFalse(Parcours.ouvert(o("caisses"), ville.etat()));
         ville.batir("chickenherder", 1).batir("cook", 1);
         assertEquals(List.of("nourrir"), ville.payer());
         ville.batir("banque_regionale", 1).batir("mine_couronnes", 1).agir(Parcours.FILONS);
@@ -177,6 +180,30 @@ class ParcoursTest
         ville.ameliorer("townhall", 2);
         assertEquals(List.of("niveau2"), ville.payer());
         assertEquals("garnison", Parcours.suivi(ville.etat(), null).id());
+    }
+
+    @Test
+    void caissesAfterLevel2ThenTheEnd()
+    {
+        final Ville ville = new Ville().fondee().ameliorer("townhall", 2);
+        ville.payer();
+        assertTrue(Parcours.ouvert(o("caisses"), ville.etat()));
+        assertEquals(Parcours.Acte.DEFENDRE, o("caisses").acte());
+        ville.batir("barracks", 1).batir("combatacademy", 1).agir(Parcours.RECRUTEMENT).payer();
+        assertEquals("caisses", Parcours.suivi(ville.etat(), null).id());
+        assertFalse(Parcours.ouvert(o("fin"), ville.etat()), "la fin attend les caisses");
+        ville.batir("depot_regional", 1).agir(Parcours.RECOLTE).payer();
+        assertEquals("fin", Parcours.suivi(ville.etat(), null).id());
+    }
+
+    @Test
+    void starsOfTheFollowedObjective()
+    {
+        final Ville ville = new Ville().fondee();
+        assertEquals(Set.of("residence"), Parcours.demandes(ville.etat(), o("loger")));
+        assertEquals(Set.of("banque_regionale", "mine_couronnes"), Parcours.demandes(ville.etat(), o("or")));
+        assertTrue(Parcours.demandes(ville.etat(), null).isEmpty());
+        assertTrue(Parcours.demandes(ville.etat()).containsAll(Set.of("residence", "cook", "banque_regionale")));
     }
 
     @Test

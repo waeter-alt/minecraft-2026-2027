@@ -415,7 +415,19 @@ public final class Tutorial
         {
             return;
         }
+        final boolean premier = Parcours.RECRUTEMENT.equals(actionId) && !entry.actions().contains(actionId);
         data.act(entry, actionId);
+        if (premier)
+        {
+            // Tour 1, T12: the recruit happened inside the Académie's window, the player never saw him join
+            for (final ServerPlayer member : members(server, colony))
+            {
+                if (follows(server, member))
+                {
+                    banner(member, "Ton premier légionnaire !", "Il garde " + colony.getName() + ".", false);
+                }
+            }
+        }
         advance(server, colony, player);
     }
 

@@ -127,7 +127,25 @@ public final class ClientTutorial
     @Nullable
     public static Parcours.Objectif suivi()
     {
-        return state == null ? null : Parcours.suivi(etat(), state.suivi());
+        return state == null ? null : Parcours.suivi(etat(), state.suivi(), niveau2Pret());
+    }
+
+    private static long pretLu;
+    private static boolean pret;
+
+    /**
+     * Whether the town hall's level 2 can be bought now ({@link CarteHud#peutAmeliorer}), read at most every 250 ms: the
+     * followed objective is asked several times a frame.
+     */
+    private static boolean niveau2Pret()
+    {
+        final long now = net.minecraft.Util.getMillis();
+        if (now - pretLu >= 250 || now < pretLu)
+        {
+            pretLu = now;
+            pret = actif() && CarteHud.peutAmeliorer();
+        }
+        return pret;
     }
 
     /**
@@ -185,6 +203,15 @@ public final class ClientTutorial
             }
         }
         return count;
+    }
+
+    /**
+     * The building types the followed objective still asks: the catalogue's full stars, the others of {@link #demandes()}
+     * get a pale one.
+     */
+    public static Set<String> demandesSuivies()
+    {
+        return actif() ? Parcours.demandes(etat(), suivi()) : Set.of();
     }
 
     /**
@@ -479,7 +506,7 @@ public final class ClientTutorial
     }
 
     /**
-     * « objectif loger (Loge tes habitants) · tâche Place 5 maisons 2/5 », for the referee's journal.
+     * « objectif loger (Loge tes habitants) · tâche Place 5 habitations 2/5 », for the referee's journal.
      */
     static String describe()
     {

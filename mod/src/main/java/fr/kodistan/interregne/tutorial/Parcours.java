@@ -164,23 +164,24 @@ public final class Parcours
         add(new Objectif(STOCK, Acte.NIVEAU_2, "Construis un entrepôt", "Les ressources de ta ville y sont rangées.",
           List.of(batir("warehouse", 1, 1, "Construis un entrepôt"), ouvrir("warehouse", "Ouvre-le : un cadeau t'attend")), List.of(FONDER), false));
         add(new Objectif(LOGER, Acte.NIVEAU_2, "Loge tes habitants", "Un lit libre attire un nouvel habitant.",
-          List.of(batir("residence", 1, HABITATIONS, "Place 5 maisons")), List.of(STOCK), false));
+          List.of(batir("residence", 1, HABITATIONS, "Place 5 habitations")), List.of(STOCK), false));
         // The bank first: the Mine's Ramasser is greyed without one
         add(new Objectif(OR, Acte.NIVEAU_2, "Fais rentrer de l'or", "Tout se paie en Couronnes.",
-          List.of(batir("banque_regionale", 1, 1, "Construis la banque"), batir("mine_couronnes", 1, 1, "Construis la mine"),
+          List.of(batir("banque_regionale", 1, 1, "Construis la banque : garde ton or"), batir("mine_couronnes", 1, 1, "Construis la mine : produit de l'or"),
             action(FILONS, "Ramasse l'or de la mine")), List.of(STOCK), false));
         add(new Objectif(NOURRIR, Acte.NIVEAU_2, "Nourris tes habitants", "Affamés, ils travaillent moins vite.",
-          List.of(batir("chickenherder", 1, 1, "Construis le poulailler"), batir("cook", 1, 1, "Construis le restaurant")), List.of(STOCK), false));
-        add(new Objectif(CAISSES, Acte.NIVEAU_2, "Produis des caisses", "Les niveaux suivants en demanderont.",
-          List.of(batir("depot_regional", 1, 1, "Construis le dépôt"), action(RECOLTE, "Récolte les caisses")), List.of(STOCK), false));
-        // Doable as soon as the crates are there; listed after the four, so the card proposes it last
+          List.of(batir("chickenherder", 1, 1, "Construis le poulailler : donne la viande"), batir("cook", 1, 1, "Construis le restaurant : la cuisine")), List.of(STOCK), false));
+        // Doable as soon as the crates are there; listed after the three, so the card proposes it last
         add(new Objectif(NIVEAU2, Acte.NIVEAU_2, "Passe ta ville au niveau 2", "Débloque l'armée, le commerce et les murailles.",
           List.of(batir("townhall", 2, 1, "Améliore ton hôtel de ville")), List.of(STOCK), false));
         add(new Objectif(GARNISON, Acte.DEFENDRE, "Défends ta ville", "Des soldats protègent tes habitants.",
-          List.of(batir("barracks", 1, 1, "Construis la caserne"), batir("combatacademy", 1, 1, "Construis l'académie"),
+          List.of(batir("barracks", 1, 1, "Construis la caserne : loge tes soldats"), batir("combatacademy", 1, 1, "Construis l'académie : les recrute"),
             action(RECRUTEMENT, "Recrute un légionnaire")), List.of(NIVEAU2), false));
+        // After level 2 (tour 1, T3): level 2's crates come from « loger » and « nourrir »; done earlier, it still counts
+        add(new Objectif(CAISSES, Acte.DEFENDRE, "Produis des caisses", "Les niveaux suivants en demanderont.",
+          List.of(batir("depot_regional", 1, 1, "Construis le dépôt : fabrique des caisses"), action(RECOLTE, "Récolte les caisses")), List.of(NIVEAU2), false));
         add(new Objectif(FIN, Acte.DEFENDRE, "Et maintenant ?", "Ta ville tient debout !",
-          List.of(action(LUE, "Lis la suite")), List.of(GARNISON), false));
+          List.of(action(LUE, "Lis la suite")), List.of(GARNISON, CAISSES), false));
         add(new Objectif(FERME, Acte.DECOUVRIR, "Construis une ferme", "Tes habitants y cultivent la terre.",
           List.of(batir("farmer", 1, 1, "Construis une ferme")), List.of(STOCK), true));
         add(new Objectif(BUCHERON, Acte.DECOUVRIR, "Construis un bûcheron", "Il coupe le bois de ta ville.",
@@ -415,15 +416,33 @@ public final class Parcours
     @Nullable
     public static Objectif suivi(final Etat etat, @Nullable final String dernierAvance)
     {
+        return suivi(etat, dernierAvance, false);
+    }
+
+    /**
+     * The objective followed, and « niveau2 » as soon as the town has what its level 2 costs (crates and Couronnes, read by
+     * the client): the card says « Tu as tout ! », so the arrow, the gesture and the town hall's tips must lead there too
+     * (tour 1, T1: the card said upgrade while the right clicks still went to « caisses »).
+     */
+    @Nullable
+    public static Objectif suivi(final Etat etat, @Nullable final String dernierAvance, final boolean niveau2Pret)
+    {
+        final Objectif niveau2 = BY_ID.get(NIVEAU2);
+        if (niveau2Pret && ouvert(niveau2, etat))
+        {
+            return niveau2;
+        }
+        // Level 2 reached: what was left of act 2 still counts, but the card never goes back to it (T3)
+        final boolean apresNiveau2 = niveau2 != null && fait(niveau2, etat);
         final Objectif dernier = byId(dernierAvance);
-        if (dernier != null && ouvert(dernier, etat))
+        if (dernier != null && ouvert(dernier, etat) && !(apresNiveau2 && dernier.acte() == Acte.NIVEAU_2))
         {
             return dernier;
         }
         final List<Objectif> ouverts = ouverts(etat);
         for (final Objectif objectif : ouverts)
         {
-            if (!objectif.facultatif())
+            if (!objectif.facultatif() && !(apresNiveau2 && objectif.acte() == Acte.NIVEAU_2))
             {
                 return objectif;
             }
@@ -525,6 +544,27 @@ public final class Parcours
             }
         }
         return false;
+    }
+
+    /**
+     * The building types the followed objective still asks (the catalogue's full gold stars; the other open objectives'
+     * get a pale one, T5).
+     */
+    public static Set<String> demandes(final Etat etat, @Nullable final Objectif suivi)
+    {
+        final Set<String> types = new LinkedHashSet<>();
+        if (suivi == null || !ouvert(suivi, etat))
+        {
+            return types;
+        }
+        for (final Tache tache : suivi.taches())
+        {
+            if (tache.type() == Tache.Type.BATIR && !tacheFaite(tache, etat) && etat.poses(tache.cle()) < tache.nombre())
+            {
+                types.add(tache.cle());
+            }
+        }
+        return types;
     }
 
     /**

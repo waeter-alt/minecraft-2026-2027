@@ -25,6 +25,8 @@ public final class Batiments
 
     public static final String ID_BUT = "hub.but";
     public static final String ID_ENTREPOT = "entrepot.liste";
+    /** The hub's page holding « Améliorer ». */
+    static final String PAGE_AMELIORER = Anchors.hubPage("OVERVIEW");
 
     private Batiments()
     {
@@ -37,10 +39,16 @@ public final class Batiments
     public static Conseil hub(final Contexte ctx)
     {
         final boolean niveau1 = ctx.etat().niveau("townhall") == 1 && !ctx.oui("chantier");
-        if (niveau1 && !ctx.fait(Parcours.NIVEAU2) && (ctx.suit(Parcours.NIVEAU2) || ctx.oui("peutAmeliorer")) && ctx.visible(Anchors.HUB_UPGRADE_BUTTON))
+        final boolean ameliorer = niveau1 && !ctx.fait(Parcours.NIVEAU2) && (ctx.suit(Parcours.NIVEAU2) || ctx.oui("peutAmeliorer"));
+        if (ameliorer && ctx.visible(Anchors.HUB_UPGRADE_BUTTON))
         {
             // Moment 17: the first upgrade, accompanied
             return Conseil.cadre("hub.ameliorer", Anchors.HUB_UPGRADE_BUTTON);
+        }
+        if (ameliorer && !ctx.visible(Anchors.HUB_UPGRADE) && ctx.visible(PAGE_AMELIORER))
+        {
+            // Opened on another page (the G key remembers the last one): its tab first, then the button (tour 1, T1)
+            return Conseil.cadre("hub.page.ameliorer", PAGE_AMELIORER);
         }
         if (niveau1 && !ctx.fait(Parcours.NIVEAU2) && !ctx.vu(ID_BUT))
         {

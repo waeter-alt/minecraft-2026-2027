@@ -26,10 +26,15 @@ public final class Cartes
     public static final String AMI = "Un ami a déjà une ville ? Demande-lui de t'y ajouter.";
     public static final String FLECHE = "Suis la flèche dorée.";
     public static final String TOUT = "Tu as tout ! Améliore ton hôtel de ville.";
+    public static final String GRANDIR = "Fais grandir ta ville";
+    public static final String ATTENTE = "Elle commence petite et grandit à chaque niveau.";
+    /** The objectives counted in the header of act 2, and of what follows level 2. */
+    static final List<String> ACTE2 = List.of(Parcours.STOCK, Parcours.LOGER, Parcours.OR, Parcours.NOURRIR);
+    static final List<String> APRES = List.of(Parcours.GARNISON, Parcours.CAISSES);
     public static final List<String> FIN = List.of(
       "Améliore tes bâtiments, vise le niveau 3.",
       "Trouve des alliés : hôtel de ville › Diplomatie.",
-      "Un jour, voyage jusqu'à la cité impériale.");
+      "Un jour, tu verras la cité impériale.");
     public static final String FIN_NOTE = "D'autres idées : hôtel de ville › Tutoriel.";
 
     /**
@@ -73,42 +78,65 @@ public final class Cartes
         {
             // Before the town: the title, the reason and the friend's line; the gesture shows the rest
             case FONDER -> new Carte(null, List.of(), ctx.ville() ? detail(ctx, suivi, categorie)
-              : new Carte.Detail(suivi.titre(), suivi.raison(), List.of(), null, null), ctx.ville() ? null : AMI, false);
+              : new Carte.Detail(suivi.titre(), suivi.raison(), List.of(), null, null), ctx.ville() ? attente(ctx, suivi) : AMI, false);
             case NIVEAU_2 -> niveau2(ctx, suivi, categorie);
+            case DEFENDRE -> liste(ctx, suivi, categorie, GRANDIR, APRES, false);
             default -> new Carte(null, List.of(), detail(ctx, suivi, categorie), null, false);
         };
+    }
+
+    /**
+     * While the town hall's site rises (T11): it starts small and grows at each level.
+     */
+    @Nullable
+    private static String attente(final Contexte ctx, final Parcours.Objectif suivi)
+    {
+        return suivi.id().equals(Parcours.FONDER) && ctx.etat().poses("townhall") > 0 ? ATTENTE : null;
     }
 
     private static Carte niveau2(final Contexte ctx, final Parcours.Objectif suivi, final Function<String, Categorie> categorie)
     {
         final Parcours.Objectif but = Parcours.byId(Parcours.NIVEAU2);
         final boolean tout = ctx.oui("peutAmeliorer") && but != null && Parcours.ouvert(but, ctx.etat());
+        final Carte carte = liste(ctx, suivi, categorie, but == null ? null : but.titre(), ACTE2, tout);
+        if (tout)
+        {
+            return new Carte(carte.but(), carte.lignes(), new Carte.Detail(TOUT, null, List.of(), "Hôtel de ville › Améliorer", null), null, false, carte.avance());
+        }
+        return carte;
+    }
+
+    /**
+     * A big goal and its objectives (T4): those done folded into the header (« 2 / 4 »), the followed one unfolded, each
+     * other one on one line. « diriger » is listed in act 2 while it is still to do, not counted.
+     */
+    private static Carte liste(final Contexte ctx, final Parcours.Objectif suivi, final Function<String, Categorie> categorie, @Nullable final String titre,
+      final List<String> ids, final boolean tout)
+    {
+        final List<String> montres = new ArrayList<>();
+        if (ids == ACTE2)
+        {
+            montres.add(Parcours.DIRIGER);
+        }
+        montres.addAll(ids);
         final List<Carte.Ligne> lignes = new ArrayList<>();
-        for (final String id : List.of(Parcours.DIRIGER, Parcours.STOCK, Parcours.LOGER, Parcours.OR, Parcours.NOURRIR, Parcours.CAISSES))
+        int faits = 0;
+        for (final String id : montres)
         {
             final Parcours.Objectif o = Parcours.byId(id);
             if (o == null)
             {
                 continue;
             }
-            final boolean fait = Parcours.fait(o, ctx.etat());
-            // « diriger » is listed only while it is still to do
-            if (id.equals(Parcours.DIRIGER) && fait)
+            if (Parcours.fait(o, ctx.etat()))
             {
+                faits += ids.contains(id) ? 1 : 0;
                 continue;
             }
-            final Carte.Marque marque = fait ? Carte.Marque.FAIT : o.equals(suivi) && !tout ? Carte.Marque.SUIVI : Carte.Marque.A_FAIRE;
+            final Carte.Marque marque = o.equals(suivi) && !tout ? Carte.Marque.SUIVI : Carte.Marque.A_FAIRE;
             lignes.add(new Carte.Ligne(id, court(o), marque, compte(o, ctx.etat())));
         }
-        if (tout)
-        {
-            return new Carte(but.titre(), lignes, new Carte.Detail(TOUT, null, List.of(), "Hôtel de ville › Améliorer", null), null, false);
-        }
-        if (suivi.id().equals(Parcours.NIVEAU2))
-        {
-            return new Carte(but.titre(), lignes, detail(ctx, suivi, categorie), null, false);
-        }
-        return new Carte(but == null ? null : but.titre(), lignes, detail(ctx, suivi, categorie), null, false);
+        return new Carte(titre, lignes, detail(ctx, suivi, categorie), null, false, faits + " / " + ids.size());
     }
 
     /**
@@ -123,7 +151,8 @@ public final class Cartes
             case Parcours.LOGER -> "Loger";
             case Parcours.OR -> "Or";
             case Parcours.NOURRIR -> "Nourrir";
-            case Parcours.CAISSES -> "Caisses";
+            case Parcours.CAISSES -> "Produis des caisses";
+            case Parcours.GARNISON -> "Défends ta ville";
             default -> o.titre();
         };
     }

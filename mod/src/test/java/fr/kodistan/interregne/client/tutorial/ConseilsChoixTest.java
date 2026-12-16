@@ -108,7 +108,9 @@ class ConseilsChoixTest
     void galerieDabordLesImagesPuisLeBouton()
     {
         final Contexte ctx = neuf().ctx(false);
-        assertEquals(Anchors.STYLE_CARDS, Acte1.style(avec(ctx, "premier", "oui", "image", "non")).ancre());
+        final Conseil images = Acte1.style(avec(ctx, "premier", "oui", "image", "non"));
+        assertEquals(Anchors.STYLE_CARDS, images.ancre());
+        assertFalse(images.fleche(), "la grille entière, sans flèche qui semble choisir un style");
         final Conseil valider = Acte1.style(avec(ctx, "premier", "oui", "image", "oui"));
         assertEquals(Anchors.STYLE_CHOOSE, valider.ancre());
         assertNotNull(valider.texte());
@@ -159,7 +161,8 @@ class ConseilsChoixTest
     @Test
     void catalogueAutonomeRienSaufSecours()
     {
-        final Contexte ctx = acte2().vu(Premieres.CATALOGUE).ctx(Parcours.LOGER);
+        // A type already placed once: the stars alone (a new type gets its frames, T5)
+        final Contexte ctx = acte2().bati("residence", 0).vu(Premieres.CATALOGUE).ctx(Parcours.LOGER);
         assertEquals(Parcours.LOGER, ctx.suivi().id());
         assertNull(Acte1.catalogue(avec(ctx, "categorie", "", "selection", "", "categorieCible", "FUNDAMENTALS")));
         final Conseil s = Acte1.catalogue(avec(ctx, "categorie", "FUNDAMENTALS", "selection", "", "categorieCible", "FUNDAMENTALS").cale(true));
@@ -201,11 +204,14 @@ class ConseilsChoixTest
     void maisonsCompteurApresLaPremiere()
     {
         final Contexte ctx = acte2().bati("residence", 0, 0).vu(Premieres.CONSTRUCTION).ctx(Parcours.LOGER);
-        final Conseil c = Acte1.construction(avec(ctx, "pose", "non", "batiment", "residence"));
+        final Conseil c = Acte1.construction(avec(ctx, "pose", "non", "batiment", "residence", "maisons", "2"));
         assertEquals("Encore 3 : place-les à la suite.", c.texte());
+        // The town's real count wins over the tutorial's last word; unknown, nothing is said
+        assertEquals("Encore 2 : place-les à la suite.", Acte1.construction(avec(ctx, "pose", "non", "batiment", "residence", "maisons", "3")).texte());
+        assertNull(Acte1.construction(avec(ctx, "pose", "non", "batiment", "residence")));
         assertNull(c.petit(), "le compte est sur la fiche du mode construction");
         // Before the first, nothing: the player knows how to place
-        assertNull(Acte1.construction(avec(acte2().vu(Premieres.CONSTRUCTION).ctx(Parcours.LOGER), "pose", "non", "batiment", "residence")));
+        assertNull(Acte1.construction(avec(acte2().vu(Premieres.CONSTRUCTION).ctx(Parcours.LOGER), "pose", "non", "batiment", "residence", "maisons", "0")));
     }
 
     @Test
@@ -270,7 +276,7 @@ class ConseilsChoixTest
     @Test
     void recolteEtRecrutement()
     {
-        final Contexte depot = acte2().bati("depot_regional", 1).ctx(Parcours.CAISSES);
+        final Contexte depot = acte2().bati("townhall", 2).bati("depot_regional", 1).ctx(Parcours.CAISSES);
         assertEquals(Batiments.RECOLTE, Batiments.hutte(visibles(avec(depot, "hutte", "depot_regional"), Anchors.DEPOT_HARVEST)).texte());
         final Contexte academie = acte2().bati("townhall", 2).bati("barracks", 1).bati("combatacademy", 1).ctx(Parcours.GARNISON);
         assertEquals(Batiments.SOLDAT, Batiments.hutte(visibles(avec(academie, "hutte", "combatacademy"), Anchors.GARRISON_RECRUIT)).texte());
@@ -292,9 +298,11 @@ class ConseilsChoixTest
         final Contexte vu = acte2().bati("banque_regionale", 1).vu("premiere.banque_regionale").ctx(true);
         assertNull(Batiments.hutte(visibles(avec(vu, "hutte", "banque_regionale", "niveau", "1"), Anchors.BANQUE_TRESOR)));
         // Any other built building: « Améliore ce bâtiment ici. » on its right column, once
-        final Conseil autre = Batiments.hutte(visibles(avec(ctx, "hutte", "lumberjack", "niveau", "1"), Anchors.HUT_LEVEL));
+        final Conseil autre = Batiments.hutte(visibles(avec(ctx, "hutte", "lumberjack", "niveau", "1", "achetable", "oui"), Anchors.HUT_LEVEL));
         assertEquals(Premieres.HUTTE, autre.id());
         assertEquals(Anchors.HUT_LEVEL, autre.ancre());
+        // Only when its button can be pressed now (T7)
+        assertNull(Batiments.hutte(visibles(avec(ctx, "hutte", "lumberjack", "niveau", "1", "achetable", "non"), Anchors.HUT_LEVEL)));
     }
 
     // --- The card ---
@@ -317,9 +325,11 @@ class ConseilsChoixTest
         final Contexte ctx = acte2().bati("residence", 0, 1).ctx(Parcours.LOGER);
         final Carte c = Cartes.carte(avec(ctx, "peutAmeliorer", "non"), t -> new Cartes.Categorie("Fondamentaux", "FUNDAMENTALS"));
         assertEquals("Passe ta ville au niveau 2", c.but());
-        assertEquals(List.of("Entrepôt", "Loger", "Or", "Nourrir", "Caisses"), c.lignes().stream().map(Carte.Ligne::texte).toList());
-        assertEquals(Carte.Marque.FAIT, c.lignes().get(0).marque());
-        assertEquals(Carte.Marque.SUIVI, c.lignes().get(1).marque());
+        // What is done folds into the header (T4); « caisses » comes after level 2 (T3)
+        assertEquals(List.of("Loger", "Or", "Nourrir"), c.lignes().stream().map(Carte.Ligne::texte).toList());
+        assertEquals("1 / 4", c.avance());
+        assertEquals(Carte.Marque.SUIVI, c.lignes().get(0).marque());
+        assertEquals("Place 5 habitations", c.detail().taches().get(0).texte());
         assertEquals("2/5", c.detail().taches().get(0).compte());
         assertEquals("Catalogue › Fondamentaux", c.detail().ou());
     }
@@ -332,6 +342,48 @@ class ConseilsChoixTest
         final Carte c = Cartes.carte(avec(ctx, "peutAmeliorer", "oui"), t -> null);
         assertEquals(Cartes.TOUT, c.detail().titre());
         assertTrue(c.lignes().stream().noneMatch(l -> l.marque() == Carte.Marque.SUIVI));
+    }
+
+    @Test
+    void carteApresLeNiveau2GrandirDefendrePuisCaisses()
+    {
+        final Contexte ctx = acte2().bati("residence", 1, 1, 1, 1, 1).bati("banque_regionale", 1).bati("mine_couronnes", 1).action(Parcours.FILONS)
+          .bati("chickenherder", 1).bati("cook", 1).bati("townhall", 2).ctx(true);
+        final Carte c = Cartes.carte(ctx, t -> null);
+        assertEquals(Cartes.GRANDIR, c.but());
+        assertEquals(List.of("Défends ta ville", "Produis des caisses"), c.lignes().stream().map(Carte.Ligne::texte).toList());
+        assertEquals(Carte.Marque.SUIVI, c.lignes().get(0).marque());
+        assertEquals(Carte.Marque.A_FAIRE, c.lignes().get(1).marque());
+        assertEquals("0 / 2", c.avance());
+        assertEquals("Construis la caserne : loge tes soldats", c.detail().taches().get(0).texte());
+    }
+
+    @Test
+    void carteAttenteDuChantierDeLHotelDeVille()
+    {
+        final Carte c = Cartes.carte(new E().bati("townhall", 0).ctx(true), t -> null);
+        assertEquals(Cartes.ATTENTE, c.note());
+    }
+
+    @Test
+    void hubOuvertSurUneAutrePageEclaireLaPage()
+    {
+        final Contexte ctx = new E().bati("townhall", 1).ouvert("townhall").vu(Batiments.ID_BUT).ctx(Parcours.STOCK);
+        final Conseil page = Batiments.hub(visibles(avec(ctx, "chantier", "non", "peutAmeliorer", "oui"), Anchors.hubPage("OVERVIEW")));
+        assertEquals(Anchors.hubPage("OVERVIEW"), page.ancre());
+        assertNull(page.texte());
+    }
+
+    @Test
+    void cataloguePourChaqueNouveauTypeDeLActe2()
+    {
+        final Contexte ctx = acte2().ctx(Parcours.NOURRIR);
+        final Conseil c = Acte1.catalogue(avec(ctx, "categorie", "", "selection", "", "categorieCible", "FOOD"));
+        assertEquals(Anchors.category("FOOD"), c.ancre());
+        assertNull(c.texte());
+        // A type already placed: the stars alone
+        final Contexte deja = acte2().bati("chickenherder", 0).vu(Premieres.CATALOGUE).ctx(Parcours.NOURRIR);
+        assertNull(Acte1.catalogue(avec(deja, "categorie", "", "selection", "", "categorieCible", "FOOD")));
     }
 
     @Test

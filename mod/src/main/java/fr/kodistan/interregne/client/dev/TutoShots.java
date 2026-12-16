@@ -162,9 +162,22 @@ public final class TutoShots
             loger(key, 2);
             construction("residence");
         });
+        // After level 2 (tour 1, T3): « Fais grandir ta ville », defend then crates
+        targets.add(new UiScenarios.Target("tuto-carte-grandir", SETTLE, () -> {
+            etat(key, Map.of("townhall", List.of(2), "warehouse", List.of(1), "residence", List.of(1, 1, 1, 1, 1), "banque_regionale", List.of(1),
+                "mine_couronnes", List.of(1), "chickenherder", List.of(1), "cook", List.of(1)), Set.of(Parcours.FILONS), Set.of("townhall", "warehouse"),
+              Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.LOGER, Parcours.OR, Parcours.NOURRIR, Parcours.NIVEAU2), Parcours.GARNISON);
+            mc.setScreen(null);
+        }));
         final IBuildingView hall = types.get("townhall");
         if (hall != null)
         {
+            // The hub opened on another page while the upgrade is followed: its tab lights up (T1)
+            target(targets, "tuto-hub-page", "hub.page.ameliorer", List.of(), () -> {
+                etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), Set.of("townhall", "warehouse"),
+                  Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK), Parcours.NIVEAU2);
+                ColonyHubScreen.openOn(hall, ColonyHubScreen.Page.CITIZENS);
+            });
             target(targets, "tuto-hub-but", "hub.but", List.of(), () -> {
                 etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), Set.of("townhall"), Set.of(Parcours.FONDER), Parcours.STOCK);
                 ColonyHubScreen.open(hall);

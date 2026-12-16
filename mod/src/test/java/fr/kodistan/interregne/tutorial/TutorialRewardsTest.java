@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The objectives' rewards against the default economy (conception tuto-refonte, section 2): one for each, 170 Couronnes at
- * most, and the crates the town hall's level 2 asks whatever the order the four objectives are done in.
+ * most, and the crates the town hall's level 2 asks whatever the order the three objectives are done in.
  */
 class TutorialRewardsTest
 {
@@ -60,18 +60,19 @@ class TutorialRewardsTest
     }
 
     /**
-     * Whatever the order « loger », « or », « nourrir » and « caisses » are done in, once they are all done the warehouse has
-     * received what the town hall's level 2 asks; and those of the four that give crates give nothing else needed.
+     * Whatever the order « loger », « or » and « nourrir » are done in, once they are all done the warehouse has
+     * received what the town hall's level 2 asks.
      */
     @Test
     void cratesForLevel2WhateverTheOrder()
     {
         final Map<Crate, Integer> needed = CrateRequirements.forLevel(2);
-        final List<String> four = List.of(Parcours.LOGER, Parcours.OR, Parcours.NOURRIR, Parcours.CAISSES);
-        for (final List<String> order : permutations(four))
+        // « caisses » comes after level 2 (tour 1, T3): the two crates come from « loger » and « nourrir »
+        final List<String> three = List.of(Parcours.LOGER, Parcours.OR, Parcours.NOURRIR);
+        for (final List<String> order : permutations(three))
         {
             final Map<Crate, Integer> given = new HashMap<>();
-            // What comes before « niveau2 » in any order: the founding objectives and the four
+            // What comes before « niveau2 » in any order: the founding objectives and the three
             final List<String> before = new ArrayList<>(List.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK));
             before.addAll(order);
             for (final String id : before)
