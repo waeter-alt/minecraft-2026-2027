@@ -641,7 +641,12 @@ public final class AdminScreen extends ParchmentScreen
                 Ui.plate(graphics, rx, ry, rx + cellW, ry + 12, on ? Palette.LEATHER : Palette.CARD_HOVER, on ? Palette.EDGE : Palette.RULE,
                   on ? Palette.LEATHER_LIGHT : Palette.CARD_HOVER);
             }
-            graphics.drawString(font, fit(row.nom(), cellW - 8), rx + 4, ry + 2, on ? Palette.GOLD_TEXT : Palette.INK, false);
+            final String shown = fit(row.nom(), cellW - 8);
+            graphics.drawString(font, shown, rx + 4, ry + 2, on ? Palette.GOLD_TEXT : Palette.INK, false);
+            if (rowOver && !shown.equals(row.nom()))
+            {
+                hint = row.nom();
+            }
             addHit(rx, ry, cellW, 12, () -> {
                 ClientAdmin.ville = row.id();
                 pickerOpen = false;
@@ -720,12 +725,12 @@ public final class AdminScreen extends ParchmentScreen
             case "confirmer-don" ->
             {
                 screen.scroll = 100_000;
-                screen.confirm.armForCapture("don-couronnes");
+                screen.confirm.armForCapture("don-caisses");
             }
             case "liste" ->
             {
                 screen.pickerOpen = true;
-                screen.scroll = 250;
+                screen.scroll = 175;
             }
             case "annonce" ->
             {
