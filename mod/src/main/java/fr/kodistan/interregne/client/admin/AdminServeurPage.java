@@ -76,13 +76,13 @@ final class AdminServeurPage extends AdminPage
             }
             else
             {
-                s.button(g, mx, my, x, y, "Mettre le jeu en pause", Ui.ButtonStyle.PRIMARY, true, "Une plaque « Jeu en pause » s'affiche chez tous les joueurs.",
+                s.button(g, mx, my, x, y, "Mettre le jeu en pause", Ui.ButtonStyle.PRIMARY, true, "Une plaque « Jeu en pause » s'affiche chez tous les joueurs. Attention : un arrêt du serveur finit quand même les chantiers en cours.",
                   () -> ClientAdmin.act(AdminAction.PAUSE));
             }
             y += AdminScreen.BH + 3;
         }
-        return s.note(g, "Gèle la dîme, les préavis, les boucliers, la production, les chantiers et l'immigration. L'arène et la vie des habitants "
-          + "(faim, maladie, naissances) continuent. Un arrêt du serveur finit toujours les chantiers en cours.", x, y, width);
+        return s.note(g, "Gèle la dîme, les préavis, les boucliers, la production et les chantiers. L'arène et la vie des habitants (faim, "
+          + "naissances) continuent.", x, y, width);
     }
 
     private static String recalled(final int assaults, final int marches)

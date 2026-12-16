@@ -74,7 +74,12 @@ final class AdminJoueursPage extends AdminPage
             cx += s.font().width("⚜") + 4;
         }
         final String town = row.ville().isEmpty() ? "sans ville" : row.ville();
-        g.drawString(s.font(), s.fitText(town, x + 5 + textW - cx), cx, y + 4, Palette.MUTED, false);
+        final String shownTown = s.fitText(town, x + 5 + textW - cx);
+        g.drawString(s.font(), shownTown, cx, y + 4, Palette.MUTED, false);
+        if (!shownTown.equals(town) && s.over(mx, my, cx, y + 3, s.font().width(shownTown), 10))
+        {
+            s.hint = town;
+        }
 
         // Line 2: gold carried, bank account, where he is
         cx = x + 5;
@@ -82,7 +87,7 @@ final class AdminJoueursPage extends AdminPage
         if (row.enLigne() && row.orPorte() >= 0)
         {
             Ui.coinTight(g, cx, y + 14, 9);
-            cx += 11;
+            cx += 12;
             final String carried = Wallet.format(row.orPorte());
             g.drawString(s.font(), carried, cx, y + 15, Palette.INK, false);
             cx += s.font().width(carried) + 8;

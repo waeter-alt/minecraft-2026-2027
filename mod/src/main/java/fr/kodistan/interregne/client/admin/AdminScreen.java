@@ -213,7 +213,8 @@ public final class AdminScreen extends ParchmentScreen
         if (ClientAdmin.paused())
         {
             final int x = titleRight + 6;
-            Ui.chip(graphics, font, x, y0 + 5, PAUSE_CHIP, Ui.State.WAIT);
+            Ui.plate(graphics, x, y0 + 4, x + font.width(PAUSE_CHIP) + 8, y0 + 16, Palette.AMBER_SOFT, Palette.AMBER, Palette.AMBER_SOFT);
+            graphics.drawString(font, PAUSE_CHIP, x + 4, y0 + 6, Palette.AMBER_TEXT, false);
             if (Ui.inside(mouseX, mouseY, x, y0 + 5, font.width(PAUSE_CHIP) + 8, 11))
             {
                 final String by = ClientAdmin.header == null || ClientAdmin.header.pausedBy().isEmpty() ? "" : " par " + ClientAdmin.header.pausedBy();
@@ -716,17 +717,28 @@ public final class AdminScreen extends ParchmentScreen
         switch (variant)
         {
             case "bas" -> screen.scroll = 100_000;
-            case "liste" -> screen.pickerOpen = true;
+            case "confirmer-don" ->
+            {
+                screen.scroll = 100_000;
+                screen.confirm.armForCapture("don-couronnes");
+            }
+            case "liste" ->
+            {
+                screen.pickerOpen = true;
+                screen.scroll = 250;
+            }
             case "annonce" ->
             {
                 screen.annonceTitre.setValue("Grande foire à la cité ce soir");
                 screen.annonceTexte.setValue("Rendez-vous sur la place du marché à 21 h : tournoi de tir, boutiques à moitié prix et remise des prix par l'Intendance.");
+                screen.annonceTitre.moveCursorToStart(false);
+                screen.annonceTexte.moveCursorToStart(false);
             }
             case "confirmer" ->
             {
                 screen.confirm.armForCapture(switch (screen.page)
                 {
-                    case TESTS -> "don-couronnes";
+                    case TESTS -> "dime";
                     case ARENE -> "arene-fermer";
                     case DONJONS -> "vider-donjon_1";
                     case SERVEUR -> "pause";

@@ -53,7 +53,7 @@ final class AdminDonjonsPage extends AdminPage
             for (int i = 0; i < row.file().size(); i++)
             {
                 final AdminDonjonsPayload.FileRow f = row.file().get(i);
-                queue.append(i == 0 ? "" : ", ").append(f.nom()).append(" (").append(duree(f.attenteS() + (net.minecraft.Util.getMillis() - ClientAdmin.donjonsAt) / 1000)).append(")");
+                queue.append(i == 0 ? "" : ", ").append(f.nom()).append(" (").append(chrono(f.attenteS() + (net.minecraft.Util.getMillis() - ClientAdmin.donjonsAt) / 1000)).append(")");
             }
             lines.add(queue.toString());
         }

@@ -61,8 +61,12 @@ public final class ClientAdmin
 
     /** Made-up data for a capture: nothing is sent, nothing received replaces it. */
     static boolean fake;
-    /** A header asked by a page refreshes the screen; one the server sends on its own (/admin) opens it. */
-    private static int headersAsked;
+    /**
+     * When this client last asked or did something: a header answering it (or following an action) only refreshes the
+     * window, it never reopens one just closed. Only a header out of the blue, from {@code /admin}, opens it.
+     */
+    private static long lastSent = Long.MIN_VALUE / 2;
+    private static final long ANSWER_MS = 1500;
 
     private ClientAdmin()
     {
@@ -83,9 +87,8 @@ public final class ClientAdmin
         }
         header = p;
         paused = p.paused();
-        if (headersAsked > 0)
+        if (Util.getMillis() - lastSent < ANSWER_MS)
         {
-            headersAsked--;
             return;
         }
         final Minecraft mc = Minecraft.getInstance();
@@ -103,8 +106,6 @@ public final class ClientAdmin
         }
         result = p;
         resultAt = Util.getMillis();
-        // The server sends the page again after an action; the header may have changed too (pause, test player…)
-        request(AdminRequestPayload.SERVEUR, "", 0, (byte) 0);
     }
 
     static void onVilles(final AdminVillesPayload p)
@@ -187,7 +188,7 @@ public final class ClientAdmin
         paused = false;
         ville = -1;
         fake = false;
-        headersAsked = 0;
+        lastSent = Long.MIN_VALUE / 2;
     }
 
     // --- To the server ---
@@ -198,10 +199,7 @@ public final class ClientAdmin
         {
             return;
         }
-        if (page == AdminRequestPayload.SERVEUR)
-        {
-            headersAsked++;
-        }
+        lastSent = Util.getMillis();
         PacketDistributor.sendToServer(new AdminRequestPayload(page, arg, pageJournal, filtre));
     }
 
@@ -213,6 +211,7 @@ public final class ClientAdmin
             resultAt = Util.getMillis();
             return;
         }
+        lastSent = Util.getMillis();
         PacketDistributor.sendToServer(AdminActionPayload.of(action, cible, arg, n));
     }
 

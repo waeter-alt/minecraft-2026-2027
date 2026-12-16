@@ -98,7 +98,7 @@ final class AdminTestsPage extends AdminPage
             }
         }
         y = flow.bottom() + 3;
-        y = s.note(g, "Pour rejoindre un joueur : onglet Joueurs, « Y aller ».", x, y, width) + 6;
+        y = s.note(g, "Pour rejoindre un joueur : onglet Joueurs, bouton Y aller.", x, y, width) + 6;
 
         // Time
         y = s.section(g, x, y, width, "Temps");

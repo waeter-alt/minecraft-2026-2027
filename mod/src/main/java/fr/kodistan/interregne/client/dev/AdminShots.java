@@ -34,6 +34,7 @@ public final class AdminShots
         {
             shot(targets, "tests", "bas");
             shot(targets, "tests", "confirmer");
+            shot(targets, "tests", "confirmer-don");
             shot(targets, "tests", "erreur");
             shot(targets, "tests", "liste");
         }

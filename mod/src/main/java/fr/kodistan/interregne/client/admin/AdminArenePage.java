@@ -71,10 +71,14 @@ final class AdminArenePage extends AdminPage
           a.mode() != AdminArenePayload.MODE_AUTO, a.mode() == AdminArenePayload.MODE_AUTO ? "L'arène suit déjà le calendrier." : "L'arène du jour redevient celle du calendrier.",
           () -> ClientAdmin.act(AdminAction.ARENE_AUTO));
         y = flow.bottom() + 3;
-        y = s.note(g, "Un choix fait ici reste valable les jours suivants, jusqu'à « Revenir au calendrier ».", x, y, width) + 6;
+        y = s.note(g, "Un choix fait ici reste valable les jours suivants, jusqu'au retour au calendrier.", x, y, width) + 6;
 
         // Every arena, one card each
         y = s.section(g, x, y, width, "Arènes");
+        if (a.arenes().isEmpty())
+        {
+            y = s.note(g, "Aucune arène n'est installée sur ce serveur.", x, y, width) + 4;
+        }
         final int columns = width >= 420 ? 3 : 2;
         final int cardW = (width - (columns - 1) * AdminScreen.GAP) / columns;
         final int cardH = 46;

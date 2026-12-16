@@ -15,7 +15,7 @@ import net.minecraft.network.chat.Component;
  */
 final class AdminVillesPage extends AdminPage
 {
-    private static final int ROW_H = 36;
+    private static final int ROW_H = 38;
 
     AdminVillesPage(final AdminScreen screen)
     {
@@ -72,20 +72,20 @@ final class AdminVillesPage extends AdminPage
         {
             g.drawString(s.font(), owner, nameX + nameW + 4, y + 5, Palette.MUTED, false);
         }
-        if (overRow && !name.equals(row.nom()))
+        if (overRow)
         {
-            s.hint = row.nom() + " · " + row.owner();
+            s.hint = (chosen ? "" : "Clic : choisir ") + row.nom() + " (" + row.owner() + ")" + (chosen ? ", la ville choisie." : ".");
         }
 
         // Line 2: Influence and treasury, with their icons
         int cx = x + 5;
         Ui.influence(g, cx, y + 15, 9);
-        cx += 11;
+        cx += 12;
         final String influence = Wallet.format(row.influence());
         g.drawString(s.font(), influence, cx, y + 16, Palette.INK, false);
         cx += s.font().width(influence) + 10;
         Ui.coinTight(g, cx, y + 15, 9);
-        cx += 11;
+        cx += 12;
         final String treasury = Wallet.format(row.tresor()) + " / " + Wallet.format(row.capacite());
         g.drawString(s.font(), s.fitText(treasury, x + 5 + textW - cx), cx, y + 16, Palette.INK, false);
 
@@ -109,10 +109,10 @@ final class AdminVillesPage extends AdminPage
             tone = Ui.State.WAIT;
         }
         final int stateW = state == null ? 0 : s.font().width(state) + 8 + 4;
-        g.drawString(s.font(), s.fitText(people.toString(), textW - stateW), x + 5, y + 26, Palette.MUTED, false);
+        g.drawString(s.font(), s.fitText(people.toString(), textW - stateW), x + 5, y + 27, Palette.MUTED, false);
         if (state != null)
         {
-            Ui.chip(g, s.font(), x + 5 + textW - stateW + 4, y + 24, state, tone);
+            Ui.chip(g, s.font(), x + 5 + textW - stateW + 4, y + 25, state, tone);
         }
     }
 }
