@@ -104,7 +104,8 @@ public final class CarteHud
             fin(carte);
         }
         final BlockPos cible = ClientTutorial.cibleMonde();
-        if (cible != null)
+        // Against its wall, or its gesture on screen: no edge arrow either (verif-t3, 010: « 1 bloc » beside « Ouvrir l'hôtel de ville »)
+        if (cible != null && !WorldArrows.cachee(cible))
         {
             final List<int[]> obstacles = new ArrayList<>();
             if (box != null)
