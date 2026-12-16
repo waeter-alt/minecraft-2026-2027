@@ -146,13 +146,13 @@ public final class GesteHud
     @Nullable
     private static String vise(final Minecraft minecraft, @Nullable final String cible)
     {
-        final HitResult hit = minecraft.hitResult;
-        if (!(hit instanceof BlockHitResult block) || hit.getType() != HitResult.Type.BLOCK || minecraft.level == null)
+        if (minecraft.level == null)
         {
             return null;
         }
-        final BlockPos pos = block.getBlockPos();
-        if (!ClientTutorial.villeFondee()
+        final HitResult hit = minecraft.hitResult;
+        final BlockPos pos = hit instanceof BlockHitResult block && hit.getType() == HitResult.Type.BLOCK ? block.getBlockPos() : null;
+        if (pos != null && !ClientTutorial.villeFondee()
               && TOWN_HALL_BLOCK.equals(BuiltInRegistries.BLOCK.getKey(minecraft.level.getBlockState(pos).getBlock())))
         {
             return "nom";
@@ -161,14 +161,15 @@ public final class GesteHud
         {
             return null;
         }
-        // The building a right click opens now (8.15: any block of it, its rules met), or its hut block
+        // The building a right click opens now (8.15: any block of it, its rules met; T2: the target up to 16 blocks, the
+        // air over its roof included), or its hut block
         final IBuildingView aimed = fr.kodistan.interregne.client.colony.ClicMurs.vise();
         if (aimed != null && aimed.getBuildingType() != null && cible.equals(aimed.getBuildingType().getRegistryName().getPath()))
         {
             return cible;
         }
         final IBuildingView view = ClientTutorial.building(cible);
-        return view != null && view.getPosition().equals(pos) ? cible : null;
+        return view != null && pos != null && view.getPosition().equals(pos) ? cible : null;
     }
 
     // --- Drawing ---

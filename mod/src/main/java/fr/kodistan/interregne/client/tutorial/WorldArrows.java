@@ -38,6 +38,8 @@ public final class WorldArrows
     private static final float LIFT        = 2f;
     private static final double SAME_SIZE  = 16;
     private static final float MAX_SCALE   = 15f;
+    /** Within this distance, a tip above the screen's top comes down in front of the façade. */
+    private static final double FACADE_REACH = 28;
     private static final float SHAFT       = 0.32f;
     private static final float HEAD        = 0.9f;
     private static final float HEAD_H      = 1.4f;
@@ -96,6 +98,55 @@ public final class WorldArrows
     }
 
     /**
+     * Where the arrow shows now: {@link #arrowPoint(BlockPos, boolean)}, except close to a tall building, where the tip
+     * over its roof is above the top of the screen: there it comes down in front of the façade facing the player, at eye
+     * height (tour 1, T10: announced, but nowhere on screen).
+     */
+    public static Vec3 pointe(final BlockPos target)
+    {
+        final boolean near = near(target);
+        final Vec3 tip = arrowPoint(target, near);
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (near || minecraft.level == null)
+        {
+            return tip;
+        }
+        final Vec3 eye = minecraft.gameRenderer.getMainCamera().getPosition();
+        final double horizontal = Math.hypot(tip.x - eye.x, tip.z - eye.z);
+        final double elevation = Math.toDegrees(Math.atan2(tip.y - eye.y, Math.max(0.1, horizontal)));
+        if (horizontal > FACADE_REACH || elevation < minecraft.options.fov().get() / 2.0 * 0.7)
+        {
+            return tip;
+        }
+        // The building's box, else a few blocks around its hut block
+        double x0 = target.getX() - 3;
+        double z0 = target.getZ() - 3;
+        double x1 = target.getX() + 4;
+        double z1 = target.getZ() + 4;
+        if (minecraft.level.getBlockEntity(target) instanceof com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding hut
+            && hut.getSchematicCorners() != null && hut.getSchematicCorners().getA() != null && hut.getSchematicCorners().getB() != null)
+        {
+            final BlockPos a = hut.getInWorldCorners().getA();
+            final BlockPos b = hut.getInWorldCorners().getB();
+            x0 = Math.min(a.getX(), b.getX());
+            z0 = Math.min(a.getZ(), b.getZ());
+            x1 = Math.max(a.getX(), b.getX()) + 1;
+            z1 = Math.max(a.getZ(), b.getZ()) + 1;
+        }
+        final double fx = Math.max(x0, Math.min(x1, eye.x));
+        final double fz = Math.max(z0, Math.min(z1, eye.z));
+        final double dx = eye.x - fx;
+        final double dz = eye.z - fz;
+        final double d = Math.hypot(dx, dz);
+        if (d < 2)
+        {
+            return tip;
+        }
+        // 1.5 blocks out from the wall, toward the player; the tip a little under the eye, the shaft above it
+        return new Vec3(fx + dx / d * 1.5, eye.y - 0.6, fz + dz / d * 1.5);
+    }
+
+    /**
      * Whether the camera is close to this hut block ({@link ArrowAim#near}): in the open within 10 blocks, or under a roof
      * within 16.
      */
@@ -125,10 +176,11 @@ public final class WorldArrows
             return;
         }
         final boolean near = near(target);
-        final Vec3 tip = arrowPoint(target, near);
+        final Vec3 tip = pointe(target);
         final Vec3 camera = event.getCamera().getPosition();
         final double distance = camera.distanceTo(tip);
-        final float scale = near ? ArrowAim.NEAR_SCALE : distance <= SAME_SIZE ? 1f : (float) Math.min(MAX_SCALE, distance / SAME_SIZE);
+        final boolean facade = !near && !tip.equals(arrowPoint(target, false));
+        final float scale = near ? ArrowAim.NEAR_SCALE : facade || distance <= SAME_SIZE ? 1f : (float) Math.min(MAX_SCALE, distance / SAME_SIZE);
         final float time = (net.minecraft.Util.getMillis() % 100_000L) / 1000f;
         final float bob = 0.25f * scale * (float) Math.sin(time * 3f);
 

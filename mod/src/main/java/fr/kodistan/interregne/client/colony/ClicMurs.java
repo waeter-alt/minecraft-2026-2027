@@ -21,6 +21,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.FenceBlock;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -48,8 +50,8 @@ import java.util.concurrent.ConcurrentHashMap;
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class ClicMurs
 {
-    /** How far the building the tutorial asks to open answers a right click: about the width of a town hall's yard. */
-    private static final double LOIN = 24;
+    /** How far the building the tutorial asks to open answers a right click, against its box. */
+    private static final double LOIN = 16;
 
     /** Per block class: whether it has a use of its own (a right click does something). */
     private static final Map<Class<?>, Boolean> USAGE = new ConcurrentHashMap<>();
@@ -81,8 +83,9 @@ public final class ClicMurs
     }
 
     /**
-     * The building the tutorial asks to open, aimed at beyond reach (up to {@link #LOIN} blocks): seen from the spot where
-     * it was founded, its wall looks within reach, and the wand's click then opened the catalogue instead (integ-1).
+     * The building the tutorial asks to open, aimed at up to {@link #LOIN} blocks: the line of sight crosses its box, even
+     * through the air just above its roof or over its fence (tour 1, T2: four right clicks a little too high opened the
+     * wand instead). Only that building, and a block with a use of its own within reach keeps it (a door, a chest).
      */
     @Nullable
     private static IBuildingView loin(final Level level, final Player player)
@@ -91,21 +94,56 @@ public final class ClicMurs
         {
             return null;
         }
-        final Vec3 eye = player.getEyePosition();
-        final BlockHitResult hit = level.clip(new ClipContext(eye, eye.add(player.getViewVector(1f).scale(LOIN)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
-        if (hit.getType() != HitResult.Type.BLOCK || aUnUsage(level.getBlockState(hit.getBlockPos()), level, hit.getBlockPos()))
+        final IBuildingView building = cible(level);
+        final AABB box = building == null ? null : boite(level, building);
+        if (box == null || building.getBuildingLevel() < 1 || building.isDeconstructed())
         {
             return null;
         }
-        // The target's own box, not the smallest one holding the block: a warehouse set against the town hall had its front
-        // wall in both, and the click went to neither (integ-2)
-        final IBuildingView building = cible(level);
-        if (building == null || building.getBuildingLevel() < 1 || building.isDeconstructed() || !dans(level, building, hit.getBlockPos()))
+        final Vec3 eye = player.getEyePosition();
+        final Vec3 end = eye.add(player.getViewVector(1f).scale(LOIN));
+        final double entree = box.contains(eye) ? 0 : box.clip(eye, end).map(eye::distanceTo).orElse(-1.0);
+        if (entree < 0)
         {
             return null;
+        }
+        final BlockHitResult hit = level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+        if (hit.getType() == HitResult.Type.BLOCK)
+        {
+            final BlockPos pos = hit.getBlockPos();
+            final boolean dedans = box.inflate(1).contains(Vec3.atCenterOf(pos));
+            // Something else stands between the player and the building
+            if (!dedans && eye.distanceTo(hit.getLocation()) < entree)
+            {
+                return null;
+            }
+            final BlockState state = level.getBlockState(pos);
+            if (eye.distanceTo(hit.getLocation()) <= player.blockInteractionRange() && !(state.getBlock() instanceof FenceBlock)
+                && aUnUsage(state, level, pos))
+            {
+                return null;
+            }
         }
         final IColonyView colony = building.getColony();
         return colony != null && colony.getPermissions().hasPermission(player, Action.ACCESS_HUTS) ? building : null;
+    }
+
+    /**
+     * The building's box in the world (its schematic's corners), or null when its hut block is not loaded.
+     */
+    @Nullable
+    private static AABB boite(final Level level, final IBuildingView building)
+    {
+        if (!(level.getBlockEntity(building.getPosition()) instanceof AbstractTileEntityColonyBuilding hut) || hut.getSchematicCorners() == null
+            || hut.getSchematicCorners().getA() == null || hut.getSchematicCorners().getB() == null)
+        {
+            return null;
+        }
+        final Tuple<BlockPos, BlockPos> corners = hut.getInWorldCorners();
+        final BlockPos a = corners.getA();
+        final BlockPos b = corners.getB();
+        return new AABB(Math.min(a.getX(), b.getX()), Math.min(a.getY(), b.getY()), Math.min(a.getZ(), b.getZ()),
+          Math.max(a.getX(), b.getX()) + 1, Math.max(a.getY(), b.getY()) + 1, Math.max(a.getZ(), b.getZ()) + 1);
     }
 
     @SubscribeEvent
@@ -125,6 +163,23 @@ public final class ClicMurs
     }
 
     /**
+     * Bare hand in the air: no item event fires, the building the tutorial asks opens all the same.
+     */
+    @SubscribeEvent
+    public static void onRightClickEmpty(final PlayerInteractEvent.RightClickEmpty event)
+    {
+        if (!event.getLevel().isClientSide() || event.getHand() != InteractionHand.MAIN_HAND)
+        {
+            return;
+        }
+        final IBuildingView building = loin(event.getLevel(), event.getEntity());
+        if (building != null)
+        {
+            building.openGui(false);
+        }
+    }
+
+    /**
      * The name a gesture says for this building: « l'hôtel de ville », or its own name.
      */
     public static String nom(final IBuildingView building)
@@ -140,7 +195,12 @@ public final class ClicMurs
         {
             return;
         }
-        final IBuildingView building = ouvrable(event.getLevel(), event.getEntity(), event.getPos(), event.getItemStack());
+        IBuildingView building = ouvrable(event.getLevel(), event.getEntity(), event.getPos(), event.getItemStack());
+        if (building == null)
+        {
+            // Its fence, or a block of the yard: the building the tutorial asks still opens, as its gesture says
+            building = loin(event.getLevel(), event.getEntity());
+        }
         if (building != null)
         {
             building.openGui(false);
