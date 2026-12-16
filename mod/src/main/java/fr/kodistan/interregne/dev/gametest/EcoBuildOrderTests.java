@@ -54,7 +54,7 @@ public final class EcoBuildOrderTests
     }
 
     /** A level-0 house whose plan does not exist: its blueprint never loads, the order is refunded a moment later. */
-    private static com.minecolonies.api.colony.buildings.IBuilding house(final BlockPos at)
+    static com.minecolonies.api.colony.buildings.IBuilding house(final BlockPos at)
     {
         return (com.minecolonies.api.colony.buildings.IBuilding) Proxy.newProxyInstance(EcoTests.class.getClassLoader(),
           new Class<?>[] {com.minecolonies.api.colony.buildings.IBuilding.class}, (proxy, method, args) -> switch (method.getName())
@@ -72,7 +72,7 @@ public final class EcoBuildOrderTests
     }
 
     /** A colony in the test level, whose only building is {@code hut}. */
-    private static IColony withHut(final GameTestHelper helper, final int id, final com.minecolonies.api.colony.buildings.IBuilding hut)
+    static IColony withHut(final GameTestHelper helper, final int id, final com.minecolonies.api.colony.buildings.IBuilding hut)
     {
         final IPermissions perms = EcoTests.permissions();
         final IRegisteredStructureManager manager = (IRegisteredStructureManager) Proxy.newProxyInstance(EcoTests.class.getClassLoader(),

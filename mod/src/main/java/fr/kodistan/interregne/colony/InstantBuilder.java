@@ -144,12 +144,6 @@ public final class InstantBuilder
     public static boolean proceed(final IColony colony, final IServerWorkOrder order, @Nullable final ServerPlayer player)
     {
         final ServerLevel level = (ServerLevel) colony.getWorld();
-        if (order instanceof WorkOrderDecoration)
-        {
-            // A decoration's price depends on its size, known once its blueprint is loaded
-            takeOverDecoration(colony, level, order, player);
-            return true;
-        }
         final String preparing = preparingKey(level, order.getLocation());
         if (busy(level, order.getLocation()))
         {
@@ -157,6 +151,13 @@ public final class InstantBuilder
             {
                 player.sendSystemMessage(Component.literal("Un chantier est déjà en cours ici : attends qu'il soit fini.").withStyle(ChatFormatting.RED));
             }
+            return true;
+        }
+        if (order instanceof WorkOrderDecoration)
+        {
+            // A decoration's price depends on its size, known once its blueprint is loaded: its spot is held meanwhile
+            PREPARING.put(preparing, level.getGameTime());
+            takeOverDecoration(colony, level, order, player, preparing);
             return true;
         }
         // Regional crates (from level 2): checked before any Couronne is charged
@@ -329,9 +330,11 @@ public final class InstantBuilder
      * Decorations pay by size: one Couronne per so many blocks (at least the flat decoration cost), and regional
      * crates (wood and stone in turn) for the big ones.
      */
-    private static void takeOverDecoration(final IColony colony, final ServerLevel level, final IServerWorkOrder order, @Nullable final ServerPlayer player)
+    private static void takeOverDecoration(final IColony colony, final ServerLevel level, final IServerWorkOrder order, @Nullable final ServerPlayer player,
+      final String preparing)
     {
         order.loadBlueprint(level, blueprint -> level.getServer().execute(() -> {
+            PREPARING.remove(preparing);
             if (blueprint == null)
             {
                 InterregneMod.LOGGER.warn("Instant build: no blueprint for {} at {}", order.getStructurePath(), order.getLocation());
