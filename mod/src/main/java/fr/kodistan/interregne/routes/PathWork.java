@@ -67,12 +67,13 @@ public final class PathWork implements RouteWork
             {
                 final int x = centre.x() + dx;
                 final int z = centre.z() + dz;
-                if (!laid.add(BlockPos.asLong(x, 0, z)) || !claim.covers(x, z))
+                if (!laid.add(BlockPos.asLong(x, 0, z)))
                 {
                     continue;
                 }
+                // The claim is read in the chunk (MineColonies): only once the probe knows it is loaded
                 final Terrain.Probe probe = reader.at(x, z);
-                if (!probe.loaded() || probe.water() || probe.blocked())
+                if (!probe.loaded() || !claim.covers(x, z) || probe.water() || probe.blocked())
                 {
                     continue;
                 }
@@ -87,7 +88,11 @@ public final class PathWork implements RouteWork
                     }
                     if (state.is(BlockTags.LOGS))
                     {
-                        TreeFelling.trunk(level, above, logs);
+                        // A log without a natural crown is a player's post: never felled
+                        if (Terrain.treeLog(level, above))
+                        {
+                            TreeFelling.trunk(level, above, logs);
+                        }
                     }
                     else if (Terrain.clearable(level, above, state))
                     {

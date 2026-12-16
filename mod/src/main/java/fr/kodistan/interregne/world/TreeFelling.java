@@ -1,9 +1,11 @@
 package fr.kodistan.interregne.world;
 
+import fr.kodistan.interregne.walls.Terrain;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -32,10 +34,14 @@ public final class TreeFelling
     }
 
     /**
-     * Adds to logs the whole tree a log belongs to: every log connected to it, trunk and branches.
+     * Adds to logs the whole tree a log belongs to: every log connected to it, trunk and branches. Only the tree's own wood is
+     * followed, and only logs that belong to a natural tree ({@link Terrain#treeLog}) or stand in the column of one already
+     * found: the stripped post of a hut, a wood block or another species touching the trunk is a player's work and stays
+     * (CIT-02: a route felling the tree erased it, dropping nothing).
      */
     public static void trunk(final ServerLevel level, final BlockPos origin, final Set<Long> logs)
     {
+        final Block wood = level.getBlockState(origin).getBlock();
         final Deque<BlockPos> queue = new ArrayDeque<>();
         int found = 0;
         if (logs.add(origin.asLong()))
@@ -48,7 +54,8 @@ public final class TreeFelling
             found++;
             for (final BlockPos near : BlockPos.betweenClosed(at.offset(-1, -1, -1), at.offset(1, 1, 1)))
             {
-                if (!logs.contains(near.asLong()) && level.getBlockState(near).is(BlockTags.LOGS))
+                if (!logs.contains(near.asLong()) && level.getBlockState(near).is(wood)
+                      && ((near.getX() == at.getX() && near.getZ() == at.getZ()) || Terrain.treeLog(level, near)))
                 {
                     logs.add(near.asLong());
                     queue.add(near.immutable());
