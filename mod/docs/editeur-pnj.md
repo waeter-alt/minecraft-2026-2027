@@ -1,6 +1,6 @@
 # Éditeur de PNJ de la cité
 
-Pour retoucher la place et l'orientation des PNJ de la cité impériale (vendeurs, figurants, gardes) sans commande ni fichier de config. Réservé aux opérateurs (niveau 2) et au mode créatif ; le serveur revérifie à chaque action.
+Pour retoucher la place et l'orientation des PNJ de la cité impériale (vendeurs, figurants, gardes) sans commande ni fichier de config. Réservé aux opérateurs (niveau 2) et aux Intendants (le mode créatif seul ne suffit pas) ; le serveur revérifie à chaque action.
 
 ## Utilisation
 
@@ -53,6 +53,6 @@ Après chaque enregistrement, remise à l'origine ou annulation, le serveur publ
 ## Tests
 
 - JUnit : `./gradlew test --tests '*PnjPositionsTest'` (pas, JSON, fusion des 3 sources, clés orphelines, fichier livré valide).
-- GameTest `PnjEditeurTests.deplacerTournerSauverRegenerer` : enregistrement suivi par l'entité, régénération (même place, même orientation, un seul PNJ), corps toujours tourné 300 ticks plus tard avec un joueur à côté, régénération sans les données du monde (le fichier du serveur suffit), annulation jusqu'à l'origine, refus d'un joueur ni opérateur ni créatif, aucun dégât en mode éditeur. Le test redirige les fichiers vers des fichiers temporaires : il n'écrit jamais dans le dépôt.
+- GameTest `PnjEditeurTests.deplacerTournerSauverRegenerer` : enregistrement suivi par l'entité, régénération (même place, même orientation, un seul PNJ), corps toujours tourné 300 ticks plus tard avec un joueur à côté, régénération sans les données du monde (le fichier du serveur suffit), annulation jusqu'à l'origine, refus d'un joueur ni opérateur ni Intendant, même en créatif, aucun dégât en mode éditeur. Le test redirige les fichiers vers des fichiers temporaires : il n'écrit jamais dans le dépôt.
 - UiShot : `screen=pnj-editeur` (cibles `pnj-editeur-hud` et `pnj-editeur-liste`, données factices, 12 PNJ aux noms longs). Tailles conseillées : `sizes=1553x1011@2,1553x1011@3,1553x1011@4,1024x768@3`.
 - En jeu, à la main : la sélection au clic, le fantôme, les poignées et le ressenti des touches (rien de tout ça n'est encore testé par un humain).
