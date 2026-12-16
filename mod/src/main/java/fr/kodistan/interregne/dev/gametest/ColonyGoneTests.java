@@ -178,9 +178,12 @@ public final class ColonyGoneTests
         helper.succeed();
     }
 
-    /** A purge at server start finds the colonies our data names that MineColonies no longer knows, and only those. */
+    /**
+     * At server start, the colonies our data names that MineColonies did not load are found, and only those; nothing of
+     * theirs is erased (NEU-08: an unreadable file is no deletion).
+     */
     @GameTest(template = "empty")
-    public static void theStartPurgeFindsOnlyTheUnknownColonies(final GameTestHelper helper)
+    public static void theStartFindsOnlyTheUnknownColoniesAndErasesNothing(final GameTestHelper helper)
     {
         final MinecraftServer server = helper.getLevel().getServer();
         final int vanished = 9221;
@@ -190,12 +193,13 @@ public final class ColonyGoneTests
         final Contracts contracts = Contracts.get(server);
         final Contract contract = contract(contracts, 9_221_001, alive, vanished, Contract.OFFER);
 
-        final int purged = ColonyGone.purgeUnknown(server, id -> id != vanished);
+        final java.util.Set<Integer> absent = ColonyGone.atStart(server, id -> id != vanished);
 
-        expect(helper, 1, purged, "colonies purged");
-        check(helper, !wars.between(vanished, alive), "the war with the vanished colony must be closed");
-        check(helper, contracts.byId(contract.id) == null, "its contract must be cancelled");
-        expect(helper, 0, ColonyGone.purgeUnknown(server, id -> id != vanished), "a second purge finds nothing");
+        check(helper, absent.contains(vanished) && !absent.contains(alive), "colonies found absent: " + absent);
+        check(helper, wars.between(vanished, alive), "the war with the absent colony must stay");
+        check(helper, contracts.byId(contract.id) != null, "its contract must stay");
+        ColonyGone.purge(server, vanished, "test", id -> null);
+        check(helper, contracts.byId(contract.id) == null && !wars.between(vanished, alive), "clean-up of the test");
         helper.succeed();
     }
 

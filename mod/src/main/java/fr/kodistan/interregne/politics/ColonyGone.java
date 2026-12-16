@@ -47,8 +47,9 @@ import java.util.function.IntFunction;
  * links that name the gone colony go.
  * <p>
  * Triggered by MineColonies' own {@code ColonyDeletedModEvent}, which it posts while the colony is still in its list:
- * the clean-up therefore waits for the next server tick. At server start, it also catches colonies deleted while the
- * server was off or by a tool that bypassed the event.
+ * the clean-up therefore waits for the next server tick. At server start, colonies our data names that MineColonies did
+ * not load are only reported: a town file that failed to load is no proof of deletion, and its treasury, region, wall,
+ * Influence or alliances could not be given back. Their data goes when a town is founded under the same id.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class ColonyGone
@@ -283,26 +284,39 @@ public final class ColonyGone
         {
             return;
         }
-        purgeUnknown(server, id -> IColonyManager.getInstance().getColonyByWorld(id, server.overworld()) != null);
+        atStart(server, id -> IColonyManager.getInstance().getColonyByWorld(id, server.overworld()) != null);
     }
 
     /**
-     * Purges every colony our saved data names that {@code exists} does not know.
+     * The colonies our data names that {@code exists} does not know are reported, never purged.
      *
-     * @return how many colonies were purged
+     * @return their ids
      */
-    public static int purgeUnknown(final MinecraftServer server, final java.util.function.IntPredicate exists)
+    public static Set<Integer> atStart(final MinecraftServer server, final java.util.function.IntPredicate exists)
     {
-        int count = 0;
+        final Set<Integer> absent = unknown(server, exists);
+        if (!absent.isEmpty())
+        {
+            InterregneMod.LOGGER.warn("[colonies absentes] MineColonies n'a pas chargé les colonies {} au démarrage alors que nos données les nomment "
+                                        + "(trésor, région, muraille, guerres, alliances…). Rien n'est effacé : si une colonie a vraiment été supprimée, "
+                                        + "ses données partiront à la fondation d'une ville sous le même numéro ; si son fichier n'a pas pu être lu, "
+                                        + "restaure-le et tout est encore là.", absent);
+        }
+        return absent;
+    }
+
+    /** The colonies our saved data names that {@code exists} does not know. */
+    public static Set<Integer> unknown(final MinecraftServer server, final java.util.function.IntPredicate exists)
+    {
+        final Set<Integer> absent = new java.util.TreeSet<>();
         for (final int id : referenced(server))
         {
             if (!exists.test(id))
             {
-                purge(server, id, "Une colonie");
-                count++;
+                absent.add(id);
             }
         }
-        return count;
+        return absent;
     }
 
     /** Queues a purge as MineColonies' deletion event does. */
