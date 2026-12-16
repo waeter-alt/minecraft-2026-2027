@@ -182,7 +182,8 @@ public final class Contenu
         {
             return false;
         }
-        return net.minecraft.world.phys.AABB.encapsulatingFullBlocks(corners.getA(), corners.getB()).inflate(1).contains(mc.player.position());
+        // The register serves as far as the server allows (8 blocks around the walls): opened by the wall, the bubble shows
+        return fr.kodistan.interregne.warehouse.Terminal.aPortee(corners.getA(), corners.getB(), mc.player.position());
     }
 
     private static boolean murailles(final Screen screen)
