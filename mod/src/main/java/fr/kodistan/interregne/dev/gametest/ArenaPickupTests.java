@@ -75,6 +75,9 @@ public final class ArenaPickupTests
     {
         final ChunkPos chunk = new ChunkPos(pos);
         level.setChunkForced(chunk.x, chunk.z, true);
+        // Generated here and now: the GameTest server runs its ticks unthrottled, so a chunk generated in the background
+        // (a fresh one at 3250 in the arena dimension) often took longer than the whole tick budget
+        level.getChunk(chunk.x, chunk.z);
         if (level.isLoaded(pos) && level.areEntitiesLoaded(chunk.toLong()))
         {
             then.run();
