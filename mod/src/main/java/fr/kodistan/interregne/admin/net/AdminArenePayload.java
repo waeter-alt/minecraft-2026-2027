@@ -55,25 +55,28 @@ public record AdminArenePayload(byte mode, String forcee, String ouverte, byte s
     /**
      * A periodic event of the open arena's gimmick.
      *
+     * @param nom   French name shown to the admin (the id when none is known)
      * @param phase "" at rest, else WARNING, ACTIVE (the names of {@code ArenaEventClock.Phase})
      */
-    public record EventRow(String id, String phase)
+    public record EventRow(String id, String nom, String phase)
     {
         public EventRow
         {
             id = Wire.clip(id, 32);
+            nom = Wire.clip(nom, 40);
             phase = Wire.clip(phase, 16);
         }
 
         static void write(final FriendlyByteBuf buf, final EventRow r)
         {
             buf.writeUtf(r.id(), 32);
+            buf.writeUtf(r.nom(), 40);
             buf.writeUtf(r.phase(), 16);
         }
 
         static EventRow read(final FriendlyByteBuf buf)
         {
-            return new EventRow(buf.readUtf(32), buf.readUtf(16));
+            return new EventRow(buf.readUtf(32), buf.readUtf(40), buf.readUtf(16));
         }
     }
 

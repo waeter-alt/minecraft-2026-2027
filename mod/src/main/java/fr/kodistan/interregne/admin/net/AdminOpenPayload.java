@@ -17,9 +17,12 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param testeur        the reader is in test player mode
  * @param passage        the reader may still found one more town (test player mode, pass not used yet)
  * @param arriveeCite    an arrival point of the city was set (otherwise the world spawn)
+ * @param dimeEnCours    a tithe is running
+ * @param dimeDefaut     towns that have not delivered it yet (settling now takes Influence from them)
  */
 public record AdminOpenPayload(boolean paused, String pausedBy, String arenaOpen, byte arenaMode, int wars, int online,
-                               boolean testeur, boolean passage, boolean arriveeCite) implements CustomPacketPayload
+                               boolean testeur, boolean passage, boolean arriveeCite, boolean dimeEnCours,
+                               int dimeDefaut) implements CustomPacketPayload
 {
     public static final Type<AdminOpenPayload> TYPE = Wire.type("open");
 
@@ -40,9 +43,11 @@ public record AdminOpenPayload(boolean paused, String pausedBy, String arenaOpen
           buf.writeBoolean(p.testeur());
           buf.writeBoolean(p.passage());
           buf.writeBoolean(p.arriveeCite());
+          buf.writeBoolean(p.dimeEnCours());
+          buf.writeVarInt(p.dimeDefaut());
       },
       buf -> new AdminOpenPayload(buf.readBoolean(), buf.readUtf(16), buf.readUtf(32), buf.readByte(), buf.readVarInt(), buf.readVarInt(),
-        buf.readBoolean(), buf.readBoolean(), buf.readBoolean()));
+        buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readVarInt()));
 
     @Override
     public Type<? extends CustomPacketPayload> type()
