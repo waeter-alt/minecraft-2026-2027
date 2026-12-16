@@ -533,8 +533,14 @@ public final class Parcours
     public static Set<String> demandes(final Etat etat)
     {
         final Set<String> types = new LinkedHashSet<>();
+        // The optional ones only once the end is reached: before, their stars sent the player off the course
+        final boolean finAtteinte = termine(etat.payes()) || ouvert(byId(FIN), etat);
         for (final Objectif objectif : ouverts(etat))
         {
+            if (objectif.facultatif() && !finAtteinte)
+            {
+                continue;
+            }
             for (final Tache tache : objectif.taches())
             {
                 if (tache.type() == Tache.Type.BATIR && !tacheFaite(tache, etat) && etat.poses(tache.cle()) < tache.nombre())
