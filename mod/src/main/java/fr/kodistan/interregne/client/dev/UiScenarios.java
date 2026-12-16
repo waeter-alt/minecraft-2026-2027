@@ -360,6 +360,7 @@ public final class UiScenarios
                     }
                 }
                 case "ecrans" -> EcransShots.add(targets);
+                case "admin" -> AdminShots.add(targets, arg);
                 case "tuto" -> TutoShots.add(targets, colony);
                 case "pnj-editeur", "pnj-editeur-hud", "pnj-editeur-liste" -> {
                     // The NPC editor (F7): its overlay with a long-named NPC selected, a pending move, one aimed at and the
