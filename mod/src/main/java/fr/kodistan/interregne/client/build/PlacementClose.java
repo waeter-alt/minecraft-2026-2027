@@ -84,7 +84,7 @@ public final class PlacementClose
     }
 
     /** Past this many blocks from the town hall, the sheet warns of the walk. */
-    public static final int LOIN = 50;
+    public static final int LOIN = 70;
 
     /**
      * « Loin : 95 blocs à pied » when the ghost stands more than {@link #LOIN} blocks from the town hall (flat distance,
