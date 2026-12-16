@@ -63,6 +63,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import org.jetbrains.annotations.Nullable;
 import net.neoforged.neoforge.common.NeoForge;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.inventory.ChestMenu;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -485,6 +489,45 @@ public final class JeuxTests
             check(Math.abs(game.spot().x - range.base().x) < 1e-6 && Math.abs(game.spot().z - range.base().z) < 1e-6, "the spot is not the middle of the pas de tir");
             check(!ArcheryGame.start(p, range).ok(), "a second game started");
             expect(helper, 1_000 - ArcheryGame.FEE, everything(helper, p), "purse after a refused second game");
+            helper.succeed();
+        }
+        finally
+        {
+            tidy(helper, p);
+        }
+    }
+
+    /**
+     * CIT-08: during a game, the lent arrows can go where the sweep never looked (the 2 × 2 crafting grid) or into a container
+     * the player opens (a backpack): they outlived the game. No container opens during a game, and the end of the game also
+     * empties the crafting grid of lent items.
+     */
+    @GameTest(template = "empty", batch = "tir")
+    public static void tirRienNeSortDuStand(final GameTestHelper helper)
+    {
+        final ServerPlayer p = shooter(helper, 1_000, ItemStack.EMPTY);
+        try
+        {
+            final ArcheryRange range = range(helper);
+            final ArcheryGame game = started(helper, p, range);
+            ItemStack lentArrows = ItemStack.EMPTY;
+            for (final ItemStack stack : p.getInventory().items)
+            {
+                if (stack.is(Items.ARROW) && TirKit.marked(stack))
+                {
+                    lentArrows = stack;
+                }
+            }
+            check(!lentArrows.isEmpty(), "no lent arrows");
+            p.inventoryMenu.getCraftSlots().setItem(0, lentArrows.split(16));
+            p.openMenu(new SimpleMenuProvider((id, inventory, who) -> ChestMenu.threeRows(id, inventory, new SimpleContainer(27)), Component.literal("Sac")));
+            check(p.containerMenu == p.inventoryMenu, "a container opened during a game: " + p.containerMenu);
+            game.end(helper.getLevel(), p, false);
+            for (int s = 0; s < p.inventoryMenu.getCraftSlots().getContainerSize(); s++)
+            {
+                check(!TirKit.marked(p.inventoryMenu.getCraftSlots().getItem(s)), "a lent item outlived the game in the crafting grid");
+            }
+            expect(helper, 0, lent(p), "lent items left after the game");
             helper.succeed();
         }
         finally
