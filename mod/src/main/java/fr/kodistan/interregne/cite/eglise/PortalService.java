@@ -464,7 +464,8 @@ public final class PortalService
         {
             return;
         }
-        for (final UUID id : QUEUES.expire(server.overworld().getGameTime()))
+        // The Intendance's pause: a wait never runs out while the game is held
+        for (final UUID id : fr.kodistan.interregne.admin.Pause.active() ? List.<UUID>of() : QUEUES.expire(server.overworld().getGameTime()))
         {
             final ServerPlayer player = server.getPlayerList().getPlayer(id);
             if (player != null)

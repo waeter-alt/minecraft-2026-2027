@@ -242,12 +242,12 @@ public final class Pause extends SavedData
     }
 
     /** Test helper: what a save then a load would give. */
-    static Pause reload(final Pause p)
+    public static Pause reload(final Pause p)
     {
         return load(p.save(new CompoundTag(), null), null);
     }
 
-    boolean pausedField()
+    public boolean pausedField()
     {
         return paused;
     }
