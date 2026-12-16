@@ -22,9 +22,12 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.level.BlockDropsEvent;
+import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.util.HashMap;
@@ -37,6 +40,10 @@ import java.util.Map;
  * The palace's generation sets a marker block at a known place of the mound: {@link #register} remembers where, and which way
  * the palace was turned (the facing the marker was given). Every two seconds the tiers that should show are compared with those
  * that do; a mound whose chunk is not loaded waits for it. Only air and the mound's own blocks are ever replaced.
+ * <p>
+ * The mound is filled again after every restart and change of tier, so it is a living decor, never a mine: broken, its blocks
+ * drop nothing, and an explosion leaves them (CIT-01: its gold blocks, mined and sold to the Hôtel des Ventes, made Couronnes
+ * out of nothing at every refill).
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class ImperialHoard extends SavedData
@@ -65,6 +72,19 @@ public final class ImperialHoard extends SavedData
         anchors.computeIfAbsent(level.dimension(), k -> new HashMap<>()).put(pos.immutable(), facing);
         shown.remove(pos);
         setDirty();
+    }
+
+    /**
+     * Forgets a hoard anchor (the GameTests, which lay a mound of their own and must not leave it followed).
+     */
+    public void forget(final ServerLevel level, final BlockPos pos)
+    {
+        final Map<BlockPos, Direction> positions = anchors.get(level.dimension());
+        if (positions != null && positions.remove(pos) != null)
+        {
+            shown.remove(pos);
+            setDirty();
+        }
     }
 
     /**
@@ -168,6 +188,52 @@ public final class ImperialHoard extends SavedData
                 return false;
             });
         });
+    }
+
+    /** The space the mound may fill, apron and height, around this anchor. */
+    private static BoundingBox box(final BlockPos anchor, final Direction facing)
+    {
+        final Rotation turn = turnOf(facing);
+        final int[] apron = Tresor.TIERS[0];
+        return BoundingBox.fromCorners(column(anchor, turn, apron[0], 0, apron[1]), column(anchor, turn, apron[2], Tresor.HEIGHT - 1, apron[3]));
+    }
+
+    /**
+     * Whether this position lies in a mound this level holds.
+     */
+    public static boolean inMound(final ServerLevel level, final BlockPos pos)
+    {
+        final Map<BlockPos, Direction> positions = get(level.getServer()).anchors.get(level.dimension());
+        if (positions == null)
+        {
+            return false;
+        }
+        for (final Map.Entry<BlockPos, Direction> entry : positions.entrySet())
+        {
+            if (box(entry.getKey(), entry.getValue()).isInside(pos))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @SubscribeEvent
+    public static void onDrops(final BlockDropsEvent event)
+    {
+        if (inMound(event.getLevel(), event.getPos()))
+        {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onDetonate(final ExplosionEvent.Detonate event)
+    {
+        if (event.getLevel() instanceof final ServerLevel level)
+        {
+            event.getAffectedBlocks().removeIf(pos -> inMound(level, pos));
+        }
     }
 
     @SubscribeEvent
