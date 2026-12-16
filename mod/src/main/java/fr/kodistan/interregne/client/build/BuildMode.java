@@ -543,20 +543,28 @@ public final class BuildMode
         savedHideGui = minecraft.options.hideGui;
         minecraft.options.hideGui = true;
         final BlockPos player = minecraft.player.blockPosition();
-        final IColonyView town = ClientTutorial.actif() ? ClientTutorial.colony() : null;
-        if (town == null)
+        if (!ClientTutorial.guide())
         {
             AerialCamera.start(player, minecraft.player.getYRot(), RANGE);
             return;
         }
-        // During the tutorial the mode opens over the whole town, high enough to see every building of it (tour 1, E2): the
-        // first look was a few blocks over the player's head, the town hall's walls filling the view
-        final BlockPos centre = town.getCenter();
-        final double spread = vueVille(centre, town.getBuildings().stream().map(IBuildingView::getPosition).toList());
-        final BlockPos focus = centre.distSqr(player) <= RANGE * RANGE ? centre : player;
-        AerialCamera.start(focus, minecraft.player.getYRot(), player, RANGE);
-        AerialCamera.standBackAtLeast(spread);
+        // During the tutorial the mode always opens the same way: north at the top, over the town hall (over the player
+        // before the town), high enough to see every building (tour 1, E2). Opened from the player's own look, the town
+        // turned at every opening and the player lost where he had built (naif-3, 084, 107, 142)
+        final IColonyView town = ClientTutorial.colony();
+        final IBuildingView hall = town == null ? null : town.getTownHall();
+        if (hall == null)
+        {
+            AerialCamera.start(player, NORD, RANGE);
+            return;
+        }
+        final BlockPos centre = hall.getPosition();
+        AerialCamera.start(centre, NORD, centre, RANGE);
+        AerialCamera.standBackAtLeast(vueVille(centre, town.getBuildings().stream().map(IBuildingView::getPosition).toList()));
     }
+
+    /** The camera's yaw looking north: north at the top of the screen. */
+    static final float NORD = 180;
 
     /**
      * How far the camera stands back to show a town whose buildings are at these places around its centre: enough for the
@@ -759,6 +767,14 @@ public final class BuildMode
               : PlacementCheck.of(minecraft.level, box, data.getPos(), buildingId, hut, new PlacementCheck.Plan(pack, subPath(data.getBlueprint()), data.getRotationMirror()));
         }
         return checks;
+    }
+
+    /**
+     * Whether the reason the spot is refused now, as the sheet and the grey button say it, is the barracks out of the town.
+     */
+    public static boolean caserneDeborde()
+    {
+        return hasBuilding() && PlacementCheck.CASERNE_DEBORDE.equals(PlacementCheck.refus(checks));
     }
 
     static Ui.State worst()

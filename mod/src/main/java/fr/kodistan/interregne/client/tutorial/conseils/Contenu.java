@@ -14,7 +14,6 @@ import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.client.tutorial.Conseils;
 import fr.kodistan.interregne.client.tutorial.Contexte;
 import fr.kodistan.interregne.client.tutorial.Signals;
-import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.colony.BuildingUnlocks;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
@@ -92,7 +91,8 @@ public final class Contenu
         {
             faits.put("maisons", String.valueOf(ClientTutorial.placed("residence")));
         }
-        if (type.equals("barracks") && pire() == Ui.State.BAD)
+        // Only when the reason shown IS the edge: « Touche : Mine à couronnes » on the sheet, the bubble spoke of the edge (naif-3, 129)
+        if (type.equals("barracks") && BuildMode.caserneDeborde())
         {
             faits.put("caserneDeborde", "oui");
         }
@@ -130,39 +130,6 @@ public final class Contenu
             faits.put("loin", dedans(view) ? "non" : "oui");
         }
         return faits;
-    }
-
-    @Nullable
-    private static java.lang.reflect.Method worst;
-    private static boolean worstLooked;
-
-    /**
-     * The build mode's worst check (package-private there): red for a barracks that overflows the town (8.9).
-     */
-    @Nullable
-    private static Ui.State pire()
-    {
-        if (!worstLooked)
-        {
-            worstLooked = true;
-            try
-            {
-                worst = BuildMode.class.getDeclaredMethod("worst");
-                worst.setAccessible(true);
-            }
-            catch (final ReflectiveOperationException | RuntimeException e)
-            {
-                InterregneMod.LOGGER.warn("Tutoriel : contrôle de pose illisible", e);
-            }
-        }
-        try
-        {
-            return worst == null || !BuildMode.hasBuilding() ? null : (Ui.State) worst.invoke(null);
-        }
-        catch (final ReflectiveOperationException | RuntimeException e)
-        {
-            return null;
-        }
     }
 
     /**

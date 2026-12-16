@@ -271,6 +271,27 @@ public final class AerialCamera
         return new Vec3[] {from, from.add(dir.x * 400, dir.y * 400, dir.z * 400)};
     }
 
+    /**
+     * Where a world point falls on the screen (fractions, 0..1 from the top left), or null when it is behind the camera or
+     * the matrices are not known yet.
+     */
+    @Nullable
+    public static double[] ecran(final Vec3 point)
+    {
+        if (!matrices)
+        {
+            return null;
+        }
+        final Vec3 camera = position();
+        final org.joml.Vector4f clip = new Matrix4f(PROJECTION).mul(VIEW)
+          .transform(new org.joml.Vector4f((float) (point.x - camera.x), (float) (point.y - camera.y), (float) (point.z - camera.z), 1));
+        if (clip.w <= 0.01f)
+        {
+            return null;
+        }
+        return new double[] {(clip.x / clip.w + 1) / 2, (1 - clip.y / clip.w) / 2};
+    }
+
     @SubscribeEvent
     public static void onRender(final RenderLevelStageEvent event)
     {

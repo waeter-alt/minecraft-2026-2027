@@ -59,6 +59,8 @@ final class PlacementCheck
     {
     }
 
+    public static final String CASERNE_DEBORDE = "La caserne doit tenir dans ta ville";
+
     static List<Row> of(final Level level, final BoundingBox box, @Nullable final BlockPos anchor, final String buildingId, final boolean hut, final Plan plan)
     {
         final List<Row> rows = new ArrayList<>();
@@ -83,7 +85,7 @@ final class PlacementCheck
             }
             else if (!dedans)
             {
-                rows.add(new Row(Ui.State.BAD, Caserne.ID.equals(buildingId) ? "La caserne doit tenir dans ta ville" : "Déborde de ta ville"));
+                rows.add(new Row(Ui.State.BAD, Caserne.ID.equals(buildingId) ? CASERNE_DEBORDE : "Déborde de ta ville"));
             }
             else
             {

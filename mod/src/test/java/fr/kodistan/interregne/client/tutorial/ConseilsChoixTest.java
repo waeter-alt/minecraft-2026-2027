@@ -201,21 +201,11 @@ class ConseilsChoixTest
     }
 
     @Test
-    void maisonsCompteurApresLaPremiere()
+    void maisonsSansBulle()
     {
+        // The dock and the sheet say it: a bubble covered the ghost being placed (naif-3, 074)
         final Contexte ctx = acte2().bati("residence", 0, 0).vu(Premieres.CONSTRUCTION).ctx(Parcours.LOGER);
-        final Conseil c = Acte1.construction(avec(ctx, "pose", "non", "batiment", "residence", "maisons", "2"));
-        assertEquals("Encore 3 : place-les à la suite.", c.texte());
-        // The town's real count wins over the tutorial's last word; unknown, nothing is said
-        assertEquals("Encore 2 : place-les à la suite.", Acte1.construction(avec(ctx, "pose", "non", "batiment", "residence", "maisons", "3")).texte());
-        assertEquals("Encore une.", Acte1.construction(avec(ctx, "pose", "non", "batiment", "residence", "maisons", "4")).texte());
-        assertTrue(c.unique(), "une seule bulle pour la série");
-        final Contexte vu = acte2().bati("residence", 0, 0).vu(Premieres.CONSTRUCTION).vu(Acte1.MAISONS).ctx(Parcours.LOGER);
-        assertNull(Acte1.construction(avec(vu, "pose", "non", "batiment", "residence", "maisons", "3")));
-        assertNull(Acte1.construction(avec(ctx, "pose", "non", "batiment", "residence")));
-        assertNull(c.petit(), "le compte est sur la fiche du mode construction");
-        // Before the first, nothing: the player knows how to place
-        assertNull(Acte1.construction(avec(acte2().vu(Premieres.CONSTRUCTION).ctx(Parcours.LOGER), "pose", "non", "batiment", "residence", "maisons", "0")));
+        assertNull(Acte1.construction(avec(ctx, "pose", "non", "batiment", "residence", "maisons", "2")));
     }
 
     @Test
@@ -426,7 +416,8 @@ class ConseilsChoixTest
         assertEquals(Parcours.FIN, ctx.suivi().id());
         final Carte c = Cartes.carte(ctx, t -> null);
         assertTrue(c.fin());
-        assertEquals(3, c.lignes().size());
+        assertEquals(4, c.lignes().size());
+        assertTrue(c.lignes().get(0).texte().startsWith("Ouvre la baguette"), "les silhouettes d'abord (naif-3)");
         assertEquals(Cartes.FIN_NOTE, c.note());
     }
 
@@ -452,6 +443,10 @@ class ConseilsChoixTest
         assertEquals("Ouvrir l'hôtel de ville", g.texte());
         assertEquals(Geste.Souris.DROIT, g.souris());
         assertEquals(Monde.NOMMER, Monde.geste(avec(neuf().ctx(false), "vise", "nom")).texte());
+        // Any building a click opens, not only the target (naif-3, 102)
+        assertEquals("Ouvrir la banque", Monde.geste(avec(ctx, "cible", "townhall", "vise", "banque_regionale", "baguette", "main")).texte());
+        assertEquals("Ouvrir le poulailler", Monde.geste(avec(ctx, "vise", "chickenherder")).texte());
+        assertEquals("Ouvrir Bibliothèque", Monde.geste(avec(ctx, "vise", "library", "viseNom", "Bibliothèque")).texte());
     }
 
     // --- Secours ---

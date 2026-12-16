@@ -151,6 +151,7 @@ public final class BuildModeScreen extends Screen
         hideChecks = !BuildMode.placed() && overUi(mouseX, mouseY);
         buttons.clear();
         panels.clear();
+        renderNames(graphics);
         final int right;
         if (panelOpen)
         {
@@ -238,7 +239,8 @@ public final class BuildModeScreen extends Screen
         final boolean supplies = BuildMode.forSupplies();
         final boolean path = BuildMode.forPath();
         final String serie = supplies || path ? null : serie();
-        final int headH = 6 + 12 + (variants > 1 ? 16 : 0) + (serie != null ? 12 : 0) + (supplies ? 18 : 0) + (path ? 24 : 0) + (supplies ? 0 : 18) + 4;
+        final String loin = supplies || path ? null : loin();
+        final int headH = 6 + 12 + (variants > 1 ? 16 : 0) + (serie != null ? 12 : 0) + (loin != null ? 12 : 0) + (supplies ? 18 : 0) + (path ? 24 : 0) + (supplies ? 0 : 18) + 4;
         card(graphics, PAD, y, w, headH);
         int cy = y + 6;
         graphics.drawString(font, Component.literal(Ui.fitBold(font, BuildMode.name(), inner - 20)).withStyle(ChatFormatting.BOLD), PAD + 6, cy + 1, Palette.INK, false);
@@ -247,6 +249,11 @@ public final class BuildModeScreen extends Screen
         if (serie != null)
         {
             graphics.drawString(font, Ui.fit(font, serie, inner), PAD + 6, cy + 1, Palette.AMBER_TEXT, false);
+            cy += 12;
+        }
+        if (loin != null)
+        {
+            graphics.drawString(font, Ui.fit(font, loin, inner), PAD + 6, cy + 1, Palette.AMBER_TEXT, false);
             cy += 12;
         }
         if (variants > 1)
@@ -338,6 +345,78 @@ public final class BuildModeScreen extends Screen
             return null;
         }
         return PlacementClose.serie(building, BuildMode.name(), tache.cle(), tache.nombre(), ClientTutorial.placed(building));
+    }
+
+    /**
+     * « Loin : 95 blocs à pied » during the tutorial, the ghost far from the town hall (advice only).
+     */
+    @Nullable
+    private String loin()
+    {
+        final com.minecolonies.api.colony.IColonyView town = ClientTutorial.guide() ? ClientTutorial.colony() : null;
+        final net.minecraft.world.level.levelgen.structure.BoundingBox box = BuildMode.footprint();
+        if (town == null || town.getTownHall() == null || box == null || PlacementClose.TOWN_HALL.equals(building))
+        {
+            return null;
+        }
+        final net.minecraft.core.BlockPos hall = town.getTownHall().getPosition();
+        return PlacementClose.loin(box.getCenter().getX() - hall.getX(), box.getCenter().getZ() - hall.getZ());
+    }
+
+    /**
+     * During the tutorial, each building of the town has its name written small above it, seen from the sky (naif-3, 084,
+     * 129: the player could not tell his buildings apart from above).
+     */
+    private void renderNames(final GuiGraphics graphics)
+    {
+        final com.minecolonies.api.colony.IColonyView town = ClientTutorial.guide() && !BuildMode.forPath() ? ClientTutorial.colony() : null;
+        if (town == null || minecraft.level == null)
+        {
+            return;
+        }
+        final float scale = 0.75f;
+        for (final com.minecolonies.api.colony.buildings.views.IBuildingView view : town.getBuildings())
+        {
+            if (view.getBuildingType() == null || view.getParent() != null && !view.getParent().equals(net.minecraft.core.BlockPos.ZERO))
+            {
+                continue;
+            }
+            final net.minecraft.core.BlockPos pos = view.getPosition();
+            Vec3 at = new Vec3(pos.getX() + 0.5, pos.getY() + 8, pos.getZ() + 0.5);
+            if (minecraft.level.getBlockEntity(pos) instanceof com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding hut
+                  && hut.getSchematicCorners() != null && hut.getSchematicCorners().getA() != null && hut.getSchematicCorners().getB() != null)
+            {
+                final var corners = hut.getInWorldCorners();
+                final var a = corners.getA();
+                final var b = corners.getB();
+                at = new Vec3((a.getX() + b.getX() + 1) / 2.0, Math.max(a.getY(), b.getY()) + 2, (a.getZ() + b.getZ() + 1) / 2.0);
+            }
+            final double[] f = AerialCamera.ecran(at);
+            if (f == null || f[0] < 0 || f[0] > 1 || f[1] < 0 || f[1] > 1)
+            {
+                continue;
+            }
+            final String type = view.getBuildingType().getRegistryName().getPath();
+            final String nom = fr.kodistan.interregne.client.catalogue.CatalogueIndex.buildingName(type, Component.translatable(view.getBuildingDisplayName()).getString());
+            final int w = font.width(nom);
+            graphics.pose().pushPose();
+            graphics.pose().translate(f[0] * width, f[1] * height, 0);
+            graphics.pose().scale(scale, scale, 1);
+            graphics.fill(-w / 2 - 3, -2, w / 2 + 3, 9, 0x90000000);
+            graphics.drawString(font, nom, -w / 2, 0, 0xFFF3E6C4, false);
+            graphics.pose().popPose();
+        }
+    }
+
+    @Nullable
+    private String dockSerie()
+    {
+        final Parcours.Tache tache = ClientTutorial.actif() ? ClientTutorial.tache() : null;
+        if (tache == null || tache.type() != Parcours.Tache.Type.BATIR)
+        {
+            return null;
+        }
+        return PlacementClose.dock(building, tache.cle(), tache.nombre(), ClientTutorial.placed(building));
     }
 
     /**
@@ -480,7 +559,9 @@ public final class BuildModeScreen extends Screen
         }
         if (!BuildMode.placed())
         {
-            final String text = !BuildMode.hasBuilding() ? "Chargement du plan…" : BuildMode.hasPosition() ? "Clique pour poser" : "Place ta souris sur le sol";
+            final String encore = dockSerie();
+            final String text = !BuildMode.hasBuilding() ? "Chargement du plan…" : BuildMode.hasPosition() ? (encore != null ? encore : "Clique pour poser")
+              : "Place ta souris sur le sol";
             final int w = font.width(text) + 16;
             Ui.plate(graphics, centre - w / 2, y + 3, centre + w / 2, y + DOCK_H - 3, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
             graphics.drawString(font, text, centre - w / 2 + 8, y + (DOCK_H - 8) / 2, Palette.INK, false);

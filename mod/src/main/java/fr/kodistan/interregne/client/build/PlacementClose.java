@@ -68,4 +68,32 @@ public final class PlacementClose
         final String label = "residence".equals(buildingId) ? "Habitations" : nom;
         return label + " : " + Math.min(placedOfType, tutoCount) + " / " + tutoCount;
     }
+
+    /**
+     * The dock's line while the ghost follows the mouse in a series already begun: « Encore 4 : clique pour poser », or null.
+     */
+    @Nullable
+    public static String dock(@Nullable final String buildingId, @Nullable final String tutoStepBuilding, final int tutoCount, final int placedOfType)
+    {
+        if (buildingId == null || !buildingId.equals(tutoStepBuilding) || tutoCount < 2 || placedOfType < 1 || placedOfType >= tutoCount)
+        {
+            return null;
+        }
+        final int reste = tutoCount - placedOfType;
+        return (reste == 1 ? "Encore une" : "Encore " + reste) + " : clique pour poser";
+    }
+
+    /** Past this many blocks from the town hall, the sheet warns of the walk. */
+    public static final int LOIN = 50;
+
+    /**
+     * « Loin : 95 blocs à pied » when the ghost stands more than {@link #LOIN} blocks from the town hall (flat distance,
+     * rounded to 5), or null: advice only, the spot is not refused (naif-3, 142: a house 95 blocks out).
+     */
+    @Nullable
+    public static String loin(final double dx, final double dz)
+    {
+        final double d = Math.sqrt(dx * dx + dz * dz);
+        return d <= LOIN ? null : "Loin : " + Math.round(d / 5) * 5 + " blocs à pied";
+    }
 }

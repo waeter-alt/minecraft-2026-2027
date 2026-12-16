@@ -100,6 +100,21 @@ public final class ClientTutorial
     }
 
     /**
+     * The tutorial shows and still guides: not finished, and its end card « Et maintenant ? » not reached yet. From that
+     * card on, the build mode is the usual one again (the neighbours' maximum-level ghosts come back, the card says so).
+     */
+    public static boolean guide()
+    {
+        if (!actif() || state.fini())
+        {
+            return false;
+        }
+        final Parcours.Objectif fin = Parcours.byId(Parcours.FIN);
+        final Parcours.Etat etat = etat();
+        return fin == null || !Parcours.ouvert(fin, etat) && !Parcours.fait(fin, etat);
+    }
+
+    /**
      * Acts 1 and 2: the tutorial shows and the town is not at level 2 yet. Nothing else should pull the player off that
      * goal (the level-up's chat line).
      */

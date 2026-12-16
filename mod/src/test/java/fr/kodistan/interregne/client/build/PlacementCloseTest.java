@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class PlacementCloseTest
 {
@@ -78,6 +79,11 @@ class PlacementCloseTest
         assertEquals("Habitations : 0 / 5", PlacementClose.serie("residence", "Maison", "residence", 5, 0));
         assertEquals("Habitations : 1 / 5", PlacementClose.serie("residence", "Maison", "residence", 5, 1));
         assertEquals("Habitations : 5 / 5", PlacementClose.serie("residence", "Maison", "residence", 5, 7), "jamais plus que demandé");
+        assertNull(PlacementClose.dock("residence", "residence", 5, 0), "la première : « Clique pour poser »");
+        assertEquals("Encore 4 : clique pour poser", PlacementClose.dock("residence", "residence", 5, 1));
+        assertEquals("Encore une : clique pour poser", PlacementClose.dock("residence", "residence", 5, 4));
+        assertNull(PlacementClose.dock("residence", "residence", 5, 5));
+        assertNull(PlacementClose.dock("farmer", "residence", 5, 2));
         assertEquals(null, PlacementClose.serie("residence", "Maison", "warehouse", 1, 0), "une autre tâche : pas de compteur");
         assertEquals(null, PlacementClose.serie("warehouse", "Entrepôt", "warehouse", 1, 0), "un seul demandé : pas de série");
         assertEquals(null, PlacementClose.serie(null, "Chemin", "residence", 5, 0));

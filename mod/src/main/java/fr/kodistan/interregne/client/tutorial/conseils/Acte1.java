@@ -158,16 +158,8 @@ public final class Acte1
             return pose ? Conseil.sur("pose.fonder.valider", Anchors.BUILD_DOCK, VALIDER)
                      : new Conseil("pose.fonder.choisir", null, POSER, null, false, false);
         }
-        // The town's real count (its view, sites included), never the tutorial's last word: « Encore 4 » was said with three
-        // left (tour 1, T8). Unknown: nothing said
-        final int maisons = ctx.nombre("maisons");
-        if (batiment.equals("residence") && maisons >= 1 && maisons < Parcours.HABITATIONS && ctx.ouvert(Parcours.LOGER) && !pose && !ctx.vu(MAISONS))
-        {
-            final int reste = Parcours.HABITATIONS - maisons;
-            // The count itself is on the build mode's sheet (« Habitations : n / 5 »): the bubble only says what to do
-            // Once for the series, not a new bubble at each house (naif-2)
-            return new Conseil(MAISONS, null, reste == 1 ? "Encore une." : "Encore " + reste + " : place-les à la suite.", null, false, false, true, false);
-        }
+        // No bubble for the houses' series: it covered the ghost being placed (naif-3, 074); the dock says « Encore 4 : clique
+        // pour poser » and the sheet keeps the count
         if (ctx.cale())
         {
             return new Conseil("pose.secours", null, POSER, null, false, false);
