@@ -42,6 +42,15 @@ public final class Workshops
      */
     private static final Map<String, Integer> HEAT = new HashMap<>();
 
+    /** One Minecraft day: a mesh gone with life left is given again after that, in case a worker wore it out. */
+    private static final long MESH_FALLBACK_TICKS = 24_000L;
+
+    /** Life left in each sifter's mesh, by sifter and tier, as last seen in the warehouse (not saved). */
+    private static final Map<String, Integer> MESH_LIFE = new HashMap<>();
+
+    /** When each missing mesh was first found missing, by sifter and tier (not saved). */
+    private static final Map<String, Long> MESH_GONE_SINCE = new HashMap<>();
+
     private Workshops()
     {
     }
@@ -77,11 +86,11 @@ public final class Workshops
 
         if (Huts.SIFTER.equals(Huts.id(building)))
         {
-            supplyMeshes(racks, building.getBuildingLevel());
+            supplyMeshes(racks, building.getBuildingLevel(), sifterKey(level, building), budgetOf(building), level.getGameTime());
         }
 
         final String key = colony.getID() + ":" + building.getPosition().asLong();
-        int budget = building.getBuildingLevel() * Config.CRAFT_SURPLUS_PER_LEVEL.get();
+        int budget = budgetOf(building);
         boolean crafted = false;
         for (final IRecipeStorage recipe : recipes)
         {
@@ -111,6 +120,10 @@ public final class Workshops
                 budget -= Math.max(1, recipe.getPrimaryOutput().getCount());
                 crafted = true;
             }
+        }
+        if (Huts.SIFTER.equals(Huts.id(building)))
+        {
+            noteMeshes(racks, building.getBuildingLevel(), sifterKey(level, building));
         }
         if (crafted)
         {
@@ -189,17 +202,73 @@ public final class Workshops
         return true;
     }
 
+    private static Item[] meshes()
+    {
+        return new Item[] {ModItems.sifterMeshString, ModItems.sifterMeshFlint, ModItems.sifterMeshIron, ModItems.sifterMeshDiamond};
+    }
+
+    private static String sifterKey(final ServerLevel level, final IBuilding building)
+    {
+        return level.dimension().location() + "|" + building.getPosition().asLong();
+    }
+
+    private static int budgetOf(final IBuilding building)
+    {
+        return building.getBuildingLevel() * Config.CRAFT_SURPLUS_PER_LEVEL.get();
+    }
+
     /**
      * The sifter is handed its meshes: one of each kind its level allows waits in the warehouse, replaced when worn out.
+     * A mesh that left the warehouse with plenty of life was taken out (by a player through the warehouse, or by a
+     * worker): it is not given again for free at once, only after {@link #MESH_FALLBACK_TICKS} (a worker may have
+     * worn it out in its hands), so taking meshes out is no source of diamond meshes.
+     *
+     * @param uses how many times a sifting cycle may use a mesh
      */
-    private static void supplyMeshes(final IItemHandler racks, final int level)
+    public static void supplyMeshes(final IItemHandler racks, final int level, final String sifter, final int uses, final long now)
     {
-        final Item[] meshes = {ModItems.sifterMeshString, ModItems.sifterMeshFlint, ModItems.sifterMeshIron, ModItems.sifterMeshDiamond};
+        final Item[] meshes = meshes();
         for (int tier = 0; tier < Math.min(meshes.length, level); tier++)
         {
-            if (InventoryUtils.getItemCountInItemHandler(racks, meshes[tier]) == 0)
+            final String key = sifter + "#" + tier;
+            if (InventoryUtils.getItemCountInItemHandler(racks, meshes[tier]) > 0)
+            {
+                MESH_GONE_SINCE.remove(key);
+                continue;
+            }
+            final Integer life = MESH_LIFE.get(key);
+            final int worn = Math.max(uses, new ItemStack(meshes[tier]).getMaxDamage() / 4);
+            final long since = MESH_GONE_SINCE.computeIfAbsent(key, k -> now);
+            if (life == null || life <= worn || now - since >= MESH_FALLBACK_TICKS)
             {
                 ItemHandlerHelper.insertItemStacked(racks, new ItemStack(meshes[tier]), false);
+                MESH_LIFE.remove(key);
+                MESH_GONE_SINCE.remove(key);
+            }
+        }
+    }
+
+    /**
+     * After a sifting cycle: the life left in each mesh in the warehouse, so the next cycle tells a worn-out mesh from
+     * one taken out.
+     */
+    public static void noteMeshes(final IItemHandler racks, final int level, final String sifter)
+    {
+        final Item[] meshes = meshes();
+        for (int tier = 0; tier < Math.min(meshes.length, level); tier++)
+        {
+            int life = -1;
+            for (int slot = 0; slot < racks.getSlots(); slot++)
+            {
+                final ItemStack stack = racks.getStackInSlot(slot);
+                if (stack.is(meshes[tier]))
+                {
+                    life = Math.max(life, stack.isDamageableItem() ? stack.getMaxDamage() - stack.getDamageValue() : Integer.MAX_VALUE);
+                }
+            }
+            if (life >= 0)
+            {
+                MESH_LIFE.put(sifter + "#" + tier, life);
             }
         }
     }
