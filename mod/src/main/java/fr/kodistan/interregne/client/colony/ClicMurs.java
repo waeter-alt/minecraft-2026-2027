@@ -97,8 +97,10 @@ public final class ClicMurs
         {
             return null;
         }
-        final IBuildingView building = batiment(level, hit.getBlockPos());
-        if (building == null || !cibleDuTuto(building) || building.getBuildingLevel() < 1 || building.isDeconstructed())
+        // The target's own box, not the smallest one holding the block: a warehouse set against the town hall had its front
+        // wall in both, and the click went to neither (integ-2)
+        final IBuildingView building = cible(level);
+        if (building == null || building.getBuildingLevel() < 1 || building.isDeconstructed() || !dans(level, building, hit.getBlockPos()))
         {
             return null;
         }
@@ -160,7 +162,8 @@ public final class ClicMurs
         {
             return null;
         }
-        final IBuildingView building = batiment(level, pos);
+        final IBuildingView cible = cible(level);
+        final IBuildingView building = cible != null && dans(level, cible, pos) ? cible : batiment(level, pos);
         if (building == null)
         {
             return null;
@@ -176,8 +179,8 @@ public final class ClicMurs
     }
 
     /**
-     * The building the followed task sends the player into: its window to open, the Mine or the DÃ©pÃ´t of an action, the
-     * town hall to upgrade (ClientTutorial.cibleMonde, the world arrow's). The wand in hand, Â« Ramasse l'or de la mine Â»
+     * The building the followed task sends the player into: its window to open, the Mine or the Dépôt of an action, the
+     * town hall to upgrade (ClientTutorial.cibleMonde, the world arrow's). The wand in hand, « Ramasse l'or de la mine »
      * opened the catalogue instead of the Mine (integ-1).
      */
     private static boolean cibleDuTuto(final IBuildingView building)
@@ -190,6 +193,35 @@ public final class ClicMurs
         final Parcours.Tache tache = ClientTutorial.actif() ? ClientTutorial.tache() : null;
         return tache != null && tache.type() == Parcours.Tache.Type.OUVRIR && building.getBuildingType() != null
                && tache.cle().equals(building.getBuildingType().getRegistryName().getPath());
+    }
+
+    /**
+     * The building the followed task sends the player into (see {@link #cibleDuTuto}), or null.
+     */
+    @Nullable
+    private static IBuildingView cible(final Level level)
+    {
+        final BlockPos pos = ClientTutorial.cibleMonde();
+        if (pos != null)
+        {
+            final IColonyView colony = IColonyManager.getInstance().getColonyView(level, pos);
+            return colony == null ? null : colony.getBuilding(pos);
+        }
+        final Parcours.Tache tache = ClientTutorial.actif() ? ClientTutorial.tache() : null;
+        return tache != null && tache.type() == Parcours.Tache.Type.OUVRIR ? ClientTutorial.building(tache.cle()) : null;
+    }
+
+    private static boolean dans(final Level level, final IBuildingView building, final BlockPos pos)
+    {
+        if (!(level.getBlockEntity(building.getPosition()) instanceof AbstractTileEntityColonyBuilding hut) || hut.getSchematicCorners() == null
+            || hut.getSchematicCorners().getA() == null || hut.getSchematicCorners().getB() == null)
+        {
+            return false;
+        }
+        final Tuple<BlockPos, BlockPos> corners = hut.getInWorldCorners();
+        final BlockPos a = corners.getA();
+        final BlockPos b = corners.getB();
+        return MursRegle.batiment(List.of(new int[] {a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ()}), pos.getX(), pos.getY(), pos.getZ()) == 0;
     }
 
     /**
