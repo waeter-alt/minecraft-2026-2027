@@ -43,7 +43,7 @@ public final class Monde
             final String nom = nom(vise);
             final Geste ouvrir = Geste.clicDroit("Ouvrir " + (nom.equals(nom("")) ? ctx.fait("viseNom", nom) : nom));
             // Loud only for the building the task asks
-            return vise.equals(ctx.fait("cible", null)) ? ouvrir : ouvrir.discret();
+            return vise.equals(ctx.fait("cible", null)) ? ouvrir : ouvrir.enDiscret();
         }
         final boolean aBatir = !ctx.ville() || ctx.batirAuCatalogue();
         if (!aBatir)

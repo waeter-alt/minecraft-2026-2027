@@ -24,7 +24,7 @@ public record Geste(@Nullable Souris souris, @Nullable String touche, String tex
         return new Geste(Souris.DROIT, null, texte, false);
     }
 
-    public Geste discret()
+    public Geste enDiscret()
     {
         return new Geste(souris, touche, texte, true);
     }
