@@ -101,6 +101,27 @@ public final class ImperialRoutes extends SavedData
         return FAILED.contains(key(colony, market));
     }
 
+    /** A deleted colony's imperial roads are forgotten: they would serve a town founded later under the same id. */
+    public void forget(final int colony)
+    {
+        if (routes.removeIf(route -> route.colony == colony))
+        {
+            setDirty();
+        }
+        final String prefix = colony + "|";
+        BUILDING.removeIf(key -> key.startsWith(prefix));
+        STUDYING.keySet().removeIf(key -> key.startsWith(prefix));
+        FAILED.removeIf(key -> key.startsWith(prefix));
+    }
+
+    /** The colonies with an imperial road open. */
+    public java.util.Set<Integer> colonyIds()
+    {
+        final java.util.Set<Integer> ids = new java.util.HashSet<>();
+        routes.forEach(route -> ids.add(route.colony));
+        return ids;
+    }
+
     /**
      * Records a finished road.
      */

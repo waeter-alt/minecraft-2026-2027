@@ -78,6 +78,16 @@ public final class Intendance
      */
     private static final Map<Integer, ServerBossEvent> BARS = new HashMap<>();
 
+    /** A deleted colony's bar disappears from its former players' screens (its own tick no longer runs to remove it). */
+    public static void forget(final int colony)
+    {
+        final ServerBossEvent bar = BARS.remove(colony);
+        if (bar != null)
+        {
+            bar.removeAllPlayers();
+        }
+    }
+
     private static long now;
 
     /**

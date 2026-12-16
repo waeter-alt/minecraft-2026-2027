@@ -122,6 +122,26 @@ public final class RegionData extends SavedData
         return comptoirs.get(key(colony));
     }
 
+    /**
+     * A deleted colony's region and Comptoir (reserve, spoils) are dropped: a town founded later under the same id draws
+     * its own region.
+     */
+    public void forget(final String key)
+    {
+        if (regions.remove(key) != null | comptoirs.remove(key) != null)
+        {
+            setDirty();
+        }
+    }
+
+    /** The keys ({@link #key}) of every colony with a region or a Comptoir. */
+    public java.util.Set<String> keys()
+    {
+        final java.util.Set<String> keys = new java.util.HashSet<>(regions.keySet());
+        keys.addAll(comptoirs.keySet());
+        return keys;
+    }
+
     public void touch()
     {
         setDirty();

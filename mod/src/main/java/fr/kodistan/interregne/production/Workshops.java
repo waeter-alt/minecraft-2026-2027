@@ -55,6 +55,13 @@ public final class Workshops
     {
     }
 
+    /** A deleted colony's fuel already burnt is dropped. */
+    public static void forget(final int colony)
+    {
+        final String prefix = colony + ":";
+        HEAT.keySet().removeIf(key -> key.startsWith(prefix));
+    }
+
     public static void craftSurplus(final IColony colony, final IBuilding building)
     {
         final List<AbstractCraftingBuildingModule> modules = building.getModulesByType(AbstractCraftingBuildingModule.class);

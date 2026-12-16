@@ -395,8 +395,10 @@ public final class Alliances extends SavedData
             }
             return false;
         });
-        dayStart.keySet().removeIf(pair -> (int) (pair >> 32) == colony || pair.intValue() == colony);
-        if (!others.isEmpty())
+        final boolean days = dayStart.keySet().removeIf(pair -> (int) (pair >> 32) == colony || pair.intValue() == colony);
+        // The once-per-pair signing Influence: a town founded under the same id signs for the first time
+        final boolean signings = signed.removeIf(pair -> (int) (pair >> 32) == colony || pair.intValue() == colony);
+        if (!others.isEmpty() || days || signings)
         {
             setDirty();
         }

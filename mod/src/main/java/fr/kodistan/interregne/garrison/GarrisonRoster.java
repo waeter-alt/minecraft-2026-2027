@@ -120,6 +120,21 @@ public final class GarrisonRoster extends SavedData
         return roster == null ? 0 : roster.count(colony);
     }
 
+    /** A deleted colony's bought guards are forgotten: a town founded under the same id has none. */
+    public void forget(final int colony)
+    {
+        if (colonies.remove(colony) != null)
+        {
+            setDirty();
+        }
+    }
+
+    /** The colonies with bought guards on record. */
+    public java.util.Set<Integer> colonyIds()
+    {
+        return new java.util.HashSet<>(colonies.keySet());
+    }
+
     @Override
     public CompoundTag save(final CompoundTag tag, final HolderLookup.Provider registries)
     {

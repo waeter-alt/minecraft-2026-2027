@@ -32,6 +32,12 @@ public final class Immigration
      */
     private static final Map<Integer, Integer> ELAPSED = new HashMap<>();
 
+    /** A deleted colony's wait for its next settler is dropped. */
+    public static void forget(final int colony)
+    {
+        ELAPSED.remove(colony);
+    }
+
     private static int ticks;
 
     private Immigration()

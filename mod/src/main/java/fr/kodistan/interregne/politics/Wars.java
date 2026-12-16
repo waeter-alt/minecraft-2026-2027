@@ -340,6 +340,11 @@ public final class Wars extends SavedData
         {
             setDirty();
         }
+        // A lock outliving its war (expired, or never closed): held on the gone colony, or by it on another
+        if (locks.keySet().removeIf(defender -> defender == colony) | locks.values().removeIf(lock -> lock[0] == colony))
+        {
+            setDirty();
+        }
         return opponents;
     }
 
@@ -347,6 +352,10 @@ public final class Wars extends SavedData
     public Set<Integer> colonyIds()
     {
         final Set<Integer> ids = new java.util.HashSet<>(shields.keySet());
+        locks.forEach((defender, lock) -> {
+            ids.add(defender);
+            ids.add((int) lock[0]);
+        });
         for (final long key : declared.keySet())
         {
             ids.add((int) (key >> 32));

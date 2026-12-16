@@ -147,6 +147,21 @@ public final class Empire extends SavedData
         setDirty();
     }
 
+    /** A deleted colony's tithe deliveries are dropped: a town founded under the same id owes the whole tithe. */
+    public void forgetDelivered(final String colonyKey)
+    {
+        if (delivered.remove(colonyKey) != null)
+        {
+            setDirty();
+        }
+    }
+
+    public boolean hasDelivered(final String colonyKey)
+    {
+        final Map<String, Integer> done = delivered.get(colonyKey);
+        return done != null && !done.isEmpty();
+    }
+
     public Map<String, Integer> deliveredBy(final String colonyKey)
     {
         return delivered.computeIfAbsent(colonyKey, key -> new HashMap<>());
