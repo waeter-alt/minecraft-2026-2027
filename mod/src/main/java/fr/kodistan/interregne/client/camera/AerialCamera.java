@@ -129,6 +129,12 @@ public final class AerialCamera
         pitch = (float) Mth.clamp(pitch + dPitch, MIN_PITCH, MAX_PITCH);
     }
 
+    /** Stands back at least this far from the focus (the tutorial's first look at the whole town). */
+    public static void standBackAtLeast(final double atLeast)
+    {
+        distance = Mth.clamp(Math.max(distance, atLeast), MIN_DISTANCE, MAX_DISTANCE);
+    }
+
     public static void zoom(final double factor)
     {
         distance = Mth.clamp(distance * factor, MIN_DISTANCE, MAX_DISTANCE);
