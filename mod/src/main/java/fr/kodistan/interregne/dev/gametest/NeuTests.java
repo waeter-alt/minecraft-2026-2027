@@ -3,6 +3,7 @@ package fr.kodistan.interregne.dev.gametest;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.workorders.IServerWorkOrder;
 import com.minecolonies.api.colony.workorders.WorkOrderType;
+import com.minecolonies.core.colony.workorders.WorkOrderBuilding;
 import com.minecolonies.core.colony.workorders.WorkOrderDecoration;
 import com.ldtteam.structurize.api.RotationMirror;
 import fr.kodistan.interregne.InterregneMod;
@@ -15,6 +16,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -76,6 +78,32 @@ public final class NeuTests
             {
                 helper.fail("waiting for the missing plan to free the spot");
             }
+        });
+    }
+
+    /** NEU-07: an order still waiting for its plan when the server stops does not hold its spot in the next world. */
+    @GameTest(template = "empty", timeoutTicks = 600)
+    public static void anOrderWaitingAtStopIsForgotten(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        final BlockPos at = helper.absolutePos(new BlockPos(3, 2, 3));
+        final com.minecolonies.api.colony.buildings.IBuilding hut = EcoBuildOrderTests.house(at);
+        final IColony colony = EcoBuildOrderTests.withHut(helper, 9821, hut);
+        final RegionalTreasury treasury = RegionalTreasury.get(server);
+        EcoTests.drain(treasury, colony);
+        treasury.credit(colony, 10_000);
+        final FakePlayer friend = EcoTests.survivor(helper, EcoTests.FRIEND, "neu-ami");
+
+        InstantBuilder.proceed(colony, WorkOrderBuilding.create(WorkOrderType.BUILD, hut), friend);
+        EcoTests.check(helper, InstantBuilder.busy(helper.getLevel(), at), "set-up: the order waits for its plan");
+        InstantBuilder.onServerStopped(new ServerStoppedEvent(server));
+        EcoTests.check(helper, !InstantBuilder.busy(helper.getLevel(), at), "an order waiting at the stop still holds its spot");
+        helper.succeedWhen(() -> {
+            if (treasury.balance(colony) != 10_000)
+            {
+                helper.fail("waiting for the refund of the order whose plan is missing");
+            }
+            EcoTests.drain(treasury, colony);
         });
     }
 }

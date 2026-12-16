@@ -45,6 +45,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 import org.jetbrains.annotations.Nullable;
@@ -59,6 +62,7 @@ import static com.minecolonies.api.util.constant.NbtTagConstants.TAG_NAME;
  * Replaces the builder workflow: a build, upgrade, repair or decoration order is paid by the requesting player
  * and placed directly, without ever entering the colony's work manager.
  */
+@EventBusSubscriber(modid = InterregneMod.MODID)
 public final class InstantBuilder
 {
     /**
@@ -73,6 +77,16 @@ public final class InstantBuilder
 
     private InstantBuilder()
     {
+    }
+
+    /**
+     * Orders still waiting for their plan die with the server; their time, read in the next world (younger in single
+     * player), would hold their spot for as long as the gap.
+     */
+    @SubscribeEvent
+    public static void onServerStopped(final ServerStoppedEvent event)
+    {
+        PREPARING.clear();
     }
 
     private static String preparingKey(final ServerLevel level, final BlockPos pos)
