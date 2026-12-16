@@ -4,13 +4,19 @@ terraformation de raccord, hors ligne (Python + numpy, aucun Minecraft lancé).
 Mode d'emploi
   python cite_monde.py --brut <monde neuf prégénéré> --cite <copie de Cite_ref> --sortie <dossier du monde fini>
                        --dx <multiple de 16> --dz <multiple de 16> [--dy 105] [--sans-douves] [--sans-chemin]
-                       [--rendus <dossier>] [--etape dessin|tout]
+                       [--sans-passerelles] [--rendus <dossier>] [--etape dessin|tout]
+
+  Monde de playtest (2026-12-17) : --brut run/monde-travail/Couronne_vacante_brut --dx -2944 --dz 1968 --dy 105
+  --sortie run/monde-travail/Couronne_vacante (graine et choix : DC/graine.md de M1).
 
   - Le monde neuf doit être prégénéré (chunks « full ») sur la boîte de travail : boîte de la cité décalée
     + MARGE blocs de chaque côté (le script le vérifie et s'arrête sinon).
   - --sortie est créé par copie du monde neuf (il ne doit pas exister) ; le monde neuf et la cité ne sont jamais écrits.
-  - Ensuite : python verifier.py --cite ... --sortie ... --dx --dz --dy (contrôles + rendus PNG).
-  - Masque de la végétation à reposer (pour l'outil serveur) : <sortie>/interregne/cite_monde/vegetation.json + .png.
+  - Végétation du terrain refait (outil serveur, depuis mod/, le monde est déplacé pendant le run : masque hors du monde) :
+      cp <sortie>/interregne/cite_monde/vegetation.irmq <sortie>_travail/
+      bash ~/.claude/skills/oneshot/heavy.sh M2-vegetation -- bash tools/monde_playtest.sh <nom> - cite-monde-vegetation \
+           masque=<chemin absolu de <sortie>_travail/vegetation.irmq>
+  - Puis : python verifier.py --cite ... --sortie ... [--brut ...] (contrôles + rendus PNG dans <sortie>_travail/verif).
 
 Ce qui est fait, dans l'ordre : scans 2D (cité, monde neuf) -> dessin (dessin.py) -> arbres du monde neuf à retirer
 (arbres.py) -> écriture des chunks (ecriture.py : blocs, biomes, block entities, ticks, structures, lumière) ->
