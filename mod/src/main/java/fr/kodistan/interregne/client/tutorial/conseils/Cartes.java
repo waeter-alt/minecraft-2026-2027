@@ -71,8 +71,9 @@ public final class Cartes
         }
         return switch (suivi.acte())
         {
-            // Act 1: the title, the reason and the friend's line; the gesture (bubbles, arrow) shows the rest
-            case FONDER -> new Carte(null, List.of(), new Carte.Detail(suivi.titre(), suivi.raison(), List.of(), null, null), ctx.ville() ? null : AMI, false);
+            // Before the town: the title, the reason and the friend's line; the gesture shows the rest
+            case FONDER -> new Carte(null, List.of(), ctx.ville() ? detail(ctx, suivi, categorie)
+              : new Carte.Detail(suivi.titre(), suivi.raison(), List.of(), null, null), ctx.ville() ? null : AMI, false);
             case NIVEAU_2 -> niveau2(ctx, suivi, categorie);
             default -> new Carte(null, List.of(), detail(ctx, suivi, categorie), null, false);
         };
@@ -188,8 +189,8 @@ public final class Cartes
         {
             case OUVRIR -> switch (t.cle())
             {
-                case "townhall" -> "Clique (droit) sur ton hôtel de ville";
-                case "warehouse" -> "Clique (droit) dessus : un cadeau t'attend";
+                case "townhall" -> "Fais un clic droit sur ton hôtel de ville";
+                case "warehouse" -> "Fais un clic droit dessus : un cadeau t'attend";
                 default -> t.texte();
             };
             case ACTION -> switch (t.cle())

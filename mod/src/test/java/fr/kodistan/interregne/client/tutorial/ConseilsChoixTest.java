@@ -335,12 +335,12 @@ class ConseilsChoixTest
     }
 
     @Test
-    void carteActe1SansGeste()
+    void carteDirigerDitClicDroit()
     {
         final Contexte ctx = new E().bati("townhall", 1).ctx(Parcours.DIRIGER);
         final Carte c = Cartes.carte(avec(ctx, "peutAmeliorer", "non"), t -> null);
-        assertTrue(c.detail().taches().isEmpty());
-        assertNull(c.detail().ou());
+        assertEquals("Fais un clic droit sur ton hôtel de ville", c.detail().taches().get(0).texte());
+        assertEquals(Cartes.FLECHE, c.detail().ou());
     }
 
     @Test
