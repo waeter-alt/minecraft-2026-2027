@@ -61,6 +61,16 @@ import static com.minecolonies.api.util.constant.NbtTagConstants.TAG_NAME;
  */
 public final class InstantBuilder
 {
+    /**
+     * Building orders paid and waiting for their blueprint, by dimension and position, with the game time they were
+     * paid at. The site only exists once the blueprint is loaded: without this, a second "Améliorer" in that moment
+     * (two members, or a window reopened at once) was paid again and laid the same plan twice.
+     */
+    private static final java.util.Map<String, Long> PREPARING = new java.util.HashMap<>();
+
+    /** A blueprint that never answers does not lock its building for good: one minute at most. */
+    private static final long PREPARING_TICKS = 20L * 60;
+
     private InstantBuilder()
     {
     }
@@ -125,6 +135,16 @@ public final class InstantBuilder
             takeOverDecoration(colony, level, order, player);
             return true;
         }
+        final String preparing = level.dimension().location() + "|" + order.getLocation().asLong();
+        final Long since = PREPARING.get(preparing);
+        if (ConstructionManager.siteAt(order.getLocation()) || since != null && level.getGameTime() - since < PREPARING_TICKS)
+        {
+            if (player != null)
+            {
+                player.sendSystemMessage(Component.literal("Un chantier est déjà en cours ici : attends qu'il soit fini.").withStyle(ChatFormatting.RED));
+            }
+            return true;
+        }
         // Regional crates (from level 2): checked before any Couronne is charged
         final CrateRequirements.Plan crates = CrateRequirements.plan(colony, order, player);
         if (crates.refused())
@@ -145,6 +165,7 @@ public final class InstantBuilder
             return true;
         }
         crates.take();
+        PREPARING.put(preparing, level.getGameTime());
         if (player != null && payment.fromTreasury() > 0)
         {
             player.sendSystemMessage(Component.literal("Payé : " + payment.describe() + ".").withStyle(ChatFormatting.GRAY));
@@ -152,6 +173,7 @@ public final class InstantBuilder
 
         final IBuilding building = order instanceof WorkOrderBuilding ? colony.getBuildingManager().getBuilding(order.getLocation()) : null;
         order.loadBlueprint(level, blueprint -> level.getServer().execute(() -> {
+            PREPARING.remove(preparing);
             if (blueprint == null)
             {
                 InterregneMod.LOGGER.warn("Instant build: no blueprint for {} at {}", order.getStructurePath(), order.getLocation());

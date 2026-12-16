@@ -34,6 +34,19 @@ public final class ConstructionManager
         resync(site);
     }
 
+    /** Whether a site already works at this position (a building's, or a decoration's anchor). */
+    public static boolean siteAt(final net.minecraft.core.BlockPos pos)
+    {
+        for (final Site site : SITES)
+        {
+            if (pos.equals(site.anchor()))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * The level our site on this building is heading for, or null when none runs there. MineColonies reads it as the
      * building's work order, so its views know a site is running (« Chantier », progress in the hut window).
