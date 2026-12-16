@@ -1743,7 +1743,11 @@ public final class WarAssaults
         }
         assault.troopIds.remove(Integer.valueOf(troop.getId()));
         assault.standByTroop.remove(troop.getId());
-        assault.marched.remove(troop.getId());
+        final Marched marched = assault.marched.remove(troop.getId());
+        if (marched != null && troop.level().getServer() != null)
+        {
+            Garrison.fallen(troop.level().getServer(), assault.attacker, marched.kind(), marched.level());
+        }
         if (assault.troopIds.isEmpty() && !assault.over)
         {
             GARRISON_WINS.put(assault.defender.getID(), assault.guardKills == assault.troopsDead);
@@ -2248,6 +2252,8 @@ public final class WarAssaults
                 end(assault, "", false, server, colony);
             }
         }
+        // Its soldiers at war (marching or fighting) have no garrison to come back to
+        fr.kodistan.interregne.garrison.GarrisonRoster.get(server).forgetCampaigns(colony);
     }
 
     /**
