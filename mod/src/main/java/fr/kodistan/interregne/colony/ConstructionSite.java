@@ -495,10 +495,20 @@ public final class ConstructionSite implements Site
         final Vec3 eye = new Vec3(x, y + player.getEyeHeight(), z);
         final Vec3 look = new Vec3(area.getCenter().x, area.minY + area.getYsize() / 3, area.getCenter().z).subtract(eye);
         final float yaw = (float) (Mth.atan2(look.z, look.x) * Mth.RAD_TO_DEG) - 90.0F;
-        final float pitch = (float) -(Mth.atan2(look.y, look.horizontalDistance()) * Mth.RAD_TO_DEG);
+        final float pitch = regardDoux((float) -(Mth.atan2(look.y, look.horizontalDistance()) * Mth.RAD_TO_DEG));
 
         player.teleportTo(level, x, y, z, yaw, pitch);
         player.sendSystemMessage(Component.literal("Écarte-toi du chantier !"));
+    }
+
+    /**
+     * The pitch the pushed-out player is given: about level. Standing at the foot of a big site, its middle a third of the
+     * way up is steeply overhead, and the shoulder camera, which follows, then showed the sky and the back of the head
+     * (naif-1, after the town hall): the player walked backwards into the camera and saw his own face.
+     */
+    static float regardDoux(final float pitch)
+    {
+        return Mth.clamp(pitch, -8.0F, 20.0F);
     }
 
     /**
