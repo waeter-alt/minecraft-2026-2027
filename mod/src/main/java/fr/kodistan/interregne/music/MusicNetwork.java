@@ -13,6 +13,9 @@ public final class MusicNetwork
           p -> fr.kodistan.interregne.client.music.ClientMusic.setColony(p.inColony(), p.name()));
         Net.toClient(r, MiniJeuMusicPayload.TYPE, MiniJeuMusicPayload.STREAM_CODEC,
           p -> fr.kodistan.interregne.client.music.ClientMusic.setMiniGame(p.on(), p.track()));
+        // Beside the city's zone it is measured from: the founding rules (colony/Fondation)
+        Net.toClient(r, fr.kodistan.interregne.colony.FondationPayload.TYPE, fr.kodistan.interregne.colony.FondationPayload.STREAM_CODEC,
+          p -> fr.kodistan.interregne.client.colony.ClientFondation.set(p));
     }
 
     private MusicNetwork()

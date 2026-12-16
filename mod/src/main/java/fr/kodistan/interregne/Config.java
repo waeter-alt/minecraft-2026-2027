@@ -1230,6 +1230,49 @@ public final class Config
         BUILDER.pop();
     }
 
+    // The imperial city's lands (cite/CiteGarde) and where towns may be founded around it (colony/FondationLimites)
+    static
+    {
+        BUILDER.push("cite");
+    }
+
+    public static final ModConfigSpec.BooleanValue CITE_GARDE = BUILDER
+      .comment("The imperial city is kept as built: only Intendants (and operators in creative) break, place or empty its decor.",
+        "Its shops, NPCs, portals, games, benches and doors keep working for everyone (cite/CiteGarde.java)")
+      .define("garde", true);
+
+    public static final ModConfigSpec.IntValue CITE_MARGE = BUILDER
+      .comment("How far outside the city's zone (walls, towers, barbican, bridge) the protection reaches, in blocks: the mound, the moat and its banks")
+      .defineInRange("marge", 48, 0, 512);
+
+    public static final ModConfigSpec.BooleanValue CITE_PVP = BUILDER
+      .comment("Whether players may fight each other in the city's lands. Off by default: the city is a safe zone")
+      .define("citePvp", false);
+
+    static
+    {
+        BUILDER.pop();
+        BUILDER.push("fondation");
+    }
+
+    public static final ModConfigSpec.IntValue FONDATION_CITE_EXCLUSION = BUILDER
+      .comment("Least distance from a new town hall to the imperial city's edge, in blocks (0 = no rule).",
+        "Only in a world that has a city: test worlds without one are not concerned")
+      .defineInRange("citeExclusion", 500, 0, 100_000);
+
+    public static final ModConfigSpec.IntValue FONDATION_ESPACEMENT_VILLES = BUILDER
+      .comment("Least distance between two towns' centres, in blocks (0 = no rule). Only in a world that has a city")
+      .defineInRange("espacementVilles", 900, 0, 100_000);
+
+    public static final ModConfigSpec.IntValue FONDATION_RAYON_ROYAUME = BUILDER
+      .comment("Greatest distance from the imperial city's centre to a new town hall, in blocks (0 = no rule). Only in a world that has a city")
+      .defineInRange("rayonRoyaume", 3000, 0, 100_000);
+
+    static
+    {
+        BUILDER.pop();
+    }
+
     static final ModConfigSpec SPEC = BUILDER.build();
 
     private Config()

@@ -3,6 +3,9 @@ package fr.kodistan.interregne.arena;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.entity.ArenaVendor;
 import fr.kodistan.interregne.network.ArenaKitChoicePayload;
+import fr.kodistan.interregne.network.ArenaKitsPayload;
+import fr.kodistan.interregne.network.ArenaLeavePayload;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -16,6 +19,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -89,6 +93,28 @@ public final class ArenaKitParts
     static void removeVendors(final ServerLevel level, final ArenaDefinition arena)
     {
         level.getEntities(VENDOR.get(), AABB.of(arena.box()).inflate(4), vendor -> true).forEach(ArenaVendor::discard);
+    }
+
+    /**
+     * « Quitter l'arène » in the counter's menu: the rule of /arene quitter, checked here. Refused: said in the chat, and
+     * the menu gets its new countdown.
+     */
+    public static void onLeave(final ArenaLeavePayload payload, final IPayloadContext context)
+    {
+        if (context.player() instanceof ServerPlayer player)
+        {
+            ArenaSessions.safely(player, "sortie par le guichet", () -> {
+                final String refusal = ArenaSessions.leave(player);
+                if (refusal != null)
+                {
+                    player.sendSystemMessage(Component.literal(refusal).withStyle(ChatFormatting.RED));
+                    if (ArenaSessions.inGame(player))
+                    {
+                        PacketDistributor.sendToPlayer(player, ArenaLoadout.payload(player, ArenaKitsPayload.Context.VENDOR));
+                    }
+                }
+            });
+        }
     }
 
     /** A kit picked in the kit menu: checked here, the client is never trusted. */

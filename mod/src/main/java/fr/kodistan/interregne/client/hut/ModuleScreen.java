@@ -141,7 +141,7 @@ public abstract class ModuleScreen extends PageScreen
         if (parent == null)
         {
             // Opened from one of MineColonies' windows: back to the building, as their back button did
-            building.openGui(false);
+            backToBuilding(building);
             return;
         }
         super.onClose();

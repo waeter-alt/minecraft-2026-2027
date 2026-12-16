@@ -52,6 +52,8 @@ public final class ScenarioRunner
       Map.entry("wall-spawn", WallSpawnScenario::new),
       Map.entry("mur-route", WallRoadScenario::new),
       Map.entry("tourelles", TourelleScenario::new),
+      Map.entry("garnison-crash", GarnisonCrashScenario::new),
+      Map.entry("guerre-correctifs", GuerreCorrectifsScenario::new),
       Map.entry("cite", CiteScenario::new),
       Map.entry("citemap", CiteMapScenario::new),
       Map.entry("graines", GrainesScenario::new),

@@ -121,6 +121,11 @@ public final class DepotCollect
         }
         if (action == RegionActionPayload.COMPTOIR_GAME_START)
         {
+            if (fr.kodistan.interregne.admin.Pause.active())
+            {
+                player.sendSystemMessage(Component.literal(fr.kodistan.interregne.admin.Pause.REFUS).withStyle(ChatFormatting.RED));
+                return;
+            }
             start(player.getUUID(), pos, Util.getMillis());
             return;
         }

@@ -8,6 +8,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.inventory.CraftingContainer;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -17,6 +19,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingGetProjectileEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import org.jetbrains.annotations.Nullable;
 
@@ -25,9 +28,10 @@ import java.util.List;
 /**
  * The bow and the arrows the range lends for a game: an unbreakable bow without enchantment and 64 arrows, both marked
  * {@code interregne_tir}. The bow goes in the selected slot of the hotbar; what was there moves to a free slot and comes back
- * at the end. They are taken back at every end of a game ({@link #takeBack}), and three nets catch what could slip out
- * anyway: a marked item thrown away comes back, none is in the loot of a death, and a player logging in (after a crash) loses
- * any left in their inventory.
+ * at the end. They are taken back at every end of a game ({@link #takeBack}), and nets catch what could slip out anyway: a
+ * marked item thrown away comes back, none is in the loot of a death, a player logging in (after a crash) loses any left in
+ * their inventory, and no container opens during a game (CIT-08: a backpack opened by its key kept the bow and the arrows
+ * past the game, and so did the 2 × 2 crafting grid, which the sweep did not look into).
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class TirKit
@@ -179,6 +183,27 @@ public final class TirKit
                 }
             }
         }
+        final CraftingContainer grid = player.inventoryMenu.getCraftSlots();
+        for (int i = 0; i < grid.getContainerSize(); i++)
+        {
+            if (marked(grid.getItem(i)))
+            {
+                grid.setItem(i, ItemStack.EMPTY);
+                taken++;
+            }
+        }
+        // A container open at the end (a backpack slipped past the net): what it shows of the kit goes too
+        if (player.containerMenu != player.inventoryMenu)
+        {
+            for (final Slot slot : player.containerMenu.slots)
+            {
+                if (slot.container != inv && marked(slot.getItem()))
+                {
+                    slot.set(ItemStack.EMPTY);
+                    taken++;
+                }
+            }
+        }
         if (marked(player.containerMenu.getCarried()))
         {
             player.containerMenu.setCarried(ItemStack.EMPTY);
@@ -244,6 +269,18 @@ public final class TirKit
     public static void onDrops(final LivingDropsEvent event)
     {
         event.getDrops().removeIf(item -> marked(item.getItem()));
+    }
+
+    /** Net 4: no container opens during a game, so no lent item is put away where the sweep cannot see it. */
+    @SubscribeEvent
+    public static void onContainerOpen(final PlayerContainerEvent.Open event)
+    {
+        if (event.getEntity() instanceof final ServerPlayer player && event.getContainer() != player.inventoryMenu
+              && ArcheryGame.of(player.getUUID()) != null)
+        {
+            player.closeContainer();
+            player.displayClientMessage(Component.literal("Pas de sac ni de coffre pendant une partie de tir."), true);
+        }
     }
 
     /** Net 3: a player who logs in with lent items (the server stopped during a game) loses them. */

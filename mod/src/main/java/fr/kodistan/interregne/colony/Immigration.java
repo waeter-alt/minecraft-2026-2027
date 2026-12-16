@@ -32,6 +32,12 @@ public final class Immigration
      */
     private static final Map<Integer, Integer> ELAPSED = new HashMap<>();
 
+    /** A deleted colony's wait for its next settler is dropped. */
+    public static void forget(final int colony)
+    {
+        ELAPSED.remove(colony);
+    }
+
     private static int ticks;
 
     private Immigration()
@@ -41,6 +47,10 @@ public final class Immigration
     @SubscribeEvent
     public static void onServerTick(final ServerTickEvent.Post event)
     {
+        if (fr.kodistan.interregne.admin.Pause.active())
+        {
+            return;
+        }
         if (++ticks % CHECK_INTERVAL != 0)
         {
             return;

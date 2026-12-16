@@ -14,7 +14,8 @@ import org.jetbrains.annotations.Nullable;
  * <li>{@code vise}: the building type a right click opens now ({@code townhall}…), or {@code nom} for a town
  * hall block set down whose town is not named yet; {@code viseNom}, its name when it has no article here;</li>
  * <li>{@code cible}: the building type the followed task sends the player into (the world arrow's);</li>
- * <li>{@code caleMonde}: 40 s without opening the wand nor progress (Secours).</li>
+ * <li>{@code caleMonde}: 40 s without opening the wand nor progress (Secours);</li>
+ * <li>{@code sortieCite}: the blocks left before the player without a town is far enough from the imperial city.</li>
  * </ul>
  * The wand's gesture shows in the guided and accompanied acts (found the town, the warehouse), and later only when the
  * player is stuck. Aiming at the building to open always shows its gesture.
@@ -44,6 +45,11 @@ public final class Monde
             final Geste ouvrir = Geste.clicDroit("Ouvrir " + (nom.equals(nom("")) ? ctx.fait("viseNom", nom) : nom));
             // Loud only for the building the task asks
             return vise.equals(ctx.fait("cible", null)) ? ouvrir : ouvrir.enDiscret();
+        }
+        // Still in the imperial city's ring: no town hall can stand here, the card and the arrow lead out first
+        if (!ctx.ville() && ctx.fait(Cartes.SORTIE, null) != null)
+        {
+            return null;
         }
         final boolean aBatir = !ctx.ville() || ctx.batirAuCatalogue();
         if (!aBatir)

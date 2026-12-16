@@ -130,11 +130,36 @@ public final class Empire extends SavedData
         setDirty();
     }
 
+    /** The game is paused (admin/Pause): the tithe falls due {@code dtMillis} later. Only ever forward. */
+    public void slideTithe(final long dtMillis)
+    {
+        if (titheActive && dtMillis > 0)
+        {
+            titheDueAt += dtMillis;
+            setDirty();
+        }
+    }
+
     public void endTithe()
     {
         titheActive = false;
         delivered.clear();
         setDirty();
+    }
+
+    /** A deleted colony's tithe deliveries are dropped: a town founded under the same id owes the whole tithe. */
+    public void forgetDelivered(final String colonyKey)
+    {
+        if (delivered.remove(colonyKey) != null)
+        {
+            setDirty();
+        }
+    }
+
+    public boolean hasDelivered(final String colonyKey)
+    {
+        final Map<String, Integer> done = delivered.get(colonyKey);
+        return done != null && !done.isEmpty();
     }
 
     public Map<String, Integer> deliveredBy(final String colonyKey)
@@ -199,6 +224,11 @@ public final class Empire extends SavedData
         {
             tag.put("cityZone", cityZone.save());
         }
+        // Saved so that a restart does not hand everyone a fresh daily cap of presence Influence
+        tag.putLong("presenceDay", presenceDay);
+        final CompoundTag presence = new CompoundTag();
+        presenceToday.forEach((player, points) -> presence.putInt(player.toString(), points));
+        tag.put("presenceToday", presence);
         return tag;
     }
 
@@ -226,6 +256,12 @@ public final class Empire extends SavedData
             empire.delivered.put(colony, crates);
         }
         empire.cityZone = CityZone.load(tag.contains("cityZone", Tag.TAG_COMPOUND) ? tag.getCompound("cityZone") : null);
+        empire.presenceDay = tag.contains("presenceDay") ? tag.getLong("presenceDay") : -1;
+        final CompoundTag presence = tag.getCompound("presenceToday");
+        for (final String player : presence.getAllKeys())
+        {
+            empire.presenceToday.put(UUID.fromString(player), presence.getInt(player));
+        }
         return empire;
     }
 }

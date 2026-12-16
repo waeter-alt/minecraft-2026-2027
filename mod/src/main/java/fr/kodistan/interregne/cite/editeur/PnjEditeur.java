@@ -5,6 +5,7 @@ import fr.kodistan.interregne.cite.CiteSpawns;
 import fr.kodistan.interregne.cite.editeur.PnjEcarts.Ecart;
 import fr.kodistan.interregne.cite.shop.ShopkeeperEntity;
 import fr.kodistan.interregne.network.Net;
+import fr.kodistan.interregne.politics.Empire;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -22,7 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The server side of the NPC editor (key F7 on the client): who is in the editor mode, and every move, reset and undo,
- * checked again here each time (operator or creative, a city NPC within 64 blocks, at most 16 blocks from its marker).
+ * checked again here each time (operator or Intendant, a city NPC within 64 blocks, at most 16 blocks from its marker).
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class PnjEditeur
@@ -56,9 +57,13 @@ public final class PnjEditeur
         return EN_EDITION.contains(player.getUUID());
     }
 
+    /**
+     * Operators and Intendants only: a move is written in the world and in the file every server shares, so creative alone
+     * (any player a server puts in creative) is not enough (CIT-07).
+     */
     public static boolean autorise(final ServerPlayer player)
     {
-        return player.hasPermissions(2) || player.isCreative();
+        return player.hasPermissions(2) || Empire.get(player.server).isIntendant(player.getUUID());
     }
 
     public static Resultat handle(final ServerPlayer player, final PnjEditPayload payload)
@@ -71,7 +76,7 @@ public final class PnjEditeur
         if (!autorise(player))
         {
             EN_EDITION.remove(player.getUUID());
-            return new Resultat(false, "Éditeur de PNJ réservé aux opérateurs et au mode créatif.");
+            return new Resultat(false, "Éditeur de PNJ réservé aux opérateurs et aux Intendants.");
         }
         if (payload.action() == PnjEditPayload.ENTRER)
         {

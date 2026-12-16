@@ -314,6 +314,24 @@ class ConseilsChoixTest
     }
 
     @Test
+    void carteSortieDeLaCite()
+    {
+        // Spawned in the imperial city (pretest-complet C): out by the drawbridge, the blocks left, the arrow
+        final Carte dedans = Cartes.carte(avec(neuf().ctx(false), Cartes.SORTIE, "480", "dansLesMurs", "oui", "fleche", "oui"), t -> null);
+        assertEquals("Fonde ta ville", dedans.detail().titre());
+        assertEquals(Cartes.SORTIE_RAISON, dedans.detail().raison());
+        assertEquals("Sors par le pont-levis, au sud, puis éloigne-toi encore de 480 blocs. " + Cartes.FLECHE, dedans.detail().ou());
+        // Past the bridge, the figure shrinks; without an arrow drawn, no word of it
+        final Carte dehors = Cartes.carte(avec(neuf().ctx(false), Cartes.SORTIE, "1", "dansLesMurs", "non", "fleche", "non"), t -> null);
+        assertEquals("Éloigne-toi encore de 1 bloc.", dehors.detail().ou());
+        // Far enough: the usual card again
+        assertNull(Cartes.carte(neuf().ctx(false), t -> null).detail().ou());
+        // No wand gesture meanwhile: no town hall can stand here
+        assertNull(Monde.geste(avec(neuf().ctx(false), "baguette", "main", Cartes.SORTIE, "480")));
+        assertEquals(Monde.BAGUETTE, Monde.geste(avec(neuf().ctx(false), "baguette", "main")).texte());
+    }
+
+    @Test
     void carteActe2ListeEtSuivi()
     {
         final Contexte ctx = acte2().bati("residence", 0, 1).ctx(Parcours.LOGER);

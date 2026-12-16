@@ -47,6 +47,11 @@ public final class ShopService
         {
             return;
         }
+        // A double click: the first click's answer is on its way, the second is dropped without a word (CIT-03)
+        if (DoubleAchat.repete(player, "boutique " + vendor.getId() + " " + payload.action() + " " + payload.index() + " " + payload.count() + " " + payload.quote()))
+        {
+            return;
+        }
         final Result result = switch (payload.action())
         {
             case ShopActionPayload.BUY -> buy(player, vendor, payload.index(), payload.count());

@@ -146,6 +146,18 @@ public final class RouteSite implements Site
         finish();
     }
 
+    @Override
+    public BlockPos anchor()
+    {
+        return BlockPos.containing(area.getCenter());
+    }
+
+    @Override
+    public float progress()
+    {
+        return Math.min(1F, (float) age / durationTicks);
+    }
+
     @Nullable
     @Override
     public IBuilding building()

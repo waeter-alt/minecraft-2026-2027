@@ -55,6 +55,7 @@ public final class ClientArena
     @Nullable
     private static ArenaDeathPayload dead;
     private static long deadSinceMillis;
+    private static int chosenSpawn = -1;
     private static long askedAtMillis;
     private static final long ASK_AFTER_MS = 2500;
 
@@ -175,6 +176,7 @@ public final class ClientArena
         if (payload.dead())
         {
             dead = payload;
+            chosenSpawn = payload.chosen();
             deadSinceMillis = Util.getMillis();
             askedAtMillis = 0;
             ArenaDeathCamera.start(payload.death());
@@ -191,6 +193,12 @@ public final class ClientArena
                 minecraft.setScreen(null);
             }
         }
+    }
+
+    /** The spawn point picked on the respawn screen, so that the screen opened again after Escape shows it, not the preselected one. */
+    static void chose(final int spawn)
+    {
+        chosenSpawn = spawn;
     }
 
     /** Dead in the arena, as far as the server said. */
@@ -214,7 +222,7 @@ public final class ClientArena
         final long now = Util.getMillis();
         if (minecraft.screen == null)
         {
-            minecraft.setScreen(new ArenaRespawnScreen(dead, (int) Math.max(0, dead.ticks() * 50L - (now - deadSinceMillis))));
+            minecraft.setScreen(new ArenaRespawnScreen(dead, (int) Math.max(0, dead.ticks() * 50L - (now - deadSinceMillis)), chosenSpawn));
         }
         if (now - deadSinceMillis > dead.ticks() * 50L + ASK_AFTER_MS && now - askedAtMillis > ASK_AFTER_MS && !minecraft.isPaused())
         {

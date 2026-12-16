@@ -330,6 +330,16 @@ public final class Alliances extends SavedData
         return pairs;
     }
 
+    /** The game is paused (admin/Pause): each pair's day starts {@code dt} ticks later. Only ever forward. */
+    public void slideGameTime(final long dt)
+    {
+        if (dt > 0 && !dayStart.isEmpty())
+        {
+            dayStart.replaceAll((k, v) -> v + dt);
+            setDirty();
+        }
+    }
+
     /**
      * Whether a full day of alliance ({@code dayTicks}) has run for this pair since the last one was counted. A day is
      * paid once and the count restarts at {@code now}: server game time only runs while the server does, and a long gap
@@ -385,8 +395,10 @@ public final class Alliances extends SavedData
             }
             return false;
         });
-        dayStart.keySet().removeIf(pair -> (int) (pair >> 32) == colony || pair.intValue() == colony);
-        if (!others.isEmpty())
+        final boolean days = dayStart.keySet().removeIf(pair -> (int) (pair >> 32) == colony || pair.intValue() == colony);
+        // The once-per-pair signing Influence: a town founded under the same id signs for the first time
+        final boolean signings = signed.removeIf(pair -> (int) (pair >> 32) == colony || pair.intValue() == colony);
+        if (!others.isEmpty() || days || signings)
         {
             setDirty();
         }

@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.cite.shop.DoubleAchat;
 import fr.kodistan.interregne.cite.services.Appraisal;
 import fr.kodistan.interregne.cite.services.ResaleStock;
 import fr.kodistan.interregne.cite.services.ServiceActionPayload;
@@ -389,6 +390,8 @@ public final class ServicesTests
         final ServerPlayer other = customer(helper, 1_000);
         final int lot = lotOf(other, gems);
         act(other, vendor, ServiceActionPayload.BUY_LOT, lot, Appraisal.resale(gems));
+        // A second purchase on purpose, not a double click (see DoubleAchat)
+        DoubleAchat.oublier(other);
         act(other, vendor, ServiceActionPayload.BUY_LOT, lot, Appraisal.resale(gems));
         expect(helper, 2, carried(other, gems), "emeralds the other player bought from the shelf");
         act(seller, vendor, ServiceActionPayload.BUY_BACK, sale.id(), sale.price());

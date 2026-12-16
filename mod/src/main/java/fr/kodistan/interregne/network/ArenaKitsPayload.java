@@ -20,9 +20,11 @@ import java.util.List;
  * @param context       where the menu was opened from
  * @param windowTicks   ticks left to choose: the respawn countdown, or the counter window
  * @param cooldownTicks ticks before a change at the counter is allowed again, 0 when it is
+ * @param leaveTicks    « Quitter l'arène »: -1 when the menu does not offer it (respawn), else the ticks before the rule of
+ *                      /arene quitter allows it (after a hit), 0 when it does
  */
 public record ArenaKitsPayload(List<Kit> kits, List<String> owned, String current, long balance, Context context,
-  int windowTicks, int cooldownTicks) implements CustomPacketPayload
+  int windowTicks, int cooldownTicks, int leaveTicks) implements CustomPacketPayload
 {
     public enum Context
     {
@@ -57,10 +59,17 @@ public record ArenaKitsPayload(List<Kit> kits, List<String> owned, String curren
         ByteBufCodecs.VAR_INT.encode(buf, p.context().ordinal());
         ByteBufCodecs.VAR_INT.encode(buf, p.windowTicks());
         ByteBufCodecs.VAR_INT.encode(buf, p.cooldownTicks());
+        ByteBufCodecs.VAR_INT.encode(buf, p.leaveTicks());
     }, buf -> new ArenaKitsPayload(Kit.STREAM_CODEC.apply(ByteBufCodecs.list(64)).decode(buf),
       ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(64)).decode(buf), ByteBufCodecs.STRING_UTF8.decode(buf),
       ByteBufCodecs.VAR_LONG.decode(buf), Context.values()[Math.floorMod(ByteBufCodecs.VAR_INT.decode(buf), Context.values().length)],
-      ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf)));
+      ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf)));
+
+    /** Why « Quitter l'arène » is refused for {@code seconds} more after a hit: the server's answer and the menu's tooltip. */
+    public static String leaveLocked(final int seconds)
+    {
+        return "Tu viens d'être frappé : pas de fuite en plein combat (encore " + seconds + " s).";
+    }
 
     public ArenaKitsPayload
     {

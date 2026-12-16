@@ -74,6 +74,24 @@ public final class RecentSales
         return sales;
     }
 
+    /** The game is paused (admin/Pause): a sale may be bought back {@code dt} ticks longer. Only ever forward. */
+    public static void slideGameTime(final long dt)
+    {
+        if (dt <= 0)
+        {
+            return;
+        }
+        for (final Map<String, Deque<Sale>> byVendor : SALES.values())
+        {
+            for (final Deque<Sale> sales : byVendor.values())
+            {
+                final List<Sale> moved = sales.stream().map(s -> new Sale(s.id(), s.item(), s.units(), s.price(), s.at() + dt, s.lot())).toList();
+                sales.clear();
+                sales.addAll(moved);
+            }
+        }
+    }
+
     /**
      * Remembers a sale; returns its id.
      */

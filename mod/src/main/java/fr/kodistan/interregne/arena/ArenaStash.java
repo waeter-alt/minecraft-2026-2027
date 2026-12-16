@@ -30,7 +30,9 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * What a player had on them when entering an arena, kept in world/interregne/arene/&lt;uuid&gt;.dat until it is given
@@ -47,6 +49,7 @@ public final class ArenaStash
     private static final String GRID = "Grille";
     private static final String CARRIED = "Curseur";
     private static final String ACCESSORIES = "Accessoires";
+    private static final String CURIOS = "Curios";
     private static final String DEPARTURE = "Depart";
 
     private ArenaStash()
@@ -153,6 +156,17 @@ public final class ArenaStash
     public static CompoundTag capture(final ServerPlayer player, final UUID game, final String arena, final int colony, final List<ItemStack> grid,
       final ItemStack carried)
     {
+        return capture(player, game, arena, colony, grid, carried, null);
+    }
+
+    /**
+     * The same, with where the player goes back at the exit ({@code departure}, written by {@link #position}): the
+     * portal of the hall gives a point in front of it, never the portal block the player walked into. Null: where the
+     * player stands.
+     */
+    public static CompoundTag capture(final ServerPlayer player, final UUID game, final String arena, final int colony, final List<ItemStack> grid,
+      final ItemStack carried, @Nullable final CompoundTag departure)
+    {
         final CompoundTag stash = new CompoundTag();
         stash.putUUID(GAME, game);
         setStage(stash, ArenaStashState.Stage.EN_ATTENTE);
@@ -173,6 +187,7 @@ public final class ArenaStash
             stash.put(CARRIED, carried.save(player.registryAccess()));
         }
         stash.put(ACCESSORIES, ArenaAccessories.save(player));
+        stash.put(CURIOS, ArenaCurios.save(player));
         stash.putInt("Niveau", player.experienceLevel);
         stash.putFloat("Progression", player.experienceProgress);
         stash.putInt("TotalXp", player.totalExperience);
@@ -191,7 +206,7 @@ public final class ArenaStash
         {
             stash.putString("Equipe", player.getTeam().getName());
         }
-        stash.put(DEPARTURE, position(player));
+        stash.put(DEPARTURE, departure == null ? position(player) : departure.copy());
         return stash;
     }
 
@@ -215,13 +230,20 @@ public final class ArenaStash
     /** Where, which way and in which dimension a player stands. */
     public static CompoundTag position(final ServerPlayer player)
     {
+        return position(player.level().dimension(), player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
+    }
+
+    /** A position as {@link #teleport} reads it. */
+    public static CompoundTag position(final ResourceKey<Level> dimension, final double x, final double y, final double z, final float yaw,
+      final float pitch)
+    {
         final CompoundTag tag = new CompoundTag();
-        tag.putString("Dimension", player.level().dimension().location().toString());
-        tag.putDouble("X", player.getX());
-        tag.putDouble("Y", player.getY());
-        tag.putDouble("Z", player.getZ());
-        tag.putFloat("Yaw", player.getYRot());
-        tag.putFloat("Pitch", player.getXRot());
+        tag.putString("Dimension", dimension.location().toString());
+        tag.putDouble("X", x);
+        tag.putDouble("Y", y);
+        tag.putDouble("Z", z);
+        tag.putFloat("Yaw", yaw);
+        tag.putFloat("Pitch", pitch);
         return tag;
     }
 
@@ -286,6 +308,19 @@ public final class ArenaStash
                 leftover.add(ItemStack.parseOptional(player.registryAccess(), accessories.getCompound(i).getCompound("Item")));
             }
         }
+        final ListTag curios = stash.getList(CURIOS, Tag.TAG_COMPOUND);
+        try
+        {
+            leftover.addAll(ArenaCurios.restore(player, curios));
+        }
+        catch (final RuntimeException e)
+        {
+            InterregneMod.LOGGER.error("Arène : emplacements Curios de {} illisibles, ses curios vont dans l'inventaire", player.getGameProfile().getName(), e);
+            for (int i = 0; i < curios.size(); i++)
+            {
+                leftover.add(ItemStack.parseOptional(player.registryAccess(), curios.getCompound(i).getCompound("Item")));
+            }
+        }
         final List<ItemStack> loose = new ArrayList<>();
         final ListTag grid = stash.getList(GRID, Tag.TAG_COMPOUND);
         for (int i = 0; i < grid.size(); i++)
@@ -321,13 +356,55 @@ public final class ArenaStash
         player.setExperienceLevels(stash.getInt("Niveau"));
         player.experienceProgress = stash.getFloat("Progression");
         player.totalExperience = stash.getInt("TotalXp");
-        player.setHealth(Math.min(player.getMaxHealth(), Math.max(1, stash.getFloat("Vie"))));
+        final float health = Math.max(1, stash.getFloat("Vie"));
+        player.setHealth(Math.min(player.getMaxHealth(), health));
+        if (health > player.getHealth())
+        {
+            HEALTH_OWED.put(player.getUUID(), new Owed(health, player.server.getTickCount() + HEALTH_WAIT_TICKS, player.getHealth()));
+        }
         player.getFoodData().setFoodLevel(stash.getInt("Faim"));
         player.getFoodData().setSaturation(stash.getFloat("Saturation"));
         player.getFoodData().setExhaustion(stash.getFloat("Epuisement"));
         bestEffort(player, "mode de jeu rendu", () -> player.setGameMode(GameType.byName(stash.getString("Mode"), player.server.getDefaultGameType())));
         bestEffort(player, "équipe rendue", () -> restoreTeam(player, stash.contains("Equipe") ? stash.getString("Equipe") : null));
         return noRoom;
+    }
+
+    /**
+     * The life given back above the maximum of the moment: armour and curios given back raise the maximum only when
+     * their modifiers are applied, at the player's next ticks. Topped up then, for a few ticks only, and never after a
+     * loss of life (a hit taken in between is not healed back).
+     */
+    private static final Map<UUID, Owed> HEALTH_OWED = new ConcurrentHashMap<>();
+    private static final int HEALTH_WAIT_TICKS = 10;
+
+    private record Owed(float health, int until, float last) {}
+
+    /** Called each tick of a player: tops their life up to what was given back, once the maximum allows it. */
+    static void topUpHealth(final ServerPlayer player)
+    {
+        final Owed owed = HEALTH_OWED.get(player.getUUID());
+        if (owed == null)
+        {
+            return;
+        }
+        if (player.server.getTickCount() > owed.until() || player.isDeadOrDying() || player.getHealth() < owed.last())
+        {
+            HEALTH_OWED.remove(player.getUUID());
+            return;
+        }
+        if (player.getMaxHealth() > player.getHealth())
+        {
+            player.setHealth(Math.min(player.getMaxHealth(), owed.health()));
+        }
+        if (player.getHealth() >= owed.health())
+        {
+            HEALTH_OWED.remove(player.getUUID());
+        }
+        else
+        {
+            HEALTH_OWED.put(player.getUUID(), new Owed(owed.health(), owed.until(), player.getHealth()));
+        }
     }
 
     private static void restoreTeam(final ServerPlayer player, @Nullable final String saved)

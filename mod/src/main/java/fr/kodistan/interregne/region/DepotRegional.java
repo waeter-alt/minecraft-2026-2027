@@ -89,7 +89,8 @@ public final class DepotRegional
         if (colony == null)
         {
             // A colony has one depot, the highest: another one standing here is a duplicate, not an unbuilt depot
-            final IColony here = com.minecolonies.api.colony.IColonyManager.getInstance().getIColony(level, pos);
+            // The window opens from anywhere: the claim lookup reads the chunk, so only where it is loaded (CIT-05)
+            final IColony here = level.isLoaded(pos) ? IColonyManager.getInstance().getIColony(level, pos) : null;
             final BuildingDepotRegional active = here == null ? null : of(here);
             player.sendSystemMessage(Component.literal(active == null
               ? "Ce dépôt n'est pas encore construit : il produira dès que le bâtisseur aura fini."

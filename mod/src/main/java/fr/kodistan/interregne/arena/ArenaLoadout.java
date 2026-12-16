@@ -473,8 +473,9 @@ public final class ArenaLoadout
         {
             window = session.counter == null ? 0 : Math.max(0, COUNTER_WINDOW_TICKS - (now - session.counter.openedAt()));
         }
+        final int leave = context == ArenaKitsPayload.Context.VENDOR && ArenaSessions.inGame(player) ? ArenaSessions.combatLockTicks(player) : -1;
         return new ArenaKitsPayload(kits, List.copyOf(session.owned), current(player).id(), ArenaScoring.colonyInfluence(player),
-          context, window, cooldownTicks(session, now));
+          context, window, cooldownTicks(session, now), leave);
     }
 
     private static void send(final ServerPlayer player, final ArenaKitsPayload.Context context)

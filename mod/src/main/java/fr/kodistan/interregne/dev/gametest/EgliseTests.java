@@ -26,11 +26,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-import fr.kodistan.interregne.cite.eglise.ArenaDuJour;
 import java.lang.reflect.Proxy;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -40,9 +36,9 @@ import java.util.UUID;
 /**
  * The portal hall and the group board on a real server ({@code ./gradlew runGameTestServer}): a closed dungeon puts
  * players in a line and an opening one empties it in order, an open portal takes you through at once, a missing
- * dimension sends nobody into the void, the arena without a destination says it opens soon and signs nobody up, the
- * arena portal follows the day, the keeper's window is checked against his reach; the board keeps one
- * announcement per player, lets them expire, and only answers a player who stands at a real board.
+ * dimension sends nobody into the void, the keeper's window is checked against his reach; the board keeps one
+ * announcement per player, lets them expire, and only answers a player who stands at a real board. The arena portal
+ * has its own tests, with real players in a real arena: {@link PortalArenaTests}.
  */
 @GameTestHolder(InterregneMod.MODID)
 @PrefixGameTestTemplate(false)
@@ -73,26 +69,10 @@ public final class EgliseTests
         PortalConfig.put(entries);
     }
 
-    /** Wednesday 2026-12-09, noon in Paris: day 3. */
-    private static final Instant WEDNESDAY = LocalDateTime.of(2026, 12, 9, 12, 0).atZone(ArenaDuJour.PARIS).toInstant();
-    private static final int     DAY       = 3;
-
-    private static void at(final Instant instant)
-    {
-        ArenaDuJour.clock(Clock.fixed(instant, ArenaDuJour.PARIS));
-    }
-
-    /** The arena entry whose day {@code day} leads to {@code destination}. */
-    private static PortalConfig.Entry arena(final int day, final PortalConfig.Destination destination)
-    {
-        return new PortalConfig.Entry(null, null, Map.of(day, new PortalConfig.Entry("Arène test", destination)));
-    }
-
     private static void reset()
     {
         config(Map.of());
         PortalService.QUEUES.clear();
-        ArenaDuJour.clock(null);
     }
 
     private static IPayloadContext from(final ServerPlayer player)
@@ -114,8 +94,6 @@ public final class EgliseTests
         }
     }
 
-    private static final PortalDefs.Def ARENE = PortalDefs.byId(PortalDefs.ARENA);
-    private static final String LINE = "arene@" + DAY;
     private static final PortalDefs.Def DONJON_1 = PortalDefs.byId("donjon_1");
     private static final PortalDefs.Def DONJON_2 = PortalDefs.byId("donjon_2");
     private static final String D1 = "donjon_1";
@@ -133,7 +111,6 @@ public final class EgliseTests
     {
         try
         {
-            at(WEDNESDAY);
             config(Map.of());
             final ServerPlayer first = player(helper, "file-1");
             final ServerPlayer second = player(helper, "file-2");
@@ -141,16 +118,16 @@ public final class EgliseTests
             final List<UUID> moved = new ArrayList<>();
             final PortalService.Mover mover = (p, level, d) -> moved.add(p.getUUID());
 
-            final PortalService.Result r1 = PortalService.use(first, DONJON_1, true, mover);
-            PortalService.use(second, DONJON_1, true, mover);
-            PortalService.use(toggler, DONJON_1, true, mover);
+            final PortalService.Result r1 = PortalService.use(first, DONJON_1, true, null, mover);
+            PortalService.use(second, DONJON_1, true, null, mover);
+            PortalService.use(toggler, DONJON_1, true, null, mover);
             expect(helper, true, r1.ok(), "a closed dungeon registers the player");
             expect(helper, 0, moved.size(), "nobody is sent through a closed portal");
             expect(helper, 3, PortalService.QUEUES.size(D1), "people in the line");
             expect(helper, 3, PortalService.QUEUES.position(D1, toggler.getUUID()), "the third player's place");
-            PortalService.use(toggler, DONJON_1, true, mover);
+            PortalService.use(toggler, DONJON_1, true, null, mover);
             expect(helper, 2, PortalService.QUEUES.size(D1), "a second use leaves the line");
-            PortalService.use(second, DONJON_2, false, mover);
+            PortalService.use(second, DONJON_2, false, null, mover);
             expect(helper, 1, PortalService.QUEUES.size(D1), "signing up elsewhere moves the player");
             expect(helper, 1, PortalService.QUEUES.size(D2), "and puts them in the other line");
 
@@ -175,55 +152,21 @@ public final class EgliseTests
     }
 
     @GameTest(template = "empty")
-    public static void theArenaWithoutADestinationSaysSoonAndSignsNobodyUp(final GameTestHelper helper)
-    {
-        try
-        {
-            at(WEDNESDAY);
-            config(Map.of());
-            final ServerPlayer p = player(helper, "bientot");
-            final List<UUID> moved = new ArrayList<>();
-            final PortalService.Mover mover = (who, level, d) -> moved.add(who.getUUID());
-            for (final boolean toggle : new boolean[] {true, false, true})
-            {
-                final PortalService.Result result = PortalService.use(p, ARENE, toggle, mover);
-                expect(helper, true, result.ok(), "the arena answers without an error");
-                expect(helper, PortalService.ARENA_SOON, result.message(), "what the arena answers");
-                expect(helper, 0, PortalService.QUEUES.position(LINE, p.getUUID()), "the player is in no arena line");
-            }
-            expect(helper, 0, PortalService.QUEUES.size(LINE), "the arena line stays empty");
-            expect(helper, true, PortalService.QUEUES.waitingAt(p.getUUID()) == null, "the player waits nowhere");
-            expect(helper, 0, moved.size(), "nobody is sent anywhere");
-            final PortalStatePayload.Row arena = row(p, ARENE);
-            expect(helper, PortalStatePayload.SOON, arena.status(), "the window shows the arena as soon");
-            expect(helper, PortalService.ARENA_SOON, arena.why(), "with the same message");
-            expect(helper, PortalStatePayload.SOON, row(p, DONJON_1).status(), "a dungeon without a destination is soon too");
-            expect(helper, "", row(p, DONJON_1).why(), "but its line is open, so nothing blocks it");
-        }
-        finally
-        {
-            reset();
-        }
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty")
     public static void anOpenPortalTakesYouThroughAtOnceAndLeavesTheLine(final GameTestHelper helper)
     {
         try
         {
-            at(WEDNESDAY);
             config(Map.of());
             final ServerPlayer p = player(helper, "ouvert");
             final List<String> moves = new ArrayList<>();
             final PortalService.Mover mover = (who, level, d) -> moves.add(d.dimension() + "@" + d.x() + "," + d.y() + "," + d.z() + "/" + d.yaw());
-            PortalService.use(p, DONJON_1, false, mover);
-            expect(helper, 1, PortalService.QUEUES.size("donjon_1"), "waiting at the closed dungeon");
-            config(Map.of(PortalDefs.ARENA, arena(DAY, overworld())));
-            final PortalService.Result result = PortalService.use(p, ARENE, false, mover);
+            PortalService.use(p, DONJON_2, false, null, mover);
+            expect(helper, 1, PortalService.QUEUES.size(D2), "waiting at the closed dungeon");
+            config(Map.of(D1, new PortalConfig.Entry("Donjon test", overworld())));
+            final PortalService.Result result = PortalService.use(p, DONJON_1, false, null, mover);
             expect(helper, true, result.ok(), "going through");
             expect(helper, List.of("minecraft:overworld@1.5,70.0,-2.5/90.0"), moves, "where the player was put");
-            expect(helper, 0, PortalService.QUEUES.size("donjon_1"), "going through leaves the other line");
+            expect(helper, 0, PortalService.QUEUES.size(D2), "going through leaves the other line");
         }
         finally
         {
@@ -237,18 +180,17 @@ public final class EgliseTests
     {
         try
         {
-            at(WEDNESDAY);
-            config(Map.of(PortalDefs.ARENA, arena(DAY, new PortalConfig.Destination(ResourceLocation.parse("interregne:nulle_part"), 0, 70, 0, 0))));
+            config(Map.of(D1, new PortalConfig.Entry(null, new PortalConfig.Destination(ResourceLocation.parse("interregne:nulle_part"), 0, 70, 0, 0))));
             final ServerPlayer p = player(helper, "vide");
             final List<UUID> moved = new ArrayList<>();
-            final PortalService.Result result = PortalService.use(p, ARENE, true, (who, level, d) -> moved.add(who.getUUID()));
+            final PortalService.Result result = PortalService.use(p, DONJON_1, true, null, (who, level, d) -> moved.add(who.getUUID()));
             expect(helper, false, result.ok(), "the refusal");
             expect(helper, 0, moved.size(), "players moved");
-            expect(helper, 0, PortalService.QUEUES.size(LINE), "a broken portal does not queue either");
-            expect(helper, false, PortalService.active(helper.getLevel().getServer(), ARENE), "such a portal is not active");
-            final PortalStatePayload.Row arena = row(p, ARENE);
-            expect(helper, PortalStatePayload.UNAVAILABLE, arena.status(), "the window shows it unavailable, not soon");
-            expect(helper, result.message(), arena.why(), "with the server's refusal");
+            expect(helper, 0, PortalService.QUEUES.size(D1), "a broken portal does not queue either");
+            expect(helper, false, PortalService.active(helper.getLevel().getServer(), DONJON_1), "such a portal is not active");
+            final PortalStatePayload.Row dungeon = row(p, DONJON_1);
+            expect(helper, PortalStatePayload.UNAVAILABLE, dungeon.status(), "the window shows it unavailable, not soon");
+            expect(helper, result.message(), dungeon.why(), "with the server's refusal");
         }
         finally
         {
@@ -262,7 +204,6 @@ public final class EgliseTests
     {
         try
         {
-            at(WEDNESDAY);
             config(Map.of());
             final ShopkeeperEntity keeper = ShopEntities.VENDEUR.get().create(helper.getLevel());
             keeper.setVendor(PortalService.KEEPER);
@@ -288,55 +229,7 @@ public final class EgliseTests
             PortalService.onAction(new PortalActionPayload(keeper.getId(), PortalActionPayload.LEAVE, 0), from(near));
             expect(helper, 0, PortalService.QUEUES.size(D1), "leaving the line");
 
-            // The arena without a destination: neither joining nor entering from the window signs up
-            PortalService.onAction(new PortalActionPayload(keeper.getId(), PortalActionPayload.JOIN, ARENE.index()), from(near));
-            PortalService.onAction(new PortalActionPayload(keeper.getId(), PortalActionPayload.ENTER, ARENE.index()), from(near));
-            expect(helper, 0, PortalService.QUEUES.position(LINE, near.getUUID()), "the window does not sign up for the arena");
-            expect(helper, 0, PortalService.QUEUES.size(LINE), "the arena line stays empty");
             expect(helper, 4, PortalService.state(near, keeper.getId(), "", true).rows().size(), "the window lists the four portals");
-        }
-        finally
-        {
-            reset();
-        }
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty")
-    public static void theArenaFollowsTheDayAndItsLineNeverLeavesForTheNextDaysArena(final GameTestHelper helper)
-    {
-        try
-        {
-            at(WEDNESDAY);
-            config(Map.of());
-            final ServerPlayer p = player(helper, "minuit");
-            final List<String> moves = new ArrayList<>();
-            final PortalService.Mover mover = (who, level, d) -> moves.add(who.getGameProfile().getName() + "@" + d.x());
-            final Map<UUID, ServerPlayer> online = new HashMap<>();
-            online.put(p.getUUID(), p);
-
-            // Wednesday has no destination: the arena says soon and signs nobody up
-            final PortalService.Result wednesday = PortalService.use(p, ARENE, true, mover);
-            expect(helper, PortalService.ARENA_SOON, wednesday.message(), "Wednesday's answer");
-            expect(helper, 0, PortalService.QUEUES.position(LINE, p.getUUID()), "in no Wednesday line");
-
-            // Midnight: Thursday's arena is open, and no line sends anybody there
-            final PortalConfig.Destination thursday = new PortalConfig.Destination(ResourceLocation.parse("minecraft:overworld"), 4.5, 70, 4.5, 0f);
-            config(Map.of(PortalDefs.ARENA, arena(DAY + 1, thursday)));
-            at(LocalDateTime.of(2026, 12, 10, 0, 0, 1).atZone(ArenaDuJour.PARIS).toInstant());
-            expect(helper, 0, PortalService.release(helper.getLevel().getServer(), online::get, mover), "players sent at midnight");
-            expect(helper, List.of(), moves, "nobody left for Thursday's arena");
-            expect(helper, true, PortalService.QUEUES.waitingAt(p.getUUID()) == null, "the player waits nowhere");
-            expect(helper, true, PortalService.active(helper.getLevel().getServer(), ARENE), "Thursday's arena is open");
-
-            // Going through on Thursday leads to Thursday's arena, read at that moment
-            expect(helper, true, PortalService.use(p, ARENE, false, mover).ok(), "going through on Thursday");
-            expect(helper, List.of("eglise-minuit@4.5"), moves, "taken to Thursday's arena");
-
-            // Friday has no destination again: soon, still no line
-            at(LocalDateTime.of(2026, 12, 11, 12, 0).atZone(ArenaDuJour.PARIS).toInstant());
-            expect(helper, PortalService.ARENA_SOON, PortalService.use(p, ARENE, true, mover).message(), "Friday's answer");
-            expect(helper, true, PortalService.QUEUES.waitingAt(p.getUUID()) == null, "the player waits nowhere on Friday");
         }
         finally
         {

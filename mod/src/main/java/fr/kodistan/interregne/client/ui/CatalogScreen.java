@@ -99,6 +99,13 @@ public abstract class CatalogScreen extends ParchmentScreen
     @Nullable
     private Rarete rarity;
     private long confirmUntil;
+    /**
+     * When the last purchase or sale left for the server (0: none waiting). Until its answer refreshes the window, every action
+     * button is busy: a double click sent the same purchase twice before the first was answered (CIT-03).
+     */
+    private long pendingSince;
+    /** A server that drops a packet (vendor gone, out of reach) never answers: the buttons come back after this long. */
+    private static final long PENDING_MS = 1_500;
 
     private int scroll;
     private int contentHeight;
@@ -177,6 +184,29 @@ public abstract class CatalogScreen extends ParchmentScreen
     protected abstract String vendor();
 
     protected abstract void buy(CatalogEntry entry, int count);
+
+    /** Whether an action waits for the server's answer (see {@link #pendingSince}). */
+    protected final boolean busy()
+    {
+        return pendingSince != 0 && System.currentTimeMillis() - pendingSince < PENDING_MS;
+    }
+
+    /** The server answered: the window is fresh, the buttons work again. Called by the windows when their state arrives. */
+    protected final void answered()
+    {
+        pendingSince = 0;
+    }
+
+    /** Sends one action, unless one is still waiting for its answer. */
+    private void once(final Runnable action)
+    {
+        if (busy())
+        {
+            return;
+        }
+        pendingSince = System.currentTimeMillis();
+        action.run();
+    }
 
     protected abstract void sell(SellSlot slot, int lots);
 
@@ -925,7 +955,7 @@ public abstract class CatalogScreen extends ParchmentScreen
         {
             if (entry.enabled() && !entry.soldOut() && purse() >= entry.price())
             {
-                buy(entry, 1);
+                once(() -> buy(entry, 1));
             }
             return;
         }
@@ -1076,7 +1106,7 @@ public abstract class CatalogScreen extends ParchmentScreen
                 }
                 confirmUntil = 0;
                 selectedSlot = null;
-                sellAll();
+                once(this::sellAll);
             });
         }
         else
@@ -1146,7 +1176,7 @@ public abstract class CatalogScreen extends ParchmentScreen
                 {
                     if (sellMax(sell) > 0)
                     {
-                        sell(sell, 1);
+                        once(() -> sell(sell, 1));
                     }
                     return;
                 }
@@ -1193,7 +1223,7 @@ public abstract class CatalogScreen extends ParchmentScreen
             }
             if (!poor)
             {
-                addHit(cx, cy, CELL_W - 1, CELL_H - 1, () -> buyBack(sale));
+                addHit(cx, cy, CELL_W - 1, CELL_H - 1, () -> once(() -> buyBack(sale)));
             }
         }
     }
@@ -1376,16 +1406,16 @@ public abstract class CatalogScreen extends ParchmentScreen
         }
         final long total = entry.price() * lots;
         final long purse = purse();
-        final boolean ok = entry.enabled() && purse >= total;
+        final boolean ok = entry.enabled() && purse >= total && !busy();
         PriceButton.draw(graphics, font, x, y, width, PriceButton.H, verb(entry), total, purse, ok, false, over);
         buyAnchor(x, y, width, PriceButton.H, Integer.MIN_VALUE, Integer.MAX_VALUE);
         if (ok)
         {
             final int count = lots;
-            addHit(x, y, width, PriceButton.H, () -> {
+            addHit(x, y, width, PriceButton.H, () -> once(() -> {
                 buy(entry, count);
                 lots = 1;
-            });
+            }));
         }
         else if (over && !entry.why().isEmpty())
         {
@@ -1422,10 +1452,10 @@ public abstract class CatalogScreen extends ParchmentScreen
         if (max > 0)
         {
             final int count = lots;
-            addHit(x, y, width, PriceButton.H, () -> {
+            addHit(x, y, width, PriceButton.H, () -> once(() -> {
                 sell(sell, count);
                 lots = 1;
-            });
+            }));
         }
         return y + PriceButton.H;
     }

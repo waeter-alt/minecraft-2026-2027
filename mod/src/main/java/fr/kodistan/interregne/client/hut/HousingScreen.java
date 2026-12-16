@@ -89,7 +89,7 @@ public final class HousingScreen extends ParchmentScreen
     {
         if (parent == null)
         {
-            building.openGui(false);
+            backToBuilding(building);
             return;
         }
         super.onClose();

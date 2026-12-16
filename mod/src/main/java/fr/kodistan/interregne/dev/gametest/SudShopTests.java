@@ -2,6 +2,7 @@ package fr.kodistan.interregne.dev.gametest;
 
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.cite.shop.DoubleAchat;
 import fr.kodistan.interregne.cite.shop.ShopActionPayload;
 import fr.kodistan.interregne.cite.shop.ShopCatalog;
 import fr.kodistan.interregne.cite.shop.ShopCatalogs;
@@ -91,6 +92,8 @@ public final class SudShopTests
 
     private static void buy(final ServerPlayer player, final ShopkeeperEntity vendor, final int index, final int count)
     {
+        // Clicks spaced as a player's, never a double click (see DoubleAchat): these tests buy again on purpose
+        DoubleAchat.oublier(player);
         final IPayloadContext context = (IPayloadContext) Proxy.newProxyInstance(SudShopTests.class.getClassLoader(), new Class<?>[] {IPayloadContext.class},
           (proxy, method, args) -> {
               if (method.getName().equals("player"))

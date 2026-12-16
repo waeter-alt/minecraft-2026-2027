@@ -34,6 +34,10 @@ public final class MineProduction
     @SubscribeEvent
     public static void onServerTick(final ServerTickEvent.Post event)
     {
+        if (fr.kodistan.interregne.admin.Pause.active())
+        {
+            return;
+        }
         if (++now % MineTuning.TICK_INTERVAL != 0)
         {
             return;

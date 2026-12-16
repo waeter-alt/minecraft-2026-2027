@@ -104,6 +104,11 @@ public final class GesteHud
         final Parcours.Tache tache = ClientTutorial.tache();
         final boolean aBatir = !ClientTutorial.villeFondee() || tache != null && tache.type() == Parcours.Tache.Type.BATIR;
         faits.put("caleMonde", Secours.caleMonde(aBatir, Secours.depuisMonde()) ? "oui" : "non");
+        final int sortie = ClientTutorial.sortieCite();
+        if (sortie > 0)
+        {
+            faits.put(fr.kodistan.interregne.client.tutorial.conseils.Cartes.SORTIE, Integer.toString(sortie));
+        }
         return new Contexte(ClientTutorial.etat(), ClientTutorial.suivi(), tache, Set.of(), faits, false, ClientTutorial.villeFondee(), ClientTutorial.etat().vus());
     }
 

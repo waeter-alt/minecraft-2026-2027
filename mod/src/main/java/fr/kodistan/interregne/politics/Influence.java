@@ -117,6 +117,7 @@ public final class Influence extends SavedData
         {
             InterregneMod.LOGGER.info("Influence of colony {}: {} -> {} ({})", colony, before, after, reason);
             syncMembers(server, colony, after, after - before);
+            fr.kodistan.interregne.admin.AdminJournal.influence(server, colony, after - before, reason);
         }
         return after;
     }
@@ -149,6 +150,7 @@ public final class Influence extends SavedData
         {
             InterregneMod.LOGGER.info("Influence of colony {}: {} -> {} ({})", colony, before, before - amount, reason);
             syncMembers(server, colony, before - amount, -amount);
+            fr.kodistan.interregne.admin.AdminJournal.influence(server, colony, -amount, reason);
         }
         return true;
     }

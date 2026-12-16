@@ -49,6 +49,7 @@ public final class EcransShots
         targets.add(new UiScenarios.Target("nom-vide", 10, () -> mc.setScreen(NomVilleScreen.pourUiShot(""))));
         targets.add(new UiScenarios.Target("nom-rempli", 10, () -> mc.setScreen(NomVilleScreen.pourUiShot("Bourg-Épine"))));
         targets.add(new UiScenarios.Target("nom-refus", 10, () -> mc.setScreen(NomVilleScreen.refusPourUiShot(RefusFondation.TROP_PRES_VILLE, 8))));
+        targets.add(new UiScenarios.Target("nom-refus-cite", 10, () -> mc.setScreen(NomVilleScreen.refusPourUiShot(fr.kodistan.interregne.colony.FondationLimites.CLE_CITE, 240))));
         targets.add(new UiScenarios.Target("catalogue-etoiles", 60, () -> {
             loger();
             DevOverrides.townHallLevel = 1;

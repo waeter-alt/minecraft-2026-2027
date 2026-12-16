@@ -156,6 +156,18 @@ public final class ConstructionSite implements Site
      * Opening of the show: clear the ground of players, turn them toward the site, and announce it.
      */
     @Override
+    public BlockPos anchor()
+    {
+        return building != null ? building.getPosition() : order.getLocation();
+    }
+
+    @Override
+    public float progress()
+    {
+        return durationTicks <= 0 ? 1 : Math.min(1F, (float) age / durationTicks);
+    }
+
+    @Override
     @Nullable
     public IBuilding building()
     {

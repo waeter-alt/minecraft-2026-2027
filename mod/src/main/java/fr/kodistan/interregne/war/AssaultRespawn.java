@@ -22,6 +22,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerRespawnPositionEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -63,6 +64,35 @@ public final class AssaultRespawn
 
     private AssaultRespawn()
     {
+    }
+
+    /**
+     * Forgets these players' assault deaths, pending respawns and protections: the assault they were in was called off
+     * by the Intendance (a forced end of war, the pause). A player on the death screen then comes back where he would
+     * without an assault.
+     */
+    public static void forget(final java.util.Collection<UUID> players)
+    {
+        for (final UUID id : players)
+        {
+            DEATHS.remove(id);
+            PENDING.remove(id);
+            PROTECTED.remove(id);
+        }
+    }
+
+    /** {@link #forget} for everyone. */
+    public static void forgetAll()
+    {
+        DEATHS.clear();
+        PENDING.clear();
+        PROTECTED.clear();
+    }
+
+    /** Whether this player has an assault respawn waiting (GameTests). */
+    public static boolean pending(final UUID player)
+    {
+        return PENDING.containsKey(player) || PROTECTED.containsKey(player);
     }
 
     /** Seconds to wait for the given death (1 = first) of one assault. */
@@ -197,6 +227,13 @@ public final class AssaultRespawn
         DEATHS.values().removeIf(death -> !defenders.contains(death.defender()));
         final long now = now(server);
         PROTECTED.values().removeIf(until -> until < now);
+    }
+
+    /** The assaults die with the server: a respawn left waiting would send the player there in the next world opened. */
+    @SubscribeEvent
+    public static void onServerStopped(final ServerStoppedEvent event)
+    {
+        forgetAll();
     }
 
     private static long now(final MinecraftServer server)

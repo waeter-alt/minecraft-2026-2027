@@ -4,12 +4,26 @@ import com.minecolonies.api.IMinecoloniesAPI;
 import com.minecolonies.api.colony.ICitizenData;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
+import com.minecolonies.api.eventbus.events.colony.ColonyCreatedModEvent;
 import com.minecolonies.api.eventbus.events.colony.ColonyDeletedModEvent;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.colony.ColonyColors;
+import fr.kodistan.interregne.colony.ColonyMaps;
+import fr.kodistan.interregne.colony.Immigration;
+import fr.kodistan.interregne.colony.Intendance;
 import fr.kodistan.interregne.commerce.Contracts;
+import fr.kodistan.interregne.commerce.ImperialRoutes;
+import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.garrison.Garrison;
+import fr.kodistan.interregne.garrison.GarrisonRoster;
+import fr.kodistan.interregne.production.Farms;
+import fr.kodistan.interregne.production.Workshops;
+import fr.kodistan.interregne.region.RegionData;
 import fr.kodistan.interregne.routes.RouteRegistry;
+import fr.kodistan.interregne.tutorial.TutorialData;
+import fr.kodistan.interregne.walls.WallRegistry;
 import fr.kodistan.interregne.war.WarAssaults;
+import fr.kodistan.interregne.war.WarRuinsData;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -18,6 +32,7 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -32,8 +47,9 @@ import java.util.function.IntFunction;
  * links that name the gone colony go.
  * <p>
  * Triggered by MineColonies' own {@code ColonyDeletedModEvent}, which it posts while the colony is still in its list:
- * the clean-up therefore waits for the next server tick. At server start, it also catches colonies deleted while the
- * server was off or by a tool that bypassed the event.
+ * the clean-up therefore waits for the next server tick. At server start, colonies our data names that MineColonies did
+ * not load are only reported: a town file that failed to load is no proof of deletion, and its treasury, region, wall,
+ * Influence or alliances could not be given back. Their data goes when a town is founded under the same id.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class ColonyGone
@@ -60,6 +76,15 @@ public final class ColonyGone
      * {@link #purge(MinecraftServer, int, String)} with the colonies found by {@code colonies}.
      */
     public static void purge(final MinecraftServer server, final int colony, final String name, final IntFunction<IColony> colonies)
+    {
+        purge(server, colony, name, colonies, false);
+    }
+
+    /**
+     * @param founding the id was just given to a new town: what MineColonies' creation event already set up for it
+     *                 (its color, its tutorial entry) stays
+     */
+    private static void purge(final MinecraftServer server, final int colony, final String name, final IntFunction<IColony> colonies, final boolean founding)
     {
         final IntFunction<IColony> others = id -> id == colony ? null : colonies.apply(id);
         // Assaults first: the troops must leave before the war is erased
@@ -89,6 +114,7 @@ public final class ColonyGone
         Contracts.get(server).cancelOf(server, colony, others);
         RouteRegistry.get(server).forgetColony(colony);
         Influence.forget(server, colony);
+        forgetOwnData(server, colony, founding);
 
         for (final int other : opponents)
         {
@@ -106,7 +132,70 @@ public final class ColonyGone
                 PacketDistributor.sendToAllPlayers(Alliances.syncOf(server, survivor, server.overworld()));
             }
         }
-        InterregneMod.LOGGER.info("[colonie supprimée] #{} ({}) : guerres, assauts, aides, alliances, contrats, liens de routes et Influence effacés", colony, name);
+        InterregneMod.LOGGER.info("[colonie supprimée] #{} ({}) : guerres, assauts, aides, alliances, contrats, routes, Influence, trésor, région, murailles, "
+                                    + "dîme, garnison, cartes et couleur effacés", colony, name);
+    }
+
+    /**
+     * Everything else we keep under the colony's id and that only it uses: MineColonies hands a freed id to the next town
+     * founded, which would otherwise inherit the treasury, the region and its reserve, the imperial roads, the wall (and
+     * its refund), the tithe already delivered, the bought guards, the map tiles and the color.
+     */
+    private static void forgetOwnData(final MinecraftServer server, final int colony, final boolean founding)
+    {
+        final String treasuryKey = RegionalTreasury.keyOf(Level.OVERWORLD, colony);
+        RegionalTreasury.get(server).forget(treasuryKey);
+        RegionData.get(server).forget(Level.OVERWORLD.location() + "#" + colony);
+        ImperialRoutes.get(server).forget(colony);
+        if (!founding)
+        {
+            ColonyColors.get(server).forget(colony);
+            TutorialData.get(server).forget(treasuryKey);
+        }
+        WallRegistry.get(server).forget(treasuryKey);
+        WarRuinsData.forget(server, treasuryKey);
+        Empire.get(server).forgetDelivered(Level.OVERWORLD.location() + ":" + colony);
+        GarrisonRoster.get(server).forget(colony);
+        ColonyMaps.forget(server, colony);
+        Farms.forget(server, colony);
+        Workshops.forget(colony);
+        Immigration.forget(colony);
+        Intendance.forget(colony);
+    }
+
+    /**
+     * A town was just founded: nothing of ours may still name its id. MineColonies reuses the ids of deleted colonies,
+     * and a deletion can escape the purge (server off, a crash before the next tick, the only colony of the world
+     * deleted so the start purge is skipped). A purge still pending for that id is dropped: run after the founding, it
+     * would wipe the new town's founding money. The tutorial resets its own entry on the same event.
+     */
+    public static void onFounded(final MinecraftServer server, final IColony colony)
+    {
+        if (!Level.OVERWORLD.equals(colony.getDimension()))
+        {
+            return;
+        }
+        final int id = colony.getID();
+        synchronized (PENDING)
+        {
+            PENDING.remove(id);
+        }
+        if (!referenced(server).contains(id) && !hasOwnData(server, id))
+        {
+            return;
+        }
+        InterregneMod.LOGGER.warn("[colonie fondée] #{} : des données d'une ancienne colonie au même numéro traînaient, effacées", id);
+        purge(server, id, "Une ancienne ville", other -> other == id ? null : IColonyManager.getInstance().getColonyByWorld(other, server.overworld()), true);
+    }
+
+    /**
+     * Whether data {@link #referenced} does not list still names this id (the color and the tutorial entry are set up
+     * by the creation event itself, so they prove nothing).
+     */
+    private static boolean hasOwnData(final MinecraftServer server, final int colony)
+    {
+        return WarRuinsData.marked(server, RegionalTreasury.keyOf(Level.OVERWORLD, colony))
+                 || Empire.get(server).hasDelivered(Level.OVERWORLD.location() + ":" + colony);
     }
 
     /**
@@ -121,7 +210,41 @@ public final class ColonyGone
         ids.addAll(Contracts.get(server).colonyIds());
         ids.addAll(RouteRegistry.get(server).colonyIds());
         ids.addAll(Influence.colonyIds(server));
+        ids.addAll(ImperialRoutes.get(server).colonyIds());
+        ids.addAll(GarrisonRoster.get(server).colonyIds());
+        final String treasuryPrefix = Level.OVERWORLD.location() + "|";
+        for (final String key : RegionalTreasury.get(server).keysIn(Level.OVERWORLD))
+        {
+            addId(ids, key.substring(treasuryPrefix.length()));
+        }
+        for (final String key : WallRegistry.get(server).all().keySet())
+        {
+            if (key.startsWith(treasuryPrefix))
+            {
+                addId(ids, key.substring(treasuryPrefix.length()));
+            }
+        }
+        final String regionPrefix = Level.OVERWORLD.location() + "#";
+        for (final String key : RegionData.get(server).keys())
+        {
+            if (key.startsWith(regionPrefix))
+            {
+                addId(ids, key.substring(regionPrefix.length()));
+            }
+        }
         return ids;
+    }
+
+    private static void addId(final Set<Integer> ids, final String id)
+    {
+        try
+        {
+            ids.add(Integer.parseInt(id));
+        }
+        catch (final NumberFormatException e)
+        {
+            // Not a colony key of ours
+        }
     }
 
     /**
@@ -135,6 +258,13 @@ public final class ColonyGone
         if (!subscribed)
         {
             subscribed = true;
+            IMinecoloniesAPI.getInstance().getEventBus().subscribe(ColonyCreatedModEvent.class, created -> {
+                final MinecraftServer current = ServerLifecycleHooks.getCurrentServer();
+                if (current != null)
+                {
+                    onFounded(current, created.getColony());
+                }
+            });
             IMinecoloniesAPI.getInstance().getEventBus().subscribe(ColonyDeletedModEvent.class, deleted -> {
                 final IColony colony = deleted.getColony();
                 // Colony ids are counted per dimension: everything we keep names Overworld colonies, so a colony of
@@ -154,26 +284,48 @@ public final class ColonyGone
         {
             return;
         }
-        purgeUnknown(server, id -> IColonyManager.getInstance().getColonyByWorld(id, server.overworld()) != null);
+        atStart(server, id -> IColonyManager.getInstance().getColonyByWorld(id, server.overworld()) != null);
     }
 
     /**
-     * Purges every colony our saved data names that {@code exists} does not know.
+     * The colonies our data names that {@code exists} does not know are reported, never purged.
      *
-     * @return how many colonies were purged
+     * @return their ids
      */
-    public static int purgeUnknown(final MinecraftServer server, final java.util.function.IntPredicate exists)
+    public static Set<Integer> atStart(final MinecraftServer server, final java.util.function.IntPredicate exists)
     {
-        int count = 0;
+        final Set<Integer> absent = unknown(server, exists);
+        if (!absent.isEmpty())
+        {
+            InterregneMod.LOGGER.warn("[colonies absentes] MineColonies n'a pas chargé les colonies {} au démarrage alors que nos données les nomment "
+                                        + "(trésor, région, muraille, guerres, alliances…). Rien n'est effacé : si une colonie a vraiment été supprimée, "
+                                        + "ses données partiront à la fondation d'une ville sous le même numéro ; si son fichier n'a pas pu être lu, "
+                                        + "restaure-le et tout est encore là.", absent);
+        }
+        return absent;
+    }
+
+    /** The colonies our saved data names that {@code exists} does not know. */
+    public static Set<Integer> unknown(final MinecraftServer server, final java.util.function.IntPredicate exists)
+    {
+        final Set<Integer> absent = new java.util.TreeSet<>();
         for (final int id : referenced(server))
         {
             if (!exists.test(id))
             {
-                purge(server, id, "Une colonie");
-                count++;
+                absent.add(id);
             }
         }
-        return count;
+        return absent;
+    }
+
+    /** Queues a purge as MineColonies' deletion event does. */
+    public static void pending(final int colony, final String name)
+    {
+        synchronized (PENDING)
+        {
+            PENDING.put(colony, name);
+        }
     }
 
     /** The colonies MineColonies deleted since the last tick are out of its list by now: clean up after them. */

@@ -377,7 +377,10 @@ public final class ArenaKitTests
     // ---------------------------------------------------------------------------------------------------------------
     // Class spells
 
-    /** The RPG kits and where each carries its class spells (the pack has no Curios: Spell Engine has no spell_book slot). */
+    /**
+     * The RPG kits and where each carries its class spells: the off hand or the chestplate, never the Curios spell_book
+     * slot (Curios is in the pack, but the arena stashes and empties every Curios slot: see {@link ArenaCuriosTests}).
+     */
     private static final Map<String, ArenaKit.Where> SPELL_CARRIERS = Map.of("mage_feu", ArenaKit.Where.OFFHAND, "mage_givre", ArenaKit.Where.OFFHAND,
       "archere", ArenaKit.Where.OFFHAND, "guerrier", ArenaKit.Where.OFFHAND, "elementaliste", ArenaKit.Where.OFFHAND,
       "paladin", ArenaKit.Where.CHEST, "voleur", ArenaKit.Where.CHEST);
@@ -433,8 +436,8 @@ public final class ArenaKitTests
     }
 
     /**
-     * Each RPG kit carries the six spells of its class book (mod/docs/mode-pvp.md, 4.3). With Spell Engine 1.10 and no
-     * Curios in the pack, there is no spell_book slot: a book only counts in the off hand when its container says
+     * Each RPG kit carries the six spells of its class book (mod/docs/mode-pvp.md, 4.3). The kits never use the Curios
+     * spell_book slot (the arena empties it): a book only counts in the off hand when its container says
      * {@code offhand}, and armor always counts. Checked here with a vanilla sword and a spell of Spell Engine itself
      * (the RPG mods are not on this server): the off-hand book of the kits gives its spell, the same book without
      * {@code offhand} gives nothing, a chestplate carrying the spells gives them. Then every kit file: one carrier, in

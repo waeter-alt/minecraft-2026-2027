@@ -949,4 +949,82 @@ public final class TutorielTests
         cleanUp(helper, col);
         helper.succeed();
     }
+
+    // --- Review fixes (pretest-complet, revue/cite.md) ---
+
+    private static IColony standIn(final int id, final com.minecolonies.api.colony.permissions.IPermissions perms)
+    {
+        return (IColony) Proxy.newProxyInstance(TutorielTests.class.getClassLoader(), new Class<?>[] {IColony.class}, (proxy, method, args) -> switch (method.getName())
+        {
+            case "getID" -> id;
+            case "getDimension" -> Level.OVERWORLD;
+            case "getPermissions" -> perms;
+            case "toString" -> "ville-test-" + id;
+            case "hashCode" -> id;
+            case "equals" -> proxy == args[0];
+            default -> throw new UnsupportedOperationException(method.getName());
+        });
+    }
+
+    /**
+     * TUT-01: a player put as Neutral (or Hostile) in a rival's town of a lower id keeps following his own town, where he is
+     * an officer.
+     */
+    @GameTest(template = "empty")
+    public static void referenceTownIsWhereHeReallyBelongs(final GameTestHelper helper)
+    {
+        final UUID ariuk = new UUID(0x7A7L, 1);
+        final com.minecolonies.core.colony.permissions.Permissions rivale = new com.minecolonies.core.colony.permissions.Permissions((com.minecolonies.core.colony.Colony) null);
+        rivale.addPlayer(new UUID(0x7A7L, 2), "Duncan", rivale.getRankOwner());
+        rivale.addPlayer(ariuk, "Ariuk", rivale.getRankNeutral());
+        final com.minecolonies.core.colony.permissions.Permissions hostile = new com.minecolonies.core.colony.permissions.Permissions((com.minecolonies.core.colony.Colony) null);
+        hostile.addPlayer(new UUID(0x7A7L, 4), "Autre", hostile.getRankOwner());
+        hostile.addPlayer(ariuk, "Ariuk", hostile.getRankHostile());
+        final com.minecolonies.core.colony.permissions.Permissions sienne = new com.minecolonies.core.colony.permissions.Permissions((com.minecolonies.core.colony.Colony) null);
+        sienne.addPlayer(new UUID(0x7A7L, 3), "Luca", sienne.getRankOwner());
+        sienne.addPlayer(ariuk, "Ariuk", sienne.getRankOfficer());
+        final IColony a = standIn(1, rivale);
+        final IColony h = standIn(2, hostile);
+        final IColony b = standIn(3, sienne);
+        check(helper, Tutorial.reference(List.of(a, h, b), ariuk) == b, "un Neutre ou un Hostile d'une ville rivale y est suivi par le tuto");
+        check(helper, Tutorial.reference(List.of(a, h), ariuk) == null, "inscrit seulement comme Neutre et Hostile : aucune ville");
+        helper.succeed();
+    }
+
+    /**
+     * TUT-02: a world stopped forgets the wands given; the next world (its tick count back near 0) gives one again.
+     * Its own batch: clearing the tutorial's memory must not run beside another tutorial test.
+     */
+    @GameTest(template = "empty", batch = "tuto_memoire")
+    public static void aStoppedWorldForgetsTheWandsGiven(final GameTestHelper helper)
+    {
+        final ServerPlayer player = player(helper, "tuto-monde-suivant");
+        Tutorial.resetWand(player);
+        player.getInventory().clearContent();
+        check(helper, !Tutorial.checkWand(player, 5_000_000L) && Tutorial.checkWand(player, 5_000_200L), "baguette donnée dans le premier monde");
+        player.getInventory().clearContent();
+        Tutorial.onServerStopped(null);
+        check(helper, !Tutorial.checkWand(player, 10L) && Tutorial.checkWand(player, 210L), "le monde suivant ne rend plus la baguette");
+        Tutorial.resetWand(player);
+        helper.succeed();
+    }
+
+    /**
+     * TUT-03: no wand in an arena, where the inventory is put away and a wand would fall to the floor.
+     */
+    @GameTest(template = "empty")
+    public static void noWandInTheArena(final GameTestHelper helper)
+    {
+        final net.minecraft.server.level.ServerLevel arena = helper.getLevel().getServer().getLevel(
+          net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "arene_portes")));
+        check(helper, arena != null, "dimension interregne:arene_portes absente");
+        final ServerPlayer player = FakePlayerFactory.get(arena, new GameProfile(UUID.randomUUID(), "tuto-arene"));
+        Tutorial.resetWand(player);
+        player.getInventory().clearContent();
+        final long t0 = 3_000_000L;
+        check(helper, !Tutorial.checkWand(player, t0) && !Tutorial.checkWand(player, t0 + 200) && !Tutorial.checkWand(player, t0 + 10_000),
+          "une baguette a été donnée en arène");
+        Tutorial.resetWand(player);
+        helper.succeed();
+    }
 }

@@ -98,6 +98,10 @@ public final class SiegeBanners
     /** Plants the attacker's banner for the assault that just started on {@code defender}. */
     public static void plant(final ServerLevel level, final IColony attacker, final IColony defender, @Nullable final BlockPos rally)
     {
+        if (fr.kodistan.interregne.admin.Pause.active())
+        {
+            return;
+        }
         final BlockPos spot = pickSpot(level, attacker, defender, rally);
         if (spot == null)
         {

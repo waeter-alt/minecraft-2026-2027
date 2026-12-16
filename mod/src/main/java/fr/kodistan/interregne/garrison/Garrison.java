@@ -11,9 +11,15 @@ import com.minecolonies.core.colony.buildings.modules.GuardBuildingModule;
 import com.minecolonies.core.colony.jobs.JobKnight;
 import com.minecolonies.core.colony.jobs.JobRanger;
 import fr.kodistan.interregne.economy.TreasuryPayment;
+import com.minecolonies.api.colony.IColonyManager;
+import fr.kodistan.interregne.InterregneMod;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -24,9 +30,17 @@ import java.util.Map;
  * Buying guards. Colonies no longer hire guards from their own population: a légionnaire is bought at the combat academy,
  * an archère at the archery, and both go to a free place in a guard tower or a barracks tower. The troop level is the level
  * of the hut that trains them, and sets the guard's skills and price.
+ * <p>
+ * A guard that leaves for a war stops being a citizen; {@link GarrisonRoster} keeps it as "at war" until it comes back or
+ * falls, so a server that crashes meanwhile sends it home at the next start instead of losing it.
  */
+@EventBusSubscriber(modid = InterregneMod.MODID)
 public final class Garrison
 {
+    /** Ticks after the start before the guards cut off by a crash come home: the colonies' buildings are read by then. */
+    private static final int STRANDED_DELAY = 100;
+    private static int strandedIn = -1;
+
     public static final int LEGIONNAIRE = 0;
     public static final int ARCHERE = 1;
 
@@ -285,8 +299,77 @@ public final class Garrison
      */
     public static boolean welcomeBack(final MinecraftServer server, final IColony colony, final int kind, final int level)
     {
+        // Home or lost for good: either way no longer at war (one save then holds the new citizen and the war's end together)
+        GarrisonRoster.get(server).settle(colony.getID(), kind, level);
         final GuardBuildingModule module = freePlace(colony, kind);
         return module != null && enlist(server, colony, module, kind, level) != null;
+    }
+
+    /** A guard that marched out of this colony fell in the assault: it will not come back. */
+    public static void fallen(final MinecraftServer server, final IColony colony, final int kind, final int level)
+    {
+        GarrisonRoster.get(server).settle(colony.getID(), kind, level);
+    }
+
+    @SubscribeEvent
+    public static void onServerStarted(final ServerStartedEvent event)
+    {
+        // Marches and assaults live in memory: whoever is still at war in the record was cut off by a crash
+        GarrisonRoster.get(event.getServer()).strandCampaigns();
+        strandedIn = STRANDED_DELAY;
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(final ServerTickEvent.Post event)
+    {
+        if (strandedIn < 0 || --strandedIn > 0)
+        {
+            return;
+        }
+        strandedIn = -1;
+        bringBackStranded(event.getServer());
+    }
+
+    /**
+     * Sends home the guards a crash cut off from their war. One already back among the citizens (the colony was saved
+     * before it left, the record after) only gets its roster entry back: it never comes back twice.
+     */
+    static void bringBackStranded(final MinecraftServer server)
+    {
+        final GarrisonRoster roster = GarrisonRoster.get(server);
+        for (final Map.Entry<Integer, List<GarrisonRoster.Campaigner>> entry : roster.takeStranded().entrySet())
+        {
+            final IColony colony = IColonyManager.getInstance().getColonyByWorld(entry.getKey(), server.overworld());
+            if (colony == null)
+            {
+                continue;
+            }
+            int back = 0;
+            int homeless = 0;
+            for (final GarrisonRoster.Campaigner campaigner : entry.getValue())
+            {
+                final ICitizenData still = colony.getCitizenManager().getCivilian(campaigner.citizen());
+                if (still != null && still.getUUID().equals(campaigner.uuid()))
+                {
+                    if (roster.of(colony, still) == null)
+                    {
+                        roster.add(colony, still, campaigner.kind(), campaigner.level());
+                    }
+                    continue;
+                }
+                final GuardBuildingModule module = freePlace(colony, campaigner.kind());
+                if (module != null && enlist(server, colony, module, campaigner.kind(), campaigner.level()) != null)
+                {
+                    back++;
+                }
+                else
+                {
+                    homeless++;
+                }
+            }
+            InterregneMod.LOGGER.info("[garnison] {} : {} soldat(s) rentré(s) d'une guerre coupée par un arrêt brutal, {} sans place libre",
+              colony.getName(), back, homeless);
+        }
     }
 
     /**
@@ -336,6 +419,7 @@ public final class Garrison
             {
                 continue;
             }
+            roster.leave(colony, entry.getKey(), entry.getValue());
             dismiss(server, colony, citizen);
             levels.add(entry.getValue().level());
         }
