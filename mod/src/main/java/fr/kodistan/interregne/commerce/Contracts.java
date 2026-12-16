@@ -1345,6 +1345,28 @@ public final class Contracts extends SavedData
     }
 
     /**
+     * A caravan's entities only ever give back its crates ({@link #plunder}, outside the death loot): the mule's saddle and
+     * chest, its leather and experience were made out of nothing at each pillage, a saddle no recipe makes (SAB-B01).
+     */
+    @SubscribeEvent
+    public static void onDrops(final net.neoforged.neoforge.event.entity.living.LivingDropsEvent event)
+    {
+        if (isCaravanEntity(event.getEntity()))
+        {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onExperience(final net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent event)
+    {
+        if (isCaravanEntity(event.getEntity()))
+        {
+            event.setDroppedExperience(0);
+        }
+    }
+
+    /**
      * The mule or its driver fell: the crates drop where it fell, the price goes back to the buyer, the contract ends.
      * Public for the GameTests, whose colonies MineColonies does not know of.
      */
