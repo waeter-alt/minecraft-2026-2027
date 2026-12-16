@@ -206,21 +206,32 @@ public final class Tutorial
     @Nullable
     public static IColony referenceColony(final ServerPlayer player)
     {
-        final List<IColony> colonies = new ArrayList<>(IColonyManager.getInstance().getAllColonies());
-        colonies.sort(Comparator.comparingInt(IColony::getID).thenComparing(c -> c.getDimension().location().toString()));
+        return reference(IColonyManager.getInstance().getAllColonies(), player.getUUID());
+    }
+
+    /**
+     * The reference town among these: owned first, then a real member's town (politics.Membership: a Neutral or Hostile
+     * entry is not one). MineColonies' isColonyMember counted any registered rank, so a player a rival had put in his town
+     * as Neutral followed that rival's tutorial instead of his own (TUT-01).
+     */
+    @Nullable
+    public static IColony reference(final Collection<? extends IColony> colonies, final UUID player)
+    {
+        final List<IColony> sorted = new ArrayList<>(colonies);
+        sorted.sort(Comparator.comparingInt(IColony::getID).thenComparing(c -> c.getDimension().location().toString()));
         IColony member = null;
-        for (final IColony colony : colonies)
+        for (final IColony colony : sorted)
         {
             final IPermissions permissions = colony.getPermissions();
             if (permissions == null)
             {
                 continue;
             }
-            if (player.getUUID().equals(permissions.getOwner()))
+            if (player.equals(permissions.getOwner()))
             {
                 return colony;
             }
-            if (member == null && permissions.isColonyMember(player))
+            if (member == null && fr.kodistan.interregne.politics.Membership.isMember(colony, player))
             {
                 member = colony;
             }
@@ -917,6 +928,25 @@ public final class Tutorial
         WAND_MISSING.remove(event.getEntity().getUUID());
     }
 
+    /**
+     * A world closed: what was remembered of its players and towns goes with it. Kept, the next world (solo, TutoMonde)
+     * started with ticks far behind the last wand given, and none came back for hours (TUT-02).
+     */
+    @SubscribeEvent
+    public static void onServerStopped(final net.neoforged.neoforge.event.server.ServerStoppedEvent event)
+    {
+        vider();
+    }
+
+    /** Forgets every player's and town's state in memory (the world stopped; GameTests). */
+    public static void vider()
+    {
+        SENT.clear();
+        SEEN.clear();
+        WAND_MISSING.clear();
+        WAND_GIVEN.clear();
+    }
+
     @SubscribeEvent
     public static void onChangeDimension(final PlayerEvent.PlayerChangedDimensionEvent event)
     {
@@ -977,8 +1007,10 @@ public final class Tutorial
      */
     public static boolean checkWand(final ServerPlayer player, final long now)
     {
-        if (!enabled() || player.isSpectator() || player.getServer() == null)
+        // In an arena the inventory is put away and the kit is all he carries: a wand there would only fall to the floor (TUT-03)
+        if (!enabled() || player.isSpectator() || player.getServer() == null || fr.kodistan.interregne.arena.ArenaDimensions.isArena(player.level()))
         {
+            WAND_MISSING.remove(player.getUUID());
             return false;
         }
         final IColony colony = referenceColony(player);
