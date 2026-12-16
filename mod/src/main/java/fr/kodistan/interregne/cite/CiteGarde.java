@@ -66,6 +66,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.player.AnvilRepairEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityMobGriefingEvent;
 import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
@@ -425,6 +426,16 @@ public final class CiteGarde
     }
 
     // --- Entities ---
+
+    /** The decor's anvils are used by everyone all evening: they never wear out under a visitor. */
+    @SubscribeEvent
+    public static void onAnvilRepair(final AnvilRepairEvent event)
+    {
+        if (protege(event.getEntity()) && !libre(event.getEntity()))
+        {
+            event.setBreakChance(0f);
+        }
+    }
 
     @SubscribeEvent
     public static void onAttack(final AttackEntityEvent event)
