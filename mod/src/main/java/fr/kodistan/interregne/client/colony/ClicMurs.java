@@ -23,6 +23,8 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.ClipContext;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -46,6 +48,9 @@ import java.util.concurrent.ConcurrentHashMap;
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class ClicMurs
 {
+    /** How far the building the tutorial asks to open answers a right click: about the width of a town hall's yard. */
+    private static final double LOIN = 24;
+
     /** Per block class: whether it has a use of its own (a right click does something). */
     private static final Map<Class<?>, Boolean> USAGE = new ConcurrentHashMap<>();
 
@@ -60,12 +65,61 @@ public final class ClicMurs
     public static IBuildingView vise()
     {
         final Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || minecraft.player == null || minecraft.screen != null || !(minecraft.hitResult instanceof BlockHitResult hit)
-              || hit.getType() != HitResult.Type.BLOCK)
+        if (minecraft.level == null || minecraft.player == null || minecraft.screen != null)
         {
             return null;
         }
-        return ouvrable(minecraft.level, minecraft.player, hit.getBlockPos(), minecraft.player.getMainHandItem());
+        if (minecraft.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK)
+        {
+            final IBuildingView near = ouvrable(minecraft.level, minecraft.player, hit.getBlockPos(), minecraft.player.getMainHandItem());
+            if (near != null)
+            {
+                return near;
+            }
+        }
+        return loin(minecraft.level, minecraft.player);
+    }
+
+    /**
+     * The building the tutorial asks to open, aimed at beyond reach (up to {@link #LOIN} blocks): seen from the spot where
+     * it was founded, its wall looks within reach, and the wand's click then opened the catalogue instead (integ-1).
+     */
+    @Nullable
+    private static IBuildingView loin(final Level level, final Player player)
+    {
+        if (!ClientConfig.clickOnWalls() || player.isShiftKeyDown() || !ClientTutorial.actif())
+        {
+            return null;
+        }
+        final Vec3 eye = player.getEyePosition();
+        final BlockHitResult hit = level.clip(new ClipContext(eye, eye.add(player.getViewVector(1f).scale(LOIN)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+        if (hit.getType() != HitResult.Type.BLOCK || aUnUsage(level.getBlockState(hit.getBlockPos()), level, hit.getBlockPos()))
+        {
+            return null;
+        }
+        final IBuildingView building = batiment(level, hit.getBlockPos());
+        if (building == null || !cibleDuTuto(building) || building.getBuildingLevel() < 1 || building.isDeconstructed())
+        {
+            return null;
+        }
+        final IColonyView colony = building.getColony();
+        return colony != null && colony.getPermissions().hasPermission(player, Action.ACCESS_HUTS) ? building : null;
+    }
+
+    @SubscribeEvent
+    public static void onRightClickItem(final PlayerInteractEvent.RightClickItem event)
+    {
+        if (!event.getLevel().isClientSide() || event.getHand() != InteractionHand.MAIN_HAND)
+        {
+            return;
+        }
+        final IBuildingView building = loin(event.getLevel(), event.getEntity());
+        if (building != null)
+        {
+            building.openGui(false);
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.SUCCESS);
+        }
     }
 
     /**
@@ -121,8 +175,18 @@ public final class ClicMurs
         return colony != null && colony.getPermissions().hasPermission(player, Action.ACCESS_HUTS) ? building : null;
     }
 
+    /**
+     * The building the followed task sends the player into: its window to open, the Mine or the DÃ©pÃ´t of an action, the
+     * town hall to upgrade (ClientTutorial.cibleMonde, the world arrow's). The wand in hand, Â« Ramasse l'or de la mine Â»
+     * opened the catalogue instead of the Mine (integ-1).
+     */
     private static boolean cibleDuTuto(final IBuildingView building)
     {
+        final BlockPos cible = ClientTutorial.cibleMonde();
+        if (cible != null && cible.equals(building.getPosition()))
+        {
+            return true;
+        }
         final Parcours.Tache tache = ClientTutorial.actif() ? ClientTutorial.tache() : null;
         return tache != null && tache.type() == Parcours.Tache.Type.OUVRIR && building.getBuildingType() != null
                && tache.cle().equals(building.getBuildingType().getRegistryName().getPath());
