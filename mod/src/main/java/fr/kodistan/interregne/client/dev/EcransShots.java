@@ -28,7 +28,10 @@ import java.util.Set;
  * <li>{@code catalogue-etoiles}: the « Loge tes habitants » stage forced (town hall and warehouse done), as first opened;
  * {@code catalogue-etoiles-categorie}: Fondamentaux clicked; {@code catalogue-sans-ville}: before founding, no « débloqués »
  * count;</li>
- * <li>{@code construction-serie}: the same stage, the house being placed, one already down (« Maisons : 1 / 5 »).</li>
+ * <li>{@code construction-serie}: the same stage, the house being placed, one already down (« Maisons : 1 / 5 »);</li>
+ * <li>{@code construction-refus}: the same stage, a house set down on the town hall: the grey button with the reason, the line
+ * of keys at the bottom (tour 1, E2 and E3); {@code construction-refus-hors-tuto}: the same without the tutorial (the grey
+ * button, no line of keys).</li>
  * </ul>
  * The two last ones turn the tutorial on with a made-up state, so the stars and the count read it as in a game.
  */
@@ -83,6 +86,39 @@ public final class EcransShots
                   }
               }), mc);
         }));
+        targets.add(new UiScenarios.Target("construction-refus", 100, () -> {
+            loger();
+            surLHotelDeVille();
+        }));
+        targets.add(new UiScenarios.Target("construction-refus-hors-tuto", 100, () -> {
+            ClientTutorial.setSuspended(true);
+            surLHotelDeVille();
+        }));
+    }
+
+    /**
+     * A house set down right on the town hall of the colony nearby: a sure refusal.
+     */
+    private static void surLHotelDeVille()
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        final com.minecolonies.api.colony.IColonyView colony = com.minecolonies.api.colony.IColonyManager.getInstance()
+          .getClosestColonyView(mc.level, mc.player.blockPosition());
+        if (colony == null || colony.getTownHall() == null)
+        {
+            return;
+        }
+        final net.minecraft.core.BlockPos hall = colony.getTownHall().getPosition();
+        StructurePacks.ensureSelectedPack();
+        StylePacks.ensureOfferedSelection();
+        final StructurePackMeta pack = StructurePacks.getSelectedPack();
+        CatalogueIndex.of(pack.getName(), mc.level.registryAccess()).thenAcceptAsync(entries -> entries.stream()
+          .filter(e -> "residence".equals(e.buildingId())).findFirst().ifPresent(entry -> {
+              if (BuildMode.showForUiShot(entry.variants().get(0), entry.name(), hall.below(), com.ldtteam.structurize.api.RotationMirror.NONE))
+              {
+                  mc.setScreen(new BuildModeScreen("residence"));
+              }
+          }), mc);
     }
 
     /**

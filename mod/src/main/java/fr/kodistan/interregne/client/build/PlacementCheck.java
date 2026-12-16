@@ -1,6 +1,8 @@
 package fr.kodistan.interregne.client.build;
 
+import com.ldtteam.structurize.api.RotationMirror;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
+import com.ldtteam.structurize.storage.StructurePacks;
 import com.ldtteam.structurize.placement.handlers.placement.PlacementError;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.core.items.ItemSupplyCampDeployer;
@@ -12,6 +14,8 @@ import com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding;
 import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.colony.HutQuotas;
+import fr.kodistan.interregne.colony.PlacementOverlap;
+import fr.kodistan.interregne.garrison.Caserne;
 import fr.kodistan.interregne.colony.UniqueHuts;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -23,19 +27,31 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * What the client can tell, before the order goes out, of the spot where a building would stand. Only advice: the server
- * is the judge (and checks more, such as the buildings at their maximum level), so a doubtful spot is amber and a sure
- * refusal red, and neither forbids confirming.
+ * What the client can tell, before the order goes out, of the spot where a building would stand. A red line is a sure
+ * refusal: it is worked out as the server works it out (MineColonies' own « inside the colony » test, our overlap test at
+ * the maximum level of both buildings, the unique huts, the quotas, the barracks' towers), so the build mode greys the
+ * validation and says why instead of sending an order bound to fail (tour 1, E3). Amber is only a doubt (slope, ground not
+ * loaded yet) and never forbids confirming.
  */
 final class PlacementCheck
 {
     /** A drop of this many blocks between points of the footprint is worth a word. */
     private static final int STEEP = 6;
+    /** Blueprints read for the maximum-level test, by pack and path: the checks run again every few hundred milliseconds. */
+    private static final Map<String, Optional<Blueprint>> LUS = new ConcurrentHashMap<>();
 
     /** One line of the report: its colour and what it says. */
     record Row(Ui.State state, String text)
+    {
+    }
+
+    /** The plan being placed, for the test at its maximum level; null fields when it is not known. */
+    record Plan(@Nullable String pack, @Nullable String path, RotationMirror rotation)
     {
     }
 
@@ -43,44 +59,51 @@ final class PlacementCheck
     {
     }
 
-    static List<Row> of(final Level level, final BoundingBox box, @Nullable final BlockPos anchor, final String buildingId, final boolean hut)
+    static List<Row> of(final Level level, final BoundingBox box, @Nullable final BlockPos anchor, final String buildingId, final boolean hut, final Plan plan)
     {
         final List<Row> rows = new ArrayList<>();
         final BlockPos centre = new BlockPos(box.getCenter().getX(), anchor == null ? box.minY() : anchor.getY(), box.getCenter().getZ());
         final IColonyView colony = IColonyManager.getInstance().getClosestColonyView(level, centre);
+        final boolean townHall = "townhall".equals(buildingId);
 
-        if ("townhall".equals(buildingId))
+        if (townHall)
         {
-            rows.add(new Row(Ui.State.OK, "Fondation d'une colonie"));
+            rows.add(new Row(Ui.State.OK, "Fondation d'une ville"));
         }
-        else if (colony == null)
+        else if (colony == null || anchor != null && chargee(level, anchor.getX(), anchor.getZ()) && !colony.isCoordInColony(level, anchor))
         {
-            rows.add(new Row(Ui.State.WAIT, "Aucune colonie à proximité"));
-        }
-        else if (!inColony(level, colony, box, centre.getY()))
-        {
-            // The server refuses a barracks whose towers spill out (CaserneRules); any other building only claims more land
-            rows.add(fr.kodistan.interregne.garrison.Caserne.ID.equals(buildingId) ? new Row(Ui.State.BAD, "Déborde de la colonie : la caserne sera refusée")
-              : new Row(Ui.State.WAIT, "Déborde de la colonie"));
+            rows.add(new Row(Ui.State.BAD, "Hors de ta ville"));
         }
         else
         {
-            rows.add(new Row(Ui.State.OK, "Dans la colonie"));
+            final Boolean dedans = dansLaVille(level, colony, box, anchor == null ? centre.getY() : anchor.getY(), Caserne.ID.equals(buildingId));
+            if (dedans == null)
+            {
+                rows.add(new Row(Ui.State.WAIT, "Terres pas encore chargées"));
+            }
+            else if (!dedans)
+            {
+                rows.add(new Row(Ui.State.BAD, Caserne.ID.equals(buildingId) ? "La caserne doit tenir dans ta ville" : "Déborde de ta ville"));
+            }
+            else
+            {
+                rows.add(new Row(Ui.State.OK, "Dans ta ville"));
+            }
         }
 
-        if (colony != null && !"townhall".equals(buildingId))
+        if (colony != null && !townHall)
         {
-            final String touched = touched(level, colony, box, anchor);
+            final String touched = touched(level, colony, box, anchor, plan);
             rows.add(touched == null ? new Row(Ui.State.OK, "Emplacement libre") : new Row(Ui.State.BAD, "Touche : " + touched));
             if (hut && UniqueHuts.isUnique(buildingId) && count(colony, buildingId) > 0)
             {
-                rows.add(new Row(Ui.State.BAD, "Un seul par colonie : déjà construit"));
+                rows.add(new Row(Ui.State.BAD, "Un seul par ville : déjà construit"));
             }
-            final int townHall = colony.getTownHall() == null ? 0 : colony.getTownHall().getBuildingLevel();
-            if (hut && HutQuotas.atQuota(buildingId, count(colony, buildingId), townHall))
+            final int hallLevel = colony.getTownHall() == null ? 0 : colony.getTownHall().getBuildingLevel();
+            if (hut && HutQuotas.atQuota(buildingId, count(colony, buildingId), hallLevel))
             {
-                final int next = HutQuotas.nextLevel(buildingId, townHall);
-                rows.add(new Row(Ui.State.BAD, next < 0 ? "Plafond atteint : " + HutQuotas.max(buildingId, townHall) + " au plus"
+                final int next = HutQuotas.nextLevel(buildingId, hallLevel);
+                rows.add(new Row(Ui.State.BAD, next < 0 ? "Plafond atteint : " + HutQuotas.max(buildingId, hallLevel) + " au plus"
                   : "Plafond atteint : hôtel de ville niveau " + next + " pour un autre"));
             }
         }
@@ -96,6 +119,65 @@ final class PlacementCheck
             rows.add(new Row(Ui.State.OK, "Terrain praticable"));
         }
         return rows;
+    }
+
+    /**
+     * The reason of the first sure refusal among these lines, or null when none is red.
+     */
+    @Nullable
+    static String refus(final List<Row> rows)
+    {
+        return rows.stream().filter(row -> row.state() == Ui.State.BAD).map(Row::text).findFirst().orElse(null);
+    }
+
+    /**
+     * Whether the footprint lies in the town as the server tests it: MineColonies samples one point per chunk from the
+     * second block of each side ({@code SurvivalHandler.isBlueprintInColony}); for the barracks, our rule wants its four
+     * corners ({@code CaserneRules}). Null when part of that ground is not loaded here: no verdict then.
+     */
+    @Nullable
+    private static Boolean dansLaVille(final Level level, final IColonyView colony, final BoundingBox box, final int y, final boolean caserne)
+    {
+        final List<int[]> points = new ArrayList<>(pointsServeur(box.minX(), box.maxX(), box.minZ(), box.maxZ()));
+        if (caserne)
+        {
+            points.addAll(List.of(new int[] {box.minX(), box.minZ()}, new int[] {box.maxX(), box.minZ()}, new int[] {box.minX(), box.maxZ()},
+              new int[] {box.maxX(), box.maxZ()}));
+        }
+        for (final int[] point : points)
+        {
+            if (!chargee(level, point[0], point[1]))
+            {
+                return null;
+            }
+            if (!colony.isCoordInColony(level, new BlockPos(point[0], y, point[1])))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The points MineColonies tests for « the plan is inside the colony »: from one past the low corner, every 16 blocks,
+     * short of the high corner, on both axes.
+     */
+    static List<int[]> pointsServeur(final int minX, final int maxX, final int minZ, final int maxZ)
+    {
+        final List<int[]> points = new ArrayList<>();
+        for (int x = minX + 1; x < maxX; x += 16)
+        {
+            for (int z = minZ + 1; z < maxZ; z += 16)
+            {
+                points.add(new int[] {x, z});
+            }
+        }
+        return points;
+    }
+
+    private static boolean chargee(final Level level, final int x, final int z)
+    {
+        return level.hasChunk(x >> 4, z >> 4);
     }
 
     /**
@@ -126,7 +208,7 @@ final class PlacementCheck
             {
                 rows.add(new Row(Ui.State.BAD, switch (type)
                 {
-                    case INSIDE_COLONY -> "Sur les terres d'une colonie";
+                    case INSIDE_COLONY -> "Sur les terres d'une ville";
                     case NOT_SOLID -> "Pas de sol solide : " + count + " blocs";
                     case NEEDS_AIR_ABOVE -> "Des blocs gênent au-dessus : " + count;
                     case NOT_WATER -> "Pas assez d'eau : " + count + " blocs";
@@ -136,27 +218,15 @@ final class PlacementCheck
         return rows.isEmpty() ? List.of(new Row(Ui.State.BAD, "Terrain inadapté")) : rows;
     }
 
-    private static boolean inColony(final Level level, final IColonyView colony, final BoundingBox box, final int y)
-    {
-        final int[][] points = {
-          {box.minX(), box.minZ()}, {box.maxX(), box.minZ()}, {box.minX(), box.maxZ()}, {box.maxX(), box.maxZ()},
-          {box.getCenter().getX(), box.getCenter().getZ()}};
-        for (final int[] point : points)
-        {
-            if (!colony.isCoordInColony(level, new BlockPos(point[0], y, point[1])))
-            {
-                return false;
-            }
-        }
-        return true;
-    }
-
     /**
      * The name of a building whose present extent the footprint touches, or null.
      */
     @Nullable
-    private static String touched(final Level level, final IColonyView colony, final BoundingBox box, @Nullable final BlockPos anchor)
+    private static String touched(final Level level, final IColonyView colony, final BoundingBox box, @Nullable final BlockPos anchor, final Plan plan)
     {
+        // Both at their maximum level, as the server's PlacementOverlap: a level 1 that fits can still grow into the neighbour
+        final BoundingBox placed = anchor != null && plan.pack() != null && plan.path() != null
+          ? PlacementOverlap.maxLevelBox(level, box, plan.pack(), plan.path(), anchor, plan.rotation(), (pack, path) -> lire(level, pack, path)) : box;
         for (final IBuildingView building : colony.getBuildings())
         {
             // The same hut put down again where it stands is MineColonies' own business, not an overlap
@@ -169,7 +239,11 @@ final class PlacementCheck
             {
                 continue;
             }
-            if (box.intersects(footprint(building.getPosition(), corners.getA(), corners.getB())))
+            final BoundingBox current = footprint(building.getPosition(), corners.getA(), corners.getB());
+            final BoundingBox existing = building.getStructurePack() == null || building.getStructurePath() == null ? current
+              : PlacementOverlap.existingBox(level, current, building.getBuildingLevel(), building.getBuildingMaxLevel(), building.getStructurePack(),
+                building.getStructurePath(), building.getPosition(), building.getRotationMirror(), placed, (pack, path) -> lire(level, pack, path));
+            if (placed.intersects(existing))
             {
                 // The catalogue's name: the registry id read « Touche : warehouse » (integ-1)
                 return CatalogueIndex.buildingName(building.getBuildingType().getRegistryName().getPath(),
@@ -177,6 +251,21 @@ final class PlacementCheck
             }
         }
         return null;
+    }
+
+    @Nullable
+    private static Blueprint lire(final Level level, final String pack, final String path)
+    {
+        return LUS.computeIfAbsent(pack + "|" + path, key -> {
+            try
+            {
+                return Optional.ofNullable(StructurePacks.getBlueprint(pack, path, true, level.registryAccess()));
+            }
+            catch (final RuntimeException e)
+            {
+                return Optional.empty();
+            }
+        }).orElse(null);
     }
 
     /**

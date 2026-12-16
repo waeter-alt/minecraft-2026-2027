@@ -77,6 +77,10 @@ public final class BuildModeScreen extends Screen
     private int closeBaseline;
     /** The server answered by chat since the order: a refusal, the mode stays open to show it. */
     private boolean closeRefused;
+    /** This frame, the y the dock stands on: over the line of keys while the tutorial runs. */
+    private int bottom;
+    /** This frame, the checks card is left out (see render). */
+    private boolean hideChecks;
 
     public BuildModeScreen()
     {
@@ -142,6 +146,9 @@ public final class BuildModeScreen extends Screen
         steer(seconds);
         BuildMode.checks();
 
+        // Checks of a ghost that follows the mouse say nothing while the mouse is on the panels (last frame's): the ghost stays
+        // where it was, under the panel
+        hideChecks = !BuildMode.placed() && overUi(mouseX, mouseY);
         buttons.clear();
         panels.clear();
         final int right;
@@ -153,6 +160,7 @@ public final class BuildModeScreen extends Screen
         {
             right = renderTab(graphics, mouseX, mouseY);
         }
+        bottom = renderKeysLine(graphics, right);
         renderDock(graphics, mouseX, mouseY, right);
         renderMessages(graphics, right);
 
@@ -272,7 +280,7 @@ public final class BuildModeScreen extends Screen
         y += headH + GAP;
 
         // Only what is wrong with the spot: when all is well the ghost's green ground says so
-        final List<PlacementCheck.Row> problems = BuildMode.checks().stream().filter(row -> row.state() != Ui.State.OK).toList();
+        final List<PlacementCheck.Row> problems = hideChecks ? List.of() : BuildMode.checks().stream().filter(row -> row.state() != Ui.State.OK).toList();
         if (!problems.isEmpty())
         {
             final int checkH = 6 + problems.size() * ROW + 4;
@@ -412,10 +420,46 @@ public final class BuildModeScreen extends Screen
     /**
      * The action of the moment: aiming says what a click does, a ghost set down offers to validate or to take it back.
      */
+    /**
+     * While the tutorial runs, one quiet line at the bottom of the free area with the keys a newcomer needs (tour 1, E2: the
+     * shortcuts card is folded away and he never found how to move or turn). Returns the y the dock must stay above.
+     */
+    private int renderKeysLine(final GuiGraphics graphics, final int left)
+    {
+        if (!ClientTutorial.actif() || BuildMode.forPath() || BuildMode.forSupplies())
+        {
+            return height - PAD;
+        }
+        final String keys = keyName(minecraft.options.keyUp) + keyName(minecraft.options.keyLeft) + keyName(minecraft.options.keyDown)
+                              + keyName(minecraft.options.keyRight);
+        final String text = keysLine(keys);
+        final int room = width - PAD - left;
+        final List<FormattedCharSequence> lines = font.split(Component.literal(text), room);
+        final int h = lines.size() * 10;
+        final int top = height - 3 - h;
+        int lineW = 0;
+        for (int i = 0; i < lines.size(); i++)
+        {
+            final int w = font.width(lines.get(i));
+            lineW = Math.max(lineW, w);
+            graphics.drawString(font, lines.get(i), left + (room - w) / 2, top + i * 10, KEYS_COLOR, true);
+        }
+        panels.add(new int[] {left + (room - lineW) / 2, top, lineW, h});
+        return top - 3;
+    }
+
+    /** The keys line: {@code keys} are the four movement keys as the player has them (ZQSD on AZERTY). */
+    static String keysLine(final String keys)
+    {
+        return keys + " bouger · Molette zoomer · Clic molette pivoter · R tourner";
+    }
+
+    private static final int KEYS_COLOR = 0xFFE6DCC4;
+
     private void renderDock(final GuiGraphics graphics, final int mouseX, final int mouseY, final int left)
     {
         final int centre = left + (width - PAD - left) / 2;
-        final int y = height - PAD - DOCK_H;
+        final int y = bottom - DOCK_H;
         if (BuildMode.forPath())
         {
             renderPathDock(graphics, mouseX, mouseY, left, centre, y);
@@ -432,6 +476,12 @@ public final class BuildModeScreen extends Screen
             return;
         }
         final Ui.State state = BuildMode.worst();
+        final String refus = state == Ui.State.BAD ? PlacementCheck.refus(BuildMode.checks()) : null;
+        if (refus != null)
+        {
+            renderRefusalDock(graphics, mouseX, mouseY, left, y, refus);
+            return;
+        }
         final String confirm = switch (state)
         {
             case OK -> BuildMode.forSupplies() ? (BuildMode.isCamp() ? "Poser le camp" : "Poser le navire") : "Valider la construction";
@@ -451,6 +501,39 @@ public final class BuildModeScreen extends Screen
         final int dockX = Math.min(at[0], cx);
         final int dockY = Math.min(at[1], y);
         Anchors.mark(Anchors.BUILD_DOCK, dockX, dockY, Math.max(at[0] + at[2], cx + confirmW) - dockX, y + DOCK_H - dockY);
+    }
+
+    /**
+     * A spot the server is sure to refuse: no « Valider malgré tout » that only leads to a refusal by chat (naif-1, 088), but a
+     * grey button that says why, whole, on two lines if it must. « Reprendre » stays beside it.
+     */
+    private void renderRefusalDock(final GuiGraphics graphics, final int mouseX, final int mouseY, final int left, final int y, final String refus)
+    {
+        final String cancel = "Reprendre";
+        final int room = width - PAD - left;
+        final int wanted = Math.min(room, font.width(refus) + 16);
+        final int[] at = dockLayout(left, y, 84, font.width(cancel) + 16, Math.max(150, wanted), wanted);
+        final int cx = at[3];
+        final int cw = at[4];
+        final List<FormattedCharSequence> lines = font.split(Component.literal(refus), cw - 12);
+        final int h = Math.max(DOCK_H, 8 + lines.size() * 10);
+        final int top = y + DOCK_H - h;
+        if (at[1] != y)
+        {
+            // Stacked: « Reprendre » goes over the taller button
+            at[1] = top - GAP - DOCK_H;
+        }
+        button(graphics, mouseX, mouseY, at[0], at[1], at[2], DOCK_H, cancel, Ui.ButtonStyle.SECONDARY, true, BuildMode::pickUp);
+        Ui.plate(graphics, cx, top, cx + cw, y + DOCK_H, Palette.PAPER_DARK, Palette.EDGE, Palette.PAPER_DARK);
+        for (int i = 0; i < lines.size(); i++)
+        {
+            graphics.drawString(font, lines.get(i), cx + (cw - font.width(lines.get(i))) / 2, top + (h - lines.size() * 10) / 2 + 1 + i * 10, Palette.RED, false);
+        }
+        panels.add(new int[] {cx, top, cw, h});
+        Anchors.mark(Anchors.BUILD_CONFIRM, cx, top, cw, h);
+        final int dockX = Math.min(at[0], cx);
+        final int dockY = Math.min(at[1], top);
+        Anchors.mark(Anchors.BUILD_DOCK, dockX, dockY, Math.max(at[0] + at[2], cx + cw) - dockX, y + DOCK_H - dockY);
     }
 
     /**
@@ -664,6 +747,11 @@ public final class BuildModeScreen extends Screen
             return;
         }
         final boolean forBuilding = !BuildMode.forPath() && !BuildMode.forSupplies();
+        if (forBuilding && PlacementCheck.refus(BuildMode.checks()) != null)
+        {
+            // The grey button says why; Entrée does not send it either
+            return;
+        }
         final int before = forBuilding ? ClientTutorial.placed(building) : 0;
         final PlacementClose.Outcome outcome = forBuilding ? closeRule(before) : PlacementClose.Outcome.STAY;
         if (BuildMode.send())

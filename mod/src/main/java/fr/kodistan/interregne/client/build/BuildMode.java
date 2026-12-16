@@ -9,6 +9,8 @@ import com.ldtteam.structurize.storage.StructurePackMeta;
 import com.ldtteam.structurize.storage.StructurePacks;
 import com.ldtteam.structurize.storage.rendering.RenderingCache;
 import com.ldtteam.structurize.storage.rendering.types.BlueprintPreviewData;
+import com.minecolonies.api.colony.IColonyView;
+import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import com.minecolonies.core.client.gui.WindowSupplies;
 import com.minecolonies.core.client.render.worldevent.HighlightManager;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -22,6 +24,7 @@ import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
 import fr.kodistan.interregne.client.catalogue.ChoixStyle;
 import fr.kodistan.interregne.client.catalogue.StylePacks;
 import fr.kodistan.interregne.client.catalogue.StyleScreen;
+import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.client.ui.ParchmentScreen;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.colony.DoorSide;
@@ -41,6 +44,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
@@ -538,7 +542,34 @@ public final class BuildMode
         on = true;
         savedHideGui = minecraft.options.hideGui;
         minecraft.options.hideGui = true;
-        AerialCamera.start(minecraft.player.blockPosition(), minecraft.player.getYRot(), RANGE);
+        final BlockPos player = minecraft.player.blockPosition();
+        final IColonyView town = ClientTutorial.actif() ? ClientTutorial.colony() : null;
+        if (town == null)
+        {
+            AerialCamera.start(player, minecraft.player.getYRot(), RANGE);
+            return;
+        }
+        // During the tutorial the mode opens over the whole town, high enough to see every building of it (tour 1, E2): the
+        // first look was a few blocks over the player's head, the town hall's walls filling the view
+        final BlockPos centre = town.getCenter();
+        final double spread = vueVille(centre, town.getBuildings().stream().map(IBuildingView::getPosition).toList());
+        final BlockPos focus = centre.distSqr(player) <= RANGE * RANGE ? centre : player;
+        AerialCamera.start(focus, minecraft.player.getYRot(), player, RANGE);
+        AerialCamera.standBackAtLeast(spread);
+    }
+
+    /**
+     * How far the camera stands back to show a town whose buildings are at these places around its centre: enough for the
+     * farthest one and a margin, never closer than the usual 60.
+     */
+    static double vueVille(final BlockPos centre, final List<BlockPos> batiments)
+    {
+        double loin = 0;
+        for (final BlockPos pos : batiments)
+        {
+            loin = Math.max(loin, Math.sqrt(Math.pow(pos.getX() - centre.getX(), 2) + Math.pow(pos.getZ() - centre.getZ(), 2)));
+        }
+        return Mth.clamp(60 + loin * 1.3, 60, AerialCamera.MAX_DISTANCE);
     }
 
     /**
@@ -725,7 +756,7 @@ public final class BuildMode
             checksAt = now;
             checks = supplies != null && minecraft.player != null
               ? PlacementCheck.ofSupplies(minecraft.level, isCamp(), data.getPos(), data.getBlueprint(), minecraft.player)
-              : PlacementCheck.of(minecraft.level, box, data.getPos(), buildingId, hut);
+              : PlacementCheck.of(minecraft.level, box, data.getPos(), buildingId, hut, new PlacementCheck.Plan(pack, subPath(data.getBlueprint()), data.getRotationMirror()));
         }
         return checks;
     }
@@ -781,12 +812,22 @@ public final class BuildMode
         {
             return false;
         }
-        final String subPath = StructurePacks.getStructurePack(pack).getSubPath(blueprint.getFilePath().resolve(blueprint.getFileName() + ".blueprint"));
+        final String subPath = subPath(blueprint);
         // Survival also in creative: our server checks (unique huts, overlap) and the creative shortcut live in that handler
         new BuildToolPlacementMessage(BuildToolPlacementMessage.HandlerType.Survival, "minecolonies", pack, subPath, data.getPos(), data.getRotationMirror())
           .sendToServer();
         ordered = true;
         return true;
+    }
+
+    /**
+     * The blueprint's path inside its pack, as the order names it ({@code fundamentals/warehouse1.blueprint}), or null.
+     */
+    @Nullable
+    private static String subPath(@Nullable final Blueprint blueprint)
+    {
+        final StructurePackMeta meta = pack == null || blueprint == null ? null : StructurePacks.getStructurePack(pack);
+        return meta == null ? null : meta.getSubPath(blueprint.getFilePath().resolve(blueprint.getFileName() + ".blueprint"));
     }
 
     /**
@@ -803,7 +844,8 @@ public final class BuildMode
         message = null;
     }
 
-    @SubscribeEvent
+    /** Also the lines the tutorial keeps out of the chat (BruitDuDebut): « Chantier lancé » still shows on the plate. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
     public static void onChat(final ClientChatReceivedEvent event)
     {
         if (on)
