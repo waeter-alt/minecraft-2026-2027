@@ -1830,10 +1830,10 @@ public final class WarAssaults
      * Readings for scenarios and dev tooling.
      */
     /**
-     * Clears a hut's war-ruin status once its repair work order actually finishes (not when it's merely
-     * requested — {@link fr.kodistan.interregne.colony.InstantBuilder#complete} calls this). Applies to any way the
-     * building gets repaired, not just the "Tout reconstruire" button; a no-op if it wasn't ruined in the first
-     * place (an ordinary repair, unrelated to the war system).
+     * Clears a hut's war-ruin status once a site that lays its whole plan again actually finishes (not when it's merely
+     * requested — {@link fr.kodistan.interregne.colony.InstantBuilder#complete} calls this): a repair, the "Tout
+     * reconstruire" button's or any other, but also an upgrade or a new build, which a player may pick instead. A no-op if
+     * it wasn't ruined in the first place.
      */
     public static void onRepairCompleted(final ServerLevel level, final IColony colony, final BlockPos hut)
     {

@@ -265,7 +265,8 @@ public final class InstantBuilder
         {
             abstractOrder.onCompleted(colony, null);
         }
-        if (building != null && order.getWorkOrderType() == WorkOrderType.REPAIR)
+        // A build or an upgrade lays the whole plan as a repair does: the building stands again, whichever the player chose
+        if (building != null && order instanceof WorkOrderBuilding && order.getWorkOrderType() != WorkOrderType.REMOVE)
         {
             fr.kodistan.interregne.war.WarAssaults.onRepairCompleted(level, colony, building.getID());
         }
