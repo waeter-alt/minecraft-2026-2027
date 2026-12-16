@@ -30,7 +30,9 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * What a player had on them when entering an arena, kept in world/interregne/arene/&lt;uuid&gt;.dat until it is given
@@ -354,13 +356,55 @@ public final class ArenaStash
         player.setExperienceLevels(stash.getInt("Niveau"));
         player.experienceProgress = stash.getFloat("Progression");
         player.totalExperience = stash.getInt("TotalXp");
-        player.setHealth(Math.min(player.getMaxHealth(), Math.max(1, stash.getFloat("Vie"))));
+        final float health = Math.max(1, stash.getFloat("Vie"));
+        player.setHealth(Math.min(player.getMaxHealth(), health));
+        if (health > player.getHealth())
+        {
+            HEALTH_OWED.put(player.getUUID(), new Owed(health, player.server.getTickCount() + HEALTH_WAIT_TICKS, player.getHealth()));
+        }
         player.getFoodData().setFoodLevel(stash.getInt("Faim"));
         player.getFoodData().setSaturation(stash.getFloat("Saturation"));
         player.getFoodData().setExhaustion(stash.getFloat("Epuisement"));
         bestEffort(player, "mode de jeu rendu", () -> player.setGameMode(GameType.byName(stash.getString("Mode"), player.server.getDefaultGameType())));
         bestEffort(player, "équipe rendue", () -> restoreTeam(player, stash.contains("Equipe") ? stash.getString("Equipe") : null));
         return noRoom;
+    }
+
+    /**
+     * The life given back above the maximum of the moment: armour and curios given back raise the maximum only when
+     * their modifiers are applied, at the player's next ticks. Topped up then, for a few ticks only, and never after a
+     * loss of life (a hit taken in between is not healed back).
+     */
+    private static final Map<UUID, Owed> HEALTH_OWED = new ConcurrentHashMap<>();
+    private static final int HEALTH_WAIT_TICKS = 10;
+
+    private record Owed(float health, int until, float last) {}
+
+    /** Called each tick of a player: tops their life up to what was given back, once the maximum allows it. */
+    static void topUpHealth(final ServerPlayer player)
+    {
+        final Owed owed = HEALTH_OWED.get(player.getUUID());
+        if (owed == null)
+        {
+            return;
+        }
+        if (player.server.getTickCount() > owed.until() || player.isDeadOrDying() || player.getHealth() < owed.last())
+        {
+            HEALTH_OWED.remove(player.getUUID());
+            return;
+        }
+        if (player.getMaxHealth() > player.getHealth())
+        {
+            player.setHealth(Math.min(player.getMaxHealth(), owed.health()));
+        }
+        if (player.getHealth() >= owed.health())
+        {
+            HEALTH_OWED.remove(player.getUUID());
+        }
+        else
+        {
+            HEALTH_OWED.put(player.getUUID(), new Owed(owed.health(), owed.until(), player.getHealth()));
+        }
     }
 
     private static void restoreTeam(final ServerPlayer player, @Nullable final String saved)

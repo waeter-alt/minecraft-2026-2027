@@ -84,6 +84,15 @@ public final class ArenaSessions
     private static final Map<UUID, String> ARENAS = new ConcurrentHashMap<>();
     /** Server tick of the last hit each player took. */
     private static final Map<UUID, Integer> LAST_HIT = new ConcurrentHashMap<>();
+    public static final String FALLING = "Pas en pleine chute : pose-toi d'abord.";
+
+    /** In the air and already falling for real (a jump is not a fall; elytra and creative flight are not either). */
+    static boolean falling(final ServerPlayer player)
+    {
+        return !player.onGround() && player.fallDistance > 3 && !player.getAbilities().flying && !player.isFallFlying()
+          && !player.isInWater() && !player.onClimbable();
+    }
+
     /** Server tick each player was last sent back out of an arena: the portal of the hall waits a little before taking them again. */
     private static final Map<UUID, Integer> RETURNED = new ConcurrentHashMap<>();
     /** Players back from a real death in the arena, whose exit waits for the next tick. */
@@ -397,6 +406,11 @@ public final class ArenaSessions
         {
             // Its lent bow and arrows would go into the stash, then come back at the exit after the game took them back
             return "Termine d'abord ta partie au stand de tir.";
+        }
+        if (falling(player))
+        {
+            // The entry resets the fall, and the exit brings back to the departure: a free rescue otherwise
+            return FALLING;
         }
 
         // Off the horse or the boat first: the mount stays where it is, the stash keeps the rider
@@ -1333,6 +1347,10 @@ public final class ArenaSessions
     @SubscribeEvent
     public static void onPlayerTick(final PlayerTickEvent.Post event)
     {
+        if (event.getEntity() instanceof ServerPlayer owed)
+        {
+            ArenaStash.topUpHealth(owed);
+        }
         if (event.getEntity() instanceof ServerPlayer player && player.tickCount % 20 == 0
               && player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).contains(LEFTOVER) && !EXITING.contains(player.getUUID()))
         {
