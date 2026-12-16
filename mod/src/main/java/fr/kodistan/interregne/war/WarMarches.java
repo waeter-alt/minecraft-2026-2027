@@ -78,6 +78,23 @@ public final class WarMarches
         return MARCHES.stream().anyMatch(m -> m.attacker == attacker && m.defender == defender);
     }
 
+    /** Marches under way, for /admin. */
+    public static int count()
+    {
+        return MARCHES.size();
+    }
+
+    /** Calls every march back home (the admin pause): the soldiers go back to their garrisons. */
+    public static void recallAll(final MinecraftServer server)
+    {
+        for (final March march : new ArrayList<>(MARCHES))
+        {
+            final IColony attacker = com.minecolonies.api.colony.IColonyManager.getInstance().getColonyByWorld(march.attacker, server.overworld());
+            MARCHES.remove(march);
+            sendHome(server.overworld(), march, attacker, "⚔ Les troupes en marche sont rappelées : le jeu est en pause.");
+        }
+    }
+
     /** Whether troops march from or against this colony. */
     public static boolean involves(final int colony)
     {
@@ -92,6 +109,10 @@ public final class WarMarches
     @Nullable
     public static String start(final MinecraftServer server, final IColony attacker, final IColony defender, final int legionnaires, final int archers)
     {
+        if (fr.kodistan.interregne.admin.Pause.active())
+        {
+            return fr.kodistan.interregne.admin.Pause.REFUS;
+        }
         if (legionnaires < 0 || archers < 0 || legionnaires + archers == 0)
         {
             return "Choisissez au moins un soldat.";

@@ -41,6 +41,10 @@ public final class Immigration
     @SubscribeEvent
     public static void onServerTick(final ServerTickEvent.Post event)
     {
+        if (fr.kodistan.interregne.admin.Pause.active())
+        {
+            return;
+        }
         if (++ticks % CHECK_INTERVAL != 0)
         {
             return;

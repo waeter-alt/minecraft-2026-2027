@@ -175,6 +175,25 @@ public final class WallSite implements Site
 
     @Nullable
     @Override
+    public BlockPos home()
+    {
+        return demolition ? null : inside;
+    }
+
+    @Override
+    public BlockPos anchor()
+    {
+        return BlockPos.containing(area.getCenter());
+    }
+
+    @Override
+    public float progress()
+    {
+        return Math.min(1F, (float) age / durationTicks);
+    }
+
+    @Nullable
+    @Override
     public IBuilding building()
     {
         return null;

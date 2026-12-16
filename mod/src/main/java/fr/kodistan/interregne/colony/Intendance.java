@@ -188,6 +188,10 @@ public final class Intendance
     @SubscribeEvent
     public static void onServerTick(final ServerTickEvent.Post event)
     {
+        if (fr.kodistan.interregne.admin.Pause.active())
+        {
+            return;
+        }
         if (++now % UPDATE_INTERVAL != 0)
         {
             return;

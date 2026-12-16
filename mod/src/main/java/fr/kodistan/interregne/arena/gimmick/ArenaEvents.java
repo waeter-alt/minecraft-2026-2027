@@ -163,6 +163,42 @@ public final class ArenaEvents
         return id;
     }
 
+    /** The ids of the periodic events of the open arena (its gimmick's and the common ones), empty without one. */
+    public static List<String> eventIds()
+    {
+        final Open state = open;
+        return state == null ? List.of() : state.clock.specs().stream().map(ArenaEventClock.Spec::id).toList();
+    }
+
+    /**
+     * /admin: forces an event of the open arena into a phase, as {@code /arene dev evenement} does, but whoever asks: the
+     * admin need not play in the arena.
+     *
+     * @return null when done, or why not
+     */
+    @Nullable
+    public static String force(final MinecraftServer server, final String id, final ArenaEventClock.Phase phase)
+    {
+        final Open state = open;
+        final ArenaDefinition arena = state == null ? null : Arenas.get(state.arena);
+        final ServerLevel level = arena == null ? null : ArenaImporter.level(server, arena);
+        if (state == null || level == null)
+        {
+            return "Aucune arène ouverte.";
+        }
+        final List<ArenaEventClock.Transition> transitions;
+        try
+        {
+            transitions = state.clock.force(id, phase);
+        }
+        catch (final IllegalArgumentException e)
+        {
+            return "Événement inconnu dans cette arène : " + id + ".";
+        }
+        apply(level, arena, ArenaLayouts.get(arena), state, transitions);
+        return null;
+    }
+
     /** What runs now in the open arena ({@link ArenaEventClock.Status#REST} without an open arena). */
     public static ArenaEventClock.Status status()
     {

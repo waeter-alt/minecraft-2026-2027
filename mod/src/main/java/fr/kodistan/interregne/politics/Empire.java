@@ -130,6 +130,16 @@ public final class Empire extends SavedData
         setDirty();
     }
 
+    /** The game is paused (admin/Pause): the tithe falls due {@code dtMillis} later. Only ever forward. */
+    public void slideTithe(final long dtMillis)
+    {
+        if (titheActive && dtMillis > 0)
+        {
+            titheDueAt += dtMillis;
+            setDirty();
+        }
+    }
+
     public void endTithe()
     {
         titheActive = false;

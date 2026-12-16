@@ -94,6 +94,12 @@ public final class MineCollect
         }
         if (action == MineActionPayload.GAME_START)
         {
+            if (fr.kodistan.interregne.admin.Pause.active())
+            {
+                player.sendSystemMessage(net.minecraft.network.chat.Component.literal(fr.kodistan.interregne.admin.Pause.REFUS)
+                                           .withStyle(net.minecraft.ChatFormatting.RED));
+                return;
+            }
             STARTS.put(player.getUUID(), new Start(payload.mine().immutable(), Util.getMillis()));
             return;
         }

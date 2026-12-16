@@ -80,6 +80,54 @@ public final class Wars extends SavedData
     {
         declared.put(key(attacker, defender), now);
         setDirty();
+        fr.kodistan.interregne.admin.AdminJournal.warDeclared(attacker, defender);
+    }
+
+    /** A war as /admin lists it. */
+    public record War(int attacker, int defender, long declaredAt)
+    {
+    }
+
+    /** Every war declared (notice or open), in no particular order. */
+    public java.util.List<War> all()
+    {
+        final java.util.List<War> out = new java.util.ArrayList<>();
+        declared.forEach((key, at) -> out.add(new War((int) (key >> 32), (int) (long) key, at)));
+        return java.util.List.copyOf(out);
+    }
+
+    /** Every town under a shield (possibly run out) to the game time it ends. */
+    public Map<Integer, Long> shields()
+    {
+        return Map.copyOf(shields);
+    }
+
+    /** Takes the shield off; whether there was one. */
+    public boolean unshield(final int colony)
+    {
+        final boolean had = shields.remove(colony) != null;
+        if (had)
+        {
+            setDirty();
+        }
+        return had;
+    }
+
+    /**
+     * The game is paused (admin/Pause): every deadline counted in game time moves {@code dt} ticks later, so the time
+     * left stays as it was. Only ever forward: a negative {@code dt} changes nothing.
+     */
+    public void slideGameTime(final long dt)
+    {
+        if (dt <= 0)
+        {
+            return;
+        }
+        declared.replaceAll((k, v) -> v + dt);
+        shields.replaceAll((k, v) -> v + dt);
+        locks.values().forEach(lock -> lock[1] += dt);
+        lastAssaultEnd.replaceAll((k, v) -> v + dt);
+        setDirty();
     }
 
     /**
@@ -152,6 +200,7 @@ public final class Wars extends SavedData
         if (was)
         {
             setDirty();
+            fr.kodistan.interregne.admin.AdminJournal.warEnded(attacker, defender);
         }
         return was;
     }

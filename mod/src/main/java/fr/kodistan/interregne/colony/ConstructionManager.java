@@ -1,7 +1,9 @@
 package fr.kodistan.interregne.colony;
 
+import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.buildings.IBuilding;
 import fr.kodistan.interregne.InterregneMod;
+import net.minecraft.core.BlockPos;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -50,6 +52,68 @@ public final class ConstructionManager
     }
 
     /**
+     * A site of a town as /admin lists it.
+     *
+     * @param building the building it works on, null for a wall
+     * @param wall     a wall of the town (no building)
+     */
+    public record SiteView(@Nullable IBuilding building, boolean wall, boolean demolition, BlockPos anchor, int targetLevel, float progress)
+    {
+    }
+
+    /**
+     * The sites running for this town: its buildings' (construction, demolition, repair) and its wall's. Routes are left
+     * out: a road belongs to a pair of towns, or to a war whose timing it is part of.
+     */
+    public static List<SiteView> sitesOf(final IColony colony)
+    {
+        final List<SiteView> out = new ArrayList<>();
+        for (final Site site : SITES)
+        {
+            if (site.building() != null && site.building().getColony() == colony)
+            {
+                out.add(new SiteView(site.building(), false, site instanceof DemolitionSite, site.anchor(), site.targetLevel(), site.progress()));
+            }
+            else if (site.building() == null && colony.getCenter().equals(site.home()))
+            {
+                out.add(new SiteView(null, true, false, site.anchor(), site.targetLevel(), site.progress()));
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Finishes at once the site of this town that stands at {@code anchor} (/admin): the same completion as at the end
+     * of its time (blueprint data, level up, tutorial event, wall registered), then the site leaves the list, so it never
+     * finishes a second time.
+     *
+     * @return false when this town has no such site
+     */
+    public static boolean finishNow(final IColony colony, final BlockPos anchor)
+    {
+        for (final Site site : new ArrayList<>(SITES))
+        {
+            final boolean ours = site.building() != null ? site.building().getColony() == colony : colony.getCenter().equals(site.home());
+            if (!ours || !site.anchor().equals(anchor))
+            {
+                continue;
+            }
+            SITES.remove(site);
+            try
+            {
+                site.finishNow();
+            }
+            catch (final RuntimeException e)
+            {
+                InterregneMod.LOGGER.error("Construction site failed while finished by an admin", e);
+            }
+            resync(site);
+            return true;
+        }
+        return false;
+    }
+
+    /**
      * Sends the building's view again, so clients see the site start or end.
      */
     private static void resync(final Site site)
@@ -63,6 +127,10 @@ public final class ConstructionManager
     @SubscribeEvent
     public static void onServerTick(final ServerTickEvent.Post event)
     {
+        if (fr.kodistan.interregne.admin.Pause.active())
+        {
+            return;
+        }
         for (final Site site : new ArrayList<>(SITES))
         {
             boolean done;

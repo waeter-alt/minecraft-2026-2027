@@ -156,6 +156,10 @@ public final class Diplomacy
             }
         }
         final int after = relation(server, alliances, me, you)[0];
+        if (after != before && (after == Alliances.ALLIED || before == Alliances.ALLIED))
+        {
+            fr.kodistan.interregne.admin.AdminJournal.alliance(colony, other, after == Alliances.ALLIED);
+        }
         if (after != before)
         {
             tell(server, colony, other, after);
@@ -169,6 +173,10 @@ public final class Diplomacy
     {
         final int me = colony.getID();
         final int you = other.getID();
+        if (fr.kodistan.interregne.admin.Pause.active())
+        {
+            return fr.kodistan.interregne.admin.Pause.REFUS;
+        }
         if (alliances.areAllied(me, you))
         {
             return "Vous êtes alliés : rompez l'alliance avant de déclarer la guerre.";
@@ -329,6 +337,60 @@ public final class Diplomacy
         }
     }
 
+    /** How the Intendance closes a war from /admin. */
+    public enum Issue
+    {
+        SANS_VAINQUEUR,
+        VICTOIRE_ATTAQUANT,
+        VICTOIRE_DEFENSEUR
+    }
+
+    /**
+     * The Intendance ends a war (/admin). The order matters: marches and the assault are called back first (an assault
+     * does not check its war again, it would go on with loot and ruins and no outcome), the assault respawns of both
+     * towns are forgotten, then the war ends. With a winner it ends as {@link #settle} does: shield to the loser,
+     * Influence to the winner, no tribute; without one, nobody gets anything. No crown is created or taken.
+     *
+     * @return null when done, or why not
+     */
+    @Nullable
+    public static String forceEnd(final MinecraftServer server, final IColony attacker, final IColony defender, final Issue issue)
+    {
+        final int a = attacker.getID();
+        final int d = defender.getID();
+        if (!Wars.get(server).declaredBy(a, d))
+        {
+            return "Aucune guerre de " + attacker.getName() + " contre " + defender.getName() + ".";
+        }
+        if (WarMarches.marching(a, d))
+        {
+            WarMarches.recall(server, attacker, d);
+        }
+        if (WarAssaults.assaulting(a, d))
+        {
+            WarAssaults.recall(attacker, d);
+        }
+        final java.util.Set<java.util.UUID> players = new java.util.HashSet<>(attacker.getPermissions().getPlayers().keySet());
+        players.addAll(defender.getPermissions().getPlayers().keySet());
+        fr.kodistan.interregne.war.AssaultRespawn.forget(players);
+        switch (issue)
+        {
+            case VICTOIRE_ATTAQUANT -> settle(server, attacker, defender, WarRecapPayload.CONQUEST,
+              "§c" + attacker.getName() + " l'emporte§r sur " + defender.getName() + " : la guerre est close par l'Intendance.", 0);
+            case VICTOIRE_DEFENSEUR -> settle(server, attacker, defender, WarRecapPayload.REDDITION,
+              "§a" + defender.getName() + " l'emporte§r sur " + attacker.getName() + " : la guerre est close par l'Intendance.", 0);
+            case SANS_VAINQUEUR ->
+            {
+                Wars.get(server).end(a, d);
+                Proclamations.announce(server, "La guerre entre " + attacker.getName() + " et " + defender.getName() + " est close par l'Intendance.");
+                notifyMembers(server, attacker, "La guerre contre " + defender.getName() + " est close par l'Intendance, sans vainqueur.");
+                notifyMembers(server, defender, "La guerre avec " + attacker.getName() + " est close par l'Intendance, sans vainqueur.");
+                Alliances.broadcast(server, attacker, defender);
+            }
+        }
+        return null;
+    }
+
     /**
      * The attacker won by force: called when the defender's town hall falls.
      */
@@ -468,7 +530,7 @@ public final class Diplomacy
     public static void onServerTick(final ServerTickEvent.Post event)
     {
         final MinecraftServer server = event.getServer();
-        if (server.getTickCount() % CHECK_EVERY != 0 || server.overworld() == null)
+        if (server.getTickCount() % CHECK_EVERY != 0 || server.overworld() == null || fr.kodistan.interregne.admin.Pause.active())
         {
             return;
         }

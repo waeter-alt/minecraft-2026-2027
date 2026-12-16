@@ -330,6 +330,16 @@ public final class Alliances extends SavedData
         return pairs;
     }
 
+    /** The game is paused (admin/Pause): each pair's day starts {@code dt} ticks later. Only ever forward. */
+    public void slideGameTime(final long dt)
+    {
+        if (dt > 0 && !dayStart.isEmpty())
+        {
+            dayStart.replaceAll((k, v) -> v + dt);
+            setDirty();
+        }
+    }
+
     /**
      * Whether a full day of alliance ({@code dayTicks}) has run for this pair since the last one was counted. A day is
      * paid once and the count restarts at {@code now}: server game time only runs while the server does, and a long gap

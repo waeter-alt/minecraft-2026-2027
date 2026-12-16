@@ -484,6 +484,10 @@ public final class Contracts extends SavedData
     @SubscribeEvent
     public static void onServerTick(final ServerTickEvent.Post event)
     {
+        if (fr.kodistan.interregne.admin.Pause.active())
+        {
+            return;
+        }
         final MinecraftServer server = event.getServer();
         final ServerLevel level = server.overworld();
         if (level == null)

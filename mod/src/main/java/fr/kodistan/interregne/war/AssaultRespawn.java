@@ -65,6 +65,35 @@ public final class AssaultRespawn
     {
     }
 
+    /**
+     * Forgets these players' assault deaths, pending respawns and protections: the assault they were in was called off
+     * by the Intendance (a forced end of war, the pause). A player on the death screen then comes back where he would
+     * without an assault.
+     */
+    public static void forget(final java.util.Collection<UUID> players)
+    {
+        for (final UUID id : players)
+        {
+            DEATHS.remove(id);
+            PENDING.remove(id);
+            PROTECTED.remove(id);
+        }
+    }
+
+    /** {@link #forget} for everyone. */
+    public static void forgetAll()
+    {
+        DEATHS.clear();
+        PENDING.clear();
+        PROTECTED.clear();
+    }
+
+    /** Whether this player has an assault respawn waiting (GameTests). */
+    public static boolean pending(final UUID player)
+    {
+        return PENDING.containsKey(player) || PROTECTED.containsKey(player);
+    }
+
     /** Seconds to wait for the given death (1 = first) of one assault. */
     public static int waitSeconds(final int death)
     {

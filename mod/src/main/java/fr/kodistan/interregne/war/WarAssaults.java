@@ -252,6 +252,10 @@ public final class WarAssaults
     {
         final int legionnaires = legionLevels.size();
         final int archers = archerLevels.size();
+        if (fr.kodistan.interregne.admin.Pause.active())
+        {
+            return fr.kodistan.interregne.admin.Pause.REFUS;
+        }
         if (BY_DEFENDER.containsKey(defender.getID()))
         {
             return "Cette colonie subit déjà un assaut.";

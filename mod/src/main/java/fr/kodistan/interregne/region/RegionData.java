@@ -50,6 +50,23 @@ public final class RegionData extends SavedData
         }
     }
 
+    /** The game is paused (admin/Pause): no Comptoir produces for the paused time. Only ever forward. */
+    public void slideGameTime(final long dt)
+    {
+        if (dt <= 0)
+        {
+            return;
+        }
+        for (final Comptoir comptoir : comptoirs.values())
+        {
+            if (comptoir.lastTime >= 0)
+            {
+                comptoir.lastTime += dt;
+            }
+        }
+        setDirty();
+    }
+
     public static RegionData get(final MinecraftServer server)
     {
         return server.overworld().getDataStorage().computeIfAbsent(new Factory<>(RegionData::new, RegionData::load, null), NAME);
