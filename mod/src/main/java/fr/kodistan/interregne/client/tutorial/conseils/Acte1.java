@@ -140,6 +140,8 @@ public final class Acte1
     }
 
     // --- Build mode (moments 4, 5, 13; 8.9) ---
+
+    public static final String MAISONS = "pose.maisons";
     // The keys are not repeated: the mode's own « Raccourcis » sheet lists them beside the bubble
 
     @Nullable
@@ -159,11 +161,12 @@ public final class Acte1
         // The town's real count (its view, sites included), never the tutorial's last word: « Encore 4 » was said with three
         // left (tour 1, T8). Unknown: nothing said
         final int maisons = ctx.nombre("maisons");
-        if (batiment.equals("residence") && maisons >= 1 && maisons < Parcours.HABITATIONS && ctx.ouvert(Parcours.LOGER) && !pose)
+        if (batiment.equals("residence") && maisons >= 1 && maisons < Parcours.HABITATIONS && ctx.ouvert(Parcours.LOGER) && !pose && !ctx.vu(MAISONS))
         {
             final int reste = Parcours.HABITATIONS - maisons;
-            // The count itself is on the build mode's sheet (« Maisons : n / 5 »): the bubble only says what to do
-            return new Conseil("pose.maisons." + maisons, null, "Encore " + reste + " : place-les à la suite.", null, false, false);
+            // The count itself is on the build mode's sheet (« Habitations : n / 5 »): the bubble only says what to do
+            // Once for the series, not a new bubble at each house (naif-2)
+            return new Conseil(MAISONS, null, reste == 1 ? "Encore une." : "Encore " + reste + " : place-les à la suite.", null, false, false, true, false);
         }
         if (ctx.cale())
         {

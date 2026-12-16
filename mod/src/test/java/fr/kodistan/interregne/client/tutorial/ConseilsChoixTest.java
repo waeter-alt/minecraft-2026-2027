@@ -208,6 +208,10 @@ class ConseilsChoixTest
         assertEquals("Encore 3 : place-les à la suite.", c.texte());
         // The town's real count wins over the tutorial's last word; unknown, nothing is said
         assertEquals("Encore 2 : place-les à la suite.", Acte1.construction(avec(ctx, "pose", "non", "batiment", "residence", "maisons", "3")).texte());
+        assertEquals("Encore une.", Acte1.construction(avec(ctx, "pose", "non", "batiment", "residence", "maisons", "4")).texte());
+        assertTrue(c.unique(), "une seule bulle pour la série");
+        final Contexte vu = acte2().bati("residence", 0, 0).vu(Premieres.CONSTRUCTION).vu(Acte1.MAISONS).ctx(Parcours.LOGER);
+        assertNull(Acte1.construction(avec(vu, "pose", "non", "batiment", "residence", "maisons", "3")));
         assertNull(Acte1.construction(avec(ctx, "pose", "non", "batiment", "residence")));
         assertNull(c.petit(), "le compte est sur la fiche du mode construction");
         // Before the first, nothing: the player knows how to place
@@ -326,12 +330,22 @@ class ConseilsChoixTest
         final Carte c = Cartes.carte(avec(ctx, "peutAmeliorer", "non"), t -> new Cartes.Categorie("Fondamentaux", "FUNDAMENTALS"));
         assertEquals("Passe ta ville au niveau 2", c.but());
         // What is done folds into the header (T4); « caisses » comes after level 2 (T3)
-        assertEquals(List.of("Loger", "Or", "Nourrir"), c.lignes().stream().map(Carte.Ligne::texte).toList());
+        assertEquals(List.of("Loge tes habitants", "Fais rentrer de l'or", "Nourris tes habitants"), c.lignes().stream().map(Carte.Ligne::texte).toList());
         assertEquals("1 / 4", c.avance());
         assertEquals(Carte.Marque.SUIVI, c.lignes().get(0).marque());
         assertEquals("Place 5 habitations", c.detail().taches().get(0).texte());
         assertEquals("2/5", c.detail().taches().get(0).compte());
         assertEquals("Catalogue › Fondamentaux", c.detail().ou());
+    }
+
+    @Test
+    void carteSuitLaTacheEnCoursPasUnChantierDejaPose()
+    {
+        // The henhouse's site rises: the card already says where the restaurant is (naif-2, 083)
+        final Contexte ctx = acte2().bati("chickenherder", 0).ctx(Parcours.NOURRIR);
+        final Carte c = Cartes.carte(avec(ctx, "peutAmeliorer", "non"), t -> new Cartes.Categorie(t, t));
+        assertEquals(Carte.Marque.SUIVI, c.detail().taches().get(1).marque());
+        assertEquals("Catalogue › cook", c.detail().ou());
     }
 
     @Test

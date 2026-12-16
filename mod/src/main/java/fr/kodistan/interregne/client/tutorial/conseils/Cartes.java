@@ -33,7 +33,7 @@ public final class Cartes
     static final List<String> APRES = List.of(Parcours.GARNISON, Parcours.CAISSES);
     public static final List<String> FIN = List.of(
       "Améliore tes bâtiments, vise le niveau 3.",
-      "Trouve des alliés : hôtel de ville › Diplomatie.",
+      "Trouve des alliés pour échanger tes caisses : hôtel de ville › Diplomatie.",
       "Un jour, tu verras la cité impériale.");
     public static final String FIN_NOTE = "D'autres idées : hôtel de ville › Tutoriel.";
 
@@ -140,21 +140,11 @@ public final class Cartes
     }
 
     /**
-     * The short name of an objective in the list.
+     * The name of an objective in the list: its whole title, « Or » alone said nothing (naif-2).
      */
     static String court(final Parcours.Objectif o)
     {
-        return switch (o.id())
-        {
-            case Parcours.DIRIGER -> "Hôtel de ville";
-            case Parcours.STOCK -> "Entrepôt";
-            case Parcours.LOGER -> "Loger";
-            case Parcours.OR -> "Or";
-            case Parcours.NOURRIR -> "Nourrir";
-            case Parcours.CAISSES -> "Produis des caisses";
-            case Parcours.GARNISON -> "Défends ta ville";
-            default -> o.titre();
-        };
+        return o.titre();
     }
 
     @Nullable
@@ -172,7 +162,7 @@ public final class Cartes
 
     private static Carte.Detail detail(final Contexte ctx, final Parcours.Objectif o, final Function<String, Categorie> categorie)
     {
-        final Parcours.Tache suivie = Parcours.tache(o, ctx.etat());
+        final Parcours.Tache suivie = enCours(o, ctx.etat());
         final List<Carte.Ligne> taches = new ArrayList<>();
         for (final Parcours.Tache t : o.taches())
         {
@@ -206,6 +196,23 @@ public final class Cartes
             }
         }
         return new Carte.Detail(o.titre(), o.raison(), taches, ou, icone);
+    }
+
+    /**
+     * The task to act on now: the first one not done whose building is not already placed. A site still rising does not
+     * hold the card (« Catalogue › Nourriture » stayed on while the restaurant was the next to place, naif-2, 083).
+     */
+    @Nullable
+    static Parcours.Tache enCours(final Parcours.Objectif o, final Parcours.Etat etat)
+    {
+        for (final Parcours.Tache t : o.taches())
+        {
+            if (!Parcours.tacheFaite(t, etat) && !(t.type() == Parcours.Tache.Type.BATIR && t.niveau() == 1 && etat.poses(t.cle()) >= t.nombre()))
+            {
+                return t;
+            }
+        }
+        return Parcours.tache(o, etat);
     }
 
     /**

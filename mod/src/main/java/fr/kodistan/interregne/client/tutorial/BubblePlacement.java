@@ -380,9 +380,15 @@ public final class BubblePlacement
         if (s.panel() != null)
         {
             out.add(at(s, size, cx, s.panel().bottom() + MARGIN));
+            out.add(at(s, size, cx, s.height() - size[1] - 8));
+            out.add(at(s, size, cx, MARGIN));
         }
-        out.add(at(s, size, cx, s.height() - size[1] - 8));
-        out.add(at(s, size, cx, MARGIN));
+        else
+        {
+            // No window (the build mode): the top of the screen, over the sky, leaves the town in view (naif-2)
+            out.add(at(s, size, cx, MARGIN));
+            out.add(at(s, size, cx, s.height() - size[1] - 8));
+        }
         // Beside a screen's own sheets (the build mode's, top left): the top right corner keeps the sentence on one line
         out.add(at(s, size, s.width() - size[0] - MARGIN, MARGIN));
         return out;

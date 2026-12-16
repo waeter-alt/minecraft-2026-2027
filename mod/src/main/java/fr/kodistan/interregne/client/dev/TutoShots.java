@@ -158,7 +158,7 @@ public final class TutoShots
             mc.player.getInventory().selected = 4;
             mc.setScreen(null);
         }));
-        target(targets, "tuto-pose-maisons", "pose.maisons.2", List.of(), () -> {
+        target(targets, "tuto-pose-maisons", "pose.maisons", List.of(), () -> {
             loger(key, 2);
             construction("residence");
         });

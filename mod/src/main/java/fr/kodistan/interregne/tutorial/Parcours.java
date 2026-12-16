@@ -178,7 +178,7 @@ public final class Parcours
           List.of(batir("barracks", 1, 1, "Construis la caserne, qui loge tes soldats"), batir("combatacademy", 1, 1, "Construis l'académie, qui les recrute"),
             action(RECRUTEMENT, "Recrute un légionnaire")), List.of(NIVEAU2), false));
         // After level 2 (tour 1, T3): level 2's crates come from « loger » and « nourrir »; done earlier, it still counts
-        add(new Objectif(CAISSES, Acte.DEFENDRE, "Produis des caisses", "Les niveaux suivants en demanderont.",
+        add(new Objectif(CAISSES, Acte.DEFENDRE, "Produis des caisses", "Ton dépôt fabrique celles de ta région. Les autres s'échangent.",
           List.of(batir("depot_regional", 1, 1, "Construis le dépôt, qui fabrique des caisses"), action(RECOLTE, "Récolte les caisses")), List.of(NIVEAU2), false));
         add(new Objectif(FIN, Acte.DEFENDRE, "Et maintenant ?", "Ta ville tient debout !",
           List.of(action(LUE, "Lis la suite")), List.of(GARNISON, CAISSES), false));
