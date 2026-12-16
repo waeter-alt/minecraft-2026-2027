@@ -11,8 +11,8 @@ import org.jetbrains.annotations.Nullable;
  * <ul>
  * <li>{@code baguette}: {@code main} when the wand is in hand, the hotbar key (« 3 ») when it is in another slot of the
  * bar, absent otherwise;</li>
- * <li>{@code vise}: the building type the crosshair is on within reach ({@code townhall}…), or {@code nom} for a town
- * hall block set down whose town is not named yet;</li>
+ * <li>{@code vise}: the building type a right click opens now ({@code townhall}…), or {@code nom} for a town
+ * hall block set down whose town is not named yet; {@code viseNom}, its name when it has no article here;</li>
  * <li>{@code cible}: the building type the followed task sends the player into (the world arrow's);</li>
  * <li>{@code caleMonde}: 40 s without opening the wand nor progress (Secours).</li>
  * </ul>
@@ -37,10 +37,11 @@ public final class Monde
         {
             return Geste.clicDroit(NOMMER);
         }
-        final String cible = ctx.fait("cible", null);
-        if (vise != null && vise.equals(cible))
+        // Any building of the town a right click opens now, the target or not (naif-3, 102: the bank with the wand)
+        if (vise != null)
         {
-            return Geste.clicDroit("Ouvrir " + nom(vise));
+            final String nom = nom(vise);
+            return Geste.clicDroit("Ouvrir " + (nom.equals(nom("")) ? ctx.fait("viseNom", nom) : nom));
         }
         final boolean aBatir = !ctx.ville() || ctx.batirAuCatalogue();
         if (!aBatir)
@@ -78,6 +79,14 @@ public final class Monde
             case "banque_regionale" -> "la banque";
             case "combatacademy" -> "l'académie";
             case "barracks" -> "la caserne";
+            case "residence" -> "l'habitation";
+            case "chickenherder" -> "le poulailler";
+            case "cook" -> "le restaurant";
+            case "farmer" -> "la ferme";
+            case "lumberjack" -> "le bûcheron";
+            case "guardtower" -> "la tour de garde";
+            case "tavern" -> "la taverne";
+            case "relais_commercial" -> "le relais commercial";
             default -> "le bâtiment";
         };
     }

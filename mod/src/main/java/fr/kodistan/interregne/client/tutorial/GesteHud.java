@@ -47,7 +47,8 @@ public final class GesteHud
     static boolean ouvrirAffiche()
     {
         final Geste geste = dernier;
-        return geste != null && geste.souris() == Geste.Souris.DROIT && geste.texte().startsWith("Ouvrir ") && !geste.texte().equals(fr.kodistan.interregne.client.tutorial.conseils.Monde.BAGUETTE);
+        final String cible = cibleType();
+        return geste != null && cible != null && geste.souris() == Geste.Souris.DROIT && geste.texte().equals("Ouvrir " + Monde.nom(cible));
     }
 
     static void render(final GuiGraphics g, final DeltaTracker delta)
@@ -93,6 +94,12 @@ public final class GesteHud
         if (vise != null)
         {
             faits.put("vise", vise);
+            final IBuildingView aimed = fr.kodistan.interregne.client.colony.ClicMurs.vise();
+            if (aimed != null)
+            {
+                faits.put("viseNom", fr.kodistan.interregne.client.catalogue.CatalogueIndex.buildingName(aimed.getBuildingType() == null ? "" : aimed.getBuildingType().getRegistryName().getPath(),
+                  net.minecraft.network.chat.Component.translatable(aimed.getBuildingDisplayName()).getString()));
+            }
         }
         final Parcours.Tache tache = ClientTutorial.tache();
         final boolean aBatir = !ClientTutorial.villeFondee() || tache != null && tache.type() == Parcours.Tache.Type.BATIR;
@@ -166,16 +173,16 @@ public final class GesteHud
         {
             return "nom";
         }
+        // The building a right click opens now (8.15: any block of it, its rules met; T2: the target from afar, the air over
+        // its roof included; naif-3: any building of the town close by, the wand in hand), or the target's hut block
+        final IBuildingView aimed = fr.kodistan.interregne.client.colony.ClicMurs.vise();
+        if (aimed != null && aimed.getBuildingType() != null)
+        {
+            return aimed.getBuildingType().getRegistryName().getPath();
+        }
         if (cible == null)
         {
             return null;
-        }
-        // The building a right click opens now (8.15: any block of it, its rules met; T2: the target up to 16 blocks, the
-        // air over its roof included), or its hut block
-        final IBuildingView aimed = fr.kodistan.interregne.client.colony.ClicMurs.vise();
-        if (aimed != null && aimed.getBuildingType() != null && cible.equals(aimed.getBuildingType().getRegistryName().getPath()))
-        {
-            return cible;
         }
         final IBuildingView view = ClientTutorial.building(cible);
         return view != null && pos != null && view.getPosition().equals(pos) ? cible : null;

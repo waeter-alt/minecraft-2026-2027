@@ -56,7 +56,12 @@ public final class ClicMurs
      * (Ramasser, Récolter, Encaisser, Recruter have no reach); the warehouse's register asks to be close, so it keeps 16.
      */
     private static final double LOIN = 48;
-    private static final double LOIN_ENTREPOT = 16;
+    private static final double LOIN_ENTREPOT = 24;
+    /**
+     * Any building of the town answers within this reach, a little past the player's own (naif-3, 104: the bank, a few
+     * steps too far for a block click, opened the catalogue).
+     */
+    private static final double PROCHE = 6;
     /** The air this high over the roof still aims at the building: from afar, a click just over it is a click on it. */
     private static final double AU_DESSUS = 3;
 
@@ -80,13 +85,36 @@ public final class ClicMurs
         }
         if (minecraft.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK)
         {
-            final IBuildingView near = ouvrable(minecraft.level, minecraft.player, hit.getBlockPos(), minecraft.player.getMainHandItem());
+            final IBuildingView near = ouvrable(minecraft.level, minecraft.player, hit, minecraft.player.getMainHandItem());
             if (near != null)
             {
                 return near;
             }
         }
-        return loin(minecraft.level, minecraft.player);
+        final IBuildingView proche = proche(minecraft.level, minecraft.player);
+        return proche != null ? proche : loin(minecraft.level, minecraft.player);
+    }
+
+    /**
+     * The building whose block is aimed at past the vanilla reach, up to {@link #PROCHE} blocks, its rules met; or null.
+     */
+    @Nullable
+    private static IBuildingView proche(final Level level, final Player player)
+    {
+        final Vec3 eye = player.getEyePosition();
+        final BlockHitResult hit = level.clip(new ClipContext(eye, eye.add(player.getViewVector(1f).scale(PROCHE)), ClipContext.Block.OUTLINE,
+          ClipContext.Fluid.NONE, player));
+        return hit.getType() == HitResult.Type.BLOCK ? ouvrable(level, player, hit, player.getMainHandItem()) : null;
+    }
+
+    /**
+     * What a right click with nothing aimed within the vanilla reach opens: a building close by, or the one the tutorial asks.
+     */
+    @Nullable
+    private static IBuildingView sansBloc(final Level level, final Player player)
+    {
+        final IBuildingView proche = proche(level, player);
+        return proche != null ? proche : loin(level, player);
     }
 
     /**
@@ -162,7 +190,7 @@ public final class ClicMurs
         {
             return;
         }
-        final IBuildingView building = loin(event.getLevel(), event.getEntity());
+        final IBuildingView building = sansBloc(event.getLevel(), event.getEntity());
         if (building != null)
         {
             building.openGui(false);
@@ -181,7 +209,7 @@ public final class ClicMurs
         {
             return;
         }
-        final IBuildingView building = loin(event.getLevel(), event.getEntity());
+        final IBuildingView building = sansBloc(event.getLevel(), event.getEntity());
         if (building != null)
         {
             building.openGui(false);
@@ -204,7 +232,7 @@ public final class ClicMurs
         {
             return;
         }
-        IBuildingView building = ouvrable(event.getLevel(), event.getEntity(), event.getPos(), event.getItemStack());
+        IBuildingView building = ouvrable(event.getLevel(), event.getEntity(), event.getHitVec(), event.getItemStack());
         if (building == null)
         {
             // Its fence, or a block of the yard: the building the tutorial asks still opens, as its gesture says
@@ -219,8 +247,9 @@ public final class ClicMurs
     }
 
     @Nullable
-    private static IBuildingView ouvrable(final Level level, final Player player, final BlockPos pos, final ItemStack held)
+    private static IBuildingView ouvrable(final Level level, final Player player, final BlockHitResult hit, final ItemStack held)
     {
+        final BlockPos pos = hit.getBlockPos();
         if (!ClientConfig.clickOnWalls())
         {
             return null;
@@ -239,7 +268,9 @@ public final class ClicMurs
         }
         final MursRegle.Main main = held.isEmpty() ? MursRegle.Main.VIDE : held.getItem() instanceof ItemBuildTool ? MursRegle.Main.BAGUETTE : MursRegle.Main.AUTRE;
         final boolean termine = building.getBuildingLevel() >= 1 && !building.isDeconstructed();
-        if (!MursRegle.ouvre(true, false, false, main, termine, cibleDuTuto(building)))
+        // The ground: a top face at the player's feet or lower (the yard's floor belongs to the building's box)
+        final boolean sol = hit.getDirection() == net.minecraft.core.Direction.UP && pos.getY() < player.getY();
+        if (!MursRegle.ouvre(true, false, false, main, termine, cibleDuTuto(building), sol))
         {
             return null;
         }

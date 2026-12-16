@@ -14,25 +14,33 @@ class MursRegleTest
     @Test
     void anEmptyHandOpensAFinishedBuilding()
     {
-        assertTrue(MursRegle.ouvre(true, false, false, Main.VIDE, true, false));
+        assertTrue(MursRegle.ouvre(true, false, false, Main.VIDE, true, false, false));
     }
 
     @Test
-    void anythingHeldOpensOnlyTheBuildingTheTutorialAsks()
+    void theWandOpensAnyBuildingButNotTheGround()
     {
-        assertFalse(MursRegle.ouvre(true, false, false, Main.BAGUETTE, true, false), "la baguette garde son usage ailleurs");
-        assertFalse(MursRegle.ouvre(true, false, false, Main.AUTRE, true, false), "poser un bloc contre un mur reste possible");
-        assertTrue(MursRegle.ouvre(true, false, false, Main.BAGUETTE, true, true));
-        assertTrue(MursRegle.ouvre(true, false, false, Main.AUTRE, true, true));
+        assertTrue(MursRegle.ouvre(true, false, false, Main.BAGUETTE, true, false, false), "la banque, baguette en main (naif-3, 102)");
+        assertFalse(MursRegle.ouvre(true, false, false, Main.BAGUETTE, true, false, true), "viser le sol : le catalogue");
+        assertFalse(MursRegle.ouvre(true, true, false, Main.BAGUETTE, true, false, false), "accroupi : le catalogue");
+        assertTrue(MursRegle.ouvre(true, false, false, Main.VIDE, true, false, true), "main nue : le sol de la cour ouvre aussi");
+    }
+
+    @Test
+    void anythingElseHeldOpensOnlyTheBuildingTheTutorialAsks()
+    {
+        assertFalse(MursRegle.ouvre(true, false, false, Main.AUTRE, true, false, false), "poser un bloc contre un mur reste possible");
+        assertTrue(MursRegle.ouvre(true, false, false, Main.BAGUETTE, true, true, false));
+        assertTrue(MursRegle.ouvre(true, false, false, Main.AUTRE, true, true, false));
     }
 
     @Test
     void neverSneakingNeverOnABlockWithItsOwnUseNeverOnASite()
     {
-        assertFalse(MursRegle.ouvre(true, true, false, Main.VIDE, true, true), "accroupi");
-        assertFalse(MursRegle.ouvre(true, false, true, Main.VIDE, true, true), "porte, coffre, établi, bloc de hutte…");
-        assertFalse(MursRegle.ouvre(true, false, false, Main.VIDE, false, true), "chantier pas terminé");
-        assertFalse(MursRegle.ouvre(false, false, false, Main.VIDE, true, true), "coupé par la config");
+        assertFalse(MursRegle.ouvre(true, true, false, Main.VIDE, true, true, false), "accroupi");
+        assertFalse(MursRegle.ouvre(true, false, true, Main.VIDE, true, true, false), "porte, coffre, établi, bloc de hutte…");
+        assertFalse(MursRegle.ouvre(true, false, false, Main.VIDE, false, true, false), "chantier pas terminé");
+        assertFalse(MursRegle.ouvre(false, false, false, Main.VIDE, true, true, false), "coupé par la config");
     }
 
     @Test

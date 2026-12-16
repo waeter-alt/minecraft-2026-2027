@@ -24,16 +24,19 @@ public final class MursRegle
      * @param blocAUsage  the block has a use of its own (door, chest, trapdoor, crafting table, the hut block…): it keeps it
      * @param main        what he holds
      * @param termine     the building stands (level 1 or more, not being taken down)
-     * @param cibleDuTuto the tutorial asks him to open this very building: whatever he holds, the wand included
+     * @param cibleDuTuto the tutorial asks him to open this very building: whatever he holds
+     * @param sol         the block is the ground he aims at (its top face, at his feet or lower): the wand's catalogue then
      */
     public static boolean ouvre(final boolean actif, final boolean accroupi, final boolean blocAUsage, final Main main, final boolean termine,
-      final boolean cibleDuTuto)
+      final boolean cibleDuTuto, final boolean sol)
     {
         if (!actif || accroupi || blocAUsage || !termine)
         {
             return false;
         }
-        return main == Main.VIDE || cibleDuTuto;
+        // The wand opens any building of the town within close reach, as the bare hand (naif-3, 102-104: the bank stayed shut
+        // while the warehouse, the mine and the academy opened); the ground, the sky and farther stay its catalogue
+        return main == Main.VIDE || cibleDuTuto || main == Main.BAGUETTE && !sol;
     }
 
     /**
