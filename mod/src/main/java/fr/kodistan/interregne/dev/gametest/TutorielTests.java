@@ -620,6 +620,10 @@ public final class TutorielTests
             built(col, "barracks", 1);
             built(col, "combatacademy", 1);
             Tutorial.onRecrutement(col.colony(), player);
+            Tutorial.handle(player, col.colony(), TutorialActionPayload.of(TutorialActionPayload.Kind.FIN_LUE));
+            check(helper, !paid(helper, col, Parcours.FIN), "la fin attend aussi « caisses », ouvert après le niveau 2");
+            built(col, "depot_regional", 1);
+            Tutorial.onRecolte(col.colony(), player, true);
             final long before = balance(helper, col);
             Tutorial.handle(player, col.colony(), TutorialActionPayload.of(TutorialActionPayload.Kind.FIN_LUE));
             check(helper, paid(helper, col, Parcours.FIN), "fin payée");
