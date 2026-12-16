@@ -969,8 +969,17 @@ public final class Contracts extends SavedData
      */
     private boolean deliver(final MinecraftServer server, final ServerLevel level, final Contract contract)
     {
-        final IColony buyer = IColonyManager.getInstance().getColonyByWorld(contract.buyer, level);
-        final IColony seller = IColonyManager.getInstance().getColonyByWorld(contract.seller, level);
+        return deliver(server, level, contract, id -> IColonyManager.getInstance().getColonyByWorld(id, level));
+    }
+
+    /**
+     * {@link #deliver(MinecraftServer, ServerLevel, Contract)} with the colonies found by {@code colonies} (public for
+     * the GameTests, whose colonies MineColonies does not know of).
+     */
+    public boolean deliver(final MinecraftServer server, final ServerLevel level, final Contract contract, final java.util.function.IntFunction<IColony> colonies)
+    {
+        final IColony buyer = colonies.apply(contract.buyer);
+        final IColony seller = colonies.apply(contract.seller);
         final Crate crate = Crate.byId(contract.crate);
         if (buyer == null || crate == null)
         {
@@ -1002,29 +1011,43 @@ public final class Contracts extends SavedData
         abort(server, level, contract, id -> IColonyManager.getInstance().getColonyByWorld(id, level));
     }
 
-    private void abort(final MinecraftServer server, final ServerLevel level, final Contract contract, final java.util.function.IntFunction<IColony> colonies)
+    public void abort(final MinecraftServer server, final ServerLevel level, final Contract contract, final java.util.function.IntFunction<IColony> colonies)
+    {
+        abort(server, level, contract, colonies, "alliance ou route rompue");
+    }
+
+    private void abort(final MinecraftServer server, final ServerLevel level, final Contract contract, final java.util.function.IntFunction<IColony> colonies,
+      final String reason)
     {
         removePuppet(level, contract);
         final IColony seller = colonies.apply(contract.seller);
         final IColony buyer = colonies.apply(contract.buyer);
         final Crate crate = Crate.byId(contract.crate);
-        if (seller != null && crate != null)
+        // Crates already filed at the buyer's stay there and are paid for: only the rest turns back
+        final int back = contract.carried();
+        final long earned = contract.escrowDelivered();
+        if (seller != null && crate != null && back > 0)
         {
             loadWarehouse(seller);
-            final int stored = CrateStores.storeInWarehouse(seller, crate, contract.quantity);
-            if (stored < contract.quantity)
+            final int stored = CrateStores.storeInWarehouse(seller, crate, back);
+            if (stored < back)
             {
-                dropCrates(level, contract.cell((int) contract.progress), crate, contract.quantity - stored);
+                dropCrates(level, contract.cell((int) contract.progress), crate, back - stored);
             }
         }
         if (buyer != null)
         {
-            RegionalTreasury.get(server).credit(buyer, contract.escrow);
-            Diplomacy.notifyMembers(server, buyer, "Le contrat est annulé (alliance ou route rompue) : " + contract.escrow + " sont rendus au trésor régional.");
+            RegionalTreasury.get(server).credit(buyer, contract.escrow - earned);
+            Diplomacy.notifyMembers(server, buyer, "Le contrat est annulé (" + reason + ") : " + (contract.escrow - earned) + " sont rendus au trésor régional.");
         }
         if (seller != null)
         {
-            Diplomacy.notifyMembers(server, seller, "La caravane a fait demi-tour : les caisses sont revenues à l'entrepôt.");
+            if (earned > 0)
+            {
+                RegionalTreasury.get(server).credit(seller, earned);
+            }
+            Diplomacy.notifyMembers(server, seller, "La caravane a fait demi-tour (" + reason + ") : les caisses sont revenues à l'entrepôt"
+                                                      + (earned > 0 ? ", " + earned + " versés pour celles déjà livrées." : "."));
         }
     }
 
@@ -1284,23 +1307,7 @@ public final class Contracts extends SavedData
             contracts.setDirty();
             return;
         }
-        final Crate crate = Crate.byId(contract.crate);
-        if (crate != null)
-        {
-            dropCrates(level, target.blockPosition(), crate, contract.quantity);
-        }
-        final IColony buyer = IColonyManager.getInstance().getColonyByWorld(contract.buyer, level);
-        final IColony seller = IColonyManager.getInstance().getColonyByWorld(contract.seller, level);
-        if (buyer != null)
-        {
-            RegionalTreasury.get(level.getServer()).credit(buyer, contract.escrow);
-            Diplomacy.notifyMembers(level.getServer(), buyer, "§cLa caravane de " + (seller == null ? "?" : seller.getName()) + " a été pillée§r : " + contract.escrow + " rendus au trésor régional.");
-        }
-        if (seller != null)
-        {
-            Diplomacy.notifyMembers(level.getServer(), seller, "§cVotre caravane vers " + (contract.imperial() ? "l'Empire" : buyer == null ? "?" : buyer.getName()) + " a été pillée§r : les caisses sont perdues.");
-        }
-        contracts.contracts.remove(contract);
+        contracts.plunder(level, contract, target.blockPosition(), id -> IColonyManager.getInstance().getColonyByWorld(id, level));
         // The rest of the caravan (the other half of the pair, the soldiers) goes with it
         final UUID dead = target.getUUID();
         if (!dead.equals(contract.puppet))
@@ -1319,6 +1326,40 @@ public final class Contracts extends SavedData
         contract.driver = null;
         contract.escorts.clear();
         contracts.setDirty();
+    }
+
+    /**
+     * The mule or its driver fell: the crates drop where it fell, the price goes back to the buyer, the contract ends.
+     * Public for the GameTests, whose colonies MineColonies does not know of.
+     */
+    public void plunder(final ServerLevel level, final Contract contract, final BlockPos at, final java.util.function.IntFunction<IColony> colonies)
+    {
+        final Crate crate = Crate.byId(contract.crate);
+        // A caravan waiting at the door has already filed part of its load: only what it still carries is lost
+        final int carried = contract.carried();
+        final long earned = contract.escrowDelivered();
+        if (crate != null && carried > 0)
+        {
+            dropCrates(level, at, crate, carried);
+        }
+        final IColony buyer = colonies.apply(contract.buyer);
+        final IColony seller = colonies.apply(contract.seller);
+        if (buyer != null)
+        {
+            RegionalTreasury.get(level.getServer()).credit(buyer, contract.escrow - earned);
+            Diplomacy.notifyMembers(level.getServer(), buyer, "§cLa caravane de " + (seller == null ? "?" : seller.getName()) + " a été pillée§r : " + (contract.escrow - earned) + " rendus au trésor régional.");
+        }
+        if (seller != null)
+        {
+            if (earned > 0)
+            {
+                RegionalTreasury.get(level.getServer()).credit(seller, earned);
+            }
+            Diplomacy.notifyMembers(level.getServer(), seller, "§cVotre caravane vers " + (contract.imperial() ? "l'Empire" : buyer == null ? "?" : buyer.getName()) + " a été pillée§r : "
+                                                                 + (earned > 0 ? "les caisses restantes sont perdues, " + earned + " versés pour celles déjà livrées." : "les caisses sont perdues."));
+        }
+        contracts.remove(contract);
+        setDirty();
     }
 
     /**

@@ -82,6 +82,22 @@ public final class Contract
         return unitPrice * quantity;
     }
 
+    /**
+     * The part of the escrow already earned by the seller: the price of the crates filed at the buyer's before the caravan
+     * was lost or turned back.
+     */
+    public long escrowDelivered()
+    {
+        final int delivered = quantity - carried();
+        return quantity <= 0 ? 0 : Math.round((double) escrow * delivered / quantity);
+    }
+
+    /** The crates still with the caravan: all of them until it waits at the buyer's door and starts filing them. */
+    public int carried()
+    {
+        return state == WAITING ? Math.clamp(left, 0, quantity) : quantity;
+    }
+
     public BlockPos cell(final int index)
     {
         return BlockPos.of(path[Math.clamp(index, 0, path.length - 1)]);
