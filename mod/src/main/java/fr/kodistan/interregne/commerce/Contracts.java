@@ -59,6 +59,8 @@ public final class Contracts extends SavedData
 {
     public static final String PUPPET_TAG = "interregne_caravan";
     public static final int MAX_QUANTITY = 256;
+    /** Highest price per crate: far above any market price, and MAX_QUANTITY times it stays far from overflowing. */
+    public static final long MAX_UNIT_PRICE = 1_000_000L;
 
     private static final String NAME = "interregne_contracts";
     private static final TicketType<ChunkPos> TICKET = TicketType.create("interregne_commerce", Comparator.comparingLong(ChunkPos::toLong), 20 * 10);
@@ -165,6 +167,11 @@ public final class Contracts extends SavedData
         {
             return "Choisissez une autre colonie.";
         }
+        // Before anything else: a forged price made quantity * price overflow, a negative total the buyer "paid" for free
+        if (quantity < 1 || quantity > MAX_QUANTITY || unitPrice < 1 || unitPrice > MAX_UNIT_PRICE)
+        {
+            return "Quantité ou prix invalide.";
+        }
         if (relaisLevel(seller) < 1)
         {
             return "Il faut un Relais commercial construit.";
@@ -177,10 +184,6 @@ public final class Contracts extends SavedData
         {
             // Without one the caravan would wait at the buyer's door forever
             return buyer.getName() + " n'a pas d'Entrepôt pour recevoir les caisses.";
-        }
-        if (quantity < 1 || quantity > MAX_QUANTITY || unitPrice < 1)
-        {
-            return "Quantité ou prix invalide.";
         }
         if (of(seller.getID()).size() >= capacity(seller))
         {
