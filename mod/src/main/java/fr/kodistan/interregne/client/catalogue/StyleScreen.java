@@ -61,7 +61,7 @@ public final class StyleScreen extends ParchmentScreen
 
     StyleScreen(final CatalogueScreen catalogue)
     {
-        this(Component.literal("Choisis le style de ta ville"), catalogue, null);
+        this(Component.literal("Choisis le style de ta ville · " + nombre() + " styles"), catalogue, null);
     }
 
     private StyleScreen(final Component title, @Nullable final CatalogueScreen catalogue, @Nullable final Runnable apres)
@@ -70,8 +70,7 @@ public final class StyleScreen extends ParchmentScreen
         this.catalogue = catalogue;
         this.apres = apres;
         StylePacks.ensureOfferedSelection();
-        this.packs = StructurePacks.getPackMetas().stream().filter(CatalogueIndex::isStyle)
-          .sorted(Comparator.comparing(StyleNames::name)).toList();
+        this.packs = styles();
         this.selected = apres == null ? StructurePacks.getSelectedPack() : null;
         markSeen();
     }
@@ -82,7 +81,19 @@ public final class StyleScreen extends ParchmentScreen
      */
     public static StyleScreen premierChoix(final Runnable apres)
     {
-        return new StyleScreen(Component.literal("À quoi ressemblera ta ville ?"), null, apres);
+        return new StyleScreen(Component.literal("À quoi ressemblera ta ville ? · " + nombre() + " styles"), null, apres);
+    }
+
+    private static List<StructurePackMeta> styles()
+    {
+        StylePacks.ensureOfferedSelection();
+        return StructurePacks.getPackMetas().stream().filter(CatalogueIndex::isStyle).sorted(Comparator.comparing(StyleNames::name)).toList();
+    }
+
+    /** How many styles the title announces: the grid shows two rows, the player did not guess there were more (naif-2). */
+    private static int nombre()
+    {
+        return styles().size();
     }
 
     /** For UiShot: the gallery with a picture clicked (the n-th style). */
@@ -173,6 +184,14 @@ public final class StyleScreen extends ParchmentScreen
             Ui.card(graphics, cx, cy, cardW, cardHeight(), pack == selected, Ui.inside(mouseX, mouseY, cx, cy, cardW, cardHeight()), false);
             drawPicture(graphics, pack, cx + 2, cy + 2, cardW - 4, imageHeight() - 2);
             cardName(graphics, StyleNames.name(pack) + (pack == current ? " ✔" : ""), cx + 4, cy + imageHeight() + 3, cardW - 6);
+        }
+        if (grid.end(packs.size()) < packs.size())
+        {
+            // More below: the last row fades out, as a page that goes on
+            final int bottom = y0 + h - 6;
+            graphics.fillGradient(x0 + 6, bottom - 22, x0 + 6 + w - RIGHT_W - 14, bottom, Palette.PAPER & 0x00FFFFFF, Palette.PAPER);
+            final String more = "▼ " + (packs.size() - grid.end(packs.size())) + " autres plus bas";
+            graphics.drawString(font, more, x0 + 6 + (w - RIGHT_W - 14 - font.width(more)) / 2, bottom - 10, Palette.MUTED, false);
         }
         grid.renderScrollbar(graphics, packs.size(), 2);
         renderDetail(graphics, mouseX, mouseY, current);
