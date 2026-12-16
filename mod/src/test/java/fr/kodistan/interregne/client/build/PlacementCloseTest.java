@@ -88,4 +88,16 @@ class PlacementCloseTest
         assertEquals(null, PlacementClose.serie("warehouse", "Entrepôt", "warehouse", 1, 0), "un seul demandé : pas de série");
         assertEquals(null, PlacementClose.serie(null, "Chemin", "residence", 5, 0));
     }
+
+    @Test
+    void loinSeMesureAuBatimentFiniLePlusProche()
+    {
+        final int[] ghost = {100, 0, 110, 10};
+        // Beside the warehouse, 90 blocks from the town hall: no warning (naif-5b, 050)
+        assertNull(PlacementClose.loin(ghost, java.util.List.of(new int[] {0, 0}, new int[] {115, 5})));
+        // 40 blocks from everything: still fine; 45: the warning, rounded to 5
+        assertNull(PlacementClose.loin(ghost, java.util.List.of(new int[] {60, 5})));
+        assertEquals("Loin de ta ville : 45 blocs", PlacementClose.loin(ghost, java.util.List.of(new int[] {55, 5})));
+        assertNull(PlacementClose.loin(ghost, java.util.List.of()));
+    }
 }

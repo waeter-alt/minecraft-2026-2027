@@ -25,6 +25,11 @@ public final class ClientConfig
                "and a block with a use of its own (door, chest, trapdoor, crafting table...) keeps it")
       .define("clicSurLesMurs", true);
 
+    public static final ModConfigSpec.BooleanValue BORDER_OUTSIDE_BUILD_MODE = BUILDER
+      .comment("Draw your town's red border grid whenever the wand is in hand, as MineColonies does.",
+               "Off: only in the build mode, where it helps to place (three players took it for a bug in the sky)")
+      .define("grilleHorsConstruction", false);
+
     static
     {
         BUILDER.pop();
@@ -44,6 +49,21 @@ public final class ClientConfig
         try
         {
             return SHOW_LOCAL_STYLE_PACKS.get();
+        }
+        catch (final IllegalStateException e)
+        {
+            return false;
+        }
+    }
+
+    /**
+     * Whether the town's border grid shows outside the build mode; false while the config is not loaded yet.
+     */
+    public static boolean borderOutsideBuildMode()
+    {
+        try
+        {
+            return BORDER_OUTSIDE_BUILD_MODE.get();
         }
         catch (final IllegalStateException e)
         {

@@ -348,19 +348,26 @@ public final class BuildModeScreen extends Screen
     }
 
     /**
-     * « Loin de ta ville : 95 blocs » during the tutorial, the ghost far from the town hall (advice only).
+     * « Loin de ta ville : 45 blocs » during the tutorial, the ghost far from every finished building (advice only).
      */
     @Nullable
     private String loin()
     {
         final com.minecolonies.api.colony.IColonyView town = ClientTutorial.guide() ? ClientTutorial.colony() : null;
         final net.minecraft.world.level.levelgen.structure.BoundingBox box = BuildMode.footprint();
-        if (town == null || town.getTownHall() == null || box == null || PlacementClose.TOWN_HALL.equals(building))
+        if (town == null || box == null || PlacementClose.TOWN_HALL.equals(building))
         {
             return null;
         }
-        final net.minecraft.core.BlockPos hall = town.getTownHall().getPosition();
-        return PlacementClose.loin(box.getCenter().getX() - hall.getX(), box.getCenter().getZ() - hall.getZ());
+        final java.util.List<int[]> huts = new java.util.ArrayList<>();
+        for (final com.minecolonies.api.colony.buildings.views.IBuildingView view : town.getBuildings())
+        {
+            if (view.getBuildingLevel() > 0)
+            {
+                huts.add(new int[] {view.getPosition().getX(), view.getPosition().getZ()});
+            }
+        }
+        return PlacementClose.loin(new int[] {box.minX(), box.minZ(), box.maxX(), box.maxZ()}, huts);
     }
 
     /**

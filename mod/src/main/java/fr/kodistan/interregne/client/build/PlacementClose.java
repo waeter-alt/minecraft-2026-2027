@@ -3,6 +3,8 @@ package fr.kodistan.interregne.client.build;
 import fr.kodistan.interregne.colony.UniqueHuts;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+
 /**
  * What the build mode does once « Valider la construction » sent a building (conception tutoriel-1b, 2.7; Duncan's points
  * 2, 3 and 10). Pure rule, without Minecraft: {@code PlacementCloseTest}.
@@ -83,17 +85,31 @@ public final class PlacementClose
         return (reste == 1 ? "Encore une" : "Encore " + reste) + " : clique pour poser";
     }
 
-    /** Past this many blocks from the town hall, the sheet warns of the walk. */
-    public static final int LOIN = 70;
+    /** Past this many blocks from the nearest finished building of the town, the sheet warns of the walk. */
+    public static final int LOIN = 40;
 
     /**
-     * « Loin de ta ville : 95 blocs » when the ghost stands more than {@link #LOIN} blocks from the town hall (flat distance,
-     * rounded to 5), or null: advice only, the spot is not refused (naif-3, 142: a house 95 blocks out).
+     * « Loin de ta ville : 45 blocs » when the ghost's footprint stands more than {@link #LOIN} blocks from the nearest
+     * finished building (flat distance from the footprint's edge, rounded to 5), or null: advice only, the spot is not
+     * refused (naif-3, 142). Measured from the town hall alone, it warned beside the warehouse (naif-5b, 050, 084, 113).
+     *
+     * @param box   the footprint, {@code minX, minZ, maxX, maxZ}
+     * @param huts  the finished buildings' hut blocks, {@code x, z} each
      */
     @Nullable
-    public static String loin(final double dx, final double dz)
+    public static String loin(final int[] box, final List<int[]> huts)
     {
-        final double d = Math.sqrt(dx * dx + dz * dz);
-        return d <= LOIN ? null : "Loin de ta ville : " + Math.round(d / 5) * 5 + " blocs";
+        if (huts.isEmpty())
+        {
+            return null;
+        }
+        double best = Double.MAX_VALUE;
+        for (final int[] hut : huts)
+        {
+            final double dx = Math.max(0, Math.max(box[0] - hut[0], hut[0] - box[2]));
+            final double dz = Math.max(0, Math.max(box[1] - hut[1], hut[1] - box[3]));
+            best = Math.min(best, Math.sqrt(dx * dx + dz * dz));
+        }
+        return best <= LOIN ? null : "Loin de ta ville : " + Math.round(best / 5) * 5 + " blocs";
     }
 }

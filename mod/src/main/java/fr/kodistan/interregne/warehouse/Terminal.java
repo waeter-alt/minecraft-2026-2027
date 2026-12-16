@@ -134,12 +134,12 @@ public final class Terminal
         }
         if (!colony.getPermissions().hasPermission(player, Action.ACCESS_HUTS))
         {
-            player.sendSystemMessage(Component.literal("Ce registre appartient à une autre ville.").withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(Component.literal("Cet entrepôt appartient à une autre ville.").withStyle(ChatFormatting.RED));
             return null;
         }
         if (!aPortee(warehouse.getCorners().getA(), warehouse.getCorners().getB(), player.position()))
         {
-            player.sendSystemMessage(Component.literal("Approche-toi de l'entrepôt pour utiliser son registre.").withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(Component.literal("Approche-toi de l'entrepôt.").withStyle(ChatFormatting.RED));
             return null;
         }
         return warehouse;

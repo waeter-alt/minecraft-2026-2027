@@ -113,6 +113,8 @@ public final class CarteHud
                 obstacles.add(box);
             }
             obstacles.add(keyHintsBox(minecraft, width, height));
+            // Never on the hearts, the food or the hotbar (naif-5b, 033, 105, 114)
+            obstacles.add(barreBox(width, height));
             // Never under a banner (T10)
             if (bandeau != null)
             {
@@ -144,7 +146,8 @@ public final class CarteHud
         {
             return ctx;
         }
-        return ctx.avecFaits(Map.of("cible", type, "distanceCible", Integer.toString(WorldArrows.distance(cible))));
+        // The same test as the world arrow and the edge arrow: the card names the arrow only while one is drawn
+        return ctx.avecFaits(Map.of("cible", type, "distanceCible", Integer.toString(WorldArrows.distance(cible)), "fleche", WorldArrows.cachee(cible) ? "non" : "oui"));
     }
 
     /**
@@ -460,7 +463,7 @@ public final class CarteHud
             // On screen: the world arrow shows it, unless the card, a banner or the key hints sit over it (naif-2, 127)
             if (monde && !cacheeSous(graphics, font, width, height, camera, d, vfov, hfov, distance, obstacles))
             {
-                sousLaFleche(graphics, font, width, height, camera, d, vfov, hfov, distance);
+                sousLaFleche(graphics, font, width, height, camera, d, vfov, hfov, distance, barreBox(width, height));
             }
             return;
         }
@@ -557,7 +560,7 @@ public final class CarteHud
      * The world arrow's label, just under its tip on screen: the building's name and the distance.
      */
     private static void sousLaFleche(final GuiGraphics graphics, final Font font, final int width, final int height, final Camera camera, final Vec3 d,
-      final double vfov, final double hfov, final String distance)
+      final double vfov, final double hfov, final String distance, final int[] barre)
     {
         final double forward = d.dot(new Vec3(camera.getLookVector()));
         if (forward <= 0.1)
@@ -568,7 +571,11 @@ public final class CarteHud
         final double py = height / 2.0 - d.dot(new Vec3(camera.getUpVector())) / forward / Math.tan(Math.toRadians(vfov / 2)) * height / 2.0;
         final int dw = font.width(distance);
         final int lx = Mth.clamp((int) Math.round(px) - dw / 2, 2, width - dw - 2);
-        final int ly = Mth.clamp((int) Math.round(py) + 8, 2, height - 10);
+        int ly = Mth.clamp((int) Math.round(py) + 8, 2, height - 10);
+        if (hits(new int[] {lx - 2, ly - 2, lx + dw + 2, ly + 9}, barre))
+        {
+            ly = Math.min(ly, barre[1] - 15);
+        }
         graphics.fill(lx - 2, ly - 2, lx + dw + 2, ly + 9, HALO);
         graphics.drawString(font, distance, lx, ly, Dessin.GOLD, false);
     }
@@ -605,6 +612,14 @@ public final class CarteHud
         final int left = (int) Math.floor(width - (4 + 52 + 5 + 1 + 16 + 2) * scale);
         final int top = (int) Math.floor(height / 2.0 - stack / 2 - scale);
         return new int[] {left, top, width, (int) Math.ceil(top + stack + 2 * scale)};
+    }
+
+    /**
+     * The vanilla hotbar with the hearts, armour and food rows above it ({@code left, top, right, bottom}).
+     */
+    private static int[] barreBox(final int width, final int height)
+    {
+        return new int[] {width / 2 - 91, height - 50, width / 2 + 91, height};
     }
 
     private static int[] arrowBox(final float cx, final float cy)

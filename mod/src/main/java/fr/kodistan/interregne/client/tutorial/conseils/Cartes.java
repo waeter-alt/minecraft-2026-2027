@@ -25,6 +25,10 @@ public final class Cartes
 {
     public static final String AMI = "Un ami a déjà une ville ? Demande-lui de t'y ajouter.";
     public static final String FLECHE = "Suis la flèche dorée.";
+    /** Where to go when the gesture « Ouvrir » shows, or the building is right there: no arrow is drawn then. */
+    public static final String CLIC = "Clic droit pour l'ouvrir.";
+    /** The followed building is placed and its site still rises: nothing to open yet (naif-5b, 016). */
+    public static final String CHANTIER = "Chantier en cours…";
     /** From this distance, the card offers the wand's « Ouvrir » beside the arrow (naif-4: 15 steps lost on the way). */
     public static final int LOIN_BAGUETTE = 15;
     public static final String TOUT = "Tu as tout ! Améliore ton hôtel de ville.";
@@ -167,16 +171,26 @@ public final class Cartes
     private static Carte.Detail detail(final Contexte ctx, final Parcours.Objectif o, final Function<String, Categorie> categorie)
     {
         final Parcours.Tache suivie = enCours(o, ctx.etat());
+        final boolean chantier = suivie != null && chantier(suivie, ctx.etat());
         final List<Carte.Ligne> taches = new ArrayList<>();
         for (final Parcours.Tache t : o.taches())
         {
             final boolean fait = Parcours.tacheFaite(t, ctx.etat());
             final String compte = t.nombre() > 1 ? Parcours.avancement(t, ctx.etat()) + "/" + t.nombre() : null;
             taches.add(new Carte.Ligne(t.cle(), texte(t, ctx), fait ? Carte.Marque.FAIT : t.equals(suivie) ? Carte.Marque.SUIVI : Carte.Marque.A_FAIRE, compte));
+            // The next task waits for the building: « Fais un clic droit dessus » read during the site (naif-5b, 016)
+            if (chantier && t.equals(suivie))
+            {
+                break;
+            }
         }
         String ou = null;
         String icone = null;
-        if (suivie != null)
+        if (chantier)
+        {
+            ou = CHANTIER;
+        }
+        else if (suivie != null)
         {
             switch (suivie.type())
             {
@@ -205,13 +219,24 @@ public final class Cartes
     /**
      * Where to go for a building to open: the arrow, and from {@link #LOIN_BAGUETTE} blocks the wand's catalogue too
      * (« À 50 blocs : suis la flèche, ou ouvre-la depuis la baguette. »). Never for « diriger »: there the player learns
-     * the right click on the building. Facts: {@code cible} (its type), {@code distanceCible} (blocks, as the arrow says).
+     * the right click on the building. Facts: {@code cible} (its type), {@code distanceCible} (blocks, as the arrow says),
+     * {@code fleche} (« oui » when an arrow is drawn now; otherwise the gesture or the wall is there: {@link #CLIC}).
      */
+    @Nullable
     static String fleche(final Parcours.Objectif o, final Contexte ctx)
     {
         final String cible = ctx.fait("cible", null);
         final int blocs = ctx.nombre("distanceCible");
-        if (o.id().equals(Parcours.DIRIGER) || cible == null || blocs < LOIN_BAGUETTE)
+        // The arrow's line only while an arrow (world or edge) is drawn at this frame (naif-5b, 029-033)
+        if (cible == null)
+        {
+            return null;
+        }
+        if (!ctx.oui("fleche"))
+        {
+            return CLIC;
+        }
+        if (o.id().equals(Parcours.DIRIGER) || blocs < LOIN_BAGUETTE)
         {
             return FLECHE;
         }
@@ -225,14 +250,30 @@ public final class Cartes
     @Nullable
     static Parcours.Tache enCours(final Parcours.Objectif o, final Parcours.Etat etat)
     {
+        Parcours.Tache site = null;
         for (final Parcours.Tache t : o.taches())
         {
-            if (!Parcours.tacheFaite(t, etat) && !(t.type() == Parcours.Tache.Type.BATIR && t.niveau() == 1 && etat.poses(t.cle()) >= t.nombre()))
+            if (Parcours.tacheFaite(t, etat))
             {
-                return t;
+                continue;
             }
+            if (chantier(t, etat))
+            {
+                site = site == null ? t : site;
+                continue;
+            }
+            // Only another placement moves on: opening or using waits for the site (naif-5b, 016)
+            return site == null || t.type() == Parcours.Tache.Type.BATIR ? t : site;
         }
-        return Parcours.tache(o, etat);
+        return site != null ? site : Parcours.tache(o, etat);
+    }
+
+    /**
+     * A placement task whose buildings are all placed and not all built yet: its site rises.
+     */
+    static boolean chantier(final Parcours.Tache t, final Parcours.Etat etat)
+    {
+        return t.type() == Parcours.Tache.Type.BATIR && t.niveau() == 1 && !Parcours.tacheFaite(t, etat) && etat.poses(t.cle()) >= t.nombre();
     }
 
     /**

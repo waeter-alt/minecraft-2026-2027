@@ -143,19 +143,7 @@ public final class Contenu
      */
     private static boolean dedans(final IBuildingView view)
     {
-        final Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null
-              || !(mc.level.getBlockEntity(view.getPosition()) instanceof com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding hut))
-        {
-            return false;
-        }
-        final var corners = hut.getInWorldCorners();
-        if (corners == null || corners.getA() == null || corners.getB() == null)
-        {
-            return false;
-        }
-        // The register serves as far as the server allows (8 blocks around the walls): opened by the wall, the bubble shows
-        return fr.kodistan.interregne.warehouse.Terminal.aPortee(corners.getA(), corners.getB(), mc.player.position());
+        return HutScreen.registreAPortee(view);
     }
 
     private static boolean murailles(final Screen screen)

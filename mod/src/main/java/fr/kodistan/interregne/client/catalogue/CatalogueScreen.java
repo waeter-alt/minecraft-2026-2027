@@ -298,9 +298,35 @@ public final class CatalogueScreen extends ParchmentScreen
         {
             return List.of();
         }
-        final Comparator<CatalogueIndex.Entry> order = Comparator.comparingInt((CatalogueIndex.Entry e) -> unavailable(e) ? 1 : 0)
-          .thenComparingInt(e -> unavailable(e) ? e.unlockLevel() : 0).thenComparingInt(CatalogueIndex::rank);
+        // The building the followed task asks (to place or to open) first: the Mine sat last, greyed, unfound (naif-5b, 065)
+        final java.util.Set<String> stars = stars();
+        final Comparator<CatalogueIndex.Entry> order = Comparator.comparingInt((CatalogueIndex.Entry e) -> starred(e, stars) ? 0 : 1)
+          .thenComparingInt(e -> grise(e) ? 1 : 0)
+          .thenComparingInt(e -> grise(e) ? e.unlockLevel() : 0).thenComparingInt(CatalogueIndex::rank);
         return entries.stream().filter(e -> e.need() == need).sorted(order).toList();
+    }
+
+    /**
+     * Greyed on its card: cannot be placed, and the town has none built to open instead.
+     */
+    private boolean grise(final CatalogueIndex.Entry entry)
+    {
+        return unavailable(entry) && bati(entry) == null;
+    }
+
+    /**
+     * The building a card shows as its status: the unique one (built or a site), or, for a type that can no longer be placed,
+     * the nearest one built. A Mine built and at its maximum wore the padlock and the grey veil (naif-5b, 070-072).
+     */
+    @Nullable
+    private com.minecolonies.api.colony.buildings.views.IBuildingView bati(final CatalogueIndex.Entry entry)
+    {
+        final var unique = existing(entry);
+        if (unique != null || entry.hut() == null || !unavailable(entry))
+        {
+            return unique;
+        }
+        return nearestBuilt(entry.buildingId());
     }
 
     /**
@@ -926,7 +952,7 @@ public final class CatalogueScreen extends ParchmentScreen
             final int[] rect = cardRect(i);
             final int cx = rect[0];
             final int cy = rect[1];
-            final var built = existing(entry);
+            final var built = bati(entry);
             final boolean byLevel = built == null && levelLocked(entry);
             final boolean capped = built == null && atQuota(entry);
             final boolean locked = built == null && (byLevel || capped || locked(entry));
@@ -1118,6 +1144,23 @@ public final class CatalogueScreen extends ParchmentScreen
             y = Ui.wrapped(graphics, font, Component.literal(about), x, y, width, Palette.MUTED, 9);
         }
 
+        final List<MutableComponent> missing = requirementsOf(selected);
+        final int[] place = placeRect();
+        // A type the town already built opens from here too, wherever the player stands (naif-4: 15 steps lost walking to it)
+        openTarget = selected.hut() == null ? null : nearestBuilt(selected.buildingId());
+        openButton = null;
+        if (openTarget != null && !missing.isEmpty())
+        {
+            // It can only be opened: no price, time, variants nor red reasons, which read as a refusal (naif-5b, 073, 094)
+            y = Ui.separator(graphics, x, y, width);
+            Anchors.mark(Anchors.CATALOGUE_DESCRIPTION, x - 2, descTop, width + 4, Math.max(10, y - 4 - descTop));
+            graphics.drawString(font, "✔ Bâti · niv. " + openTarget.getBuildingLevel(), x, y + 1, Palette.GREEN_LIGHT, false);
+            openButton = place.clone();
+            Ui.button(graphics, font, place[0], place[1], place[2], place[3], "Ouvrir", Ui.ButtonStyle.PRIMARY, true, inside(mouseX, mouseY, place[0], place[1], place[2], place[3]));
+            Anchors.mark(Anchors.CATALOGUE_OPEN, place[0], place[1], place[2], place[3]);
+            return;
+        }
+
         // What goes in and what comes out, drawn: icons and arrows, read at a glance
         final List<List<ItemStack>> flow = selected.hut() == null ? List.of() : CatalogueIndex.flow(selected.buildingId());
         final Component rate = selected.hut() == null ? null : CatalogueIndex.production(selected.buildingId());
@@ -1170,8 +1213,6 @@ public final class CatalogueScreen extends ParchmentScreen
             y += 18;
         }
 
-        final List<MutableComponent> missing = requirementsOf(selected);
-        final int[] place = placeRect();
         final int buttonY = place[1];
         if (!missing.isEmpty())
         {
@@ -1190,9 +1231,6 @@ public final class CatalogueScreen extends ParchmentScreen
         }
 
         final boolean canPlace = missing.isEmpty();
-        // A type the town already built opens from here too, wherever the player stands (naif-4: 15 steps lost walking to it)
-        openTarget = selected.hut() == null ? null : nearestBuilt(selected.buildingId());
-        openButton = null;
         if (openTarget != null)
         {
             // Placer stays beside it while another can be placed; when it cannot (unique, cap), Ouvrir takes its place
@@ -1380,8 +1418,8 @@ public final class CatalogueScreen extends ParchmentScreen
             final int[] open = openButton;
             if (open != null && openTarget != null && inside(mouseX, mouseY, open[0], open[1], open[2], open[3]))
             {
-                // The same window as a click in the town hall's Bâtiments page
-                fr.kodistan.interregne.client.hut.HutScreen.openWith(openTarget, null);
+                // The same window as a right click on the building: the town hall's dashboard, not its sheet (naif-5b, 095)
+                openTarget.openGui(false);
                 return true;
             }
             final int[] place = placeRect();

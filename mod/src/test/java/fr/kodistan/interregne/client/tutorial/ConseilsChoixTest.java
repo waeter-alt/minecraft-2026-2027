@@ -338,6 +338,49 @@ class ConseilsChoixTest
         assertEquals("Catalogue › cook", c.detail().ou());
     }
 
+    // --- tour 5, point 1: the arrow's line only with an arrow drawn ---
+
+    @Test
+    void pendantLeChantierLaCarteResteSurConstruis()
+    {
+        // The warehouse's site rises: nothing to open yet, so neither the next task nor the arrow (naif-5b, 016)
+        final Contexte ctx = new E().bati("townhall", 1).ouvert("townhall").bati("warehouse", 0).ctx(Parcours.STOCK);
+        final Carte c = Cartes.carte(avec(ctx, "peutAmeliorer", "non"), t -> new Cartes.Categorie("Fondamentaux", "FUNDAMENTALS"));
+        assertEquals(List.of("Construis un entrepôt"), c.detail().taches().stream().map(Carte.Ligne::texte).toList());
+        assertEquals(Carte.Marque.SUIVI, c.detail().taches().get(0).marque());
+        assertEquals(Cartes.CHANTIER, c.detail().ou());
+        // Built: the task to open appears, with the arrow when one is drawn
+        final Contexte fini = new E().bati("townhall", 1).ouvert("townhall").bati("warehouse", 1).ctx(Parcours.STOCK);
+        final Carte apres = Cartes.carte(avec(fini, "peutAmeliorer", "non", "cible", "warehouse", "distanceCible", "10", "fleche", "oui"), t -> null);
+        assertEquals(Carte.Marque.SUIVI, apres.detail().taches().get(1).marque());
+        assertEquals(Cartes.FLECHE, apres.detail().ou());
+    }
+
+    @Test
+    void pasDePhraseFlecheSansFlecheDessinee()
+    {
+        final Contexte ctx = new E().bati("townhall", 1).ouvert("townhall").bati("warehouse", 1).ctx(Parcours.STOCK);
+        // The gesture « Ouvrir » shows, or the player stands by the wall: no arrow, the line says the click
+        assertEquals(Cartes.CLIC, Cartes.carte(avec(ctx, "peutAmeliorer", "non", "cible", "warehouse", "distanceCible", "3", "fleche", "non"), t -> null).detail().ou());
+        // From afar too: no « suis la flèche » while none is drawn
+        assertEquals(Cartes.CLIC, Cartes.carte(avec(ctx, "peutAmeliorer", "non", "cible", "warehouse", "distanceCible", "50", "fleche", "non"), t -> null).detail().ou());
+        // No target in the world at all: nothing
+        assertNull(Cartes.carte(avec(ctx, "peutAmeliorer", "non"), t -> null).detail().ou());
+    }
+
+    @Test
+    void uneAutrePoseIndependantePasseAuChantierSuivant()
+    {
+        // The henhouse rises, the restaurant is another placement: the card moves on (rule kept from naif-2, 083)
+        final Contexte ctx = acte2().bati("chickenherder", 0).ctx(Parcours.NOURRIR);
+        final Carte c = Cartes.carte(avec(ctx, "peutAmeliorer", "non"), t -> new Cartes.Categorie(t, t));
+        assertEquals(2, c.detail().taches().size());
+        assertEquals(Carte.Marque.SUIVI, c.detail().taches().get(1).marque());
+        // Both rising: the card waits on the first site, without the arrow
+        final Contexte deux = acte2().bati("chickenherder", 0).bati("cook", 0).ctx(Parcours.NOURRIR);
+        assertEquals(Cartes.CHANTIER, Cartes.carte(avec(deux, "peutAmeliorer", "non"), t -> null).detail().ou());
+    }
+
     @Test
     void carteTuAsToutSelonLesCaissesPasSelonLesObjectifs()
     {
@@ -394,11 +437,11 @@ class ConseilsChoixTest
     void carteDirigerDitClicDroit()
     {
         final Contexte ctx = new E().bati("townhall", 1).ctx(Parcours.DIRIGER);
-        final Carte c = Cartes.carte(avec(ctx, "peutAmeliorer", "non"), t -> null);
+        final Carte c = Cartes.carte(avec(ctx, "peutAmeliorer", "non", "cible", "townhall", "distanceCible", "8", "fleche", "oui"), t -> null);
         assertEquals("Fais un clic droit sur ton hôtel de ville", c.detail().taches().get(0).texte());
         assertEquals(Cartes.FLECHE, c.detail().ou());
         // « diriger » teaches the right click: never the wand, even from afar
-        assertEquals(Cartes.FLECHE, Cartes.carte(avec(ctx, "peutAmeliorer", "non", "cible", "townhall", "distanceCible", "60"), t -> null).detail().ou());
+        assertEquals(Cartes.FLECHE, Cartes.carte(avec(ctx, "peutAmeliorer", "non", "cible", "townhall", "distanceCible", "60", "fleche", "oui"), t -> null).detail().ou());
     }
 
     @Test
@@ -406,8 +449,8 @@ class ConseilsChoixTest
     {
         final Contexte ctx = acte2().bati("residence", 1, 1, 1, 1, 1).bati("banque_regionale", 1).bati("mine_couronnes", 1).ctx(Parcours.OR);
         assertEquals("À 50 blocs : suis la flèche, ou ouvre-la depuis la baguette.",
-          Cartes.carte(avec(ctx, "peutAmeliorer", "non", "cible", "mine_couronnes", "distanceCible", "50"), t -> null).detail().ou());
-        assertEquals(Cartes.FLECHE, Cartes.carte(avec(ctx, "peutAmeliorer", "non", "cible", "mine_couronnes", "distanceCible", "14"), t -> null).detail().ou());
+          Cartes.carte(avec(ctx, "peutAmeliorer", "non", "cible", "mine_couronnes", "distanceCible", "50", "fleche", "oui"), t -> null).detail().ou());
+        assertEquals(Cartes.FLECHE, Cartes.carte(avec(ctx, "peutAmeliorer", "non", "cible", "mine_couronnes", "distanceCible", "14", "fleche", "oui"), t -> null).detail().ou());
         assertEquals("le", Monde.pronom("warehouse"));
         assertEquals("la", Monde.pronom("combatacademy"));
         assertEquals("Académie", Monde.titre("combatacademy"));
