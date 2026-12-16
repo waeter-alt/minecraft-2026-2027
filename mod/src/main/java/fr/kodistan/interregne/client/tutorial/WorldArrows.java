@@ -1,15 +1,23 @@
 package fr.kodistan.interregne.client.tutorial;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import fr.kodistan.interregne.InterregneMod;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -44,6 +52,7 @@ public final class WorldArrows
     private static final float HEAD        = 0.9f;
     private static final float HEAD_H      = 1.4f;
 
+    private static final float GHOST_ALPHA = 0.35f;
     private static final float[] LIGHT = {1.00f, 0.84f, 0.30f, 0.95f};
     private static final float[] MID   = {0.92f, 0.70f, 0.18f, 0.95f};
     private static final float[] DARK  = {0.70f, 0.50f, 0.08f, 0.95f};
@@ -118,23 +127,9 @@ public final class WorldArrows
         {
             return tip;
         }
-        // The building's box, else a few blocks around its hut block
-        double x0 = target.getX() - 3;
-        double z0 = target.getZ() - 3;
-        double x1 = target.getX() + 4;
-        double z1 = target.getZ() + 4;
-        if (minecraft.level.getBlockEntity(target) instanceof com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding hut
-            && hut.getSchematicCorners() != null && hut.getSchematicCorners().getA() != null && hut.getSchematicCorners().getB() != null)
-        {
-            final BlockPos a = hut.getInWorldCorners().getA();
-            final BlockPos b = hut.getInWorldCorners().getB();
-            x0 = Math.min(a.getX(), b.getX());
-            z0 = Math.min(a.getZ(), b.getZ());
-            x1 = Math.max(a.getX(), b.getX()) + 1;
-            z1 = Math.max(a.getZ(), b.getZ()) + 1;
-        }
-        final double fx = Math.max(x0, Math.min(x1, eye.x));
-        final double fz = Math.max(z0, Math.min(z1, eye.z));
+        final AABB box = boite(target);
+        final double fx = Math.max(box.minX, Math.min(box.maxX, eye.x));
+        final double fz = Math.max(box.minZ, Math.min(box.maxZ, eye.z));
         final double dx = eye.x - fx;
         final double dz = eye.z - fz;
         final double d = Math.hypot(dx, dz);
@@ -144,6 +139,44 @@ public final class WorldArrows
         }
         // 1.5 blocks out from the wall, toward the player; the tip a little under the eye, the shaft above it
         return new Vec3(fx + dx / d * 1.5, eye.y - 0.6, fz + dz / d * 1.5);
+    }
+
+    /**
+     * The building's box (its schematic's corners), else a few blocks around its hut block.
+     */
+    static AABB boite(final BlockPos target)
+    {
+        final ClientLevel level = Minecraft.getInstance().level;
+        if (level != null && level.getBlockEntity(target) instanceof com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding hut
+            && hut.getSchematicCorners() != null && hut.getSchematicCorners().getA() != null && hut.getSchematicCorners().getB() != null)
+        {
+            final BlockPos a = hut.getInWorldCorners().getA();
+            final BlockPos b = hut.getInWorldCorners().getB();
+            return new AABB(Math.min(a.getX(), b.getX()), Math.min(a.getY(), b.getY()), Math.min(a.getZ(), b.getZ()),
+              Math.max(a.getX(), b.getX()) + 1, Math.max(a.getY(), b.getY()) + 1, Math.max(a.getZ(), b.getZ()) + 1);
+        }
+        return new AABB(target.getX() - 3, target.getY(), target.getZ() - 3, target.getX() + 4, target.getY() + 6, target.getZ() + 4);
+    }
+
+    /**
+     * The one distance the tutorial shows: from the player's feet to the building's nearest wall, flat, rounded (to the
+     * block under 20, to 5 beyond, so it does not flicker while walking). The arrow over the roof read « 16 blocs » with
+     * the player against the wall (naif-2, 092).
+     */
+    public static int distance(final BlockPos target)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        return minecraft.player == null ? 0 : ArrowAim.arrondi(ArrowAim.bord(boite(target), minecraft.player.position()));
+    }
+
+    /**
+     * Whether the world arrow steps aside: the gesture « Ouvrir … » already says what to do, or the player is within
+     * {@link ArrowAim#PROCHE} blocks of the building (naif-2: a giant arrow over the door, 016).
+     */
+    public static boolean cachee(final BlockPos target)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        return minecraft.player == null || GesteHud.ouvrirAffiche() || ArrowAim.bord(boite(target), minecraft.player.position()) < ArrowAim.PROCHE;
     }
 
     /**
@@ -171,7 +204,7 @@ public final class WorldArrows
             return;
         }
         final BlockPos target = ClientTutorial.cibleMonde();
-        if (target == null)
+        if (target == null || cachee(target))
         {
             return;
         }
@@ -180,7 +213,9 @@ public final class WorldArrows
         final Vec3 camera = event.getCamera().getPosition();
         final double distance = camera.distanceTo(tip);
         final boolean facade = !near && !tip.equals(arrowPoint(target, false));
-        final float scale = near ? ArrowAim.NEAR_SCALE : facade || distance <= SAME_SIZE ? 1f : (float) Math.min(MAX_SCALE, distance / SAME_SIZE);
+        final float wanted = near ? ArrowAim.NEAR_SCALE : facade || distance <= SAME_SIZE ? 1f : (float) Math.min(MAX_SCALE, distance / SAME_SIZE);
+        // Never taller than a fifth of the screen (016: the façade arrow, 1.5 blocks away, filled half of it)
+        final float scale = Math.min(wanted, ArrowAim.plafond(distance, Minecraft.getInstance().options.fov().get(), HEIGHT));
         final float time = (net.minecraft.Util.getMillis() % 100_000L) / 1000f;
         final float bob = 0.25f * scale * (float) Math.sin(time * 3f);
 
@@ -190,9 +225,22 @@ public final class WorldArrows
         pose.scale(scale, scale, scale);
         pose.mulPose(Axis.YP.rotationDegrees(time * 45f % 360f));
         final Matrix4f m = pose.last().pose();
+        // First a faint copy through the terrain: a hill between the player and the town hid it whole (naif-2, 127-136)
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        RenderSystem.disableDepthTest();
+        RenderSystem.depthMask(false);
+        RenderSystem.disableCull();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        final BufferBuilder ghost = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        arrow(ghost, m, GHOST_ALPHA);
+        BufferUploader.drawWithShader(ghost.buildOrThrow());
+        RenderSystem.depthMask(true);
+        RenderSystem.enableDepthTest();
+        RenderSystem.enableCull();
         final MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         final VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
-        arrow(out, m);
+        arrow(out, m, 1f);
         buffers.endBatch(RenderType.debugQuads());
         pose.popPose();
     }
@@ -200,24 +248,27 @@ public final class WorldArrows
     /**
      * The arrow in local units: tip at the origin, pointing down, shaft above the head.
      */
-    private static void arrow(final VertexConsumer out, final Matrix4f m)
+    private static void arrow(final VertexConsumer out, final Matrix4f m, final float alpha)
     {
+        final float[] light = {LIGHT[0], LIGHT[1], LIGHT[2], LIGHT[3] * alpha};
+        final float[] mid = {MID[0], MID[1], MID[2], MID[3] * alpha};
+        final float[] dark = {DARK[0], DARK[1], DARK[2], DARK[3] * alpha};
         // Head: a square pyramid, base at HEAD_H, tip at 0 (each triangle as a quad with its tip doubled)
         final float b = HEAD_H;
-        face(out, m, MID, 0, 0, 0, 0, 0, 0, -HEAD, b, -HEAD, HEAD, b, -HEAD);
-        face(out, m, LIGHT, 0, 0, 0, 0, 0, 0, HEAD, b, -HEAD, HEAD, b, HEAD);
-        face(out, m, MID, 0, 0, 0, 0, 0, 0, HEAD, b, HEAD, -HEAD, b, HEAD);
-        face(out, m, DARK, 0, 0, 0, 0, 0, 0, -HEAD, b, HEAD, -HEAD, b, -HEAD);
-        face(out, m, DARK, -HEAD, b, -HEAD, HEAD, b, -HEAD, HEAD, b, HEAD, -HEAD, b, HEAD);
+        face(out, m, mid, 0, 0, 0, 0, 0, 0, -HEAD, b, -HEAD, HEAD, b, -HEAD);
+        face(out, m, light, 0, 0, 0, 0, 0, 0, HEAD, b, -HEAD, HEAD, b, HEAD);
+        face(out, m, mid, 0, 0, 0, 0, 0, 0, HEAD, b, HEAD, -HEAD, b, HEAD);
+        face(out, m, dark, 0, 0, 0, 0, 0, 0, -HEAD, b, HEAD, -HEAD, b, -HEAD);
+        face(out, m, dark, -HEAD, b, -HEAD, HEAD, b, -HEAD, HEAD, b, HEAD, -HEAD, b, HEAD);
         // Shaft: a box from the head's base to the top
         final float s = SHAFT;
         final float y0 = b;
         final float y1 = HEIGHT;
-        face(out, m, MID, -s, y0, -s, s, y0, -s, s, y1, -s, -s, y1, -s);
-        face(out, m, LIGHT, s, y0, -s, s, y0, s, s, y1, s, s, y1, -s);
-        face(out, m, MID, s, y0, s, -s, y0, s, -s, y1, s, s, y1, s);
-        face(out, m, DARK, -s, y0, s, -s, y0, -s, -s, y1, -s, -s, y1, s);
-        face(out, m, LIGHT, -s, y1, -s, s, y1, -s, s, y1, s, -s, y1, s);
+        face(out, m, mid, -s, y0, -s, s, y0, -s, s, y1, -s, -s, y1, -s);
+        face(out, m, light, s, y0, -s, s, y0, s, s, y1, s, s, y1, -s);
+        face(out, m, mid, s, y0, s, -s, y0, s, -s, y1, s, s, y1, s);
+        face(out, m, dark, -s, y0, s, -s, y0, -s, -s, y1, -s, -s, y1, s);
+        face(out, m, light, -s, y1, -s, s, y1, -s, s, y1, s, -s, y1, s);
     }
 
     /**

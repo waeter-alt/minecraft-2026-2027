@@ -17,8 +17,40 @@ public final class ArrowAim
     /** Close: the arrow's fixed scale (3 blocks tall at 1), a small arrow turning just over the block. */
     public static final float NEAR_SCALE = 0.4f;
 
+    /** Within this many blocks of the building's wall, the world arrow steps aside: the building is right there. */
+    public static final double PROCHE = 6;
+    /** The world arrow's height on screen, at most: a fifth of it. */
+    static final double PART_ECRAN = 0.2;
+
     private ArrowAim()
     {
+    }
+
+    /**
+     * The flat distance from a point to a box, 0 inside it.
+     */
+    public static double bord(final net.minecraft.world.phys.AABB box, final net.minecraft.world.phys.Vec3 at)
+    {
+        final double dx = Math.max(0, Math.max(box.minX - at.x, at.x - box.maxX));
+        final double dz = Math.max(0, Math.max(box.minZ - at.z, at.z - box.maxZ));
+        return Math.sqrt(dx * dx + dz * dz);
+    }
+
+    /**
+     * A distance as the tutorial says it: to the block under 20, to 5 beyond (it does not flicker while walking).
+     */
+    public static int arrondi(final double blocs)
+    {
+        return blocs < 20 ? (int) Math.round(blocs) : (int) (Math.round(blocs / 5) * 5);
+    }
+
+    /**
+     * The largest scale at which an arrow {@code height} blocks tall, {@code distance} blocks away, stays within
+     * {@link #PART_ECRAN} of a screen of this vertical field of view (degrees).
+     */
+    public static float plafond(final double distance, final double fov, final float height)
+    {
+        return (float) (PART_ECRAN * 2 * Math.max(0.5, distance) * Math.tan(Math.toRadians(fov / 2)) / height);
     }
 
     /**

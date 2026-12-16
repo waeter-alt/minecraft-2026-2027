@@ -117,7 +117,7 @@ public final class CarteHud
             {
                 obstacles.add(bandeau);
             }
-            edgeArrow(g, font, width, height, minecraft, WorldArrows.pointe(cible), obstacles);
+            edgeArrow(g, font, width, height, minecraft, WorldArrows.pointe(cible), WorldArrows.distance(cible), !WorldArrows.cachee(cible), obstacles);
         }
     }
 
@@ -415,7 +415,7 @@ public final class CarteHud
     // --- The arrow on the screen's edge ---
 
     private static void edgeArrow(final GuiGraphics graphics, final Font font, final int width, final int height, final Minecraft minecraft, final Vec3 target,
-      final List<int[]> obstacles)
+      final int blocs, final boolean monde, final List<int[]> obstacles)
     {
         final Camera camera = minecraft.gameRenderer.getMainCamera();
         final Vec3 eye = camera.getPosition();
@@ -430,6 +430,11 @@ public final class CarteHud
         final double hfov = Math.toDegrees(2 * Math.atan(Math.tan(Math.toRadians(vfov / 2)) * aspect));
         if (Math.abs(dyaw) < hfov / 2 * 0.85 && Math.abs(dpitch) < vfov / 2 * 0.85)
         {
+            // On screen: the world arrow shows it, unless the card, a banner or the key hints sit over it (naif-2, 127)
+            if (monde)
+            {
+                cacheeSous(graphics, font, width, height, camera, d, vfov, hfov, blocs, obstacles);
+            }
             return;
         }
         final double sx = Math.abs(dyaw) > 90 ? Math.signum(dyaw) : Math.sin(Math.toRadians(dyaw));
@@ -442,7 +447,7 @@ public final class CarteHud
         final double t = Math.min(Math.abs(cos) < 1e-4 ? Double.MAX_VALUE : halfW / Math.abs(cos), Math.abs(sin) < 1e-4 ? Double.MAX_VALUE : halfH / Math.abs(sin));
         final float cx = (float) (width / 2.0 + cos * t);
         float cy = (float) (height / 2.0 + sin * t);
-        final String distance = Math.round(Math.sqrt(horizontal * horizontal + d.y * d.y)) + " blocs";
+        final String distance = blocs + (blocs > 1 ? " blocs" : " bloc");
         final int dw = font.width(distance);
         int[] label = label(cx, cy, cos, sin, dw, width, height);
         for (final int[] box : obstacles)
@@ -463,6 +468,63 @@ public final class CarteHud
         Dessin.fleche(graphics, cx + (float) cos * bounce, cy + (float) sin * bounce, EDGE_ARROW, (float) angle, Dessin.GOLD, Dessin.GOLD_EDGE);
         graphics.fill(label[0], label[1], label[2], label[3], HALO);
         graphics.drawString(font, distance, label[0] + 2, label[1] + 2, Dessin.GOLD, false);
+    }
+
+    /**
+     * The world arrow is on screen but under a box of the HUD: a small arrow just outside that box points at it, from the
+     * box's side nearest to it.
+     */
+    private static void cacheeSous(final GuiGraphics graphics, final Font font, final int width, final int height, final Camera camera, final Vec3 d,
+      final double vfov, final double hfov, final int blocs, final List<int[]> obstacles)
+    {
+        final Vec3 look = new Vec3(camera.getLookVector());
+        final double forward = d.dot(look);
+        if (forward <= 0.1)
+        {
+            return;
+        }
+        final double px = width / 2.0 - d.dot(new Vec3(camera.getLeftVector())) / forward / Math.tan(Math.toRadians(hfov / 2)) * width / 2.0;
+        final double py = height / 2.0 - d.dot(new Vec3(camera.getUpVector())) / forward / Math.tan(Math.toRadians(vfov / 2)) * height / 2.0;
+        for (final int[] box : obstacles)
+        {
+            if (px < box[0] - 4 || px > box[2] + 4 || py < box[1] - 4 || py > box[3] + 4)
+            {
+                continue;
+            }
+            final float half = EDGE_ARROW / 2f + 6;
+            // Each side: its distance to the point, the arrow's centre, its angle (pointing back into the box)
+            final double[][] sides = {
+              {box[2] - px, box[2] + half, py, Math.PI},
+              {px - box[0], box[0] - half, py, 0},
+              {box[3] - py, px, box[3] + half, -Math.PI / 2},
+              {py - box[1], px, box[1] - half, Math.PI / 2}};
+            double[] best = null;
+            for (final double[] side : sides)
+            {
+                final boolean fits = side[1] >= EDGE_MARGIN / 2.0 && side[1] <= width - EDGE_MARGIN / 2.0 && side[2] >= EDGE_MARGIN / 2.0
+                                     && side[2] <= height - EDGE_MARGIN / 2.0;
+                if (fits && (best == null || side[0] < best[0]))
+                {
+                    best = side;
+                }
+            }
+            if (best == null)
+            {
+                return;
+            }
+            final float cx = (float) best[1];
+            final float cy = (float) Mth.clamp(best[2], EDGE_MARGIN, height - EDGE_MARGIN);
+            final double cos = Math.cos(best[3]);
+            final double sin = Math.sin(best[3]);
+            final String distance = blocs + (blocs > 1 ? " blocs" : " bloc");
+            final int[] label = label(cx, cy, cos, sin, font.width(distance), width, height);
+            final float bounce = 2 * (0.5f + 0.5f * Mth.sin(Util.getMillis() / 160f));
+            Dessin.fleche(graphics, cx + (float) cos * bounce, cy + (float) sin * bounce, EDGE_ARROW + 4, (float) best[3], HALO, HALO);
+            Dessin.fleche(graphics, cx + (float) cos * bounce, cy + (float) sin * bounce, EDGE_ARROW, (float) best[3], Dessin.GOLD, Dessin.GOLD_EDGE);
+            graphics.fill(label[0], label[1], label[2], label[3], HALO);
+            graphics.drawString(font, distance, label[0] + 2, label[1] + 2, Dessin.GOLD, false);
+            return;
+        }
     }
 
     private static int[] label(final float cx, final float cy, final double cos, final double sin, final int dw, final int width, final int height)

@@ -41,6 +41,15 @@ public final class GesteHud
     {
     }
 
+    /**
+     * Whether the gesture « Ouvrir ⟨the target⟩ » is on screen now: the world arrow then steps aside (naif-2, 092).
+     */
+    static boolean ouvrirAffiche()
+    {
+        final Geste geste = dernier;
+        return geste != null && geste.souris() == Geste.Souris.DROIT && geste.texte().startsWith("Ouvrir ") && !geste.texte().equals(fr.kodistan.interregne.client.tutorial.conseils.Monde.BAGUETTE);
+    }
+
     static void render(final GuiGraphics g, final DeltaTracker delta)
     {
         final Minecraft minecraft = Minecraft.getInstance();
