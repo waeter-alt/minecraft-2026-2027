@@ -110,6 +110,12 @@ public final class RegionalBank
         {
             return;
         }
+        // A packet sent at the instant of a death is handled on the corpse: what it gives lands in an inventory the respawn
+        // throws away (SAB-A01)
+        if (!player.isAlive())
+        {
+            return;
+        }
         if (payload.action() == RegionalBankActionPayload.OPEN)
         {
             open(player, payload.bank());
