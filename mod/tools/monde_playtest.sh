@@ -64,7 +64,7 @@ fi
 cat > "$PROPS" <<PROPS
 level-name=$MONDE
 motd=$MONDE
-level-type=minecraft\:normal
+level-type=minecraft\:${LEVEL_TYPE:-normal}
 generate-structures=true
 $SEED_LINE
 gamemode=survival

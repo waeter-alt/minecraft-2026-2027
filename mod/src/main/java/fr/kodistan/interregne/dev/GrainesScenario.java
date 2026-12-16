@@ -71,6 +71,11 @@ final class GrainesScenario implements ScenarioRunner.WithoutColony
     private static final int CENTER_MAX = 2000;
     private static final int CENTER_STEP = 128;
     private static final int BIOME_STEP = 64;
+    /**
+     * Height the biomes are read at: above the ground, so the surface biome comes out; lower, inland hills (far from
+     * the sea, the very land looked for) give their cave biome (dripstone) instead.
+     */
+    private static final int SURFACE_Y = 160;
     private static final int BIOME_EXTENT = 5056;
     private static int OCEAN_MIN = 1500;
     /** Per seed, the farthest any spot of it stands from the ocean: to see how rare the rule is. */
@@ -335,7 +340,7 @@ final class GrainesScenario implements ScenarioRunner.WithoutColony
             final Set<Long> taken = new HashSet<>();
             for (final Candidate c : sorted)
             {
-                if (deep.size() >= 40)
+                if (deep.size() >= Integer.parseInt(ScenarioRunner.request().getProperty("approfondis", "40").trim()))
                 {
                     break;
                 }
@@ -398,7 +403,7 @@ final class GrainesScenario implements ScenarioRunner.WithoutColony
         final int side = 2 * BIOME_EXTENT / BIOME_STEP + 1;
         final byte[] kinds = new byte[side * side];
         final Holder<Biome>[] biomes = new Holder[side * side];
-        final int qy = QuartPos.fromBlock(68);
+        final int qy = QuartPos.fromBlock(SURFACE_Y);
         for (int j = 0; j < side; j++)
         {
             for (int i = 0; i < side; i++)
@@ -423,7 +428,7 @@ final class GrainesScenario implements ScenarioRunner.WithoutColony
         final int step = 2 * BIOME_STEP;
         final int reach = CENTER_MAX + Math.max(HALF_X, HALF_Z) + OCEAN_MIN;
         final List<int[]> oceans = new ArrayList<>();
-        final int qy = QuartPos.fromBlock(68);
+        final int qy = QuartPos.fromBlock(SURFACE_Y);
         for (int x = -reach; x <= reach; x += step)
         {
             for (int z = -reach; z <= reach; z += step)
@@ -743,7 +748,7 @@ final class GrainesScenario implements ScenarioRunner.WithoutColony
                 }
                 int lo = Integer.MAX_VALUE;
                 int hi = Integer.MIN_VALUE;
-                boolean dry = true;
+                int wetCount = 0;
                 for (int a = 0; a <= perCell; a++)
                 {
                     for (int b = 0; b <= perCell; b++)
@@ -757,14 +762,20 @@ final class GrainesScenario implements ScenarioRunner.WithoutColony
                             wet[i][j] = col[1] == 1;
                             known[i][j] = true;
                         }
+                        if (wet[i][j] || floor[i][j] < 62)
+                        {
+                            wetCount++;
+                            continue;
+                        }
                         lo = Math.min(lo, floor[i][j]);
                         hi = Math.max(hi, floor[i][j]);
-                        dry &= !wet[i][j] && floor[i][j] >= 63;
                     }
                 }
                 final int idx = c.world.index((int) ccx, (int) ccz);
                 final byte k = idx < 0 ? OTHER : c.world.kinds[idx];
-                if (dry && hi - lo <= 6 && k != RIVER && k != OCEAN)
+                // a pond or a cave mouth in one or two samples does not spoil a town site
+                final boolean dry = wetCount <= 2;
+                if (dry && hi - lo <= 8 && k != RIVER && k != OCEAN)
                 {
                     flat++;
                     final double angle = Math.atan2(ccz - c.fz, ccx - c.fx) + Math.PI;
@@ -906,7 +917,7 @@ final class GrainesScenario implements ScenarioRunner.WithoutColony
         final int[][] floor = new int[side][side];
         final boolean[][] wet = new boolean[side][side];
         final Map<String, Integer> legend = Collections.synchronizedMap(new HashMap<>());
-        final int qy = QuartPos.fromBlock(68);
+        final int qy = QuartPos.fromBlock(SURFACE_Y);
         final List<Future<?>> rows = new ArrayList<>();
         for (int j0 = 0; j0 < side; j0++)
         {
