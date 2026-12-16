@@ -93,7 +93,8 @@ public final class CarteHud
         final Contexte ctx = contexte();
         // A banner announces the step done: the card steps aside while they would overlap, then comes back with the next one
         final int[] bandeau = Bandeaux.boitePetit();
-        final boolean cache = Bandeaux.grandVisible() || bandeau != null && derniere != null && hits(derniere, bandeau);
+        // The level-up's banner and its points plate run under the card's right edge (integ-2)
+        final boolean cache = Bandeaux.grandVisible() || Bandeaux.autreVisible() || bandeau != null && derniere != null && hits(derniere, bandeau);
         final Carte carte = cache ? null : Cartes.carte(ctx, CarteHud::categorie);
         int[] box = null;
         if (carte != null)

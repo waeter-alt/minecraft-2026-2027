@@ -105,6 +105,21 @@ public final class Bandeaux
     }
 
     /**
+     * Whether another banner named by {@link #attendre} is on screen or about to be (the level-up's « NIVEAU SUPÉRIEUR »).
+     */
+    public static boolean autreVisible()
+    {
+        for (final BooleanSupplier attente : ATTENTES)
+        {
+            if (attente.getAsBoolean())
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Drops the banners shown and waiting (UiShot, between two captures).
      */
     public static void vider()
