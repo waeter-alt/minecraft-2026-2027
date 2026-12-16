@@ -75,6 +75,21 @@ public final class InstantBuilder
     {
     }
 
+    private static String preparingKey(final ServerLevel level, final BlockPos pos)
+    {
+        return level.dimension().location() + "|" + pos.asLong();
+    }
+
+    /**
+     * Whether an order at this position would be turned away right now: a site runs there, or one is paid and waiting
+     * for its blueprint. What pays for several orders at once ("Tout reconstruire") leaves those out of its bill.
+     */
+    public static boolean busy(final ServerLevel level, final BlockPos pos)
+    {
+        final Long since = PREPARING.get(preparingKey(level, pos));
+        return ConstructionManager.siteAt(pos) || since != null && level.getGameTime() - since < PREPARING_TICKS;
+    }
+
     /**
      * Try to take over a new work order.
      *
@@ -135,9 +150,8 @@ public final class InstantBuilder
             takeOverDecoration(colony, level, order, player);
             return true;
         }
-        final String preparing = level.dimension().location() + "|" + order.getLocation().asLong();
-        final Long since = PREPARING.get(preparing);
-        if (ConstructionManager.siteAt(order.getLocation()) || since != null && level.getGameTime() - since < PREPARING_TICKS)
+        final String preparing = preparingKey(level, order.getLocation());
+        if (busy(level, order.getLocation()))
         {
             if (player != null)
             {

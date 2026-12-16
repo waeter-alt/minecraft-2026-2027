@@ -1900,16 +1900,36 @@ public final class WarAssaults
         }
         final WarRuinsData ruins = WarRuinsData.get(level);
         final List<IBuilding> targets = new ArrayList<>();
+        boolean underway = false;
         for (final IBuilding b : colony.getBuildingManager().getBuildings().values())
         {
-            if (ruins.isRuined(b.getID()))
+            if (!ruins.isRuined(b.getID()))
             {
-                targets.add(b);
+                continue;
             }
+            // Still a ruin until its site ends: a second click while it runs must neither pay again nor start a second site
+            if (fr.kodistan.interregne.colony.InstantBuilder.busy(level, b.getID()))
+            {
+                underway = true;
+                continue;
+            }
+            // Paid for in one go below: a building whose repair would be refused must not be in the bill
+            final String refused = fr.kodistan.interregne.garrison.CaserneRules.refusal(colony, b);
+            if (refused != null)
+            {
+                player.sendSystemMessage(Component.literal(refused).withStyle(net.minecraft.ChatFormatting.RED));
+                continue;
+            }
+            targets.add(b);
         }
-        final boolean wallDamaged = ruins.isWallDamaged(RegionalTreasury.keyOf(colony));
+        final boolean wallBroken = ruins.isWallDamaged(RegionalTreasury.keyOf(colony));
+        final boolean wallDamaged = wallBroken && !Walls.building(colony);
         if (targets.isEmpty() && !wallDamaged)
         {
+            if (underway || wallBroken)
+            {
+                player.sendSystemMessage(Component.literal("La reconstruction est déjà en cours."));
+            }
             return;
         }
         final long wallPrice = wallDamaged ? Walls.repairPrice(level, colony) : 0;
