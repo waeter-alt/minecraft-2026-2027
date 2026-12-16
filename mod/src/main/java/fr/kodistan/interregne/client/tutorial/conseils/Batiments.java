@@ -85,6 +85,8 @@ public final class Batiments
                     {
                         return Conseil.sur("mine.jouer", Anchors.MINE_PLAY, PEPITES);
                     }
+                    // In the game itself: no first-opening bubble over the nuggets (integ-2)
+                    return null;
                 }
                 return Premieres.batiment(ctx, type);
             }
@@ -100,6 +102,7 @@ public final class Batiments
                     {
                         return Conseil.sur("depot.recolter", Anchors.DEPOT_HARVEST, RECOLTE);
                     }
+                    return null;
                 }
                 return Premieres.batiment(ctx, type);
             }

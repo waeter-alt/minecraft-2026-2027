@@ -274,6 +274,9 @@ class ConseilsChoixTest
         assertEquals(Batiments.RECOLTE, Batiments.hutte(visibles(avec(depot, "hutte", "depot_regional"), Anchors.DEPOT_HARVEST)).texte());
         final Contexte academie = acte2().bati("townhall", 2).bati("barracks", 1).bati("combatacademy", 1).ctx(Parcours.GARNISON);
         assertEquals(Batiments.SOLDAT, Batiments.hutte(visibles(avec(academie, "hutte", "combatacademy"), Anchors.GARRISON_RECRUIT)).texte());
+        // In the nuggets' game (no « Ramasser » on screen): nothing over it, not even « Améliore ce bâtiment ici. »
+        final Contexte mine = acte2().bati("banque_regionale", 1).bati("mine_couronnes", 1).ctx(Parcours.OR);
+        assertNull(Batiments.hutte(visibles(avec(mine, "hutte", "mine_couronnes", "niveau", "1"), Anchors.HUT_LEVEL)));
         // Just recruited: no first-opening sentence repeating it
         final Contexte recrute = acte2().bati("townhall", 2).bati("barracks", 1).bati("combatacademy", 1).action(Parcours.RECRUTEMENT).ctx(true);
         assertNull(Batiments.hutte(visibles(avec(recrute, "hutte", "combatacademy"), Anchors.GARRISON_RECRUIT)));
