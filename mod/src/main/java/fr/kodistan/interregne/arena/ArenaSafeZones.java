@@ -195,6 +195,12 @@ public final class ArenaSafeZones
         ArenaEvents.push(player);
     }
 
+    /** Put back at a spawn without a death (last-chance totem): sheltered there as after a respawn. */
+    static void appeared(final ServerPlayer player)
+    {
+        onAppear(player);
+    }
+
     private static void onAppear(final ServerPlayer player)
     {
         ALLOWED.remove(player.getUUID());

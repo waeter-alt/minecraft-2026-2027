@@ -18,6 +18,7 @@ import fr.kodistan.interregne.network.ArenaKitChoicePayload;
 import fr.kodistan.interregne.network.ArenaKitsPayload;
 import fr.kodistan.interregne.network.ArenaShakePayload;
 import fr.kodistan.interregne.network.ArenaSpawnChoicePayload;
+import fr.kodistan.interregne.network.ArenaStillDeadPayload;
 import fr.kodistan.interregne.network.ArenaStatePayload;
 import fr.kodistan.interregne.network.ArenaStunPayload;
 import fr.kodistan.interregne.network.Net;
@@ -51,6 +52,7 @@ public final class ArenaNetwork
         Net.toClient(r, ArenaGiantDevPayload.TYPE, ArenaGiantDevPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.giant.GiantPuppet.onDev(p));
         r.playToServer(ArenaGiantInputPayload.TYPE, ArenaGiantInputPayload.STREAM_CODEC, ArenaGiantParts::onInput);
         r.playToServer(ArenaSpawnChoicePayload.TYPE, ArenaSpawnChoicePayload.STREAM_CODEC, ArenaDeath::onChoice);
+        r.playToServer(ArenaStillDeadPayload.TYPE, ArenaStillDeadPayload.STREAM_CODEC, ArenaDeath::onStillDead);
         r.playToServer(ArenaActivityPayload.TYPE, ArenaActivityPayload.STREAM_CODEC, ArenaScoring::onClientActivity);
         r.playToServer(ArenaKitChoicePayload.TYPE, ArenaKitChoicePayload.STREAM_CODEC, ArenaKitParts::onChoice);
     }

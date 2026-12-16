@@ -4,6 +4,7 @@ import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.network.ArenaDeathPayload;
 import fr.kodistan.interregne.network.ArenaSpawnChoicePayload;
+import fr.kodistan.interregne.network.ArenaStillDeadPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
@@ -55,6 +56,9 @@ public final class ArenaDeath
     static final ResourceLocation STILL_SPEED = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "arene_mort_vitesse");
     static final ResourceLocation STILL_JUMP = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "arene_mort_saut");
     static final ResourceLocation STILL_GRAVITY = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "arene_mort_gravite");
+
+    /** How long after the countdown a client may ask for the server's word ({@link #stillDead}). */
+    private static final int STUCK_TICKS = 20;
 
     private record Dead(int respawnAt, int spawn, Vec3 focus)
     {
@@ -252,30 +256,84 @@ public final class ArenaDeath
         }
     }
 
-    /** Back at the chosen spawn with the kit, under protection. */
+    /**
+     * Back at the chosen spawn with the kit, under protection. Each step on its own, and the client told whatever
+     * happens: one that throws must not leave the player behind a respawn screen the server has already forgotten.
+     */
     static void respawn(final ServerPlayer player)
     {
         final Dead dead = DEAD.remove(player.getUUID());
         final String arenaId = ArenaSessions.arenaOf(player);
         final ArenaDefinition arena = arenaId == null ? null : Arenas.get(arenaId);
         final ServerLevel level = arena == null ? null : ArenaImporter.level(player.server, arena);
-        ArenaStash.bestEffort(player, "effets à la réapparition", player::removeAllEffects);
-        player.setInvisible(false);
-        ArenaSessions.removeArenaModifiers(player);
-        ArenaSessions.refresh(player);
-        player.getInventory().clearContent();
-        ArenaSessions.giveBaseKit(player);
-        ArenaTeams.joinCamp(player);
-        if (level != null && !arena.spawns().isEmpty())
+        try
         {
-            final ArenaDefinition.Placement spawn = arena.spawns().get(dead == null ? 0 : Math.min(dead.spawn(), arena.spawns().size() - 1));
-            player.teleportTo(level, spawn.pos().getX() + 0.5, spawn.pos().getY(), spawn.pos().getZ() + 0.5, spawn.angle(), 0);
+            ArenaStash.bestEffort(player, "effets à la réapparition", player::removeAllEffects);
+            player.setInvisible(false);
+            ArenaStash.bestEffort(player, "modificateurs à la réapparition", () -> ArenaSessions.removeArenaModifiers(player));
+            ArenaSessions.refresh(player);
+            ArenaStash.bestEffort(player, "kit à la réapparition", () -> {
+                player.getInventory().clearContent();
+                ArenaSessions.giveBaseKit(player);
+            });
+            ArenaStash.bestEffort(player, "équipe à la réapparition", () -> ArenaTeams.joinCamp(player));
+            if (level != null && !arena.spawns().isEmpty())
+            {
+                final ArenaDefinition.Placement spawn = arena.spawns().get(dead == null ? 0 : Math.min(dead.spawn(), arena.spawns().size() - 1));
+                player.teleportTo(level, spawn.pos().getX() + 0.5, spawn.pos().getY(), spawn.pos().getZ() + 0.5, spawn.angle(), 0);
+            }
+            ArenaSessions.onAppear(player);
+            ArenaStash.bestEffort(player, "score à la réapparition", () -> ArenaScoring.rebase(player));
+            startProtection(player);
         }
-        ArenaSessions.onAppear(player);
-        ArenaScoring.rebase(player);
-        startProtection(player);
-        PacketDistributor.sendToPlayer(player, ArenaDeathPayload.ALIVE);
+        finally
+        {
+            PacketDistributor.sendToPlayer(player, ArenaDeathPayload.ALIVE);
+        }
         ArenaStash.bestEffort(player, "HUD à la réapparition", () -> ArenaHud.push(player));
+    }
+
+    /**
+     * The client's respawn screen outlived its countdown: « am I still dead? ». Never a way back to life early, only the
+     * server's word again, for a packet or a screen gone wrong.
+     */
+    public static void onStillDead(final ArenaStillDeadPayload payload, final IPayloadContext context)
+    {
+        if (context.player() instanceof ServerPlayer player)
+        {
+            stillDead(player);
+        }
+    }
+
+    /** @return whether the player was told they are alive: false while their countdown runs */
+    public static boolean stillDead(final ServerPlayer player)
+    {
+        final Dead dead = DEAD.get(player.getUUID());
+        if (dead != null && dead.respawnAt() > player.server.getTickCount() - STUCK_TICKS)
+        {
+            return false;
+        }
+        if (dead != null)
+        {
+            InterregneMod.LOGGER.warn("Arène : {} n'a pas réapparu à temps, on le relève", player.getGameProfile().getName());
+            release(player);
+        }
+        PacketDistributor.sendToPlayer(player, ArenaDeathPayload.ALIVE);
+        return true;
+    }
+
+    /** Out of the death state whatever the arena says: back at a spawn in a game, freed of every restriction otherwise. */
+    private static void release(final ServerPlayer player)
+    {
+        if (ArenaSessions.inGame(player))
+        {
+            ArenaSessions.safely(player, "réapparition dans l'arène", () -> respawn(player));
+            return;
+        }
+        forget(player);
+        ArenaStash.bestEffort(player, "effets de mort retirés", () -> player.removeEffect(MobEffects.INVISIBILITY));
+        ArenaStash.bestEffort(player, "modificateurs de mort retirés", () -> ArenaSessions.removeArenaModifiers(player));
+        ArenaStash.bestEffort(player, "équipe des morts quittée", () -> ArenaTeams.leave(player));
     }
 
     /** At the exit: nothing of the death state stays (the exit takes off the effects, modifiers and team). */
@@ -311,9 +369,9 @@ public final class ArenaDeath
             {
                 DEAD.remove(entry.getKey());
             }
-            else if (entry.getValue().respawnAt() <= now && ArenaSessions.inGame(player))
+            else if (entry.getValue().respawnAt() <= now)
             {
-                ArenaSessions.safely(player, "réapparition dans l'arène", () -> respawn(player));
+                release(player);
             }
         }
         PROTECTED.values().removeIf(until -> until <= now);

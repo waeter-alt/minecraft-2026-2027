@@ -604,6 +604,8 @@ public final class ArenaItemParts
             final ArenaDefinition.Placement spawn = arena.spawns().get(ArenaDeath.pickSpawn(player, arena, level));
             player.teleportTo(level, spawn.pos().getX() + 0.5, spawn.pos().getY(), spawn.pos().getZ() + 0.5, spawn.angle(), 0);
             player.hurtMarked = true;
+            // Sent there by us: without this the balcony takes them for an intruder and throws them back into the void
+            ArenaSafeZones.appeared(player);
         }
 
         final ServerLevel here = player.serverLevel();

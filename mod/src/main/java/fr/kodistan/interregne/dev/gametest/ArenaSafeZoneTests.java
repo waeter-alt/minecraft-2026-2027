@@ -12,6 +12,8 @@ import fr.kodistan.interregne.arena.ArenaLayout;
 import fr.kodistan.interregne.arena.ArenaLayouts;
 import fr.kodistan.interregne.arena.ArenaLoadout;
 import fr.kodistan.interregne.arena.ArenaSafeZoneParts;
+import fr.kodistan.interregne.arena.ArenaItemParts;
+import fr.kodistan.interregne.arena.ArenaPickups;
 import fr.kodistan.interregne.arena.ArenaSafeZones;
 import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.arena.LaunchArc;
@@ -277,6 +279,30 @@ public final class ArenaSafeZoneTests
         final float before = victim.getHealth();
         victim.hurt(victim.damageSources().fall(), 4);
         return victim.getHealth() < before;
+    }
+
+    /**
+     * The last-chance totem sends a player fallen into the void back to a balcony: sheltered there, not thrown out as an
+     * intruder, which made them fall again and die a second later.
+     */
+    @GameTest(template = "empty", batch = BATCH, timeoutTicks = 300)
+    public static void theTotemSheltersWhoeverItSendsBack(final GameTestHelper helper)
+    {
+        useZones(helper);
+        final ServerPlayer player = fighter(helper);
+        standOut(player, DROP);
+        helper.runAfterDelay(5, () -> {
+            helper.assertFalse(ArenaSafeZones.allowed(player), "encore à l'abri une fois sorti");
+            helper.assertTrue(ArenaItemParts.give(player, ArenaPickups.TOTEM), "totem pas donné");
+            player.invulnerableTime = 0;
+            player.hurt(player.damageSources().fellOutOfWorld(), 1000);
+            helper.assertFalse(ArenaDeath.isDead(player), "le totem n'a pas sauvé");
+            helper.runAfterDelay(10, () -> {
+                helper.assertTrue(ArenaSafeZones.sheltered(player), "renvoyé sur un balcon, puis repoussé dehors : " + player.position());
+                done(player);
+                helper.succeed();
+            });
+        });
     }
 
     /** Past the protection a player gets on leaving their zone. */

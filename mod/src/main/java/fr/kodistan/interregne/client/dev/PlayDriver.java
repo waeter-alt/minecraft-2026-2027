@@ -8,6 +8,7 @@ import com.ldtteam.blockui.controls.TextField;
 import com.ldtteam.blockui.views.View;
 import com.mojang.blaze3d.platform.NativeImage;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.arena.ArenaDeathCamera;
 import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
@@ -36,6 +37,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
 import java.io.IOException;
@@ -71,6 +73,7 @@ import java.util.Locale;
  * useitem      hit [type]      (attack the nearest entity in reach, optionally whose type id contains [type])
  * slot 0-8     look yaw pitch     walk ticks     sneak on|off
  * shot name                    (playdriver/out/name.png)      state      inv      close      log text
+ * escrevive                    (Escape on the kit menu in the very frame an arena respawn arrives, before the screen ticks)
  * tuto on|off                  (the tutorial's overlay, HUD card and arrows; off by default in a driven client)
  * </pre>
  */
@@ -84,6 +87,9 @@ public final class PlayDriver
     private static final List<String>  CHAT     = new ArrayList<>();
     private static final List<Seen>    DRAWING  = new ArrayList<>();
     private static List<Seen>          lastFrame = List.of();
+
+    /** « escrevive » armed: waiting for the respawn with the kit menu open. */
+    private static boolean escapeOnRevive;
 
     private static Boolean active;
     private static String  current;
@@ -131,6 +137,26 @@ public final class PlayDriver
         if (active())
         {
             DRAWING.add(new Seen(ChatFormatting.stripFormatting(label), x, y, w, h, enabled));
+        }
+    }
+
+    /**
+     * A player's key comes between two ticks, our orders during one: the only way to press Escape between the respawn
+     * packet and the kit menu's next tick, where the menu used to give back a respawn screen nothing closed any more.
+     */
+    @SubscribeEvent
+    public static void onFrame(final RenderFrameEvent.Pre event)
+    {
+        if (escapeOnRevive && !ArenaDeathCamera.active())
+        {
+            escapeOnRevive = false;
+            final Screen screen = Minecraft.getInstance().screen;
+            final boolean inTime = screen != null && screen.getClass().getSimpleName().equals("ArenaKitScreen");
+            log("[escrevive] " + (inTime ? "échap dans l'intervalle" : "trop tard, écran " + describe(screen)));
+            if (inTime)
+            {
+                screen.keyPressed(256, 0, 0);
+            }
         }
     }
 
@@ -363,6 +389,9 @@ public final class PlayDriver
                 }
                 mc.screen.keyPressed(Integer.parseInt(a[0]), 0, 0);
                 mc.screen.keyReleased(Integer.parseInt(a[0]), 0, 0);
+                return "ok";
+            case "escrevive":
+                escapeOnRevive = true;
                 return "ok";
             case "press":
                 for (final KeyMapping mapping : mc.options.keyMappings)

@@ -9,6 +9,7 @@ import fr.kodistan.interregne.network.ArenaSpawnChoicePayload;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -56,6 +57,12 @@ public final class ArenaRespawnScreen extends Screen
     ArenaRespawnScreen(final ArenaDeathPayload state, final boolean demo)
     {
         this(state, demo, state.ticks() * 50);
+    }
+
+    /** Opened again with the countdown where it is. */
+    ArenaRespawnScreen(final ArenaDeathPayload state, final int leftMs)
+    {
+        this(state, false, leftMs);
     }
 
     private ArenaRespawnScreen(final ArenaDeathPayload state, final boolean demo, final int leftMs)
@@ -422,10 +429,27 @@ public final class ArenaRespawnScreen extends Screen
         super.removed();
     }
 
+    /** Never left open on a living player, whatever brought it back (a menu that returned to it, a late packet). */
     @Override
-    public boolean shouldCloseOnEsc()
+    public void tick()
     {
-        return demo;
+        super.tick();
+        if (!demo && !ClientArena.isDead())
+        {
+            minecraft.setScreen(null);
+        }
+    }
+
+    /** Escape: the pause menu, so that nobody is ever locked in. The countdown goes on, the screen comes back after it. */
+    @Override
+    public void onClose()
+    {
+        if (demo || !ClientArena.isDead())
+        {
+            super.onClose();
+            return;
+        }
+        minecraft.setScreen(new PauseScreen(true));
     }
 
     @Override
