@@ -224,6 +224,11 @@ public final class Empire extends SavedData
         {
             tag.put("cityZone", cityZone.save());
         }
+        // Saved so that a restart does not hand everyone a fresh daily cap of presence Influence
+        tag.putLong("presenceDay", presenceDay);
+        final CompoundTag presence = new CompoundTag();
+        presenceToday.forEach((player, points) -> presence.putInt(player.toString(), points));
+        tag.put("presenceToday", presence);
         return tag;
     }
 
@@ -251,6 +256,12 @@ public final class Empire extends SavedData
             empire.delivered.put(colony, crates);
         }
         empire.cityZone = CityZone.load(tag.contains("cityZone", Tag.TAG_COMPOUND) ? tag.getCompound("cityZone") : null);
+        empire.presenceDay = tag.contains("presenceDay") ? tag.getLong("presenceDay") : -1;
+        final CompoundTag presence = tag.getCompound("presenceToday");
+        for (final String player : presence.getAllKeys())
+        {
+            empire.presenceToday.put(UUID.fromString(player), presence.getInt(player));
+        }
         return empire;
     }
 }
