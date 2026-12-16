@@ -56,6 +56,8 @@ public final class Contract
     public final java.util.List<UUID> escorts = new java.util.ArrayList<>();
     /** A soldier is fighting: the caravan waits. Recomputed every tick. */
     public boolean engaged;
+    /** Delivery checks in a row that found the buyer with no warehouse (not saved: a restart only waits a little longer). */
+    public int noWarehouseChecks;
 
     public Contract(final long id, final int seller, final int buyer, final String crate, final int quantity, final long unitPrice)
     {

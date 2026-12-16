@@ -478,6 +478,8 @@ public final class Contracts extends SavedData
     // ------------------------------------------------------------------ the road
 
     private static final int CHECK_EVERY = 20;
+    /** Delivery checks (every 5 s) with no warehouse at the buyer's before the caravan turns back. */
+    private static final int NO_WAREHOUSE_CHECKS = 3;
 
     /** The soldiers of an escort; PUPPET_TAG marks the mule and its driver. */
     public static final String ESCORT_TAG = "interregne_escort";
@@ -985,6 +987,17 @@ public final class Contracts extends SavedData
         {
             return false;
         }
+        // A warehouse demolished after the caravan left: nothing will ever be filed, the caravan turns back
+        if (!CrateStores.hasWarehouse(buyer))
+        {
+            if (++contract.noWarehouseChecks < NO_WAREHOUSE_CHECKS)
+            {
+                return false;
+            }
+            abort(server, level, contract, colonies, buyer.getName() + " n'a plus d'entrepôt");
+            return true;
+        }
+        contract.noWarehouseChecks = 0;
         loadWarehouse(buyer);
         contract.left -= CrateStores.storeInWarehouse(buyer, crate, contract.left);
         setDirty();
