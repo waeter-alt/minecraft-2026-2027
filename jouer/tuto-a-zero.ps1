@@ -31,7 +31,7 @@ function Ranger-Monde {
         Remove-Item -Recurse -Force
 }
 
-$version = git -C $racine log -1 --format=%H -- mod/tools/tuto_world.sh mod/src/main/java/fr/kodistan/interregne/dev/TutorielScenario.java
+$version = git -C $racine log -1 --format=%H -- mod/tools/tuto_world.sh mod/src/main/java/fr/kodistan/interregne/dev/TutoMonde.java
 $aRefaire = -not (Test-Path (Join-Path $modele 'level.dat')) -or -not (Test-Path $marque) -or (Get-Content $marque) -ne $version
 
 if (-not $aRefaire) {
