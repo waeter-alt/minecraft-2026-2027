@@ -274,6 +274,9 @@ class ConseilsChoixTest
         assertEquals(Batiments.RECOLTE, Batiments.hutte(visibles(avec(depot, "hutte", "depot_regional"), Anchors.DEPOT_HARVEST)).texte());
         final Contexte academie = acte2().bati("townhall", 2).bati("barracks", 1).bati("combatacademy", 1).ctx(Parcours.GARNISON);
         assertEquals(Batiments.SOLDAT, Batiments.hutte(visibles(avec(academie, "hutte", "combatacademy"), Anchors.GARRISON_RECRUIT)).texte());
+        // Just recruited: no first-opening sentence repeating it
+        final Contexte recrute = acte2().bati("townhall", 2).bati("barracks", 1).bati("combatacademy", 1).action(Parcours.RECRUTEMENT).ctx(true);
+        assertNull(Batiments.hutte(visibles(avec(recrute, "hutte", "combatacademy"), Anchors.GARRISON_RECRUIT)));
     }
 
     @Test

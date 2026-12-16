@@ -109,7 +109,8 @@ public final class Batiments
                 {
                     return Conseil.sur("academie.recruter", Anchors.GARRISON_RECRUIT, SOLDAT);
                 }
-                return Premieres.batiment(ctx, type);
+                // The course just had him recruit there: its first-opening sentence would repeat it, after the fact (integ-1)
+                return ctx.etat().actions().contains(Parcours.RECRUTEMENT) ? null : Premieres.batiment(ctx, type);
             }
             default ->
             {
