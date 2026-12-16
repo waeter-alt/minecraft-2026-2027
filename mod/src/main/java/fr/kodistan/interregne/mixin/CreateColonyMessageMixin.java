@@ -64,7 +64,9 @@ public abstract class CreateColonyMessageMixin
       target = "Lcom/minecolonies/api/colony/IColonyManager;getIColonyByOwner(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;)Lcom/minecolonies/api/colony/IColony;"))
     private IColony interregne$creativeMayFoundSeveral(final IColonyManager manager, final Level world, final Player sender)
     {
-        return sender.isCreative() ? null : manager.getIColonyByOwner(world, sender);
+        // An admin playing as a test player holds a pass for one more town (admin/AdminTesteur)
+        final boolean pass = sender.getServer() != null && fr.kodistan.interregne.admin.AdminData.get(sender.getServer()).mayFoundAgain(sender.getUUID());
+        return sender.isCreative() || pass ? null : manager.getIColonyByOwner(world, sender);
     }
 
     /** Right before the town hall window opens, so it already shows the work under way. */

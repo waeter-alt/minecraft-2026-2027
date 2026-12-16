@@ -206,6 +206,16 @@ public final class Tutorial
     @Nullable
     public static IColony referenceColony(final ServerPlayer player)
     {
+        // A test player follows the town he founded as one, not the one he owned as an Intendant
+        final int tested = fr.kodistan.interregne.admin.AdminData.get(player.server).referenceOf(player.getUUID());
+        if (tested >= 0)
+        {
+            final IColony colony = IColonyManager.getInstance().getColonyByWorld(tested, player.server.overworld());
+            if (colony != null)
+            {
+                return colony;
+            }
+        }
         return reference(IColonyManager.getInstance().getAllColonies(), player.getUUID());
     }
 

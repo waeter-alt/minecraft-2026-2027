@@ -710,10 +710,13 @@ public final class AdminTests
             helper.assertTrue(AdminData.get(server).referenceOf(op.getUUID()) == second.getID(), "la seconde ville n'est pas sa référence");
             final IColony now = Membership.colonyOf(server, op.getUUID());
             helper.assertTrue(now != null && now.getID() == second.getID(), "Membership donne encore la première ville");
+            final IColony tuto = Tutorial.referenceColony(op);
+            helper.assertTrue(tuto != null && tuto.getID() == second.getID(), "le tuto suit encore la première ville");
             helper.assertTrue(run(op, act(AdminAction.REDEVENIR_INTENDANT, "", "", 0)).ok(), "retour refusé");
             helper.assertTrue(Empire.get(server).isIntendant(op.getUUID()), "pas redevenu Intendant");
             final IColony back = Membership.colonyOf(server, op.getUUID());
             helper.assertTrue(back != null && back.getID() == first.getID(), "la première ville n'est pas revenue");
+            helper.assertTrue(Tutorial.referenceColony(op) != null && Tutorial.referenceColony(op).getID() == first.getID(), "le tuto n'est pas revenu à la première ville");
             helper.succeed();
         }
         finally
