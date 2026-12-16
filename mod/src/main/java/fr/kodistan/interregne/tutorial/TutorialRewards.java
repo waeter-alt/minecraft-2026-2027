@@ -28,10 +28,10 @@ public final class TutorialRewards
         }
     }
 
-    /** Crates of the region's type put into the Dépôt's reserve by « caisses ». */
+    /** Crates of the region's type put into the Dépôt's reserve as soon as it is built during « caisses » (Tutorial.onBuilt). */
     public static final int CAISSES_DEPOT = 3;
 
-    /** Couronnes put into the Mine's stock by « or ». */
+    /** Couronnes put into the Mine's stock as soon as it is built during « or » (Tutorial.onBuilt). */
     public static final long STOCK_MINE = 40;
 
     /** The warehouse's starting items (« stock »): bread and stone tools. */
@@ -51,9 +51,9 @@ public final class TutorialRewards
         // « loger » and « nourrir » bring exactly the two crates the town hall's level 2 asks (BuildCosts), whatever the order:
         // the Dépôt only makes the region's type
         REWARDS.put(Parcours.LOGER, new Reward(15, 0, Map.of("bois", 1), 0, Map.of()));
-        REWARDS.put(Parcours.OR, new Reward(20, 0, Map.of(), STOCK_MINE, Map.of()));
+        REWARDS.put(Parcours.OR, coins(20));
         REWARDS.put(Parcours.NOURRIR, new Reward(15, 0, Map.of("pierre", 1), 0, Map.of()));
-        REWARDS.put(Parcours.CAISSES, new Reward(15, CAISSES_DEPOT, Map.of(), 0, Map.of()));
+        REWARDS.put(Parcours.CAISSES, coins(15));
         REWARDS.put(Parcours.NIVEAU2, new Reward(25, 0, Map.of("bois", 2, "pierre", 2), 0, Map.of()));
         REWARDS.put(Parcours.GARNISON, coins(25));
         REWARDS.put(Parcours.FIN, coins(10));

@@ -20,6 +20,7 @@ import fr.kodistan.interregne.network.BandeauPayload;
 import fr.kodistan.interregne.network.TutorialActionPayload;
 import fr.kodistan.interregne.network.TutorialSyncPayload;
 import fr.kodistan.interregne.production.Huts;
+import fr.kodistan.interregne.region.BuildingDepotRegional;
 import fr.kodistan.interregne.region.Crate;
 import fr.kodistan.interregne.region.CrateStores;
 import fr.kodistan.interregne.region.DepotRegional;
@@ -302,8 +303,49 @@ public final class Tutorial
         {
             return;
         }
-        entry(server, colony, building);
+        amorcer(server, colony, building, entry(server, colony, building));
         advance(server, colony, null);
+    }
+
+    /**
+     * During « or » and « caisses », a new Mine or Dépôt starts with something to collect: built empty, its first Couronne
+     * or crate took minutes and the action the tutorial asks stayed greyed (integ-1). A top-up, not a gift: a rebuilt one
+     * gets nothing more.
+     */
+    private static void amorcer(final MinecraftServer server, final IColony colony, final IBuilding building, final TutorialData.Colony entry)
+    {
+        if (building instanceof BuildingMineCouronnes mine && !entry.payes().contains(Parcours.OR))
+        {
+            mine.setStockMilli(Math.max(mine.stockMilli(), TutorialRewards.STOCK_MINE * MineTuning.MILLI));
+        }
+        if (building instanceof BuildingDepotRegional && !entry.payes().contains(Parcours.CAISSES))
+        {
+            final RegionData regions = RegionData.get(server);
+            Crate region;
+            try
+            {
+                region = regions.regionOf(colony);
+            }
+            catch (final RuntimeException e)
+            {
+                region = null;
+            }
+            if (region != null)
+            {
+                final RegionData.Comptoir comptoir = regions.comptoir(colony);
+                final int plein = Math.min(TutorialRewards.CAISSES_DEPOT, Regions.reserveCap(building.getBuildingLevel()));
+                if (comptoir.stock < plein)
+                {
+                    comptoir.stock = plein;
+                    regions.touch();
+                }
+            }
+            else if (entry.caissesEnAttente().getOrDefault(DEPOT_QUEUE, 0) == 0)
+            {
+                // No region yet: they wait and go into the reserve once it is known (flushCrates)
+                TutorialData.get(server).queueCrates(entry, DEPOT_QUEUE, TutorialRewards.CAISSES_DEPOT);
+            }
+        }
     }
 
     /**

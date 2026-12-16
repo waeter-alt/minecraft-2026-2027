@@ -508,12 +508,12 @@ public final class TutorielTests
         final long before = balance(helper, col);
         built(col, "banque_regionale", 1);
         final IBuilding mine = built(col, "mine_couronnes", 1);
+        check(helper, mine instanceof BuildingMineCouronnes, "mine réelle");
+        expect(helper, TutorialRewards.STOCK_MINE, ((BuildingMineCouronnes) mine).stock(), "la mine a de l'or dès sa construction");
         check(helper, !paid(helper, col, Parcours.OR), "pas payé avant le ramassage");
         Tutorial.onFilons(col.colony(), player);
         check(helper, paid(helper, col, Parcours.OR), "banque, mine et ramassage paient « or »");
         expect(helper, before + reward(Parcours.OR), balance(helper, col), "récompense de « or »");
-        check(helper, mine instanceof BuildingMineCouronnes, "mine réelle");
-        expect(helper, TutorialRewards.STOCK_MINE, ((BuildingMineCouronnes) mine).stock(), "stock de départ de la mine");
         Tutorial.onFilons(col.colony(), player);
         expect(helper, before + reward(Parcours.OR), balance(helper, col), "un 2e ramassage ne repaie pas");
         cleanUp(helper, col);
@@ -545,11 +545,11 @@ public final class TutorielTests
         fondee(col, player);
         final long before = balance(helper, col);
         built(col, "depot_regional", 1);
+        final TutorialData.Colony entry = entry(helper, col);
+        expect(helper, TutorialRewards.CAISSES_DEPOT, entry.caissesEnAttenteTotal(), "dès sa construction, sans région, les caisses du dépôt attendent");
         Tutorial.onRecolte(col.colony(), player, false);
         check(helper, paid(helper, col, Parcours.CAISSES), "dépôt et récolte, même sans le petit jeu");
         expect(helper, before + reward(Parcours.CAISSES), balance(helper, col), "récompense de « caisses »");
-        final TutorialData.Colony entry = entry(helper, col);
-        expect(helper, TutorialRewards.CAISSES_DEPOT, entry.caissesEnAttenteTotal(), "sans région, les caisses du dépôt attendent");
         final RegionData regions = RegionData.get(server(helper));
         regions.setRegion(col.colony(), Crate.BOIS);
         final int stock = regions.comptoir(col.colony()).stock;

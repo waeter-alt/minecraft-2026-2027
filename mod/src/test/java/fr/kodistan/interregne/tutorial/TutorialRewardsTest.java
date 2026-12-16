@@ -89,19 +89,13 @@ class TutorialRewardsTest
     @Test
     void startingStocks()
     {
-        assertEquals(3, TutorialRewards.of(Parcours.CAISSES).caissesRegionDepot());
-        assertEquals(40, TutorialRewards.of(Parcours.OR).stockMine());
+        assertEquals(3, TutorialRewards.CAISSES_DEPOT);
+        assertEquals(40, TutorialRewards.STOCK_MINE);
         for (final Parcours.Objectif objectif : Parcours.objectifs())
         {
             final TutorialRewards.Reward reward = TutorialRewards.of(objectif.id());
-            if (!objectif.id().equals(Parcours.CAISSES))
-            {
-                assertEquals(0, reward.caissesRegionDepot(), objectif.id());
-            }
-            if (!objectif.id().equals(Parcours.OR))
-            {
-                assertEquals(0, reward.stockMine(), objectif.id());
-            }
+            assertEquals(0, reward.caissesRegionDepot(), objectif.id());
+            assertEquals(0, reward.stockMine(), objectif.id());
             if (!objectif.id().equals(Parcours.STOCK))
             {
                 assertTrue(reward.objetsEntrepot().isEmpty(), objectif.id());
