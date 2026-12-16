@@ -50,8 +50,15 @@ import java.util.concurrent.ConcurrentHashMap;
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class ClicMurs
 {
-    /** How far the building the tutorial asks to open answers a right click, against its box. */
-    private static final double LOIN = 16;
+    /**
+     * How far the building the tutorial asks to open answers a right click, against its box: across the town (naif-2: 14
+     * gestures to walk to the Dépôt, and a click « too far » opened the catalogue). Its window's buttons work from there
+     * (Ramasser, Récolter, Encaisser, Recruter have no reach); the warehouse's register asks to be close, so it keeps 16.
+     */
+    private static final double LOIN = 48;
+    private static final double LOIN_ENTREPOT = 16;
+    /** The air this high over the roof still aims at the building: from afar, a click just over it is a click on it. */
+    private static final double AU_DESSUS = 3;
 
     /** Per block class: whether it has a use of its own (a right click does something). */
     private static final Map<Class<?>, Boolean> USAGE = new ConcurrentHashMap<>();
@@ -83,7 +90,7 @@ public final class ClicMurs
     }
 
     /**
-     * The building the tutorial asks to open, aimed at up to {@link #LOIN} blocks: the line of sight crosses its box, even
+     * The building the tutorial asks to open, aimed at up to {@link #LOIN} blocks (the warehouse {@link #LOIN_ENTREPOT}): the line of sight crosses its box, even
      * through the air just above its roof or over its fence (tour 1, T2: four right clicks a little too high opened the
      * wand instead). Only that building, and a block with a use of its own within reach keeps it (a door, a chest).
      */
@@ -100,9 +107,11 @@ public final class ClicMurs
         {
             return null;
         }
+        final boolean entrepot = building.getBuildingType() != null && "warehouse".equals(building.getBuildingType().getRegistryName().getPath());
         final Vec3 eye = player.getEyePosition();
-        final Vec3 end = eye.add(player.getViewVector(1f).scale(LOIN));
-        final double entree = box.contains(eye) ? 0 : box.clip(eye, end).map(eye::distanceTo).orElse(-1.0);
+        final Vec3 end = eye.add(player.getViewVector(1f).scale(entrepot ? LOIN_ENTREPOT : LOIN));
+        final AABB visee = box.expandTowards(0, AU_DESSUS, 0);
+        final double entree = visee.contains(eye) ? 0 : visee.clip(eye, end).map(eye::distanceTo).orElse(-1.0);
         if (entree < 0)
         {
             return null;
