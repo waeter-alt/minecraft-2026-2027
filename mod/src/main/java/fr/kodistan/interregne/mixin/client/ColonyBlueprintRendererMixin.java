@@ -41,13 +41,13 @@ public abstract class ColonyBlueprintRendererMixin
     /**
      * In the build mode during the tutorial, the neighbours' maximum level is only outlined (their boxes, drawn apart): the
      * town hall's level-5 ghost, a castle around the level-1 building, filled the screen and hid what was being placed
-     * (naif-1, 024).
+     * (naif-1, 024). Once the tutorial is finished they come back whole: the end card points at them.
      */
     @WrapWithCondition(method = "renderBlueprints", at = @At(value = "INVOKE",
       target = "Lcom/minecolonies/core/client/render/worldevent/WorldEventContext;renderBlueprint(Lcom/ldtteam/structurize/storage/rendering/types/BlueprintPreviewData;Ljava/util/Collection;)V"))
     private static boolean interregne$outlineOnlyDuringTheTutorial(final WorldEventContext context, final BlueprintPreviewData preview, final Collection<?> positions)
     {
-        return !(BuildMode.active() && ClientTutorial.actif());
+        return !(BuildMode.active() && ClientTutorial.guide());
     }
 
     @ModifyConstant(method = "renderBlueprints", constant = @Constant(longValue = 20L))

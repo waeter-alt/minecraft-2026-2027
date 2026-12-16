@@ -92,6 +92,7 @@
     "client.BOWindowMixin",
     "client.BossHealthOverlayAccessor",
     "client.ColonyBlueprintRendererMixin",
+    "client.ColonyBorderRendererMixin",
     "client.CameraMixin",
     "client.GameRendererMixin",
     "client.GuiGraphicsProbeMixin",

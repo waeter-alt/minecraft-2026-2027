@@ -37,7 +37,7 @@ public final class BruitDuDebut
       "chat.type.advancement.challenge");
 
     /** Starts of our own lines on a building order, muted during the tutorial. */
-    private static final List<String> DEBUTS_TUS = List.of("Payé", "Chantier lancé", "Chantier terminé", "Écarte-toi du chantier");
+    private static final List<String> DEBUTS_TUS = List.of("Payé", "Chantier lancé", "Chantier terminé", "Écarte-toi du chantier", "Caisses livrées au chantier");
     /** Middle of the line that names a town's region (Regions), for every player on the server. */
     private static final String REGION = " devient la Région";
 

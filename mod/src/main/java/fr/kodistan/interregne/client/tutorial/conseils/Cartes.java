@@ -31,7 +31,10 @@ public final class Cartes
     /** The objectives counted in the header of act 2, and of what follows level 2. */
     static final List<String> ACTE2 = List.of(Parcours.STOCK, Parcours.LOGER, Parcours.OR, Parcours.NOURRIR);
     static final List<String> APRES = List.of(Parcours.GARNISON, Parcours.CAISSES);
+    // The first line: two players out of three had the growing building as their best moment (naif-3); from this card on,
+    // the build mode draws the neighbours' maximum level again (ClientTutorial.guide)
     public static final List<String> FIN = List.of(
+      "Ouvre la baguette : les silhouettes montrent ta ville au niveau maximum.",
       "Améliore tes bâtiments, vise le niveau 3.",
       "Trouve des alliés pour échanger tes caisses : hôtel de ville › Diplomatie.",
       "Un jour, tu verras la cité impériale.");

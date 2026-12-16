@@ -18,6 +18,7 @@ class BruitDuDebutTest
         assertTrue(BruitDuDebut.ligneTue("Chantier terminé : Hôtel de Ville"));
         assertTrue(BruitDuDebut.ligneTue("Écarte-toi du chantier !"));
         assertTrue(BruitDuDebut.ligneTue("Fortbloc devient la Région du Blé"));
+        assertTrue(BruitDuDebut.ligneTue("Caisses livrées au chantier : 1 caisse de bois, 1 caisse de pierre."));
     }
 
     @Test
