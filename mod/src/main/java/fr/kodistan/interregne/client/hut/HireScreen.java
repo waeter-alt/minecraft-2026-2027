@@ -106,7 +106,7 @@ public final class HireScreen extends ParchmentScreen
         if (parent == null)
         {
             // Opened from one of MineColonies' windows: back to the building, as its cancel button did
-            building.openGui(false);
+            backToBuilding(building);
             return;
         }
         super.onClose();

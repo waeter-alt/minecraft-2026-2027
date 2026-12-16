@@ -24,6 +24,7 @@ public abstract class ParchmentScreen extends Screen
 
     @Nullable
     protected final Screen parent;
+    private boolean askedBuilding;
 
     protected int x0;
     protected int y0;
@@ -280,6 +281,21 @@ public abstract class ParchmentScreen extends Screen
         {
             super.onClose();
         }
+    }
+
+    /**
+     * Back to the building's window, which only the server's answer opens. A building gone meanwhile (pulled down, ruined,
+     * colony lost) never answers: closing a second time closes for good, so that nobody is ever locked in.
+     */
+    protected void backToBuilding(final com.minecolonies.api.colony.buildings.views.IBuildingView building)
+    {
+        if (askedBuilding)
+        {
+            minecraft.setScreen(null);
+            return;
+        }
+        askedBuilding = true;
+        building.openGui(false);
     }
 
     @Override
