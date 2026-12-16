@@ -69,6 +69,12 @@ public final class Walls
         return BUILDING.contains(RegionalTreasury.keyOf(colony));
     }
 
+    /**
+     * The wall stands as the assault found it, as the garrison does: no breach filled in under the troops' feet, no
+     * demolition refunded in the middle of the fight.
+     */
+    private static final String FROZEN = "Impossible pendant un assaut : la muraille est figée jusqu'à la fin du combat.";
+
     public static void onBuild(final WallBuildPayload payload, final IPayloadContext context)
     {
         if (!(context.player() instanceof ServerPlayer player))
@@ -79,6 +85,11 @@ public final class Walls
         final IColony colony = IColonyManager.getInstance().getColonyByWorld(payload.colony(), level);
         if (colony == null || !colony.getPermissions().isColonyMember(player))
         {
+            return;
+        }
+        if (fr.kodistan.interregne.war.WarAssaults.hasAssault(colony))
+        {
+            refuse(player, FROZEN);
             return;
         }
         final String key = RegionalTreasury.keyOf(colony);
@@ -437,6 +448,11 @@ public final class Walls
         final IColony colony = IColonyManager.getInstance().getColonyByWorld(payload.colony(), player.serverLevel());
         if (colony == null || !colony.getPermissions().isColonyMember(player))
         {
+            return;
+        }
+        if (fr.kodistan.interregne.war.WarAssaults.hasAssault(colony))
+        {
+            refuse(player, FROZEN);
             return;
         }
         final String key = RegionalTreasury.keyOf(colony);

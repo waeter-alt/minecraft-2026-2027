@@ -1898,6 +1898,14 @@ public final class WarAssaults
         {
             return;
         }
+        // The town stands as the assault found it (as its garrison, see Garrison#buy): a breach rebuilt in 30 s would
+        // leave the troops pushing on a wall the assault thinks open
+        if (hasAssault(colony))
+        {
+            player.sendSystemMessage(Component.literal("Impossible pendant un assaut : la ville se reconstruira une fois le combat fini.")
+              .withStyle(net.minecraft.ChatFormatting.RED));
+            return;
+        }
         final WarRuinsData ruins = WarRuinsData.get(level);
         final List<IBuilding> targets = new ArrayList<>();
         boolean underway = false;
