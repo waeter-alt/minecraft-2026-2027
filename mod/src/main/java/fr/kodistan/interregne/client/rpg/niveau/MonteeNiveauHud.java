@@ -119,7 +119,7 @@ public final class MonteeNiveauHud
 
     static void points(final int nonDepenses)
     {
-        if (points > 0 && nonDepenses == 0 && courante == null && FILE.isEmpty())
+        if (points > 0 && nonDepenses == 0 && courante == null && FILE.isEmpty() && !retenu())
         {
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(RpgSons.BADGE.get(), 1.0F));
         }
@@ -161,11 +161,14 @@ public final class MonteeNiveauHud
             }
         }
         // Started only where it can be seen whole: no open window (end-of-build MineColonies window, inventory, chat), no F1,
-        // no tutorial banner (the two never show together; the tutorial's wait for this one, see enCours)
+        // no tutorial banner (the two never show together; the tutorial's wait for this one, see enCours). Held back while
+        // the tutorial runs, then everything that came meanwhile shows once.
         if (courante == null && !FILE.isEmpty() && minecraft.screen == null && !minecraft.options.hideGui
-              && !fr.kodistan.interregne.client.tutorial.Bandeaux.visible())
+              && !fr.kodistan.interregne.client.tutorial.Bandeaux.visible() && !retenu())
         {
-            courante = FILE.poll();
+            final List<MonteeNiveauPayload> retenues = new ArrayList<>(FILE);
+            FILE.clear();
+            courante = MonteesRetenues.fusionner(retenues);
             debut = Util.getMillis();
             chatEnvoye = false;
             minecraft.getSoundManager().play(SimpleSoundInstance.forUI(RpgSons.MONTEE_NIVEAU.get(), 1.0F));
@@ -177,7 +180,16 @@ public final class MonteeNiveauHud
      */
     public static boolean enCours()
     {
-        return courante != null || !FILE.isEmpty();
+        return courante != null || !FILE.isEmpty() && !retenu();
+    }
+
+    /**
+     * While the tutorial runs (not finished, not skipped) the level-ups wait: banner, chat line and badge.
+     */
+    static boolean retenu()
+    {
+        final fr.kodistan.interregne.network.TutorialSyncPayload tuto = fr.kodistan.interregne.client.tutorial.ClientTutorial.state();
+        return tuto != null && tuto.actif() && !tuto.passe() && !tuto.fini();
     }
 
     /**
@@ -367,6 +379,10 @@ public final class MonteeNiveauHud
     /** What the badge shows: the count from before an announcement until that announcement drops into it. */
     private static int compteBadge()
     {
+        if (courante == null && retenu())
+        {
+            return 0;
+        }
         final MonteeNiveauPayload c = courante;
         if (c != null && (Util.getMillis() - debut) / 1000.0 < T_BADGE)
         {
