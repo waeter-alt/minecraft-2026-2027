@@ -47,8 +47,8 @@ public class ThroneBlock extends Block
     public static void onAction(final ThroneActionPayload payload, final IPayloadContext context)
     {
         if (!(context.player() instanceof ServerPlayer player)
-              || !(player.level().getBlockState(payload.throne()).getBlock() instanceof ThroneBlock)
-              || player.distanceToSqr(payload.throne().getCenter()) > REACH_SQ)
+              || player.distanceToSqr(payload.throne().getCenter()) > REACH_SQ
+              || !(player.level().getBlockState(payload.throne()).getBlock() instanceof ThroneBlock))
         {
             return;
         }

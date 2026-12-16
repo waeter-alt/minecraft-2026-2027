@@ -78,8 +78,9 @@ public class MarketBlock extends Block
 
     public static void onAction(final RegionActionPayload payload, final ServerPlayer player)
     {
-        if (!(player.level().getBlockState(payload.block()).getBlock() instanceof MarketBlock)
-              || player.distanceToSqr(payload.block().getCenter()) > REACH_SQ
+        // Distance first: a position from the client read before it loads (and generates) a chunk anywhere (CIT-05)
+        if (player.distanceToSqr(payload.block().getCenter()) > REACH_SQ
+              || !(player.level().getBlockState(payload.block()).getBlock() instanceof MarketBlock)
               || payload.crate() < 0 || payload.crate() >= Crate.values().length)
         {
             return;

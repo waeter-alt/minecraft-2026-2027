@@ -49,8 +49,8 @@ public class BankCounterBlock extends Block
     public static void onAction(final BankActionPayload payload, final IPayloadContext context)
     {
         if (!(context.player() instanceof ServerPlayer player)
-              || !(player.level().getBlockState(payload.counter()).getBlock() instanceof BankCounterBlock)
-              || player.distanceToSqr(payload.counter().getCenter()) > REACH_SQ)
+              || player.distanceToSqr(payload.counter().getCenter()) > REACH_SQ
+              || !(player.level().getBlockState(payload.counter()).getBlock() instanceof BankCounterBlock))
         {
             return;
         }
