@@ -1017,6 +1017,11 @@ public final class CatalogueScreen extends ParchmentScreen
                 Ui.coin(graphics, cx + 25, cy + 18, 8);
                 graphics.drawString(font, free || cost == 0 ? "gratuit" : Integer.toString(cost), cx + 35, cy + 18, free || owned >= cost ? Palette.INK : Palette.RED, false);
                 final int crates = crates(entry).values().stream().mapToInt(Integer::intValue).sum();
+                if (crates == 0 && entry.hut() != null && nearestBuilt(entry.buildingId()) != null)
+                {
+                    // Several allowed: the price stays, but the player sees he already has one to open (naif-6, 095)
+                    graphics.drawString(font, "✔ Bâti", cx + cardW - 5 - font.width("✔ Bâti"), cy + 18, Palette.GREEN_LIGHT, false);
+                }
                 if (crates > 0)
                 {
                     final String text = crates + (crates > 1 ? " caisses" : " caisse");

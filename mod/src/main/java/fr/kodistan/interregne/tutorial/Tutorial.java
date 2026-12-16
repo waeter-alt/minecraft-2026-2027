@@ -52,6 +52,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -773,6 +774,10 @@ public final class Tutorial
      */
     private static void announce(final MinecraftServer server, final IColony colony, final Parcours.Objectif objectif)
     {
+        // The last of the two objectives of « Fais grandir ta ville », whichever it is (naif-6: shown with the crates still to do)
+        final Set<String> payes = entry(server, colony).payes();
+        final boolean fin = (Parcours.GARNISON.equals(objectif.id()) || Parcours.CAISSES.equals(objectif.id()))
+                              && payes.contains(Parcours.GARNISON) && payes.contains(Parcours.CAISSES);
         for (final ServerPlayer player : members(server, colony))
         {
             if (!follows(server, player))
@@ -791,7 +796,7 @@ public final class Tutorial
             {
                 banner(player, "Tutoriel terminé", TutorialRewards.ligne(objectif.id()), false);
             }
-            if (Parcours.GARNISON.equals(objectif.id()))
+            if (fin)
             {
                 banner(player, colony.getName(), "Ta ville tient debout !", true);
             }

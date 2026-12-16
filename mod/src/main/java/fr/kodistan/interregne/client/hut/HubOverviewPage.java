@@ -309,7 +309,14 @@ final class HubOverviewPage
         int py = Ui.priceLine(graphics, hub.font(), c2, priceY + 13, priceW, offer.price(), offer.affordable());
         for (final CrateRows.Row row : offer.crates())
         {
+            final int rowY = py;
             py = Ui.crateLine(graphics, hub.font(), c2, py, priceW, row);
+            final String source = row.available() ? null : fr.kodistan.interregne.client.tutorial.ClientTutorial.sourceDeCaisse(row.label().getString());
+            final int sourceX = c2 + 12 + hub.font().width(row.count() + " × " + row.label().getString()) + 4;
+            if (source != null && sourceX + hub.font().width(source) <= c2 + priceW)
+            {
+                graphics.drawString(hub.font(), source, sourceX, rowY + 1, Palette.MUTED, false);
+            }
         }
 
         final int c3 = x + width - pad - buttonW;

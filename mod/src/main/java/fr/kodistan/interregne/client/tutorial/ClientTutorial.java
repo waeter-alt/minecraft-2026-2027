@@ -274,6 +274,25 @@ public final class ClientTutorial
     }
 
     /**
+     * Where the crate missing for level 2 comes from during the course, for the town hall's price (three players clicked the
+     * red line to know); null once its objective is paid or without the tutorial.
+     */
+    @Nullable
+    public static String sourceDeCaisse(final String nom)
+    {
+        if (!actif())
+        {
+            return null;
+        }
+        final Set<String> payes = etat().payes();
+        if (nom.contains("bois") && !payes.contains(Parcours.LOGER))
+        {
+            return "→ loge tes habitants";
+        }
+        return nom.contains("pierre") && !payes.contains(Parcours.NOURRIR) ? "→ nourris tes habitants" : null;
+    }
+
+    /**
      * The town was founded: the player has a reference town.
      */
     public static boolean villeFondee()
