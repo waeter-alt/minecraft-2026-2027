@@ -14,10 +14,17 @@ import org.jetbrains.annotations.Nullable;
  * @param voile   darkens the rest of the screen lightly, until the player clicks elsewhere
  * @param unique  shown once per player: gone at the first click, at « Compris » or when the screen closes (first openings)
  * @param alerte  a red bubble: something refused or wrong, said plainly
+ * @param fleche  an arrow points at the target (off for a frame around a whole area: an arrow seemed to pick one item in it)
  */
 public record Conseil(String id, @Nullable Zone cible, @Nullable String texte, @Nullable String petit, boolean compris, boolean voile, boolean unique,
-                      boolean alerte)
+                      boolean alerte, boolean fleche)
 {
+    public Conseil(final String id, @Nullable final Zone cible, @Nullable final String texte, @Nullable final String petit, final boolean compris,
+      final boolean voile, final boolean unique, final boolean alerte)
+    {
+        this(id, cible, texte, petit, compris, voile, unique, alerte, true);
+    }
+
     public Conseil(final String id, @Nullable final Zone cible, @Nullable final String texte, @Nullable final String petit, final boolean compris,
       final boolean voile)
     {
@@ -66,32 +73,37 @@ public record Conseil(String id, @Nullable Zone cible, @Nullable String texte, @
 
     public Conseil avecPetit(@Nullable final String ligne)
     {
-        return new Conseil(id, cible, texte, ligne, compris, voile, unique, alerte);
+        return new Conseil(id, cible, texte, ligne, compris, voile, unique, alerte, fleche);
     }
 
     public Conseil avecCompris()
     {
-        return new Conseil(id, cible, texte, petit, true, voile, unique, alerte);
+        return new Conseil(id, cible, texte, petit, true, voile, unique, alerte, fleche);
     }
 
     public Conseil sansVoile()
     {
-        return new Conseil(id, cible, texte, petit, compris, false, unique, alerte);
+        return new Conseil(id, cible, texte, petit, compris, false, unique, alerte, fleche);
     }
 
     public Conseil avecVoile()
     {
-        return new Conseil(id, cible, texte, petit, compris, true, unique, alerte);
+        return new Conseil(id, cible, texte, petit, compris, true, unique, alerte, fleche);
     }
 
     public Conseil enAlerte()
     {
-        return new Conseil(id, cible, texte, petit, compris, voile, unique, true);
+        return new Conseil(id, cible, texte, petit, compris, voile, unique, true, fleche);
+    }
+
+    public Conseil sansFleche()
+    {
+        return new Conseil(id, cible, texte, petit, compris, voile, unique, alerte, false);
     }
 
     public Conseil uneFois()
     {
-        return new Conseil(id, cible, texte, petit, compris, voile, true, alerte);
+        return new Conseil(id, cible, texte, petit, compris, voile, true, alerte, fleche);
     }
 
     /**

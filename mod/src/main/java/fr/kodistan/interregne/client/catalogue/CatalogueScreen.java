@@ -347,6 +347,20 @@ public final class CatalogueScreen extends ParchmentScreen
      */
     static void star(final GuiGraphics graphics, final net.minecraft.client.gui.Font font, final int x, final int y)
     {
+        star(graphics, font, x, y, false);
+    }
+
+    /**
+     * The star, or for {@code pale} only its pale outline: an open objective the card does not follow (tour 1, T5).
+     */
+    static void star(final GuiGraphics graphics, final net.minecraft.client.gui.Font font, final int x, final int y, final boolean pale)
+    {
+        if (pale)
+        {
+            final int line = 0xFFB89A5E;
+            graphics.drawString(font, "☆", x, y, line, false);
+            return;
+        }
         final int edge = 0xFF4A2E0C;
         graphics.drawString(font, "★", x - 1, y, edge, false);
         graphics.drawString(font, "★", x + 1, y, edge, false);
@@ -599,7 +613,7 @@ public final class CatalogueScreen extends ParchmentScreen
             {
                 // In a row, where a padlock would sit (left of it when there is one); in a rail, the icon's top-right corner
                 final int sx = rail() ? cell[0] + cell[2] - 9 : cell[0] + cell[2] - Ui.LOCK_W - 3 - (categoryLocked(each) ? 11 : 0);
-                star(graphics, font, sx, rail() ? cell[1] - 1 : cell[1] + 5);
+                star(graphics, font, sx, rail() ? cell[1] - 1 : cell[1] + 5, !starred(each, ClientTutorial.demandesSuivies()));
             }
             if (categoryLocked(each))
             {
@@ -914,7 +928,7 @@ public final class CatalogueScreen extends ParchmentScreen
             graphics.drawString(font, fit(entry.name(), cardW - 30 - (starredCard ? 10 : 0)), cx + 25, nameY, locked ? Palette.MUTED : Palette.INK, false);
             if (starredCard)
             {
-                star(graphics, font, cx + cardW - 12, cy + 4);
+                star(graphics, font, cx + cardW - 12, cy + 4, !starred(entry, ClientTutorial.demandesSuivies()));
             }
             if (built != null)
             {

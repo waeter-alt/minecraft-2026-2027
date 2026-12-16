@@ -53,7 +53,8 @@ public final class Acte1
         }
         if (!ctx.oui("image"))
         {
-            return Conseil.sur("style.images", Anchors.STYLE_CARDS, STYLE_IMAGES);
+            // The whole grid, no arrow: an arrow seemed to pick one style (tour 1, T9)
+            return Conseil.sur("style.images", Anchors.STYLE_CARDS, STYLE_IMAGES).sansFleche();
         }
         return Conseil.guide("style.valider", Anchors.STYLE_CHOOSE, STYLE_VALIDER);
     }
@@ -87,7 +88,9 @@ public final class Acte1
             }
             return Conseil.guide("cat.fonder.placer", Anchors.CATALOGUE_PLACE, PLACER);
         }
-        final boolean accompagne = ctx.suit(Parcours.STOCK);
+        // The frames category → card come back for each type of act 2 the town never placed (tour 1, T5)
+        final boolean accompagne = ctx.suit(Parcours.STOCK)
+          || ctx.suivi() != null && ctx.suivi().acte() == Parcours.Acte.NIVEAU_2 && ctx.etat().poses(type) == 0;
         if (ctx.cale())
         {
             // Secours: a frame and a sentence, whatever the step
@@ -153,7 +156,9 @@ public final class Acte1
             return pose ? Conseil.sur("pose.fonder.valider", Anchors.BUILD_DOCK, VALIDER)
                      : new Conseil("pose.fonder.choisir", null, POSER, null, false, false);
         }
-        final int maisons = ctx.etat().poses("residence");
+        // The town's real count (its view, sites included), never the tutorial's last word: « Encore 4 » was said with three
+        // left (tour 1, T8). Unknown: nothing said
+        final int maisons = ctx.nombre("maisons");
         if (batiment.equals("residence") && maisons >= 1 && maisons < Parcours.HABITATIONS && ctx.ouvert(Parcours.LOGER) && !pose)
         {
             final int reste = Parcours.HABITATIONS - maisons;

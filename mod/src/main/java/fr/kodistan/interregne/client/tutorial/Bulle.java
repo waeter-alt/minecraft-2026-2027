@@ -116,10 +116,13 @@ public final class Bulle
                 g.fill(x1, y0, width, y1, shade);
             }
             Dessin.cadre(g, x0, y0, x1, y1, now, entree);
-            cible = rect;
-            cote = cote(rect, width, height, panel);
             target = box(rect);
-            arrowBox = Box.of(boiteFleche(rect, cote, width, height));
+            if (conseil.fleche())
+            {
+                cible = rect;
+                cote = cote(rect, width, height, panel);
+                arrowBox = Box.of(boiteFleche(rect, cote, width, height));
+            }
             final Anchors.Rect c = conseil.ancre() == null ? null : Anchors.core(conseil.ancre());
             core = c == null ? null : box(c);
         }

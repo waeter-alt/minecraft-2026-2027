@@ -88,6 +88,10 @@ public final class Contenu
         final Object building = read(screen, BuildModeScreen.class, "building");
         final String type = building instanceof String s ? s : "";
         faits.put("batiment", type);
+        if (ClientTutorial.colony() != null)
+        {
+            faits.put("maisons", String.valueOf(ClientTutorial.placed("residence")));
+        }
         if (type.equals("barracks") && pire() == Ui.State.BAD)
         {
             faits.put("caserneDeborde", "oui");
@@ -122,6 +126,7 @@ public final class Contenu
         if (view != null)
         {
             faits.put("niveau", String.valueOf(view.getBuildingLevel()));
+            faits.put("achetable", fr.kodistan.interregne.client.hut.Ameliorable.maintenant(view) ? "oui" : "non");
             faits.put("loin", dedans(view) ? "non" : "oui");
         }
         return faits;

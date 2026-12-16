@@ -48,7 +48,7 @@ public final class Premieres
 
     /**
      * The first-opening bubble of a building window, or null. Any other built building: « Améliore ce bâtiment ici. » on its
-     * right column (HutScreen's « Passer au niveau n »), once.
+     * right column (HutScreen's « Passer au niveau n »), once, and only when that button can be pressed now (T7).
      */
     @Nullable
     public static Conseil batiment(final Contexte ctx, final String type)
@@ -63,7 +63,8 @@ public final class Premieres
             }
             return Conseil.premiere(id, texte.ancre(), texte.texte());
         }
-        if (ctx.vu(HUTTE) || !ctx.visible(Anchors.HUT_LEVEL) || type.equals("warehouse") || type.equals("townhall") || ctx.nombre("niveau") < 1)
+        if (ctx.vu(HUTTE) || !ctx.visible(Anchors.HUT_LEVEL) || type.equals("warehouse") || type.equals("townhall") || ctx.nombre("niveau") < 1
+            || !ctx.oui("achetable"))
         {
             return null;
         }
