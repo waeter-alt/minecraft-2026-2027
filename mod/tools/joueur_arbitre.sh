@@ -8,6 +8,7 @@
 #   bash mod/tools/joueur_arbitre.sh arreter <partie>       enregistre et quitte, ferme le jeu, range le monde dans run/joueur/archives/
 #   bash mod/tools/joueur_arbitre.sh etat                    partie en cours, client vivant ou non
 #
+# Autre monde que celui du tuto : JOUEUR_MONDE=<nom> (dans run/client/saves, ou JOUEUR_SOURCE=<dossier>), ouvert en survie.
 # Échelle GUI : 0 = automatique (3 en 1280 × 720, ce qu'aurait un joueur dans cette fenêtre), sinon 1 à 4.
 # Journal d'arbitre (jamais montré au joueur) : $JOUEUR_JOURNAUX/<partie>/journal.txt, par défaut
 # .claude/oneshot/tuto-refonte/parties/<partie>/journal.txt à la racine du worktree. Captures : run/joueur/parties/<partie>/.
@@ -20,7 +21,8 @@ MOD="$(pwd)"
 WORKTREE="$(cd .. && pwd)"
 J=run/joueur
 PILOTE=$J/pilote
-MODELE=$J/modeles/Tuto_premiere_connexion
+MONDE="${JOUEUR_MONDE:-Tuto_premiere_connexion}"
+MODELE="$J/modeles/$MONDE"
 HEAVY="$HOME/.claude/skills/oneshot/heavy.sh"
 JOURNAUX="$(cygpath -m "${JOUEUR_JOURNAUX:-$WORKTREE/.claude/oneshot/tuto-refonte/parties}")"
 RACINE="$(cd "$(dirname "$(git rev-parse --git-common-dir)")" && pwd)"
@@ -39,7 +41,24 @@ java_du_client() {
 modele() {
   [ -f "$MODELE/level.dat" ] && return 0
   mkdir -p "$J/modeles"
-  local src=run/client/saves/Tuto_premiere_connexion
+  local src="${JOUEUR_SOURCE:-run/client/saves/$MONDE}"
+  if [ "$MONDE" != Tuto_premiere_connexion ]; then
+    [ -f "$src/level.dat" ] || { echo "ÉCHEC : monde $src introuvable" >&2; exit 1; }
+    cp -r "$src" "$MODELE"
+    rm -rf "$MODELE/session.lock" "$MODELE/playerdata"
+    # Un monde livré s'ouvre en créatif pour Duncan ; le joueur agent, lui, joue en survie
+    python - "$MODELE/level.dat" <<'PY'
+import gzip, struct, sys
+d = gzip.open(sys.argv[1]).read()
+cle = b'\x03\x00\x08GameType'
+i = d.find(cle) + len(cle)
+assert i >= len(cle), "GameType absent de level.dat"
+with gzip.open(sys.argv[1], 'wb') as out:
+    out.write(d[:i] + struct.pack('>i', 0) + d[i + 4:])
+PY
+    echo "arbitre : modèle gardé dans $MODELE (survie)"
+    return 0
+  fi
   if [ ! -f "$src/level.dat" ] || [ -d "$src/playerdata" ]; then
     echo "arbitre : monde Tuto_premiere_connexion absent ou déjà joué, fabrication par tuto_world.sh (quelques minutes)"
     bash "$HEAVY" joueur-monde -- bash tools/tuto_world.sh || { echo "ÉCHEC : tuto_world.sh" >&2; exit 1; }
@@ -140,5 +159,5 @@ case "${1:-}" in
   arreter) shift; arreter "${1:-$(sed -n 's/^partie=//p' "$PILOTE/partie.txt" 2>/dev/null)}" ;;
   etat)
     if vivant; then echo "client vivant, partie $(sed -n 's/^partie=//p' "$PILOTE/partie.txt"), $(cat "$PILOTE/etat.txt" 2>/dev/null || echo 'pas encore en jeu')"; else echo "aucun client joueur"; fi ;;
-  *) sed -n '2,17p' "$0"; exit 2 ;;
+  *) sed -n '2,18p' "$0"; exit 2 ;;
 esac
