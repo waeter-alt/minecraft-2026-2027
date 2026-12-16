@@ -79,7 +79,7 @@ import java.util.UUID;
 
 /**
  * The imperial city's lands (cite.CiteGarde) and the founding rules around it (colony.Fondation), pretest-complet A and B.
- * Each test sets a small city far from everything (a 16 × 16 square at {@link #B}, so its lands reach 56 blocks from B),
+ * Each test sets a small city far from everything (a 16 × 16 square at {@link #B}, so its lands reach {@code cite.marge} blocks beyond),
  * checks within the same tick, and puts the world's own zone back: the other tests of the batch never see it. Every refusal
  * is matched by a control outside the lands, or by the same act from an Intendant, which proves the check itself sees the
  * difference.
@@ -214,13 +214,14 @@ public final class CiteGardeTests
             joueur.gameMode.useItemOn(joueur, level, joueur.getMainHandItem(), InteractionHand.MAIN_HAND, dessus(pierre));
             check(level.getBlockState(pierre.above()).isAir(), "un passant a posé un bloc dans la cité");
 
-            // At the edge of the lands (48 blocks out) and beyond
-            final BlockPos bord = B.offset(HALF + 47, 0, 0);
+            // At the edge of the lands (cite.marge blocks out) and beyond
+            final int marge = Config.CITE_MARGE.get();
+            final BlockPos bord = B.offset(HALF + marge - 1, 0, 0);
             level.setBlock(bord, Blocks.STONE.defaultBlockState(), 3);
-            check(!joueur.gameMode.destroyBlock(bord), "à 47,5 blocs de la zone, la marge de 48 protège encore");
-            final BlockPos audela = B.offset(HALF + 49, 0, 0);
+            check(!joueur.gameMode.destroyBlock(bord), "juste avant la marge de " + marge + " blocs, la protection tient encore");
+            final BlockPos audela = B.offset(HALF + marge + 1, 0, 0);
             level.setBlock(audela, Blocks.STONE.defaultBlockState(), 3);
-            check(joueur.gameMode.destroyBlock(audela), "à 49,5 blocs, hors des terres, la casse est libre");
+            check(joueur.gameMode.destroyBlock(audela), "juste après la marge, la casse est libre");
 
             final BlockPos dehors = DEHORS.offset(1, 0, 0);
             level.setBlock(dehors, Blocks.STONE.defaultBlockState(), 3);
