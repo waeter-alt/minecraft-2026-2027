@@ -77,6 +77,11 @@ public final class Contenu
             faits.put("nomCategorie", need.label());
             faits.put("nomCible", CatalogueIndex.buildingName(type, type));
         }
+        final String ouvrir = fr.kodistan.interregne.client.tutorial.ClientTutorial.aOuvrir();
+        if (ouvrir != null)
+        {
+            faits.put("ouvrirCible", ouvrir);
+        }
         return faits;
     }
 

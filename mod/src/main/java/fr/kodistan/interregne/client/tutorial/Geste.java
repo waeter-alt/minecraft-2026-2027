@@ -9,8 +9,10 @@ import org.jetbrains.annotations.Nullable;
  * @param souris the mouse button to light, or null for a key
  * @param touche the key's label (« 1 »), or null for the mouse
  * @param texte  what it does, in a few words
+ * @param discret a small pale line without pill: a building the task does not ask (naif-4, 104-110: « Ouvrir l'entrepôt »
+ *                spoke louder than the objective)
  */
-public record Geste(@Nullable Souris souris, @Nullable String touche, String texte)
+public record Geste(@Nullable Souris souris, @Nullable String touche, String texte, boolean discret)
 {
     public enum Souris
     {
@@ -19,11 +21,16 @@ public record Geste(@Nullable Souris souris, @Nullable String touche, String tex
 
     public static Geste clicDroit(final String texte)
     {
-        return new Geste(Souris.DROIT, null, texte);
+        return new Geste(Souris.DROIT, null, texte, false);
+    }
+
+    public Geste discret()
+    {
+        return new Geste(souris, touche, texte, true);
     }
 
     public static Geste touche(final String touche, final String texte)
     {
-        return new Geste(null, touche, texte);
+        return new Geste(null, touche, texte, false);
     }
 }

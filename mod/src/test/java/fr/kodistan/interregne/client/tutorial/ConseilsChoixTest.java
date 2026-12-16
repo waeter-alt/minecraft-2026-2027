@@ -397,6 +397,31 @@ class ConseilsChoixTest
         final Carte c = Cartes.carte(avec(ctx, "peutAmeliorer", "non"), t -> null);
         assertEquals("Fais un clic droit sur ton hôtel de ville", c.detail().taches().get(0).texte());
         assertEquals(Cartes.FLECHE, c.detail().ou());
+        // « diriger » teaches the right click: never the wand, even from afar
+        assertEquals(Cartes.FLECHE, Cartes.carte(avec(ctx, "peutAmeliorer", "non", "cible", "townhall", "distanceCible", "60"), t -> null).detail().ou());
+    }
+
+    @Test
+    void carteDeLoinProposeLaBaguette()
+    {
+        final Contexte ctx = acte2().bati("residence", 1, 1, 1, 1, 1).bati("banque_regionale", 1).bati("mine_couronnes", 1).ctx(Parcours.OR);
+        assertEquals("À 50 blocs : suis la flèche, ou ouvre-la depuis la baguette.",
+          Cartes.carte(avec(ctx, "peutAmeliorer", "non", "cible", "mine_couronnes", "distanceCible", "50"), t -> null).detail().ou());
+        assertEquals(Cartes.FLECHE, Cartes.carte(avec(ctx, "peutAmeliorer", "non", "cible", "mine_couronnes", "distanceCible", "14"), t -> null).detail().ou());
+        assertEquals("le", Monde.pronom("warehouse"));
+        assertEquals("la", Monde.pronom("combatacademy"));
+        assertEquals("Académie", Monde.titre("combatacademy"));
+        assertEquals("Hôtel de ville", Monde.titre("townhall"));
+    }
+
+    @Test
+    void catalogueCadreOuvrirSurLaCarteDuBatiment()
+    {
+        final Contexte ctx = acte2().bati("residence", 1, 1, 1, 1, 1).bati("banque_regionale", 1).bati("mine_couronnes", 1).vu(Premieres.CATALOGUE).ctx(Parcours.OR);
+        final Conseil c = Acte1.catalogue(avec(ctx, "categorie", "", "selection", "mine_couronnes", "ouvrirCible", "mine_couronnes"));
+        assertEquals(Anchors.CATALOGUE_OPEN, c.ancre());
+        assertNull(c.texte());
+        assertNull(Acte1.catalogue(avec(ctx, "categorie", "", "selection", "cook", "ouvrirCible", "mine_couronnes")));
     }
 
     @Test
@@ -416,8 +441,8 @@ class ConseilsChoixTest
         assertEquals(Parcours.FIN, ctx.suivi().id());
         final Carte c = Cartes.carte(ctx, t -> null);
         assertTrue(c.fin());
-        assertEquals(4, c.lignes().size());
-        assertTrue(c.lignes().get(0).texte().startsWith("Ouvre la baguette"), "les silhouettes d'abord (naif-3)");
+        assertEquals(List.of("Vise le niveau 3.", "Trouve des alliés : touche G.", "Un jour, tu verras la cité impériale."),
+          c.lignes().stream().map(Carte.Ligne::texte).toList());
         assertEquals(Cartes.FIN_NOTE, c.note());
     }
 
@@ -445,6 +470,9 @@ class ConseilsChoixTest
         assertEquals(Monde.NOMMER, Monde.geste(avec(neuf().ctx(false), "vise", "nom")).texte());
         // Any building a click opens, not only the target (naif-3, 102)
         assertEquals("Ouvrir la banque", Monde.geste(avec(ctx, "cible", "townhall", "vise", "banque_regionale", "baguette", "main")).texte());
+        // Loud only for the target (naif-4, 104-110)
+        assertFalse(g.discret());
+        assertTrue(Monde.geste(avec(ctx, "cible", "townhall", "vise", "banque_regionale")).discret());
         assertEquals("Ouvrir le poulailler", Monde.geste(avec(ctx, "vise", "chickenherder")).texte());
         assertEquals("Ouvrir Bibliothèque", Monde.geste(avec(ctx, "vise", "library", "viseNom", "Bibliothèque")).texte());
     }

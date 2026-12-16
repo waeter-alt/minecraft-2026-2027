@@ -14,7 +14,8 @@ import org.jetbrains.annotations.Nullable;
  * sentence for the warehouse, then nothing but the stars, unless the player is stuck ({@link Contexte#cale}).
  * <p>
  * Facts read: catalogue {@code categorie} (category shown, {@code CatalogueIndex.Need} name), {@code selection} (card
- * selected), {@code categorieCible} (category of the building asked), {@code nomCible} (its name); gallery {@code premier}
+ * selected), {@code categorieCible} (category of the building asked), {@code nomCible} (its name), {@code ouvrirCible} (the
+ * building the task opens); gallery {@code premier}
  * (the first choice) and {@code image} (a picture clicked); build mode {@code pose} (ghost set down), {@code batiment}
  * (type placed), {@code caserneDeborde}; name {@code vide} (field empty), {@code refus}.
  */
@@ -68,6 +69,12 @@ public final class Acte1
         final boolean aBatir = guide(ctx) || ctx.batirAuCatalogue();
         if (!aBatir)
         {
+            // A building to open (harvest, recruit, upgrade…): its card is starred, a frame on « Ouvrir » once it is chosen
+            final String ouvrir = ctx.fait("ouvrirCible", null);
+            if (ouvrir != null && ouvrir.equals(ctx.fait("selection", "")))
+            {
+                return Conseil.cadre("cat.ouvrir", Anchors.CATALOGUE_OPEN);
+            }
             return premiereCatalogue(ctx);
         }
         final String type = guide(ctx) ? "townhall" : tache.cle();

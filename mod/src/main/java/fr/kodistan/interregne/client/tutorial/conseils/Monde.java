@@ -41,7 +41,9 @@ public final class Monde
         if (vise != null)
         {
             final String nom = nom(vise);
-            return Geste.clicDroit("Ouvrir " + (nom.equals(nom("")) ? ctx.fait("viseNom", nom) : nom));
+            final Geste ouvrir = Geste.clicDroit("Ouvrir " + (nom.equals(nom("")) ? ctx.fait("viseNom", nom) : nom));
+            // Loud only for the building the task asks
+            return vise.equals(ctx.fait("cible", null)) ? ouvrir : ouvrir.discret();
         }
         final boolean aBatir = !ctx.ville() || ctx.batirAuCatalogue();
         if (!aBatir)
@@ -63,6 +65,24 @@ public final class Monde
             return Geste.touche(baguette, PRENDRE);
         }
         return null;
+    }
+
+    /**
+     * The pronoun standing for the building (« ouvre-la »): « la » for the feminine ones, else « le ».
+     */
+    public static String pronom(final String type)
+    {
+        return nom(type).startsWith("la ") || java.util.Set.of("combatacademy", "residence").contains(type) ? "la" : "le";
+    }
+
+    /**
+     * The building's name alone, capitalised, as the arrow's label writes it (« Académie »).
+     */
+    public static String titre(final String type)
+    {
+        final String nom = nom(type);
+        final String seul = nom.startsWith("l'") ? nom.substring(2) : nom.substring(nom.indexOf(' ') + 1);
+        return Character.toUpperCase(seul.charAt(0)) + seul.substring(1);
     }
 
     /**

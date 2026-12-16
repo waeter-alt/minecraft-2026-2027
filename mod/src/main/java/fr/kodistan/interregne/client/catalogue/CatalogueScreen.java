@@ -98,6 +98,11 @@ public final class CatalogueScreen extends ParchmentScreen
     private int[] wallPlanButton;
     @Nullable
     private int[] wallHubButton;
+    /** « Ouvrir » under the selected card, {x, y, width, height}, and the building it opens; null when the town has none built. */
+    @Nullable
+    private int[] openButton;
+    @Nullable
+    private IBuildingView openTarget;
     /**
      * Opened with nothing chosen (Duncan's points 1 and 12): no category, no card, « Placer » greyed, until the player
      * clicks a category himself. Set at each opening while {@link ClientTutorial#freshCatalogue()} says so.
@@ -329,7 +334,27 @@ public final class CatalogueScreen extends ParchmentScreen
      */
     private static java.util.Set<String> stars()
     {
-        return ClientTutorial.demandes();
+        return avecOuvrir(ClientTutorial.demandes());
+    }
+
+    private static java.util.Set<String> suivies()
+    {
+        return avecOuvrir(ClientTutorial.demandesSuivies());
+    }
+
+    /**
+     * The building the followed task opens (to harvest, recruit, upgrade…) is starred too: its card offers « Ouvrir ».
+     */
+    private static java.util.Set<String> avecOuvrir(final java.util.Set<String> types)
+    {
+        final String ouvrir = ClientTutorial.aOuvrir();
+        if (ouvrir == null)
+        {
+            return types;
+        }
+        final java.util.Set<String> all = new java.util.LinkedHashSet<>(types);
+        all.add(ouvrir);
+        return all;
     }
 
     private static boolean starred(final CatalogueIndex.Entry entry, final java.util.Set<String> stars)
@@ -613,7 +638,7 @@ public final class CatalogueScreen extends ParchmentScreen
             {
                 // In a row, where a padlock would sit (left of it when there is one); in a rail, the icon's top-right corner
                 final int sx = rail() ? cell[0] + cell[2] - 9 : cell[0] + cell[2] - Ui.LOCK_W - 3 - (categoryLocked(each) ? 11 : 0);
-                star(graphics, font, sx, rail() ? cell[1] - 1 : cell[1] + 5, !starred(each, ClientTutorial.demandesSuivies()));
+                star(graphics, font, sx, rail() ? cell[1] - 1 : cell[1] + 5, !starred(each, suivies()));
             }
             if (categoryLocked(each))
             {
@@ -928,7 +953,7 @@ public final class CatalogueScreen extends ParchmentScreen
             graphics.drawString(font, fit(entry.name(), cardW - 30 - (starredCard ? 10 : 0)), cx + 25, nameY, locked ? Palette.MUTED : Palette.INK, false);
             if (starredCard)
             {
-                star(graphics, font, cx + cardW - 12, cy + 4, !starred(entry, ClientTutorial.demandesSuivies()));
+                star(graphics, font, cx + cardW - 12, cy + 4, !starred(entry, suivies()));
             }
             if (built != null)
             {
@@ -1165,12 +1190,34 @@ public final class CatalogueScreen extends ParchmentScreen
         }
 
         final boolean canPlace = missing.isEmpty();
-        final boolean hover = canPlace && inside(mouseX, mouseY, place[0], place[1], place[2], place[3]);
-        final int quotaLevel = atQuota(selected) ? HutQuotas.nextLevel(selected.buildingId(), townHallLevel) : 0;
-        final String action = canPlace ? "Placer" : levelLocked(selected) ? "Niveau " + selected.unlockLevel() + " requis"
-          : quotaLevel > 0 ? "Niveau " + quotaLevel + " requis" : quotaLevel < 0 ? "Maximum atteint" : "Verrouillé";
-        Ui.button(graphics, font, place[0], place[1], place[2], place[3], fit(action, place[2] - 6), Ui.ButtonStyle.PRIMARY, canPlace, hover);
-        Anchors.mark(Anchors.CATALOGUE_PLACE, place[0], place[1], place[2], place[3]);
+        // A type the town already built opens from here too, wherever the player stands (naif-4: 15 steps lost walking to it)
+        openTarget = selected.hut() == null ? null : nearestBuilt(selected.buildingId());
+        openButton = null;
+        if (openTarget != null)
+        {
+            // Placer stays beside it while another can be placed; when it cannot (unique, cap), Ouvrir takes its place
+            final int half = (place[2] - 4) / 2;
+            openButton = canPlace ? new int[] {place[0] + half + 4, place[1], place[2] - half - 4, place[3]} : place.clone();
+            if (canPlace)
+            {
+                place[2] = half;
+            }
+        }
+        if (openButton == null || canPlace)
+        {
+            final boolean hover = canPlace && inside(mouseX, mouseY, place[0], place[1], place[2], place[3]);
+            final int quotaLevel = atQuota(selected) ? HutQuotas.nextLevel(selected.buildingId(), townHallLevel) : 0;
+            final String action = canPlace ? "Placer" : levelLocked(selected) ? "Niveau " + selected.unlockLevel() + " requis"
+              : quotaLevel > 0 ? "Niveau " + quotaLevel + " requis" : quotaLevel < 0 ? "Maximum atteint" : "Verrouillé";
+            Ui.button(graphics, font, place[0], place[1], place[2], place[3], fit(action, place[2] - 6), Ui.ButtonStyle.PRIMARY, canPlace, hover);
+            Anchors.mark(Anchors.CATALOGUE_PLACE, place[0], place[1], place[2], place[3]);
+        }
+        if (openButton != null)
+        {
+            final int[] o = openButton;
+            Ui.button(graphics, font, o[0], o[1], o[2], o[3], "Ouvrir", Ui.ButtonStyle.PRIMARY, true, inside(mouseX, mouseY, o[0], o[1], o[2], o[3]));
+            Anchors.mark(Anchors.CATALOGUE_OPEN, o[0], o[1], o[2], o[3]);
+        }
 
         for (final Ui.Slot slot : flowSlots)
         {
@@ -1330,7 +1377,18 @@ public final class CatalogueScreen extends ParchmentScreen
 
         if (selected != null)
         {
+            final int[] open = openButton;
+            if (open != null && openTarget != null && inside(mouseX, mouseY, open[0], open[1], open[2], open[3]))
+            {
+                // The same window as a click in the town hall's Bâtiments page
+                fr.kodistan.interregne.client.hut.HutScreen.openWith(openTarget, null);
+                return true;
+            }
             final int[] place = placeRect();
+            if (open != null && requirementsOf(selected).isEmpty())
+            {
+                place[2] = (place[2] - 4) / 2;
+            }
             if (inside(mouseX, mouseY, place[0], place[1], place[2], place[3]) && requirementsOf(selected).isEmpty())
             {
                 place();
@@ -1353,6 +1411,35 @@ public final class CatalogueScreen extends ParchmentScreen
     {
         grid.scroll(scrollY);
         return true;
+    }
+
+    /**
+     * The town's finished building of this type nearest to the player, or null.
+     */
+    @Nullable
+    private IBuildingView nearestBuilt(final String type)
+    {
+        final IColonyView colony = colonyView();
+        if (colony == null || minecraft == null || minecraft.player == null)
+        {
+            return null;
+        }
+        IBuildingView best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (final IBuildingView view : colony.getBuildings())
+        {
+            if (view.getBuildingType() == null || !type.equals(view.getBuildingType().getRegistryName().getPath()) || view.getBuildingLevel() < 1)
+            {
+                continue;
+            }
+            final double d = view.getPosition().distToCenterSqr(minecraft.player.position());
+            if (d < bestDist)
+            {
+                best = view;
+                bestDist = d;
+            }
+        }
+        return best;
     }
 
     private void place()

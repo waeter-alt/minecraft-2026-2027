@@ -192,6 +192,13 @@ public final class GesteHud
 
     static void dessiner(final GuiGraphics g, final Font font, final int width, final int height, final Geste geste, final float entree, final long now)
     {
+        if (geste.discret())
+        {
+            // Another building than the task's: a small pale line under the crosshair, no pill, no mouse
+            final String ligne = "Clic droit : " + Character.toLowerCase(geste.texte().charAt(0)) + geste.texte().substring(1);
+            g.drawString(font, ligne, (width - font.width(ligne)) / 2, height / 2 + 16, Dessin.alpha(0xFFF3E6C4, 0.6f * entree), true);
+            return;
+        }
         final float pulse = 0.5f + 0.5f * Mth.sin(now / 220f);
         final int iconW = geste.souris() != null ? Dessin.SOURIS_W : Dessin.largeurTouche(font, geste.touche());
         final int iconH = geste.souris() != null ? Dessin.SOURIS_H : 13;

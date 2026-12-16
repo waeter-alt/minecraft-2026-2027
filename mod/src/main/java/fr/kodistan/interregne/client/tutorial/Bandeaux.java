@@ -76,6 +76,14 @@ public final class Bandeaux
     }
 
     /**
+     * Whether a banner is on screen or waiting its turn: the town's entry sign waits for them (one queue, naif-4, 013).
+     */
+    public static boolean occupe()
+    {
+        return courant != null || !FILE.isEmpty();
+    }
+
+    /**
      * Whether a banner is on screen now (UiShot, tests).
      */
     public static boolean visible()
@@ -137,7 +145,7 @@ public final class Bandeaux
 
     private static boolean libre(final Minecraft minecraft)
     {
-        if (minecraft.screen != null || minecraft.player == null)
+        if (minecraft.screen != null || minecraft.player == null || fr.kodistan.interregne.client.hud.ColonyBanner.enCours())
         {
             return false;
         }

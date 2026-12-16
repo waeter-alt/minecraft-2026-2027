@@ -123,7 +123,9 @@ public final class CarteHud
             {
                 obstacles.add(grand);
             }
-            edgeArrow(g, font, width, height, minecraft, WorldArrows.pointe(cible), WorldArrows.distance(cible), !WorldArrows.cachee(cible), obstacles);
+            final String type = GesteHud.cibleType();
+            final String libelle = (type == null ? "" : fr.kodistan.interregne.client.tutorial.conseils.Monde.titre(type) + " · ") + blocs(WorldArrows.distance(cible));
+            edgeArrow(g, font, width, height, minecraft, WorldArrows.pointe(cible), libelle, !WorldArrows.cachee(cible), obstacles);
         }
     }
 
@@ -135,7 +137,14 @@ public final class CarteHud
     {
         final Contexte base = new Contexte(ClientTutorial.etat(), ClientTutorial.suivi(), ClientTutorial.tache(), java.util.Set.of(), Map.of(), false,
           ClientTutorial.villeFondee(), ClientTutorial.etat().vus());
-        return base.avecFait("peutAmeliorer", peutAmeliorer() ? "oui" : "non");
+        final Contexte ctx = base.avecFait("peutAmeliorer", peutAmeliorer() ? "oui" : "non");
+        final String type = GesteHud.cibleType();
+        final BlockPos cible = ClientTutorial.cibleMonde();
+        if (type == null || cible == null)
+        {
+            return ctx;
+        }
+        return ctx.avecFaits(Map.of("cible", type, "distanceCible", Integer.toString(WorldArrows.distance(cible))));
     }
 
     /**
@@ -241,7 +250,8 @@ public final class CarteHud
         final boolean liste = !carte.lignes().isEmpty() && !carte.fin();
         if (carte.detail() != null && (!liste || carte.lignes().stream().noneMatch(l -> l.marque() == Carte.Marque.SUIVI)))
         {
-            detail(rangs, font, inner, carte.detail(), ctx, true);
+            // The goal followed itself (« Passe ta ville au niveau 2 ») already heads the card: once (naif-4, 083)
+            detail(rangs, font, inner, carte.detail(), ctx, !carte.detail().titre().equals(carte.but()));
         }
         if (carte.note() != null)
         {
@@ -422,8 +432,17 @@ public final class CarteHud
 
     // --- The arrow on the screen's edge ---
 
+    static String blocs(final int blocs)
+    {
+        return blocs + (blocs > 1 ? " blocs" : " bloc");
+    }
+
+    /**
+     * The arrow on the screen's edge when the target is off screen; on screen, the world arrow's label under its tip
+     * (« Académie · 50 blocs »: naif-4, 104-109, the arrow seemed to point at the warehouse in front of the academy).
+     */
     private static void edgeArrow(final GuiGraphics graphics, final Font font, final int width, final int height, final Minecraft minecraft, final Vec3 target,
-      final int blocs, final boolean monde, final List<int[]> obstacles)
+      final String distance, final boolean monde, final List<int[]> obstacles)
     {
         final Camera camera = minecraft.gameRenderer.getMainCamera();
         final Vec3 eye = camera.getPosition();
@@ -439,9 +458,9 @@ public final class CarteHud
         if (Math.abs(dyaw) < hfov / 2 * 0.85 && Math.abs(dpitch) < vfov / 2 * 0.85)
         {
             // On screen: the world arrow shows it, unless the card, a banner or the key hints sit over it (naif-2, 127)
-            if (monde)
+            if (monde && !cacheeSous(graphics, font, width, height, camera, d, vfov, hfov, distance, obstacles))
             {
-                cacheeSous(graphics, font, width, height, camera, d, vfov, hfov, blocs, obstacles);
+                sousLaFleche(graphics, font, width, height, camera, d, vfov, hfov, distance);
             }
             return;
         }
@@ -455,7 +474,6 @@ public final class CarteHud
         final double t = Math.min(Math.abs(cos) < 1e-4 ? Double.MAX_VALUE : halfW / Math.abs(cos), Math.abs(sin) < 1e-4 ? Double.MAX_VALUE : halfH / Math.abs(sin));
         final float cx = (float) (width / 2.0 + cos * t);
         float cy = (float) (height / 2.0 + sin * t);
-        final String distance = blocs + (blocs > 1 ? " blocs" : " bloc");
         final int dw = font.width(distance);
         int[] label = label(cx, cy, cos, sin, dw, width, height);
         for (final int[] box : obstacles)
@@ -482,14 +500,14 @@ public final class CarteHud
      * The world arrow is on screen but under a box of the HUD: a small arrow just outside that box points at it, from the
      * box's side nearest to it.
      */
-    private static void cacheeSous(final GuiGraphics graphics, final Font font, final int width, final int height, final Camera camera, final Vec3 d,
-      final double vfov, final double hfov, final int blocs, final List<int[]> obstacles)
+    private static boolean cacheeSous(final GuiGraphics graphics, final Font font, final int width, final int height, final Camera camera, final Vec3 d,
+      final double vfov, final double hfov, final String distance, final List<int[]> obstacles)
     {
         final Vec3 look = new Vec3(camera.getLookVector());
         final double forward = d.dot(look);
         if (forward <= 0.1)
         {
-            return;
+            return true;
         }
         final double px = width / 2.0 - d.dot(new Vec3(camera.getLeftVector())) / forward / Math.tan(Math.toRadians(hfov / 2)) * width / 2.0;
         final double py = height / 2.0 - d.dot(new Vec3(camera.getUpVector())) / forward / Math.tan(Math.toRadians(vfov / 2)) * height / 2.0;
@@ -518,21 +536,41 @@ public final class CarteHud
             }
             if (best == null)
             {
-                return;
+                return true;
             }
             final float cx = (float) best[1];
             final float cy = (float) Mth.clamp(best[2], EDGE_MARGIN, height - EDGE_MARGIN);
             final double cos = Math.cos(best[3]);
             final double sin = Math.sin(best[3]);
-            final String distance = blocs + (blocs > 1 ? " blocs" : " bloc");
             final int[] label = label(cx, cy, cos, sin, font.width(distance), width, height);
             final float bounce = 2 * (0.5f + 0.5f * Mth.sin(Util.getMillis() / 160f));
             Dessin.fleche(graphics, cx + (float) cos * bounce, cy + (float) sin * bounce, EDGE_ARROW + 4, (float) best[3], HALO, HALO);
             Dessin.fleche(graphics, cx + (float) cos * bounce, cy + (float) sin * bounce, EDGE_ARROW, (float) best[3], Dessin.GOLD, Dessin.GOLD_EDGE);
             graphics.fill(label[0], label[1], label[2], label[3], HALO);
             graphics.drawString(font, distance, label[0] + 2, label[1] + 2, Dessin.GOLD, false);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * The world arrow's label, just under its tip on screen: the building's name and the distance.
+     */
+    private static void sousLaFleche(final GuiGraphics graphics, final Font font, final int width, final int height, final Camera camera, final Vec3 d,
+      final double vfov, final double hfov, final String distance)
+    {
+        final double forward = d.dot(new Vec3(camera.getLookVector()));
+        if (forward <= 0.1)
+        {
             return;
         }
+        final double px = width / 2.0 - d.dot(new Vec3(camera.getLeftVector())) / forward / Math.tan(Math.toRadians(hfov / 2)) * width / 2.0;
+        final double py = height / 2.0 - d.dot(new Vec3(camera.getUpVector())) / forward / Math.tan(Math.toRadians(vfov / 2)) * height / 2.0;
+        final int dw = font.width(distance);
+        final int lx = Mth.clamp((int) Math.round(px) - dw / 2, 2, width - dw - 2);
+        final int ly = Mth.clamp((int) Math.round(py) + 8, 2, height - 10);
+        graphics.fill(lx - 2, ly - 2, lx + dw + 2, ly + 9, HALO);
+        graphics.drawString(font, distance, lx, ly, Dessin.GOLD, false);
     }
 
     private static int[] label(final float cx, final float cy, final double cos, final double sin, final int dw, final int width, final int height)

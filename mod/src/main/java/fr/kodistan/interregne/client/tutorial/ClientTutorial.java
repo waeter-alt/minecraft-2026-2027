@@ -224,6 +224,21 @@ public final class ClientTutorial
      * The building types the followed objective still asks: the catalogue's full stars, the others of {@link #demandes()}
      * get a pale one.
      */
+    /**
+     * The building the followed task opens, harvests, recruits in or upgrades: the catalogue stars its card and offers
+     * « Ouvrir ». Null while « diriger » teaches the right click on the town hall.
+     */
+    @Nullable
+    public static String aOuvrir()
+    {
+        final Parcours.Objectif objectif = suivi();
+        if (!actif() || objectif == null || objectif.id().equals(Parcours.DIRIGER))
+        {
+            return null;
+        }
+        return GesteHud.cibleType();
+    }
+
     public static Set<String> demandesSuivies()
     {
         return actif() ? Parcours.demandes(etat(), suivi()) : Set.of();

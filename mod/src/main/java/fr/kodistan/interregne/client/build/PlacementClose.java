@@ -87,13 +87,13 @@ public final class PlacementClose
     public static final int LOIN = 70;
 
     /**
-     * « Loin : 95 blocs à pied » when the ghost stands more than {@link #LOIN} blocks from the town hall (flat distance,
+     * « Loin de ta ville : 95 blocs » when the ghost stands more than {@link #LOIN} blocks from the town hall (flat distance,
      * rounded to 5), or null: advice only, the spot is not refused (naif-3, 142: a house 95 blocks out).
      */
     @Nullable
     public static String loin(final double dx, final double dz)
     {
         final double d = Math.sqrt(dx * dx + dz * dz);
-        return d <= LOIN ? null : "Loin : " + Math.round(d / 5) * 5 + " blocs à pied";
+        return d <= LOIN ? null : "Loin de ta ville : " + Math.round(d / 5) * 5 + " blocs";
     }
 }

@@ -30,6 +30,8 @@ public final class Anchors
     /** Prefix of a catalogue card: {@link #card(String)}. */
     public static final String CATALOGUE_CARD     = "catalogue.carte.";
     public static final String CATALOGUE_PLACE    = "catalogue.placer";
+    /** « Ouvrir », under the card of a type the town already built. */
+    public static final String CATALOGUE_OPEN     = "catalogue.ouvrir";
     /** The STYLE button. */
     public static final String CATALOGUE_STYLE    = "catalogue.style";
     /** The whole column of categories (large zone: its core is the first tabs). */
@@ -136,7 +138,7 @@ public final class Anchors
     /** The « Fonder la ville » button. */
     public static final String TOWN_NAME_CONFIRM  = "ville.fonder";
 
-    private static final Set<String> FIXED = Set.of(CATALOGUE_PLACE, CATALOGUE_STYLE, CATALOGUE_CATEGORIES, CATALOGUE_LIST, CATALOGUE_DESCRIPTION,
+    private static final Set<String> FIXED = Set.of(CATALOGUE_PLACE, CATALOGUE_OPEN, CATALOGUE_STYLE, CATALOGUE_CATEGORIES, CATALOGUE_LIST, CATALOGUE_DESCRIPTION,
       CATALOGUE_PRICE, BUILD_CONFIRM, BUILD_KEYS, BUILD_DOCK, BUILD_CATALOGUE, BUILD_GHOST, FARM_CROP, DEPOT_HARVEST, DEPOT_RESERVE, DEPOT_CASH, DEPOT_BONUS,
       MINE_PLAY, MINE_CASH, HUT_NAV, HUT_TOOLS, HUT_LEVEL, HUT_REPAIR, HUT_BODY, WAREHOUSE_SEARCH, WAREHOUSE_STORE, WAREHOUSE_LIST,
       GARRISON_PLACES, GARRISON_RECRUIT, HUB_TOOL_TUTORIAL, HUB_TREASURY, HUB_LEVEL, HUB_SETTLE, HUB_UPGRADE, HUB_UPGRADE_BUTTON, HUB_TILES,

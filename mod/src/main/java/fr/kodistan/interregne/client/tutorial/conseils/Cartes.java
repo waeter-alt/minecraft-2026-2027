@@ -25,18 +25,19 @@ public final class Cartes
 {
     public static final String AMI = "Un ami a déjà une ville ? Demande-lui de t'y ajouter.";
     public static final String FLECHE = "Suis la flèche dorée.";
+    /** From this distance, the card offers the wand's « Ouvrir » beside the arrow (naif-4: 15 steps lost on the way). */
+    public static final int LOIN_BAGUETTE = 15;
     public static final String TOUT = "Tu as tout ! Améliore ton hôtel de ville.";
     public static final String GRANDIR = "Fais grandir ta ville";
     public static final String ATTENTE = "Elle commence petite et grandit à chaque niveau.";
     /** The objectives counted in the header of act 2, and of what follows level 2. */
     static final List<String> ACTE2 = List.of(Parcours.STOCK, Parcours.LOGER, Parcours.OR, Parcours.NOURRIR);
     static final List<String> APRES = List.of(Parcours.GARNISON, Parcours.CAISSES);
-    // The first line: two players out of three had the growing building as their best moment (naif-3); from this card on,
-    // the build mode draws the neighbours' maximum level again (ClientTutorial.guide)
+    // Short, he read it in passing (naif-4); from this card on the build mode draws the neighbours' maximum level again
+    // (ClientTutorial.guide), without a line to say it: nobody found them by it
     public static final List<String> FIN = List.of(
-      "Ouvre la baguette : les silhouettes montrent ta ville au niveau maximum.",
-      "Améliore tes bâtiments, vise le niveau 3.",
-      "Trouve des alliés pour échanger tes caisses : hôtel de ville › Diplomatie.",
+      "Vise le niveau 3.",
+      "Trouve des alliés : touche G.",
       "Un jour, tu verras la cité impériale.");
     public static final String FIN_NOTE = "D'autres idées : hôtel de ville › Tutoriel.";
 
@@ -183,7 +184,7 @@ public final class Cartes
                 {
                     if (suivie.nombre() == 1 && suivie.niveau() > 1)
                     {
-                        ou = suivie.cle().equals("townhall") ? "Hôtel de ville › Améliorer" : FLECHE;
+                        ou = suivie.cle().equals("townhall") ? "Hôtel de ville › Améliorer" : fleche(o, ctx);
                     }
                     else
                     {
@@ -195,10 +196,26 @@ public final class Cartes
                         }
                     }
                 }
-                case OUVRIR, ACTION -> ou = FLECHE;
+                case OUVRIR, ACTION -> ou = fleche(o, ctx);
             }
         }
         return new Carte.Detail(o.titre(), o.raison(), taches, ou, icone);
+    }
+
+    /**
+     * Where to go for a building to open: the arrow, and from {@link #LOIN_BAGUETTE} blocks the wand's catalogue too
+     * (« À 50 blocs : suis la flèche, ou ouvre-la depuis la baguette. »). Never for « diriger »: there the player learns
+     * the right click on the building. Facts: {@code cible} (its type), {@code distanceCible} (blocks, as the arrow says).
+     */
+    static String fleche(final Parcours.Objectif o, final Contexte ctx)
+    {
+        final String cible = ctx.fait("cible", null);
+        final int blocs = ctx.nombre("distanceCible");
+        if (o.id().equals(Parcours.DIRIGER) || cible == null || blocs < LOIN_BAGUETTE)
+        {
+            return FLECHE;
+        }
+        return "À " + blocs + " blocs : suis la flèche, ou ouvre-" + Monde.pronom(cible) + " depuis la baguette.";
     }
 
     /**

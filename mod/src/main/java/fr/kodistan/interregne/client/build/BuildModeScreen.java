@@ -348,7 +348,7 @@ public final class BuildModeScreen extends Screen
     }
 
     /**
-     * « Loin : 95 blocs à pied » during the tutorial, the ghost far from the town hall (advice only).
+     * « Loin de ta ville : 95 blocs » during the tutorial, the ghost far from the town hall (advice only).
      */
     @Nullable
     private String loin()
@@ -375,22 +375,15 @@ public final class BuildModeScreen extends Screen
             return;
         }
         final float scale = 0.75f;
+        // Where each name went, to write one « Habitation » where two touching houses would overlap theirs (naif-4, 068)
+        final java.util.List<Object[]> drawn = new java.util.ArrayList<>();
         for (final com.minecolonies.api.colony.buildings.views.IBuildingView view : town.getBuildings())
         {
             if (view.getBuildingType() == null || view.getParent() != null && !view.getParent().equals(net.minecraft.core.BlockPos.ZERO))
             {
                 continue;
             }
-            final net.minecraft.core.BlockPos pos = view.getPosition();
-            Vec3 at = new Vec3(pos.getX() + 0.5, pos.getY() + 8, pos.getZ() + 0.5);
-            if (minecraft.level.getBlockEntity(pos) instanceof com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding hut
-                  && hut.getSchematicCorners() != null && hut.getSchematicCorners().getA() != null && hut.getSchematicCorners().getB() != null)
-            {
-                final var corners = hut.getInWorldCorners();
-                final var a = corners.getA();
-                final var b = corners.getB();
-                at = new Vec3((a.getX() + b.getX() + 1) / 2.0, Math.max(a.getY(), b.getY()) + 2, (a.getZ() + b.getZ() + 1) / 2.0);
-            }
+            final Vec3 at = toit(view.getPosition());
             final double[] f = AerialCamera.ecran(at);
             if (f == null || f[0] < 0 || f[0] > 1 || f[1] < 0 || f[1] > 1)
             {
@@ -399,13 +392,57 @@ public final class BuildModeScreen extends Screen
             final String type = view.getBuildingType().getRegistryName().getPath();
             final String nom = fr.kodistan.interregne.client.catalogue.CatalogueIndex.buildingName(type, Component.translatable(view.getBuildingDisplayName()).getString());
             final int w = font.width(nom);
+            final double cx = f[0] * width;
+            final double cy = f[1] * height;
+            final double half = (w / 2.0 + 3) * scale;
+            boolean twin = false;
+            for (final Object[] other : drawn)
+            {
+                if (nom.equals(other[0]) && Math.abs(cx - (double) other[1]) < half + (double) other[3] && Math.abs(cy - (double) other[2]) < 11 * scale)
+                {
+                    twin = true;
+                    break;
+                }
+            }
+            if (twin)
+            {
+                continue;
+            }
+            drawn.add(new Object[] {nom, cx, cy, half});
             graphics.pose().pushPose();
-            graphics.pose().translate(f[0] * width, f[1] * height, 0);
+            graphics.pose().translate(cx, cy, 0);
             graphics.pose().scale(scale, scale, 1);
             graphics.fill(-w / 2 - 3, -2, w / 2 + 3, 9, 0x90000000);
             graphics.drawString(font, nom, -w / 2, 0, 0xFFF3E6C4, false);
             graphics.pose().popPose();
         }
+    }
+
+    /**
+     * The middle of a building's roof: the highest block over its footprint, not the top of its blueprint's box, which every
+     * level shares (padded to the level 5's size): seen from above at a slant, a name that high floated over the
+     * neighbour (naif-4, 068).
+     */
+    private Vec3 toit(final net.minecraft.core.BlockPos pos)
+    {
+        if (minecraft.level.getBlockEntity(pos) instanceof com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding hut
+              && hut.getSchematicCorners() != null && hut.getSchematicCorners().getA() != null && hut.getSchematicCorners().getB() != null)
+        {
+            final var corners = hut.getInWorldCorners();
+            final var a = corners.getA();
+            final var b = corners.getB();
+            final int top = Math.max(a.getY(), b.getY()) + 1;
+            int roof = pos.getY() + 1;
+            for (int x = Math.min(a.getX(), b.getX()); x <= Math.max(a.getX(), b.getX()); x++)
+            {
+                for (int z = Math.min(a.getZ(), b.getZ()); z <= Math.max(a.getZ(), b.getZ()); z++)
+                {
+                    roof = Math.max(roof, Math.min(top, minecraft.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z)));
+                }
+            }
+            return new Vec3((a.getX() + b.getX() + 1) / 2.0, roof + 0.3, (a.getZ() + b.getZ() + 1) / 2.0);
+        }
+        return new Vec3(pos.getX() + 0.5, pos.getY() + 6, pos.getZ() + 0.5);
     }
 
     @Nullable

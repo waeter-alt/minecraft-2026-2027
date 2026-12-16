@@ -65,6 +65,8 @@ public final class ColonyBanner
     private static Style style;
     private static String name = "";
     private static long startedAt;
+    /** Shown while a tutorial banner was on screen or queued: it starts once they are done. */
+    private static boolean attend;
 
     private ColonyBanner()
     {
@@ -74,6 +76,15 @@ public final class ColonyBanner
     public static void onRegisterLayers(final RegisterGuiLayersEvent event)
     {
         event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "colony_banner"), ColonyBanner::render);
+    }
+
+    /**
+     * Whether the sign is on screen now: the tutorial's banners wait for it, as it waits for them (one queue: the sign hid
+     * « +500 Couronnes », naif-4, 013).
+     */
+    public static boolean enCours()
+    {
+        return style != null && !attend && net.minecraft.Util.getMillis() - startedAt <= SLIDE_IN_MS + HOLD_MS + SLIDE_OUT_MS;
     }
 
     /**
@@ -89,6 +100,7 @@ public final class ColonyBanner
         style = next;
         name = colonyName;
         startedAt = net.minecraft.Util.getMillis();
+        attend = fr.kodistan.interregne.client.tutorial.Bandeaux.occupe();
     }
 
     private static void render(final GuiGraphics graphics, final DeltaTracker delta)
@@ -115,6 +127,16 @@ public final class ColonyBanner
             if (style == null)
             {
                 return;
+            }
+            if (attend)
+            {
+                // A tutorial banner holds the top of the screen: the sign comes after it
+                if (fr.kodistan.interregne.client.tutorial.Bandeaux.occupe())
+                {
+                    return;
+                }
+                attend = false;
+                startedAt = net.minecraft.Util.getMillis();
             }
             final long elapsed = net.minecraft.Util.getMillis() - startedAt;
             if (elapsed > SLIDE_IN_MS + HOLD_MS + SLIDE_OUT_MS)
