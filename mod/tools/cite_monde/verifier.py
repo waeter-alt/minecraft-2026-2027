@@ -136,7 +136,7 @@ def main():
             gz_ = gen[sl]
             if gz_.any():
                 reste = ~cl.air[B] & ~cl.tronc[B] & ~cl.feuille[B] & ~cl.eau[B] & ~cl.terrain[B] & ~cl.decor[B]
-                ry, rz, rx = np.nonzero(reste & (ys_ > surf[None] + 1) & gz_[None])
+                ry, rz, rx = np.nonzero(reste & (ys_ > surf[None] + 1) & (gz_ & (Dz['passerelle'][sl] == 0) if 'passerelle' in Dz else gz_)[None])
                 for y_, z_, x_ in zip(ry, rz, rx):
                     if reg.noms[B[y_, z_, x_]] in ('minecraft:sugar_cane', 'minecraft:lily_pad'):
                         continue
