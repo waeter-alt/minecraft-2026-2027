@@ -4,8 +4,10 @@ import com.minecolonies.api.colony.IColony;
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.cite.jeux.ArcheryGame;
 import fr.kodistan.interregne.colony.ColonyColors;
 import fr.kodistan.interregne.network.ArenaEnterPayload;
+import fr.kodistan.interregne.network.ArenaKitsPayload;
 import fr.kodistan.interregne.war.WarAssaults;
 import fr.kodistan.interregne.war.WarMarches;
 import net.minecraft.ChatFormatting;
@@ -82,6 +84,8 @@ public final class ArenaSessions
     private static final Map<UUID, String> ARENAS = new ConcurrentHashMap<>();
     /** Server tick of the last hit each player took. */
     private static final Map<UUID, Integer> LAST_HIT = new ConcurrentHashMap<>();
+    /** Server tick each player was last sent back out of an arena: the portal of the hall waits a little before taking them again. */
+    private static final Map<UUID, Integer> RETURNED = new ConcurrentHashMap<>();
     /** Players back from a real death in the arena, whose exit waits for the next tick. */
     private static final Set<UUID> RESPAWNED = ConcurrentHashMap.newKeySet();
     /** GameTests: players whose death goes through, to test a real death that got past the cancelling. */
@@ -259,8 +263,48 @@ public final class ArenaSessions
     /** Whether the player took a hit in the last combatLockSeconds. */
     public static boolean recentlyHit(final ServerPlayer player)
     {
+        return combatLockTicks(player) > 0;
+    }
+
+    /** Ticks before the player may enter or leave of their own will again, 0 when they may (combatLockSeconds after a hit). */
+    public static int combatLockTicks(final ServerPlayer player)
+    {
         final Integer tick = LAST_HIT.get(player.getUUID());
-        return tick != null && player.server.getTickCount() - tick < Config.ARENA_COMBAT_LOCK_SECONDS.get() * 20;
+        return tick == null ? 0 : Math.max(0, Config.ARENA_COMBAT_LOCK_SECONDS.get() * 20 - (player.server.getTickCount() - tick));
+    }
+
+    /** Ticks since the player was last sent back out of an arena (exit, closing, login), {@link Integer#MAX_VALUE} when never. */
+    public static int ticksSinceReturn(final ServerPlayer player)
+    {
+        final Integer tick = RETURNED.get(player.getUUID());
+        return tick == null ? Integer.MAX_VALUE : Math.max(0, player.server.getTickCount() - tick);
+    }
+
+    private static void returned(final ServerPlayer player)
+    {
+        RETURNED.put(player.getUUID(), player.server.getTickCount());
+    }
+
+    /**
+     * Why nobody can enter now, null when the open arena takes players: in preparation, closed by an admin, or none
+     * today. Read by the portal of the hall too, which shows it as it is.
+     */
+    @Nullable
+    public static String unavailable(final MinecraftServer server)
+    {
+        final String open = ArenaRuntime.open();
+        final ArenaDefinition arena = open == null ? null : Arenas.get(open);
+        if (arena != null && ArenaImporter.level(server, arena) != null && !arena.spawns().isEmpty())
+        {
+            return null;
+        }
+        return switch (ArenaRuntime.status())
+        {
+            case PREPARING -> "Arène en préparation : elle ouvre dans un instant.";
+            case FAILED -> "L'arène du jour n'a pas pu être installée : préviens un intendant.";
+            default -> ArenaState.get(server).forcing().mode() == ArenaRotation.Mode.CLOSED ? "L'arène est fermée par un intendant."
+              : "Aucune arène n'est ouverte en ce moment.";
+        };
     }
 
     private static boolean atWar(final int colony)
@@ -286,18 +330,30 @@ public final class ArenaSessions
     @Nullable
     public static String enter(final ServerPlayer player)
     {
+        return enter(player, null);
+    }
+
+    /**
+     * Sends the player into the open arena; the exit brings them back to {@code departure} (written by
+     * {@link ArenaStash#position}), or where they stand now when null.
+     *
+     * @return why not, null once inside
+     */
+    @Nullable
+    public static String enter(final ServerPlayer player, @Nullable final CompoundTag departure)
+    {
         final MinecraftServer server = player.server;
         if (inGame(player))
         {
             return "Tu es déjà dans l'arène.";
         }
-        final String open = ArenaRuntime.open();
-        final ArenaDefinition arena = open == null ? null : Arenas.get(open);
-        final ServerLevel level = arena == null ? null : ArenaImporter.level(server, arena);
-        if (level == null || arena.spawns().isEmpty())
+        final String closed = unavailable(server);
+        if (closed != null)
         {
-            return "Aucune arène n'est ouverte en ce moment.";
+            return closed;
         }
+        final ArenaDefinition arena = Arenas.get(ArenaRuntime.open());
+        final ServerLevel level = ArenaImporter.level(server, arena);
         if (player.isDeadOrDying())
         {
             return "Impossible : tu es mort.";
@@ -333,7 +389,14 @@ public final class ArenaSessions
         {
             return "Tu as été frappé il y a moins de " + Config.ARENA_COMBAT_LOCK_SECONDS.get() + " s : attends un peu.";
         }
+        if (ArcheryGame.of(player.getUUID()) != null)
+        {
+            // Its lent bow and arrows would go into the stash, then come back at the exit after the game took them back
+            return "Termine d'abord ta partie au stand de tir.";
+        }
 
+        // Off the horse or the boat first: the mount stays where it is, the stash keeps the rider
+        player.stopRiding();
         // The grid and the carried item first: closing the screen would put them in the inventory, or on the ground
         // when it is full
         final List<ItemStack> grid = takeGrid(player);
@@ -348,7 +411,7 @@ public final class ArenaSessions
         {
             breakdown(player, EntryStep.CAPTURE);
             // Can throw too (an item component that cannot be encoded, the Accessories reflection)
-            stash = ArenaStash.capture(player, game, arena.id(), colonyId, grid, carried);
+            stash = ArenaStash.capture(player, game, arena.id(), colonyId, grid, carried, departure);
             ArenaStash.write(server, player.getUUID(), stash);
         }
         catch (final IOException | RuntimeException e)
@@ -462,6 +525,26 @@ public final class ArenaSessions
 
     // ---------------------------------------------------------------------------------------------------------------
     // Exit
+
+    /**
+     * A player leaves of their own will (/arene quitter, the counter's button): not within combatLockSeconds of a hit,
+     * no escaping a fight.
+     *
+     * @return why not, null once out
+     */
+    @Nullable
+    public static String leave(final ServerPlayer player)
+    {
+        if (!inGame(player))
+        {
+            return "Tu n'es pas dans l'arène.";
+        }
+        if (recentlyHit(player))
+        {
+            return ArenaKitsPayload.leaveLocked((combatLockTicks(player) + 19) / 20);
+        }
+        return exit(player, true) ? null : "Ta sortie est suspendue : ton inventaire est à l'abri, nouvel essai automatique dans quelques secondes.";
+    }
 
     /**
      * Takes the player out of their game and gives everything back.
@@ -719,6 +802,7 @@ public final class ArenaSessions
             player.teleportTo(overworld, spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, player.getYRot(), player.getXRot());
         }
         persisted(player).remove(RETURN);
+        returned(player);
         handOverLeftover(player);
         player.sendSystemMessage(Component.literal("Tu quittes l'arène : ton inventaire t'est rendu.").withStyle(ChatFormatting.GOLD));
     }
@@ -802,6 +886,7 @@ public final class ArenaSessions
             player.teleportTo(overworld, spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, player.getYRot(), player.getXRot());
         }
         persisted(player).remove(RETURN);
+        returned(player);
         handOverLeftover(player);
     }
 
@@ -964,6 +1049,7 @@ public final class ArenaSessions
         EXITING.clear();
         RESPAWNED.clear();
         LAST_HIT.clear();
+        RETURNED.clear();
         HELD.clear();
         ArenaDeath.clear();
         ArenaKillCredit.clear();

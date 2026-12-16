@@ -6,7 +6,6 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.gimmick.ArenaEvents;
 import net.minecraft.ChatFormatting;
@@ -141,13 +140,13 @@ public final class ArenaCommands
             context.getSource().sendFailure(Component.literal("Tu n'es pas dans l'arène."));
             return 0;
         }
-        if (ArenaSessions.recentlyHit(player))
+        final String refusal = ArenaSessions.leave(player);
+        if (refusal != null)
         {
-            context.getSource().sendFailure(Component.literal("Tu as été frappé il y a moins de " + Config.ARENA_COMBAT_LOCK_SECONDS.get()
-              + " s : pas de fuite en plein combat."));
+            context.getSource().sendFailure(Component.literal(refusal));
             return 0;
         }
-        return ArenaSessions.exit(player, true) ? 1 : 0;
+        return 1;
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> arena()

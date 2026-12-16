@@ -15,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class PortalDefs
 {
-    /** One arena per day of the week, the portal of the arena leads to the one of the day ({@link ArenaDuJour}). */
+    /** The seven arenas of the week, one a day: what the group board lets players name. The portal leads to the open one. */
     public static final int ARENA_DAYS = 7;
     public static final int DUNGEONS   = 3;
     /** The highest index the block property carries. */

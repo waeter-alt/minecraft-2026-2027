@@ -153,6 +153,17 @@ public final class ArenaStash
     public static CompoundTag capture(final ServerPlayer player, final UUID game, final String arena, final int colony, final List<ItemStack> grid,
       final ItemStack carried)
     {
+        return capture(player, game, arena, colony, grid, carried, null);
+    }
+
+    /**
+     * The same, with where the player goes back at the exit ({@code departure}, written by {@link #position}): the
+     * portal of the hall gives a point in front of it, never the portal block the player walked into. Null: where the
+     * player stands.
+     */
+    public static CompoundTag capture(final ServerPlayer player, final UUID game, final String arena, final int colony, final List<ItemStack> grid,
+      final ItemStack carried, @Nullable final CompoundTag departure)
+    {
         final CompoundTag stash = new CompoundTag();
         stash.putUUID(GAME, game);
         setStage(stash, ArenaStashState.Stage.EN_ATTENTE);
@@ -191,7 +202,7 @@ public final class ArenaStash
         {
             stash.putString("Equipe", player.getTeam().getName());
         }
-        stash.put(DEPARTURE, position(player));
+        stash.put(DEPARTURE, departure == null ? position(player) : departure.copy());
         return stash;
     }
 
@@ -215,13 +226,20 @@ public final class ArenaStash
     /** Where, which way and in which dimension a player stands. */
     public static CompoundTag position(final ServerPlayer player)
     {
+        return position(player.level().dimension(), player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
+    }
+
+    /** A position as {@link #teleport} reads it. */
+    public static CompoundTag position(final ResourceKey<Level> dimension, final double x, final double y, final double z, final float yaw,
+      final float pitch)
+    {
         final CompoundTag tag = new CompoundTag();
-        tag.putString("Dimension", player.level().dimension().location().toString());
-        tag.putDouble("X", player.getX());
-        tag.putDouble("Y", player.getY());
-        tag.putDouble("Z", player.getZ());
-        tag.putFloat("Yaw", player.getYRot());
-        tag.putFloat("Pitch", player.getXRot());
+        tag.putString("Dimension", dimension.location().toString());
+        tag.putDouble("X", x);
+        tag.putDouble("Y", y);
+        tag.putDouble("Z", z);
+        tag.putFloat("Yaw", yaw);
+        tag.putFloat("Pitch", pitch);
         return tag;
     }
 

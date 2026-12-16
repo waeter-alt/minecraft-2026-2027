@@ -11,43 +11,62 @@ Chantier « église » (n° 11 et 16 de `cite-imperiale-batiments.md`). Code dan
 
 ## Les portails : où ils mènent, et la file d'attente
 
-**Le principe, en clair** (décision de Duncan, 2026-12-08) : **3 portails pour les 3 donjons, et UN SEUL portail pour l'arène.** La destination du portail d'arène change chaque jour : une arène par jour de la semaine, en heure de Paris. La salle garde son ambiance.
+**Le principe, en clair** (décision de Duncan, 2026-12-08) : **3 portails pour les 3 donjons, et UN SEUL portail pour l'arène.** Le portail d'arène mène à **l'arène ouverte en ce moment** : celle de la rotation de la semaine (`Config` `arena.rotation`, lundi à dimanche, heure de Paris), ou celle qu'un intendant a ouverte ou fermée (`/arene ouvrir|fermer|auto`, bientôt `/admin`). Il n'y a plus de calendrier propre au portail (l'ancien `ArenaDuJour` et les « jours » de `cite_portails.json` ont été retirés le 2026-12-16) : le portail et `/arene rejoindre` ne peuvent plus diverger. Son nom dit l'arène : « Arène du jour : Le Feu ».
 
-| Jour (heure de Paris) | Arène (`atelier/docs/semaine.md`) |
-|---|---|
-| 1, lundi | Le Croissant |
-| 2, mardi | Le Feu |
-| 3, mercredi | La Jungle |
-| 4, jeudi | Le Piège |
-| 5, vendredi | Les Abysses |
-| 6, samedi | Les Ténèbres |
-| 7, dimanche | Les Portes |
+### Entrer dans l'arène par le portail
 
-`semaine.md` numérote les jours de 1 à 7 sans les nommer : **jour 1 = lundi est une hypothèse** (ordre de la semaine française), à confirmer par Duncan. Toute la correspondance vit dans `cite_portails.json` : la changer ne demande pas de code. Le jour se calcule dans `ArenaDuJour` (fuseau `Europe/Paris`, changements d'heure compris) ; le nom du portail dit l'arène du jour : « Arène du jour : Le Feu ».
+Marcher dans la surface, cliquer dessus ou « Entrer » chez le portier, c'est **la même entrée que `/arene rejoindre`** (`ArenaSessions.enter`) : inventaire mis à l'abri, mode Aventure, kit de base. Un refus s'affiche tel quel (barre d'action en marchant, chat au clic, bandeau dans la fenêtre du portier) :
+
+| L'arène est… (`ArenaRuntime.status()`) | Le portail répond | Fenêtre du portier |
+|---|---|---|
+| ouverte | entrée | « Ouverte · n joueurs », bouton « Entrer » |
+| en cours de pose | « Arène en préparation : elle ouvre dans un instant. » | « En préparation », bouton grisé |
+| fermée par un intendant | « L'arène est fermée par un intendant. » | « Fermée », bouton grisé |
+| aucune aujourd'hui | « Aucune arène n'est ouverte en ce moment. » | « Fermée », bouton grisé |
+| pose en échec | « L'arène du jour n'a pas pu être installée : préviens un intendant. » | « Indisponible » |
+
+Les autres refus sont ceux de `/arene rejoindre` : frappé il y a moins de 10 s, guerre de sa ville en cours, spectateur, réserve d'inventaire pas réglée, plus **une partie en cours au stand de tir** (l'arc et les flèches prêtés partiraient dans la réserve et reviendraient à la sortie). Cas particuliers :
+
+- **À cheval ou en bateau** : la monture traverse le portail, le joueur en descend, elle reste dans la salle.
+- **En créatif** : marcher dans le portail n'emmène pas (pour bâtir la salle sans se retrouver dans l'arène), un clic sur la surface le fait ; le mode créatif est rendu à la sortie.
+- **Double clic, deux joueurs en même temps** : l'entrée est faite sur le fil du serveur, le second clic répond « Tu es déjà dans l'arène. ».
+- La fenêtre du portier ne se rouvre pas par-dessus l'arène après « Entrer ».
+
+### Le retour : devant le portail, jamais aussitôt dedans
+
+À l'entrée, la position de retour (`RETURN` du joueur et `Depart` de la réserve, toujours le même point) est **calculée devant le portail** (`PortalExit`) : du côté d'où vient le joueur (sa position par rapport à la surface, peu importe où il regarde : entrer à reculons ne change rien), à 2 blocs, sinon 3 puis 1, sinon de l'autre côté ; il faut un sol, deux blocs libres, ni liquide ni feu ; le joueur revient **tourné vers la salle**. Si aucun point n'est sûr, le portail refuse (« Ce portail n'a pas de sortie sûre devant lui : préviens un intendant. ») plutôt que de renvoyer quelqu'un dans le mur. Depuis la fenêtre du portier, le retour est l'endroit où le joueur se tient.
+
+Toutes les sorties ramènent là : `/arene quitter`, le bouton « Quitter l'arène » du guichet, la fermeture par un intendant, le changement d'arène à minuit, une nouvelle pose, et la déconnexion (le joueur se reconnecte devant le portail). Ensuite le portail **ne reprend pas le joueur pendant 5 s** (`PortalService.RETURN_GRACE`) : « Tu reviens de l'arène : attends un instant avant d'y retourner. »
+
+### Sortir sans connaître `/arene quitter`
+
+Le menu du **guichetier** (le menu des kits ouvert au comptoir de l'arène) a un bouton rouge **« Quitter l'arène »** à droite du compte à rebours. Il suit exactement la règle de `/arene quitter` (`ArenaSessions.leave`, revérifiée par le serveur) : grisé pendant 10 s après un coup reçu, avec « Tu viens d'être frappé : pas de fuite en plein combat (encore n s). » au survol. Il n'est pas proposé dans le menu des kits ouvert depuis l'écran de mort : un joueur mort vient d'être frappé, le bouton y serait presque toujours grisé, et l'écran de mort garde son comportement.
+
+### Pour `/admin`
+
+- `ArenaRuntime.status()` : `OPEN`, `PREPARING`, `FAILED` ou `CLOSED` ; `open()`, `preparing()`, `failedArena()` disent quelle arène.
+- `PortalQueues.peek(key)` (file sans effet de bord) et `since(key, joueur)` ; la clé d'une file est `PortalQueues.key(def)` (l'id du donjon).
+- `PortalService.adminView(server)` : pour l'arène, statut, arène montrée, nom lu par les joueurs, forçage, joueurs dedans et réponse du portail ; pour chaque donjon, destination (ou null), dimension dédiée ou non, file (nom et attente) et joueurs présents dans sa dimension si elle est dédiée.
 
 Chaque portail est un cadre de pierre autour d'un bloc `interregne:portail_surface`. Quel portail c'est se lit dans l'état du bloc (propriété `portail`, de 0 à 9, dans `PortalDefs`) : l'arène du jour garde l'index 0 (l'ancienne arène 1), les donjons 1 à 3 les index 7 à 9. **Un index ne change jamais de sens**, parce qu'il est enregistré dans chaque monde déjà généré. Les index 1 à 6 (les six autres arènes, retirées le 2026-12-08) ne correspondent plus à rien : un bloc d'un vieux monde qui les porte encore est un portail inerte (une ligne dans le journal par index et par démarrage), jusqu'à ce que la salle soit régénérée.
 
 Dans la salle : le portail d'arène occupe une **grande baie** sur les travées 2 et 3 du mur ouest (7 de large, 6 de haut, linteau clouté d'or, bande de laine rouge et or incrustée dans le dallage devant, à fleur du sol pour que le passage reste de plain-pied) ; les trois donjons occupent les travées 2 à 4 du mur est. Les autres travées sont des **niches** (bannière, brasero, deux bancs du kit) qui gardent le rythme des piliers et des lanternes. La voûte, le tapis, les lustres, l'estrade, le portier, la gemme et les livres ne bougent pas.
 
-**Destinations** : `data/interregne/cite_portails.json`, relu à chaque `/reload` (le journal dit « N portails configurés, M actifs »).
+**Destinations des donjons** : `data/interregne/cite_portails.json`, relu à chaque `/reload` (le journal dit « N portails configurés, M donjons ouverts »).
 
 ```json
 { "portails": {
-    "arene":    { "nom": "Arène du jour",
-                  "jours": { "1": { "nom": "Le Croissant",
-                                    "destination": { "dimension": "minecraft:overworld", "x": 57.5, "y": 87, "z": -255.5, "orientation": 90 } },
-                             "…": "…",
-                             "7": { "nom": "Les Portes", "destination": { … } } } },
+    "arene":    { "nom": "Arène du jour" },
     "donjon_1": { "nom": "Donjon 1",
                   "destination": { "dimension": "minecraft:overworld", "x": 120.5, "y": 70, "z": -40.5, "orientation": 90 } } } }
 ```
 
 - Les ids sont `arene` et `donjon_1` à `donjon_3` (les anciens `arene_1` à `arene_7` sont refusés, avec une ligne dans le journal). `nom` est facultatif. `orientation` : sens du regard à l'arrivée (0 = sud, 90 = ouest, 180 = nord, -90 = est).
-- L'arène n'a pas de destination à elle : chaque jour de `jours` (clés `1` à `7`, toute autre clé est refusée et journalisée) a son nom et sa destination. La destination est lue **au moment du passage**, pas à l'ouverture de la fenêtre du portier.
-- **Aujourd'hui toutes les destinations sont vides** (`dimension` vide, `x`, `y`, `z` à `null`) : les quatre portails sont inactifs. Les arènes vivent dans le monde à part `Arene Semaine`, qui n'est pas sur le serveur de la cité ; comment elles y arriveront reste à décider. Pour ouvrir un portail, il suffit de remplir ces quatre champs puis `/reload`.
+- L'arène n'a qu'un nom : une `destination` ou des `jours` laissés pour elle sont ignorés, avec une ligne dans le journal.
+- **Aujourd'hui les trois destinations de donjon sont vides** : les donjons n'existent que comme mondes séparés (mod de Luca). Pour en ouvrir un, remplir les quatre champs puis `/reload`.
 - Une destination à moitié remplie, ou une dimension qui n'existe pas, laisse le portail inactif, avec une ligne dans le journal ; elle n'abîme jamais le reste du fichier.
 
-**Ce qui se passe quand on s'approche** (`PortalService`, tout côté serveur) :
+**Ce qui se passe quand on s'approche d'un donjon** (`PortalService`, tout côté serveur) :
 
 | Le portail est… | Clic droit sur la surface | Marcher dedans |
 |---|---|---|
@@ -55,11 +74,9 @@ Dans la salle : le portail d'arène occupe une **grande baie** sur les travées 
 | fermé | s'inscrit dans sa file ; un deuxième clic en sort | s'inscrit (jamais ne sort, et pas plus d'une fois par 3 s) |
 | ouvert mais sa dimension n'existe pas | message d'erreur, rien ne bouge, pas d'inscription | idem |
 
-La file : ordre d'arrivée, **une file par joueur** (s'inscrire ailleurs le déplace), 64 places par portail, expiration après 30 minutes, vidée à la déconnexion et au redémarrage du serveur. Toutes les secondes, un portail qui vient de recevoir sa destination **envoie dans l'ordre tous ceux qui l'attendent** (message « s'ouvre : vous y êtes envoyé »).
+La file : ordre d'arrivée, **une file par joueur** (s'inscrire ailleurs le déplace), 64 places par portail, expiration après 30 minutes, vidée à la déconnexion et au redémarrage du serveur. Toutes les secondes, un portail qui vient de recevoir sa destination **envoie dans l'ordre tous ceux qui l'attendent** (message « s'ouvre : tu y es envoyé »).
 
-**La file de l'arène vaut pour son jour** (clé `arene@<jour>`) : à minuit, heure de Paris, la file de la veille est **vidée sans téléportation**, et chacun reçoit « La file de l'arène a été vidée : l'arène du jour a changé. ». Personne n'est donc envoyé d'office dans l'arène du lendemain, pas même un joueur qui s'était inscrit la veille et n'est plus devant son clavier. Garder les inscrits pour l'arène du lendemain serait une autre règle, à changer dans `PortalService.release`.
-
-**Le portier** (`portier_portails`, comportement spécial du vendeur, skin fait par `art/cite-eglise/gen_portier.py`) : un clic droit ouvre sa fenêtre, qui explique le principe et liste les quatre portails (Ouvert / Fermé · n en file / votre place), avec le bouton « Entrer », « S'inscrire » ou « Quitter ». Chaque clic est contrôlé par le serveur : le portier doit être là et à moins de 6 blocs.
+**Le portier** (`portier_portails`, comportement spécial du vendeur, skin fait par `art/cite-eglise/gen_portier.py`) : un clic droit ouvre sa fenêtre, qui explique le principe et liste les quatre portails (arène : Ouverte · n joueurs / En préparation / Fermée ; donjons : Ouvert / Fermé · n en file / ta place), avec le bouton « Entrer », « S'inscrire » ou « Quitter ». Chaque clic est contrôlé par le serveur : le portier doit être là et à moins de 6 blocs.
 
 ## Le tableau des groupes
 
@@ -90,10 +107,10 @@ L'église dessine tout son sol : la cave, les escaliers et le parvis comprennent
 
 ## Tests
 
-- `./gradlew test --tests "fr.kodistan.interregne.cite.*"` : `EgliseLogicTest` (config, files, annonces, expiration, nettoyage des notes), `ArenaDuJourTest` (les 7 jours, minuit, décalage avec l'heure UTC, les deux changements d'heure, le nom qui suit le jour), `EgliseBuildTest` (quatre portails aux index 0, 7, 8 et 9 : 42 blocs pour l'arène, 15 pour chaque donjon, un seul portier, quatre cadrans, la hauteur du clocher, les fichiers de chaque bloc), **`EgliseWalkTest`** (un marcheur part de la rue et doit atteindre l'autel, la nef, la tribune, la salle de l'horloge, le beffroi, la plateforme, le portier et le devant des dix travées (quatre portails, six niches) : il a déjà attrapé un orgue qui bouchait un escalier), et les contrôles communs de `CiteStructuresTest` (toits qui montent vers le faîte, rien ne flotte, porte avec une sortie à pied).
-- `./gradlew runGameTestServer` : `EgliseTests`, sur un vrai serveur (file qui se vide dans l'ordre à l'ouverture, portail ouvert, dimension absente, portée du portier, file de l'arène jamais envoyée dans l'arène du lendemain, tableau).
+- `./gradlew test --tests "fr.kodistan.interregne.cite.*"` : `EgliseLogicTest` (config, l'arène qui ne garde que son nom, files et `peek`, annonces, expiration, nettoyage des notes), `EgliseBuildTest` (quatre portails aux index 0, 7, 8 et 9 : 42 blocs pour l'arène, 15 pour chaque donjon, un seul portier, quatre cadrans, la hauteur du clocher, les fichiers de chaque bloc), **`EgliseWalkTest`** (un marcheur part de la rue et doit atteindre l'autel, la nef, la tribune, la salle de l'horloge, le beffroi, la plateforme, le portier et le devant des dix travées (quatre portails, six niches) : il a déjà attrapé un orgue qui bouchait un escalier), et les contrôles communs de `CiteStructuresTest` (toits qui montent vers le faîte, rien ne flotte, porte avec une sortie à pied).
+- `./gradlew runGameTestServer` : `EgliseTests`, sur un vrai serveur (file qui se vide dans l'ordre à l'ouverture, portail ouvert, dimension absente, portée du portier, tableau) ; `PortalArenaTests`, avec de vrais joueurs dans Les Portes (entrée en marchant, retour devant le portail tourné vers la salle, réserve et retour au même point, pas de ré-entrée pendant 5 s puis ré-entrée, double clic, mur derrière le portail et entrée à reculons, deux joueurs à la fois, bateau, créatif, bouton « Quitter l'arène » grisé après un coup puis actif, déconnexion en partie puis reconnexion devant le portail, fermeture par un intendant en pleine partie, nouvelle pose en pleine partie avec « en préparation » puis réouverture).
 - Images : `build/cite-shots/cathedrale/` (`apercu-iso-0…3`, `apercu-sud`, `apercu-dessus`, coupes `coupe-longitudinale`, `coupe-nef`, `coupe-tour`, `crypte-*`).
-- UiShot : `screen=portails`, `screen=tableau`.
+- UiShot : `screen=portails` (arène ouverte), `portails-preparation`, `portails-fermee`, `screen=tableau` ; menu du guichet avec « Quitter l'arène » : `arene-guichet` (actif), `arene-guichet-pauvre` (grisé après un coup).
 
 ## Ce qui n'a pas pu être vérifié sans client
 

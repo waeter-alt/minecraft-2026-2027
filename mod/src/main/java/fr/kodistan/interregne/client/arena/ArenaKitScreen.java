@@ -7,6 +7,7 @@ import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.network.ArenaKitChoicePayload;
 import fr.kodistan.interregne.network.ArenaKitsPayload;
+import fr.kodistan.interregne.network.ArenaLeavePayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -33,6 +34,9 @@ import java.util.List;
  * kit, its class icon, name and main items, and its button with the price inside (purple Influence star and figure;
  * green when payable, grey with « have/cost » in red otherwise). The time left to choose shows at the top: the respawn
  * countdown, or the counter window. The server decides everything and answers with the menu's new content.
+ * <p>
+ * At the counter, « Quitter l'arène » sits at the right of that line: the way out for a player who does not know
+ * /arene quitter, under the same rule (grey with the seconds left while a recent hit forbids it).
  */
 public final class ArenaKitScreen extends ParchmentScreen
 {
@@ -40,6 +44,7 @@ public final class ArenaKitScreen extends ParchmentScreen
     private static final int MIN_CARD = 112;
     private static final int ITEM = 17;
     private static final int STAR = 9;
+    private static final int LEAVE_H = 14;
 
     private ArenaKitsPayload state;
     private long receivedAt;
@@ -83,6 +88,37 @@ public final class ArenaKitScreen extends ParchmentScreen
             return state.windowTicks();
         }
         return (int) Math.max(0, state.windowTicks() - (Util.getMillis() - receivedAt) / 50);
+    }
+
+    /** -1 when the menu has no « Quitter l'arène », else the ticks before it may be pressed. */
+    private int leaveLeft()
+    {
+        if (state.leaveTicks() < 0 || demo)
+        {
+            return state.leaveTicks();
+        }
+        return (int) Math.max(0, state.leaveTicks() - (Util.getMillis() - receivedAt) / 50);
+    }
+
+    // Literal, like the refusal shown in its tooltip (ArenaKitsPayload.leaveLocked), which the server sends in the chat too
+    private static final String LEAVE = "Quitter l'arène";
+    private static final String LEAVE_HINT = "Rends ton kit d'arène : ton inventaire t'est rendu et tu retournes d'où tu es venu.";
+
+    private static String leaveLabel()
+    {
+        return LEAVE;
+    }
+
+    /** x, y, width of « Quitter l'arène » on the status line, null when the menu has none. */
+    @Nullable
+    private int[] leaveButton()
+    {
+        if (leaveLeft() < 0)
+        {
+            return null;
+        }
+        final int bw = Math.min(font.width(leaveLabel()) + 14, (w - 16) / 2);
+        return new int[] {x0 + w - 8 - bw, y0 + HEADER + 2, bw};
     }
 
     private int cooldownLeft()
@@ -184,7 +220,22 @@ public final class ArenaKitScreen extends ParchmentScreen
         final Component status = state.context() == ArenaKitsPayload.Context.RESPAWN
           ? Component.translatable("interregne.arena.kits.respawn_in", seconds)
           : Component.translatable("interregne.arena.kits.window", seconds);
-        graphics.drawString(font, fit(status.getString(), w - 16), x0 + 8, y, seconds <= 3 ? Palette.RED : Palette.INK, false);
+        final int[] leave = leaveButton();
+        final int statusW = leave == null ? w - 16 : leave[0] - 6 - (x0 + 8);
+        graphics.drawString(font, fit(status.getString(), statusW), x0 + 8, y, seconds <= 3 ? Palette.RED : Palette.INK, false);
+        Runnable leaveHint = null;
+        if (leave != null)
+        {
+            final int locked = leaveLeft();
+            final boolean over = Ui.inside(mouseX, mouseY, leave[0], leave[1], leave[2], LEAVE_H);
+            Ui.button(graphics, font, leave[0], leave[1], leave[2], LEAVE_H, fit(leaveLabel(), leave[2] - 6), Ui.ButtonStyle.DANGER, locked == 0, over);
+            if (over)
+            {
+                final String hint = locked == 0 ? LEAVE_HINT
+                  : ArenaKitsPayload.leaveLocked((locked + 19) / 20);
+                leaveHint = () -> graphics.renderTooltip(font, font.split(Component.literal(hint), 200), mouseX, mouseY);
+            }
+        }
         if (statusLines() == 2)
         {
             y += 11;
@@ -207,6 +258,10 @@ public final class ArenaKitScreen extends ParchmentScreen
         if (tooltip != null)
         {
             tooltip.run();
+        }
+        else if (leaveHint != null)
+        {
+            leaveHint.run();
         }
     }
 
@@ -362,6 +417,21 @@ public final class ArenaKitScreen extends ParchmentScreen
     @Override
     protected boolean clicked(final double mouseX, final double mouseY)
     {
+        final int[] leave = leaveButton();
+        if (leave != null && Ui.inside(mouseX, mouseY, leave[0], leave[1], leave[2], LEAVE_H))
+        {
+            if (leaveLeft() == 0)
+            {
+                minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.0f));
+                if (!demo)
+                {
+                    // The server says in the chat if it refuses after all (a hit in between); out, the screen has nothing left to show
+                    PacketDistributor.sendToServer(new ArenaLeavePayload());
+                    minecraft.setScreen(null);
+                }
+            }
+            return true;
+        }
         layoutGrid();
         final List<ArenaKitsPayload.Kit> kits = state.kits();
         final int index = grid.hit(mouseX, mouseY, kits.size());
@@ -412,8 +482,9 @@ public final class ArenaKitScreen extends ParchmentScreen
     // UiShot
 
     /**
-     * A menu with fake figures, nothing sent: the counter with enough Influence for most kits, or a poor player
-     * (12 Influence, a long kit name), or the respawn menu.
+     * A menu with fake figures, nothing sent: the counter with enough Influence for most kits (« Quitter l'arène »
+     * allowed), or a poor player (12 Influence, a long kit name, just hit: « Quitter l'arène » grey for 7 s), or the
+     * respawn menu (no « Quitter l'arène »).
      */
     public static void openDemo(final ArenaKitsPayload.Context context, final boolean poor, @Nullable final Screen parent)
     {
@@ -432,7 +503,7 @@ public final class ArenaKitScreen extends ParchmentScreen
           "jewelry:sapphire_ring", "jewelry:sapphire_necklace"));
         final boolean respawn = context == ArenaKitsPayload.Context.RESPAWN;
         final ArenaKitsPayload state = new ArenaKitsPayload(kits, poor ? List.of("base") : List.of("base", "mage_feu"), poor ? "base" : "mage_feu",
-          poor ? 12 : 45, context, respawn ? 52 : 11 * 20, 0);
+          poor ? 12 : 45, context, respawn ? 52 : 11 * 20, 0, respawn ? -1 : poor ? 7 * 20 : 0);
         Minecraft.getInstance().setScreen(new ArenaKitScreen(state, Util.getMillis(), parent, true));
     }
 

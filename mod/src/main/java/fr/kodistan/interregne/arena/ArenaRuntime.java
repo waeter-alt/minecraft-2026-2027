@@ -209,6 +209,46 @@ public final class ArenaRuntime
         return open;
     }
 
+    /** Where the arena of the moment stands, for the portal of the hall and /admin. */
+    public enum Status
+    {
+        /** {@link #open()} can be entered. */
+        OPEN,
+        /** {@link #preparing()} is being placed and opens once it is. */
+        PREPARING,
+        /** The placing of {@link #failedArena()} failed; a command or its next turn in the rotation tries again. */
+        FAILED,
+        /** No arena: none today, closed by an admin (see {@link ArenaState#forcing()}), or the server not started. */
+        CLOSED
+    }
+
+    public static Status status()
+    {
+        if (open != null)
+        {
+            return Status.OPEN;
+        }
+        if (opening != null)
+        {
+            return Status.PREPARING;
+        }
+        return failed != null ? Status.FAILED : Status.CLOSED;
+    }
+
+    /** The arena being placed before it opens, or null. */
+    @Nullable
+    public static String preparing()
+    {
+        return opening;
+    }
+
+    /** The arena whose placing failed, or null. */
+    @Nullable
+    public static String failedArena()
+    {
+        return failed;
+    }
+
     public static int startupImports()
     {
         return startupImports;

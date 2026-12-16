@@ -15,6 +15,7 @@ import fr.kodistan.interregne.network.ArenaGiantPayload;
 import fr.kodistan.interregne.network.ArenaGimmickPayload;
 import fr.kodistan.interregne.network.ArenaHitPayload;
 import fr.kodistan.interregne.network.ArenaKitChoicePayload;
+import fr.kodistan.interregne.network.ArenaLeavePayload;
 import fr.kodistan.interregne.network.ArenaKitsPayload;
 import fr.kodistan.interregne.network.ArenaShakePayload;
 import fr.kodistan.interregne.network.ArenaSpawnChoicePayload;
@@ -55,6 +56,7 @@ public final class ArenaNetwork
         r.playToServer(ArenaStillDeadPayload.TYPE, ArenaStillDeadPayload.STREAM_CODEC, ArenaDeath::onStillDead);
         r.playToServer(ArenaActivityPayload.TYPE, ArenaActivityPayload.STREAM_CODEC, ArenaScoring::onClientActivity);
         r.playToServer(ArenaKitChoicePayload.TYPE, ArenaKitChoicePayload.STREAM_CODEC, ArenaKitParts::onChoice);
+        r.playToServer(ArenaLeavePayload.TYPE, ArenaLeavePayload.STREAM_CODEC, ArenaKitParts::onLeave);
     }
 
     private ArenaNetwork()
