@@ -245,9 +245,13 @@ final class PlacementCheck
                 building.getStructurePath(), building.getPosition(), building.getRotationMirror(), placed, (pack, path) -> lire(level, pack, path));
             if (placed.intersects(existing))
             {
-                // The catalogue's name: the registry id read « Touche : warehouse » (integ-1)
-                return CatalogueIndex.buildingName(building.getBuildingType().getRegistryName().getPath(),
-                  Component.translatable(building.getBuildingDisplayName()).getString());
+                // A building its parent's plan put down (the warehouse's « Hutte du Livre ») is named by that parent: the
+                // player never placed it (naif-2, 057). The catalogue's name: the registry id read « Touche : warehouse » (integ-1)
+                final BlockPos parentPos = building.getParent();
+                final IBuildingView parent = parentPos == null || BlockPos.ZERO.equals(parentPos) ? null : colony.getBuilding(parentPos);
+                final IBuildingView named = parent != null && parent.getBuildingType() != null ? parent : building;
+                return CatalogueIndex.buildingName(named.getBuildingType().getRegistryName().getPath(),
+                  Component.translatable(named.getBuildingDisplayName()).getString());
             }
         }
         return null;

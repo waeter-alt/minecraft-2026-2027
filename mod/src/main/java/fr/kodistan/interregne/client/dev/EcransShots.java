@@ -28,7 +28,7 @@ import java.util.Set;
  * <li>{@code catalogue-etoiles}: the « Loge tes habitants » stage forced (town hall and warehouse done), as first opened;
  * {@code catalogue-etoiles-categorie}: Fondamentaux clicked; {@code catalogue-sans-ville}: before founding, no « débloqués »
  * count;</li>
- * <li>{@code construction-serie}: the same stage, the house being placed, one already down (« Maisons : 1 / 5 »);</li>
+ * <li>{@code construction-serie}: the same stage, the house being placed, one already down (« Habitations : 1 / 5 »);</li>
  * <li>{@code construction-refus}: the same stage, a house set down on the town hall: the grey button with the reason, the line
  * of keys at the bottom (tour 1, E2 and E3); {@code construction-refus-hors-tuto}: the same without the tutorial (the grey
  * button, no line of keys).</li>

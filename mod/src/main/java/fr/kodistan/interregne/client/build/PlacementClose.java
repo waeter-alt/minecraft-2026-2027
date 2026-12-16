@@ -53,7 +53,7 @@ public final class PlacementClose
 
     /**
      * The count shown in the build mode while the tutorial asks a series of this building (the five houses), or null:
-     * « Maisons : 1 / 5 ».
+     * « Habitations : 1 / 5 ».
      *
      * @param nom the building's name, for a series other than the houses
      */
@@ -65,7 +65,7 @@ public final class PlacementClose
         {
             return null;
         }
-        final String label = "residence".equals(buildingId) ? "Maisons" : nom;
+        final String label = "residence".equals(buildingId) ? "Habitations" : nom;
         return label + " : " + Math.min(placedOfType, tutoCount) + " / " + tutoCount;
     }
 }

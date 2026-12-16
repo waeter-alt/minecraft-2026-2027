@@ -283,14 +283,27 @@ public final class BuildModeScreen extends Screen
         final List<PlacementCheck.Row> problems = hideChecks ? List.of() : BuildMode.checks().stream().filter(row -> row.state() != Ui.State.OK).toList();
         if (!problems.isEmpty())
         {
-            final int checkH = 6 + problems.size() * ROW + 4;
-            card(graphics, PAD, y, w, checkH);
-            int ry = y + 6;
+            // Each reason whole, on as many lines as it needs: « La caserne doit tenir d… » hid the end (naif-2, 100)
+            final List<List<FormattedCharSequence>> texts = new ArrayList<>();
+            int lines = 0;
             for (final PlacementCheck.Row row : problems)
             {
-                graphics.fill(PAD + 6, ry + 2, PAD + 11, ry + 7, stateColor(row.state()));
-                graphics.drawString(font, Ui.fit(font, row.text(), inner - 10), PAD + 15, ry, Palette.INK, false);
-                ry += ROW;
+                final List<FormattedCharSequence> split = font.split(Component.literal(row.text()), inner - 10);
+                texts.add(split);
+                lines += Math.max(1, split.size());
+            }
+            final int checkH = 6 + problems.size() * (ROW - font.lineHeight - 1) + lines * (font.lineHeight + 1) + 4;
+            card(graphics, PAD, y, w, checkH);
+            int ry = y + 6;
+            for (int i = 0; i < problems.size(); i++)
+            {
+                graphics.fill(PAD + 6, ry + 2, PAD + 11, ry + 7, stateColor(problems.get(i).state()));
+                for (final FormattedCharSequence line : texts.get(i))
+                {
+                    graphics.drawString(font, line, PAD + 15, ry, Palette.INK, false);
+                    ry += font.lineHeight + 1;
+                }
+                ry += ROW - font.lineHeight - 1;
             }
             y += checkH + GAP;
         }
@@ -314,7 +327,7 @@ public final class BuildModeScreen extends Screen
     }
 
     /**
-     * « Maisons : 1 / 5 » while the tutorial asks a series of the building being placed.
+     * « Habitations : 1 / 5 » while the tutorial asks a series of the building being placed.
      */
     @Nullable
     private String serie()
