@@ -22,6 +22,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerRespawnPositionEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -226,6 +227,13 @@ public final class AssaultRespawn
         DEATHS.values().removeIf(death -> !defenders.contains(death.defender()));
         final long now = now(server);
         PROTECTED.values().removeIf(until -> until < now);
+    }
+
+    /** The assaults die with the server: a respawn left waiting would send the player there in the next world opened. */
+    @SubscribeEvent
+    public static void onServerStopped(final ServerStoppedEvent event)
+    {
+        forgetAll();
     }
 
     private static long now(final MinecraftServer server)
