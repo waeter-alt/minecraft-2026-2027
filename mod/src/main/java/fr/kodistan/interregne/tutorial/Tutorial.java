@@ -424,7 +424,7 @@ public final class Tutorial
             {
                 if (follows(server, member))
                 {
-                    banner(member, "Ton premier légionnaire !", "Il garde " + colony.getName() + ".", false);
+                    banner(member, "Ton premier légionnaire !", "Il sort de l'académie.", false);
                 }
             }
         }

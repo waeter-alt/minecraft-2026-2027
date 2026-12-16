@@ -21,6 +21,8 @@ public final class Batiments
     public static final String BANQUE_DABORD = "Construis d'abord la banque.";
     public static final String PEPITES   = "Clique les pépites : plus tu en touches, plus tu gagnes.";
     public static final String RECOLTE   = "Attrape ce qui tombe : plus tu en attrapes, plus tu gagnes.";
+    /** The Dépôt's two other buttons, in a word each (naif-2). */
+    public static final String RECOLTE_AUTRES = "Encaisser : sans jouer. Prendre : dans ton sac.";
     public static final String SOLDAT    = "Ton premier soldat. Il rejoint la garnison.";
 
     public static final String ID_BUT = "hub.but";
@@ -108,7 +110,7 @@ public final class Batiments
                     }
                     if (ctx.visible(Anchors.DEPOT_HARVEST))
                     {
-                        return Conseil.sur("depot.recolter", Anchors.DEPOT_HARVEST, RECOLTE);
+                        return new Conseil("depot.recolter", Conseil.Zone.ancre(Anchors.DEPOT_HARVEST), RECOLTE, RECOLTE_AUTRES, false, false);
                     }
                     return null;
                 }
