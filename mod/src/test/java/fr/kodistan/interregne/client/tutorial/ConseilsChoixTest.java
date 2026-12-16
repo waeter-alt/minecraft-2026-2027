@@ -307,7 +307,8 @@ class ConseilsChoixTest
         assertEquals("Fonde ta ville", c.detail().titre());
         assertEquals("Choisis son style et son emplacement.", c.detail().raison());
         assertEquals(Cartes.AMI, c.note());
-        assertEquals("Catalogue › Fondamentaux", c.detail().ou());
+        assertTrue(c.detail().taches().isEmpty());
+        assertNull(c.detail().ou());
     }
 
     @Test
@@ -334,12 +335,12 @@ class ConseilsChoixTest
     }
 
     @Test
-    void carteDirigerDitCliqueDroit()
+    void carteActe1SansGeste()
     {
         final Contexte ctx = new E().bati("townhall", 1).ctx(Parcours.DIRIGER);
         final Carte c = Cartes.carte(avec(ctx, "peutAmeliorer", "non"), t -> null);
-        assertEquals("Clique (droit) sur ton hôtel de ville", c.detail().taches().get(0).texte());
-        assertEquals(Cartes.FLECHE, c.detail().ou());
+        assertTrue(c.detail().taches().isEmpty());
+        assertNull(c.detail().ou());
     }
 
     @Test

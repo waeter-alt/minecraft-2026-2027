@@ -71,7 +71,8 @@ public final class Cartes
         }
         return switch (suivi.acte())
         {
-            case FONDER -> new Carte(null, List.of(), detail(ctx, suivi, categorie), ctx.ville() ? null : AMI, false);
+            // Act 1: the title, the reason and the friend's line; the gesture (bubbles, arrow) shows the rest
+            case FONDER -> new Carte(null, List.of(), new Carte.Detail(suivi.titre(), suivi.raison(), List.of(), null, null), ctx.ville() ? null : AMI, false);
             case NIVEAU_2 -> niveau2(ctx, suivi, categorie);
             default -> new Carte(null, List.of(), detail(ctx, suivi, categorie), null, false);
         };
