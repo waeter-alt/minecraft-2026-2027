@@ -47,6 +47,7 @@ public final class ArenaStash
     private static final String GRID = "Grille";
     private static final String CARRIED = "Curseur";
     private static final String ACCESSORIES = "Accessoires";
+    private static final String CURIOS = "Curios";
     private static final String DEPARTURE = "Depart";
 
     private ArenaStash()
@@ -184,6 +185,7 @@ public final class ArenaStash
             stash.put(CARRIED, carried.save(player.registryAccess()));
         }
         stash.put(ACCESSORIES, ArenaAccessories.save(player));
+        stash.put(CURIOS, ArenaCurios.save(player));
         stash.putInt("Niveau", player.experienceLevel);
         stash.putFloat("Progression", player.experienceProgress);
         stash.putInt("TotalXp", player.totalExperience);
@@ -302,6 +304,19 @@ public final class ArenaStash
             for (int i = 0; i < accessories.size(); i++)
             {
                 leftover.add(ItemStack.parseOptional(player.registryAccess(), accessories.getCompound(i).getCompound("Item")));
+            }
+        }
+        final ListTag curios = stash.getList(CURIOS, Tag.TAG_COMPOUND);
+        try
+        {
+            leftover.addAll(ArenaCurios.restore(player, curios));
+        }
+        catch (final RuntimeException e)
+        {
+            InterregneMod.LOGGER.error("Arène : emplacements Curios de {} illisibles, ses curios vont dans l'inventaire", player.getGameProfile().getName(), e);
+            for (int i = 0; i < curios.size(); i++)
+            {
+                leftover.add(ItemStack.parseOptional(player.registryAccess(), curios.getCompound(i).getCompound("Item")));
             }
         }
         final List<ItemStack> loose = new ArrayList<>();

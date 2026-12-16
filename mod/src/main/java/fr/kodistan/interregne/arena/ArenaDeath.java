@@ -195,6 +195,7 @@ public final class ArenaDeath
         ArenaStash.bestEffort(player, "grille et curseur à la mort", () -> ArenaSessions.destroyGridAndCarried(player));
         player.getInventory().clearContent();
         ArenaStash.bestEffort(player, "accessoires à la mort", () -> ArenaAccessories.clear(player));
+        ArenaStash.bestEffort(player, "curios à la mort", () -> ArenaCurios.clear(player));
         ArenaStash.bestEffort(player, "effets à la mort", player::removeAllEffects);
         ArenaSessions.removeArenaModifiers(player);
         ArenaSessions.refresh(player);

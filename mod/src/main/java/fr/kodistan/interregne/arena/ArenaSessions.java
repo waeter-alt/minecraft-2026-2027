@@ -380,6 +380,10 @@ public final class ArenaSessions
         {
             return "Arène indisponible : les emplacements d'Accessories ne peuvent pas être mis à l'abri (voir le journal du serveur).";
         }
+        if (!ArenaCurios.usable())
+        {
+            return "Arène indisponible : les emplacements Curios ne peuvent pas être mis à l'abri (voir le journal du serveur).";
+        }
         final IColony colony = ArenaCamps.resolve(player);
         if (colony != null && atWar(colony.getID()))
         {
@@ -426,6 +430,7 @@ public final class ArenaSessions
         {
             player.getInventory().clearContent();
             ArenaAccessories.clear(player);
+            ArenaCurios.clear(player);
             player.removeAllEffects();
             breakdown(player, EntryStep.EMPTYING);
             player.setExperienceLevels(0);
@@ -676,6 +681,7 @@ public final class ArenaSessions
         ArenaStash.bestEffort(player, "fermeture de l'écran", player::closeContainer);
         ArenaStash.bestEffort(player, "inventaire d'arène", () -> player.getInventory().clearContent());
         ArenaStash.bestEffort(player, "accessoires d'arène", () -> ArenaAccessories.clear(player));
+        ArenaStash.bestEffort(player, "curios d'arène", () -> ArenaCurios.clear(player));
         ArenaStash.bestEffort(player, "effets d'arène", player::removeAllEffects);
         ArenaStash.bestEffort(player, "modificateurs d'arène", () -> removeArenaModifiers(player));
     }
