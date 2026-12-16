@@ -77,6 +77,10 @@ public final class BuildModeScreen extends Screen
     private int closeBaseline;
     /** The server answered by chat since the order: a refusal, the mode stays open to show it. */
     private boolean closeRefused;
+    /** This frame, the y the dock stands on: over the line of keys while the tutorial runs. */
+    private int bottom;
+    /** This frame, the checks card is left out (see render). */
+    private boolean hideChecks;
 
     public BuildModeScreen()
     {
@@ -142,8 +146,12 @@ public final class BuildModeScreen extends Screen
         steer(seconds);
         BuildMode.checks();
 
+        // Checks of a ghost that follows the mouse say nothing while the mouse is on the panels (last frame's): the ghost stays
+        // where it was, under the panel
+        hideChecks = !BuildMode.placed() && overUi(mouseX, mouseY);
         buttons.clear();
         panels.clear();
+        renderNames(graphics);
         final int right;
         if (panelOpen)
         {
@@ -153,6 +161,7 @@ public final class BuildModeScreen extends Screen
         {
             right = renderTab(graphics, mouseX, mouseY);
         }
+        bottom = renderKeysLine(graphics, right);
         renderDock(graphics, mouseX, mouseY, right);
         renderMessages(graphics, right);
 
@@ -205,7 +214,15 @@ public final class BuildModeScreen extends Screen
         graphics.fill(PAD + 17, PAD + 7, PAD + 22, PAD + 12, stateColor(BuildMode.hasPosition() ? BuildMode.worst() : Ui.State.WAIT));
         graphics.drawString(font, Component.literal(label).withStyle(ChatFormatting.BOLD), PAD + 26, PAD + 5, Palette.INK, false);
         add(PAD, PAD, w, h, () -> panelOpen = true);
-        return PAD + w + PAD;
+        panels.add(new int[] {PAD, PAD, w, h});
+        if (BuildMode.forSupplies())
+        {
+            return PAD + w + PAD;
+        }
+        final int cw = font.width("Catalogue") + 16;
+        catalogueButton(graphics, mouseX, mouseY, PAD + w + GAP, PAD + 2, cw);
+        panels.add(new int[] {PAD + w + GAP, PAD + 2, cw, 14});
+        return PAD + w + GAP + cw + PAD;
     }
 
     /**
@@ -221,12 +238,24 @@ public final class BuildModeScreen extends Screen
         final int variants = BuildMode.variantCount();
         final boolean supplies = BuildMode.forSupplies();
         final boolean path = BuildMode.forPath();
-        final int headH = 6 + 12 + (variants > 1 ? 16 : 0) + (supplies ? 18 : 0) + (path ? 24 : 0) + 4;
+        final String serie = supplies || path ? null : serie();
+        final String loin = supplies || path ? null : loin();
+        final int headH = 6 + 12 + (variants > 1 ? 16 : 0) + (serie != null ? 12 : 0) + (loin != null ? 12 : 0) + (supplies ? 18 : 0) + (path ? 24 : 0) + (supplies ? 0 : 18) + 4;
         card(graphics, PAD, y, w, headH);
         int cy = y + 6;
         graphics.drawString(font, Component.literal(Ui.fitBold(font, BuildMode.name(), inner - 20)).withStyle(ChatFormatting.BOLD), PAD + 6, cy + 1, Palette.INK, false);
         smallButton(graphics, mouseX, mouseY, PAD + w - 6 - 14, cy - 1, 14, 12, "<", () -> panelOpen = false);
         cy += 14;
+        if (serie != null)
+        {
+            graphics.drawString(font, Ui.fit(font, serie, inner), PAD + 6, cy + 1, Palette.AMBER_TEXT, false);
+            cy += 12;
+        }
+        if (loin != null)
+        {
+            graphics.drawString(font, Ui.fit(font, loin, inner), PAD + 6, cy + 1, Palette.AMBER_TEXT, false);
+            cy += 12;
+        }
         if (variants > 1)
         {
             graphics.drawString(font, "Variante " + (BuildMode.variantIndex() + 1) + " / " + variants, PAD + 6, cy + 2, Palette.MUTED, false);
@@ -247,21 +276,41 @@ public final class BuildModeScreen extends Screen
             final long price = PathTool.price();
             final boolean affordable = price <= PathTool.owned();
             Ui.priceLine(graphics, font, PAD + 6, cy + 13, inner, points < 2 ? "—" : price == 0 ? "gratuit" : price + " Couronnes", affordable);
+            cy += 24;
         }
+        else if (supplies)
+        {
+            cy += 18;
+        }
+        // Back to the catalogue, which only the right click did before
+        catalogueButton(graphics, mouseX, mouseY, PAD + 6, cy + 1, inner);
         y += headH + GAP;
 
         // Only what is wrong with the spot: when all is well the ghost's green ground says so
-        final List<PlacementCheck.Row> problems = BuildMode.checks().stream().filter(row -> row.state() != Ui.State.OK).toList();
+        final List<PlacementCheck.Row> problems = hideChecks ? List.of() : BuildMode.checks().stream().filter(row -> row.state() != Ui.State.OK).toList();
         if (!problems.isEmpty())
         {
-            final int checkH = 6 + problems.size() * ROW + 4;
-            card(graphics, PAD, y, w, checkH);
-            int ry = y + 6;
+            // Each reason whole, on as many lines as it needs: « La caserne doit tenir d… » hid the end (naif-2, 100)
+            final List<List<FormattedCharSequence>> texts = new ArrayList<>();
+            int lines = 0;
             for (final PlacementCheck.Row row : problems)
             {
-                graphics.fill(PAD + 6, ry + 2, PAD + 11, ry + 7, stateColor(row.state()));
-                graphics.drawString(font, Ui.fit(font, row.text(), inner - 10), PAD + 15, ry, Palette.INK, false);
-                ry += ROW;
+                final List<FormattedCharSequence> split = font.split(Component.literal(row.text()), inner - 10);
+                texts.add(split);
+                lines += Math.max(1, split.size());
+            }
+            final int checkH = 6 + problems.size() * (ROW - font.lineHeight - 1) + lines * (font.lineHeight + 1) + 4;
+            card(graphics, PAD, y, w, checkH);
+            int ry = y + 6;
+            for (int i = 0; i < problems.size(); i++)
+            {
+                graphics.fill(PAD + 6, ry + 2, PAD + 11, ry + 7, stateColor(problems.get(i).state()));
+                for (final FormattedCharSequence line : texts.get(i))
+                {
+                    graphics.drawString(font, line, PAD + 15, ry, Palette.INK, false);
+                    ry += font.lineHeight + 1;
+                }
+                ry += ROW - font.lineHeight - 1;
             }
             y += checkH + GAP;
         }
@@ -269,6 +318,149 @@ public final class BuildModeScreen extends Screen
         // The shortcuts
         y = renderHelp(graphics, mouseX, mouseY, y, w);
         return PAD + w + PAD;
+    }
+
+    /**
+     * The visible way back to the catalogue (Escape leaves the build mode); not for the camp or the ship, which have none.
+     */
+    private void catalogueButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int w)
+    {
+        if (BuildMode.forSupplies())
+        {
+            return;
+        }
+        button(graphics, mouseX, mouseY, x, y, w, 14, "Catalogue", Ui.ButtonStyle.SECONDARY, true, this::openCatalogue);
+        Anchors.mark(Anchors.BUILD_CATALOGUE, x, y, w, 14);
+    }
+
+    /**
+     * « Habitations : 1 / 5 » while the tutorial asks a series of the building being placed.
+     */
+    @Nullable
+    private String serie()
+    {
+        final Parcours.Tache tache = ClientTutorial.actif() ? ClientTutorial.tache() : null;
+        if (tache == null || tache.type() != Parcours.Tache.Type.BATIR)
+        {
+            return null;
+        }
+        return PlacementClose.serie(building, BuildMode.name(), tache.cle(), tache.nombre(), ClientTutorial.placed(building));
+    }
+
+    /**
+     * « Loin de ta ville : 45 blocs » during the tutorial, the ghost far from every finished building (advice only).
+     */
+    @Nullable
+    private String loin()
+    {
+        final com.minecolonies.api.colony.IColonyView town = ClientTutorial.guide() ? ClientTutorial.colony() : null;
+        final net.minecraft.world.level.levelgen.structure.BoundingBox box = BuildMode.footprint();
+        if (town == null || box == null || PlacementClose.TOWN_HALL.equals(building))
+        {
+            return null;
+        }
+        final java.util.List<int[]> huts = new java.util.ArrayList<>();
+        for (final com.minecolonies.api.colony.buildings.views.IBuildingView view : town.getBuildings())
+        {
+            if (view.getBuildingLevel() > 0)
+            {
+                huts.add(new int[] {view.getPosition().getX(), view.getPosition().getZ()});
+            }
+        }
+        return PlacementClose.loin(new int[] {box.minX(), box.minZ(), box.maxX(), box.maxZ()}, huts);
+    }
+
+    /**
+     * During the tutorial, each building of the town has its name written small above it, seen from the sky (naif-3, 084,
+     * 129: the player could not tell his buildings apart from above).
+     */
+    private void renderNames(final GuiGraphics graphics)
+    {
+        final com.minecolonies.api.colony.IColonyView town = ClientTutorial.guide() && !BuildMode.forPath() ? ClientTutorial.colony() : null;
+        if (town == null || minecraft.level == null)
+        {
+            return;
+        }
+        final float scale = 0.75f;
+        // Where each name went, to write one « Habitation » where two touching houses would overlap theirs (naif-4, 068)
+        final java.util.List<Object[]> drawn = new java.util.ArrayList<>();
+        for (final com.minecolonies.api.colony.buildings.views.IBuildingView view : town.getBuildings())
+        {
+            if (view.getBuildingType() == null || view.getParent() != null && !view.getParent().equals(net.minecraft.core.BlockPos.ZERO))
+            {
+                continue;
+            }
+            final Vec3 at = toit(view.getPosition());
+            final double[] f = AerialCamera.ecran(at);
+            if (f == null || f[0] < 0 || f[0] > 1 || f[1] < 0 || f[1] > 1)
+            {
+                continue;
+            }
+            final String type = view.getBuildingType().getRegistryName().getPath();
+            final String nom = fr.kodistan.interregne.client.catalogue.CatalogueIndex.buildingName(type, Component.translatable(view.getBuildingDisplayName()).getString());
+            final int w = font.width(nom);
+            final double cx = f[0] * width;
+            final double cy = f[1] * height;
+            final double half = (w / 2.0 + 3) * scale;
+            boolean twin = false;
+            for (final Object[] other : drawn)
+            {
+                if (nom.equals(other[0]) && Math.abs(cx - (double) other[1]) < half + (double) other[3] && Math.abs(cy - (double) other[2]) < 11 * scale)
+                {
+                    twin = true;
+                    break;
+                }
+            }
+            if (twin)
+            {
+                continue;
+            }
+            drawn.add(new Object[] {nom, cx, cy, half});
+            graphics.pose().pushPose();
+            graphics.pose().translate(cx, cy, 0);
+            graphics.pose().scale(scale, scale, 1);
+            graphics.fill(-w / 2 - 3, -2, w / 2 + 3, 9, 0x90000000);
+            graphics.drawString(font, nom, -w / 2, 0, 0xFFF3E6C4, false);
+            graphics.pose().popPose();
+        }
+    }
+
+    /**
+     * The middle of a building's roof: the highest block over its footprint, not the top of its blueprint's box, which every
+     * level shares (padded to the level 5's size): seen from above at a slant, a name that high floated over the
+     * neighbour (naif-4, 068).
+     */
+    private Vec3 toit(final net.minecraft.core.BlockPos pos)
+    {
+        if (minecraft.level.getBlockEntity(pos) instanceof com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding hut
+              && hut.getSchematicCorners() != null && hut.getSchematicCorners().getA() != null && hut.getSchematicCorners().getB() != null)
+        {
+            final var corners = hut.getInWorldCorners();
+            final var a = corners.getA();
+            final var b = corners.getB();
+            final int top = Math.max(a.getY(), b.getY()) + 1;
+            int roof = pos.getY() + 1;
+            for (int x = Math.min(a.getX(), b.getX()); x <= Math.max(a.getX(), b.getX()); x++)
+            {
+                for (int z = Math.min(a.getZ(), b.getZ()); z <= Math.max(a.getZ(), b.getZ()); z++)
+                {
+                    roof = Math.max(roof, Math.min(top, minecraft.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z)));
+                }
+            }
+            return new Vec3((a.getX() + b.getX() + 1) / 2.0, roof + 0.3, (a.getZ() + b.getZ() + 1) / 2.0);
+        }
+        return new Vec3(pos.getX() + 0.5, pos.getY() + 6, pos.getZ() + 0.5);
+    }
+
+    @Nullable
+    private String dockSerie()
+    {
+        final Parcours.Tache tache = ClientTutorial.actif() ? ClientTutorial.tache() : null;
+        if (tache == null || tache.type() != Parcours.Tache.Type.BATIR)
+        {
+            return null;
+        }
+        return PlacementClose.dock(building, tache.cle(), tache.nombre(), ClientTutorial.placed(building));
     }
 
     /**
@@ -322,7 +514,7 @@ public final class BuildModeScreen extends Screen
         }
         else
         {
-            rows.add(new String[] {"Clic gauche", "Poser le fantôme"});
+            rows.add(new String[] {"Clic gauche", "Poser"});
         }
         if (!BuildMode.forPath())
         {
@@ -364,10 +556,46 @@ public final class BuildModeScreen extends Screen
     /**
      * The action of the moment: aiming says what a click does, a ghost set down offers to validate or to take it back.
      */
+    /**
+     * While the tutorial runs, one quiet line at the bottom of the free area with the keys a newcomer needs (tour 1, E2: the
+     * shortcuts card is folded away and he never found how to move or turn). Returns the y the dock must stay above.
+     */
+    private int renderKeysLine(final GuiGraphics graphics, final int left)
+    {
+        if (!ClientTutorial.actif() || BuildMode.forPath() || BuildMode.forSupplies())
+        {
+            return height - PAD;
+        }
+        final String keys = keyName(minecraft.options.keyUp) + keyName(minecraft.options.keyLeft) + keyName(minecraft.options.keyDown)
+                              + keyName(minecraft.options.keyRight);
+        final String text = keysLine(keys);
+        final int room = width - PAD - left;
+        final List<FormattedCharSequence> lines = font.split(Component.literal(text), room);
+        final int h = lines.size() * 10;
+        final int top = height - 3 - h;
+        int lineW = 0;
+        for (int i = 0; i < lines.size(); i++)
+        {
+            final int w = font.width(lines.get(i));
+            lineW = Math.max(lineW, w);
+            graphics.drawString(font, lines.get(i), left + (room - w) / 2, top + i * 10, KEYS_COLOR, true);
+        }
+        panels.add(new int[] {left + (room - lineW) / 2, top, lineW, h});
+        return top - 3;
+    }
+
+    /** The keys line: {@code keys} are the four movement keys as the player has them (ZQSD on AZERTY). */
+    static String keysLine(final String keys)
+    {
+        return keys + " bouger · Molette zoomer · Clic molette pivoter · R tourner";
+    }
+
+    private static final int KEYS_COLOR = 0xFFE6DCC4;
+
     private void renderDock(final GuiGraphics graphics, final int mouseX, final int mouseY, final int left)
     {
         final int centre = left + (width - PAD - left) / 2;
-        final int y = height - PAD - DOCK_H;
+        final int y = bottom - DOCK_H;
         if (BuildMode.forPath())
         {
             renderPathDock(graphics, mouseX, mouseY, left, centre, y);
@@ -375,7 +603,9 @@ public final class BuildModeScreen extends Screen
         }
         if (!BuildMode.placed())
         {
-            final String text = !BuildMode.hasBuilding() ? "Chargement du plan…" : BuildMode.hasPosition() ? "Clic gauche pour poser le fantôme" : "Pointez le sol";
+            final String encore = dockSerie();
+            final String text = !BuildMode.hasBuilding() ? "Chargement du plan…" : BuildMode.hasPosition() ? (encore != null ? encore : "Clique pour poser")
+              : "Place ta souris sur le sol";
             final int w = font.width(text) + 16;
             Ui.plate(graphics, centre - w / 2, y + 3, centre + w / 2, y + DOCK_H - 3, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
             graphics.drawString(font, text, centre - w / 2 + 8, y + (DOCK_H - 8) / 2, Palette.INK, false);
@@ -384,6 +614,12 @@ public final class BuildModeScreen extends Screen
             return;
         }
         final Ui.State state = BuildMode.worst();
+        final String refus = state == Ui.State.BAD ? PlacementCheck.refus(BuildMode.checks()) : null;
+        if (refus != null)
+        {
+            renderRefusalDock(graphics, mouseX, mouseY, left, y, refus);
+            return;
+        }
         final String confirm = switch (state)
         {
             case OK -> BuildMode.forSupplies() ? (BuildMode.isCamp() ? "Poser le camp" : "Poser le navire") : "Valider la construction";
@@ -403,6 +639,39 @@ public final class BuildModeScreen extends Screen
         final int dockX = Math.min(at[0], cx);
         final int dockY = Math.min(at[1], y);
         Anchors.mark(Anchors.BUILD_DOCK, dockX, dockY, Math.max(at[0] + at[2], cx + confirmW) - dockX, y + DOCK_H - dockY);
+    }
+
+    /**
+     * A spot the server is sure to refuse: no « Valider malgré tout » that only leads to a refusal by chat (naif-1, 088), but a
+     * grey button that says why, whole, on two lines if it must. « Reprendre » stays beside it.
+     */
+    private void renderRefusalDock(final GuiGraphics graphics, final int mouseX, final int mouseY, final int left, final int y, final String refus)
+    {
+        final String cancel = "Reprendre";
+        final int room = width - PAD - left;
+        final int wanted = Math.min(room, font.width(refus) + 16);
+        final int[] at = dockLayout(left, y, 84, font.width(cancel) + 16, Math.max(150, wanted), wanted);
+        final int cx = at[3];
+        final int cw = at[4];
+        final List<FormattedCharSequence> lines = font.split(Component.literal(refus), cw - 12);
+        final int h = Math.max(DOCK_H, 8 + lines.size() * 10);
+        final int top = y + DOCK_H - h;
+        if (at[1] != y)
+        {
+            // Stacked: « Reprendre » goes over the taller button
+            at[1] = top - GAP - DOCK_H;
+        }
+        button(graphics, mouseX, mouseY, at[0], at[1], at[2], DOCK_H, cancel, Ui.ButtonStyle.SECONDARY, true, BuildMode::pickUp);
+        Ui.plate(graphics, cx, top, cx + cw, y + DOCK_H, Palette.PAPER_DARK, Palette.EDGE, Palette.PAPER_DARK);
+        for (int i = 0; i < lines.size(); i++)
+        {
+            graphics.drawString(font, lines.get(i), cx + (cw - font.width(lines.get(i))) / 2, top + (h - lines.size() * 10) / 2 + 1 + i * 10, Palette.RED, false);
+        }
+        panels.add(new int[] {cx, top, cw, h});
+        Anchors.mark(Anchors.BUILD_CONFIRM, cx, top, cw, h);
+        final int dockX = Math.min(at[0], cx);
+        final int dockY = Math.min(at[1], top);
+        Anchors.mark(Anchors.BUILD_DOCK, dockX, dockY, Math.max(at[0] + at[2], cx + cw) - dockX, y + DOCK_H - dockY);
     }
 
     /**
@@ -444,7 +713,7 @@ public final class BuildModeScreen extends Screen
         final int points = PathTool.points();
         if (points < 2)
         {
-            final String text = points == 1 ? "Clic gauche pour poser le point suivant" : BuildMode.hasPosition() ? "Clic gauche pour poser le premier point" : "Pointez le sol";
+            final String text = points == 1 ? "Clic gauche pour poser le point suivant" : BuildMode.hasPosition() ? "Clic gauche pour poser le premier point" : "Place ta souris sur le sol";
             final int w = font.width(text) + 16;
             Ui.plate(graphics, centre - w / 2, y + 3, centre + w / 2, y + DOCK_H - 3, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
             graphics.drawString(font, text, centre - w / 2 + 8, y + (DOCK_H - 8) / 2, Palette.INK, false);
@@ -498,7 +767,10 @@ public final class BuildModeScreen extends Screen
         final Component refusal = BuildMode.recentMessage();
         if (refusal != null)
         {
-            y = bubble(graphics, font.split(refusal, room), left, y, Palette.RED_SOFT, Palette.RED) + GAP;
+            // The server's good news (site started, done, paid) is not a refusal: green, not the red plate
+            final boolean bon = bonneNouvelle(refusal.getString());
+            y = bubble(graphics, font.split(bon ? Component.literal(refusal.getString()) : refusal, room), left, y,
+              bon ? Palette.GREEN_SOFT : Palette.RED_SOFT, bon ? Palette.GREEN : Palette.RED) + GAP;
         }
         if (status != null && Util.getMillis() - statusAt < STATUS_MS)
         {
@@ -613,6 +885,11 @@ public final class BuildModeScreen extends Screen
             return;
         }
         final boolean forBuilding = !BuildMode.forPath() && !BuildMode.forSupplies();
+        if (forBuilding && PlacementCheck.refus(BuildMode.checks()) != null)
+        {
+            // The grey button says why; Entrée does not send it either
+            return;
+        }
         final int before = forBuilding ? ClientTutorial.placed(building) : 0;
         final PlacementClose.Outcome outcome = forBuilding ? closeRule(before) : PlacementClose.Outcome.STAY;
         if (BuildMode.send())
@@ -647,11 +924,11 @@ public final class BuildModeScreen extends Screen
     {
         String stepBuilding = null;
         int count = 1;
-        final Parcours.Etape etape = ClientTutorial.showing() ? ClientTutorial.current() : null;
-        if (etape != null && etape.kind() == Parcours.Kind.BUILDING && etape.building() != null && !ClientTutorial.objectiveDone(etape.id()))
+        final Parcours.Tache tache = ClientTutorial.actif() ? ClientTutorial.tache() : null;
+        if (tache != null && tache.type() == Parcours.Tache.Type.BATIR)
         {
-            stepBuilding = etape.building();
-            count = etape.count();
+            stepBuilding = tache.cle();
+            count = tache.nombre();
         }
         return PlacementClose.after(building, stepBuilding, count, before);
     }
@@ -674,7 +951,7 @@ public final class BuildModeScreen extends Screen
             return;
         }
         final Component said = BuildMode.recentMessage();
-        if (said != null && !siteStarted(said.getString()))
+        if (said != null && !siteStarted(said.getString()) && !bonneNouvelle(said.getString()))
         {
             closeRefused = true;
         }
@@ -697,6 +974,11 @@ public final class BuildModeScreen extends Screen
     private static boolean siteStarted(final String line)
     {
         return line.startsWith("Chantier lancé") || line.startsWith("Écarte-toi du chantier");
+    }
+
+    static boolean bonneNouvelle(final String line)
+    {
+        return line.startsWith("Chantier lancé") || line.startsWith("Chantier terminé") || line.startsWith("Payé");
     }
 
     @Override

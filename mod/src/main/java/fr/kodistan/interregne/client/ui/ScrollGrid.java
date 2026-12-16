@@ -83,6 +83,31 @@ public final class ScrollGrid
     }
 
     /**
+     * Scrolls just enough for this card to be in view (the grid laid out this frame).
+     */
+    public void reveal(final int index, final int count)
+    {
+        scroll = scrollToShow(scroll, index / columns, visibleRows());
+        clamp(count);
+    }
+
+    /**
+     * The scroll (in rows) that shows {@code row}, moving as little as possible from {@code scroll}. Pure.
+     */
+    public static int scrollToShow(final int scroll, final int row, final int visibleRows)
+    {
+        if (row < scroll)
+        {
+            return row;
+        }
+        if (row >= scroll + visibleRows)
+        {
+            return row - visibleRows + 1;
+        }
+        return scroll;
+    }
+
+    /**
      * The first visible card's index.
      */
     public int first()

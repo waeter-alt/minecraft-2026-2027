@@ -2,6 +2,7 @@ package fr.kodistan.interregne.mixin.client;
 
 import fr.kodistan.interregne.client.dev.ArrierePlan;
 import fr.kodistan.interregne.client.dev.DevOverrides;
+import fr.kodistan.interregne.client.dev.JoueurDirect;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import org.spongepowered.asm.mixin.Mixin;
@@ -41,9 +42,25 @@ public abstract class MouseHandlerMixin
     @Inject(method = "grabMouse", at = @At("HEAD"), cancellable = true)
     private void interregne$jamaisCapturee(final CallbackInfo ci)
     {
-        if (ArrierePlan.ACTIF)
+        if (JoueurDirect.ACTIF)
+        {
+            // The driven player's grab is faked (no GLFW cursor mode): the head turns and the click holds as in a game
+            ci.cancel();
+            JoueurDirect.capturerSouris((MouseHandler) (Object) this);
+        }
+        else if (ArrierePlan.ACTIF)
         {
             ci.cancel();
+        }
+    }
+
+    @Inject(method = "releaseMouse", at = @At("HEAD"), cancellable = true)
+    private void interregne$relacheeSansGlfw(final CallbackInfo ci)
+    {
+        if (JoueurDirect.ACTIF)
+        {
+            ci.cancel();
+            JoueurDirect.relacherSouris((MouseHandler) (Object) this);
         }
     }
 }

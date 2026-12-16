@@ -29,11 +29,11 @@ public final class TutorialCommands
     {
         event.getDispatcher().register(Commands.literal("tuto")
           .then(Commands.literal("passer").executes(c -> run(c, TutorialActionPayload.Kind.SKIP,
-            "Tutoriel passé. Pour le reprendre : /tuto reprendre, ou la page Tutoriel du hub.")))
+            "Tutoriel passé. Pour le reprendre : /tuto reprendre, ou hôtel de ville › Tutoriel.")))
           .then(Commands.literal("reprendre").executes(c -> run(c, TutorialActionPayload.Kind.RESUME,
             "Tutoriel repris.")))
           .then(Commands.literal("rejouer").executes(c -> run(c, TutorialActionPayload.Kind.REPLAY,
-            "Visites guidées remises à zéro. Les constructions déjà faites restent faites."))));
+            "Les conseils reviennent. Ce qui est construit reste construit."))));
     }
 
     private static int run(final CommandContext<CommandSourceStack> context, final TutorialActionPayload.Kind kind, final String done)

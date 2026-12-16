@@ -127,6 +127,7 @@ public final class PlayDriver
     /** Called by the mod's button painters ({@code Ui}) so a button can be found by its label. */
     public static void seen(final String label, final int x, final int y, final int w, final int h, final boolean enabled)
     {
+        JoueurDirect.vu(label, x, y, w, h, enabled);
         if (active())
         {
             DRAWING.add(new Seen(ChatFormatting.stripFormatting(label), x, y, w, h, enabled));

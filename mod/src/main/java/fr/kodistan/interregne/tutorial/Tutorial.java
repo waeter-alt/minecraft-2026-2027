@@ -16,21 +16,23 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.economy.mine.BuildingMineCouronnes;
 import fr.kodistan.interregne.economy.mine.MineTuning;
+import fr.kodistan.interregne.network.BandeauPayload;
 import fr.kodistan.interregne.network.TutorialActionPayload;
 import fr.kodistan.interregne.network.TutorialSyncPayload;
 import fr.kodistan.interregne.production.Huts;
+import fr.kodistan.interregne.region.BuildingDepotRegional;
 import fr.kodistan.interregne.region.Crate;
 import fr.kodistan.interregne.region.CrateStores;
 import fr.kodistan.interregne.region.DepotRegional;
 import fr.kodistan.interregne.region.RegionData;
 import fr.kodistan.interregne.region.Regions;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -47,73 +49,57 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
- * The tutorial's server side (conception tutoriel-1, sections 2 and 5): it decides what is done and pays the rewards.
+ * The tutorial's server side (conception tuto-refonte): it decides what is done, pays the rewards, and tells the players.
  * <ul>
- *     <li>a building objective is reached by a real {@link BuildingConstructionModEvent} (BUILD or UPGRADE orders only:
- *     demolitions and repairs post it too), the level read on the building;</li>
- *     <li>the Récolte, the Filons and the first recruit by the hooks {@link #onRecolte}, {@link #onFilons} and
- *     {@link #onRecrutement} their handlers call;</li>
- *     <li>visits, first-open tutorials, skip, resume and replay by {@link TutorialActionPayload}, through
- *     {@link #handle}, which takes the colony explicitly so GameTests pass a stand-in colony.</li>
+ *     <li>buildings are read on the town each time ({@link #etat}); a {@link BuildingConstructionModEvent} (BUILD or
+ *     UPGRADE only) and a check every 100 ticks (placed habitations have no event) look for objectives newly met;</li>
+ *     <li>the Récolte, the Filons and the first recruit come from the hooks {@link #onRecolte}, {@link #onFilons} and
+ *     {@link #onRecrutement};</li>
+ *     <li>windows opened, tips seen, skip, resume, replay and the end read come from {@link TutorialActionPayload}, through
+ *     {@link #handle}, which takes the town explicitly so GameTests pass a stand-in town.</li>
  * </ul>
- * Each colony's entry is keyed like the regional treasury and marked with the colony's center: MineColonies gives back the
- * id of a deleted colony, and a new colony under the same id has another center, so it never inherits a state. The first
- * time the server meets a colony, its existing buildings are read: the objectives they meet are reached without reward.
+ * An objective's town part is paid once per town, early or not, in any order ({@link Parcours#aPayer}); each payment is a
+ * banner ({@link BandeauPayload}) to the members who follow the tutorial, never a chat line. A town met for the first time
+ * has what its buildings already meet marked paid, without reward.
  * <p>
- * Every 100 ticks each online player's reference colony is worked out again (MineColonies has no permission event, so a
- * player added to a colony would otherwise wait for his next login), the objectives that count buildings placed are read
- * again (no MineColonies event when a hut is placed), visits with nothing left to visit are waived, and crates and items the
- * warehouse refused are tried again.
+ * The build wand is given back to a player who has none (inventory, cursor, open container) for 10 s, at most once every 5
+ * minutes, whether he follows or skipped the tutorial (conception 8.10).
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class Tutorial
 {
     private static final int EVERY = 100;
 
+    /** Ticks without a wand before one is given back. */
+    static final int WAND_ABSENT_TICKS = 200;
+    /** Ticks between two wands given back to a player. */
+    static final int WAND_COOLDOWN_TICKS = 5 * 60 * 20;
+    private static final ResourceLocation WAND = ResourceLocation.fromNamespaceAndPath("structurize", "sceptergold");
+
     /**
-     * Key of the waiting list for the Dépôt's crates while the colony has no region yet: they go to its reserve once it
-     * has one, not to the warehouse.
+     * Key of the waiting list for the Dépôt's crates while the town has no region yet: they go to its reserve once it has
+     * one, not to the warehouse.
      */
     static final String DEPOT_QUEUE = "@depot";
 
-    /**
-     * Practical names of the steps, for the chat messages.
-     */
-    private static final Map<String, String> NAMES = Map.ofEntries(
-      Map.entry(Parcours.HOTEL_DE_VILLE, "Hôtel de ville"),
-      Map.entry(Parcours.HUB, "Hub de l'hôtel de ville"),
-      Map.entry(Parcours.ENTREPOT, "Entrepôt"),
-      Map.entry(Parcours.DEPOT, "Dépôt régional"),
-      Map.entry(Parcours.RECOLTE, "Première Récolte"),
-      Map.entry(Parcours.BANQUE, "Banque"),
-      Map.entry(Parcours.MINE, "Mine à couronnes"),
-      Map.entry(Parcours.FILONS, "Premiers Filons"),
-      Map.entry(Parcours.RESIDENCE, "Habitation"),
-      Map.entry(Parcours.RESTAURANT, "Restaurant"),
-      Map.entry(Parcours.FERME, "Ferme"),
-      Map.entry(Parcours.BUCHERON, "Bûcheron"),
-      Map.entry(Parcours.POULAILLER, "Poulailler"),
-      Map.entry(Parcours.HOTEL_DE_VILLE_2, "Hôtel de ville niveau 2"),
-      Map.entry(Parcours.TAVERNE, "Taverne"),
-      Map.entry(Parcours.RELAIS, "Relais commercial"),
-      Map.entry(Parcours.CASERNE, "Caserne"),
-      Map.entry(Parcours.TOUR_DE_GARDE, "Tour de garde"),
-      Map.entry(Parcours.ACADEMIE, "Académie de combat"),
-      Map.entry(Parcours.RECRUTEMENT, "Premier recrutement"),
-      Map.entry(Parcours.FIN, "Fin du parcours"));
+    private static final Pattern TIP_ID = Pattern.compile("[a-z0-9_.:-]{1,64}");
 
-    /**
-     * Each online player's reference colony as last sent ("" without one).
-     */
-    private static final Map<UUID, String> SENT = new HashMap<>();
+    /** Each online player's reference town and state as last sent. */
+    private static final Map<UUID, TutorialSyncPayload> SENT = new HashMap<>();
+    /** Each town's state as last seen, to know which objective moved last. */
+    private static final Map<String, Parcours.Etat> SEEN = new HashMap<>();
+    /** When each player was first found without a wand, in server ticks. */
+    private static final Map<UUID, Long> WAND_MISSING = new HashMap<>();
+    /** When each player was last given a wand, in server ticks. */
+    private static final Map<UUID, Long> WAND_GIVEN = new HashMap<>();
 
     private static boolean subscribed;
 
@@ -133,18 +119,14 @@ public final class Tutorial
         subscribed = true;
         final var bus = IMinecoloniesAPI.getInstance().getEventBus();
         bus.subscribe(BuildingConstructionModEvent.class, Tutorial::onConstruction);
-        bus.subscribe(ColonyCreatedModEvent.class, event -> {
-            final MinecraftServer server = serverOf(event.getColony());
-            if (server != null)
-            {
-                TutorialData.get(server).reset(RegionalTreasury.keyOf(event.getColony()), repere(event.getColony()));
-            }
-        });
+        bus.subscribe(ColonyCreatedModEvent.class, event -> onCreated(event.getColony()));
         bus.subscribe(ColonyDeletedModEvent.class, event -> {
             final MinecraftServer server = serverOf(event.getColony());
             if (server != null)
             {
-                TutorialData.get(server).forget(RegionalTreasury.keyOf(event.getColony()));
+                final String key = RegionalTreasury.keyOf(event.getColony());
+                TutorialData.get(server).forget(key);
+                SEEN.remove(key);
             }
         });
     }
@@ -162,10 +144,10 @@ public final class Tutorial
         }
     }
 
-    // --- Colonies ---
+    // --- Towns ---
 
     /**
-     * The colony's creation mark: its center, set at founding and never moved.
+     * The town's creation mark: its centre, set at founding and never moved.
      */
     static String repere(final IColony colony)
     {
@@ -174,8 +156,8 @@ public final class Tutorial
     }
 
     /**
-     * The colony's entry. Met for the first time (or under a reused id), its existing buildings are read first: what they
-     * already meet is reached, and marked rewarded so it never pays.
+     * The town's entry. Met for the first time (or under a reused id), what its buildings already meet is marked paid,
+     * without reward.
      *
      * @param except a building not to read (the one whose construction event is being handled: it must still pay)
      */
@@ -190,10 +172,14 @@ public final class Tutorial
             return known;
         }
         final TutorialData.Colony entry = data.reset(key, repere);
-        final Set<String> already = Parcours.objectivesReachedBy(levels(colony, except));
-        data.reachAll(entry, already);
-        already.forEach(id -> data.reward(entry, id));
-        updateFini(data, entry);
+        final Parcours.Etat etat = new Parcours.Etat(levels(colony, except), entry.actions(), java.util.Set.of(), entry.payes(), java.util.Set.of(), false, false);
+        for (final Parcours.Objectif objectif : Parcours.aPayer(etat))
+        {
+            if (objectif.aDesTachesDeVille())
+            {
+                data.pay(entry, objectif.id());
+            }
+        }
         return entry;
     }
 
@@ -203,7 +189,7 @@ public final class Tutorial
     }
 
     /**
-     * A colony made by a test tool: no speed-up, no reward, no message.
+     * A town made by a test tool: no speed-up, no reward, no banner.
      */
     public static void exempt(final IColony colony)
     {
@@ -215,7 +201,7 @@ public final class Tutorial
     }
 
     /**
-     * The player's reference colony: the one he owns, else the first he is a member of, by id. Null without one.
+     * The player's reference town: the one he owns, else the first he is a member of, by id. Null without one.
      */
     @Nullable
     public static IColony referenceColony(final ServerPlayer player)
@@ -242,7 +228,60 @@ public final class Tutorial
         return member;
     }
 
+    /**
+     * Where this player and his town stand, for the pure rules. A player without a town has an empty state but his own
+     * windows, tips and skip.
+     */
+    public static Parcours.Etat etat(final MinecraftServer server, @Nullable final IColony colony, @Nullable final ServerPlayer player)
+    {
+        final TutorialData data = TutorialData.get(server);
+        final TutorialData.Player state = player == null ? null : data.playerIfPresent(player.getUUID());
+        final TutorialData.Colony entry = colony == null ? null : entry(server, colony);
+        return new Parcours.Etat(colony == null ? Map.of() : levels(colony, null),
+          entry == null ? java.util.Set.of() : entry.actions(),
+          state == null ? java.util.Set.of() : state.ouverts(),
+          entry == null ? java.util.Set.of() : entry.payes(),
+          state == null ? java.util.Set.of() : state.vus(),
+          state != null && state.passe(),
+          entry != null && entry.fini());
+    }
+
     // --- Events ---
+
+    private static void onCreated(final IColony colony)
+    {
+        final MinecraftServer server = serverOf(colony);
+        if (server == null)
+        {
+            return;
+        }
+        final String key = RegionalTreasury.keyOf(colony);
+        TutorialData.get(server).reset(key, repere(colony));
+        SEEN.remove(key);
+        if (!enabled())
+        {
+            return;
+        }
+        long founding = 0;
+        try
+        {
+            founding = Config.FOUNDING_TREASURY.get();
+        }
+        catch (final IllegalStateException e)
+        {
+            // Config not loaded: no figure
+        }
+        final ServerPlayer owner = colony.getPermissions() == null || colony.getPermissions().getOwner() == null ? null
+          : server.getPlayerList().getPlayer(colony.getPermissions().getOwner());
+        if (owner != null && follows(server, owner))
+        {
+            banner(owner, colony.getName(), "Ta ville est fondée", true);
+            if (founding > 0)
+            {
+                banner(owner, "+" + founding + " Couronnes", "au trésor de ta ville", false);
+            }
+        }
+    }
 
     private static void onConstruction(final BuildingConstructionModEvent event)
     {
@@ -261,65 +300,88 @@ public final class Tutorial
     {
         final IColony colony = building.getColony();
         final MinecraftServer server = colony == null ? null : serverOf(colony);
-        if (server == null || !enabled())
+        if (server == null || !enabled() || building.getBuildingLevel() <= 0)
         {
             return;
         }
-        final int level = building.getBuildingLevel();
-        if (level <= 0)
+        amorcer(server, colony, building, entry(server, colony, building));
+        advance(server, colony, null);
+    }
+
+    /**
+     * During « or » and « caisses », a new Mine or Dépôt starts with something to collect: built empty, its first Couronne
+     * or crate took minutes and the action the tutorial asks stayed greyed (integ-1). A top-up, not a gift: a rebuilt one
+     * gets nothing more.
+     */
+    private static void amorcer(final MinecraftServer server, final IColony colony, final IBuilding building, final TutorialData.Colony entry)
+    {
+        if (building instanceof BuildingMineCouronnes mine && !entry.payes().contains(Parcours.OR))
         {
-            return;
+            mine.setStockMilli(Math.max(mine.stockMilli(), TutorialRewards.STOCK_MINE * MineTuning.MILLI));
         }
-        final TutorialData.Colony entry = entry(server, colony, building);
-        if (entry.horsTuto())
+        if (building instanceof BuildingDepotRegional && !entry.payes().contains(Parcours.CAISSES))
         {
-            return;
-        }
-        // The whole colony, not only this building: the 5 habitations are counted on all of them (conception 2.5). The
-        // building itself too, in case the manager does not list it yet
-        final Set<String> reached = new HashSet<>(Parcours.objectivesReachedBy(levels(colony, null)));
-        reached.addAll(Parcours.objectivesReachedBy(Huts.id(building), level));
-        if (reach(server, colony, entry, reached))
-        {
-            syncColony(server, colony);
+            final RegionData regions = RegionData.get(server);
+            Crate region;
+            try
+            {
+                region = regions.regionOf(colony);
+            }
+            catch (final RuntimeException e)
+            {
+                region = null;
+            }
+            if (region != null)
+            {
+                final RegionData.Comptoir comptoir = regions.comptoir(colony);
+                final int plein = Math.min(TutorialRewards.CAISSES_DEPOT, Regions.reserveCap(building.getBuildingLevel()));
+                if (comptoir.stock < plein)
+                {
+                    comptoir.stock = plein;
+                    regions.touch();
+                }
+            }
+            else if (entry.caissesEnAttente().getOrDefault(DEPOT_QUEUE, 0) == 0)
+            {
+                // No region yet: they wait and go into the reserve once it is known (flushCrates)
+                TutorialData.get(server).queueCrates(entry, DEPOT_QUEUE, TutorialRewards.CAISSES_DEPOT);
+            }
         }
     }
 
     /**
-     * Hook of {@code DepotCollect}: the colony cashed its Dépôt's reserve, with the Récolte or without (conception 2.7).
+     * Hook of {@code DepotCollect}: the town cashed its Dépôt's reserve, with the Récolte or without.
      *
-     * @param player who cashed, whose visit of the step is made too
+     * @param player who cashed
      * @param bonus  whether it was with the Récolte's mini-game
      */
     public static void onRecolte(final IColony colony, @Nullable final ServerPlayer player, final boolean bonus)
     {
-        firstAction(colony, player, Parcours.RECOLTE,
-          bonus ? null : "La prochaine fois, essaie Récolter : un petit jeu qui ajoute un bonus.");
+        action(colony, player, Parcours.RECOLTE);
     }
 
     /**
-     * Hook of {@code MineCollect}: the colony collected its Mine with the Filons' bonus.
+     * Hook of {@code MineCollect}: the town collected its Mine with the Filons' bonus.
      */
     public static void onFilons(final IColony colony, @Nullable final ServerPlayer player)
     {
-        firstAction(colony, player, Parcours.FILONS, null);
+        action(colony, player, Parcours.FILONS);
     }
 
     /**
-     * Hook of {@code Garrison.buy}, after a guard was really enlisted and paid: the colony's first recruit.
+     * Hook of {@code Garrison.buy}, after a guard was really enlisted and paid: the town's first recruit.
      */
     public static void onRecrutement(final IColony colony, @Nullable final ServerPlayer player)
     {
-        firstAction(colony, player, Parcours.RECRUTEMENT, null);
+        action(colony, player, Parcours.RECRUTEMENT);
     }
 
     /**
-     * Whether founding must not open the town hall's window (conception 2.6, Duncan's point 4: no window ever opens by
-     * itself during the tutorial; the player opens the hub from the hut block once the site is finished).
+     * Whether founding must not open the town hall's window: no window ever opens by itself while the tutorial guides.
      *
      * @param enabled  the tutorial is on in the config
      * @param passe    the founder skipped the tutorial
-     * @param horsTuto the colony is out of the tutorial (test tools)
+     * @param horsTuto the town is out of the tutorial (test tools)
      */
     public static boolean holdsFoundingWindow(final boolean enabled, final boolean passe, final boolean horsTuto)
     {
@@ -327,7 +389,7 @@ public final class Tutorial
     }
 
     /**
-     * {@link #holdsFoundingWindow(boolean, boolean, boolean)} for the player who just founded this colony. Called by
+     * {@link #holdsFoundingWindow(boolean, boolean, boolean)} for the player who just founded this town. Called by
      * {@code CreateColonyMessageMixin} instead of sending MineColonies' {@code OpenBuildingUIMessage}.
      */
     public static boolean holdsFoundingWindow(final ServerPlayer player, @Nullable final IColony colony)
@@ -337,12 +399,11 @@ public final class Tutorial
         {
             return false;
         }
-        final TutorialData data = TutorialData.get(server);
-        final TutorialData.Player state = data.playerIfPresent(player.getUUID());
+        final TutorialData.Player state = TutorialData.get(server).playerIfPresent(player.getUUID());
         return holdsFoundingWindow(enabled(), state != null && state.passe(), entry(server, colony).horsTuto());
     }
 
-    private static void firstAction(final IColony colony, @Nullable final ServerPlayer player, final String stepId, @Nullable final String hint)
+    private static void action(final IColony colony, @Nullable final ServerPlayer player, final String actionId)
     {
         final MinecraftServer server = serverOf(colony);
         if (server == null || !enabled())
@@ -351,20 +412,24 @@ public final class Tutorial
         }
         final TutorialData data = TutorialData.get(server);
         final TutorialData.Colony entry = entry(server, colony);
-        if (player != null)
-        {
-            data.visit(data.player(player.getUUID()), stepId);
-        }
         if (entry.horsTuto())
         {
             return;
         }
-        final boolean first = reach(server, colony, entry, List.of(stepId));
-        if (first && hint != null && player != null && !data.player(player.getUUID()).passe())
+        final boolean premier = Parcours.RECRUTEMENT.equals(actionId) && !entry.actions().contains(actionId);
+        data.act(entry, actionId);
+        if (premier)
         {
-            player.sendSystemMessage(Component.literal(hint).withStyle(ChatFormatting.GRAY));
+            // Tour 1, T12: the recruit happened inside the Académie's window, the player never saw him join
+            for (final ServerPlayer member : members(server, colony))
+            {
+                if (follows(server, member))
+                {
+                    banner(member, "Ton premier légionnaire !", "Il sort de l'académie.", false);
+                }
+            }
         }
-        syncColony(server, colony);
+        advance(server, colony, player);
     }
 
     // --- Packets ---
@@ -378,7 +443,7 @@ public final class Tutorial
     }
 
     /**
-     * What the packet handler does once the player's colony is known: the entry point GameTests call with a stand-in colony.
+     * What the packet handler does once the player's town is known: the entry point GameTests call with a stand-in town.
      */
     public static void handle(final ServerPlayer player, @Nullable final IColony colony, final TutorialActionPayload action)
     {
@@ -396,89 +461,143 @@ public final class Tutorial
             case REPLAY -> data.replay(state);
             case SEEN ->
             {
-                if (FirstOpen.isKnown(action.id()))
+                if (TIP_ID.matcher(action.id()).matches())
                 {
                     data.see(state, action.id());
                 }
             }
-            case VISIT -> visit(server, player, colony, action.id());
-            case FIN_LUE -> visit(server, player, colony, Parcours.FIN);
+            case OUVRIR -> ouvrir(server, player, colony, action.id());
+            case FIN_LUE -> finLue(server, player, colony);
+        }
+        if (colony != null && enabled())
+        {
+            // An objective with only windows to open (« diriger ») is paid by the first opening
+            advance(server, colony, player);
         }
         sync(player, colony);
     }
 
-    private static void visit(final MinecraftServer server, final ServerPlayer player, @Nullable final IColony colony, final String stepId)
+    private static void ouvrir(final MinecraftServer server, final ServerPlayer player, @Nullable final IColony colony, final String type)
     {
-        if (!enabled())
+        if (!enabled() || colony == null || !Parcours.fenetres().contains(type))
         {
             return;
         }
         final TutorialData data = TutorialData.get(server);
         final TutorialData.Player state = data.player(player.getUUID());
-        final TutorialData.Colony entry = colony == null ? null : entry(server, colony);
-        final Set<String> objectifs = entry == null ? Set.of() : entry.objectifs();
-        if (!Parcours.acceptsVisit(stepId, objectifs, state.visites()))
+        final Parcours.Etat avant = etat(server, colony, player);
+        if (!data.open(state, type))
         {
             return;
         }
-        data.visit(state, stepId);
-        final Parcours.Etape etape = Parcours.byId(stepId);
-        if (colony != null && entry != null && !entry.horsTuto() && etape != null && !etape.hasObjective() && data.reward(entry, stepId))
+        for (final Parcours.Objectif moved : Parcours.avances(avant, etat(server, colony, player)))
         {
-            pay(server, colony, entry, stepId);
-            announce(server, colony, stepId);
+            data.setDernierAvance(state, moved.id());
         }
-        if (Parcours.FIN.equals(stepId) && colony != null)
+    }
+
+    /**
+     * The end card was read: the town's last action, paid once; the hooks of what comes after run for each player who reads
+     * it, once.
+     */
+    private static void finLue(final MinecraftServer server, final ServerPlayer player, @Nullable final IColony colony)
+    {
+        if (!enabled() || colony == null)
+        {
+            return;
+        }
+        final Parcours.Objectif fin = Parcours.byId(Parcours.FIN);
+        final Parcours.Etat etat = etat(server, colony, player);
+        if (fin == null || !Parcours.ouvert(fin, etat) && !Parcours.fait(fin, etat))
+        {
+            return;
+        }
+        final TutorialData data = TutorialData.get(server);
+        final TutorialData.Colony entry = entry(server, colony);
+        if (!entry.horsTuto())
+        {
+            data.act(entry, Parcours.LUE);
+        }
+        if (data.setFinLue(data.player(player.getUUID()), true))
         {
             TutorialHooks.afterParcours(player, colony);
-        }
-        if (colony != null && etape != null && !etape.hasObjective())
-        {
-            // The colony's reward changed what the other members see too
-            syncColony(server, colony);
         }
     }
 
     // --- Reaching and paying ---
 
     /**
-     * Reach these objectives for the colony, paying each one's reward the first time.
+     * Pay what the town newly meets, remember which objective moved last, and send everyone the new state.
      *
-     * @return whether anything changed.
+     * @param player who caused it, if anyone: an objective with only windows to open pays for his windows
+     * @return whether anything was paid.
      */
-    private static boolean reach(final MinecraftServer server, final IColony colony, final TutorialData.Colony entry, final Collection<String> stepIds)
+    public static boolean advance(final MinecraftServer server, final IColony colony, @Nullable final ServerPlayer player)
     {
-        final TutorialData data = TutorialData.get(server);
-        boolean changed = false;
-        for (final String id : stepIds)
+        if (!enabled())
         {
-            changed |= data.reach(entry, id);
-            if (data.reward(entry, id))
+            return false;
+        }
+        final TutorialData data = TutorialData.get(server);
+        final TutorialData.Colony entry = entry(server, colony);
+        if (entry.horsTuto())
+        {
+            return false;
+        }
+        final String key = RegionalTreasury.keyOf(colony);
+        final Parcours.Etat etat = etat(server, colony, player);
+        final Parcours.Etat avant = SEEN.get(key);
+        boolean changed = false;
+        if (avant != null)
+        {
+            for (final Parcours.Objectif moved : Parcours.avances(withOuverts(avant, etat.ouverts()), etat))
             {
-                changed = true;
-                pay(server, colony, entry, id);
-                announce(server, colony, id);
+                markMoved(server, colony, entry, moved.id());
             }
         }
-        updateFini(data, entry);
+        for (final Parcours.Objectif objectif : Parcours.aPayer(etat))
+        {
+            if (data.pay(entry, objectif.id()))
+            {
+                changed = true;
+                pay(server, colony, entry, objectif.id());
+                announce(server, colony, objectif);
+            }
+        }
+        if (Parcours.termine(entry.payes()))
+        {
+            data.setFini(entry, true);
+        }
+        SEEN.put(key, etat(server, colony, null));
+        syncColony(server, colony);
         return changed;
     }
 
-    private static void updateFini(final TutorialData data, final TutorialData.Colony entry)
+    private static Parcours.Etat withOuverts(final Parcours.Etat etat, final java.util.Set<String> ouverts)
     {
-        if (Parcours.objectivesDone(entry.objectifs()))
+        return new Parcours.Etat(etat.batiments(), etat.actions(), ouverts, etat.payes(), etat.vus(), etat.passe(), etat.fini());
+    }
+
+    /**
+     * The objective the town moved last: the card of every online member follows it.
+     */
+    private static void markMoved(final MinecraftServer server, final IColony colony, final TutorialData.Colony entry, final String objectifId)
+    {
+        final TutorialData data = TutorialData.get(server);
+        data.setDernierAvance(entry, objectifId);
+        for (final ServerPlayer member : members(server, colony))
         {
-            data.setFini(entry, true);
+            data.setDernierAvance(data.player(member.getUUID()), objectifId);
         }
     }
 
     /**
-     * Pay a step's reward to the colony: Couronnes to its treasury, crates to the Dépôt's reserve or the warehouse (a
-     * waiting list when they don't fit), stock to its Mine.
+     * Pay an objective's reward to the town: Couronnes to its treasury, crates to the Dépôt's reserve or the warehouse (a
+     * waiting list when they don't fit), items to the warehouse, stock to its Mine.
      */
-    static void pay(final MinecraftServer server, final IColony colony, final TutorialData.Colony entry, final String stepId)
+    static void pay(final MinecraftServer server, final IColony colony, final TutorialData.Colony entry, final String objectifId)
     {
-        final TutorialRewards.Reward reward = TutorialRewards.of(stepId);
+        final TutorialRewards.Reward reward = TutorialRewards.of(objectifId);
         final TutorialData data = TutorialData.get(server);
         if (reward.couronnes() > 0)
         {
@@ -544,9 +663,6 @@ public final class Tutorial
         return stored;
     }
 
-    /**
-     * The warehouse's starting items into its racks; what does not fit waits.
-     */
     private static boolean flushItems(final TutorialData data, final IColony colony, final TutorialData.Colony entry)
     {
         boolean stored = false;
@@ -580,14 +696,14 @@ public final class Tutorial
         }
         catch (final RuntimeException e)
         {
-            // A stand-in colony of the GameTests has no warehouse tile entity: the items simply wait
+            // A stand-in town of the GameTests has no warehouse tile entity: the items simply wait
             return 0;
         }
     }
 
     /**
      * The Dépôt's crates, of the region's type, into its reserve up to its cap; the rest waits for the warehouse. Nothing
-     * moves while the colony has no region or no built Dépôt.
+     * moves while the town has no region or no built Dépôt.
      */
     private static boolean toDepot(final MinecraftServer server, final IColony colony, final TutorialData.Colony entry, final int count)
     {
@@ -632,7 +748,7 @@ public final class Tutorial
         }
         catch (final RuntimeException e)
         {
-            // A stand-in colony of the GameTests has no building manager: the crates simply wait
+            // A stand-in town of the GameTests has no building manager: the crates simply wait
             return 0;
         }
     }
@@ -653,50 +769,58 @@ public final class Tutorial
     }
 
     /**
-     * Tell the colony's members following the tutorial that a step is done, and what it gave.
+     * Tell the town's members who follow the tutorial that an objective is done and what it gave, as banners. The town
+     * hall's level 2 and the end of the course get a big title too.
      */
-    private static void announce(final MinecraftServer server, final IColony colony, final String stepId)
+    private static void announce(final MinecraftServer server, final IColony colony, final Parcours.Objectif objectif)
     {
-        final TutorialRewards.Reward reward = TutorialRewards.of(stepId);
-        final StringBuilder text = new StringBuilder("Tutoriel : étape « ").append(NAMES.getOrDefault(stepId, stepId)).append(" » réussie.");
-        if (reward.couronnes() > 0)
-        {
-            text.append(" +").append(reward.couronnes()).append(" Couronnes au trésor de la colonie.");
-        }
-        if (reward.caissesRegionDepot() > 0)
-        {
-            text.append(" +").append(reward.caissesRegionDepot()).append(" caisses dans la réserve du Dépôt.");
-        }
-        final int crates = reward.caissesEntrepot().values().stream().mapToInt(Integer::intValue).sum();
-        if (crates > 0)
-        {
-            text.append(" +").append(crates).append(" caisses à l'entrepôt.");
-        }
-        final int items = reward.objetsEntrepot().values().stream().mapToInt(Integer::intValue).sum();
-        if (items > 0)
-        {
-            text.append(" +").append(items).append(" objets rangés à l'entrepôt.");
-        }
-        if (reward.stockMine() > 0)
-        {
-            text.append(" +").append(reward.stockMine()).append(" Couronnes dans la Mine.");
-        }
-        final Component message = Component.literal(text.toString()).withStyle(ChatFormatting.GOLD);
-        final TutorialData data = TutorialData.get(server);
+        // The last of the two objectives of « Fais grandir ta ville », whichever it is (naif-6: shown with the crates still to do)
+        final Set<String> payes = entry(server, colony).payes();
+        final boolean fin = (Parcours.GARNISON.equals(objectif.id()) || Parcours.CAISSES.equals(objectif.id()))
+                              && payes.contains(Parcours.GARNISON) && payes.contains(Parcours.CAISSES);
         for (final ServerPlayer player : members(server, colony))
         {
-            final TutorialData.Player state = data.playerIfPresent(player.getUUID());
-            if (state == null || !state.passe())
+            if (!follows(server, player))
             {
-                player.sendSystemMessage(message);
+                continue;
+            }
+            if (Parcours.NIVEAU2.equals(objectif.id()))
+            {
+                banner(player, colony.getName() + " — niveau 2", "Armée, commerce et murailles débloqués", true);
+            }
+            if (!Parcours.FIN.equals(objectif.id()))
+            {
+                banner(player, "✓ " + objectif.titre(), TutorialRewards.ligne(objectif.id()), false);
+            }
+            else
+            {
+                banner(player, "Tutoriel terminé", TutorialRewards.ligne(objectif.id()), false);
+            }
+            if (fin)
+            {
+                banner(player, colony.getName(), "Ta ville tient debout !", true);
             }
         }
+    }
+
+    private static void banner(final ServerPlayer player, final String titre, final String sousTitre, final boolean grand)
+    {
+        PacketDistributor.sendToPlayer(player, new BandeauPayload(titre, sousTitre, grand));
+    }
+
+    /**
+     * Whether the player follows the tutorial: on, not skipped.
+     */
+    private static boolean follows(final MinecraftServer server, final ServerPlayer player)
+    {
+        final TutorialData.Player state = TutorialData.get(server).playerIfPresent(player.getUUID());
+        return enabled() && (state == null || !state.passe());
     }
 
     // --- Sync ---
 
     /**
-     * Send the player where he stands, for his reference colony.
+     * Send the player where he stands, for his reference town (only when it changed since the last send).
      */
     public static void sync(final ServerPlayer player, @Nullable final IColony colony)
     {
@@ -705,16 +829,42 @@ public final class Tutorial
         {
             return;
         }
+        final TutorialSyncPayload payload = payload(server, player, colony);
+        if (!payload.equals(SENT.get(player.getUUID())))
+        {
+            SENT.put(player.getUUID(), payload);
+            PacketDistributor.sendToPlayer(player, payload);
+        }
+    }
+
+    /**
+     * What {@link #sync} sends: the player's state for this town.
+     */
+    public static TutorialSyncPayload payload(final MinecraftServer server, final ServerPlayer player, @Nullable final IColony colony)
+    {
         final TutorialData data = TutorialData.get(server);
         final TutorialData.Player state = data.player(player.getUUID());
         final TutorialData.Colony entry = colony == null ? null : entry(server, colony);
-        final Set<String> objectifs = entry == null ? Set.of() : entry.objectifs();
+        final Parcours.Etat etat = etat(server, colony, player);
         final boolean actif = enabled() && (entry == null || !entry.horsTuto());
-        final List<Parcours.Cible> accelerated = !enabled() || entry == null || entry.horsTuto() || entry.fini() ? List.of() : Parcours.accelerated(objectifs);
-        final String key = colony == null ? "" : RegionalTreasury.keyOf(colony);
-        SENT.put(player.getUUID(), key);
-        PacketDistributor.sendToPlayer(player, new TutorialSyncPayload(key, actif, state.passe(), objectifs, state.visites(), state.vus(),
-          accelerated, entry == null ? 0 : entry.caissesEnAttenteTotal()));
+        return new TutorialSyncPayload(colony == null ? "" : RegionalTreasury.keyOf(colony), colony == null ? "" : colony.getName(), actif,
+          state.passe(), etat.fini(), etat.batiments(), etat.actions(), etat.ouverts(), etat.payes(), etat.vus(),
+          suivi(state, entry, etat), entry == null ? 0 : entry.caissesEnAttenteTotal());
+    }
+
+    /**
+     * The objective the card follows: the last one this player moved (a town's move moves every online member's), while
+     * it is open; else the town's last one; else none (the rules then take the first open one).
+     */
+    static String suivi(final TutorialData.Player state, @Nullable final TutorialData.Colony entry, final Parcours.Etat etat)
+    {
+        final Parcours.Objectif mine = Parcours.byId(state.dernierAvance());
+        if (mine != null && Parcours.ouvert(mine, etat))
+        {
+            return mine.id();
+        }
+        final Parcours.Objectif town = entry == null ? null : Parcours.byId(entry.dernierAvance());
+        return town != null && Parcours.ouvert(town, etat) ? town.id() : "";
     }
 
     public static void sync(final ServerPlayer player)
@@ -723,19 +873,11 @@ public final class Tutorial
     }
 
     /**
-     * Send every online member of the colony (those whose reference colony it is) where they stand.
+     * Send every online member of the town (those whose reference town it is) where they stand.
      */
     public static void syncColony(final MinecraftServer server, final IColony colony)
     {
-        final String key = RegionalTreasury.keyOf(colony);
-        for (final ServerPlayer player : server.getPlayerList().getPlayers())
-        {
-            final IColony reference = referenceColony(player);
-            if (reference != null && key.equals(RegionalTreasury.keyOf(reference)))
-            {
-                sync(player, reference);
-            }
-        }
+        members(server, colony).forEach(player -> sync(player, colony));
     }
 
     private static List<ServerPlayer> members(final MinecraftServer server, final IColony colony)
@@ -758,11 +900,11 @@ public final class Tutorial
     {
         if (event.getEntity() instanceof ServerPlayer player && player.getServer() != null)
         {
+            SENT.remove(player.getUUID());
             final IColony colony = referenceColony(player);
             if (colony != null && enabled())
             {
                 flushCrates(player.getServer(), colony, entry(player.getServer(), colony));
-                waiveVisits(player, colony);
             }
             sync(player, colony);
         }
@@ -772,6 +914,7 @@ public final class Tutorial
     public static void onLogout(final PlayerEvent.PlayerLoggedOutEvent event)
     {
         SENT.remove(event.getEntity().getUUID());
+        WAND_MISSING.remove(event.getEntity().getUUID());
     }
 
     @SubscribeEvent
@@ -784,7 +927,8 @@ public final class Tutorial
     }
 
     /**
-     * Every 100 ticks: a reference colony that changed is sent again, and waiting crates are tried again.
+     * Every 100 ticks: what the towns newly meet (habitations placed have no event), waiting crates tried again, every
+     * player's state sent if it changed, the wand given back.
      */
     @SubscribeEvent
     public static void onServerTick(final ServerTickEvent.Post event)
@@ -794,78 +938,117 @@ public final class Tutorial
         {
             return;
         }
-        final Map<String, IColony> withCrates = new LinkedHashMap<>();
-        final Map<String, IColony> counted = new LinkedHashMap<>();
+        final Map<String, IColony> towns = new LinkedHashMap<>();
         for (final ServerPlayer player : server.getPlayerList().getPlayers())
         {
             final IColony colony = referenceColony(player);
-            final String key = colony == null ? "" : RegionalTreasury.keyOf(colony);
-            boolean resync = !key.equals(SENT.get(player.getUUID()));
-            if (colony != null && enabled())
+            if (colony != null)
             {
-                final TutorialData.Colony entry = TutorialData.get(server).colonyIfPresent(key);
-                if (entry != null && entry.enAttente())
-                {
-                    withCrates.putIfAbsent(key, colony);
-                }
-                if (entry != null && !entry.horsTuto() && !entry.fini())
-                {
-                    counted.putIfAbsent(key, colony);
-                }
-                resync |= waiveVisits(player, colony);
+                towns.putIfAbsent(RegionalTreasury.keyOf(colony), colony);
             }
-            if (resync)
-            {
-                sync(player, colony);
-            }
+            checkWand(player, server.getTickCount());
         }
-        counted.values().forEach(colony -> {
-            // Habitations placed (sites included) reach their step without any construction event
-            if (reach(server, colony, entry(server, colony), Parcours.objectivesReachedBy(levels(colony, null))))
-            {
-                syncColony(server, colony);
-            }
-        });
-        withCrates.values().forEach(colony -> {
-            if (flushCrates(server, colony, entry(server, colony)))
-            {
-                syncColony(server, colony);
-            }
-        });
+        if (enabled())
+        {
+            towns.values().forEach(colony -> {
+                final TutorialData.Colony entry = entry(server, colony);
+                if (!entry.horsTuto())
+                {
+                    flushCrates(server, colony, entry);
+                    advance(server, colony, null);
+                }
+            });
+        }
+        for (final ServerPlayer player : server.getPlayerList().getPlayers())
+        {
+            sync(player);
+        }
+    }
+
+    // --- The wand ---
+
+    /**
+     * Give the build wand back to a player who has had none for {@link #WAND_ABSENT_TICKS} (inventory, cursor, open
+     * container), at most once every {@link #WAND_COOLDOWN_TICKS}. Spectators and players of a town out of the tutorial are
+     * left alone.
+     *
+     * @param now the server's tick count
+     * @return whether a wand was given.
+     */
+    public static boolean checkWand(final ServerPlayer player, final long now)
+    {
+        if (!enabled() || player.isSpectator() || player.getServer() == null)
+        {
+            return false;
+        }
+        final IColony colony = referenceColony(player);
+        if (colony != null && entry(player.getServer(), colony).horsTuto())
+        {
+            return false;
+        }
+        final UUID id = player.getUUID();
+        if (hasWand(player))
+        {
+            WAND_MISSING.remove(id);
+            return false;
+        }
+        final long since = WAND_MISSING.computeIfAbsent(id, k -> now);
+        final Long given = WAND_GIVEN.get(id);
+        if (now - since < WAND_ABSENT_TICKS || given != null && now - given < WAND_COOLDOWN_TICKS)
+        {
+            return false;
+        }
+        final ItemStack wand = new ItemStack(BuiltInRegistries.ITEM.get(WAND));
+        if (wand.isEmpty())
+        {
+            return false;
+        }
+        if (!player.getInventory().add(wand))
+        {
+            player.drop(wand, false);
+        }
+        WAND_GIVEN.put(id, now);
+        WAND_MISSING.remove(id);
+        player.displayClientMessage(Component.literal("Voici une nouvelle baguette."), true);
+        return true;
     }
 
     /**
-     * The player's current visits held as done while the colony has no building left of their type (demolished): never a
-     * player stuck with « Passer le tuto » as the only way out (conception 2.5, {@link Parcours#visitWaived}). A colony whose
-     * building manager answers nothing (not loaded) waives nothing.
-     *
-     * @return whether a visit was waived.
+     * Forget when wands were given (GameTests).
      */
-    public static boolean waiveVisits(final ServerPlayer player, final IColony colony)
+    public static void resetWand(final ServerPlayer player)
     {
-        final MinecraftServer server = player.getServer();
-        final IRegisteredStructureManager manager = colony.getBuildingManager();
-        if (server == null || !enabled() || manager == null || manager.getBuildings() == null)
+        WAND_GIVEN.remove(player.getUUID());
+        WAND_MISSING.remove(player.getUUID());
+    }
+
+    static boolean hasWand(final ServerPlayer player)
+    {
+        final Item wand = BuiltInRegistries.ITEM.get(WAND);
+        if (wand == Items.AIR)
         {
-            return false;
+            return true;
         }
-        final TutorialData data = TutorialData.get(server);
-        final TutorialData.Colony entry = entry(server, colony);
-        final TutorialData.Player state = data.player(player.getUUID());
-        if (entry.horsTuto() || state.passe())
+        // By item only: a wand that was used carries data of its own
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++)
         {
-            return false;
+            if (player.getInventory().getItem(i).is(wand))
+            {
+                return true;
+            }
         }
-        final Map<String, List<Integer>> buildings = levels(colony, null);
-        boolean waived = false;
-        Parcours.Etape current = Parcours.current(entry.objectifs(), state.visites());
-        while (current != null && Parcours.visitWaived(current, entry.objectifs(), buildings))
+        if (player.containerMenu.getCarried().is(wand))
         {
-            data.visit(state, current.id());
-            waived = true;
-            current = Parcours.current(entry.objectifs(), state.visites());
+            return true;
         }
-        return waived;
+        for (final Slot slot : player.containerMenu.slots)
+        {
+            if (slot.getItem().is(wand))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     // --- Helpers ---
@@ -887,10 +1070,10 @@ public final class Tutorial
     }
 
     /**
-     * The colony's buildings by type id, with their levels, but {@code except}. Sites not finished yet are there at level 0:
-     * they meet no level, but they count among the buildings placed (5 habitations) and are still there to be visited.
+     * The town's buildings by type id, with their levels, but {@code except}. Sites not finished yet are there at level 0:
+     * they meet no level, but they count among the buildings placed (5 habitations).
      */
-    private static Map<String, List<Integer>> levels(final IColony colony, @Nullable final IBuilding except)
+    static Map<String, List<Integer>> levels(final IColony colony, @Nullable final IBuilding except)
     {
         final Map<String, List<Integer>> levels = new HashMap<>();
         for (final IBuilding building : buildings(colony))

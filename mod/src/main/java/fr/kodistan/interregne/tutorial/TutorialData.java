@@ -9,7 +9,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -19,32 +18,30 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Where everyone stands in the tutorial, saved with the world (overworld, like the regional treasuries).
+ * What the tutorial remembers, per town and per player (overworld saved data). No migration of older saves: nothing is in
+ * production, an older file simply starts empty.
  * <ul>
- *     <li>per colony, keyed like {@code RegionalTreasury.keyOf}: the objectives reached, the steps already rewarded, the
- *     crates and items the warehouse refused, whether the colony is out of the tutorial (test tools), whether its course is done;</li>
- *     <li>per player: his visits, the first-open tutorials he has seen, whether he skipped the tutorial, whether he read
- *     the end message.</li>
+ *     <li>per town (key of the regional treasury, marked with the town's centre so a deleted town's reused id never inherits
+ *     a state): actions done once, objectives paid, crates and items waiting for room, out of the tutorial (test tools),
+ *     main course done, the objective it moved last;</li>
+ *     <li>per player: building windows he opened, tips seen, skipped, end card read, the objective he moved last.</li>
  * </ul>
- * MineColonies gives back the id of a deleted colony: each colony entry keeps a mark of the colony's creation, and an entry
- * whose mark no longer matches is reset ({@link #colony(String, String)}). Written on the server thread only.
+ * Buildings are never saved here: they are read on the town each time.
  */
 public final class TutorialData extends SavedData
 {
-    public static final String NAME = "interregne_tutorial";
+    public static final String NAME = "interregne_tuto";
 
-    /**
-     * One colony's state.
-     */
     public static final class Colony
     {
-        private String repere;
-        private final Set<String> objectifs = new LinkedHashSet<>();
-        private final Set<String> recompensees = new LinkedHashSet<>();
+        private final String repere;
+        private final Set<String> actions = new LinkedHashSet<>();
+        private final Set<String> payes = new LinkedHashSet<>();
         private final Map<String, Integer> caissesEnAttente = new LinkedHashMap<>();
         private final Map<String, Integer> objetsEnAttente = new LinkedHashMap<>();
         private boolean horsTuto;
         private boolean fini;
+        private String dernierAvance = "";
 
         private Colony(final String repere)
         {
@@ -56,22 +53,16 @@ public final class TutorialData extends SavedData
             return repere;
         }
 
-        /**
-         * Objectives reached (step ids). Read-only view.
-         */
-        public Set<String> objectifs()
+        public Set<String> actions()
         {
-            return Collections.unmodifiableSet(objectifs);
+            return Collections.unmodifiableSet(actions);
         }
 
-        public Set<String> recompensees()
+        public Set<String> payes()
         {
-            return Collections.unmodifiableSet(recompensees);
+            return Collections.unmodifiableSet(payes);
         }
 
-        /**
-         * Crates waiting for room in the warehouse: crate id ("bois"…) to count. Read-only view.
-         */
         public Map<String, Integer> caissesEnAttente()
         {
             return Collections.unmodifiableMap(caissesEnAttente);
@@ -82,18 +73,11 @@ public final class TutorialData extends SavedData
             return caissesEnAttente.values().stream().mapToInt(Integer::intValue).sum();
         }
 
-        /**
-         * Items (registry id to count) waiting for room in the warehouse racks: the warehouse's starting stock when it did
-         * not fit. Read-only view.
-         */
         public Map<String, Integer> objetsEnAttente()
         {
             return Collections.unmodifiableMap(objetsEnAttente);
         }
 
-        /**
-         * Whether anything (crates or items) still waits to be stored.
-         */
         public boolean enAttente()
         {
             return !caissesEnAttente.isEmpty() || !objetsEnAttente.isEmpty();
@@ -108,35 +92,26 @@ public final class TutorialData extends SavedData
         {
             return fini;
         }
+
+        public String dernierAvance()
+        {
+            return dernierAvance;
+        }
     }
 
-    /**
-     * One player's state.
-     */
     public static final class Player
     {
-        private final Set<String> visites = new LinkedHashSet<>();
+        private final Set<String> ouverts = new LinkedHashSet<>();
         private final Set<String> vus = new LinkedHashSet<>();
         private boolean passe;
         private boolean finLue;
+        private String dernierAvance = "";
 
-        /**
-         * Visits made (step ids). The end message read counts as the visit of {@link Parcours#FIN}. Read-only view.
-         */
-        public Set<String> visites()
+        public Set<String> ouverts()
         {
-            if (!finLue)
-            {
-                return Collections.unmodifiableSet(visites);
-            }
-            final Set<String> all = new LinkedHashSet<>(visites);
-            all.add(Parcours.FIN);
-            return Collections.unmodifiableSet(all);
+            return Collections.unmodifiableSet(ouverts);
         }
 
-        /**
-         * First-open tutorials seen ({@link FirstOpen} ids). Read-only view.
-         */
         public Set<String> vus()
         {
             return Collections.unmodifiableSet(vus);
@@ -151,7 +126,15 @@ public final class TutorialData extends SavedData
         {
             return finLue;
         }
+
+        public String dernierAvance()
+        {
+            return dernierAvance;
+        }
     }
+
+    /** Tips a player can have seen: a forged packet cannot grow the file without end. */
+    static final int MAX_VUS = 256;
 
     private final Map<String, Colony> colonies = new HashMap<>();
     private final Map<UUID, Player> players = new HashMap<>();
@@ -161,11 +144,8 @@ public final class TutorialData extends SavedData
         return server.overworld().getDataStorage().computeIfAbsent(new Factory<>(TutorialData::new, TutorialData::load, null), NAME);
     }
 
-    // --- Colonies ---
+    // --- Towns ---
 
-    /**
-     * The colony's entry, without creating it.
-     */
     @Nullable
     public Colony colonyIfPresent(final String key)
     {
@@ -173,9 +153,7 @@ public final class TutorialData extends SavedData
     }
 
     /**
-     * The colony's entry, created on first use. An entry left by another colony under the same id (mark different) is reset.
-     *
-     * @param repere the colony's creation mark, chosen by the caller (stable for one colony, different for the next one)
+     * The town's entry, a new one when the key is unknown or its mark differs (a reused id).
      */
     public Colony colony(final String key, final String repere)
     {
@@ -187,9 +165,6 @@ public final class TutorialData extends SavedData
         return reset(key, repere);
     }
 
-    /**
-     * A fresh entry for a colony just created under this key: nothing is inherited.
-     */
     public Colony reset(final String key, final String repere)
     {
         final Colony entry = new Colony(repere);
@@ -198,9 +173,6 @@ public final class TutorialData extends SavedData
         return entry;
     }
 
-    /**
-     * Forget a deleted colony.
-     */
     public void forget(final String key)
     {
         if (colonies.remove(key) != null)
@@ -209,27 +181,17 @@ public final class TutorialData extends SavedData
         }
     }
 
-    /**
-     * @return true if the objective was not reached yet.
-     */
-    public boolean reach(final Colony colony, final String stepId)
+    public boolean act(final Colony colony, final String actionId)
     {
-        return changed(colony.objectifs.add(stepId));
-    }
-
-    public boolean reachAll(final Colony colony, final Collection<String> stepIds)
-    {
-        return changed(colony.objectifs.addAll(stepIds));
+        return changed(colony.actions.add(actionId));
     }
 
     /**
-     * Mark a step rewarded for the colony.
-     *
-     * @return true the first time only: the caller pays the reward then, never again.
+     * Mark an objective paid. False when it already was: the reward must not be paid twice.
      */
-    public boolean reward(final Colony colony, final String stepId)
+    public boolean pay(final Colony colony, final String objectifId)
     {
-        return changed(colony.recompensees.add(stepId));
+        return changed(colony.payes.add(objectifId));
     }
 
     public void queueCrates(final Colony colony, final String crateId, final int count)
@@ -241,25 +203,9 @@ public final class TutorialData extends SavedData
         }
     }
 
-    /**
-     * Take crates off the waiting list once stored.
-     */
     public void unqueueCrates(final Colony colony, final String crateId, final int count)
     {
-        final Integer left = colony.caissesEnAttente.get(crateId);
-        if (left == null || count <= 0)
-        {
-            return;
-        }
-        if (left <= count)
-        {
-            colony.caissesEnAttente.remove(crateId);
-        }
-        else
-        {
-            colony.caissesEnAttente.put(crateId, left - count);
-        }
-        setDirty();
+        unqueue(colony.caissesEnAttente, crateId, count);
     }
 
     public void queueItems(final Colony colony, final String itemId, final int count)
@@ -271,30 +217,29 @@ public final class TutorialData extends SavedData
         }
     }
 
-    /**
-     * Take items off the waiting list once stored (or dropped as unknown).
-     */
     public void unqueueItems(final Colony colony, final String itemId, final int count)
     {
-        final Integer left = colony.objetsEnAttente.get(itemId);
+        unqueue(colony.objetsEnAttente, itemId, count);
+    }
+
+    private void unqueue(final Map<String, Integer> queue, final String id, final int count)
+    {
+        final Integer left = queue.get(id);
         if (left == null || count <= 0)
         {
             return;
         }
         if (left <= count)
         {
-            colony.objetsEnAttente.remove(itemId);
+            queue.remove(id);
         }
         else
         {
-            colony.objetsEnAttente.put(itemId, left - count);
+            queue.put(id, left - count);
         }
         setDirty();
     }
 
-    /**
-     * A colony made by a test tool: no speed-up, no reward, no message.
-     */
     public void setHorsTuto(final Colony colony, final boolean horsTuto)
     {
         if (colony.horsTuto != horsTuto)
@@ -304,11 +249,22 @@ public final class TutorialData extends SavedData
         }
     }
 
-    public void setFini(final Colony colony, final boolean fini)
+    public boolean setFini(final Colony colony, final boolean fini)
     {
-        if (colony.fini != fini)
+        if (colony.fini == fini)
         {
-            colony.fini = fini;
+            return false;
+        }
+        colony.fini = fini;
+        setDirty();
+        return true;
+    }
+
+    public void setDernierAvance(final Colony colony, final String objectifId)
+    {
+        if (!colony.dernierAvance.equals(objectifId))
+        {
+            colony.dernierAvance = objectifId;
             setDirty();
         }
     }
@@ -329,24 +285,14 @@ public final class TutorialData extends SavedData
         return players.get(id);
     }
 
-    /**
-     * @return true if the visit was not made yet.
-     */
-    public boolean visit(final Player player, final String stepId)
+    public boolean open(final Player player, final String buildingType)
     {
-        if (Parcours.FIN.equals(stepId))
-        {
-            return setFinLue(player, true);
-        }
-        return changed(player.visites.add(stepId));
+        return changed(player.ouverts.add(buildingType));
     }
 
-    /**
-     * @return true the first time this first-open tutorial is seen.
-     */
-    public boolean see(final Player player, final String firstOpenId)
+    public boolean see(final Player player, final String tipId)
     {
-        return changed(player.vus.add(firstOpenId));
+        return player.vus.size() < MAX_VUS && changed(player.vus.add(tipId));
     }
 
     public void setPasse(final Player player, final boolean passe)
@@ -369,16 +315,23 @@ public final class TutorialData extends SavedData
         return true;
     }
 
+    public void setDernierAvance(final Player player, final String objectifId)
+    {
+        if (!player.dernierAvance.equals(objectifId))
+        {
+            player.dernierAvance = objectifId;
+            setDirty();
+        }
+    }
+
     /**
-     * "Rejouer les visites guidées": the player's visits and first-open tutorials are forgotten and the tutorial shows
-     * again. The colony's objectives stay: nothing is demolished.
+     * « Revoir les conseils »: tips seen forgotten, the tutorial shown again. Windows opened stay opened (what is done stays
+     * done).
      */
     public void replay(final Player player)
     {
-        player.visites.clear();
         player.vus.clear();
         player.passe = false;
-        player.finLue = false;
         setDirty();
     }
 
@@ -400,67 +353,54 @@ public final class TutorialData extends SavedData
         colonies.forEach((key, entry) -> {
             final CompoundTag one = new CompoundTag();
             one.putString("repere", entry.repere);
-            one.put("objectifs", strings(entry.objectifs));
-            one.put("recompensees", strings(entry.recompensees));
+            one.put("actions", strings(entry.actions));
+            one.put("payes", strings(entry.payes));
             final CompoundTag crates = new CompoundTag();
             entry.caissesEnAttente.forEach(crates::putInt);
-            one.put("caissesEnAttente", crates);
+            one.put("caisses", crates);
             final CompoundTag items = new CompoundTag();
             entry.objetsEnAttente.forEach(items::putInt);
-            one.put("objetsEnAttente", items);
+            one.put("objets", items);
             one.putBoolean("horsTuto", entry.horsTuto);
             one.putBoolean("fini", entry.fini);
+            one.putString("dernier", entry.dernierAvance);
             list.put(key, one);
         });
-        tag.put("colonies", list);
+        tag.put("villes", list);
 
         final CompoundTag people = new CompoundTag();
         players.forEach((id, entry) -> {
             final CompoundTag one = new CompoundTag();
-            one.put("visites", strings(entry.visites));
+            one.put("ouverts", strings(entry.ouverts));
             one.put("vus", strings(entry.vus));
             one.putBoolean("passe", entry.passe);
-            one.putBoolean("fin_lue", entry.finLue);
+            one.putBoolean("finLue", entry.finLue);
+            one.putString("dernier", entry.dernierAvance);
             people.put(id.toString(), one);
         });
-        tag.put("players", people);
+        tag.put("joueurs", people);
         return tag;
     }
 
     public static TutorialData load(final CompoundTag tag, final HolderLookup.Provider provider)
     {
         final TutorialData data = new TutorialData();
-        final CompoundTag list = tag.getCompound("colonies");
+        final CompoundTag list = tag.getCompound("villes");
         for (final String key : list.getAllKeys())
         {
             final CompoundTag one = list.getCompound(key);
             final Colony entry = new Colony(one.getString("repere"));
-            readStrings(one, "objectifs", entry.objectifs);
-            readStrings(one, "recompensees", entry.recompensees);
-            final CompoundTag crates = one.getCompound("caissesEnAttente");
-            for (final String crate : crates.getAllKeys())
-            {
-                final int count = crates.getInt(crate);
-                if (count > 0)
-                {
-                    entry.caissesEnAttente.put(crate, count);
-                }
-            }
-            final CompoundTag items = one.getCompound("objetsEnAttente");
-            for (final String item : items.getAllKeys())
-            {
-                final int count = items.getInt(item);
-                if (count > 0)
-                {
-                    entry.objetsEnAttente.put(item, count);
-                }
-            }
+            readStrings(one, "actions", entry.actions);
+            readStrings(one, "payes", entry.payes);
+            readCounts(one.getCompound("caisses"), entry.caissesEnAttente);
+            readCounts(one.getCompound("objets"), entry.objetsEnAttente);
             entry.horsTuto = one.getBoolean("horsTuto");
             entry.fini = one.getBoolean("fini");
+            entry.dernierAvance = one.getString("dernier");
             data.colonies.put(key, entry);
         }
 
-        final CompoundTag people = tag.getCompound("players");
+        final CompoundTag people = tag.getCompound("joueurs");
         for (final String key : people.getAllKeys())
         {
             final UUID id;
@@ -474,13 +414,26 @@ public final class TutorialData extends SavedData
             }
             final CompoundTag one = people.getCompound(key);
             final Player entry = new Player();
-            readStrings(one, "visites", entry.visites);
+            readStrings(one, "ouverts", entry.ouverts);
             readStrings(one, "vus", entry.vus);
             entry.passe = one.getBoolean("passe");
-            entry.finLue = one.getBoolean("fin_lue");
+            entry.finLue = one.getBoolean("finLue");
+            entry.dernierAvance = one.getString("dernier");
             data.players.put(id, entry);
         }
         return data;
+    }
+
+    private static void readCounts(final CompoundTag tag, final Map<String, Integer> into)
+    {
+        for (final String id : tag.getAllKeys())
+        {
+            final int count = tag.getInt(id);
+            if (count > 0)
+            {
+                into.put(id, count);
+            }
+        }
     }
 
     private static ListTag strings(final Set<String> values)

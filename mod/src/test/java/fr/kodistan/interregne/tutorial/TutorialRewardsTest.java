@@ -7,7 +7,9 @@ import fr.kodistan.interregne.region.CrateRequirements;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -15,8 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The course's rewards, against the default economy: one at each step, a total that does not break the economy, and the
- * crates that keep the course from getting stuck.
+ * The objectives' rewards against the default economy (conception tuto-refonte, section 2): one for each, 170 Couronnes at
+ * most, and the crates the town hall's level 2 asks whatever the order the three objectives are done in.
  */
 class TutorialRewardsTest
 {
@@ -27,87 +29,110 @@ class TutorialRewardsTest
     }
 
     @Test
-    void aRewardAtEveryStep()
+    void aRewardForEveryObjective()
     {
-        for (final Parcours.Etape etape : Parcours.steps(Parcours.Chapitre.COLONIE))
+        for (final Parcours.Objectif objectif : Parcours.objectifs())
         {
-            assertTrue(TutorialRewards.of(etape.id()).couronnes() > 0, etape.id() + " sans récompense");
+            assertTrue(TutorialRewards.of(objectif.id()).couronnes() > 0, objectif.id() + " sans récompense");
         }
     }
 
     @Test
-    void totalStaysSmall()
+    void totalIsAtMost170()
     {
+        assertTrue(TutorialRewards.totalCouronnes() <= 170, TutorialRewards.totalCouronnes() + " Couronnes");
         assertEquals(170, TutorialRewards.totalCouronnes());
         final long founding = Config.FOUNDING_TREASURY.get();
-        assertTrue(TutorialRewards.totalCouronnes() * 100 <= founding * 35,
-          TutorialRewards.totalCouronnes() + " Couronnes, plus de 35 % de " + founding);
-        // The 6 steps of tutoriel-1b add 40: Taverne, Relais, Tour, Académie 5; Caserne, Recrutement 10
-        long added = 0;
-        for (final String id : java.util.List.of(Parcours.TAVERNE, Parcours.RELAIS, Parcours.CASERNE, Parcours.TOUR_DE_GARDE,
-          Parcours.ACADEMIE, Parcours.RECRUTEMENT))
-        {
-            added += TutorialRewards.of(id).couronnes();
-        }
-        assertEquals(40, added);
+        assertTrue(TutorialRewards.totalCouronnes() * 100 <= founding * 35, TutorialRewards.totalCouronnes() + " Couronnes, plus de 35 % de " + founding);
+        assertEquals(Map.of("bois", 3, "pierre", 3), TutorialRewards.totalCaisses());
     }
 
     @Test
-    void cratesOfThePoulaillerAreWhatTheTownHallLevel2Needs()
+    void optionalOnesGive5Each()
     {
-        final Map<Crate, Integer> given = new HashMap<>();
-        TutorialRewards.of(Parcours.POULAILLER).caissesEntrepot().forEach((id, count) -> {
-            final Crate crate = Crate.byId(id);
-            assertNotNull(crate, id);
-            given.merge(crate, count, Integer::sum);
-        });
-        assertEquals(CrateRequirements.forLevel(2), given);
+        for (final Parcours.Objectif objectif : Parcours.objectifs())
+        {
+            if (objectif.facultatif())
+            {
+                assertEquals(5, TutorialRewards.of(objectif.id()).couronnes(), objectif.id());
+            }
+        }
+    }
+
+    /**
+     * Whatever the order « loger », « or » and « nourrir » are done in, once they are all done the warehouse has
+     * received what the town hall's level 2 asks.
+     */
+    @Test
+    void cratesForLevel2WhateverTheOrder()
+    {
+        final Map<Crate, Integer> needed = CrateRequirements.forLevel(2);
+        // « caisses » comes after level 2 (tour 1, T3): the two crates come from « loger » and « nourrir »
+        final List<String> three = List.of(Parcours.LOGER, Parcours.OR, Parcours.NOURRIR);
+        for (final List<String> order : permutations(three))
+        {
+            final Map<Crate, Integer> given = new HashMap<>();
+            // What comes before « niveau2 » in any order: the founding objectives and the three
+            final List<String> before = new ArrayList<>(List.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK));
+            before.addAll(order);
+            for (final String id : before)
+            {
+                TutorialRewards.of(id).caissesEntrepot().forEach((crateId, count) -> {
+                    final Crate crate = Crate.byId(crateId);
+                    assertNotNull(crate, crateId);
+                    given.merge(crate, count, Integer::sum);
+                });
+            }
+            needed.forEach((crate, count) -> assertTrue(given.getOrDefault(crate, 0) >= count, order + " : " + crate + " " + given));
+        }
     }
 
     @Test
     void startingStocks()
     {
-        assertEquals(3, TutorialRewards.of(Parcours.DEPOT).caissesRegionDepot());
-        assertEquals(40, TutorialRewards.of(Parcours.MINE).stockMine());
-        // Every other step gives only Couronnes
-        for (final Parcours.Etape etape : Parcours.steps())
+        assertEquals(3, TutorialRewards.CAISSES_DEPOT);
+        assertEquals(40, TutorialRewards.STOCK_MINE);
+        for (final Parcours.Objectif objectif : Parcours.objectifs())
         {
-            final TutorialRewards.Reward reward = TutorialRewards.of(etape.id());
-            if (!etape.id().equals(Parcours.DEPOT))
+            final TutorialRewards.Reward reward = TutorialRewards.of(objectif.id());
+            assertEquals(0, reward.caissesRegionDepot(), objectif.id());
+            assertEquals(0, reward.stockMine(), objectif.id());
+            if (!objectif.id().equals(Parcours.STOCK))
             {
-                assertEquals(0, reward.caissesRegionDepot(), etape.id());
+                assertTrue(reward.objetsEntrepot().isEmpty(), objectif.id());
             }
-            if (!etape.id().equals(Parcours.MINE))
-            {
-                assertEquals(0, reward.stockMine(), etape.id());
-            }
-            if (!etape.id().equals(Parcours.POULAILLER) && !etape.id().equals(Parcours.ENTREPOT))
-            {
-                assertTrue(reward.caissesEntrepot().isEmpty(), etape.id());
-            }
-            if (!etape.id().equals(Parcours.ENTREPOT))
-            {
-                assertTrue(reward.objetsEntrepot().isEmpty(), etape.id());
-            }
+            reward.caissesEntrepot().keySet().forEach(id -> assertNotNull(Crate.byId(id), id));
         }
+        assertEquals(Map.of("minecraft:bread", 16, "minecraft:stone_pickaxe", 1, "minecraft:stone_axe", 1, "minecraft:stone_shovel", 1),
+          TutorialRewards.of(Parcours.STOCK).objetsEntrepot());
     }
 
     @Test
-    void warehouseStartingStock()
+    void bannerLine()
     {
-        final TutorialRewards.Reward reward = TutorialRewards.of(Parcours.ENTREPOT);
-        assertEquals(10, reward.couronnes());
-        assertEquals(Map.of("bois", 2, "pierre", 2), reward.caissesEntrepot());
-        // Real crates only
-        reward.caissesEntrepot().keySet().forEach(id -> assertNotNull(Crate.byId(id), id));
-        // Modest: a few tools and some bread, no full stack, all vanilla ids
-        assertEquals(Map.of("minecraft:bread", 16, "minecraft:stone_pickaxe", 1, "minecraft:stone_axe", 1, "minecraft:stone_shovel", 1),
-          reward.objetsEntrepot());
-        reward.objetsEntrepot().forEach((id, count) -> {
-            assertTrue(id.startsWith("minecraft:"), id);
-            assertTrue(count > 0 && count < 64, id + " x" + count);
-        });
-        // The four-argument constructor gives no items
-        assertTrue(new TutorialRewards.Reward(5, 0, Map.of(), 0).objetsEntrepot().isEmpty());
+        assertEquals("+15 Couronnes, +1 caisse de bois", TutorialRewards.ligne(Parcours.LOGER));
+        assertEquals("+25 Couronnes, +2 caisses de bois, +2 caisses de pierre", TutorialRewards.ligne(Parcours.NIVEAU2));
+    }
+
+    private static List<List<String>> permutations(final List<String> items)
+    {
+        if (items.size() <= 1)
+        {
+            return List.of(items);
+        }
+        final List<List<String>> all = new ArrayList<>();
+        for (int i = 0; i < items.size(); i++)
+        {
+            final List<String> rest = new ArrayList<>(items);
+            final String first = rest.remove(i);
+            for (final List<String> tail : permutations(rest))
+            {
+                final List<String> one = new ArrayList<>();
+                one.add(first);
+                one.addAll(tail);
+                all.add(one);
+            }
+        }
+        return all;
     }
 }

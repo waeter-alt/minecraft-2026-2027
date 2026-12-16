@@ -592,8 +592,23 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         }
     }
 
-    /** Blocks from the warehouse's hut block within which « Tout ranger » is offered (the server checks the real walls). */
-    private static final int DEPOSIT_RANGE = 24;
+    /**
+     * Whether the warehouse's register serves the player where he stands: the server's own rule ({@code Terminal.aPortee},
+     * 8 blocks around the walls). A radius from the hut block let him press « 1 » or « 64 » from afar and only got
+     * « Approche-toi » in the chat, behind this window (naif-5b, 042-043).
+     */
+    public static boolean registreAPortee(final IBuildingView view)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null
+              || !(mc.level.getBlockEntity(view.getPosition()) instanceof com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding hut))
+        {
+            return false;
+        }
+        final var corners = hut.getInWorldCorners();
+        return corners != null && corners.getA() != null && corners.getB() != null
+                 && fr.kodistan.interregne.warehouse.Terminal.aPortee(corners.getA(), corners.getB(), mc.player.position());
+    }
 
     /**
      * A warehouse's middle column: everything in its racks, searchable; with the magic network, storing all that is
@@ -602,6 +617,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
     private void renderStock(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int top, final int width, final int bottom)
     {
         final boolean magic = MagicNetwork.enabled();
+        final boolean near = magic && registreAPortee(building);
         int total = 0;
         for (final ItemStorage storage : stock)
         {
@@ -613,10 +629,6 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             final String deposit = "Tout ranger";
             final int bw = font.width(deposit) + 10;
             final boolean over = Ui.inside(mouseX, mouseY, x, top, bw, 14);
-            // The server only stores for a player standing in the warehouse; opened from afar (the hub), its refusal
-            // would land in the chat hidden behind this window. The view has no corners, so a generous radius.
-            final boolean near = Minecraft.getInstance().player != null
-                                   && Minecraft.getInstance().player.blockPosition().distSqr(building.getPosition()) <= DEPOSIT_RANGE * DEPOSIT_RANGE;
             Ui.button(graphics, font, x, top, bw, 14, deposit, Ui.ButtonStyle.PRIMARY, near, over);
             Anchors.mark(Anchors.WAREHOUSE_STORE, x, top, bw, 14);
             if (near)
@@ -628,7 +640,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             }
             if (over)
             {
-                hint = near ? "Range tout ce que tu portes, sauf ta barre d'action." : "Entre dans l'entrepôt pour tout y ranger.";
+                hint = near ? "Range tout ce que tu portes, sauf ta barre d'action." : "Approche-toi pour prendre ou ranger.";
             }
             tx += bw + 6;
         }
@@ -646,7 +658,13 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             Anchors.mark(Anchors.WAREHOUSE_SEARCH, stockSearch.getX(), stockSearch.getY(), stockSearch.getWidth(), stockSearch.getHeight());
         }
 
-        final int listTop = top + 19;
+        int listTop = top + 19;
+        if (magic && !near)
+        {
+            // Why the buttons are grey, on top of the list
+            graphics.drawString(font, Ui.fit(font, "Approche-toi pour prendre ou ranger.", width), x + 2, listTop, Palette.AMBER_TEXT, false);
+            listTop += 12;
+        }
         scroll = Math.max(0, Math.min(scroll, contentHeight - (bottom - listTop)));
         final int my = Ui.inside(mouseX, mouseY, x, listTop, width, bottom - listTop) ? mouseY : Integer.MIN_VALUE;
         final String query = stockSearch == null ? "" : stockSearch.getValue().trim().toLowerCase(Locale.ROOT);
@@ -682,9 +700,9 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             if (magic)
             {
                 int bx = x + width - 4 - (font.width(pile) + 10);
-                stockButton(graphics, mouseX, my, bx, y + 3, pile, () -> take(storage, 64));
+                stockButton(graphics, mouseX, my, bx, y + 3, pile, near, () -> take(storage, 64));
                 bx -= font.width(one) + 10 + 3;
-                stockButton(graphics, mouseX, my, bx, y + 3, one, () -> take(storage, 1));
+                stockButton(graphics, mouseX, my, bx, y + 3, one, near, () -> take(storage, 1));
             }
             y += 22;
         }
@@ -705,11 +723,15 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         }
     }
 
-    private void stockButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, int y, final String label, final Runnable action)
+    private void stockButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, int y, final String label, final boolean active,
+      final Runnable action)
     {
         final int bw = font.width(label) + 10;
-        Ui.button(graphics, font, x, y, bw, 14, label, Ui.ButtonStyle.SECONDARY, true, Ui.inside(mouseX, mouseY, x, y, bw, 14));
-        addHit(x, y, bw, 14, action);
+        Ui.button(graphics, font, x, y, bw, 14, label, Ui.ButtonStyle.SECONDARY, active, Ui.inside(mouseX, mouseY, x, y, bw, 14));
+        if (active)
+        {
+            addHit(x, y, bw, 14, action);
+        }
     }
 
     private void take(final ItemStorage storage, final int amount)

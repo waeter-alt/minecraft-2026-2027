@@ -82,6 +82,15 @@ public final class Signals
     }
 
     /**
+     * How many different values were fired on the open screen (catalogue categories tried: the Secours counts them).
+     */
+    public static int count(final String key)
+    {
+        final Fired fired = live(key);
+        return fired == null ? 0 : fired.history().size();
+    }
+
+    /**
      * Forgets everything: logout, or a test that sets the state itself.
      */
     public static void clear()

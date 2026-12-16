@@ -291,6 +291,11 @@ public final class BodyKit
         final boolean overSecond = Ui.inside(mouseX, mouseY, sx, y, sw, 20);
         Ui.button(graphics, font(), sx, y, sw, 20, second, Ui.ButtonStyle.SECONDARY, true, overSecond);
         host.hit(sx, y, sw, 20, secondAction);
+        if (anchor != null)
+        {
+            // Marked too, so the tutorial's arrow on the main button goes round it (it covered « Rejouer », integ-1)
+            host.anchor(Anchors.PAIR_SECOND, sx, y, sw, 20);
+        }
         if (overSecond && secondWhy != null)
         {
             host.hint(secondWhy);

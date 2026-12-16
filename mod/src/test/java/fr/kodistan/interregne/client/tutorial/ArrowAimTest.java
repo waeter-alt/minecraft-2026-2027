@@ -62,4 +62,25 @@ class ArrowAimTest
         assertTrue(ArrowAim.near(0, 0, 0, false));
         assertTrue(ArrowAim.near(0, 0, 0, true));
     }
+
+    @Test
+    void distanceAuBordArrondieEtStable()
+    {
+        final net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(0, 0, 0, 10, 8, 10);
+        // Against the wall, not 16 blocks to the arrow over the roof (naif-2, 092)
+        org.junit.jupiter.api.Assertions.assertEquals(0, ArrowAim.arrondi(ArrowAim.bord(box, new net.minecraft.world.phys.Vec3(5, 0, 5))));
+        org.junit.jupiter.api.Assertions.assertEquals(3, ArrowAim.arrondi(ArrowAim.bord(box, new net.minecraft.world.phys.Vec3(13.2, 0, 5))));
+        org.junit.jupiter.api.Assertions.assertEquals(45, ArrowAim.arrondi(ArrowAim.bord(box, new net.minecraft.world.phys.Vec3(56.4, 0, 5))));
+        org.junit.jupiter.api.Assertions.assertEquals(45, ArrowAim.arrondi(ArrowAim.bord(box, new net.minecraft.world.phys.Vec3(57.2, 0, 5))));
+    }
+
+    @Test
+    void jamaisPlusHauteQuUnCinquiemeDeLEcran()
+    {
+        // 3 blocks at 3 blocks with a 70 degrees view: scale under a third
+        final float scale = ArrowAim.plafond(3, 70, 3f);
+        final double part = 3 * scale / (2 * 3 * Math.tan(Math.toRadians(35)));
+        org.junit.jupiter.api.Assertions.assertEquals(0.2, part, 1e-6);
+        assertTrue(ArrowAim.plafond(56, 70, 3f) > 56 / 16f, "de loin, la taille voulue passe");
+    }
 }

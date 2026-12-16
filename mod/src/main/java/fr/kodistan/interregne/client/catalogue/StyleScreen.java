@@ -29,6 +29,10 @@ import java.util.Map;
 /**
  * The style gallery: every style with its picture, in French; picking one goes back to the build catalogue in that style.
  * Escape or ✕ go back to the catalogue, not out of the build tool.
+ * <p>
+ * A player without a town who never chose sees it first, whatever opened the build tool ({@link #premierChoix}): « À quoi
+ * ressemblera ta ville ? », nothing ticked nor selected until he clicks a picture; his choice is remembered for the world
+ * ({@link ChoixStyle}) and the catalogue then opens in that style (conception 6.1, 8.1 and 8.3).
  */
 public final class StyleScreen extends ParchmentScreen
 {
@@ -45,20 +49,69 @@ public final class StyleScreen extends ParchmentScreen
     {
     }
 
+    @Nullable
     private final CatalogueScreen catalogue;
+    /** The first choice: what follows it (the catalogue, or the hut set by hand), null from the catalogue's Style button. */
+    @Nullable
+    private final Runnable apres;
     private final List<StructurePackMeta> packs;
     private final ScrollGrid grid = new ScrollGrid(COLUMNS, GAP);
+    @Nullable
     private StructurePackMeta selected;
 
     StyleScreen(final CatalogueScreen catalogue)
     {
-        super(Component.literal("Choisissez le style de votre cité"), catalogue);
+        this(Component.literal("Choisis le style de ta ville · " + nombre() + " styles"), catalogue, null);
+    }
+
+    private StyleScreen(final Component title, @Nullable final CatalogueScreen catalogue, @Nullable final Runnable apres)
+    {
+        super(title, catalogue);
         this.catalogue = catalogue;
+        this.apres = apres;
         StylePacks.ensureOfferedSelection();
-        this.packs = StructurePacks.getPackMetas().stream().filter(CatalogueIndex::isStyle)
-          .sorted(Comparator.comparing(StyleNames::name)).toList();
-        this.selected = StructurePacks.getSelectedPack();
+        this.packs = styles();
+        this.selected = apres == null ? StructurePacks.getSelectedPack() : null;
         markSeen();
+    }
+
+    /**
+     * The gallery before anything else, for a player who has not chosen: once he picks, {@code apres} runs (the catalogue
+     * opens in his style). Closing it goes back to the game: the next use of the wand opens it again.
+     */
+    public static StyleScreen premierChoix(final Runnable apres)
+    {
+        return new StyleScreen(Component.literal("À quoi ressemblera ta ville ? · " + nombre() + " styles"), null, apres);
+    }
+
+    private static List<StructurePackMeta> styles()
+    {
+        StylePacks.ensureOfferedSelection();
+        return StructurePacks.getPackMetas().stream().filter(CatalogueIndex::isStyle).sorted(Comparator.comparing(StyleNames::name)).toList();
+    }
+
+    /** How many styles the title announces: the grid shows two rows, the player did not guess there were more (naif-2). */
+    private static int nombre()
+    {
+        return styles().size();
+    }
+
+    /** For UiShot: the gallery with a picture clicked (the n-th style). */
+    public StyleScreen selectionnerPourUiShot(final int index)
+    {
+        selected = packs.isEmpty() ? null : packs.get(Math.min(index, packs.size() - 1));
+        return this;
+    }
+
+    private boolean premier()
+    {
+        return apres != null;
+    }
+
+    @Override
+    protected boolean showWallet()
+    {
+        return !premier();
     }
 
     private static final String SEEN_FILE = "interregne-style-vu";
@@ -118,8 +171,11 @@ public final class StyleScreen extends ParchmentScreen
     {
         final ScrollGrid grid = grid();
         grid.clamp(packs.size());
-        final StructurePackMeta current = StructurePacks.getSelectedPack();
+        // Nothing ticked before his first choice: the style Structurize drew is not his
+        final StructurePackMeta current = premier() ? null : StructurePacks.getSelectedPack();
         final int cardW = grid.cardWidth();
+        fr.kodistan.interregne.client.tutorial.Anchors.mark(fr.kodistan.interregne.client.tutorial.Anchors.STYLE_CARDS, x0 + 6, y0 + 25,
+          w - RIGHT_W - 14, y0 + h - 6 - (y0 + 25));
         for (int i = grid.first(); i < grid.end(packs.size()); i++)
         {
             final StructurePackMeta pack = packs.get(i);
@@ -127,22 +183,66 @@ public final class StyleScreen extends ParchmentScreen
             final int cy = grid.y(i);
             Ui.card(graphics, cx, cy, cardW, cardHeight(), pack == selected, Ui.inside(mouseX, mouseY, cx, cy, cardW, cardHeight()), false);
             drawPicture(graphics, pack, cx + 2, cy + 2, cardW - 4, imageHeight() - 2);
-            final String name = fit(StyleNames.name(pack) + (pack == current ? " ✔" : ""), cardW - 6);
-            graphics.drawString(font, name, cx + 4, cy + imageHeight() + 3, Palette.INK, false);
+            cardName(graphics, StyleNames.name(pack) + (pack == current ? " ✔" : ""), cx + 4, cy + imageHeight() + 3, cardW - 6);
+        }
+        if (grid.end(packs.size()) < packs.size())
+        {
+            // More below: the last row fades out, as a page that goes on
+            final int bottom = y0 + h - 6;
+            graphics.fillGradient(x0 + 6, bottom - 22, x0 + 6 + w - RIGHT_W - 14, bottom, Palette.PAPER & 0x00FFFFFF, Palette.PAPER);
+            final String more = "▼ " + (packs.size() - grid.end(packs.size())) + " autres plus bas";
+            graphics.drawString(font, more, x0 + 6 + (w - RIGHT_W - 14 - font.width(more)) / 2, bottom - 10, Palette.MUTED, false);
         }
         grid.renderScrollbar(graphics, packs.size(), 2);
         renderDetail(graphics, mouseX, mouseY, current);
     }
 
+    /**
+     * The style's name under its picture: in small letters on two lines when it does not fit, so that the three « Médiéval
+     * en … » stay told apart at the biggest interface scales.
+     */
+    private void cardName(final GuiGraphics graphics, final String name, final int x, final int y, final int width)
+    {
+        if (font.width(name) <= width)
+        {
+            graphics.drawString(font, name, x, y, Palette.INK, false);
+            return;
+        }
+        final float scale = 0.7f;
+        final int scaled = (int) (width / scale);
+        final java.util.List<net.minecraft.util.FormattedCharSequence> lines = font.split(net.minecraft.network.chat.Component.literal(name), scaled);
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y - 2, 0);
+        graphics.pose().scale(scale, scale, 1);
+        if (lines.size() <= 2)
+        {
+            for (int i = 0; i < lines.size(); i++)
+            {
+                graphics.drawString(font, lines.get(i), 0, i * 9, Palette.INK, false);
+            }
+        }
+        else
+        {
+            graphics.drawString(font, lines.get(0), 0, 0, Palette.INK, false);
+            final String rest = name.substring(Math.min(name.length(), font.plainSubstrByWidth(name, scaled).length())).trim();
+            graphics.drawString(font, fit(rest, scaled), 0, 9, Palette.INK, false);
+        }
+        graphics.pose().popPose();
+    }
+
     private void renderDetail(final GuiGraphics graphics, final int mouseX, final int mouseY, @Nullable final StructurePackMeta current)
     {
         final int left = detailPanel(graphics, RIGHT_W);
-        if (selected == null)
-        {
-            return;
-        }
         final int x = left + 6;
         final int width = RIGHT_W - 14;
+        if (selected == null)
+        {
+            Ui.wrapped(graphics, font, Component.literal("Clique sur une image pour la voir en grand."), x, y0 + 26, width, Palette.MUTED, 10);
+            final int buttonY = actionY();
+            Ui.button(graphics, font, x, buttonY, width, Ui.BUTTON_H, "Choisis un style", Ui.ButtonStyle.PRIMARY, false, false);
+            fr.kodistan.interregne.client.tutorial.Anchors.mark(fr.kodistan.interregne.client.tutorial.Anchors.STYLE_CHOOSE, x, buttonY, width, Ui.BUTTON_H);
+            return;
+        }
         int y = y0 + 26;
         final int pictureH = width * 9 / 16;
         drawPicture(graphics, selected, x, y, width, pictureH);
@@ -164,6 +264,7 @@ public final class StyleScreen extends ParchmentScreen
 
         final String label = selected == current ? "Garder ce style" : "Choisir ce style";
         Ui.button(graphics, font, x, buttonY, width, Ui.BUTTON_H, label, Ui.ButtonStyle.PRIMARY, true, Ui.inside(mouseX, mouseY, x, buttonY, width, Ui.BUTTON_H));
+        fr.kodistan.interregne.client.tutorial.Anchors.mark(fr.kodistan.interregne.client.tutorial.Anchors.STYLE_CHOOSE, x, buttonY, width, Ui.BUTTON_H);
     }
 
     /**
@@ -235,8 +336,16 @@ public final class StyleScreen extends ParchmentScreen
         final int x = x0 + w - RIGHT_W + 6;
         if (selected != null && Ui.inside(mouseX, mouseY, x, actionY(), RIGHT_W - 14, Ui.BUTTON_H))
         {
-            StructurePacks.switchSelectedPack(selected);
-            catalogue.reload();
+            ChoixStyle.choisir(selected);
+            if (apres != null)
+            {
+                apres.run();
+                return true;
+            }
+            if (catalogue != null)
+            {
+                catalogue.reload();
+            }
             onClose();
             return true;
         }

@@ -265,7 +265,23 @@ public final class BubblePlacement
     @Nullable
     public static Placement place(final Scene scene, final IntUnaryOperator lines)
     {
-        final Search search = new Search(scene, lines);
+        return place(new Search(scene, lines, null));
+    }
+
+    /**
+     * Where a bubble of free height goes: {@code heightOf} gives its whole height for a whole width (the tutorial's
+     * one-sentence bubble, whose rows are not those of {@link #height}). Same rules as {@link #place(Scene, IntUnaryOperator)}.
+     */
+    @Nullable
+    public static Placement placeSized(final Scene scene, final IntUnaryOperator heightOf)
+    {
+        return place(new Search(scene, w -> 1, heightOf));
+    }
+
+    @Nullable
+    private static Placement place(final Search search)
+    {
+        final Scene scene = search.scene;
         final int[] widths = widths(scene.width());
         final Box target = scene.target();
         if (target == null)
@@ -364,9 +380,17 @@ public final class BubblePlacement
         if (s.panel() != null)
         {
             out.add(at(s, size, cx, s.panel().bottom() + MARGIN));
+            out.add(at(s, size, cx, s.height() - size[1] - 8));
+            out.add(at(s, size, cx, MARGIN));
         }
-        out.add(at(s, size, cx, s.height() - size[1] - 8));
-        out.add(at(s, size, cx, MARGIN));
+        else
+        {
+            // No window (the build mode): the top of the screen, over the sky, leaves the town in view (naif-2)
+            out.add(at(s, size, cx, MARGIN));
+            out.add(at(s, size, cx, s.height() - size[1] - 8));
+        }
+        // Beside a screen's own sheets (the build mode's, top left): the top right corner keeps the sentence on one line
+        out.add(at(s, size, s.width() - size[0] - MARGIN, MARGIN));
         return out;
     }
 
@@ -381,10 +405,12 @@ public final class BubblePlacement
         }
         final int bw = size[0];
         final int bh = size[1];
-        out.add(at(s, size, p.x() - MARGIN - bw, t.centerY() - bh / 2));
-        out.add(at(s, size, p.right() + MARGIN, t.centerY() - bh / 2));
-        out.add(at(s, size, t.centerX() - bw / 2, p.y() - MARGIN - bh));
-        out.add(at(s, size, t.centerX() - bw / 2, p.bottom() + MARGIN));
+        // An arrow sticking out of the window (from a button on its edge) pushes the bubble past its tip, on its side
+        final Box a = s.arrow();
+        out.add(at(s, size, (a == null ? p.x() : Math.min(p.x(), a.x())) - MARGIN - bw, t.centerY() - bh / 2));
+        out.add(at(s, size, (a == null ? p.right() : Math.max(p.right(), a.right())) + MARGIN, t.centerY() - bh / 2));
+        out.add(at(s, size, t.centerX() - bw / 2, (a == null ? p.y() : Math.min(p.y(), a.y())) - MARGIN - bh));
+        out.add(at(s, size, t.centerX() - bw / 2, (a == null ? p.bottom() : Math.max(p.bottom(), a.bottom())) + MARGIN));
         // Only the ones really outside: clamped back onto the window, they are the inside's business
         out.removeIf(c -> new Box(c[0], c[1], bw, bh).intersects(p));
         out.sort(Comparator.comparingLong(c -> distance(c, size, t)));
@@ -408,6 +434,9 @@ public final class BubblePlacement
         out.add(at(s, size, t.x() - FAR - bw, t.centerY() - bh / 2));
         out.add(at(s, size, t.centerX() - bw / 2, t.bottom() + FAR));
         out.add(at(s, size, t.centerX() - bw / 2, t.y() - FAR - bh));
+        // Just past the neighbours, on the target's row: near it without hiding the next cell (a list's empty column)
+        out.add(at(s, size, neighbours.right() + 2, t.centerY() - bh / 2));
+        out.add(at(s, size, neighbours.x() - 2 - bw, t.centerY() - bh / 2));
         out.add(at(s, size, MARGIN, s.height() - bh - MARGIN));
         out.add(at(s, size, s.width() - bw - MARGIN, s.height() - bh - MARGIN));
         out.sort(Comparator.comparingLong(c -> new Box(c[0], c[1], bw, bh).overlap(neighbours) * 10_000L + distance(c, size, t)));
@@ -491,6 +520,8 @@ public final class BubblePlacement
     {
         private final Scene scene;
         private final IntUnaryOperator lines;
+        @Nullable
+        private final IntUnaryOperator heightOf;
         private final List<Box> forbidden = new ArrayList<>();
         @Nullable
         private Placement found;
@@ -498,10 +529,11 @@ public final class BubblePlacement
         private Placement fallback;
         private long fallbackBusy = Long.MAX_VALUE;
 
-        Search(final Scene scene, final IntUnaryOperator lines)
+        Search(final Scene scene, final IntUnaryOperator lines, @Nullable final IntUnaryOperator heightOf)
         {
             this.scene = scene;
             this.lines = lines;
+            this.heightOf = heightOf;
         }
 
         void forbid(@Nullable final Box... boxes)
@@ -521,6 +553,10 @@ public final class BubblePlacement
          */
         int[] size(final int w)
         {
+            if (heightOf != null)
+            {
+                return new int[] {w, heightOf.applyAsInt(w), 1};
+            }
             final int n = Math.max(1, lines.applyAsInt(w - 2 * PAD));
             return new int[] {w, height(n), n};
         }

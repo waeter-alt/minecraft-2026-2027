@@ -7,22 +7,22 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * Client to server: what the player did in the tutorial. The server checks everything ({@code Tutorial.handle}): a visit
- * only counts for the player's current step, so a forged packet cannot skip steps.
+ * Client to server: what the player did in the tutorial. The server checks everything ({@code Tutorial.handle}): an
+ * opening only counts for a building type the course asks.
  *
  * @param kind what happened
- * @param id   the step id for {@link Kind#VISIT}, the first-open id for {@link Kind#SEEN}, empty otherwise
+ * @param id   the building type for {@link Kind#OUVRIR}, the tip id for {@link Kind#SEEN}, empty otherwise
  */
 public record TutorialActionPayload(Kind kind, String id) implements CustomPacketPayload
 {
     public enum Kind
     {
         /**
-         * The player made the visit of a step (hub pages, Dépôt or Mine window…).
+         * The player opened the window of a building of this type himself (id = building type).
          */
-        VISIT,
+        OUVRIR,
         /**
-         * A first-open tutorial is done (or left): it never shows again.
+         * A tip was seen (or closed): it never shows again for this player (id = tip id).
          */
         SEEN,
         /**
@@ -34,11 +34,11 @@ public record TutorialActionPayload(Kind kind, String id) implements CustomPacke
          */
         RESUME,
         /**
-         * "Rejouer les visites guidées": the player's visits and first-open tutorials are forgotten.
+         * "Revoir les conseils": the player's windows opened and tips seen are forgotten, the tutorial shows again.
          */
         REPLAY,
         /**
-         * The end message was shown (10 s, or closed by opening a screen): the visit of the last step.
+         * The end card « Et maintenant ? » was read.
          */
         FIN_LUE
     }
@@ -59,14 +59,14 @@ public record TutorialActionPayload(Kind kind, String id) implements CustomPacke
         id = id == null ? "" : id;
     }
 
-    public static TutorialActionPayload visit(final String stepId)
+    public static TutorialActionPayload ouvrir(final String buildingType)
     {
-        return new TutorialActionPayload(Kind.VISIT, stepId);
+        return new TutorialActionPayload(Kind.OUVRIR, buildingType);
     }
 
-    public static TutorialActionPayload seen(final String firstOpenId)
+    public static TutorialActionPayload seen(final String tipId)
     {
-        return new TutorialActionPayload(Kind.SEEN, firstOpenId);
+        return new TutorialActionPayload(Kind.SEEN, tipId);
     }
 
     public static TutorialActionPayload of(final Kind kind)

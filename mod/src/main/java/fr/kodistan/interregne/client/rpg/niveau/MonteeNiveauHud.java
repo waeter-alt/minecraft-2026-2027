@@ -119,7 +119,7 @@ public final class MonteeNiveauHud
 
     static void points(final int nonDepenses)
     {
-        if (points > 0 && nonDepenses == 0 && courante == null && FILE.isEmpty())
+        if (points > 0 && nonDepenses == 0 && courante == null && FILE.isEmpty() && !retenu())
         {
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(RpgSons.BADGE.get(), 1.0F));
         }
@@ -149,21 +149,47 @@ public final class MonteeNiveauHud
             if (!chatEnvoye && t >= T_BADGE)
             {
                 chatEnvoye = true;
-                minecraft.gui.getChat().addMessage(ligneChat(courante.montees(), courante.pointsNonDepenses(), touche()));
+                // While the tutorial leads to level 2, the badge is enough: the chat line would pull the player off his goal
+                if (!fr.kodistan.interregne.client.tutorial.ClientTutorial.versLeNiveau2())
+                {
+                    minecraft.gui.getChat().addMessage(ligneChat(courante.montees(), courante.pointsNonDepenses(), touche()));
+                }
             }
             if (t >= T_FIN || t >= T_SUIVANTE && !FILE.isEmpty())
             {
                 courante = null;
             }
         }
-        // Started only where it can be seen whole: no open window (end-of-build MineColonies window, inventory, chat), no F1
-        if (courante == null && !FILE.isEmpty() && minecraft.screen == null && !minecraft.options.hideGui)
+        // Started only where it can be seen whole: no open window (end-of-build MineColonies window, inventory, chat), no F1,
+        // no tutorial banner (the two never show together; the tutorial's wait for this one, see enCours). Held back while
+        // the tutorial runs, then everything that came meanwhile shows once.
+        if (courante == null && !FILE.isEmpty() && minecraft.screen == null && !minecraft.options.hideGui
+              && !fr.kodistan.interregne.client.tutorial.Bandeaux.visible() && !retenu())
         {
-            courante = FILE.poll();
+            final List<MonteeNiveauPayload> retenues = new ArrayList<>(FILE);
+            FILE.clear();
+            courante = MonteesRetenues.fusionner(retenues);
             debut = Util.getMillis();
             chatEnvoye = false;
             minecraft.getSoundManager().play(SimpleSoundInstance.forUI(RpgSons.MONTEE_NIVEAU.get(), 1.0F));
         }
+    }
+
+    /**
+     * True while an announcement shows or waits to: the tutorial's banners wait for it (Bandeaux.attendre).
+     */
+    public static boolean enCours()
+    {
+        return courante != null || !FILE.isEmpty() && !retenu();
+    }
+
+    /**
+     * While the tutorial runs (not finished, not skipped) the level-ups wait: banner, chat line and badge.
+     */
+    public static boolean retenu()
+    {
+        final fr.kodistan.interregne.network.TutorialSyncPayload tuto = fr.kodistan.interregne.client.tutorial.ClientTutorial.state();
+        return tuto != null && tuto.actif() && !tuto.passe() && !tuto.fini();
     }
 
     /**
@@ -353,6 +379,10 @@ public final class MonteeNiveauHud
     /** What the badge shows: the count from before an announcement until that announcement drops into it. */
     private static int compteBadge()
     {
+        if (courante == null && retenu())
+        {
+            return 0;
+        }
         final MonteeNiveauPayload c = courante;
         if (c != null && (Util.getMillis() - debut) / 1000.0 < T_BADGE)
         {

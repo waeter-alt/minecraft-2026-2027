@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.client.hud;
 
 import com.minecolonies.api.colony.IColony;
+import com.minecolonies.api.colony.IColonyView;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.dev.DevOverrides;
 import fr.kodistan.interregne.client.hut.ClientDiplomacy;
@@ -156,7 +157,7 @@ public final class InterregneHud
         if (delta != 0)
         {
             influenceDelta = delta;
-            influenceChangedAt = System.currentTimeMillis();
+            influenceChangedAt = net.minecraft.Util.getMillis();
         }
     }
 
@@ -168,13 +169,18 @@ public final class InterregneHud
         {
             return;
         }
+        // Gold and Influence belong to a town: nothing to show before he founds or joins one (conception 4, moment 1)
+        if (DevOverrides.treasury == null && !fr.kodistan.interregne.client.colony.VilleJoueur.aUneVille())
+        {
+            return;
+        }
 
         final long carried = Wallet.value(new PlayerMainInvWrapper(minecraft.player.getInventory()));
         final long total = carried + bank + regional;
         if (gold >= 0 && total != gold)
         {
             goldDelta = total - gold;
-            goldChangedAt = System.currentTimeMillis();
+            goldChangedAt = net.minecraft.Util.getMillis();
         }
         gold = total;
 
@@ -248,7 +254,7 @@ public final class InterregneHud
         final int textY = y + (PILL - font.lineHeight) / 2 + 1;
         graphics.drawString(font, value, textX, textY, color, true);
 
-        final long age = System.currentTimeMillis() - changedAt;
+        final long age = net.minecraft.Util.getMillis() - changedAt;
         if (change != 0 && age < FLOAT_MS)
         {
             final float fade = 1.0F - (float) age / FLOAT_MS;
@@ -354,15 +360,25 @@ public final class InterregneHud
         }
         final Font font = minecraft.font;
         // While the level-up badge (points to spend) sits beside the hotbar, it carries the K key: no second tab
-        final KeyMapping skillTree = fr.kodistan.interregne.client.rpg.niveau.MonteeNiveauHud.badgeVisible() ? null : skillTreeKey(minecraft);
-        final String[] keys = new String[skillTree == null ? 1 : 2];
+        // K waits with the level-ups the tutorial holds back; G, for a town to talk for (naif-3, 003: G before founding)
+        final KeyMapping skillTree = fr.kodistan.interregne.client.rpg.niveau.MonteeNiveauHud.badgeVisible()
+                                     || fr.kodistan.interregne.client.rpg.niveau.MonteeNiveauHud.retenu() ? null : skillTreeKey(minecraft);
+        final boolean diplomacy = DiplomacyKey.playerColony(minecraft) instanceof IColonyView view && view.getTownHall() != null;
+        final String[] keys = new String[(diplomacy ? 1 : 0) + (skillTree == null ? 0 : 1)];
+        if (keys.length == 0)
+        {
+            return;
+        }
         final ResourceLocation[] icons = new ResourceLocation[keys.length];
-        keys[0] = keyLabel(font, DiplomacyKey.MAPPING);
-        icons[0] = atWar(minecraft) ? WAR_ICON : DIPLOMACY_ICON;
+        if (diplomacy)
+        {
+            keys[0] = keyLabel(font, DiplomacyKey.MAPPING);
+            icons[0] = atWar(minecraft) ? WAR_ICON : DIPLOMACY_ICON;
+        }
         if (skillTree != null)
         {
-            keys[1] = keyLabel(font, skillTree);
-            icons[1] = SKILL_TREE_ICON;
+            keys[keys.length - 1] = keyLabel(font, skillTree);
+            icons[keys.length - 1] = SKILL_TREE_ICON;
         }
 
         final double guiScale = minecraft.getWindow().getGuiScale();

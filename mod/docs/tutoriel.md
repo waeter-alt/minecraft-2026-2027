@@ -1,198 +1,130 @@
-# Tutoriel (chantiers tutoriel-1 et tutoriel-1b)
+# Tutoriel (refonte « tuto-refonte », décembre 2026)
 
-Conceptions : `docs/oneshot/tutoriel-1-conception.md` (moteur, serveur), puis `docs/oneshot/tutoriel-1b-conception.md` (refonte après le test de Duncan : walkthroughs, clics bloqués, 21 étapes). Le serveur décide de ce qui est fait (paquet `tutorial/`) ; le client montre comment le faire (paquet `client/tutorial/`).
+Le serveur décide de ce qui est fait (paquet `tutorial/`) ; le client montre quoi faire (paquet `client/tutorial/` et ses conseils dans `client/tutorial/conseils/`). L'ancien tuto (21 étapes linéaires, clics bloqués, « Suivant », `walk/`, `ClickGate`, rejeu `tuto-rejeu`) n'existe plus.
 
 ## Ce que voit le joueur
 
-- **Une carte d'étape** à gauche du HUD (« Étape n/21 », titre, action, état du chantier) et une **flèche dans le monde** vers le bâtiment à aller voir.
-- **Sur chaque écran qu'il découvre, un court walkthrough** : la zone présentée est désassombrie, une bulle explique à quoi elle sert, un bouton **« Suivant »** fait avancer. Il lit à son rythme : plus aucun encart ne disparaît tout seul.
-- **Deux sortes de sous-étapes** :
-  - *explication* : une bulle avec « Suivant ». Elle est faite par « Suivant », et seulement ainsi ;
-  - *action* (cliquer sur un bouton, poser, valider, recruter) : pas de « Suivant ». Elle est faite quand l'état réel le dit (écran, signal, mode construction, serveur). Un « Suivant » ne valide jamais une action.
-- **Seule la zone éclairée est cliquable.** Pendant une explication, seul « Suivant » (et « Passer le tuto ») prend un clic ; pendant une action, seule la cible. Échap ferme toujours l'écran, et le clavier de déplacement reste libre dans le monde.
-- **Aucun écran ne s'ouvre seul.** Après chaque chantier, la flèche guide jusqu'au **bloc de hutte** du bâtiment ; c'est le joueur qui ouvre la fenêtre en cliquant dessus, et la visite se déroule alors. Deux exceptions acceptées, qui répondent à « Valider » : la fenêtre de fondation de MineColonies (sans elle on ne fonde pas) et le choix de culture de la Ferme.
-- **La bulle ne couvre jamais sa cible**, à aucune échelle d'interface : elle se réduit, change de côté, et en dernier recours sort du cadre de l'écran guidé (`BubblePlacement`, prouvé par `BubblePlacementTest`).
+Un seul grand but à la fois, et une aide qui se déduit de l'état du jeu à chaque image : aucune séquence n'est mémorisée, le joueur peut fermer, revenir, se tromper, le bon conseil est là.
 
-## Client : le moteur
+- **La carte** (HUD, en haut à gauche, seulement sans écran ouvert) : le but en tête (« Passe ta ville au niveau 2 », avec « 2 / 4 » quand des objectifs sont finis), la liste courte (✓ fait, ▶ suivi, ○ à faire) et l'objectif suivi déplié : raison, tâche, où la faire (« Catalogue › Fondamentaux », « Hôtel de ville › Améliorer », « Suis la flèche dorée. », ou à partir de 15 blocs « À 50 blocs : suis la flèche, ou ouvre-la depuis la baguette. »). La phrase de la flèche n'est écrite que si une flèche (monde ou bord) est dessinée à cette image ; sinon (geste « Ouvrir » affiché, joueur contre le mur) : « Clic droit pour l'ouvrir. ». Pendant le chantier d'un bâtiment à ouvrir ensuite, la tâche reste « Construis … » avec « Chantier en cours… » et la suivante n'apparaît qu'une fois le bâtiment fini ; une autre pose indépendante (poulailler puis restaurant) passe, elle, à la suivante. Elle descend sous les barres du haut quand elles se touchent.
+- **Le geste** (sous le viseur) : souris avec le bon bouton allumé, ou touche, et quatre mots (« Ouvrir la baguette », « 3 : prendre la baguette », « Ouvrir l'académie »). Gros et encadré pour le bâtiment de la tâche ; petite ligne pâle pour un autre bâtiment.
+- **La bulle** (sur un écran) : cadre doré qui pulse sur la cible, flèche, une phrase. Voile léger qui part au premier clic ailleurs. Petit ✕ (« Passer le tutoriel ? » [Continuer] [Passer]), « Compris » seulement quand elle ne désigne rien à cliquer ; un clic sur son corps l'envoie de l'autre côté.
+- **Le bandeau** (en haut au centre) : « ✓ Loge tes habitants » et sa récompense, ville fondée, niveau 2, premier légionnaire, fin. Une seule file, qui attend la fermeture des écrans, la bannière NIVEAU SUPÉRIEUR et l'enseigne d'entrée en ville (`ColonyBanner`, qui l'attend à son tour). Plus de lignes de chat.
+- **Repères** : étoiles dorées dans le catalogue (pleines pour l'objectif suivi, pâles pour les autres ouverts ; facultatifs seulement une fois la fin atteinte) ; flèche dorée dans le monde au-dessus du bâtiment à ouvrir, avec son nom et sa distance (« Académie · 50 blocs ») ; flèche au bord de l'écran quand il est hors champ, jamais sur les cœurs, la faim ou la barre d'objets.
+- **Entrer dans un bâtiment** : clic droit sur n'importe quel bloc d'un bâtiment terminé de sa ville (6 blocs ; 48 pour la cible de la tâche, 24 pour l'entrepôt ; accroupi ou baguette visant le sol = catalogue). Et dans le catalogue, la carte d'un type déjà bâti offre « Ouvrir » (le plus proche, même fenêtre que le clic droit : le tableau de bord pour l'hôtel de ville), à côté de « Placer » ou à sa place ; quand il ne peut plus être posé, le panneau de droite ne montre que nom, description, « ✔ Bâti · niv. N » et « Ouvrir », et sa carte n'a ni cadenas ni voile. Le bâtiment demandé par la tâche (à poser ou à ouvrir) est en tête de sa catégorie. L'entrepôt ouvert hors de portée du registre (8 blocs autour des murs, règle du serveur) grise « 1 », « 64 » et « Tout ranger » sous la ligne « Approche-toi pour prendre ou ranger. ».
+- **L'aide s'efface** : *guidé* pour fonder (geste, puis cadre + phrase à chaque clic) ; *accompagné* pour l'entrepôt et chaque action nouvelle (cadre sans phrase dans le catalogue) ; *autonome* ensuite (carte, étoiles, flèche). **Secours** (`Secours`) : catalogue ouvert 12 s sans carte étoilée choisie ou 3 catégories essayées, mode construction 15 s sans pose, monde 40 s sans baguette ni progrès : l'aide remonte d'un cran.
+- **Pendant le tuto** : galerie des styles d'abord (aucun style coché, choix retenu par monde ou serveur, `ChoixStyle`) ; notre fenêtre du nom (`NomVilleScreen`, refus d'emplacement dit en une phrase par `RefusFondation`) ; mode construction nord en haut, centré sur l'hôtel de ville, noms des bâtiments, « Loin de ta ville : 45 blocs » au-delà de 40 blocs du bâtiment fini le plus proche, dock « Encore 4 : clique pour poser », silhouettes niveau max des voisins cachées jusqu'à la carte de fin ; toasts et chat de chantier tus (`BruitDuDebut`) ; touches G (sans ville) et K (avant la fin) cachées, niveaux du personnage retenus. Hors tuto aussi, la grille rouge de frontière n'est dessinée qu'en mode construction (`ColonyBorderRendererMixin` ; config client `buildings.grilleHorsConstruction` pour la revoir partout). La baguette perdue revient après 10 s sans elle, au plus une fois par 5 min, tuto suivi ou passé.
 
-Tout est dans `mod/src/main/java/fr/kodistan/interregne/client/tutorial/`.
+## Objectifs, tâches, récompenses
+
+Source exacte : `tutorial/Parcours` (objectifs) et `tutorial/TutorialRewards` (récompenses). Trois sortes de tâches : **BÂTIR** (la ville a le bâtiment au niveau voulu ; au-delà de 1 exemplaire, posés suffit), **ACTION** (la ville l'a fait une fois), **OUVRIR** (ce joueur a ouvert la fenêtre lui-même). BÂTIR et ACTION sont à la ville, OUVRIR à chaque joueur. Ordre libre : un objectif s'ouvre quand ceux d'avant sont faits, un objectif atteint en avance est compté et payé, rien n'est jamais refusé.
+
+| Id | Acte | Titre | Tâches | Ouvert après | Récompense (au trésor de la ville) |
+|---|---|---|---|---|---|
+| `fonder` | 1 | Fonde ta ville | BÂTIR townhall 1 | — | 5 |
+| `diriger` | 1 | Entre dans ton hôtel de ville | OUVRIR townhall | fonder | 5 |
+| `stock` | 2 | Construis un entrepôt | BÂTIR warehouse ; OUVRIR warehouse | fonder | 10 + 16 pains, pioche, hache, pelle en pierre |
+| `loger` | 2 | Loge tes habitants | BÂTIR residence ×5 (posées) | stock | 15 + 1 caisse de bois |
+| `or` | 2 | Fais rentrer de l'or | BÂTIR banque_regionale ; BÂTIR mine_couronnes ; ACTION filons | stock | 20 (la mine reçoit 40 Couronnes de stock dès sa construction) |
+| `nourrir` | 2 | Nourris tes habitants | BÂTIR chickenherder ; BÂTIR cook | stock | 15 + 1 caisse de pierre |
+| `niveau2` | 2 | Passe ta ville au niveau 2 | BÂTIR townhall 2 | stock | 25 + 2 caisses de bois, 2 de pierre |
+| `garnison` | 3 | Défends ta ville | BÂTIR barracks ; BÂTIR combatacademy ; ACTION recrutement | niveau2 | 25 |
+| `caisses` | 3 | Produis des caisses | BÂTIR depot_regional ; ACTION recolte | niveau2 | 15 (le dépôt reçoit 3 caisses de sa région dès sa construction) |
+| `fin` | 3 | Et maintenant ? | ACTION fin (carte lue) | garnison, caisses | 10 |
+| `ferme`, `bucheron` | À découvrir | Construis une ferme / un bûcheron | BÂTIR farmer / lumberjack 1 | stock | 5 chacun |
+| `tour_de_garde`, `taverne`, `relais` | À découvrir | Construis une tour de garde / une taverne / un relais commercial | BÂTIR guardtower / tavern / relais_commercial 1 | niveau2 | 5 chacun |
+
+Total : 170 Couronnes, 3 caisses de bois, 3 de pierre ; ni Influence ni objet rare. « loger » et « nourrir » apportent exactement les deux caisses que réclame le niveau 2 de l'hôtel de ville. Le dépôt ne fabrique que les caisses de sa région.
+
+- **Objectif suivi** (celui que la carte déplie) : `niveau2` dès que la ville a de quoi le payer (« Tu as tout ! ») ; sinon le dernier que le joueur a fait avancer, s'il est encore ouvert ; sinon le premier ouvert du fil principal. Une fois le niveau 2 atteint, la carte ne revient jamais à l'acte 2.
+- La part « ville » d'un objectif est payée une fois, puis reste acquise même si le bâtiment est démoli ; un OUVRIR dont le bâtiment a disparu est dispensé. Un 2ᵉ joueur n'a que ses OUVRIR et les premières ouvertures.
+- **Accélération** ×4 (`TutorialSpeed`, minimum 5 s) des ordres BUILD ou UPGRADE qu'un objectif non payé demande (facultatifs compris) : le 1er entrepôt, pas un 2ᵉ une fois « stock » payé, ni un entrepôt de niveau 2.
+- **Fin** : bandeau « Ta ville tient debout ! », carte « Et maintenant ? » (« Vise le niveau 3. » · « Trouve des alliés : touche G. » · « Un jour, tu verras la cité impériale. » · « D'autres idées : hôtel de ville › Tutoriel. »), jusqu'à l'ouverture de l'hôtel de ville ou 3 min. Puis `TutorialHooks.AFTER_PARCOURS` (accroche du chantier suivant, vide).
+
+## Les règles à ne jamais casser
+
+Chacune vient d'un joueur qui s'est perdu. Les chiffres viennent des parties jouées par des agents « joueurs naïfs » (déc. 2026 : `preuve1-2`, `naif-1` à `naif-4`).
+
+1. **Aucun clic refusé ni avalé.** Seuls les boutons de la bulle prennent un clic. Ancien tuto : la bulle disait « Clique dessus » sur le bouton Style et le clic était refusé (preuve1, image 7) ; un clic sur une autre catégorie était refusé sans explication. Le joueur conclut que le jeu est cassé.
+2. **Aucune présélection.** Catalogue ouvert sans catégorie ni carte choisie, galerie sans style coché (retours 1 et 12 de Duncan). C'est en cliquant lui-même la catégorie que le joueur apprend où trouver le bâtiment, et le style doit être *son* choix.
+3. **Bulle identique au survol.** Rien dans `Bulle` ne lit la souris. Ancien tuto : la bulle s'effaçait sous le pointeur, on cliquait « Suivant » à l'aveugle (preuve2).
+4. **Jamais sur sa cible**, à aucune échelle (`BubblePlacement`, `BubblePlacementTest`). Capture 30 de Duncan : à 388×252, la bulle cachait « Améliorer » ; naif-3, image 74 : la bulle « Encore 4 » couvrait la maison à poser (supprimée, remplacée par le dock).
+5. **Une phrase.** Cible ~8 mots. Ancien tuto : 6 explications ou plus avant la première action dans le catalogue, 4 en mode construction ; un joueur pressé n'en lit aucune (naif-1, « habitué qui ne lit pas »).
+6. **L'aide s'efface.** Guidé, accompagné, autonome, secours. Ce qui reste fort doit être ce qui sert maintenant : naif-4 (images 104-110), « Ouvrir l'entrepôt » en gros sous le viseur criait plus fort que l'objectif, d'où le geste discret pour un autre bâtiment.
+7. **Aucun écran ouvert seul** (point 4 de Duncan, `NoAutoOpenTest` : ni `setScreen(` ni `.open(` dans `client/tutorial`, sauf la page Tutoriel). On rapproche le geste du joueur au lieu d'ouvrir à sa place : 20 gestes pour trouver l'entrée d'un hôtel de ville sans porte (preuve2) → clic droit sur les murs ; 4 clics droits ouvraient la baguette au lieu de l'hôtel de ville (naif-1, 98-105) → portée 48 sur la cible ; 15 gestes perdus à marcher jusqu'au bâtiment (naif-4, 97-113) → « Ouvrir » dans le catalogue, cliqué par le joueur.
+
+Et aussi : textes en « ville », tutoiement, aucun lore ni mécanique inventés (chaque phrase de `Premieres` cite sa source dans le code) ; nouveau code client : `Util.getMillis()`, jamais `System.currentTimeMillis()` (le joueur agent fige le temps).
+
+## Ajouter quelque chose
+
+- **Un objectif** : une ligne `add(new Objectif(…))` dans `Parcours` (id, acte, titre, raison, tâches `batir`/`action`/`ouvrir`, objectifs d'avant, facultatif), sa récompense dans `TutorialRewards`, et pour une ACTION son crochet dans `Tutorial` (comme `onRecolte`, `onFilons`, `onRecrutement`) et un GameTest dans `TutorielTests`. Les étoiles, la carte, la flèche et l'accélération suivent seules. Tenir `TutorialRewardsTest` (plafond du total) et `ParcoursTest` à jour.
+- **Un conseil sur un écran existant** : une branche dans la fonction pure de l'écran (`Acte1`, `Batiments`) qui rend un `Conseil` (`guide`, `cadre`, `sur`, `lecture`, `premiere`, puis `avecPetit`, `avecCompris`, `uneFois`…) d'après le `Contexte` ; un fait nouveau se lit dans `Contenu`. Puis un cas dans `ConseilsChoixTest` et une cible dans `TutoShots`.
+- **Une première ouverture** : une entrée dans `Premieres` (une bulle, une fois par joueur), phrase vérifiée dans le code avec sa source en commentaire.
+- **Un écran** : `Conseils.enregistrer(MonEcran.class, (screen, ctx) -> …)` dans `Contenu.enregistrer`, l'ordre compte (fil du tuto d'abord, premières ouvertures ensuite). Chaque cible : `Anchors.mark(id, x, y, l, h)` **à la ligne et avec les valeurs du `Hit` du bouton** ; id ajouté à la liste fermée de `Anchors`. État privé d'un écran : un `Signals.fire`.
+
+## Classes et rôles
 
 | Classe | Rôle |
 |---|---|
-| `ClientTutorial` | Copie de l'état envoyé par le serveur (`TutorialSyncPayload`). Étape en cours (`current()`), « Étape n/21 » (`number`, `total`), colonie de référence et ses bâtiments (vue de colonie), `placed(type)` (habitations posées), `freshCatalogue()` (catalogue ouvert sans présélection), envoi des actions (`visit`, `markSeen`, `finLue`, `skip`). `setSuspended(true)` cache tout pour les outils de test. |
-| `Walkthrough` | Classe pure : la position dans une visite en cours (« Suivant » acquitté). `next()` ignore une action. JUnit `WalkthroughTest`. |
-| `ClickGate` | Classe pure : le verdict d'un clic (`judge(frame, bouton, x, y)`) et d'une touche (`allowsKey`). Un seul verdict par clic : l'appui décide, le glisser et le relâchement du même bouton le suivent. Sans guide sur l'écran, tout passe ; cible attendue mais absente, rien n'est bloqué (une ancre fausse ne piège jamais le joueur). Mode construction : l'écran entier moins ce que le mode dessine par-dessus, plus Reprendre / Valider et Catalogue (un fantôme mal placé se corrige sans Échap). JUnit `ClickGateTest`. |
-| `BubblePlacement` | Classe pure : où poser la bulle. Hors de la fenêtre d'abord, puis dans la fenêtre loin des voisins de la cible, puis réduite (180, 150, 120, 100 de large), puis de l'autre côté, puis n'importe où hors de la cible et de la flèche. Une grande zone (plus de 40 % de l'écran) déclare un **cœur** qui seul doit rester visible. JUnit `BubblePlacementTest` sur toutes les cibles réelles. |
-| `Anchors` | Registre des cibles par image. Un écran appelle `Anchors.mark(id, x, y, w, h)` **à la même ligne et avec les mêmes valeurs** que le `Hit` du bouton (zone qui défile : `mark(..., hautClip, basClip)`). Vidé à `ScreenEvent.Render.Pre`, lu à `Render.Post`. Liste fermée de constantes ; les ancres propres aux bâtiments sont dans `walk/BuildingAnchors`. |
-| `Signals` | Signaux d'une ligne là où l'état d'un écran est privé (`CATALOGUE_CATEGORY`, `CATALOGUE_SELECT`, `HUB_PAGE`, `SERVICE_TAB`, `SHOP_CATEGORY`, `SKILLS_CATEGORY`). |
-| `Guides` | Le moteur des guides : quelle sous-étape montrer (la première non faite dont l'écran est ouvert), le parcours avant les tutos de première ouverture, la carte du HUD (`card()`), la cible des flèches (`worldTarget()`). Le contenu des bulles n'y est plus : il est dans `walk/`. |
-| `walk/` | Le contenu, une classe par écran : `CatalogueWalk`, `BuildWalk`, `HubWalk`, `HutWalk` (visite commune d'une fenêtre de hutte), `WarehouseWalk`, `DepotWalk`, `MineWalk`, `GarrisonWalk`, `BuildingWalks` (Banque, Relais, Caserne, Tour, Taverne…), `SkillsWalk` (arbre K), `ShopWalks` (Hôtel des ventes, boutiques). Chacune s'enregistre dans `Walks` (`Walks.register(id, …)`). |
-| `Overlay` | Dessiné à `ScreenEvent.Render.Post` : assombrissement autour de la zone, cadre doré, flèche, bulle (en-tête, texte, « Suivant », « Passer le tuto »). Branche `ClickGate` sur `MouseButtonPressed/Released/Dragged.Pre` et `KeyPressed.Pre`. Un clic refusé écrit `Tutoriel : clic hors zone refusé (<écran>, x, y)` dans le journal. « Suivant » et « Passer » sont pris par la bulle (appui **et** relâchement) et jamais transmis à l'écran dessous. `lastFrame(écran)` donne ce qui a été dessiné (zone, bulle, « Suivant ») aux outils de test. |
-| `TutorialHud` | Carte d'étape (« Habitations posées : n / 5 », visite caduque…), flèche au bord de l'écran avec la distance quand la cible est hors champ. Cachée dès qu'un écran est ouvert et en mode construction. |
-| `WorldArrows`, `ArrowAim` | Flèche 3D dorée dessinée par code. De loin, au-dessus du toit du bâtiment ; de près (moins de 10 blocs à l'horizontale et 6 en hauteur, ou sous un toit), petite (×0,4), la pointe à 1,2 bloc au-dessus du **bloc de hutte** (retour 6 de Duncan). JUnit `ArrowAimTest`. |
-| `FirstOpenGuides` | Les tutos de première ouverture (catalogue, mode construction, hub, arbre K, Hôtel des ventes, boutiques, fenêtres de hutte), qui pointent vers les classes `walk/`. |
+| `tutorial/Parcours` | Objectifs et règles pures (ouvert, fait, suivi, à payer, accéléré, étoiles). Aucune classe MineColonies. |
+| `tutorial/Tutorial` | Serveur : lit les bâtiments de la ville, paie (`aPayer`), envoie bandeaux et état, crochets des actions, baguette rendue, `exempt` pour les villes des outils de test. |
+| `tutorial/TutorialData`, `TutorialRewards`, `TutorialSpeed`, `TutorialCommands`, `TutorialHooks` | Sauvegarde, récompenses, ×4, `/tuto`, accroche de fin. |
+| `network/TutorialSyncPayload`, `TutorialActionPayload`, `BandeauPayload` | État vers le client ; OUVRIR, conseil vu, passer, reprendre, rejouer, fin lue vers le serveur ; bandeaux. |
+| `client/tutorial/ClientTutorial` | Copie client de l'état, suivi, cible du monde, `aOuvrir`, `setSuspended` pour les outils de test, branche `ArbitreTuto`. |
+| `Conseils`, `Conseil`, `Contexte`, `Bulle`, `BubblePlacement`, `Anchors`, `Signals`, `Dessin` | Moteur des bulles : choix du conseil par image, dessin, placement hors cible, ancres. |
+| `Carte`, `CarteHud`, `Geste`, `GesteHud`, `Bandeaux`, `WorldArrows`, `ArrowAim`, `Secours` | Carte, geste, bandeaux, flèche 3D (taille plafonnée à 1/5 de l'écran, absente sous 6 blocs ou quand « Ouvrir » s'affiche), calage. |
+| `conseils/Acte1`, `Batiments`, `Premieres`, `Cartes`, `Monde`, `Contenu` | Le contenu, en fonctions pures, et l'enregistrement. |
+| `TutorialScreen`, `SkillsTreeProbe` | Page « Tutoriel » du hub (objectifs, Passer/Reprendre, Revoir les conseils) ; arbre K de Puffish par réflexion. |
+| `client/colony/ClicMurs`, `MursRegle`, `NomVilleScreen`, `RefusFondation`, `BruitDuDebut`, `VilleJoueur` | Clic sur les murs, fenêtre du nom, refus, silence du début, ville du joueur. |
+| `client/catalogue/ChoixStyle`, `CatalogueScreen` ; `client/build/BuildModeScreen`, `PlacementClose` | Style retenu ; étoiles et « Ouvrir » ; mode construction du tuto, « Loin », dock. |
 
-Ailleurs, pour le tuto :
-- `client/catalogue/CatalogueScreen` : pendant le tuto, **rien n'est présélectionné** (ni catégorie ni bâtiment, retours 1 et 12) ; le joueur clique lui-même la catégorie, puis la carte. Hors tuto, le comportement d'avant reste.
-- `client/build/PlacementClose` (classe pure, JUnit `PlacementCloseTest`) : après « Valider », dans le tuto, l'écran de pose et le catalogue se ferment, sauf entre deux habitations (il reste ouvert jusqu'à la 5ᵉ) ; hors tuto, ils se ferment après la pose d'un **bâtiment unique** (`UniqueHuts.isUnique`), et restent sinon.
-- `client/build/BuildMode` : la **flèche verte de porte** sur le fantôme, pour tous les bâtiments et tous les styles, tuto ou pas (`colony/DoorSide`, doc `fleche-porte.md`).
-- `mixin/CreateColonyMessageMixin` : à la fondation, le hub ne s'ouvre plus tout seul pendant le tuto.
+## Données, commandes, config
 
-### Ajouter une étape ou un écran
+- `TutorialData` (`SavedData` `interregne_tuto`, monde principal) : par ville (actions, objectifs payés, caisses et objets en attente de place, hors tuto, fini, dernier objectif avancé) ; par joueur (fenêtres ouvertes, conseils vus, passé, fin lue, dernier objectif avancé). Les bâtiments ne sont jamais sauvés : relus sur la ville. Aucune migration des vieilles sauvegardes.
+- `/tuto passer`, `/tuto reprendre`, `/tuto rejouer` (tout joueur, avec ou sans ville) : mêmes actions que la page Tutoriel. « Rejouer » = revoir les conseils (oublie les conseils vus, reprend le tuto), ne démolit ni ne repaie rien.
+- Config serveur `tutorial.enabled` (vrai) ; config client `buildings.clicSurLesMurs` (vrai).
 
-1. Étape du parcours : une ligne dans `tutorial/Parcours` (`building(id, type)` avec visite, ou `action(id, bâtiment)`), sa récompense dans `TutorialRewards`, et pour une action son crochet `Tutorial.on…`. Le guide générique fait le reste (catalogue, pose, chantier, bloc de hutte, visite commune de hutte).
-2. Bulles propres à un écran : une classe `walk/` enregistrée dans `Walks`, son id ajouté à `FirstOpen.ALL` si la visite ne doit avoir lieu qu'une fois (sinon elle revient à chaque redémarrage du client).
-3. Nouvelle cible : `Anchors.mark` à la ligne du `Hit` du bouton (une grande zone déclare son cœur).
-4. **Pas de texte inventé** : une bulle n'explique que ce que le jeu fait vraiment ; vérifier chaque phrase dans le code. Toute phrase d'ambiance est un brouillon à signaler (texte réservé à Duncan).
+## Tests
 
-## Serveur
+| Quoi | Où |
+|---|---|
+| Règles pures : objectifs, récompenses, conseil choisi pour chaque état, placement de la bulle, flèche, clic sur les murs, refus, silence, pose | JUnit `tutorial/*Test`, `client/tutorial/*Test` (`ConseilsChoixTest`, `BubblePlacementTest`, `ArrowAimTest`, `NoAutoOpenTest`), `client/colony/*Test`, `client/build/Placement*Test` : `./gradlew test --tests 'fr.kodistan.interregne.tutorial*' --tests 'fr.kodistan.interregne.client.tutorial*' --tests 'fr.kodistan.interregne.client.colony*' --tests 'fr.kodistan.interregne.client.build*'` |
+| Chaque objectif payé au vrai point d'entrée | GameTests `dev/gametest/TutorielTests` (`./gradlew runGameTestServer`, ×3 avant PR : `bash tools/gametest_repete.sh 3`) |
+| Chaque bulle dans son état, à chaque taille | UiShot `screen=tuto` (`client/dev/TutoShots`), monde SandboxV2. Rapport `run/client/uishot/tuto-controle.txt` : `conseil <id>`, `hors-cible`, `dans-ecran`, `texte-entier`, `souris` (bulle identique pointeur dessus ou pas), `! …` en cas d'écart. |
+| Le parcours joué par une personne | Joueur naïf, ci-dessous |
 
-Code : `mod/src/main/java/fr/kodistan/interregne/tutorial/`.
+Tout ce qui est lourd (Gradle, client, serveur) passe par `heavy.sh` pour un agent.
 
-### Les 21 étapes du parcours
+## Refaire jouer un joueur naïf
 
-L'ordre est fixe. Chaque étape a un **objectif de colonie** (atteint une fois pour toute la colonie), une **visite** (faite par chaque joueur, en ouvrant lui-même la fenêtre du bâtiment puis en lisant sa visite), ou les deux.
+Un agent qui ne connaît rien du projet joue au vrai client par captures (outil : `outils-de-test.md`, « 4 ter »). Il faut deux rôles, jamais le même agent.
 
-| n° | Id | Objectif de colonie | Visite | Récompense |
-|---|---|---|---|---|
-| 1 | `hotel_de_ville` | `townhall` niveau 1 | — | 5 |
-| 2 | `hub` | — | clic sur le bloc de l'hôtel de ville, visite du hub | 5 |
-| 3 | `entrepot` | `warehouse` 1 | entrepôt (dotation visible) | 10 + dotation |
-| 4 | `depot` | `depot_regional` 1 | Dépôt | 10 + 3 caisses de la région |
-| 5 | `recolte` | premier encaissement du Dépôt | (faite par l'action) : bulle sur « Récolter », puis sur « Encaisser » du résultat (ancre `DEPOT_BONUS`), comme les Filons | 10 |
-| 6 | `banque` | `banque_regionale` 1 | Banque | 10 |
-| 7 | `mine` | `mine_couronnes` 1 | Mine | 10 + 40 Couronnes de stock |
-| 8 | `filons` | premier ramassage avec les Filons | (faite par l'action) | 10 |
-| 9 | `residence` | **5** habitations posées (chantier fini ou non) | une habitation finie | 5 |
-| 10 | `restaurant` | `cook` 1 | Restaurant | 5 |
-| 11 | `ferme` | `farmer` 1 | Ferme | 5 |
-| 12 | `bucheron` | `lumberjack` 1 | Bûcheron | 5 |
-| 13 | `poulailler` | `chickenherder` 1 | Poulailler | 5 + 1 caisse de bois + 1 de pierre |
-| 14 | `hotel_de_ville_2` | `townhall` 2 | — (« Améliorer » dans le hub, éclairé et fléché) | 25 |
-| 15 | `taverne` | `tavern` 1 | Taverne | 5 |
-| 16 | `relais` | `relais_commercial` 1 | Relais commercial | 5 |
-| 17 | `caserne` | `barracks` 1 | Caserne | 10 |
-| 18 | `tour_de_garde` | `guardtower` 1 | Tour de garde | 5 |
-| 19 | `academie` | `combatacademy` 1 | Académie de combat | 5 |
-| 20 | `recrutement` | premier légionnaire acheté (`Garrison.buy`) | (faite par l'action) | 10 |
-| 21 | `fin` | — | bulle de fin lue (« Suivant ») | 10 |
+- **Arbitre** : `bash mod/tools/joueur_arbitre.sh demarrer <partie>` (copie neuve de `Tuto_premiere_connexion`, client caché et muet, `.claude/testing.flag` levé), puis `arreter <partie>` à la fin (monde rangé dans `mod/run/joueur/archives/`). Il lit le journal `.claude/oneshot/tuto-refonte/parties/<partie>/journal.txt` (non versionné ; autre dossier : `JOUEUR_JOURNAUX`) et les captures `mod/run/joueur/parties/<partie>/`, puis écrit les corrections, numéros d'images à l'appui.
+- **Joueur** : un agent neuf, sans contexte du projet, qui reçoit seulement le message ci-dessous. Varier le profil d'une partie à l'autre (habitué qui ne lit pas, débutante qui lit tout, curieux, habitué pressé) et `{MAX}` (les parties de décembre ont pris 132 à 158 appels).
 
-- Les étapes 15 à 19 demandent toutes l'hôtel de ville niveau 2 (`BuildingUnlocks`), aucune le niveau 3 : le parcours s'arrête au niveau 2. La Caserne porte ses quatre tours dans son blueprint ; la Tour de garde est un bâtiment à part. L'Académie de combat est l'école où l'on achète les légionnaires : sans elle, pas de recrutement.
-- Le recrutement passe par le vrai `Garrison.buy` (garnison, 60 Couronnes pour un légionnaire de niveau 1). Le tuto ne crée lui-même aucun citoyen.
-- **Fin** : une bulle avec « Suivant », sur la fenêtre de l'Académie juste après le recrutement, ou dans le hub si le joueur l'a fermée. **La phrase sur la cité impériale est un brouillon** (texte réservé à Duncan).
-- Une visite d'une étape qui a un objectif n'est acceptée **qu'une fois l'objectif atteint** : un paquet forgé ne saute rien. Si la colonie n'a plus de bâtiment du type (démoli), la visite est **caduque** : tenue pour faite, la carte dit pourquoi.
-- Un bâtiment construit en avance coche son objectif tout de suite, et le guidage saute l'étape quand il y arrive. Seule une construction ou une amélioration compte.
-- La fin appelle `TutorialHooks.AFTER_PARCOURS` : l'accroche du chantier n°2 (défense, attaque). Rien n'y est branché.
+Gabarit du message au joueur :
 
-### Par colonie, par joueur
+> Tu es un joueur de Minecraft. Tu viens d'arriver sur un serveur que tu ne connais pas. {PROFIL}
+> Tu ne sais RIEN de ce serveur. Tu joues pour de vrai : tu regardes l'écran (captures), tu te sers de la souris et du clavier.
+> Comment jouer : une seule commande, `bash mod/tools/joueur.sh <geste>…` ; commence par `bash mod/tools/joueur.sh aide` (les gestes) puis `bash mod/tools/joueur.sh voir`. Chaque appel donne le chemin d'une image : ouvre-la avec Read, c'est ton écran.
+> Interdits absolus (sinon la partie ne vaut rien) : lire ou chercher un autre fichier que ces images ; toute autre commande ; consulter le code, la doc, git, la mémoire ; taper une commande de triche dans le chat. Ignore ce que tu pourrais savoir du projet par ton contexte : tu es un joueur, pas un développeur.
+> À CHAQUE pas, avant d'agir, écris trois lignes : « Je crois que je dois… », « J'ai envie de cliquer sur… », « Je ne comprends pas… » (ou « rien »). Agis ensuite selon ton caractère, pas pour faire plaisir. Si tu t'ennuies ou si tu es perdu, dis-le au moment même.
+> Joue jusqu'à ce que tu estimes avoir fini ce que le jeu te proposait pour démarrer, ou {MAX} appels au plus, ou jusqu'à ce que tu aies vraiment envie d'arrêter (dis pourquoi).
+> À la fin, réponds sans rien relire : 1) Raconte ta partie en 10 lignes. 2) Quel style as-tu choisi, et as-tu senti que c'était ton choix ? 3) Chaque bâtiment que tu as posé : à quoi sert-il ? 4) Que ferais-tu maintenant, et pourquoi ? 5) Chaque moment où tu as hésité, cliqué sans effet, mal compris ou dû relire (numéro de l'image). 6) Le moment préféré, le pire. 7) Note sur 10 : clarté, plaisir, envie de continuer. 8) Une chose à changer.
 
-- **Colonie de référence** : celle dont le joueur est propriétaire, sinon la première dont il est membre (`Tutorial.referenceColony`), recalculée toutes les 100 ticks, à la connexion et au changement de dimension.
-- Un **2ᵉ joueur** ne refait pas les constructions, seulement les visites (n'importe quel bâtiment du type de l'étape), et une visite ne paie jamais une 2ᵉ fois. Pour le recrutement, ouvrir l'Académie suffit : on ne lui fait jamais redépenser 60 Couronnes du trésor.
+Repères des quatre parties de décembre : toutes finies (22 à 28 min pour les trois premières), clarté 6 à 7 sur 10. Le défaut commun aux quatre : le trajet à pied jusqu'aux bâtiments.
 
-### Récompenses et dotation
+## Monde de test
 
-Versées une fois par colonie et par étape, au **trésor régional de la colonie**. Ni Influence ni objet rare (décision réservée à Duncan). Montants dans `TutorialRewards` : **170 Couronnes** au total, 34 % de la dotation de fondation (500) ; un test JUnit plafonne ce total à 35 %.
+`cd mod && bash tools/tuto_world.sh` (client fermé ; `heavy.sh` pour un agent) refait `run/client/saves/Tuto_premiere_connexion` : monde plat (herbe en Y -40), plaine, survie, paisible, commandes actives, point d'apparition au centre d'un terrain libre de 64 × 64 (en général 48 blocs à l'ouest du Marché impérial), **sans `playerdata/`** : `Dev` y arrive neuf, baguette en main, tuto à « Fonde ta ville ». L'ancien monde part dans `run/client/saves-old/`. Le script relit `level.dat` et échoue si le monde n'est pas neuf. L'option `--scenario` n'existe plus (preuve serveur : GameTests). `joueur_arbitre.sh` en garde un modèle dans `run/joueur/modeles/`.
 
-**Dotation de l'entrepôt** (étape 3, retour 7) : 2 caisses de bois, 2 de pierre, 16 pains, une pioche, une hache et une pelle en pierre, versées une seule fois. Le joueur arrive avec la seule baguette : de quoi s'outiller et manger avant le Restaurant et la Ferme, sans pile entière ni fer.
+Ce monde n'est **pas publié** (`publishSave` : décision de Duncan) : `syncEnv` ne le reconstruit pas, `checkEnv` le signale en AVERTISSEMENT. Le refaire par le script suffit. Il n'est neuf qu'une fois : jouer dans une copie.
 
-**Caisses refusées** (entrepôt manquant, non chargé ou plein) : elles attendent dans une file de la colonie, retentée à chaque événement du tuto, à chaque connexion d'un membre et toutes les 100 ticks.
+## Pièges
 
-### Accélération des premières constructions
-
-Facteur **×4** (`TutorialSpeed.FACTOR`), arrondi au-dessus, minimum 5 s. Seul un ordre `BUILD` ou `UPGRADE` qui correspond à un objectif **pas encore atteint** est accéléré, nouveaux bâtiments du n°1b compris. Une fois le parcours de la colonie fini, plus rien ne l'est. Toutes les durées affichées passent par `TutorialSpeed.apply`.
-
-### Données, commandes, réglages
-
-- `TutorialData` (`SavedData` `interregne_tutorial`) : par colonie (repère de création = centre de la colonie, objectifs, étapes récompensées, caisses en attente, parcours fini) ; par joueur (visites, visites et tutos vus, tuto passé, fin lue).
-- `/tuto passer`, `/tuto reprendre`, `/tuto rejouer` : les mêmes actions que la page « Tutoriel » du hub. « Rejouer » ne démolit rien et ne repaie rien.
-- Config serveur `tutorial.enabled` (défaut `true`). Les colonies des outils de test sont **hors tuto** (`Tutorial.exempt`).
-
-## Preuves
-
-| Quoi | Où | Commande |
-|---|---|---|
-| Règles pures (étapes, récompenses, `Walkthrough`, `ClickGate`, `BubblePlacement`, `ArrowAim`, `PlacementClose`, `DoorSide` sur tout le catalogue, aucun `setScreen` dans `client/tutorial`) | JUnit | `./gradlew test --tests 'fr.kodistan.interregne.client.tutorial*' --tests 'fr.kodistan.interregne.tutorial*' --tests 'fr.kodistan.interregne.client.build.PlacementClose*' --tests 'fr.kodistan.interregne.colony.DoorSide*'` |
-| Chaque étape validée au point d'entrée réel de son événement | GameTests `dev/gametest/TutorielTests` | `./gradlew runGameTestServer` ; contrôle final `bash tools/gametest_repete.sh 3` |
-| La chaîne entière sur une vraie colonie, sans client | scénario `tutoriel` | `bash tools/tuto_world.sh --scenario` |
-| Chaque écran guidé, état forcé, à chaque taille | UiShot `screen=tuto` | ci-dessous |
-| **Le parcours joué comme un joueur**, captures 2, 3, 4 | UiShot `screen=tuto-rejeu` | ci-dessous |
-
-Tout ce qui est lourd passe par `heavy.sh` pour un agent.
-
-### Le scénario `tutoriel`
-
-`bash tools/tuto_world.sh --scenario` fait tourner `runServer` sur un monde plat neuf (`run/server/Tuto_scenario`), où des faux joueurs fondent une colonie et passent par les vrais points d'entrée (`InstantBuilder`, `DepotCollect`, `MineCollect`, `Garrison.buy`). Le script échoue s'il manque une ligne PASS pour la fondation sans ouverture du hub, pour l'une des étapes 1 à 21, pour la dotation de l'entrepôt relue dans ses rayons, ou pour le 2ᵉ joueur (arrivée, Encaisser, une étape de bâtiment, recrutement sans achat).
-
-### Les cibles UiShot `tuto*` (états forcés)
-
-Mode d'emploi d'UiShot : `outils-de-test.md` section 3. `screen=tuto` les prend toutes ; `tuto:<guide>` un guide ; `tuto:<guide>:<sous-étape>` une seule. Chaque cible force son état du tuto côté client (rien n'est écrit dans le monde, sauf les cibles `pose:*`, à lancer sur une copie), clique comme un joueur jusqu'à sa sous-étape, puis écrit sous la capture :
-- `tuto <guide> #<n> « texte »` ; `spot <ancre> x y l h`, `! nospot`, `spot-offscreen` ;
-- `bubble x y l h`, `! bubble-cut`, `! bubble-over-spot` ;
-- `clic hors zone refusé (…)` : un clic simulé loin de la cible, sur un vrai widget quand il y en a un, état de l'écran inchangé **et** ligne de l'overlay lue dans `latest.log` ; sinon `! clic hors zone non vu` ou `! clic hors zone accepté` ;
-- `suivant #n ok` (explication passée par « Suivant ») ou `spotclick <ancre> ok` (action), `! … raté` sinon ; `spotclick … non cliqué : <raison>` pour un bouton qui parle au serveur.
-
-Les cibles sont rangées par tâche, une classe chacune dans `client/dev/tuto/` : `PoseShots` (catalogue, mode construction, poses réelles), `HubShots` (hub, hutte commune, entrepôt), `BatimentShots` (Dépôt, Mine, Banque, Relais, Caserne, Tour, Académie, recrutement), `ArbreShots` (arbre K), `FlecheShots` (flèche sur le bloc de hutte, carte des habitations, visite caduque), `PorteShots` (flèche verte de porte dans 3 styles, et 5 désaccords tirés au hasard). Leurs javadocs donnent les noms et ce qu'il faut dans la colonie (`commands=`).
-
-### Rejeu complet du parcours (`tuto-rejeu`)
-
-Le parcours joué **pour de vrai**, depuis la première arrivée d'un joueur neuf, dans un client caché et muet. Rien n'est forcé : l'état du tuto vient du serveur ; chaque clic sur un écran passe par `SimulatedMouse`, qui poste les mêmes événements qu'une vraie souris (le tuto les juge donc comme ceux d'un joueur : « Suivant », clics refusés) ; la baguette et les blocs de hutte s'utilisent comme un clic droit (`gameMode.useItem`, `useItemOn`). **Le seul raccourci est `/tp`** : sur la place prévue par un plan fixe avant chaque pose (le point d'apparition pour l'hôtel de ville, puis une grille autour de lui, à l'ouest, au nord et au sud d'abord, le Marché impérial étant à l'est), et à 2 à 4 blocs d'un bloc de hutte, regard vers lui, avant de cliquer dessus (sous un toit de préférence). La fenêtre de fondation de MineColonies est validée par son bouton « create ».
-
-**Lancer** (depuis `mod/`, client fermé, via `heavy.sh` pour un agent) :
-
-1. `bash tools/tuto_world.sh` si le monde n'est plus neuf, puis une **copie** : `cp -r run/client/saves/Tuto_premiere_connexion run/client/saves/Tuto_rejeu` (sans `playerdata/`). Le rejeu joue dans la copie ; le monde de référence reste neuf.
-2. Volume master à 0 dans `run/client/options.txt` (`soundCategory_master:0.0`).
-3. `run/client/uishot/request.properties` :
-   ```properties
-   world=Tuto_rejeu
-   screen=tuto-rejeu
-   # optionnel : jusqu'à l'étape n seulement (tuto-rejeu:3 = hôtel de ville, hub, entrepôt)
-   # dossier=tuto-rejeu
-   ```
-4. `./gradlew runClient --console=plain > run/client-session.log 2>&1`. Le client se ferme seul à la fin. Compter 12 à 15 min pour les 21 étapes.
-5. Planches : `python -I -X utf8 tools/planche.py run/client/uishot/tuto-rejeu`.
-6. Effacer la copie (`run/client/saves/Tuto_rejeu`) : sinon `checkEnv` la signale comme monde local non partagé.
-
-**Ce qui sort**, dans `run/client/uishot/<dossier>/` (vidé à chaque lancement) :
-- à chaque bulle nouvelle, trois captures 1553×1011 aux échelles 2, 3 et 4 : `<nnn>-<n° d'étape>_<étape>-<guide>-<index>_s<échelle>.png` ;
-- dans le monde, une vue avant chaque pose (la carte du HUD) et une après chaque `/tp` vers un bloc de hutte (la flèche dessus) : guide `monde` ;
-- `done.txt` (copié aussi dans `run/client/uishot/done.txt`), étape par étape (`--- étape n/21 id ---`, `étape n faite en s s`), et sous chaque capture : la sous-étape, `spot` ou `! nospot`, `bubble` ou `! bubble-cut` / `! bubble-over-spot`, `! explication sans « Suivant » dessiné`, puis `clic hors zone refusé (…)` (ou `! clic hors zone …`) ; pour une vue du monde, la carte et `flèche vers … dans le champ` ;
-- `! écran ouvert seul : X` pour un écran apparu sans clic, usage ou Valider dans les 2 s d'avant (la fenêtre de fondation et le choix de culture sont notés comme exceptions acceptées) ;
-- à la fin, `rejeu : n/<limite> étapes faites`, ou `! rejeu bloqué à l'étape n id : <raison>` (une sous-étape jamais passée après 15 essais, plus de 5 min sur une étape, une baguette ou un bloc de hutte qui n'ouvre rien) ;
-- `planches/etape-<n>_<étape>.png` (une rangée par bulle, les trois échelles côte à côte, légende = lignes de `done.txt`, lignes `!` en rouge) et `planches/index.txt` (nombre de lignes `!` par étape).
-
-**Limites connues** : une fenêtre sans guide (mini-jeu de la Récolte ou des Filons en cours, 10 s, réponse du serveur) est attendue 25 s puis fermée par Échap ; le résultat d'une partie a sa propre sous-étape (« Encaisser », ancres `DEPOT_BONUS` et `MINE_CASH`), cliquée par le rejeu comme une autre cible ; le plan de pose ne vérifie que l'écart aux autres huttes et le rayon de la colonie, pas la forme du terrain ni les emprises au niveau maximal : quand le serveur refuse « Valider » (« l'emprise touche … »), le rejeu quitte le mode construction (Échap, noté `pose refusée en …`) et reprend à la place suivante du plan ; entre deux habitations, le fantôme suivant est posé un peu à gauche du précédent. Une fois le plan épuisé, une grille de secours tous les 17 blocs prend le relais. Le rejeu pose tout en style « Fortress » : laissé au hasard, il s'arrêtait à la Ferme.
-
-**Ferme et styles** : le 2026-12-14, la ferme était refusée à la pose à Athènes antique, Colonial, Desert Oasis et Shire (le joueur restait bloqué à l'étape 11). Corrigé par la PR 169 (`fix/fermes-styles-manquants`), à réunir avec cette branche.
-
-**Relecture « avec l'œil de Duncan »** : un agent lit toutes les planches et note sur 20 : est-ce compris ? lisible ? la bonne zone est-elle éclairée ? la bulle couvre-t-elle la cible ? le clic hors zone est-il refusé ? Le rapport du chantier donne le chemin des planches et la note.
-
-## Le monde de test `Tuto_premiere_connexion`
-
-```
-cd mod && bash tools/tuto_world.sh      (client Minecraft fermé ; via heavy.sh pour un agent)
-```
-
-Le script fabrique un monde plat neuf (herbe en Y -40, plaine, sans structures), **en survie et paisible**. Le scénario `tuto-monde` cherche, près du point d'apparition, un terrain de 64 × 64 libre et plat, puis y fixe le point d'apparition, au centre, avec un rayon de 0. Un monde neuf reçoit son premier Marché impérial juste à l'est du point d'apparition d'origine (`ImperialMarketSeed`) : le terrain libre est donc en général décalé de 48 blocs vers l'ouest, et le Marché reste à côté. Le monde est copié dans `run/client/saves/Tuto_premiere_connexion`, **sans `playerdata/`** (ni `stats/`, ni `advancements/`), et les commandes y sont activées. Le script relit ensuite `level.dat` : survie, commandes, paisible, aucun joueur enregistré, pas de `playerdata/`. Il échoue sinon.
-
-Le joueur `Dev` y arrive donc neuf. Il reçoit la baguette de construction par le kit de départ, et le tuto démarre d'office à l'étape 1. Le parcours complet se fait en 20 min environ à la main.
-
-### Où est ce monde, et ce qu'il faut faire avant d'effacer le worktree
-
-Ce monde n'est **pas publié** (`publishSave`) : publier crée une release GitHub et modifie `mod/env/saves.json`, décision de Duncan.
-
-- **Il n'existe qu'à un seul endroit** : `run/client/saves/Tuto_premiere_connexion` du worktree du chantier (`.claude/worktrees/tutoriel-810506/mod/`). `syncEnv` ne le reconstruit pas, et l'effacement du worktree le supprime.
-- **`checkEnv` le signale** par un AVERTISSEMENT (« monde(s) local(aux) non partagé(s) »), attendu tant que le monde n'est pas publié.
-
-Avant d'effacer le worktree, l'une de ces deux choses :
-1. **Le garder sur sa machine** : copier le dossier dans `mod/run/client/saves/` du checkout principal (client fermé).
-2. **Le partager** (si Duncan le décide) : depuis le checkout principal, après la copie, `./gradlew publishSave -Psave="Tuto_premiere_connexion"`, puis commit de `mod/env/saves.json`.
-
-Le monde n'est neuf qu'une fois : dès que quelqu'un s'y connecte, il contient `playerdata/` et une colonie. Pour rejouer depuis zéro : `bash tools/tuto_world.sh` (l'ancien monde va dans `run/client/saves-old/`), ou, s'il est publié, `./gradlew syncEnv -PresetSave=Tuto_premiere_connexion`.
-
-## Pièges connus
-
-- L'état d'un écran lu par une ancre ne vaut qu'après son rendu : les guides sont lus à `Render.Post`.
-- Sans `CityZone` définie sur le monde (`/interregne musique cite definir`), la bulle de fin ne donne aucune direction.
-- Textes à revoir : l'origine de l'XP dans la visite de l'arbre K décrit le code de cette branche (à relire quand `feature/rpg-sorts-xp` arrivera dans `main`) ; la phrase de la cité impériale est un brouillon.
-- L'écran « NIVEAU SUPÉRIEUR » vu par Duncan (retour 11) n'existe que sur `feature/rpg-sorts-xp` : analyse dans `docs/oneshot/tutoriel-1b-niveau-superieur.md`.
-- L'Influence n'est ni donnée ni présentée par le tuto (chantier `feature/influence-colonie`).
+- Une ancre ne vaut qu'après le rendu de l'écran : les conseils sont choisis à `ScreenEvent.Render.Post`. Une ancre mal placée = cadre au mauvais endroit, jamais de joueur bloqué.
+- Un id d'ancre hors de la liste de `Anchors` est ignoré (une ligne de journal) : le conseil reste sans cadre.
+- Le tuto est suspendu dans UiShot hors cibles `tuto`, RouteShot, PlayDriver et ShaderBench (`ClientTutorial.setSuspended`).
+- Les villes créées par les outils de test sont hors tuto (`Tutorial.exempt`) : pour voir le tuto, un monde neuf.
+- `SkillsTreeProbe` lit Puffish Skills 0.19.2 par réflexion : à une autre version, plus de cadre sur l'arbre K (une ligne de journal).
+- Signalés, hors tuto : écrans encore en « colonie » et vouvoiement (catalogue, `PlacementCheck`, hub), « Poulailler » contre « Cabane d'éleveur de poules », bonus de récolte invisible, arbre K en partie en anglais, flèche du cadre de « Ramasser » posée sur « Rejouer » dans la mine.

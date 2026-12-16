@@ -282,6 +282,19 @@ class BubblePlacementTest
     }
 
     @Test
+    void anArrowOutOfTheWindowKeepsTheBubbleOnItsSide()
+    {
+        // The town name's window at scale 3: its button on the bottom edge, the arrow below it sticking out of the sheet
+        final Box panel = new Box(130, 114, 258, 108);
+        final Box target = new Box(206, 195, 106, 20);
+        final Box arrow = new Box(250, 215, 20, 26);
+        final Placement p = BubblePlacement.place(new Scene(517, 337, target, null, arrow, panel, List.of()), font(SHORT));
+        assertNotNull(p);
+        assertEquals(Way.OUTSIDE, p.way());
+        assertTrue(p.box().y() >= arrow.bottom(), "la bulle sous la flèche, du même côté : " + p.box());
+    }
+
+    @Test
     void shrinksBeforeGoingAnywhere()
     {
         // Full window at 388×252, target in the middle of the right half: 180 does not fit beside it, a narrower one does

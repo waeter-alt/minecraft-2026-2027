@@ -9,6 +9,8 @@ import com.ldtteam.structurize.storage.StructurePackMeta;
 import com.ldtteam.structurize.storage.StructurePacks;
 import com.ldtteam.structurize.storage.rendering.RenderingCache;
 import com.ldtteam.structurize.storage.rendering.types.BlueprintPreviewData;
+import com.minecolonies.api.colony.IColonyView;
+import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import com.minecolonies.core.client.gui.WindowSupplies;
 import com.minecolonies.core.client.render.worldevent.HighlightManager;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -19,6 +21,10 @@ import fr.kodistan.interregne.mixin.client.WindowSuppliesInvoker;
 import fr.kodistan.interregne.client.camera.AerialCamera;
 import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
 import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
+import fr.kodistan.interregne.client.catalogue.ChoixStyle;
+import fr.kodistan.interregne.client.catalogue.StylePacks;
+import fr.kodistan.interregne.client.catalogue.StyleScreen;
+import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.client.ui.ParchmentScreen;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.colony.DoorSide;
@@ -38,6 +44,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
@@ -131,13 +138,19 @@ public final class BuildMode
     }
 
     /**
-     * The wand was used: the catalogue asks what to build, then the camera takes over.
+     * The wand was used: the catalogue asks what to build, then the camera takes over. A player without a town who never
+     * chose a style sees the style gallery first, then the catalogue in his style.
      */
     public static void open()
     {
         final Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null)
         {
+            return;
+        }
+        if (ChoixStyle.doitChoisir())
+        {
+            minecraft.setScreen(StyleScreen.premierChoix(BuildMode::open));
             return;
         }
         CatalogueScreen.open(minecraft.player.blockPosition(), null);
@@ -220,12 +233,28 @@ public final class BuildMode
      */
     public static void openFor(final Block hutBlock, final BlockPos at)
     {
+        openFor(hutBlock, at, true);
+    }
+
+    /**
+     * @param setDown false to have the ghost follow the mouse from {@code at} (another spot is wanted: the founding window's
+     *                « Choisir un autre endroit »), true to leave it set down there
+     */
+    public static void openFor(final Block hutBlock, final BlockPos at, final boolean setDown)
+    {
         final Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null)
         {
             return;
         }
+        if (ChoixStyle.doitChoisir())
+        {
+            // A hut block set by hand: the style first too, then this very hut in that style
+            minecraft.setScreen(StyleScreen.premierChoix(() -> openFor(hutBlock, at, setDown)));
+            return;
+        }
         StructurePacks.ensureSelectedPack();
+        StylePacks.ensureOfferedSelection();
         final StructurePackMeta selected = StructurePacks.getSelectedPack();
         if (selected == null)
         {
@@ -238,8 +267,8 @@ public final class BuildMode
             {
                 surface = at.below();
                 applyPosition();
-                placed = true;
-                minecraft.setScreen(new BuildModeScreen());
+                placed = setDown;
+                minecraft.setScreen(new BuildModeScreen(entry.buildingId()));
             }
             else
             {
@@ -513,7 +542,42 @@ public final class BuildMode
         on = true;
         savedHideGui = minecraft.options.hideGui;
         minecraft.options.hideGui = true;
-        AerialCamera.start(minecraft.player.blockPosition(), minecraft.player.getYRot(), RANGE);
+        final BlockPos player = minecraft.player.blockPosition();
+        if (!ClientTutorial.guide())
+        {
+            AerialCamera.start(player, minecraft.player.getYRot(), RANGE);
+            return;
+        }
+        // During the tutorial the mode always opens the same way: north at the top, over the town hall (over the player
+        // before the town), high enough to see every building (tour 1, E2). Opened from the player's own look, the town
+        // turned at every opening and the player lost where he had built (naif-3, 084, 107, 142)
+        final IColonyView town = ClientTutorial.colony();
+        final IBuildingView hall = town == null ? null : town.getTownHall();
+        if (hall == null)
+        {
+            AerialCamera.start(player, NORD, RANGE);
+            return;
+        }
+        final BlockPos centre = hall.getPosition();
+        AerialCamera.start(centre, NORD, centre, RANGE);
+        AerialCamera.standBackAtLeast(vueVille(centre, town.getBuildings().stream().map(IBuildingView::getPosition).toList()));
+    }
+
+    /** The camera's yaw looking north: north at the top of the screen. */
+    static final float NORD = 180;
+
+    /**
+     * How far the camera stands back to show a town whose buildings are at these places around its centre: enough for the
+     * farthest one and a margin, never closer than the usual 60.
+     */
+    static double vueVille(final BlockPos centre, final List<BlockPos> batiments)
+    {
+        double loin = 0;
+        for (final BlockPos pos : batiments)
+        {
+            loin = Math.max(loin, Math.sqrt(Math.pow(pos.getX() - centre.getX(), 2) + Math.pow(pos.getZ() - centre.getZ(), 2)));
+        }
+        return Mth.clamp(60 + loin * 1.3, 60, AerialCamera.MAX_DISTANCE);
     }
 
     /**
@@ -700,9 +764,17 @@ public final class BuildMode
             checksAt = now;
             checks = supplies != null && minecraft.player != null
               ? PlacementCheck.ofSupplies(minecraft.level, isCamp(), data.getPos(), data.getBlueprint(), minecraft.player)
-              : PlacementCheck.of(minecraft.level, box, data.getPos(), buildingId, hut);
+              : PlacementCheck.of(minecraft.level, box, data.getPos(), buildingId, hut, new PlacementCheck.Plan(pack, subPath(data.getBlueprint()), data.getRotationMirror()));
         }
         return checks;
+    }
+
+    /**
+     * Whether the reason the spot is refused now, as the sheet and the grey button say it, is the barracks out of the town.
+     */
+    public static boolean caserneDeborde()
+    {
+        return hasBuilding() && PlacementCheck.CASERNE_DEBORDE.equals(PlacementCheck.refus(checks));
     }
 
     static Ui.State worst()
@@ -756,12 +828,22 @@ public final class BuildMode
         {
             return false;
         }
-        final String subPath = StructurePacks.getStructurePack(pack).getSubPath(blueprint.getFilePath().resolve(blueprint.getFileName() + ".blueprint"));
+        final String subPath = subPath(blueprint);
         // Survival also in creative: our server checks (unique huts, overlap) and the creative shortcut live in that handler
         new BuildToolPlacementMessage(BuildToolPlacementMessage.HandlerType.Survival, "minecolonies", pack, subPath, data.getPos(), data.getRotationMirror())
           .sendToServer();
         ordered = true;
         return true;
+    }
+
+    /**
+     * The blueprint's path inside its pack, as the order names it ({@code fundamentals/warehouse1.blueprint}), or null.
+     */
+    @Nullable
+    private static String subPath(@Nullable final Blueprint blueprint)
+    {
+        final StructurePackMeta meta = pack == null || blueprint == null ? null : StructurePacks.getStructurePack(pack);
+        return meta == null ? null : meta.getSubPath(blueprint.getFilePath().resolve(blueprint.getFileName() + ".blueprint"));
     }
 
     /**
@@ -778,7 +860,8 @@ public final class BuildMode
         message = null;
     }
 
-    @SubscribeEvent
+    /** Also the lines the tutorial keeps out of the chat (BruitDuDebut): « Chantier lancé » still shows on the plate. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
     public static void onChat(final ClientChatReceivedEvent event)
     {
         if (on)

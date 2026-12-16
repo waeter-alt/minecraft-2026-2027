@@ -29,6 +29,8 @@ public final class MonteeNiveauClient
         Net.onClient(MonteeNiveauPayload.TYPE, MonteeNiveauHud::recevoir);
         Net.onClient(PointsCompetencePayload.TYPE, payload -> MonteeNiveauHud.points(payload.nonDepenses()));
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> MonteeNiveauHud.tick());
+        // Never two banners at once: the tutorial's wait for « NIVEAU SUPÉRIEUR », which waits for them in turn
+        fr.kodistan.interregne.client.tutorial.Bandeaux.attendre(MonteeNiveauHud::enCours);
         // The queue and the badge's count belong to the server just left
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, event -> MonteeNiveauHud.vider());
     }
