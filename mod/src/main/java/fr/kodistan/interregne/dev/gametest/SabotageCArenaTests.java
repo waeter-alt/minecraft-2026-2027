@@ -287,6 +287,73 @@ public final class SabotageCArenaTests
         }, player));
     }
 
+    /** How many of {@code item} the player carries, plus those lying within 16 blocks. */
+    private static int carriedOrAround(final ServerPlayer player, final Item item)
+    {
+        int count = player.getInventory().countItem(item) + (player.containerMenu.getCarried().is(item) ? player.containerMenu.getCarried().getCount() : 0);
+        for (final ItemEntity entity : player.serverLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(16)))
+        {
+            if (entity.getItem().is(item))
+            {
+                count += entity.getItem().getCount();
+            }
+        }
+        return count;
+    }
+
+    /**
+     * A full arena inventory: the item the bat chases from its slot, and the item it set aside when it breaks with its
+     * slot taken, both end at the player's feet rather than nowhere.
+     */
+    @GameTest(template = "empty", batch = "sabotage_c_batte_inventaire_plein", timeoutTicks = 200)
+    public static void aFullInventoryLosesNothingToTheBat(final GameTestHelper helper)
+    {
+        openPlain(helper);
+        ArenaCamps.setResolver(p -> null);
+        final ServerPlayer player = playerAt(helper, profile());
+        survival(player);
+        enter(helper, player);
+        // What falls at its feet must be seen by the lookups: a test player keeps no chunk loaded (no client)
+        final net.minecraft.server.level.ServerLevel level = player.serverLevel();
+        final net.minecraft.world.level.ChunkPos chunk = new net.minecraft.world.level.ChunkPos(player.blockPosition());
+        ArenaPickupTests.whenLoaded(helper, level, player.blockPosition(), 200, () -> bothSetAsides(helper, player, level, chunk));
+    }
+
+    private static void bothSetAsides(final GameTestHelper helper, final ServerPlayer player, final net.minecraft.server.level.ServerLevel level,
+      final net.minecraft.world.level.ChunkPos chunk)
+    {
+        step(() -> {
+            fullHotbar(player);
+            for (int i = ARENA.size(); i < 36; i++)
+            {
+                player.getInventory().setItem(i, new ItemStack(Items.DIRT, 64));
+            }
+            check(ArenaBat.give(player), "batte refusée");
+            check(player.getInventory().countItem(Items.DIAMOND_SWORD) == 0 && ArenaBat.setAside(player).is(Items.DIAMOND_SWORD), "l'épée n'est pas mise de côté");
+            // The bat gone from everywhere, its slot taken: the bat comes back there and chases the flint
+            player.getInventory().setItem(ArenaBat.slot(player), new ItemStack(Items.FLINT));
+            check(ArenaBat.give(player), "batte refusée la seconde fois");
+            check(carriedOrAround(player, Items.FLINT) == 1, "silex chassé par la batte perdu : " + carriedOrAround(player, Items.FLINT));
+            // The bat in hand on the cursor, its slot taken, nowhere to put the sword: it breaks
+            final int slot = ArenaBat.slot(player);
+            player.containerMenu.setCarried(player.getInventory().getItem(slot));
+            player.getInventory().setItem(slot, new ItemStack(Items.GLOWSTONE_DUST));
+            ArenaBat.expireIn(player, 0);
+        }, player);
+        helper.runAfterDelay(3, () -> step(() -> {
+            check(!ArenaBat.carries(player), "batte pas cassée");
+            check(carriedOrAround(player, Items.DIAMOND_SWORD) == 1, "épée mise de côté perdue : " + carriedOrAround(player, Items.DIAMOND_SWORD));
+            check(carriedOrAround(player, Items.GLOWSTONE_DUST) == 1, "objet de la case perdu");
+            for (final ItemEntity item : player.serverLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(16)))
+            {
+                item.discard();
+            }
+            level.setChunkForced(chunk.x, chunk.z, false);
+            out(player);
+            helper.succeed();
+        }, player));
+    }
+
     /**
      * The bat carried at a log-out, then a log-in under the same UUID: no bat, nothing set aside, the survival inventory
      * exactly; a bat can be carried again in the next game.
