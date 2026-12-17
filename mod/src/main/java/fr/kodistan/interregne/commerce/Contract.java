@@ -49,6 +49,9 @@ public final class Contract
     /** What the seller paid for the escort, kept to refund an offer withdrawn before departure. */
     public long escortFromTreasury;
     public long escortFromPurse;
+    /** Who paid {@link #escortFromPurse}: that part goes back to their purse, not to whoever withdraws the offer. */
+    @Nullable
+    public UUID escortPayer;
     /** Soldiers still alive: killed ones never come back, even when the caravan is hidden and shown again. */
     public int swordsmenLeft;
     public int archersLeft;
@@ -122,6 +125,10 @@ public final class Contract
         tag.putInt("escort", escort);
         tag.putLong("escortTreasury", escortFromTreasury);
         tag.putLong("escortPurse", escortFromPurse);
+        if (escortPayer != null)
+        {
+            tag.putUUID("escortPayer", escortPayer);
+        }
         tag.putInt("swordsmen", swordsmenLeft);
         tag.putInt("archers", archersLeft);
         return tag;
@@ -139,6 +146,7 @@ public final class Contract
         contract.escort = tag.getInt("escort");
         contract.escortFromTreasury = tag.getLong("escortTreasury");
         contract.escortFromPurse = tag.getLong("escortPurse");
+        contract.escortPayer = tag.hasUUID("escortPayer") ? tag.getUUID("escortPayer") : null;
         contract.swordsmenLeft = tag.getInt("swordsmen");
         contract.archersLeft = tag.getInt("archers");
         return contract;
