@@ -70,26 +70,38 @@ public final class ArenaPickupTests
           List.of(), null, List.of(), portes.deathBelow(), null, null);
     }
 
-    /** Forces the chunk of {@code pos}, then runs {@code then} once it is loaded with its entities. */
-    static void whenLoaded(final GameTestHelper helper, final ServerLevel level, final BlockPos pos, final int ticksLeft, final Runnable then)
+    /**
+     * Forces the chunk of {@code pos}, then runs {@code then} once it is loaded with its entities. Waits at least
+     * {@code ticks} ticks and 30 s of real time: the GameTest server catches up a stall by running its ticks back to
+     * back, and the entities of a fresh chunk, read on another thread, then often came after a budget counted in ticks
+     * alone (2026-12-17, the hearts' pedestal at 3250).
+     */
+    static void whenLoaded(final GameTestHelper helper, final ServerLevel level, final BlockPos pos, final int ticks, final Runnable then)
+    {
+        whenLoaded(helper, level, pos, ticks, System.nanoTime() + 30_000_000_000L, then);
+    }
+
+    private static void whenLoaded(final GameTestHelper helper, final ServerLevel level, final BlockPos pos, final int ticksLeft, final long deadline,
+      final Runnable then)
     {
         final ChunkPos chunk = new ChunkPos(pos);
         level.setChunkForced(chunk.x, chunk.z, true);
-        // Generated here and now: the GameTest server runs its ticks unthrottled, so a chunk generated in the background
-        // (a fresh one at 3250 in the arena dimension) often took longer than the whole tick budget
+        // Generated here and now rather than in the background
         level.getChunk(chunk.x, chunk.z);
-        if (level.isLoaded(pos) && level.areEntitiesLoaded(chunk.toLong()))
+        final boolean blocks = level.isLoaded(pos);
+        final boolean entities = level.areEntitiesLoaded(chunk.toLong());
+        if (blocks && entities)
         {
             then.run();
             return;
         }
-        if (ticksLeft <= 0)
+        if (ticksLeft <= 0 && System.nanoTime() > deadline)
         {
             level.setChunkForced(chunk.x, chunk.z, false);
-            helper.fail("le chunk de test ne se charge pas");
+            helper.fail("le chunk de test ne se charge pas (blocs " + blocks + ", entités " + entities + ")");
             return;
         }
-        helper.runAfterDelay(1, () -> whenLoaded(helper, level, pos, ticksLeft - 1, then));
+        helper.runAfterDelay(1, () -> whenLoaded(helper, level, pos, ticksLeft - 1, deadline, then));
     }
 
     static void floor(final ServerLevel level, final BlockPos from, final BlockPos to)
@@ -214,7 +226,7 @@ public final class ArenaPickupTests
      * cooldowns. The golden heart: from 4 health to 16, the same food, two hearts of absorption, Speed II and no
      * cooldown left. Both taken at full health and fed.
      */
-    @GameTest(template = "empty", batch = "arene_socles_coeurs", timeoutTicks = 400)
+    @GameTest(template = "empty", batch = "arene_socles_coeurs", timeoutTicks = 1200)
     public static void theHeartsHealAndBoost(final GameTestHelper helper)
     {
         kit(ARCHER_KIT);
