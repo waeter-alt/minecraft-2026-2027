@@ -1,0 +1,172 @@
+# Acte 1 : arrivée sur la place, zone et musique, carte du tuto, refus de fonder trop près de la cité, fondation de
+# deux villes aux bonnes distances, refus d'une ville trop près de l'autre, tuto suivi jusqu'à l'entrepôt.
+# Monde : Couronne_vacante (fontaine en 56, 79, 1968). Commandes seulement pour sauter la marche (spreadplayers) et
+# tendre l'objet de l'hôtel de ville (le catalogue se pilote mal à la souris) ; la pose, la fenêtre de fondation et les
+# refus passent par les écrans du joueur.
+== Arrivée
+depart monde
+serveur-start
+client-start 1
+client-start 2
+1: connect localhost:$PORT
+ok connecté :: Duncan rejoint le serveur
+2: connect localhost:$PORT
+ok connecté :: Luca rejoint le serveur
+1: tuto on
+2: tuto on
+1: wait 200
+1: state
+ok overworld :: Duncan arrive dans le monde principal
+1: inv
+ok sceptergold|buildtool :: kit de départ : la baguette de construction
+1: say /musique
+1: wait 40
+ok-client 1 \[Musique\].*(dedans|cité) :: /musique : Duncan est dans la zone de la cité
+1: look 0 10
+capture 1 arrivee-place
+2: wait 20
+capture 2 arrivee-place
+releve acte1-arrivee
+
+== Refus de fonder trop près de la cité
+rcon spreadplayers 56 2480 0 1 false Duncan
+1: wait 60
+1: state
+capture 1 carte-tuto-hors-murs
+# case vide à chaque fois : le bouton « outil de construction » échange la hutte tenue et la baguette de case
+rcon clear Duncan minecolonies:blockhuttownhall
+rcon item replace entity Duncan hotbar.8 with minecolonies:blockhuttownhall
+1: slot 8
+1: look 0 60
+1: use $X1 $S1 $Z1 up
+1: wait 40
+1: screen
+1: click buildtool
+1: wait 60
+# premier chantier d'un client neuf : choix du style (le client le retient ensuite pour ce monde)
+si 1 Style 3
+1: clickat 248 200
+1: wait 20
+1: click Choisir ce style
+1: waitscreen 200 Construire
+1: wait 40
+capture 1 refus-cite-mode-construction
+1: screen
+ko Valider :: refus AVANT la pose : aucun bouton Valider (ligne rouge « Trop près de la cité impériale », voir capture)
+ok Reprendre :: seul « Reprendre » est proposé
+rcon minecolonies colony list
+ko-rcon Mayor: Duncan :: aucune ville posée
+1: key 256
+1: wait 20
+
+== Fondation de la ville de Duncan (est, 1000 blocs du centre)
+rcon spreadplayers 1056 1968 0 1 false Duncan
+1: wait 60
+1: state
+# case vide à chaque fois : le bouton « outil de construction » échange la hutte tenue et la baguette de case
+rcon clear Duncan minecolonies:blockhuttownhall
+rcon item replace entity Duncan hotbar.4 with minecolonies:blockhuttownhall
+1: slot 4
+1: use $X1 $S1 $Z1 up
+1: wait 40
+1: click buildtool
+1: waitscreen 200 Construire
+1: wait 40
+1: screen
+1: click Valider
+1: waitscreen 200 Fonde ta ville
+capture 1 fonde-ta-ville
+1: type Brumeval
+1: click Fonder la ville
+1: wait 100
+rcon minecolonies colony list
+ok-rcon Brumeval :: Brumeval fondée
+set BX $X1
+set BY $Y1
+set BZ $Z1
+capture 1 brumeval-fondee
+
+== Refus de Luca trop près de Brumeval
+rcon spreadplayers 1356 1968 0 1 false Luca
+2: wait 60
+2: state
+# case vide à chaque fois : le bouton « outil de construction » échange la hutte tenue et la baguette de case
+rcon clear Luca minecolonies:blockhuttownhall
+rcon item replace entity Luca hotbar.8 with minecolonies:blockhuttownhall
+2: slot 8
+2: look 0 60
+2: use $X2 $S2 $Z2 up
+2: wait 40
+2: click buildtool
+2: wait 60
+si 2 Style 3
+2: clickat 248 200
+2: wait 20
+2: click Choisir ce style
+2: waitscreen 200 Construire
+2: wait 40
+capture 2 refus-ville-trop-pres
+2: screen
+ko Valider :: refus AVANT la pose : trop près d'une autre ville (voir capture)
+2: key 256
+2: wait 20
+
+== Fondation de la ville de Luca (ouest)
+rcon spreadplayers -944 1968 0 1 false Luca
+2: wait 60
+2: state
+# case vide à chaque fois : le bouton « outil de construction » échange la hutte tenue et la baguette de case
+rcon clear Luca minecolonies:blockhuttownhall
+rcon item replace entity Luca hotbar.4 with minecolonies:blockhuttownhall
+2: slot 4
+2: use $X2 $S2 $Z2 up
+2: wait 40
+2: click buildtool
+2: waitscreen 200 Construire
+2: wait 40
+2: click Valider
+2: waitscreen 200 Fonde ta ville
+2: type Valombre
+2: click Fonder la ville
+2: wait 100
+rcon minecolonies colony list
+ok-rcon Valombre :: Valombre fondée
+set VX $X2
+set VY $Y2
+set VZ $Z2
+
+== Tuto : ouvrir l'hôtel de ville puis l'entrepôt (Duncan), chantiers accélérés par le tuto
+1: wait 200
+1: use $BX $BY $BZ north
+1: waitscreen 100 ColonyHub
+ok Brumeval :: l'hôtel de ville s'ouvre
+capture 1 hotel-de-ville
+1: close
+rcon tp Duncan $BX 120 $BZ
+rcon execute as Duncan at @s positioned ~ ~ ~17 run spreadplayers ~ ~ 0 1 false Duncan
+1: wait 40
+1: state
+# case vide à chaque fois : le bouton « outil de construction » échange la hutte tenue et la baguette de case
+rcon clear Duncan minecolonies:blockhutwarehouse
+rcon item replace entity Duncan hotbar.6 with minecolonies:blockhutwarehouse
+1: slot 6
+1: use $X1 $S1 $Z1 up
+1: wait 40
+1: click buildtool
+1: waitscreen 200 Construire
+1: wait 40
+1: screen
+1: click Valider
+1: wait 400
+1: use $X1 $Y1 $Z1 north
+1: wait 40
+1: screen
+ok Entrepôt :: l'entrepôt s'ouvre
+capture 1 entrepot-cadeau
+1: close
+rcon save-all flush
+nbt data/interregne_tuto.dat data/villes/minecraft:overworld|1/payes
+ok-nbt fonder.*diriger.*stock :: tuto de Brumeval : fonder, diriger, stock payés
+releve acte1-fin
+serveur-stop
+etat apres-acte1

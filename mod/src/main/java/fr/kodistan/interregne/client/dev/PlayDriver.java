@@ -79,6 +79,9 @@ import java.util.Locale;
  * shot name                    (playdriver/out/name.png)      state      inv      close      log text
  * escrevive                    (Escape on the kit menu in the very frame an arena respawn arrives, before the screen ticks)
  * tuto on|off                  (the tutorial's overlay, HUD card and arrows; off by default in a driven client)
+ * useent text                  (right-click the nearest entity within 6 blocks whose type id or shown name contains text: shops, NPCs)
+ * mine x y z                   (left-click and hold on that block until it breaks or the server refuses, 10 s at most)
+ * waitbar 200 text             (like waitnote, for the action bar: the city's « pas touche » and the portal's answer)
  * </pre>
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
@@ -89,6 +92,11 @@ public final class PlayDriver
     private static final Deque<String> QUEUE    = new ArrayDeque<>();
     private static final List<String>  OUT      = new ArrayList<>();
     private static final List<String>  CHAT     = new ArrayList<>();
+    /** Action bar messages, for « waitbar ». */
+    private static final List<String>  BAR      = new ArrayList<>();
+    private static int                 barMark;
+    /** Where the action bar stood when the order before started: « waitbar » also sees what that order caused. */
+    private static int                 barPrevMark;
     private static final List<Seen>    DRAWING  = new ArrayList<>();
     private static List<Seen>          lastFrame = List.of();
 
@@ -220,6 +228,10 @@ public final class PlayDriver
         {
             CHAT.add(text);
         }
+        else
+        {
+            BAR.add(text);
+        }
         log((overlay ? "[barre] " : "[chat] ") + text);
     }
 
@@ -242,6 +254,8 @@ public final class PlayDriver
             seq++;
             previousMark = chatMark;
             chatMark = CHAT.size();
+            barPrevMark = barMark;
+            barMark = BAR.size();
         }
         if (current != null)
         {
@@ -500,6 +514,70 @@ public final class PlayDriver
                     return "ERREUR pas en jeu";
                 }
                 return "ok " + mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+            case "waitbar":
+            {
+                final String needle = arg.substring(arg.indexOf(' ') + 1).toLowerCase(Locale.ROOT);
+                for (int i = Math.min(barPrevMark, BAR.size()); i < BAR.size(); i++)
+                {
+                    if (BAR.get(i).toLowerCase(Locale.ROOT).contains(needle))
+                    {
+                        return "ok : " + BAR.get(i);
+                    }
+                }
+                return waited >= Integer.parseInt(a[0]) ? "ERREUR rien en barre contenant « " + needle + " »" : null;
+            }
+            case "useent":
+            {
+                if (player == null || mc.gameMode == null || mc.level == null)
+                {
+                    return "ERREUR pas en jeu";
+                }
+                final String needle = arg.toLowerCase(Locale.ROOT);
+                final Entity target = mc.level.getEntities(player, player.getBoundingBox().inflate(6), e -> e.isAlive()
+                                                     && (BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().contains(needle)
+                                                           || e.getDisplayName().getString().toLowerCase(Locale.ROOT).contains(needle)))
+                                        .stream().min(Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
+                if (target == null)
+                {
+                    return "ERREUR aucune entité « " + arg + " » à 6 blocs";
+                }
+                final Vec3 at = target.getBoundingBox().getCenter();
+                final net.minecraft.world.phys.EntityHitResult hit = new net.minecraft.world.phys.EntityHitResult(target, at);
+                net.minecraft.world.InteractionResult result = mc.gameMode.interactAt(player, target, hit, InteractionHand.MAIN_HAND);
+                if (!result.consumesAction())
+                {
+                    result = mc.gameMode.interact(player, target, InteractionHand.MAIN_HAND);
+                }
+                player.swing(InteractionHand.MAIN_HAND);
+                return "ok " + result + " " + target.getDisplayName().getString() + " #" + target.getId();
+            }
+            case "mine":
+            {
+                if (player == null || mc.gameMode == null || mc.level == null)
+                {
+                    return "ERREUR pas en jeu";
+                }
+                final BlockPos pos = new BlockPos(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]));
+                if (waited == 0)
+                {
+                    mc.gameMode.startDestroyBlock(pos, Direction.UP);
+                }
+                else if (!mc.level.getBlockState(pos).isAir())
+                {
+                    mc.gameMode.continueDestroyBlock(pos, Direction.UP);
+                }
+                player.swing(InteractionHand.MAIN_HAND);
+                if (mc.level.getBlockState(pos).isAir())
+                {
+                    return "ok cassé (côté client) en " + waited + " ticks";
+                }
+                if (waited >= 200)
+                {
+                    mc.gameMode.stopDestroyBlock();
+                    return "ok pas cassé en 200 ticks : " + mc.level.getBlockState(pos);
+                }
+                return null;
+            }
             case "hit":
             {
                 if (player == null || mc.gameMode == null || mc.level == null)

@@ -1,0 +1,108 @@
+# Acte 4 : le portail sous l'église, à deux. Même arène, combat l'un contre l'autre, morts, réapparition, menu des kits,
+# sortie par le guichet, retour devant le portail, inventaires identiques avant/après.
+# Portail de l'arène : x 16, z 1881..1887, y 77..82 (Couronne_vacante). /tp seulement pour la marche jusqu'à la crypte.
+== Départ
+depart apres-acte3
+serveur-start
+client-start 1
+client-start 2
+1: connect localhost:$PORT
+ok connecté :: Duncan rejoint le serveur
+2: connect localhost:$PORT
+ok connecté :: Luca rejoint le serveur
+1: wait 100
+rcon gamemode survival Duncan
+rcon gamemode survival Luca
+rcon give Duncan minecraft:iron_sword 1
+rcon give Luca minecraft:bread 7
+rcon arene freekit
+releve acte4-avant
+
+== Entrée à pied dans le portail, l'un après l'autre
+rcon tp Duncan 13.5 77 1884.5 -90 0
+rcon tp Luca 13.5 77 1882.5 -90 0
+1: wait 20
+1: walk 30
+1: waitchat 200 inventaire est à l'abri
+ok à l'abri :: Duncan entre dans l'arène, inventaire mis à l'abri
+2: walk 30
+2: waitchat 200 inventaire est à l'abri
+ok à l'abri :: Luca entre dans l'arène
+1: wait 60
+1: state
+2: state
+ok arene :: Luca est dans une dimension d'arène
+capture 1 arene-entree
+1: screen
+capture 1 arene-kits
+
+== Combat : Luca meurt sous les coups de Duncan
+rcon execute as Luca at @s run tp Duncan ^ ^ ^2
+1: wait 20
+1: hit player
+1: wait 12
+1: hit player
+1: wait 12
+1: hit player
+1: wait 12
+1: hit player
+1: wait 12
+1: hit player
+1: wait 12
+1: hit player
+1: wait 12
+1: hit player
+1: wait 12
+1: hit player
+1: wait 12
+1: hit player
+1: wait 12
+1: hit player
+1: wait 12
+1: hit player
+1: wait 12
+1: hit player
+1: wait 12
+1: hit player
+1: wait 12
+1: hit player
+1: wait 12
+1: hit player
+1: wait 12
+2: state
+# si les coups ne suffisent pas (kit costaud), la fin est forcée et le dit
+rcon execute as Luca if entity @s[nbt={Health:0f}] run say deja mort
+rcon effect give Luca minecraft:instant_damage 1 5
+2: wait 60
+2: screen
+ok Respawn :: Luca voit l'écran de réapparition d'arène
+capture 2 arene-mort
+2: waitscreen 600 Kit
+2: screen
+capture 2 arene-kits-apres-mort
+2: close
+2: wait 100
+2: state
+ko MORT :: Luca a réapparu, vivant
+
+== Sortie par le guichet (Duncan) et par la commande (Luca)
+1: useent guichet
+1: wait 20
+1: screen
+1: click Quitter l'arène
+1: waitchat 300 inventaire t'est rendu
+ok rendu :: Duncan sort, inventaire rendu
+1: wait 40
+1: state
+ok overworld :: Duncan est revenu à la cité
+capture 1 retour-portail
+2: say /arene quitter
+2: waitchat 300 inventaire t'est rendu
+ok rendu :: Luca sort, inventaire rendu
+2: wait 40
+releve acte4-apres
+compare acte4-avant acte4-apres ^joueurs/[^/]+/(inv|ender|attache/accessories) :: inventaires identiques avant/après l'arène
+
+== Fin
+serveur-stop
+etat apres-acte4

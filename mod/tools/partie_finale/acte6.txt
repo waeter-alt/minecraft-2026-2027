@@ -1,0 +1,104 @@
+# Acte 6 : déconnexions au pire moment (en arène, pendant l'assaut, écran de boutique ouvert), puis arrêt propre,
+# arrêt brutal (Stop-Process -Force sur la JVM du serveur) et redémarrages, avec relevé comparé à chaque fois.
+== Départ
+depart apres-acte5
+serveur-start
+client-start 1
+client-start 2
+1: connect localhost:$PORT
+ok connecté :: Duncan rejoint le serveur
+2: connect localhost:$PORT
+ok connecté :: Luca rejoint le serveur
+1: wait 100
+rcon gamemode survival Duncan
+rcon gamemode survival Luca
+rcon arene freekit
+releve acte6-debut
+
+== Déconnexion en arène (client tué, pas de « Quitter »)
+rcon tp Luca 13.5 77 1882.5 -90 0
+2: wait 20
+2: walk 30
+2: waitchat 200 inventaire est à l'abri
+ok à l'abri :: Luca entre dans l'arène
+2: wait 40
+client-kill 2
+dors 10
+client-start 2
+2: connect localhost:$PORT
+ok connecté :: Luca revient
+2: wait 100
+2: state
+capture 2 retour-apres-coupure-arene
+2: screen
+2: say /arene quitter
+2: waitchat 300 rendu|pas dans l'arène
+2: wait 40
+2: state
+ok overworld :: Luca n'est pas resté coincé en arène
+releve acte6-apres-arene
+compare acte6-debut acte6-apres-arene ^joueurs/Luca/(inv|ender) :: inventaire de Luca intact après une coupure en arène
+
+== Déconnexion avec un écran de boutique ouvert
+rcon tp Duncan 68.5 80 1953.5
+1: wait 20
+1: useent boulanger
+1: waitscreen 100 Shop
+1: disconnect
+1: connect localhost:$PORT
+1: wait 60
+1: state
+1: screen
+ok ^aucun|Chat :: aucun écran de boutique revenu
+1: useent boulanger
+1: waitscreen 100 Shop
+ok Shop :: la boutique se rouvre normalement
+1: close
+
+== Déconnexion pendant un assaut (défenseur)
+rcon diplomatie guerre 1 2 true
+dors 30
+rcon war assaut-de 1 2 2 0
+dors 20
+rcon tp Luca $VX $VY $VZ
+2: wait 40
+client-kill 2
+dors 30
+client-start 2
+2: connect localhost:$PORT
+2: wait 100
+2: state
+capture 2 retour-pendant-assaut
+rcon diplomatie etat 1 2
+
+== Arrêt propre au milieu de l'assaut
+releve acte6-avant-stop
+serveur-stop
+serveur-start
+1: connect localhost:$PORT
+2: connect localhost:$PORT
+1: wait 100
+releve acte6-apres-stop
+compare acte6-avant-stop acte6-apres-stop :: rien de perdu après un arrêt propre en plein assaut
+
+== Arrêt brutal après sauvegarde (actions faites ensuite : perdues ensemble, jamais à moitié)
+rcon couronnes frapper Duncan 333
+releve acte6-avant-kill
+rcon tp Duncan 133 84 1982 180 0
+1: wait 20
+1: use 133 84 1980 south
+1: waitscreen 100 Bank
+1: click Tout déposer
+1: wait 20
+1: close
+serveur-kill
+serveur-start
+1: connect localhost:$PORT
+2: connect localhost:$PORT
+1: wait 100
+releve acte6-apres-kill
+compare acte6-avant-kill acte6-apres-kill :: arrêt brutal : l'état est celui de la dernière sauvegarde, sans duplication
+
+== Fin
+serveur-stop
+etat apres-acte6
