@@ -6,6 +6,7 @@
 #        client caché et muet (run/joueur, verrou heavy.sh, ONESHOT_TIMEOUT 4 h par défaut), attend que le joueur soit en jeu
 #   bash mod/tools/joueur_arbitre.sh reconnecter <partie>   quitte le monde (enregistré) et y revient
 #   bash mod/tools/joueur_arbitre.sh arreter <partie>       enregistre et quitte, ferme le jeu, range le monde dans run/joueur/archives/
+#   bash mod/tools/joueur_arbitre.sh commande "<commande>"  commande serveur (sans /) que le joueur ne voit pas
 #   bash mod/tools/joueur_arbitre.sh etat                    partie en cours, client vivant ou non
 #
 # Autre monde que celui du tuto : JOUEUR_MONDE=<nom> (dans run/client/saves, ou JOUEUR_SOURCE=<dossier>), ouvert en survie.
@@ -156,6 +157,10 @@ case "${1:-}" in
   reconnecter)
     vivant || { echo "ÉCHEC : aucun client joueur" >&2; exit 1; }
     envoyer "__reconnecter" 900 ;;
+  commande)  # commande serveur invisible du joueur (argent, vitesse…) : joueur_arbitre.sh commande "effect give @a speed 60 2"
+    shift
+    vivant || { echo "ÉCHEC : aucun client joueur" >&2; exit 1; }
+    envoyer "__commande $*" 120 ;;
   arreter) shift; arreter "${1:-$(sed -n 's/^partie=//p' "$PILOTE/partie.txt" 2>/dev/null)}" ;;
   etat)
     if vivant; then echo "client vivant, partie $(sed -n 's/^partie=//p' "$PILOTE/partie.txt"), $(cat "$PILOTE/etat.txt" 2>/dev/null || echo 'pas encore en jeu')"; else echo "aucun client joueur"; fi ;;
