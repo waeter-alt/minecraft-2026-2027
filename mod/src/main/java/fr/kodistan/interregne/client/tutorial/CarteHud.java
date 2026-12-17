@@ -126,7 +126,9 @@ public final class CarteHud
                 obstacles.add(grand);
             }
             final String type = GesteHud.cibleType();
-            final String libelle = (type == null ? "" : fr.kodistan.interregne.client.tutorial.conseils.Monde.titre(type) + " · ") + blocs(WorldArrows.distance(cible));
+            final String sortie = libelleSortie(cible);
+            final String libelle = sortie != null ? sortie
+              : (type == null ? "" : fr.kodistan.interregne.client.tutorial.conseils.Monde.titre(type) + " · ") + blocs(WorldArrows.distance(cible));
             edgeArrow(g, font, width, height, minecraft, WorldArrows.pointe(cible), libelle, !WorldArrows.cachee(cible), obstacles);
         }
     }
@@ -440,6 +442,21 @@ public final class CarteHud
     }
 
     // --- The arrow on the screen's edge ---
+
+    /**
+     * The arrow's label on the way out of the imperial city: the card's own figure once past the drawbridge, and the bridge
+     * named inside the walls (j1-decouvre: card and arrow read 458/470, 286/295, 177/190, and 500 against 240 in the city).
+     */
+    @Nullable
+    private static String libelleSortie(final BlockPos cible)
+    {
+        final int sortie = ClientTutorial.sortieCite();
+        if (sortie <= 0)
+        {
+            return null;
+        }
+        return ClientTutorial.dansLesMurs() ? "Pont-levis · " + blocs(WorldArrows.distance(cible)) : blocs(sortie);
+    }
 
     static String blocs(final int blocs)
     {
