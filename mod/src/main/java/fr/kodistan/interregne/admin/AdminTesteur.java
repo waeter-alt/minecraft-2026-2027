@@ -54,6 +54,10 @@ public final class AdminTesteur
         {
             Politics.setIntendant(actor, true);
         }
+        if (t.ancienneVille() >= 0 && t.reference() >= 0)
+        {
+            AdminData.get(actor.server).keepTown(actor.getUUID(), t.ancienneVille());
+        }
         final IColony back = Membership.colonyOf(actor.server, actor.getUUID());
         return AdminActions.Result.ok("Tu redeviens Intendant" + (back != null ? " ; ta ville est " + back.getName() : "")
                                         + (t.reference() >= 0 ? ". La ville de test reste." : "."), AdminRequestPayload.SERVEUR);

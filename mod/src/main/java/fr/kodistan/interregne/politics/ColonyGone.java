@@ -156,6 +156,11 @@ public final class ColonyGone
         WarRuinsData.forget(server, treasuryKey);
         Empire.get(server).forgetDelivered(Level.OVERWORLD.location() + ":" + colony);
         GarrisonRoster.get(server).forget(colony);
+        if (!founding)
+        {
+            // At a founding, the new town may just have become a test player's reference
+            fr.kodistan.interregne.admin.AdminData.get(server).forgetTown(colony);
+        }
         ColonyMaps.forget(server, colony);
         Farms.forget(server, colony);
         Workshops.forget(colony);
