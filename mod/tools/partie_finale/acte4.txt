@@ -19,22 +19,21 @@ rcon arene freekit
 releve acte4-avant
 
 == Entrée à pied dans le portail, l'un après l'autre
-rcon tp Duncan 13.5 77 1884.5 -90 0
-rcon tp Luca 13.5 77 1882.5 -90 0
+rcon tp Duncan 18.5 77 1884.5 90 0
+rcon tp Luca 18.5 77 1882.5 90 0
 1: wait 20
 1: walk 30
-1: waitchat 200 inventaire est à l'abri
-ok à l'abri :: Duncan entre dans l'arène, inventaire mis à l'abri
+1: wait 60
+ok-sortie inventaire est à l'abri :: Duncan entre dans l'arène à pied, inventaire mis à l'abri
 2: walk 30
-2: waitchat 200 inventaire est à l'abri
-ok à l'abri :: Luca entre dans l'arène
+2: wait 60
+ok-sortie inventaire est à l'abri :: Luca entre dans la même arène
 1: wait 60
 1: state
+ok arene_ :: Duncan est dans la dimension de l'arène du jour
 2: state
-ok arene :: Luca est dans une dimension d'arène
+ok arene_ :: Luca est dans la dimension de l'arène du jour
 capture 1 arene-entree
-1: screen
-capture 1 arene-kits
 
 == Combat : Luca meurt sous les coups de Duncan
 rcon execute as Luca at @s run tp Duncan ^ ^ ^2
@@ -77,7 +76,8 @@ rcon effect give Luca minecraft:instant_damage 1 5
 2: screen
 ok Respawn :: Luca voit l'écran de réapparition d'arène
 capture 2 arene-mort
-2: waitscreen 600 Kit
+2: click Changer de kit
+2: waitscreen 100 Kit
 2: screen
 capture 2 arene-kits-apres-mort
 2: close
@@ -85,20 +85,40 @@ capture 2 arene-kits-apres-mort
 2: state
 ko MORT :: Luca a réapparu, vivant
 
-== Sortie par le guichet (Duncan) et par la commande (Luca)
-1: useent guichet
-1: wait 20
+== Mort de Duncan : écran de réapparition, menu des kits
+rcon effect give Duncan minecraft:instant_damage 1 10
+1: wait 40
 1: screen
+ok Respawn|Death :: Duncan voit l'écran de mort d'arène
+capture 1 arene-mort-duncan
+1: click Changer de kit
+1: waitscreen 100 Kit
+1: screen
+capture 1 arene-kits
+1: close
+1: wait 200
+1: state
+ko MORT :: Duncan a réapparu, vivant
+ok arene_ :: Duncan est toujours dans l'arène
+
+== Sortie par le guichet (Duncan) et par la commande (Luca)
+# le guichet le plus proche : quelques pas à faire dans la zone sûre, remplacés par un /tp devant lui
+rcon execute as Duncan at @s at @e[type=interregne:arena_vendor,sort=nearest,limit=1] run tp Duncan ^ ^ ^2 facing entity @e[type=interregne:arena_vendor,sort=nearest,limit=1]
+1: wait 20
+1: state
+1: useent vendor
+1: waitscreen 100 Kit
+capture 1 guichet
 1: click Quitter l'arène
-1: waitchat 300 inventaire t'est rendu
-ok rendu :: Duncan sort, inventaire rendu
+1: wait 60
+ok-sortie inventaire t'est rendu :: Duncan sort par le guichet, inventaire rendu
 1: wait 40
 1: state
 ok overworld :: Duncan est revenu à la cité
 capture 1 retour-portail
 2: say /arene quitter
-2: waitchat 300 inventaire t'est rendu
-ok rendu :: Luca sort, inventaire rendu
+2: wait 60
+ok-sortie inventaire t'est rendu :: Luca sort par /arene quitter, inventaire rendu
 2: wait 40
 releve acte4-apres
 compare acte4-avant acte4-apres ^joueurs/[^/]+/(inv|ender|attache/accessories) :: inventaires identiques avant/après l'arène

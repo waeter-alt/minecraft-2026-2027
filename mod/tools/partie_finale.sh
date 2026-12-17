@@ -30,7 +30,8 @@ case "$MODE" in
   *) echo "usage : partie_finale.sh acte N | tout | essai | fichier <déroulé>"; exit 2 ;;
 esac
 CLIENTS="${CLIENTS:-2}"; export CLIENTS
-MONDE="${MONDE:-../../pretest-monde/mod/run/monde-travail/Couronne_vacante}"
+# Copie locale du monde livré par M2 (pretest-monde/mod/run/monde-travail/Couronne_vacante), prise une fois qu'il est figé
+MONDE="${MONDE:-run/partie-finale/monde-livre}"
 if [ "$CLIENTS" = 2 ]; then RAM_MIN=11264; else RAM_MIN=7168; fi
 ROOT="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"
 WT="$(basename "$(git rev-parse --show-toplevel)")"
@@ -93,6 +94,8 @@ for A in $ACTES; do
   cp run/server/logs/latest.log "$R/serveur-latest.log" 2>/dev/null
   cp run/client1/logs/latest.log "$R/client1-latest.log" 2>/dev/null
   cp run/client2/logs/latest.log "$R/client2-latest.log" 2>/dev/null
+  cp run/client1/playdriver/outbox.txt "$R/client1-outbox.txt" 2>/dev/null
+  cp run/client2/playdriver/outbox.txt "$R/client2-outbox.txt" 2>/dev/null
   echo "=== $A : code $c, $(head -1 "$R/resultat.txt" 2>/dev/null)"
   [ $c = 0 ] || code=$c
   [ $c = 3 ] && break   # jeu détecté : on s'arrête là

@@ -34,13 +34,16 @@ rcon item replace entity Duncan hotbar.7 with minecraft:dirt 4
 ok protégée :: poser refusé, message en barre
 rcon execute if block 56 80 1981 minecraft:dirt
 ko-rcon Test passed :: pas de terre posée
-rcon tp Duncan 86 80 1987
-1: wait 20
-1: use 87 80 1985 north
+# tonneau posé pour l'essai sur la place (même règle que les tonneaux du décor : conteneur vanilla dans la zone)
+rcon setblock 58 80 1981 minecraft:barrel
+rcon tp Duncan 56 80 1979
+1: wait 50
+1: use 58 80 1981 north
 1: waitbar 60 protégée
-ok protégée :: tonneau de décor refusé
+ok protégée :: tonneau refusé dans la cité
 1: screen
 ok ^aucun :: aucun conteneur ouvert
+rcon setblock 58 80 1981 minecraft:air
 
 == Boutique (boulanger) : achat puis revente
 rcon tp Duncan 68.5 80 1953.5
@@ -65,14 +68,14 @@ capture 1 boutique-revente
 == Casino (changeur) et palefrenier (cheval)
 rcon tp Duncan 10.5 81 2003.5
 1: wait 20
-1: useent vendeur
+1: useent changeur
 1: waitscreen 100 Shop
 ok Shop :: le changeur du casino s'ouvre
 capture 1 casino
 1: close
-rcon tp Luca 36.5 74 2081.5
+rcon tp Luca 37.5 74 2084.5
 2: wait 20
-2: useent vendeur
+2: useent palefrenier
 2: waitscreen 100 Stable
 capture 2 palefrenier
 2: screen
@@ -89,9 +92,9 @@ rcon tp Duncan 104.5 78 2039.5
 1: waitscreen 100 Archery
 capture 1 tir
 1: click Jouer
-1: waitchat 100 Partie lancée
-ok Partie lancée :: partie de tir payée et lancée
+1: wait 40
 1: inv
+ok bow.*arrow :: partie de tir payée et lancée : arc et flèches prêtés
 1: waitchat 1800 Partie finie
 ok Partie finie :: la partie de tir se finit
 1: inv

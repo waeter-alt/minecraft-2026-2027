@@ -16,11 +16,11 @@ rcon arene freekit
 releve acte6-debut
 
 == Déconnexion en arène (client tué, pas de « Quitter »)
-rcon tp Luca 13.5 77 1882.5 -90 0
+rcon tp Luca 18.5 77 1882.5 90 0
 2: wait 20
 2: walk 30
-2: waitchat 200 inventaire est à l'abri
-ok à l'abri :: Luca entre dans l'arène
+2: wait 60
+ok-sortie inventaire est à l'abri :: Luca entre dans l'arène
 2: wait 40
 client-kill 2
 dors 10
@@ -32,8 +32,8 @@ ok connecté :: Luca revient
 capture 2 retour-apres-coupure-arene
 2: screen
 2: say /arene quitter
-2: waitchat 300 rendu|pas dans l'arène
-2: wait 40
+2: wait 60
+2: wait 20
 2: state
 ok overworld :: Luca n'est pas resté coincé en arène
 releve acte6-apres-arene
