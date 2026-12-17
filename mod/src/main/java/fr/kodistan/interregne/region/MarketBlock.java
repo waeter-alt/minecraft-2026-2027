@@ -78,9 +78,21 @@ public class MarketBlock extends Block
 
     public static void onAction(final RegionActionPayload payload, final ServerPlayer player)
     {
-        if (!(player.level().getBlockState(payload.block()).getBlock() instanceof MarketBlock)
-              || player.distanceToSqr(payload.block().getCenter()) > REACH_SQ
+        // Distance first: a position from the client read before it loads (and generates) a chunk anywhere (CIT-05)
+        if (player.distanceToSqr(payload.block().getCenter()) > REACH_SQ
+              || !(player.level().getBlockState(payload.block()).getBlock() instanceof MarketBlock)
               || payload.crate() < 0 || payload.crate() >= Crate.values().length)
+        {
+            return;
+        }
+        // A packet sent at the instant of a death is handled on the corpse: what it gives lands in an inventory the respawn
+        // throws away (SAB-A01)
+        if (!player.isAlive())
+        {
+            return;
+        }
+        // A double click: both packets leave before the window refreshes, each a valid action; the second is dropped (SAB-A02)
+        if (fr.kodistan.interregne.cite.shop.DoubleAchat.repete(player, "marche " + payload.block() + " " + payload.action() + " " + payload.crate() + " " + payload.amount()))
         {
             return;
         }

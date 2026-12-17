@@ -8,6 +8,7 @@ import com.ldtteam.blockui.controls.TextField;
 import com.ldtteam.blockui.views.View;
 import com.mojang.blaze3d.platform.NativeImage;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.arena.ArenaDeathCamera;
 import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
@@ -36,6 +37,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
 import java.io.IOException;
@@ -65,13 +67,21 @@ import java.util.Locale;
  * wait 40                      waitchat 600 text      waitscreen 200 ScreenName
  * screen                       (open screen, its title, the buttons it drew last frame)
  * click Label                  (the first enabled button whose label contains Label, clicked in its middle)
+ * clicknth 2 Label             (the second such button: seven arenas each have their « Ouvrir »)
+ * double Label                 (a double click: the button clicked, then the same spot again two ticks later)
+ * scroll 3                     (mouse wheel down 3 notches on the open screen, up when negative)
+ * waitnote 200 text            (like waitchat, from the start of the order before: a screen's answer to the click just made)
  * clickat x y                  (GUI coordinates)     type text     key 256 (GLFW key on the open screen)
  * press key.map                (a key binding whose name contains the text, as if tapped)
  * use x y z [face]             (right-click that block's face, default up: opens huts, places the held block)
  * useitem      hit [type]      (attack the nearest entity in reach, optionally whose type id contains [type])
  * slot 0-8     look yaw pitch     walk ticks     sneak on|off
  * shot name                    (playdriver/out/name.png)      state      inv      close      log text
+ * escrevive                    (Escape on the kit menu in the very frame an arena respawn arrives, before the screen ticks)
  * tuto on|off                  (the tutorial's overlay, HUD card and arrows; off by default in a driven client)
+ * useent text                  (right-click the nearest entity within 6 blocks whose type id or shown name contains text: shops, NPCs)
+ * mine x y z                   (left-click and hold on that block until it breaks or the server refuses, 10 s at most)
+ * waitbar 200 text             (like waitnote, for the action bar: the city's « pas touche » and the portal's answer)
  * </pre>
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
@@ -82,14 +92,25 @@ public final class PlayDriver
     private static final Deque<String> QUEUE    = new ArrayDeque<>();
     private static final List<String>  OUT      = new ArrayList<>();
     private static final List<String>  CHAT     = new ArrayList<>();
+    /** Action bar messages, for « waitbar ». */
+    private static final List<String>  BAR      = new ArrayList<>();
+    private static int                 barMark;
+    /** Where the action bar stood when the order before started: « waitbar » also sees what that order caused. */
+    private static int                 barPrevMark;
     private static final List<Seen>    DRAWING  = new ArrayList<>();
     private static List<Seen>          lastFrame = List.of();
+
+    /** « escrevive » armed: waiting for the respawn with the kit menu open. */
+    private static boolean escapeOnRevive;
 
     private static Boolean active;
     private static String  current;
     private static int     waited;
     private static int     seq;
     private static int     chatMark;
+    private static int     previousMark;
+    /** Where « double » clicked first. */
+    private static int[]   doubleAt;
     private static long    ticks;
 
     private PlayDriver()
@@ -124,6 +145,19 @@ public final class PlayDriver
         return Minecraft.getInstance().gameDirectory.toPath().resolve("playdriver");
     }
 
+    /**
+     * A line of the client's own (an admin screen's answer…), written to the outbox and searchable like chat by
+     * {@code waitchat} and {@code waitnote}.
+     */
+    public static void note(final String line)
+    {
+        if (active())
+        {
+            CHAT.add(line);
+            log(line);
+        }
+    }
+
     /** Called by the mod's button painters ({@code Ui}) so a button can be found by its label. */
     public static void seen(final String label, final int x, final int y, final int w, final int h, final boolean enabled)
     {
@@ -131,6 +165,26 @@ public final class PlayDriver
         if (active())
         {
             DRAWING.add(new Seen(ChatFormatting.stripFormatting(label), x, y, w, h, enabled));
+        }
+    }
+
+    /**
+     * A player's key comes between two ticks, our orders during one: the only way to press Escape between the respawn
+     * packet and the kit menu's next tick, where the menu used to give back a respawn screen nothing closed any more.
+     */
+    @SubscribeEvent
+    public static void onFrame(final RenderFrameEvent.Pre event)
+    {
+        if (escapeOnRevive && !ArenaDeathCamera.active())
+        {
+            escapeOnRevive = false;
+            final Screen screen = Minecraft.getInstance().screen;
+            final boolean inTime = screen != null && screen.getClass().getSimpleName().equals("ArenaKitScreen");
+            log("[escrevive] " + (inTime ? "échap dans l'intervalle" : "trop tard, écran " + describe(screen)));
+            if (inTime)
+            {
+                screen.keyPressed(256, 0, 0);
+            }
         }
     }
 
@@ -174,6 +228,10 @@ public final class PlayDriver
         {
             CHAT.add(text);
         }
+        else
+        {
+            BAR.add(text);
+        }
         log((overlay ? "[barre] " : "[chat] ") + text);
     }
 
@@ -194,7 +252,10 @@ public final class PlayDriver
             current = QUEUE.poll();
             waited = 0;
             seq++;
+            previousMark = chatMark;
             chatMark = CHAT.size();
+            barPrevMark = barMark;
+            barMark = BAR.size();
         }
         if (current != null)
         {
@@ -290,6 +351,18 @@ public final class PlayDriver
                 }
                 return waited >= Integer.parseInt(a[0]) ? "ERREUR rien reçu contenant « " + needle + " »" : null;
             }
+            case "waitnote":
+            {
+                final String needle = arg.substring(arg.indexOf(' ') + 1).toLowerCase(Locale.ROOT);
+                for (int i = Math.min(previousMark, CHAT.size()); i < CHAT.size(); i++)
+                {
+                    if (CHAT.get(i).toLowerCase(Locale.ROOT).contains(needle))
+                    {
+                        return "ok : " + CHAT.get(i);
+                    }
+                }
+                return waited >= Integer.parseInt(a[0]) ? "ERREUR rien reçu contenant « " + needle + " »" : null;
+            }
             case "waitscreen":
             {
                 final String needle = arg.substring(arg.indexOf(' ') + 1).toLowerCase(Locale.ROOT);
@@ -325,6 +398,47 @@ public final class PlayDriver
                 }
                 return waited >= 40 ? "ERREUR pas de bouton « " + arg + " » sur " + describe(screen) + " | " + buttons(screen) : null;
             }
+            case "clicknth":
+            {
+                final Screen screen = mc.screen;
+                final int[] at = screen == null ? null : find(screen, arg.substring(arg.indexOf(' ') + 1), Integer.parseInt(a[0]));
+                if (at != null)
+                {
+                    click(screen, at[0], at[1]);
+                    return "ok (" + at[0] + "," + at[1] + ")";
+                }
+                return waited >= 40 ? "ERREUR pas de bouton n°" + a[0] + " « " + arg + " » sur " + describe(screen) + " | " + buttons(screen) : null;
+            }
+            case "double":
+            {
+                final Screen screen = mc.screen;
+                if (waited == 0)
+                {
+                    doubleAt = screen == null ? null : find(screen, arg);
+                    if (doubleAt == null)
+                    {
+                        return "ERREUR pas de bouton « " + arg + " » sur " + describe(screen) + " | " + buttons(screen);
+                    }
+                    click(screen, doubleAt[0], doubleAt[1]);
+                    return null;
+                }
+                if (waited < 2)
+                {
+                    return null;
+                }
+                if (screen != null)
+                {
+                    click(screen, doubleAt[0], doubleAt[1]);
+                }
+                return "ok (" + doubleAt[0] + "," + doubleAt[1] + ") ×2";
+            }
+            case "scroll":
+                if (mc.screen == null)
+                {
+                    return "ERREUR aucun écran";
+                }
+                mc.screen.mouseScrolled(mc.getWindow().getGuiScaledWidth() / 2.0, mc.getWindow().getGuiScaledHeight() / 2.0, 0, -Double.parseDouble(a[0]));
+                return "ok";
             case "clickat":
                 if (mc.screen == null)
                 {
@@ -364,6 +478,9 @@ public final class PlayDriver
                 mc.screen.keyPressed(Integer.parseInt(a[0]), 0, 0);
                 mc.screen.keyReleased(Integer.parseInt(a[0]), 0, 0);
                 return "ok";
+            case "escrevive":
+                escapeOnRevive = true;
+                return "ok";
             case "press":
                 for (final KeyMapping mapping : mc.options.keyMappings)
                 {
@@ -397,6 +514,70 @@ public final class PlayDriver
                     return "ERREUR pas en jeu";
                 }
                 return "ok " + mc.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+            case "waitbar":
+            {
+                final String needle = arg.substring(arg.indexOf(' ') + 1).toLowerCase(Locale.ROOT);
+                for (int i = Math.min(barPrevMark, BAR.size()); i < BAR.size(); i++)
+                {
+                    if (BAR.get(i).toLowerCase(Locale.ROOT).contains(needle))
+                    {
+                        return "ok : " + BAR.get(i);
+                    }
+                }
+                return waited >= Integer.parseInt(a[0]) ? "ERREUR rien en barre contenant « " + needle + " »" : null;
+            }
+            case "useent":
+            {
+                if (player == null || mc.gameMode == null || mc.level == null)
+                {
+                    return "ERREUR pas en jeu";
+                }
+                final String needle = arg.toLowerCase(Locale.ROOT);
+                final Entity target = mc.level.getEntities(player, player.getBoundingBox().inflate(6), e -> e.isAlive()
+                                                     && (BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().contains(needle)
+                                                           || e.getDisplayName().getString().toLowerCase(Locale.ROOT).contains(needle)))
+                                        .stream().min(Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
+                if (target == null)
+                {
+                    return "ERREUR aucune entité « " + arg + " » à 6 blocs";
+                }
+                final Vec3 at = target.getBoundingBox().getCenter();
+                final net.minecraft.world.phys.EntityHitResult hit = new net.minecraft.world.phys.EntityHitResult(target, at);
+                net.minecraft.world.InteractionResult result = mc.gameMode.interactAt(player, target, hit, InteractionHand.MAIN_HAND);
+                if (!result.consumesAction())
+                {
+                    result = mc.gameMode.interact(player, target, InteractionHand.MAIN_HAND);
+                }
+                player.swing(InteractionHand.MAIN_HAND);
+                return "ok " + result + " " + target.getDisplayName().getString() + " #" + target.getId();
+            }
+            case "mine":
+            {
+                if (player == null || mc.gameMode == null || mc.level == null)
+                {
+                    return "ERREUR pas en jeu";
+                }
+                final BlockPos pos = new BlockPos(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]));
+                if (waited == 0)
+                {
+                    mc.gameMode.startDestroyBlock(pos, Direction.UP);
+                }
+                else if (!mc.level.getBlockState(pos).isAir())
+                {
+                    mc.gameMode.continueDestroyBlock(pos, Direction.UP);
+                }
+                player.swing(InteractionHand.MAIN_HAND);
+                if (mc.level.getBlockState(pos).isAir())
+                {
+                    return "ok cassé (côté client) en " + waited + " ticks";
+                }
+                if (waited >= 200)
+                {
+                    mc.gameMode.stopDestroyBlock();
+                    return "ok pas cassé en 200 ticks : " + mc.level.getBlockState(pos);
+                }
+                return null;
+            }
             case "hit":
             {
                 if (player == null || mc.gameMode == null || mc.level == null)
@@ -482,13 +663,24 @@ public final class PlayDriver
 
     private static int[] find(final Screen screen, final String label)
     {
+        return find(screen, label, 1);
+    }
+
+    /** The middle of the nth enabled button whose label contains {@code label}, painted buttons first. */
+    private static int[] find(final Screen screen, final String label, final int nth)
+    {
         final String needle = label.toLowerCase(Locale.ROOT);
+        int left = nth;
         for (final Seen seen : lastFrame)
         {
-            if (seen.enabled() && seen.label() != null && seen.label().toLowerCase(Locale.ROOT).contains(needle))
+            if (seen.enabled() && seen.label() != null && seen.label().toLowerCase(Locale.ROOT).contains(needle) && --left == 0)
             {
                 return new int[] {seen.x() + seen.w() / 2, seen.y() + seen.h() / 2};
             }
+        }
+        if (nth > 1)
+        {
+            return null;
         }
         for (final GuiEventListener child : screen.children())
         {

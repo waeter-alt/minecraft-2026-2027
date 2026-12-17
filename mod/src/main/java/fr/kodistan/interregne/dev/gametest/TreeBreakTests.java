@@ -2,6 +2,7 @@ package fr.kodistan.interregne.dev.gametest;
 
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.world.TreeFelling;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -16,6 +17,8 @@ import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -112,6 +115,41 @@ public final class TreeBreakTests
         if (droppedLogs(helper) != 1)
         {
             helper.fail("the one broken log should drop once, got " + droppedLogs(helper));
+        }
+        helper.succeed();
+    }
+
+    /**
+     * CIT-02: a route or a path felling a tree must not take with it the logs a player set against the trunk (the post of a
+     * hut or a cabin, here stripped oak touching the trunk on a diagonal): they would vanish, dropping nothing.
+     */
+    @GameTest(template = "empty")
+    public static void fellingATreeLeavesThePostSetAgainstIt(final GameTestHelper helper)
+    {
+        trunk(helper);
+        crown(helper);
+        final BlockPos post = FOOT.offset(1, 0, 1);
+        helper.setBlock(post, Blocks.STRIPPED_OAK_LOG);
+        helper.setBlock(post.above(), Blocks.STRIPPED_OAK_LOG);
+        final Set<Long> logs = new HashSet<>();
+        TreeFelling.trunk(helper.getLevel(), helper.absolutePos(FOOT.above()), logs);
+        for (int y = 0; y < TRUNK; y++)
+        {
+            if (!logs.contains(helper.absolutePos(FOOT.above(y)).asLong()))
+            {
+                helper.fail("the tree's own log at height " + y + " should be felled");
+                return;
+            }
+        }
+        if (logs.contains(helper.absolutePos(post).asLong()) || logs.contains(helper.absolutePos(post.above()).asLong()))
+        {
+            helper.fail("the stripped post set against the trunk would be felled with the tree");
+            return;
+        }
+        if (logs.size() != TRUNK)
+        {
+            helper.fail("only the " + TRUNK + " logs of the tree should fall, got " + logs.size());
+            return;
         }
         helper.succeed();
     }

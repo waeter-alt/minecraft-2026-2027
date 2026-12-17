@@ -1,0 +1,37 @@
+# Mise au point de partie_finale.sh : démarrage, connexion, relevés, arrêt propre, arrêt brutal, redémarrage.
+== Départ
+depart monde
+serveur-start
+client-start 1
+client-start 2
+1: connect localhost:$PORT
+ok connecté :: Duncan rejoint le serveur dédié
+2: connect localhost:$PORT
+ok connecté :: Luca rejoint le serveur dédié
+1: wait 100
+1: state
+2: state
+capture 1 essai-arrivee
+rcon couronnes frapper Duncan 500
+releve a
+
+== Arrêt propre puis redémarrage
+serveur-stop
+serveur-start
+1: connect localhost:$PORT
+2: connect localhost:$PORT
+1: wait 60
+releve b
+compare a b :: rien de perdu après un arrêt propre
+
+== Arrêt brutal après sauvegarde
+rcon couronnes frapper Duncan 77
+releve c
+serveur-kill
+serveur-start
+1: connect localhost:$PORT
+2: connect localhost:$PORT
+1: wait 60
+releve d
+compare c d :: rien de perdu ni gagné après un arrêt brutal (état de la dernière sauvegarde)
+1: inv

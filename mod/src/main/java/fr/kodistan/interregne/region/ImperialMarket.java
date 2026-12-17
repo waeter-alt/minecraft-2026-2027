@@ -122,6 +122,16 @@ public final class ImperialMarket extends SavedData
         return total;
     }
 
+    /** The game is paused (admin/Pause): the next restock comes {@code dt} ticks later. Only ever forward. */
+    public void slideGameTime(final long dt)
+    {
+        if (dt > 0 && lastRestock >= 0)
+        {
+            lastRestock += dt;
+            setDirty();
+        }
+    }
+
     /**
      * Move each stock one crate toward its base every configured period.
      */

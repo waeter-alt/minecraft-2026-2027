@@ -152,6 +152,10 @@ public final class ArcheryGame
      */
     public static Start start(final ServerPlayer player, @Nullable final ArcheryRange range)
     {
+        if (fr.kodistan.interregne.admin.Pause.active())
+        {
+            return new Start(false, fr.kodistan.interregne.admin.Pause.REFUS);
+        }
         if (BY_PLAYER.containsKey(player.getUUID()))
         {
             return new Start(false, "Vous avez déjà une partie en cours.");

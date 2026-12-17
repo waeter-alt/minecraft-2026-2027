@@ -9,6 +9,7 @@ import fr.kodistan.interregne.network.ArenaSpawnChoicePayload;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -55,17 +56,23 @@ public final class ArenaRespawnScreen extends Screen
 
     ArenaRespawnScreen(final ArenaDeathPayload state, final boolean demo)
     {
-        this(state, demo, state.ticks() * 50);
+        this(state, demo, state.ticks() * 50, state.chosen());
     }
 
-    private ArenaRespawnScreen(final ArenaDeathPayload state, final boolean demo, final int leftMs)
+    /** Opened again with the countdown where it is, and the spawn point the player last clicked (the server keeps that one). */
+    ArenaRespawnScreen(final ArenaDeathPayload state, final int leftMs, final int chosen)
+    {
+        this(state, false, leftMs, chosen);
+    }
+
+    private ArenaRespawnScreen(final ArenaDeathPayload state, final boolean demo, final int leftMs, final int chosen)
     {
         super(Component.literal("Éliminé"));
         this.state = state;
         this.demo = demo;
         this.totalMs = Math.max(1, state.ticks() * 50);
         this.readyAt = Util.getMillis() + leftMs;
-        this.chosen = state.chosen();
+        this.chosen = chosen >= 0 && chosen < state.spawns().size() ? chosen : state.chosen();
     }
 
     /**
@@ -80,7 +87,7 @@ public final class ArenaRespawnScreen extends Screen
         final ArenaDeathPayload state = new ArenaDeathPayload(true, 80, minecraft.player.position().add(8, 0, -6), spawns, chosen,
           at.offset(-56, -20, -56), at.offset(55, 30, 55), killer);
         ArenaDeathCamera.start(state.death());
-        minecraft.setScreen(new ArenaRespawnScreen(state, true, leftMs));
+        minecraft.setScreen(new ArenaRespawnScreen(state, true, leftMs, chosen));
     }
 
     /** The player's HUD stays off behind this screen. */
@@ -381,6 +388,7 @@ public final class ArenaRespawnScreen extends Screen
                     minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.2f));
                     if (!demo)
                     {
+                        ClientArena.chose(spawn);
                         PacketDistributor.sendToServer(new ArenaSpawnChoicePayload(spawn));
                     }
                 }
@@ -422,10 +430,27 @@ public final class ArenaRespawnScreen extends Screen
         super.removed();
     }
 
+    /** Never left open on a living player, whatever brought it back (a menu that returned to it, a late packet). */
     @Override
-    public boolean shouldCloseOnEsc()
+    public void tick()
     {
-        return demo;
+        super.tick();
+        if (!demo && !ClientArena.isDead())
+        {
+            minecraft.setScreen(null);
+        }
+    }
+
+    /** Escape: the pause menu, so that nobody is ever locked in. The countdown goes on, the screen comes back after it. */
+    @Override
+    public void onClose()
+    {
+        if (demo || !ClientArena.isDead())
+        {
+            super.onClose();
+            return;
+        }
+        minecraft.setScreen(new PauseScreen(true));
     }
 
     @Override

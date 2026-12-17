@@ -82,6 +82,7 @@ public final class ArenaShots
     {
         return HudShots.add(targets, spec)
           || KitShots.add(targets, spec)
+          || PortalShots.add(targets, spec)
           || PickupShots.add(targets, spec)
           || BatShots.add(targets, spec)
           || ReinforcementShots.add(targets, spec)

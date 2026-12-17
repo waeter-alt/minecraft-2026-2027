@@ -51,6 +51,21 @@ public final class LiaisonServeur
 
     private static final Map<UUID, Decision> EN_ATTENTE = new ConcurrentHashMap<>();
 
+    /**
+     * The last spell each player bound, and the server tick it was bound at. A click sent twice (a double click, or
+     * the second click leaving before the client heard of the first) reaches Spell Engine with the spell already
+     * bound, which it unbinds, for free and giving nothing back: the price was paid for nothing (SAB-C01). The client
+     * asks before a real unbinding, so an unbinding of the spell just bound, this soon, is always that echo.
+     */
+    record Lien(ResourceLocation spellId, int tick)
+    {
+    }
+
+    private static final Map<UUID, Lien> DERNIER_LIEN = new ConcurrentHashMap<>();
+
+    /** Ticks after a binding during which unbinding that spell is refused (1 s). */
+    static final int ECHO_TICKS = 20;
+
     private LiaisonServeur()
     {
     }
@@ -65,7 +80,10 @@ public final class LiaisonServeur
                 EN_ATTENTE.remove(event.getEntity().getUUID());
             }
         });
-        NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerLoggedOutEvent.class, event -> EN_ATTENTE.remove(event.getEntity().getUUID()));
+        NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerLoggedOutEvent.class, event -> {
+            EN_ATTENTE.remove(event.getEntity().getUUID());
+            DERNIER_LIEN.remove(event.getEntity().getUUID());
+        });
     }
 
     public static void registerPayloads(final PayloadRegistrar registrar)
@@ -95,6 +113,10 @@ public final class LiaisonServeur
         final ItemStack arme = menu.getSlot(0).getItem();
         final ItemStack consommable = menu.getSlot(1).getItem();
         final SpellBinding.State etat = SpellBinding.State.of(player.level(), spellId, arme, 0, 0, 0);
+        if (etat.state == SpellBinding.State.ApplyState.ALREADY_APPLIED && menu.allowUnbinding() && echo(player, spellId))
+        {
+            return false;
+        }
         if (etat.state != SpellBinding.State.ApplyState.APPLICABLE || player.isCreative())
         {
             return true;
@@ -112,6 +134,19 @@ public final class LiaisonServeur
         return true;
     }
 
+    /** Whether unbinding this spell now would be the echo of the click that just bound it. */
+    private static boolean echo(final ServerPlayer player, final ResourceLocation spellId)
+    {
+        final Lien lien = DERNIER_LIEN.get(player.getUUID());
+        if (lien == null || !lien.spellId().equals(spellId))
+        {
+            return false;
+        }
+        // Negative after a restart of the server in the same game (solo): its tick count starts again from 0
+        final int depuis = player.server.getTickCount() - lien.tick();
+        return depuis >= 0 && depuis < ECHO_TICKS;
+    }
+
     private static void lie(final SpellBindingEvents.SpellBound.Args args)
     {
         if (!(args.player() instanceof ServerPlayer player))
@@ -120,6 +155,10 @@ public final class LiaisonServeur
         }
         final Decision decision = EN_ATTENTE.remove(player.getUUID());
         final ResourceLocation spellId = args.spell().unwrapKey().map(ResourceKey::location).orElse(null);
+        if (spellId != null)
+        {
+            DERNIER_LIEN.put(player.getUUID(), new Lien(spellId, player.server.getTickCount()));
+        }
         if (decision == null || player.isCreative())
         {
             return;

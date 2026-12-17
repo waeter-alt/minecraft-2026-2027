@@ -131,7 +131,7 @@ public final class Politics
     @SubscribeEvent
     public static void onServerTick(final ServerTickEvent.Post event)
     {
-        if (++ticks % MINUTE != 0)
+        if (++ticks % MINUTE != 0 || fr.kodistan.interregne.admin.Pause.active())
         {
             return;
         }
@@ -324,7 +324,15 @@ public final class Politics
 
     private static int setIntendant(final CommandSourceStack source, final ServerPlayer target, final boolean add)
     {
-        final Empire empire = Empire.get(source.getServer());
+        setIntendant(target, add);
+        source.sendSuccess(() -> Component.literal(target.getGameProfile().getName() + (add ? " devient Intendant." : " n'est plus Intendant.")), true);
+        return 1;
+    }
+
+    /** Makes the player an Intendant or not, and refreshes his name everywhere (/admin's test player mode too). */
+    public static void setIntendant(final ServerPlayer target, final boolean add)
+    {
+        final Empire empire = Empire.get(target.server);
         if (add)
         {
             empire.intendants().add(target.getUUID());
@@ -336,8 +344,6 @@ public final class Politics
         empire.markDirty();
         target.refreshDisplayName();
         target.refreshTabListName();
-        source.sendSuccess(() -> Component.literal(target.getGameProfile().getName() + (add ? " devient Intendant." : " n'est plus Intendant.")), true);
-        return 1;
     }
 
     private static int listIntendants(final CommandSourceStack source)

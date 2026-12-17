@@ -47,8 +47,19 @@ public class ThroneBlock extends Block
     public static void onAction(final ThroneActionPayload payload, final IPayloadContext context)
     {
         if (!(context.player() instanceof ServerPlayer player)
-              || !(player.level().getBlockState(payload.throne()).getBlock() instanceof ThroneBlock)
-              || player.distanceToSqr(payload.throne().getCenter()) > REACH_SQ)
+              || player.distanceToSqr(payload.throne().getCenter()) > REACH_SQ
+              || !(player.level().getBlockState(payload.throne()).getBlock() instanceof ThroneBlock))
+        {
+            return;
+        }
+        // A packet sent at the instant of a death is handled on the corpse: what it gives lands in an inventory the respawn
+        // throws away (SAB-A01)
+        if (!player.isAlive())
+        {
+            return;
+        }
+        // A double click: both packets leave before the window refreshes, each a valid action; the second is dropped (SAB-A02)
+        if (fr.kodistan.interregne.cite.shop.DoubleAchat.repete(player, "trone " + payload.throne() + " " + payload.action() + " " + payload.target() + " " + payload.amount()))
         {
             return;
         }

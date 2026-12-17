@@ -24,6 +24,9 @@ import java.util.function.Function;
 public final class Cartes
 {
     public static final String AMI = "Un ami a déjà une ville ? Demande-lui de t'y ajouter.";
+    /** Fact: the blocks the founder still has to walk away from the imperial city (colony.FondationLimites). */
+    public static final String SORTIE = "sortieCite";
+    public static final String SORTIE_RAISON = "On ne fonde pas de ville près de la cité impériale.";
     public static final String FLECHE = "Suis la flèche dorée.";
     /** Where to go when the gesture « Ouvrir » shows, or the building is right there: no arrow is drawn then. */
     public static final String CLIC = "Clic droit pour l'ouvrir.";
@@ -84,13 +87,28 @@ public final class Cartes
         }
         return switch (suivi.acte())
         {
+            // Spawned in the imperial city, too close to found: out by the drawbridge first (pretest-complet C)
+            case FONDER -> !ctx.ville() && ctx.fait(SORTIE, null) != null ? sortie(ctx, suivi)
             // Before the town: the title, the reason and the friend's line; the gesture shows the rest
-            case FONDER -> new Carte(null, List.of(), ctx.ville() ? detail(ctx, suivi, categorie)
+              : new Carte(null, List.of(), ctx.ville() ? detail(ctx, suivi, categorie)
               : new Carte.Detail(suivi.titre(), suivi.raison(), List.of(), null, null), ctx.ville() ? attente(ctx, suivi) : AMI, false);
             case NIVEAU_2 -> niveau2(ctx, suivi, categorie);
             case DEFENDRE -> liste(ctx, suivi, categorie, GRANDIR, APRES, false);
             default -> new Carte(null, List.of(), detail(ctx, suivi, categorie), null, false);
         };
+    }
+
+    /**
+     * The founder still in the imperial city's ring: the blocks left, shrinking as he walks, and the way (the arrow). Fact
+     * {@code sortieCite} (blocks, &gt; 0), and {@code dansLesMurs} (« oui » while he is still inside the city's zone, before the
+     * drawbridge).
+     */
+    private static Carte sortie(final Contexte ctx, final Parcours.Objectif suivi)
+    {
+        final int reste = ctx.nombre(SORTIE);
+        final String ou = (ctx.oui("dansLesMurs") ? "Sors par le pont-levis, au sud, puis éloigne-toi encore de " : "Éloigne-toi encore de ")
+                          + reste + (reste > 1 ? " blocs." : " bloc.") + (ctx.oui("fleche") ? " " + FLECHE : "");
+        return new Carte(null, List.of(), new Carte.Detail(suivi.titre(), SORTIE_RAISON, List.of(), ou, null), AMI, false);
     }
 
     /**

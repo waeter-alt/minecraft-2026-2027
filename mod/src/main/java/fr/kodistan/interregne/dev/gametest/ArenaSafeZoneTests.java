@@ -12,6 +12,8 @@ import fr.kodistan.interregne.arena.ArenaLayout;
 import fr.kodistan.interregne.arena.ArenaLayouts;
 import fr.kodistan.interregne.arena.ArenaLoadout;
 import fr.kodistan.interregne.arena.ArenaSafeZoneParts;
+import fr.kodistan.interregne.arena.ArenaItemParts;
+import fr.kodistan.interregne.arena.ArenaPickups;
 import fr.kodistan.interregne.arena.ArenaSafeZones;
 import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.arena.LaunchArc;
@@ -279,6 +281,30 @@ public final class ArenaSafeZoneTests
         return victim.getHealth() < before;
     }
 
+    /**
+     * The last-chance totem sends a player fallen into the void back to a balcony: sheltered there, not thrown out as an
+     * intruder, which made them fall again and die a second later.
+     */
+    @GameTest(template = "empty", batch = BATCH, timeoutTicks = 300)
+    public static void theTotemSheltersWhoeverItSendsBack(final GameTestHelper helper)
+    {
+        useZones(helper);
+        final ServerPlayer player = fighter(helper);
+        standOut(player, DROP);
+        helper.runAfterDelay(5, () -> {
+            helper.assertFalse(ArenaSafeZones.allowed(player), "encore à l'abri une fois sorti");
+            helper.assertTrue(ArenaItemParts.give(player, ArenaPickups.TOTEM), "totem pas donné");
+            player.invulnerableTime = 0;
+            player.hurt(player.damageSources().fellOutOfWorld(), 1000);
+            helper.assertFalse(ArenaDeath.isDead(player), "le totem n'a pas sauvé");
+            helper.runAfterDelay(10, () -> {
+                helper.assertTrue(ArenaSafeZones.sheltered(player), "renvoyé sur un balcon, puis repoussé dehors : " + player.position());
+                done(player);
+                helper.succeed();
+            });
+        });
+    }
+
     /** Past the protection a player gets on leaving their zone. */
     static int afterProtection()
     {
@@ -365,8 +391,12 @@ public final class ArenaSafeZoneTests
         standOut(outside, new BlockPos(0, 87, -5));
         standOut(witness, new BlockPos(2, 87, -5));
         final List<Entity> flying = new ArrayList<>();
-        helper.runAfterDelay(afterProtection(), () -> {
+        // The zone's chunk kept loaded with its entities shown: a test player keeps none, and the zone's sweep (a lookup
+        // by box) missed the arrow of a chunk not shown yet (2026-12-17)
+        final net.minecraft.world.level.ChunkPos[] zoneChunk = new net.minecraft.world.level.ChunkPos[1];
+        helper.runAfterDelay(afterProtection(), () -> ArenaPickupTests.whenLoaded(helper, sheltered.serverLevel(), sheltered.blockPosition(), 0, () -> {
             final ServerLevel level = sheltered.serverLevel();
+            zoneChunk[0] = new net.minecraft.world.level.ChunkPos(sheltered.blockPosition());
             final Arrow fromInside = new Arrow(level, sheltered, new ItemStack(Items.ARROW), null);
             helper.assertFalse(level.addFreshEntity(fromInside), "une flèche tirée depuis la zone entre dans le monde");
 
@@ -392,15 +422,16 @@ public final class ArenaSafeZoneTests
             {
                 InterregneMod.LOGGER.info("GameTest zones sûres : mod donjon absent, le crochet n'est pas testé (la flèche en tient lieu)");
             }
-        });
-        helper.runAfterDelay(afterProtection() + 3, () -> {
-            for (final Entity entity : flying)
-            {
-                helper.assertTrue(entity.isRemoved(), BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()) + " toujours dans la zone");
-            }
-            done(sheltered, outside, witness);
-            helper.succeed();
-        });
+            helper.runAfterDelay(3, () -> {
+                level.setChunkForced(zoneChunk[0].x, zoneChunk[0].z, false);
+                for (final Entity entity : flying)
+                {
+                    helper.assertTrue(entity.isRemoved(), BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()) + " toujours dans la zone");
+                }
+                done(sheltered, outside, witness);
+                helper.succeed();
+            });
+        }));
     }
 
     @GameTest(template = "empty", batch = BATCH, timeoutTicks = 300)

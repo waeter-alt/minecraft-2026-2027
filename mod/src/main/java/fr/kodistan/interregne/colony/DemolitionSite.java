@@ -93,6 +93,18 @@ public final class DemolitionSite implements Site
     }
 
     @Override
+    public BlockPos anchor()
+    {
+        return building != null ? building.getPosition() : order.getLocation();
+    }
+
+    @Override
+    public float progress()
+    {
+        return durationTicks <= 0 ? 1 : Math.min(1F, (float) age / durationTicks);
+    }
+
+    @Override
     @Nullable
     public IBuilding building()
     {

@@ -12,10 +12,8 @@ import java.util.UUID;
 /**
  * The waiting lines of the portals, in memory (a restart empties them, which is the right thing: nobody is still
  * waiting). A player is in one line at most: signing up to another portal moves them. Pure bookkeeping, no
- * Minecraft types, so it can be tested alone; {@link PortalService} does the teleporting.
- *
- * <p>A line is keyed by {@link #key}: a dungeon's id, or for the arena {@code arene@<day>}, so a line signed up for one
- * day's arena never leads to the next day's ({@link #dropOtherDays}).
+ * Minecraft types, so it can be tested alone; {@link PortalService} does the teleporting. Only the dungeons have a line:
+ * the arena portal sends a player in at once or says why not.
  */
 public final class PortalQueues
 {
@@ -27,29 +25,11 @@ public final class PortalQueues
     private final Map<String, LinkedHashMap<UUID, Long>> lines = new HashMap<>();
 
     /**
-     * The line of this portal on this day (1…7): the arena's line belongs to its day, a dungeon's does not.
+     * The line of this portal.
      */
-    public static String key(final PortalDefs.Def def, final int day)
+    public static String key(final PortalDefs.Def def)
     {
-        return def.dungeon() ? def.id() : def.id() + "@" + day;
-    }
-
-    /**
-     * Empties, without sending anybody anywhere, every line of the portal {@code id} kept for another day than
-     * {@code current} (a line key from {@link #key}); returns who was in them.
-     */
-    public List<UUID> dropOtherDays(final String id, final String current)
-    {
-        final List<UUID> gone = new ArrayList<>();
-        lines.entrySet().removeIf(e -> {
-            final boolean stale = e.getKey().startsWith(id + "@") && !e.getKey().equals(current);
-            if (stale)
-            {
-                gone.addAll(e.getValue().keySet());
-            }
-            return stale;
-        });
-        return gone;
+        return def.id();
     }
 
     /**
@@ -121,6 +101,25 @@ public final class PortalQueues
             }
         }
         return null;
+    }
+
+    /**
+     * Who waits at {@code portal}, in order, without changing anything (/admin).
+     */
+    public List<UUID> peek(final String portal)
+    {
+        final LinkedHashMap<UUID, Long> line = lines.get(portal);
+        return line == null ? List.of() : List.copyOf(line.keySet());
+    }
+
+    /**
+     * The game time this player joined the line of {@code portal}, -1 when not in it.
+     */
+    public long since(final String portal, final UUID player)
+    {
+        final LinkedHashMap<UUID, Long> line = lines.get(portal);
+        final Long at = line == null ? null : line.get(player);
+        return at == null ? -1 : at;
     }
 
     public int size(final String portal)

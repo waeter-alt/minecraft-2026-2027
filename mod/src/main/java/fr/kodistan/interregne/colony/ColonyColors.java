@@ -89,6 +89,15 @@ public final class ColonyColors extends SavedData
         });
     }
 
+    /** A deleted colony gives its color back: a town founded later under the same id draws its own. */
+    public void forget(final int colony)
+    {
+        if (colonies.remove(colony) != null)
+        {
+            setDirty();
+        }
+    }
+
     /** The colony's color as RGB (white until it is drawn, a few seconds at most). */
     public static int rgb(final IColony colony)
     {

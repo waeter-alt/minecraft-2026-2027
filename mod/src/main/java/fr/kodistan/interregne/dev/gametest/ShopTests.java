@@ -2,6 +2,7 @@ package fr.kodistan.interregne.dev.gametest;
 
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.cite.shop.DoubleAchat;
 import fr.kodistan.interregne.cite.CiteSpawns;
 import fr.kodistan.interregne.cite.build.Marker;
 import fr.kodistan.interregne.cite.shop.RecentSales;
@@ -136,6 +137,26 @@ public final class ShopTests
         helper.runAfterDelay(2, () -> {
             expect(helper, 1, count(player, Items.LANTERN), "lanterns bought");
             expect(helper, 1_000 - LANTERN_PRICE, Wallet.value(purse(player)) + dropped(helper), "coins carried plus dropped after paying");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * CIT-03: a double click sends the same purchase twice before the window is refreshed, and both were paid. The second,
+     * a few ticks after the first, is refused; the same purchase a moment later, on purpose, goes through.
+     */
+    @GameTest(template = "empty")
+    public static void doubleClickBuysOnceButBuyingAgainWorks(final GameTestHelper helper)
+    {
+        final ShopkeeperEntity vendor = vendor(helper, VENDOR);
+        final ServerPlayer player = customer(helper, 1_000);
+        act(player, vendor, ShopActionPayload.BUY, 0);
+        act(player, vendor, ShopActionPayload.BUY, 0);
+        expect(helper, 1, count(player, Items.LANTERN), "lanterns after a double click");
+        helper.runAfterDelay(DoubleAchat.TICKS + 1, () -> {
+            act(player, vendor, ShopActionPayload.BUY, 0);
+            expect(helper, 2, count(player, Items.LANTERN), "lanterns after buying again on purpose");
+            expect(helper, 1_000 - 2 * LANTERN_PRICE, Wallet.value(purse(player)) + dropped(helper), "coins after two lanterns");
             helper.succeed();
         });
     }

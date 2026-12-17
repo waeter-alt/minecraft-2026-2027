@@ -415,6 +415,21 @@ public final class JoueurDirect
                     deconnecter(mc, verbe.equals("__quitter"));
                     break;
                 }
+                if (verbe.equals("__commande"))
+                {
+                    // Referee only: a server command (money, speed…) on the integrated server, unseen by the player;
+                    // queued on the server thread, which runs during the second of game time that follows.
+                    final String commande = ordre.substring(ordre.indexOf(' ') + 1).trim();
+                    final var serveur = mc.getSingleplayerServer();
+                    if (serveur != null)
+                    {
+                        serveur.execute(() -> serveur.getCommands().performPrefixedCommand(
+                          serveur.createCommandSourceStack().withSuppressedOutput(), commande));
+                    }
+                    GESTES.add(Geste.lire("attendre 1"));
+                    seulementVoir = false;
+                    continue;
+                }
                 final Geste g = Geste.lire(ordre);
                 if (g != null)
                 {

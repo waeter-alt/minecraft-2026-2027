@@ -10,6 +10,7 @@ import fr.kodistan.interregne.cite.editeur.PnjEditeur;
 import fr.kodistan.interregne.cite.editeur.PnjPositions;
 import fr.kodistan.interregne.cite.shop.ShopEntities;
 import fr.kodistan.interregne.cite.shop.ShopkeeperEntity;
+import fr.kodistan.interregne.politics.Empire;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -144,10 +145,15 @@ public final class PnjEditeurTests
             return;
         }
         PnjPositions.rediriger(serveur, depot, Map.of());
+        // The editor is the operators' and the Intendants' (CIT-07): the one who edits here is an Intendant, in creative
         final ServerPlayer op = player(helper, true, "pnj-createur");
         final ServerPlayer passant = player(helper, false, "pnj-survie");
+        final ServerPlayer createur = player(helper, true, "pnj-creatif");
+        final Empire empire = Empire.get(level.getServer());
+        empire.intendants().add(op.getUUID());
         final Runnable cleanup = () -> {
             PnjEditeur.handle(op, PnjEditPayload.mode(false));
+            empire.intendants().remove(op.getUUID());
             level.players().remove(op);
             PnjPositions.restaurer();
             try
@@ -203,10 +209,20 @@ public final class PnjEditeurTests
                 return;
             }
 
+            // 7 bis. Creative alone is not enough (CIT-07): a non-operator in creative would move a vendor for good
+            createur.moveTo(base.x - 3, base.y, base.z, 0, 0);
+            final PnjEditeur.Resultat refusCreatif = PnjEditeur.handle(createur, PnjEditPayload.mode(true));
+            final PnjEditeur.Resultat refusDeplacement = PnjEditeur.handle(createur, new PnjEditPayload(first.getId(), PnjEditPayload.SAVE, 2, 0, -1, 90));
+            if (refusCreatif.ok() || refusDeplacement.ok() || PnjEditeur.enEdition(createur) || !near(first.position(), base) || first.edited() || CHANGES.get() != 0)
+            {
+                fail(helper, cleanup, "a creative player who is neither operator nor Intendant must be turned away: " + refusCreatif + " " + refusDeplacement);
+                return;
+            }
+
             // 2. Save +2, 0, -1, yaw 90: the NPC follows
             if (!PnjEditeur.handle(op, PnjEditPayload.mode(true)).ok() || !PnjEditeur.enEdition(op))
             {
-                fail(helper, cleanup, "a creative player enters the editor");
+                fail(helper, cleanup, "an Intendant enters the editor");
                 return;
             }
             final PnjEditeur.Resultat saved = PnjEditeur.handle(op, new PnjEditPayload(first.getId(), PnjEditPayload.SAVE, 2, 0, -1, 90));

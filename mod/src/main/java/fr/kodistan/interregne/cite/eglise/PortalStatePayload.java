@@ -17,15 +17,19 @@ public record PortalStatePayload(int entity, List<Row> rows, String notice, bool
 {
     /** Stepping in takes you there now. */
     public static final int ACTIVE      = 0;
-    /** No destination yet: a dungeon has a line to wait in, the arena only says it opens soon. */
+    /** A dungeon without a destination yet: it has a line to wait in. */
     public static final int SOON        = 1;
-    /** A destination is set but its dimension does not exist on this server: {@code why} says so. */
+    /** Cannot be used, {@code why} says why: a dungeon's dimension missing, the arena of the day failed to be placed. */
     public static final int UNAVAILABLE = 2;
+    /** The arena of the day is being placed: it opens in a moment. */
+    public static final int PREPARING   = 3;
+    /** No arena: none today, or closed by an admin ({@code why} says which). */
+    public static final int CLOSED      = 4;
 
     /**
-     * @param dungeon whether it is one of the three dungeons (else an arena);
-     * @param status  {@link #ACTIVE}, {@link #SOON} or {@link #UNAVAILABLE};
-     * @param queue   how many people wait for it;
+     * @param dungeon whether it is one of the three dungeons (else the arena);
+     * @param status  {@link #ACTIVE}, {@link #SOON}, {@link #UNAVAILABLE}, {@link #PREPARING} or {@link #CLOSED};
+     * @param queue   how many people wait for a dungeon; for the arena, how many play in it;
      * @param mine    this player's place in its line (1 = next), 0 when not waiting for it;
      * @param why     what the server answers when it cannot be used (empty when it can, or when its line is open).
      */

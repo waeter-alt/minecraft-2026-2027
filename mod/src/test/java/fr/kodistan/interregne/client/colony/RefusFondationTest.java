@@ -18,9 +18,22 @@ class RefusFondationTest
     }
 
     @Test
+    void ourFoundingLimitsSayTheBlocksStillMissing()
+    {
+        assertEquals("Trop près de la cité impériale : éloigne-toi encore de 240 blocs.",
+          RefusFondation.phrase(fr.kodistan.interregne.colony.FondationLimites.CLE_CITE, 240));
+        assertEquals("Trop près d'une autre ville : éloigne-toi encore de 12 blocs.",
+          RefusFondation.phrase(fr.kodistan.interregne.colony.FondationLimites.CLE_VILLE, 12), "en blocs, pas en tronçons");
+        assertEquals("Trop loin de la cité impériale : rapproche-toi de 5 blocs.",
+          RefusFondation.phrase(fr.kodistan.interregne.colony.FondationLimites.CLE_ROYAUME, 5));
+    }
+
+    @Test
     void noStoryNoColonyNoMissingFigure()
     {
-        for (final String cle : new String[] {RefusFondation.TROP_PRES_SPAWN, RefusFondation.TROP_LOIN_SPAWN, RefusFondation.TROP_PRES_VILLE, "autre.cle"})
+        for (final String cle : new String[] {RefusFondation.TROP_PRES_SPAWN, RefusFondation.TROP_LOIN_SPAWN, RefusFondation.TROP_PRES_VILLE, "autre.cle",
+          fr.kodistan.interregne.colony.FondationLimites.CLE_CITE, fr.kodistan.interregne.colony.FondationLimites.CLE_VILLE,
+          fr.kodistan.interregne.colony.FondationLimites.CLE_ROYAUME})
         {
             for (final Object[] args : new Object[][] {{}, {"pas un nombre"}, {12}})
             {

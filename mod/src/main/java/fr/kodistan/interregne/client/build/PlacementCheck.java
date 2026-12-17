@@ -12,6 +12,8 @@ import com.minecolonies.api.colony.IColonyView;
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding;
 import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
+import fr.kodistan.interregne.client.colony.ClientFondation;
+import fr.kodistan.interregne.colony.FondationLimites;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.colony.HutQuotas;
 import fr.kodistan.interregne.colony.PlacementOverlap;
@@ -70,7 +72,11 @@ final class PlacementCheck
 
         if (townHall)
         {
-            rows.add(new Row(Ui.State.OK, "Fondation d'une ville"));
+            // The same rule the server checks before placing (Fondation): refused here, the hut block is never put down
+            final BlockPos at = anchor == null ? centre : anchor;
+            final FondationLimites.Refus loin = colony != null && colony.isCoordInColony(level, at) ? null
+              : ClientFondation.refus(level, at.getX(), at.getZ());
+            rows.add(loin == null ? new Row(Ui.State.OK, "Fondation d'une ville") : new Row(Ui.State.BAD, loin.phrase()));
         }
         else if (colony == null || anchor != null && chargee(level, anchor.getX(), anchor.getZ()) && !colony.isCoordInColony(level, anchor))
         {
@@ -198,11 +204,18 @@ final class PlacementCheck
         {
             return List.of(new Row(Ui.State.WAIT, "Terrain non vérifié"));
         }
+        // The camp and the ship carry a town hall: unpacked too close to the city, it could never found its town
+        final FondationLimites.Refus loin = ClientFondation.refus(level, pos.getX(), pos.getZ());
         if (fits)
         {
-            return List.of(new Row(Ui.State.OK, camp ? "Terrain adapté au camp" : "Assez d'eau sous le navire"));
+            return loin == null ? List.of(new Row(Ui.State.OK, camp ? "Terrain adapté au camp" : "Assez d'eau sous le navire"))
+              : List.of(new Row(Ui.State.BAD, loin.phrase()));
         }
         final List<Row> rows = new ArrayList<>();
+        if (loin != null)
+        {
+            rows.add(new Row(Ui.State.BAD, loin.phrase()));
+        }
         for (final PlacementError.PlacementErrorType type : PlacementError.PlacementErrorType.values())
         {
             final long count = errors.stream().filter(error -> error.getType() == type).count();

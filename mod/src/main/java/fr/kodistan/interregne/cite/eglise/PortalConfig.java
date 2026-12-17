@@ -15,7 +15,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.Reader;
-import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -26,12 +25,11 @@ import java.util.function.Consumer;
  * <pre>
  * { "portails": { "donjon_1": { "nom": "Donjon 1",
  *                               "destination": { "dimension": "minecraft:overworld", "x": 120.5, "y": 70, "z": -40.5, "orientation": 90 } },
- *                 "arene":    { "nom": "Arène du jour",
- *                               "jours": { "1": { "nom": "Le Croissant", "destination": { … } }, … "7": { … } } } } }
+ *                 "arene":    { "nom": "Arène du jour" } } }
  * </pre>
  *
- * The arena portal has no destination of its own: it leads to the arena of the day ({@link ArenaDuJour}, days 1 to 7),
- * and its name says which one.
+ * The arena portal has only a name here: it leads to the arena open at that moment ({@code ArenaRuntime}, the rotation
+ * of the week or what an admin forced with /arene), whose name it adds.
  *
  * A portal whose destination is empty (no dimension, or a missing coordinate) is inactive: stepping into it puts the
  * player in its queue instead. Whatever is wrong with an entry is reported in the log and makes that portal inactive,
@@ -51,20 +49,10 @@ public final class PortalConfig extends SimplePreparableReloadListener<Map<Strin
 
     /**
      * @param name        the display name, or null for the default one;
-     * @param destination where it leads, or null while the portal is inactive;
-     * @param days        for the arena only: the arena of each day (1…7), its name and destination.
+     * @param destination where a dungeon leads, or null while it is inactive; always null for the arena.
      */
-    public record Entry(@Nullable String name, @Nullable Destination destination, Map<Integer, Entry> days)
+    public record Entry(@Nullable String name, @Nullable Destination destination)
     {
-        public Entry
-        {
-            days = Map.copyOf(days);
-        }
-
-        public Entry(@Nullable final String name, @Nullable final Destination destination)
-        {
-            this(name, destination, Map.of());
-        }
     }
 
     private static volatile Map<String, Entry> entries = Map.of();
@@ -93,8 +81,8 @@ public final class PortalConfig extends SimplePreparableReloadListener<Map<Strin
     protected void apply(final Map<String, Entry> loaded, final ResourceManager manager, final ProfilerFiller profiler)
     {
         entries = Map.copyOf(loaded);
-        InterregneMod.LOGGER.info("Cité : {} portails configurés, {} actifs", loaded.size(), loaded.values().stream()
-          .filter(e -> e.destination() != null || e.days().values().stream().anyMatch(d -> d.destination() != null)).count());
+        InterregneMod.LOGGER.info("Cité : {} portails configurés, {} donjons ouverts", loaded.size(), loaded.values().stream()
+          .filter(e -> e.destination() != null).count());
     }
 
     /**
@@ -122,20 +110,20 @@ public final class PortalConfig extends SimplePreparableReloadListener<Map<Strin
                 continue;
             }
             final JsonObject o = e.getValue().getAsJsonObject();
+            if (o.has("jours"))
+            {
+                warn.accept(id + " : \"jours\" n'existe plus (l'arène du jour se règle par /arene), ignoré");
+            }
             if (PortalDefs.ARENA.equals(id))
             {
                 if (destination(id, o.get("destination"), warn) != null)
                 {
-                    warn.accept(id + " : la destination se donne jour par jour, dans \"jours\" ; celle-ci est ignorée");
+                    warn.accept(id + " : le portail de l'arène mène à l'arène ouverte, sa destination est ignorée");
                 }
-                out.put(id, new Entry(name(o), null, days(id, o.get("jours"), warn)));
+                out.put(id, new Entry(name(o), null));
             }
             else
             {
-                if (o.has("jours"))
-                {
-                    warn.accept(id + " : seul le portail de l'arène change de destination selon le jour, \"jours\" est ignoré");
-                }
                 out.put(id, new Entry(name(o), destination(id, o.get("destination"), warn)));
             }
         }
@@ -146,42 +134,6 @@ public final class PortalConfig extends SimplePreparableReloadListener<Map<Strin
     private static String name(final JsonObject o)
     {
         return o.has("nom") && o.get("nom").isJsonPrimitive() && !o.get("nom").getAsString().isBlank() ? o.get("nom").getAsString().trim() : null;
-    }
-
-    private static Map<Integer, Entry> days(final String id, @Nullable final JsonElement element, final Consumer<String> warn)
-    {
-        final Map<Integer, Entry> out = new HashMap<>();
-        if (element == null || !element.isJsonObject())
-        {
-            warn.accept(id + " : il manque l'objet \"jours\" (1 à 7), le portail reste inactif");
-            return out;
-        }
-        for (final Map.Entry<String, JsonElement> e : element.getAsJsonObject().entrySet())
-        {
-            final int day;
-            try
-            {
-                day = Integer.parseInt(e.getKey().trim());
-            }
-            catch (final NumberFormatException ex)
-            {
-                warn.accept(id + " : le jour \"" + e.getKey() + "\" n'est pas un nombre de 1 à 7, ignoré");
-                continue;
-            }
-            if (day < 1 || day > PortalDefs.ARENA_DAYS)
-            {
-                warn.accept(id + " : le jour " + day + " n'existe pas (1 à 7), ignoré");
-                continue;
-            }
-            if (!e.getValue().isJsonObject())
-            {
-                warn.accept(id + " : jour " + day + " : un objet est attendu");
-                continue;
-            }
-            final JsonObject o = e.getValue().getAsJsonObject();
-            out.put(day, new Entry(name(o), destination(id + " (jour " + day + ")", o.get("destination"), warn)));
-        }
-        return out;
     }
 
     @Nullable
@@ -223,42 +175,23 @@ public final class PortalConfig extends SimplePreparableReloadListener<Map<Strin
     }
 
     /**
-     * Where the portal leads at this instant: for the arena, the destination of the day; null while inactive.
+     * Where a dungeon leads, null while it is inactive; null for the arena, which leads to the arena open (see
+     * {@link PortalService}).
      */
     @Nullable
-    public static Destination destination(final PortalDefs.Def def, final Instant instant)
+    public static Destination destination(final PortalDefs.Def def)
     {
         final Entry entry = entries.get(def.id());
-        if (entry == null)
-        {
-            return null;
-        }
-        if (def.dungeon())
-        {
-            return entry.destination();
-        }
-        final Entry day = entry.days().get(ArenaDuJour.jour(instant));
-        return day == null ? null : day.destination();
+        return entry == null || !def.dungeon() ? null : entry.destination();
     }
 
     /**
-     * The portal's name at this instant: for the arena, "Arène du jour : <the day's arena>".
+     * The portal's name in the file, or its default one; for the arena the base name the open arena's is added to.
      */
-    public static String name(final PortalDefs.Def def, final Instant instant)
-    {
-        final Entry entry = entries.get(def.id());
-        final String base = entry != null && entry.name() != null ? entry.name() : def.name();
-        if (def.dungeon() || entry == null)
-        {
-            return base;
-        }
-        final Entry day = entry.days().get(ArenaDuJour.jour(instant));
-        return day == null || day.name() == null ? base : base + " : " + day.name();
-    }
-
     public static String name(final PortalDefs.Def def)
     {
-        return name(def, ArenaDuJour.now());
+        final Entry entry = entries.get(def.id());
+        return entry != null && entry.name() != null ? entry.name() : def.name();
     }
 
     /**

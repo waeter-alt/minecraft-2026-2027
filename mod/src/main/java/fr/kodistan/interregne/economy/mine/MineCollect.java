@@ -3,6 +3,7 @@ package fr.kodistan.interregne.economy.mine;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.permissions.Action;
+import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.economy.RegionalBank;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.economy.Wallet;
@@ -17,6 +18,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.level.Level;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.Nullable;
 
@@ -30,6 +35,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * judges the reported score (time since the game's start, hits against shots, a plausible maximum) and works the bonus
  * out itself, so a cheat gains at most {@link MineTuning#BONUS_MAX}.
  */
+@EventBusSubscriber(modid = InterregneMod.MODID)
 public final class MineCollect
 {
     /**
@@ -68,6 +74,23 @@ public final class MineCollect
     }
 
     /**
+     * The colony with a building at this position. Collected from anywhere (no reach), so never through the claim lookup, which
+     * reads the chunk: a position a million blocks away, sent by a modified client, loaded and generated it (CIT-05).
+     */
+    @Nullable
+    private static IColony colonyWith(final Level level, final BlockPos pos)
+    {
+        for (final IColony colony : IColonyManager.getInstance().getColonies(level))
+        {
+            if (colony.getBuildingManager().getBuilding(pos) != null)
+            {
+                return colony;
+            }
+        }
+        return null;
+    }
+
+    /**
      * The action of this player, without a network context: the tutorial's scenario calls it with a fake player.
      */
     public static void onAction(final MineActionPayload payload, final ServerPlayer player)
@@ -82,7 +105,7 @@ public final class MineCollect
             player.sendSystemMessage(Component.literal("Approche-toi de la mine pour ramasser son or.").withStyle(ChatFormatting.RED));
             return;
         }
-        final IColony colony = IColonyManager.getInstance().getIColony(player.level(), payload.mine());
+        final IColony colony = colonyWith(player.level(), payload.mine());
         if (colony == null || !(colony.getBuildingManager().getBuilding(payload.mine()) instanceof BuildingMineCouronnes mine) || mine.getBuildingLevel() < 1)
         {
             return;
@@ -94,6 +117,12 @@ public final class MineCollect
         }
         if (action == MineActionPayload.GAME_START)
         {
+            if (fr.kodistan.interregne.admin.Pause.active())
+            {
+                player.sendSystemMessage(net.minecraft.network.chat.Component.literal(fr.kodistan.interregne.admin.Pause.REFUS)
+                                           .withStyle(net.minecraft.ChatFormatting.RED));
+                return;
+            }
             STARTS.put(player.getUUID(), new Start(payload.mine().immutable(), Util.getMillis()));
             return;
         }
@@ -183,5 +212,12 @@ public final class MineCollect
         mine.setStockMilli(mine.stockMilli() - paid.base() * MineTuning.MILLI);
         final long left = mine.stock();
         return new Result(paid.total(), paid.bonus(), left > 0 ? "Le trésor est plein : " + Wallet.couronnes(left, null) + " restent dans la mine." : null);
+    }
+
+    /** A game of Les filons ends with the connection, as La récolte's does: its bonus is not claimed after a log-in. */
+    @SubscribeEvent
+    public static void onLogout(final PlayerEvent.PlayerLoggedOutEvent event)
+    {
+        STARTS.remove(event.getEntity().getUUID());
     }
 }

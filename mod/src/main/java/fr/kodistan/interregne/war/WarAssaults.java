@@ -252,6 +252,10 @@ public final class WarAssaults
     {
         final int legionnaires = legionLevels.size();
         final int archers = archerLevels.size();
+        if (fr.kodistan.interregne.admin.Pause.active())
+        {
+            return fr.kodistan.interregne.admin.Pause.REFUS;
+        }
         if (BY_DEFENDER.containsKey(defender.getID()))
         {
             return "Cette colonie subit déjà un assaut.";
@@ -1739,7 +1743,11 @@ public final class WarAssaults
         }
         assault.troopIds.remove(Integer.valueOf(troop.getId()));
         assault.standByTroop.remove(troop.getId());
-        assault.marched.remove(troop.getId());
+        final Marched marched = assault.marched.remove(troop.getId());
+        if (marched != null && troop.level().getServer() != null)
+        {
+            Garrison.fallen(troop.level().getServer(), assault.attacker, marched.kind(), marched.level());
+        }
         if (assault.troopIds.isEmpty() && !assault.over)
         {
             GARRISON_WINS.put(assault.defender.getID(), assault.guardKills == assault.troopsDead);
@@ -1822,10 +1830,10 @@ public final class WarAssaults
      * Readings for scenarios and dev tooling.
      */
     /**
-     * Clears a hut's war-ruin status once its repair work order actually finishes (not when it's merely
-     * requested — {@link fr.kodistan.interregne.colony.InstantBuilder#complete} calls this). Applies to any way the
-     * building gets repaired, not just the "Tout reconstruire" button; a no-op if it wasn't ruined in the first
-     * place (an ordinary repair, unrelated to the war system).
+     * Clears a hut's war-ruin status once a site that lays its whole plan again actually finishes (not when it's merely
+     * requested — {@link fr.kodistan.interregne.colony.InstantBuilder#complete} calls this): a repair, the "Tout
+     * reconstruire" button's or any other, but also an upgrade or a new build, which a player may pick instead. A no-op if
+     * it wasn't ruined in the first place.
      */
     public static void onRepairCompleted(final ServerLevel level, final IColony colony, final BlockPos hut)
     {
@@ -1890,18 +1898,46 @@ public final class WarAssaults
         {
             return;
         }
+        // The town stands as the assault found it (as its garrison, see Garrison#buy): a breach rebuilt in 30 s would
+        // leave the troops pushing on a wall the assault thinks open
+        if (hasAssault(colony))
+        {
+            player.sendSystemMessage(Component.literal("Impossible pendant un assaut : la ville se reconstruira une fois le combat fini.")
+              .withStyle(net.minecraft.ChatFormatting.RED));
+            return;
+        }
         final WarRuinsData ruins = WarRuinsData.get(level);
         final List<IBuilding> targets = new ArrayList<>();
+        boolean underway = false;
         for (final IBuilding b : colony.getBuildingManager().getBuildings().values())
         {
-            if (ruins.isRuined(b.getID()))
+            if (!ruins.isRuined(b.getID()))
             {
-                targets.add(b);
+                continue;
             }
+            // Still a ruin until its site ends: a second click while it runs must neither pay again nor start a second site
+            if (fr.kodistan.interregne.colony.InstantBuilder.busy(level, b.getID()))
+            {
+                underway = true;
+                continue;
+            }
+            // Paid for in one go below: a building whose repair would be refused must not be in the bill
+            final String refused = fr.kodistan.interregne.garrison.CaserneRules.refusal(colony, b);
+            if (refused != null)
+            {
+                player.sendSystemMessage(Component.literal(refused).withStyle(net.minecraft.ChatFormatting.RED));
+                continue;
+            }
+            targets.add(b);
         }
-        final boolean wallDamaged = ruins.isWallDamaged(RegionalTreasury.keyOf(colony));
+        final boolean wallBroken = ruins.isWallDamaged(RegionalTreasury.keyOf(colony));
+        final boolean wallDamaged = wallBroken && !Walls.building(colony);
         if (targets.isEmpty() && !wallDamaged)
         {
+            if (underway || wallBroken)
+            {
+                player.sendSystemMessage(Component.literal("La reconstruction est déjà en cours."));
+            }
             return;
         }
         final long wallPrice = wallDamaged ? Walls.repairPrice(level, colony) : 0;
@@ -2244,6 +2280,8 @@ public final class WarAssaults
                 end(assault, "", false, server, colony);
             }
         }
+        // Its soldiers at war (marching or fighting) have no garrison to come back to
+        fr.kodistan.interregne.garrison.GarrisonRoster.get(server).forgetCampaigns(colony);
     }
 
     /**

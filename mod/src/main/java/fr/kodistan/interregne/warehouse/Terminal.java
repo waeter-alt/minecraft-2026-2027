@@ -127,7 +127,16 @@ public final class Terminal
     @Nullable
     private static BuildingWareHouse access(final ServerPlayer player, final BlockPos pos)
     {
-        final IColony colony = IColonyManager.getInstance().getColonyByPosFromWorld(player.level(), pos);
+        // Never the claim lookup, which reads the chunk at a position the client sent, a million blocks away if it likes (CIT-05)
+        IColony colony = null;
+        for (final IColony candidate : IColonyManager.getInstance().getColonies(player.level()))
+        {
+            if (candidate.getBuildingManager().getBuilding(pos) != null)
+            {
+                colony = candidate;
+                break;
+            }
+        }
         if (colony == null || !(colony.getBuildingManager().getBuilding(pos) instanceof BuildingWareHouse warehouse))
         {
             return null;

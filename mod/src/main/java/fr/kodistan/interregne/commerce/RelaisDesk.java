@@ -7,6 +7,7 @@ import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.economy.TreasuryPayment;
 import fr.kodistan.interregne.region.Crate;
 import fr.kodistan.interregne.region.ImperialMarket;
+import fr.kodistan.interregne.politics.Membership;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -33,7 +34,7 @@ public final class RelaisDesk
             return;
         }
         final IColony colony = IColonyManager.getInstance().getColonyByWorld(payload.colony(), player.server.overworld());
-        if (colony == null || !colony.getPermissions().isColonyMember(player))
+        if (colony == null || !Membership.isMember(colony, player))
         {
             return;
         }

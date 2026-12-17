@@ -11,8 +11,10 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -28,7 +30,24 @@ public final class GarrisonRoster extends SavedData
     {
     }
 
+    /**
+     * A bought guard away at war (see {@link Garrison#depart}): it is no longer a citizen, only this says it must come back.
+     * Kept in the same file as the roster, so the guard leaving the roster and entering the campaign are saved together.
+     */
+    public record Campaigner(int citizen, UUID uuid, int kind, int level)
+    {
+    }
+
     private final Map<Integer, Map<Integer, Guard>> colonies = new HashMap<>();
+
+    /** Guards at war, by colony: on the road, in an assault, or on their way back. */
+    private final Map<Integer, List<Campaigner>> campaigns = new HashMap<>();
+
+    /**
+     * Guards that were at war when the server last went down without bringing them home (a crash): sent back to their
+     * garrison a little after the start ({@link Garrison#bringBackStranded}).
+     */
+    private final Map<Integer, List<Campaigner>> stranded = new HashMap<>();
 
     public static GarrisonRoster get(final MinecraftServer server)
     {
@@ -65,6 +84,90 @@ public final class GarrisonRoster extends SavedData
         {
             setDirty();
         }
+    }
+
+    /** This guard leaves the roster for a war. */
+    public void leave(final IColony colony, final int citizen, final Guard guard)
+    {
+        final Map<Integer, Guard> guards = colonies.get(colony.getID());
+        if (guards != null)
+        {
+            guards.remove(citizen);
+        }
+        campaigns.computeIfAbsent(colony.getID(), k -> new ArrayList<>()).add(new Campaigner(citizen, guard.uuid(), guard.kind(), guard.level()));
+        setDirty();
+    }
+
+    /**
+     * One guard of this kind and level is done with the war: home again, or fallen. The soldiers of one colony are
+     * interchangeable once out (the war only keeps their kind and level): a guard of the same level is forgotten first.
+     */
+    public void settle(final int colony, final int kind, final int level)
+    {
+        final List<Campaigner> out = campaigns.get(colony);
+        if (out == null)
+        {
+            return;
+        }
+        Campaigner match = null;
+        for (final Campaigner campaigner : out)
+        {
+            if (campaigner.kind() == kind && (match == null || campaigner.level() == level && match.level() != level))
+            {
+                match = campaigner;
+            }
+        }
+        if (match != null)
+        {
+            out.remove(match);
+            if (out.isEmpty())
+            {
+                campaigns.remove(colony);
+            }
+            setDirty();
+        }
+    }
+
+    /** Guards of this colony at war right now. */
+    public int atWar(final int colony)
+    {
+        final List<Campaigner> out = campaigns.get(colony);
+        return out == null ? 0 : out.size();
+    }
+
+    /** The colony is gone: its guards at war have nowhere to come back to. */
+    public void forgetCampaigns(final int colony)
+    {
+        if (campaigns.remove(colony) != null | stranded.remove(colony) != null)
+        {
+            setDirty();
+        }
+    }
+
+    /**
+     * At server start: nothing of the last run is on the road any more, so every guard still at war was cut off by a crash.
+     */
+    void strandCampaigns()
+    {
+        if (campaigns.isEmpty())
+        {
+            return;
+        }
+        campaigns.forEach((colony, out) -> stranded.computeIfAbsent(colony, k -> new ArrayList<>()).addAll(out));
+        campaigns.clear();
+        setDirty();
+    }
+
+    /** The guards cut off by a crash, taken out of the record (the caller brings them back). */
+    Map<Integer, List<Campaigner>> takeStranded()
+    {
+        final Map<Integer, List<Campaigner>> taken = new HashMap<>(stranded);
+        if (!stranded.isEmpty())
+        {
+            stranded.clear();
+            setDirty();
+        }
+        return taken;
     }
 
     /** Bought guards of this colony, by citizen id (entries of dead citizens are pruned first). */
@@ -120,6 +223,21 @@ public final class GarrisonRoster extends SavedData
         return roster == null ? 0 : roster.count(colony);
     }
 
+    /** A deleted colony's bought guards are forgotten: a town founded under the same id has none. */
+    public void forget(final int colony)
+    {
+        if (colonies.remove(colony) != null)
+        {
+            setDirty();
+        }
+    }
+
+    /** The colonies with bought guards on record. */
+    public java.util.Set<Integer> colonyIds()
+    {
+        return new java.util.HashSet<>(colonies.keySet());
+    }
+
     @Override
     public CompoundTag save(final CompoundTag tag, final HolderLookup.Provider registries)
     {
@@ -134,10 +252,37 @@ public final class GarrisonRoster extends SavedData
             list.add(entry);
         }));
         tag.put("guards", list);
+        tag.put("campaigns", saveCampaigners(campaigns));
+        tag.put("stranded", saveCampaigners(stranded));
         return tag;
     }
 
-    private static GarrisonRoster load(final CompoundTag tag, final HolderLookup.Provider registries)
+    private static ListTag saveCampaigners(final Map<Integer, List<Campaigner>> byColony)
+    {
+        final ListTag list = new ListTag();
+        byColony.forEach((colony, out) -> out.forEach(campaigner -> {
+            final CompoundTag entry = new CompoundTag();
+            entry.putInt("colony", colony);
+            entry.putInt("citizen", campaigner.citizen());
+            entry.putUUID("uuid", campaigner.uuid());
+            entry.putInt("kind", campaigner.kind());
+            entry.putInt("level", campaigner.level());
+            list.add(entry);
+        }));
+        return list;
+    }
+
+    private static void loadCampaigners(final ListTag list, final Map<Integer, List<Campaigner>> into)
+    {
+        for (final Tag t : list)
+        {
+            final CompoundTag entry = (CompoundTag) t;
+            into.computeIfAbsent(entry.getInt("colony"), k -> new ArrayList<>())
+              .add(new Campaigner(entry.getInt("citizen"), entry.getUUID("uuid"), entry.getInt("kind"), entry.getInt("level")));
+        }
+    }
+
+    static GarrisonRoster load(final CompoundTag tag, final HolderLookup.Provider registries)
     {
         final GarrisonRoster data = new GarrisonRoster();
         for (final Tag t : tag.getList("guards", Tag.TAG_COMPOUND))
@@ -146,6 +291,8 @@ public final class GarrisonRoster extends SavedData
             data.colonies.computeIfAbsent(entry.getInt("colony"), k -> new HashMap<>())
               .put(entry.getInt("citizen"), new Guard(entry.getUUID("uuid"), entry.getInt("kind"), entry.getInt("level")));
         }
+        loadCampaigners(tag.getList("campaigns", Tag.TAG_COMPOUND), data.campaigns);
+        loadCampaigners(tag.getList("stranded", Tag.TAG_COMPOUND), data.stranded);
         return data;
     }
 }

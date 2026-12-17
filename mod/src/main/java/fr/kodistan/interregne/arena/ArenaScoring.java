@@ -332,7 +332,8 @@ public final class ArenaScoring
     private static long pay(final ServerPlayer player, final long amount, final String reason)
     {
         final Integer colony = ArenaCamps.colonyOf(player);
-        if (colony == null || amount <= 0)
+        // The arena runs on during the admin pause, but earns nothing then: the pause favours nobody
+        if (colony == null || amount <= 0 || fr.kodistan.interregne.admin.Pause.active())
         {
             return 0;
         }

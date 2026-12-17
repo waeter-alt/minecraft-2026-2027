@@ -1,0 +1,118 @@
+# Acte 2 : la cité. Protection (casse, pose, coffre refusés ; boutique, banque, casino, portes permis), achats, vente,
+# banque, cheval, stand de tir. Positions mesurées dans Couronne_vacante (fiche cité). Commandes : /tp pour sauter la
+# marche, /couronnes frapper pour l'argent de départ.
+== Départ
+depart apres-acte1
+serveur-start
+client-start 1
+client-start 2
+1: connect localhost:$PORT
+ok connecté :: Duncan rejoint le serveur
+2: connect localhost:$PORT
+ok connecté :: Luca rejoint le serveur
+1: wait 100
+rcon gamemode survival Duncan
+rcon gamemode survival Luca
+rcon couronnes frapper Duncan 2000
+rcon couronnes frapper Luca 2000
+releve acte2-debut
+
+== Protection : casser, poser, tonneau refusés
+rcon tp Duncan 56 80 1979
+1: wait 40
+1: look 0 60
+1: mine 56 79 1981
+1: waitbar 60 protégée
+ok protégée :: casser refusé, message en barre
+1: wait 40
+rcon execute if block 56 79 1981 air
+ko-rcon Test passed :: le pavé de la place n'est pas cassé
+rcon item replace entity Duncan hotbar.7 with minecraft:dirt 4
+1: slot 7
+1: use 56 79 1981 up
+1: waitbar 60 protégée
+ok protégée :: poser refusé, message en barre
+rcon execute if block 56 80 1981 minecraft:dirt
+ko-rcon Test passed :: pas de terre posée
+# tonneau posé pour l'essai sur la place (même règle que les tonneaux du décor : conteneur vanilla dans la zone)
+rcon setblock 58 80 1981 minecraft:barrel
+rcon tp Duncan 56 80 1979
+1: wait 50
+1: use 58 80 1981 north
+1: waitbar 60 protégée
+ok protégée :: tonneau refusé dans la cité
+1: screen
+ok ^aucun :: aucun conteneur ouvert
+rcon setblock 58 80 1981 minecraft:air
+
+== Boutique (boulanger) : achat puis revente
+rcon tp Duncan 68.5 80 1953.5
+1: wait 20
+1: useent boulanger
+1: waitscreen 100 Shop
+ok Shop :: la boutique s'ouvre
+1: clickat 109 58
+1: wait 10
+1: screen
+capture 1 boutique-article
+1: click Acheter
+1: wait 20
+1: inv
+ok bread :: pain acheté, dans l'inventaire
+1: clickat 24 65
+1: wait 10
+1: screen
+capture 1 boutique-revente
+1: close
+
+== Casino (changeur) et palefrenier (cheval)
+rcon tp Duncan 10.5 81 2003.5
+1: wait 20
+1: useent changeur
+1: waitscreen 100 Shop
+ok Shop :: le changeur du casino s'ouvre
+capture 1 casino
+1: close
+rcon tp Luca 37.5 74 2084.5
+2: wait 20
+2: useent palefrenier
+2: waitscreen 100 Stable
+capture 2 palefrenier
+2: screen
+2: click Acheter
+2: wait 40
+2: close
+rcon execute as Luca at @s if entity @e[type=minecraft:horse,distance=..12]
+ok-rcon Test passed :: un cheval près de Luca
+
+== Stand de tir
+rcon tp Duncan 104.5 78 2039.5
+1: wait 20
+1: useent tir
+1: waitscreen 100 Archery
+capture 1 tir
+1: click Jouer
+1: wait 40
+1: inv
+ok bow.*arrow :: partie de tir payée et lancée : arc et flèches prêtés
+1: waitchat 1800 Partie finie
+ok Partie finie :: la partie de tir se finit
+1: inv
+ko arrow :: rien du stand gardé
+
+== Banque impériale
+rcon tp Duncan 133 84 1982 180 0
+1: wait 20
+1: use 133 84 1980 south
+1: waitscreen 100 Bank
+ok Bank :: la banque s'ouvre
+capture 1 banque
+1: click Tout déposer
+1: waitnote 100 déposée
+ok déposée :: dépôt à la Banque impériale
+1: close
+
+== Fin
+releve acte2-fin
+serveur-stop
+etat apres-acte2

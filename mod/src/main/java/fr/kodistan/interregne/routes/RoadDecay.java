@@ -53,6 +53,10 @@ public final class RoadDecay
     @SubscribeEvent
     public static void onServerTick(final ServerTickEvent.Post event)
     {
+        if (fr.kodistan.interregne.admin.Pause.active())
+        {
+            return;
+        }
         final MinecraftServer server = event.getServer();
         if (server.getTickCount() % STEP_TICKS != 0 || server.overworld() == null)
         {

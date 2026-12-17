@@ -171,11 +171,16 @@ public final class WorldArrows
 
     /**
      * Whether the world arrow steps aside: the gesture « Ouvrir … » already says what to do, or the player is within
-     * {@link ArrowAim#PROCHE} blocks of the building (naif-2: a giant arrow over the door, 016).
+     * {@link ArrowAim#PROCHE} blocks of the building (naif-2: a giant arrow over the door, 016). Never on the way out of the
+     * imperial city: its end of the bridge is a waypoint, not a door (j1-decouvre, 013: arrow and figure gone on the bridge).
      */
     public static boolean cachee(final BlockPos target)
     {
         final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player != null && ClientTutorial.sortieCite() > 0)
+        {
+            return false;
+        }
         return minecraft.player == null || GesteHud.ouvrirAffiche() || ArrowAim.bord(boite(target), minecraft.player.position()) < ArrowAim.PROCHE;
     }
 

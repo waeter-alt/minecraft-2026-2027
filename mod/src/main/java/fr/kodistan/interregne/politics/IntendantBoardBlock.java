@@ -71,8 +71,8 @@ public class IntendantBoardBlock extends HorizontalDirectionalBlock
     public static void onRefresh(final BoardRefreshPayload payload, final IPayloadContext context)
     {
         if (context.player() instanceof ServerPlayer player
-              && player.level().getBlockState(payload.board()).getBlock() instanceof IntendantBoardBlock
-              && player.distanceToSqr(payload.board().getCenter()) <= REACH_SQ)
+              && player.distanceToSqr(payload.board().getCenter()) <= REACH_SQ
+              && player.level().getBlockState(payload.board()).getBlock() instanceof IntendantBoardBlock)
         {
             open(player, payload.board());
         }

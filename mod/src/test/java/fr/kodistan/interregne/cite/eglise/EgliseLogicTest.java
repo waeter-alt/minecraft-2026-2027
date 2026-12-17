@@ -51,9 +51,7 @@ class EgliseLogicTest
                 assertTrue(config.containsKey(def.id()), def.id() + " is not in the file");
                 assertNull(config.get(def.id()).destination(), def.id() + " has a destination before anybody chose one");
             }
-            final Map<Integer, PortalConfig.Entry> days = config.get(PortalDefs.ARENA).days();
-            assertEquals(PortalDefs.ARENA_DAYS, days.size(), "one arena per day of the week");
-            days.forEach((day, entry) -> assertNull(entry.destination(), "the arena of day " + day + " has a destination before anybody chose one"));
+            assertEquals("Arène du jour", config.get(PortalDefs.ARENA).name(), "the arena portal keeps only its name");
         }
     }
 
@@ -95,48 +93,42 @@ class EgliseLogicTest
     }
 
     @Test
-    void theArenaRefusesADayOutsideOneToSeven()
+    void theArenaKeepsOnlyItsNameAndSaysWhatItIgnores()
     {
         final List<String> warnings = new ArrayList<>();
-        final String dest = "{\"destination\": {\"dimension\": \"minecraft:overworld\", \"x\": 0, \"y\": 70, \"z\": 0}}";
-        final var config = parse("{\"portails\": {\"arene\": {\"jours\": {\"0\": " + dest + ", \"8\": " + dest + ", \"lundi\": " + dest + ", \"3\": " + dest + "}}}}", warnings);
-        assertEquals(3, warnings.size(), warnings.toString());
-        assertEquals(java.util.Set.of(3), config.get("arene").days().keySet(), "only day 3 is kept");
-        assertNotNull(config.get("arene").days().get(3).destination());
-    }
-
-    @Test
-    void theArenaHasNoDestinationOfItsOwn()
-    {
-        final List<String> warnings = new ArrayList<>();
-        final var config = parse("{\"portails\": {\"arene\": {\"destination\": {\"dimension\": \"minecraft:overworld\", \"x\": 0, \"y\": 70, \"z\": 0}, \"jours\": {}},"
-                                   + " \"donjon_2\": {\"jours\": {}}}}", warnings);
-        assertNull(config.get("arene").destination(), "the arena leads where the day says, nowhere else");
-        assertEquals(2, warnings.size(), "the arena's own destination and a dungeon's days are both reported: " + warnings);
+        final var config = parse("{\"portails\": {\"arene\": {\"nom\": \"Arène\", \"destination\": {\"dimension\": \"minecraft:overworld\", \"x\": 0, \"y\": 70, \"z\": 0},"
+                                   + " \"jours\": {\"3\": {}}}, \"donjon_2\": {\"jours\": {}}}}", warnings);
+        assertNull(config.get("arene").destination(), "the arena leads to the open arena, nowhere else");
+        assertEquals("Arène", config.get("arene").name());
+        assertEquals(3, warnings.size(), "the arena's destination and both \"jours\" are reported: " + warnings);
+        PortalConfig.put(config);
+        try
+        {
+            assertNull(PortalConfig.destination(PortalDefs.byId(PortalDefs.ARENA)));
+            assertEquals("Arène", PortalConfig.name(PortalDefs.byId(PortalDefs.ARENA)));
+        }
+        finally
+        {
+            PortalConfig.put(Map.of());
+        }
     }
 
     // --- the waiting lines -------------------------------------------------------------------------------------
 
     @Test
-    void theArenaLineOfOneDayNeverLeadsToTheNextDaysArena()
+    void aLineIsKeyedByItsPortalAndPeekChangesNothing()
     {
         final PortalQueues q = new PortalQueues();
-        final PortalDefs.Def arena = PortalDefs.byId(PortalDefs.ARENA);
         final PortalDefs.Def dungeon = PortalDefs.byId("donjon_2");
-        assertEquals("arene@3", PortalQueues.key(arena, 3));
-        assertEquals("donjon_2", PortalQueues.key(dungeon, 3), "a dungeon's line does not depend on the day");
-        q.join(PortalQueues.key(arena, 3), A, 0);
-        q.join(PortalQueues.key(arena, 3), B, 0);
-        q.join(PortalQueues.key(dungeon, 3), C, 0);
-        assertEquals(List.of(), q.dropOtherDays(arena.id(), PortalQueues.key(arena, 3)), "the same day keeps its line");
-        assertEquals(2, q.size("arene@3"));
-        // Midnight: Wednesday's line is emptied, nobody is moved to Thursday's line nor kept for Thursday's arena
-        assertEquals(List.of(A, B), q.dropOtherDays(arena.id(), PortalQueues.key(arena, 4)));
-        assertEquals(0, q.size("arene@3"));
-        assertEquals(0, q.size("arene@4"), "nobody waits for the next day's arena without signing up again");
-        assertEquals(List.of(), q.drain(PortalQueues.key(arena, 4)), "an opening arena of the next day sends nobody from the day before");
-        assertNull(q.waitingAt(A));
-        assertEquals(1, q.size("donjon_2"), "the dungeon's line is untouched");
+        assertEquals("donjon_2", PortalQueues.key(dungeon));
+        q.join(PortalQueues.key(dungeon), A, 40);
+        q.join(PortalQueues.key(dungeon), B, 50);
+        assertEquals(List.of(A, B), q.peek("donjon_2"));
+        assertEquals(List.of(A, B), q.peek("donjon_2"), "peeking twice gives the same line");
+        assertEquals(2, q.size("donjon_2"), "nobody left the line");
+        assertEquals(50, q.since("donjon_2", B));
+        assertEquals(-1, q.since("donjon_2", C));
+        assertEquals(List.of(), q.peek("donjon_3"));
     }
 
     @Test

@@ -115,6 +115,8 @@ public final class CarteHud
             obstacles.add(keyHintsBox(minecraft, width, height));
             // Never on the hearts, the food or the hotbar (naif-5b, 033, 105, 114)
             obstacles.add(barreBox(width, height));
+            // Nor on the action bar line, where the city's games write their timer and score (j2-capitale, 102-115)
+            obstacles.add(new int[] {width / 2 - 160, height - 82, width / 2 + 160, height - 54});
             // Never under a banner (T10)
             if (bandeau != null)
             {
@@ -126,7 +128,9 @@ public final class CarteHud
                 obstacles.add(grand);
             }
             final String type = GesteHud.cibleType();
-            final String libelle = (type == null ? "" : fr.kodistan.interregne.client.tutorial.conseils.Monde.titre(type) + " · ") + blocs(WorldArrows.distance(cible));
+            final String sortie = libelleSortie(cible);
+            final String libelle = sortie != null ? sortie
+              : (type == null ? "" : fr.kodistan.interregne.client.tutorial.conseils.Monde.titre(type) + " · ") + blocs(WorldArrows.distance(cible));
             edgeArrow(g, font, width, height, minecraft, WorldArrows.pointe(cible), libelle, !WorldArrows.cachee(cible), obstacles);
         }
     }
@@ -142,6 +146,12 @@ public final class CarteHud
         final Contexte ctx = base.avecFait("peutAmeliorer", peutAmeliorer() ? "oui" : "non");
         final String type = GesteHud.cibleType();
         final BlockPos cible = ClientTutorial.cibleMonde();
+        final int sortie = ClientTutorial.sortieCite();
+        if (sortie > 0)
+        {
+            return ctx.avecFaits(Map.of(Cartes.SORTIE, Integer.toString(sortie), "dansLesMurs", ClientTutorial.dansLesMurs() ? "oui" : "non",
+              "fleche", cible != null && !WorldArrows.cachee(cible) ? "oui" : "non"));
+        }
         if (type == null || cible == null)
         {
             return ctx;
@@ -434,6 +444,21 @@ public final class CarteHud
     }
 
     // --- The arrow on the screen's edge ---
+
+    /**
+     * The arrow's label on the way out of the imperial city: the card's own figure once past the drawbridge, and the bridge
+     * named inside the walls (j1-decouvre: card and arrow read 458/470, 286/295, 177/190, and 500 against 240 in the city).
+     */
+    @Nullable
+    private static String libelleSortie(final BlockPos cible)
+    {
+        final int sortie = ClientTutorial.sortieCite();
+        if (sortie <= 0)
+        {
+            return null;
+        }
+        return ClientTutorial.dansLesMurs() ? "Pont-levis · " + blocs(WorldArrows.distance(cible)) : blocs(sortie);
+    }
 
     static String blocs(final int blocs)
     {

@@ -50,6 +50,23 @@ public final class RegionData extends SavedData
         }
     }
 
+    /** The game is paused (admin/Pause): no Comptoir produces for the paused time. Only ever forward. */
+    public void slideGameTime(final long dt)
+    {
+        if (dt <= 0)
+        {
+            return;
+        }
+        for (final Comptoir comptoir : comptoirs.values())
+        {
+            if (comptoir.lastTime >= 0)
+            {
+                comptoir.lastTime += dt;
+            }
+        }
+        setDirty();
+    }
+
     public static RegionData get(final MinecraftServer server)
     {
         return server.overworld().getDataStorage().computeIfAbsent(new Factory<>(RegionData::new, RegionData::load, null), NAME);
@@ -103,6 +120,26 @@ public final class RegionData extends SavedData
     public Comptoir existingComptoir(final IColony colony)
     {
         return comptoirs.get(key(colony));
+    }
+
+    /**
+     * A deleted colony's region and Comptoir (reserve, spoils) are dropped: a town founded later under the same id draws
+     * its own region.
+     */
+    public void forget(final String key)
+    {
+        if (regions.remove(key) != null | comptoirs.remove(key) != null)
+        {
+            setDirty();
+        }
+    }
+
+    /** The keys ({@link #key}) of every colony with a region or a Comptoir. */
+    public java.util.Set<String> keys()
+    {
+        final java.util.Set<String> keys = new java.util.HashSet<>(regions.keySet());
+        keys.addAll(comptoirs.keySet());
+        return keys;
     }
 
     public void touch()

@@ -68,6 +68,20 @@ public final class RouteRegistry extends SavedData
             return new Road(x, y, z, colonyA, gateA, colonyB, gateB, pairA, pairB, decay, next, joinRoad, joinAt, shape, war);
         }
 
+        /** The same road with no end hooked to, nor joining, this colony (0 = no colony, as a road ending at a post). */
+        Road without(final int colony)
+        {
+            final boolean a = colonyA == colony;
+            final boolean b = colonyB == colony;
+            return new Road(x, y, z, a ? 0 : colonyA, a ? -1 : gateA, b ? 0 : colonyB, b ? -1 : gateB, pairA == colony ? 0 : pairA, pairB == colony ? 0 : pairB,
+              decay, level, joinRoad, joinAt, shape, war);
+        }
+
+        boolean names(final int colony)
+        {
+            return colonyA == colony || colonyB == colony || pairA == colony || pairB == colony;
+        }
+
         Road atPeace()
         {
             return new Road(x, y, z, colonyA, gateA, colonyB, gateB, pairA, pairB, decay, 1, joinRoad, joinAt, shape, false);
@@ -205,7 +219,23 @@ public final class RouteRegistry extends SavedData
      */
     public boolean forgetColony(final int colony)
     {
-        final boolean changed = colonyLinks.removeIf(pair -> pair.low() >= 0 ? pair.low() == colony || pair.high() == colony : pair.low() == -1L - colony);
+        boolean changed = colonyLinks.removeIf(pair -> pair.low() >= 0 ? pair.low() == colony || pair.high() == colony : pair.low() == -1L - colony);
+        // The roads stay, but no longer lead to that id: a town founded later under it would inherit them (gates, trade, upgrades)
+        for (int i = 0; i < roads.size(); i++)
+        {
+            if (colony > 0 && roads.get(i).names(colony))
+            {
+                roads.set(i, roads.get(i).without(colony));
+                changed = true;
+            }
+        }
+        if (changed)
+        {
+            centres = null;
+            band = null;
+            exceptBand = null;
+            levels = null;
+        }
         if (changed)
         {
             setDirty();
@@ -217,6 +247,16 @@ public final class RouteRegistry extends SavedData
     public java.util.Set<Integer> colonyIds()
     {
         final java.util.Set<Integer> ids = new HashSet<>();
+        for (final Road road : roads)
+        {
+            for (final int id : new int[] {road.colonyA(), road.colonyB(), road.pairA(), road.pairB()})
+            {
+                if (id > 0)
+                {
+                    ids.add(id);
+                }
+            }
+        }
         for (final Pair pair : colonyLinks)
         {
             ids.add((int) (pair.low() < 0 ? -1L - pair.low() : pair.low()));

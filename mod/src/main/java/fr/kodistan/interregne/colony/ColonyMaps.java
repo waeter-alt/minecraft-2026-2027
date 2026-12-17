@@ -74,6 +74,24 @@ public final class ColonyMaps
     {
     }
 
+    /** A deleted colony's map tiles are dropped: a town founded under the same id, elsewhere, gets its own. */
+    public static void forget(final MinecraftServer server, final int colony)
+    {
+        final Data data = Data.get(server);
+        final String prefix = colony + ":";
+        if (data.ids.keySet().removeIf(key -> key.startsWith(prefix)))
+        {
+            data.setDirty();
+        }
+        CHANGED.remove(colony);
+        LAST_SYNC.remove(colony);
+        JOBS.removeIf(job -> job.colonyId() == colony);
+        if (current != null && current.colonyId() == colony)
+        {
+            current = null;
+        }
+    }
+
     /**
      * The map tiles the town hall's view carries: none below the unlock level.
      */

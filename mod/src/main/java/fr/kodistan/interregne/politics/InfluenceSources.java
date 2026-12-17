@@ -99,7 +99,7 @@ public final class InfluenceSources
     public static void onServerTick(final ServerTickEvent.Post event)
     {
         final MinecraftServer server = event.getServer();
-        if (server.getTickCount() % CHECK_EVERY != 0 || server.overworld() == null)
+        if (server.getTickCount() % CHECK_EVERY != 0 || server.overworld() == null || fr.kodistan.interregne.admin.Pause.active())
         {
             return;
         }

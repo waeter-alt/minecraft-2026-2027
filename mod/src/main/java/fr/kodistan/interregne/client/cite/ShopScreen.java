@@ -45,6 +45,7 @@ public class ShopScreen extends CatalogScreen
 
     private void accept(final ShopStatePayload payload)
     {
+        answered();
         state = payload;
         offers = entries(payload.offers());
         buyback = entries(payload.buyback());

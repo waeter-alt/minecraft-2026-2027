@@ -5,11 +5,15 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.inventory.CraftingContainer;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.Unbreakable;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -17,17 +21,20 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingGetProjectileEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.function.Predicate;
 
 /**
  * The bow and the arrows the range lends for a game: an unbreakable bow without enchantment and 64 arrows, both marked
  * {@code interregne_tir}. The bow goes in the selected slot of the hotbar; what was there moves to a free slot and comes back
- * at the end. They are taken back at every end of a game ({@link #takeBack}), and three nets catch what could slip out
- * anyway: a marked item thrown away comes back, none is in the loot of a death, and a player logging in (after a crash) loses
- * any left in their inventory.
+ * at the end. They are taken back at every end of a game ({@link #takeBack}), and nets catch what could slip out anyway: a
+ * marked item thrown away comes back, none is in the loot of a death, a player logging in (after a crash) loses any left in
+ * their inventory, and no container opens during a game (CIT-08: a backpack opened by its key kept the bow and the arrows
+ * past the game, and so did the 2 × 2 crafting grid, which the sweep did not look into).
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class TirKit
@@ -179,6 +186,27 @@ public final class TirKit
                 }
             }
         }
+        final CraftingContainer grid = player.inventoryMenu.getCraftSlots();
+        for (int i = 0; i < grid.getContainerSize(); i++)
+        {
+            if (marked(grid.getItem(i)))
+            {
+                grid.setItem(i, ItemStack.EMPTY);
+                taken++;
+            }
+        }
+        // A container open at the end (a backpack slipped past the net): what it shows of the kit goes too
+        if (player.containerMenu != player.inventoryMenu)
+        {
+            for (final Slot slot : player.containerMenu.slots)
+            {
+                if (slot.container != inv && marked(slot.getItem()))
+                {
+                    slot.set(ItemStack.EMPTY);
+                    taken++;
+                }
+            }
+        }
         if (marked(player.containerMenu.getCarried()))
         {
             player.containerMenu.setCarried(ItemStack.EMPTY);
@@ -199,11 +227,53 @@ public final class TirKit
     @SubscribeEvent
     public static void onProjectile(final LivingGetProjectileEvent event)
     {
-        if (!marked(event.getProjectileWeaponItemStack()) || marked(event.getProjectileItemStack()) || !(event.getEntity() instanceof Player player))
+        if (!(event.getEntity() instanceof Player player))
         {
             return;
         }
-        event.setProjectileItemStack(lentArrows(player));
+        final ItemStack weapon = event.getProjectileWeaponItemStack();
+        if (marked(weapon))
+        {
+            if (!marked(event.getProjectileItemStack()))
+            {
+                event.setProjectileItemStack(lentArrows(player));
+            }
+        }
+        else if (marked(event.getProjectileItemStack()))
+        {
+            // SAB-C02: the player's own bow or crossbow drew the lent arrows (the first ones vanilla finds): shot from a
+            // weapon that is not the range's, they were not judged, so not taken back, and could be picked up for good
+            event.setProjectileItemStack(ownAmmunition(player, weapon));
+        }
+    }
+
+    /** What vanilla would draw for this weapon if the lent arrows were not there: hands first, then the inventory. */
+    private static ItemStack ownAmmunition(final Player player, final ItemStack weapon)
+    {
+        if (!(weapon.getItem() instanceof ProjectileWeaponItem item))
+        {
+            return ItemStack.EMPTY;
+        }
+        final Predicate<ItemStack> held = item.getSupportedHeldProjectiles(weapon);
+        for (final InteractionHand hand : List.of(InteractionHand.OFF_HAND, InteractionHand.MAIN_HAND))
+        {
+            final ItemStack stack = player.getItemInHand(hand);
+            if (held.test(stack) && !marked(stack))
+            {
+                return stack;
+            }
+        }
+        final Predicate<ItemStack> any = item.getAllSupportedProjectiles(weapon);
+        final Inventory inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++)
+        {
+            final ItemStack stack = inv.getItem(i);
+            if (any.test(stack) && !marked(stack))
+            {
+                return stack;
+            }
+        }
+        return player.hasInfiniteMaterials() ? item.getDefaultCreativeAmmo(player, weapon) : ItemStack.EMPTY;
     }
 
     /** The lent arrows the bow draws from, hands first as vanilla does; empty once they are all shot. */
@@ -244,6 +314,18 @@ public final class TirKit
     public static void onDrops(final LivingDropsEvent event)
     {
         event.getDrops().removeIf(item -> marked(item.getItem()));
+    }
+
+    /** Net 4: no container opens during a game, so no lent item is put away where the sweep cannot see it. */
+    @SubscribeEvent
+    public static void onContainerOpen(final PlayerContainerEvent.Open event)
+    {
+        if (event.getEntity() instanceof final ServerPlayer player && event.getContainer() != player.inventoryMenu
+              && ArcheryGame.of(player.getUUID()) != null)
+        {
+            player.closeContainer();
+            player.displayClientMessage(Component.literal("Pas de sac ni de coffre pendant une partie de tir."), true);
+        }
     }
 
     /** Net 3: a player who logs in with lent items (the server stopped during a game) loses them. */

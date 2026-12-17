@@ -77,6 +77,16 @@ public final class Membership
     @Nullable
     public static IColony colonyOf(final MinecraftServer server, final UUID player)
     {
+        // An admin in test player mode plays the town he founded as a test, not his own older one (admin/AdminData)
+        final int reference = fr.kodistan.interregne.admin.AdminData.get(server).referenceOf(player);
+        if (reference >= 0)
+        {
+            final IColony test = IColonyManager.getInstance().getColonyByWorld(reference, server.overworld());
+            if (test != null && isMember(test, player))
+            {
+                return test;
+            }
+        }
         return colonyOf(overworldColonies(server), player);
     }
 

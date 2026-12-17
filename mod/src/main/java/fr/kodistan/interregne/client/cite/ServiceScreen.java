@@ -40,6 +40,7 @@ public final class ServiceScreen extends CatalogScreen
 
     private void accept(final ServiceStatePayload payload)
     {
+        answered();
         state = payload;
         final List<CatalogEntry> entries = new ArrayList<>();
         for (final Row row : payload.first())

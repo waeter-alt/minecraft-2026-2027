@@ -103,11 +103,17 @@ public final class ImperialBank extends SavedData
      */
     public boolean withdraw(final UUID player, final long amount)
     {
-        final long total = amount + feeFor(amount);
-        if (amount <= 0 || balance(player) < total)
+        // Checked before any sum: a forged amount near Long.MAX_VALUE made amount + fee negative and passed the check
+        if (amount <= 0 || amount > balance(player))
         {
             return false;
         }
+        final long fee = feeFor(amount);
+        if (fee < 0 || fee > balance(player) - amount)
+        {
+            return false;
+        }
+        final long total = amount + fee;
         credit(player, -total);
         return true;
     }

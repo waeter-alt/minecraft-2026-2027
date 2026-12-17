@@ -264,6 +264,8 @@ public final class ArenaCommonTests
         };
         ArenaSessionTests.enter(helper, player);
         helper.runAfterDelay(JOINED, () -> ArenaPickupTests.step(cleanup, () -> {
+            // A boost pedestal near the spawn may have been drawn meanwhile
+            player.removeEffect(MobEffects.MOVEMENT_SPEED);
             helper.assertTrue(ArenaStreakRewards.reward(player, 4) == null, "une récompense pour une série de 4");
             // A kill that leaves the series at 3 (unpaid, or by a reinforcement) never pays the step of 3 again
             helper.assertTrue(ArenaStreakRewards.reward(player, new ArenaScore.Result(ArenaScore.Unpaid.SAME_VICTIM, false, false, 0, 0, false, 0)) == null,

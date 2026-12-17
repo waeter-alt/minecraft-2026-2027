@@ -5,7 +5,10 @@ import fr.kodistan.interregne.arena.ArenaCamps;
 import fr.kodistan.interregne.network.ArenaDeathPayload;
 import fr.kodistan.interregne.network.ArenaEnterPayload;
 import fr.kodistan.interregne.network.ArenaEventPayload;
+import fr.kodistan.interregne.network.ArenaKitsPayload;
 import fr.kodistan.interregne.network.ArenaStatePayload;
+import fr.kodistan.interregne.network.ArenaStillDeadPayload;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -14,6 +17,8 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
@@ -45,6 +50,15 @@ public final class ClientArena
     /** When the arena was entered (System.currentTimeMillis), for the name shown in big. */
     private static long enteredAtMillis;
     private static ArenaStatePayload state = ArenaStatePayload.EMPTY;
+
+    /** The death under way, null when alive; when it was received, and when the server was last asked about it. */
+    @Nullable
+    private static ArenaDeathPayload dead;
+    private static long deadSinceMillis;
+    private static int chosenSpawn = -1;
+    private static long askedAtMillis;
+    private static final long ASK_AFTER_MS = 2500;
+
     /** The client's game time when the state arrived: its durations count down from there. */
     private static long stateGameTime;
 
@@ -161,16 +175,59 @@ public final class ClientArena
         final Minecraft minecraft = Minecraft.getInstance();
         if (payload.dead())
         {
+            dead = payload;
+            chosenSpawn = payload.chosen();
+            deadSinceMillis = Util.getMillis();
+            askedAtMillis = 0;
             ArenaDeathCamera.start(payload.death());
             minecraft.setScreen(new ArenaRespawnScreen(payload, false));
         }
         else
         {
+            dead = null;
             ArenaDeathCamera.stop();
-            if (minecraft.screen instanceof ArenaRespawnScreen)
+            // The kit menu too: it goes back to the respawn screen when closed, which nothing would close any more
+            if (minecraft.screen instanceof ArenaRespawnScreen
+                  || minecraft.screen instanceof ArenaKitScreen kits && kits.context() == ArenaKitsPayload.Context.RESPAWN)
             {
                 minecraft.setScreen(null);
             }
+        }
+    }
+
+    /** The spawn point picked on the respawn screen, so that the screen opened again after Escape shows it, not the preselected one. */
+    static void chose(final int spawn)
+    {
+        chosenSpawn = spawn;
+    }
+
+    /** Dead in the arena, as far as the server said. */
+    public static boolean isDead()
+    {
+        return dead != null;
+    }
+
+    /**
+     * A dead player always has their respawn screen (the pause menu, opened over it by Escape, gives it back when
+     * closed), and a countdown long over asks the server for its word instead of waiting forever.
+     */
+    @SubscribeEvent
+    public static void onClientTick(final ClientTickEvent.Post event)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (dead == null || minecraft.player == null)
+        {
+            return;
+        }
+        final long now = Util.getMillis();
+        if (minecraft.screen == null)
+        {
+            minecraft.setScreen(new ArenaRespawnScreen(dead, (int) Math.max(0, dead.ticks() * 50L - (now - deadSinceMillis)), chosenSpawn));
+        }
+        if (now - deadSinceMillis > dead.ticks() * 50L + ASK_AFTER_MS && now - askedAtMillis > ASK_AFTER_MS && !minecraft.isPaused())
+        {
+            askedAtMillis = now;
+            PacketDistributor.sendToServer(new ArenaStillDeadPayload());
         }
     }
 
@@ -179,6 +236,7 @@ public final class ClientArena
     {
         camps = Map.of();
         leave();
+        dead = null;
         ArenaDeathCamera.stop();
     }
 }

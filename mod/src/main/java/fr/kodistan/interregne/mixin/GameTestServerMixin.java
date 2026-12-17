@@ -5,6 +5,7 @@ import fr.kodistan.interregne.InterregneMod;
 import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistrationInfo;
+import net.minecraft.Util;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestServer;
 import net.minecraft.server.WorldLoader;
@@ -13,7 +14,11 @@ import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.levelgen.WorldDimensions;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.function.BooleanSupplier;
 
 /**
  * The GameTest server builds its world from the flat preset alone and ignores the dimensions of the data packs, where
@@ -33,5 +38,23 @@ public abstract class GameTestServerMixin
           .filter(stem -> InterregneMod.MODID.equals(stem.key().location().getNamespace()))
           .forEach(stem -> ours.register(stem.key(), stem.value(), RegistrationInfo.BUILT_IN));
         return dimensions.bake(ours.freeze());
+    }
+
+    /**
+     * No catching up: a server behind schedule runs its ticks back to back until it is on time again, and the vanilla
+     * loop only gives up past 2 s late, once every 15 s. On a loaded machine the GameTest server then ran 200 ticks in
+     * under a second, and every test that waits a number of ticks for something real (a chunk loaded on another thread,
+     * entities seen by a lookup) failed at random (2026-12-17: hearts, hammer wave, bat). Late, the next tick is simply
+     * due a tick from now, as in a game that lags.
+     */
+    @Inject(method = "tickServer", at = @At("HEAD"))
+    private void interregne$noCatchUp(final BooleanSupplier hasTimeLeft, final CallbackInfo info)
+    {
+        final MinecraftServerTickAccessor server = (MinecraftServerTickAccessor) this;
+        final long now = Util.getNanos();
+        if (server.interregne$nextTick() < now)
+        {
+            server.interregne$setNextTick(now);
+        }
     }
 }

@@ -40,6 +40,10 @@ public final class HutProduction
     @SubscribeEvent
     public static void onServerTick(final ServerTickEvent.Post event)
     {
+        if (fr.kodistan.interregne.admin.Pause.active())
+        {
+            return;
+        }
         now++;
         final boolean kitchen = now % KITCHEN_TICKS == 0;
         final boolean forest = now % FOREST_TICKS == 0;
