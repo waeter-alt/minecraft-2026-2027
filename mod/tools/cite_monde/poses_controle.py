@@ -59,7 +59,7 @@ def main():
 
     # sol des quatre côtés : rayon depuis la fontaine jusqu'aux douves
     for nom, ang in (('nord', 180), ('ouest', 90), ('est', -90), ('nord_ouest', 135), ('nord_est', -135),
-                     ('sud_ouest', 50), ('sud_est', -50)):
+                     ('sud_ouest', 66), ('sud_est', -66)):
         ux, uz = -math.sin(math.radians(ang)), math.cos(math.radians(ang))
         t, ent, sortie_ = 50.0, None, None
         while t < 800:
@@ -75,10 +75,19 @@ def main():
             t += 1
         if ent is None or sortie_ is None:
             continue
-        xi, zi = fx + ux * (ent - 5), fz + uz * (ent - 5)
+        k = 5
+        while k < 40 and W[int(fz + uz * (ent - k)) - z0, int(fx + ux * (ent - k)) - x0]:
+            k += 1
+        xi, zi = fx + ux * (ent - k - 3), fz + uz * (ent - k - 3)
         pose(f'sol_{nom}_berge_int', xi, zi, lacet(ux, uz), 2)
         xo, zo = fx + ux * (sortie_ + 10), fz + uz * (sortie_ + 10)
         pose(f'sol_{nom}_berge_ext', xo, zo, lacet(-ux, -uz), 6)
+    # jonctions fleuve / douves, vues de la berge extérieure
+    for nom, (jx_, jz_), s_ in (('sud_ouest', (fx - 186, fz + 129), -1), ('sud_est', (fx + 172, fz + 129), 1)):
+        px, pz = jx_ + s_ * 45, jz_ + 45
+        while W[int(pz) - z0, int(px) - x0]:
+            px += s_ * 2; pz += 2
+        pose(f'jonction_{nom}', px, pz, lacet(jx_ - px, jz_ - pz), 8, oeil=2.5)
     # pont-levis et pont de pierre (axe sud de la cité)
     pose('pont_levis', fx, fz + 236, 0, 2)
     pose('pont_pierre_bout_vers_sud', fx, fz + 345, 0, 4)
@@ -105,18 +114,18 @@ def main():
         pose(f'sentier_{nom}_vers_porte', gx + s * (sortie_ + 25), gz, lacet(-s, 0), 6)
         pose(f'porte_{nom}_vers_dehors', gx + s * 3, gz, lacet(s, 0), 2)
         hx, hz = max(((gx + i, gz + 4 + k) for i in range(-3, 4) for k in range(0, 5)), key=lambda q: sol(*q))
-        pose(f'rempart_{nom}_vers_dehors', hx, hz, lacet(s, 0), 18)
+        pose(f'rempart_{nom}_vers_dehors', hx, hz, lacet(s, 0), 22, oeil=3.6)
     # remparts : tour sud-est vers le sud
     cand = [(fx + i, fz + k) for i in range(20, 140, 3) for k in range(60, 160, 3)]
     cand = [q for q in cand if 96 <= sol(*q) <= 104] or cand
     hx, hz = max(cand, key=lambda q: q[1] - abs(q[0] - fx - 70) * 0.3)
-    pose('rempart_sud_vers_dehors', hx, hz, 0, 20)
+    pose('rempart_sud_vers_dehors', hx, hz + 2, 0, 22, oeil=3.6)
     # vues de loin, du ciel
     for nom, ang in (('sud', 0), ('ouest', 90), ('nord', 180), ('est', -90)):
         ux, uz = -math.sin(math.radians(ang)), math.cos(math.radians(ang))
-        x, z = fx + ux * 520, fz + uz * 520
-        poses.append(f'loin_{nom} {x:.1f} 210 {z:.1f} {lacet(-ux, -uz):.1f} 16 {MATIN}')
-    poses.append(f'ciel {fx + .5} 430 {fz + 20.5} 180 89.9 {MATIN}')
+        x, z = fx + ux * 400, fz + uz * 400
+        poses.append(f'loin_{nom} {x:.1f} 165 {z:.1f} {lacet(-ux, -uz):.1f} 13 {MATIN}')
+    poses.append(f'ciel {fx + .5} 185 {fz + 20.5} 180 89.9 {MATIN}')
     # intérieur : place de la fontaine, salle des portails (portier), boutique, trésor du palais
     pose('place_fontaine', fx, fz + 24, 180, 6)
     pose('salle_portails', 2968 + P['dx'], -92 + P['dz'] + 5, 180, 5, y=-26 + dy + 1.7)

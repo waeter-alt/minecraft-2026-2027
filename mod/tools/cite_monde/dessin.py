@@ -415,15 +415,16 @@ def concevoir(P, src, sreg, brut, breg, log=print):
                 e = abs(x_ + .5 - xc) - larg / 2 + 0.8 * n_c[jz, jx]
                 fade = smooth((t - 0.7) / 0.3)
                 if e < 0 and n_c[jz, jx] * 0.5 + 0.5 > fade * 1.05:
-                    v = n_c[jz, jx]
-                    chemin[jz, jx] = 2 if v > 0.45 else (3 if v < -0.35 or e > -0.6 else 1)
+                    r_ = ((jx * 73856093) ^ (jz * 19349663) ^ rs) % 1000 / 1000.0
+                    # terre battue ; bord grignoté de terre grossière, quelques graviers épars (pas de plaques)
+                    chemin[jz, jx] = 3 if (e > -0.9 and r_ < 0.55) else (2 if r_ < 0.06 else 1)
         out['modif'] |= chemin > 0
     out['chemin'] = chemin
 
     # ------------------------------------------------ passerelles des portes ouest et est (proposition, interrupteur)
     passerelle = np.zeros(W.shape, np.int8)    # 1 tablier, 2 bordure, 3 tablier sur pile
     if P['passerelles'] and douves:
-        n_p = bruit_multi(W.shape, [6, 3], rs + 40, (g.z0, g.x0))
+        n_p = bruit_multi(W.shape, [9, 4], rs + 40, (g.z0, g.x0))
         for cote in (-1, 1):
             porte = np.array([FXt + cote * 189.24, FZt - 55.0])
             dirv = np.array([cote * (487.4 - 189.24), -5.0]); dirv /= np.linalg.norm(dirv)
@@ -451,10 +452,12 @@ def concevoir(P, src, sreg, brut, breg, log=print):
                             passerelle[iz, ix] = max(passerelle[iz, ix], 2 if abs(o) > 1.5 else 1)
                             if k_pile % 12 == 0 and abs(o) <= 2.5:
                                 passerelle[iz, ix] = 3 if abs(o) <= 1.5 else 2
-                    elif abs(o) <= 1.5 + 0.6 * n_p[iz, ix]:
+                    elif abs(o) <= 1.3 + 1.1 * n_p[iz, ix]:
                         fade = 0 if fin is None else smooth((t_ - fin - 20) / 25)
                         if n_p[iz, ix] * 0.5 + 0.5 > fade:
-                            chemin[iz, ix] = 1 if n_p[iz, ix] > -0.2 else 3
+                            r_ = ((ix * 73856093) ^ (iz * 19349663) ^ rs) % 1000 / 1000.0
+                            bord = abs(o) > 0.6 + 0.9 * n_p[iz, ix]
+                            chemin[iz, ix] = 3 if (bord and r_ < 0.6) else (2 if r_ < 0.05 else 1)
                 t_ += 0.5; k_pile += 1
             log(f'passerelle {"ouest" if cote < 0 else "est"} : {"posée" if vu_eau else "pas d eau sur l axe"}')
         out['modif'] |= chemin > 0

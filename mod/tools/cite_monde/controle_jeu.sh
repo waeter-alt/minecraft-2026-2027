@@ -9,7 +9,7 @@ set -u
 ROOT="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"
 WT="$(basename "$(git rev-parse --show-toplevel)")"
 MONDE="${MONDE:-run/monde-travail/Couronne_vacante}"
-OUT="${OUT:-$MONDE"_travail"/jeu}"
+OUT="${OUT:-${MONDE}_travail/jeu}"
 NOM="Couronne_vacante_controle"
 RS=run/client/routeshot
 IRIS=run/client/config/iris.properties
