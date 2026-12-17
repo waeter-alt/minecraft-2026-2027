@@ -54,6 +54,7 @@
     "EntityAIWorkPlanterMixin",
     "EventHandlerMixin",
     "GameTestServerMixin",
+    "MinecraftServerTickAccessor",
     "WorldDimensionsMixin",
     "GetColonyInfoMessageInvoker",
     "GetColonyInfoMessageMixin",
