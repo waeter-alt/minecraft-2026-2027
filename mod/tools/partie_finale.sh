@@ -41,8 +41,13 @@ FLAG="$ROOT/.claude/testing.flag"
 EULA_SRC="$ROOT/../mc-jouer/mod/run/server/eula.txt"
 [ -f "$EULA_SRC" ] || EULA_SRC="$(cd "$ROOT/.." && pwd)/mc-jouer/mod/run/server/eula.txt"
 
-python -I -X utf8 tools/partie_finale.py garde "$RAM_MIN"
-g=$?
+# verrou déjà pris : on attend jusqu'à ATTENTE_GARDE s (défaut 1800) que le jeu se ferme ou que la RAM revienne
+for i in $(seq 0 $(( ${ATTENTE_GARDE:-1800} / 60 ))); do
+  python -I -X utf8 tools/partie_finale.py garde "$RAM_MIN"
+  g=$?
+  [ $g = 0 ] && break
+  [ "$i" -lt $(( ${ATTENTE_GARDE:-1800} / 60 )) ] && sleep 60
+done
 [ $g = 0 ] || { echo "partie_finale : pas de lancement (code $g)"; exit $g; }
 if ! grep -q "eula=true" "$EULA_SRC" 2>/dev/null; then
   echo "partie_finale : EULA introuvable ou non acceptée ($EULA_SRC) : on ne l'accepte pas à la place de Duncan."; exit 5

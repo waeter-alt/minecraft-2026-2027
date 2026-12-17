@@ -93,6 +93,9 @@ def jeu_detecte(procs, mes_pids):
             # « net.minecraft… », qu'un test sur « .minecraft » prenait pour le jeu de Duncan
             if "\\.claude\\worktrees\\" in c:
                 continue
+            # tests et compilations de la version « jouer » (JUnit, GameTests, worker Gradle) : pas un jeu
+            if "junit" in c or "gametest" in c or "gradle worker" in c or "gradleworkermain" in c:
+                continue
             if "mc-jouer" in c or "\\.minecraft\\" in c or "prismlauncher" in c or "modrinth" in c or "curseforge" in c:
                 return "Minecraft de Duncan (java %d, %d Mo)" % (pid, mo)
             if mo > GROS_INCONNU_MO:
