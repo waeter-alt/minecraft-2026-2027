@@ -86,13 +86,15 @@ def jeu_detecte(procs, mes_pids):
         if "\\steamapps\\common\\" in p or "\\xboxgames\\" in p or ("\\epic games\\" in p and "\\launcher\\" not in p and "\\epic online services\\" not in p):
             return "%s (%s)" % (name, path)
         if base in ("java", "javaw"):
-            c = cmd.lower()
+            c = cmd.lower().replace("/", "\\")
             if "gradledaemon" in c or "gradle-wrapper" in c or "gradle-launcher" in c:
                 continue
-            if "mc-jouer" in c or ".minecraft" in c or "prismlauncher" in c or "modrinth" in c or "curseforge" in c:
-                return "Minecraft de Duncan (java %d, %d Mo)" % (pid, mo)
+            # les JVM des worktrees (les nôtres, celles des autres agents) d'abord : leur ligne de commande contient
+            # « net.minecraft… », qu'un test sur « .minecraft » prenait pour le jeu de Duncan
             if "\\.claude\\worktrees\\" in c:
                 continue
+            if "mc-jouer" in c or "\\.minecraft\\" in c or "prismlauncher" in c or "modrinth" in c or "curseforge" in c:
+                return "Minecraft de Duncan (java %d, %d Mo)" % (pid, mo)
             if mo > GROS_INCONNU_MO:
                 return "java inconnu %d (%d Mo)" % (pid, mo)
             continue
