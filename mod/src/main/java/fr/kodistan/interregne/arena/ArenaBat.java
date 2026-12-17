@@ -1,7 +1,6 @@
 package fr.kodistan.interregne.arena;
 
 import fr.kodistan.interregne.Config;
-import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.entity.ArenaMannequin;
 import fr.kodistan.interregne.arena.item.ArenaBatItem;
 import fr.kodistan.interregne.network.ArenaBatHitPayload;
@@ -184,9 +183,10 @@ public final class ArenaBat
             {
                 inventory.setItem(carry.slot(), carry.setAside());
             }
-            else if (!inventory.add(carry.setAside()))
+            else
             {
-                InterregneMod.LOGGER.warn("Arène : plus de place pour rendre {} à {} après la batte", carry.setAside(), player.getGameProfile().getName());
+                // At its feet what no longer fits: a full inventory lost it
+                inventory.placeItemBackInInventory(carry.setAside());
             }
         }
         player.inventoryMenu.broadcastChanges();
@@ -299,9 +299,10 @@ public final class ArenaBat
         {
             final ItemStack other = inventory.getItem(carry.slot());
             inventory.setItem(carry.slot(), newBat());
-            if (!other.isEmpty() && !inventory.add(other))
+            if (!other.isEmpty())
             {
-                InterregneMod.LOGGER.warn("Arène : plus de place pour {} de {}, chassé par la batte", other, player.getGameProfile().getName());
+                // At its feet what no longer fits: a full inventory lost it
+                inventory.placeItemBackInInventory(other);
             }
             changed = true;
         }

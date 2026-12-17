@@ -51,6 +51,7 @@ final class AdminVillesPage extends AdminPage
         final int bw = s.buttonW("Y aller");
         final boolean overRow = s.over(mx, my, x, y, width - bw - 8, ROW_H);
         Ui.card(g, x, y, width, ROW_H, chosen, overRow && !chosen, false);
+        fr.kodistan.interregne.client.dev.PlayDriver.seen("choisir " + row.nom(), x, y, width - bw - 8, ROW_H, !chosen);
         s.addHit(x, y, width - bw - 8, ROW_H, () -> {
             ClientAdmin.ville = row.id();
             s.tests.request();

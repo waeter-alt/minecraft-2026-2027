@@ -6,12 +6,20 @@ import fr.kodistan.interregne.commerce.Contract;
 import fr.kodistan.interregne.commerce.Contracts;
 import fr.kodistan.interregne.commerce.EntEscorte;
 import fr.kodistan.interregne.commerce.Escort;
+import fr.kodistan.interregne.economy.RegionalTreasury;
+import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.region.Crate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import com.minecolonies.api.colony.IColony;
+import com.minecolonies.core.colony.Colony;
+import com.minecolonies.core.colony.permissions.Permissions;
+import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
@@ -338,5 +346,64 @@ public final class SabotageBCaravaneTests
         {
             throw new IllegalStateException("Contracts.load not reachable", e);
         }
+    }
+
+    private static long purse(final ServerPlayer player)
+    {
+        return Wallet.value(new PlayerMainInvWrapper(player.getInventory()));
+    }
+
+    /**
+     * An offer with an escort paid partly from one member's purse, withdrawn by another member: the purse part goes back to
+     * the member who paid it, never to the one who withdraws; the treasury part to the treasury.
+     */
+    @GameTest(template = "empty", batch = "sabotage_b_escorte_rendue_au_payeur", timeoutTicks = 100)
+    public static void lEscorteRetireeRevientACeluiQuiLAPayee(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final Contracts contracts = Contracts.get(level.getServer());
+        final ServerPlayer payer = ArenaSessionTests.join(helper, ArenaSessionTests.profile());
+        final ServerPlayer other = ArenaSessionTests.join(helper, ArenaSessionTests.profile());
+        final Permissions perms = new Permissions((Colony) null);
+        perms.addPlayer(payer.getUUID(), payer.getGameProfile().getName(), perms.getRankFriend());
+        perms.addPlayer(other.getUUID(), other.getGameProfile().getName(), perms.getRankFriend());
+        final int id = 9783;
+        final IColony seller = (IColony) java.lang.reflect.Proxy.newProxyInstance(SabotageBCaravaneTests.class.getClassLoader(), new Class<?>[] {IColony.class},
+          (proxy, method, args) -> switch (method.getName())
+          {
+              case "getID" -> id;
+              case "getDimension" -> Level.OVERWORLD;
+              case "getName" -> "sab-" + id;
+              case "getPermissions" -> perms;
+              case "getWorld" -> level;
+              case "hashCode" -> id;
+              case "equals" -> proxy == args[0];
+              case "toString" -> "colonie-test-" + id;
+              default -> throw new UnsupportedOperationException(method.getName());
+          });
+        final Contract offer = new Contract(NEXT_ID.incrementAndGet(), id, BUYER, Crate.PIERRE.id(), 7, 11);
+        offer.escort = 1;
+        offer.escortFromTreasury = 30;
+        offer.escortFromPurse = 12;
+        offer.escortPayer = payer.getUUID();
+        contracts.all().add(offer);
+        final RegionalTreasury treasury = RegionalTreasury.get(level.getServer());
+        final long treasuryBefore = treasury.balance(seller);
+        final long payerBefore = purse(payer);
+        final long otherBefore = purse(other);
+        final Runnable clean = () -> {
+            contracts.all().remove(offer);
+            treasury.credit(seller, treasuryBefore - treasury.balance(seller));
+            ArenaSessionTests.leave(payer);
+            ArenaSessionTests.leave(other);
+        };
+        ArenaPickupTests.step(clean, () -> {
+            EcoTests.check(helper, contracts.cancel(other, seller, offer.id) == null, "the other member cannot withdraw the offer");
+            EcoTests.expect(helper, payerBefore + 12, purse(payer), "the payer's purse after the offer is withdrawn");
+            EcoTests.expect(helper, otherBefore, purse(other), "the purse of the member who withdrew");
+            EcoTests.expect(helper, treasuryBefore + 30, treasury.balance(seller), "the treasury part");
+            clean.run();
+            helper.succeed();
+        });
     }
 }

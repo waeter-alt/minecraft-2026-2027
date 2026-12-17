@@ -306,6 +306,41 @@ public final class ArenaGiantTests
             }
         }
 
+        /** Whether every chunk kept by {@link #keepTicking} ticks its entities by now. */
+        boolean allTicking()
+        {
+            for (final long chunk : forced)
+            {
+                if (!level.isPositionEntityTicking(new ChunkPos(chunk).getMiddleBlockPosition(100)))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /**
+         * Runs {@code then} once every kept chunk ticks its entities, within 30 s of real time. Counted in real time, not
+         * in ticks: the GameTest server catches up a stall by running its ticks back to back, and the far chunks of the
+         * hammer's wave were still loading after a fixed wait (2026-12-17: the victim 19 blocks away not found).
+         */
+        void whenTicking(final GameTestHelper helper, final long deadline, final Runnable then, final ServerPlayer... players)
+        {
+            if (allTicking())
+            {
+                then.run();
+                return;
+            }
+            if (System.nanoTime() > deadline)
+            {
+                restore();
+                done(players);
+                helper.fail("les chunks de la scène ne tiquent pas après 30 s");
+                return;
+            }
+            helper.runAfterDelay(1, () -> whenTicking(helper, deadline, then, players));
+        }
+
         void restore()
         {
             before.forEach((pos, state) -> level.setBlock(pos, state, Block.UPDATE_CLIENTS));
@@ -1132,7 +1167,7 @@ public final class ArenaGiantTests
      * ahead is hit a few ticks later, 19 blocks ahead about 16 ticks later, 22 blocks ahead never. Nothing in the world
      * changes.
      */
-    @GameTest(template = "empty", batch = BATCH + "_marteau_portee", timeoutTicks = 300)
+    @GameTest(template = "empty", batch = BATCH + "_marteau_portee", timeoutTicks = 1200)
     public static void theHammerWaveGoesTwentyBlocksAndTakesItsTime(final GameTestHelper helper)
     {
         final MinecraftServer server = helper.getLevel().getServer();
@@ -1154,7 +1189,15 @@ public final class ArenaGiantTests
             final int toward = giant.blockPosition().getZ() < 0 ? 1 : -1;
             scaffold.keepTicking(giant.blockPosition().offset(0, 0, 20 * toward));
         });
-        helper.runAfterDelay(JOINED, () -> step(() -> {
+        helper.runAfterDelay(JOINED, () -> scaffold.whenTicking(helper, System.nanoTime() + 30_000_000_000L, () -> slamAndWatch(helper, scaffold, level, server,
+          giant, near, far, beyond, at, released, dir, farTicks), giant, near, far, beyond));
+    }
+
+    private static void slamAndWatch(final GameTestHelper helper, final Scaffold scaffold, final ServerLevel level, final MinecraftServer server,
+      final ServerPlayer giant, final ServerPlayer near, final ServerPlayer far, final ServerPlayer beyond, final BlockPos[] at, final int[] released,
+      final int[] dir, final int farTicks)
+    {
+        step(() -> {
             at[0] = scaffold.staged();
             // Toward the arena's middle: out of its box a player dies (ArenaBounds)
             dir[0] = at[0].getZ() < 0 ? 1 : -1;
@@ -1172,13 +1215,13 @@ public final class ArenaGiantTests
             released[0] = server.getTickCount();
             helper.assertTrue(ArenaGiant.waveRunning(giant), "aucune onde en route");
             helper.assertFalse(ArenaStun.stunned(near) || ArenaStun.stunned(far), "l'onde touche avant d'arriver");
-        }, scaffold::restore, giant, near, far, beyond));
-        helper.runAfterDelay(JOINED + 6, () -> step(() -> {
+        }, scaffold::restore, giant, near, far, beyond);
+        helper.runAfterDelay(6, () -> step(() -> {
             helper.assertTrue(ArenaGiant.lastSlamHits(giant).contains(near.getUUID()) && ArenaStun.tier(near) == GiantNumbers.Tier.RED,
               "la victime à 5 blocs n'est pas touchée 6 ticks après : " + ArenaGiant.lastSlamHits(giant));
             helper.assertFalse(ArenaStun.stunned(far), "la victime à 19 blocs est touchée avant que l'onde n'arrive");
         }, scaffold::restore, giant, near, far, beyond));
-        helper.runAfterDelay(JOINED + farTicks + 2, () -> step(() -> {
+        helper.runAfterDelay(farTicks + 2, () -> step(() -> {
             helper.assertTrue(ArenaGiant.lastSlamHits(giant).contains(far.getUUID()) && ArenaStun.lying(far),
               "la victime à 19 blocs n'est pas couchée par l'onde rouge : " + ArenaGiant.lastSlamHits(giant) + " ; " + why(giant, far, far.getMaxHealth())
               + ", trouvée par le monde " + level.getEntitiesOfClass(ServerPlayer.class, giant.getBoundingBox().inflate(25)).contains(far)
@@ -1187,7 +1230,7 @@ public final class ArenaGiantTests
               + ", étourdie " + ArenaStun.stunned(far));
             helper.assertTrue(far.getHealth() < far.getMaxHealth(), "la victime à 19 blocs n'est pas blessée");
         }, scaffold::restore, giant, near, far, beyond));
-        helper.runAfterDelay(JOINED + 40, () -> step(() -> {
+        helper.runAfterDelay(40, () -> step(() -> {
             helper.assertFalse(ArenaGiant.waveRunning(giant), "l'onde ne s'arrête pas");
             helper.assertFalse(ArenaGiant.lastSlamHits(giant).contains(beyond.getUUID()) || ArenaStun.stunned(beyond), "la victime à 22 blocs est touchée");
             for (int d = 0; d <= 22; d++)

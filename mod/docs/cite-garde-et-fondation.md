@@ -2,7 +2,7 @@
 
 ## Terres de la cité (`cite/CiteGarde`)
 
-Source : la zone de la cité sauvegardée (`Empire.cityZone`, la même que la musique : murs, tours, barbacane, début du pont), élargie de `cite.marge` blocs (48 par défaut : talus, fleuve, berges). Pas de colonie MineColonies : la cité n'est la ville de personne.
+Source : la zone de la cité sauvegardée (`Empire.cityZone`, la même que la musique : murs, tours, barbacane, début du pont), élargie de `cite.marge` blocs (120 par défaut : talus, fleuve, berges). Pas de colonie MineColonies : la cité n'est la ville de personne.
 
 Dedans, **sauf Intendant (tout mode de jeu) ou opérateur en créatif** :
 
@@ -19,7 +19,7 @@ Pour tout le monde : explosions et feu sans effet sur les blocs (le feu s'étein
 
 Reste permis à tous : portes, trappes, portillons, boutons, leviers, cloches, lits, tables d'artisanat, coffre de l'Ender, **tout bloc d'un mod** (comptoirs, tableaux, portails, sièges, trône, Table de Liaison, banque, hôtel des ventes, stand de tir, tables du casino, MineColonies), les PNJ et son propre cheval. Message court en barre d'action, au plus une fois toutes les 2 s.
 
-Config serveur (`[cite]`) : `garde` (vrai), `marge` (48), `citePvp` (faux : la cité est la zone sûre décrite par Duncan, faubourgs compris).
+Config serveur (`[cite]`) : `garde` (vrai), `marge` (120), `citePvp` (faux : la cité est la zone sûre décrite par Duncan, faubourgs compris).
 
 ## Limites de fondation (`colony/FondationLimites`, `colony/Fondation`)
 

@@ -168,7 +168,7 @@ public final class CiteGarde
         }
         catch (final IllegalStateException e)
         {
-            return 48;
+            return 120;
         }
     }
 

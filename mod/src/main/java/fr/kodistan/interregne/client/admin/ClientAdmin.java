@@ -61,12 +61,6 @@ public final class ClientAdmin
 
     /** Made-up data for a capture: nothing is sent, nothing received replaces it. */
     static boolean fake;
-    /**
-     * When this client last asked or did something: a header answering it (or following an action) only refreshes the
-     * window, it never reopens one just closed. Only a header out of the blue, from {@code /admin}, opens it.
-     */
-    private static long lastSent = Long.MIN_VALUE / 2;
-    private static final long ANSWER_MS = 1500;
 
     private ClientAdmin()
     {
@@ -87,7 +81,8 @@ public final class ClientAdmin
         }
         header = p;
         paused = p.paused();
-        if (Util.getMillis() - lastSent < ANSWER_MS)
+        // Only /admin opens the window: an answer to a request or an action never reopens one just closed
+        if (!p.ouvrir())
         {
             return;
         }
@@ -106,6 +101,7 @@ public final class ClientAdmin
         }
         result = p;
         resultAt = Util.getMillis();
+        fr.kodistan.interregne.client.dev.PlayDriver.note("[admin] " + (p.ok() ? "ok" : "refus") + " : " + p.message());
     }
 
     static void onVilles(final AdminVillesPayload p)
@@ -188,7 +184,6 @@ public final class ClientAdmin
         paused = false;
         ville = -1;
         fake = false;
-        lastSent = Long.MIN_VALUE / 2;
     }
 
     // --- To the server ---
@@ -199,7 +194,6 @@ public final class ClientAdmin
         {
             return;
         }
-        lastSent = Util.getMillis();
         PacketDistributor.sendToServer(new AdminRequestPayload(page, arg, pageJournal, filtre));
     }
 
@@ -211,7 +205,6 @@ public final class ClientAdmin
             resultAt = Util.getMillis();
             return;
         }
-        lastSent = Util.getMillis();
         PacketDistributor.sendToServer(AdminActionPayload.of(action, cible, arg, n));
     }
 
@@ -277,7 +270,7 @@ public final class ClientAdmin
         donjonsAt = Util.getMillis();
         if (empty)
         {
-            header = new AdminOpenPayload(false, "", "", AdminArenePayload.MODE_AUTO, 0, 1, false, false, false, false, 0);
+            header = new AdminOpenPayload(false, "", "", AdminArenePayload.MODE_AUTO, 0, 1, false, false, false, false, 0, false);
             villes = new AdminVillesPayload(List.of());
             joueurs = new AdminJoueursPayload(List.of());
             guerres = new AdminGuerresPayload(List.of(), List.of());
@@ -290,7 +283,7 @@ public final class ClientAdmin
             journal = new AdminJournalPayload(0, 0, AdminJournalPayload.FILTRE_TOUT, List.of());
             return;
         }
-        header = new AdminOpenPayload(false, "", "jungle", AdminArenePayload.MODE_FORCEE, 3, 12, false, false, true, true, 4);
+        header = new AdminOpenPayload(false, "", "jungle", AdminArenePayload.MODE_FORCEE, 3, 12, false, false, true, true, 4, false);
 
         final String[] names = {"Les Tanneurs de Haute-Brume", "Bourg-Épine", "Valcendre", "Port-aux-Saules", "Mornegarde", "Clairefontaine",
           "Roche-Aiguë", "Les Hauts-de-Lys", "Fontbrune", "Gué-Morel"};
@@ -363,7 +356,7 @@ public final class ClientAdmin
     static void fakePause()
     {
         header = new AdminOpenPayload(true, "Bartholomew_1987", header == null ? "" : header.arenaOpen(), header == null ? 0 : header.arenaMode(),
-          3, 12, false, false, true, true, 4);
+          3, 12, false, false, true, true, 4, false);
         paused = true;
     }
 

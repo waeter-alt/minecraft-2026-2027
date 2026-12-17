@@ -1243,7 +1243,7 @@ public final class Config
 
     public static final ModConfigSpec.IntValue CITE_MARGE = BUILDER
       .comment("How far outside the city's zone (walls, towers, barbican, bridge) the protection reaches, in blocks: the mound, the moat and its banks")
-      .defineInRange("marge", 48, 0, 512);
+      .defineInRange("marge", 120, 0, 512);
 
     public static final ModConfigSpec.BooleanValue CITE_PVP = BUILDER
       .comment("Whether players may fight each other in the city's lands. Off by default: the city is a safe zone")

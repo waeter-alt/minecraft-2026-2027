@@ -1,0 +1,115 @@
+# Acte 5 : guerre de Brumeval (1, Duncan) contre Valombre (2, Luca) : déclaration par la Diplomatie, préavis, garnison
+# recrutée à l'Académie, assaut lancé par l'interface, mort d'un défenseur et d'un assaillant, issue, bilan,
+# reconstruction, bouclier. Commandes : Influence et argent de départ, huttes de garnison posées, préavis raccourci,
+# marche accélérée (caravanBlocksPerSecond), chrono passé au /tick sprint.
+== Départ
+depart apres-acte4
+serveur-start
+config caravanBlocksPerSecond 40
+config warRoadCost 0
+client-start 1
+client-start 2
+1: connect localhost:$PORT
+ok connecté :: Duncan rejoint le serveur
+2: connect localhost:$PORT
+ok connecté :: Luca rejoint le serveur
+1: wait 100
+rcon gamemode survival Duncan
+rcon gamemode survival Luca
+rcon influence donner 1 40
+rcon couronnes frapper Duncan 3000
+rcon garnison poser 1 academie 1
+rcon garnison poser 1 caserne 1
+dors 10
+releve acte5-debut
+
+== Recrutement à l'Académie (vrai écran)
+rcon tp Duncan $BX $BY $BZ
+1: wait 40
+note Académie : position lue dans le journal du serveur (garnison poser) ; recrutement par l'écran si trouvée
+rcon garnison
+rcon commerce etat
+
+== Déclaration et préavis
+1: press diplomatie
+1: waitscreen 100 Hub
+1: click Guerre
+1: wait 10
+1: click Confirmer
+1: waitchat 200 Guerre déclarée
+ok Guerre déclarée :: Brumeval déclare la guerre
+2: waitchat 200 vous déclare la guerre
+ok déclare la guerre :: Valombre est prévenue
+1: close
+rcon diplomatie etat 1 2
+ok-rcon préavis|déclarée :: préavis en cours
+rcon diplomatie guerre 1 2 true
+1: waitchat 400 est ouverte
+ok est ouverte :: la guerre s'ouvre
+
+== Assaut lancé par l'interface
+1: press diplomatie
+1: waitscreen 100 Hub
+1: screen
+capture 1 guerre-ouverte
+1: click Lancer l'assaut
+1: wait 20
+1: close
+1: waitchat 1200 donnent l'assaut
+ok donnent l'assaut :: la troupe arrive devant Valombre
+2: waitchat 200 assaut
+rcon tp Duncan $VX $VY $VZ
+1: wait 40
+capture 1 assaut
+
+== Mort d'un défenseur (Luca) et d'un assaillant (Duncan)
+rcon tp Luca $VX $VY $VZ
+2: wait 20
+rcon effect give Luca minecraft:instant_damage 1 5
+2: waitscreen 200 AssaultDeath
+ok AssaultDeath :: écran de mort d'assaut du défenseur
+capture 2 mort-defenseur
+2: waitscreen 900 AssaultDeath
+2: wait 700
+2: click Réapparaître
+2: wait 40
+2: state
+ko MORT :: Luca réapparaît
+rcon effect give Duncan minecraft:instant_damage 1 5
+1: waitscreen 200 AssaultDeath
+ok AssaultDeath :: écran de mort d'assaut de l'assaillant
+capture 1 mort-assaillant
+1: wait 700
+1: click Réapparaître
+1: wait 40
+1: state
+
+== Issue : chrono écoulé (tick sprint), bilan, reddition exigée, bouclier
+rcon tick sprint 12000
+dors 60
+1: waitchat 2400 Assaut repoussé|Retour de|ruines
+rcon diplomatie etat 1 2
+2: press diplomatie
+2: waitscreen 100 Hub
+2: screen
+2: click reddition
+2: wait 10
+2: click Confirmer
+2: wait 60
+2: screen
+capture 2 bilan
+1: screen
+capture 1 bilan
+rcon diplomatie etat 1 2
+
+== Reconstruction (si un bâtiment a été rasé)
+rcon tp Luca $VX $VY $VZ
+2: use $VX $VY $VZ up
+2: wait 40
+capture 2 reconstruction
+2: close
+
+== Fin
+releve acte5-fin
+serveur-stop
+etat apres-acte5

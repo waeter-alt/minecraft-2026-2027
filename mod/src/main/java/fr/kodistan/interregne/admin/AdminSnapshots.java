@@ -36,7 +36,6 @@ import fr.kodistan.interregne.politics.Membership;
 import fr.kodistan.interregne.politics.Wars;
 import fr.kodistan.interregne.war.WarAssaults;
 import fr.kodistan.interregne.war.WarMarches;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -299,7 +298,8 @@ public final class AdminSnapshots
         for (final ConstructionManager.SiteView site : ConstructionManager.sitesOf(colony))
         {
             final byte genre = site.wall() ? AdminChantiersPayload.MURAILLE : site.demolition() ? AdminChantiersPayload.DEMOLITION : AdminChantiersPayload.BATIMENT;
-            final String name = site.building() != null ? Component.translatable(site.building().getBuildingDisplayName()).getString() : "Muraille";
+            // The translation key, read by the client: a dedicated server has no mod language files (it sent the raw key, ADM-01)
+            final String name = site.building() != null ? site.building().getBuildingDisplayName() : "Muraille";
             rows.add(new AdminChantiersPayload.ChantierRow(site.anchor().asLong(), genre, name, site.targetLevel(), Math.round(site.progress() * 100), true));
         }
         return new AdminChantiersPayload(colony.getID(), rows);

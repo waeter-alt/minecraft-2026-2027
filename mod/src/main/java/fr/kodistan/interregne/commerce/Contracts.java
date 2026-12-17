@@ -211,6 +211,7 @@ public final class Contracts extends SavedData
             contract.escort = escort;
             contract.escortFromTreasury = payment.fromTreasury();
             contract.escortFromPurse = payment.fromPurse();
+            contract.escortPayer = player == null ? null : player.getUUID();
         }
         contracts.add(contract);
         setDirty();
@@ -325,12 +326,14 @@ public final class Contracts extends SavedData
     }
 
     /**
-     * An offer that never left gives its escort money back: to the seller's purse and treasury as they paid it when the
-     * seller himself withdraws, to the seller's treasury in every other case (the buyer declines, the alliance breaks).
+     * An offer that never left gives its escort money back: to the treasury and to the purse of the member who paid it
+     * when the seller withdraws and that member is online, to the seller's treasury in every other case (the buyer
+     * declines, the alliance breaks, the payer is away).
      */
     private static void refundEscort(@Nullable final ServerPlayer player, @Nullable final IColony answering, final Contract contract, @Nullable final MinecraftServer server)
     {
-        refundEscort(player, answering, contract, server, id -> server == null ? null : IColonyManager.getInstance().getColonyByWorld(id, server.overworld()));
+        refundEscort(player, answering, contract, server, id -> answering != null && answering.getID() == id ? answering
+          : server == null ? null : IColonyManager.getInstance().getColonyByWorld(id, server.overworld()));
     }
 
     private static void refundEscort(@Nullable final ServerPlayer player, @Nullable final IColony answering, final Contract contract, @Nullable final MinecraftServer server,
@@ -345,9 +348,12 @@ public final class Contracts extends SavedData
         {
             return;
         }
-        if (player != null && answering != null && answering.getID() == contract.seller)
+        // The purse part goes back to whoever paid it, when online; not to another member who withdraws the offer
+        final ServerPlayer payer = contract.escortPayer == null ? player : server.getPlayerList().getPlayer(contract.escortPayer);
+        if (player != null && answering != null && answering.getID() == contract.seller && payer != null)
         {
-            new TreasuryPayment(contract.escortFromTreasury, contract.escortFromPurse).refund(player, seller);
+            RegionalTreasury.get(server).credit(seller, contract.escortFromTreasury);
+            new TreasuryPayment(0, contract.escortFromPurse).refund(payer, seller);
         }
         else
         {

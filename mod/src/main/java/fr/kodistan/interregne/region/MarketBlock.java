@@ -85,6 +85,17 @@ public class MarketBlock extends Block
         {
             return;
         }
+        // A packet sent at the instant of a death is handled on the corpse: what it gives lands in an inventory the respawn
+        // throws away (SAB-A01)
+        if (!player.isAlive())
+        {
+            return;
+        }
+        // A double click: both packets leave before the window refreshes, each a valid action; the second is dropped (SAB-A02)
+        if (fr.kodistan.interregne.cite.shop.DoubleAchat.repete(player, "marche " + payload.block() + " " + payload.action() + " " + payload.crate() + " " + payload.amount()))
+        {
+            return;
+        }
         final Crate crate = Crate.values()[payload.crate()];
         final int amount = Math.clamp(payload.amount(), 1, MAX_BATCH);
         final ImperialMarket market = ImperialMarket.get(player.server);

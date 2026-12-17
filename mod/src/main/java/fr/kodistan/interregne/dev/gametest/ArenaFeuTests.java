@@ -429,6 +429,9 @@ public final class ArenaFeuTests
             helper.assertTrue(victim.getRemainingFireTicks() > 0 && victim.getRemainingFireTicks() <= FeuGimmick.BOUNCE_FIRE_TICKS,
               "feu du rebond : " + victim.getRemainingFireTicks() + " ticks");
             helper.assertTrue(!FeuGimmick.INSTANCE.bounce(level, victim), "deux rebonds d'affilée");
+            // Where the throw would land him: a test player has no client to move him, and left in the pool the
+            // arena's own tick bounces him again 10 ticks later, so the bounce below fell in its cooldown
+            setup.stand(victim, new BlockPos(-18, Y, -18));
 
             helper.runAfterDelay(FeuGimmick.BOUNCE_COOLDOWN_TICKS + 2, () -> ArenaPickupTests.step(setup::cleanup, () -> {
                 victim.invulnerableTime = 0;

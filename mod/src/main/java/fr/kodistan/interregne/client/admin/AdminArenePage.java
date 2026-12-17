@@ -118,6 +118,9 @@ final class AdminArenePage extends AdminPage
         }
         final int by = y + height - AdminScreen.BH - 4;
         final String id = row.id();
+        // Seven cards, the same two buttons each: named by arena for the PlayDriver (the first one on the card is Ouvrir, or Voir when open)
+        fr.kodistan.interregne.client.dev.PlayDriver.seen((isOpen ? "voir " : "ouvrir ") + id, x + 5, by, s.buttonW(isOpen ? "Voir" : "Ouvrir"), AdminScreen.BH,
+          isOpen || row.ouvrable());
         if (isOpen)
         {
             final String look = "Voir";

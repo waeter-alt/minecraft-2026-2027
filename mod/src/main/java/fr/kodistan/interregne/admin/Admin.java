@@ -70,8 +70,14 @@ public final class Admin
         RECENT.remove(player);
     }
 
-    /** The header of the screen, as seen by this player. */
+    /** The header of the screen, as seen by this player: a refresh, it never opens the window. */
     public static AdminOpenPayload header(final ServerPlayer player)
+    {
+        return header(player, false);
+    }
+
+    /** The header of the screen; {@code ouvrir} only for {@code /admin}. */
+    public static AdminOpenPayload header(final ServerPlayer player, final boolean ouvrir)
     {
         final MinecraftServer server = player.server;
         final Pause.State pause = Pause.state(server);
@@ -92,7 +98,7 @@ public final class Admin
         final AdminData data = AdminData.get(server);
         return new AdminOpenPayload(pause.paused(), pause.by(), open == null ? "" : open, mode(forcing), AdminSnapshots.warCount(Wars.get(server)),
           server.getPlayerCount(), data.isTesteur(player.getUUID()), data.mayFoundAgain(player.getUUID()), data.citeArrivee() != null,
-          empire.titheActive(), defaut);
+          empire.titheActive(), defaut, ouvrir);
     }
 
     static byte mode(final ArenaRotation.Forcing forcing)
@@ -129,7 +135,7 @@ public final class Admin
             {
                 return 0;
             }
-            PacketDistributor.sendToPlayer(player, header(player));
+            PacketDistributor.sendToPlayer(player, header(player, true));
             return 1;
         }));
     }

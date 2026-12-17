@@ -1,0 +1,36 @@
+# Acte 7 : contrôle final que rien n'est perdu. Relevé complet (inventaires, pièces, banques, trésors, Influence,
+# garnison, contrats, niveaux, bâtiments) avant et après un arrêt propre puis un arrêt brutal, joueurs connectés.
+== Départ
+depart apres-acte6
+serveur-start
+client-start 1
+client-start 2
+1: connect localhost:$PORT
+2: connect localhost:$PORT
+1: wait 200
+releve acte7-a
+rcon commerce etat
+rcon minecolonies colony list
+
+== Arrêt propre
+serveur-stop
+serveur-start
+1: connect localhost:$PORT
+2: connect localhost:$PORT
+1: wait 200
+releve acte7-b
+compare acte7-a acte7-b :: rien de perdu après un arrêt propre
+
+== Arrêt brutal
+releve acte7-c
+serveur-kill
+serveur-start
+1: connect localhost:$PORT
+2: connect localhost:$PORT
+1: wait 200
+releve acte7-d
+compare acte7-c acte7-d :: rien de perdu après un arrêt brutal
+
+== Fin
+serveur-stop
+etat final

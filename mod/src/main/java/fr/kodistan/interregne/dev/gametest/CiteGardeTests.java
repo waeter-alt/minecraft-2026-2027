@@ -79,7 +79,7 @@ import java.util.UUID;
 
 /**
  * The imperial city's lands (cite.CiteGarde) and the founding rules around it (colony.Fondation), pretest-complet A and B.
- * Each test sets a small city far from everything (a 16 × 16 square at {@link #B}, so its lands reach 56 blocks from B),
+ * Each test sets a small city far from everything (a 16 × 16 square at {@link #B}, so its lands reach {@code cite.marge} blocks beyond),
  * checks within the same tick, and puts the world's own zone back: the other tests of the batch never see it. Every refusal
  * is matched by a control outside the lands, or by the same act from an Intendant, which proves the check itself sees the
  * difference.
@@ -214,13 +214,14 @@ public final class CiteGardeTests
             joueur.gameMode.useItemOn(joueur, level, joueur.getMainHandItem(), InteractionHand.MAIN_HAND, dessus(pierre));
             check(level.getBlockState(pierre.above()).isAir(), "un passant a posé un bloc dans la cité");
 
-            // At the edge of the lands (48 blocks out) and beyond
-            final BlockPos bord = B.offset(HALF + 47, 0, 0);
+            // At the edge of the lands (cite.marge blocks out) and beyond
+            final int marge = Config.CITE_MARGE.get();
+            final BlockPos bord = B.offset(HALF + marge - 1, 0, 0);
             level.setBlock(bord, Blocks.STONE.defaultBlockState(), 3);
-            check(!joueur.gameMode.destroyBlock(bord), "à 47,5 blocs de la zone, la marge de 48 protège encore");
-            final BlockPos audela = B.offset(HALF + 49, 0, 0);
+            check(!joueur.gameMode.destroyBlock(bord), "juste avant la marge de " + marge + " blocs, la protection tient encore");
+            final BlockPos audela = B.offset(HALF + marge + 1, 0, 0);
             level.setBlock(audela, Blocks.STONE.defaultBlockState(), 3);
-            check(joueur.gameMode.destroyBlock(audela), "à 49,5 blocs, hors des terres, la casse est libre");
+            check(joueur.gameMode.destroyBlock(audela), "juste après la marge, la casse est libre");
 
             final BlockPos dehors = DEHORS.offset(1, 0, 0);
             level.setBlock(dehors, Blocks.STONE.defaultBlockState(), 3);
@@ -468,8 +469,8 @@ public final class CiteGardeTests
     public static void noPistonPushesInFromOutside(final GameTestHelper helper)
     {
         avecCite(helper, level -> {
-            // The lands end between x B+55 (47.5 from the square) and B+56 (48.5)
-            final BlockPos piston = B.offset(HALF + 48, 0, 0);
+            // Just outside the lands, pushing a block just inside
+            final BlockPos piston = B.offset(HALF + Config.CITE_MARGE.get(), 0, 0);
             final BlockPos devant = piston.west();
             sol(level, piston);
             level.setBlock(devant, Blocks.OAK_PLANKS.defaultBlockState(), 3);
@@ -525,15 +526,16 @@ public final class CiteGardeTests
     public static void townsKeepTheirDistanceAndNeverClaimTheCity(final GameTestHelper helper)
     {
         avecCite(helper, level -> {
-            // A town 100 blocks east of the city: its 4-chunk founding claim reaches into the lands
-            final BlockPos centre = B.offset(100, 0, 0);
+            // A town 44 blocks beyond the lands: its 4-chunk founding claim reaches into them
+            final int marge = Config.CITE_MARGE.get();
+            final BlockPos centre = B.offset(HALF + marge + 44, 0, 0);
             final IColony colony = IColonyManager.getInstance().createColony(level, centre, net.neoforged.neoforge.common.util.FakePlayerFactory.get(level,
               new GameProfile(UUID.randomUUID(), "fondateur_test")), "Ville d'essai", PACK);
             try
             {
                 check(IColonyManager.getInstance().getColonyByPosFromWorld(level, centre) == colony, "la ville d'essai ne tient pas son propre centre");
-                check(IColonyManager.getInstance().getColonyByPosFromWorld(level, B.offset(40, 0, 0)) == null, "une ville a revendiqué un tronçon de la cité");
-                check(IColonyManager.getInstance().getColonyByPosFromWorld(level, B.offset(HALF + 48 + 24, 0, 0)) == colony,
+                check(IColonyManager.getInstance().getColonyByPosFromWorld(level, B.offset(HALF + marge - 16, 0, 0)) == null, "une ville a revendiqué un tronçon de la cité");
+                check(IColonyManager.getInstance().getColonyByPosFromWorld(level, B.offset(HALF + marge + 24, 0, 0)) == colony,
                   "le tronçon libre au-delà des terres aurait dû revenir à la ville");
 
                 // 900 blocks between towns, centre to centre (far enough from the city: 991 from its edge)
