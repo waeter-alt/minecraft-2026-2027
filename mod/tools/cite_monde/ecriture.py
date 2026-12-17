@@ -137,6 +137,12 @@ def ecrire(P, D, brut_dir, cite_dir, sortie, scans_src, scans_brut, cache):
     V, k, ty = arbres.extraire(sortie, (g.x0, g.x1, g.z0, g.z1), br['sol'], reg, bio, _log)
     retire = arbres.a_retirer(V, k, ty, modif, _log)
     par_ck = arbres.par_chunk(V, retire)
+    # empreinte au sol des arbres retirés (colonnes à revégétaliser même si leur sol ne change pas)
+    empreinte = np.zeros(modif.shape, bool)
+    if len(retire):
+        rx_, rz_, _ = V.xyz(retire)
+        empreinte[rz_ - g.z0, rx_ - g.x0] = True
+    D['empreinte'] = empreinte
 
     # --- profils, biome de la cité, bande de comblement autour des colonnes refaites
     prof = profils(D, br, reg)
@@ -160,6 +166,9 @@ def ecrire(P, D, brut_dir, cite_dir, sortie, scans_src, scans_brut, cache):
 
     ids = dict(air=0, stone=reg.id('stone'), dirt=reg.id('dirt'), water=reg.id('water', level='0'),
                sand=reg.id('sand'), sandstone=reg.id('sandstone'), gravel=reg.id('gravel'), clay=reg.id('clay'),
+               herbe=reg.id('short_grass'), hh_bas=reg.id('tall_grass', half='lower'),
+               hh_haut=reg.id('tall_grass', half='upper'),
+               fleurs=[reg.id(f) for f in ('dandelion', 'poppy', 'oxeye_daisy', 'cornflower', 'azure_bluet', 'dandelion')],
                cane=reg.id('sugar_cane', age='0'), lily=reg.id('lily_pad'), path=reg.id('dirt_path'),
                coarse=reg.id('coarse_dirt'), pave=reg.id('interregne:pave_cite_a'),
                pave_b=reg.id('interregne:pave_cite_b'), chainage=reg.id('interregne:pierre_chainage'),
@@ -245,6 +254,15 @@ def ecrire(P, D, brut_dir, cite_dir, sortie, scans_src, scans_brut, cache):
                 rh = D['roseau_h'][jz, jx]
                 if rh and not eau:
                     col[yi + 1:yi + 1 + rh] = ids['cane']
+                if D['clairiere'][jz, jx] and not eau and not ch and not rh and reg.noms[col[yi]] == 'minecraft:grass_block':
+                    h = ((jx * 73856093) ^ (jz * 19349663) ^ P['graine']) & 0xFFFF
+                    r_ = h / 65536.0
+                    if r_ < 0.30:
+                        col[yi + 1] = ids['herbe']
+                    elif r_ < 0.36:
+                        col[yi + 1] = ids['hh_bas']; col[yi + 2] = ids['hh_haut']
+                    elif r_ < 0.40:
+                        col[yi + 1] = ids['fleurs'][h % len(ids['fleurs'])]
                 pa = D['passerelle'][jz, jx]
                 if eau and D['nenuphar'][jz, jx] and not pa:
                     col[L - MIN_Y + 1] = ids['lily']
@@ -545,7 +563,8 @@ def level(sortie, cite_dir, P, out, reg, bio, log):
 def vegetation(sortie, D, g, P, log):
     from PIL import Image
     m = D['masque']; W = D['W']
-    veg = D['modif'] & ~m & ~W & (D['chemin'] == 0) & (D['roseau_h'] == 0)
+    veg = (D['modif'] | D['empreinte']) & ~m & ~W & (D['chemin'] == 0) & (D['roseau_h'] == 0)
+    veg &= ~D['clairiere']
     d = os.path.join(sortie, 'interregne', 'cite_monde')
     os.makedirs(d, exist_ok=True)
     rle = []

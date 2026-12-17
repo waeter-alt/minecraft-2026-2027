@@ -138,7 +138,7 @@ def a_retirer(V, k, ty, modif2d, log=print):
             nxt = []
             for q in _voisins(front, V, OFF6):
                 i, ok = _cherche(leaves, q)
-                ii = i[ok]; ii = ii[~vivant[ii]]
+                ii = i[ok]; ii = ii[~vivant[ii] & ~lv_in[ii]]    # les feuilles qui partent ne servent pas de chemin
                 nxt.append(ii)
             ii = np.unique(np.concatenate(nxt))
             if len(ii) == 0:

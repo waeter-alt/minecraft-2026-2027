@@ -12,7 +12,7 @@ import os
 
 import numpy as np
 
-from champs import bruit_multi, bruit_1d, composantes, flou, plus_proche
+from champs import fermeture, bruit_multi, bruit_1d, composantes, flou, plus_proche
 from geom import inside_poly, segdist
 
 ICI = os.path.dirname(os.path.abspath(__file__))
@@ -250,12 +250,34 @@ def concevoir(P, src, sreg, brut, breg, log=print):
     b_req = np.clip(P['k_berge'] * (E - L), P['berge_int'][0], P['berge_int'][1]) * 0.75
     b_req = np.where(eau_m[iz_m, ix_m], 0, b_req)
     W &= d_m >= b_req
+    if douves:
+        # jonctions fleuve / douves : fermeture morphologique de l'eau (pas d'encoche anguleuse)
+        U = W | eau_m
+        Uc = plus_proche(~(plus_proche(U)[0] <= P['rayon_jonction']))[0] > P['rayon_jonction']
+        ajout = Uc & ~U & dehors
+        W |= ajout
+        log(f'jonctions arrondies : {int(ajout.sum())} colonnes d eau ajoutées')
     out['centre'] = centre
 
     # ------------------------------------------------ hauteurs
     # terrain naturel : eau naturelle -> niveau de l'eau (on ne creuse jamais un lit à sec)
     Nn = np.where(n_eau, brut['eau'], brut['sol']).astype(float)
     dW, _, _ = plus_proche(W | eau_m) if (W | eau_m).any() else (np.full(W.shape, np.inf), None, None)
+    # structures du monde neuf à raser (ex. camp barbare trop proche) : terrain refait depuis le pourtour
+    rase = np.zeros_like(W)
+    for (rx0, rx1, rz0, rz1) in P.get('raser', []):
+        rase |= (X >= rx0 - 8) & (X <= rx1 + 8) & (Z >= rz0 - 8) & (Z <= rz1 + 8)
+    rase &= dehors
+    if rase.any():
+        _, iz_r, ix_r = plus_proche(~rase & brut['present'])
+        Nn = np.where(rase, flou(np.where(rase, Nn[iz_r, ix_r], Nn), 4.0), Nn)
+        log(f'zones rasées : {len(P["raser"])} ({int(rase.sum())} colonnes)')
+    # ravins près des douves et du chemin sud : rebouchés (fermeture des hauteurs), plus loin ils restent
+    Nc = fermeture(Nn, P['ravin_r'])
+    ravin = (Nc - Nn > 3) & (dW <= P['ravin_dist']) & ~n_eau & dehors
+    if ravin.any():
+        Nn = np.where(ravin, flou(np.where(ravin, Nc, Nn), 2.0), Nn)
+        log(f'ravins rebouchés près des douves : {int(ravin.sum())} colonnes')
     # intérieur : entre le masque et l'eau des douves
     if douves:
         d_k = np.full(W.shape, np.inf)
@@ -366,6 +388,7 @@ def concevoir(P, src, sreg, brut, breg, log=print):
     out['G'] = G2
     modif = dehors & ~garde_eau & (W | (G2 != Gb) | n_eau | inner)
     modif |= dehors & (s < 0.5)
+    modif |= rase
     out['modif'] = modif | m
     log(f'colonnes modifiées hors masque : {int(modif.sum())}, eau des douves : {int(W.sum())}')
 
@@ -443,7 +466,12 @@ def concevoir(P, src, sreg, brut, breg, log=print):
     rng = np.random.default_rng(rs + 32)
     alea = rng.random(W.shape)
     rive = voisin_eau & (G2 == L) & (chemin == 0)
-    out['sable'] = dehors & ~W & (dW <= 2.0 + 3.0 * n_s) & (n_s > 0.2) & (G2 <= L + 1)
+    # près du fleuve copié, la plage de Duncan continue puis s'amincit et se défait en taches sur ~70 blocs
+    d_fl = plus_proche(eau_m)[0] if eau_m.any() else np.full(W.shape, np.inf)
+    t_fl = smooth(d_fl / 70.0)
+    larg_s = (1 - t_fl) * (3.0 + 1.0 * n_s) + t_fl * (2.0 + 3.0 * n_s)
+    seuil_s = (1 - t_fl) * -1.0 + t_fl * 0.2
+    out['sable'] = dehors & ~W & (dW <= larg_s) & (n_s > seuil_s) & (G2 <= L + 1)
     roseau = rive & ~out['sable'] & (n_r > 0.25) & (alea < 0.55)
     roseau |= rive & out['sable'] & (n_r > 0.45) & (alea < 0.3)
     out['roseau_h'] = np.where(roseau, 1 + (rng.random(W.shape) * 3).astype(int), 0)
@@ -452,6 +480,18 @@ def concevoir(P, src, sreg, brut, breg, log=print):
         nen &= dc < 0.85
     out['nenuphar'] = nen & (passerelle == 0)
     out['lit_mat'] = np.where(n_s > 0.25, 2, np.where(n_s < -0.3, 3, 1))   # 1 sable, 2 gravier, 3 argile
+
+    # ------------------------------------------------ clairières (laissées hors de la revégétalisation)
+    n_c = bruit_multi(W.shape, [70, 28, 9], rs + 50, (g.z0, g.x0))
+    cl_ = (n_c > P['clairiere_seuil'])
+    ch = out['chemin'] > 0
+    if ch.any():
+        d_ch = plus_proche(ch)[0]
+        d_pont = np.hypot(X - FXt, Z - (FZt + 338))          # bout du pont de pierre
+        cl_ |= (d_ch <= 5 + 6 * (n_c + 1)) & (d_pont <= 90 + 20 * n_c)
+    out['clairiere'] = cl_ & out['modif'] & ~m & ~W & ~ch & ~out['sable']
+    log(f'clairières : {int(out["clairiere"].sum())} colonnes '
+        f'({100 * out["clairiere"].sum() / max(1, (out["modif"] & ~m & ~W).sum()):.0f} % du terrain refait)')
     out['grille'] = g
     out['E'] = E; out['dW'] = dW
     return out

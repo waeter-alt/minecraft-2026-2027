@@ -144,3 +144,17 @@ def composantes(m: np.ndarray, connex8=True):
 def dilate(m: np.ndarray, r: int):
     d, _, _ = plus_proche(m)
     return d <= r
+
+
+def _filtre(a, r, op):
+    from numpy.lib.stride_tricks import sliding_window_view as sw
+    for ax in (0, 1):
+        pad = [(0, 0), (0, 0)]; pad[ax] = (r, r)
+        p = np.pad(a, pad, mode='edge')
+        a = op(sw(p, 2 * r + 1, axis=ax), axis=-1)
+    return a
+
+
+def fermeture(h, r):
+    """Fermeture en niveaux de gris (max puis min, fenêtre carrée 2r+1) : bouche les creux étroits."""
+    return _filtre(_filtre(h, r, np.max), r, np.min)

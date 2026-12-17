@@ -138,7 +138,8 @@ def main():
                 reste = ~cl.air[B] & ~cl.tronc[B] & ~cl.feuille[B] & ~cl.eau[B] & ~cl.terrain[B] & ~cl.decor[B]
                 ry, rz, rx = np.nonzero(reste & (ys_ > surf[None] + 1) & (gz_ & (Dz['passerelle'][sl] == 0) if 'passerelle' in Dz else gz_)[None])
                 for y_, z_, x_ in zip(ry, rz, rx):
-                    if reg.noms[B[y_, z_, x_]] in ('minecraft:sugar_cane', 'minecraft:lily_pad'):
+                    if reg.noms[B[y_, z_, x_]] in ('minecraft:sugar_cane', 'minecraft:lily_pad') \
+                            or reg.prop(int(B[y_, z_, x_]), 'half') == 'upper':
                         continue
                     restes[reg.noms[B[y_, z_, x_]]] += 1
                     if len(restes_ex) < 15:

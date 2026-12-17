@@ -55,6 +55,9 @@ PARAMS = dict(
     raccord_taper_deg=24,          # la boucle s'arrête à cet angle avant le fleuve, l'entonnoir prend le relais
     petit_lac=6000,                # plan d'eau naturel coupé entièrement s'il est plus petit (colonnes)
     chemin=True, chemin_long=105,
+    ravin_r=7, ravin_dist=110,     # ravins (creux < 15 de large) rebouchés à moins de ravin_dist de l'eau
+    rayon_jonction=9,              # arrondi des jonctions fleuve / douves (fermeture de l'eau)
+    clairiere_seuil=0.28,          # bruit au-dessus duquel le terrain refait reste en clairière (herbe, fleurs)
     passerelles=True,              # petits ponts devant les portes ouest et est (proposition, --sans-passerelles)
     douves=True,
     graine=20261216,
@@ -108,6 +111,8 @@ def main():
     ap.add_argument('--douves', dest='douves', action='store_true', default=True)
     ap.add_argument('--sans-douves', dest='douves', action='store_false')
     ap.add_argument('--sans-chemin', dest='chemin', action='store_false', default=True)
+    ap.add_argument('--raser', action='append', default=[], metavar='x0:x1:z0:z1',
+                    help='boîte (monde fini) d une structure du monde neuf à raser, terrain et arbres refaits')
     ap.add_argument('--sans-passerelles', dest='passerelles', action='store_false', default=True)
     ap.add_argument('--rendus', default=None)
     ap.add_argument('--cache', default=None)
@@ -115,7 +120,8 @@ def main():
     a = ap.parse_args()
     if a.dx % 16 or a.dz % 16:
         raise SystemExit('dx et dz doivent être des multiples de 16 (un chunk source = un chunk cible)')
-    P = dict(PARAMS, dx=a.dx, dy=a.dy, dz=a.dz, douves=a.douves, chemin=a.chemin, passerelles=a.passerelles)
+    P = dict(PARAMS, dx=a.dx, dy=a.dy, dz=a.dz, douves=a.douves, chemin=a.chemin, passerelles=a.passerelles,
+             raser=[tuple(int(v) for v in r.split(':')) for r in a.raser])
     P['niveau_eau'] = -43 + a.dy
     cache = a.cache or os.path.join(a.sortie + '_travail')
     rendus = a.rendus or os.path.join(cache, 'rendus')
@@ -129,7 +135,7 @@ def main():
     apercu.dessin(D, br, breg, rendus, P)
     g = D['grille']
     np.savez_compressed(os.path.join(cache, 'dessin.npz'), box=np.array([g.x0, g.x1, g.z0, g.z1]),
-                        **{k: D[k] for k in ('masque', 'modif', 'W', 'G', 'inner', 's', 'chemin', 'eau_nat_gardee', 'passerelle')})
+                        **{k: D[k] for k in ('masque', 'modif', 'W', 'G', 'inner', 's', 'chemin', 'eau_nat_gardee', 'passerelle', 'clairiere')})
     json.dump(P, open(os.path.join(cache, 'params.json'), 'w'), indent=1)
     print(f'dessin : {time.time() - t:.0f} s, aperçus dans {rendus}')
     if a.etape == 'dessin':
