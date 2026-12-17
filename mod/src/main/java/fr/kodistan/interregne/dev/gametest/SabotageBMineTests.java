@@ -258,8 +258,8 @@ public final class SabotageBMineTests
     }
 
     /**
-     * The player disconnects between the game and the collect, and comes back: the treasury gains what left the mine plus
-     * one bonus at most, and a new game after the reconnection pays as usual.
+     * The player disconnects between the game and the collect, and comes back: the game is gone with the connection, its
+     * bonus refused and the gold left in the mine; a plain collect takes it, and a new game pays as usual.
      */
     @GameTest(template = "empty", batch = "sabotage_b_mine_reconnexion", timeoutTicks = 200)
     public static void deconnexionEntreLaPartieEtLEncaissement(final GameTestHelper helper)
@@ -269,18 +269,19 @@ public final class SabotageBMineTests
             town.mine().setStockMilli(1000 * MineTuning.MILLI);
             send(town, town.owner(), MineActionPayload.GAME_START);
             ArenaSessionTests.leave(town.owner());
+            EcoTests.check(helper, !starts().containsKey(town.owner().getUUID()), "the game outlives the log-out");
             final ServerPlayer back = ArenaSessionTests.join(helper, town.owner().getGameProfile());
             town.players().add(back);
             age(back.getUUID());
             send(town, back, MineActionPayload.COLLECT_BONUS);
             final long afterGame = town.treasury();
             final long stock = town.mine().stock();
-            EcoTests.check(helper, afterGame == withBonus(1000) && stock == 0 || afterGame == 0 && stock == 1000,
-              "either the old game pays once or it is refused and the gold stays: treasury " + afterGame + ", mine " + stock);
+            EcoTests.check(helper, afterGame == 0 && stock == 1000,
+              "the game ends with the connection, its bonus refused and the gold left in the mine: treasury " + afterGame + ", mine " + stock);
             send(town, back, MineActionPayload.COLLECT);
             EcoTests.expect(helper, 0, town.mine().stock(), "a plain collect after the reconnection empties the mine");
             final long settled = town.treasury();
-            EcoTests.check(helper, settled == 1000 || settled == withBonus(1000), "the mine's 1000 and one bonus at most: " + settled);
+            EcoTests.expect(helper, 1000, settled, "the mine's 1000, no bonus from the game before the log-out");
 
             town.mine().setStockMilli(200 * MineTuning.MILLI);
             send(town, back, MineActionPayload.GAME_START);

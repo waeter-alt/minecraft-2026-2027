@@ -3,6 +3,7 @@ package fr.kodistan.interregne.economy.mine;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.permissions.Action;
+import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.economy.RegionalBank;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.economy.Wallet;
@@ -18,6 +19,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.Nullable;
 
@@ -31,6 +35,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * judges the reported score (time since the game's start, hits against shots, a plausible maximum) and works the bonus
  * out itself, so a cheat gains at most {@link MineTuning#BONUS_MAX}.
  */
+@EventBusSubscriber(modid = InterregneMod.MODID)
 public final class MineCollect
 {
     /**
@@ -207,5 +212,12 @@ public final class MineCollect
         mine.setStockMilli(mine.stockMilli() - paid.base() * MineTuning.MILLI);
         final long left = mine.stock();
         return new Result(paid.total(), paid.bonus(), left > 0 ? "Le trésor est plein : " + Wallet.couronnes(left, null) + " restent dans la mine." : null);
+    }
+
+    /** A game of Les filons ends with the connection, as La récolte's does: its bonus is not claimed after a log-in. */
+    @SubscribeEvent
+    public static void onLogout(final PlayerEvent.PlayerLoggedOutEvent event)
+    {
+        STARTS.remove(event.getEntity().getUUID());
     }
 }
