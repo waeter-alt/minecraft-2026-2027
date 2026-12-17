@@ -60,6 +60,11 @@ public class BankCounterBlock extends Block
         {
             return;
         }
+        // A double click: both packets leave before the window refreshes, each a valid action; the second is dropped (SAB-A02)
+        if (fr.kodistan.interregne.cite.shop.DoubleAchat.repete(player, "guichet " + payload.counter() + " " + payload.action() + " " + payload.amount()))
+        {
+            return;
+        }
         final ImperialBank bank = ImperialBank.get(player.server);
         final PlayerMainInvWrapper purse = new PlayerMainInvWrapper(player.getInventory());
 

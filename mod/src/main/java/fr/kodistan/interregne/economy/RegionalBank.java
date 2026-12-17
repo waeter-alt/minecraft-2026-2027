@@ -116,6 +116,11 @@ public final class RegionalBank
         {
             return;
         }
+        // A double click: both packets leave before the window refreshes, each a valid action; the second is dropped (SAB-A02)
+        if (payload.action() != RegionalBankActionPayload.OPEN && fr.kodistan.interregne.cite.shop.DoubleAchat.repete(player, "banque " + payload.bank() + " " + payload.action() + " " + payload.amount()))
+        {
+            return;
+        }
         if (payload.action() == RegionalBankActionPayload.OPEN)
         {
             open(player, payload.bank());

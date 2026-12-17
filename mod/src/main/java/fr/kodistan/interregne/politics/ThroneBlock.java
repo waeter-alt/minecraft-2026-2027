@@ -58,6 +58,11 @@ public class ThroneBlock extends Block
         {
             return;
         }
+        // A double click: both packets leave before the window refreshes, each a valid action; the second is dropped (SAB-A02)
+        if (fr.kodistan.interregne.cite.shop.DoubleAchat.repete(player, "trone " + payload.throne() + " " + payload.action() + " " + payload.target() + " " + payload.amount()))
+        {
+            return;
+        }
         final MinecraftServer server = player.server;
         if (payload.action() == ThroneActionPayload.DELIVER || payload.action() == ThroneActionPayload.FUND)
         {
