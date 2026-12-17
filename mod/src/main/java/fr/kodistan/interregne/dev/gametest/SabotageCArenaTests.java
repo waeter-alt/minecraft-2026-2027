@@ -143,6 +143,21 @@ public final class SabotageCArenaTests
         }
     }
 
+    /** {@link #step}, and what a failure leaves lying around goes too: the next batches count items on the ground. */
+    private static void stepClean(final Runnable clean, final Runnable body, final ServerPlayer... players)
+    {
+        try
+        {
+            body.run();
+        }
+        catch (final RuntimeException e)
+        {
+            clean.run();
+            out(players);
+            throw e;
+        }
+    }
+
     private static ServerPlayer playerAt(final GameTestHelper helper, final GameProfile profile)
     {
         final ServerPlayer player = join(helper, profile);
@@ -291,7 +306,7 @@ public final class SabotageCArenaTests
     private static int carriedOrAround(final ServerPlayer player, final Item item)
     {
         int count = player.getInventory().countItem(item) + (player.containerMenu.getCarried().is(item) ? player.containerMenu.getCarried().getCount() : 0);
-        for (final ItemEntity entity : player.serverLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(16)))
+        for (final ItemEntity entity : around(player))
         {
             if (entity.getItem().is(item))
             {
@@ -299,6 +314,23 @@ public final class SabotageCArenaTests
             }
         }
         return count;
+    }
+
+    /**
+     * Items within 16 blocks, from every entity the level knows: a lookup by box misses those of a chunk whose entities
+     * are not shown yet, and a test player keeps no chunk loaded.
+     */
+    private static List<ItemEntity> around(final ServerPlayer player)
+    {
+        final List<ItemEntity> found = new java.util.ArrayList<>();
+        for (final net.minecraft.world.entity.Entity entity : player.serverLevel().getAllEntities())
+        {
+            if (entity instanceof ItemEntity item && item.isAlive() && item.distanceToSqr(player) < 16 * 16)
+            {
+                found.add(item);
+            }
+        }
+        return found;
     }
 
     /**
@@ -322,7 +354,8 @@ public final class SabotageCArenaTests
     private static void bothSetAsides(final GameTestHelper helper, final ServerPlayer player, final net.minecraft.server.level.ServerLevel level,
       final net.minecraft.world.level.ChunkPos chunk)
     {
-        step(() -> {
+        final Runnable dropped = () -> around(player).forEach(ItemEntity::discard);
+        stepClean(dropped, () -> {
             fullHotbar(player);
             for (int i = ARENA.size(); i < 36; i++)
             {
@@ -340,14 +373,11 @@ public final class SabotageCArenaTests
             player.getInventory().setItem(slot, new ItemStack(Items.GLOWSTONE_DUST));
             ArenaBat.expireIn(player, 0);
         }, player);
-        helper.runAfterDelay(3, () -> step(() -> {
+        helper.runAfterDelay(3, () -> stepClean(dropped, () -> {
             check(!ArenaBat.carries(player), "batte pas cassée");
             check(carriedOrAround(player, Items.DIAMOND_SWORD) == 1, "épée mise de côté perdue : " + carriedOrAround(player, Items.DIAMOND_SWORD));
             check(carriedOrAround(player, Items.GLOWSTONE_DUST) == 1, "objet de la case perdu");
-            for (final ItemEntity item : player.serverLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(16)))
-            {
-                item.discard();
-            }
+            around(player).forEach(ItemEntity::discard);
             level.setChunkForced(chunk.x, chunk.z, false);
             out(player);
             helper.succeed();
