@@ -115,6 +115,8 @@ public final class CarteHud
             obstacles.add(keyHintsBox(minecraft, width, height));
             // Never on the hearts, the food or the hotbar (naif-5b, 033, 105, 114)
             obstacles.add(barreBox(width, height));
+            // Nor on the action bar line, where the city's games write their timer and score (j2-capitale, 102-115)
+            obstacles.add(new int[] {width / 2 - 160, height - 82, width / 2 + 160, height - 54});
             // Never under a banner (T10)
             if (bandeau != null)
             {
