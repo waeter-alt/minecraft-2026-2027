@@ -77,7 +77,8 @@ public final class PortalExit
     {
         final ServerLevel level = player.serverLevel();
         final BlockPos at = player.blockPosition();
-        for (int dy = 0; dy >= -3; dy--)
+        // From one block up: on the low step of a stair, the place to stand is on top of it
+        for (int dy = 1; dy >= -3; dy--)
         {
             final Double feet = feet(level, at.above(dy));
             if (feet != null)
@@ -103,8 +104,12 @@ public final class PortalExit
         final VoxelShape shape = foot.getCollisionShape(level, pos);
         if (shape.isEmpty())
         {
+            // A floor whose top reaches the full block counts too: the stairs in front of the hall's porter are not « sturdy »
+            // on top, and the menu's « Entrer » refused everyone standing there (j4-arene, 110-111)
             final BlockState floor = level.getBlockState(pos.below());
-            return floor.isFaceSturdy(level, pos.below(), Direction.UP) && !floor.is(BlockTags.CAMPFIRES) ? (double) pos.getY() : null;
+            final VoxelShape under = floor.getCollisionShape(level, pos.below());
+            final boolean solid = floor.isFaceSturdy(level, pos.below(), Direction.UP) || !under.isEmpty() && Math.abs(under.max(Direction.Axis.Y) - 1.0) < 1.0E-6;
+            return solid && !floor.is(BlockTags.CAMPFIRES) ? (double) pos.getY() : null;
         }
         final double top = shape.max(Direction.Axis.Y);
         return top <= 0.5 ? pos.getY() + top : null;

@@ -121,6 +121,27 @@ public final class PortalArenaTests
 
     // ---------------------------------------------------------------------------------------------------------------
 
+    /**
+     * The porter's menu (no portal block): a player standing on the stairs in front of the counter gets a way back where he
+     * stands, instead of « pas de sortie sûre » (j4-arene, 110-111: the hall's floor there is stone brick stairs).
+     */
+    @GameTest(template = "empty", batch = BATCH)
+    public static void aPlayerOnStairsBeforeThePorterHasAWayBack(final GameTestHelper helper)
+    {
+        final BlockPos floor = new BlockPos(1, 1, 1);
+        helper.setBlock(floor, Blocks.STONE_BRICK_STAIRS.defaultBlockState());
+        helper.setBlock(floor.above(), Blocks.AIR.defaultBlockState());
+        helper.setBlock(floor.above(2), Blocks.AIR.defaultBlockState());
+        final ServerPlayer player = ArenaSessionTests.player(helper);
+        final BlockPos at = helper.absolutePos(floor.above());
+        player.teleportTo(helper.getLevel(), at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+        helper.assertTrue(fr.kodistan.interregne.cite.eglise.PortalExit.standing(player) != null, "debout sur un escalier devant le portier : pas de sortie sûre");
+        // On its low step, inside the stair's block
+        player.teleportTo(helper.getLevel(), at.getX() + 0.5, at.getY() - 0.5, at.getZ() + 0.8, 0, 0);
+        helper.assertTrue(fr.kodistan.interregne.cite.eglise.PortalExit.standing(player) != null, "sur la marche basse d'un escalier : pas de sortie sûre");
+        helper.succeed();
+    }
+
     @GameTest(template = "empty", batch = BATCH, timeoutTicks = 200)
     public static void thePortalLeadsInAndBackInFrontOfItNeverStraightBackIn(final GameTestHelper helper)
     {
