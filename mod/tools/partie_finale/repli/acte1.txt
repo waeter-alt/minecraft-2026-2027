@@ -70,7 +70,7 @@ rcon minecolonies colony list
 ok-rcon Valombre :: Valombre fondée (joueur simulé « Dev »)
 
 == Refus de Duncan trop près de Valombre (500 blocs)
-rcon spreadplayers -444 1968 0 1 false Duncan
+rcon spreadplayers -444 1968 0 40 false Duncan
 1: wait 60
 1: state
 rcon clear Duncan minecolonies:blockhuttownhall
@@ -88,6 +88,8 @@ si 1 Style 3
 1: waitscreen 200 Construire
 1: wait 40
 capture 1 refus-ville-trop-pres
+1: screen
+ok Construire :: l'écran de pose s'ouvre près de Valombre
 1: screen
 ko Valider :: refus AVANT la pose : trop près d'une autre ville (voir capture)
 ok Reprendre :: seul « Reprendre » est proposé
@@ -153,7 +155,7 @@ ok Entrepôt :: l'entrepôt s'ouvre
 capture 1 entrepot-cadeau
 1: close
 rcon save-all flush
-nbt data/interregne_tuto.dat data/villes/minecraft:overworld|1/payes
+nbt data/interregne_tuto.dat data/villes/minecraft:overworld|2/payes
 ok-nbt fonder.*diriger.*stock :: tuto de Brumeval : fonder, diriger, stock payés
 releve acte1-fin
 serveur-stop

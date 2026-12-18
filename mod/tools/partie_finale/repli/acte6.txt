@@ -1,4 +1,5 @@
 # Acte 6 (mode repli : toutes les coupures sont celles de Duncan) : déconnexions au pire moment (en arène, pendant l'assaut, écran de boutique ouvert), puis arrêt propre,
+# Repli : Valombre (bot) est la ville 1, Brumeval la ville 2 (numéros échangés dans les commandes).
 # arrêt brutal (Stop-Process -Force sur la JVM du serveur) et redémarrages, avec relevé comparé à chaque fois.
 == Départ
 depart apres-acte5
@@ -56,9 +57,9 @@ ok Shop :: la boutique se rouvre normalement
 1: close
 
 == Déconnexion pendant un assaut (Duncan, assaillant, coupé net)
-rcon diplomatie guerre 1 2 true
+rcon diplomatie guerre 2 1 true
 dors 30
-rcon war assaut-de 1 2 2 0
+rcon war assaut-de 2 1 2 0
 dors 20
 rcon tp Duncan $VX $VY $VZ
 1: wait 40
@@ -70,7 +71,7 @@ client-start 1
 1: state
 1: screen
 capture 1 retour-pendant-assaut
-rcon diplomatie etat 1 2
+rcon diplomatie etat 2 1
 
 == Arrêt propre au milieu de l'assaut
 releve acte6-avant-stop

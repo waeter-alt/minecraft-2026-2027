@@ -70,6 +70,9 @@ def processus():
     return procs, ram
 
 
+RAM_PLANCHER_MO = 1536
+
+
 def jeu_detecte(procs, mes_pids):
     """Le premier jeu trouvé (texte), ou None."""
     jeux = lire_jeux()
@@ -180,8 +183,11 @@ class Partie:
         while self.arret is None:
             time.sleep(GARDE_PERIODE)
             try:
-                procs, _ = processus()
-                jeu = jeu_detecte(procs, self.mes_pids())
+                procs, ram = processus()
+                # à un client (mode repli), un jeu est permis ; seule la RAM libre arrête la partie
+                jeu = jeu_detecte(procs, self.mes_pids()) if os.environ.get("CLIENTS", "2") == "2" else None
+                if not jeu and ram is not None and ram < RAM_PLANCHER_MO:
+                    jeu = "RAM libre %d Mo < %d Mo" % (ram, RAM_PLANCHER_MO)
             except Exception as e:
                 self.say("garde : lecture des processus impossible (%s)" % e)
                 continue
@@ -658,8 +664,7 @@ class Partie:
             return True
 
     def jouer(self):
-        if os.environ.get("CLIENTS", "2") == "2":
-            threading.Thread(target=self.garde, daemon=True).start()
+        threading.Thread(target=self.garde, daemon=True).start()
         try:
             going = True
             for line in self.lines:
