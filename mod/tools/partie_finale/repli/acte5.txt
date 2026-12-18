@@ -58,17 +58,12 @@ ok-sortie est ouverte :: la guerre s'ouvre (chat)
 1: waitscreen 100 Hub
 1: screen
 capture 1 guerre-ouverte
-# troupe : un légionnaire et un archer (boutons +) ; sans garnison recrutée, l'assaut part par la commande d'essai
-1: click +
-1: wait 5
-1: wait 10
-1: screen
-1: click ⚔ Lancer l'assaut
-1: wait 40
-1: screen
-ko \(⚔ Lancer :: « Lancer l'assaut » actif à l'écran (grisé tant qu'aucune troupe n'est recrutée)
+# sans garnison recrutée, les boutons + et « Lancer l'assaut » sont grisés (affichés entre parenthèses) : c'est voulu ;
+# l'assaut part par la commande d'essai
+ok \(⚔ Lancer :: « Lancer l'assaut » grisé tant qu'aucune troupe n'est recrutée
 # si l'écran a déjà lancé l'assaut, la commande le refuse (« déjà ») : sans effet
 rcon war assaut-de 2 1 2 0
+capte EX,EY,EZ étendard de Brumeval en (-?\d+), (-?\d+), (-?\d+)
 1: wait 20
 1: close
 1: wait 600
@@ -79,8 +74,8 @@ rcon tp Duncan $VX $VY $VZ
 1: wait 40
 capture 1 assaut
 
-== Mort d'un défenseur (garde de Valombre) et de l'assaillant (Duncan)
-rcon tp Duncan $VX $VY $VZ
+== Mort d'un défenseur (garde de Valombre) et de l'assaillant (Duncan), près de l'étendard
+rcon execute in minecraft:overworld run spreadplayers $EX $EZ 0 3 false Duncan
 1: wait 40
 rcon execute as Duncan at @s run kill @e[type=minecolonies:citizen,distance=..120,limit=1,sort=nearest]
 note défenseur : premier habitant/garde de Valombre tué (commande, faute de second joueur)

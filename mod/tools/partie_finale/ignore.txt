@@ -9,3 +9,5 @@
 /nightsRaid$
 # MineColonies efface ses événements finis (l'assaut terminé) au démarrage
 /event_manager/events_list
+# Compteur de jours du bonheur MineColonies : avance au démarrage
+/newhappinesshandler\[\d+\]/day$
