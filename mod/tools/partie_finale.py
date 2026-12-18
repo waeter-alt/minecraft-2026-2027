@@ -19,6 +19,7 @@
 #   note <texte>                 ligne libre dans le compte rendu
 #   si N <mot> [k]               les k lignes suivantes seulement si l'écran du client N contient <mot>
 #   config <clé> <valeur>        réglage de world/serverconfig/interregne-server.toml (serveur lancé une fois)
+#   capte A,B <regex>            variables prises dans les groupes de la regex, sur la dernière réponse rcon
 #   set NOM valeur               variable $NOM, gardée pour les actes suivants (run/partie-finale/vars.json)
 #   ok-client / ko-client N <regex>  journal du client N (latest.log)
 #   nbt <fichier du monde> <a/b/c>   valeur sauvée (après rcon save-all flush) ; ok-nbt / ko-nbt <regex>
@@ -69,6 +70,9 @@ def processus():
     return procs, ram
 
 
+RAM_PLANCHER_MO = 1536
+
+
 def jeu_detecte(procs, mes_pids):
     """Le premier jeu trouvé (texte), ou None."""
     jeux = lire_jeux()
@@ -92,6 +96,9 @@ def jeu_detecte(procs, mes_pids):
             # les JVM des worktrees (les nôtres, celles des autres agents) d'abord : leur ligne de commande contient
             # « net.minecraft… », qu'un test sur « .minecraft » prenait pour le jeu de Duncan
             if "\\.claude\\worktrees\\" in c:
+                continue
+            # tests et compilations de la version « jouer » (JUnit, GameTests, worker Gradle) : pas un jeu
+            if "junit" in c or "gametest" in c or "gradle worker" in c or "gradleworkermain" in c:
                 continue
             if "mc-jouer" in c or "\\.minecraft\\" in c or "prismlauncher" in c or "modrinth" in c or "curseforge" in c:
                 return "Minecraft de Duncan (java %d, %d Mo)" % (pid, mo)
@@ -176,8 +183,11 @@ class Partie:
         while self.arret is None:
             time.sleep(GARDE_PERIODE)
             try:
-                procs, _ = processus()
-                jeu = jeu_detecte(procs, self.mes_pids())
+                procs, ram = processus()
+                # à un client (mode repli), un jeu est permis ; seule la RAM libre arrête la partie
+                jeu = jeu_detecte(procs, self.mes_pids()) if os.environ.get("CLIENTS", "2") == "2" else None
+                if not jeu and ram is not None and ram < RAM_PLANCHER_MO:
+                    jeu = "RAM libre %d Mo < %d Mo" % (ram, RAM_PLANCHER_MO)
             except Exception as e:
                 self.say("garde : lecture des processus impossible (%s)" % e)
                 continue
@@ -192,6 +202,26 @@ class Partie:
             self.client_quit(n, attente=40)
         if self.server is not None:
             self.server_stop(attente=180)
+        self.balayer()
+
+    def balayer(self, duree=90):
+        """Tant qu'une JVM de la partie (serveur, client 1 ou 2 de ce worktree) existe encore, y compris un client que Gradle
+        finissait de lancer, on la tue : elles sont à nous, le verrou client est pris pour toute la partie."""
+        fin = time.time() + duree
+        vues = 0
+        while time.time() < fin:
+            pids = [x for x in (self.jvm_pid(m) for m in ("pilote1Run", "pilote2Run", "serverRun")) if x]
+            for x in pids:
+                self.say("balayage : JVM %d de la partie encore là, arrêtée" % x)
+                self.kill(x)
+            vues = 0 if pids else vues + 1
+            if vues >= 3:
+                return
+            time.sleep(10)
+
+    def kill_arbre(self, pid):
+        if pid:
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], capture_output=True)
 
     # ---------- serveur ----------
     def rcon(self, cmd, timeout=60):
@@ -330,6 +360,11 @@ class Partie:
         while time.time() - start < 1200 and self.arret is None:
             if self.clients[n].poll() is not None:
                 return "ERREUR client %d arrêté (code %s)" % (n, self.clients[n].returncode)
+            # PID de la JVM noté dès qu'elle existe : un arrêt pendant le démarrage la retrouve
+            if not self.client_pid.get(n):
+                self.client_pid[n] = self.jvm_pid("pilote%dRun" % n)
+                if self.client_pid[n]:
+                    self.noter_pids()
             if os.path.exists(old):
                 with open(old, encoding="utf-8", errors="replace") as f:
                     if "[playdriver] actif" in f.read():
@@ -349,7 +384,8 @@ class Partie:
             p.wait(attente)
             r = "ok"
         except Exception:
-            self.kill(self.client_pid.get(n))
+            self.kill(self.client_pid.get(n) or self.jvm_pid("pilote%dRun" % n))
+            self.kill_arbre(p.pid)
             r = "client %d tué (pas fermé en %d s)" % (n, attente)
         self.clients.pop(n, None)
         self.client_pid.pop(n, None)
@@ -559,6 +595,16 @@ class Partie:
                 self.say("config %s = %s -> %s" % (k, v, "ok" if n else "ERREUR clé absente"))
             except OSError as e:
                 self.say("config %s -> ERREUR %s" % (k, e))
+        elif verb == "capte":
+            # capte NOM1,NOM2 <regex> : groupes de la regex dans la dernière réponse rcon, gardés comme « set »
+            noms, _, rx = arg.partition(" ")
+            m = re.search(rx, self.rcon_last)
+            if m:
+                for k, v in zip(noms.split(","), m.groups()):
+                    self.vars[k] = v
+                with open(self.vars_path, "w", encoding="utf-8") as f:
+                    json.dump(self.vars, f, indent=1)
+            self.say("capte %s -> %s" % (noms, m.groups() if m else "RIEN"))
         elif verb == "set":
             k, _, v = arg.partition(" ")
             self.vars[k] = v
@@ -618,8 +664,7 @@ class Partie:
             return True
 
     def jouer(self):
-        if os.environ.get("CLIENTS", "2") == "2":
-            threading.Thread(target=self.garde, daemon=True).start()
+        threading.Thread(target=self.garde, daemon=True).start()
         try:
             going = True
             for line in self.lines:
@@ -647,6 +692,7 @@ class Partie:
                     self.client_quit(k)
                 if self.server is not None:
                     self.server_stop()
+                self.balayer(40)
             bad = [l for ok, l in self.results if not ok]
             summary = "%d PASS, %d FAIL" % (len(self.results) - len(bad), len(bad))
             if self.arret:

@@ -32,7 +32,12 @@ esac
 CLIENTS="${CLIENTS:-2}"; export CLIENTS
 # Copie locale du monde livré par M2 (pretest-monde/mod/run/monde-travail/Couronne_vacante), prise une fois qu'il est figé
 MONDE="${MONDE:-run/partie-finale/monde-livre}"
-if [ "$CLIENTS" = 2 ]; then RAM_MIN=11264; else RAM_MIN=7168; fi
+if [ "$CLIENTS" = 2 ]; then RAM_MIN=11264; VUE=6
+else
+  # repli à un client, souvent pendant que Duncan joue : JVM plus petites, vue courte
+  RAM_MIN=4608; VUE=4
+  export XMX_SERVEUR="${XMX_SERVEUR:-2G}" XMX_CLIENT="${XMX_CLIENT:-2G}"
+fi
 ROOT="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"
 WT="$(basename "$(git rev-parse --show-toplevel)")"
 TOP="$(git rev-parse --show-toplevel)"
@@ -41,8 +46,13 @@ FLAG="$ROOT/.claude/testing.flag"
 EULA_SRC="$ROOT/../mc-jouer/mod/run/server/eula.txt"
 [ -f "$EULA_SRC" ] || EULA_SRC="$(cd "$ROOT/.." && pwd)/mc-jouer/mod/run/server/eula.txt"
 
-python -I -X utf8 tools/partie_finale.py garde "$RAM_MIN"
-g=$?
+# verrou déjà pris : on attend jusqu'à ATTENTE_GARDE s (défaut 1800) que le jeu se ferme ou que la RAM revienne
+for i in $(seq 0 $(( ${ATTENTE_GARDE:-1800} / 60 ))); do
+  python -I -X utf8 tools/partie_finale.py garde "$RAM_MIN"
+  g=$?
+  [ $g = 0 ] && break
+  [ "$i" -lt $(( ${ATTENTE_GARDE:-1800} / 60 )) ] && sleep 60
+done
 [ $g = 0 ] || { echo "partie_finale : pas de lancement (code $g)"; exit $g; }
 if ! grep -q "eula=true" "$EULA_SRC" 2>/dev/null; then
   echo "partie_finale : EULA introuvable ou non acceptée ($EULA_SRC) : on ne l'accepte pas à la place de Duncan."; exit 5
@@ -53,6 +63,9 @@ cp run/server/server.properties "$SAUVE/server.properties" 2>/dev/null
 cp run/server/ops.json "$SAUVE/ops.json" 2>/dev/null
 cp run/client/options.txt "$SAUVE/options.txt" 2>/dev/null
 cleanup() {
+  # deux passes : un client que Gradle lançait encore pendant l'arrêt n'apparaît qu'après la première
+  powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"name='java.exe'\" | Where-Object { (\$_.CommandLine -like '*$WT*pilote1Run*' -or \$_.CommandLine -like '*$WT*pilote2Run*' -or \$_.CommandLine -like '*$WT*serverRun*') -and \$_.CommandLine -notlike '*GradleDaemon*' -and \$_.CommandLine -notlike '*gradle-wrapper*' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force; 'arrêté ' + \$_.ProcessId }"
+  sleep 30
   powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"name='java.exe'\" | Where-Object { (\$_.CommandLine -like '*$WT*pilote1Run*' -or \$_.CommandLine -like '*$WT*pilote2Run*' -or \$_.CommandLine -like '*$WT*serverRun*') -and \$_.CommandLine -notlike '*GradleDaemon*' -and \$_.CommandLine -notlike '*gradle-wrapper*' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force; 'arrêté ' + \$_.ProcessId }"
   [ -f "$SAUVE/server.properties" ] && cp "$SAUVE/server.properties" run/server/server.properties
   [ -f "$SAUVE/ops.json" ] && cp "$SAUVE/ops.json" run/server/ops.json
@@ -71,13 +84,13 @@ RCON_PORT=25752
 RCON_PASS="partie-$RANDOM$RANDOM"
 touch run/server/server.properties
 for kv in "server-port=$PORT" "enable-rcon=true" "rcon.port=$RCON_PORT" "rcon.password=$RCON_PASS" "online-mode=false" \
-          "spawn-protection=0" "allow-flight=true" "view-distance=6" "simulation-distance=5" "max-players=4" "motd=Partie finale"; do
+          "spawn-protection=0" "allow-flight=true" "view-distance=$VUE" "simulation-distance=4" "max-players=4" "motd=Partie finale"; do
   k="${kv%%=*}"
   sed -i "/^$k=/d" run/server/server.properties
   echo "$kv" >> run/server/server.properties
 done
 # Copiées dans run/client1 et run/client2 par preparePilote : distance courte pour les deux clients
-sed -i -e 's/^renderDistance:.*/renderDistance:6/' -e 's/^simulationDistance:.*/simulationDistance:5/' run/client/options.txt
+sed -i -e "s/^renderDistance:.*/renderDistance:$VUE/" -e 's/^simulationDistance:.*/simulationDistance:4/' run/client/options.txt
 
 echo "commit $(git rev-parse --short HEAD), monde $MONDE, clients $CLIENTS, actes $ACTES"
 code=0
@@ -87,7 +100,12 @@ for A in $ACTES; do
   R="run/partie-finale/$A"
   rm -rf "$R" && mkdir -p "$R"
   # Le second client n'est lancé que si CLIENTS=2 : un déroulé à deux clients joue alors seul le client 1
-  if [ "$CLIENTS" = 1 ]; then grep -v -E '^\s*(2:|client-(start|quit|kill) 2|capture 2 )' "$D" > "$R/deroule.txt"; else cp "$D" "$R/deroule.txt"; fi
+  # un seul client : déroulé du mode repli s'il existe (Luca simulé côté serveur), sinon l'acte sans les lignes de Luca
+  # (et sans le contrôle « ok/ko » qui suivait une ligne retirée : il aurait lu la réponse de Duncan)
+  if [ "$CLIENTS" = 1 ] && [ -f "tools/partie_finale/repli/$A.txt" ]; then D="tools/partie_finale/repli/$A.txt"; fi
+  if [ "$CLIENTS" = 1 ]; then
+    awk '/^[ \t]*(2:|client-(start|quit|kill) 2|capture 2 )/ { retire=1; next } retire && /^(ok|ko) / { next } { retire=0; print }' "$D" > "$R/deroule.txt"
+  else cp "$D" "$R/deroule.txt"; fi
   echo "=== $A ($D)"
   python -I -X utf8 tools/partie_finale.py jouer "$R/deroule.txt" "$A" "$R" "$MONDE" "$PORT" "$RCON_PORT" "$RCON_PASS" "$CAPTURES" "$RAM_MIN"
   c=$?

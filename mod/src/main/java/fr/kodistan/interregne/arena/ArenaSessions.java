@@ -507,7 +507,7 @@ public final class ArenaSessions
         });
         ArenaStash.bestEffort(player, "installations de l'arène", () -> ArenaRuntime.ensureFixtures(level, arena));
         InterregneMod.LOGGER.info("Arène : {} entre dans {} (partie {})", player.getGameProfile().getName(), arena.name(), game);
-        player.sendSystemMessage(Component.literal("⚔ " + arena.name() + " : ton inventaire est à l'abri jusqu'à ta sortie (/arene quitter).")
+        player.sendSystemMessage(Component.literal("⚔ " + arena.name() + " : ton inventaire est à l'abri jusqu'à ta sortie. Le guichet de l'arène change ton équipement et te fait sortir.")
           .withStyle(ChatFormatting.GOLD));
         return null;
     }
