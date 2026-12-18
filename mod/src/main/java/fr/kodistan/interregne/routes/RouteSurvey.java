@@ -15,6 +15,8 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -64,20 +66,32 @@ public final class RouteSurvey
 
     public RouteSurvey(final ServerLevel level, final BlockPos a, final BlockPos b)
     {
+        this(level, a, b, null);
+    }
+
+    /**
+     * @param detour a box {minX, minZ, maxX, maxZ} surveyed as well, whole: the way round the imperial city's lands
+     *               ({@link RouteCite#detour}), wider than the band; null for none
+     */
+    public RouteSurvey(final ServerLevel level, final BlockPos a, final BlockPos b, @Nullable final int[] detour)
+    {
         this.level = level;
         final double length = Math.sqrt(a.distSqr(b));
         final int half = halfWidth(length);
-        final int minX = (Math.min(a.getX(), b.getX()) - half) & ~15;
-        final int minZ = (Math.min(a.getZ(), b.getZ()) - half) & ~15;
-        final int maxX = (Math.max(a.getX(), b.getX()) + half) | 15;
-        final int maxZ = (Math.max(a.getZ(), b.getZ()) + half) | 15;
+        final int minX = (Math.min(Math.min(a.getX(), b.getX()) - half, detour == null ? Integer.MAX_VALUE : detour[0])) & ~15;
+        final int minZ = (Math.min(Math.min(a.getZ(), b.getZ()) - half, detour == null ? Integer.MAX_VALUE : detour[1])) & ~15;
+        final int maxX = (Math.max(Math.max(a.getX(), b.getX()) + half, detour == null ? Integer.MIN_VALUE : detour[2])) | 15;
+        final int maxZ = (Math.max(Math.max(a.getZ(), b.getZ()) + half, detour == null ? Integer.MIN_VALUE : detour[3])) | 15;
         this.field = new HeightField(minX, minZ, maxX - minX + 1, maxZ - minZ + 1);
         Arrays.fill(field.flags, (byte) HeightField.UNKNOWN);
         for (int cz = minZ >> 4; cz <= maxZ >> 4; cz++)
         {
             for (int cx = minX >> 4; cx <= maxX >> 4; cx++)
             {
-                if (distanceToLine((cx << 4) + 8, (cz << 4) + 8, a, b) <= half + CHUNK_MARGIN)
+                final int x = (cx << 4) + 8;
+                final int z = (cz << 4) + 8;
+                if (distanceToLine(x, z, a, b) <= half + CHUNK_MARGIN
+                      || detour != null && x >= detour[0] - 8 && x <= detour[2] + 8 && z >= detour[1] - 8 && z <= detour[3] + 8)
                 {
                     todo.add(new ChunkPos(cx, cz));
                 }
