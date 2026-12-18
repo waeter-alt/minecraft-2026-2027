@@ -96,17 +96,18 @@ capture 1 arene-mort-duncan
 1: screen
 capture 1 arene-kits
 1: close
-1: wait 200
+# au guichet dès la réapparition : la zone sûre se quitte en tombant et ne se rejoint plus
+1: wait 100
 1: state
 ko MORT :: Duncan a réapparu, vivant
 ok arene_ :: Duncan est toujours dans l'arène
+1: useent vendor
+si 1 aucun 3
+1: wait 40
+1: useent vendor
+1: wait 10
 
 == Sortie par le guichet (Duncan) et par la commande (Luca)
-# le guichet le plus proche : quelques pas à faire dans la zone sûre, remplacés par un /tp devant lui
-rcon execute as Duncan at @s at @e[type=interregne:arena_vendor,sort=nearest,limit=1] run tp Duncan ^ ^ ^2 facing entity @e[type=interregne:arena_vendor,sort=nearest,limit=1]
-1: wait 20
-1: state
-1: useent vendor
 1: waitscreen 100 Kit
 capture 1 guichet
 1: click Quitter l'arène

@@ -78,12 +78,17 @@ rcon tp Duncan 37.5 74 2084.5
 1: useent palefrenier
 1: waitscreen 100 Stable
 capture 1 palefrenier
+rcon execute as Duncan at @s if entity @e[type=minecraft:horse,distance=..30]
+1: clickat 200 57
+1: wait 10
 1: screen
+capture 1 palefrenier-article
 1: click Acheter
 1: wait 40
 1: close
-rcon execute as Duncan at @s if entity @e[type=minecraft:horse,distance=..12]
-ok-rcon Test passed :: un cheval près de Duncan
+# l'écurie a déjà des chevaux de décor : on compte ceux qui sont à lui (Owner = son UUID, posé par l'achat)
+rcon execute as Duncan at @s if entity @e[type=minecraft:horse,distance=..30,nbt={Tame:1b}]
+ok-rcon Test passed :: un cheval apprivoisé près de Duncan après l'achat
 
 == Stand de tir
 rcon tp Duncan 104.5 78 2039.5

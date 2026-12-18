@@ -78,12 +78,17 @@ rcon tp Luca 37.5 74 2084.5
 2: useent palefrenier
 2: waitscreen 100 Stable
 capture 2 palefrenier
+rcon execute as Luca at @s if entity @e[type=minecraft:horse,distance=..30]
+2: clickat 200 57
+2: wait 10
 2: screen
+capture 2 palefrenier-article
 2: click Acheter
 2: wait 40
 2: close
-rcon execute as Luca at @s if entity @e[type=minecraft:horse,distance=..12]
-ok-rcon Test passed :: un cheval près de Luca
+# l'écurie a déjà des chevaux de décor : on compte ceux qui sont à lui (Owner = son UUID, posé par l'achat)
+rcon execute as Luca at @s if entity @e[type=minecraft:horse,distance=..30,nbt={Tame:1b}]
+ok-rcon Test passed :: un cheval apprivoisé près de Luca après l'achat
 
 == Stand de tir
 rcon tp Duncan 104.5 78 2039.5

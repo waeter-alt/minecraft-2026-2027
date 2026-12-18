@@ -61,7 +61,8 @@ capture 1 arene-entree
 
 == Combat contre un adversaire d'arène (mannequin hostile, faute de second joueur)
 rcon execute as Duncan at @s run essai mannequin_hostile
-ok-rcon .+ :: un mannequin hostile apparaît devant Duncan
+rcon execute as Duncan at @s if entity @e[type=interregne:arena_mannequin_hostile,distance=..8]
+ok-rcon Test passed :: un mannequin hostile apparaît devant Duncan
 1: wait 20
 1: hit mannequin
 1: wait 12
@@ -88,7 +89,7 @@ ok-rcon .+ :: un mannequin hostile apparaît devant Duncan
 1: hit mannequin
 1: wait 12
 rcon execute as Duncan at @s if entity @e[type=interregne:arena_mannequin_hostile,distance=..8]
-note mannequin encore debout après 12 coups ? (Test passed = oui)
+ko-rcon Test passed :: le mannequin tombe sous les coups de Duncan
 capture 1 combat-mannequin
 
 == Mort de Duncan : écran de réapparition, menu des kits
@@ -109,22 +110,25 @@ ok arene_ :: Duncan est toujours dans l'arène
 capture 1 apres-reapparition
 
 == Deuxième mort, réapparition sans changer de kit
+# la protection de réapparition passe d'abord
+1: wait 200
 rcon effect give Duncan minecraft:instant_damage 1 10
 1: wait 40
 1: screen
 ok Respawn|Éliminé :: deuxième écran de mort d'arène
 capture 1 arene-mort-2
-1: wait 300
+# au guichet dès la réapparition : la zone sûre se quitte en tombant et ne se rejoint plus (« on n'y entre qu'en y apparaissant »)
+1: wait 100
 1: state
 ko MORT :: Duncan réapparaît une deuxième fois
 ok arene_ :: toujours dans l'arène après deux morts
+1: useent vendor
+si 1 aucun 3
+1: wait 40
+1: useent vendor
+1: wait 10
 
 == Sortie par le guichet (Duncan) et par la commande (Luca)
-# le guichet le plus proche : quelques pas à faire dans la zone sûre, remplacés par un /tp devant lui
-rcon execute as Duncan at @s at @e[type=interregne:arena_vendor,sort=nearest,limit=1] run tp Duncan ^ ^ ^2 facing entity @e[type=interregne:arena_vendor,sort=nearest,limit=1]
-1: wait 20
-1: state
-1: useent vendor
 1: waitscreen 100 Kit
 capture 1 guichet
 1: click Quitter l'arène
