@@ -61,6 +61,7 @@ fi
 SAUVE="$(mktemp -d)"
 cp run/server/server.properties "$SAUVE/server.properties" 2>/dev/null
 cp run/server/ops.json "$SAUVE/ops.json" 2>/dev/null
+cp run/server/config/interregne-server.toml "$SAUVE/interregne-server.toml" 2>/dev/null
 cp run/client/options.txt "$SAUVE/options.txt" 2>/dev/null
 cleanup() {
   # deux passes : un client que Gradle lançait encore pendant l'arrêt n'apparaît qu'après la première
@@ -69,6 +70,7 @@ cleanup() {
   powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"name='java.exe'\" | Where-Object { (\$_.CommandLine -like '*$WT*pilote1Run*' -or \$_.CommandLine -like '*$WT*pilote2Run*' -or \$_.CommandLine -like '*$WT*serverRun*') -and \$_.CommandLine -notlike '*GradleDaemon*' -and \$_.CommandLine -notlike '*gradle-wrapper*' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force; 'arrêté ' + \$_.ProcessId }"
   [ -f "$SAUVE/server.properties" ] && cp "$SAUVE/server.properties" run/server/server.properties
   [ -f "$SAUVE/ops.json" ] && cp "$SAUVE/ops.json" run/server/ops.json
+  [ -f "$SAUVE/interregne-server.toml" ] && cp "$SAUVE/interregne-server.toml" run/server/config/interregne-server.toml
   [ -f "$SAUVE/options.txt" ] && cp "$SAUVE/options.txt" run/client/options.txt
   rm -f "$FLAG"
   rm -rf "$SAUVE"

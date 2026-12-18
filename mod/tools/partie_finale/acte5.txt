@@ -11,6 +11,12 @@ client-start 1
 client-start 2
 1: connect localhost:$PORT
 ok connecté :: Duncan rejoint le serveur
+1: wait 40
+# un joueur sauvé mort revient sur l'écran de mort : il réapparaît comme tout joueur
+si 1 Ressusciter 1
+1: click Ressusciter
+1: wait 20
+# (départ)
 2: connect localhost:$PORT
 ok connecté :: Luca rejoint le serveur
 1: wait 100
