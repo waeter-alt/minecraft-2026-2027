@@ -19,6 +19,7 @@
 #   note <texte>                 ligne libre dans le compte rendu
 #   si N <mot> [k]               les k lignes suivantes seulement si l'écran du client N contient <mot>
 #   config <clé> <valeur>        réglage de world/serverconfig/interregne-server.toml (serveur lancé une fois)
+#   capte A,B <regex>            variables prises dans les groupes de la regex, sur la dernière réponse rcon
 #   set NOM valeur               variable $NOM, gardée pour les actes suivants (run/partie-finale/vars.json)
 #   ok-client / ko-client N <regex>  journal du client N (latest.log)
 #   nbt <fichier du monde> <a/b/c>   valeur sauvée (après rcon save-all flush) ; ok-nbt / ko-nbt <regex>
@@ -588,6 +589,16 @@ class Partie:
                 self.say("config %s = %s -> %s" % (k, v, "ok" if n else "ERREUR clé absente"))
             except OSError as e:
                 self.say("config %s -> ERREUR %s" % (k, e))
+        elif verb == "capte":
+            # capte NOM1,NOM2 <regex> : groupes de la regex dans la dernière réponse rcon, gardés comme « set »
+            noms, _, rx = arg.partition(" ")
+            m = re.search(rx, self.rcon_last)
+            if m:
+                for k, v in zip(noms.split(","), m.groups()):
+                    self.vars[k] = v
+                with open(self.vars_path, "w", encoding="utf-8") as f:
+                    json.dump(self.vars, f, indent=1)
+            self.say("capte %s -> %s" % (noms, m.groups() if m else "RIEN"))
         elif verb == "set":
             k, _, v = arg.partition(" ")
             self.vars[k] = v

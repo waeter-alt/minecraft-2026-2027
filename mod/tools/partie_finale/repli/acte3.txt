@@ -1,0 +1,85 @@
+# Acte 3 (mode repli : Valombre jouée par le bot de playtest et les raccourcis op, côté serveur) : économie de ville, alliance par la Diplomatie, Relais et contrat entre les deux villes, caravane qui livre,
+# puis rupture. Brumeval = ville 1 (Duncan), Valombre = ville 2 (Luca) ; hôtels de ville en $BX $BY $BZ / $VX $VY $VZ
+# (gardés par l'acte 1). Commandes : caisses et trésor de départ, chantier du Relais, vitesse des caravanes.
+== Départ
+depart apres-acte2
+serveur-start
+config caravanBlocksPerSecond 40
+client-start 1
+client-start 2
+1: connect localhost:$PORT
+ok connecté :: Duncan rejoint le serveur
+2: connect localhost:$PORT
+ok connecté :: Luca rejoint le serveur
+1: wait 100
+rcon minecolonies colony list
+rcon commerce etat
+rcon playtest start 1 2
+ok-rcon .+ :: bot de Valombre en route
+releve acte3-debut
+
+== Alliance par l'onglet Diplomatie
+rcon tp Duncan $BX $BY $BZ
+rcon tp Luca $VX $VY $VZ
+1: wait 40
+1: press diplomatie
+1: waitscreen 100 Hub
+capture 1 diplomatie
+1: screen
+1: click Proposer
+1: wait 40
+ok-sortie propos :: Duncan propose l'alliance par l'écran
+capture 1 alliance-proposee
+1: close
+# Valombre simulée : son acceptation passe par le raccourci admin
+rcon diplomatie allier 2 1
+1: wait 40
+ok-sortie [Aa]lli :: Duncan apprend l'alliance
+rcon diplomatie etat 1 2
+ok-rcon alli :: alliés côté serveur
+
+== Relais commercial des deux villes, caisses chez le vendeur
+rcon commerce chantier 1 1
+rcon commerce chantier 2 1
+rcon commerce caisses 1 bois 20
+rcon commerce tresor 2 2000
+dors 20
+rcon commerce etat
+rcon routes liste
+releve acte3-relais
+
+== Route entre les deux villes (tracée à l'alliance)
+dors 120
+rcon routes liste
+rcon commerce etat
+
+== Contrat : Brumeval propose, Valombre accepte (raccourcis op si l'écran ne se pilote pas : dit dans le rapport)
+rcon commerce offre 1 2 bois 10 5
+dors 10
+rcon commerce etat
+rcon commerce accepter 2 1
+1: waitchat 200 caravane
+rcon commerce etat
+dors 120
+rcon commerce etat
+ok-rcon bois :: entrepôt
+releve acte3-livre
+
+== Rupture
+1: press diplomatie
+1: waitscreen 100 Hub
+1: click Rompre
+1: wait 10
+1: click Confirmer la rupture
+1: wait 40
+ok-sortie [Rr]upture|liens :: rupture annoncée à Duncan
+capture 1 rupture
+1: close
+rcon playtest stop
+rcon diplomatie etat 1 2
+ko-rcon alli :: plus alliés
+
+== Fin
+releve acte3-fin
+serveur-stop
+etat apres-acte3
