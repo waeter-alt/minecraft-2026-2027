@@ -586,6 +586,9 @@ class Partie:
             # réglage du mod dans le monde du serveur (relu à chaud par NeoForge) : config <clé> <valeur>
             k, _, v = arg.partition(" ")
             path = os.path.join("run", "server", "world", "serverconfig", "interregne-server.toml")
+            if not os.path.exists(path):
+                # ce serveur de dev range la config du mod dans run/server/config (remise en place par partie_finale.sh)
+                path = os.path.join("run", "server", "config", "interregne-server.toml")
             try:
                 with open(path, encoding="utf-8") as f:
                     text = f.read()
