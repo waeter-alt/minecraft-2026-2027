@@ -327,7 +327,7 @@ function qui(i, l, o) { const c = C[i], k = c.looks[l]; return { skin: 'steve', 
 function prix(v, x, y, c = P.INK) { icone('hud_coin', x, y - 1, 9); return 11 + texte(String(v).replace(/(\d)(?=(\d{3})+$)/g, '$1 '), x + 11, y, c); }
 const largPrix = v => 11 + larg(String(v).replace(/(\d)(?=(\d{3})+$)/g, '$1 '));
 function slot(x, y, k, bonus) { const s = dans(x, y, 20, 20) && !bloque; plate(x, y, x + 20, y + 20, s ? P.CARD_HOVER : P.PAPER_LIGHT, P.RULE, P.PAPER_LIGHT); objet(k.k, x + 2, y + 2); if (k.q > 1) { const t = '' + k.q; couche += .5; fill(x + 17 - larg(t), y + 10, x + 19, y + 19, 0xB0241A10); texte(t, x + 19 - larg(t), y + 11, P.WHITE, { ombre: true, libre: true }); couche -= .5; } if (s) infobulle(k.n + (k.q > 1 ? ' ×' + k.q : '') + (bonus ? '\n' + k.p + ' Couronnes à la cité' : '')); }
-const PAS_DEF = ["Rien n'est définitif", "Essaie toutes les classes : leurs objets se trouvent dans les donjons ou à la cité impériale."];
+const PAS_DEF = ["Rien n'est définitif", "Pour changer de classe plus tard, trouve de l'équipement correspondant dans les donjons ou achète-le à la cité impériale."];
 
 /* ---------- 1. Galerie ---------- */
 function galerie() {
