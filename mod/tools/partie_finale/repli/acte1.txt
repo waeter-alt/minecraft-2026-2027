@@ -59,9 +59,9 @@ ko-rcon Mayor: Duncan :: aucune ville posée
 1: key 256
 1: wait 20
 
-== Valombre, la ville du second joueur simulé (ouest, fondée côté serveur par /playtest fonder)
+== Valombre, la ville du second joueur simulé (1000 blocs au nord de Brumeval, même côté de la cité : une route doit pouvoir les relier)
 # mode repli : pas de second client. Le bot de playtest fonde à l'apparition du monde : on la déplace le temps de la fondation.
-rcon setworldspawn -944 100 1968
+rcon setworldspawn 1056 100 968
 rcon playtest fonder Valombre
 capte VX,VY,VZ en (-?\d+), (-?\d+), (-?\d+)
 dors 15
@@ -69,12 +69,12 @@ rcon setworldspawn 56 80 1979
 rcon minecolonies colony list
 ok-rcon Valombre :: Valombre fondée (joueur simulé « Dev »)
 
-== Refus de Duncan trop près de Valombre (500 blocs à l'ouest, loin de la cité)
+== Refus de Duncan trop près de Valombre (500 blocs au nord, loin de la cité)
 # l'écran de pose du refus précédent peut rester ouvert : on le quitte par « Reprendre », comme un joueur
 si 1 Construire 1
 1: click Reprendre
 1: close
-rcon spreadplayers -1444 1968 0 40 false Duncan
+rcon spreadplayers 1056 468 0 40 false Duncan
 1: wait 60
 1: state
 ok écran aucun :: plus aucun écran ouvert avant d'essayer près de Valombre

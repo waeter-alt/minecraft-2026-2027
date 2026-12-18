@@ -106,7 +106,7 @@ for A in $ACTES; do
   # (et sans le contrôle « ok/ko » qui suivait une ligne retirée : il aurait lu la réponse de Duncan)
   if [ "$CLIENTS" = 1 ] && [ -f "tools/partie_finale/repli/$A.txt" ]; then D="tools/partie_finale/repli/$A.txt"; fi
   if [ "$CLIENTS" = 1 ]; then
-    awk '/^[ \t]*(2:|client-(start|quit|kill) 2|capture 2 )/ { retire=1; next } retire && /^(ok|ko) / { next } { retire=0; print }' "$D" > "$R/deroule.txt"
+    awk '/^[ \t]*(2:|client-(start|quit|kill) 2|capture 2 )/ { retire=1; next } retire && /^(ok|ko)(-sortie)? / { next } { retire=0; print }' "$D" > "$R/deroule.txt"
   else cp "$D" "$R/deroule.txt"; fi
   echo "=== $A ($D)"
   python -I -X utf8 tools/partie_finale.py jouer "$R/deroule.txt" "$A" "$R" "$MONDE" "$PORT" "$RCON_PORT" "$RCON_PASS" "$CAPTURES" "$RAM_MIN"

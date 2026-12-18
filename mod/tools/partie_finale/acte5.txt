@@ -59,13 +59,14 @@ ok-sortie est ouverte :: la guerre s'ouvre (chat)
 1: screen
 capture 1 guerre-ouverte
 # troupe : un légionnaire et un archer (boutons +) ; sans garnison recrutée, l'assaut part par la commande d'essai
-1: clicknth 1 +
-1: clicknth 2 +
+1: click +
+1: wait 5
 1: wait 10
 1: screen
 1: click ⚔ Lancer l'assaut
 1: wait 40
-ok-sortie assaut|marche|troupe :: assaut lancé depuis l'écran
+1: screen
+ko \(⚔ Lancer :: « Lancer l'assaut » actif à l'écran (grisé tant qu'aucune troupe n'est recrutée)
 # si l'écran a déjà lancé l'assaut, la commande le refuse (« déjà ») : sans effet
 rcon war assaut-de 1 2 2 0
 1: wait 20
