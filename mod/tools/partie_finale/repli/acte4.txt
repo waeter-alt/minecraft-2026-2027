@@ -18,6 +18,30 @@ rcon give Luca minecraft:bread 7
 rcon arene freekit
 releve acte4-avant
 
+== Entrée par le portier (menu « Entrer »), puis sortie par /arene quitter
+rcon tp Duncan 22.5 79 1875.5 90 0
+1: wait 30
+1: useent portier
+1: waitscreen 100 Portal
+ok Portal :: le portier ouvre le menu des portails
+capture 1 portier-menu
+1: screen
+1: click Entrer
+1: wait 80
+ok-sortie inventaire est à l'abri :: entrée par le menu du portier, inventaire mis à l'abri
+1: state
+ok arene_ :: Duncan est dans l'arène par le portier
+capture 1 arene-par-portier
+1: say /arene quitter
+1: wait 60
+ok-sortie inventaire t'est rendu :: sortie par /arene quitter, inventaire rendu
+1: wait 100
+1: state
+ok overworld :: revenu à la cité, pas renvoyé dans l'arène
+capture 1 retour-apres-quitter
+releve acte4-apres-portier
+compare acte4-avant acte4-apres-portier ^joueurs/Duncan/(inv|ender|attache/accessories) :: inventaire identique après l'aller-retour par le portier
+
 == Entrée à pied dans le portail, l'un après l'autre
 rcon tp Duncan 18.5 77 1884.5 90 0
 rcon tp Luca 18.5 77 1882.5 90 0
@@ -82,6 +106,18 @@ capture 1 arene-kits
 1: state
 ko MORT :: Duncan a réapparu, vivant
 ok arene_ :: Duncan est toujours dans l'arène
+capture 1 apres-reapparition
+
+== Deuxième mort, réapparition sans changer de kit
+rcon effect give Duncan minecraft:instant_damage 1 10
+1: wait 40
+1: screen
+ok Respawn|Éliminé :: deuxième écran de mort d'arène
+capture 1 arene-mort-2
+1: wait 300
+1: state
+ko MORT :: Duncan réapparaît une deuxième fois
+ok arene_ :: toujours dans l'arène après deux morts
 
 == Sortie par le guichet (Duncan) et par la commande (Luca)
 # le guichet le plus proche : quelques pas à faire dans la zone sûre, remplacés par un /tp devant lui
@@ -98,6 +134,10 @@ ok-sortie inventaire t'est rendu :: Duncan sort par le guichet, inventaire rendu
 1: state
 ok overworld :: Duncan est revenu à la cité
 capture 1 retour-portail
+1: wait 200
+1: state
+ok overworld :: 10 s plus tard, toujours dehors : pas de ré-entrée par le portail
+ok pos (1[6-9]|2\d)\.\d \d+\.\d 18[7-9]\d :: revenu devant le portail de la crypte
 2: say /arene quitter
 2: wait 60
 ok-sortie inventaire t'est rendu :: Luca sort par /arene quitter, inventaire rendu
