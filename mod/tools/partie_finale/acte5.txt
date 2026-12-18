@@ -92,6 +92,10 @@ capture 1 mort-assaillant
 1: wait 700
 1: click Réapparaître
 1: wait 40
+# hors assaut, c'est l'écran de mort ordinaire
+si 1 Ressusciter 1
+1: click Ressusciter
+1: wait 40
 1: state
 
 == Issue : chrono écoulé (tick sprint), bilan, reddition exigée, bouclier
