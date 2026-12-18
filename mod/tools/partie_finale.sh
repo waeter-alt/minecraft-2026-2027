@@ -32,7 +32,12 @@ esac
 CLIENTS="${CLIENTS:-2}"; export CLIENTS
 # Copie locale du monde livré par M2 (pretest-monde/mod/run/monde-travail/Couronne_vacante), prise une fois qu'il est figé
 MONDE="${MONDE:-run/partie-finale/monde-livre}"
-if [ "$CLIENTS" = 2 ]; then RAM_MIN=11264; else RAM_MIN=7168; fi
+if [ "$CLIENTS" = 2 ]; then RAM_MIN=11264; VUE=6
+else
+  # repli à un client, souvent pendant que Duncan joue : JVM plus petites, vue courte
+  RAM_MIN=4608; VUE=4
+  export XMX_SERVEUR="${XMX_SERVEUR:-2G}" XMX_CLIENT="${XMX_CLIENT:-2G}"
+fi
 ROOT="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"
 WT="$(basename "$(git rev-parse --show-toplevel)")"
 TOP="$(git rev-parse --show-toplevel)"
@@ -79,13 +84,13 @@ RCON_PORT=25752
 RCON_PASS="partie-$RANDOM$RANDOM"
 touch run/server/server.properties
 for kv in "server-port=$PORT" "enable-rcon=true" "rcon.port=$RCON_PORT" "rcon.password=$RCON_PASS" "online-mode=false" \
-          "spawn-protection=0" "allow-flight=true" "view-distance=6" "simulation-distance=5" "max-players=4" "motd=Partie finale"; do
+          "spawn-protection=0" "allow-flight=true" "view-distance=$VUE" "simulation-distance=4" "max-players=4" "motd=Partie finale"; do
   k="${kv%%=*}"
   sed -i "/^$k=/d" run/server/server.properties
   echo "$kv" >> run/server/server.properties
 done
 # Copiées dans run/client1 et run/client2 par preparePilote : distance courte pour les deux clients
-sed -i -e 's/^renderDistance:.*/renderDistance:6/' -e 's/^simulationDistance:.*/simulationDistance:5/' run/client/options.txt
+sed -i -e "s/^renderDistance:.*/renderDistance:$VUE/" -e 's/^simulationDistance:.*/simulationDistance:4/' run/client/options.txt
 
 echo "commit $(git rev-parse --short HEAD), monde $MONDE, clients $CLIENTS, actes $ACTES"
 code=0
