@@ -195,6 +195,26 @@ class Partie:
             self.client_quit(n, attente=40)
         if self.server is not None:
             self.server_stop(attente=180)
+        self.balayer()
+
+    def balayer(self, duree=90):
+        """Tant qu'une JVM de la partie (serveur, client 1 ou 2 de ce worktree) existe encore, y compris un client que Gradle
+        finissait de lancer, on la tue : elles sont à nous, le verrou client est pris pour toute la partie."""
+        fin = time.time() + duree
+        vues = 0
+        while time.time() < fin:
+            pids = [x for x in (self.jvm_pid(m) for m in ("pilote1Run", "pilote2Run", "serverRun")) if x]
+            for x in pids:
+                self.say("balayage : JVM %d de la partie encore là, arrêtée" % x)
+                self.kill(x)
+            vues = 0 if pids else vues + 1
+            if vues >= 3:
+                return
+            time.sleep(10)
+
+    def kill_arbre(self, pid):
+        if pid:
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], capture_output=True)
 
     # ---------- serveur ----------
     def rcon(self, cmd, timeout=60):
@@ -333,6 +353,11 @@ class Partie:
         while time.time() - start < 1200 and self.arret is None:
             if self.clients[n].poll() is not None:
                 return "ERREUR client %d arrêté (code %s)" % (n, self.clients[n].returncode)
+            # PID de la JVM noté dès qu'elle existe : un arrêt pendant le démarrage la retrouve
+            if not self.client_pid.get(n):
+                self.client_pid[n] = self.jvm_pid("pilote%dRun" % n)
+                if self.client_pid[n]:
+                    self.noter_pids()
             if os.path.exists(old):
                 with open(old, encoding="utf-8", errors="replace") as f:
                     if "[playdriver] actif" in f.read():
@@ -352,7 +377,8 @@ class Partie:
             p.wait(attente)
             r = "ok"
         except Exception:
-            self.kill(self.client_pid.get(n))
+            self.kill(self.client_pid.get(n) or self.jvm_pid("pilote%dRun" % n))
+            self.kill_arbre(p.pid)
             r = "client %d tué (pas fermé en %d s)" % (n, attente)
         self.clients.pop(n, None)
         self.client_pid.pop(n, None)
@@ -650,6 +676,7 @@ class Partie:
                     self.client_quit(k)
                 if self.server is not None:
                     self.server_stop()
+                self.balayer(40)
             bad = [l for ok, l in self.results if not ok]
             summary = "%d PASS, %d FAIL" % (len(self.results) - len(bad), len(bad))
             if self.arret:
