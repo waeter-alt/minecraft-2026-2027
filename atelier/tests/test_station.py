@@ -433,7 +433,7 @@ class TestVannesEtBarrages(unittest.TestCase):
             self.assertIn(p, dynamiques)
             for q in cases:
                 self.assertTrue(p == q or abs(x - q[0]) + abs(z - q[2]) >= 2, (p, q))                     # chaque coffre se voit a part
-            self.assertRegex(F[mort], rf"setblock {ds.txt(p)} donjon:coffre_station\[facing=(north|south|east|west),waterlogged=true\]\n")
+            self.assertRegex(F[mort], rf"setblock {ds.txt(p)} donjon:coffre_station\[facing=(north|south|east|west),waterlogged=true\]\{{NeoForgeData:\{{butin:\"station\"\}}\}}\n")
             self.assertIn(f"setblock {ds.txt(p)} minecraft:water\n", F["station_reset"])
             self.assertEqual(sum(f"setblock {ds.txt(p)} donjon:coffre_station[" in t for n, t in F.items() if not n.startswith("station_coffre_")), 1)    # ils n'apparaissent qu'a la mort (hors conversion d'un vieux coffre)
         return cases
@@ -1153,6 +1153,41 @@ class TestCapeEnTrouvaille(unittest.TestCase):
         self.assertIn("schedule function atelier:station_scene_levier_sas 20t", prise)
         self.assertNotIn("\nfunction atelier:station_scene_levier_sas", prise)
         self.assertIn("schedule clear atelier:station_scene_levier_sas", F["station_reset"])
+
+
+class TestButinDesCoffresVides(unittest.TestCase):
+    """Luca, 18/12 : les coffres vides donnent un objet tire au hasard (roue, donjon 4.40.0), un par joueur, a chaque passage.
+    Le mod tire lui-meme : chaque coffre vide porte la marque NeoForgeData.butin = "station", jamais de LootTable ; le casier de la cape jamais."""
+    MARQUE = '{NeoForgeData:{butin:"station"}}'
+
+    def coffres(self):
+        salles = [p for p, b in TOUT.items() if b[0] == "donjon:coffre_station"]
+        boss = [tuple(p) for k in ("c", "r") for p in INFOS2[k]["coffres_boss"]]
+        return salles + boss + [tuple(INFOS["coffre_piscine"])]
+
+    def test_les_quinze_coffres_sont_marques(self):
+        tick = lignes("station_tick")
+        cs = self.coffres()
+        self.assertEqual(len(set(cs)), 15)
+        for p in cs:
+            q = ds.txt(p)
+            self.assertIn(f"execute if loaded {q} if block {q} donjon:coffre_station unless data block {q} NeoForgeData.butin run data merge block {q} {self.MARQUE}", tick, p)
+
+    def test_les_coffres_qui_apparaissent_naissent_marques(self):
+        for p in [tuple(p) for k in ("c", "r") for p in INFOS2[k]["coffres_boss"]] + [tuple(INFOS["coffre_piscine"])]:
+            poses = [l for n, t in F.items() if not n.startswith("station_coffre_") for l in t.splitlines() if l.startswith(f"setblock {ds.txt(p)} donjon:coffre_station[")]
+            self.assertTrue(poses, p)
+            for l in poses:
+                self.assertTrue(l.endswith("]" + self.MARQUE), l)
+
+    def test_regarnis_a_chaque_remise_a_zero(self):
+        self.assertIn("scoreboard objectives add butin dummy", F["station_charger"])
+        self.assertIn("scoreboard players add station butin 1", F["station_reset"])
+
+    def test_ni_table_de_butin_ni_casier(self):
+        for nom, texte in F.items():
+            self.assertNotIn("LootTable:", texte.replace("LootTable et LootTableSeed", ""), nom)
+        self.assertFalse(any(ds.txt(INFOS["casier"]) in l and "butin" in l for t in F.values() for l in t.splitlines()))
 
 
 class TestAnguillesHorsDesLits(unittest.TestCase):

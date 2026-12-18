@@ -123,7 +123,8 @@ def fonctions(infos, decalages):
                                                                                   "#dep", "#attente", "#etape", "#calme") + station_scenes.FILE)
                             + 'bossbar set atelier:station_chrono name ""\n'
                             + "function atelier:station_a3_sortir_lits\n"
-                            + "function atelier:station_coffres_convertir\n")                # un monde deja joue garde le vieux nom de la barre
+                            + "function atelier:station_coffres_convertir\n"
+                            + "scoreboard objectives add butin dummy\n")                 # le butin des coffres vides (donjon 4.40.0) : un tour par remise a zero                # un monde deja joue garde le vieux nom de la barre
     # Le coffre de la Station (Luca, 16/12) remplace les coffres de Minecraft. Un monde deja joue garde les siens tant qu'on ne repose pas le
     # donjon : au chargement, chacun devient un coffre de la Station, avec ce qu'il contenait (Items, ou sa table de butin pas encore ouverte).
     coffres = sorted({p for p, b in station_secteurs.tout().items() if b[0] == "donjon:coffre_station"}
@@ -144,6 +145,11 @@ def fonctions(infos, decalages):
                     f"data modify block {txt(p)} {{}} merge from storage atelier:station coffre",
                     "# (le contenu copie : Items, ou LootTable et LootTableSeed)"]) + "\n"
     f["station_coffres_convertir"] = "\n".join(conv) + "\n"
+    # Le butin (Luca, 18/12 ; donjon 4.40.0) : chaque coffre vide porte la marque butin "station", le mod tire un objet par joueur ; jamais de
+    # LootTable, jamais le casier de la cape. Marque posee des que le chunk du coffre est charge (un monde deja joue, un coffre de structure).
+    marque = '{NeoForgeData:{butin:"station"}}'
+    tick_butin = [f"execute if loaded {txt(p)} if block {txt(p)} donjon:coffre_station unless data block {txt(p)} NeoForgeData.butin run data merge block {txt(p)} {marque}"
+                  for p in coffres]
     x0, x1, z0, z1 = infos["bassin50"]
     coin50, boite50 = boite(x0, infos["fond50"] + 1, z0, x1, a1.SOL, z1)
     rc = int(a1.R_COURSIVE)
@@ -166,6 +172,7 @@ def fonctions(infos, decalages):
             f"execute if score #cape station matches 1 if score #sasp station matches 0 if block {txt(infos['levier_sas'])} donjon:levier_station[powered=true] run function atelier:station_levier_sas",
             f"execute if score #eau station matches 0 positioned {coin_cuve} if entity @a[gamemode=!spectator,{boite_cuve}] run function atelier:station_mise_en_eau",
             *station_scenes.tick(*boite(115, a1.SOL + 1, 204, 124, a1.SOL + 3, a1.HALL[3])),
+            *tick_butin,
             *tick_suite]
     f["station_tick"] = "\n".join(tick) + "\n"
     # les trois valves de la piscine (un clic droit chacune, dans n'importe quel ordre) : un trait de lumiere part de la valve vers son voyant, au-dessus de la porte du Vestiaire, et l'allume en arrivant
@@ -201,7 +208,7 @@ def fonctions(infos, decalages):
     cp = infos["coffre_piscine"]
     f["station_embuscade_fin"] = "\n".join([
         "# [claude-build] Les monstres du bassin sont tous vaincus : un coffre apparait au fond de la piscine, qui est vide (a remplir par Luca).", "scoreboard players set #emb station 2",
-        f"setblock {txt(cp)} donjon:coffre_station[facing=north,waterlogged=false]",
+        f"setblock {txt(cp)} donjon:coffre_station[facing=north,waterlogged=false]{{NeoForgeData:{{butin:\"station\"}}}}",
         f"execute positioned {txt(cp)} run particle minecraft:end_rod ~0.5 ~0.6 ~0.5 0.3 0.8 0.3 0.05 40 force",
         f"execute positioned {txt(cp)} run playsound minecraft:block.beacon.activate master @a[distance=..70] ~ ~ ~ 2 1.3"]) + "\n"
     # la porte du Vestiaire : les trois voyants allumes, elle monte dans son linteau (la barriere invisible part quand elle a fini de lever)
@@ -293,6 +300,7 @@ def fonctions(infos, decalages):
     f["station_reset"] = "\n".join([
         "# [claude-build] Remise a zero : cinematique arretee, monstres retires, volants baisses, temoins eteints, Sas referme, casier referme, Cuve videe, scores a zero.",
         "function atelier:station_cine_fin", "kill @e[tag=station_emb]",
+        "scoreboard players add station butin 1",                                   # les coffres vides redonnent un objet a chaque joueur
         *[f"setblock {txt(p)} minecraft:waxed_copper_bulb[lit=false,powered=false]" for p in infos["temoins_sas"] + infos["temoins_pompes"]],
         "kill @e[type=minecraft:marker,tag=station_trait_1]", "kill @e[type=minecraft:marker,tag=station_trait_2]", "kill @e[type=minecraft:marker,tag=station_trait_3]",
         "schedule clear atelier:station_vestiaire_barriere", "schedule clear atelier:station_sas_barriere", "schedule clear atelier:station_scene_levier_sas",

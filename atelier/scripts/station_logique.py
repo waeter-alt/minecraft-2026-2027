@@ -83,7 +83,7 @@ def fonctions(infos, infos1, blocs, txt):
         for p in cases:
             dx, dz = centre[0] - p[0], centre[1] - p[2]
             face = ("east" if dx > 0 else "west") if abs(dx) > abs(dz) else ("south" if dz > 0 else "north")
-            apparition += [f"setblock {txt(p)} donjon:coffre_station[facing={face},waterlogged=true]",
+            apparition += [f"setblock {txt(p)} donjon:coffre_station[facing={face},waterlogged=true]{{NeoForgeData:{{butin:\"station\"}}}}",
                            f"execute positioned {txt(p)} run particle minecraft:end_rod ~0.5 ~0.8 ~0.5 0.3 0.6 0.3 0.05 30 force"]
             reset.append(f"setblock {txt(p)} minecraft:water")
         return apparition + [f"execute positioned {txt(cases[len(cases) // 2])} run playsound minecraft:block.beacon.activate master @a[distance=..60] ~ ~ ~ 2 1.3"]
