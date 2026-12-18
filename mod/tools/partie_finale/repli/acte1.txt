@@ -79,8 +79,8 @@ rcon spreadplayers 1056 468 0 40 false Duncan
 1: state
 ok écran aucun :: plus aucun écran ouvert avant d'essayer près de Valombre
 rcon clear Duncan minecolonies:blockhuttownhall
-rcon item replace entity Duncan hotbar.8 with minecolonies:blockhuttownhall
-1: slot 8
+rcon item replace entity Duncan hotbar.7 with minecolonies:blockhuttownhall
+1: slot 7
 1: look 0 60
 1: use $X1 $S1 $Z1 up
 1: wait 40
