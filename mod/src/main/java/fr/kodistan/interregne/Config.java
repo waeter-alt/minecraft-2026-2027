@@ -1258,7 +1258,7 @@ public final class Config
     public static final ModConfigSpec.IntValue FONDATION_CITE_EXCLUSION = BUILDER
       .comment("Least distance from a new town hall to the imperial city's edge, in blocks (0 = no rule).",
         "Only in a world that has a city: test worlds without one are not concerned")
-      .defineInRange("citeExclusion", 500, 0, 100_000);
+      .defineInRange("citeExclusion", 300, 0, 100_000);
 
     public static final ModConfigSpec.IntValue FONDATION_ESPACEMENT_VILLES = BUILDER
       .comment("Least distance between two towns' centres, in blocks (0 = no rule). Only in a world that has a city")
