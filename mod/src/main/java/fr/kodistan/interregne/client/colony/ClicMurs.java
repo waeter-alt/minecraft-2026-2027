@@ -162,7 +162,8 @@ public final class ClicMurs
             }
         }
         final IColonyView colony = building.getColony();
-        return colony != null && colony.getPermissions().hasPermission(player, Action.ACCESS_HUTS) ? building : null;
+        return colony != null && colony.getPermissions().hasPermission(player, Action.ACCESS_HUTS) && !fr.kodistan.interregne.politics.membres.Abandon.vue(colony.getID())
+                 ? building : null;
     }
 
     /**
@@ -275,7 +276,8 @@ public final class ClicMurs
             return null;
         }
         final IColonyView colony = building.getColony();
-        return colony != null && colony.getPermissions().hasPermission(player, Action.ACCESS_HUTS) ? building : null;
+        return colony != null && colony.getPermissions().hasPermission(player, Action.ACCESS_HUTS) && !fr.kodistan.interregne.politics.membres.Abandon.vue(colony.getID())
+                 ? building : null;
     }
 
     /**

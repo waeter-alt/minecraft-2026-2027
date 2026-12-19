@@ -203,6 +203,12 @@ public final class UiScenarios
                 fr.kodistan.interregne.client.hut.membres.InvitationUiShots.targets(targets, spec);
                 continue;
             }
+            // The abandoned town's screen and notice (lot 4 of tuto-suite, agent AB)
+            if (spec.startsWith("abandon"))
+            {
+                fr.kodistan.interregne.client.hut.membres.AbandonUiShots.targets(targets, spec);
+                continue;
+            }
             if (spec.startsWith("niveau"))
             {
                 fr.kodistan.interregne.client.rpg.niveau.NiveauUiShots.targets(targets, spec, colony);

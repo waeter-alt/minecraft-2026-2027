@@ -105,6 +105,7 @@ public class InterregneMod
         EconomyNetwork.register(registrar);
         PoliticsNetwork.register(registrar);
         fr.kodistan.interregne.politics.membres.MembresNetwork.register(registrar);
+        fr.kodistan.interregne.politics.membres.AbandonPaquets.register(registrar);
         RegionNetwork.register(registrar);
         RoutesNetwork.register(registrar);
         WallsNetwork.register(registrar);

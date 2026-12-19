@@ -345,7 +345,7 @@ public final class CarteHud
         {
             if (r.ligne() != null)
             {
-                marque(g, x + PAD, ly, r.ligne(), carte.fin(), now);
+                marque(g, x + PAD, ly, r.ligne(), r.retrait() >= 20, carte.fin(), now);
             }
             int rx = x + PAD + r.retrait();
             if (r.icone() && carte.detail() != null && carte.detail().icone() != null)
@@ -427,12 +427,14 @@ public final class CarteHud
         }
     }
 
-    private static void marque(final GuiGraphics g, final int x, final int y, final Carte.Ligne l, final boolean fin, final long now)
+    private static void marque(final GuiGraphics g, final int x, final int y, final Carte.Ligne l, final boolean tache, final boolean fin, final long now)
     {
-        final Carte.Marque before = marques.put(l.id(), l.marque());
+        // A task may share its objective's id (« binome »): told apart by the row's indent, not by the id
+        final String cle = tache ? "tache:" + l.id() : l.id();
+        final Carte.Marque before = marques.put(cle, l.marque());
         if (l.marque() == Carte.Marque.FAIT && before != null && before != Carte.Marque.FAIT)
         {
-            faitA.put(l.id(), now);
+            faitA.put(cle, now);
         }
         if (fin)
         {
@@ -440,12 +442,12 @@ public final class CarteHud
             return;
         }
         // The detail's tasks are indented: their mark sits at 10
-        final int mx = x + (isTache(l) ? 10 : 0);
+        final int mx = x + (tache ? 10 : 0);
         switch (l.marque())
         {
             case FAIT ->
             {
-                final Long at = faitA.get(l.id());
+                final Long at = faitA.get(cle);
                 final float land = at == null ? 1 : Dessin.doux(Math.min(1f, (now - at) / 350f));
                 Dessin.coche(g, mx + 3.5f, y + 3.5f, 1.8f - 0.8f * land, Palette.GREEN);
             }
@@ -473,11 +475,6 @@ public final class CarteHud
       fr.kodistan.interregne.tutorial.Parcours.OR, fr.kodistan.interregne.tutorial.Parcours.NOURRIR, fr.kodistan.interregne.tutorial.Parcours.CAISSES,
       fr.kodistan.interregne.tutorial.Parcours.GARNISON, fr.kodistan.interregne.tutorial.Parcours.CHEMINS, fr.kodistan.interregne.tutorial.Parcours.MURAILLES,
       fr.kodistan.interregne.tutorial.Parcours.DECORATION);
-
-    private static boolean isTache(final Carte.Ligne l)
-    {
-        return !OBJECTIFS.contains(l.id());
-    }
 
     private static void icone(final GuiGraphics g, final String need, final int x, final int y)
     {

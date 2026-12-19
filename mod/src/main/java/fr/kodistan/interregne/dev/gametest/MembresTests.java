@@ -562,7 +562,8 @@ public final class MembresTests
         try
         {
             ville = ville(helper, a, "Membres Dernier");
-            refus(Regles.DERNIER, Membres.quitter(a), "le dernier membre");
+            // Lot 4: the last member may leave, the town is then abandoned (AbandonTests); here he stays
+            ok(Regles.refusQuitter(1, false, false, Membres.ABANDON_ACTIF) == null, "l'abandon est actif pour le dernier membre");
             ok(Membership.isMember(ville, a.getUUID()), "toujours membre");
             refus(Regles.DEJA_MEMBRE, Membres.refusFondation(a), "un membre ne fonde pas une seconde ville");
             sansChat(List.of(a));

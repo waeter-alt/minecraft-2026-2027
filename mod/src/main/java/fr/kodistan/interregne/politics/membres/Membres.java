@@ -62,8 +62,8 @@ import java.util.function.LongSupplier;
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class Membres
 {
-    /** Lot 4 turns the last member's leaving into abandoning the town. */
-    public static final boolean ABANDON_ACTIF = false;
+    /** The last member's leaving abandons the town ({@link Abandon}, lot 4). */
+    public static final boolean ABANDON_ACTIF = true;
 
     /** Real time in milliseconds; GameTests put a clock of their own. */
     public static volatile LongSupplier horloge = System::currentTimeMillis;
@@ -85,6 +85,15 @@ public final class Membres
     public static long now()
     {
         return horloge.getAsLong();
+    }
+
+    /**
+     * Whether this town was abandoned by its last member ({@link Abandon}): open to anyone to take (huts, chests,
+     * treasury, warehouse, depot, mine), closed to anyone to lead. {@link Membership#isMember} stays false for all.
+     */
+    public static boolean abandonnee(final IColony colony)
+    {
+        return Abandon.abandonnee(colony);
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -190,7 +199,9 @@ public final class Membres
         {
             return Regles.EXPIREE;
         }
-        final IColony ville = colonie(server, invitation.ville);
+        final IColony trouvee = colonie(server, invitation.ville);
+        // An abandoned town is claimed from its town hall, never joined by an old invitation
+        final IColony ville = trouvee != null && Abandon.abandonnee(trouvee) ? null : trouvee;
         final String refus = Regles.refusAccepter(invitation.expireA, ville != null, invitation.villeNom, ville == null ? 0 : Membership.members(ville).size(),
           Membership.colonyOf(server, joueur.getUUID()) != null, data.attenteFin(joueur.getUUID()), now);
         if (refus != null)
@@ -301,6 +312,11 @@ public final class Membres
             return refus;
         }
         final List<ColonyPlayer> restants = autres(ville, joueur.getUUID());
+        if (restants.isEmpty())
+        {
+            Abandon.abandonner(server, ville, joueur.getUUID());
+            return null;
+        }
         retirerMembre(server, ville, joueur.getUUID());
         data.preavis(ville.getID(), null);
         data.attendre(joueur.getUUID(), now + Regles.ATTENTE);
@@ -524,7 +540,7 @@ public final class Membres
         }
     }
 
-    private static void rafraichirInvitations(final MinecraftServer server, final UUID joueur)
+    static void rafraichirInvitations(final MinecraftServer server, final UUID joueur)
     {
         final ServerPlayer p = server.getPlayerList().getPlayer(joueur);
         if (p != null)

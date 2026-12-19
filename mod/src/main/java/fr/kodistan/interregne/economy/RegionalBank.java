@@ -96,11 +96,11 @@ public final class RegionalBank
     }
 
     /**
-     * Every member of the town holds the keys of the vault.
+     * Every member of the town holds the keys of the vault; an abandoned town's vault is anyone's to empty.
      */
     static boolean isManager(final IColony colony, final Player player)
     {
-        return fr.kodistan.interregne.politics.Membership.isMember(colony, player);
+        return fr.kodistan.interregne.politics.Membership.isMember(colony, player) || fr.kodistan.interregne.politics.membres.Membres.abandonnee(colony);
     }
 
     public static void onAction(final RegionalBankActionPayload payload, final IPayloadContext context)
