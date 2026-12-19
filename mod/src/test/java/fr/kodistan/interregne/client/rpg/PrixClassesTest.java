@@ -28,7 +28,24 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
  */
 class PrixClassesTest
 {
-    private static final Path ECRAN = Path.of("src/main/java/fr/kodistan/interregne/client/rpg/classes/EcranClasses.java");
+    private static final Path ECRAN = ecran();
+
+    /** The tests don't run from mod/ : the source is looked for from the working folder upwards. */
+    private static Path ecran()
+    {
+        final String relatif = "src/main/java/fr/kodistan/interregne/client/rpg/classes/EcranClasses.java";
+        for (Path d = Path.of("").toAbsolutePath(); d != null; d = d.getParent())
+        {
+            for (final Path essai : new Path[] {d.resolve(relatif), d.resolve("mod").resolve(relatif)})
+            {
+                if (Files.exists(essai))
+                {
+                    return essai;
+                }
+            }
+        }
+        return Path.of(relatif);
+    }
     private static final String[] BOUTIQUES = {"mage", "armurier"};
 
     @Test
