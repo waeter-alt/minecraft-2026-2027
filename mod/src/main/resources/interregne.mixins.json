@@ -62,6 +62,7 @@
     "HarvestTransferMixin",
     "InventoryCitizenMixin",
     "MinecoloniesCropBlockMixin",
+    "ItemCropMixin",
     "ItemStackHandlerMixin",
     "ItemStackMixin",
     "MobAiRegistryMixin",

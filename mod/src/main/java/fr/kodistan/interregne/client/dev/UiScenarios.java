@@ -207,6 +207,7 @@ public final class UiScenarios
                 case "building" -> buildings(targets, arg, colony);
                 case "citizen" -> citizen(targets, arg, colony);
                 case "recettes" -> dishes(targets, colony);
+                case "legume" -> targets.add(new Target("legume", 5, () -> Minecraft.getInstance().setScreen(vegetableTooltip())));
                 case "hud" -> targets.add(new Target("hud", 0, () -> {
                     Minecraft.getInstance().setScreen(null);
                     // The star shows the colony's Influence: a figure a colony gathers, not a lone player's.
@@ -722,6 +723,22 @@ public final class UiScenarios
         {
             throw new IllegalArgumentException("No building of type " + arg + " (present: " + types.keySet() + ")");
         }
+    }
+
+    /** The tooltip of a MineColonies vegetable, as hovering it shows it. */
+    private static net.minecraft.client.gui.screens.Screen vegetableTooltip()
+    {
+        final net.minecraft.world.item.ItemStack squash = new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM
+          .get(net.minecraft.resources.ResourceLocation.parse("minecolonies:butternut_squash")));
+        return new net.minecraft.client.gui.screens.Screen(net.minecraft.network.chat.Component.literal("Légume"))
+        {
+            @Override
+            public void render(final net.minecraft.client.gui.GuiGraphics graphics, final int mouseX, final int mouseY, final float partialTick)
+            {
+                super.render(graphics, mouseX, mouseY, partialTick);
+                graphics.renderTooltip(font, squash, width / 3, height / 2);
+            }
+        };
     }
 
     /**
