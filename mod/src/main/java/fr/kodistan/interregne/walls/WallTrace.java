@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.walls;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -133,6 +134,15 @@ public final class WallTrace
         finished = false;
         closed = false;
         version++;
+    }
+
+    /**
+     * True when the mouse is over the last tower, so that a click ends the trace there: on the tower itself, or where the
+     * mouse was when it was put down, since {@link #snap} may have set it some blocks away from the cursor.
+     */
+    public boolean surDerniereTour(final Point target, @Nullable final Point visee)
+    {
+        return points.size() >= 2 && (target.distanceSq(points.getLast()) <= 9 || visee != null && target.distanceSq(visee) <= 4);
     }
 
     /**
