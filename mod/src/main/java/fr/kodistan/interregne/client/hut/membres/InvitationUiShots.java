@@ -21,6 +21,11 @@ import java.util.function.Predicate;
 public final class InvitationUiShots
 {
     private static final long JOUR = 86_399_000L;
+    /** Flags as the server sends them (BannerPatternLayers as JSON), so the letter shows a real coat of arms. */
+    private static final String BOURG = "[{\"pattern\":\"minecraft:base\",\"color\":\"red\"},{\"pattern\":\"minecraft:cross\",\"color\":\"yellow\"},"
+      + "{\"pattern\":\"minecraft:border\",\"color\":\"black\"}]";
+    private static final String FORT = "[{\"pattern\":\"minecraft:base\",\"color\":\"green\"},{\"pattern\":\"minecraft:half_horizontal\",\"color\":\"white\"},"
+      + "{\"pattern\":\"minecraft:circle\",\"color\":\"yellow\"}]";
 
     private InvitationUiShots()
     {
@@ -32,9 +37,9 @@ public final class InvitationUiShots
         final UUID duncan = MembresUiShots.peau("steve", 2);
         final UUID ariuk = MembresUiShots.peau("kai", 3);
         final UUID luca = MembresUiShots.peau("alex", 1);
-        final MembresInvitationsPayload.Invitation bourg = new MembresInvitationsPayload.Invitation(1, 1, "Bourg-Épine", "Duncan", duncan, 1, 4, JOUR, 0xFFA32D2D, "");
+        final MembresInvitationsPayload.Invitation bourg = new MembresInvitationsPayload.Invitation(1, 1, "Bourg-Épine", "Duncan", duncan, 1, 4, JOUR, 0xFFA32D2D, BOURG, "", "");
         final MembresInvitationsPayload.Invitation fort = new MembresInvitationsPayload.Invitation(2, 2, "Fort-aux-Saules", "Ariuk", ariuk, 2, 11,
-          9 * 3_600_000L + 12 * 60_000L + 30_000L, 0xFF3B6D11, "");
+          9 * 3_600_000L + 12 * 60_000L + 30_000L, 0xFF3B6D11, FORT, "", "");
         final Predicate<net.minecraft.client.gui.screens.Screen> lettre = s -> s instanceof LettreInvitation;
 
         lettre(targets, arg, "recoit-0.4", List.of(bourg), 0.4, null, lettre);
@@ -47,7 +52,7 @@ public final class InvitationUiShots
             targets.add(new UiScenarios.Target("invitation-accepte", 0, () -> {
                 ClientMembres.forcer(new MembresEtatPayload(1, "Bourg-Épine", List.of(new MembresEtatPayload.Membre(duncan, "Duncan", true, "", ""),
                   new MembresEtatPayload.Membre(Minecraft.getInstance().player.getUUID(), "Luca", true, "", "")), List.of(), null, 0, false, 0, false), List.of(), List.of());
-                Minecraft.getInstance().setScreen(Fete.figee("Bourg-Épine", "Duncan", duncan, Banniere.de("", 0xFFA32D2D), 2.5));
+                Minecraft.getInstance().setScreen(Fete.figee("Bourg-Épine", "Duncan", duncan, Banniere.de(BOURG, 0xFFA32D2D), 2.5));
             }, s -> s instanceof Fete));
         }
         avis(targets, arg, "rejoint", new MembresAvisPayload(MembresAvisPayload.T_REJOINT, luca, "Luca", "Luca a rejoint ta ville", "Vous la dirigez à deux.", true, "", ""));

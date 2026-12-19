@@ -20,10 +20,11 @@ public record MembresInvitationsPayload(List<Invitation> invitations, boolean ou
 {
     /**
      * @param couleur  the town's team colour (ARGB), 0 if unknown
-     * @param banniere the town's banner as MineColonies stores it (pattern list, serialized), "" if none
+     * @param banniere the town's flag ({@code BannerPatternLayers} as JSON), "" if none
+     * @param texValeur the inviter's skin ({@code textures} property of their profile), "" if unknown: shown even when they are offline
      */
     public record Invitation(int id, int villeId, String villeNom, String parNom, UUID parUuid, int niveau, int habitants, long expireDansMs,
-                             int couleur, String banniere)
+                             int couleur, String banniere, String texValeur, String texSignature)
     {
     }
 
@@ -44,6 +45,8 @@ public record MembresInvitationsPayload(List<Invitation> invitations, boolean ou
               buf.writeVarLong(i.expireDansMs());
               buf.writeInt(i.couleur());
               buf.writeUtf(i.banniere(), MembresCodec.TEXTURES);
+              buf.writeUtf(i.texValeur(), MembresCodec.TEXTURES);
+              buf.writeUtf(i.texSignature(), MembresCodec.TEXTURES);
           }
           buf.writeBoolean(p.ouvrir());
       },
@@ -53,7 +56,8 @@ public record MembresInvitationsPayload(List<Invitation> invitations, boolean ou
           for (int k = 0; k < n; k++)
           {
               list.add(new Invitation(buf.readVarInt(), buf.readVarInt(), buf.readUtf(MembresCodec.TEXTE), buf.readUtf(MembresCodec.TEXTE),
-                buf.readUUID(), buf.readVarInt(), buf.readVarInt(), buf.readVarLong(), buf.readInt(), buf.readUtf(MembresCodec.TEXTURES)));
+                buf.readUUID(), buf.readVarInt(), buf.readVarInt(), buf.readVarLong(), buf.readInt(), buf.readUtf(MembresCodec.TEXTURES),
+                  buf.readUtf(MembresCodec.TEXTURES), buf.readUtf(MembresCodec.TEXTURES)));
           }
           return new MembresInvitationsPayload(List.copyOf(list), buf.readBoolean());
       });

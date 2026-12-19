@@ -36,18 +36,23 @@ public final class Fete extends Screen
     private final String ville;
     private final String par;
     private final UUID parUuid;
+    private final String texValeur;
+    private final String texSignature;
     private final ItemStack banniere;
     private final long debut;
     @Nullable
     private final Double fige;
     private int[] bouton = new int[4];
 
-    Fete(final String ville, final String par, final UUID parUuid, final ItemStack banniere, @Nullable final Double fige)
+    Fete(final String ville, final String par, final UUID parUuid, final String texValeur, final String texSignature, final ItemStack banniere,
+         @Nullable final Double fige)
     {
         super(Component.literal("Tu rejoins " + ville));
         this.ville = ville;
         this.par = par;
         this.parUuid = parUuid;
+        this.texValeur = texValeur;
+        this.texSignature = texSignature;
         this.banniere = banniere;
         this.fige = fige;
         this.debut = Util.getMillis();
@@ -60,7 +65,7 @@ public final class Fete extends Screen
     /** UiShot: frozen at {@code t} seconds. */
     public static Fete figee(final String ville, final String par, final UUID parUuid, final ItemStack banniere, final double t)
     {
-        return new Fete(ville, par, parUuid, banniere, t);
+        return new Fete(ville, par, parUuid, "", "", banniere, t);
     }
 
     @Override
@@ -159,7 +164,7 @@ public final class Fete extends Screen
                 return Tetes.peau(m.uuid(), m.nom(), m.texValeur(), m.texSignature());
             }
         }
-        return Tetes.peau(parUuid, par, "", "");
+        return Tetes.peau(parUuid, par, texValeur, texSignature);
     }
 
     @Override

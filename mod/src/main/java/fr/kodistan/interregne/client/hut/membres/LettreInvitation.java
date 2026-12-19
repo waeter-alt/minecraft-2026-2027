@@ -160,7 +160,7 @@ public final class LettreInvitation extends Screen
         if (r.action() == MembresActionPayload.Action.ACCEPTER)
         {
             repondu = true;
-            minecraft.setScreen(new Fete(inv.villeNom(), inv.parNom(), inv.parUuid(), Banniere.de(inv.banniere(), inv.couleur()), null));
+            minecraft.setScreen(new Fete(inv.villeNom(), inv.parNom(), inv.parUuid(), inv.texValeur(), inv.texSignature(), Banniere.de(inv.banniere(), inv.couleur()), null));
             return;
         }
         // Declined (the server sends « Invitation déclinée » once none is left): the other invitation, if any, unfolds at once; otherwise the letter closes
@@ -494,7 +494,7 @@ public final class LettreInvitation extends Screen
                 return Tetes.peau(j.uuid(), j.nom(), j.texValeur(), j.texSignature());
             }
         }
-        return Tetes.peau(inv.parUuid(), inv.parNom(), "", "");
+        return Tetes.peau(inv.parUuid(), inv.parNom(), inv.texValeur(), inv.texSignature());
     }
 
     static void jouer(final SoundEvent son, final float hauteur)

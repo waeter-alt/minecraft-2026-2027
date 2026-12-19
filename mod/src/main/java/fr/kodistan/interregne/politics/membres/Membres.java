@@ -471,6 +471,7 @@ public final class Membres
             int niveau = 0;
             int habitants = 0;
             int couleur = 0;
+            String banniere = "";
             if (ville != null)
             {
                 try
@@ -478,16 +479,30 @@ public final class Membres
                     niveau = ville.getBuildingManager().getTownHall() == null ? 0 : ville.getBuildingManager().getTownHall().getBuildingLevel();
                     habitants = ville.getCitizenManager().getCurrentCitizenCount();
                     couleur = 0xFF000000 | fr.kodistan.interregne.colony.ColonyColors.rgb(ville);
+                    banniere = motifs(server, ville.getColonyFlag());
                 }
                 catch (final RuntimeException e)
                 {
                     // A stand-in colony of a test knows only its id and name
                 }
             }
+            final JoueursVus.Vu inviteur = JoueursVus.get(server).de(i.par);
             list.add(new MembresInvitationsPayload.Invitation(i.id, i.ville, ville == null ? i.villeNom : ville.getName(), i.parNom, i.par, niveau, habitants,
-              Regles.reste(i.expireA, now), couleur, ""));
+              Regles.reste(i.expireA, now), couleur, banniere, inviteur == null ? "" : inviteur.texValeur(), inviteur == null ? "" : inviteur.texSignature()));
         }
         return new MembresInvitationsPayload(list, ouvrir);
+    }
+
+    /** A town's flag as the JSON the client's {@code Banniere} reads, "" if it has none. */
+    static String motifs(final MinecraftServer server, @Nullable final net.minecraft.world.level.block.entity.BannerPatternLayers flag)
+    {
+        if (flag == null || flag.layers().isEmpty())
+        {
+            return "";
+        }
+        return net.minecraft.world.level.block.entity.BannerPatternLayers.CODEC
+          .encodeStart(server.registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE), flag)
+          .result().map(Object::toString).orElse("");
     }
 
     /** Sends the state to the town's online members and to the {@code autres} players (who just left it). */
