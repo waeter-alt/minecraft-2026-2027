@@ -6,7 +6,6 @@ import fr.kodistan.interregne.cite.shop.ShopCatalog;
 import fr.kodistan.interregne.cite.shop.ShopCatalogs;
 import fr.kodistan.interregne.cite.shop.ShopService;
 import fr.kodistan.interregne.cite.shop.ShopStatePayload;
-import fr.kodistan.interregne.cite.sud.SudShops;
 import fr.kodistan.interregne.client.dev.DevOverrides;
 import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.client.tutorial.Signals;
@@ -65,12 +64,6 @@ public class ShopScreen extends CatalogScreen
         return entries;
     }
 
-    /** The stable-master's shop is the stables window (horse preview and stats); every other vendor's, the plain one. */
-    private static ShopScreen of(final ShopStatePayload payload)
-    {
-        return SudShops.STABLE.equals(payload.vendor()) ? new StableScreen(payload) : new ShopScreen(payload);
-    }
-
     public static void receive(final ShopStatePayload payload)
     {
         final Minecraft mc = Minecraft.getInstance();
@@ -79,7 +72,7 @@ public class ShopScreen extends CatalogScreen
             open.accept(payload);
             return;
         }
-        mc.setScreen(of(payload));
+        mc.setScreen(new ShopScreen(payload));
     }
 
     // ---------------------------------------------------------------- CatalogScreen
@@ -306,10 +299,8 @@ public class ShopScreen extends CatalogScreen
             {
                 final CustomData data = offer.item().get(DataComponents.CUSTOM_DATA);
                 final boolean service = (data != null && data.contains("service")) || "Services".equalsIgnoreCase(offer.category());
-                // A horse goes one per click, as the stables' behaviour tells the real window
-                final boolean horse = SudShops.STABLE.equals(vendor) && offer.index() < SudShops.HORSES.size();
                 offers.add(new ShopStatePayload.Row(offer.index(), offer.item(), offer.price(), offer.stock(), offer.category(), service, "", offer.restockMinutes(),
-                  service || horse ? 1 : 64));
+                  service ? 1 : 64));
                 if (!net.minecraft.client.resources.language.I18n.exists(offer.item().getDescriptionId()))
                 {
                     InterregneMod.LOGGER.warn("UiShot : {} sans nom traduit ({})", offer.item().getDescriptionId(), vendor);
@@ -337,7 +328,7 @@ public class ShopScreen extends CatalogScreen
                 }
             }
             final String notice = recent && !sales.isEmpty() ? "Vendu : " + sales.getFirst().units() + " × " + sales.getFirst().item().getHoverName().getString() + "." : "";
-            final ShopScreen screen = of(new ShopStatePayload(-1, catalog.displayName(), offers, rachat, notice, true, vendor, sales, 0));
+            final ShopScreen screen = new ShopScreen(new ShopStatePayload(-1, catalog.displayName(), offers, rachat, notice, true, vendor, sales, 0));
             final List<String> categories = screen.categories();
             if (categoryIndex >= 0 && categoryIndex < categories.size())
             {
@@ -356,11 +347,6 @@ public class ShopScreen extends CatalogScreen
             if (article >= 0)
             {
                 screen.preselect(article);
-            }
-            if (screen instanceof StableScreen stable)
-            {
-                // A still preview: every size of the capture shows the horse at the same angle
-                stable.holdStill();
             }
             mc.setScreen(screen);
         }

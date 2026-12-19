@@ -4,6 +4,10 @@
   "package": "fr.kodistan.interregne.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "MontureCabrageMixin",
+    "MontureLienMixin",
+    "MontureSecondeChanceMixin",
+    "MontureSiffletMixin",
     "GuardDiseaseMixin",
     "GuardSleepMixin",
     "GuardMournMixin",
@@ -87,6 +91,7 @@
     "defaultRequire": 1
   },
   "client": [
+    "client.ChevalApercuAccessor",
     "client.AbstractBlockHutMixin",
     "client.BuildToolNameMixin",
     "client.CantFoundColonyMixin",

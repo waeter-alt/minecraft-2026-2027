@@ -24,6 +24,7 @@ public final class Vendors
         NAMES.put("aubergiste", "Aubergiste");
         NAMES.put("forgeron", "Forgeron");
         NAMES.put("palefrenier", "Palefrenier");
+        NAMES.put("marchand_chevaux", "Marchand de chevaux");
         NAMES.put("commissaire_priseur", "Commissaire-priseur");
         NAMES.put("croupier", "Croupier-changeur");
         NAMES.put("maitre_archer", "Maître archer");
@@ -71,13 +72,13 @@ public final class Vendors
     public static final List<String> IDS = List.copyOf(NAMES.keySet());
 
     /**
-     * Vendors that wear another vendor's skin until their own is painted (vendor id → id of the skin worn). Empty: every
+     * Vendors that wear another vendor's skin until their own is painted (vendor id → id of the skin worn). Every other
      * vendor has its own textures/entity/vendeur/&lt;id&gt;.png. An entry here is a debt, to be listed in the report, except
      * {@code enfant}: no vendor entity ever bears that id, the crowd's children wear the skins of
      * {@link fr.kodistan.interregne.cite.foule.FouleSim#PEAUX_ENFANTS} (textures/entity/foule/), so its vendor skin is
      * never drawn and only answers the rule that every id has one.
      */
-    public static final Map<String, String> SKIN_ALIASES = Map.of("enfant", "passant");
+    public static final Map<String, String> SKIN_ALIASES = Map.of("enfant", "passant", "marchand_chevaux", "colporteur");
 
     /**
      * The id of the skin this vendor wears: its own, or the one its alias names.

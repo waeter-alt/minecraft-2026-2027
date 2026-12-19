@@ -12,19 +12,13 @@ import fr.kodistan.interregne.cite.shop.ShopkeeperEntity;
 import fr.kodistan.interregne.cite.sud.SudShops;
 import fr.kodistan.interregne.economy.Wallet;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -36,10 +30,8 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * The south's two service vendors on a real server ({@code ./gradlew runGameTestServer}): the smith repairs for the price of
- * the missing durability and nothing else is touched, nothing to repair costs nothing; the stable-master hands over a
- * tamed, saddled, named horse with the stats of its line, takes exactly its price, and stops after three horses, one horse
- * per click whatever count the click asks.
+ * The south's smith on a real server ({@code ./gradlew runGameTestServer}): the smith repairs for the price of
+ * the missing durability and nothing else is touched, nothing to repair costs nothing.
  */
 @GameTestHolder(InterregneMod.MODID)
 @PrefixGameTestTemplate(false)
@@ -177,162 +169,6 @@ public final class SudShopTests
         helper.runAfterDelay(2, () -> {
             expect(helper, 0, sword.getDamageValue() + helmet.getDamageValue(), "damage left on the sword and the helmet");
             expect(helper, 1_000 - price, purse(helper, player), "purse after repairing everything");
-            helper.succeed();
-        });
-    }
-
-    @GameTest(template = "empty")
-    public static void stableMasterHandsOverATamedSaddledHorse(final GameTestHelper helper)
-    {
-        final List<ShopCatalog.Offer> offers = List.of(new ShopCatalog.Offer(0, new ItemStack(Items.SADDLE), 480, -1, 0),
-          new ShopCatalog.Offer(4, new ItemStack(Items.SADDLE), 4_000, -1, 0));
-        final ShopkeeperEntity master = vendor(helper, SudShops.STABLE, offers);
-        final ServerPlayer player = customer(helper, 10_000);
-        buy(player, master, 4);
-        helper.runAfterDelay(2, () -> {
-            final List<AbstractHorse> horses = helper.getLevel().getEntitiesOfClass(AbstractHorse.class, new AABB(player.blockPosition()).inflate(8),
-              h -> player.getUUID().equals(h.getOwnerUUID()));
-            expect(helper, 1, horses.size(), "horses owned by the buyer");
-            final AbstractHorse horse = horses.get(0);
-            if (!horse.isTamed() || !horse.isSaddled())
-            {
-                helper.fail("the horse must be tamed and saddled");
-            }
-            if (horse.getCustomName() == null || !horse.getCustomName().getString().startsWith("Étalon de parade de "))
-            {
-                helper.fail("the horse of the fifth line is the parade stallion");
-            }
-            if (Math.abs(horse.getAttributeBaseValue(Attributes.MOVEMENT_SPEED) - 0.3375) > 1e-6)
-            {
-                helper.fail("the parade stallion is the fastest");
-            }
-            expect(helper, 6_000, purse(helper, player), "purse after the stallion");
-            helper.succeed();
-        });
-    }
-
-    /** A city stable-master whose marker puts the arrival spot (4 to the north, 14 to the east) on {@code front}. */
-    private static ShopkeeperEntity cityMaster(final GameTestHelper helper, final BlockPos front)
-    {
-        final ShopkeeperEntity master = vendor(helper, SudShops.STABLE, List.of(new ShopCatalog.Offer(0, new ItemStack(Items.SADDLE), 100, -1, 0)));
-        final BlockPos marker = front.relative(Direction.SOUTH, 4).relative(Direction.WEST, 14);
-        master.setCite("sud_ecuries/ecuries/palefrenier", marker.getX() + 0.5, marker.getY(), marker.getZ() + 0.5, 180);
-        return master;
-    }
-
-    private static BlockPos street(final GameTestHelper helper)
-    {
-        final BlockPos front = new BlockPos(12, 1, 8);
-        for (int x = -3; x <= 3; x++)
-        {
-            for (int z = -3; z <= 3; z++)
-            {
-                helper.setBlock(front.offset(x, -1, z), Blocks.STONE);
-                for (int y = 0; y < 4; y++)
-                {
-                    helper.setBlock(front.offset(x, y, z), Blocks.AIR);
-                }
-            }
-        }
-        return helper.absolutePos(front);
-    }
-
-    @GameTest(template = "empty_large")
-    public static void aBoughtHorseIsRiddenOutToTheStreet(final GameTestHelper helper)
-    {
-        final BlockPos front = street(helper);
-        final ShopkeeperEntity master = cityMaster(helper, front);
-        // A real player: a FakePlayer can ride nothing
-        final ServerPlayer player = ArenaSessionTests.player(helper);
-        player.getInventory().clearContent();
-        fund(helper, player, 1_000);
-        final Boat boat = new Boat(helper.getLevel(), player.getX(), player.getY(), player.getZ());
-        helper.getLevel().addFreshEntity(boat);
-        player.startRiding(boat, true);
-        buy(player, master, 0);
-        if (!(player.getVehicle() instanceof AbstractHorse horse) || !player.getUUID().equals(horse.getOwnerUUID()))
-        {
-            helper.fail("the buyer must leave in the saddle of their horse, got " + player.getVehicle());
-            return;
-        }
-        expect(helper, 0, Math.round(horse.position().distanceTo(Vec3.atBottomCenterOf(front))), "distance of the horse to the street spot");
-        expect(helper, -90, Math.round(net.minecraft.util.Mth.wrapDegrees(horse.getYRot())), "the horse faces the street");
-        expect(helper, 900, purse(helper, player), "purse after the horse");
-        horse.discard();
-        boat.discard();
-        ArenaSessionTests.leave(player);
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty_large")
-    public static void aRefusedHorseMovesNobody(final GameTestHelper helper)
-    {
-        final ShopkeeperEntity master = cityMaster(helper, street(helper));
-        final ServerPlayer player = customer(helper, 50);
-        final Vec3 before = player.position();
-        buy(player, master, 0);
-        if (player.isPassenger() || !player.position().equals(before))
-        {
-            helper.fail("a refused purchase must not move the buyer");
-        }
-        expect(helper, 50, purse(helper, player), "purse after the refusal");
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty_large")
-    public static void withNoRoomOutsideTheHorseStaysByTheBuyer(final GameTestHelper helper)
-    {
-        final ShopkeeperEntity master = cityMaster(helper, street(helper).above(30));
-        final ServerPlayer player = customer(helper, 1_000);
-        final Vec3 before = player.position();
-        buy(player, master, 0);
-        final List<AbstractHorse> horses = helper.getLevel().getEntitiesOfClass(AbstractHorse.class, new AABB(player.blockPosition()).inflate(8),
-          h -> player.getUUID().equals(h.getOwnerUUID()));
-        expect(helper, 1, horses.size(), "horses owned by the buyer");
-        if (player.isPassenger() || !player.position().equals(before))
-        {
-            helper.fail("with no safe spot the buyer stays where they are");
-        }
-        horses.get(0).discard();
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty")
-    public static void stableMasterStopsAfterThreeHorses(final GameTestHelper helper)
-    {
-        final ShopkeeperEntity master = vendor(helper, SudShops.STABLE, List.of(new ShopCatalog.Offer(0, new ItemStack(Items.SADDLE), 100, -1, 0)));
-        final ServerPlayer player = customer(helper, 10_000);
-        for (int i = 0; i < 5; i++)
-        {
-            buy(player, master, 0);
-        }
-        helper.runAfterDelay(2, () -> {
-            final int horses = helper.getLevel().getEntitiesOfClass(AbstractHorse.class, new AABB(player.blockPosition()).inflate(8),
-              h -> player.getUUID().equals(h.getOwnerUUID())).size();
-            expect(helper, SudShops.MAX_HORSES, horses, "horses after five purchases");
-            expect(helper, 10_000 - 100L * SudShops.MAX_HORSES, purse(helper, player), "purse after the refused purchases");
-            helper.succeed();
-        });
-    }
-
-    @GameTest(template = "empty")
-    public static void horsesAreBoughtOneAtATime(final GameTestHelper helper)
-    {
-        final ShopkeeperEntity master = vendor(helper, SudShops.STABLE, List.of(new ShopCatalog.Offer(0, new ItemStack(Items.SADDLE), 100, -1, 0)));
-        final ServerPlayer player = customer(helper, 10_000);
-        buy(player, master, 0, 64);
-        final int first = helper.getLevel().getEntitiesOfClass(AbstractHorse.class, new AABB(player.blockPosition()).inflate(8),
-          h -> player.getUUID().equals(h.getOwnerUUID())).size();
-        expect(helper, 1, first, "horses after one click asking for 64");
-        for (int i = 0; i < 4; i++)
-        {
-            buy(player, master, 0, 64);
-        }
-        helper.runAfterDelay(2, () -> {
-            final int horses = helper.getLevel().getEntitiesOfClass(AbstractHorse.class, new AABB(player.blockPosition()).inflate(8),
-              h -> player.getUUID().equals(h.getOwnerUUID())).size();
-            expect(helper, SudShops.MAX_HORSES, horses, "horses after five clicks asking for 64");
-            expect(helper, 10_000 - 100L * SudShops.MAX_HORSES, purse(helper, player), "purse after the horses bought one at a time");
             helper.succeed();
         });
     }
