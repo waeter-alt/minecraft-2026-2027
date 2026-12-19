@@ -79,8 +79,9 @@ public final class MembresTests
         @Override
         public void sendSystemMessage(final Component component, final boolean bypassHiddenChat)
         {
-            // Joining and leaving lines are Minecraft's own broadcast, not ours
-            if (!(component.getContents() instanceof final net.minecraft.network.chat.contents.TranslatableContents t && t.getKey().startsWith("multiplayer.player.")))
+            // Joining, leaving and advancement lines are Minecraft's own broadcast, not ours
+            if (!(component.getContents() instanceof final net.minecraft.network.chat.contents.TranslatableContents t
+                  && (t.getKey().startsWith("multiplayer.player.") || t.getKey().startsWith("chat.type.advancement."))))
             {
                 chat.add(component);
             }

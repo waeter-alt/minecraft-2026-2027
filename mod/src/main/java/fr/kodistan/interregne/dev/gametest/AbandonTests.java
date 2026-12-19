@@ -38,6 +38,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ClickType;
@@ -233,9 +234,11 @@ public final class AbandonTests
             Alliances.get(server).doPropose(id, autre.getID());
             Alliances.get(server).doAccept(autre.getID(), id);
             RouteRegistry.get(server).linkColonies(id, autre.getID());
-            // A chest and a stone in the town
-            final BlockPos coffre = helper.absolutePos(new BlockPos(5, 2, 2));
-            final BlockPos pierre = helper.absolutePos(new BlockPos(6, 2, 2));
+            // A chest and a stone in the town; the test area's barrier ceiling is taken off above the chest (a chest
+            // under a solid block does not open)
+            final BlockPos coffre = helper.absolutePos(new BlockPos(5, 1, 2));
+            final BlockPos pierre = pierre(helper);
+            level.setBlock(coffre.above(), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             level.setBlock(coffre, Blocks.CHEST.defaultBlockState(), Block.UPDATE_ALL);
             level.setBlock(pierre, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
             ((ChestBlockEntity) level.getBlockEntity(coffre)).setItem(0, new ItemStack(Items.DIAMOND, 3));
@@ -292,9 +295,12 @@ public final class AbandonTests
             egal("", ecrans.get(0).refus(), "B sans ville peut revendiquer");
             egal(id, ecrans.get(0).ville(), "écran de la bonne ville");
 
-            // A chest: opened, emptied
-            b.gameMode.useItemOn(b, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND, dessus(coffre));
-            ok(b.containerMenu instanceof ChestMenu, "le coffre s'ouvre pour un inconnu");
+            // A chest: opened, emptied. B logs in at the world spawn, millions of blocks from the test area: he is put
+            // beside the chest, within reach, as a real player would be
+            b.moveTo(coffre.getX() + 0.5, coffre.getY(), coffre.getZ() - 1.5, 0F, 0F);
+            final InteractionResult clic = b.gameMode.useItemOn(b, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND, dessus(coffre));
+            ok(b.containerMenu instanceof ChestMenu, "le coffre s'ouvre pour un inconnu (" + clic + ", " + b.containerMenu.getClass().getSimpleName()
+                                                      + ", au-dessus : " + level.getBlockState(coffre.above()) + ")");
             b.containerMenu.clicked(0, 0, ClickType.QUICK_MOVE, b);
             ok(b.getInventory().countItem(Items.DIAMOND) == 3, "B a pris les diamants");
             b.closeContainer();
@@ -327,7 +333,7 @@ public final class AbandonTests
 
     private static BlockPos pierre(final GameTestHelper helper)
     {
-        return helper.absolutePos(new BlockPos(6, 2, 2));
+        return helper.absolutePos(new BlockPos(6, 1, 2));
     }
 
     /** Claiming: the leaver waits, a member of another town may not, a player without a town may; then it is his. */
