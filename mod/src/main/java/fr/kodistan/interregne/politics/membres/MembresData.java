@@ -195,6 +195,27 @@ public final class MembresData extends SavedData
         setDirty();
     }
 
+    /**
+     * A town deleted, or a new one founded under an id already used: nothing of the old town may stick to it (its
+     * invitations, its notice, « has invited »). Returns the players whose invitations went.
+     */
+    public List<UUID> oublierVille(final int ville)
+    {
+        final List<UUID> cibles = new ArrayList<>();
+        invitations.values().removeIf(i -> {
+            if (i.ville == ville)
+            {
+                cibles.add(i.cible);
+                return true;
+            }
+            return false;
+        });
+        preavis.remove(ville);
+        villesAyantInvite.remove(ville);
+        setDirty();
+        return cibles;
+    }
+
     // ---- notices of sending away ----
 
     @Nullable

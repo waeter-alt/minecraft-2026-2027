@@ -682,6 +682,30 @@ public final class Membres
         }
         derniereVue = now;
         POUSSEES.clear();
+        if (!abonne)
+        {
+            abonne = true;
+            // Colony ids come back after a deletion: the old town's invitations, notice and « has invited » go with it
+            com.minecolonies.api.IMinecoloniesAPI.getInstance().getEventBus().subscribe(com.minecolonies.api.eventbus.events.colony.ColonyDeletedModEvent.class,
+              e -> oublier(e.getColony()));
+            com.minecolonies.api.IMinecoloniesAPI.getInstance().getEventBus().subscribe(com.minecolonies.api.eventbus.events.colony.ColonyCreatedModEvent.class,
+              e -> oublier(e.getColony()));
+        }
+    }
+
+    private static boolean abonne;
+
+    private static void oublier(final IColony colony)
+    {
+        final MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || !Level.OVERWORLD.equals(colony.getDimension()))
+        {
+            return;
+        }
+        for (final UUID cible : MembresData.get(server).oublierVille(colony.getID()))
+        {
+            rafraichirInvitations(server, cible);
+        }
     }
 
     // ---------------------------------------------------------------------------------------------------------------
