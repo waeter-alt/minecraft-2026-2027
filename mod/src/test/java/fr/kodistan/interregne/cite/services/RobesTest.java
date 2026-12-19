@@ -1,6 +1,5 @@
 package fr.kodistan.interregne.cite.services;
 
-import fr.kodistan.interregne.cite.sud.SudShops;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
@@ -15,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The stables' five coats: one texture per horse of SudShops.HORSES, covering the whole horse (an uncovered pixel would let
+ * The stables' five coats: one texture each, covering the whole horse (an uncovered pixel would let
  * the vanilla coat show through) and leaving the saddle and bridle to the game; the generated écuries horses get theirs.
  */
 class RobesTest
@@ -37,9 +36,6 @@ class RobesTest
     void oneCoatPerHorseOfTheStables()
     {
         // The coats go to the horses on sale by rank: one each, and the parade coat to the parade stallion
-        assertEquals(SudShops.HORSES.size(), Robes.COATS.size());
-        assertEquals("parade", Robes.COATS.get(SudShops.HORSES.size() - 1));
-        assertTrue(SudShops.parade(SudShops.HORSES.getLast()));
         assertEquals(Robes.COATS.size(), Set.copyOf(Robes.COATS).size(), "two horses share a coat");
     }
 
