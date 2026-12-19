@@ -33,7 +33,8 @@ class TestPlusDeTexteQuiDitQuoiFaire(unittest.TestCase):
         for n, t in F.items():
             self.assertNotIn("souffles_objectif", t, n)
             self.assertNotIn("#parmsg", t, n)
-            if n != "souffles_cine_seraphin_presente":                       # la carte du mini-boss : un surnom, pas une consigne (Luca, 12/12)
+            # la carte du mini-boss (un surnom), et « Saute tout en bas du Puits » a la paravoile : Luca l'a demande le 12/12
+            if n not in ("souffles_cine_seraphin_presente", "souffles_paravoile_prise"):
                 self.assertNotIn("subtitle", t, n)
         # la barre d'action ne garde que « Tu reviens au... » des cloches de rappel : ou l'on arrive, pas quoi faire
         barre = [(n, l) for n, t in F.items() for l in t.splitlines() if "actionbar" in l]

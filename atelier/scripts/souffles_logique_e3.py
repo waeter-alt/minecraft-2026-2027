@@ -11,12 +11,18 @@ donjon_souffles.py ecrit : souffles_seraphin_mort. Le combat est declare par #bo
 victoire remet d'abord #boss a 0. Une fois venu, il reste tel qu'il est jusqu'a sa mort ou la remise a zero : partir ne le soigne pas.
 construire(infos, txt, pos) rend {"f", "tick", "reset", "scenes", "charger"} comme souffles_logique_e1 et _e2.
 """
+import suspendu_cine
+
 COMPTEURS = ("nidporte", "aire", "boss", "sanct", "parav", "rempli", "vide", "envol")
 VIE = 120                                                        # les points de vie du Seraphin de la Tour (la config reste a l'ancien donjon) ; 150 jusqu'au 8/12
 LORE_PARAVOILE = (r'''[minecraft:lore=["{\"text\":\"Plane au-dessus du vide : saute, puis ouvre-la en l'air avec Espace\",'''
                   r'''\"color\":\"gray\",\"italic\":false}","{\"text\":\"Au dos (case Back), elle s'ouvre même le grappin en main\",'''
                   r'''\"color\":\"gray\",\"italic\":false}"]]''')
 SERAPHIN = "donjon:seraphin"
+# le premier envol (Luca, 12/12) : la paravoile prise, on saute tout en bas du Puits ; au sol, plan fixe puis la camera monte le long du mat.
+# Une colonne libre de y 21 a 85, a l'est du tronc (atelier/tests : test_la_paravoile_en_main_...) ; le regard, lui, ne bouge jamais.
+ENVOL_CAMERA, ENVOL_REGARD, ENVOL_HAUT, ENVOL_DUREE, ENVOL_FIXE = (14.5, 22.6, -3.5), (-14.0, 5.0, 3.0), 76.0, 200, 40
+FOND_DU_PUITS = (-17, 8, -17, 17, 21, 17)                         # du fond du bassin aux pieds sur le chemin de ronde
 # sa carte, a la Zelda (Luca, 12/12) : le surnom en petit, le nom en grand
 SURNOM, NOM = "Gardien ailé de l'Aire", "SÉRAPHIN"
 # NoGravity : un /summon relit ce drapeau dans les donnees ; sans lui le Seraphin de donjon 4.15.0 tombe (4.16.0 le remet lui-meme)
@@ -139,6 +145,8 @@ def construire(infos, txt, pos):
     f["souffles_paravoile_prise"] = _fichier(
         "Un joueur a pris sa paravoile (une fois par joueur) : comment la porter, et ou aller.",
         "tag @s add souffles_paravoile", "scoreboard players set #parav souffles 1", "function atelier:souffles_expl_paravoile",
+        "title @s times 10 80 20", 'title @s subtitle {"text":"Saute tout en bas du Puits","color":"aqua","italic":true}',
+        'title @s title {"text":""}',
         # un second joueur qui la prend plus tard ne ramene pas l'objectif de tous en arriere
         sur_etape(0, 14) + "scoreboard players set #etape souffles 15",
         "playsound minecraft:ui.toast.challenge_complete player @s ~ ~ ~ 1 1")
@@ -167,18 +175,28 @@ def construire(infos, txt, pos):
         "Le dernier courant s'est leve : le Grand Souffle est reveille (son levier, sur la corniche, passe en position haute).",
         "scoreboard players set #grand souffles 1", f"setblock {txt(levier)} donjon:levier_girouette[face=floor,facing=north,powered=true]",
         f"playsound minecraft:entity.ender_dragon.growl master @a {xyz(levier)} 6 0.5")
-    p11 = e["plateforme_11"]
     f["souffles_envol_atteint"] = _fichier(
-        "La premiere fois qu'on se pose sur la plateforme du premier envol : l'objectif, puis le Grand Souffle se leve (cinematique).",
+        "La premiere fois qu'un joueur a sa paravoile touche le fond du Puits : l'objectif, puis le Grand Souffle se leve (cinematique).",
         "scoreboard players set #envol souffles 1", sur_etape(0, 15) + "scoreboard players set #etape souffles 16", "function atelier:souffles_expl_envol",
         "scoreboard players operation #libre cine = #t cine", "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_envol",
         "execute unless score #libre cine matches 0 run function atelier:souffles_grand_tous")
     f["souffles_grand_tous"] = _fichier("Les quatre courants se levent l'un apres l'autre (sans cinematique : tous ensemble).",
                                         *[f"function atelier:souffles_grand_on_{k}" for k in range(1, len(grand) + 1)], "function atelier:souffles_grand_fin")
-    tick.append(f"execute if score #envol souffles matches 0 if score #boss souffles matches 2 if entity @a[{zone(p11['zone'])},gamemode=!spectator] "
-                "run function atelier:souffles_envol_atteint")
+    tick.append(f"execute if score #envol souffles matches 0 if score #boss souffles matches 2 "
+                f"if entity @a[{zone(FOND_DU_PUITS)},tag=souffles_paravoile,gamemode=!spectator] run function atelier:souffles_envol_atteint")
 
     bx, by, bz = aire["apparition"]
+
+    bas = ENVOL_CAMERA
+    haut = (bas[0], ENVOL_HAUT, bas[2])
+    monte = lambda f: tuple(bas[i] + (haut[i] - bas[i]) * f for i in range(3))                                      # noqa: E731
+    camera = [(1, bas), (ENVOL_FIXE, bas), (ENVOL_FIXE + 1, bas), (ENVOL_FIXE + 20, monte(0.03)), (ENVOL_DUREE, haut)]
+    envol_cles = (camera, [(t, tuple(p[i] + ENVOL_REGARD[i] for i in range(3))) for t, p in camera])
+    y_camera = suspendu_cine.chemin(camera)
+    envol = {15: ["function atelier:souffles_grand_on_1"], ENVOL_DUREE - 15: ["function atelier:souffles_grand_fin"]}
+    for k, c in enumerate(grand[1:], start=2):
+        t = next(t for t in range(ENVOL_FIXE, ENVOL_DUREE) if y_camera(t)[1] >= c["boite"][1] - 8)
+        envol[t] = [f"function atelier:souffles_grand_on_{k}"]
 
     def scenes(scene, note):
         sx, sy, sz = pos((bx, by + 1.5, bz))
@@ -195,11 +213,9 @@ def construire(infos, txt, pos):
             "seraphin": scene((cx - 10.5, y_pieds + 8.0, cz - 14.5), (cx + 6.5, y_pieds + 12.0, cz + 8.5), 0.5, 120, (cx, y_pieds, cz), 30,
                               {30: ["function atelier:souffles_herse_sortie_ouvre"], 60: ["function atelier:souffles_coffres_aire"],
                                70: [note("chime", 1.0)], 95: [note("chime", 1.3)]}),
-            # le premier envol : de la plateforme, le regard monte le long du mat ; un a un, les quatre courants se levent
-            "envol": scene((3.5, 80.0, 3.5), (p11["boite"][1] - 1.5, 60.5, p11["boite"][3] - 0.5), 0.55, 160, (16, 55, 1), 26,
-                           {15: ["function atelier:souffles_grand_on_1"], 45: ["function atelier:souffles_grand_on_2"],
-                            75: ["function atelier:souffles_grand_on_3"], 105: ["function atelier:souffles_grand_on_4"],
-                            130: ["function atelier:souffles_grand_fin"]}),
+            # le premier envol : au fond du Puits, plan fixe sur le pied du mat (le premier courant s'y leve), puis la camera monte et les
+            # trois autres se levent a mesure qu'elle arrive a leur hauteur
+            "envol": scene(None, None, None, ENVOL_DUREE, (0, 21, 0), 30, envol, cles=envol_cles),
         }
 
     return {"f": f, "tick": tick, "reset": reset, "scenes": scenes, "charger": []}

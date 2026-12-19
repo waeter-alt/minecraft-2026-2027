@@ -309,7 +309,15 @@ class TestObjectifEtKit(unittest.TestCase):
 class TestCinematiques(unittest.TestCase):
     # toutes les scenes de la Tour (10/12 : une par etape, pour comprendre sans texte) ; les dix premieres ne doivent jamais disparaitre
     SCENES = tuple(sorted(n[len("souffles_cine_debut_"):] for n in F if n.startswith("souffles_cine_debut_")))
-    PREMIERES = ("parvis", "puits", "soufflets", "escalier", "galerie", "rotors", "citerne", "carillon", "seraphin", "envol")
+    # « soufflets » est partie le 12/12 (Luca : une fois les deux roues enclenchees, « montre juste la porte des escaliers qui s'ouvre »)
+    PREMIERES = ("parvis", "puits", "escalier", "galerie", "rotors", "citerne", "carillon", "seraphin", "envol")
+
+    def test_les_deux_roues_ne_montrent_que_la_porte_de_l_escalier(self):
+        reussite = lignes("souffles_reussite")
+        self.assertFalse([l for l in reussite if "souffles_cine_debut" in l])
+        self.assertIn("schedule function atelier:souffles_escalier 20t", reussite)
+        self.assertNotIn("souffles_cine_soufflets", F)
+        self.assertIn("function atelier:souffles_cine_debut_escalier", F["souffles_escalier"])
 
     def test_les_dix_scenes_existent(self):
         self.assertGreaterEqual(len(self.SCENES), 30)
@@ -470,20 +478,7 @@ def rien_devant(oeil, but, case_but):
 class TestRetouchesDeDecor(unittest.TestCase):
     """Les trois faiblesses vues sur les photos du pilote (1/12) : Luca demande de les corriger."""
 
-    def test_la_cinematique_des_soufflets_les_montre_tous_sans_rien_devant(self):
-        self.assertEqual(len(INFOS["soufflets"]), 4)
-        vues = images("soufflets")
-        for s in INFOS["soufflets"]:
-            but = (s["pos"][0] + 0.5, s["pos"][1] + 0.7, s["pos"][2] + 0.5)
-            for x, y, z, lacet, tangage in vues:
-                d = (but[0] - x, but[1] - y, but[2] - z)
-                vers_lacet = math.degrees(math.atan2(-d[0], d[2]))
-                vers_tangage = -math.degrees(math.atan2(d[1], math.hypot(d[0], d[2])))
-                ecart = (vers_lacet - lacet + 180) % 360 - 180
-                self.assertLess(abs(ecart), 45, (s, x, z))
-                self.assertLess(abs(vers_tangage - tangage), 28, (s, x, z))
-                self.assertTrue(rien_devant((x, y, z), but, s["pos"]), (s, (x, y, z)))
-            self.assertLess(math.dist(vues[-1][:3], but), 16, s)
+    # la cinematique des soufflets est partie le 12/12 (Luca : apres les deux roues, seule la porte de l'escalier) ; son test avec elle
 
     def test_les_soufflets_sont_sur_des_socles_devant_un_orgue(self):
         for s in INFOS["soufflets"]:

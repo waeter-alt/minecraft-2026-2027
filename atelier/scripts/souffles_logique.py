@@ -90,9 +90,10 @@ def _garde(commande):
 
 
 def _cinematiques(txt, origine, plus=None):
-    def scene(cible, depart, reste, duree, centre, rayon, evenements):
+    def scene(cible, depart, reste, duree, centre, rayon, evenements, cles=None):
+        """`cles` : un chemin a soi (cles de la camera, cles de la cible) au lieu du travelling avant de `depart` vers `cible`."""
         evenements = {t: [_garde(c) for c in cs] for t, cs in evenements.items()}
-        return {"cles": _avant(cible, depart, reste, duree), "duree": duree, "centre": txt(centre), "rayon": rayon, "evenements": evenements}
+        return {"cles": cles or _avant(cible, depart, reste, duree), "duree": duree, "centre": txt(centre), "rayon": rayon, "evenements": evenements}
 
     note = station_cine.son
     scenes = {
@@ -103,10 +104,7 @@ def _cinematiques(txt, origine, plus=None):
         # au fond du Puits : la camera plonge sur une roue dans sa fosse, sous les soufflets a l'arret ; c'est elle qu'il faut lancer
         "puits": scene((-45.5, 15.5, -9.5), (-32.6, 29.6, 1.3), 0.55, 100, (0, 21, 17), 30,
                        {8: [note("chime", 0.8)], 30: [note("chime", 1.0)], 52: [note("chime", 1.2)]}),
-        # la Tour reprend son souffle
-        "soufflets": scene((-52.0, 22.5, 0.5), (-31.5, 29.5, 0.5), 0.55, 120, (-40, 22, 0), 26,
-                           {4: [note("bass", 0.5, 2)], 44: [note("flute", 1.0, 2)], 84: [note("flute", 1.35, 2)]}),
-        # la grille de l'escalier
+        # la grille de l'escalier, seule, des que les deux roues tournent (Luca, 12/12 : « montre juste la porte des escaliers qui s'ouvre »)
         "escalier": scene((-29.5, 23.0, -11.5), (-36.5, 27.0, 0.5), 0.45, 90, (-40, 22, 0), 30,
                           {35: ["function atelier:souffles_grille"], 40: [note("bell", 1.0, 2)]}),
     }
@@ -260,9 +258,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
         "scoreboard players set #etape souffles 2", "scoreboard players set #anim souffles 0", *[roue(r, "true") for r in roues],
         "function atelier:souffles_corniche_on", "function atelier:souffles_expl_soufflets",
         f"playsound minecraft:block.beacon.power_select master @a {txt(infos['soufflets'][0]['pos'])} 4 0.6",
-        "scoreboard players operation #libre cine = #t cine",
-        "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_soufflets",
-        "schedule function atelier:souffles_escalier 140t")
+        "schedule function atelier:souffles_escalier 20t")
     f["souffles_escalier"] = _fichier(
         "Apres le reveil des soufflets : la grille de l'escalier (sa cinematique, ou tout de suite si une autre scene est en cours).",
         "execute unless score #souffle souffles matches 1 run return 0", "scoreboard players operation #libre cine = #t cine",

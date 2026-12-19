@@ -656,6 +656,39 @@ class TestLogiqueEtage3(unittest.TestCase):
         tick = next(l for l in lignes("souffles_tick") if l.endswith("function atelier:souffles_envol_atteint"))
         self.assertIn("if score #boss souffles matches 2", tick)
 
+    def test_la_paravoile_en_main_on_saute_tout_en_bas_et_au_sol_la_camera_montre_les_courants_se_lever(self):
+        """Luca (12/12) : « paravoile obtenu : dire au joueur de sauter tout en bas ; une fois le sol touché, animation (plan fixe puis camera
+        qui monte) des courants d'air qui apparaissent autour de l'arbre ». Le Grand Souffle part du fond (grand_1 commence au sol du Puits)."""
+        prise = lignes("souffles_paravoile_prise")
+        self.assertIn('title @s subtitle {"text":"Saute tout en bas du Puits","color":"aqua","italic":true}', prise)
+        self.assertLess(prise.index('title @s subtitle {"text":"Saute tout en bas du Puits","color":"aqua","italic":true}'),
+                        prise.index('title @s title {"text":""}'))
+        tick = [l for l in lignes("souffles_tick") if l.endswith("function atelier:souffles_envol_atteint")]
+        self.assertEqual(len(tick), 1)
+        bas = ds.monde((-17, 8, -17))
+        self.assertIn(f"x={bas[0]},y={bas[1]},z={bas[2]},dx=34,dy=13,dz=34", tick[0])                # du fond du bassin aux pieds sur le chemin de ronde
+        self.assertIn("tag=souffles_paravoile", tick[0])
+        self.assertIn("if score #envol souffles matches 0", tick[0])
+        images = [(int(m.group(1)), float(m.group(3))) for m in
+                  (re.match(r"execute if score #t cine matches (\d+) run tp @e\[type=minecraft:item_display,tag=cine_cam\] (\S+) (\S+) ", l)
+                   for l in lignes("souffles_cine_envol")) if m]
+        hauteur = dict(images)
+        fixe = [y for t_, y in images if t_ <= 40]
+        self.assertLess(max(fixe) - min(fixe), 0.05)                                              # le plan fixe
+        self.assertLess(hauteur[1] - ds.ORIGINE[1], 26)                                            # au fond, a hauteur d'homme
+        self.assertGreater(hauteur[max(hauteur)] - hauteur[1], 45)                                 # puis elle monte le long du mat
+        montee = [hauteur[k] for k in sorted(hauteur) if k >= 40]
+        self.assertEqual(montee, sorted(montee))                                                    # sans jamais redescendre
+        quand = {}
+        for l in lignes("souffles_cine_envol"):
+            m = re.match(r"execute if score #t cine matches (\d+) run .*function atelier:souffles_grand_on_(\d)", l)
+            if m:
+                quand[int(m.group(2))] = int(m.group(1))
+        self.assertLess(quand[1], 40)                                                              # le premier courant se leve sous le plan fixe
+        for k, c in enumerate([c for c in INFOS["courants"] if c["groupe"] == "grand"], start=1):
+            y_cam = hauteur[quand[k]] - ds.ORIGINE[1]
+            self.assertTrue(c["boite"][1] - 16 <= y_cam <= c["boite"][4], (k, y_cam, c["boite"]))      # la camera est a sa hauteur quand il se leve
+
     def test_le_levier_de_la_corniche_ne_leve_rien_tant_que_le_seraphin_vit(self):
         """La paravoile mene a ce levier ; elle ne s'obtient qu'apres le Seraphin, et la regle verifie quand meme sa defaite."""
         allume = [l for l in lignes("souffles_tick") if l.endswith("run function atelier:souffles_grand_on")]
