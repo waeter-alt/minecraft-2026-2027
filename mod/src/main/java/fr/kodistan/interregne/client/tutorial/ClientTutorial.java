@@ -379,6 +379,11 @@ public final class ClientTutorial
         {
             return null;
         }
+        final int cheval = PremierChevalClient.etape();
+        if (cheval != fr.kodistan.interregne.ecurie.PremierCheval.RIEN)
+        {
+            return PremierChevalClient.cible();
+        }
         final BlockPos sortie = cibleSortie();
         if (sortie != null)
         {
@@ -672,6 +677,7 @@ public final class ClientTutorial
         {
             state = null;
             TutorialSyncPayload.lastReceived = null;
+            PremierChevalClient.receive(null);
             sent.clear();
             seenLocally.clear();
             Signals.clear();

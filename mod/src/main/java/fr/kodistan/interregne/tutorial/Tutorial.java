@@ -914,6 +914,14 @@ public final class Tutorial
         return enabled() && (state == null || !state.passe());
     }
 
+    /**
+     * Whether this player follows the tutorial and has no town yet: the moment of the free horse (ecurie.PremierCheval).
+     */
+    public static boolean suitSansVille(final ServerPlayer player)
+    {
+        return player.getServer() != null && follows(player.getServer(), player) && referenceColony(player) == null;
+    }
+
     // --- Sync ---
 
     /**

@@ -80,6 +80,10 @@ public final class EcurieService
         @Override
         public boolean interact(final ServerPlayer player, final ShopkeeperEntity vendor)
         {
+            if (ecran == EcurieStatePayload.Ecran.ACHAT)
+            {
+                PremierCheval.parle(player);
+            }
             envoyer(player, ecran, vendor.getId(), null, null);
             return true;
         }
@@ -89,6 +93,7 @@ public final class EcurieService
     {
         r.playToServer(EcurieActionPayload.TYPE, EcurieActionPayload.STREAM_CODEC, EcurieService::onAction);
         Net.toClient(r, EcurieStatePayload.TYPE, EcurieStatePayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.ecurie.EcurieClient.receive(p));
+        Net.toClient(r, PremierChevalPayload.TYPE, PremierChevalPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.tutorial.PremierChevalClient.receive(p));
     }
 
     public static void envoyer(final ServerPlayer player, final EcurieStatePayload.Ecran ecran, final int entity, @Nullable final UUID cible, @Nullable final String refus)

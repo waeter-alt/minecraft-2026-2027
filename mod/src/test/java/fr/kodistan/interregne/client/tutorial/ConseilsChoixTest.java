@@ -310,6 +310,21 @@ class ConseilsChoixTest
     }
 
     @Test
+    void cartePremierCheval()
+    {
+        final Carte parler = Cartes.carte(avec(neuf().ctx(false), Cartes.CHEVAL, "1", "fleche", "oui", "marchand", "non"), t -> null);
+        assertEquals(Cartes.CHEVAL_TITRE, parler.detail().titre());
+        assertEquals("Aux écuries. " + Cartes.FLECHE, parler.detail().ou());
+        assertEquals(List.of(Carte.Marque.SUIVI, Carte.Marque.A_FAIRE, Carte.Marque.A_FAIRE), parler.detail().taches().stream().map(Carte.Ligne::marque).toList());
+        final Carte monter = Cartes.carte(avec(neuf().ctx(false), Cartes.CHEVAL, "3", "sifflet", "P"), t -> null);
+        assertEquals("Siffle-le : touche P.", monter.detail().ou());
+        assertEquals(List.of(Carte.Marque.FAIT, Carte.Marque.FAIT, Carte.Marque.SUIVI), monter.detail().taches().stream().map(Carte.Ligne::marque).toList());
+        // No wand meanwhile, and « Parler » on the dealer only
+        assertNull(Monde.geste(avec(neuf().ctx(false), "baguette", "main", Cartes.CHEVAL, "1", "marchand", "non")));
+        assertEquals(Monde.PARLER, Monde.geste(avec(neuf().ctx(false), Cartes.CHEVAL, "1", "marchand", "oui")).texte());
+    }
+
+    @Test
     void carteSortieDeLaCite()
     {
         // Spawned in the imperial city (pretest-complet C): out by the drawbridge, the blocks left, the arrow

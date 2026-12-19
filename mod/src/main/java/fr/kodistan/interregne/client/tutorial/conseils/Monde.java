@@ -25,6 +25,7 @@ public final class Monde
     public static final String BAGUETTE = "Ouvrir la baguette";
     public static final String PRENDRE  = "Prendre la baguette";
     public static final String NOMMER   = "Nommer ta ville";
+    public static final String PARLER   = "Parler";
 
     private Monde()
     {
@@ -33,6 +34,10 @@ public final class Monde
     @Nullable
     public static Geste geste(final Contexte ctx)
     {
+        if (ctx.fait(Cartes.CHEVAL, null) != null)
+        {
+            return ctx.oui("marchand") ? Geste.clicDroit(PARLER) : null;
+        }
         final String vise = ctx.fait("vise", null);
         if ("nom".equals(vise))
         {

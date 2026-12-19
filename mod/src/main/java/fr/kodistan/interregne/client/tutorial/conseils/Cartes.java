@@ -26,6 +26,14 @@ public final class Cartes
     public static final String AMI = "Un ami a déjà une ville ? Demande-lui de t'y ajouter.";
     /** Fact: the blocks the founder still has to walk away from the imperial city (colony.FondationLimites). */
     public static final String SORTIE = "sortieCite";
+    /**
+     * Fact: the step of the free horse (ecurie.PremierCheval: 1 talk to the dealer, 2 choose, 3 ride), while still in the city.
+     * With it, {@code marchand} (« oui » when the crosshair is on him) and {@code sifflet} (the key that calls the horse).
+     */
+    public static final String CHEVAL = "cheval";
+    public static final String CHEVAL_TITRE  = "Va chercher ton cheval";
+    public static final String CHEVAL_RAISON = "Le premier est offert : il te portera loin de la cité.";
+    static final List<String> CHEVAL_TACHES = List.of("Parle au marchand de chevaux", "Choisis sa robe et son nom", "Monte en selle");
     public static final String SORTIE_RAISON = "On ne fonde pas de ville près de la cité impériale.";
     public static final String FLECHE = "Suis la flèche dorée.";
     /** Where to go when the gesture « Ouvrir » shows, or the building is right there: no arrow is drawn then. */
@@ -83,6 +91,10 @@ public final class Cartes
         {
             return null;
         }
+        if (ctx.fait(CHEVAL, null) != null)
+        {
+            return cheval(ctx);
+        }
         if (suivi.id().equals(Parcours.FIN))
         {
             final List<Carte.Ligne> idees = new ArrayList<>();
@@ -112,6 +124,24 @@ public final class Cartes
             case DEFENDRE -> liste(ctx, suivi, categorie, GRANDIR, APRES, false);
             default -> new Carte(null, List.of(), detail(ctx, suivi, categorie), null, false);
         };
+    }
+
+    /**
+     * The free horse, before the town: the mock-up's card ({@code maquette-achat-cheval.html}). Once bought and left at the
+     * stables, the key that calls it.
+     */
+    private static Carte cheval(final Contexte ctx)
+    {
+        final int etape = ctx.nombre(CHEVAL);
+        final List<Carte.Ligne> taches = new ArrayList<>();
+        for (int i = 0; i < CHEVAL_TACHES.size(); i++)
+        {
+            final Carte.Marque marque = i + 1 < etape ? Carte.Marque.FAIT : i + 1 == etape ? Carte.Marque.SUIVI : Carte.Marque.A_FAIRE;
+            taches.add(new Carte.Ligne("cheval" + i, CHEVAL_TACHES.get(i), marque, null));
+        }
+        final String ou = etape == CHEVAL_TACHES.size() ? "Siffle-le : touche " + ctx.fait("sifflet", "P") + "."
+                            : "Aux écuries." + (ctx.oui("fleche") ? " " + FLECHE : "");
+        return new Carte(null, List.of(), new Carte.Detail(CHEVAL_TITRE, CHEVAL_RAISON, taches, ou, null), null, false);
     }
 
     /**

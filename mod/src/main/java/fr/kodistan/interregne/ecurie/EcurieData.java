@@ -33,6 +33,8 @@ public final class EcurieData extends SavedData
         boolean             cadeau;
         /** The gift was given once already: never twice. */
         boolean             cadeauPris;
+        /** The player has been in one of their saddles: the tutorial's step is behind them. */
+        boolean             monte;
 
         public List<Monture> montures()
         {
@@ -87,6 +89,7 @@ public final class EcurieData extends SavedData
             ecurie.active = t.hasUUID("active") ? t.getUUID("active") : null;
             ecurie.cadeau = t.getBoolean("cadeau");
             ecurie.cadeauPris = t.getBoolean("cadeau_pris");
+            ecurie.monte = t.getBoolean("monte");
         }
         return data;
     }
@@ -105,6 +108,7 @@ public final class EcurieData extends SavedData
             }
             t.putBoolean("cadeau", ecurie.cadeau);
             t.putBoolean("cadeau_pris", ecurie.cadeauPris);
+            t.putBoolean("monte", ecurie.monte);
             tag.put(joueur.toString(), t);
         });
         return tag;
