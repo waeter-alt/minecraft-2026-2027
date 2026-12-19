@@ -174,16 +174,12 @@ class ConseilsChoixTest
     void secondJoueurPremiereOuvertureDuCatalogueUneFois()
     {
         // His town did everything to the warehouse; he never opened the catalogue: one bubble, once
-        final Contexte ctx = acte2().bati("residence", 1, 1, 1, 1, 1).bati("banque_regionale", 1).bati("mine_couronnes", 1).action(Parcours.FILONS)
-          .bati("chickenherder", 1).bati("cook", 1).bati("depot_regional", 1).action(Parcours.RECOLTE).bati("townhall", 2).bati("barracks", 1)
-          .bati("combatacademy", 1).action(Parcours.RECRUTEMENT).ctx(true);
+        final Contexte ctx = finAtteinte().ctx(true);
         final Conseil c = Acte1.catalogue(avec(ctx, "categorie", "", "selection", ""));
         assertNotNull(c);
         assertEquals(Premieres.CATALOGUE, c.id());
         assertTrue(c.unique());
-        final Contexte vu = acte2().vu(Premieres.CATALOGUE).bati("residence", 1, 1, 1, 1, 1).bati("banque_regionale", 1).bati("mine_couronnes", 1)
-          .action(Parcours.FILONS).bati("chickenherder", 1).bati("cook", 1).bati("depot_regional", 1).action(Parcours.RECOLTE).bati("townhall", 2)
-          .bati("barracks", 1).bati("combatacademy", 1).action(Parcours.RECRUTEMENT).ctx(true);
+        final Contexte vu = finAtteinte().vu(Premieres.CATALOGUE).ctx(true);
         assertNull(Acte1.catalogue(avec(vu, "categorie", "", "selection", "")));
     }
 
