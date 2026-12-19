@@ -465,6 +465,14 @@ public final class Parcours
                 return objectif;
             }
         }
+        // Then an optional one: « binome », left undone, must not come back once level 2 is reached (block B)
+        for (final Objectif objectif : ouverts)
+        {
+            if (!(apresNiveau2 && objectif.acte() == Acte.NIVEAU_2))
+            {
+                return objectif;
+            }
+        }
         return ouverts.isEmpty() ? null : ouverts.get(0);
     }
 
