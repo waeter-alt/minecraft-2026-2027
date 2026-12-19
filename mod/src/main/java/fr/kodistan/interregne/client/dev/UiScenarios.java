@@ -197,6 +197,12 @@ public final class UiScenarios
                 fr.kodistan.interregne.client.rpg.niveau.NiveauUiShots.targets(targets, spec, colony);
                 continue;
             }
+            // The class screen (gallery, card, confirmation, gift): the class lot's screen agent
+            if (spec.startsWith(fr.kodistan.interregne.client.rpg.classes.ClassesUiShots.PREFIXE))
+            {
+                fr.kodistan.interregne.client.rpg.classes.ClassesUiShots.targets(targets, spec);
+                continue;
+            }
             // The guide over the skill tree (classes-arbre, classes-tard, classes-rappel-k): the class lot's tree agent
             if (spec.startsWith(fr.kodistan.interregne.client.rpg.classes.ArbreUiShots.PREFIXE))
             {

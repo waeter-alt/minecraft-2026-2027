@@ -104,6 +104,7 @@
     "client.GuiGraphicsProbeMixin",
     "client.GuiSubtitlesAccessor",
     "client.LivingEntityRendererMixin",
+    "client.MannequinPoseMixin",
     "client.MinecraftGlowMixin",
     "client.ModuleViewWindowMixin",
     "client.RenderBipedCitizenMixin",
