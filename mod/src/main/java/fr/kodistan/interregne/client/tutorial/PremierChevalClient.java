@@ -43,7 +43,14 @@ public final class PremierChevalClient
     static BlockPos cible()
     {
         final int etape = etape();
-        return etape == PremierCheval.PARLER || etape == PremierCheval.CHOISIR ? recu.marchand() : null;
+        return etape == PremierCheval.PARLER || etape == PremierCheval.CHOISIR ? recu.marchand().above() : null;
+    }
+
+    /** The crosshair is on the dealer, within reach. */
+    static boolean parler()
+    {
+        return cible() != null && Minecraft.getInstance().hitResult instanceof EntityHitResult hit
+                 && hit.getEntity() instanceof ShopkeeperEntity vendeur && Ecuries.MARCHAND.equals(vendeur.vendor());
     }
 
     /** What the card and the gesture read ({@link fr.kodistan.interregne.client.tutorial.conseils.Cartes#CHEVAL}). */
@@ -54,8 +61,6 @@ public final class PremierChevalClient
         {
             return Map.of();
         }
-        final boolean vise = cible() != null && Minecraft.getInstance().hitResult instanceof EntityHitResult hit
-                               && hit.getEntity() instanceof ShopkeeperEntity vendeur && Ecuries.MARCHAND.equals(vendeur.vendor());
-        return Map.of("cheval", Integer.toString(etape), "marchand", vise ? "oui" : "non", "sifflet", EnSelleClient.toucheSifflet());
+        return Map.of("cheval", Integer.toString(etape), "marchand", parler() ? "oui" : "non", "sifflet", EnSelleClient.toucheSifflet());
     }
 }

@@ -177,6 +177,11 @@ public final class WorldArrows
     public static boolean cachee(final BlockPos target)
     {
         final Minecraft minecraft = Minecraft.getInstance();
+        if (PremierChevalClient.parler())
+        {
+            // « Parler » is on screen: the arrow would hide the dealer's face
+            return true;
+        }
         if (minecraft.player != null && ClientTutorial.sortieCite() > 0)
         {
             return false;
