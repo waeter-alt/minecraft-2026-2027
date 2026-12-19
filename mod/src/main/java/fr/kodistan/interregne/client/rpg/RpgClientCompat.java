@@ -2,6 +2,8 @@ package fr.kodistan.interregne.client.rpg;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.rpg.classes.ArbreGuide;
+import fr.kodistan.interregne.client.rpg.classes.ClassesTouche;
 import fr.kodistan.interregne.client.rpg.liaison.TableLiaisonClient;
 import fr.kodistan.interregne.client.rpg.niveau.MonteeNiveauClient;
 import net.minecraft.client.KeyMapping;
@@ -29,6 +31,9 @@ public final class RpgClientCompat
         if (puffishSkills)
         {
             MonteeNiveauClient.register(modBus);
+            // Class gallery at the first K, and the guide drawn over Puffish's tree
+            ClassesTouche.register();
+            ArbreGuide.register(modBus);
         }
     }
 

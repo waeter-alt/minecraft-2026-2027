@@ -51,12 +51,18 @@ public final class TutorialRewards
         // « loger » and « nourrir » bring exactly the two crates the town hall's level 2 asks (BuildCosts), whatever the order:
         // the Dépôt only makes the region's type
         REWARDS.put(Parcours.LOGER, new Reward(15, 0, Map.of("bois", 1), 0, Map.of()));
-        REWARDS.put(Parcours.OR, coins(20));
+        // « binome », « chemins », « murailles » and « decoration » (block B) were taken from « or », « niveau2 », « garnison »
+        // and « fin »: the course still gives 170 Couronnes in all
+        REWARDS.put(Parcours.BINOME, coins(0));
+        REWARDS.put(Parcours.OR, coins(15));
         REWARDS.put(Parcours.NOURRIR, new Reward(15, 0, Map.of("pierre", 1), 0, Map.of()));
         REWARDS.put(Parcours.CAISSES, coins(15));
-        REWARDS.put(Parcours.NIVEAU2, new Reward(25, 0, Map.of("bois", 2, "pierre", 2), 0, Map.of()));
-        REWARDS.put(Parcours.GARNISON, coins(25));
-        REWARDS.put(Parcours.FIN, coins(10));
+        REWARDS.put(Parcours.NIVEAU2, new Reward(20, 0, Map.of("bois", 2, "pierre", 2), 0, Map.of()));
+        REWARDS.put(Parcours.CHEMINS, coins(5));
+        REWARDS.put(Parcours.GARNISON, coins(20));
+        REWARDS.put(Parcours.MURAILLES, coins(10));
+        REWARDS.put(Parcours.DECORATION, coins(5));
+        REWARDS.put(Parcours.FIN, coins(5));
         REWARDS.put(Parcours.FERME, coins(5));
         REWARDS.put(Parcours.BUCHERON, coins(5));
         REWARDS.put(Parcours.TOUR, coins(5));

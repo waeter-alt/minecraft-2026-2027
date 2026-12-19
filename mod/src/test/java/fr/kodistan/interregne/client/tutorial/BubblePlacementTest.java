@@ -335,6 +335,16 @@ class BubblePlacementTest
     }
 
     @Test
+    void choiceBubbleHasRoomForItsTitleAndItsLink()
+    {
+        // The binôme's bubble (mock-up bulleTuto): a title line above the sentence, the link and « Inviter » at the bottom,
+        // the link on its own row when the bubble is too narrow for both
+        final int base = Bulle.hauteur(new Bulle.Mesure(2, 0, true));
+        assertEquals(base + Bulle.LIGNE, Bulle.hauteur(new Bulle.Mesure(2, 0, true, true, false)));
+        assertEquals(base + Bulle.LIGNE + Bulle.ETAGE, Bulle.hauteur(new Bulle.Mesure(2, 0, true, true, true)));
+    }
+
+    @Test
     void fixedWidthWrapping()
     {
         assertEquals(1, BubblePlacement.fixedWidthLines("abc def", 42, 6));

@@ -86,6 +86,21 @@ public final class ColonyGone
      */
     private static void purge(final MinecraftServer server, final int colony, final String name, final IntFunction<IColony> colonies, final boolean founding)
     {
+        endRelations(server, colony, colonies, "La colonie " + name + " a disparu : la guerre prend fin.");
+        RouteRegistry.get(server).forgetColony(colony);
+        forgetOwnData(server, colony, founding);
+        InterregneMod.LOGGER.info("[colonie supprimée] #{} ({}) : guerres, assauts, aides, alliances, contrats, routes, Influence, trésor, région, murailles, "
+                                    + "dîme, garnison, cartes et couleur effacés", colony, name);
+    }
+
+    /**
+     * Ends everything that ties this colony to the others (assaults, wars, lent guards, alliances, contracts) and forgets
+     * its Influence, with no winner and no loot; the opponents are told {@code warEnd} and every touched colony's
+     * alliances are sent again. Shared by a deletion and an abandoned town (politics/membres/Abandon), which keeps its
+     * roads, treasury, region, walls and the rest.
+     */
+    public static void endRelations(final MinecraftServer server, final int colony, final IntFunction<IColony> colonies, final String warEnd)
+    {
         final IntFunction<IColony> others = id -> id == colony ? null : colonies.apply(id);
         // Assaults first: the troops must leave before the war is erased
         WarAssaults.colonyGone(server, colony);
@@ -112,16 +127,14 @@ public final class ColonyGone
 
         touched.addAll(Alliances.get(server).removeColony(colony));
         Contracts.get(server).cancelOf(server, colony, others);
-        RouteRegistry.get(server).forgetColony(colony);
         Influence.forget(server, colony);
-        forgetOwnData(server, colony, founding);
 
         for (final int other : opponents)
         {
             final IColony survivor = others.apply(other);
             if (survivor != null)
             {
-                Diplomacy.notifyMembers(server, survivor, "La colonie " + name + " a disparu : la guerre prend fin.");
+                Diplomacy.notifyMembers(server, survivor, warEnd);
             }
         }
         for (final int other : touched)
@@ -132,8 +145,6 @@ public final class ColonyGone
                 PacketDistributor.sendToAllPlayers(Alliances.syncOf(server, survivor, server.overworld()));
             }
         }
-        InterregneMod.LOGGER.info("[colonie supprimée] #{} ({}) : guerres, assauts, aides, alliances, contrats, routes, Influence, trésor, région, murailles, "
-                                    + "dîme, garnison, cartes et couleur effacés", colony, name);
     }
 
     /**

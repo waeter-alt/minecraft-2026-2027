@@ -39,6 +39,8 @@ gametest ranged-weapon-api
 # Liaison sur les armes de mêlée et port en Curios (LiaisonMeleeTests) : vraies dagues, haches, claymores, et Curios
 gametest rogues-and-warriors
 gametest paladins-and-priests
+# Écran des classes (ClassesTests) : l'arc composite du kit de l'archer
+gametest archers
 gametest curios
 both more-rpg-library
 both owo-lib

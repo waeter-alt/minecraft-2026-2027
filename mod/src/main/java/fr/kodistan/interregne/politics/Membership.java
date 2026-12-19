@@ -2,7 +2,7 @@ package fr.kodistan.interregne.politics;
 
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
-import com.minecolonies.api.colony.permissions.Action;
+import com.minecolonies.api.colony.permissions.ColonyPlayer;
 import com.minecolonies.api.colony.permissions.IPermissions;
 import com.minecolonies.api.colony.permissions.Rank;
 import net.minecraft.server.MinecraftServer;
@@ -13,38 +13,58 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
- * The one definition of "this player's colony" for Influence: every member earns for it and may spend from it.
- * Kept apart from {@code ImperialBank.colonyOf}, which still serves gold, sieges and respawn.
+ * The one definition of "this player's town" (mod/docs, lot « membres de ville »): at most {@link #MAX} members, the
+ * Owner and Officer ranks of MineColonies, all of them leaders (diplomacy, treasury, appearance, invitations).
+ * {@code ImperialBank.colonyOf} delegates here.
  */
 public final class Membership
 {
-    public static final String REFUSED_INTENDANCE = "Seuls les membres de la colonie peuvent régler l'intendance : l'Influence est celle de la colonie.";
-    public static final String REFUSED_WAR = "Seuls les membres de la colonie peuvent déclarer une guerre en son nom.";
+    public static final String REFUSED_INTENDANCE = "Seuls les membres de la ville peuvent régler l'intendance : l'Influence est celle de la ville.";
+    public static final String REFUSED_WAR = "Seuls les membres de la ville peuvent déclarer une guerre en son nom.";
 
     private Membership()
     {
     }
 
+    /** A town has at most this many members, all of them leaders. */
+    public static final int MAX = 2;
+
+    /** Name MineColonies gives the stand-in owner of an abandoned colony ({@code Permissions.setOwnerAbandoned}). */
+    public static final String ABANDONED_OWNER = "[abandoned]";
+
     /**
-     * A member is registered in the colony, not hostile, and has hut access (owner, officer and friend by default).
-     * Registration is checked first: MineColonies gives an unknown UUID the Neutral rank, which may have hut access.
+     * A member holds MineColonies' Owner or Officer rank, and is not the stand-in owner of an abandoned colony.
+     * Friends, neutrals, hostiles and custom ranks are not members (no town creates them any more).
      */
     public static boolean isMember(final IColony colony, final UUID player)
     {
+        if (player == null)
+        {
+            return false;
+        }
         final IPermissions perms = colony.getPermissions();
-        if (!perms.getPlayers().containsKey(player))
+        final ColonyPlayer entry = perms.getPlayers().get(player);
+        if (entry == null || ABANDONED_OWNER.equals(entry.getName()))
         {
             return false;
         }
-        final Rank rank = perms.getRank(player);
-        if (rank == null || rank == perms.getRankHostile() || rank.isHostile())
-        {
-            return false;
-        }
-        return perms.hasPermission(rank, Action.ACCESS_HUTS);
+        final Rank rank = entry.getRank();
+        return rank != null && (rank.getId() == IPermissions.OWNER_RANK_ID || rank.getId() == IPermissions.OFFICER_RANK_ID);
+    }
+
+    /** The members, the technical owner first (never shown as such), then by name. */
+    public static List<ColonyPlayer> members(final IColony colony)
+    {
+        final IPermissions perms = colony.getPermissions();
+        return perms.getPlayers().entrySet().stream()
+                 .filter(e -> isMember(colony, e.getKey()))
+                 .map(Map.Entry::getValue)
+                 .sorted(Comparator.comparingInt((ColonyPlayer p) -> p.getRank().getId()).thenComparing(ColonyPlayer::getName))
+                 .toList();
     }
 
     public static boolean isMember(final IColony colony, final Player player)

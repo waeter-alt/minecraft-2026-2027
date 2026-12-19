@@ -45,6 +45,14 @@ public abstract class GetColonyInfoMessageMixin
         {
             new OpenCantFoundColonyWarningMessage(Component.translatable(refus.cle(), refus.manque()), pos, false).sendToPlayer(sender);
             ci.cancel();
+            return;
+        }
+        // A member of a town, or a player still waiting after leaving one, founds nothing (politics/membres)
+        final String membre = fr.kodistan.interregne.politics.membres.Membres.refusFondation(sender);
+        if (membre != null)
+        {
+            new OpenCantFoundColonyWarningMessage(Component.literal(membre), pos, false).sendToPlayer(sender);
+            ci.cancel();
         }
     }
 

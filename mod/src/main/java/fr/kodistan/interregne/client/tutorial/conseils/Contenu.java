@@ -10,6 +10,8 @@ import fr.kodistan.interregne.client.catalogue.StyleScreen;
 import fr.kodistan.interregne.client.colony.NomVilleScreen;
 import fr.kodistan.interregne.client.hut.ColonyHubScreen;
 import fr.kodistan.interregne.client.hut.HutScreen;
+import fr.kodistan.interregne.client.hut.membres.MembresScreen;
+import fr.kodistan.interregne.client.walls.WallPlannerScreen;
 import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.client.tutorial.Conseils;
 import fr.kodistan.interregne.client.tutorial.Contexte;
@@ -42,13 +44,34 @@ public final class Contenu
         Conseils.enregistrer(CatalogueScreen.class, (screen, ctx) -> Acte1.catalogue(ctx.avecFaits(catalogue(ctx))));
         Conseils.enregistrer(BuildModeScreen.class, (screen, ctx) -> Acte1.construction(ctx.avecFaits(construction(screen))));
         Conseils.enregistrer(NomVilleScreen.class, (screen, ctx) -> Acte1.nom(ctx.avecFaits(nom(screen))));
-        Conseils.enregistrer(ColonyHubScreen.class, (screen, ctx) -> Batiments.hub(ctx.avecFaits(hub())));
+        Conseils.enregistrer(ColonyHubScreen.class, (screen, ctx) -> Batiments.hub(ctx.avecFaits(hub(screen))));
         Conseils.enregistrer(HutScreen.class, (screen, ctx) -> Batiments.hutte(ctx.avecFaits(hutte(screen))));
+        Conseils.enregistrer(MembresScreen.class, (screen, ctx) -> Batiments.membres(ctx));
+        Conseils.enregistrer(WallPlannerScreen.class, (screen, ctx) -> Acte1.muraille(ctx.avecFait("etape", ((WallPlannerScreen) screen).etapeTuto())));
         Conseils.enregistrer(Screen.class, (screen, ctx) -> Premieres.ecran(ctx.avecFait("murailles", murailles(screen) ? "oui" : "non")));
         // A guided tip stands for the first opening of its screen: the founder is not told again what he just did
         Conseils.impliquer("cat.fonder.", Premieres.CATALOGUE);
         Conseils.impliquer("cat.stock.", Premieres.CATALOGUE);
         Conseils.impliquer("pose.fonder.", Premieres.CONSTRUCTION);
+        Conseils.impliquer("cat.ouvrir.", Premieres.CATALOGUE);
+        Conseils.impliquer("cat.action.", Premieres.CATALOGUE);
+        Conseils.impliquer("pose.chemin", Premieres.CONSTRUCTION);
+        Conseils.impliquer("muraille.", Premieres.MURAILLES);
+        // The binôme's bubble: « Je joue seul » is the tutorial's own move (block B, T1), « Inviter » the page's own button
+        Conseils.action(Batiments.ACTION_SEUL, screen -> ClientTutorial.seul());
+        Conseils.action(Batiments.ACTION_INVITER, screen -> {
+            final fr.kodistan.interregne.client.tutorial.Anchors.Rect r = fr.kodistan.interregne.client.tutorial.Anchors.get(
+              fr.kodistan.interregne.client.tutorial.Anchors.MEMBERS_INVITE);
+            if (r != null)
+            {
+                screen.mouseClicked(r.x() + r.width() / 2.0, r.y() + r.height() / 2.0, 0);
+            }
+        });
+        // The page leaves out « Vous partagez tout » while the bubble shows, as the mock-up does
+        MembresScreen.bulleTuto = () -> {
+            final fr.kodistan.interregne.client.tutorial.Conseil c = Conseils.dernier(Minecraft.getInstance().screen);
+            return c != null && Batiments.ID_INVITER.equals(c.id());
+        };
     }
 
     // --- Facts ---
@@ -77,10 +100,22 @@ public final class Contenu
             faits.put("nomCategorie", need.label());
             faits.put("nomCible", CatalogueIndex.buildingName(type, type));
         }
-        final String ouvrir = fr.kodistan.interregne.client.tutorial.ClientTutorial.aOuvrir();
+        String ouvrir = fr.kodistan.interregne.client.tutorial.ClientTutorial.aOuvrir();
+        // « diriger » teaches the right click; once stuck the card offers the wand too, so the catalogue frames the town hall's « Ouvrir »
+        if (ouvrir == null && ctx.ville() && ctx.cale() && ctx.suit(fr.kodistan.interregne.tutorial.Parcours.DIRIGER))
+        {
+            ouvrir = "townhall";
+        }
         if (ouvrir != null)
         {
             faits.put("ouvrirCible", ouvrir);
+            if (BuildingUnlocks.known(ouvrir))
+            {
+                final CatalogueIndex.Need need = CatalogueIndex.Need.of(BuildingUnlocks.groupOf(ouvrir));
+                faits.put("categorieOuvrir", need.name());
+                faits.put("nomCible", CatalogueIndex.buildingName(ouvrir, ouvrir));
+                faits.put("nomCategorie", need.label());
+            }
         }
         return faits;
     }
@@ -113,9 +148,10 @@ public final class Contenu
         return faits;
     }
 
-    private static Map<String, String> hub()
+    private static Map<String, String> hub(final Screen screen)
     {
         final Map<String, String> faits = new HashMap<>();
+        faits.put("finIci", fr.kodistan.interregne.client.tutorial.CarteHud.finIci(screen) ? "oui" : "non");
         final IBuildingView hall = ClientTutorial.building("townhall");
         faits.put("chantier", hall != null && hall.isBuilding() ? "oui" : "non");
         faits.put("peutAmeliorer", fr.kodistan.interregne.client.tutorial.CarteHud.peutAmeliorer() ? "oui" : "non");

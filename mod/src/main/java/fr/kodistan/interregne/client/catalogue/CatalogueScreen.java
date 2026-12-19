@@ -903,6 +903,7 @@ public final class CatalogueScreen extends ParchmentScreen
         if (pathCardShown())
         {
             PathCard.render(graphics, font, left, top - PathCard.HEIGHT - GAP, centerWidth(), overPathCard(mouseX, mouseY));
+            Anchors.mark(Anchors.CATALOGUE_PATH, left, top - PathCard.HEIGHT - GAP, centerWidth(), PathCard.HEIGHT);
         }
         if (entries.isEmpty() && !loaded)
         {
@@ -1070,6 +1071,7 @@ public final class CatalogueScreen extends ParchmentScreen
         else if (canTrace)
         {
             wallPlanButton = new int[] {x, y, width, WALL_BUTTON_H};
+            Anchors.mark(Anchors.CATALOGUE_WALL_TRACE, x, y, width, WALL_BUTTON_H);
         }
         y += WALL_BUTTON_H + 6;
         if (wall != null && townHall != null)
@@ -1093,7 +1095,7 @@ public final class CatalogueScreen extends ParchmentScreen
         {
             y += 14 + Ui.banner(graphics, font, x, y, width, Ui.State.WAIT, "Murailles", "aucune muraille") + 6;
         }
-        final String about = "Posez des points au sol, vue du ciel : la muraille suit le relief entre eux. Elle peut rester ouverte, une tour se dresse "
+        final String about = "Pose des points au sol, vue du ciel : la muraille suit le relief entre eux. Elle peut rester ouverte, une tour se dresse "
           + "sur chaque point et il lui faut au moins une porte (la première est offerte). Le prix dépend de sa longueur : "
           + "il s'affiche dans la vue aérienne avant de valider.";
         for (final FormattedCharSequence line : font.split(Component.literal(about), width - 4))

@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.rpg;
 
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.rpg.classes.ClassesServeur;
 import fr.kodistan.interregne.rpg.liaison.ArmesLiees;
 import fr.kodistan.interregne.rpg.liaison.LiaisonServeur;
 import fr.kodistan.interregne.rpg.liaison.SansLivresDeSort;
@@ -50,6 +51,8 @@ public final class RpgCompat
         // global_loot_modifiers.json names it, with or without Spell Engine
         RpgSons.register(modBus);
         SansLivresDeSort.register(modBus);
+        // The class screen's free outfit: item ids only, no foreign type, so always wired
+        ClassesServeur.register(modBus);
         if (spells)
         {
             ArmesLiees.register(modBus);
@@ -72,6 +75,7 @@ public final class RpgCompat
      */
     public static void registerPayloads(final PayloadRegistrar registrar)
     {
+        ClassesServeur.registerPayloads(registrar);
         if (spellEngine())
         {
             LiaisonServeur.registerPayloads(registrar);

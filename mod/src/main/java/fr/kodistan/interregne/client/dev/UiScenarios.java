@@ -20,7 +20,6 @@ import fr.kodistan.interregne.client.hut.HutNav;
 import fr.kodistan.interregne.client.hut.HutBodies;
 import fr.kodistan.interregne.client.hut.HutScreen;
 import fr.kodistan.interregne.client.hut.MercenaryScreen;
-import fr.kodistan.interregne.client.hut.PermissionsScreen;
 import fr.kodistan.interregne.client.hut.StatsScreen;
 import fr.kodistan.interregne.network.IntendanceQuotePayload;
 import fr.kodistan.interregne.network.OpenBankPayload;
@@ -192,9 +191,39 @@ public final class UiScenarios
                 fr.kodistan.interregne.client.rpg.liaison.LiaisonUiShots.targets(targets, spec, colony);
                 continue;
             }
+            // The town hall's members page and its confirmations (lot 2 of tuto-suite, agent MH)
+            if (spec.startsWith("membres"))
+            {
+                fr.kodistan.interregne.client.hut.membres.MembresUiShots.targets(targets, spec, colony);
+                continue;
+            }
+            // The invitation letter, the celebration and the members' notices (lot 2 of tuto-suite, agent ML)
+            if (spec.startsWith("invitation"))
+            {
+                fr.kodistan.interregne.client.hut.membres.InvitationUiShots.targets(targets, spec);
+                continue;
+            }
+            // The abandoned town's screen and notice (lot 4 of tuto-suite, agent AB)
+            if (spec.startsWith("abandon"))
+            {
+                fr.kodistan.interregne.client.hut.membres.AbandonUiShots.targets(targets, spec);
+                continue;
+            }
             if (spec.startsWith("niveau"))
             {
                 fr.kodistan.interregne.client.rpg.niveau.NiveauUiShots.targets(targets, spec, colony);
+                continue;
+            }
+            // The class screen (gallery, card, confirmation, gift): the class lot's screen agent
+            if (spec.startsWith(fr.kodistan.interregne.client.rpg.classes.ClassesUiShots.PREFIXE))
+            {
+                fr.kodistan.interregne.client.rpg.classes.ClassesUiShots.targets(targets, spec);
+                continue;
+            }
+            // The guide over the skill tree (classes-arbre, classes-tard, classes-rappel-k): the class lot's tree agent
+            if (spec.startsWith(fr.kodistan.interregne.client.rpg.classes.ArbreUiShots.PREFIXE))
+            {
+                fr.kodistan.interregne.client.rpg.classes.ArbreUiShots.targets(targets, spec, colony);
                 continue;
             }
             final int colon = spec.indexOf(':');
@@ -653,7 +682,6 @@ public final class UiScenarios
         final IBuildingView townHall = colony.getTownHall();
         final BuildingTownHall.View view = (BuildingTownHall.View) townHall;
         tools.put("clipboard", () -> ClipboardScreen.open(colony));
-        tools.put("permissions", () -> PermissionsScreen.open(view, null));
         tools.put("appearance", () -> AppearanceScreen.open(view, null));
         tools.put("mercenary", () -> MercenaryScreen.open(townHall, null));
         tools.put("stats", () -> StatsScreen.openColony(townHall, null));

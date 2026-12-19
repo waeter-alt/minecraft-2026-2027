@@ -84,6 +84,15 @@ public abstract class SurvivalHandlerMixin
             player.sendSystemMessage(Component.literal(refus.phrase()).withStyle(ChatFormatting.RED));
             SoundUtils.playErrorSound(player, player.blockPosition());
             ci.cancel();
+            return;
+        }
+        // A member of a town, or a player still waiting after leaving one, founds nothing (politics/membres)
+        final String membre = fr.kodistan.interregne.politics.membres.Membres.refusFondation(player);
+        if (membre != null)
+        {
+            player.sendSystemMessage(Component.literal(membre).withStyle(ChatFormatting.RED));
+            SoundUtils.playErrorSound(player, player.blockPosition());
+            ci.cancel();
         }
     }
 

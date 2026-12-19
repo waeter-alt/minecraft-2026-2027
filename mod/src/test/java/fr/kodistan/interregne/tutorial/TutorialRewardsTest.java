@@ -33,8 +33,28 @@ class TutorialRewardsTest
     {
         for (final Parcours.Objectif objectif : Parcours.objectifs())
         {
-            assertTrue(TutorialRewards.of(objectif.id()).couronnes() > 0, objectif.id() + " sans récompense");
+            if (!Parcours.BINOME.equals(objectif.id()))
+            {
+                assertTrue(TutorialRewards.of(objectif.id()).couronnes() > 0, objectif.id() + " sans récompense");
+            }
         }
+        // Inviting is not paid: a player alone would be paid less for the same course
+        assertEquals(0, TutorialRewards.of(Parcours.BINOME).couronnes());
+    }
+
+    /** Block B: the four new objectives were taken from four old ones, the total stays 170. */
+    @Test
+    void blockBRewards()
+    {
+        assertEquals(5, TutorialRewards.of(Parcours.CHEMINS).couronnes());
+        assertEquals(10, TutorialRewards.of(Parcours.MURAILLES).couronnes());
+        assertEquals(5, TutorialRewards.of(Parcours.DECORATION).couronnes());
+        assertEquals(15, TutorialRewards.of(Parcours.OR).couronnes());
+        assertEquals(20, TutorialRewards.of(Parcours.NIVEAU2).couronnes());
+        assertEquals(20, TutorialRewards.of(Parcours.GARNISON).couronnes());
+        assertEquals(5, TutorialRewards.of(Parcours.FIN).couronnes());
+        assertEquals(15, TutorialRewards.of(Parcours.CAISSES).couronnes());
+        assertEquals("+10 Couronnes", TutorialRewards.ligne(Parcours.MURAILLES));
     }
 
     @Test
@@ -111,7 +131,7 @@ class TutorialRewardsTest
     void bannerLine()
     {
         assertEquals("+15 Couronnes, +1 caisse de bois", TutorialRewards.ligne(Parcours.LOGER));
-        assertEquals("+25 Couronnes, +2 caisses de bois, +2 caisses de pierre", TutorialRewards.ligne(Parcours.NIVEAU2));
+        assertEquals("+20 Couronnes, +2 caisses de bois, +2 caisses de pierre", TutorialRewards.ligne(Parcours.NIVEAU2));
     }
 
     private static List<List<String>> permutations(final List<String> items)

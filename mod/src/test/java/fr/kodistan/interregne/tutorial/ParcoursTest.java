@@ -94,7 +94,8 @@ class ParcoursTest
     @Test
     void table()
     {
-        assertEquals(List.of("fonder", "diriger", "stock", "loger", "or", "nourrir", "niveau2", "garnison", "caisses", "fin",
+        assertEquals(List.of("fonder", "diriger", "stock", "binome", "loger", "or", "nourrir", "niveau2", "chemins", "garnison", "murailles", "caisses",
+          "decoration", "fin",
           "ferme", "bucheron", "tour_de_garde", "taverne", "relais"), ids(Parcours.objectifs()));
         for (final Parcours.Objectif objectif : Parcours.objectifs())
         {
@@ -105,7 +106,8 @@ class ParcoursTest
             assertFalse(objectif.raison().toLowerCase().contains("colonie"), objectif.id());
         }
         assertEquals(Set.of("townhall", "warehouse"), Parcours.fenetres());
-        assertEquals(Set.of("filons", "recolte", "recrutement", "fin"), Parcours.actionsConnues());
+        assertEquals(Set.of("binome", "filons", "chemin", "recrutement", "muraille", "recolte", "decoration", "fin"), Parcours.actionsConnues());
+        assertEquals(List.of("chemins", "garnison", "murailles", "caisses", "decoration"), o("fin").apres());
     }
 
     @Test
@@ -157,8 +159,10 @@ class ParcoursTest
     void theFourInAnyOrderThenNiveau2()
     {
         final Ville ville = new Ville().fondee();
-        assertEquals(List.of("loger", "or", "nourrir", "niveau2", "ferme", "bucheron"), ids(Parcours.ouverts(ville.etat())));
-        // The card proposes « loger » first, « niveau2 » after the three
+        assertEquals(List.of("binome", "loger", "or", "nourrir", "niveau2", "ferme", "bucheron"), ids(Parcours.ouverts(ville.etat())));
+        // The card proposes « binome » first, then « loger », « niveau2 » after the three
+        assertEquals("binome", Parcours.suivi(ville.etat(), null).id());
+        ville.agir(Parcours.INVITATION).payer();
         assertEquals("loger", Parcours.suivi(ville.etat(), null).id());
         // As soon as the town has what level 2 costs, the card follows it (T1)
         assertEquals("niveau2", Parcours.suivi(ville.etat(), Parcours.NOURRIR, true).id());
@@ -179,7 +183,7 @@ class ParcoursTest
         assertEquals("niveau2", Parcours.suivi(ville.etat(), null).id());
         ville.ameliorer("townhall", 2);
         assertEquals(List.of("niveau2"), ville.payer());
-        assertEquals("garnison", Parcours.suivi(ville.etat(), null).id());
+        assertEquals("chemins", Parcours.suivi(ville.etat(), null).id());
     }
 
     @Test
@@ -189,10 +193,19 @@ class ParcoursTest
         ville.payer();
         assertTrue(Parcours.ouvert(o("caisses"), ville.etat()));
         assertEquals(Parcours.Acte.DEFENDRE, o("caisses").acte());
+        // Block B: chemins → garnison → murailles → caisses → decoration → fin
+        assertEquals("chemins", Parcours.suivi(ville.etat(), null).id());
+        assertEquals(List.of("chemins"), ville.agir(Parcours.CHEMIN).payer());
+        assertEquals("garnison", Parcours.suivi(ville.etat(), null).id());
         ville.batir("barracks", 1).batir("combatacademy", 1).agir(Parcours.RECRUTEMENT).payer();
+        assertEquals("murailles", Parcours.suivi(ville.etat(), null).id());
+        assertEquals(List.of("murailles"), ville.agir(Parcours.MURAILLE).payer());
         assertEquals("caisses", Parcours.suivi(ville.etat(), null).id());
         assertFalse(Parcours.ouvert(o("fin"), ville.etat()), "la fin attend les caisses");
         ville.batir("depot_regional", 1).agir(Parcours.RECOLTE).payer();
+        assertEquals("decoration", Parcours.suivi(ville.etat(), null).id());
+        assertFalse(Parcours.ouvert(o("fin"), ville.etat()), "la fin attend la décoration");
+        assertEquals(List.of("decoration"), ville.agir(Parcours.DECORE).payer());
         assertEquals("fin", Parcours.suivi(ville.etat(), null).id());
     }
 
@@ -282,8 +295,8 @@ class ParcoursTest
         final Ville ville = new Ville().fondee().batir("banque_regionale", 1);
         assertEquals("or", Parcours.suivi(ville.etat(), Parcours.OR).id());
         // A done one is never followed
-        assertEquals("loger", Parcours.suivi(ville.etat(), Parcours.STOCK).id());
-        assertEquals("loger", Parcours.suivi(ville.etat(), "inconnu").id());
+        assertEquals("binome", Parcours.suivi(ville.etat(), Parcours.STOCK).id());
+        assertEquals("binome", Parcours.suivi(ville.etat(), "inconnu").id());
     }
 
     @Test
@@ -296,18 +309,58 @@ class ParcoursTest
         }
         ville.batir("banque_regionale", 1).batir("mine_couronnes", 1).agir(Parcours.FILONS).batir("chickenherder", 1).batir("cook", 1)
           .batir("depot_regional", 1).agir(Parcours.RECOLTE).ameliorer("townhall", 2).batir("barracks", 1).batir("combatacademy", 1)
-          .agir(Parcours.RECRUTEMENT);
+          .agir(Parcours.RECRUTEMENT).agir(Parcours.CHEMIN).agir(Parcours.MURAILLE).agir(Parcours.DECORE);
         ville.payer();
+        // No invitation sent: « binome » stays open, but the end does not wait for it
+        assertFalse(ville.payes.contains(Parcours.BINOME));
         assertEquals("fin", Parcours.suivi(ville.etat(), null).id());
         assertFalse(Parcours.termine(ville.payes));
         ville.agir(Parcours.LUE);
         assertEquals(List.of("fin"), ville.payer());
         assertTrue(Parcours.termine(ville.payes));
-        // Only the optional ones are left
+        // Only the optional ones are left (and « binome », never followed again after level 2)
         assertEquals("ferme", Parcours.suivi(ville.etat(), null).id());
+        ville.agir(Parcours.INVITATION).payer();
         assertTrue(Parcours.ouverts(ville.etat()).stream().allMatch(Parcours.Objectif::facultatif));
         ville.batir("farmer", 1).batir("lumberjack", 1).batir("guardtower", 1).batir("tavern", 1).batir("relais_commercial", 1).payer();
         assertNull(Parcours.suivi(ville.etat(), null));
+    }
+
+    /** The mock-up's « 1 / 5 »: once the warehouse is done, « binome » leads the five of « Passe ta ville au niveau 2 ». */
+    @Test
+    void binomeIsTheFirstOfFive()
+    {
+        assertEquals(List.of("stock", "binome", "loger", "or", "nourrir", "niveau2"),
+          Parcours.objectifs().stream().filter(x -> x.acte() == Parcours.Acte.NIVEAU_2).map(Parcours.Objectif::id).toList());
+        assertEquals(List.of(Parcours.DIRIGER), o("binome").apres());
+        assertEquals(Parcours.Tache.Type.ACTION, o("binome").taches().get(0).type());
+        // Open once the town hall was opened, before the warehouse
+        final Ville ville = new Ville().batir("townhall", 1);
+        ville.payer();
+        assertFalse(Parcours.ouvert(o("binome"), ville.etat()));
+        ville.ouvrir("townhall").payer();
+        assertTrue(Parcours.ouvert(o("binome"), ville.etat()));
+        // An invitation (or « Je joue seul ») pays it, without a Couronne
+        assertEquals(List.of("binome"), ville.agir(Parcours.INVITATION).payer());
+        assertTrue(Parcours.fait(o("binome"), ville.etat()));
+    }
+
+    /** Path, wall and decoration open with level 2 only: their categories are unlocked at the town hall's level 2. */
+    @Test
+    void blockBObjectivesWaitForLevel2()
+    {
+        for (final String id : List.of(Parcours.CHEMINS, Parcours.MURAILLES, Parcours.DECORATION))
+        {
+            assertEquals(Parcours.Acte.DEFENDRE, o(id).acte(), id);
+            assertEquals(List.of(Parcours.NIVEAU2), o(id).apres(), id);
+        }
+        final Ville ville = new Ville().fondee();
+        assertFalse(Parcours.ouvert(o("chemins"), ville.etat()));
+        // Done early, it is paid all the same
+        assertEquals(List.of("chemins"), ville.agir(Parcours.CHEMIN).payer());
+        ville.ameliorer("townhall", 2).payer();
+        assertFalse(Parcours.ouvert(o("chemins"), ville.etat()));
+        assertEquals("garnison", Parcours.suivi(ville.etat(), null).id());
     }
 
     @Test

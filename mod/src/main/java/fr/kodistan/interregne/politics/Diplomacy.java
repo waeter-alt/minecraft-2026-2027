@@ -97,6 +97,11 @@ public final class Diplomacy
         final int me = colony.getID();
         final int you = other.getID();
         final int before = relation(server, alliances, me, you)[0];
+        // An abandoned town has no relation left to keep and no one to answer: no war, alliance nor treaty with it
+        if (fr.kodistan.interregne.politics.membres.Membres.abandonnee(other) || fr.kodistan.interregne.politics.membres.Membres.abandonnee(colony))
+        {
+            return other.getName() + " est abandonnée : personne ne la dirige.";
+        }
         switch (action)
         {
             case DiplomacyActionPayload.PROPOSE ->

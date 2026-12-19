@@ -96,6 +96,7 @@ public final class HandPaths
         final int seconds = HandPath.seconds(plan.length());
         BUILDING.add(key);
         RouteSite.launch(level, new PathWork(level, plan.cells(), claim, ground), seconds, Component.literal("Chemin"), () -> BUILDING.remove(key));
+        fr.kodistan.interregne.tutorial.Tutorial.onChemin(colony, player);
         player.sendSystemMessage(Component.literal("Chantier du chemin : " + plan.length() + " blocs, " + seconds + " s"
                                                      + (cost > 0 ? ", payé " + payment.describe() : "") + ".").withStyle(ChatFormatting.GREEN));
     }

@@ -105,7 +105,7 @@ public final class BuildingUnlocks
         add(Group.SERVICES, 3, true, "graveyard");
         add(Group.SERVICES, 4, true, "mysticalsite", "dyer");
 
-        add(Group.ARMY, 2, true, "guardtower", "barracks", "combatacademy");
+        add(Group.ARMY, 2, true, "barracks", "combatacademy", "guardtower");
         // Not in Duncan's table: a barracks' tower, placed by the barracks itself, unlocked with it and left out of the counters
         add(Group.ARMY, 2, false, "barrackstower");
         add(Group.ARMY, 3, true, "archery", "fletcher");

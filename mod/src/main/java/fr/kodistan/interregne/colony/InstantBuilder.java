@@ -253,6 +253,7 @@ public final class InstantBuilder
                                            .append(" (durée " + BuildCosts.formatSeconds(ConstructionSite.durationSeconds(colony, order)) + ")")
                                            .withStyle(ChatFormatting.GOLD));
             }
+            fr.kodistan.interregne.tutorial.Tutorial.onChantier(colony, player);
         }));
         return true;
     }
@@ -388,6 +389,7 @@ public final class InstantBuilder
                                            .append(" (durée " + BuildCosts.formatSeconds(ConstructionSite.durationSeconds(colony, order)) + ")")
                                            .withStyle(ChatFormatting.GOLD));
             }
+            fr.kodistan.interregne.tutorial.Tutorial.onDecoration(colony, player);
         }));
     }
 
