@@ -51,7 +51,7 @@ public final class EcoTests
     {
         final Permissions perms = new Permissions((Colony) null);
         perms.addPlayer(OWNER, "eco-proprio", perms.getRankOwner());
-        perms.addPlayer(FRIEND, "eco-ami", perms.getRankFriend());
+        perms.addPlayer(FRIEND, "eco-ami", perms.getRankOfficer());
         perms.addPlayer(HOSTILE, "eco-hostile", perms.getRankHostile());
         return perms;
     }

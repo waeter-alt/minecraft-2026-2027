@@ -342,6 +342,11 @@ public final class MembresData extends SavedData
         return tag;
     }
 
+    static MembresData loadForTest(final CompoundTag tag)
+    {
+        return load(tag, null);
+    }
+
     private static MembresData load(final CompoundTag tag, final HolderLookup.Provider registries)
     {
         final MembresData d = new MembresData();

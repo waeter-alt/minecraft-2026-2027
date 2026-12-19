@@ -365,8 +365,8 @@ public final class SabotageBCaravaneTests
         final ServerPlayer payer = ArenaSessionTests.join(helper, ArenaSessionTests.profile());
         final ServerPlayer other = ArenaSessionTests.join(helper, ArenaSessionTests.profile());
         final Permissions perms = new Permissions((Colony) null);
-        perms.addPlayer(payer.getUUID(), payer.getGameProfile().getName(), perms.getRankFriend());
-        perms.addPlayer(other.getUUID(), other.getGameProfile().getName(), perms.getRankFriend());
+        perms.addPlayer(payer.getUUID(), payer.getGameProfile().getName(), perms.getRankOfficer());
+        perms.addPlayer(other.getUUID(), other.getGameProfile().getName(), perms.getRankOfficer());
         final int id = 9783;
         final IColony seller = (IColony) java.lang.reflect.Proxy.newProxyInstance(SabotageBCaravaneTests.class.getClassLoader(), new Class<?>[] {IColony.class},
           (proxy, method, args) -> switch (method.getName())

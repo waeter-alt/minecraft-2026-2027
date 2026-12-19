@@ -606,6 +606,21 @@ public final class ArenaSessionTests
           {
               case "isColonyMember" -> true;
               case "getRank" -> rank;
+              // Membership.isMember reads the player's entry: every player is listed with this rank
+              case "getPlayers" -> new java.util.HashMap<UUID, com.minecolonies.api.colony.permissions.ColonyPlayer>()
+              {
+                  @Override
+                  public com.minecolonies.api.colony.permissions.ColonyPlayer get(final Object key)
+                  {
+                      return key instanceof final UUID uuid ? new com.minecolonies.api.colony.permissions.ColonyPlayer(uuid, "essai", rank) : null;
+                  }
+
+                  @Override
+                  public boolean containsKey(final Object key)
+                  {
+                      return key instanceof UUID;
+                  }
+              };
               case "hasPermission" -> true;
               case "hashCode" -> id;
               case "equals" -> proxy == args[0];
