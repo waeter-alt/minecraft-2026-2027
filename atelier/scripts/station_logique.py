@@ -38,8 +38,7 @@ def monde_dz(txt):
     return _decalage(txt)[2]
 
 
-# Refonte (Luca, 11/12) : la sortie de chaque grande salle attend la mort de ses monstres ; salle -> verrou, verrou -> (fonction qui ouvre, salle ou se trouve le mecanisme)
-VERROU_DE = {"a3": "pA", "a4": "pA", "b2": "col", "b3": "pB", "c1": "t1", "c3": "pC"}
+# Les anciens verrous (la sortie d'une salle attendait la mort de ses monstres), retires le 12/12 ; gardes pour ouvrir ceux qui attendaient dans un monde deja joue
 VERROUS = {"pA": "station_pompe_a", "col": "station_b_ouvrir_3", "pB": "station_pompe_b", "t1": "station_c_trappe_1", "pC": "station_pompe_c"}
 FORT = (',active_effects:[{id:"minecraft:speed",amplifier:1,duration:-1,show_particles:0b},'
         '{id:"minecraft:strength",amplifier:0,duration:-1,show_particles:0b}]')
@@ -84,7 +83,7 @@ def fonctions(infos, infos1, blocs, txt):
         for p in cases:
             dx, dz = centre[0] - p[0], centre[1] - p[2]
             face = ("east" if dx > 0 else "west") if abs(dx) > abs(dz) else ("south" if dz > 0 else "north")
-            apparition += [f"setblock {txt(p)} minecraft:chest[facing={face},type=single,waterlogged=true]",
+            apparition += [f"setblock {txt(p)} donjon:coffre_station[facing={face},waterlogged=true]{{NeoForgeData:{{butin:\"station\"}}}}",
                            f"execute positioned {txt(p)} run particle minecraft:end_rod ~0.5 ~0.8 ~0.5 0.3 0.6 0.3 0.05 30 force"]
             reset.append(f"setblock {txt(p)} minecraft:water")
         return apparition + [f"execute positioned {txt(cases[len(cases) // 2])} run playsound minecraft:block.beacon.activate master @a[distance=..60] ~ ~ ~ 2 1.3"]
@@ -120,7 +119,7 @@ def fonctions(infos, infos1, blocs, txt):
         les noyes sont plus rapides et plus forts. Pas de deuxieme vague : Luca (11/12) « ils ne devraient pas reapparaitre »."""
         coin, sel = boite(condition_boite)
         boites[nom], drapeaux[nom] = condition_boite, drapeau
-        tags = ["station_emb", f"station_m_{nom}"] + ([f"station_v_{VERROU_DE[nom]}"] if nom in VERROU_DE else [])
+        tags = ["station_emb", f"station_m_{nom}"]                     # plus de tag de verrou (Luca, 12/12 : seules les vagues du Poste obligent a tuer)
 
         def invoquer(numero):
             out = []
@@ -289,6 +288,7 @@ def fonctions(infos, infos1, blocs, txt):
     tick.append(f"execute if score #rotor station matches 1 if score #g2 station matches 0 if score #sm station matches 0 positioned {txt((cx0, 69, cz0))} if entity @a[distance=..40] unless entity @e[tag=station_rotor] run function atelier:station_c_boss_mort")
     f["station_c_boss_mort"] = "\n".join([
         "# [claude-build] Le Scaphandrier est vaincu : trois coffres apparaissent dans sa salle ; deux secondes plus tard, la cinematique montre ce qui s'ouvre.", "scoreboard players set #sm station 1",
+        "bossbar set atelier:station_scaph visible false",
         *coffres_de_boss(C["coffres_boss"], C["puits"]),
         "schedule function atelier:station_c_boss_scene 40t"]) + "\n"
     f["station_c_boss_scene"] = "\n".join([
@@ -324,6 +324,19 @@ def fonctions(infos, infos1, blocs, txt):
     f["station_rotor_monstres"] += "\n".join([
         *[f"summon donjon:cristal_marin {txt((x + 0.5, y, z + 0.5))} {{ShowBottom:0b,Tags:[\"station_rotor_cristal\",\"station_emb\"]}}" for (x, y, z) in cristaux_r],
         *[f"execute positioned {txt((x + 0.5, y + 1, z + 0.5))} run particle minecraft:glow ~ ~ ~ 0.6 0.6 0.6 0.1 30 force" for (x, y, z) in cristaux_r]]) + "\n"
+    # Sa presentation (Luca, 12/12 : « comme sur la video Zelda ») : la camera s'avance sur lui pendant qu'il coule, puis son nom en grand et un surnom.
+    # Les joueurs sont spectateurs pendant la scene : il ne peut pas attaquer. Si une autre scene joue, celle-ci attend son tour (la file de station_scenes).
+    f["station_rotor_monstres"] += "function atelier:station_scene_scaph_intro\n"
+    bx, by, bz = C["rotor"]
+    vise = (bx + 0.5, by - 5.5, bz + 0.5)                          # il coule de son point d'apparition jusqu'a la grille du fond
+    scene_vers("scaph_intro", vise, (bx + 9.5, by - 3.0, bz + 0.5), 110, 0.45,
+               {2: ["execute as @a[tag=cine] at @s run playsound minecraft:block.chain.place master @s ~ ~ ~ 1 0.5"],
+                30: ["execute as @a[tag=cine] at @s run playsound minecraft:block.anvil.land master @s ~ ~ ~ 0.6 0.5"],
+                40: ["title @a[tag=cine] times 10 50 15",
+                     'title @a[tag=cine] subtitle {"text":"L\'ouvrier englouti","color":"gray","italic":true}',
+                     'title @a[tag=cine] title {"text":"SCAPHANDRIER ROUILLÉ","bold":true,"color":"gold"}',
+                     "execute as @a[tag=cine] at @s run playsound minecraft:block.bell.resonate master @s ~ ~ ~ 1 0.6"]},
+               (cx0, 69, cz0), 40)
     tick.append(f"execute if score #rotor station matches 1 if score #rvn station matches 0 positioned {txt((cx0, 69, cz0))} if entity @a[distance=..40] unless entity @e[tag=station_rotor_cristal] run function atelier:station_rotor_vulnerable")
     tick.append("execute if score #rotor station matches 1 if score #rvn station matches 0 as @e[tag=station_rotor] at @s run particle minecraft:enchanted_hit ~ ~1 ~ 0.5 0.9 0.5 0.1 3")
     f["station_rotor_vulnerable"] = "\n".join([
@@ -332,6 +345,18 @@ def fonctions(infos, infos1, blocs, txt):
         "execute as @e[tag=station_rotor] at @s run playsound minecraft:block.beacon.deactivate hostile @a[distance=..60] ~ ~ ~ 3 0.7",
         "execute as @e[tag=station_rotor] at @s run particle minecraft:explosion ~ ~1 ~ 0.4 0.6 0.4 0.1 6"]) + "\n"
     reset += ["kill @e[tag=station_rotor_cristal]", "scoreboard players set #rvn station 0"]
+    # La barre de vie du Scaphandrier (Luca, 12/12) : en haut de l'ecran pour qui est a moins de 40 blocs de sa salle, tant qu'il vit.
+    scaph = "@e[type=donjon:scaphandrier,tag=station_rotor,limit=1]"
+    pres = f"positioned {txt((cx0, 69, cz0))}"
+    tick += [f"execute if score #rotor station matches 1 if score #sm station matches 0 {pres} if entity @a[distance=..40] if entity {scaph} run function atelier:station_rotor_barre",
+             f"execute {pres} unless entity @a[distance=..40] run bossbar set atelier:station_scaph visible false"]
+    f["station_rotor_barre"] = "\n".join([
+        "# [claude-build] Chaque tick pres du Scaphandrier : sa barre de vie suit ses points de vie.",
+        f"execute store result bossbar atelier:station_scaph max run attribute {scaph} minecraft:generic.max_health get",
+        f"execute store result bossbar atelier:station_scaph value run data get entity {scaph} Health",
+        f"execute {pres} run bossbar set atelier:station_scaph players @a[distance=..40]",
+        "bossbar set atelier:station_scaph visible true"]) + "\n"
+    reset.append("bossbar set atelier:station_scaph visible false")
     # Un monde ou le gardien des profondeurs est deja apparu : il laisse sa place au Scaphandrier, la ou il nage.
     tick.append("execute as @e[type=minecraft:elder_guardian,tag=station_rotor] at @s run function atelier:station_rotor_remplacer")
     f["station_rotor_remplacer"] = "\n".join([
@@ -601,23 +626,13 @@ def fonctions(infos, infos1, blocs, txt):
     reset += ["schedule clear atelier:station_sortie_scene", "kill @e[tag=station_boss]", "kill @e[tag=station_cristal]", *poser_cases(R["exutoire"] + R["grille_puits"], "minecraft:iron_bars[waterlogged=true]"), *remettre(R["sable"]), "scoreboard players set #boss station 0"]
     for drapeau in ("#a3", "#a4", "#b2", "#b3", "#rotor"):
         reset.append(f"scoreboard players set {drapeau} station 0")
-    # ================================================================= les verrous : la sortie d'une salle attend la mort de ses monstres (et de sa deuxieme vague)
+    # ================================================================= les verrous retires (Luca, 12/12 : « on enleve l'obligation de tuer tous les monstres
+    # pour continuer, sauf pour la salle des vagues ») : un mecanisme actionne s'ouvre tout de suite. Dans un monde deja joue, un verrou qui attendait
+    # (#att_<verrou> a 1) s'ouvre au premier tick.
     for v, fn in VERROUS.items():
-        salles = [s_ for s_, vv in VERROU_DE.items() if vv == v]
-        f[fn] = "\n".join([
-            f"# [claude-build] Verrou : tant que les monstres de {', '.join(salles)} vivent, rien ne s'ouvre ; ils s'illuminent.",
-            f"execute if entity @e[tag=station_v_{v}] run return run function atelier:{fn}_attend",
-            f"scoreboard players set #att_{v} station 0"]) + "\n" + f[fn]
-        f[f"{fn}_attend"] = "\n".join([
-            "# [claude-build] Des monstres vivent encore : rien ne s'ouvre ; ils s'illuminent (on les voit a travers les murs).",
-            f"execute if score #att_{v} station matches 0 as @a[distance=0..] at @s run playsound minecraft:block.iron_door.close master @s ~ ~ ~ 1 0.5",
-            f"scoreboard players set #att_{v} station 1", f"effect give @e[tag=station_v_{v}] minecraft:glowing 30 0 true"]) + "\n"
-        x0_, x1_, y0_, y1_, z0_, z1_ = boites[salles[-1]]
-        centre_ = txt(((x0_ + x1_) // 2, (y0_ + y1_) // 2, (z0_ + z1_) // 2))
-        tick.append(f"execute if score #att_{v} station matches 1 positioned {centre_} if entity @a[distance=..64] unless entity @e[tag=station_v_{v}] "
-                    + f"run function atelier:{fn}_reveil")
-        f[f"{fn}_reveil"] = (f"# [claude-build] Le dernier monstre est mort : ce qu'on avait actionne s'ouvre.\nscoreboard players set #att_{v} station 0\n"
-                             f"function atelier:{fn}\n")
+        tick.append(f"execute if score #att_{v} station matches 1 run function atelier:{fn}_reveil")
+        f[f"{fn}_reveil"] = (f"# [claude-build] Un verrou qui attendait la mort des monstres (monde deja joue) : ce qu'on avait actionne s'ouvre.\n"
+                             f"scoreboard players set #att_{v} station 0\nfunction atelier:{fn}\n")
         reset.append(f"scoreboard players set #att_{v} station 0")
     reset += ["scoreboard players set #gA station 0", "scoreboard players set #cB station 0", "scoreboard players set #chD station 0"]
     return f, tick, reset, scenes

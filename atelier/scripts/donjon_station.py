@@ -115,11 +115,41 @@ def fonctions(infos, decalages):
                             "bossbar add atelier:station_chrono \"\"\nbossbar set atelier:station_chrono max 100\nbossbar set atelier:station_chrono color red\n"
                             "bossbar set atelier:station_chrono style notched_10\nbossbar set atelier:station_chrono visible false\n"
                             "bossbar add atelier:station_vagues \"\"\nbossbar set atelier:station_vagues color red\nbossbar set atelier:station_vagues visible false\n"
+                            # la barre de vie du Scaphandrier rouille (Luca, 12/12) : comme celle du Leviathan, cachee tant qu'on n'est pas pres de lui
+                            "bossbar add atelier:station_scaph \"Scaphandrier rouillé\"\nbossbar set atelier:station_scaph color red\n"
+                            "bossbar set atelier:station_scaph style notched_10\nbossbar set atelier:station_scaph visible false\n"
                             + "".join(f"execute unless score {v} station matches -2147483648.. run scoreboard players set {v} station 0\n"
                                       for v in station_logique.VARIABLES + ("#v1", "#v2", "#v3", "#temoins", "#emb", "#eau", "#tic", "#obj", "#vest", "#cape", "#sasp",
                                                                                   "#dep", "#attente", "#etape", "#calme") + station_scenes.FILE)
                             + 'bossbar set atelier:station_chrono name ""\n'
-                            + "function atelier:station_a3_sortir_lits\n")                # un monde deja joue garde le vieux nom de la barre
+                            + "function atelier:station_a3_sortir_lits\n"
+                            + "function atelier:station_coffres_convertir\n"
+                            + "scoreboard objectives add butin dummy\n")                 # le butin des coffres vides (donjon 4.40.0) : un tour par remise a zero                # un monde deja joue garde le vieux nom de la barre
+    # Le coffre de la Station (Luca, 16/12) remplace les coffres de Minecraft. Un monde deja joue garde les siens tant qu'on ne repose pas le
+    # donjon : au chargement, chacun devient un coffre de la Station, avec ce qu'il contenait (Items, ou sa table de butin pas encore ouverte).
+    coffres = sorted({p for p, b in station_secteurs.tout().items() if b[0] == "donjon:coffre_station"}
+                     | {tuple(p) for k in ("c", "r") for p in infos2[k]["coffres_boss"]} | {tuple(infos["coffre_piscine"])})
+    conv = ["# [claude-build] Chaque vieux coffre de Minecraft du donjon devient un coffre de la Station, avec son contenu."]
+    for k, p in enumerate(coffres):
+        for face in ("north", "south", "east", "west"):
+            for eau in ("true", "false"):
+                nom = f"station_coffre_{k}_{face}_{eau}"
+                conv.append(f"execute if block {txt(p)} minecraft:chest[facing={face},waterlogged={eau}] run function atelier:{nom}")
+                f[nom] = "\n".join([
+                    f"# [claude-build] Le vieux coffre {txt(p)} devient un coffre de la Station (meme sens, meme eau, meme contenu).",
+                    "data remove storage atelier:station coffre",
+                    f"data modify storage atelier:station coffre set from block {txt(p)}",
+                    "data remove storage atelier:station coffre.id", "data remove storage atelier:station coffre.x",
+                    "data remove storage atelier:station coffre.y", "data remove storage atelier:station coffre.z",
+                    f"setblock {txt(p)} donjon:coffre_station[facing={face},waterlogged={eau}]",
+                    f"data modify block {txt(p)} {{}} merge from storage atelier:station coffre",
+                    "# (le contenu copie : Items, ou LootTable et LootTableSeed)"]) + "\n"
+    f["station_coffres_convertir"] = "\n".join(conv) + "\n"
+    # Le butin (Luca, 18/12 ; donjon 4.40.0) : chaque coffre vide porte la marque butin "station", le mod tire un objet par joueur ; jamais de
+    # LootTable, jamais le casier de la cape. Marque posee des que le chunk du coffre est charge (un monde deja joue, un coffre de structure).
+    marque = '{NeoForgeData:{butin:"station"}}'
+    tick_butin = [f"execute if loaded {txt(p)} if block {txt(p)} donjon:coffre_station unless data block {txt(p)} NeoForgeData.butin run data merge block {txt(p)} {marque}"
+                  for p in coffres]
     x0, x1, z0, z1 = infos["bassin50"]
     coin50, boite50 = boite(x0, infos["fond50"] + 1, z0, x1, a1.SOL, z1)
     rc = int(a1.R_COURSIVE)
@@ -142,6 +172,7 @@ def fonctions(infos, decalages):
             f"execute if score #cape station matches 1 if score #sasp station matches 0 if block {txt(infos['levier_sas'])} donjon:levier_station[powered=true] run function atelier:station_levier_sas",
             f"execute if score #eau station matches 0 positioned {coin_cuve} if entity @a[gamemode=!spectator,{boite_cuve}] run function atelier:station_mise_en_eau",
             *station_scenes.tick(*boite(115, a1.SOL + 1, 204, 124, a1.SOL + 3, a1.HALL[3])),
+            *tick_butin,
             *tick_suite]
     f["station_tick"] = "\n".join(tick) + "\n"
     # les trois valves de la piscine (un clic droit chacune, dans n'importe quel ordre) : un trait de lumiere part de la valve vers son voyant, au-dessus de la porte du Vestiaire, et l'allume en arrivant
@@ -177,7 +208,7 @@ def fonctions(infos, decalages):
     cp = infos["coffre_piscine"]
     f["station_embuscade_fin"] = "\n".join([
         "# [claude-build] Les monstres du bassin sont tous vaincus : un coffre apparait au fond de la piscine, qui est vide (a remplir par Luca).", "scoreboard players set #emb station 2",
-        f"setblock {txt(cp)} minecraft:chest[facing=north,type=single,waterlogged=false]",
+        f"setblock {txt(cp)} donjon:coffre_station[facing=north,waterlogged=false]{{NeoForgeData:{{butin:\"station\"}}}}",
         f"execute positioned {txt(cp)} run particle minecraft:end_rod ~0.5 ~0.6 ~0.5 0.3 0.8 0.3 0.05 40 force",
         f"execute positioned {txt(cp)} run playsound minecraft:block.beacon.activate master @a[distance=..70] ~ ~ ~ 2 1.3"]) + "\n"
     # la porte du Vestiaire : les trois voyants allumes, elle monte dans son linteau (la barriere invisible part quand elle a fini de lever)
@@ -200,7 +231,7 @@ def fonctions(infos, decalages):
         f"setblock {txt(lv)} donjon:levier_station[{a1.LEVIER_SAS_ETAT}]",
         f"execute positioned {txt(lv)} run particle minecraft:end_rod ~0.5 ~1 ~0.5 0.3 0.6 0.3 0.05 40 force",
         f"execute positioned {txt(lv)} run playsound minecraft:block.beacon.activate master @a[distance=..80] ~ ~ ~ 2 1.4",
-        "function atelier:station_scene_levier_sas"]) + "\n"
+        "schedule function atelier:station_scene_levier_sas 20t"]) + "\n"          # la cape arrive a la fin de la scene du mod (donjon 4.39.0) : une seconde pour rendre la vue au joueur
     f["station_levier_sas"] = "\n".join([
         "# [claude-build] Le levier du Sas est tire : la porte du Sas monte, en cinematique (ou tout de suite si une autre est en cours).",
         "scoreboard players set #sasp station 1", "scoreboard players set #etape station 0", "scoreboard players set #calme station 0",
@@ -269,9 +300,10 @@ def fonctions(infos, decalages):
     f["station_reset"] = "\n".join([
         "# [claude-build] Remise a zero : cinematique arretee, monstres retires, volants baisses, temoins eteints, Sas referme, casier referme, Cuve videe, scores a zero.",
         "function atelier:station_cine_fin", "kill @e[tag=station_emb]",
+        "scoreboard players add station butin 1",                                   # les coffres vides redonnent un objet a chaque joueur
         *[f"setblock {txt(p)} minecraft:waxed_copper_bulb[lit=false,powered=false]" for p in infos["temoins_sas"] + infos["temoins_pompes"]],
         "kill @e[type=minecraft:marker,tag=station_trait_1]", "kill @e[type=minecraft:marker,tag=station_trait_2]", "kill @e[type=minecraft:marker,tag=station_trait_3]",
-        "schedule clear atelier:station_vestiaire_barriere", "schedule clear atelier:station_sas_barriere",
+        "schedule clear atelier:station_vestiaire_barriere", "schedule clear atelier:station_sas_barriere", "schedule clear atelier:station_scene_levier_sas",
         "kill @e[type=donjon:porte_station]",
         *[f"summon donjon:porte_station {txt((p['x'], p['y'], p['z']))} {{Tags:[\"station_porte_{nom}\"],Rotation:[{p['yaw']}f,0f],Largeur:{p['largeur']}f,Hauteur:{p['hauteur']}f,Ouverte:0b}}" for nom, p in portes.items()],
         f"fill {va} {vb} minecraft:barrier", f"fill {txt(min(cases_v))} {txt(max(cases_v))} minecraft:barrier",
