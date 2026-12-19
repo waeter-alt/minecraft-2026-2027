@@ -2,6 +2,7 @@ package fr.kodistan.interregne.client.rpg.classes;
 
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.network.ClasseEtatPayload;
+import fr.kodistan.interregne.network.ClasseGuideVuPayload;
 import fr.kodistan.interregne.network.ClasseReponsePayload;
 import fr.kodistan.interregne.rpg.classes.ClasseRpg;
 import net.minecraft.client.Minecraft;
@@ -9,6 +10,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.function.Consumer;
 
@@ -22,6 +24,8 @@ public final class ClientClasses
     private static boolean connu;
     private static ClasseRpg recue;
     private static boolean plusTard;
+    private static boolean tardCompris;
+    private static boolean ouverteVue;
     private static Consumer<ClasseReponsePayload> ecoute;
 
     private ClientClasses()
@@ -38,6 +42,39 @@ public final class ClientClasses
     public static boolean plusTard()
     {
         return plusTard;
+    }
+
+    /** « Compris » on the tree's « Plus tard » bubble, kept by the server. */
+    public static boolean tardCompris()
+    {
+        return tardCompris;
+    }
+
+    /** « Ta voie est ouverte » already seen, kept by the server. */
+    public static boolean ouverteVue()
+    {
+        return ouverteVue;
+    }
+
+    /** A tree bubble dismissed for good ({@link ClasseGuideVuPayload} constants): known at once here, kept by the server. */
+    public static void guideVu(final int quoi)
+    {
+        if (quoi == ClasseGuideVuPayload.TARD_COMPRIS ? tardCompris : ouverteVue)
+        {
+            return;
+        }
+        if (quoi == ClasseGuideVuPayload.TARD_COMPRIS)
+        {
+            tardCompris = true;
+        }
+        else
+        {
+            ouverteVue = true;
+        }
+        if (Minecraft.getInstance().getConnection() != null)
+        {
+            PacketDistributor.sendToServer(new ClasseGuideVuPayload(quoi));
+        }
     }
 
     /**
@@ -68,6 +105,8 @@ public final class ClientClasses
             connu = true;
             recue = ClasseRpg.parId(payload.recue());
             plusTard = payload.plusTard();
+            tardCompris = payload.tardCompris();
+            ouverteVue = payload.ouverteVue();
         });
     }
 
@@ -96,6 +135,8 @@ public final class ClientClasses
         connu = false;
         recue = null;
         plusTard = false;
+        tardCompris = false;
+        ouverteVue = false;
         ecoute = null;
     }
 }

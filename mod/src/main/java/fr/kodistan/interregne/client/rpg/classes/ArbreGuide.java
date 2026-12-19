@@ -5,6 +5,7 @@ import fr.kodistan.interregne.client.tutorial.Conseils;
 import fr.kodistan.interregne.client.tutorial.Dessin;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
+import fr.kodistan.interregne.network.ClasseGuideVuPayload;
 import fr.kodistan.interregne.rpg.classes.ClasseRpg;
 import net.minecraft.Util;
 import net.minecraft.client.DeltaTracker;
@@ -110,7 +111,7 @@ public final class ArbreGuide
     private static boolean ouverteVue;
     /** « Ta voie est ouverte » drawn on the screen open now: closing it any way counts as seen. */
     private static boolean ouverteMontree;
-    /** « Compris » on the « Plus tard » bubble: never again (this game session). */
+    /** « Compris » on the « Plus tard » bubble: never again (this session; the server keeps it across logins, {@link #dejaCompris}). */
     private static boolean tardCompris;
 
     /** What the last frame drew on that screen, for the clicks. */
@@ -145,7 +146,7 @@ public final class ArbreGuide
         NeoForge.EVENT_BUS.addListener(ScreenEvent.Closing.class, event -> {
             if (event.getScreen() instanceof SkillsScreen && ouverteMontree)
             {
-                ouverteVue = true;
+                marquerOuverteVue();
                 attenteOuverture = false;
             }
             ouverteMontree = false;
@@ -273,11 +274,11 @@ public final class ArbreGuide
             final int cy = (top + bottom) / 2;
             if (recue == null)
             {
-                if (tard && !tardCompris && !tutoParle)
+                if (tard && !dejaCompris() && !tutoParle)
                 {
                     // Under the points and the XP bar rather than on them (the mock-up hangs it at by + 26, over « Points »)
                     dessinerBulle(g, font, screen.width, TARD_TITRE, TARD, bx + bw / 2, petit(screen) ? 62 : 54, true, COMPRIS, mx, my, List.of(), null,
-                      () -> tardCompris = true);
+                      ArbreGuide::marquerCompris);
                 }
             }
             else
@@ -297,7 +298,7 @@ public final class ArbreGuide
                     }
                 }
                 final ClientSkillConfig cible = prise != null ? prise : config.skills().get(recue.racine);
-                final boolean montrer = prise == null || (attenteOuverture || fige == Fige.OUVERTE) && !ouverteVue;
+                final boolean montrer = prise == null || (attenteOuverture || fige == Fige.OUVERTE) && !dejaVue();
                 if (cible != null && montrer)
                 {
                     final ClientSkillDefinitionConfig def = config.definitions().get(cible.definitionId());
@@ -334,7 +335,7 @@ public final class ArbreGuide
                         {
                             ouverteMontree = true;
                             dessinerBulle(g, font, screen.width, voie.voie, OUVERTE, cx, cy, false, JOUER, mx, my, racines, zone, () -> {
-                                ouverteVue = true;
+                                marquerOuverteVue();
                                 attenteOuverture = false;
                                 screen.onClose();
                                 rappelK();
@@ -581,6 +582,36 @@ public final class ArbreGuide
         {
             echec = true;
             InterregneMod.LOGGER.warn("Classes : arbre de Puffish Skills illisible (version changée ?), guide de l'arbre coupé : {}", e.toString());
+        }
+    }
+
+    /** « Compris » given on the « Plus tard » bubble: this session, or kept by the server (not while UiShot freezes the state). */
+    private static boolean dejaCompris()
+    {
+        return tardCompris || fige == null && ClientClasses.tardCompris();
+    }
+
+    /** « Ta voie est ouverte » already seen, same sources as {@link #dejaCompris}. */
+    private static boolean dejaVue()
+    {
+        return ouverteVue || fige == null && ClientClasses.ouverteVue();
+    }
+
+    private static void marquerCompris()
+    {
+        tardCompris = true;
+        if (fige == null)
+        {
+            ClientClasses.guideVu(ClasseGuideVuPayload.TARD_COMPRIS);
+        }
+    }
+
+    private static void marquerOuverteVue()
+    {
+        ouverteVue = true;
+        if (fige == null)
+        {
+            ClientClasses.guideVu(ClasseGuideVuPayload.OUVERTE_VUE);
         }
     }
 

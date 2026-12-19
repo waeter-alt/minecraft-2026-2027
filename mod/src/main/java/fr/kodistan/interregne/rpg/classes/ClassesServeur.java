@@ -4,6 +4,7 @@ import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.cite.jeux.ArcheryGame;
 import fr.kodistan.interregne.network.ClasseChoisirPayload;
 import fr.kodistan.interregne.network.ClasseEtatPayload;
+import fr.kodistan.interregne.network.ClasseGuideVuPayload;
 import fr.kodistan.interregne.network.ClassePlusTardPayload;
 import fr.kodistan.interregne.network.ClasseReponsePayload;
 import fr.kodistan.interregne.network.Net;
@@ -62,6 +63,7 @@ public final class ClassesServeur
     {
         registrar.playToServer(ClasseChoisirPayload.TYPE, ClasseChoisirPayload.STREAM_CODEC, ClassesServeur::onChoisir);
         registrar.playToServer(ClassePlusTardPayload.TYPE, ClassePlusTardPayload.STREAM_CODEC, ClassesServeur::onPlusTard);
+        registrar.playToServer(ClasseGuideVuPayload.TYPE, ClasseGuideVuPayload.STREAM_CODEC, ClassesServeur::onGuideVu);
         Net.toClient(registrar, ClasseEtatPayload.TYPE, ClasseEtatPayload.STREAM_CODEC,
           p -> fr.kodistan.interregne.client.rpg.classes.ClientClasses.recevoir(p));
         Net.toClient(registrar, ClasseReponsePayload.TYPE, ClasseReponsePayload.STREAM_CODEC,
@@ -86,6 +88,39 @@ public final class ClassesServeur
                 plusTard(player);
             }
         });
+    }
+
+    private static void onGuideVu(final ClasseGuideVuPayload payload, final IPayloadContext context)
+    {
+        context.enqueueWork(() -> {
+            if (context.player() instanceof final ServerPlayer player)
+            {
+                guideVu(player, payload.quoi());
+            }
+        });
+    }
+
+    /** Remembers that a bubble of the skill tree was dismissed for good ({@link ClasseGuideVuPayload} constants), and resends the state. */
+    public static void guideVu(final ServerPlayer player, final int quoi)
+    {
+        final MinecraftServer server = player.getServer();
+        if (server == null)
+        {
+            return;
+        }
+        final ClassesData data = ClassesData.get(server);
+        final ClassesData.Entree entree = data.de(player.getUUID());
+        if (quoi == ClasseGuideVuPayload.TARD_COMPRIS && !entree.tardCompris)
+        {
+            entree.tardCompris = true;
+            data.setDirty();
+        }
+        else if (quoi == ClasseGuideVuPayload.OUVERTE_VUE && !entree.ouverteVue)
+        {
+            entree.ouverteVue = true;
+            data.setDirty();
+        }
+        envoyer(player, etat(player));
     }
 
     /**
@@ -251,9 +286,9 @@ public final class ClassesServeur
         final ClassesData.Entree entree = server == null ? null : ClassesData.get(server).si(player.getUUID());
         if (entree == null)
         {
-            return new ClasseEtatPayload("", false);
+            return new ClasseEtatPayload("", false, false, false);
         }
-        return new ClasseEtatPayload(entree.classe == null ? "" : entree.classe, entree.plusTard);
+        return new ClasseEtatPayload(entree.classe == null ? "" : entree.classe, entree.plusTard, entree.tardCompris, entree.ouverteVue);
     }
 
     private static void onLogin(final PlayerEvent.PlayerLoggedInEvent event)

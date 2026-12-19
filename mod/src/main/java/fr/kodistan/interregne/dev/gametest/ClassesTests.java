@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.network.ClasseEtatPayload;
+import fr.kodistan.interregne.network.ClasseGuideVuPayload;
 import fr.kodistan.interregne.network.ClasseReponsePayload;
 import fr.kodistan.interregne.rpg.classes.ClasseRpg;
 import fr.kodistan.interregne.rpg.classes.ClassesData;
@@ -344,18 +345,63 @@ public final class ClassesTests
         try
         {
             final ServerPlayer player = ArenaSessionTests.join(helper, profile);
-            helper.assertTrue(recus.contains(new ClasseEtatPayload("", false)), "pas d'état à la connexion : " + recus);
+            helper.assertTrue(recus.contains(new ClasseEtatPayload("", false, false, false)), "pas d'état à la connexion : " + recus);
             ClassesServeur.plusTard(player);
-            helper.assertTrue(recus.contains(new ClasseEtatPayload("", true)), "« Plus tard » non renvoyé : " + recus);
+            helper.assertTrue(recus.contains(new ClasseEtatPayload("", true, false, false)), "« Plus tard » non renvoyé : " + recus);
             ArenaSessionTests.leave(player);
             recus.clear();
             final ServerPlayer back = ArenaSessionTests.join(helper, profile);
-            helper.assertTrue(recus.contains(new ClasseEtatPayload("", true)), "« Plus tard » perdu à la reconnexion : " + recus);
+            helper.assertTrue(recus.contains(new ClasseEtatPayload("", true, false, false)), "« Plus tard » perdu à la reconnexion : " + recus);
             ClassesServeur.choisir(back, "feu");
             helper.assertTrue(recus.contains(new ClasseReponsePayload(true, "feu", "")), "pas de réponse : " + recus);
-            helper.assertTrue(recus.contains(new ClasseEtatPayload("feu", false)), "état après le don : " + recus);
+            helper.assertTrue(recus.contains(new ClasseEtatPayload("feu", false, false, false)), "état après le don : " + recus);
             ClassesServeur.plusTard(back);
-            helper.assertTrue(ClassesServeur.etat(back).equals(new ClasseEtatPayload("feu", false)), "« Plus tard » après le don : " + ClassesServeur.etat(back));
+            helper.assertTrue(ClassesServeur.etat(back).equals(new ClasseEtatPayload("feu", false, false, false)), "« Plus tard » après le don : " + ClassesServeur.etat(back));
+            ArenaSessionTests.leave(back);
+        }
+        finally
+        {
+            ClassesServeur.envoiPourTest = null;
+        }
+        helper.succeed();
+    }
+
+    /**
+     * The skill tree's bubbles dismissed for good (« Compris », « Ta voie est ouverte ») come back with the state after a
+     * reconnection, and survive a restart (the SavedData written then read back).
+     */
+    @GameTest(template = "empty", batch = BATCH, timeoutTicks = 100)
+    public static void classesGuideVuPersiste(final GameTestHelper helper)
+    {
+        final GameProfile profile = ArenaSessionTests.profile();
+        final List<CustomPacketPayload> recus = new ArrayList<>();
+        ClassesServeur.envoiPourTest = (p, payload) -> {
+            if (p.getUUID().equals(profile.getId()))
+            {
+                recus.add(payload);
+                return true;
+            }
+            return false;
+        };
+        try
+        {
+            final ServerPlayer player = ArenaSessionTests.join(helper, profile);
+            ClassesServeur.plusTard(player);
+            ClassesServeur.guideVu(player, ClasseGuideVuPayload.TARD_COMPRIS);
+            helper.assertTrue(recus.contains(new ClasseEtatPayload("", true, true, false)), "« Compris » non renvoyé : " + recus);
+            ArenaSessionTests.leave(player);
+            recus.clear();
+            final ServerPlayer back = ArenaSessionTests.join(helper, profile);
+            helper.assertTrue(recus.contains(new ClasseEtatPayload("", true, true, false)), "« Compris » perdu à la reconnexion : " + recus);
+            ClassesServeur.choisir(back, "feu");
+            ClassesServeur.guideVu(back, ClasseGuideVuPayload.OUVERTE_VUE);
+            helper.assertTrue(ClassesServeur.etat(back).equals(new ClasseEtatPayload("feu", false, true, true)), "voie ouverte vue : " + ClassesServeur.etat(back));
+
+            final ClassesData data = ClassesData.get(back.server);
+            final CompoundTag disque = data.save(new CompoundTag(), back.server.registryAccess());
+            final ClassesData.Entree relue = ClassesData.load(disque, back.server.registryAccess()).si(back.getUUID());
+            helper.assertTrue(relue != null && relue.tardCompris() && relue.ouverteVue(), "drapeaux perdus au redémarrage : " + disque);
+            data.oublier(back.getUUID());
             ArenaSessionTests.leave(back);
         }
         finally

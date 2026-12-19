@@ -17,7 +17,8 @@ import java.util.UUID;
 
 /**
  * Per player, on the overworld: the class whose free outfit was received (written BEFORE the items are handed over, so
- * it is given once whatever happens next), « Plus tard », and the items still owed because the inventory was full.
+ * it is given once whatever happens next), « Plus tard », the items still owed because the inventory was full, and the
+ * skill tree's bubbles dismissed for good (« Compris », « Ta voie est ouverte »).
  * A SavedData rather than the player's NBT: it survives death and reads offline.
  */
 public final class ClassesData extends SavedData
@@ -29,6 +30,8 @@ public final class ClassesData extends SavedData
         @Nullable
         String classe;
         boolean plusTard;
+        boolean tardCompris;
+        boolean ouverteVue;
         final List<ItemStack> du = new ArrayList<>();
 
         @Nullable
@@ -40,6 +43,16 @@ public final class ClassesData extends SavedData
         public boolean plusTard()
         {
             return plusTard;
+        }
+
+        public boolean tardCompris()
+        {
+            return tardCompris;
+        }
+
+        public boolean ouverteVue()
+        {
+            return ouverteVue;
         }
 
         /** Copies of the items still owed. */
@@ -82,7 +95,7 @@ public final class ClassesData extends SavedData
     {
         final CompoundTag tous = new CompoundTag();
         joueurs.forEach((uuid, e) -> {
-            if (e.classe == null && !e.plusTard && e.du.isEmpty())
+            if (e.classe == null && !e.plusTard && !e.tardCompris && !e.ouverteVue && e.du.isEmpty())
             {
                 return;
             }
@@ -92,6 +105,8 @@ public final class ClassesData extends SavedData
                 t.putString("classe", e.classe);
             }
             t.putBoolean("plusTard", e.plusTard);
+            t.putBoolean("tardCompris", e.tardCompris);
+            t.putBoolean("ouverteVue", e.ouverteVue);
             final ListTag du = new ListTag();
             for (final ItemStack stack : e.du)
             {
@@ -126,6 +141,8 @@ public final class ClassesData extends SavedData
             final Entree e = new Entree();
             e.classe = t.contains("classe") ? t.getString("classe") : null;
             e.plusTard = t.getBoolean("plusTard");
+            e.tardCompris = t.getBoolean("tardCompris");
+            e.ouverteVue = t.getBoolean("ouverteVue");
             final ListTag du = t.getList("du", Tag.TAG_COMPOUND);
             for (int i = 0; i < du.size(); i++)
             {
