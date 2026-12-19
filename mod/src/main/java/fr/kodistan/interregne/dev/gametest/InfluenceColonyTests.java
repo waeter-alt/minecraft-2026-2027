@@ -223,7 +223,7 @@ public final class InfluenceColonyTests
     {
         for (final String refusal : List.of(Membership.REFUSED_INTENDANCE, Membership.REFUSED_WAR))
         {
-            check(helper, refusal != null && !refusal.isBlank() && refusal.contains("colonie"), "the refusal speaks of the colony: " + refusal);
+            check(helper, refusal != null && !refusal.isBlank() && refusal.contains("ville"), "the refusal speaks of the town (« ville »): " + refusal);
             final String lower = Objects.requireNonNull(refusal).toLowerCase();
             check(helper, !lower.contains("ton influence") && !lower.contains("la tienne") && !lower.contains("personnelle"),
               "the refusal does not speak of a personal Influence: " + refusal);

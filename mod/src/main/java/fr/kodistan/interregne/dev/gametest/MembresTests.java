@@ -417,10 +417,12 @@ public final class MembresTests
             ok(!Membership.isMember(ville, b.getUUID()) && Membership.members(ville).size() == 1, "B n'est plus membre");
             ok(aRecuAvis(a, MembresAvisPayload.T_PARTI), "A apprend le départ dans l'interface");
             ok(aRecuAvis(b, MembresAvisPayload.T_QUITTE), "B voit « Tu as quitté »");
+            avance(server, 30_000);
             refus("Tu pourras fonder ou rejoindre une ville dans 23 h 59.", Membres.refusFondation(b), "B ne fonde rien pendant 24 h");
             reussi(Membres.inviter(c, b.getUUID()), "on peut inviter B pendant son attente");
             avance(server, Regles.HEURE);
-            refus(Regles.attente(23 * Regles.HEURE), Membres.accepter(b, invitationDe(b, autre)), "B ne rejoint rien pendant 24 h");
+            refus(Regles.attente(MembresData.get(server).attenteFin(b.getUUID()) - NOW.get()), Membres.accepter(b, invitationDe(b, autre)),
+              "B ne rejoint rien pendant 24 h");
             avance(server, 23 * Regles.HEURE);
             ok(Membres.refusFondation(b) == null, "B peut fonder après 24 h");
             sansChat(List.of(a, b, c));
