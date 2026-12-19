@@ -122,7 +122,28 @@ def fonctions(infos, decalages):
                                       for v in station_logique.VARIABLES + ("#v1", "#v2", "#v3", "#temoins", "#emb", "#eau", "#tic", "#obj", "#vest", "#cape", "#sasp",
                                                                                   "#dep", "#attente", "#etape", "#calme") + station_scenes.FILE)
                             + 'bossbar set atelier:station_chrono name ""\n'
-                            + "function atelier:station_a3_sortir_lits\n")                # un monde deja joue garde le vieux nom de la barre
+                            + "function atelier:station_a3_sortir_lits\n"
+                            + "function atelier:station_coffres_convertir\n")                # un monde deja joue garde le vieux nom de la barre
+    # Le coffre de la Station (Luca, 16/12) remplace les coffres de Minecraft. Un monde deja joue garde les siens tant qu'on ne repose pas le
+    # donjon : au chargement, chacun devient un coffre de la Station, avec ce qu'il contenait (Items, ou sa table de butin pas encore ouverte).
+    coffres = sorted({p for p, b in station_secteurs.tout().items() if b[0] == "donjon:coffre_station"}
+                     | {tuple(p) for k in ("c", "r") for p in infos2[k]["coffres_boss"]} | {tuple(infos["coffre_piscine"])})
+    conv = ["# [claude-build] Chaque vieux coffre de Minecraft du donjon devient un coffre de la Station, avec son contenu."]
+    for k, p in enumerate(coffres):
+        for face in ("north", "south", "east", "west"):
+            for eau in ("true", "false"):
+                nom = f"station_coffre_{k}_{face}_{eau}"
+                conv.append(f"execute if block {txt(p)} minecraft:chest[facing={face},waterlogged={eau}] run function atelier:{nom}")
+                f[nom] = "\n".join([
+                    f"# [claude-build] Le vieux coffre {txt(p)} devient un coffre de la Station (meme sens, meme eau, meme contenu).",
+                    "data remove storage atelier:station coffre",
+                    f"data modify storage atelier:station coffre set from block {txt(p)}",
+                    "data remove storage atelier:station coffre.id", "data remove storage atelier:station coffre.x",
+                    "data remove storage atelier:station coffre.y", "data remove storage atelier:station coffre.z",
+                    f"setblock {txt(p)} donjon:coffre_station[facing={face},waterlogged={eau}]",
+                    f"data modify block {txt(p)} {{}} merge from storage atelier:station coffre",
+                    "# (le contenu copie : Items, ou LootTable et LootTableSeed)"]) + "\n"
+    f["station_coffres_convertir"] = "\n".join(conv) + "\n"
     x0, x1, z0, z1 = infos["bassin50"]
     coin50, boite50 = boite(x0, infos["fond50"] + 1, z0, x1, a1.SOL, z1)
     rc = int(a1.R_COURSIVE)
@@ -180,7 +201,7 @@ def fonctions(infos, decalages):
     cp = infos["coffre_piscine"]
     f["station_embuscade_fin"] = "\n".join([
         "# [claude-build] Les monstres du bassin sont tous vaincus : un coffre apparait au fond de la piscine, qui est vide (a remplir par Luca).", "scoreboard players set #emb station 2",
-        f"setblock {txt(cp)} minecraft:chest[facing=north,type=single,waterlogged=false]",
+        f"setblock {txt(cp)} donjon:coffre_station[facing=north,waterlogged=false]",
         f"execute positioned {txt(cp)} run particle minecraft:end_rod ~0.5 ~0.6 ~0.5 0.3 0.8 0.3 0.05 40 force",
         f"execute positioned {txt(cp)} run playsound minecraft:block.beacon.activate master @a[distance=..70] ~ ~ ~ 2 1.3"]) + "\n"
     # la porte du Vestiaire : les trois voyants allumes, elle monte dans son linteau (la barriere invisible part quand elle a fini de lever)

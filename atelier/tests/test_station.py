@@ -57,7 +57,7 @@ class TestFonctions(unittest.TestCase):
         fin = F["station_embuscade_fin"]
         self.assertIn("set #emb station 2", fin)
         x, y, z = INFOS["coffre_piscine"]
-        self.assertIn(f"setblock {ds.txt((x, y, z))} minecraft:chest[", fin)           # tous les monstres vaincus : un coffre apparait dans la piscine
+        self.assertIn(f"setblock {ds.txt((x, y, z))} donjon:coffre_station[", fin)           # tous les monstres vaincus : un coffre apparait dans la piscine
         self.assertIn(f"setblock {ds.txt((x, y, z))} minecraft:air", F["station_reset"])
         self.assertEqual(BLOCS[(x, y, z)][0], "minecraft:air")                           # la piscine est vide
         emb = F["station_embuscade"]
@@ -433,9 +433,9 @@ class TestVannesEtBarrages(unittest.TestCase):
             self.assertIn(p, dynamiques)
             for q in cases:
                 self.assertTrue(p == q or abs(x - q[0]) + abs(z - q[2]) >= 2, (p, q))                     # chaque coffre se voit a part
-            self.assertRegex(F[mort], rf"setblock {ds.txt(p)} minecraft:chest\[facing=(north|south|east|west),type=single,waterlogged=true\]\n")
+            self.assertRegex(F[mort], rf"setblock {ds.txt(p)} donjon:coffre_station\[facing=(north|south|east|west),waterlogged=true\]\n")
             self.assertIn(f"setblock {ds.txt(p)} minecraft:water\n", F["station_reset"])
-            self.assertEqual(sum(f"setblock {ds.txt(p)} minecraft:chest" in t for t in F.values()), 1)    # ils n'apparaissent qu'a la mort
+            self.assertEqual(sum(f"setblock {ds.txt(p)} donjon:coffre_station[" in t for n, t in F.items() if not n.startswith("station_coffre_")), 1)    # ils n'apparaissent qu'a la mort (hors conversion d'un vieux coffre)
         return cases
 
     def test_la_mort_du_scaphandrier_fait_apparaitre_trois_coffres(self):
@@ -1113,6 +1113,35 @@ class TestPresentationDuScaphandrier(unittest.TestCase):
         bx, by, bz = INFOS2["c"]["rotor"]
         for x in range(bx + 1, bx + 10):
             self.assertIn(T.get((x, by - 4, bz), ("minecraft:water",))[0], ("minecraft:water", "minecraft:air"), x)
+class TestCoffreDeLaStation(unittest.TestCase):
+    """Luca, 16/12 : un coffre dans la direction artistique du donjon (donjon:coffre_station, Blockbench), a la place des coffres de Minecraft."""
+
+    def test_plus_aucun_coffre_de_minecraft(self):
+        for nom, texte in F.items():
+            if not nom.startswith(("station_coffre_", "station_coffres_")):                  # la conversion des vieux coffres les nomme
+                self.assertNotIn("minecraft:chest", texte, nom)
+        self.assertFalse([p for p, b in TOUT.items() if b[0] == "minecraft:chest"])
+        coffres = [p for p, b in TOUT.items() if b[0] == "donjon:coffre_station"]
+        self.assertEqual(len(coffres), 5)
+        for p in coffres:
+            etat = dict(TOUT[p][1])
+            self.assertEqual(set(etat), {"facing", "waterlogged"}, p)
+
+    def test_un_vieux_coffre_garde_son_contenu(self):
+        """Un monde deja joue : chaque coffre de Minecraft du donjon devient un coffre de la Station, avec ce qu'il contenait."""
+        self.assertIn("function atelier:station_coffres_convertir", F["station_charger"])
+        conv = F["station_coffres_convertir"]
+        p = ds.txt(INFOS2["c"]["coffre"])
+        self.assertIn(f"execute if block {p} minecraft:chest[facing=west,waterlogged=false] run function atelier:station_coffre_", conv)
+        fn = [l.split("run function atelier:")[1] for l in conv.splitlines() if l.startswith(f"execute if block {p} minecraft:chest[facing=west,waterlogged=false]")][0]
+        t = F[fn].splitlines()
+        i_copie = next(i for i, l in enumerate(t) if l.startswith(f"data modify storage atelier:station coffre set from block {p}"))
+        i_pose = next(i for i, l in enumerate(t) if l.startswith(f"setblock {p} donjon:coffre_station[facing=west,waterlogged=false]"))
+        i_rend = next(i for i, l in enumerate(t) if l.startswith(f"data merge block {p}") or l.startswith(f"data modify block {p}"))
+        self.assertLess(i_copie, i_pose)
+        self.assertLess(i_pose, i_rend)
+        for cle in ("Items", "LootTable"):
+            self.assertIn(cle, F[fn])
 
 
 class TestAnguillesHorsDesLits(unittest.TestCase):
