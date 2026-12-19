@@ -49,7 +49,7 @@ public final class Fondation
         catch (final IllegalStateException e)
         {
             // Config not loaded yet: its defaults
-            return new FondationLimites.Limites(500, 900, 3000);
+            return new FondationLimites.Limites(300, 900, 3000);
         }
     }
 

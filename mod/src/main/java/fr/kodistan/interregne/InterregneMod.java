@@ -98,6 +98,7 @@ public class InterregneMod
         fr.kodistan.interregne.cite.services.Services.register(registrar);
         fr.kodistan.interregne.cite.jeux.Jeux.registerPayloads(registrar);
         fr.kodistan.interregne.cite.editeur.PnjEditeur.register(registrar);
+        fr.kodistan.interregne.ecurie.EcurieService.registerPayloads(registrar);
         fr.kodistan.interregne.commerce.CommerceNetwork.register(registrar);
         fr.kodistan.interregne.garrison.GarrisonNetwork.register(registrar);
         fr.kodistan.interregne.music.MusicNetwork.register(registrar);

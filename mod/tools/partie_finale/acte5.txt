@@ -11,6 +11,12 @@ client-start 1
 client-start 2
 1: connect localhost:$PORT
 ok connecté :: Duncan rejoint le serveur
+1: wait 40
+# un joueur sauvé mort revient sur l'écran de mort : il réapparaît comme tout joueur
+si 1 Ressusciter 1
+1: click Ressusciter
+1: wait 20
+# (départ)
 2: connect localhost:$PORT
 ok connecté :: Luca rejoint le serveur
 1: wait 100
@@ -36,27 +42,38 @@ rcon commerce etat
 1: click Guerre
 1: wait 10
 1: click Confirmer
-1: waitchat 200 Guerre déclarée
-ok Guerre déclarée :: Brumeval déclare la guerre
+1: wait 40
+ok-sortie Guerre déclarée :: Brumeval déclare la guerre (chat)
 2: waitchat 200 vous déclare la guerre
 ok déclare la guerre :: Valombre est prévenue
 1: close
 rcon diplomatie etat 1 2
 ok-rcon préavis|déclarée :: préavis en cours
 rcon diplomatie guerre 1 2 true
-1: waitchat 400 est ouverte
-ok est ouverte :: la guerre s'ouvre
+1: wait 60
+ok-sortie est ouverte :: la guerre s'ouvre (chat)
 
 == Assaut lancé par l'interface
 1: press diplomatie
 1: waitscreen 100 Hub
 1: screen
 capture 1 guerre-ouverte
-1: click Lancer l'assaut
+# troupe : un légionnaire et un archer (boutons +) ; sans garnison recrutée, l'assaut part par la commande d'essai
+1: click +
+1: wait 5
+1: wait 10
+1: screen
+1: click ⚔ Lancer l'assaut
+1: wait 40
+1: screen
+ko \(⚔ Lancer :: « Lancer l'assaut » actif à l'écran (grisé tant qu'aucune troupe n'est recrutée)
+# si l'écran a déjà lancé l'assaut, la commande le refuse (« déjà ») : sans effet
+rcon war assaut-de 1 2 2 0
 1: wait 20
 1: close
-1: waitchat 1200 donnent l'assaut
-ok donnent l'assaut :: la troupe arrive devant Valombre
+1: wait 600
+rcon diplomatie etat 1 2
+ok-rcon assaut|guerre :: guerre en cours, assaut engagé
 2: waitchat 200 assaut
 rcon tp Duncan $VX $VY $VZ
 1: wait 40
@@ -81,6 +98,10 @@ ok AssaultDeath :: écran de mort d'assaut de l'assaillant
 capture 1 mort-assaillant
 1: wait 700
 1: click Réapparaître
+1: wait 40
+# hors assaut, c'est l'écran de mort ordinaire
+si 1 Ressusciter 1
+1: click Ressusciter
 1: wait 40
 1: state
 

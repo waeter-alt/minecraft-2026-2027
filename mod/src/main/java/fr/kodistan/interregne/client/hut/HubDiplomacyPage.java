@@ -398,7 +398,7 @@ final class HubDiplomacyPage
                 color = Palette.RED;
                 hint = tooFar ? entry.name() + " est trop loin : une route ne dépasse pas " + fr.kodistan.interregne.routes.RoutePlanning.MAX_DISTANCE
                                   + " blocs à vol d'oiseau. Pas de contrats commerciaux avec elle."
-                              : "Aucun tracé n'a été trouvé jusqu'à " + entry.name() + " (relief, eau, autres colonies sur le chemin). Vous pouvez réessayer : "
+                              : "Aucun tracé n'a été trouvé jusqu'à " + entry.name() + " (relief, eau, autres villes, terres de la cité impériale : aucune route ne les traverse). Vous pouvez réessayer : "
                                   + "le prix est rendu si la route reste impossible.";
             }
             default ->

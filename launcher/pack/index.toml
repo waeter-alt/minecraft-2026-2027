@@ -57,6 +57,10 @@ file = "config/fml.toml"
 hash = "514ca389c59f890c74e1a83f82f74a250f106f1a7bab77045a158366badd473a"
 
 [[files]]
+file = "config/icys-better-horses.json"
+hash = "bf555d29df025a8587d2a5510cbef178c5aa470e17656962dc55ce538083e11b"
+
+[[files]]
 file = "config/iris.properties"
 hash = "0e00f2be4d0a79bf6c1df7776f594bb04ec959eed591d05fc6bc36c56ede469a"
 preserve = true
@@ -281,6 +285,11 @@ hash = "009e9571a6858f57168decbfc546bd49de0d9624f98164148d9f9e3af2225e73"
 metafile = true
 
 [[files]]
+file = "mods/icys-better-horses.pw.toml"
+hash = "ec3105c1b305106c16084e90a18229d7182c59932df052f358389d11a352a51e"
+metafile = true
+
+[[files]]
 file = "mods/interregne.pw.toml"
 hash = "848a50284089dbf11ba45829a7a6c5dbb88c918113962c97faa2fe30b6f9f7bf"
 metafile = true
@@ -328,6 +337,11 @@ metafile = true
 [[files]]
 file = "mods/minecolonies.pw.toml"
 hash = "1e8efbd74b86399adbc39599b92123d2c212c4d37bfa37cc479dafaf43eb3176"
+metafile = true
+
+[[files]]
+file = "mods/modonomicon.pw.toml"
+hash = "8ca0b8ac684400d043b2a6c12005944cdd5a4e7dd6619f427d3a94f01ef90b17"
 metafile = true
 
 [[files]]

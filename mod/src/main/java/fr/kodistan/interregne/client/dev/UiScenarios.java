@@ -235,6 +235,8 @@ public final class UiScenarios
                 case "hubtool" -> hubTools(targets, arg, colony);
                 case "building" -> buildings(targets, arg, colony);
                 case "citizen" -> citizen(targets, arg, colony);
+                case "recettes" -> dishes(targets, colony);
+                case "legume" -> targets.add(new Target("legume", 5, () -> Minecraft.getInstance().setScreen(vegetableTooltip())));
                 case "hud" -> targets.add(new Target("hud", 0, () -> {
                     Minecraft.getInstance().setScreen(null);
                     // The star shows the colony's Influence: a figure a colony gathers, not a lone player's.
@@ -263,6 +265,14 @@ public final class UiScenarios
                 }, java.util.Objects::isNull));
                 case "tir-abandon" -> targets.add(new Target("tir-abandon", 0, UiScenarios::archeryQuitBar, java.util.Objects::isNull));
                 case "block" -> blocks(targets, arg, colony);
+                case "ecurie" -> {
+                    // The horse dealer's window and the boxes: all their pages, or only ecurie:<page>
+                    for (final String page : arg.isEmpty() ? fr.kodistan.interregne.client.ecurie.EcurieClient.CAPTURES : java.util.List.of(arg))
+                    {
+                        targets.add(new Target("ecurie-" + page, 0, () -> fr.kodistan.interregne.client.ecurie.EcurieClient.openForUiShot(page),
+                          fr.kodistan.interregne.client.ecurie.EcurieClient::estEcran));
+                    }
+                }
                 case "boutique" -> {
                     if (arg.isEmpty())
                     {
@@ -296,11 +306,7 @@ public final class UiScenarios
                             // Refused here rather than captured as an empty HUD
                             throw new IllegalArgumentException("boutique:" + arg + " : ce vendeur n'a ni catalogue ni fenêtre connue de UiShot");
                         }
-                        final boolean stables = fr.kodistan.interregne.cite.sud.SudShops.STABLE.equals(arg);
-                        // The stable-master's shop is the stables window, with its horse preview
-                        final java.util.function.Predicate<net.minecraft.client.gui.screens.Screen> shop = stables
-                          ? screen -> screen instanceof fr.kodistan.interregne.client.cite.StableScreen
-                          : screen -> screen instanceof fr.kodistan.interregne.client.cite.ShopScreen;
+                        final java.util.function.Predicate<net.minecraft.client.gui.screens.Screen> shop = screen -> screen instanceof fr.kodistan.interregne.client.cite.ShopScreen;
                         // boutique:armurier -> the real catalogue: « Tout », its second shelf, its selling tab (faked bag), an article's
                         // sheet, recent sales to buy back
                         targets.add(new Target("boutique-" + arg, 0, () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, false, false, false), shop));
@@ -308,7 +314,7 @@ public final class UiScenarios
                             DevOverrides.purse = 500_000L;
                             fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, false, false, false);
                         }, shop));
-                        // A shelf other than the first one (at the stables, which have no « Tout », « Objets »)
+                        // A shelf other than the first one
                         targets.add(new Target("boutique-" + arg + "-categorie", 0, () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, 1, false, false, false), shop));
                         targets.add(new Target("boutique-" + arg + "-revente", 0, () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, true, false, false), shop));
                         targets.add(new Target("boutique-" + arg + "-fiche", 0, () -> {
@@ -319,23 +325,6 @@ public final class UiScenarios
                             DevOverrides.purse = 12_450L;
                             fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, false, false, true);
                         }, shop));
-                        if (stables)
-                        {
-                            // The horses' shelf with « Noir de jais » selected (preview and stats), the parade stallion in its golden
-                            // armour, and the gear's shelf with a horse armour selected (the usual pedestal)
-                            targets.add(new Target("boutique-" + arg + "-chevaux", 0, () -> {
-                                DevOverrides.purse = 12_450L;
-                                fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, 0, false, false, false, 3);
-                            }, shop));
-                            targets.add(new Target("boutique-" + arg + "-parade", 0, () -> {
-                                DevOverrides.purse = 12_450L;
-                                fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, 0, false, false, false, 4);
-                            }, shop));
-                            targets.add(new Target("boutique-" + arg + "-objets", 0, () -> {
-                                DevOverrides.purse = 12_450L;
-                                fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, 1, false, false, false, 15);
-                            }, shop));
-                        }
                     }
                 }
                 case "casino" -> {
@@ -748,6 +737,46 @@ public final class UiScenarios
         if (targets.isEmpty() && !arg.isEmpty() && !arg.equals("all"))
         {
             throw new IllegalArgumentException("No building of type " + arg + " (present: " + types.keySet() + ")");
+        }
+    }
+
+    /** The tooltip of a MineColonies vegetable, as hovering it shows it. */
+    private static net.minecraft.client.gui.screens.Screen vegetableTooltip()
+    {
+        final net.minecraft.world.item.ItemStack squash = new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM
+          .get(net.minecraft.resources.ResourceLocation.parse("minecolonies:butternut_squash")));
+        return new net.minecraft.client.gui.screens.Screen(net.minecraft.network.chat.Component.literal("Légume"))
+        {
+            @Override
+            public void render(final net.minecraft.client.gui.GuiGraphics graphics, final int mouseX, final int mouseY, final float partialTick)
+            {
+                super.render(graphics, mouseX, mouseY, partialTick);
+                graphics.renderTooltip(font, squash, width / 3, height / 2);
+            }
+        };
+    }
+
+    /**
+     * {@code recettes}: the restaurant's menu with the hover panel of a dish cooked on the spot, a prepared one, one made of
+     * prepared ingredients and one with a long name (needs a restaurant: {@code commands=playtest hutte {colony} restaurant 5}).
+     */
+    private static void dishes(final List<Target> targets, final IColonyView colony)
+    {
+        for (final String dish : new String[] {"minecraft:cooked_beef", "minecolonies:cheese_ravioli", "minecolonies:pita_hummus",
+          "minecolonies:mintchoco_cheesecake", "minecolonies:muffin", "minecolonies:spicy_grilled_chicken"})
+        {
+            targets.add(new Target("recettes-" + dish.substring(dish.indexOf(':') + 1), 10, () -> {
+                final IBuildingView cook = firstOfEachType(colony).get("cook");
+                if (cook == null)
+                {
+                    throw new IllegalArgumentException("No restaurant in the colony");
+                }
+                final var menu = cook.getModuleViewByType(com.minecolonies.core.colony.buildings.moduleviews.RestaurantMenuModuleView.class);
+                fr.kodistan.interregne.client.hut.MenuScreen.previewDish = net.minecraft.resources.ResourceLocation.parse(dish);
+                cleanup = () -> fr.kodistan.interregne.client.hut.MenuScreen.previewDish = null;
+                HutScreen.open(cook);
+                menu.getWindow().open();
+            }));
         }
     }
 
@@ -1435,6 +1464,6 @@ public final class UiScenarios
 
     static String describe()
     {
-        return Arrays.toString(new String[] {"hub:<page|all>", "hubtool:<tool|all>", "building:<type|all>", "citizen:<n>", "hud", "hud-war", "hud-caisses", "block:<name|all> (dont relais, relais-escorte, carte)", "catalogue", "ecrans", "tuto", "creatif[:<onglet>]", "boutique[:<vendeur>] (-riche, -categorie, -revente, -fiche, -rachat ; palefrenier : -chevaux, -parade, -objets)", "services (hdv-achat, hdv-vente, -riche, -fiche, -rachat)", "casino", "inventaire", "conteneur"});
+        return Arrays.toString(new String[] {"hub:<page|all>", "hubtool:<tool|all>", "building:<type|all>", "citizen:<n>", "hud", "hud-war", "hud-caisses", "block:<name|all> (dont relais, relais-escorte, carte)", "catalogue", "ecrans", "tuto", "creatif[:<onglet>]", "boutique[:<vendeur>] (-riche, -categorie, -revente, -fiche, -rachat)", "services (hdv-achat, hdv-vente, -riche, -fiche, -rachat)", "casino", "inventaire", "conteneur"});
     }
 }

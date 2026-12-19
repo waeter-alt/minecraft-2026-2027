@@ -3,46 +3,6 @@
   "offres": [
     {
       "objet": "minecraft:saddle",
-      "composants": {
-        "minecraft:custom_name": "\"Bai (vif et docile)\""
-      },
-      "prix": 480,
-      "categorie": "Chevaux"
-    },
-    {
-      "objet": "minecraft:saddle",
-      "composants": {
-        "minecraft:custom_name": "\"Alezan (de bonne course)\""
-      },
-      "prix": 900,
-      "categorie": "Chevaux"
-    },
-    {
-      "objet": "minecraft:saddle",
-      "composants": {
-        "minecraft:custom_name": "\"Pie (bondissant)\""
-      },
-      "prix": 1500,
-      "categorie": "Chevaux"
-    },
-    {
-      "objet": "minecraft:saddle",
-      "composants": {
-        "minecraft:custom_name": "\"Noir de jais (rapide et fier)\""
-      },
-      "prix": 2400,
-      "categorie": "Chevaux"
-    },
-    {
-      "objet": "minecraft:saddle",
-      "composants": {
-        "minecraft:custom_name": "\"Étalon de parade (le plus fort de l'écurie)\""
-      },
-      "prix": 4000,
-      "categorie": "Chevaux"
-    },
-    {
-      "objet": "minecraft:saddle",
       "prix": 150,
       "categorie": "Objets"
     },

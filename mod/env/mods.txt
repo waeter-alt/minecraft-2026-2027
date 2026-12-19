@@ -73,6 +73,8 @@ client asyncparticles
 both simple-planes
 both azurelib-armor
 both architectury-api
+both icys-better-horses
+both modonomicon
 both local:mod/libs/multipiston-1.2.58-1.21.1.jar
 both local:launcher/pack/files/kodistan-packs-1.0.0.jar
 
@@ -83,3 +85,6 @@ gametest owo-lib
 # même version que le jeu
 gametest local:atelier/exports/donjon-4.32.0.jar
 # Les sorts de zone entre camps (ArenaCombatTests) utilisent la pile Spell Engine déclarée plus haut (lignes gametest du RPG)
+# Les chevaux des écuries (EcurieTests) : le vrai mod, avec sa dépendance
+gametest icys-better-horses
+gametest modonomicon

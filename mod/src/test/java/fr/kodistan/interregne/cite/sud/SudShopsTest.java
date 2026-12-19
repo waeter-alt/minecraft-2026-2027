@@ -4,7 +4,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import fr.kodistan.interregne.cite.shop.ShopCatalog;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -149,28 +148,6 @@ class SudShopsTest
         broken.setDamageValue(1_000);
         assertTrue(SudShops.repairPrice(broken) > SudShops.repairPrice(worn), "more missing durability costs more");
         assertTrue(SudShops.repairPrice(broken) < 400, "a full diamond repair stays cheaper than a new tool");
-    }
-
-    @Test
-    void theFiveHorsesLineUpWithTheStableMastersCatalogue() throws IOException
-    {
-        final ShopCatalog stable = shipped("palefrenier");
-        assertEquals(5, SudShops.HORSES.size());
-        long previous = 0;
-        double speed = 0;
-        for (int i = 0; i < SudShops.HORSES.size(); i++)
-        {
-            final ShopCatalog.Offer offer = stable.offer(i);
-            assertNotNull(offer, "horse " + i);
-            final String label = offer.item().get(DataComponents.CUSTOM_NAME).getString();
-            assertTrue(label.startsWith(SudShops.HORSES.get(i).name()), label + " should be " + SudShops.HORSES.get(i).name());
-            assertTrue(offer.price() > previous, "each horse costs more than the one before");
-            assertTrue(SudShops.HORSES.get(i).speed() > speed, "and goes faster");
-            previous = offer.price();
-            speed = SudShops.HORSES.get(i).speed();
-        }
-        assertEquals("Étalon de parade", SudShops.HORSES.get(4).name());
-        assertTrue(SudShops.HORSES.get(4).speed() <= 0.3375 && SudShops.HORSES.get(4).jump() <= 1.0, "within what a horse can be");
     }
 
     /** Spells cost no rune any more (Duncan, 2026-12-11): no shop of the city sells or buys runes, pouches or the altar. */

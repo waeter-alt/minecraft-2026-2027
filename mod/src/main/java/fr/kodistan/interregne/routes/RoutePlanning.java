@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.routes;
 
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.cite.CiteGarde;
 import fr.kodistan.interregne.routes.plan.HeightField;
 import fr.kodistan.interregne.routes.plan.Lead;
 import fr.kodistan.interregne.routes.plan.RoutePlan;
@@ -67,7 +68,8 @@ public final class RoutePlanning
             this.endA = endA;
             this.endB = endB;
             this.done = done;
-            this.survey = new RouteSurvey(level, a, b);
+            this.survey = new RouteSurvey(level, a, b, RouteCite.detour(RouteCite.zone(level), CiteGarde.marge(), a.getX(), a.getZ(), b.getX(), b.getZ(),
+              RouteSurvey.halfWidth(Math.sqrt(a.distSqr(b)))));
             this.bar = new ServerBossEvent(Component.literal("Étude de la route : arpentage du terrain"), BossEvent.BossBarColor.BLUE,
               BossEvent.BossBarOverlay.PROGRESS);
             this.bar.setProgress(0);
@@ -106,9 +108,28 @@ public final class RoutePlanning
         return study(level, endA.at(), endB.at(), endA, endB, watcher, done);
     }
 
-    private static boolean study(final ServerLevel level, final BlockPos a, final BlockPos b, @Nullable final RouteEnds.End endA,
-      @Nullable final RouteEnds.End endB, @Nullable final ServerPlayer watcher, final Consumer<RoutePlan> done)
+    private static boolean study(final ServerLevel level, BlockPos a, BlockPos b, @Nullable RouteEnds.End endA,
+      @Nullable RouteEnds.End endB, @Nullable final ServerPlayer watcher, final Consumer<RoutePlan> done)
     {
+        // An end in the imperial city's lands (a dock or post set there) stops at their edge, by the south bridge
+        if (endA != null)
+        {
+            endA = RouteCite.horsDesTerres(level, endA);
+            a = endA.at();
+        }
+        else
+        {
+            a = RouteCite.horsDesTerres(level, a);
+        }
+        if (endB != null)
+        {
+            endB = RouteCite.horsDesTerres(level, endB);
+            b = endB.at();
+        }
+        else
+        {
+            b = RouteCite.horsDesTerres(level, b);
+        }
         if (a.distSqr(b) > (double) MAX_DISTANCE * MAX_DISTANCE)
         {
             return false;
@@ -151,6 +172,7 @@ public final class RoutePlanning
                     {
                         RouteEnds.exclude(study.level, field, study.endA, study.endB);
                     }
+                    RouteCite.exclude(field, RouteCite.zone(study.level), CiteGarde.marge());
                     final Lead leadA = study.endA == null ? null : study.endA.lead();
                     final Lead leadB = study.endB == null ? null : study.endB.lead();
                     study.bar.setName(Component.literal("Étude de la route : calcul du tracé"));

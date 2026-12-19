@@ -53,6 +53,12 @@ public final class CiteSpawns extends SavedData
         return server.overworld().getDataStorage().computeIfAbsent(new Factory<>(CiteSpawns::new, CiteSpawns::load, null), NAME);
     }
 
+    /** Whether this marker was ever brought to life in this world. */
+    public boolean known(final String key)
+    {
+        return current.containsKey(key);
+    }
+
     /**
      * Brings a marker to life at this world position; returns what it made, or null when it could not (unknown id).
      */

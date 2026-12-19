@@ -168,11 +168,12 @@ public final class PlaytestBot
             case "depot" -> fr.kodistan.interregne.region.Crates.DEPOT.get();
             case "relais" -> fr.kodistan.interregne.commerce.Commerce.RELAIS_BLOCK.get();
             case "mine" -> fr.kodistan.interregne.economy.mine.MineCouronnes.BLOCK.get();
+            case "restaurant" -> com.minecolonies.api.blocks.ModBlocks.blockHutCook;
             default -> null;
         };
         if (colony == null || block == null)
         {
-            source.sendFailure(Component.literal("Colonie inconnue ou type inconnu (banque, depot, relais, mine, ferme)."));
+            source.sendFailure(Component.literal("Colonie inconnue ou type inconnu (banque, depot, relais, mine, restaurant, ferme)."));
             return 0;
         }
         final int dx = switch (type) { case "banque" -> 8; case "depot" -> -8; case "mine" -> -24; default -> 8; };

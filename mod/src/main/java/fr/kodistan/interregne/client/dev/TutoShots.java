@@ -332,7 +332,7 @@ public final class TutoShots
     {
         final Minecraft mc = Minecraft.getInstance();
         ClientMusic.setCityZone(CityZone.square(mc.level.dimension().location().toString(), mc.player.getX(), mc.player.getZ() - 10, 20));
-        ClientFondation.set(new FondationPayload(new FondationLimites.Limites(500, 900, 3000), List.of()));
+        ClientFondation.set(new FondationPayload(new FondationLimites.Limites(300, 900, 3000), List.of()));
     }
 
     private static void loger(final String key, final int maisons)

@@ -12,8 +12,9 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 /**
  * Once the client is up, writes to the log every pair of key mappings (ours or another mod's) that share a key in the
  * same context, so a collision between mods shows up in {@code latest.log} instead of in a playtester's confusion.
- * Reads the mappings as the player actually has them, saved options included. Only one known pair is fixed first
- * (Iris's shader toggle on the skill tree's key, see {@link RpgClientCompat#delierBasculeShaders}); the rest is logged.
+ * Reads the mappings as the player actually has them, saved options included. Only known pairs are fixed first
+ * (Iris's shader toggle on the skill tree's key, see {@link RpgClientCompat#delierBasculeShaders}, and the horse
+ * mod's, see {@code EnSelleClient#delierTouches}); the rest is logged.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class KeyConflictCheck
@@ -34,6 +35,7 @@ public final class KeyConflictCheck
         }
         done = true;
         RpgClientCompat.delierBasculeShaders(minecraft);
+        fr.kodistan.interregne.client.ecurie.EnSelleClient.delierTouches(minecraft);
         final KeyMapping[] all = minecraft.options.keyMappings;
         int conflicts = 0;
         for (int i = 0; i < all.length; i++)
