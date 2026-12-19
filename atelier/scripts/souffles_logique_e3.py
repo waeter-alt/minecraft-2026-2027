@@ -17,6 +17,8 @@ LORE_PARAVOILE = (r'''[minecraft:lore=["{\"text\":\"Plane au-dessus du vide : sa
                   r'''\"color\":\"gray\",\"italic\":false}","{\"text\":\"Au dos (case Back), elle s'ouvre même le grappin en main\",'''
                   r'''\"color\":\"gray\",\"italic\":false}"]]''')
 SERAPHIN = "donjon:seraphin"
+# sa carte, a la Zelda (Luca, 12/12) : le surnom en petit, le nom en grand
+SURNOM, NOM = "Gardien ailé de l'Aire", "SÉRAPHIN"
 # NoGravity : un /summon relit ce drapeau dans les donnees ; sans lui le Seraphin de donjon 4.15.0 tombe (4.16.0 le remet lui-meme)
 BOSS = ('{{PersistenceRequired:1b,NoGravity:1b,Perche:[{perche}],Arene:[{arene}],'
         'attributes:[{{id:"minecraft:generic.max_health",base:{vie}d}}],Health:{vie}f,Tags:["souffles_seraphin","souffles_mob"]}}')
@@ -86,15 +88,20 @@ def construire(infos, txt, pos):
     boss = BOSS.format(perche=",".join(f"{v}d" for v in pos(aire["perche"])), arene=f"{wx}d,{wz}d,{rayon}.0d,{wy}.0d", vie=VIE)
     menage = [f"kill @e[type={SERAPHIN},tag=souffles_seraphin]", "kill @e[type=donjon:plume]"]
     f["souffles_aire_atteinte"] = _fichier(
-        "La porte franchie : les mats prennent leur ancrage et le Seraphin apparait. Ni herse d'entree ni cinematique (Luca, 4/12).", *menage,
-        "scoreboard players set #aire souffles 1", "scoreboard players set #boss souffles 1",
+        "La porte franchie : les mats prennent leur ancrage ; le Seraphin vient des qu'aucune scene ne joue. Ni herse d'entree (Luca, 4/12).",
+        *menage, "scoreboard players set #aire souffles 1", "scoreboard players set #boss souffles 1", "scoreboard players set #venu souffles 0",
         sur_etape(0, 11) + "scoreboard players set #etape souffles 12", "function atelier:souffles_expl_aire",
-        "function atelier:souffles_mats_prets", f"summon {SERAPHIN} {mondial(*aire['apparition'])} {boss}",
-        f"spawnpoint @a {apparition(infos['plateformes']['aire']['perche'])}")
+        "function atelier:souffles_mats_prets", f"spawnpoint @a {apparition(infos['plateformes']['aire']['perche'])}")
     # on entre en combat une fois la porte passee, et on n'en sort que par sa mort
     tick.append(f"execute if score #aire souffles matches 0 if score #boss souffles matches 0 if entity @a[{zone(aire['declenche'])},gamemode=!spectator] "
                 "run function atelier:souffles_aire_atteinte")
-    reset += [*menage, "function atelier:souffles_mats_repos", *[f"setblock {txt(c)} {barreaux}" for c in aire["sortie"]],
+    f["souffles_seraphin_vient"] = _fichier(
+        "Le Seraphin apparait et la camera le presente (une seule fois) : les joueurs regardent en spectateurs, il ne vise personne.",
+        "scoreboard players set #venu souffles 1", f"summon {SERAPHIN} {mondial(*aire['apparition'])} {boss}",
+        "function atelier:souffles_cine_debut_seraphin_presente")
+    tick.append("execute if score #boss souffles matches 1 if score #venu souffles matches 0 if score #t cine matches 0 "
+                "run function atelier:souffles_seraphin_vient")
+    reset += [*menage, "scoreboard players set #venu souffles 0", "function atelier:souffles_mats_repos", *[f"setblock {txt(c)} {barreaux}" for c in aire["sortie"]],
               "tag @a remove souffles_paravoile"]
     # -------------------------------------------------------------------------------------------- la victoire
     coffres = [(cx + dx, y_pieds, cz - 12) for dx in (-4, 0, 4)]
@@ -171,8 +178,19 @@ def construire(infos, txt, pos):
     tick.append(f"execute if score #envol souffles matches 0 if score #boss souffles matches 2 if entity @a[{zone(p11['zone'])},gamemode=!spectator] "
                 "run function atelier:souffles_envol_atteint")
 
+    bx, by, bz = aire["apparition"]
+
     def scenes(scene, note):
+        sx, sy, sz = pos((bx, by + 1.5, bz))
+        battement = f"playsound minecraft:entity.ender_dragon.flap hostile @a[tag=cine] {sx} {sy} {sz} 3 0.7"
+        carte = ["title @a[tag=cine] times 5 55 15", f'title @a[tag=cine] subtitle {{"text":"{SURNOM}","color":"gray","italic":true}}',
+                 f'title @a[tag=cine] title {{"text":"{NOM}","color":"gold","bold":true}}',
+                 f"playsound minecraft:entity.ender_dragon.growl hostile @a[tag=cine] {sx} {sy} {sz} 4 0.9"]
         return {
+            # sa presentation : de l'entree de l'Aire, la camera monte vers lui et finit en gros plan, son nom s'inscrit
+            "seraphin_presente": scene((bx, by + 1.5, bz), (cx + 6.5, y_pieds + 2.0, cz + 11.5), 0.3, 110, (cx, y_pieds, cz), 30,
+                                       {1: [note("bass", 0.5, 2), battement], 20: [battement], 30: [f"particle minecraft:cloud {sx} {sy} {sz} 1.5 1 1.5 0.02 30"],
+                                        40: [battement], 45: carte, 85: [note("bell", 0.8, 2)]}),
             # la victoire : la herse de sortie se leve, les trois coffres apparaissent
             "seraphin": scene((cx - 10.5, y_pieds + 8.0, cz - 14.5), (cx + 6.5, y_pieds + 12.0, cz + 8.5), 0.5, 120, (cx, y_pieds, cz), 30,
                               {30: ["function atelier:souffles_herse_sortie_ouvre"], 60: ["function atelier:souffles_coffres_aire"],

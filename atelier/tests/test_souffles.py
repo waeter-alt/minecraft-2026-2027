@@ -578,6 +578,17 @@ class TestFonctions(unittest.TestCase):
                     self.assertLess(avant.index(bas), avant.index(haut), f"{fonction} : le haut de la porte {x} {y} {z} est retiré avant le bas")
         self.assertGreaterEqual(vues, 6)                                    # trois portes, ouvertes et remises a zero
 
+    def test_une_pose_coupee_ne_repart_pas_en_meme_temps_que_la_suivante(self):
+        """Vu le 12/12 sur une copie du monde de Luca : quitté 4 s après le début d'une pose, le monde gardait « souffles_pose_2 » en
+        attente ; à la réouverture cette vieille chaîne repartait à côté de la nouvelle, et ses tranches vidées à l'air passaient après
+        les gabarits (88 000 blocs manquants). La préparation annule d'abord toute étape de pose en attente."""
+        prep = lignes("souffles_preparer")
+        etapes = sorted(n for n in F if re.fullmatch(r"souffles_pose(_\d+|_fin)?", n))
+        self.assertGreater(len(etapes), 20)
+        lancement = prep.index("schedule function atelier:souffles_pose 100t")
+        for n in etapes:
+            self.assertIn(f"schedule clear atelier:{n}", prep[:lancement], n)
+
     def test_toutes_les_fonctions_appelees_existent(self):
         for n, texte in F.items():
             for m in re.finditer(r"function atelier:([a-z_0-9]+)", texte):
@@ -639,6 +650,29 @@ class TestFonctions(unittest.TestCase):
                          "execute unless score #pret souffles matches 1 run gamemode spectator @a[gamemode=!spectator]"):
             self.assertIn(attendue, tick)
             self.assertLess(tick.index(attendue), retour)
+
+    def test_on_tombe_sous_les_nuages_avant_d_etre_ramene(self):
+        """Luca (12/12) : « fait en sorte que la chute dure plus longtemps avant d'être re-téléporté ». On était ramené 4 blocs sous le
+        Parvis ; on traverse maintenant la mer de nuages (sans collision) et l'on n'est ramené que sous elle. Sous l'ancien seuil, seule la
+        chute libre continue : qui s'y pose, plane à la paravoile ou pend au grappin (les trois remettent FallDistance à zéro) est ramené
+        aussitôt ; sinon on irait sous les îles et l'on remonterait par en dessous."""
+        tick = lignes("souffles_tick")
+        libre = INFOS["chute_libre"]
+        nuages = [p[1] for p, b in BLOCS.items() if b[0] == "donjon:nuage"]
+        self.assertLess(libre, min(nuages) - 5)
+        self.assertGreaterEqual(ds.souffles_pied.SOL - libre, 50)                                # au moins 50 blocs sous le Parvis
+        vide = (f"execute as @a[gamemode=!spectator,gamemode=!creative,tag=!souffles_bassin] at @s "
+                f"if entity @s[y=-64,dy={ds.monde((0, libre, 0))[1] + 64}] run function atelier:souffles_rattrape")
+        sous = f"at @s if entity @s[y=-64,dy={ds.monde((0, INFOS['chute'], 0))[1] + 64}]"
+        mesure = (f"execute as @a[gamemode=!spectator,gamemode=!creative,tag=!souffles_bassin] {sous} "
+                  "store result score @s souffles_chute run data get entity @s FallDistance 10")
+        pose = (f"execute as @a[gamemode=!spectator,gamemode=!creative,tag=!souffles_bassin,scores={{souffles_chute=..9}}] {sous} "
+                "run function atelier:souffles_rattrape")
+        self.assertIn("souffles_chute", souffles_logique.OBJECTIFS)
+        self.assertIn(vide, tick)
+        self.assertEqual(tick.index(mesure) + 1, tick.index(pose))                              # la mesure juste avant, du meme tick
+        ancien = f"if entity @s[y=-64,dy={ds.monde((0, INFOS['chute'], 0))[1] + 64}] run function atelier:souffles_rattrape"
+        self.assertEqual([l for l in tick if l.endswith(ancien)], [pose])                        # plus de rattrapage en plein vol a 17
 
     def test_tomber_ramene_au_dernier_perchoir_sans_degats(self):
         tick = "\n".join(lignes("souffles_tick"))

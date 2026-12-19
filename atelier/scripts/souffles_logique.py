@@ -22,7 +22,7 @@ import station_cine
 import suspendu_cine
 import souffles_monstres as mon
 
-OBJECTIFS = ("souffles", "souffles_perche", "cine", "cine_mode")
+OBJECTIFS = ("souffles", "souffles_perche", "souffles_chute", "cine", "cine_mode")
 REGLES = ("gamerule doMobSpawning false", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "gamerule keepInventory true",
           "gamerule fallDamage false", "gamerule commandBlockOutput false", "gamerule announceAdvancements false", "gamerule spawnRadius 0",
           "difficulty normal", "time set noon", "weather clear")
@@ -79,7 +79,7 @@ def _avant(cible, depart, reste, duree):
     return [(1, depart), (duree, fin)], [(1, cible), (duree, cible)]
 
 
-PUR = re.compile(r"^(execute .* run )?(playsound|particle|stopsound) ")      # un evenement de scene qui ne change rien au monde
+PUR = re.compile(r"^(execute .* run )?(playsound|particle|stopsound|title) ")   # un evenement de scene qui ne change rien au monde (title : la carte du Seraphin)
 LIBRE = "scoreboard players operation #libre cine = #t cine"
 COUPE = "execute if score #rejoue cine matches 1 run function atelier:souffles_cine_fin"
 
@@ -123,6 +123,7 @@ def _cinematiques(txt, origine, plus=None):
             "scoreboard players set #rejoue cine 1", *corps[:-1],
             "execute as @a[tag=cine_invite] at @s run function atelier:souffles_cine_joueur"]) + "\n"
     f["souffles_cine_fin"] += "scoreboard players set #rejoue cine 0\n"
+    f["souffles_cine_joueur"] += "title @s clear\n"          # le nom d'un lieu annonce au meme tick que la scene part ne reste pas
     return f
 
 
@@ -177,6 +178,11 @@ def fonctions(infos, places, bornes, version, txt, pos):
         *REGLES, "defaultgamemode adventure", f"setworldspawn {apparition(arrivee)}", "function atelier:souffles_reset",
         f"forceload remove {coins}", f"scoreboard players set #version souffles {version}", "scoreboard players set #pret souffles 1",
         'tellraw @a {"text":"La Tour des Souffles est prête.","color":"green"}')
+    # une pose coupee (monde quitte pendant la pose) laisse son etape suivante en attente dans le monde : a la reouverture elle repartirait
+    # a cote de la nouvelle, et ses tranches videes a l'air passeraient apres les gabarits (vu le 12/12, 88 000 blocs manquants)
+    annule = [f"schedule clear atelier:{n}" for n in ["souffles_pose", *[f"souffles_pose_{i + 2}" for i in range(len(etapes))], "souffles_pose_fin"]]
+    f["souffles_preparer"] = f["souffles_preparer"].replace("schedule function atelier:souffles_pose 100t\n",
+                                                            "\n".join([*annule, "schedule function atelier:souffles_pose 100t"]) + "\n")
     # -------------------------------------------------------------------------------------------- l'etat de depart
     roues, grille = infos["roues"], infos["grille"]
     roue = lambda r, lancee: (f"setblock {txt(r['pos'])} donjon:roue_aubes[facing={r['facing']},lancee={lancee},fixee={lancee},"       # noqa: E731
@@ -349,8 +355,15 @@ def fonctions(infos, places, bornes, version, txt, pos):
     for bx0, bz0, bx1, bz1 in infos["bassin"]:
         coin = pos((bx0, -26, bz0))
         tick.append(f"tag @a[x={coin[0]},y={coin[1]},z={coin[2]},dx={bx1 - bx0},dy={infos['chute'] + 27},dz={bz1 - bz0}] add souffles_bassin")
+    # en chute libre : ramene sous la mer de nuages ; sous le seuil sans tomber (pose, sous la paravoile, pendu au grappin : les trois remettent
+    # FallDistance a zero) : ramene aussitot, sinon on irait sous les iles et l'on remonterait par en dessous
+    sous = f"at @s if entity @s[y=-64,dy={pos((0, infos['chute'], 0))[1] + 64}]"
     tick += ["execute as @a[gamemode=!spectator,gamemode=!creative,tag=!souffles_bassin] at @s "       # `at @s` : la colonne du joueur
-             f"if entity @s[y=-64,dy={pos((0, infos['chute'], 0))[1] + 64}] run function atelier:souffles_rattrape",
+             f"if entity @s[y=-64,dy={pos((0, infos['chute_libre'], 0))[1] + 64}] run function atelier:souffles_rattrape",
+             f"execute as @a[gamemode=!spectator,gamemode=!creative,tag=!souffles_bassin] {sous} "
+             "store result score @s souffles_chute run data get entity @s FallDistance 10",
+             f"execute as @a[gamemode=!spectator,gamemode=!creative,tag=!souffles_bassin,scores={{souffles_chute=..9}}] {sous} "
+             "run function atelier:souffles_rattrape",
              "tag @a remove souffles_bassin",
              "scoreboard players add #tic souffles 1", "execute if score #tic souffles matches 40.. run function atelier:souffles_son",
              # qui bloque revoit la scene de sa derniere etape (Luca, 10/12 : on comprend par les cinematiques seules)

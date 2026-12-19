@@ -16,7 +16,7 @@ from test_souffles import F, lignes  # noqa: E402
 
 CARDINAUX = r"\b(nord|sud|ouest|gauche|droite)\b|l'est\b"
 SOLUTIONS = r"\b(tourbillon|lest[ée]?|d[ée]flecteur|bouton [abcd]|[abcd], [abcd])\b"
-PUR = re.compile(r"^(execute .* run )?(playsound|particle|stopsound) ")      # ce qui ne change rien au monde
+PUR = re.compile(r"^(execute .* run )?(playsound|particle|stopsound|title) ")   # ce qui ne change rien au monde
 EVENEMENT = re.compile(r"^execute if score #t cine matches (\d+) run (.*)$")
 
 
@@ -33,7 +33,8 @@ class TestPlusDeTexteQuiDitQuoiFaire(unittest.TestCase):
         for n, t in F.items():
             self.assertNotIn("souffles_objectif", t, n)
             self.assertNotIn("#parmsg", t, n)
-            self.assertNotIn("subtitle", t, n)
+            if n != "souffles_cine_seraphin_presente":                       # la carte du mini-boss : un surnom, pas une consigne (Luca, 12/12)
+                self.assertNotIn("subtitle", t, n)
         # la barre d'action ne garde que « Tu reviens au... » des cloches de rappel : ou l'on arrive, pas quoi faire
         barre = [(n, l) for n, t in F.items() for l in t.splitlines() if "actionbar" in l]
         self.assertTrue(barre)
@@ -48,7 +49,17 @@ class TestPlusDeTexteQuiDitQuoiFaire(unittest.TestCase):
             self.assertFalse(re.search(CARDINAUX, titre.lower()), (cle, titre))
             self.assertFalse(re.search(SOLUTIONS, titre.lower()), (cle, titre))
             self.assertEqual(lignes(f"souffles_expl_{cle}"),
-                             ["title @a times 10 70 20", f'title @a title {{"text":"{titre}","color":"gold"}}'], cle)
+                             ["title @a[tag=!cine] times 10 70 20", f'title @a[tag=!cine] title {{"text":"{titre}","color":"gold"}}'], cle)
+
+    def test_aucun_nom_de_salle_pendant_une_cinematique(self):
+        # Luca (12/12) : « durant les cinématiques, enlève tous les noms des salles » ; celui qui s'affichait quand la scène commence
+        # s'efface aussi (une arrivée annonce son lieu au même tick que sa scène part). La carte du Séraphin n'est pas un nom de salle.
+        self.assertIn("title @s clear", lignes("souffles_cine_joueur"))
+        noms = [(n, l) for n, t in F.items() for l in t.splitlines() if re.search(r"title @a(\[[^]]*\])? (title|times)", l)]
+        self.assertTrue(noms)
+        for n, l in noms:
+            if n != "souffles_cine_seraphin_presente":
+                self.assertIn("title @a[tag=!cine] ", l, n)
 
     def test_le_chat_reste_vide_pendant_le_parcours(self):
         AUTORISES = {"souffles_preparer", "souffles_pose_fin"}

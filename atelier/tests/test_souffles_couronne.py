@@ -451,7 +451,7 @@ class TestLeSommet(unittest.TestCase):
                 self.assertLess(angle, 30, (oeil, but))
 
     def test_les_boss_ne_viennent_que_la_ou_on_les_attend(self):
-        self.assertEqual([n for n, t in F.items() if "summon donjon:seraphin " in t], ["souffles_aire_atteinte"])
+        self.assertEqual([n for n, t in F.items() if "summon donjon:seraphin " in t], ["souffles_seraphin_vient"])     # avec sa presentation
         self.assertEqual([n for n, t in F.items() if "summon donjon:roc " in t], ["souffles_couronne_atteinte"])
 
 
