@@ -62,6 +62,7 @@ public final class ScenarioRunner
       Map.entry("ferme-champ", FarmFieldScenario::new),
       Map.entry("fermes-galerie", FarmGalleryScenario::new),
       Map.entry("tuto-monde", TutoMonde::new),
+      Map.entry("reseau", ReseauScenario::new),
       Map.entry("rpg", RpgScenario::new));
 
     /**

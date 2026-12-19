@@ -83,6 +83,7 @@ public final class MagicNetwork
     private static final List<Comet> COMETS = new ArrayList<>();
 
     private static long now;
+    private static long lastTickNanos;
 
     private MagicNetwork()
     {
@@ -110,6 +111,19 @@ public final class MagicNetwork
 
     @SubscribeEvent
     public static void onServerTick(final ServerTickEvent.Post event)
+    {
+        final long start = System.nanoTime();
+        tick();
+        lastTickNanos = System.nanoTime() - start;
+    }
+
+    /** What the network's last tick cost the server, for the bench ({@code dev/ReseauBanc}). */
+    public static long lastTickNanos()
+    {
+        return lastTickNanos;
+    }
+
+    private static void tick()
     {
         now++;
         tickComets();
