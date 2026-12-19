@@ -12,6 +12,7 @@ import com.minecolonies.core.colony.buildings.modules.BuildingModules;
 import com.minecolonies.core.colony.buildings.workerbuildings.BuildingTownHall;
 import net.minecraft.ChatFormatting;
 import fr.kodistan.interregne.client.hud.InterregneHud;
+import fr.kodistan.interregne.client.hut.membres.MembresScreen;
 import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.client.tutorial.Signals;
 import fr.kodistan.interregne.client.tutorial.TutorialScreen;
@@ -520,7 +521,7 @@ public final class ColonyHubScreen extends ParchmentScreen
           new Tool("Carte", Icon.of(Items.FILLED_MAP), townHall.getBuildingLevel() < ColonyMaps.UNLOCK_LEVEL, this::openMap),
           new Tool("Statistiques", Icon.module("stats"), false, () -> StatsScreen.openColony(townHall, this)),
           new Tool("Réglages", Icon.module("settings"), false, () -> SettingsScreen.open(townHall, view.getModuleView(BuildingModules.TOWNHALL_SETTINGS), this)),
-          new Tool("Permissions", Icon.module("scepter"), false, () -> PermissionsScreen.open(view, this)),
+          new Tool(MembresScreen.TITRE, Icon.module("family"), false, () -> MembresScreen.open(view, this)),
           new Tool("Apparence", Icon.module("domum"), false, () -> AppearanceScreen.open(view, this)),
           new Tool(TutorialScreen.TITLE, Icon.of(Items.COMPASS), false, () -> TutorialScreen.open(view, this)));
     }
@@ -692,6 +693,10 @@ public final class ColonyHubScreen extends ParchmentScreen
             {
                 Anchors.mark(Anchors.HUB_TOOL_TUTORIAL, tx, ty, tw, Ui.NAV_ROW, top, bottom);
             }
+            if (MembresScreen.TITRE.equals(tool.label()))
+            {
+                Anchors.mark(Anchors.HUB_TOOL_MEMBERS, tx, ty, tw, Ui.NAV_ROW, top, bottom);
+            }
             if (ty < top || ty + Ui.NAV_ROW > bottom)
             {
                 continue;
@@ -700,6 +705,12 @@ public final class ColonyHubScreen extends ParchmentScreen
             final boolean over = !lit && Ui.inside(mouseX, mouseY, tx, ty, tw, Ui.NAV_ROW);
             // A narrow item (grid cell or rail) shows the icon alone and names itself on hover
             Ui.navItem(graphics, font, tx, ty, tw, tool.icon(), tool.label(), lit, over);
+            final int membres = MembresScreen.TITRE.equals(tool.label()) ? MembresScreen.compte(colony.getID()) : -1;
+            if (membres >= 0 && tw >= 40)
+            {
+                final String compte = membres + "/2";
+                graphics.drawString(font, compte, tx + tw - 3 - font.width(compte), ty + 5, lit ? 0xFFC9A877 : Palette.MUTED, false);
+            }
             if (tool.locked())
             {
                 final String lock = "niv. " + ColonyMaps.UNLOCK_LEVEL;

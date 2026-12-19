@@ -99,7 +99,8 @@ Le client ouvre le monde, affiche chaque écran demandé avec des données facti
 
    Valeurs possibles pour `screen=` (liste séparée par des virgules) :
    - `hub:<page|all>`
-   - `hubtool:<clipboard|permissions|alliances|appearance|mercenary|stats|all>`
+   - `hubtool:<clipboard|alliances|appearance|mercenary|stats|all>`
+   - `membres` : l'outil « Membres » de l'hôtel de ville, un état factice par moment de la maquette `docs/maquette-invitation.html` (`membres-membres`, `-liste`, `-envoye`, `-envoye-membres`, `-complet`, `-guerre`, `-renvoi-1`/`-2`, `-preavis`, `-preavis-parti`, `-quitter-1`/`-2`, `-dernier-1`/`-2`/`-3`) ; `membres-<moment>` pour un seul. Rien n'est demandé au serveur. Code : `client/hut/membres/MembresUiShots.java`
    - `building:<type|all>` : vue d'ensemble + chaque page de la colonne de gauche, nommées `<type>-<page>` (ex. `farmer-overview` pour la vue d'ensemble)
    - `citizen:<n>`, `hud`
    - `catalogue` : le catalogue de construction tel que la colonie l'a ; `catalogue:<niveau>[:<catégorie>]` fait croire à un hôtel de ville de ce niveau (cadenas, bannières, page Murailles), catégories `fundamentals`, `food`, `wood_stone`, `mines`, `services`, `army`, `walls`, `knowledge`, `grounds`, `decoration` ; `catalogue:locks` = niveaux 1, 2 et 5 ; `catalogue:plafond` = la carte de la Mine à couronnes sous son plafond (niveau 3, 1 mine), au plafond (niveau 2, 1 mine) et au maximum (niveau 5, 3 mines), sans poser de mine

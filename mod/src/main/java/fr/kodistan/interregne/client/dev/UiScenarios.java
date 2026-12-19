@@ -20,7 +20,6 @@ import fr.kodistan.interregne.client.hut.HutNav;
 import fr.kodistan.interregne.client.hut.HutBodies;
 import fr.kodistan.interregne.client.hut.HutScreen;
 import fr.kodistan.interregne.client.hut.MercenaryScreen;
-import fr.kodistan.interregne.client.hut.PermissionsScreen;
 import fr.kodistan.interregne.client.hut.StatsScreen;
 import fr.kodistan.interregne.network.IntendanceQuotePayload;
 import fr.kodistan.interregne.network.OpenBankPayload;
@@ -190,6 +189,12 @@ public final class UiScenarios
             if (spec.startsWith("liaison"))
             {
                 fr.kodistan.interregne.client.rpg.liaison.LiaisonUiShots.targets(targets, spec, colony);
+                continue;
+            }
+            // The town hall's members page and its confirmations (lot 2 of tuto-suite, agent MH)
+            if (spec.startsWith("membres"))
+            {
+                fr.kodistan.interregne.client.hut.membres.MembresUiShots.targets(targets, spec, colony);
                 continue;
             }
             if (spec.startsWith("niveau"))
@@ -676,7 +681,6 @@ public final class UiScenarios
         final IBuildingView townHall = colony.getTownHall();
         final BuildingTownHall.View view = (BuildingTownHall.View) townHall;
         tools.put("clipboard", () -> ClipboardScreen.open(colony));
-        tools.put("permissions", () -> PermissionsScreen.open(view, null));
         tools.put("appearance", () -> AppearanceScreen.open(view, null));
         tools.put("mercenary", () -> MercenaryScreen.open(townHall, null));
         tools.put("stats", () -> StatsScreen.openColony(townHall, null));

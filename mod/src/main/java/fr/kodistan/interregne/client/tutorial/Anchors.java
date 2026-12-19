@@ -99,6 +99,10 @@ public final class Anchors
     public static final String HUB_TILES          = "hub.tuiles";
     /** The tools at the bottom of the hub's column. */
     public static final String HUB_TOOLS          = "hub.outils";
+    /** The « Membres » tool of the hub's column. */
+    public static final String HUB_TOOL_MEMBERS   = "hub.outil.membres";
+    /** « Inviter un joueur » on the members' page, while the town has a free place. */
+    public static final String MEMBERS_INVITE     = "membres.inviter";
     // --- City ---
     public static final String HDV_BUY            = "hdv.acheter";
     public static final String HDV_TAB_SELL       = "hdv.onglet.vendre";
@@ -143,7 +147,7 @@ public final class Anchors
       MINE_PLAY, MINE_CASH, HUT_NAV, HUT_TOOLS, HUT_LEVEL, HUT_REPAIR, HUT_BODY, WAREHOUSE_SEARCH, WAREHOUSE_STORE, WAREHOUSE_LIST,
       GARRISON_PLACES, GARRISON_RECRUIT, HUB_TOOL_TUTORIAL, HUB_TREASURY, HUB_LEVEL, HUB_SETTLE, HUB_UPGRADE, HUB_UPGRADE_BUTTON, HUB_TILES,
       HUB_TOOLS, HDV_BUY, HDV_TAB_SELL, SHOP_BUY, SHOP_CATEGORY, SKILLS_TABS, SKILLS_POINTS, SKILLS_ZONE, STYLE_CARDS, STYLE_CHOOSE, TOWN_NAME_FIELD,
-      TOWN_NAME_CONFIRM, PAIR_SECOND);
+      TOWN_NAME_CONFIRM, PAIR_SECOND, HUB_TOOL_MEMBERS, MEMBERS_INVITE);
     private static final Set<String> PREFIXES = Set.of(CATALOGUE_CATEGORY, CATALOGUE_CARD, HUB_PAGE, PREFIX_BANQUE, PREFIX_RELAIS, PREFIX_CASERNE,
       PREFIX_TOUR, PREFIX_TAVERNE);
     /** Targets that are text fields: keys reach the screen while one of them is the target of an action. */
