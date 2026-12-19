@@ -206,6 +206,7 @@ public final class UiScenarios
                 case "hubtool" -> hubTools(targets, arg, colony);
                 case "building" -> buildings(targets, arg, colony);
                 case "citizen" -> citizen(targets, arg, colony);
+                case "recettes" -> dishes(targets, colony);
                 case "hud" -> targets.add(new Target("hud", 0, () -> {
                     Minecraft.getInstance().setScreen(null);
                     // The star shows the colony's Influence: a figure a colony gathers, not a lone player's.
@@ -720,6 +721,30 @@ public final class UiScenarios
         if (targets.isEmpty() && !arg.isEmpty() && !arg.equals("all"))
         {
             throw new IllegalArgumentException("No building of type " + arg + " (present: " + types.keySet() + ")");
+        }
+    }
+
+    /**
+     * {@code recettes}: the restaurant's menu with the hover panel of a dish cooked on the spot, a prepared one, one made of
+     * prepared ingredients and one with a long name (needs a restaurant: {@code commands=playtest hutte {colony} restaurant 5}).
+     */
+    private static void dishes(final List<Target> targets, final IColonyView colony)
+    {
+        for (final String dish : new String[] {"minecraft:cooked_beef", "minecolonies:cheese_ravioli", "minecolonies:pita_hummus",
+          "minecolonies:mintchoco_cheesecake", "minecolonies:muffin", "minecolonies:spicy_grilled_chicken"})
+        {
+            targets.add(new Target("recettes-" + dish.substring(dish.indexOf(':') + 1), 10, () -> {
+                final IBuildingView cook = firstOfEachType(colony).get("cook");
+                if (cook == null)
+                {
+                    throw new IllegalArgumentException("No restaurant in the colony");
+                }
+                final var menu = cook.getModuleViewByType(com.minecolonies.core.colony.buildings.moduleviews.RestaurantMenuModuleView.class);
+                fr.kodistan.interregne.client.hut.MenuScreen.previewDish = net.minecraft.resources.ResourceLocation.parse(dish);
+                cleanup = () -> fr.kodistan.interregne.client.hut.MenuScreen.previewDish = null;
+                HutScreen.open(cook);
+                menu.getWindow().open();
+            }));
         }
     }
 
