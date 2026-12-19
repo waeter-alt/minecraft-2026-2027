@@ -2,6 +2,7 @@ package fr.kodistan.interregne.colony;
 
 import com.minecolonies.api.colony.buildings.IBuilding;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.cite.CiteGarde;
 import fr.kodistan.interregne.routes.RouteBuilder;
 import fr.kodistan.interregne.routes.RouteWork;
 import fr.kodistan.interregne.routes.RouteStep;
@@ -196,6 +197,11 @@ public final class RouteSite implements Site
     {
         final BlockPos pos = step.pos();
         placed++;
+        if (CiteGarde.protege(level, pos))
+        {
+            // Last net: the planner already keeps every road off the imperial city's lands (RouteCite)
+            return;
+        }
         if (step.state().isAir())
         {
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);

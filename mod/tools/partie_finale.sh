@@ -61,6 +61,7 @@ fi
 SAUVE="$(mktemp -d)"
 cp run/server/server.properties "$SAUVE/server.properties" 2>/dev/null
 cp run/server/ops.json "$SAUVE/ops.json" 2>/dev/null
+cp run/server/config/interregne-server.toml "$SAUVE/interregne-server.toml" 2>/dev/null
 cp run/client/options.txt "$SAUVE/options.txt" 2>/dev/null
 cleanup() {
   # deux passes : un client que Gradle lançait encore pendant l'arrêt n'apparaît qu'après la première
@@ -69,6 +70,7 @@ cleanup() {
   powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"name='java.exe'\" | Where-Object { (\$_.CommandLine -like '*$WT*pilote1Run*' -or \$_.CommandLine -like '*$WT*pilote2Run*' -or \$_.CommandLine -like '*$WT*serverRun*') -and \$_.CommandLine -notlike '*GradleDaemon*' -and \$_.CommandLine -notlike '*gradle-wrapper*' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force; 'arrêté ' + \$_.ProcessId }"
   [ -f "$SAUVE/server.properties" ] && cp "$SAUVE/server.properties" run/server/server.properties
   [ -f "$SAUVE/ops.json" ] && cp "$SAUVE/ops.json" run/server/ops.json
+  [ -f "$SAUVE/interregne-server.toml" ] && cp "$SAUVE/interregne-server.toml" run/server/config/interregne-server.toml
   [ -f "$SAUVE/options.txt" ] && cp "$SAUVE/options.txt" run/client/options.txt
   rm -f "$FLAG"
   rm -rf "$SAUVE"
@@ -104,7 +106,7 @@ for A in $ACTES; do
   # (et sans le contrôle « ok/ko » qui suivait une ligne retirée : il aurait lu la réponse de Duncan)
   if [ "$CLIENTS" = 1 ] && [ -f "tools/partie_finale/repli/$A.txt" ]; then D="tools/partie_finale/repli/$A.txt"; fi
   if [ "$CLIENTS" = 1 ]; then
-    awk '/^[ \t]*(2:|client-(start|quit|kill) 2|capture 2 )/ { retire=1; next } retire && /^(ok|ko) / { next } { retire=0; print }' "$D" > "$R/deroule.txt"
+    awk '/^[ \t]*(2:|client-(start|quit|kill) 2|capture 2 )/ { retire=1; next } retire && /^(ok|ko)(-sortie)? / { next } { retire=0; print }' "$D" > "$R/deroule.txt"
   else cp "$D" "$R/deroule.txt"; fi
   echo "=== $A ($D)"
   python -I -X utf8 tools/partie_finale.py jouer "$R/deroule.txt" "$A" "$R" "$MONDE" "$PORT" "$RCON_PORT" "$RCON_PASS" "$CAPTURES" "$RAM_MIN"

@@ -3,6 +3,7 @@ package fr.kodistan.interregne.routes;
 import com.minecolonies.api.colony.IColonyManager;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.cite.CiteGarde;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -87,6 +88,10 @@ public final class RoadDecay
                 for (int y = centre.getY() + 5; y >= centre.getY() - 1; y--)
                 {
                     pos.set(centre.getX() + dx, y, centre.getZ() + dz);
+                    if (CiteGarde.protege(level, pos))
+                    {
+                        continue;
+                    }
                     final BlockState state = level.getBlockState(pos);
                     final Block block = state.getBlock();
                     if (RAISED.contains(block))

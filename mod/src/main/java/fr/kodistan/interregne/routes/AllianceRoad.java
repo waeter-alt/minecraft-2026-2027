@@ -218,7 +218,8 @@ public final class AllianceRoad
         BUILDING.remove(pair);
         IMPOSSIBLE.put(pair, why);
         refund(server, payer, paid);
-        final String text = (why == WHY_TOO_FAR ? "Les deux colonies alliées sont trop loin l'une de l'autre" : "Aucun tracé de route trouvé entre les deux colonies alliées")
+        final String text = (why == WHY_TOO_FAR ? "Les deux villes alliées sont trop loin l'une de l'autre"
+                                                  : "Aucun tracé de route trouvé entre les deux villes alliées (relief, eau, autres villes, ou terres de la cité impériale, qu'aucune route ne traverse)")
                               + " : pas de contrats commerciaux tant qu'une route ne les relie pas."
                               + (paid > 0 ? " " + paid + " couronnes rendues au trésor." : "");
         tell(server, a, text);
