@@ -17,6 +17,29 @@ JAVA = RACINE / "atelier/donjon/arene/src/main/java/fr/atelier/grappin"
 COFFRE = "donjon:coffre_souffles"
 
 
+class TestTrouvaille(unittest.TestCase):
+    """Donjon 4.38.0 (Luca, 16/12 : « une animation de l'ouverture du coffre et de l'obtention de l'objet comme dans les jeux Zelda ») : le mod la
+    joue seul a l'ouverture d'un coffre qui contient un objet du tag donjon:trouvailles, puis marque le coffre (NeoForgeData.trouvee)."""
+
+    def test_les_trois_objets_de_progression_sortent_de_nos_coffres(self):
+        for cle in ("donjon:cle_etain", "donjon:cle_nid"):
+            self.assertTrue([n for n, t in F.items() if f" {COFFRE}[" in t and f'id:"{cle}"' in t], cle)
+        self.assertIn("with donjon:paravoile", F["souffles_paravoile_coffre"])
+        self.assertTrue([n for n, t in F.items() if f"{COFFRE} run function atelier:souffles_paravoile_coffre" in t])
+
+    def test_la_paravoile_regarnie_rejoue_la_trouvaille_pour_le_joueur_suivant(self):
+        t = F["souffles_paravoile_coffre"]
+        efface, garnit = t.find("data remove block"), t.find("item replace block")
+        self.assertIn("NeoForgeData.trouvee", t)
+        self.assertTrue(0 <= efface < garnit, t)
+
+    def test_rien_n_attend_l_ouverture_du_coffre(self):
+        """Le contenu ne passe au joueur qu'a la fin de la scene, sans stat open_chest ni menu : la Tour ne doit reagir qu'a l'objet recu."""
+        for n, t in F.items():
+            for motif in ("open_chest", "minecraft.custom", "open=true]", "if items block"):
+                self.assertNotIn(motif, t, n)
+
+
 class TestCoffreDeLaTour(unittest.TestCase):
     def test_plus_un_coffre_de_minecraft_dans_la_tour(self):
         self.assertFalse([p for p, b in BLOCS.items() if b[0] == "minecraft:chest"][:8])

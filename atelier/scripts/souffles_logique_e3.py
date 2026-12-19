@@ -140,6 +140,8 @@ def construire(infos, txt, pos):
     vaincu = "execute if score #boss souffles matches 2 "
     f["souffles_paravoile_coffre"] = _fichier(
         "La paravoile attend au milieu du coffre du Nid : a la victoire, puis quand un autre joueur le trouve vide.",
+        # la trouvaille (donjon 4.38.0) marque le coffre une fois ouvert : on efface la marque pour que le joueur suivant la voie aussi
+        f"data remove block {coffre} NeoForgeData.trouvee",
         f"item replace block {coffre} container.13 with donjon:paravoile{LORE_PARAVOILE}", "scoreboard players set #rempli souffles 1",
         "scoreboard players set #vide souffles 0")
     f["souffles_paravoile_prise"] = _fichier(
