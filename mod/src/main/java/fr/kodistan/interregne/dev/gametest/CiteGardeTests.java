@@ -556,12 +556,12 @@ public final class CiteGardeTests
     public static void foundingLimitsAreExactAndOnlyWhereThereIsACity(final GameTestHelper helper)
     {
         final ServerLevel level = helper.getLevel();
-        final BlockPos a499 = B.offset(HALF + 499, 0, 0);
-        final BlockPos a500 = B.offset(HALF + 500, 0, 0);
+        final BlockPos a299 = B.offset(HALF + 299, 0, 0);
+        final BlockPos a300 = B.offset(HALF + 300, 0, 0);
         avecCite(helper, l -> {
-            final FondationLimites.Refus refus = Fondation.refus(l, a499);
-            check(refus != null && refus.regle() == FondationLimites.Regle.CITE && refus.manque() == 1, "à 499 blocs du bord : " + refus);
-            check(Fondation.refus(l, a500) == null, "à 500 blocs du bord la fondation doit passer");
+            final FondationLimites.Refus refus = Fondation.refus(l, a299);
+            check(refus != null && refus.regle() == FondationLimites.Regle.CITE && refus.manque() == 1, "à 299 blocs du bord : " + refus);
+            check(Fondation.refus(l, a300) == null, "à 300 blocs du bord la fondation doit passer");
             final FondationLimites.Refus loin = Fondation.refus(l, B.offset(3001, 0, 0));
             check(loin != null && loin.regle() == FondationLimites.Regle.ROYAUME && loin.manque() == 1, "à 3001 blocs du centre : " + loin);
             check(Fondation.refus(l, B.offset(3000, 0, 0)) == null, "à 3000 blocs du centre la fondation doit passer");
@@ -570,63 +570,63 @@ public final class CiteGardeTests
             empire.setCityZone(null);
             try
             {
-                check(Fondation.refus(l, a499) == null, "un monde sans cité n'a aucune limite de fondation");
+                check(Fondation.refus(l, a299) == null, "un monde sans cité n'a aucune limite de fondation");
             }
             finally
             {
                 empire.setCityZone(cite);
             }
         });
-        level.setBlock(a499, Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(a299, Blocks.AIR.defaultBlockState(), 3);
     }
 
     /**
-     * The three server paths of a founding, at 499 blocks from the city's edge, survival and creative alike: the build tool's
+     * The three server paths of a founding, at 299 blocks from the city's edge, survival and creative alike: the build tool's
      * placement places nothing, the town hall's click and the founding itself answer with our refusal and found nothing.
      */
     @GameTest(template = "empty")
     public static void everyFoundingPathRefusesTooCloseToTheCity(final GameTestHelper helper)
     {
-        final BlockPos a499 = B.offset(HALF + 499, 0, 0);
+        final BlockPos a299 = B.offset(HALF + 299, 0, 0);
         avecCite(helper, level -> {
-            sol(level, a499);
+            sol(level, a299);
             for (final GameType mode : new GameType[] {GameType.SURVIVAL, GameType.CREATIVE})
             {
                 final List<Object> recus = new ArrayList<>();
                 final ServerPlayer joueur = joueur(level, "fondateur_" + mode.getName(), recus);
                 joueur.setGameMode(mode);
-                joueur.moveTo(a499.getX() + 0.5, a499.getY(), a499.getZ() + 3.5);
+                joueur.moveTo(a299.getX() + 0.5, a299.getY(), a299.getZ() + 3.5);
                 intendant(joueur, true);
                 try
                 {
                     final Blueprint plan = StructurePacks.getBlueprint(PACK, TOWNHALL, level.registryAccess());
                     check(plan != null, "plan d'hôtel de ville introuvable : " + PACK + " / " + TOWNHALL);
-                    new SurvivalHandler().handle(plan, PACK, TOWNHALL, false, level, joueur, a499, RotationMirror.NONE);
-                    check(!(level.getBlockState(a499).getBlock() instanceof com.minecolonies.core.blocks.huts.BlockHutTownHall),
-                      "la baguette a posé un hôtel de ville à 499 blocs de la cité (" + mode.getName() + ")");
+                    new SurvivalHandler().handle(plan, PACK, TOWNHALL, false, level, joueur, a299, RotationMirror.NONE);
+                    check(!(level.getBlockState(a299).getBlock() instanceof com.minecolonies.core.blocks.huts.BlockHutTownHall),
+                      "la baguette a posé un hôtel de ville à 299 blocs de la cité (" + mode.getName() + ")");
                     check(recus.contains(FondationLimites.Refus.phrase(FondationLimites.Regle.CITE, 1)), "pas de phrase de refus : " + recus);
 
                     // A town hall set down some other way (a camp, a ship, by hand)
                     final BlockState hutte = ModBlocks.blockHutTownHall.defaultBlockState();
-                    level.setBlock(a499, hutte, 3);
-                    ModBlocks.blockHutTownHall.setPlacedBy(level, a499, hutte, null, ItemStack.EMPTY);
-                    if (level.getBlockEntity(a499) instanceof final AbstractTileEntityColonyBuilding hut)
+                    level.setBlock(a299, hutte, 3);
+                    ModBlocks.blockHutTownHall.setPlacedBy(level, a299, hutte, null, ItemStack.EMPTY);
+                    if (level.getBlockEntity(a299) instanceof final AbstractTileEntityColonyBuilding hut)
                     {
                         hut.setStructurePack(StructurePacks.getStructurePack(PACK));
                         hut.setBlueprintPath(TOWNHALL);
                     }
                     recus.clear();
-                    ((GetColonyInfoMessageInvoker) new GetColonyInfoMessage(a499)).interregne$execute(null, joueur);
+                    ((GetColonyInfoMessageInvoker) new GetColonyInfoMessage(a299)).interregne$execute(null, joueur);
                     check(refusCite(recus), "le clic sur l'hôtel de ville n'a pas reçu notre refus (" + mode.getName() + ") : " + recus);
                     recus.clear();
-                    ((CreateColonyMessageInvoker) new CreateColonyMessage(a499, false, "Trop près", PACK, TOWNHALL)).interregne$execute(null, joueur);
-                    check(IColonyManager.getInstance().getColonyByPosFromWorld(level, a499) == null, "une ville a été fondée à 499 blocs de la cité");
+                    ((CreateColonyMessageInvoker) new CreateColonyMessage(a299, false, "Trop près", PACK, TOWNHALL)).interregne$execute(null, joueur);
+                    check(IColonyManager.getInstance().getColonyByPosFromWorld(level, a299) == null, "une ville a été fondée à 299 blocs de la cité");
                     check(refusCite(recus), "la fondation n'a pas reçu notre refus (" + mode.getName() + ") : " + recus);
                 }
                 finally
                 {
                     intendant(joueur, false);
-                    level.setBlock(a499, Blocks.AIR.defaultBlockState(), 3);
+                    level.setBlock(a299, Blocks.AIR.defaultBlockState(), 3);
                 }
             }
         });
