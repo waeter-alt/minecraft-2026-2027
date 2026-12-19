@@ -36,7 +36,7 @@ import java.util.function.Function;
 public final class BuildingNames
 {
     /** How far from the eyes a name still shows when walking. */
-    private static final double RANGE = 64;
+    private static final double RANGE = 32;
     private static final long REFRESH_MS = 1000;
     private static final float SCALE = 0.75f;
 
