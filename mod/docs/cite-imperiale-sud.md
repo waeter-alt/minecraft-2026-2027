@@ -32,7 +32,7 @@ Les catalogues sont dans `data/interregne/cite_shops/<id>.json`. Chacun vend de 
 
 - **`"facultatif": true`** (ajout à `ShopCatalog`) : une ligne dont l'objet n'existe pas est écartée **sans avertissement**. C'est ce qui permet de lister les objets des mods RPG (paladins, archers, magiciens, bijoux, sacs à dos Sophisticated) dans les catalogues : ils apparaissent quand le mod est là et disparaissent sinon, sans faire échouer `ShopCatalogTest`. Les identifiants ont été relevés dans les configs de `mod/env/config/` (armes, boucliers, bijoux) ; ceux des sacs à dos sont les identifiants habituels du mod. **Ils n'ont pas pu être vérifiés dans le jeu pendant ce chantier** (voir plus bas).
 - **Forgeron** (`SudShops`) : ses deux premières lignes sont des services, pas des objets. « Réparer l'objet en main » et « Réparer tout ce que je porte » (mains et armure). Le prix est calculé par le forgeron à chaque ouverture : 3 Couronnes plus 1 par 8 points de durabilité manquants, un quart de plus pour un objet enchanté ; il refuse quand il n'y a rien à réparer. Le paiement passe par le Wallet du socle (monnaie rendue).
-- **Palefrenier** : ses cinq premières lignes sont les chevaux (Bai 480, Alezan 900, Pie 1 500, Noir de jais 2 400, Étalon de parade 4 000, du plus lent au plus fort, `SudShops.HORSES`). L'achat fait sortir un vrai cheval apprivoisé au nom du joueur, sellé, nommé, avec la vitesse, le saut et la vie de sa ligne ; au-delà de trois chevaux à moins de 96 blocs, il refuse.
+- **Palefrenier** et **marchand de chevaux** : les box et l'achat d'une monture, voir `ecuries.md`. Le palefrenier garde une boutique de selles et d'objets.
 - Les tables d'enchantement et les alambics sont de vrais blocs du jeu : rien à coder.
 - Pas encore branchée : l'Orbe d'Oblivion (n° 19, « à confirmer »), que la liste place dans la tour du mage.
 
@@ -49,8 +49,8 @@ Depuis `mod/`, en Git Bash :
 ```
 
 - `SudBuildTest` : chaque bâtiment sur sa vraie parcelle (hors parcelle, toits qui montent, rien ne flotte, porte avec chemin de sortie), un vendeur de l'identifiant prévu par boutique, **les tables d'enchantement atteignent 15 bibliothèques**, enclumes et alambics présents, zone du stand de tir conforme à sa doc.
-- `SudShopsTest` : les catalogues se lisent sans avertissement, les objets facultatifs disparaissent en silence, les lignes de service du forgeron et les cinq chevaux du palefrenier sont à leur place, le devis de réparation suit la durabilité.
-- `SudShopTests` (GameTests) : le forgeron répare pour le bon prix sans toucher au reste, ne demande rien s'il n'y a rien à réparer ; le palefrenier remet un cheval apprivoisé, sellé, nommé, aux bonnes caractéristiques, prend exactement son prix et s'arrête à trois chevaux.
+- `SudShopsTest` : les catalogues se lisent sans avertissement, les objets facultatifs disparaissent en silence, les lignes de service du forgeron sont à leur place, le devis de réparation suit la durabilité.
+- `SudShopTests` (GameTests) : le forgeron répare pour le bon prix sans toucher au reste, ne demande rien s'il n'y a rien à réparer.
 
 ## Ce qui reste à faire en jeu
 
