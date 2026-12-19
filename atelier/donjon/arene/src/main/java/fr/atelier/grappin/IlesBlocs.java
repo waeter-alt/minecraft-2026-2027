@@ -13,10 +13,12 @@ import net.minecraft.world.level.block.IronBarsBlock;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 
 public final class IlesBlocs {
@@ -59,6 +61,9 @@ public final class IlesBlocs {
                 .pushReaction(PushReaction.BLOCK);
     }
 
+    static DeferredBlock<RotorVent> ROTOR_VENT;
+    static DeferredBlock<CoffreSouffles> COFFRE_SOUFFLES;
+
     static {
         inscrire("pierre_blonde",() -> new Block(pierre(MapColor.SAND)));
         inscrire("colonne_blonde", () -> new ColonneBlonde(pierre(MapColor.SAND).noOcclusion()));
@@ -95,13 +100,27 @@ public final class IlesBlocs {
         // la version 2 : l'anneau (un ancrage qui se tire), le deflecteur et le rotor de la chambre des rotors
         inscrire("anneau_traction", () -> new AnneauTraction(mecanisme(MapColor.COLOR_BLUE, SoundType.CHAIN)));
         inscrire("deflecteur", () -> new Deflecteur(mecanisme(MapColor.COLOR_ORANGE, SoundType.COPPER)));
-        inscrire("rotor_vent", () -> new RotorVent(mecanisme(MapColor.WOOD, SoundType.WOOD)));
+        ROTOR_VENT = inscrire("rotor_vent", () -> new RotorVent(mecanisme(MapColor.WOOD, SoundType.WOOD)));
         // la version 4.15.0 : le nid de brindilles, un cube plein qu'on casse a la main (le Sanctuaire du Nid et l'Aire de la Bourrasque).
         // Sa collision reste celle d'un cube, mais ses branches depassent du cube : noOcclusion, comme les autres modeles qui ne sont pas un
         // cube_all, sinon la case est opaque (lumiere 0) et les branches, eclairees depuis leur propre case, s'affichent noires.
         inscrire("nid_brindilles", () -> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(0.5F)
                 .sound(SoundType.MANGROVE_ROOTS).noOcclusion()));
+        // la version 4.37.0 : le coffre de la Tour, a la place du coffre de Minecraft (Luca, 16/12 : un coffre dans la DA de chaque donjon)
+        COFFRE_SOUFFLES = inscrire("coffre_souffles", () -> new CoffreSouffles(BlockBehaviour.Properties.of().mapColor(MapColor.QUARTZ)
+                .strength(2.5F).sound(SoundType.STONE).noOcclusion()));
     }
+
+    /** Le moulinet (4.33.0) : son entite ne sert qu'a faire tourner son helice (RotorVentRendu). */
+    @SuppressWarnings("DataFlowIssue")
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RotorVentEntite>> ROTOR_VENT_ENTITE = DonjonBlocs.BLOCS_ENTITES.register(
+            "rotor_vent", () -> BlockEntityType.Builder.of(RotorVentEntite::new, ROTOR_VENT.get()).build(null));
+
+    /** Le coffre (4.37.0) : son inventaire, et le couvercle anime (CoffreSoufflesRendu). */
+    @SuppressWarnings("DataFlowIssue")
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CoffreSoufflesEntite>> COFFRE_SOUFFLES_ENTITE =
+            DonjonBlocs.BLOCS_ENTITES.register("coffre_souffles", () -> BlockEntityType.Builder.of(CoffreSoufflesEntite::new,
+                    COFFRE_SOUFFLES.get()).build(null));
 
     /** Charge la classe (donc les inscriptions ci-dessus) avant que les registres du mod soient branches. */
     static void charger() {
