@@ -15,6 +15,7 @@ import com.minecolonies.api.eventbus.events.colony.ColonyDeletedModEvent;
 import com.minecolonies.api.eventbus.events.colony.buildings.BuildingConstructionModEvent;
 import com.minecolonies.api.util.constant.TypeConstants;
 import com.minecolonies.core.colony.workorders.WorkOrderBuilding;
+import com.minecolonies.core.colony.workorders.WorkOrderDecoration;
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.economy.RegionalTreasury;
@@ -624,6 +625,14 @@ public final class TutorielTests
             check(helper, !paid(helper, col, Parcours.FIN), "la fin attend aussi « caisses », ouvert après le niveau 2");
             built(col, "depot_regional", 1);
             Tutorial.onRecolte(col.colony(), player, true);
+            Tutorial.handle(player, col.colony(), TutorialActionPayload.of(TutorialActionPayload.Kind.FIN_LUE));
+            check(helper, !paid(helper, col, Parcours.FIN), "la fin attend aussi le chemin, la muraille et la décoration");
+            Tutorial.onChemin(col.colony(), player);
+            Tutorial.onMuraille(col.colony(), player);
+            Tutorial.handle(player, col.colony(), TutorialActionPayload.of(TutorialActionPayload.Kind.FIN_LUE));
+            check(helper, !paid(helper, col, Parcours.FIN), "la fin attend la décoration, la dernière des cinq");
+            Tutorial.onDecoration(col.colony(), player);
+            check(helper, !paid(helper, col, Parcours.BINOME), "sans invitation, « binome » reste à faire");
             final long before = balance(helper, col);
             Tutorial.handle(player, col.colony(), TutorialActionPayload.of(TutorialActionPayload.Kind.FIN_LUE));
             check(helper, paid(helper, col, Parcours.FIN), "fin payée");
@@ -638,6 +647,91 @@ public final class TutorielTests
         {
             TutorialHooks.AFTER_PARCOURS.remove(hook);
         }
+        cleanUp(helper, col);
+        helper.succeed();
+    }
+
+    // --- Block B: path, wall, decoration ---
+
+    /**
+     * A path paid and launched (HandPaths' hook) pays « chemins »; once only.
+     */
+    @GameTest(template = "empty")
+    public static void chemin(final GameTestHelper helper)
+    {
+        final Col col = town(helper, 9730);
+        final ServerPlayer player = player(helper, "tuto-9730");
+        final IBuilding townhall = fondee(col, player);
+        townhall.setBuildingLevel(2);
+        finish(WorkOrderType.UPGRADE, townhall, 2);
+        expect(helper, Parcours.CHEMINS, Parcours.suivi(etat(helper, col, player), null).id(), "après le niveau 2, la carte suit le chemin");
+        final long before = balance(helper, col);
+        Tutorial.onChemin(col.colony(), player);
+        check(helper, paid(helper, col, Parcours.CHEMINS), "chemin payé");
+        expect(helper, before + reward(Parcours.CHEMINS), balance(helper, col), "récompense du chemin");
+        Tutorial.onChemin(col.colony(), player);
+        expect(helper, before + reward(Parcours.CHEMINS), balance(helper, col), "un deuxième chemin ne repaie pas");
+        expect(helper, Parcours.GARNISON, Parcours.suivi(etat(helper, col, player), null).id(), "puis la garnison");
+        cleanUp(helper, col);
+        helper.succeed();
+    }
+
+    /**
+     * The first wall's site goes ×4 while « murailles » is not paid; launched (Walls' hook), it pays.
+     */
+    @GameTest(template = "empty")
+    public static void muraille(final GameTestHelper helper)
+    {
+        final Col col = town(helper, 9731);
+        final ServerPlayer player = player(helper, "tuto-9731");
+        fondee(col, player);
+        expect(helper, 10, TutorialSpeed.seconds(col.colony(), Parcours.MURAILLES, 40), "première muraille accélérée");
+        final long before = balance(helper, col);
+        Tutorial.onMuraille(col.colony(), player);
+        check(helper, paid(helper, col, Parcours.MURAILLES), "muraille payée");
+        expect(helper, before + reward(Parcours.MURAILLES), balance(helper, col), "récompense de la muraille");
+        expect(helper, 40, TutorialSpeed.seconds(col.colony(), Parcours.MURAILLES, 40), "la suivante à vitesse normale");
+        final Col exempt = colony(helper, 9732);
+        Tutorial.exempt(exempt.colony());
+        expect(helper, 40, TutorialSpeed.seconds(exempt.colony(), Parcours.MURAILLES, 40), "ville hors tuto");
+        cleanUp(helper, col);
+        cleanUp(helper, exempt);
+        helper.succeed();
+    }
+
+    /**
+     * The first decoration's site goes ×4 while « decoration » is not paid (not a hut's order: the decoration's own); launched
+     * (InstantBuilder's hook), it pays.
+     */
+    @GameTest(template = "empty")
+    public static void decoration(final GameTestHelper helper)
+    {
+        final Col col = town(helper, 9733);
+        final ServerPlayer player = player(helper, "tuto-9733");
+        fondee(col, player);
+        final WorkOrderDecoration deco = WorkOrderDecoration.create(WorkOrderType.BUILD, "test", "test/deco.blueprint", "test", pos(col), RotationMirror.NONE, 0);
+        expect(helper, 8, TutorialSpeed.seconds(col.colony(), deco, 30), "première décoration accélérée");
+        final long before = balance(helper, col);
+        Tutorial.onDecoration(col.colony(), player);
+        check(helper, paid(helper, col, Parcours.DECORATION), "décoration payée");
+        expect(helper, before + reward(Parcours.DECORATION), balance(helper, col), "récompense de la décoration");
+        expect(helper, 30, TutorialSpeed.seconds(col.colony(), deco, 30), "la suivante à vitesse normale");
+        cleanUp(helper, col);
+        helper.succeed();
+    }
+
+    /**
+     * « Je joue seul » needs a member of the town: a stand-in town has none, so nothing is ticked (the real towns are in
+     * {@link TutorielBinomeTests}).
+     */
+    @GameTest(template = "empty")
+    public static void seulRefuseHorsMembre(final GameTestHelper helper)
+    {
+        final Col col = town(helper, 9734);
+        final ServerPlayer player = player(helper, "tuto-9734");
+        fondee(col, player);
+        Tutorial.handle(player, col.colony(), TutorialActionPayload.of(TutorialActionPayload.Kind.SEUL));
+        check(helper, !paid(helper, col, Parcours.BINOME), "un joueur qui n'est pas membre ne coche rien");
         cleanUp(helper, col);
         helper.succeed();
     }
@@ -687,6 +781,9 @@ public final class TutorielTests
         built(col, "mine_couronnes", 1);
         built(col, "banque_regionale", 1);
         Tutorial.onFilons(col.colony(), player);
+        Tutorial.onDecoration(col.colony(), player);
+        Tutorial.onMuraille(col.colony(), player);
+        Tutorial.onChemin(col.colony(), player);
         for (int i = 0; i < Parcours.HABITATIONS; i++)
         {
             built(col, "residence", 1);
@@ -696,7 +793,7 @@ public final class TutorielTests
         ouvrir(player, col, "warehouse");
         ouvrir(player, col, "townhall");
         final List<String> main = List.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.LOGER, Parcours.OR, Parcours.NOURRIR,
-          Parcours.CAISSES, Parcours.NIVEAU2, Parcours.GARNISON);
+          Parcours.CAISSES, Parcours.NIVEAU2, Parcours.GARNISON, Parcours.CHEMINS, Parcours.MURAILLES, Parcours.DECORATION);
         long total = 0;
         for (final String id : main)
         {
@@ -768,6 +865,7 @@ public final class TutorielTests
         final Col col = town(helper, 9715);
         final ServerPlayer player = player(helper, "tuto-9715");
         fondee(col, player);
+        Tutorial.onChemin(col.colony(), player);
         built(col, "banque_regionale", 1);
         Tutorial.handle(player, col.colony(), TutorialActionPayload.seen("catalogue"));
         final TutorialSyncPayload sent = Tutorial.payload(server(helper), player, col.colony());
@@ -784,6 +882,7 @@ public final class TutorielTests
         }
         expect(helper, entry(helper, col).payes(), town.payes(), "objectifs payés relus");
         expect(helper, entry(helper, col).actions(), town.actions(), "actions relues");
+        check(helper, town.actions().contains(Parcours.CHEMIN) && town.payes().contains(Parcours.CHEMINS), "le chemin tracé avant le niveau 2 relu");
         expect(helper, entry(helper, col).objetsEnAttente(), town.objetsEnAttente(), "objets en attente relus");
         expect(helper, entry(helper, col).dernierAvance(), town.dernierAvance(), "dernier objectif de la ville relu");
         expect(helper, state(helper, player).ouverts(), again.ouverts(), "fenêtres ouvertes relues");
