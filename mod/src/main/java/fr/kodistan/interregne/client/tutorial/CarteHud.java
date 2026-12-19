@@ -182,6 +182,13 @@ public final class CarteHud
         final Contexte ctx = base.avecFaits(plus);
         final String type = GesteHud.cibleType();
         final BlockPos cible = ClientTutorial.cibleMonde();
+        final Map<String, String> cheval = PremierChevalClient.faits();
+        if (!cheval.isEmpty())
+        {
+            final Map<String, String> faits = new HashMap<>(cheval);
+            faits.put("fleche", cible != null && !WorldArrows.cachee(cible) ? "oui" : "non");
+            return ctx.avecFaits(faits);
+        }
         final int sortie = ClientTutorial.sortieCite();
         if (sortie > 0)
         {
@@ -502,6 +509,10 @@ public final class CarteHud
     @Nullable
     private static String libelleSortie(final BlockPos cible)
     {
+        if (PremierChevalClient.cible() != null)
+        {
+            return "Marchand de chevaux · " + blocs(WorldArrows.distance(cible));
+        }
         final int sortie = ClientTutorial.sortieCite();
         if (sortie <= 0)
         {

@@ -77,6 +77,13 @@ public final class EnSelleClient
         delier(minecraft, CHARGE, "keybind.sophisticatedbackpacks.open_backpack");
     }
 
+    /** The whistle's key, as the game names it. */
+    public static String toucheSifflet()
+    {
+        final KeyMapping sifflet = touche(Minecraft.getInstance(), SIFFLET);
+        return sifflet == null ? "P" : sifflet.getTranslatedKeyMessage().getString();
+    }
+
     private static void delier(final Minecraft minecraft, final String perdante, final String gagnante)
     {
         final KeyMapping perd = touche(minecraft, perdante);

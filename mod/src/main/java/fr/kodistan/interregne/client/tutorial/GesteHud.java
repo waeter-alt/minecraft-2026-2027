@@ -104,6 +104,7 @@ public final class GesteHud
         final Parcours.Tache tache = ClientTutorial.tache();
         final boolean aBatir = !ClientTutorial.villeFondee() || tache != null && tache.type() == Parcours.Tache.Type.BATIR;
         faits.put("caleMonde", Secours.caleMonde(aBatir, Secours.depuisMonde()) ? "oui" : "non");
+        faits.putAll(PremierChevalClient.faits());
         final int sortie = ClientTutorial.sortieCite();
         if (sortie > 0)
         {

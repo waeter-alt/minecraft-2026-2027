@@ -9,6 +9,7 @@ import fr.kodistan.interregne.ecurie.Ecuries;
 import fr.kodistan.interregne.ecurie.Monture;
 import fr.kodistan.interregne.ecurie.MontureEntites;
 import fr.kodistan.interregne.ecurie.Montures;
+import fr.kodistan.interregne.ecurie.PremierCheval;
 import fr.kodistan.interregne.ecurie.Race;
 import fr.kodistan.interregne.ecurie.Style;
 import icy.betterhorses.net.IHorseData;
@@ -149,6 +150,22 @@ public final class EcurieTests
         check(caramel.offert && !ecurie(player).cadeau(), "cadeau pris");
         check(!Montures.offrirPremier(player), "jamais deux cadeaux");
         refuse(Montures.revendre(player, caramel.id), "ne se revend pas");
+        finir(helper, player);
+    }
+
+    /** The tutorial's stop: the gift comes by itself, and nobody who had it, or rode already, is asked again. */
+    @GameTest(template = "empty_large", batch = BATCH)
+    public static void letapeDuTutoSuitLeCadeau(final GameTestHelper helper)
+    {
+        final ServerPlayer player = joueur(helper, 0);
+        check(PremierCheval.etape(player) == PremierCheval.PARLER && ecurie(player).cadeau(), "le cadeau attend chez le marchand");
+        final Monture caramel = achete(player, Race.ISLANDAIS, Style.neuf(Race.ISLANDAIS).nom("Caramel"));
+        check(PremierCheval.etape(player) == PremierCheval.MONTER, "il reste à monter");
+        check(Montures.appeler(player) == null, "appelé");
+        check(player.startRiding(corps(player, caramel), true), "en selle");
+        check(PremierCheval.etape(player) == PremierCheval.RIEN, "étape finie");
+        player.stopRiding();
+        check(PremierCheval.etape(player) == PremierCheval.RIEN, "et elle ne revient pas");
         finir(helper, player);
     }
 
