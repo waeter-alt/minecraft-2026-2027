@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.client.rpg.classes;
 
+import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.dev.LayoutProbe;
 import fr.kodistan.interregne.client.tutorial.Dessin;
 import fr.kodistan.interregne.client.ui.Palette;
@@ -21,6 +22,10 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
@@ -36,6 +41,7 @@ import java.util.Map;
  * source {@code classes.js}): same texts, same layout breaks, same timings. The server decides the gift: the animation
  * only starts on its « ok »; a refusal shows in the card's banner.
  */
+@EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class EcranClasses extends Screen
 {
     public enum Depart
@@ -135,6 +141,16 @@ public final class EcranClasses extends Screen
         if (recu != null)
         {
             sel = recu.ordinal();
+        }
+    }
+
+    /** The gift plays over the bare game, as in the mock-up: no hotbar nor HUD under it. */
+    @SubscribeEvent
+    public static void onRenderGui(final RenderGuiEvent.Pre event)
+    {
+        if (Minecraft.getInstance().screen instanceof EcranClasses e && e.etat == Etat.CADEAU)
+        {
+            event.setCanceled(true);
         }
     }
 
