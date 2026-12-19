@@ -78,6 +78,7 @@ public class InterregneMod
         if (FMLEnvironment.dist.isClient())
         {
             fr.kodistan.interregne.client.arena.parts.ArenaClientParts.register(modEventBus);
+            fr.kodistan.interregne.client.hut.membres.MembresClient.init(modEventBus);
         }
         fr.kodistan.interregne.cite.shop.ShopEntities.register(modEventBus);
         fr.kodistan.interregne.cite.kit.KitBlocks.register(modEventBus);
@@ -102,6 +103,7 @@ public class InterregneMod
         ColonyNetwork.register(registrar);
         EconomyNetwork.register(registrar);
         PoliticsNetwork.register(registrar);
+        fr.kodistan.interregne.politics.membres.MembresNetwork.register(registrar);
         RegionNetwork.register(registrar);
         RoutesNetwork.register(registrar);
         WallsNetwork.register(registrar);
