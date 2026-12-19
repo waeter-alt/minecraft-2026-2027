@@ -100,7 +100,7 @@ class TestParcours(unittest.TestCase):
         self.assertFalse([c for c in self.sans_cape if c[2] < 26][:8])
 
     def test_on_sort_de_chaque_bassin_sans_aucun_objet(self):
-        departs = {"bassin de la poterne": (0, 13, 32), "le pied du pertuis": (0, 13, 15), "le fond du Puits": (0, 8, -10),
+        departs = {"bassin de la poterne": (0, 13, 32), "le pied du pertuis": (0, 13, 15),
                    "la premiere fosse": (-46, 15, -7), "la seconde fosse": (-46, 15, 7)}
         for quoi, depart in departs.items():
             self.assertEqual(nom(depart), "minecraft:water", quoi)
@@ -437,17 +437,31 @@ class TestCourants(unittest.TestCase):
 class TestDecorDuPied(unittest.TestCase):
     """Les defauts vus au premier passage du pilote (1/12)."""
 
-    def test_les_sorties_du_bassin_sont_larges_et_sur_pilotis(self):
-        """Une marche d'un seul bloc, de l'eau dessous : le nageur coulait sous elle."""
-        self.assertGreaterEqual(len(INFOS["marches"]), 4)
-        for groupe in INFOS["marches"]:
-            self.assertGreaterEqual(len(groupe), 3, groupe)
-            for x, y, z in groupe:
-                self.assertEqual(y, puits.EAU_HAUT, groupe)
-                self.assertLess(math.hypot(x, z), puits.R_BASSIN, groupe)
-                for dessous in range(puits.EAU_BAS, y + 1):
-                    self.assertNotIn(nom((x, dessous, z)), ("minecraft:air", "minecraft:water"), (x, dessous, z))
-                self.assertNotEqual(nom((x, puits.SOL + 1, z)), "donjon:margelle_blanche")
+    def test_plus_d_eau_au_pied_de_l_arbre_rien_que_la_bouche_du_pertuis(self):
+        """Luca (12/12) : « enlever l'eau au pied de l'arbre central », tout le bassin. Il ne reste que le puisard ou debouche le pertuis."""
+        bouche = set(cases((-2, 13, 13, 2, puits.EAU_HAUT, 15)))
+        for c in bouche:
+            self.assertEqual(nom(c), "minecraft:water", c)
+        eau = [(x, y, z) for x in range(-17, 18) for z in range(-17, 18) for y in range(puits.EAU_BAS - 1, puits.SOL + 2)
+               if math.hypot(x, z) < puits.R_BASSIN + 1 and (x, y, z) not in bouche and nom((x, y, z)) == "minecraft:water"]
+        self.assertFalse(eau[:8])
+
+    def test_le_fond_du_puits_est_un_sol_a_une_demi_marche_puis_une_autre_du_chemin_de_ronde(self):
+        libres = ("minecraft:air", "donjon:parterre", "donjon:courant_air")
+        sol = [(x, z) for x in range(-16, 17) for z in range(-16, 17)
+               if puits.R_TRONC + 1.5 < math.hypot(x, z) < puits.R_BASSIN - 1 and not (-2 <= x <= 2 and 13 <= z <= 15)]
+        for x, z in sol:
+            self.assertNotIn(nom((x, puits.EAU_HAUT, z)), ("minecraft:air", "minecraft:water"), (x, z))
+        couverts = [(x, z) for x, z in sol if nom((x, puits.EAU_HAUT + 1, z)) not in libres]
+        self.assertLess(len(couverts), len(sol) // 10, couverts[:8])                       # quelques racines, pas un fouillis
+        bord = [(x, z) for x in range(-16, 17) for z in range(-16, 17) if puits.R_BASSIN - 1 <= math.hypot(x, z) < puits.R_BASSIN
+                and not (-3 <= x <= 3 and z >= 12)]
+        for x, z in bord:                                                                  # la margelle en demi-marche : sans sauter
+            b = BLOCS[(x, puits.SOL, z)]
+            self.assertEqual((b[0], etat((x, puits.SOL, z)).get("type")), ("donjon:margelle_blanche", "bottom"), (x, z))
+        self.assertFalse([c for c in cases((-17, puits.SOL + 1, -17, 17, puits.SOL + 1, 17)) if nom(c) == "donjon:margelle_blanche"][:8])
+        atteint = verif.atteindre(BLOCS, INFOS, grappin=False, cape=False, depart=(-10, puits.EAU_HAUT + 1, 0))
+        self.assertIn((0, puits.SOL + 1, 17), atteint)                                    # du fond, a pied, jusqu'au perchoir du Puits
 
     def test_la_salle_des_soufflets_est_en_pierre_blonde_vue_de_dehors(self):
         x0, _, z0, z1 = -54, -24, -18, 18
@@ -518,8 +532,11 @@ class TestMonde(unittest.TestCase):
             for x, z in dedans:
                 for y in range(puits.EAU_HAUT + 1, p["y"]):
                     self.assertIn(BLOCS.get((x, y, z), AIR)[0],
-                                  ("minecraft:air", "donjon:racines_pendantes", "donjon:cerisier_grappe", "donjon:lierre_rideau"), (n, x, y, z))
-                self.assertEqual(BLOCS[(x, puits.EAU_HAUT, z)][0], "minecraft:water", (n, x, z))
+                                  ("minecraft:air", "donjon:racines_pendantes", "donjon:cerisier_grappe", "donjon:lierre_rideau",
+                                   "donjon:parterre", "donjon:margelle_blanche", "donjon:courant_air"), (n, x, y, z))
+                # sans degats de chute dans la Tour, on se pose sur le sol du Puits (l'eau est partie le 12/12), ou dans le puisard
+                if not (-2 <= x <= 2 and 13 <= z <= 15):
+                    self.assertNotIn(BLOCS.get((x, puits.EAU_HAUT, z), AIR)[0], ("minecraft:air", "minecraft:water"), (n, x, z))
 
     def test_chaque_point_ou_l_on_envoie_un_joueur_est_sur_un_sol_et_degage(self):
         points = [INFOS["arrivee"]] + [p["perche"] for p in INFOS["plateformes"].values()]

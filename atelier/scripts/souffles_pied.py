@@ -1,7 +1,7 @@
 # [claude-build]
 """
 souffles_pied.py - le pied de la Tour des Souffles (version 1) : le Parvis ou l'on arrive, la gorge (au grappin), la poterne et son bassin,
-le pertuis noye sous le chemin de ronde (a la cape lestee), la galerie seche et sa grille, les marches du bassin, le couloir fleuri, la
+le pertuis noye sous le chemin de ronde (a la cape lestee), la galerie seche et sa grille, le puisard ou il remonte, le couloir fleuri, la
 salle des soufflets (fosses, roues a aubes, soufflets, tuyaux, cloche de rappel, porte d'etain, corniche haute, escalier derriere sa
 grille) et la mer de nuages. D'apres le dossier de conception (salles 1 a 3) et les images de reference (references.md).
 Memes coordonnees que souffles_puits.py : le centre du puits est la case (0, 0), y 20 le chemin de ronde ; x vers la droite des plans,
@@ -27,9 +27,7 @@ PONT_BAISSE = [(x, SOL, z) for x in (-1, 0, 1) for z in range(GORGE_Z[0], GORGE_
 PONT_LEVE = [(x, y, GORGE_Z[0]) for x in (-1, 0, 1) for y in range(28, 37)]
 GRILLE_GALERIE = [(x, y, 25) for x in (5, 6, 7) for y in (SOL + 1, SOL + 2, SOL + 3)]
 BOUTON_GALERIE = (4, SOL + 2, 19)
-# les sorties du bassin, de trois blocs : aux quatre coins, et de part et d'autre de la bouche du pertuis (hors de l'aplomb des balcons)
-MARCHES_BASSIN = (*(((11 * sx, 11 * sz), (10 * sx, 12 * sz), (12 * sx, 10 * sz)) for sx in (1, -1) for sz in (1, -1)),
-                  *(((5 * sx, 15), (6 * sx, 14), (7 * sx, 14)) for sx in (1, -1)))
+PUISARD = (-2, 2, 13, 15)                                    # x0, x1, z0, z1 : le pertuis y remonte au fond du Puits, a sec depuis le 12/12
 SALLE = (-54, -24, -18, 18)                                  # x0, x1, z0, z1, murs compris
 PLAFOND = 41
 FOSSES = ((-50, -41, -14, -5), (-50, -41, 5, 14))            # eau de y 15 a 20, fond y 14
@@ -241,18 +239,17 @@ def _galerie_seche(b, puits_blocs):
     _roche(b, 3, 9, 22, 27, SOL - 1, 6, 109)
 
 
-def _marches_du_bassin(b, puits_blocs):
-    """Des marches a fleur d'eau pour sortir du bassin (le chemin de ronde est trop haut sans elles), sur des pilotis pour qu'on ne coule
-    pas dessous ; la margelle s'interrompt devant elles."""
-    for x, z in (case for groupe in MARCHES_BASSIN for case in groupe):
-        for y in range(puits.EAU_BAS, SOL):
-            puits_blocs.pop((x, y, z), None)
-            b[(x, y, z)] = S("donjon:pierre_blonde") if y == SOL - 1 else S("donjon:colonne_blonde", axis="y")
-        for dx in (-1, 0, 1):
-            for dz in (-1, 0, 1):
-                q = (x + dx, SOL + 1, z + dz)
-                if puits_blocs.get(q, ("",))[0] == "donjon:margelle_blanche":
-                    del puits_blocs[q]
+def _puisard(b, puits_blocs):
+    """Au bout du pertuis, un puits d'eau de sa voute au sol du Puits : on y remonte a la nage et l'on sort de plain-pied, l'eau a ras du
+    sol. Ses parois et son fond sont la cuve comblee ; une lanterne au fond pour qu'on le voie d'en haut."""
+    x0, x1, z0, z1 = PUISARD
+    y0 = PERTUIS[1][0]
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            puits_blocs[(x, y0 - 1, z)] = S("sea_lantern") if x == 0 and z == z0 + 1 else S("donjon:carreaux_bassin")
+            for y in range(y0, puits.EAU_HAUT + 1):
+                puits_blocs[(x, y, z)] = S("water", level=0)
+            puits_blocs.pop((x, SOL, z), None)                                            # la demi-marche du bord ne le couvre pas
 
 
 # ------------------------------------------------------------------------------------------------ 3. la salle des soufflets
@@ -525,7 +522,7 @@ def construire(puits_blocs, infos):
     _poterne(b)
     _pertuis(b, puits_blocs)
     _galerie_seche(b, puits_blocs)
-    _marches_du_bassin(b, puits_blocs)
+    _puisard(b, puits_blocs)
     _couloir(b, puits_blocs)
     _salle(b)
     _facades(b)
@@ -547,7 +544,6 @@ def construire(puits_blocs, infos):
         arrivee=ARRIVEE, ancre=ANCRE, pertuis=puits.boite_cases(*PERTUIS[0], *PERTUIS[1], *PERTUIS[2]),
         pont={"levier": LEVIER_PONT, "leve": PONT_LEVE, "baisse": PONT_BAISSE},
         porte={"bouton": BOUTON_GALERIE, "cases": GRILLE_GALERIE},
-        marches=[[(x, SOL - 1, z) for x, z in groupe] for groupe in MARCHES_BASSIN],
         roues=[{"pos": p, "facing": f} for p, f in ROUES], soufflets=[{"pos": p, "facing": f} for p, f in SOUFFLETS],
         tuyaux=[{"pos": p, "facing": f} for p, f in TUYAUX], grille=GRILLE_ESCALIER, corniche_souffle=CORNICHE_SOUFFLE,
         rappel=RAPPEL, noyes=list(NOYES), coffres=list(COFFRES),
