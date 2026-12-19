@@ -25,22 +25,28 @@ Source exacte : `tutorial/Parcours` (objectifs) et `tutorial/TutorialRewards` (r
 | `fonder` | 1 | Fonde ta ville | BÂTIR townhall 1 | — | 5 |
 | `diriger` | 1 | Entre dans ton hôtel de ville | OUVRIR townhall | fonder | 5 |
 | `stock` | 2 | Construis un entrepôt | BÂTIR warehouse ; OUVRIR warehouse | fonder | 10 + 16 pains, pioche, hache, pelle en pierre |
+| `binome` | 2 | Invite ton binôme | ACTION binome (première invitation envoyée, « Je joue seul » ou ville déjà à deux) | diriger | 0 |
 | `loger` | 2 | Loge tes habitants | BÂTIR residence ×5 (posées) | stock | 15 + 1 caisse de bois |
-| `or` | 2 | Fais rentrer de l'or | BÂTIR banque_regionale ; BÂTIR mine_couronnes ; ACTION filons | stock | 20 (la mine reçoit 40 Couronnes de stock dès sa construction) |
+| `or` | 2 | Fais rentrer de l'or | BÂTIR banque_regionale ; BÂTIR mine_couronnes ; ACTION filons | stock | 15 (la mine reçoit 40 Couronnes de stock dès sa construction) |
 | `nourrir` | 2 | Nourris tes habitants | BÂTIR chickenherder ; BÂTIR cook | stock | 15 + 1 caisse de pierre |
-| `niveau2` | 2 | Passe ta ville au niveau 2 | BÂTIR townhall 2 | stock | 25 + 2 caisses de bois, 2 de pierre |
-| `garnison` | 3 | Défends ta ville | BÂTIR barracks ; BÂTIR combatacademy ; ACTION recrutement | niveau2 | 25 |
+| `niveau2` | 2 | Passe ta ville au niveau 2 | BÂTIR townhall 2 | stock | 20 + 2 caisses de bois, 2 de pierre |
+| `chemins` | 3 | Trace un chemin | ACTION chemin (chemin à la main payé et lancé) | niveau2 | 5 |
+| `garnison` | 3 | Défends ta ville | BÂTIR barracks ; BÂTIR combatacademy ; ACTION recrutement | niveau2 | 20 |
+| `murailles` | 3 | Dresse une muraille | ACTION muraille (chantier de muraille lancé, retouche comprise) | niveau2 | 10 |
 | `caisses` | 3 | Produis des caisses | BÂTIR depot_regional ; ACTION recolte | niveau2 | 15 (le dépôt reçoit 3 caisses de sa région dès sa construction) |
-| `fin` | 3 | Et maintenant ? | ACTION fin (carte lue) | garnison, caisses | 10 |
+| `decoration` | 3 | Décore ta ville | ACTION decoration (décoration payée et lancée) | niveau2 | 5 |
+| `fin` | 3 | Et maintenant ? | ACTION fin (carte lue) | chemins, garnison, murailles, caisses, decoration | 5 |
 | `ferme`, `bucheron` | À découvrir | Construis une ferme / un bûcheron | BÂTIR farmer / lumberjack 1 | stock | 5 chacun |
 | `tour_de_garde`, `taverne`, `relais` | À découvrir | Construis une tour de garde / une taverne / un relais commercial | BÂTIR guardtower / tavern / relais_commercial 1 | niveau2 | 5 chacun |
 
-Total : 170 Couronnes, 3 caisses de bois, 3 de pierre ; ni Influence ni objet rare. « loger » et « nourrir » apportent exactement les deux caisses que réclame le niveau 2 de l'hôtel de ville. Le dépôt ne fabrique que les caisses de sa région.
+Total : 170 Couronnes, 3 caisses de bois, 3 de pierre ; ni Influence ni objet rare (bloc B, 2026-12-19 : les 20 Couronnes de chemins, murailles et décoration sont prises sur or, niveau2, garnison et fin ; le binôme ne paie rien, un joueur seul ne doit pas toucher moins). « loger » et « nourrir » apportent exactement les deux caisses que réclame le niveau 2 de l'hôtel de ville. Le dépôt ne fabrique que les caisses de sa région.
 
 - **Objectif suivi** (celui que la carte déplie) : `niveau2` dès que la ville a de quoi le payer (« Tu as tout ! ») ; sinon le dernier que le joueur a fait avancer, s'il est encore ouvert ; sinon le premier ouvert du fil principal. Une fois le niveau 2 atteint, la carte ne revient jamais à l'acte 2.
 - La part « ville » d'un objectif est payée une fois, puis reste acquise même si le bâtiment est démoli ; un OUVRIR dont le bâtiment a disparu est dispensé. Un 2ᵉ joueur n'a que ses OUVRIR et les premières ouvertures.
-- **Accélération** ×4 (`TutorialSpeed`, minimum 5 s) des ordres BUILD ou UPGRADE qu'un objectif non payé demande (facultatifs compris) : le 1er entrepôt, pas un 2ᵉ une fois « stock » payé, ni un entrepôt de niveau 2.
-- **Fin** : bandeau « Ta ville tient debout ! », carte « Et maintenant ? » (« Vise le niveau 3. » · « Trouve des alliés : touche G. » · « Un jour, tu verras la cité impériale. » · « D'autres idées : hôtel de ville › Tutoriel. »), jusqu'à l'ouverture de l'hôtel de ville ou 3 min. Puis `TutorialHooks.AFTER_PARCOURS` (accroche du chantier suivant, vide).
+- **Accélération** ×4 (`TutorialSpeed`, minimum 5 s) des ordres BUILD ou UPGRADE qu'un objectif non payé demande (facultatifs compris) : le 1er entrepôt, pas un 2ᵉ une fois « stock » payé, ni un entrepôt de niveau 2. Aussi la décoration (`WorkOrderDecoration`) tant que « decoration » n'est pas payé, et le chantier de muraille tant que « murailles » ne l'est pas (`TutorialSpeed.seconds(colony, objectif, base)`). Le chemin n'est pas accéléré (13 s pour 20 blocs).
+- **Crochets des actions** (une ligne chacun, après paiement et lancement, après le message de durée pour qu'il annonce la durée accélérée) : `Tutorial.onChemin` dans `routes/HandPaths.onBuild`, `Tutorial.onMuraille` dans `walls/Walls.buildSite`, `Tutorial.onDecoration` dans `colony/InstantBuilder.takeOverDecoration`, `Tutorial.onChantier` (simple `advance`) dans `InstantBuilder.proceed` pour qu'une hutte posée fasse avancer la carte tout de suite au lieu d'attendre le tick de 100. Binôme : `Membres.surInvitation` (abonné dans `Tutorial.subscribe`), paquet `TutorialActionPayload` kind `SEUL` (« Je joue seul », d'un membre de la ville seulement ; l'action `JOUER_SEUL` des membres ne coche rien), et `advance` qui coche une ville déjà à deux membres (ou qui a déjà invité).
+- Catalogue Armée dans l'ordre caserne, académie, tour de garde (`BuildingUnlocks`) : le tri des cartes étoilées ne déplace plus rien quand la caserne est posée.
+- **Fin** : bandeau « Ta ville tient debout ! » (au paiement du dernier des objectifs de `fin.apres`, dans n'importe quel ordre), carte « Et maintenant ? » (« Vise le niveau 3. » · « Trouve des alliés : touche G. » · « Un jour, tu verras la cité impériale. » · « D'autres idées : hôtel de ville › Tutoriel. »), jusqu'à l'ouverture de l'hôtel de ville ou 3 min. Puis `TutorialHooks.AFTER_PARCOURS` (accroche du chantier suivant, vide).
 
 ## Les règles à ne jamais casser
 
@@ -83,6 +89,7 @@ Et aussi : textes en « ville », tutoiement, aucun lore ni mécanique inventés
 
 - `TutorialData` (`SavedData` `interregne_tuto`, monde principal) : par ville (actions, objectifs payés, caisses et objets en attente de place, hors tuto, fini, dernier objectif avancé) ; par joueur (fenêtres ouvertes, conseils vus, passé, fin lue, dernier objectif avancé). Les bâtiments ne sont jamais sauvés : relus sur la ville. Aucune migration des vieilles sauvegardes.
 - `/tuto passer`, `/tuto reprendre`, `/tuto rejouer` (tout joueur, avec ou sans ville) : mêmes actions que la page Tutoriel. « Rejouer » = revoir les conseils (oublie les conseils vus, reprend le tuto), ne démolit ni ne repaie rien.
+- `/interregne dev binome creer <nom>` (ops) : un joueur factice de ce nom (profil hors ligne) devient « joueur vu », donc invitable depuis la page Membres ; `/interregne dev binome accepter <nom>` fait de même puis lui fait accepter l'invitation qui l'attend. Pour les parties jouées par un arbitre (un seul client) : `bash tools/joueur_arbitre.sh commande "interregne dev binome creer Lucas"` avant que le joueur ouvre la liste des joueurs, puis `... accepter Lucas` une fois qu'il l'a invité. Réponse à l'opérateur seulement, rien dans le chat du joueur.
 - Config serveur `tutorial.enabled` (vrai) ; config client `buildings.clicSurLesMurs` (vrai).
 
 ## Tests
@@ -90,7 +97,7 @@ Et aussi : textes en « ville », tutoiement, aucun lore ni mécanique inventés
 | Quoi | Où |
 |---|---|
 | Règles pures : objectifs, récompenses, conseil choisi pour chaque état, placement de la bulle, flèche, clic sur les murs, refus, silence, pose | JUnit `tutorial/*Test`, `client/tutorial/*Test` (`ConseilsChoixTest`, `BubblePlacementTest`, `ArrowAimTest`, `NoAutoOpenTest`), `client/colony/*Test`, `client/build/Placement*Test` : `./gradlew test --tests 'fr.kodistan.interregne.tutorial*' --tests 'fr.kodistan.interregne.client.tutorial*' --tests 'fr.kodistan.interregne.client.colony*' --tests 'fr.kodistan.interregne.client.build*'` |
-| Chaque objectif payé au vrai point d'entrée | GameTests `dev/gametest/TutorielTests` (`./gradlew runGameTestServer`, ×3 avant PR : `bash tools/gametest_repete.sh 3`) |
+| Chaque objectif payé au vrai point d'entrée | GameTests `dev/gametest/TutorielTests`, et `TutorielBinomeTests` sur de vraies villes (invitation, seul, déjà à deux, binôme de l'arbitre) (`./gradlew runGameTestServer`, ×3 avant PR : `bash tools/gametest_repete.sh 3`) |
 | Chaque bulle dans son état, à chaque taille | UiShot `screen=tuto` (`client/dev/TutoShots`), monde SandboxV2. Rapport `run/client/uishot/tuto-controle.txt` : `conseil <id>`, `hors-cible`, `dans-ecran`, `texte-entier`, `souris` (bulle identique pointeur dessus ou pas), `! …` en cas d'écart. |
 | Le parcours joué par une personne | Joueur naïf, ci-dessous |
 
