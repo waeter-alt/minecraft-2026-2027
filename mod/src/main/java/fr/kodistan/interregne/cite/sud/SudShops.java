@@ -1,17 +1,22 @@
 package fr.kodistan.interregne.cite.sud;
 
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.cite.CitePlan;
+import fr.kodistan.interregne.cite.build.Site;
 import fr.kodistan.interregne.cite.shop.ShopBehaviour;
 import fr.kodistan.interregne.cite.services.Appraisal;
 import fr.kodistan.interregne.cite.services.Robes;
 import fr.kodistan.interregne.cite.shop.ShopCatalog;
 import fr.kodistan.interregne.cite.shop.ShopService;
 import fr.kodistan.interregne.cite.shop.ShopkeeperEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.animal.horse.Horse;
@@ -19,12 +24,16 @@ import net.minecraft.world.entity.animal.horse.Variant;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -207,7 +216,7 @@ public final class SudShops
             {
                 return offer.item().copy();
             }
-            spawn(player, HORSES.get(offer.index()));
+            ride(player, vendor, spawn(player, HORSES.get(offer.index())));
             return ItemStack.EMPTY;
         }
     }
@@ -252,6 +261,80 @@ public final class SudShops
         }
         player.serverLevel().addFreshEntity(horse);
         return horse;
+    }
+
+    /**
+     * The buyer leaves in the saddle: horse and rider go to the street in front of the stables, facing it. Only for the
+     * city's stable-master; with no safe spot there, the horse simply stays beside the buyer.
+     */
+    private static void ride(final ServerPlayer player, final ShopkeeperEntity vendor, final Horse horse)
+    {
+        final CitePlan plan = CitePlan.load();
+        final String[] key = vendor.citeKey().split("/");
+        final CitePlan.Element stables = key.length == 3 ? plan.element(key[1]) : null;
+        if (stables == null)
+        {
+            return;
+        }
+        // The stable-master's marker cell is the landmark (the NPC editor may have moved him, a world older than the
+        // editor keeps him on it); seen from it, the street is 14 blocks ahead and the wicket's lane 4 to the side
+        final Direction street = Site.entrance(plan, stables);
+        final Vec3 marker = vendor.citeBase() != null ? vendor.citeBase() : vendor.position();
+        final BlockPos front = BlockPos.containing(marker).relative(street.getCounterClockWise(), 4).relative(street, 14);
+        final Vec3 spot = freeSpot(player, horse, front, street);
+        if (spot == null)
+        {
+            return;
+        }
+        final float yaw = street.toYRot();
+        player.stopRiding();
+        horse.moveTo(spot.x, spot.y, spot.z, yaw, 0);
+        horse.setYHeadRot(yaw);
+        horse.setYBodyRot(yaw);
+        player.teleportTo(player.serverLevel(), spot.x, spot.y, spot.z, yaw, 0);
+        if (player.startRiding(horse, true))
+        {
+            horse.positionRider(player);
+        }
+    }
+
+    /** The free spot nearest {@code front} where a horse and its rider stand on dry, solid ground; null if there is none. */
+    @Nullable
+    private static Vec3 freeSpot(final ServerPlayer player, final Horse horse, final BlockPos front, final Direction street)
+    {
+        final List<int[]> offsets = new ArrayList<>();
+        for (int ahead = -1; ahead <= 4; ahead++)
+        {
+            for (int side = -6; side <= 6; side++)
+            {
+                offsets.add(new int[] {ahead, side});
+            }
+        }
+        offsets.sort(Comparator.comparingInt(o -> o[0] * o[0] + o[1] * o[1]));
+        final ServerLevel level = player.serverLevel();
+        for (final int[] o : offsets)
+        {
+            final BlockPos column = front.relative(street, o[0]).relative(street.getClockWise(), o[1]);
+            // The highest block within a few steps of the marker is the ground: under a canopy or in a wall, it is refused
+            for (int dy = 2; dy >= -3; dy--)
+            {
+                final BlockPos floor = column.offset(0, dy, 0);
+                final VoxelShape shape = level.getBlockState(floor).getCollisionShape(level, floor);
+                if (shape.isEmpty())
+                {
+                    continue;
+                }
+                final Vec3 spot = new Vec3(floor.getX() + 0.5, floor.getY() + shape.max(Direction.Axis.Y), floor.getZ() + 0.5);
+                final AABB room = horse.getDimensions(horse.getPose()).makeBoundingBox(spot).expandTowards(0, 1.5, 0);
+                if (dy < 2 && level.noCollision(horse, room) && !level.containsAnyLiquid(room.expandTowards(0, -1, 0))
+                      && level.getEntitiesOfClass(LivingEntity.class, room, e -> e != horse && e != player && e != player.getVehicle()).isEmpty())
+                {
+                    return spot;
+                }
+                break;
+            }
+        }
+        return null;
     }
 
     /**
