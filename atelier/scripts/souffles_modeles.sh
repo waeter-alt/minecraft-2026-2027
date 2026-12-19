@@ -49,9 +49,14 @@ for m in roue_aubes_a roue_aubes_b soufflet_comprime tuyau_orgue_sonne bouton_ca
 done
 
 # Les mecanismes de la version 2
-for m in anneau_traction_repos deflecteur rotor_vent_arret; do
+for m in anneau_traction_repos deflecteur rotor_vent; do
     "$PY" "$E" "$S/$m.bbmodel" $O --objet
 done
-for m in anneau_traction_tire rotor_vent_a rotor_vent_b; do
+# le moulinet (4.33.0) : le baton seul pour le bloc, l'helice a part (RotorVentRendu), le moulinet entier pour l'objet
+for m in anneau_traction_tire rotor_vent_arret rotor_vent_marche rotor_vent_helice; do
     "$PY" "$E" "$S/$m.bbmodel" $O
 done
+
+# Le coffre (4.37.0) : un modele anime, dessine par CoffreSoufflesRendu ; on regenere ses classes Java (texture : retouchee dans Blockbench,
+# a reexporter a la main vers textures/entity/coffre_souffles.png)
+"$PY" atelier/scripts/bbmodel_vers_java.py "$S/coffre_souffles.bbmodel" atelier/donjon/arene/src/main/java/fr/atelier/grappin --nom CoffreSouffles

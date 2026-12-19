@@ -26,6 +26,20 @@ public final class MonstresGameTests {
         return m;
     }
 
+    /** Luca, 12/12 : quand le Leviathan expose sa perle (son point faible), elle s'illumine (contour lumineux dore, vu a travers les murs). */
+    @GameTest(template = "vide")
+    public static void perleDuLeviathanIlluminee(GameTestHelper aide) {
+        Leviathan l = aide.spawnWithNoFreeWill(Grappin.LEVIATHAN.get(), 1, 2, 1);
+        aide.assertTrue(!l.isCurrentlyGlowing(), "le Leviathan brille alors que sa perle est fermee");
+        l.ouvrirPerle();
+        aide.assertTrue(l.isCurrentlyGlowing(), "la perle ouverte ne brille pas");
+        aide.assertTrue(l.getTeamColor() == Leviathan.COULEUR_PERLE, "la perle ne brille pas en dore");
+        l.fermerPerle();
+        aide.assertTrue(!l.isCurrentlyGlowing(), "la perle refermee brille encore");
+        l.discard();
+        aide.succeed();
+    }
+
     @GameTest(template = "vide")
     public static void sentinellePasBebe(GameTestHelper aide) {
         for (int i = 0; i < 40; i++) {
@@ -78,6 +92,34 @@ public final class MonstresGameTests {
         ArcherEcorce a = invoque(aide, Grappin.ARCHER.get());
         aide.assertTrue(a.getMainHandItem().is(Items.BOW), "l'archer n'a pas d'arc en main : il ne tirerait pas");
         aide.assertTrue(a.chanceArcTombe() == 0.0F, "l'arc de l'archer peut tomber");
+        aide.succeed();
+    }
+
+    /** Les monstres du Donjon Suspendu ont leurs propres bruitages (plus de zombie ni de squelette), et chaque son a ses fichiers dans le jar. */
+    @GameTest(template = "vide")
+    public static void bruitagesRacines(GameTestHelper aide) {
+        SentinelleRacines s = aide.spawnWithNoFreeWill(Grappin.SENTINELLE.get(), 1, 2, 1);
+        ArcherEcorce a = aide.spawnWithNoFreeWill(Grappin.ARCHER.get(), 1, 2, 1);
+        java.util.List<net.minecraft.sounds.SoundEvent> sons = java.util.List.of(s.getAmbientSound(), s.getHurtSound(aide.getLevel().damageSources().generic()),
+                s.getDeathSound(), s.getStepSound(), a.getAmbientSound(), a.getHurtSound(aide.getLevel().damageSources().generic()), a.getDeathSound(),
+                a.getStepSound());
+        for (net.minecraft.sounds.SoundEvent son : sons) {
+            aide.assertTrue(son.getLocation().getNamespace().equals(Grappin.MODID), "un monstre du Donjon Suspendu fait encore un bruit vanilla : " + son.getLocation());
+        }
+        try (java.io.InputStream json = Grappin.class.getResourceAsStream("/assets/donjon/sounds.json")) {
+            aide.assertTrue(json != null, "sounds.json manque dans le jar");
+            com.google.gson.JsonObject d = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(json, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            for (net.minecraft.sounds.SoundEvent son : sons) {
+                com.google.gson.JsonObject e = d.getAsJsonObject(son.getLocation().getPath());
+                aide.assertTrue(e != null, "sounds.json ne declare pas " + son.getLocation());
+                for (com.google.gson.JsonElement f : e.getAsJsonArray("sounds")) {
+                    String chemin = "/assets/donjon/sounds/" + f.getAsString().substring("donjon:".length()) + ".ogg";
+                    aide.assertTrue(Grappin.class.getResource(chemin) != null, "fichier son manquant dans le jar : " + chemin);
+                }
+            }
+        } catch (java.io.IOException e) {
+            aide.fail("sounds.json illisible : " + e);
+        }
         aide.succeed();
     }
 

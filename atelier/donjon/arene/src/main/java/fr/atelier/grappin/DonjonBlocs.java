@@ -2,7 +2,8 @@
 // la porte (entite PorteDonjon, une dalle de pierre en arche qui monte), le levier de racine (bloc dessine par le code, LevierRendu),
 // la cloche de racine (ClocheRendu, elle ramene devant les trois portes)
 // et les cles. Modeles et animations : atelier/modeles/donjon/*.bbmodel (atelier/scripts/donjon_3d.py, donjon_blocs.py).
-// Le Donjon de la Station y ajoute le casier de vestiaire (CasierBloc, atelier/modeles/station/casier.bbmodel, atelier/scripts/casier_3d.py).
+// Le Donjon de la Station y ajoute le casier de vestiaire (CasierBloc, atelier/modeles/station/casier.bbmodel, atelier/scripts/casier_3d.py)
+// et son coffre (CoffreStationBloc, atelier/modeles/station/coffre_station.bbmodel, atelier/scripts/coffre_station_3d.py).
 package fr.atelier.grappin;
 
 import java.util.List;
@@ -59,6 +60,24 @@ public final class DonjonBlocs {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CasierEntite>> CASIER_ENTITE = BLOCS_ENTITES.register("casier",
             () -> BlockEntityType.Builder.of(CasierEntite::new, CASIER.get()).build(null));
 
+    /** Coffre des racines (Donjon Suspendu) : le coffre du donjon, vieux bois cercle de fer et cristal d'ambre, 27 cases ; le couvercle s'ouvre. */
+    public static final DeferredBlock<CoffreRacinesBloc> COFFRE_RACINES = Grappin.BLOCS.register("coffre_racines",
+            () -> new CoffreRacinesBloc(BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).noOcclusion().strength(2.5F)
+                    .sound(SoundType.WOOD).lightLevel(etat -> 4)));
+
+    @SuppressWarnings("DataFlowIssue")
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CoffreRacinesEntite>> COFFRE_RACINES_ENTITE = BLOCS_ENTITES.register("coffre_racines",
+            () -> BlockEntityType.Builder.of(CoffreRacinesEntite::new, COFFRE_RACINES.get()).build(null));
+
+    /** Coffre de la Station : caisse de materiel peinte, coins de cuivre, volant de vanne ; un coffre simple de 27 cases, qui peut etre noye. */
+    public static final DeferredBlock<CoffreStationBloc> COFFRE_STATION = Grappin.BLOCS.register("coffre_station",
+            () -> new CoffreStationBloc(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_CYAN).noOcclusion().strength(2.5F)
+                    .sound(SoundType.COPPER).pushReaction(PushReaction.BLOCK)));
+
+    @SuppressWarnings("DataFlowIssue")
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CoffreStationEntite>> COFFRE_STATION_ENTITE = BLOCS_ENTITES.register("coffre_station",
+            () -> BlockEntityType.Builder.of(CoffreStationEntite::new, COFFRE_STATION.get()).build(null));
+
     /** La porte du donjon : immobile, posee dans l'arche par les fonctions du donjon, qui l'ouvrent en changeant sa donnee Ouverte. */
     public static final DeferredHolder<EntityType<?>, EntityType<PorteDonjon>> PORTE = Grappin.ENTITES.register("porte_donjon",
             () -> EntityType.Builder.<PorteDonjon>of(PorteDonjon::new, MobCategory.MISC)
@@ -71,6 +90,8 @@ public final class DonjonBlocs {
     public static final List<DeferredItem<BlockItem>> BLOCS_OBJETS = List.of(
             Grappin.ITEMS.registerSimpleBlockItem("levier_racine", LEVIER_RACINE),
             Grappin.ITEMS.registerSimpleBlockItem("casier", CASIER),
+            Grappin.ITEMS.registerSimpleBlockItem("coffre_racines", COFFRE_RACINES),
+            Grappin.ITEMS.registerSimpleBlockItem("coffre_station", COFFRE_STATION),
             Grappin.ITEMS.registerSimpleBlockItem("cloche_racine", CLOCHE_RACINE));
 
     public static final DeferredItem<Item> CLE_BLEUE = Grappin.ITEMS.registerSimpleItem("cle_bleue", new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON));

@@ -252,6 +252,8 @@ public class Grappin {
         ENTITES.register(modBus);
         ONGLETS.register(modBus);
         PARTICULES.register(modBus);
+        BruitagesRacines.SONS.register(modBus);
+        ButinRoue.charger();
         container.registerConfig(ModConfig.Type.COMMON, Reglages.SPEC);
         modBus.addListener(this::reseau);
         modBus.addListener(this::attributs);
@@ -279,5 +281,6 @@ public class Grappin {
         registrar.playBidirectional(PlaneurPayload.TYPE, PlaneurPayload.CODEC, PlaneurPayload::traiter);
         registrar.playBidirectional(LestePayload.TYPE, LestePayload.CODEC, LestePayload::traiter);
         registrar.playBidirectional(TourbillonPayload.TYPE, TourbillonPayload.CODEC, TourbillonPayload::traiter);
+        registrar.playToClient(TrouvaillePayload.TYPE, TrouvaillePayload.CODEC, TrouvaillePayload::traiter);
     }
 }
