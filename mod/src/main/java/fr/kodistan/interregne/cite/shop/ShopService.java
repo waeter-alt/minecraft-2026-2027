@@ -2,6 +2,7 @@ package fr.kodistan.interregne.cite.shop;
 
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.network.Net;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
@@ -60,6 +61,16 @@ public final class ShopService
             case ShopActionPayload.BUY_BACK -> buyBack(player, vendor, payload.index(), payload.quote());
             default -> new Result(null, true);
         };
+        // A sale that carried the buyer away (a horse, ridden out to the street) closes the shop window behind them
+        if (player.distanceToSqr(vendor) > REACH_SQ)
+        {
+            player.closeContainer();
+            if (result.notice() != null)
+            {
+                player.displayClientMessage(Component.literal(result.notice()), true);
+            }
+            return;
+        }
         open(player, vendor, result.notice(), result.ok());
     }
 
