@@ -26,7 +26,7 @@ NOMS = {
     "levier_girouette": ("Levier-girouette", "Weathervane Lever"), "roue_aubes": ("Roue à aubes", "Water Wheel"),
     "soufflet": ("Grand soufflet", "Great Bellows"), "tuyau_orgue": ("Tuyaux d'orgue", "Organ Pipes"),
     "bouton_carillon": ("Bouton-carillon", "Chime Button"), "anneau_traction": ("Anneau de traction", "Traction Ring"),
-    "deflecteur": ("Déflecteur", "Deflector"), "rotor_vent": ("Rotor à vent", "Wind Rotor"),
+    "deflecteur": ("Déflecteur", "Deflector"), "rotor_vent": ("Moulinet à vent", "Wind Pinwheel"),
     "nid_brindilles": ("Nid de brindilles", "Twig Nest"),
 }
 OBJETS = {"cle_etain": ("Clé d'étain", "Tin Key"), "cle_nid": ("Clé du Nid", "Nest Key")}    # objets sans bloc : modele plat, texture 16 x 16
@@ -36,7 +36,7 @@ INVISIBLES = {"courant_pertuis": (("Courant du pertuis", "Sluice Current"),
 OBJET = {"arc_blond": "arc_blond_gauche", "garde_corps": "garde_corps_objet", "manche_a_air": "manche_a_air_demi_objet",
          "levier_girouette": "levier_girouette_gauche_objet", "roue_aubes": "roue_aubes_arret_objet", "soufflet": "soufflet_gonfle_objet",
          "tuyau_orgue": "tuyau_orgue_muet_objet", "bouton_carillon": "bouton_carillon_repos", "anneau_traction": "anneau_traction_repos_objet",
-         "deflecteur": "deflecteur_objet", "rotor_vent": "rotor_vent_arret_objet", "nid_brindilles": "nid_brindilles_a_objet"}
+         "deflecteur": "deflecteur_objet", "rotor_vent": "rotor_vent_objet", "nid_brindilles": "nid_brindilles_a_objet"}
 PIOCHE = ("pierre_blonde", "colonne_blonde", "arc_blond", "margelle_blanche", "carreaux_bassin", "enduit_ciel", "dalle_lumineuse",
           "plafond_lames", "coeur_bleu")
 
@@ -91,8 +91,8 @@ def blockstates():
                                          for i, f in enumerate(FACADES) for t in ("false", "true")}}
     e["deflecteur"] = {"variants": {f"facing={f}": m("deflecteur", y=90 * (i - 1)) for i, f in enumerate(FACADES)}}      # la fleche du modele va vers l'est
     e["rotor_vent"] = {"variants": {f"facing={f},{cle}": m(f"rotor_vent_{etat}", y=90 * i)
-                                    for i, f in enumerate(FACADES) for cle, etat in (("tourne=false", "arret"), ("tourne=true,phase=0", "a"),
-                                                                                       ("tourne=true,phase=1", "b"))}}
+                                    for i, f in enumerate(FACADES) for cle, etat in (("tourne=false", "arret"), ("tourne=true", "marche"))}}
+                                                                               # l'helice tourne a part (RotorVentRendu) : la phase ne compte plus
     for nom, cle, etats in (("soufflet", "pompe", ("gonfle", "comprime")), ("tuyau_orgue", "sonne", ("muet", "sonne"))):
         e[nom] = {"variants": {f"facing={f},{cle}={v}": m(f"{nom}_{etat}", y=90 * i)
                                for i, f in enumerate(FACADES) for v, etat in zip(("false", "true"), etats)}}
