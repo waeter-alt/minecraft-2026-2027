@@ -199,17 +199,12 @@ public final class Alliances extends SavedData
     }
 
     /**
-     * Whether {@code player} may take this diplomatic action for {@code colony}: declaring war is open to every member,
-     * since it is paid with the colony's Influence ({@link Membership}); everything else still asks for the right to edit
-     * permissions (owner and officers by default).
+     * Whether {@code player} may take this diplomatic action for {@code colony}: every member leads the town
+     * ({@link Membership}), whatever the action.
      */
     public static boolean mayAct(final IColony colony, final Player player, final int action)
     {
-        if (action == DiplomacyActionPayload.DECLARE_WAR)
-        {
-            return Membership.isMember(colony, player);
-        }
-        return colony.getPermissions().hasPermission(player, Action.EDIT_PERMISSIONS);
+        return Membership.isMember(colony, player);
     }
 
     /**

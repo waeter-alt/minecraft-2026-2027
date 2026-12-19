@@ -60,7 +60,7 @@ final class HubDiplomacyPage
             y += Ui.banner(graphics, hub.font(), x, y, width, Ui.State.WAIT, "Diplomatie", "chargement…");
             return y + 20;
         }
-        final boolean mayAct = hub.colony.getPermissions().hasPermission(hub.minecraft().player, com.minecolonies.api.colony.permissions.Action.EDIT_PERMISSIONS);
+        final boolean mayAct = fr.kodistan.interregne.politics.Membership.isMember(hub.colony, hub.minecraft().player);
         // Same rule as Alliances.mayAct: the war is paid with the colony's Influence, so any member may declare it.
         final boolean mayDeclare = fr.kodistan.interregne.politics.Membership.isMember(hub.colony, hub.minecraft().player);
         int allies = 0;

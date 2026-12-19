@@ -96,12 +96,11 @@ public final class RegionalBank
     }
 
     /**
-     * Owner and officers (MineColonies' "colony managers") hold the keys of the vault.
+     * Every member of the town holds the keys of the vault.
      */
     static boolean isManager(final IColony colony, final Player player)
     {
-        final Rank rank = colony.getPermissions().getRank(player);
-        return rank != null && rank.isColonyManager();
+        return fr.kodistan.interregne.politics.Membership.isMember(colony, player);
     }
 
     public static void onAction(final RegionalBankActionPayload payload, final IPayloadContext context)

@@ -25,6 +25,8 @@ public record MembresAvisPayload(String genre, @Nullable UUID sujet, String suje
 {
     public static final String T_REJOINT = "rejoint";
     public static final String T_DECLINE = "decline";
+    /** To the player who declined, once no other invitation is left in the letter. */
+    public static final String T_DECLINEE = "declinee";
     public static final String T_ENVOYEE = "envoyee";
     public static final String T_GARDEE = "gardee";
     public static final String T_PREAVIS = "preavis";

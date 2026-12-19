@@ -42,20 +42,12 @@ public final class ImperialBank extends SavedData
     }
 
     /**
-     * The colony a player belongs to: the one they own, else the first one where they are a member.
+     * The town a player belongs to: {@code Membership#colonyOf}.
      */
     @Nullable
     public static IColony colonyOf(final ServerPlayer player)
     {
-        final IColony owned = IColonyManager.getInstance().getIColonyByOwner(player.level(), player);
-        if (owned != null)
-        {
-            return owned;
-        }
-        return IColonyManager.getInstance().getColonies(player.level()).stream()
-                 .filter(colony -> colony.getPermissions().hasPermission(player, Action.ACCESS_HUTS))
-                 .findFirst()
-                 .orElse(null);
+        return fr.kodistan.interregne.politics.Membership.colonyOf(player.server, player.getUUID());
     }
 
     public long balance(final UUID player)
