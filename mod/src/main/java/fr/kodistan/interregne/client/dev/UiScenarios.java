@@ -197,6 +197,12 @@ public final class UiScenarios
                 fr.kodistan.interregne.client.hut.membres.MembresUiShots.targets(targets, spec, colony);
                 continue;
             }
+            // The invitation letter, the celebration and the members' notices (lot 2 of tuto-suite, agent ML)
+            if (spec.startsWith("invitation"))
+            {
+                fr.kodistan.interregne.client.hut.membres.InvitationUiShots.targets(targets, spec);
+                continue;
+            }
             if (spec.startsWith("niveau"))
             {
                 fr.kodistan.interregne.client.rpg.niveau.NiveauUiShots.targets(targets, spec, colony);
