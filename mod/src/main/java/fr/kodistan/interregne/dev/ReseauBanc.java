@@ -121,8 +121,9 @@ public final class ReseauBanc
 
         final IBuilding warehouse = Huts.warehouse(colony);
         final List<IBuilding> huts = colony.getBuildingManager().getBuildings().values().stream()
-                                       .filter(b -> b != warehouse && b.hasModule(WorkerBuildingModule.class)).toList();
-        if (warehouse != null && !huts.isEmpty() && deliveries >= 0)
+                                       .filter(b -> b != warehouse && b.hasModule(WorkerBuildingModule.class))
+                                       .filter(b -> level.isLoaded(b.getPosition()) && b.getTileEntity() != null).toList();
+        if (warehouse != null && level.isLoaded(warehouse.getPosition()) && warehouse.getTileEntity() != null && !huts.isEmpty() && deliveries >= 0)
         {
             if (ticks % PERIOD == 1)
             {
