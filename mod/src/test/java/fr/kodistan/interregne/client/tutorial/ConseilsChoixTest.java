@@ -528,7 +528,7 @@ class ConseilsChoixTest
         assertEquals(Parcours.FIN, ctx.suivi().id());
         final Carte c = Cartes.carte(ctx, t -> null);
         assertTrue(c.fin());
-        assertEquals(List.of("Vise le niveau 3.", "Trouve des alliés : touche G.", "Un jour, tu verras la cité impériale."),
+        assertEquals(List.of("Vise le niveau 3.", "Trouve des alliés : touche G.", "Retourne à la cité impériale : boutiques, arène."),
           c.lignes().stream().map(Carte.Ligne::texte).toList());
         assertEquals(Cartes.FIN_NOTE, c.note());
         // No class received yet: the K line; received, or the server's word not there yet, nothing more
