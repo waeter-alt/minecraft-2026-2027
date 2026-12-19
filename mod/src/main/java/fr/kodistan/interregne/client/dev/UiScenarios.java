@@ -236,6 +236,14 @@ public final class UiScenarios
                 }, java.util.Objects::isNull));
                 case "tir-abandon" -> targets.add(new Target("tir-abandon", 0, UiScenarios::archeryQuitBar, java.util.Objects::isNull));
                 case "block" -> blocks(targets, arg, colony);
+                case "ecurie" -> {
+                    // The horse dealer's window and the boxes: all their pages, or only ecurie:<page>
+                    for (final String page : arg.isEmpty() ? fr.kodistan.interregne.client.ecurie.EcurieClient.CAPTURES : java.util.List.of(arg))
+                    {
+                        targets.add(new Target("ecurie-" + page, 0, () -> fr.kodistan.interregne.client.ecurie.EcurieClient.openForUiShot(page),
+                          fr.kodistan.interregne.client.ecurie.EcurieClient::estEcran));
+                    }
+                }
                 case "boutique" -> {
                     if (arg.isEmpty())
                     {
