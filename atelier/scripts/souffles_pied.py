@@ -182,7 +182,7 @@ def _poterne(b):
         b[(x, 12, z)] = S("sea_lantern")
     b[(fx1, SOL - 1, fz1)] = S("donjon:pierre_blonde")
     b[LEVIER_PONT] = S("donjon:levier_girouette", face="floor", facing="north", powered=False)
-    b[COFFRES[0]] = S("chest", facing="west", type="single", waterlogged=False)
+    b[COFFRES[0]] = S("donjon:coffre_souffles", facing="west", open=False, waterlogged=False)
     for x, z in ((-6, 30), (6, 30), (-6, 36), (6, 37), (0, 38)):                      # des dalles lumineuses au plafond
         b[(x, SOL + 9, z)] = S("donjon:dalle_lumineuse")
     for x, z in ((-5, 31), (5, 31), (-5, 37), (5, 37), (0, 35), (0, 32)):
@@ -326,7 +326,7 @@ def _salle(b):
     x, y, z = RAPPEL
     b[(x, y - 1, z)] = S("donjon:pierre_blonde")
     b[RAPPEL] = S("donjon:bouton_carillon", face="floor", facing="north", powered=False, rappel=True)
-    b[COFFRES[1]] = S("chest", facing="east", type="single", waterlogged=True)
+    b[COFFRES[1]] = S("donjon:coffre_souffles", facing="east", open=False, waterlogged=True)
     # la corniche haute et sa manche a air : on y reviendra avec la paravoile
     _boite(b, -53, -51, 32, 32, 4, 8, S("smooth_quartz"))
     for z in (4, 8):

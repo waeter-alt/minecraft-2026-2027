@@ -388,8 +388,8 @@ class TestLeSommet(unittest.TestCase):
 
     def test_six_coffres_a_la_victoire_seulement(self):
         for p in sc.COFFRES:
-            self.assertEqual([n for n, t in F.items() if f"setblock {monde(p)} minecraft:chest" in t], ["souffles_coffres_couronne"], p)
-            self.assertIn(f"setblock {monde(p)} minecraft:chest[facing=east]", lignes("souffles_coffres_couronne"))
+            self.assertEqual([n for n, t in F.items() if f"setblock {monde(p)} donjon:coffre_souffles" in t], ["souffles_coffres_couronne"], p)
+            self.assertIn(f"setblock {monde(p)} donjon:coffre_souffles[facing=east]", lignes("souffles_coffres_couronne"))
 
     def _declare(self, tag, valeur):
         with tempfile.TemporaryDirectory() as dossier:

@@ -88,7 +88,7 @@ def construire(infos, txt, pos):
         "kill @e[type=donjon:plume_roc]", avant(24), "function atelier:souffles_expl_roc_vaincu", "function atelier:souffles_saut_ouvre",
         "function atelier:souffles_coffres_couronne")
     f["souffles_coffres_couronne"] = _fichier("Les six coffres de la victoire apparaissent (vides pour l'instant).",
-                                              *[f"setblock {txt(p)} minecraft:chest[facing=east]" for p in c["coffres"]],
+                                              *[f"setblock {txt(p)} donjon:coffre_souffles[facing=east]" for p in c["coffres"]],
                                               *[f"particle minecraft:happy_villager {xyz(p, 0.8)} 0.4 0.4 0.4 0 16" for p in c["coffres"]])
     reset += [*menage, *[f"setblock {txt(p)} minecraft:air" for p in c["coffres"]]]
     # -------------------------------------------------------------------------------------------- le Grand Saut

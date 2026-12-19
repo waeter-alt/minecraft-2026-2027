@@ -272,7 +272,7 @@ class TestSanctuaire(unittest.TestCase):
         self.assertEqual((x1 - x0 + 1, z1 - e3.SANCTUAIRE[2] + 1), (31, 28))
 
     def test_le_nid_et_son_coffre_et_la_porte_du_couloir(self):
-        self.assertEqual(nom(e3.COFFRE_NID_SALLE), "minecraft:chest")                              # (le nid : TestLeNidDuSanctuaire)
+        self.assertEqual(nom(e3.COFFRE_NID_SALLE), "donjon:coffre_souffles")                              # (le nid : TestLeNidDuSanctuaire)
         x0, x1, z0, z1 = e3.SANCTUAIRE
         for x in range(e3.SORTIE_X[0], e3.SORTIE_X[1] + 1):
             for y in range(e3.PIEDS3, e3.PIEDS3 + 3):
@@ -587,12 +587,12 @@ class TestLogiqueEtage3(unittest.TestCase):
     def test_plus_aucun_coffre_a_l_entree_de_l_aire(self):
         # Luca (5/12) : la paravoile s'obtient apres le mini-boss ; le coffre qui la tenait a l'entree de l'Aire disparait.
         x0, y0, z0, x1, y1, z1 = INFOS["etage3"]["aire"]["zone"]
-        coffres = [q for q, b in BLOCS.items() if b[0] == "minecraft:chest" and x0 <= q[0] <= x1 and y0 <= q[1] <= y1 and z0 <= q[2] <= z1]
+        coffres = [q for q, b in BLOCS.items() if b[0] == "donjon:coffre_souffles" and x0 <= q[0] <= x1 and y0 <= q[1] <= y1 and z0 <= q[2] <= z1]
         self.assertEqual(coffres, [])
 
     def test_la_paravoile_est_dans_le_coffre_du_nid_a_la_victoire_pas_avant_avec_son_infobulle(self):
         # Un objet promis par un coffre est DANS le coffre ; et celui du Nid reste vide tant que le Seraphin vit.
-        self.assertEqual(nom(INFOS["etage3"]["sanctuaire"]["coffre"]), "minecraft:chest")
+        self.assertEqual(nom(INFOS["etage3"]["sanctuaire"]["coffre"]), "donjon:coffre_souffles")
         coffre = texte(INFOS["etage3"]["sanctuaire"]["coffre"])
         pose = lignes("souffles_paravoile_coffre")
         objet = next(l for l in pose if l.startswith(f"item replace block {coffre} container.13 with donjon:paravoile["))
@@ -600,7 +600,7 @@ class TestLogiqueEtage3(unittest.TestCase):
         self.assertIn("Plane au-dessus du vide", objet)
         self.assertIn("grappin en main", objet)                     # au dos, la voile reste ouverte quand on prend le grappin (Voliere)
         self.assertIn("scoreboard players set #rempli souffles 1", pose)
-        self.assertIn(f"execute if score #boss souffles matches 2 if score #rempli souffles matches 0 if block {coffre} minecraft:chest "
+        self.assertIn(f"execute if score #boss souffles matches 2 if score #rempli souffles matches 0 if block {coffre} donjon:coffre_souffles "
                       "run function atelier:souffles_paravoile_coffre", lignes("souffles_tick"))
         # seules deux regles la font apparaitre : celle-la, et le regarnissage (dont le compte exige aussi la victoire, voir plus bas)
         appels = [l for t in F.values() for l in t.splitlines() if l.endswith("function atelier:souffles_paravoile_coffre")]

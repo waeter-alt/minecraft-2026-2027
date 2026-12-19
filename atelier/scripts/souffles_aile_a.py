@@ -207,7 +207,7 @@ def _perchoir_13(b, autres, puits_blocs):
         for dz in range(-1, 2):
             b[(px + dx, py - 1, pz + dz)] = S("donjon:pierre_blonde")
     b[(px, py, pz)] = S("donjon:colonne_blonde", axis="y")
-    b[COFFRE_13] = S("chest", facing="north", type="single", waterlogged=False)
+    b[COFFRE_13] = S("donjon:coffre_souffles", facing="north", open=False, waterlogged=False)
     _socle(b, RAPPEL_13)
     b[RAPPEL_13] = S("donjon:bouton_carillon", face="floor", facing="north", powered=False, rappel=True)
     _lumiere(b, (px, py + 3, pz))

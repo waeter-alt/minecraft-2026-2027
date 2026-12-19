@@ -121,7 +121,7 @@ def construire(infos, txt, pos):
         "execute unless score #libre cine matches 0 run function atelier:souffles_herse_sortie_ouvre",
         "execute unless score #libre cine matches 0 run function atelier:souffles_coffres_aire")
     f["souffles_coffres_aire"] = _fichier("Les trois coffres de la victoire apparaissent (vides pour l'instant).",
-                                          *[f"setblock {txt(c)} minecraft:chest[facing=south]" for c in coffres],
+                                          *[f"setblock {txt(c)} donjon:coffre_souffles[facing=south]" for c in coffres],
                                           *[f"particle minecraft:happy_villager {xyz(c, 0.8)} 0.4 0.4 0.4 0 16" for c in coffres])
     reset += [f"setblock {txt(c)} minecraft:air" for c in coffres]
     # -------------------------------------------------------------------------------------------- le Sanctuaire
@@ -154,7 +154,7 @@ def construire(infos, txt, pos):
     # encore dans l'inventaire : on ne regarnit donc qu'apres une premiere prise reelle (#parav), et 3 s plus tard.
     tick += [vaincu + 'as @a[tag=!souffles_paravoile,gamemode=!spectator,'
              'nbt={Inventory:[{id:"donjon:paravoile"}]}] at @s run function atelier:souffles_paravoile_prise',
-             vaincu + f"if score #rempli souffles matches 0 if block {coffre} minecraft:chest run function atelier:souffles_paravoile_coffre",
+             vaincu + f"if score #rempli souffles matches 0 if block {coffre} donjon:coffre_souffles run function atelier:souffles_paravoile_coffre",
              f"execute if {dedans} run scoreboard players set #vide souffles 0",
              vaincu + f"if score #rempli souffles matches 1 if score #parav souffles matches 1.. unless {dedans} "
              f"positioned {xyz(s['coffre'])} if entity @a[distance=..8,tag=!souffles_paravoile,gamemode=!spectator] "

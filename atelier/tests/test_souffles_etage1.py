@@ -448,7 +448,7 @@ class TestSouffleDesRotors(unittest.TestCase):
         reussite = lignes("souffles_rotors_reussi")
         self.assertIn("scoreboard players set #rotors souffles 1", reussite)
         coffre = lignes("souffles_coffre")[0]
-        self.assertIn(f"setblock {texte(e1.COFFRE_CLE)} minecraft:chest[facing=east]", coffre)
+        self.assertIn(f"setblock {texte(e1.COFFRE_CLE)} donjon:coffre_souffles[facing=east]", coffre)
         self.assertIn('id:"donjon:cle_etain",count:1', coffre)
         self.assertIn("execute unless score #libre cine matches 0 run function atelier:souffles_coffre", reussite)
         self.assertIn("execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_rotors", reussite)

@@ -148,7 +148,7 @@ def construire(infos, txt, pos):
         "execute unless score #libre cine matches 0 run function atelier:souffles_coffre")
     f["souffles_coffre"] = _fichier(
         "Le coffre de la cle d'etain apparait.",
-        f'setblock {txt(r["coffre"])} minecraft:chest[facing=east]{{Items:[{{Slot:13b,id:"donjon:cle_etain",count:1,{LORE_ETAIN}}}]}} replace',
+        f'setblock {txt(r["coffre"])} donjon:coffre_souffles[facing=east]{{Items:[{{Slot:13b,id:"donjon:cle_etain",count:1,{LORE_ETAIN}}}]}} replace',
         f"playsound minecraft:ui.toast.challenge_complete master @a {xyz(r['coffre'])} 2 1",
         f"particle minecraft:happy_villager {xyz(r['coffre'], 0.6)} 0.4 0.4 0.4 0 24")
     tick.append(f"execute if entity @a[{zone(r['zone'])},gamemode=!spectator] run function atelier:souffles_rotors_tick")

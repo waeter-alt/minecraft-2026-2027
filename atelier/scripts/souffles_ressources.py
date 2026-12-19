@@ -28,7 +28,10 @@ NOMS = {
     "bouton_carillon": ("Bouton-carillon", "Chime Button"), "anneau_traction": ("Anneau de traction", "Traction Ring"),
     "deflecteur": ("Déflecteur", "Deflector"), "rotor_vent": ("Moulinet à vent", "Wind Pinwheel"),
     "nid_brindilles": ("Nid de brindilles", "Twig Nest"),
+    "coffre_souffles": ("Coffre des Souffles", "Chest of the Winds"),
 }
+# les inventaires qui s'ouvrent : leur titre (container.donjon.<nom>)
+CONTENEURS = {"coffre_souffles": ("Coffre des Souffles", "Chest of the Winds")}
 OBJETS = {"cle_etain": ("Clé d'étain", "Tin Key"), "cle_nid": ("Clé du Nid", "Nest Key")}    # objets sans bloc : modele plat, texture 16 x 16
 # les blocs invisibles, sans objet ni butin : {nom: ((fr, en), blockstate)}
 INVISIBLES = {"courant_pertuis": (("Courant du pertuis", "Sluice Current"),
@@ -38,7 +41,7 @@ OBJET = {"arc_blond": "arc_blond_gauche", "garde_corps": "garde_corps_objet", "m
          "tuyau_orgue": "tuyau_orgue_muet_objet", "bouton_carillon": "bouton_carillon_repos", "anneau_traction": "anneau_traction_repos_objet",
          "deflecteur": "deflecteur_objet", "rotor_vent": "rotor_vent_objet", "nid_brindilles": "nid_brindilles_a_objet"}
 PIOCHE = ("pierre_blonde", "colonne_blonde", "arc_blond", "margelle_blanche", "carreaux_bassin", "enduit_ciel", "dalle_lumineuse",
-          "plafond_lames", "coeur_bleu")
+          "plafond_lames", "coeur_bleu", "coffre_souffles")
 
 
 def ecrire(chemin, contenu):
@@ -93,6 +96,8 @@ def blockstates():
     e["rotor_vent"] = {"variants": {f"facing={f},{cle}": m(f"rotor_vent_{etat}", y=90 * i)
                                     for i, f in enumerate(FACADES) for cle, etat in (("tourne=false", "arret"), ("tourne=true", "marche"))}}
                                                                                # l'helice tourne a part (RotorVentRendu) : la phase ne compte plus
+    # le coffre (4.37.0, souffles_coffre_3d.py) : tout entier dessine par CoffreSoufflesRendu, son modele de bloc n'a que ses particules
+    e["coffre_souffles"] = {"variants": {"": m("coffre_souffles")}}
     for nom, cle, etats in (("soufflet", "pompe", ("gonfle", "comprime")), ("tuyau_orgue", "sonne", ("muet", "sonne"))):
         e[nom] = {"variants": {f"facing={f},{cle}={v}": m(f"{nom}_{etat}", y=90 * i)
                                for i, f in enumerate(FACADES) for v, etat in zip(("false", "true"), etats)}}
@@ -105,6 +110,8 @@ def modele_objet(nom):
         plat = f"massif_{nom[len('parterre_'):]}"
     elif nom in PENDANTS:
         plat = PENDANTS[nom]
+    if nom == "coffre_souffles":
+        return {"parent": "minecraft:item/generated", "textures": {"layer0": "donjon:block/souffles/coffre_souffles_objet"}}
     if plat:
         return {"parent": "minecraft:item/generated", "textures": {"layer0": f"donjon:block/souffles/{plat}"}}
     return {"parent": f"donjon:block/souffles/{OBJET.get(nom, nom)}"}
@@ -150,6 +157,7 @@ def main():
         ecrire(ASSETS / "blockstates" / f"{nom}.json", etat)
         ecrire(ASSETS / "models/item" / f"{nom}.json", modele_objet(nom))
         ecrire(DATA / "loot_table/blocks" / f"{nom}.json", butin(nom))
+    ecrire(ASSETS / "models/block/souffles/coffre_souffles.json", {"textures": {"particle": "donjon:block/souffles/coffre_souffles"}})
     for nom, (_, etat) in INVISIBLES.items():
         ecrire(ASSETS / "blockstates" / f"{nom}.json", etat)
     for nom in OBJETS:
@@ -167,6 +175,7 @@ def main():
         textes.update({f"block.donjon.{n}": v[i] for n, v in NOMS.items()})
         textes.update({f"block.donjon.{n}": noms[i] for n, (noms, _) in INVISIBLES.items()})
         textes.update({f"item.donjon.{n}": v[i] for n, v in OBJETS.items()})
+        textes.update({f"container.donjon.{n}": v[i] for n, v in CONTENEURS.items()})
         ecrire(chemin, textes)
     pioche = RACINE / "data/minecraft/tags/block/mineable/pickaxe.json"
     t = json.loads(pioche.read_text(encoding="utf-8"))

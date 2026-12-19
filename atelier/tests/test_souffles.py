@@ -265,9 +265,9 @@ class TestSoufflets(unittest.TestCase):
 class TestCoffres(unittest.TestCase):
     def test_chaque_coffre_peut_s_ouvrir_rien_de_plein_au_dessus(self):
         # un coffre sous un bloc plein ne s'ouvre pas (vu en jeu le 3/12 : la niche immergee de la Citerne)
-        coffres = [c for c in BLOCS if nom(c) == "minecraft:chest"]
+        coffres = [c for c in BLOCS if nom(c) == "donjon:coffre_souffles"]
         for texte in F.values():
-            for m in re.finditer(r"setblock (-?\d+) (-?\d+) (-?\d+) minecraft:chest", texte):
+            for m in re.finditer(r"setblock (-?\d+) (-?\d+) (-?\d+) donjon:coffre_souffles", texte):
                 coffres.append(tuple(int(v) - o for v, o in zip(m.groups(), ds.ORIGINE)))
         self.assertGreaterEqual(len(coffres), 11)
         libre = ("minecraft:air", "minecraft:water", "minecraft:light")
