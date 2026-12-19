@@ -100,6 +100,8 @@ public final class ArbreGuide
     private static Field categorieField;
     @Nullable
     private static Field[] padding;
+    @Nullable
+    private static Field petitField;
     private static boolean echec;
 
     /** The « Clique » bubble was shown: the root taken next is the moment for « Ta voie est ouverte ». */
@@ -273,7 +275,9 @@ public final class ArbreGuide
             {
                 if (tard && !tardCompris && !tutoParle)
                 {
-                    dessinerBulle(g, font, screen.width, TARD_TITRE, TARD, bx + bw / 2, by + 26, true, COMPRIS, mx, my, null, () -> tardCompris = true);
+                    // Under the points and the XP bar rather than on them (the mock-up hangs it at by + 26, over « Points »)
+                    dessinerBulle(g, font, screen.width, TARD_TITRE, TARD, bx + bw / 2, petit(screen) ? 62 : 54, true, COMPRIS, mx, my, List.of(), null,
+                      () -> tardCompris = true);
                 }
             }
             else
@@ -303,6 +307,19 @@ public final class ArbreGuide
                     final int r = Math.round(13 * z);
                     final Box rb = new Box(Math.round(px) - r, Math.round(py) - r, 2 * r, 2 * r);
                     racine = rb;
+                    // Every root: the bubble covers none of them, its own first of all
+                    final List<Box> racines = new ArrayList<>();
+                    racines.add(rb);
+                    for (final ClasseRpg c : ClasseRpg.values())
+                    {
+                        final ClientSkillConfig s = config.skills().get(c.racine);
+                        if (s != null && s != cible)
+                        {
+                            racines.add(new Box(Math.round(screen.width / 2f + data.getX() + s.x() * data.getScale()) - r,
+                              Math.round(screen.height / 2f + data.getY() + s.y() * data.getScale()) - r, 2 * r, 2 * r));
+                        }
+                    }
+                    final Box zone = new Box(left, top, right - left, bottom - top);
                     g.enableScissor(left, top, right, bottom);
                     Dessin.cadre(g, rb.x - 2, rb.y - 2, rb.x + rb.w + 2, rb.y + rb.h + 2, now, 1f);
                     g.disableScissor();
@@ -311,12 +328,12 @@ public final class ArbreGuide
                         if (prise == null)
                         {
                             attenteOuverture = true;
-                            dessinerBulle(g, font, screen.width, recue.voie, CLIQUE, cx, cy, false, null, mx, my, rb, null);
+                            dessinerBulle(g, font, screen.width, recue.voie, CLIQUE, cx, cy, false, null, mx, my, racines, zone, null);
                         }
                         else
                         {
                             ouverteMontree = true;
-                            dessinerBulle(g, font, screen.width, voie.voie, OUVERTE, cx, cy, false, JOUER, mx, my, rb, () -> {
+                            dessinerBulle(g, font, screen.width, voie.voie, OUVERTE, cx, cy, false, JOUER, mx, my, racines, zone, () -> {
                                 ouverteVue = true;
                                 attenteOuverture = false;
                                 screen.onClose();
@@ -332,24 +349,55 @@ public final class ArbreGuide
 
     /**
      * The mock-up's {@code bulle}: 172 wide at most, title in brown, then the text, then its button at the bottom
-     * right. Centred on (px, py), or hanging from py when {@code enHaut}. Moved above or below {@code eviter} (the root)
-     * when it would cover it.
+     * right. Hanging from py when {@code enHaut}; otherwise centred on (px, py), or the nearest place up or down inside
+     * {@code zone} that covers none of {@code eviter} (the roots), narrowing a little before going further. If none,
+     * only the first of {@code eviter} (the root pointed at) is avoided.
      */
     private static void dessinerBulle(final GuiGraphics g, final Font font, final int gw, final String titre, final String texte, final int px, final int py,
-      final boolean enHaut, @Nullable final String bouton, final int mx, final int my, @Nullable final Box eviter, @Nullable final Runnable action)
+      final boolean enHaut, @Nullable final String bouton, final int mx, final int my, final List<Box> eviter, @Nullable final Box zone,
+      @Nullable final Runnable action)
     {
-        final int w = Math.min(172, gw - 20);
-        final List<FormattedCharSequence> lignes = font.split(net.minecraft.network.chat.Component.literal(Dessin.insecables(texte)), w - 14);
-        final int h = 6 + 10 + lignes.size() * 10 + (bouton != null ? 18 : 2) + 4;
-        final int x = Mth.clamp(px - w / 2, 10, Math.max(10, gw - w - 10));
+        final int large = Math.min(172, gw - 20);
+        int w = large;
+        List<FormattedCharSequence> lignes = lignes(font, texte, w);
+        int h = hauteur(lignes, bouton);
+        int x = Mth.clamp(px - w / 2, 10, Math.max(10, gw - w - 10));
         int y = enHaut ? py : py - h / 2;
-        if (eviter != null)
+        if (!enHaut && !eviter.isEmpty() && zone != null)
         {
-            final Box marge = new Box(eviter.x - 6, eviter.y - 6, eviter.w + 12, eviter.h + 12);
-            if (new Box(x, y, w, h).touche(marge))
+            boolean trouve = false;
+            cherche:
+            for (int d = 0; d <= zone.h; d += 4)
             {
-                // To the side of the centre away from the root
-                y = eviter.y + eviter.h / 2 < py ? marge.y + marge.h : marge.y - h;
+                for (int essai = large; essai >= Math.min(large, 124); essai -= 12)
+                {
+                    final List<FormattedCharSequence> l = lignes(font, texte, essai);
+                    final int he = hauteur(l, bouton);
+                    final int xe = Mth.clamp(px - essai / 2, 10, Math.max(10, gw - essai - 10));
+                    for (final int signe : new int[] {1, -1})
+                    {
+                        final int ye = py - he / 2 + signe * d;
+                        if (ye >= zone.y + 2 && ye + he <= zone.y + zone.h - 2 && libre(new Box(xe, ye, essai, he), eviter))
+                        {
+                            w = essai;
+                            lignes = l;
+                            h = he;
+                            x = xe;
+                            y = ye;
+                            trouve = true;
+                            break cherche;
+                        }
+                    }
+                }
+            }
+            if (!trouve)
+            {
+                final Box cible = eviter.get(0);
+                final Box marge = new Box(cible.x - 6, cible.y - 6, cible.w + 12, cible.h + 12);
+                if (new Box(x, y, w, h).touche(marge))
+                {
+                    y = cible.y + cible.h / 2 < py ? marge.y + marge.h : marge.y - h;
+                }
             }
         }
         final Box b = new Box(x, y, w, h);
@@ -370,6 +418,28 @@ public final class ArbreGuide
                 action.run();
             }));
         }
+    }
+
+    private static List<FormattedCharSequence> lignes(final Font font, final String texte, final int w)
+    {
+        return font.split(net.minecraft.network.chat.Component.literal(Dessin.insecables(texte)), w - 14);
+    }
+
+    private static int hauteur(final List<FormattedCharSequence> lignes, @Nullable final String bouton)
+    {
+        return 6 + 10 + lignes.size() * 10 + (bouton != null ? 18 : 2) + 4;
+    }
+
+    private static boolean libre(final Box b, final List<Box> eviter)
+    {
+        for (final Box e : eviter)
+        {
+            if (b.touche(new Box(e.x - 3, e.y - 3, e.w + 6, e.h + 6)))
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** The mock-up's {@code halo}: a soft gold disc, rings of growing alpha towards the centre. */
@@ -464,6 +534,24 @@ public final class ArbreGuide
         {
             echouer(e);
             return null;
+        }
+    }
+
+    /** Puffish's small layout: points and XP bar on two lines at the right. */
+    private static boolean petit(final SkillsScreen screen)
+    {
+        try
+        {
+            if (petitField == null)
+            {
+                petitField = ouvrir(SkillsScreen.class.getDeclaredField("small"));
+            }
+            return petitField.getBoolean(screen);
+        }
+        catch (final ReflectiveOperationException | RuntimeException e)
+        {
+            echouer(e);
+            return true;
         }
     }
 
