@@ -6,6 +6,7 @@ import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import fr.kodistan.interregne.client.ClientTreasury;
 import fr.kodistan.interregne.client.camera.AerialCamera;
 import fr.kodistan.interregne.client.hut.ColonyHubScreen;
+import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.network.WallBuildPayload;
 import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
@@ -439,8 +440,9 @@ public final class WallPlannerScreen extends Screen
         renderDemolish(graphics, mouseX, mouseY);
         renderActions(graphics, mouseX, mouseY);
         final int barBottom = renderSiteBar(graphics);
-        final String hint = trace.isEmpty() ? "Cliquez au sol pour poser le premier point de la muraille"
-                              : gateMode && gates.isEmpty() ? "Cliquez sur un pan droit de la muraille pour poser sa porte (offerte)"
+        hintBox = null;
+        final String hint = trace.isEmpty() ? "Clique au sol pour poser le premier point de la muraille"
+                              : gateMode && gates.isEmpty() ? "Clique sur un pan droit de la muraille pour poser sa porte (offerte)"
                                   : gateMode && gateSpot == null && gateHover != null && gateCount() < WallLevels.MAX_GATES
                                       ? "Une porte se pose sur un pan droit, nord-sud ou est-ouest, loin des tours"
                                       : null;
@@ -460,6 +462,7 @@ public final class WallPlannerScreen extends Screen
             final int hh = 8 + lines.size() * 10;
             final int hy = barBottom > 0 ? barBottom + 4 : PAD;
             Ui.plate(graphics, hx, hy, hx + hw, hy + hh, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
+            hintBox = new int[] {hx, hy, hw, hh};
             for (int i = 0; i < lines.size(); i++)
             {
                 graphics.drawString(font, lines.get(i), hx + 8, hy + 5 + i * 10, Palette.INK, false);
@@ -1031,7 +1034,7 @@ public final class WallPlannerScreen extends Screen
         if (over)
         {
             final String refunded = refund > 0 ? " Ses " + refund + " Couronnes reviennent au trésor régional." : "";
-            graphics.renderTooltip(font, font.split(Component.literal(armed ? "Cliquez encore : toute la muraille et ses portes tombent en quelques secondes." + refunded
+            graphics.renderTooltip(font, font.split(Component.literal(armed ? "Clique encore : toute la muraille et ses portes tombent en quelques secondes." + refunded
               : "Abat toute la muraille et ses portes d'un coup." + refunded + " Un second clic confirme."), 200), mouseX, mouseY);
         }
     }
@@ -1109,6 +1112,8 @@ public final class WallPlannerScreen extends Screen
             graphics.drawString(font, price, cx + 12, ty, ready ? Palette.GREEN_TEXT : affordable ? Palette.MUTED : Palette.RED, false);
         }
         buttons.add(new Button(bx, y, buildW, buttonH, ready ? this::build : () -> { }));
+        Anchors.mark(Anchors.WALL_PLAN_BUILD, bx, y, buildW, buttonH);
+        pretTuto = ready;
         right = bx - 6;
 
         final String quit = "Quitter";
@@ -1170,11 +1175,11 @@ public final class WallPlannerScreen extends Screen
         if (overBuild)
         {
             final String tip = refusal == null && !affordable ? "Il manque " + (cost - money) + " Couronnes (trésor régional et bourse comptés)."
-                                 : "Finir le tracé".equals(refusal) ? "Cliquez sur le premier point pour fermer l'enceinte, ou sur la dernière tour pour la laisser ouverte."
-                                     : "Obstacles en rouge".equals(refusal) ? "Le tracé traverse un bâtiment, se pose sur une route (une route ne se franchit que par une porte), sort de la colonie, ou une porte ne tient plus sur un pan droit : corrigez les parties rouges."
+                                 : "Finir le tracé".equals(refusal) ? "Clique sur le premier point pour fermer l'enceinte, ou sur la dernière tour pour la laisser ouverte."
+                                     : "Obstacles en rouge".equals(refusal) ? "Le tracé traverse un bâtiment, se pose sur une route (une route ne se franchit que par une porte), sort de la ville, ou une porte ne tient plus sur un pan droit : corrige les parties rouges."
                                      : "Placer une porte".equals(refusal) ? "Une muraille a besoin d'au moins une porte, posée sur un pan droit. La première est offerte."
-                                     : "Chantier en cours".equals(refusal) ? "La muraille se construit : attendez la fin du chantier pour la retoucher."
-                                     : refusal != null && refusal.startsWith("Hôtel") ? "Une muraille ne dépasse pas le niveau de l'hôtel de ville : améliorez-le d'abord."
+                                     : "Chantier en cours".equals(refusal) ? "La muraille se construit : attends la fin du chantier pour la retoucher."
+                                     : refusal != null && refusal.startsWith("Hôtel") ? "Une muraille ne dépasse pas le niveau de l'hôtel de ville : améliore-le d'abord."
                                          : ready && repair ? "Rebouche ce qui manque (échelles décrochées, blocs tombés) : seuls les blocs absents sont reposés, au prix plancher d'une retouche (" + level.retouchPrice() + " Couronnes)."
                                          : ready && upgrade ? "Rebâtit toute la muraille au niveau " + target() + " (" + level.name() + ", " + level.height() + " blocs de haut) sur ce tracé. Chantier : " + seconds() + " s."
                                          : ready && editing ? "Retouche la muraille : ce que le tracé ajoute, au moins " + level.retouchPrice() + " Couronnes. Seuls les pans touchés sont rebâtis, les pans retirés démontés."
@@ -1184,6 +1189,53 @@ public final class WallPlannerScreen extends Screen
                 graphics.renderTooltip(font, font.split(Component.literal(tip), 200), mouseX, mouseY);
             }
         }
+    }
+
+    // --- What the tutorial reads (client/tutorial) ---
+
+    /** The hint plate drawn this frame, {x, y, w, h}, or null. */
+    @Nullable
+    private int[] hintBox;
+    /** « Bâtir » could be pressed at the last frame. */
+    private boolean pretTuto;
+
+    /**
+     * What the planner draws over the map this frame (its panel, its buttons, the hint): the tutorial's bubble keeps off it.
+     */
+    public List<int[]> occupied()
+    {
+        final List<int[]> out = new ArrayList<>();
+        out.add(new int[] {PAD, PAD, Math.max(1, panelX1 - PAD), Math.max(1, panelY1 - PAD)});
+        for (final Button b : buttons)
+        {
+            out.add(new int[] {b.x, b.y, b.width, b.height});
+        }
+        if (hintBox != null)
+        {
+            out.add(hintBox);
+        }
+        return out;
+    }
+
+    /**
+     * Where the trace stands, for the tutorial: {@code chantier} (a site rises), {@code points} (fewer than two points),
+     * {@code finir} (to finish), {@code porte} (finished, no gate), {@code pret} (« Bâtir » can be pressed), {@code autre}.
+     */
+    public String etapeTuto()
+    {
+        if (building())
+        {
+            return "chantier";
+        }
+        if (!trace.done())
+        {
+            return trace.points().size() < 2 ? "points" : "finir";
+        }
+        if (gates.isEmpty())
+        {
+            return "porte";
+        }
+        return pretTuto ? "pret" : "autre";
     }
 
     private void removeGateUnderMouse()

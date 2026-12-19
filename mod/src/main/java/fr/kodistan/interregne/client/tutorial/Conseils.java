@@ -96,6 +96,17 @@ public final class Conseils
         ENTREES.add(new Entree(type, fournisseur));
     }
 
+    /** What a choice bubble's link or main button does ({@link Conseil.Choix}), by action id. */
+    private static final Map<String, java.util.function.Consumer<Screen>> ACTIONS = new HashMap<>();
+
+    /**
+     * Registers what a choice bubble's link or button does: it runs on the screen of the bubble, on the player's click.
+     */
+    public static void action(final String id, final java.util.function.Consumer<Screen> quoi)
+    {
+        ACTIONS.put(id, quoi);
+    }
+
     /** Prefix of a tip's id → a tip it stands for (a guided tip counts as the first opening of its screen). */
     private static final Map<String, String> IMPLIQUE = new HashMap<>();
 
@@ -305,7 +316,17 @@ public final class Conseils
             {
                 return;
             }
-            if (r.passer() != null && r.passer().contains(mx, my))
+            if (conseil.choix() != null && r.lien() != null && r.lien().contains(mx, my))
+            {
+                fermes.add(conseil.id());
+                agir(conseil.choix().actionLien(), event.getScreen());
+            }
+            else if (conseil.choix() != null && r.bouton() != null && r.bouton().contains(mx, my))
+            {
+                fermes.add(conseil.id());
+                agir(conseil.choix().actionBouton(), event.getScreen());
+            }
+            else if (r.passer() != null && r.passer().contains(mx, my))
             {
                 ClientTutorial.skip();
                 confirmer = false;
@@ -371,6 +392,24 @@ public final class Conseils
         }
     }
 
+    private static void agir(final String id, final Screen screen)
+    {
+        final java.util.function.Consumer<Screen> quoi = ACTIONS.get(id);
+        if (quoi == null)
+        {
+            InterregneMod.LOGGER.warn("Tutoriel : action de bulle inconnue {}", id);
+            return;
+        }
+        try
+        {
+            quoi.accept(screen);
+        }
+        catch (final RuntimeException e)
+        {
+            InterregneMod.LOGGER.warn("Tutoriel : l'action de bulle {} a échoué", id, e);
+        }
+    }
+
     private static void fermer(final Conseil conseil)
     {
         fermes.add(conseil.id());
@@ -414,6 +453,13 @@ public final class Conseils
         if (screen instanceof BuildModeScreen build)
         {
             for (final int[] b : build.occupied())
+            {
+                out.add(Box.of(b));
+            }
+        }
+        if (screen instanceof fr.kodistan.interregne.client.walls.WallPlannerScreen planner)
+        {
+            for (final int[] b : planner.occupied())
             {
                 out.add(Box.of(b));
             }

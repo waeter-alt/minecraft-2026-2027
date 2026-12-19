@@ -217,7 +217,7 @@ public final class HandPath
         }
         if (outside > 0)
         {
-            return "Le chemin sort de la colonie.";
+            return "Le chemin sort de la ville.";
         }
         if (blocked > 0)
         {

@@ -397,6 +397,8 @@ public final class ClientTutorial
                 case Parcours.RECOLTE -> "depot_regional";
                 case Parcours.FILONS -> "mine_couronnes";
                 case Parcours.RECRUTEMENT -> "combatacademy";
+                // The binôme is invited from the town hall's Membres page
+                case Parcours.INVITATION -> "townhall";
                 default -> null;
             };
             case BATIR -> tache.nombre() == 1 && tache.niveau() > 1 ? tache.cle() : null;
@@ -477,6 +479,14 @@ public final class ClientTutorial
         {
             sendOnce("fin", TutorialActionPayload.of(TutorialActionPayload.Kind.FIN_LUE));
         }
+    }
+
+    /**
+     * « Je joue seul » (the binôme's bubble on the Membres page): the town's « binome » is done without an invitation.
+     */
+    public static void seul()
+    {
+        sendOnce("seul", TutorialActionPayload.of(TutorialActionPayload.Kind.SEUL));
     }
 
     /**

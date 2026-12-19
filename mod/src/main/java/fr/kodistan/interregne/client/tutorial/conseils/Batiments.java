@@ -19,7 +19,15 @@ public final class Batiments
     public static final String BUT       = "Ton grand but : le niveau 2. Loge et nourris tes habitants : chacun te rapporte une caisse.";
     public static final String ENTREPOT  = "Voici tout ce que ta ville possède. Prends ce qu'il te faut.";
     public static final String BANQUE_DABORD = "Construis d'abord la banque.";
-    public static final String PEPITES   = "Clique les pépites : plus tu en touches, plus tu gagnes.";
+    /** Before the nuggets' game, on « Ramasser » (hesitation 5: « Clique les pépites » was read before any nugget showed). */
+    public static final String JOUER     = "Joue : plus tu touches de pépites, plus tu gagnes.";
+    /** The binôme's bubble on « Inviter un joueur » (mock-up {@code bulleTuto}). */
+    public static final String INVITER   = "Invite ici ton binôme. Tu pourras aussi le faire plus tard.";
+    public static final String ID_INVITER = "membres.inviter";
+    /** What the bubble's link and button do (registered by Contenu). */
+    public static final String ACTION_SEUL = "binome.seul";
+    public static final String ACTION_INVITER = "binome.inviter";
+    public static final String MEMBRES_ICI = "Invite ton binôme ici.";
     public static final String RECOLTE   = "Attrape ce qui tombe : plus tu en attrapes, plus tu gagnes.";
     /** The Dépôt's two other buttons, in a word each (naif-2). */
     public static final String RECOLTE_AUTRES = "Encaisser : sans jouer. Prendre : dans ton sac.";
@@ -40,6 +48,11 @@ public final class Batiments
     @Nullable
     public static Conseil hub(final Contexte ctx)
     {
+        // Opened from the end card, which names « hôtel de ville › Tutoriel »: its tool, nameless when the column is short (hesitation 6)
+        if (ctx.oui("finIci") && ctx.visible(Anchors.HUB_TOOL_TUTORIAL))
+        {
+            return Conseil.cadre("hub.tutoriel", Anchors.HUB_TOOL_TUTORIAL);
+        }
         final boolean niveau1 = ctx.etat().niveau("townhall") == 1 && !ctx.oui("chantier");
         final boolean ameliorer = niveau1 && !ctx.fait(Parcours.NIVEAU2) && (ctx.suit(Parcours.NIVEAU2) || ctx.oui("peutAmeliorer"));
         if (ameliorer && ctx.visible(Anchors.HUB_UPGRADE_BUTTON))
@@ -51,6 +64,11 @@ public final class Batiments
         {
             // Opened on another page (the G key remembers the last one): its tab first, then the button (tour 1, T1)
             return Conseil.cadre("hub.page.ameliorer", PAGE_AMELIORER);
+        }
+        if (action(ctx.tache(), Parcours.INVITATION) && ctx.visible(Anchors.HUB_TOOL_MEMBERS))
+        {
+            // The card says « Hôtel de ville › Membres »: the tool, accompanied; with its sentence once stuck
+            return ctx.cale() ? Conseil.sur("hub.membres", Anchors.HUB_TOOL_MEMBERS, MEMBRES_ICI) : Conseil.cadre("hub.membres", Anchors.HUB_TOOL_MEMBERS);
         }
         if (niveau1 && !ctx.fait(Parcours.NIVEAU2) && !ctx.vu(ID_BUT))
         {
@@ -93,7 +111,7 @@ public final class Batiments
                     }
                     if (ctx.visible(Anchors.MINE_PLAY))
                     {
-                        return Conseil.sur("mine.jouer", Anchors.MINE_PLAY, PEPITES);
+                        return Conseil.sur("mine.jouer", Anchors.MINE_PLAY, JOUER);
                     }
                     // In the game itself: no first-opening bubble over the nuggets (integ-2)
                     return null;
@@ -130,6 +148,21 @@ public final class Batiments
                 return type.isEmpty() ? null : Premieres.batiment(ctx, type);
             }
         }
+    }
+
+    /**
+     * The town's Membres page: while the binôme is still to do, the bubble on « Inviter un joueur », with « Je joue seul »
+     * beside « Inviter » (mock-up {@code bulleTuto}). Followed or not: the page is where the choice is made.
+     */
+    @Nullable
+    public static Conseil membres(final Contexte ctx)
+    {
+        if (!ctx.ouvert(Parcours.BINOME) || ctx.fait(Parcours.BINOME) || !ctx.visible(Anchors.MEMBERS_INVITE))
+        {
+            return null;
+        }
+        return Conseil.sur(ID_INVITER, Anchors.MEMBERS_INVITE, INVITER)
+          .avecChoix(new Conseil.Choix("Ta ville", "Je joue seul", ACTION_SEUL, "Inviter", ACTION_INVITER));
     }
 
     private static boolean action(@Nullable final Parcours.Tache tache, final String id)

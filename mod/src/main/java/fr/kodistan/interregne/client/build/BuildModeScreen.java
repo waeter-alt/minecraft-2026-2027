@@ -718,6 +718,7 @@ public final class BuildModeScreen extends Screen
             Ui.plate(graphics, centre - w / 2, y + 3, centre + w / 2, y + DOCK_H - 3, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
             graphics.drawString(font, text, centre - w / 2 + 8, y + (DOCK_H - 8) / 2, Palette.INK, false);
             panels.add(new int[] {centre - w / 2, y + 3, w, DOCK_H - 6});
+            Anchors.mark(Anchors.BUILD_PATH_HINT, centre - w / 2, y + 3, w, DOCK_H - 6);
             return;
         }
         final long price = PathTool.price();
@@ -755,6 +756,7 @@ public final class BuildModeScreen extends Screen
         {
             add(cx, y, confirmW, DOCK_H, this::confirm);
         }
+        Anchors.mark(Anchors.BUILD_PATH_CONFIRM, cx, y, confirmW, DOCK_H);
     }
 
     /**
