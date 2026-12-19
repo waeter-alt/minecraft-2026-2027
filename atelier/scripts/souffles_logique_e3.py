@@ -11,6 +11,7 @@ donjon_souffles.py ecrit : souffles_seraphin_mort. Le combat est declare par #bo
 victoire remet d'abord #boss a 0. Une fois venu, il reste tel qu'il est jusqu'a sa mort ou la remise a zero : partir ne le soigne pas.
 construire(infos, txt, pos) rend {"f", "tick", "reset", "scenes", "charger"} comme souffles_logique_e1 et _e2.
 """
+import souffles_butin as butin
 import suspendu_cine
 
 COMPTEURS = ("nidporte", "aire", "boss", "sanct", "parav", "rempli", "vide", "envol")
@@ -120,8 +121,8 @@ def construire(infos, txt, pos):
         "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_seraphin",
         "execute unless score #libre cine matches 0 run function atelier:souffles_herse_sortie_ouvre",
         "execute unless score #libre cine matches 0 run function atelier:souffles_coffres_aire")
-    f["souffles_coffres_aire"] = _fichier("Les trois coffres de la victoire apparaissent (vides pour l'instant).",
-                                          *[f"setblock {txt(c)} donjon:coffre_souffles[facing=south]" for c in coffres],
+    f["souffles_coffres_aire"] = _fichier("Les trois coffres de la victoire apparaissent : le butin, un objet tire pour chaque joueur.",
+                                          *[f"setblock {txt(c)} donjon:coffre_souffles[facing=south]{butin.MARQUE}" for c in coffres],
                                           *[f"particle minecraft:happy_villager {xyz(c, 0.8)} 0.4 0.4 0.4 0 16" for c in coffres])
     reset += [f"setblock {txt(c)} minecraft:air" for c in coffres]
     # -------------------------------------------------------------------------------------------- le Sanctuaire

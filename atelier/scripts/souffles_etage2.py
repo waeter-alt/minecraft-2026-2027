@@ -67,6 +67,7 @@ FANIONS_Z = 80
 COFFRE_NID = (-56, PIEDS_C, 77)
 PORTE_NID = (-36, PIEDS_C, 69)
 ALCOVE_HAUTE = (-76, -73, 66, 72)                           # x0, x1, z0, z1 : sol a 60 (bloc), hors de portee sans la paravoile
+COFFRE_HAUT = (ALCOVE_HAUTE[0] + 1, 61, (ALCOVE_HAUTE[2] + ALCOVE_HAUTE[3]) // 2)   # le coffre de l'alcove haute (butin, souffles_butin.py)
 SQUELETTES = ((-60, PIEDS_C, 62), (-52, PIEDS_C, 76))
 BRISE = (-56, 55, 70)
 RAPPELS = ((-50, PIEDS_C + 1, 58),)
@@ -328,7 +329,7 @@ def _carillon(b):
             for y in range(PIEDS_C, 60):
                 b[(x, y, z)] = S("donjon:pierre_blonde")
             b[(x, 60, z)] = _dalle(x, z)
-    b[(ax0 + 1, 61, (az0 + az1) // 2)] = S("donjon:coffre_souffles", facing="east", open=False, waterlogged=False)
+    b[COFFRE_HAUT] = S("donjon:coffre_souffles", facing="east", open=False, waterlogged=False)
     _lumiere(b, (ax0 + 2, 63, (az0 + az1) // 2))
     nx, ny, nz = PORTE_NID                                                               # la porte du Nid, scellee jusqu'a la version suivante
     for dz in (-1, 1):

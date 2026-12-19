@@ -9,6 +9,7 @@ gabarit ; `txt(p)` : une case du gabarit en coordonnees monde ; `pos(p)` : le me
 """
 import re
 
+import souffles_butin as butin
 import souffles_explications as ex
 import souffles_scenes as scn
 import souffles_logique_aile_a as ail
@@ -150,7 +151,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
     # -------------------------------------------------------------------------------------------- la pose
     f["souffles_charger"] = _fichier(
         "A chaque chargement : les objectifs ; si le monde n'est pas a cette version de la pose, on repose.",
-        *[f"scoreboard objectives add {o} dummy" for o in OBJECTIFS], *etage2["charger"], *etage3["charger"],
+        *[f"scoreboard objectives add {o} dummy" for o in OBJECTIFS], butin.OBJECTIF, *etage2["charger"], *etage3["charger"],
         f"execute unless score #version souffles matches {version} run function atelier:souffles_preparer")
     f["souffles_preparer"] = _fichier(
         "Avant la pose : une scene en cours s'arrete, les joueurs flottent en spectateurs (le monde est vide dessous), puis la pose commence.",
@@ -200,6 +201,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
         "kill @e[type=minecraft:drowned,tag=souffles_noye]", "tag @a remove souffles_ici",
         # les cles repartent (une cle gardee ouvre sa porte toute seule)
         "clear @a donjon:cle_etain", "clear @a donjon:cle_nid", "scoreboard players set #bloque souffles 0", "scoreboard players set #derniere souffles 0",
+        butin.OBJECTIF, butin.NOUVEAU_TOUR,                       # un nouveau tour : chaque coffre vide redonne un objet a chaque joueur
         *etage1["reset"], *etage2["reset"], *etage3["reset"], *aile_a["reset"], *aile_b["reset"], *aile_c["reset"], *couronne["reset"])
     # -------------------------------------------------------------------------------------------- les courants (endormis dans cette version)
     for groupe in ("grand", "petit"):
@@ -343,6 +345,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
              "execute if score #souffle souffles matches 1 run function atelier:souffles_anime",
              f"execute if {cloche(infos['rappel'])} positioned {txt(infos['rappel'])} as @a[distance=..4,gamemode=!spectator] "
              "run function atelier:souffles_rappel"]
+    tick += butin.marquer(txt)
     tick += etage1["tick"] + etage2["tick"] + etage3["tick"] + aile_a["tick"] + aile_b["tick"] + aile_c["tick"] + couronne["tick"]
     for k, (cle, p) in enumerate(plateformes, start=1):
         tick.append(f"execute as @a[{_selecteur(p, 1, 3, pos)},gamemode=!spectator] run scoreboard players set @s souffles_perche {k}")
