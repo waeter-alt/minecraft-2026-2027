@@ -25,7 +25,7 @@ Config serveur (`[cite]`) : `garde` (vrai), `marge` (120), `citePvp` (faux : la 
 
 Config serveur (`[fondation]`), 0 = règle levée :
 
-- `citeExclusion` = 500 : de l'ancre de l'hôtel de ville au **bord** de la cité (zone ci-dessus, sans la marge) ;
+- `citeExclusion` = 300 : de l'ancre de l'hôtel de ville au **bord** de la cité (zone ci-dessus, sans la marge) ;
 - `espacementVilles` = 900 : centre à centre avec toute autre ville ;
 - `rayonRoyaume` = 3000 : depuis le centre de la cité.
 
@@ -43,5 +43,5 @@ Au premier login sur le vrai monde, le joueur apparaît dans la cité. Tant qu'i
 
 ## Tests
 
-- JUnit : `FondationLimitesTest` (499/500, 899/900, 3000/3001, sans cité, chemin de sortie), `RefusFondationTest`, `ConseilsChoixTest.carteSortieDeLaCite`.
-- GameTests `CiteGardeTests` : chaque refus et son témoin (dehors, ou Intendant), et les trois chemins serveur de la fondation à 499 blocs, en survie et en créatif, Intendant compris.
+- JUnit : `FondationLimitesTest` (299/300, 899/900, 3000/3001, sans cité, chemin de sortie), `RefusFondationTest`, `ConseilsChoixTest.carteSortieDeLaCite`.
+- GameTests `CiteGardeTests` : chaque refus et son témoin (dehors, ou Intendant), et les trois chemins serveur de la fondation à 299 blocs, en survie et en créatif, Intendant compris.
