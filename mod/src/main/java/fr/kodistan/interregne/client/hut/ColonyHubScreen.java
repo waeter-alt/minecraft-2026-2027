@@ -12,6 +12,7 @@ import com.minecolonies.core.colony.buildings.modules.BuildingModules;
 import com.minecolonies.core.colony.buildings.workerbuildings.BuildingTownHall;
 import net.minecraft.ChatFormatting;
 import fr.kodistan.interregne.client.hud.InterregneHud;
+import fr.kodistan.interregne.client.hut.membres.ClientMembres;
 import fr.kodistan.interregne.client.hut.membres.MembresScreen;
 import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.client.tutorial.Signals;
@@ -22,6 +23,7 @@ import fr.kodistan.interregne.client.ui.ParchmentScreen;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.colony.ColonyMaps;
 import fr.kodistan.interregne.economy.Wallet;
+import fr.kodistan.interregne.politics.Membership;
 import net.minecraft.Util;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.client.Minecraft;
@@ -517,13 +519,28 @@ public final class ColonyHubScreen extends ParchmentScreen
     List<Tool> tools()
     {
         final BuildingTownHall.View view = (BuildingTownHall.View) townHall;
-        return List.of(
+        final List<Tool> tools = new ArrayList<>(List.of(
           new Tool("Carte", Icon.of(Items.FILLED_MAP), townHall.getBuildingLevel() < ColonyMaps.UNLOCK_LEVEL, this::openMap),
           new Tool("Statistiques", Icon.module("stats"), false, () -> StatsScreen.openColony(townHall, this)),
-          new Tool("Réglages", Icon.module("settings"), false, () -> SettingsScreen.open(townHall, view.getModuleView(BuildingModules.TOWNHALL_SETTINGS), this)),
-          new Tool(MembresScreen.TITRE, Icon.module("family"), false, () -> MembresScreen.open(view, this)),
-          new Tool("Apparence", Icon.module("domum"), false, () -> AppearanceScreen.open(view, this)),
-          new Tool(TutorialScreen.TITLE, Icon.of(Items.COMPASS), false, () -> TutorialScreen.open(view, this)));
+          new Tool("Réglages", Icon.module("settings"), false, () -> SettingsScreen.open(townHall, view.getModuleView(BuildingModules.TOWNHALL_SETTINGS), this))));
+        // The members' page shows the player's own town: in another town's hall (visitor, ally) the tool is absent
+        if (maVille())
+        {
+            tools.add(new Tool(MembresScreen.TITRE, Icon.module("family"), false, () -> MembresScreen.open(view, this)));
+        }
+        tools.add(new Tool("Apparence", Icon.module("domum"), false, () -> AppearanceScreen.open(view, this)));
+        tools.add(new Tool(TutorialScreen.TITLE, Icon.of(Items.COMPASS), false, () -> TutorialScreen.open(view, this)));
+        return tools;
+    }
+
+    /** True when this hub is the player's own town: as the members' state says, else (not received yet) as the town's ranks say. */
+    private boolean maVille()
+    {
+        if (ClientMembres.connu())
+        {
+            return ClientMembres.etat().villeId() == colony.getID();
+        }
+        return minecraft != null && minecraft.player != null && Membership.isMember(colony, minecraft.player.getUUID());
     }
 
     // --- Pages of the colony shown in the hub's frame (permissions, settings…): they keep its header and left column ---
