@@ -20,11 +20,11 @@ Les chevaux viennent du mod Icy's Better Horses (huit races, robes, lien, capaci
 - Un cheval ne meurt pas : il se repose au box, 10 min sans écurie de ville. Le soin met fin au repos.
 - Le lien donne au plus +15 % (`MontureLienMixin`). La Seconde chance de l'Andalou et le cabrage du Frison ne marchent ni en arène ni en assaut (`MontureSecondeChanceMixin`, `MontureCabrageMixin`).
 - En selle, la vue passe derrière le cavalier, et revient à la descente.
+- **Premier cheval offert** : le tutoriel montre « Va chercher ton cheval » avant « Fonde ta ville », à un joueur sans ville, dans les murs de la cité (`ecurie/PremierCheval`, carte dans `client/tutorial/conseils/Cartes`). L'étape s'efface dès qu'il monte, passe le pont-levis, ou si le marchand manque. Cadeau à la main : `/interregne ecurie cadeau <joueur>`.
 
 ## À brancher plus tard
 
 - La hutte « écurie » de la ville : `Montures.niveauEcurie` renvoie 0 tant qu'elle n'existe pas. L'écran des box sait déjà l'afficher (`contexte.ville`). Le « ferré de frais » et le changement de monture partout n'ont pas de code serveur.
-- Le premier cheval offert : le tuto appellera `Montures.offrirPremier(joueur)`. En attendant : `/interregne ecurie cadeau <joueur>`.
 
 ## Tester
 
