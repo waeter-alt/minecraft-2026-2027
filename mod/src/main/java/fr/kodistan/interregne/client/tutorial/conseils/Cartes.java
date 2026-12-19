@@ -64,7 +64,7 @@ public final class Cartes
     public static final List<String> FIN = List.of(
       "Vise le niveau 3.",
       "Trouve des alliés : touche G.",
-      "Un jour, tu verras la cité impériale.");
+      "Retourne à la cité impériale : boutiques, arène.");
     public static final String FIN_NOTE = "D'autres idées : hôtel de ville › Tutoriel.";
 
     /**

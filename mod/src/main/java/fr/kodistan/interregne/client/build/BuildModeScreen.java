@@ -589,7 +589,7 @@ public final class BuildModeScreen extends Screen
             graphics.drawString(font, lines.get(i), cx + (cw - font.width(lines.get(i))) / 2, top + (h - lines.size() * 10) / 2 + 1 + i * 10, Palette.RED, false);
         }
         panels.add(new int[] {cx, top, cw, h});
-        Anchors.mark(Anchors.BUILD_CONFIRM, cx, top, cw, h);
+        // Not BUILD_CONFIRM: the tutorial would point its arrow at a button that refuses
         final int dockX = Math.min(at[0], cx);
         final int dockY = Math.min(at[1], top);
         Anchors.mark(Anchors.BUILD_DOCK, dockX, dockY, Math.max(at[0] + at[2], cx + cw) - dockX, y + DOCK_H - dockY);

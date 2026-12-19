@@ -720,11 +720,22 @@ public final class Membres
             com.minecolonies.api.IMinecoloniesAPI.getInstance().getEventBus().subscribe(com.minecolonies.api.eventbus.events.colony.ColonyDeletedModEvent.class,
               e -> oublier(e.getColony()));
             com.minecolonies.api.IMinecoloniesAPI.getInstance().getEventBus().subscribe(com.minecolonies.api.eventbus.events.colony.ColonyCreatedModEvent.class,
-              e -> oublier(e.getColony()));
+              e -> fondee(e.getColony()));
         }
     }
 
     private static boolean abonne;
+
+    /** The founder learns the town is theirs at once: until their next login the « Membres » tool was missing from its town hall. */
+    private static void fondee(final IColony colony)
+    {
+        oublier(colony);
+        final MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server != null && Level.OVERWORLD.equals(colony.getDimension()))
+        {
+            synchroniser(server, colony);
+        }
+    }
 
     private static void oublier(final IColony colony)
     {

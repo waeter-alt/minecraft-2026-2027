@@ -561,7 +561,7 @@ public final class CarteHud
         final double halfW = width / 2.0 - EDGE_MARGIN;
         final double halfH = height / 2.0 - EDGE_MARGIN;
         final double t = Math.min(Math.abs(cos) < 1e-4 ? Double.MAX_VALUE : halfW / Math.abs(cos), Math.abs(sin) < 1e-4 ? Double.MAX_VALUE : halfH / Math.abs(sin));
-        final float cx = (float) (width / 2.0 + cos * t);
+        float cx = (float) (width / 2.0 + cos * t);
         float cy = (float) (height / 2.0 + sin * t);
         final int dw = font.width(distance);
         int[] label = label(cx, cy, cos, sin, dw, width, height);
@@ -576,6 +576,22 @@ public final class CarteHud
                 final boolean belowFits = below <= height - EDGE_MARGIN / 2f;
                 cy = aboveFits && (!belowFits || Math.abs(cy - above) <= Math.abs(cy - below)) ? above : belowFits ? below : cy;
                 label = label(cx, cy, cos, sin, dw, width, height);
+            }
+        }
+        if (cos < 0)
+        {
+            // A card reaching down to the hotbar leaves no room above nor below it, and the arrow came back over its text
+            // (« Récolte les caisses » unreadable): it goes to the card's right, above the action bar line
+            for (final int[] box : obstacles)
+            {
+                if (hits(arrowBox(cx, cy), box) || hits(label, box))
+                {
+                    final float half = EDGE_ARROW / 2f + 3 + 4;
+                    cx = box[2] + half + 1;
+                    cy = Math.min(box[3], height - 82 - 4) - half;
+                    label = label(cx, cy, cos, sin, dw, width, height);
+                    break;
+                }
             }
         }
         final float bounce = 2 * (0.5f + 0.5f * Mth.sin(Util.getMillis() / 160f));

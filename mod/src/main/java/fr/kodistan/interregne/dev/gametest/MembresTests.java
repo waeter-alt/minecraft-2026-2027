@@ -6,6 +6,7 @@ import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.network.DiplomacyActionPayload;
 import fr.kodistan.interregne.network.MembresAvisPayload;
+import fr.kodistan.interregne.network.MembresEtatPayload;
 import fr.kodistan.interregne.network.MembresInvitationsPayload;
 import fr.kodistan.interregne.politics.Alliances;
 import fr.kodistan.interregne.politics.Membership;
@@ -260,6 +261,9 @@ public final class MembresTests
         {
             ville = ville(helper, a, "Membres Accepter");
             ok(Membership.members(ville).size() == 1, "le fondateur est le seul membre");
+            final int fondee = ville.getID();
+            ok(RECUS.getOrDefault(a.getUUID(), List.of()).stream().anyMatch(p -> p instanceof final MembresEtatPayload e && e.villeId() == fondee && e.membres().size() == 1),
+              "le fondateur sait tout de suite que la ville est la sienne (outil « Membres » de l'hôtel de ville)");
             reussi(Membres.inviter(a, b.getUUID()), "inviter");
             ok(aRecuAvis(a, MembresAvisPayload.T_ENVOYEE), "celui qui invite voit « Invitation envoyée »");
             final MembresInvitationsPayload lettre = derniereLettre(b);

@@ -89,6 +89,9 @@ public final class WallPlannerScreen extends Screen
     private WallTrace.Point candidate;
     private boolean closing;
     private boolean finishing;
+    /** Where the mouse was when the last tower was put down (the tower itself may have snapped away from it). */
+    @Nullable
+    private WallTrace.Point visee;
 
     /**
      * The gates placed so far, by their centre cell on the trace, in the order they were placed (the first is free).
@@ -548,7 +551,7 @@ public final class WallPlannerScreen extends Screen
         candidate = hover == null ? null : trace.snap(hover, hasShiftDown());
         closing = false;
         finishing = false;
-        if (hover != null && trace.points().size() >= 2 && hover.distanceSq(trace.points().getLast()) <= 2)
+        if (hover != null && trace.surDerniereTour(hover, visee))
         {
             // Over the last tower: a click ends the wall there, open
             candidate = trace.points().getLast();
@@ -1368,6 +1371,7 @@ public final class WallPlannerScreen extends Screen
             else
             {
                 trace.add(candidate);
+                visee = WallPlanner.pick(mouseX / (double) width, mouseY / (double) height);
             }
             return true;
         }
@@ -1422,6 +1426,7 @@ public final class WallPlannerScreen extends Screen
                 else
                 {
                     trace.undo();
+                    visee = null;
                 }
             }
             return true;
@@ -1448,6 +1453,7 @@ public final class WallPlannerScreen extends Screen
             else
             {
                 trace.undo();
+                visee = null;
             }
             return true;
         }
