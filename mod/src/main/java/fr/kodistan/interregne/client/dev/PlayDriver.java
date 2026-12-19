@@ -486,8 +486,13 @@ public final class PlayDriver
                 {
                     if (mapping.getName().contains(arg))
                     {
-                        KeyMapping.click(mapping.getKey());
-                        return "ok " + mapping.getName();
+                        // Held three ticks, as a finger does: some mods watch the key being down, not the click
+                        if (waited == 0)
+                        {
+                            KeyMapping.click(mapping.getKey());
+                        }
+                        mapping.setDown(waited < 3);
+                        return waited < 3 ? null : "ok " + mapping.getName();
                     }
                 }
                 return "ERREUR touche inconnue";
