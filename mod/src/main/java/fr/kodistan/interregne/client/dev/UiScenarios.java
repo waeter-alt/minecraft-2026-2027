@@ -197,6 +197,12 @@ public final class UiScenarios
                 fr.kodistan.interregne.client.rpg.niveau.NiveauUiShots.targets(targets, spec, colony);
                 continue;
             }
+            // The guide over the skill tree (classes-arbre, classes-tard, classes-rappel-k): the class lot's tree agent
+            if (spec.startsWith(fr.kodistan.interregne.client.rpg.classes.ArbreUiShots.PREFIXE))
+            {
+                fr.kodistan.interregne.client.rpg.classes.ArbreUiShots.targets(targets, spec, colony);
+                continue;
+            }
             final int colon = spec.indexOf(':');
             final String kind = colon < 0 ? spec : spec.substring(0, colon);
             final String arg = colon < 0 ? "" : spec.substring(colon + 1);
