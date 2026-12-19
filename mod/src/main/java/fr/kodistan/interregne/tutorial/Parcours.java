@@ -128,12 +128,16 @@ public final class Parcours
     public static final String FONDER    = "fonder";
     public static final String DIRIGER   = "diriger";
     public static final String STOCK     = "stock";
+    public static final String BINOME    = "binome";
     public static final String LOGER     = "loger";
     public static final String OR        = "or";
     public static final String NOURRIR   = "nourrir";
     public static final String CAISSES   = "caisses";
     public static final String NIVEAU2   = "niveau2";
+    public static final String CHEMINS   = "chemins";
     public static final String GARNISON  = "garnison";
+    public static final String MURAILLES = "murailles";
+    public static final String DECORATION = "decoration";
     public static final String FIN       = "fin";
     public static final String FERME     = "ferme";
     public static final String BUCHERON  = "bucheron";
@@ -145,6 +149,11 @@ public final class Parcours
     public static final String RECOLTE     = "recolte";
     public static final String FILONS      = "filons";
     public static final String RECRUTEMENT = "recrutement";
+    /** An invitation sent, « Je joue seul », or a town already of two (objective {@link #BINOME}). */
+    public static final String INVITATION  = "binome";
+    public static final String CHEMIN      = "chemin";
+    public static final String MURAILLE    = "muraille";
+    public static final String DECORE      = "decoration";
     /** The end card was read (also the action of {@link #FIN}). */
     public static final String LUE         = "fin";
 
@@ -163,6 +172,9 @@ public final class Parcours
         // Opened with « diriger » (conception 8.6): the card follows whichever the player moves first
         add(new Objectif(STOCK, Acte.NIVEAU_2, "Construis un entrepôt", "Les ressources de ta ville y sont rangées.",
           List.of(batir("warehouse", 1, 1, "Construis un entrepôt"), ouvrir("warehouse", "Ouvre-le : un cadeau t'attend")), List.of(FONDER), false));
+        // Listed before « loger » so that, the warehouse done, the card follows it first (« 1 / 5 » of the mock-up)
+        add(new Objectif(BINOME, Acte.NIVEAU_2, "Invite ton binôme", "À deux, vous dirigez la même ville.",
+          List.of(action(INVITATION, "Invite ton binôme")), List.of(DIRIGER), false));
         add(new Objectif(LOGER, Acte.NIVEAU_2, "Loge tes habitants", "Un lit libre attire un nouvel habitant.",
           List.of(batir("residence", 1, HABITATIONS, "Place 5 habitations")), List.of(STOCK), false));
         // The bank first: the Mine's Ramasser is greyed without one
@@ -174,14 +186,20 @@ public final class Parcours
         // Doable as soon as the crates are there; listed after the three, so the card proposes it last
         add(new Objectif(NIVEAU2, Acte.NIVEAU_2, "Passe ta ville au niveau 2", "Débloque l'armée, le commerce et les murailles.",
           List.of(batir("townhall", 2, 1, "Améliore ton hôtel de ville")), List.of(STOCK), false));
+        add(new Objectif(CHEMINS, Acte.DEFENDRE, "Trace un chemin", "Un chemin relie tes bâtiments.",
+          List.of(action(CHEMIN, "Trace un chemin entre deux bâtiments")), List.of(NIVEAU2), false));
         add(new Objectif(GARNISON, Acte.DEFENDRE, "Défends ta ville", "Des soldats protègent tes habitants.",
           List.of(batir("barracks", 1, 1, "Construis la caserne, qui loge tes soldats"), batir("combatacademy", 1, 1, "Construis l'académie, qui les recrute"),
             action(RECRUTEMENT, "Recrute un légionnaire")), List.of(NIVEAU2), false));
+        add(new Objectif(MURAILLES, Acte.DEFENDRE, "Dresse une muraille", "Elle protège ta ville.",
+          List.of(action(MURAILLE, "Trace une muraille, même courte")), List.of(NIVEAU2), false));
         // After level 2 (tour 1, T3): level 2's crates come from « loger » and « nourrir »; done earlier, it still counts
         add(new Objectif(CAISSES, Acte.DEFENDRE, "Produis des caisses", "Ton dépôt fabrique les caisses de ta région. Les autres s'échangent avec tes alliés.",
           List.of(batir("depot_regional", 1, 1, "Construis le dépôt, qui fabrique des caisses"), action(RECOLTE, "Récolte les caisses")), List.of(NIVEAU2), false));
+        add(new Objectif(DECORATION, Acte.DEFENDRE, "Décore ta ville", "Choisis celle qui te plaît.",
+          List.of(action(DECORE, "Pose une décoration")), List.of(NIVEAU2), false));
         add(new Objectif(FIN, Acte.DEFENDRE, "Et maintenant ?", "Ta ville tient debout !",
-          List.of(action(LUE, "Lis la suite")), List.of(GARNISON, CAISSES), false));
+          List.of(action(LUE, "Lis la suite")), List.of(CHEMINS, GARNISON, MURAILLES, CAISSES, DECORATION), false));
         add(new Objectif(FERME, Acte.DECOUVRIR, "Construis une ferme", "Tes habitants y cultivent la terre.",
           List.of(batir("farmer", 1, 1, "Construis une ferme")), List.of(STOCK), true));
         add(new Objectif(BUCHERON, Acte.DECOUVRIR, "Construis un bûcheron", "Il coupe le bois de ta ville.",
