@@ -40,7 +40,11 @@ public record TutorialActionPayload(Kind kind, String id) implements CustomPacke
         /**
          * The end card « Et maintenant ? » was read.
          */
-        FIN_LUE
+        FIN_LUE,
+        /**
+         * « Je joue seul »: the town's « binome » objective is done without an invitation.
+         */
+        SEUL
     }
 
     private static final int MAX_ID = 64;

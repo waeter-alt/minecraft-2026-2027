@@ -5,6 +5,7 @@ import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.api.colony.workorders.IServerWorkOrder;
 import com.minecolonies.api.colony.workorders.WorkOrderType;
 import com.minecolonies.core.colony.workorders.WorkOrderBuilding;
+import com.minecolonies.core.colony.workorders.WorkOrderDecoration;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.production.Huts;
 import net.minecraft.server.MinecraftServer;
@@ -58,10 +59,14 @@ public final class TutorialSpeed
     public static boolean accelerated(final IColony colony, final IServerWorkOrder order)
     {
         // Tutorial off in the config: objectives are no longer ticked, so without this every first site would stay fast
-        if (!Tutorial.enabled() || !(order instanceof WorkOrderBuilding)
-              || (order.getWorkOrderType() != WorkOrderType.BUILD && order.getWorkOrderType() != WorkOrderType.UPGRADE))
+        if (!Tutorial.enabled() || order.getWorkOrderType() != WorkOrderType.BUILD && order.getWorkOrderType() != WorkOrderType.UPGRADE)
         {
             return false;
+        }
+        if (!(order instanceof WorkOrderBuilding))
+        {
+            // The first decoration, while « decoration » is not paid (block B)
+            return order instanceof WorkOrderDecoration && enCours(colony, Parcours.DECORATION);
         }
         final MinecraftServer server = colony.getWorld() == null ? null : colony.getWorld().getServer();
         if (server == null)
@@ -80,5 +85,28 @@ public final class TutorialSpeed
         }
         final Parcours.Etat etat = new Parcours.Etat(Map.of(), Set.of(), Set.of(), entry == null ? Set.of() : entry.payes(), Set.of(), false, false);
         return Parcours.isAccelerated(etat, Huts.id(building), order.getTargetLevel());
+    }
+
+    /**
+     * Duration of a site the tutorial asks as an ACTION (the first wall: « murailles »), sped up while that objective is not
+     * paid for the town.
+     */
+    public static int seconds(final IColony colony, final String objectifId, final int base)
+    {
+        return apply(base, enCours(colony, objectifId));
+    }
+
+    /**
+     * Whether this objective is still to be paid for the town, the tutorial on and the town in it.
+     */
+    static boolean enCours(final IColony colony, final String objectifId)
+    {
+        final MinecraftServer server = colony.getWorld() == null ? null : colony.getWorld().getServer();
+        if (!Tutorial.enabled() || server == null)
+        {
+            return false;
+        }
+        final TutorialData.Colony entry = TutorialData.get(server).colonyIfPresent(RegionalTreasury.keyOf(colony));
+        return entry == null || !entry.horsTuto() && !entry.payes().contains(objectifId);
     }
 }

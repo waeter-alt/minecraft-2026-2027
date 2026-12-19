@@ -280,8 +280,8 @@ public final class Walls
         }
 
         // A retouch that changes a stretch takes the time of that stretch
-        final int seconds = old == null || planned == 0 ? seconds(layout)
-                              : Math.max(5, (int) Math.ceil(seconds(layout) * Math.min(1.0, steps.size() / (double) planned)));
+        final int seconds = fr.kodistan.interregne.tutorial.TutorialSpeed.seconds(colony, fr.kodistan.interregne.tutorial.Parcours.MURAILLES, old == null || planned == 0 ? seconds(layout)
+                              : Math.max(5, (int) Math.ceil(seconds(layout) * Math.min(1.0, steps.size() / (double) planned))));
         final long before = old == null ? 0 : old.spent() >= 0 ? old.spent() : valueOf(old, reader, claim);
         final WallRegistry.Wall wall = new WallRegistry.Wall(List.copyOf(points), List.copyOf(gates), closed, wallLevel, ground,
           placed.stream().mapToLong(Long::longValue).toArray(), before + cost);
@@ -312,6 +312,7 @@ public final class Walls
         final String what = old == null ? "Chantier de la muraille lancé" : wallLevel > old.level() ? "Muraille en route vers le niveau " + wallLevel
                               : "Retouche de la muraille lancée";
         player.sendSystemMessage(Component.literal(what + " : " + seconds + " s.").withStyle(ChatFormatting.GOLD));
+        fr.kodistan.interregne.tutorial.Tutorial.onMuraille(colony, player);
     }
 
     /** The flat price of fixing whatever a colony's wall is missing against its own saved trace — a pure repair
