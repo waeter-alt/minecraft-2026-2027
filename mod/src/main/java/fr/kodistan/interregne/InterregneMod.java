@@ -56,7 +56,8 @@ public class InterregneMod
       "com.minecolonies.core.event.EventHandler",
       "com.minecolonies.core.network.messages.server.DecorationBuildRequestMessage",
       "com.minecolonies.core.network.messages.server.colony.building.BuildRequestMessage",
-      "com.minecolonies.core.placementhandlers.main.SurvivalHandler");
+      "com.minecolonies.core.placementhandlers.main.SurvivalHandler",
+      "com.minecolonies.core.network.messages.server.AbstractColonyServerMessage");
 
     public InterregneMod(final IEventBus modEventBus, final ModContainer modContainer)
     {

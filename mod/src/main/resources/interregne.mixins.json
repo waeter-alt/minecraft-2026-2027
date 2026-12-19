@@ -44,6 +44,7 @@
     "CitizenManagerMixin",
     "TownHallPlacementMixin",
     "CreateColonyMessageMixin",
+    "MembresPortesMixin",
     "DecorationBuildRequestMessageMixin",
     "DeliverymenRequestResolverMixin",
     "EnchanterStationsModuleMixin",
