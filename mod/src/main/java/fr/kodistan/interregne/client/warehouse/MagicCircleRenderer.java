@@ -241,13 +241,13 @@ public final class MagicCircleRenderer
             disc(OUTER, x, y, z, radius, spin);
             disc(INNER, x, y + 0.05f, z, radius * (0.74f - 0.05f * glow), -spin * 1.7f);
         }
-        skirt(circle, x, y, z, radius * 0.965f, alpha * Math.min(1, 0.6f + 0.4f * glow + 0.3f * day + 0.4f * far), open, 1 + 1.6f * far);
+        skirt(circle, x, y, z, radius * 0.965f, alpha * Math.min(1, 0.6f + 0.4f * glow + 0.3f * day + 0.4f * far), open, 1 + 4 * far);
         if (far > 0)
         {
             // The fine strokes would melt away: a bolder drawing of the same circle takes over
             color(alpha * far);
             disc(BOLD, x, y, z, radius, spin);
-            column(circle, x, y, z, radius, alpha * far * Math.min(1, 0.56f + 0.19f * glow + 0.44f * day), open);
+            column(circle, x, y, z, radius, alpha * far * Math.min(1, 0.45f + 0.15f * glow + 0.2f * day), open);
         }
         final float ripple = (time - circle.rippleAt) / RIPPLE_TICKS;
         if (ripple > 0 && ripple < 1)
@@ -321,17 +321,16 @@ public final class MagicCircleRenderer
         }
     }
 
-    /** A soft column of light from the roof up through the circle, always facing the eye. */
+    /** A soft light rising from the whole circle, always facing the eye. Narrow, it made a cross with the circle seen from its side. */
     private static void column(final Circle circle, final float x, final float y, final float z, final float radius, final float alpha, final float open)
     {
         color(alpha, deep());
         final float flat = Math.max(0.01f, Mth.sqrt(x * x + z * z));
-        final float rx = -z / flat * radius * 0.5f;
-        final float rz = x / flat * radius * 0.5f;
-        final float bottom = y - circle.drop;
-        final float top = bottom + (columnHeight(circle.heart) + circle.drop) * CircleMotion.smooth(open);
-        vertex(x - rx, bottom, z - rz, COLUMN[0], COLUMN[3]);
-        vertex(x + rx, bottom, z + rz, COLUMN[2], COLUMN[3]);
+        final float rx = -z / flat * radius * 1.45f;
+        final float rz = x / flat * radius * 1.45f;
+        final float top = y + columnHeight(circle.heart) * 0.8f * CircleMotion.smooth(open);
+        vertex(x - rx, y, z - rz, COLUMN[0], COLUMN[3]);
+        vertex(x + rx, y, z + rz, COLUMN[2], COLUMN[3]);
         vertex(x + rx, top, z + rz, COLUMN[2], COLUMN[1]);
         vertex(x - rx, top, z - rz, COLUMN[0], COLUMN[1]);
     }
