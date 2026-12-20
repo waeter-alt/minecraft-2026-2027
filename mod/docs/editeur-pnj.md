@@ -5,7 +5,7 @@ Pour retoucher la place et l'orientation des PNJ de la cité impériale (vendeur
 ## Utilisation
 
 1. **F7** : entrer dans le mode éditeur (et en sortir). Un panneau s'affiche en haut à gauche : PNJ choisi, écart et orientation en attente, touches utiles, réponse du serveur. Il suit l'échelle de l'interface : l'aide passe sur deux colonnes quand la hauteur manque, et en icônes sous 360 pixels d'interface de large.
-2. **Viser** un PNJ (24 blocs au plus) : il est entouré d'un contour blanc, et une étiquette au-dessus de son nom donne sa clé courte, avec « modifié » s'il a déjà été déplacé.
+2. **Viser** un PNJ (24 blocs au plus) : il est entouré d'un contour blanc, et une étiquette au-dessus de son nom donne sa clé courte, avec « modifié » s'il a déjà été déplacé. Les figurants n'ont pas de nom affiché en jeu, l'éditeur garde le leur dans sa liste.
 3. **Clic gauche** : le sélectionner (contour orange). **Inser** ouvre la liste des PNJ à 64 blocs (triée par distance, filtre, pastille « modifié »), sans mettre le jeu en pause ; un clic choisit.
 4. Un **fantôme translucide** montre la place et l'orientation en attente, avec ses poignées (flèches rouge X, verte Y, bleue Z, anneau jaune et son cran pour l'orientation). Le vrai PNJ ne bouge qu'à l'enregistrement.
 

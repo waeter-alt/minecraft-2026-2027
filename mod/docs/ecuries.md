@@ -15,7 +15,9 @@ Les chevaux viennent du mod Icy's Better Horses (huit races, robes, lien, capaci
 
 ## Règles
 
-- Le **marchand de chevaux** vend, le **palefrenier** garde les box et vend toujours ses selles et objets (bouton en bas de sa fenêtre). Dans une cité déjà bâtie, le marchand apparaît seul, à 8 blocs en face du palefrenier.
+- Trois PNJ aux écuries de la cité. Le **marchand de chevaux** (`marchand_chevaux`) vend les chevaux. Le **palefrenier** (`garde_ecuries`), dehors à côté de la porte, ouvre les box. Le **sellier**, derrière le comptoir, vend l'équipement ; il garde l'identifiant `palefrenier`, celui des mondes déjà bâtis, et son catalogue est `cite_shops/palefrenier.json`.
+- Dans une cité déjà bâtie, le marchand et le palefrenier apparaissent seuls quand le sellier se charge (`EcurieService.poser`), une seule fois, là où l'éditeur de PNJ les a mis s'il les a déplacés.
+- Le sellier ne vend que ce qui sert à un cheval acheté chez nous. Absents exprès : les selles (chaque cheval a déjà la sienne, et elles équiperaient un cheval sauvage), la carotte dorée et la pomme dorée (elles font naître des poulains gratuits), les armures et les tapis (dans les box), la charrette et la roue.
 - Une seule monture active. Le sifflet (P, la touche du mod) la fait venir ; il refuse en arène, pendant un assaut et hors des trois mondes du jeu.
 - Un cheval ne meurt pas : il se repose au box, 10 min sans écurie de ville. Le soin met fin au repos.
 - Le lien donne au plus +15 % (`MontureLienMixin`). La Seconde chance de l'Andalou et le cabrage du Frison ne marchent ni en arène ni en assaut (`MontureSecondeChanceMixin`, `MontureCabrageMixin`).

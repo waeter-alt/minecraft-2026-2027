@@ -355,7 +355,7 @@ Tests liés : `BoutiquesSansLegendaireTest` (aucune offre légendaire dans `cite
 
 **Cibles UiShot.**
 
-- `boutique:<vendeur>` donne six captures : la boutique, `-riche`, `-categorie`, `-revente`, `-fiche` (un article sélectionné, sa fiche) et `-rachat` (bande de rachat remplie). Vendeurs à couvrir après un changement des écrans : `armurier`, `mage`, `enchanteur` (liste de livres), `apothicaire` (potions), `marchand_bazar` (sacs 3D), `forgeron` (services), `aubergiste`, `palefrenier` (chevaux), `croupier`, `maitre_archer`.
+- `boutique:<vendeur>` donne six captures : la boutique, `-riche`, `-categorie`, `-revente`, `-fiche` (un article sélectionné, sa fiche) et `-rachat` (bande de rachat remplie). Vendeurs à couvrir après un changement des écrans : `armurier`, `mage`, `enchanteur` (liste de livres), `apothicaire` (potions), `marchand_bazar` (sacs 3D), `forgeron` (services), `aubergiste`, `palefrenier` (le sellier), `croupier`, `maitre_archer`.
 - `services` : l'HdV, `services-hdv-achat` et `services-hdv-vente`, chacun avec `-riche`, `-fiche` et `-rachat`.
 - `casino` : le changeur en jetons (`casino-acheter`, `casino-encaisser`).
 - `inventaire` (écran d'inventaire vanilla, objets de chaque rareté, survol du grappin : nom coloré et ligne « Rareté » dans l'infobulle) et `conteneur` (sac Sophisticated Backpacks, écran d'un autre mod : objets de chaque rareté rangés dans les cases du sac lui-même, souris hors des cases) : cadres de rareté dans les cases.
