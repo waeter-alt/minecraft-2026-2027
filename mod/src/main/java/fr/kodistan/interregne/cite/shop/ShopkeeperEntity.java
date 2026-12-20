@@ -156,9 +156,21 @@ public class ShopkeeperEntity extends PathfinderMob
     {
         entityData.set(VENDOR, vendor);
         becomeWalker();
-        final ShopCatalog catalog = ShopCatalogs.get(vendor);
-        setCustomName(Component.literal(catalog != null ? catalog.displayName() : Vendors.name(vendor)));
-        setCustomNameVisible(true);
+        nommer();
+    }
+
+    /** The name is kept on the figurants too, for the NPC editor; {@link #anonyme()} keeps it from being drawn. */
+    private void nommer()
+    {
+        final ShopCatalog catalog = ShopCatalogs.get(vendor());
+        setCustomName(Component.literal(catalog != null ? catalog.displayName() : Vendors.name(vendor())));
+        setCustomNameVisible(!anonyme());
+    }
+
+    /** One of the crowd: nothing is ever written above its head. */
+    public boolean anonyme()
+    {
+        return Figurants.has(vendor());
     }
 
     /**
@@ -333,5 +345,10 @@ public class ShopkeeperEntity extends PathfinderMob
         }
         entityData.set(LACET, tag.contains(TAG_LACET) ? tag.getFloat(TAG_LACET) : Float.NaN);
         becomeWalker();
+        if (!vendor().isEmpty())
+        {
+            // An NPC of an older world takes the name its trade bears today
+            nommer();
+        }
     }
 }

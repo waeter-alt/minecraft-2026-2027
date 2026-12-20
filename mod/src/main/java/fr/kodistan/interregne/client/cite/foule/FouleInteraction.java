@@ -2,7 +2,6 @@ package fr.kodistan.interregne.client.cite.foule;
 
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.cite.foule.Dialogues;
-import fr.kodistan.interregne.cite.shop.Vendors;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -84,7 +83,7 @@ public final class FouleInteraction
         if (!lignes.isEmpty())
         {
             final String texte = lignes.get(mc.level.random.nextInt(lignes.size())).texte();
-            mc.gui.getChat().addMessage(Component.literal(Vendors.name(role) + " : « " + texte + " »").withStyle(ChatFormatting.GRAY));
+            mc.gui.getChat().addMessage(Component.literal("« " + texte + " »").withStyle(ChatFormatting.GRAY));
         }
     }
 }

@@ -104,14 +104,10 @@ public final class FondationLimites
                 return new Refus(Regle.CITE, manque(limites.citeExclusion() - d));
             }
         }
-        if (limites.rayonRoyaume() > 0)
+        final double dehors = horsEmpire(cite, dimension, x, z, limites);
+        if (dehors > 0)
         {
-            final double[] c = centre(cite);
-            final double d = Math.hypot(x - c[0], z - c[1]);
-            if (d > limites.rayonRoyaume())
-            {
-                return new Refus(Regle.ROYAUME, manque(d - limites.rayonRoyaume()));
-            }
+            return new Refus(Regle.ROYAUME, manque(dehors));
         }
         if (limites.espacementVilles() > 0)
         {
@@ -134,6 +130,20 @@ public final class FondationLimites
             }
         }
         return null;
+    }
+
+    /**
+     * How far (x, z) lies beyond the Empire's limit, the one {@link Regle#ROYAUME} refuses at: positive outside, negative
+     * inside, minus infinity when there is no such limit here (no city in this dimension, the rule at 0).
+     */
+    public static double horsEmpire(@Nullable final CityZone cite, final String dimension, final double x, final double z, final Limites limites)
+    {
+        if (cite == null || !cite.dimension().equals(dimension) || limites.rayonRoyaume() <= 0)
+        {
+            return Double.NEGATIVE_INFINITY;
+        }
+        final double[] c = centre(cite);
+        return Math.hypot(x - c[0], z - c[1]) - limites.rayonRoyaume();
     }
 
     /**

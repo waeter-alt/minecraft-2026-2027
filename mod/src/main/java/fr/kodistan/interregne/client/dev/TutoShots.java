@@ -165,6 +165,25 @@ public final class TutoShots
             mc.setScreen(null);
         }));
 
+        // Wand in the bar, not in hand: the card alone, no gesture
+        targets.add(new UiScenarios.Target("tuto-carte-explorer", SETTLE, () -> {
+            sansVille();
+            mc.player.getInventory().selected = 4;
+            mc.setScreen(null);
+        }));
+        // Past the Empire's limit: the red message, then (long settled) its mark
+        for (final boolean marque : new boolean[] {false, true})
+        {
+            targets.add(new UiScenarios.Target(marque ? "tuto-limite-marque" : "tuto-limite-message", marque ? SETTLE + 100 : SETTLE, () -> {
+                sansVille();
+                ClientMusic.setCityZone(CityZone.square(mc.level.dimension().location().toString(), mc.player.getX() + 3010, mc.player.getZ(), 20));
+                ClientFondation.set(new FondationPayload(new FondationLimites.Limites(300, 900, 3000), List.of()));
+                fr.kodistan.interregne.client.tutorial.LimiteHud.oublier();
+                mc.player.getInventory().selected = 4;
+                mc.setScreen(null);
+            }));
+        }
+
         // Founding too close to the imperial city: the card « sors de la cité », then the build mode's red line
         targets.add(new UiScenarios.Target("tuto-carte-sortie", SETTLE, () -> {
             sansVille();

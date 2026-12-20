@@ -11,6 +11,8 @@ import java.util.Map;
 public final class Ecuries
 {
     public static final String MARCHAND = "marchand_chevaux";
+    /** The stable-master, outside the stables' door: he keeps the boxes. */
+    public static final String PALEFRENIER = "garde_ecuries";
 
     /** The level of the city's stables that opens each place: three for everybody, eight at the most. */
     private static final int[] PLACE = {0, 0, 0, 2, 3, 4, 5, 5};

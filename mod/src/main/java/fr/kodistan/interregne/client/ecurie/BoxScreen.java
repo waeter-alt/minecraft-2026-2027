@@ -61,7 +61,7 @@ final class BoxScreen extends EcranEcurie
     @Override
     String gardien()
     {
-        return "palefrenier";
+        return Ecuries.PALEFRENIER;
     }
 
     @Override
@@ -246,26 +246,14 @@ final class BoxScreen extends EcranEcurie
             fondu(doux((depuis() - 0.045F * i) / 0.35F),
               () -> place(rang, Math.round(ix + rang % 4 * (cw + 4)), haut + rang / 4 * (ch + 4), Math.round(cw), ch, niveau));
         }
-        pied(f[0], ix, iw, bas, w, ville);
+        pied(f[0], iw, bas, w);
         refus(f[0] + 10, f[1] + h - 2, w - 20);
     }
 
-    /** The line under the boxes; the stable-master of the imperial stables also sells saddles and fodder. */
-    private void pied(final int x, final int ix, final int iw, final int bas, final int w, final boolean ville)
+    private void pied(final int x, final int iw, final int bas, final int w)
     {
-        final String objets = "Selles et objets";
-        final int lb = ville ? 0 : larg(objets) + 12;
         final String longue = "Tu retrouves les mêmes chevaux dans toutes les écuries.";
-        final String phrase = larg(longue) <= iw - lb - 6 ? longue : "Les mêmes dans toutes les écuries.";
-        final float milieu = larg(phrase) / 2F <= w / 2F - lb - 12 ? x + w / 2F : ix + (iw - lb) / 2F;
-        centre(phrase, milieu, bas + 3, Palette.MUTED);
-        if (!ville)
-        {
-            bouton(ix + iw - lb, bas, lb, 13, objets, false, null, () -> {
-                clic();
-                PacketDistributor.sendToServer(new EcurieActionPayload(etat.entity(), Action.OBJETS));
-            });
-        }
+        centre(larg(longue) <= iw - 6 ? longue : "Les mêmes dans toutes les écuries.", x + w / 2F, bas + 3, Palette.MUTED);
     }
 
     /** What the city's stables bring, level after level. */

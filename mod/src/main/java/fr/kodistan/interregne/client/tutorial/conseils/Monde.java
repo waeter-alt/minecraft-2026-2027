@@ -17,7 +17,7 @@ import org.jetbrains.annotations.Nullable;
  * <li>{@code caleMonde}: 40 s without opening the wand nor progress (Secours);</li>
  * <li>{@code sortieCite}: the blocks left before the player without a town is far enough from the imperial city.</li>
  * </ul>
- * The wand's gesture shows in the guided and accompanied acts (found the town, the warehouse), and later only when the
+ * The wand's gesture shows in the guided and accompanied acts (found the town: only once in hand; the warehouse), and later only when the
  * player is stuck. Aiming at the building to open always shows its gesture.
  */
 public final class Monde
@@ -71,7 +71,8 @@ public final class Monde
         {
             return Geste.clicDroit(BAGUETTE);
         }
-        if (baguette != null && !baguette.isEmpty())
+        // Before the town the player looks for his spot: the card names the wand, nothing presses him to take it out
+        if (ctx.ville() && baguette != null && !baguette.isEmpty())
         {
             return Geste.touche(baguette, PRENDRE);
         }

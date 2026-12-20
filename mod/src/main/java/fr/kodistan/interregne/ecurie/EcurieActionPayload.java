@@ -19,7 +19,7 @@ public record EcurieActionPayload(int entity, Action action, UUID monture, Strin
 {
     public enum Action
     {
-        ACHETER, PARTIR, CHOISIR, STYLE, SOIGNER, REVENDRE, OBJETS
+        ACHETER, PARTIR, CHOISIR, STYLE, SOIGNER, REVENDRE
     }
 
     private static final Style AUCUN = new Style("", "", "", false, false, "");

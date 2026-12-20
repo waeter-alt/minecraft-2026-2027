@@ -96,7 +96,7 @@ public final class CarteHud
         final int[] bandeau = Bandeaux.boitePetit();
         // The level-up's banner and its points plate run under the card's right edge (integ-2): no box known, the card waits
         final boolean cache = Bandeaux.autreVisible();
-        final int sous = sous(width, bandeau, Bandeaux.boiteGrand());
+        final int sous = sous(width, bandeau, Bandeaux.boiteGrand(), LimiteHud.boite());
         final Carte carte = cache ? null : Cartes.carte(ctx, CarteHud::categorie);
         int[] box = null;
         if (carte != null)
@@ -132,6 +132,10 @@ public final class CarteHud
             {
                 obstacles.add(grand);
             }
+            if (LimiteHud.boite() != null)
+            {
+                obstacles.add(LimiteHud.boite());
+            }
             final String type = GesteHud.cibleType();
             final String sortie = libelleSortie(cible);
             final String libelle = sortie != null ? sortie
@@ -143,11 +147,11 @@ public final class CarteHud
     /**
      * The lowest edge of a banner that would cover the card's column (+4), 0 when none does.
      */
-    private static int sous(final int width, @Nullable final int[] petit, @Nullable final int[] grand)
+    private static int sous(final int width, final int[]... boites)
     {
         final int right = 4 + largeur(width) + 4;
         int sous = 0;
-        for (final int[] b : new int[][] {petit, grand})
+        for (final int[] b : boites)
         {
             if (b != null && b[0] < right)
             {

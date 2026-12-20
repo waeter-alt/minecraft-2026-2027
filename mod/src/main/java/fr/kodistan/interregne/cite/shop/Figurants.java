@@ -36,7 +36,7 @@ public final class Figurants
                 {
                     final List<Dialogues.Replique> lines = lines().get(id);
                     final String line = lines.get(player.getRandom().nextInt(lines.size())).texte();
-                    player.sendSystemMessage(Component.literal(Vendors.name(id) + " : « " + line + " »").withStyle(ChatFormatting.GRAY));
+                    player.sendSystemMessage(Component.literal("« " + line + " »").withStyle(ChatFormatting.GRAY));
                     return true;
                 }
             });
