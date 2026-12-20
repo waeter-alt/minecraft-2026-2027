@@ -170,7 +170,7 @@ public final class ServiceScreen extends CatalogScreen
     @Override
     protected String bagTitle()
     {
-        return "Votre sac : prix fixé par l'Empire";
+        return "Ton sac : prix fixé par l'Empire";
     }
 
     @Override

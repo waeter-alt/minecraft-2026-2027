@@ -31,12 +31,17 @@ public final class WalletSync
         {
             return;
         }
-        final ImperialBank bank = ImperialBank.get(event.getServer());
-        final RegionalTreasury treasury = RegionalTreasury.get(event.getServer());
         for (final ServerPlayer player : event.getServer().getPlayerList().getPlayers())
         {
-            final IColony colony = ImperialBank.colonyOf(player);
-            PacketDistributor.sendToPlayer(player, new WalletSyncPayload(bank.balance(player.getUUID()), colony == null ? 0 : treasury.balance(colony)));
+            send(player);
         }
+    }
+
+    /** Tells this player at once, so an open window counts with the balance just changed. */
+    public static void send(final ServerPlayer player)
+    {
+        final IColony colony = ImperialBank.colonyOf(player);
+        PacketDistributor.sendToPlayer(player, new WalletSyncPayload(ImperialBank.get(player.server).balance(player.getUUID()),
+          colony == null ? 0 : RegionalTreasury.get(player.server).balance(colony)));
     }
 }

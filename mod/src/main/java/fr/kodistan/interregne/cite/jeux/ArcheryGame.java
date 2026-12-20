@@ -2,6 +2,8 @@ package fr.kodistan.interregne.cite.jeux;
 
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.cite.kit.KitBlocks;
+import fr.kodistan.interregne.economy.CitePayment;
+import fr.kodistan.interregne.economy.CitePurse;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.music.MiniJeuMusique;
 import fr.kodistan.interregne.music.MusiqueDurees;
@@ -158,7 +160,7 @@ public final class ArcheryGame
         }
         if (BY_PLAYER.containsKey(player.getUUID()))
         {
-            return new Start(false, "Vous avez déjà une partie en cours.");
+            return new Start(false, "Tu as déjà une partie en cours.");
         }
         if (range == null)
         {
@@ -166,27 +168,27 @@ public final class ArcheryGame
         }
         if (BY_RANGE.containsKey(range.anchor().asLong()))
         {
-            return new Start(false, "Un tireur est déjà en piste : patientez.");
+            return new Start(false, "Un tireur est déjà en piste : patiente.");
         }
         if (TirKit.freeSlots(player) < 2)
         {
-            return new Start(false, "Libérez deux cases de votre inventaire : le stand y prête un arc et des flèches.");
+            return new Start(false, "Libère deux cases de ton inventaire : le stand y prête un arc et des flèches.");
         }
-        final PlayerMainInvWrapper purse = new PlayerMainInvWrapper(player.getInventory());
-        final long have = Wallet.value(purse);
-        if (have < FEE)
+        final CitePurse purse = CitePurse.of(player);
+        if (!purse.canPay(FEE))
         {
-            return new Start(false, "Il vous manque " + Wallet.format(FEE - have) + " Couronnes.");
+            return new Start(false, purse.refusal(FEE));
         }
         final TirKit.Slots slots = TirKit.lend(player);
         if (slots == null)
         {
-            return new Start(false, "Libérez deux cases de votre inventaire : le stand y prête un arc et des flèches.");
+            return new Start(false, "Libère deux cases de ton inventaire : le stand y prête un arc et des flèches.");
         }
-        if (!Wallet.pay(purse, FEE, change -> player.drop(change, false)))
+        final CitePayment payment = CitePayment.pay(player, FEE);
+        if (payment == null)
         {
             TirKit.takeBack(player, slots);
-            return new Start(false, "Il vous manque " + Wallet.format(FEE) + " Couronnes.");
+            return new Start(false, CitePurse.of(player).refusal(FEE));
         }
         final ServerLevel level = player.serverLevel();
         final Vec3 base = range.base();
@@ -206,7 +208,7 @@ public final class ArcheryGame
             player.connection.send(new ClientboundSetTitleTextPacket(Component.literal("Prêt ?")));
             player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(SUBTITLE)));
         }
-        return new Start(true, "Partie lancée : " + Wallet.couronnes(FEE, "payée") + ".");
+        return new Start(true, "Partie lancée : " + Wallet.couronnes(FEE, "payée") + payment.note() + ".");
     }
 
     /**
@@ -700,7 +702,7 @@ public final class ArcheryGame
             }
             if (result.rank() > 0 && result.rank() <= ArcheryScores.BOARD)
             {
-                say(shooter, Component.literal("Vous entrez au tableau, à la place " + result.rank() + "."), false);
+                say(shooter, Component.literal("Tu entres au tableau, à la place " + result.rank() + "."), false);
             }
         }
         say(shooter, Component.literal(line), true);

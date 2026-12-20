@@ -122,13 +122,13 @@ public class ShopScreen extends CatalogScreen
     @Override
     protected List<String> sellLines(final SellSlot slot)
     {
-        return List.of("Rachète par lots de " + slot.lot(), Wallet.format(slot.price()) + " le lot", "Vous en avez " + held(slot.stack()));
+        return List.of("Rachète par lots de " + slot.lot(), Wallet.format(slot.price()) + " le lot", "Tu en as " + held(slot.stack()));
     }
 
     @Override
     protected String bagTitle()
     {
-        return "Votre sac : en vert ce qu'il rachète";
+        return "Ton sac : en vert ce qu'il rachète";
     }
 
     @Override

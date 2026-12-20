@@ -1,5 +1,7 @@
 package fr.kodistan.interregne.cite.shop;
 
+import fr.kodistan.interregne.economy.CitePayment;
+import fr.kodistan.interregne.economy.CitePurse;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.network.Net;
 import net.minecraft.network.chat.Component;
@@ -147,7 +149,7 @@ public final class ShopService
         final int left = stock.left(vendor.vendor(), offer, now);
         if (left == 0)
         {
-            return new Result("Épuisé : revenez plus tard.", false);
+            return new Result("Épuisé : reviens plus tard.", false);
         }
         int count = Math.max(1, Math.min(wanted, maxCount(behaviour, player, vendor, offer)));
         if (left > 0)
@@ -156,11 +158,10 @@ public final class ShopService
         }
         final long unit = behaviour.price(player, vendor, offer);
         final long price = unit * count;
-        final PlayerMainInvWrapper purse = new PlayerMainInvWrapper(player.getInventory());
-        final long have = Wallet.value(purse);
-        if (!behaviour.pay(player, purse, price))
+        final CitePayment payment = CitePayment.pay(player, price);
+        if (payment == null)
         {
-            return new Result("Il vous manque " + Wallet.format(price - have) + " Couronnes.", false);
+            return new Result(CitePurse.of(player).refusal(price), false);
         }
         boolean dropped = false;
         String stopped = null;
@@ -190,13 +191,13 @@ public final class ShopService
         }
         if (done < count)
         {
-            Wallet.give(purse, unit * (count - done), coins -> player.drop(coins, false));
+            payment.refund(player, unit * (count - done));
         }
         final String what = (offer.item().getCount() * done) + " × " + ShopCatalog.label(offer.item());
         final String tail = stopped != null ? " " + stopped : "";
         if (dropped)
         {
-            return new Result("Inventaire plein : " + what + " posé à vos pieds." + tail, true);
+            return new Result("Inventaire plein : " + what + " posé à tes pieds." + tail, true);
         }
         return new Result("Acheté : " + what + "." + tail, true);
     }
@@ -225,7 +226,7 @@ public final class ShopService
         final int have = have(player, line.item());
         if (have < wanted)
         {
-            return new Result("Il vous en faut " + wanted + " (vous en avez " + have + ").", false);
+            return new Result("Il t'en faut " + wanted + " (tu en as " + have + ").", false);
         }
         final long paid = sellUnits(player, vendor, line, wanted, lots);
         return new Result("Vendu : " + wanted + " × " + line.item().getHoverName().getString() + " pour " + Wallet.format(paid) + " Couronnes.", true);
@@ -254,7 +255,7 @@ public final class ShopService
         }
         if (total == 0)
         {
-            return new Result("Vous n'avez rien que ce marchand rachète.", false);
+            return new Result("Tu n'as rien que ce marchand rachète.", false);
         }
         return new Result("Tout vendu : +" + Wallet.format(total) + " Couronnes.", true);
     }
@@ -318,12 +319,9 @@ public final class ShopService
         {
             return new Result("Le prix vient de changer.", false);
         }
-        final ShopBehaviour behaviour = ShopBehaviour.of(vendor.vendor());
-        final PlayerMainInvWrapper purse = new PlayerMainInvWrapper(player.getInventory());
-        final long have = Wallet.value(purse);
-        if (!behaviour.pay(player, purse, sale.price()))
+        if (CitePayment.pay(player, sale.price()) == null)
         {
-            return new Result("Il vous manque " + Wallet.format(sale.price() - have) + " Couronnes.", false);
+            return new Result(CitePurse.of(player).refusal(sale.price()), false);
         }
         RecentSales.forget(player, vendor.vendor(), id);
         give(player, sale.stacks());

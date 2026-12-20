@@ -20,7 +20,7 @@ public final class EcurieClient
 {
     /** What UiShot captures: {@code ecurie} for all of it, {@code ecurie:<name>} for one. */
     public static final List<String> CAPTURES = List.of("cadeau", "galerie", "fiche", "fiche-cadeau", "robe", "tapis", "parure", "nom", "confirme", "confirme-cadeau", "porte", "cabre",
-      "arrive", "pauvre", "box", "box-vide", "cheval", "repos", "apparence", "renommer", "vendre", "ville-1", "ville-3", "ville-5", "refus");
+      "arrive", "pauvre", "banque", "banque-confirme", "banque-frais", "banque-soin", "box", "box-vide", "cheval", "repos", "apparence", "renommer", "vendre", "ville-1", "ville-3", "ville-5", "refus");
 
     private EcurieClient()
     {
@@ -68,6 +68,12 @@ public final class EcurieClient
     public static void openForUiShot(final String quoi)
     {
         DevOverrides.purse = quoi.contains("cadeau") ? 0L : quoi.equals("pauvre") ? 320L : 6_400L;
+        if (quoi.startsWith("banque"))
+        {
+            // The carried gold falls short: the Imperial Bank completes, or (banque-frais) only its fee is missing
+            DevOverrides.purse = quoi.equals("banque-soin") ? 20L : 500L;
+            DevOverrides.bank = quoi.equals("banque-frais") ? (long) Race.ANDALOU.prix - 500L : 12_000L;
+        }
         final Style tempete = new Style("azabache", "red", "gold", true, true, "Tempête");
         final EcranEcurie ecran = switch (quoi)
         {
@@ -76,7 +82,9 @@ public final class EcurieClient
             case "fiche-cadeau" -> achat(true, "").montrer(AchatScreen.Page.FICHE, Race.ISLANDAIS, null, Onglet.ROBE);
             case "robe", "tapis", "parure", "nom" ->
               achat(false, "").montrer(AchatScreen.Page.PERSO, Race.ANDALOU, tempete, Onglet.valueOf(quoi.toUpperCase(java.util.Locale.ROOT)));
-            case "confirme" -> achat(false, "").montrer(AchatScreen.Page.CONFIRME, Race.ANDALOU, tempete, Onglet.ROBE);
+            case "banque", "banque-frais" -> achat(false, "").montrer(AchatScreen.Page.FICHE, Race.ANDALOU, null, Onglet.ROBE);
+            case "banque-soin" -> box(0, false, 3).montrer(BoxScreen.Page.FICHE, 2, Onglet.ROBE);
+            case "confirme", "banque-confirme" -> achat(false, "").montrer(AchatScreen.Page.CONFIRME, Race.ANDALOU, tempete, Onglet.ROBE);
             case "confirme-cadeau" ->
               achat(true, "").montrer(AchatScreen.Page.CONFIRME, Race.ISLANDAIS, new Style("palomino", "red", "", true, false, "Caramel"), Onglet.ROBE);
             case "refus" -> achat(false, "Tes box sont pleins.").montrer(AchatScreen.Page.CONFIRME, Race.ANDALOU, tempete, Onglet.ROBE);

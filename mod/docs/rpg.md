@@ -72,7 +72,7 @@ Un niveau d'arbre coûte 153 XP au niveau 1, 409 au niveau 3, 800 au niveau 5. F
 
 Monde prêt : `RPG_sorts_xp` (fabrication et parcours de 10 minutes : `rpg-monde-test.md`). Le joueur y arrive **en survie** devant la table : en créatif, la liaison et les constructions sont gratuites et ne donnent aucune XP.
 
-1. **Liaison** : poser une arme de chaque coffre (1, 2, 3 et 4 emplacements), lier jusqu'à « Plus de place », vérifier que la bourse baisse du prix affiché. Avec seulement 200 couronnes : boutons gris, « 200/500 » en rouge, infobulle « Il vous manque… ». Délier (deux clics), relier : ça recoûte.
+1. **Liaison** : poser une arme de chaque coffre (1, 2, 3 et 4 emplacements), lier jusqu'à « Plus de place », vérifier que la bourse baisse du prix affiché. Avec seulement 200 couronnes : boutons gris, « 200/500 » en rouge, infobulle « Il te manque… ». Délier (deux clics), relier : ça recoûte.
 2. **Arme à choix** : `staff_wizard` sur la table demande d'abord le choix du sort (clic droit en main).
 3. **Barre de sorts en jeu** : une arme à 4 ou 5 sorts en main, à l'échelle GUI 4 : la barre tient à l'écran, sans toucher les cœurs ni la barre d'action ; regarder aussi quand le chat est ouvert.
 4. **XP de colonie** : améliorer l'hôtel de ville, puis la hutte indiquée dans `done.txt` du scénario : l'annonce de montée de niveau arrive (une seule pour les deux arbres), puis le badge ; K ouvre l'arbre, dépenser les points fait disparaître le badge avec son petit son.

@@ -1,7 +1,10 @@
 package fr.kodistan.interregne.client.rpg.liaison;
 
 import fr.kodistan.interregne.client.dev.DevOverrides;
+import fr.kodistan.interregne.client.hud.InterregneHud;
+import fr.kodistan.interregne.client.ui.BankShare;
 import fr.kodistan.interregne.client.ui.Ui;
+import fr.kodistan.interregne.economy.CitePurse;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.rpg.liaison.ArmesLiees;
 import fr.kodistan.interregne.rpg.liaison.CoutLiaison;
@@ -17,7 +20,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 import net.spell_engine.api.spell.Spell;
 import net.spell_engine.api.spell.SpellDataComponents;
 import net.spell_engine.api.spell.container.SpellChoice;
@@ -67,6 +69,9 @@ public final class TableLiaisonScreen extends AbstractContainerScreen<SpellBindi
     /** At most three icons beside the price: a rank with more spells (staves of several schools) takes two rows. */
     private static final int PER_ROW  = 3;
     private static final int COIN     = 9;
+    private static final float SMALL  = 0.75F;
+    /** What is left to the price once a row's icons have their place. */
+    private static final int TAG_MAX  = ROW_W - 4 - PER_ROW * (ICON + 2);
 
     /** The closed scroll slot's square, where the weapon's slots are shown. */
     private static final int PIPS_X = 34;
@@ -76,6 +81,7 @@ public final class TableLiaisonScreen extends AbstractContainerScreen<SpellBindi
     private static final int COLOR_GOOD = 0x36FF00;
     private static final int COLOR_BAD  = 0xFC5C5C;
     private static final int COLOR_OFF  = 0x8B8B8B;
+    private static final int COLOR_SHARE = 0xFFE8D6B0;
 
     /** Spell Engine's own screen sends it on opening, so the server knows whether the player is in creative. */
     private static final int INIT_SYNC_ID = SpellBindingScreenHandler.INIT_SYNC_ID;
@@ -229,24 +235,21 @@ public final class TableLiaisonScreen extends AbstractContainerScreen<SpellBindi
         return DevOverrides.purse == null && minecraft != null && minecraft.player != null && minecraft.player.isCreative();
     }
 
-    private long purse()
+    private static CitePurse purse()
     {
-        if (DevOverrides.purse != null)
-        {
-            return DevOverrides.purse;
-        }
-        return minecraft == null || minecraft.player == null ? 0 : Wallet.value(new PlayerMainInvWrapper(minecraft.player.getInventory()));
+        return InterregneHud.citePurse();
     }
 
     /**
-     * What the player carries, coin and figure, in the free stone above the slots.
+     * What the player can pay with, coin and figure, in the free stone above the slots.
      */
     private void renderPurse(final GuiGraphics graphics, final int mouseX, final int mouseY)
     {
         final int x = leftPos + 8;
         final int y = topPos + 26;
         final int room = ROWS_X - 8 - COIN - 2 - 2;
-        final long purse = purse();
+        final CitePurse bourse = purse();
+        final long purse = bourse.total();
         String amount = Wallet.format(purse);
         if (font.width(amount) > room)
         {
@@ -258,7 +261,8 @@ public final class TableLiaisonScreen extends AbstractContainerScreen<SpellBindi
         graphics.drawString(font, amount, x + COIN + 2, y + 1, TEXT, false);
         if (Ui.inside(mouseX, mouseY, x, y - 1, COIN + 2 + font.width(amount), 11))
         {
-            tooltip = List.of(Component.literal("Votre bourse : " + Wallet.format(purse)),
+            tooltip = List.of(Component.literal("Pour payer : " + Wallet.format(purse)),
+              Component.literal(Wallet.format(bourse.carried()) + " sur toi, " + Wallet.format(bourse.bank()) + " à la Banque impériale").withStyle(ChatFormatting.GRAY),
               Component.literal(creativeFree() ? "Créatif : liaisons gratuites" : "Le prix d'un sort dépend de son rang").withStyle(ChatFormatting.GRAY));
         }
     }
@@ -351,7 +355,45 @@ public final class TableLiaisonScreen extends AbstractContainerScreen<SpellBindi
 
     private boolean payable(final long price)
     {
-        return creativeFree() || purse() >= price;
+        return creativeFree() || purse().canPay(price);
+    }
+
+    /** The price at a row's end; « have/cost » when it cannot be paid and there is room (otherwise {@link #owned} says the rest). */
+    private String figure(final long price, final boolean offered)
+    {
+        if (offered && !payable(price))
+        {
+            final String both = Wallet.format(purse().total()) + "/" + Wallet.format(purse().shown(price));
+            if (COIN + 2 + font.width(both) <= TAG_MAX)
+            {
+                return both;
+            }
+            return Wallet.format(purse().shown(price));
+        }
+        return Wallet.format(price);
+    }
+
+    /** The small line under a price out of reach whose « have/cost » is too long for the row; empty otherwise. */
+    private String owned(final long price, final boolean offered)
+    {
+        if (!offered || payable(price) || figure(price, true).contains("/"))
+        {
+            return "";
+        }
+        final String full = "tu as " + Wallet.format(purse().total());
+        return font.width(full) * SMALL <= TAG_MAX ? full : "tu as " + InterregneHud.compact(purse().total());
+    }
+
+    /** Whether the Imperial Bank completes this row's price. */
+    private boolean share(final long price, final boolean offered)
+    {
+        return offered && !creativeFree() && BankShare.shown(purse(), price);
+    }
+
+    private int tagWidth(final long price, final boolean offered)
+    {
+        final int width = Math.max(COIN + 2 + font.width(figure(price, offered)), Math.round(font.width(owned(price, offered)) * SMALL));
+        return share(price, offered) ? Math.max(width, BankShare.width(font, TAG_MAX, purse(), price)) : width;
     }
 
     private void renderRow(final GuiGraphics graphics, final int mouseX, final int mouseY, final Rangee row, final int x, final int y, final ItemStack weapon)
@@ -361,24 +403,29 @@ public final class TableLiaisonScreen extends AbstractContainerScreen<SpellBindi
         final boolean payable = payable(price);
 
         // The price, right end of the row: plain when nothing here can be bound, green when payable, have/cost in red
-        String figure = Wallet.format(price);
-        int color = COLOR_OFF;
-        if (offered)
-        {
-            color = payable ? COLOR_GOOD : COLOR_BAD;
-            if (!payable)
-            {
-                final String both = Wallet.format(purse()) + "/" + figure;
-                if (COIN + 2 + font.width(both) <= ROW_W - 4 - PER_ROW * (ICON + 2))
-                {
-                    figure = both;
-                }
-            }
-        }
-        final int tagW = COIN + 2 + font.width(figure);
+        final String figure = figure(price, offered);
+        final int color = !offered ? COLOR_OFF : payable ? COLOR_GOOD : COLOR_BAD;
+        final int tagW = tagWidth(price, offered);
         final int tagX = x + ROW_W - 4 - tagW;
-        Ui.coinTight(graphics, tagX, y + (ROW_H - COIN) / 2, COIN);
-        graphics.drawString(font, figure, tagX + COIN + 2, y + (ROW_H - 8) / 2, color, true);
+        // The bank's part, or what the player has, sits under the price, which moves up to leave it room
+        final boolean share = share(price, offered);
+        final String owned = owned(price, offered);
+        final int lift = share || !owned.isEmpty() ? 5 : 0;
+        final int figureX = tagX + tagW - font.width(figure);
+        Ui.coinTight(graphics, figureX - COIN - 2, y + (ROW_H - COIN) / 2 - lift, COIN);
+        graphics.drawString(font, figure, figureX, y + (ROW_H - 8) / 2 - lift, color, true);
+        if (share)
+        {
+            BankShare.draw(graphics, font, tagX, y + ROW_H / 2 + 2, tagW, purse(), price, COLOR_SHARE);
+        }
+        else if (!owned.isEmpty())
+        {
+            graphics.pose().pushPose();
+            graphics.pose().translate(tagX + tagW - font.width(owned) * SMALL, y + ROW_H / 2 + 3, 0);
+            graphics.pose().scale(SMALL, SMALL, 1);
+            graphics.drawString(font, owned, 0, 0, color, false);
+            graphics.pose().popPose();
+        }
 
         // The icons, spread over what is left, as the original spreads them over the whole row
         final int n = row.lignes.size();
@@ -423,10 +470,15 @@ public final class TableLiaisonScreen extends AbstractContainerScreen<SpellBindi
                 {
                     lines.add(Component.literal(creativeFree() ? "Cliquer pour lier (créatif : gratuit)" : "Cliquer pour lier : " + Wallet.format(price) + " couronnes")
                       .withStyle(ChatFormatting.GREEN));
+                    if (share(price, true))
+                    {
+                        lines.add(Component.literal("Dont " + Wallet.format(purse().fromBank(price)) + " de la Banque impériale, " + Wallet.format(purse().fee(price))
+                          + " de frais en plus").withStyle(ChatFormatting.GRAY));
+                    }
                 }
                 else
                 {
-                    lines.add(Component.literal("Il manque " + Wallet.format(price - purse()) + " couronnes").withStyle(ChatFormatting.RED));
+                    lines.add(Component.literal(purse().refusal(price)).withStyle(ChatFormatting.RED));
                 }
             }
             case ALREADY_APPLIED -> lines.add(Component.literal(menu.allowUnbinding() ? "Lié : cliquer pour délier" : "Lié").withStyle(ChatFormatting.GOLD));
@@ -535,16 +587,7 @@ public final class TableLiaisonScreen extends AbstractContainerScreen<SpellBindi
     {
         final long price = CoutLiaison.prix(row.tier);
         final boolean offered = row.lignes.stream().anyMatch(l -> l.state.state == SpellBinding.State.ApplyState.APPLICABLE);
-        String figure = Wallet.format(price);
-        if (offered && !payable(price))
-        {
-            final String both = Wallet.format(purse()) + "/" + figure;
-            if (COIN + 2 + font.width(both) <= ROW_W - 4 - PER_ROW * (ICON + 2))
-            {
-                figure = both;
-            }
-        }
-        final int tagX = x + ROW_W - 4 - (COIN + 2 + font.width(figure));
+        final int tagX = x + ROW_W - 4 - tagWidth(price, offered);
         final int n = row.lignes.size();
         final int spacing = Math.max(1, (tagX - 3 - (x + 2) - n * ICON) / (n + 1));
         int ix = x + 2 + spacing;

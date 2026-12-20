@@ -1,5 +1,7 @@
 package fr.kodistan.interregne.region;
 
+import fr.kodistan.interregne.economy.CitePayment;
+import fr.kodistan.interregne.economy.CitePurse;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.network.OpenMarketPayload;
 import fr.kodistan.interregne.network.RegionActionPayload;
@@ -103,7 +105,7 @@ public class MarketBlock extends Block
 
         if (payload.action() == RegionActionPayload.MARKET_BUY)
         {
-            buy(player, market, inventory, crate, amount);
+            buy(player, market, inventory, crate, amount, dockAt(player, payload.block()));
         }
         else if (payload.action() == RegionActionPayload.MARKET_SELL)
         {
@@ -112,7 +114,8 @@ public class MarketBlock extends Block
         sendWindow(player, payload.block());
     }
 
-    private static void buy(final ServerPlayer player, final ImperialMarket market, final IItemHandler inventory, final Crate crate, final int wanted)
+    private static void buy(final ServerPlayer player, final ImperialMarket market, final IItemHandler inventory, final Crate crate, final int wanted,
+      final boolean dock)
     {
         final int amount = Math.min(wanted, market.stock(crate));
         if (amount <= 0)
@@ -121,9 +124,21 @@ public class MarketBlock extends Block
             return;
         }
         final long price = market.buyTotal(crate, amount);
-        // Treasury first, then purse, as for buildings and contracts: a new colony's money sits in its treasury
+        String note = "";
+        if (!dock)
+        {
+            final CitePayment payment = CitePayment.pay(player, price);
+            if (payment == null)
+            {
+                player.sendSystemMessage(Component.literal(crate.count(amount) + " pour " + Wallet.couronnes(price, null) + " : " + CitePurse.of(player).refusal(price))
+                                           .withStyle(ChatFormatting.RED));
+                return;
+            }
+            note = payment.note();
+        }
+        // On a dock: treasury first, then purse, as for buildings and contracts: a new colony's money sits in its treasury
         final com.minecolonies.api.colony.IColony colony = com.minecolonies.api.colony.IColonyManager.getInstance().getIColonyByOwner(player.level(), player);
-        if (fr.kodistan.interregne.economy.TreasuryPayment.pay(player, colony, price) == null)
+        if (dock && fr.kodistan.interregne.economy.TreasuryPayment.pay(player, colony, price) == null)
         {
             final long treasury = colony == null ? 0 : fr.kodistan.interregne.economy.RegionalTreasury.get(player.server).balance(colony);
             player.sendSystemMessage(Component.literal("Il te faut " + Wallet.couronnes(price, null) + " pour " + crate.count(amount) + " (tu en as "
@@ -136,7 +151,7 @@ public class MarketBlock extends Block
         {
             player.drop(rest, false);
         }
-        player.sendSystemMessage(Component.literal("Acheté : " + crate.count(amount) + " pour " + Wallet.couronnes(price, null) + ".").withStyle(ChatFormatting.GOLD));
+        player.sendSystemMessage(Component.literal("Acheté : " + crate.count(amount) + " pour " + Wallet.couronnes(price, null) + note + ".").withStyle(ChatFormatting.GOLD));
         player.playNotifySound(SoundEvents.VILLAGER_YES, SoundSource.BLOCKS, 0.5F, 1.0F);
     }
 
@@ -182,10 +197,18 @@ public class MarketBlock extends Block
             stock[crate.ordinal()] = market.stock(crate);
             carried[crate.ordinal()] = CrateStores.count(inventory, crate);
         }
-        PacketDistributor.sendToPlayer(player, new OpenMarketPayload(pos, buy, sell, stock, carried, Wallet.value(inventory) + treasuryOf(player)));
+        final boolean dock = dockAt(player, pos);
+        PacketDistributor.sendToPlayer(player,
+          new OpenMarketPayload(pos, buy, sell, stock, carried, dock ? Wallet.value(inventory) + treasuryOf(player) : 0, !dock));
     }
 
-    /** What the player's colony treasury adds to a purchase: buying spends it first. */
+    /** Whether this market is a dock, paid from the regional treasury; the counter inside the city is paid by its own rule. */
+    private static boolean dockAt(final ServerPlayer player, final BlockPos pos)
+    {
+        return player.level().getBlockState(pos).getBlock() instanceof MarketBlock block && block.dock;
+    }
+
+    /** What the player's colony treasury adds to a purchase on a dock: buying spends it first. */
     private static long treasuryOf(final ServerPlayer player)
     {
         final com.minecolonies.api.colony.IColony colony = com.minecolonies.api.colony.IColonyManager.getInstance().getIColonyByOwner(player.level(), player);

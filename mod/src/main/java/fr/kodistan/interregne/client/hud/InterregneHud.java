@@ -310,7 +310,23 @@ public final class InterregneHud
     /** The player's Imperial Bank balance, as last heard from the server. */
     public static long bank()
     {
+        if (DevOverrides.bank != null || DevOverrides.purse != null)
+        {
+            return DevOverrides.bank == null ? 0 : DevOverrides.bank;
+        }
         return bank;
+    }
+
+    /** What pays for a purchase in the imperial city, by the server's own rule. */
+    public static fr.kodistan.interregne.economy.CitePurse citePurse()
+    {
+        return new fr.kodistan.interregne.economy.CitePurse(carried(), bank());
+    }
+
+    /** The Imperial Bank's icon, as on the counters. */
+    public static void bankIcon(final GuiGraphics graphics, final int x, final int y, final int size)
+    {
+        graphics.blit(BANK_ICON, x, y, size, size, 0, 0, 16, 16, 16, 16);
     }
 
     /** The player's colony's regional treasury, as last heard from the server. */

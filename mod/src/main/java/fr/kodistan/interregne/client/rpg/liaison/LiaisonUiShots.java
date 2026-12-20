@@ -38,6 +38,7 @@ import java.util.function.Consumer;
  * <li>{@code liaison-pleine}: both slots taken (bound spells framed in gold, the others faded);</li>
  * <li>{@code liaison-conflit}: a staff with a rank II spell and 600 Couronnes (rank III payable, rank IV
  * « 600/1 200 »);</li>
+ * <li>{@code liaison-banque}: 60 carried and 1 000 at the Imperial Bank: rows the bank completes, rows out of reach;</li>
  * <li>{@code liaison-choix}: a staff whose own spell is still to be chosen;</li>
  * <li>{@code liaison-ecoles}: the same staff, choice done: three schools, six spells a rank, two rows a rank and
  * paging;</li>
@@ -53,7 +54,7 @@ import java.util.function.Consumer;
 public final class LiaisonUiShots
 {
     public static final List<String> CIBLES = List.of("liaison", "liaison-riche", "liaison-pleine", "liaison-conflit", "liaison-choix", "liaison-melee", "liaison-vide",
-      "liaison-livre", "liaison-hotbar", "liaison-origine", "liaison-origine-vide", "liaison-ecoles");
+      "liaison-livre", "liaison-hotbar", "liaison-origine", "liaison-origine-vide", "liaison-ecoles", "liaison-banque");
 
     private LiaisonUiShots()
     {
@@ -99,6 +100,10 @@ public final class LiaisonUiShots
                 case "liaison-conflit" -> () -> table("wizards:staff_arcane", 600L, stack -> bind(stack, 2));
                 case "liaison-choix" -> () -> table("wizards:staff_wizard", 500_000L, stack -> {});
                 case "liaison-melee" -> () -> table("rogues:iron_dagger", 500L, stack -> bind(stack, 2));
+                case "liaison-banque" -> () -> {
+                    table("wizards:staff_arcane", 60L, stack -> {});
+                    DevOverrides.bank = 1_000L;
+                };
                 case "liaison-vide" -> () -> table(null, 0L, stack -> {});
                 case "liaison-livre" -> () -> table("minecraft:book", 500_000L, stack -> {});
                 case "liaison-hotbar" -> Cibles::hotbar;

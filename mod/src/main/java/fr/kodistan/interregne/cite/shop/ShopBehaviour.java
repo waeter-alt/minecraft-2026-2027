@@ -1,12 +1,10 @@
 package fr.kodistan.interregne.cite.shop;
 
 import fr.kodistan.interregne.InterregneMod;
-import fr.kodistan.interregne.economy.Wallet;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
@@ -19,7 +17,7 @@ import java.util.Set;
  * a price that depends on the player… Register one per vendor id from its work site
  * ({@code ShopBehaviour.register("croupier", new Croupier())}); a vendor without one just sells its catalogue.
  * Every method runs on the server, after the distance check, and the payment still goes through
- * {@link ShopService} and the Wallet.
+ * {@link ShopService} and {@link fr.kodistan.interregne.economy.CitePayment}.
  */
 public interface ShopBehaviour
 {
@@ -41,15 +39,6 @@ public interface ShopBehaviour
     default long price(final ServerPlayer player, final ShopkeeperEntity vendor, final ShopCatalog.Offer offer)
     {
         return offer.price();
-    }
-
-    /**
-     * Takes the price from the purse, the change given back; false, the purse untouched, when it cannot pay. A vendor that
-     * must not touch some of the player's coins (the changer's single Couronnes) takes them his own way.
-     */
-    default boolean pay(final ServerPlayer player, final IItemHandler purse, final long price)
-    {
-        return Wallet.pay(purse, price, change -> player.drop(change, false));
     }
 
     /**
