@@ -19,8 +19,8 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * The Entrepôts de la Couronne: one row per crate, under small column heads (with, on their right, what pays here: the colony's
- * treasury and the purse together; under the rows when the heads also hold VENDRE and ACHETER). Each row has the crate, the imperial stock with its gauge (amber when it runs low,
+ * The Entrepôts de la Couronne: one row per crate, under small column heads (with, on their right, what pays here: the carried
+ * gold and the Imperial Bank, or the region's treasury at a dock; under the rows when the heads also hold VENDRE and ACHETER). Each row has the crate, the imperial stock with its gauge (amber when it runs low,
  * prices then climb), what the player carries, and the two prices inside their buttons. Shift trades several at once.
  */
 public final class MarketScreen extends CounterScreen
@@ -292,7 +292,7 @@ public final class MarketScreen extends CounterScreen
               () -> trade(RegionActionPayload.MARKET_BUY, index));
             if (share > 0)
             {
-                BankShare.draw(graphics, font, sellX, y + ROW_H - 3, sellW + 3 + buyW, citePurse(), state.buy()[i], Palette.MUTED);
+                BankShare.draw(graphics, font, buyX, y + ROW_H - 3, buyW, citePurse(), state.buy()[i], Palette.MUTED);
             }
             if (state.cite() && stock > 0 && !canBuy && Ui.inside(mouseX, mouseY, buyX, by, buyW, BTN_H))
             {
