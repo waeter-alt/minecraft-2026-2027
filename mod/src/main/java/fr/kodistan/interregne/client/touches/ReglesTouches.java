@@ -35,6 +35,8 @@ public final class ReglesTouches
       "iris.keybind.shaderPackSelection", "iris.keybind.reload", "iris.keybind.toggleShaders", "iris.keybind.wireframe",
       "key.shouldersurfing.adjust_camera_left", "key.shouldersurfing.adjust_camera_right", "key.shouldersurfing.adjust_camera_in",
       "key.shouldersurfing.adjust_camera_out", "key.shouldersurfing.adjust_camera_up", "key.shouldersurfing.adjust_camera_down",
+      // Voice chat's menu, groups and on/off switches, Xaero's settings: the mods list and the pause menu are enough
+      "key.voice_chat", "key.voice_chat_group", "key.hide_icons", "key.disable_voice_chat", "gui.xaero_open_settings",
       // Held with the same key as the spell bar's bypass
       "key.shouldersurfing.free_look",
       // Our stables replace the horse mod's list; the whistle keeps P, the backpack keeps B
@@ -42,6 +44,9 @@ public final class ReglesTouches
 
     /** Actions that lost a key to a more useful one and get a free one. */
     public static final Map<String, String> DEPLACEES = Map.of(
+      // M stays our kingdom map's, which the interface names
+      "gui.xaero_open_map", "key.keyboard.y",
+      "key.mute_microphone", "key.keyboard.comma",
       "key.curios.open.desc", "key.keyboard.j",
       "key.icys-better-horses.cart_menu", "key.keyboard.n");
 
@@ -82,7 +87,10 @@ public final class ReglesTouches
     private static final Pattern REGLAGES = Pattern.compile("(?i)config|option|setting|reload|debug|shader|wireframe|overlay|menu|gui|\\.open(\\.desc)?$");
     /** Names matching the pattern that are screens of the game itself, not settings. */
     private static final Set<String> ECRANS_DE_JEU = Set.of(
-      "key.curios.open.desc", "key.puffish_skills.open", "key.icys-better-horses.cart_menu", "create.keyinfo.toolmenu");
+      "key.curios.open.desc", "key.puffish_skills.open", "key.icys-better-horses.cart_menu", "create.keyinfo.toolmenu",
+      "gui.xaero_open_map", "gui.xaero_quick_confirm");
+    /** JEI's keys only answer inside its own screens, and it shares them with the game on purpose. */
+    private static final String JEI = "key.jei.";
 
     private ReglesTouches()
     {
@@ -108,7 +116,7 @@ public final class ReglesTouches
         for (int i = 0; i < touches.size(); i++)
         {
             final Touche a = touches.get(i);
-            if (a.libre())
+            if (a.libre() || a.nom().startsWith(JEI))
             {
                 continue;
             }
@@ -119,7 +127,7 @@ public final class ReglesTouches
             for (int j = i + 1; j < touches.size(); j++)
             {
                 final Touche b = touches.get(j);
-                if (a.touche().equals(b.touche()) && a.modificateur().equals(b.modificateur()) && !partage(a.nom(), b.nom()))
+                if (!b.nom().startsWith(JEI) && a.touche().equals(b.touche()) && a.modificateur().equals(b.modificateur()) && !partage(a.nom(), b.nom()))
                 {
                     problemes.add("conflit non déclaré sur " + a.touche() + " : " + a.nom() + " et " + b.nom());
                 }
