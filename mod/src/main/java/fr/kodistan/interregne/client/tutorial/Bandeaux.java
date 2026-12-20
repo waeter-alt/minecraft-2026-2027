@@ -4,7 +4,9 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.hud.InterregneHud;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
+import fr.kodistan.interregne.client.warehouse.CircleIcon;
 import fr.kodistan.interregne.mixin.client.BossHealthOverlayAccessor;
+import fr.kodistan.interregne.network.BandeauPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.DeltaTracker;
@@ -39,11 +41,22 @@ public final class Bandeaux
 {
     static final long PETIT_MS = 4000;
     static final long GRAND_MS = 5200;
+    /** A banner with three sentences to read. */
+    static final long RESEAU_MS = 13000;
     static final long ENTREE_MS = 260;
     static final long SORTIE_MS = 450;
 
     record Bandeau(String titre, String sousTitre, boolean grand)
     {
+        boolean reseau()
+        {
+            return BandeauPayload.RESEAU.equals(titre);
+        }
+
+        long duree()
+        {
+            return grand ? GRAND_MS : reseau() ? RESEAU_MS : PETIT_MS;
+        }
     }
 
     private static final Deque<Bandeau> FILE = new ArrayDeque<>();
@@ -177,7 +190,7 @@ public final class Bandeaux
             debut = now;
             son(courant.grand());
         }
-        final long duree = courant.grand() ? GRAND_MS : PETIT_MS;
+        final long duree = courant.duree();
         final long t = now - debut;
         if (t >= duree)
         {
@@ -228,6 +241,10 @@ public final class Bandeaux
         if (b.grand())
         {
             grand(g, font, width, top, b, alpha, t);
+        }
+        else if (b.reseau())
+        {
+            reseau(g, font, width, top, b, alpha, t);
         }
         else
         {
@@ -288,6 +305,39 @@ public final class Bandeaux
                 g.drawString(font, line, x + 8 + (coin ? 12 : 0), ly, Dessin.alpha(Palette.AMBER_TEXT, alpha), false);
                 ly += 10;
             }
+        }
+    }
+
+    /** The magic network told once: a circle in the town's color, turning, and what it is for. */
+    private static void reseau(final GuiGraphics g, final Font font, final int width, final int top, final Bandeau b, final float alpha, final long t)
+    {
+        final int cote = 64;
+        // Clear of the gold and Influence plates, top right: 82 wide, smaller above GUI scale 2 as InterregneHud draws them
+        final double echelle = Math.max(2, Minecraft.getInstance().getWindow().getGuiScale());
+        final int w = Math.min(310, width - 2 * (int) Math.ceil(82 * 2 / echelle + 5));
+        final int tx = 10 + cote + 10;
+        final List<FormattedCharSequence> titre = font.split(Component.literal(b.titre()).withStyle(ChatFormatting.BOLD), w - tx - 8);
+        final List<FormattedCharSequence> texte = font.split(Component.literal(b.sousTitre()), w - tx - 8);
+        final int hTexte = (titre.size() + texte.size()) * 10 + 3;
+        final int h = Math.max(cote + 12, hTexte + 14);
+        final int x = (width - w) / 2;
+        boite = new int[] {x, top, x + w, top + h};
+        g.fill(x + 2, top + h, x + w + 1, top + h + 2, Dessin.alpha(0x40000000, alpha));
+        InterregneHud.roundedPlate(g, x, top, x + w, top + h, Dessin.alpha(Palette.PAPER, alpha), Dessin.alpha(Palette.EDGE, alpha),
+          Dessin.alpha(Palette.PAPER_LIGHT, alpha));
+        g.fill(x + 3, top + 2, x + w - 3, top + 3, Dessin.alpha(Dessin.GOLD_DARK, alpha * 0.6f));
+        CircleIcon.draw(g, x + 10 + cote / 2f, top + h / 2f, cote, t / 1000f, alpha);
+        int ly = top + (h - hTexte) / 2 + 1;
+        for (final FormattedCharSequence line : titre)
+        {
+            g.drawString(font, line, x + tx, ly, Dessin.alpha(Palette.INK, alpha), false);
+            ly += 10;
+        }
+        ly += 3;
+        for (final FormattedCharSequence line : texte)
+        {
+            g.drawString(font, line, x + tx, ly, Dessin.alpha(Palette.INK, alpha), false);
+            ly += 10;
         }
     }
 

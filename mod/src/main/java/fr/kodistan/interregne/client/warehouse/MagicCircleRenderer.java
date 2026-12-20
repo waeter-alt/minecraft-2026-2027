@@ -53,19 +53,19 @@ public final class MagicCircleRenderer
     private static final int SPARKS = 12;
 
     // Places in the picture (1024 x 1024), in pixels
-    private static final float[] OUTER = {0, 0, 512, 512};
-    private static final float[] INNER = {512, 0, 1024, 512};
+    static final float[] OUTER = {0, 0, 512, 512};
+    static final float[] INNER = {512, 0, 1024, 512};
     private static final float[] BOLD = {0, 512, 256, 768};
     private static final float[] GLOW = {256, 512, 512, 768};
     private static final float[] RING = {512, 512, 768, 768};
     private static final float[] SPARK = {768, 512, 896, 640};
     private static final float[] SKIRT = {16, 784, 112, 1008};
     private static final float[] COLUMN = {128, 768, 256, 1024};
-    private static final float[] SHADE = {260, 772, 508, 1020};
+    static final float[] SHADE = {260, 772, 508, 1020};
 
     // The light around the strokes is apart from them: the strokes are pale, it has the city's color at its strongest
-    private static final float[] OUTER_LIGHT = {512, 768, 768, 1024};
-    private static final float[] INNER_LIGHT = {768, 768, 1024, 1024};
+    static final float[] OUTER_LIGHT = {512, 768, 768, 1024};
+    static final float[] INNER_LIGHT = {768, 768, 1024, 1024};
     private static final float[] BOLD_LIGHT = {768, 640, 896, 768};
 
     private static Matrix4f matrix;
@@ -369,6 +369,13 @@ public final class MagicCircleRenderer
             vertex(sx + ax + ux, sy + uy, sz + az + uz, SPARK[2], SPARK[1]);
             vertex(sx - ax + ux, sy + uy, sz - az + uz, SPARK[0], SPARK[1]);
         }
+    }
+
+    /** The circles' picture, made ready with its smaller copies: {@link CircleIcon} draws it on the interface. */
+    static ResourceLocation picture(final Minecraft minecraft)
+    {
+        Type.get(minecraft);
+        return Type.PICTURE;
     }
 
     /** The beacon beam's own settings with our picture, seen from both sides. */

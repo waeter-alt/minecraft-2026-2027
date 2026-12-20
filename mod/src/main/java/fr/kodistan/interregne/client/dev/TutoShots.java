@@ -27,6 +27,9 @@ import fr.kodistan.interregne.client.tutorial.Bulle;
 import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.client.tutorial.Conseil;
 import fr.kodistan.interregne.client.tutorial.Conseils;
+import fr.kodistan.interregne.client.warehouse.MagicCircles;
+import fr.kodistan.interregne.network.BandeauPayload;
+import fr.kodistan.interregne.network.MagicTransferPayload;
 import fr.kodistan.interregne.network.TutorialSyncPayload;
 import fr.kodistan.interregne.client.tutorial.PremierChevalClient;
 import fr.kodistan.interregne.ecurie.PremierCheval;
@@ -34,6 +37,9 @@ import fr.kodistan.interregne.ecurie.PremierChevalPayload;
 import fr.kodistan.interregne.tutorial.Parcours;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.client.gui.screens.Screen;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -317,6 +323,17 @@ public final class TutoShots
             mc.setScreen(null);
             Bandeaux.vider();
             Bandeaux.montrer("Tes habitants sont logés", "+1 caisse de bois", false);
+        }));
+        // The magic network told, with circles open over the town's nearest buildings in view (one transfer each, as the server tells them)
+        targets.add(new UiScenarios.Target("tuto-reseau", SETTLE, () -> {
+            apres(key, Set.of(Parcours.SOIN), Parcours.GARNISON);
+            mc.setScreen(null);
+            Bandeaux.vider();
+            Bandeaux.montrer(BandeauPayload.RESEAU, BandeauPayload.RESEAU_TEXTE, false);
+            final Vec3 devant = mc.player.position().add(mc.player.getViewVector(1).multiply(1, 0, 1).normalize().scale(22));
+            colony.getBuildings().stream().map(IBuildingView::getPosition).sorted(java.util.Comparator.comparingDouble(pos -> pos.distToCenterSqr(devant))).limit(3)
+              .forEach(pos -> MagicCircles.receive(new MagicTransferPayload(colony.getID(), pos, pos, MagicTransferPayload.NONE, 20,
+                List.of(new ItemStack(Items.BREAD, 8), new ItemStack(Items.OAK_LOG, 8)))));
         }));
         targets.add(new UiScenarios.Target("tuto-bandeau-grand", SETTLE, () -> {
             loger(key, 5);
