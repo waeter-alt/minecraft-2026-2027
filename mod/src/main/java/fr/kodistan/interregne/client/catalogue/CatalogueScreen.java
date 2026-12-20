@@ -69,8 +69,9 @@ public final class CatalogueScreen extends ParchmentScreen
     private static final int GAP = 4;
     /** Between the amenities' two big cards and their list: plainly more than between two cards. */
     private static final int HEAD_GAP = 16;
-    /** What the two big cards leave under them: the gap, then a whole row of the list. */
-    private static final int HEAD_ROOM = 64;
+    /** What the two big cards leave under them: the gap, then two whole rows of the list; one on a screen too low for two. */
+    private static final int HEAD_ROOM = HEAD_GAP + 2 * CARD_H + GAP;
+    private static final int HEAD_ROOM_LOW = HEAD_GAP + CARD_H;
     private static final int ROW = 17;
     private static final int STYLE_H = 28;
     private static final int STYLE_RAIL_H = 22;
@@ -827,11 +828,13 @@ public final class CatalogueScreen extends ParchmentScreen
     }
 
     /**
-     * The big cards nearly square, but never so tall that no row of plans shows under them.
+     * The big cards stay the biggest thing on the page, but never so tall that fewer than two rows of plans show under them, or one
+     * when two would squeeze them.
      */
     private int headHeight()
     {
-        final int room = y0 + h - 6 - headTop() - HEAD_ROOM;
+        final int under = y0 + h - 6 - headTop();
+        final int room = under - HEAD_ROOM >= PathCard.MIN_HEIGHT ? under - HEAD_ROOM : under - HEAD_ROOM_LOW;
         return Math.max(PathCard.MIN_HEIGHT, Math.min(room, Math.min(PathCard.MAX_HEIGHT, headWidth())));
     }
 

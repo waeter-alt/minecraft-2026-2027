@@ -22,7 +22,7 @@ public final class PathCard
     private static final int PAD = 5;
     /** The smallest height that still holds a small icon, a title on two lines and the line under it. */
     public static final int MIN_HEIGHT = 52;
-    public static final int MAX_HEIGHT = 92;
+    public static final int MAX_HEIGHT = 80;
 
     private PathCard()
     {
