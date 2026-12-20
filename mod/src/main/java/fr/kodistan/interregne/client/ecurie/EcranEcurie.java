@@ -5,8 +5,10 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.dev.PlayDriver;
 import fr.kodistan.interregne.client.hud.InterregneHud;
+import fr.kodistan.interregne.client.ui.BankShare;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
+import fr.kodistan.interregne.economy.CitePurse;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.ecurie.EcurieStatePayload;
 import fr.kodistan.interregne.ecurie.Ecuries;
@@ -726,8 +728,8 @@ abstract class EcranEcurie extends Screen
         int rx = x + w - 20;
         final boolean sur = zone(x + w - 19, y + 3, 16, 16, this::onClose);
         texte("✕", x + w - 14, y + 7, sur ? Palette.WHITE : Palette.GOLD_TEXT, false, true);
-        rx -= largPrix(bourse()) + 4;
-        prix(bourse(), rx, y + 7, Palette.GOLD_TEXT, true);
+        rx -= largPrix(bourse().total()) + 4;
+        prix(bourse().total(), rx, y + 7, Palette.GOLD_TEXT, true);
         texte(Ui.fitBold(font, titre, rx - tx - 6 - reserve), tx, y + 7, Palette.GOLD_TEXT, true, true);
         PlayDriver.seen("fermer", x + w - 19, y + 3, 16, 16, true);
         return new int[] {x, y, rx};
@@ -753,9 +755,15 @@ abstract class EcranEcurie extends Screen
         }
     }
 
-    protected final long bourse()
+    protected final CitePurse bourse()
     {
-        return InterregneHud.carried();
+        return InterregneHud.citePurse();
+    }
+
+    /** The room a price button needs under it for the bank's part: the button goes up by as much. */
+    protected final int partBanque(final long cout)
+    {
+        return BankShare.height(bourse(), cout);
     }
 
     protected final int prix(final long v, final int x, final int y, final int couleur, final boolean ombre)
@@ -797,7 +805,8 @@ abstract class EcranEcurie extends Screen
         }
     }
 
-    /** The price lives in the button: green when it can be paid, else grey with « have/cost » in red. */
+    /** The price lives in the button: green when it can be paid, else grey with « have/cost » in red. The
+     * bank's part, when it completes, is written under it ({@link #partBanque}). */
     protected final void boutonPrix(final int x, final int y, final int w, final int h, final String s, final long cout, final Runnable action)
     {
         if (cout == 0)
@@ -805,10 +814,10 @@ abstract class EcranEcurie extends Screen
             bouton(x, y, w, h, s, true, null, action);
             return;
         }
-        final long avoir = bourse();
-        final boolean ok = avoir >= cout;
+        final CitePurse avoir = bourse();
+        final boolean ok = avoir.canPay(cout);
         PlayDriver.seen(s, x, y, w, h, ok);
-        final String t = ok ? Wallet.format(cout) : InterregneHud.compact(avoir) + "/" + InterregneHud.compact(cout);
+        final String t = ok ? Wallet.format(cout) : montants(avoir.total(), avoir.shown(cout));
         final boolean avec = larg(s) + 17 + larg(t) <= w - 10;
         final int ty = y + (h - 8) / 2;
         int tx = Math.round(x + (w - (avec ? larg(s) + 6 : 0) - 11 - larg(t)) / 2F);
@@ -823,12 +832,21 @@ abstract class EcranEcurie extends Screen
         texte(t, tx + 11, ty, ok ? Palette.GREEN_TEXT : Palette.RED, false, ok);
         if (sur && !ok)
         {
-            infobulle("Il te manque " + Wallet.format(cout - avoir) + " Couronnes.");
+            infobulle(avoir.refusal(cout));
         }
         else if (sur && !avec)
         {
             infobulle(s);
         }
+        BankShare.draw(g, font, x, y + h + 2, w, avoir, cout, Palette.MUTED);
+    }
+
+    /** « 1,2k/3,5k », in full when both would read the same (the bank's fee alone is missing). */
+    private static String montants(final long avoir, final long cout)
+    {
+        final String a = InterregneHud.compact(avoir);
+        final String b = InterregneHud.compact(cout);
+        return a.equals(b) ? Wallet.format(avoir) + "/" + Wallet.format(cout) : a + "/" + b;
     }
 
     protected final int puce(final int x, final int y, final String s, final int fond, final int encre)

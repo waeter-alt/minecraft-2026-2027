@@ -35,11 +35,11 @@ public final class Appraisal
         }
         if (stack.is(Jetons.JETON.get()))
         {
-            return "L'Empire ne rachète pas les jetons : encaissez-les chez le changeur.";
+            return "L'Empire ne rachète pas les jetons : encaisse-les chez le changeur.";
         }
         if (isBackpack(stack))
         {
-            return "L'Empire ne rachète pas les sacs : videz-le et revendez-le au bazar.";
+            return "L'Empire ne rachète pas les sacs : vide-le et revends-le au bazar.";
         }
         if (hasContents(stack))
         {

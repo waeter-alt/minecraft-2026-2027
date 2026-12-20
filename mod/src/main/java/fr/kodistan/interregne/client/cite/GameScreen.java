@@ -3,11 +3,10 @@ package fr.kodistan.interregne.client.cite;
 import fr.kodistan.interregne.client.ui.PageScreen;
 import fr.kodistan.interregne.client.ui.PriceButton;
 import fr.kodistan.interregne.client.ui.Ui;
-import fr.kodistan.interregne.economy.Wallet;
+import fr.kodistan.interregne.economy.CitePurse;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -20,13 +19,10 @@ abstract class GameScreen extends PageScreen
         super(title, parent, preferredWidth);
     }
 
-    protected long purse()
+    @Override
+    protected boolean citePaid()
     {
-        if (fr.kodistan.interregne.client.dev.DevOverrides.purse != null)
-        {
-            return fr.kodistan.interregne.client.dev.DevOverrides.purse;
-        }
-        return minecraft == null || minecraft.player == null ? 0 : Wallet.value(new PlayerMainInvWrapper(minecraft.player.getInventory()));
+        return true;
     }
 
     /**
@@ -34,18 +30,18 @@ abstract class GameScreen extends PageScreen
      * money (a game running), told by {@code why} on hover.
      */
     protected void priced(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width, final int height, final String verb,
-      final long cost, final long have, final boolean enabled, @Nullable final String why, final Runnable action)
+      final long cost, final CitePurse have, final boolean enabled, @Nullable final String why, final Runnable action)
     {
-        final boolean on = enabled && have >= cost;
+        final boolean on = enabled && have.canPay(cost);
         final boolean over = Ui.inside(mouseX, mouseY, x, y, width, height);
-        PriceButton.draw(graphics, font, x, y, width, height, verb, cost, have, on, false, over);
+        PriceButton.draw(graphics, font, x, y, width, height, verb, cost, have, on, over);
         if (on)
         {
             addHit(x, y, width, height, action);
         }
         if (over)
         {
-            hint = have < cost ? "Il vous manque " + Wallet.format(cost - have) + " couronnes." : why;
+            hint = have.canPay(cost) ? why : have.refusal(cost);
         }
     }
 }

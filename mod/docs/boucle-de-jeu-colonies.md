@@ -68,6 +68,11 @@ Sources d'or :
 
 Puits d'or : constructions, Intendance, caisses de matériaux, frais de guerre, frais de retrait de la banque, or porté qui tombe au sol à la mort, quelle qu'en soit la cause, ou détruit dans la lave et le vide (réglage `coinsDrop` ; jamais en arène ni en donjon). Tous les montants dans une config réglable par les admins, pour corriger l'inflation en cours de partie.
 
+**Ce qui paie quoi** (Duncan, 2026-12-20) :
+- **À la cité impériale** (boutiques, hôtel des ventes, stand de tir, écuries, Table de Liaison, comptoir des Entrepôts) : l'or porté d'abord, puis la Banque impériale pour ce qui manque. Les frais de retrait (`withdrawalFee`) s'ajoutent sur la part prise à la banque, et seulement sur elle. Le trésor régional n'est jamais accepté. Tout ou rien, au serveur : `economy/CitePayment`, sur le calcul `economy/CitePurse` que les écrans utilisent aussi. Tout nouveau paiement de la cité passe par là, jamais par `Wallet.pay`.
+- **Ailleurs** (chantiers, soldats, murailles, routes, Intendance, contrats, quai `marche_imperial`) : le trésor régional d'abord, puis l'or porté (`economy/TreasuryPayment`).
+- Une écurie suit la règle de la cité même dans la ville d'un joueur : tout y passe par `ecurie/Montures`.
+
 **E. Aider un allié attaqué** ✅ Validé par Duncan, sur le modèle de l'aide de clan de Clash of Clans :
 - Un allié envoie un **contingent** qui ne sert **qu'en défense**.
 - Les troupes **se téléportent directement dans l'enceinte** du défenseur, sans marche.

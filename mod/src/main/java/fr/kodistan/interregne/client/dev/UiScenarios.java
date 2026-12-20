@@ -296,7 +296,7 @@ public final class UiScenarios
                     else if (arg.equals(fr.kodistan.interregne.cite.entrepots.CommisEntrepots.VENDOR))
                     {
                         // No catalogue: the clerk opens the counter beside him, the crate market
-                        targets.add(new Target("boutique-" + arg, 0, () -> openMarket(5_600), screen -> screen instanceof MarketScreen));
+                        targets.add(new Target("boutique-" + arg, 0, () -> openMarketCite(130, 200), screen -> screen instanceof MarketScreen));
                     }
                     else
                     {
@@ -327,6 +327,7 @@ public final class UiScenarios
                         }, shop));
                     }
                 }
+                case "paiement-cite" -> paiementCite(targets);
                 case "casino" -> {
                     // The changer of the casino: tokens for Couronnes, and back (« Encaisser »)
                     targets.add(new Target("casino-acheter", () -> {
@@ -478,10 +479,48 @@ public final class UiScenarios
     }
 
     /** The crate market with fake prices and stock, as the imperial market and the Entrepôts' counter show it. */
+    /** Every kind of purchase window of the city, each with the Imperial Bank completing, then out of reach. */
+    private static void paiementCite(final List<Target> targets)
+    {
+        final java.util.function.BiConsumer<String, Runnable> add = (nom, open) -> targets.add(new Target("paiement-cite-" + nom, 0, open, java.util.Objects::nonNull));
+        for (final boolean paye : new boolean[] {true, false})
+        {
+            final String fin = paye ? "-banque" : "-impossible";
+            final long porte = paye ? 60 : 20;
+            final long banque = paye ? 12_000 : 35;
+            final java.util.function.Consumer<Runnable> bourse = open -> {
+                DevOverrides.purse = porte;
+                DevOverrides.bank = banque;
+                open.run();
+            };
+            add.accept("boutique" + fin, () -> bourse.accept(() -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot("armurier", -1, false, true, false)));
+            add.accept("hdv" + fin, () -> bourse.accept(() -> fr.kodistan.interregne.client.cite.ServiceScreen.openForUiShot("hdv-achat", true, false)));
+            add.accept("tir" + fin, () -> {
+                DevOverrides.purse = 10L;
+                DevOverrides.bank = paye ? 12_000L : 5L;
+                fr.kodistan.interregne.client.cite.ArcheryScreen.openForUiShot("libre");
+            });
+            add.accept("entrepots" + fin, () -> openMarketCite(paye ? 130 : 20, paye ? 200 : 60));
+        }
+        for (final String page : new String[] {"banque", "banque-confirme", "banque-frais", "banque-soin"})
+        {
+            add.accept("ecurie-" + page, () -> fr.kodistan.interregne.client.ecurie.EcurieClient.openForUiShot(page));
+        }
+    }
+
+    private static void openMarketCite(final long purse, final long bank)
+    {
+        DevOverrides.purse = purse;
+        DevOverrides.bank = bank;
+        final int crates = fr.kodistan.interregne.region.Crate.values().length;
+        MarketScreen.open(new OpenMarketPayload(NOWHERE, series(crates, 120, 35), series(crates, 80, 25), series(crates, 64, -9), series(crates, 3, -1), 0, true));
+    }
+
+    /** The same market on a dock, paid from the regional treasury. */
     private static void openMarket(final long purse)
     {
         final int crates = Crate.values().length;
-        MarketScreen.open(new OpenMarketPayload(NOWHERE, series(crates, 120, 35), series(crates, 80, 25), series(crates, 64, -9), series(crates, 3, -1), purse));
+        MarketScreen.open(new OpenMarketPayload(NOWHERE, series(crates, 120, 35), series(crates, 80, 25), series(crates, 64, -9), series(crates, 3, -1), purse, false));
     }
 
     /**
@@ -954,7 +993,7 @@ public final class UiScenarios
         final int crates = Crate.values().length;
         blocks.put("market",() -> openMarket(5_600));
         blocks.put("market-poor", () -> MarketScreen.open(new OpenMarketPayload(NOWHERE, series(crates, 120, 35), series(crates, 80, 25),
-          series(crates, 2, 0), new int[crates], 30)));
+          series(crates, 2, 0), new int[crates], 30, false)));
         // Eleven colonies: the top 8 shows, the Intendant's selector reaches the rest; the member's colony is 11th, below the top.
         // The Intendant's list has a name too long for two columns (one column then), the member's has short names (two columns)
         final var standings = List.of(new OpenThronePayload.Standing(4, "Val-de-Loire", 1_480), new OpenThronePayload.Standing(7, "Marches de l'Ouest et de la Grande Forêt Sombre", 1_210),

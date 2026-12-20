@@ -98,8 +98,8 @@ public final class SudShops
         {
             return switch (offer.index())
             {
-                case REPAIR_HAND -> repairPrice(player.getMainHandItem()) == 0 ? "Rien à réparer dans votre main." : null;
-                case REPAIR_ALL -> repairable(player).isEmpty() ? "Rien à réparer sur vous." : null;
+                case REPAIR_HAND -> repairPrice(player.getMainHandItem()) == 0 ? "Rien à réparer dans ta main." : null;
+                case REPAIR_ALL -> repairable(player).isEmpty() ? "Rien à réparer sur toi." : null;
                 default -> null;
             };
         }
@@ -110,10 +110,10 @@ public final class SudShops
         {
             return switch (offer.index())
             {
-                case REPAIR_HAND -> repairPrice(player.getMainHandItem()) == 0 ? "Rien à réparer dans votre main." : wear(player.getMainHandItem());
+                case REPAIR_HAND -> repairPrice(player.getMainHandItem()) == 0 ? "Rien à réparer dans ta main." : wear(player.getMainHandItem());
                 case REPAIR_ALL -> {
                     final List<ItemStack> worn = repairable(player);
-                    yield worn.isEmpty() ? "Rien à réparer sur vous." : String.join(" · ", worn.stream().map(SudShops::wear).toList());
+                    yield worn.isEmpty() ? "Rien à réparer sur toi." : String.join(" · ", worn.stream().map(SudShops::wear).toList());
                 }
                 default -> "";
             };

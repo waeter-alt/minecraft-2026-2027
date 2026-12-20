@@ -251,7 +251,7 @@ Un id de vendeur relie trois choses : le marqueur, le catalogue et l'apparence.
 - **Paiement** (`ShopService`) : tout se vérifie côté serveur, dans cet ordre :
   1. le vendeur est là, à moins de 6 blocs ;
   2. l'offre existe et il en reste ;
-  3. le joueur paie avec le Wallet, et la monnaie lui est rendue ;
+  3. le joueur paie par `CitePayment` (or porté, puis Banque impériale et ses frais), et la monnaie lui est rendue ;
   4. l'objet va dans l'inventaire, ou à ses pieds s'il est plein, avec un message qui le dit.
 - **Écran** (`client.cite.ShopScreen`) :
   - le prix est dans le bouton : pièce et montant, vert quand on peut payer, gris avec « ce que j'ai / ce que ça coûte » en rouge sinon ;
@@ -290,7 +290,7 @@ Paquet `cite.services`, écran `client.cite.ServiceScreen` pour l'Hôtel des Ven
 - `forgeron` : réparation payante dans sa fenêtre de boutique (`SudShops.Smith`, deux premières lignes de `cite_shops/forgeron.json`) : l'objet en main, ou tout ce qui est porté et tenu, pour 3 Couronnes plus 1 par tranche de 8 points de dégâts, un quart de plus s'il est enchanté. Les objets du sac ne sont pas réparés.
 - `marchand_chevaux` et `palefrenier` : l'achat des chevaux et leurs box, voir `ecuries.md`. Les chevaux vanilla du décor (box et prés générés) prennent leur robe à partir de leur marqueur (`Robes.coatForMarker`).
 
-Chaque clic part avec le prix que le joueur a vu (`quote`) : si le prix a changé, le serveur ne facture pas et renvoie la fenêtre. Distance, ligne, stock et paiement (Wallet) sont revérifiés côté serveur. Tests : `ServicesTests` (GameTests : paiement exact, pas de duplication, refus, sauvegarde des étagères, chevaux), UiShot `screen=services` (`services-hdv-achat`, `-vente`). Forge et écuries : `SudShopTests`, `onlyOneSmith`, `onlyOneHorseVendor`.
+Chaque clic part avec le prix que le joueur a vu (`quote`) : si le prix a changé, le serveur ne facture pas et renvoie la fenêtre. Distance, ligne, stock et paiement (`CitePayment`) sont revérifiés côté serveur. Tests : `ServicesTests` (GameTests : paiement exact, pas de duplication, refus, sauvegarde des étagères, chevaux), UiShot `screen=services` (`services-hdv-achat`, `-vente`). Forge et écuries : `SudShopTests`, `onlyOneSmith`, `onlyOneHorseVendor`.
 
 ## Générer en jeu
 
