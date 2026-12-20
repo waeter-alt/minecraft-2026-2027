@@ -27,7 +27,7 @@ import java.util.List;
 @EventBusSubscriber(modid = InterregneMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class LimiteHud
 {
-    static final String TITRE  = "Tu sors des limites de l'Empire";
+    static final String TITRE  = "Tu sors des limites de\u00A0l'Empire";
     static final String TEXTE  = "Tu ne peux pas fonder de ville ici.";
     static final String MARQUE = "Hors de l'Empire";
 
