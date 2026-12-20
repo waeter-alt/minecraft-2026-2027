@@ -25,6 +25,9 @@ public final class TutorialScreen extends ModuleScreen
     /** The tool's label in the hub's left column, and this page's title (the hub lights the tool by it). */
     public static final String TITLE = "Tutoriel";
 
+    /** Shows again the visit of the counters top right. */
+    private static final String VISITE = "Revoir la visite de l'or";
+
     private static final int ROW_H = 14;
 
     private TutorialScreen(final IBuildingView townHall, @Nullable final Screen parent)
@@ -71,7 +74,9 @@ public final class TutorialScreen extends ModuleScreen
             ClientTutorial.replay();
             Conseils.oublier();
         });
-        y = ry + 18;
+        button(graphics, mouseX, mouseY, x, ry + 16, Ui.fit(font, VISITE, width - 10), Ui.ButtonStyle.SECONDARY, true,
+          "Revoir à quoi servent l'Influence et tes réserves d'or.", () -> VisiteScreen.revoir(this));
+        y = ry + 34;
         y = Ui.wrapped(graphics, font, Component.literal("Objectifs : pour toute la ville. Conseils : pour chaque joueur."),
           x + 2, y, width - 4, Palette.MUTED, 10);
         return y + 4;

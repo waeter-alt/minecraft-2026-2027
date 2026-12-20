@@ -100,6 +100,19 @@ public final class Bulle
     public static Rendu dessiner(final GuiGraphics g, final Font font, final int width, final int height, final Conseil conseil, @Nullable final Box panel,
       final List<Box> occupe, @Nullable final Box eviter, final boolean voile, final boolean confirmer, final long depuis, final long now)
     {
+        return dessiner(g, font, width, height, conseil, panel, occupe, eviter, voile, confirmer, depuis, now, null, 0);
+    }
+
+    /**
+     * The same at a place the caller chose.
+     *
+     * @param impose     where the bubble goes, or null to look for the best place
+     * @param coteImpose the side the arrow comes from then (0 right, 1 left, 2 below, 3 above)
+     */
+    static Rendu dessiner(final GuiGraphics g, final Font font, final int width, final int height, final Conseil conseil, @Nullable final Box panel,
+      final List<Box> occupe, @Nullable final Box eviter, final boolean voile, final boolean confirmer, final long depuis, final long now,
+      @Nullable final BubblePlacement.Placement impose, final int coteImpose)
+    {
         final Anchors.Rect rect = conseil.cible() == null ? null : conseil.cible().resoudre();
         final float entree = Dessin.doux(depuis / (float) APPARITION_MS);
         Box target = null;
@@ -173,8 +186,12 @@ public final class Bulle
         final Conseil.Choix choix = confirmer ? null : conseil.choix();
         final boolean boutons = confirmer || conseil.compris() || choix != null;
         final boolean titre = choix != null;
-        BubblePlacement.Placement at = null;
-        if (cible != null)
+        BubblePlacement.Placement at = impose;
+        if (impose != null)
+        {
+            cote = coteImpose;
+        }
+        else if (cible != null)
         {
             // First the bubble where it fits best, then the arrow on the target's side that faces it, so the two read as one
             final BubblePlacement.Placement libre = BubblePlacement.placeSized(new BubblePlacement.Scene(width, height, target, core, null, panel, busy),

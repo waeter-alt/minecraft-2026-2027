@@ -111,8 +111,30 @@ public final class InterregneHud
     private static KeyMapping skillTreeKey;
     private static boolean skillTreeKnown;
 
+    /** What the counters top right show, each with its own place on screen. */
+    public enum Compteur
+    {
+        INFLUENCE, OR, IMPERIALE, REGIONALE, BOURSE
+    }
+
+    /** Where each counter was drawn last, {x, y, width, height} on the interface's grid; empty while they are hidden. */
+    private static final java.util.Map<Compteur, int[]> ZONES = new java.util.EnumMap<>(Compteur.class);
+
     private InterregneHud()
     {
+    }
+
+    @Nullable
+    public static int[] zone(final Compteur compteur)
+    {
+        return ZONES.get(compteur);
+    }
+
+    private static void zone(final Compteur compteur, final float scale, final int x, final int y, final int width, final int height)
+    {
+        final int x0 = (int) Math.floor(x * scale);
+        final int y0 = (int) Math.floor(y * scale);
+        ZONES.put(compteur, new int[] {x0, y0, (int) Math.ceil((x + width) * scale) - x0, (int) Math.ceil((y + height) * scale) - y0});
     }
 
     @SubscribeEvent
@@ -163,6 +185,7 @@ public final class InterregneHud
 
     private static void render(final GuiGraphics graphics, final DeltaTracker delta)
     {
+        ZONES.clear();
         final Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen()
             || fr.kodistan.interregne.client.arena.ClientArena.inArena())
@@ -209,11 +232,16 @@ public final class InterregneHud
         final int left = right - (textWidth + 28);
         final int width = (right - left - 2 * TAB_GAP) / 3;
         final ResourceLocation[] icons = {BANK_ICON, REGION_ICON, PURSE_ICON};
+        final Compteur[] papers = {Compteur.IMPERIALE, Compteur.REGIONALE, Compteur.BOURSE};
+        zone(Compteur.INFLUENCE, scale, left, MARGIN, right - left, PILL);
+        zone(Compteur.OR, scale, left, goldY, right - left, PILL);
         for (int i = 0; i < 3; i++)
         {
             final int x = left + i * (width + TAB_GAP);
             final int top = goldY + PILL - 3;
             roundedPlate(graphics, x, top, x + width, top + TAB, PAPER, PAPER_EDGE, PAPER_LIGHT);
+            // Its top slides under the leather: only what shows
+            zone(papers[i], scale, x, goldY + PILL, width, TAB - 3);
             final int textW = font.width(tabs[i]);
             final int contentX = x + (width - (TAB_ICON + 2 + textW)) / 2;
             graphics.blit(icons[i], contentX, top + 3, TAB_ICON, TAB_ICON, 0, 0, 16, 16, 16, 16);
