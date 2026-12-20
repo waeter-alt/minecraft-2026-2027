@@ -68,5 +68,15 @@
     "crossfade": 2205,
     "bpm": 170.003,
     "bars": 56
+  },
+  "music.domaine.hogwarts_day": {
+    "sha256": "303377cd95205e89701796c145f737e0dcdbb6b918e8bdd74c74214bf0136b29",
+    "sampleRate": 44100,
+    "frames": 2314765,
+    "loopStart": 176400,
+    "loopEnd": 2292715,
+    "crossfade": 2205,
+    "bpm": 120.0,
+    "bars": 24
   }
 }

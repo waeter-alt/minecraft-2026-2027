@@ -70,5 +70,13 @@
                 "stream": true
             }
         ]
+    },
+    "music.domaine.hogwarts_day": {
+        "sounds": [
+            {
+                "name": "interregne:music/domaine/hogwarts_day",
+                "stream": true
+            }
+        ]
     }
 }

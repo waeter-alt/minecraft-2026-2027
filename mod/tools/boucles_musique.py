@@ -325,7 +325,10 @@ def noms_publies(fiches):
 
 def analyser(args):
     noms = noms_publies(args.fiches)
-    points, lignes, echecs = {}, [], []
+    # les pistes d'une autre pool (le Domaine impérial, voir musique_domaine.py) gardent leurs points
+    anciens = json.loads(args.points.read_text(encoding="utf-8")) if args.points.is_file() else {}
+    points = {piste: p for piste, p in anciens.items() if not piste.startswith("music.arene.")}
+    lignes, echecs = [], []
     for nom in noms:
         fichier = args.musiques / (nom + ".ogg")
         if not fichier.is_file():
