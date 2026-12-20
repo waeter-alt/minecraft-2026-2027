@@ -15,13 +15,14 @@ import java.util.List;
  * Server to the players around: goods went from one building to the other through the magic network. One of these per
  * transfer is all the server sends, the client plays the whole animation ({@code client/warehouse/MagicCircles}).
  *
+ * @param colony the city, whose color the circles take
  * @param from  hut block the goods left
  * @param to    hut block they reached
  * @param heart which end is the warehouse: {@link #FROM}, {@link #TO} or {@link #NONE}
  * @param delay ticks before the animation starts (goods coming back from a hut that just received its ingredients)
  * @param goods a few kinds of the goods moved, with their quantities; empty when they are not known
  */
-public record MagicTransferPayload(BlockPos from, BlockPos to, int heart, int delay, List<ItemStack> goods) implements CustomPacketPayload
+public record MagicTransferPayload(int colony, BlockPos from, BlockPos to, int heart, int delay, List<ItemStack> goods) implements CustomPacketPayload
 {
     public static final int NONE = 0;
     public static final int FROM = 1;
@@ -33,6 +34,7 @@ public record MagicTransferPayload(BlockPos from, BlockPos to, int heart, int de
     public static final Type<MagicTransferPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "magic_transfer"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, MagicTransferPayload> STREAM_CODEC = StreamCodec.composite(
+      ByteBufCodecs.VAR_INT, MagicTransferPayload::colony,
       BlockPos.STREAM_CODEC, MagicTransferPayload::from,
       BlockPos.STREAM_CODEC, MagicTransferPayload::to,
       ByteBufCodecs.VAR_INT, MagicTransferPayload::heart,

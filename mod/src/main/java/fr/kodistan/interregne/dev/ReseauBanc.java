@@ -46,6 +46,8 @@ import java.util.concurrent.atomic.AtomicLong;
  * <pre>
  * livraisons=10     (warehouse to hut transfers shown every ten seconds; -1: no transfer at all, the quiet baseline)
  * huttes=30         (huts given something to send every ten seconds, another few each time; default: all of them)
+ * couleurs=1        (1: the 20 city colors side by side in the field, {@code PlancheCouleurs}; 2: the far half of the huts
+ *                    plays another city, of another color)
  * </pre>
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
@@ -61,6 +63,7 @@ public final class ReseauBanc
     private static ServerPlayer counted;
     private static int deliveries;
     private static int senders;
+    private static int colors;
     private static long ticks;
     private static long tickNanos;
     private static long networkNanos;
@@ -91,6 +94,7 @@ public final class ReseauBanc
                 props.load(reader);
                 deliveries = Integer.parseInt(props.getProperty("livraisons", "10").trim());
                 senders = Integer.parseInt(props.getProperty("huttes", "1000").trim());
+                colors = Integer.parseInt(props.getProperty("couleurs", "0").trim());
             }
             catch (final IOException e)
             {
@@ -125,9 +129,10 @@ public final class ReseauBanc
         networkMax = Math.max(networkMax, MagicNetwork.lastTickNanos());
 
         final IBuilding warehouse = Huts.warehouse(colony);
-        final List<IBuilding> huts = colony.getBuildingManager().getBuildings().values().stream()
+        final List<IBuilding> all = colony.getBuildingManager().getBuildings().values().stream()
                                        .filter(b -> b != warehouse && b.hasModule(WorkerBuildingModule.class))
                                        .filter(b -> level.isLoaded(b.getPosition()) && b.getTileEntity() != null).toList();
+        final List<IBuilding> huts = warehouse == null || counted == null ? all : PlancheCouleurs.run(colors, ticks, counted, colony, warehouse.getPosition(), all);
         if (warehouse != null && level.isLoaded(warehouse.getPosition()) && warehouse.getTileEntity() != null && !huts.isEmpty() && deliveries >= 0)
         {
             if (ticks % PERIOD == 1)
@@ -137,7 +142,7 @@ public final class ReseauBanc
             if (deliveries > 0 && ticks % Math.max(1, PERIOD / deliveries) == 0)
             {
                 final IBuilding hut = huts.get((int) (ticks * 7 / Math.max(1, PERIOD / deliveries) % huts.size()));
-                MagicNetwork.show(level, warehouse.getPosition(), hut.getPosition(), warehouse.getPosition(),
+                MagicNetwork.show(level, colony, warehouse.getPosition(), hut.getPosition(), warehouse.getPosition(),
                   List.of(new ItemStack(GOODS[(int) (ticks % GOODS.length)], 6), new ItemStack(Items.BREAD, 3)));
             }
         }

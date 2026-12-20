@@ -63,9 +63,10 @@ public final class MagicCircleRenderer
     private static final float[] COLUMN = {128, 768, 256, 1024};
     private static final float[] SHADE = {260, 772, 508, 1020};
 
-    /** Under the strokes by day, when the sky is too bright for light alone to show. */
-    private static final int SHADE_TINT = 0x3A0C8C;
-    private static final int WHITE = 0xFFFFFF;
+    // The light around the strokes is apart from them: the strokes are pale, it has the city's color at its strongest
+    private static final float[] OUTER_LIGHT = {512, 768, 768, 1024};
+    private static final float[] INNER_LIGHT = {768, 768, 1024, 1024};
+    private static final float[] BOLD_LIGHT = {768, 640, 896, 768};
 
     private static Matrix4f matrix;
     private static VertexConsumer out;
@@ -226,33 +227,42 @@ public final class MagicCircleRenderer
         final float spin = Mth.lerp(partial, circle.spinBefore, circle.spin);
         final float time = MagicCircles.now() + partial;
         // Far away a circle is drawn larger. Flat as it always is, its rim of light is what shows from the ground
+        final CircleTint tint = circle.tint;
+        // Pale light would melt into the sky by day
+        final int vivid = day <= 0 ? tint.vivid() : CircleTint.mix(tint.vivid(), tint.deep(), day);
         final float radius = circle.radius * CircleMotion.size(open) * (1 + (circle.heart ? 0.8f : 1.5f) * far + 0.04f * glow);
 
         if (day > 0)
         {
-            color(alpha * day * (0.62f + 0.16f * far), SHADE_TINT);
+            color(alpha * day * (0.62f + 0.16f * far), tint.shade());
             disc(SHADE, x, y - 0.08f, z, radius * 1.04f, 0);
         }
-        color(alpha * (0.55f + 0.35f * glow) * (1 - 0.4f * far));
+        color(alpha * (0.55f + 0.35f * glow) * (1 - 0.4f * far), tint.vivid());
         disc(GLOW, x, y - 0.06f, z, radius * 1.5f, 0);
         if (far < 1)
         {
-            color(alpha * (1 - far));
+            final float inner = radius * (0.74f - 0.05f * glow);
+            color(alpha * (1 - far), tint.vivid());
+            disc(OUTER_LIGHT, x, y, z, radius, spin);
+            disc(INNER_LIGHT, x, y + 0.05f, z, inner, -spin * 1.7f);
+            color(alpha * (1 - far), tint.pale());
             disc(OUTER, x, y, z, radius, spin);
-            disc(INNER, x, y + 0.05f, z, radius * (0.74f - 0.05f * glow), -spin * 1.7f);
+            disc(INNER, x, y + 0.05f, z, inner, -spin * 1.7f);
         }
-        skirt(circle, x, y, z, radius * 0.965f, alpha * Math.min(1, 0.6f + 0.4f * glow + 0.3f * day + 0.4f * far), open, 1 + 4 * far);
+        skirt(circle, x, y, z, radius * 0.965f, alpha * Math.min(1, 0.6f + 0.4f * glow + 0.3f * day + 0.4f * far), open, 1 + 4 * far, vivid);
         if (far > 0)
         {
             // The fine strokes would melt away: a bolder drawing of the same circle takes over
-            color(alpha * far);
+            color(alpha * far, tint.vivid());
+            disc(BOLD_LIGHT, x, y, z, radius, spin);
+            color(alpha * far, tint.pale());
             disc(BOLD, x, y, z, radius, spin);
-            column(circle, x, y, z, radius, alpha * far * Math.min(1, 0.45f + 0.15f * glow + 0.2f * day), open);
+            column(circle, x, y, z, radius, alpha * far * Math.min(1, 0.45f + 0.15f * glow + 0.2f * day), open, vivid);
         }
         final float ripple = (time - circle.rippleAt) / RIPPLE_TICKS;
         if (ripple > 0 && ripple < 1)
         {
-            color(alpha * (1 - ripple) * (1 - ripple) * 0.8f);
+            color(alpha * (1 - ripple) * (1 - ripple) * 0.8f, tint.pale());
             disc(RING, x, y + 0.02f, z, radius * (0.25f + 1.05f * (1 - (1 - ripple) * (1 - ripple))), 0);
         }
         final float fine = Mth.lerp(partial, circle.fineBefore, circle.fine);
@@ -262,20 +272,9 @@ public final class MagicCircleRenderer
         }
     }
 
-    private static void color(final float alpha)
-    {
-        color(alpha, WHITE);
-    }
-
     private static void color(final float alpha, final int tint)
     {
         color = Mth.clamp((int) (alpha * 255), 0, 255) << 24 | tint;
-    }
-
-    /** White by night, a deeper violet by day: the pale heart of the light would melt into the sky. */
-    private static int deep()
-    {
-        return Mth.lerpInt(day, 255, 190) << 16 | Mth.lerpInt(day, 255, 110) << 8 | 255;
     }
 
     private static void vertex(final float x, final float y, final float z, final float u, final float v)
@@ -297,9 +296,12 @@ public final class MagicCircleRenderer
 
     /** A low veil of light standing on the rim: seen from the ground, side on, it gives the circle its body. */
     private static void skirt(final Circle circle, final float x, final float y, final float z, final float radius, final float alpha, final float open,
-      final float tall)
+      final float tall, final int vivid)
     {
-        color(alpha, deep());
+        color(alpha, vivid);
+        final int top = color;
+        color(alpha, CircleTint.mix(vivid, circle.tint.pale(), 0.6f));
+        final int rim = color;
         final float height = (circle.heart ? 1.9f : 0.95f) * tall * CircleMotion.smooth(open * 1.6f - 0.6f);
         if (height <= 0.01f)
         {
@@ -312,8 +314,10 @@ public final class MagicCircleRenderer
             final float angle = Mth.TWO_PI * i / SKIRT_SIDES;
             final float nx = x + Mth.cos(angle) * radius;
             final float nz = z + Mth.sin(angle) * radius;
+            color = rim;
             vertex(px, y, pz, SKIRT[0], SKIRT[3]);
             vertex(nx, y, nz, SKIRT[2], SKIRT[3]);
+            color = top;
             vertex(nx, y + height, nz, SKIRT[2], SKIRT[1]);
             vertex(px, y + height, pz, SKIRT[0], SKIRT[1]);
             px = nx;
@@ -322,9 +326,10 @@ public final class MagicCircleRenderer
     }
 
     /** A soft light rising from the whole circle, always facing the eye. Narrow, it made a cross with the circle seen from its side. */
-    private static void column(final Circle circle, final float x, final float y, final float z, final float radius, final float alpha, final float open)
+    private static void column(final Circle circle, final float x, final float y, final float z, final float radius, final float alpha, final float open,
+      final int vivid)
     {
-        color(alpha, deep());
+        color(alpha, vivid);
         final float flat = Math.max(0.01f, Mth.sqrt(x * x + z * z));
         final float rx = -z / flat * radius * 1.45f;
         final float rz = x / flat * radius * 1.45f;
@@ -350,7 +355,7 @@ public final class MagicCircleRenderer
             final float sx = x + Mth.cos(angle) * spread;
             final float sz = z + Mth.sin(angle) * spread;
             final float size = (0.09f + 0.07f * h2) * (circle.heart ? 1.4f : 1);
-            color(alpha * Mth.sin(Mth.PI * t));
+            color(alpha * Mth.sin(Mth.PI * t), circle.tint.pale());
             // Facing the eye: across is level, up is square to the line of sight
             final float flat = Math.max(0.01f, Mth.sqrt(sx * sx + sz * sz));
             final float length = Mth.sqrt(flat * flat + sy * sy);

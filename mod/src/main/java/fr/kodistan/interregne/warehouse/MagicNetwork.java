@@ -96,7 +96,7 @@ public final class MagicNetwork
     {
     }
 
-    private record City(ServerLevel level, BlockPos warehouse)
+    private record City(ServerLevel level, int colony, BlockPos warehouse)
     {
     }
 
@@ -306,7 +306,7 @@ public final class MagicNetwork
 
         // A rack is not a building of its own: the goods leave by the warehouse's roof
         final boolean hutToHut = fromStart && !startPos.equals(transfer.warehouse) && transfer.colony.getBuildingManager().getBuilding(startPos) != null;
-        show(level, hutToHut ? startPos : transfer.warehouse, targetPos, transfer.warehouse, goods);
+        show(level, transfer.colony, hutToHut ? startPos : transfer.warehouse, targetPos, transfer.warehouse, goods);
         return true;
     }
 
@@ -377,7 +377,7 @@ public final class MagicNetwork
         if (!goods.isEmpty())
         {
             hut.markDirty();
-            show(level, hut.getPosition(), warehousePos, warehousePos, goods);
+            show(level, hut.getColony(), hut.getPosition(), warehousePos, warehousePos, goods);
         }
         return !goods.isEmpty();
     }
@@ -504,10 +504,11 @@ public final class MagicNetwork
      * @param warehouse hut block of the warehouse, whose circle is the big one.
      * @param goods     what moved, as gathered by {@link #note}.
      */
-    public static void show(final ServerLevel level, final BlockPos from, final BlockPos to, final BlockPos warehouse, final List<ItemStack> goods)
+    public static void show(final ServerLevel level, final IColony colony, final BlockPos from, final BlockPos to, final BlockPos warehouse,
+      final List<ItemStack> goods)
     {
         final boolean reaches = !to.equals(warehouse);
-        CIRCLES.computeIfAbsent(new City(level, warehouse), city -> new CircleTurns<>()).offer(reaches ? to : from, reaches, new Shown(from, to, goods));
+        CIRCLES.computeIfAbsent(new City(level, colony.getID(), warehouse), city -> new CircleTurns<>()).offer(reaches ? to : from, reaches, new Shown(from, to, goods));
     }
 
     private static void openCircles()
@@ -549,7 +550,7 @@ public final class MagicNetwork
             if (transfer == null)
             {
                 final int heart = from.equals(city.warehouse()) ? MagicTransferPayload.FROM : to.equals(city.warehouse()) ? MagicTransferPayload.TO : MagicTransferPayload.NONE;
-                transfer = new MagicTransferPayload(from, to, heart, delay, List.copyOf(shown.goods()));
+                transfer = new MagicTransferPayload(city.colony(), from, to, heart, delay, List.copyOf(shown.goods()));
             }
             PacketDistributor.sendToPlayer(player, transfer);
         }

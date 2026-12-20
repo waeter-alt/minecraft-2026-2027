@@ -2,6 +2,7 @@ package fr.kodistan.interregne.client.warehouse;
 
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.colony.BuildingNames;
+import fr.kodistan.interregne.colony.ColonyColors;
 import fr.kodistan.interregne.network.MagicTransferPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -98,6 +99,7 @@ public final class MagicCircles
         final List<Stream> streams = new ArrayList<>(4);
         /** Which way the sparks go: set by the transfer that opened the circle, both ways for the warehouse. */
         final boolean up;
+        CircleTint tint = CircleTint.UNKNOWN;
         private long lingerUntil;
         float open;
         float openBefore;
@@ -175,8 +177,9 @@ public final class MagicCircles
         }
         final float phase = level.random.nextFloat();
         final long start = now + transfer.delay() + CircleMotion.LEAD_TICKS;
-        add(transfer.from(), transfer.heart() == MagicTransferPayload.FROM, new Stream(true, start, items, models, faces, phase));
-        add(transfer.to(), transfer.heart() == MagicTransferPayload.TO, new Stream(false, start + CircleMotion.ARRIVAL_DELAY_TICKS, items, models, faces, phase));
+        final CircleTint tint = CircleTint.of(ColonyColors.ofColony(transfer.colony(), true));
+        add(tint, transfer.from(), transfer.heart() == MagicTransferPayload.FROM, new Stream(true, start, items, models, faces, phase));
+        add(tint, transfer.to(), transfer.heart() == MagicTransferPayload.TO, new Stream(false, start + CircleMotion.ARRIVAL_DELAY_TICKS, items, models, faces, phase));
     }
 
     /** A flat item's edge is a hundred tiny faces or so, which nobody sees from afar: its front and its back will do. */
@@ -201,7 +204,7 @@ public final class MagicCircles
         return faces.isEmpty() ? null : faces;
     }
 
-    private static void add(final BlockPos pos, final boolean heart, final Stream stream)
+    private static void add(final CircleTint tint, final BlockPos pos, final boolean heart, final Stream stream)
     {
         Circle circle = null;
         for (final Circle other : CIRCLES)
@@ -221,6 +224,7 @@ public final class MagicCircles
             circle = new Circle(level, pos, heart, stream.up);
             CIRCLES.add(circle);
         }
+        circle.tint = tint;
         if (circle.streams.size() < MAX_STREAMS)
         {
             circle.streams.add(stream);

@@ -84,8 +84,8 @@ public final class Kitchen
         }
         if (!brought.isEmpty() && colony.getWorld() instanceof ServerLevel level)
         {
-            MagicNetwork.show(level, warehouse.getPosition(), restaurant.getPosition(), warehouse.getPosition(), brought);
-            MagicNetwork.show(level, restaurant.getPosition(), warehouse.getPosition(), warehouse.getPosition(), dishes);
+            MagicNetwork.show(level, colony, warehouse.getPosition(), restaurant.getPosition(), warehouse.getPosition(), brought);
+            MagicNetwork.show(level, colony, restaurant.getPosition(), warehouse.getPosition(), warehouse.getPosition(), dishes);
         }
     }
 

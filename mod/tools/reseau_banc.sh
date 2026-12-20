@@ -3,6 +3,7 @@
 #   bash tools/reseau_banc.sh monde                    (re)fait le monde Reseau_banc depuis SandboxV2 : 30 huttes, + scenario des livraisons
 #   bash tools/reseau_banc.sh mesure <nom> [livraisons] ShaderBench sans capture en rafale (livraisons=-1 : aucun transfert, la ville au repos)
 #   bash tools/reseau_banc.sh mesure|images <nom> <livraisons> <huttes>  ville ordinaire : si peu de huttes envoient quelque chose toutes les 10 s
+#   COULEURS=1 ou 2 bash tools/reseau_banc.sh images ...  planche des 20 couleurs, ou deux villes voisines (la moitie des huttes joue la seconde)
 #   bash tools/reseau_banc.sh images <nom> [livraisons] suites d'images (depart, arrivee, entrepot, loin, nuit), sans puis avec Solas
 # Resultats dans run/reseau-banc/<nom>/. Rien d'autre que « ./gradlew syncEnv » n'est suppose fait.
 set -eu
@@ -29,8 +30,8 @@ mesure|images)
   rm -rf "$OUT" "$S" run/client/reseau; mkdir -p "$OUT" "$S/configs" run/client/reseau
   # monde neuf a chaque passage : la mesure d'avant ne doit pas peser sur la suivante
   rm -rf "run/client/saves/$MONDE"; cp -r run/server/world "run/client/saves/$MONDE"; rm -f "run/client/saves/$MONDE/session.lock"
-  printf 'livraisons=%s\nhuttes=%s\n' "${3:-10}" "${4:-1000}" > run/client/reseau/request.properties
-  python - "$1" run/reseau-banc/scenario.txt > "$S/poses.txt" <<'PY'
+  printf 'livraisons=%s\nhuttes=%s\ncouleurs=%s\n' "${3:-10}" "${4:-1000}" "${COULEURS:-0}" > run/client/reseau/request.properties
+  python - "$1${COULEURS:-0}" run/reseau-banc/scenario.txt > "$S/poses.txt" <<'PY'
 import math, sys
 mode, f = sys.argv[1:]
 w, huts = None, []
@@ -44,10 +45,17 @@ def pose(nom, cible, dist, angle, haut, temps=6000, vise=8):
     x, y, z = cible[0] + math.cos(a) * dist, cible[1] + haut, cible[2] + math.sin(a) * dist
     dx, dy, dz = cible[0] - x, cible[1] + vise - y, cible[2] - z
     print(nom, round(x, 2), round(y, 2), round(z, 2), round(math.degrees(math.atan2(-dx, dz)), 1), round(-math.degrees(math.atan2(dy, math.hypot(dx, dz))), 1), temps)
-if mode == 'mesure':
+if mode.startswith('mesure'):
     pose('entrepot', w, 26, 60, 2)
     pose('ciel', w, 60, 60, 60, vise=0)
     pose('loin', w, 170, 60, 30)
+elif mode == 'images1':
+    # la planche est un mur de cercles dans le champ, 24 blocs devant la camera (dev/PlancheCouleurs)
+    for nom, temps in (('rafale_planche', 6000), ('rafale_planche_nuit', 18000)):
+        print(nom, w[0] + 65, w[1] + 2, w[2] + 112, 0.0, -29.0, temps)
+elif mode == 'images2':
+    pose('rafale_villes', w, 75, 60, 30, vise=4)
+    pose('rafale_villes_nuit', w, 75, 60, 30, 18000, vise=4)
 else:
     a = math.degrees(math.atan2(w[2] - h[2], w[0] - h[0]))
     pose('rafale_hutte', h, 17, a + 180, 3, vise=9)
@@ -66,5 +74,5 @@ PY
   cp -r "$S/out/." "$S/done.txt" run/client/reseau/mesures.csv "$OUT/"
   rm -rf run/client/reseau
   cat "$S/done.txt"; cut -d, -f1-8 "$OUT/results.csv"; tail -n 40 "$OUT/mesures.csv" ;;
-*) sed -n 2,8p "$0"; exit 2 ;;
+*) sed -n 2,9p "$0"; exit 2 ;;
 esac

@@ -13,9 +13,6 @@ from PIL import Image, ImageDraw, ImageFilter
 
 SORTIE = "src/main/resources/assets/interregne/textures/misc/cercle_magique.png"
 SUR = 4  # surechantillonnage
-# Violet des bords, presque blanc au coeur des traits : lisible sur un ciel clair comme dans la nuit
-BORD = np.array([112, 48, 255], float)
-COEUR = np.array([240, 226, 255], float)
 
 
 def toile(n):
@@ -43,15 +40,13 @@ def polaire(r, a):
 
 
 def colorer(traits, n, flou, force):
-    """Traits nets au coeur clair, entoures d'un halo violet."""
+    """Les traits nets, et a part la lueur qui les entoure (deux fois plus petite : elle est floue)."""
     net = traits.resize((n, n), Image.LANCZOS)
     t = np.asarray(net, float) / 255
     halo = np.asarray(net.filter(ImageFilter.GaussianBlur(flou)), float) / 255
     halo = np.clip(halo * force, 0, 1) * 0.62
-    alpha = 1 - (1 - t) * (1 - halo)
-    part = (t ** 1.2)[..., None]
-    rgb = BORD * (1 - part) + COEUR * part
-    return np.dstack([rgb, alpha * 255])
+    lueur = Image.fromarray((halo * 255).astype(np.uint8)).resize((n // 2, n // 2), Image.LANCZOS)
+    return blanc(t), blanc(np.asarray(lueur, float) / 255)
 
 
 def rune(hasard):
@@ -141,9 +136,9 @@ def radial(n):
     return np.hypot(x - (n - 1) / 2, y - (n - 1) / 2) / (n / 2)
 
 
-def uni(alpha, clair):
-    part = np.clip(clair, 0, 1)[..., None]
-    return np.dstack([BORD * (1 - part) + COEUR * part, np.clip(alpha, 0, 1) * 255])
+def blanc(alpha):
+    """Tout est blanc, seule l'opacite compte : la couleur est celle de la ville, posee par le rendu (CircleTint)."""
+    return np.dstack([np.full(alpha.shape + (3,), 255.0), np.clip(alpha, 0, 1) * 255])
 
 
 def lisse(t):
@@ -153,13 +148,13 @@ def lisse(t):
 
 def halo():
     r = radial(256)
-    return uni(0.55 * lisse(1 - r) ** 1.3, 0.35 * lisse(1 - r * 1.6))
+    return blanc(0.55 * lisse(1 - r) ** 1.3)
 
 
 def onde():
     r = radial(256)
     b = np.exp(-((r - 0.82) / 0.045) ** 2)
-    return uni(0.9 * b + 0.35 * np.exp(-((r - 0.74) / 0.12) ** 2) * (r < 0.95), b * 0.8)
+    return blanc(0.9 * b + 0.35 * np.exp(-((r - 0.74) / 0.12) ** 2) * (r < 0.95))
 
 
 def etincelle():
@@ -170,13 +165,13 @@ def etincelle():
     y = np.abs(y - (n - 1) / 2) / (n / 2)
     croix = np.exp(-x / 0.05) * lisse(1 - y * 1.15) + np.exp(-y / 0.05) * lisse(1 - x * 1.15)
     a = np.exp(-(r / 0.2) ** 2) + 0.8 * croix + 0.35 * lisse(1 - r * 1.1) ** 2
-    return uni(a, np.exp(-(r / 0.28) ** 2) + 0.6 * croix)
+    return blanc(a)
 
 
 def fond():
     """Disque plein aux bords fondus : de jour, il assombrit le ciel derriere les traits. La couleur vient du rendu."""
     r = radial(256)
-    return np.dstack([np.full((256, 256, 3), 255.0), 255 * lisse((1 - r) / 0.14)])
+    return blanc(lisse((1 - r) / 0.14))
 
 
 def voile():
@@ -184,7 +179,7 @@ def voile():
     h, l = 256, 128
     t = np.linspace(1, 0, h)[:, None] * np.ones((1, l))  # 1 en haut
     t = np.clip((t - 16 / h) / (1 - 32 / h), 0, 1)
-    return uni(0.62 * (1 - t) ** 2.2, 0.75 * (1 - t) ** 8)
+    return blanc(0.62 * (1 - t) ** 2.2)
 
 
 def colonne():
@@ -193,13 +188,15 @@ def colonne():
     x = np.linspace(-1, 1, l)[None, :]
     travers = np.exp(-(x / 0.38) ** 2) * lisse((1 - np.abs(x)) * 4)
     haut = lisse(y / 0.75) ** 1.3 * lisse((1 - y) / 0.06)
-    return uni(0.96 * travers * haut, 0.75 * np.exp(-(x / 0.16) ** 2) * haut)
+    return blanc(0.96 * travers * haut)
 
 
 def main():
     image = np.zeros((1024, 1024, 4), float)
-    image[..., :3] = BORD  # le vide garde la couleur : pas de lisere sombre quand la carte graphique reduit l'image
-    for x, y, piece in ((0, 0, anneau_de_runes()), (512, 0, etoile_couronne()), (0, 512, cercle_gras()), (256, 512, halo()),
+    image[..., :3] = 255  # le vide aussi : pas de lisere sombre quand la carte graphique reduit l'image
+    (runes, runes_lueur), (etoile, etoile_lueur), (gras, gras_lueur) = anneau_de_runes(), etoile_couronne(), cercle_gras()
+    for x, y, piece in ((0, 0, runes), (512, 0, etoile), (0, 512, gras), (512, 768, runes_lueur), (768, 768, etoile_lueur),
+                        (768, 640, gras_lueur), (256, 512, halo()),
                         (512, 512, onde()), (768, 512, etincelle()), (0, 768, voile()), (128, 768, colonne()),
                         (256, 768, fond())):
         h, l = piece.shape[:2]
