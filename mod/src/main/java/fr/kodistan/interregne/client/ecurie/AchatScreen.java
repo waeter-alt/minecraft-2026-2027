@@ -498,8 +498,12 @@ final class AchatScreen extends EcranEcurie
         fond(0, 0, width, height, voile(0xFFFFFF, 0.7F * (float) Math.exp(-u * 8)));
         final float e = rebond(u / 0.4F);
         fondu(u / 0.2F, () -> {
-            final int ty = 22;
-            centre(offert ? "TON PREMIER CHEVAL" : "IL EST À TOI", mx, 4, melange(r.couleur, 0xFFFFFFFF, 0.55F), false, true);
+            // A capital's accent rises 3 font pixels above its line: clear of the line over it
+            final int ty = offert ? 15 + 3 * kt : 22;
+            if (offert)
+            {
+                centre("TON PREMIER CHEVAL", mx, 4, melange(r.couleur, 0xFFFFFFFF, 0.55F), false, true);
+            }
             agrandir(mx, ty + 4 * kt, (1.7F - 0.7F * e) * kt, () -> centre(nom, mx, ty + 4 * kt - 4, Palette.GOLD_TEXT, true, true));
             final float l = doux((u - 0.2F) / 0.5F) * Math.min(130, width * 0.36F);
             fond(mx - l, ty + 8 * kt + 3, mx + l, ty + 8 * kt + 4, OR);

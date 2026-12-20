@@ -28,6 +28,9 @@ import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.client.tutorial.Conseil;
 import fr.kodistan.interregne.client.tutorial.Conseils;
 import fr.kodistan.interregne.network.TutorialSyncPayload;
+import fr.kodistan.interregne.client.tutorial.PremierChevalClient;
+import fr.kodistan.interregne.ecurie.PremierCheval;
+import fr.kodistan.interregne.ecurie.PremierChevalPayload;
 import fr.kodistan.interregne.tutorial.Parcours;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -153,6 +156,14 @@ public final class TutoShots
         targets.add(new UiScenarios.Target("tuto-carte-sortie", SETTLE, () -> {
             sansVille();
             citeAutour();
+            mc.player.getInventory().selected = 0;
+            mc.setScreen(null);
+        }));
+        // The free horse's card, at its first step: « Va chercher ton cheval »
+        targets.add(new UiScenarios.Target("tuto-carte-cheval", SETTLE, () -> {
+            sansVille();
+            citeAutour();
+            PremierChevalClient.receive(new PremierChevalPayload(PremierCheval.PARLER, mc.player.blockPosition().offset(20, 0, 0)));
             mc.player.getInventory().selected = 0;
             mc.setScreen(null);
         }));
@@ -334,6 +345,7 @@ public final class TutoShots
 
     private static void sansVille()
     {
+        PremierChevalClient.receive(null);
         ClientMusic.setCityZone(null);
         ClientFondation.set(new FondationPayload(FondationLimites.Limites.AUCUNE, List.of()));
         ClientTutorial.setSuspended(false);
