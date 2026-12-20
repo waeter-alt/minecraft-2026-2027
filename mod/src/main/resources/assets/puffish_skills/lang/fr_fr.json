@@ -1,0 +1,22 @@
+{
+  "text.puffish_skills.skills": "Compétences",
+  "text.puffish_skills.points_left": "Points restants : ",
+  "text.puffish_skills.buy_point": "Acheter un point",
+
+  "tooltip.puffish_skills.current_level": "Niveau : %s",
+  "tooltip.puffish_skills.experience_progress": "Expérience : %s/%s (%s%%)",
+  "tooltip.puffish_skills.to_next_level": "Avant le niveau suivant : %s",
+  "tooltip.puffish_skills.earned_points": "Points gagnés : %s",
+  "tooltip.puffish_skills.spent_points": "Points placés : %s",
+  "tooltip.puffish_skills.cost": "Coût : %s",
+
+  "category.puffish_skills.skills": "Compétences",
+  "key.puffish_skills.open": "Ouvrir l'arbre de compétences",
+
+  "chat.puffish_skills.new_point": "Tu as un nouveau point de compétence. Appuie sur %s pour ouvrir ton arbre.",
+
+  "toast.puffish_skills.invalid_config.description": "Configuration invalide, regarde les journaux du jeu.",
+  "toast.puffish_skills.missing_config.description": "Aucun arbre de compétences fourni.",
+
+  "gamerule.puffish_skills:announceNewPoints": "Annoncer les nouveaux points de compétence"
+}

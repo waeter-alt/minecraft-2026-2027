@@ -56,7 +56,7 @@ public final class EcranClasses extends Screen
 
     private static final ClasseRpg[] C = ClasseRpg.values();
     private static final String[] PAS_DEF = {"Rien n'est définitif",
-      "Pour changer de classe plus tard, récupère tes points dans ton arbre, c'est gratuit. Équipe-toi dans les donjons ou à la cité."};
+      "Dans ton arbre, tu peux mélanger les classes, et récupérer tes points est gratuit. Équipe-toi dans les donjons ou à la cité."};
     private static final String[] RAPPEL = {"Rien n'est définitif", "Essaie les autres plus tard."};
     private static final String[] NOMS_TENUES = {"Débutant", "Intermédiaire", "Avancé"};
     private static final String[] AIDE_TENUES = {"Ta tenue de départ.", "Une tenue à trouver en donjon ou à acheter.", "La tenue la plus forte de cette classe."};
