@@ -13,6 +13,7 @@ import fr.kodistan.interregne.network.IntendanceActionPayload;
 import fr.kodistan.interregne.network.IntendanceQuotePayload;
 import fr.kodistan.interregne.politics.Influence;
 import fr.kodistan.interregne.politics.Membership;
+import fr.kodistan.interregne.tutorial.Tutorial;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -33,7 +34,7 @@ import java.util.List;
 public final class IntendanceDesk
 {
     private static final double FULL_SATURATION = 20.0;
-    static final String NO_INFLUENCE_HERE = "Une colonie hors de l'Overworld n'a pas d'Influence : l'intendance ne s'y règle pas.";
+    static final String NO_INFLUENCE_HERE = "Une ville hors de l'Overworld n'a pas d'Influence : l'intendance ne s'y règle pas.";
 
     private IntendanceDesk()
     {
@@ -128,6 +129,7 @@ public final class IntendanceDesk
         if (cure)
         {
             citizen.getCitizenDiseaseHandler().cure();
+            Tutorial.onSoin(colony, player);
         }
         else
         {
@@ -171,6 +173,14 @@ public final class IntendanceDesk
         return gold <= 0 ? 0 : Math.max(1, (gold + per - 1) / per);
     }
 
+    /**
+     * What settling all the grievances costs now.
+     */
+    public static long careCost(final IColony colony)
+    {
+        return careCost(sick(colony), hungry(colony));
+    }
+
     private static long careCost(final List<ICitizenData> sick, final List<ICitizenData> hungry)
     {
         return (long) sick.size() * Config.INTENDANCE_CURE_COST.get() + (long) hungry.size() * Config.INTENDANCE_MEAL_COST.get();
@@ -206,6 +216,10 @@ public final class IntendanceDesk
             done.add(hungry.size() + (hungry.size() == 1 ? " citoyen nourri" : " citoyens nourris"));
         }
         report(colony, player, String.join(", ", done), gold);
+        if (!sick.isEmpty())
+        {
+            Tutorial.onSoin(colony, player);
+        }
     }
 
     /**
@@ -288,7 +302,7 @@ public final class IntendanceDesk
 
     private static Component influenceMissing(final long influence)
     {
-        return Component.literal("Il faut " + influence + " d'Influence à votre colonie pour régler cela.").withStyle(ChatFormatting.RED);
+        return Component.literal("Il faut " + influence + " d'Influence à ta ville pour régler cela.").withStyle(ChatFormatting.RED);
     }
 
     /**

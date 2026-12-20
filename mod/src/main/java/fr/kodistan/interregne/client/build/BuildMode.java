@@ -290,7 +290,7 @@ public final class BuildMode
         pack = null;
         variants = List.of();
         variantIndex = 0;
-        name = "Chemin tracé à la main";
+        name = "Chemin à la main";
         buildingId = "";
         hut = false;
         surface = null;

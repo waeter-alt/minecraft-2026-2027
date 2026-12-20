@@ -31,9 +31,10 @@ public final class BuildingUnlocks
     public static final int MAX_LEVEL = 5;
 
     /**
-     * Roads, bridges, walls (pieces) and canals, the catalogue's Aménagements.
+     * Roads, bridges, walls (pieces) and canals, the catalogue's Aménagements: from the start, so a town lays its paths as
+     * its first houses rise.
      */
-    public static final int GROUNDS_LEVEL = 2;
+    public static final int GROUNDS_LEVEL = 1;
     public static final int DECORATION_LEVEL = 2;
     /**
      * Tracing the colony's wall, from the catalogue or from the town hall.

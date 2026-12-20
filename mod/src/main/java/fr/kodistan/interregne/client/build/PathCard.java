@@ -5,27 +5,68 @@ import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.colony.BuildCosts;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.world.item.Items;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+import java.util.List;
 
 /**
- * The catalogue's card for tracing a path by hand: it sits above the planes of the Aménagements, since a path has no plan to
- * choose. A click opens the build mode in path tracing ({@link BuildMode#openPath()}).
+ * The two big cards heading the Aménagements, side by side: the path traced by hand, which has no plan to choose (a click opens
+ * the build mode in path tracing, {@link BuildMode#openPath()}), and the terraforming to come, greyed, without action nor price.
  */
 public final class PathCard
 {
-    public static final int HEIGHT = 32;
+    private static final int PAD = 5;
+    /** The smallest height that still holds a small icon, a title on two lines and the line under it. */
+    public static final int MIN_HEIGHT = 52;
+    public static final int MAX_HEIGHT = 92;
 
     private PathCard()
     {
     }
 
-    public static void render(final GuiGraphics graphics, final Font font, final int x, final int y, final int width, final boolean hover)
+    public static void path(final GuiGraphics graphics, final Font font, final int x, final int y, final int width, final int height, final boolean hover)
     {
-        Ui.card(graphics, x, y, width, HEIGHT, false, hover, false);
-        graphics.renderItem(new ItemStack(Items.DIRT_PATH), x + 5, y + 8);
-        graphics.drawString(font, Ui.fit(font, "Tracer un chemin à la main", width - 30), x + 25, y + 6, Palette.INK, false);
-        Ui.coin(graphics, x + 25, y + 18, 8);
-        graphics.drawString(font, Ui.fit(font, BuildCosts.forPath(1) + " par bloc, 3 de large", width - 40), x + 35, y + 18, Palette.MUTED, false);
+        Ui.card(graphics, x, y, width, height, false, hover, false);
+        final int under = head(graphics, font, Items.DIRT_PATH, "Tracer un chemin", x, y, width, height, Palette.INK);
+        final String full = BuildCosts.forPath(1) + " par bloc, 3 de large";
+        final String text = font.width(full) + 10 <= width - 2 * PAD ? full : BuildCosts.forPath(1) + " par bloc";
+        final int left = x + (width - font.width(text) - 10) / 2;
+        Ui.coin(graphics, left, under, 8);
+        graphics.drawString(font, text, left + 10, under, Palette.MUTED, false);
+    }
+
+    public static void terraforming(final GuiGraphics graphics, final Font font, final int x, final int y, final int width, final int height)
+    {
+        Ui.card(graphics, x, y, width, height, false, false, true);
+        final int under = head(graphics, font, Items.GRASS_BLOCK, "Terraformation", x, y, width, height, Palette.MUTED);
+        Ui.chip(graphics, font, x + (width - font.width("Bientôt") - 8) / 2, under - 2, "Bientôt", Ui.State.WAIT);
+    }
+
+    /**
+     * The icon as large as the card allows, over the title; returns the y of the line under it.
+     */
+    private static int head(final GuiGraphics graphics, final Font font, final Item item, final String title, final int x, final int y, final int width,
+      final int height, final int color)
+    {
+        final List<FormattedCharSequence> lines = font.split(Component.literal(title), width - 2 * PAD);
+        final int textH = lines.size() * 10 + 12;
+        final int size = Math.max(16, Math.min(40, (height - textH - 2 * PAD) / 8 * 8));
+        int ty = y + Math.max(2, (height - size - textH) / 2);
+        graphics.pose().pushPose();
+        graphics.pose().translate(x + (width - size) / 2f, ty, 0);
+        graphics.pose().scale(size / 16f, size / 16f, 1);
+        graphics.renderItem(new ItemStack(item), 0, 0);
+        graphics.pose().popPose();
+        ty += size + 2;
+        for (final FormattedCharSequence line : lines)
+        {
+            graphics.drawString(font, line, x + (width - font.width(line)) / 2, ty, color, false);
+            ty += 10;
+        }
+        return ty + 1;
     }
 }

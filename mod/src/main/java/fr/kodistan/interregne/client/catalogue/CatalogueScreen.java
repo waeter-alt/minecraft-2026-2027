@@ -65,6 +65,8 @@ public final class CatalogueScreen extends ParchmentScreen
 {
     private static final int RIGHT_W = 138;
     private static final int CARD_H = 32;
+    /** An amenity's card: its picture and price, then its name on up to three lines (many only differ by the last word). */
+    private static final int PLAN_H = 60;
     private static final int CARD_MIN_W = 100;
     private static final int GAP = 4;
     private static final int ROW = 17;
@@ -808,11 +810,40 @@ public final class CatalogueScreen extends ParchmentScreen
 
     private int cardsTop()
     {
-        // The amenities start with the path traced by hand, which has no plan to choose
-        return y0 + 25 + (needDesc().size() + statusLines().size()) * 9 + 5 + (pathCardShown() ? PathCard.HEIGHT + GAP : 0);
+        // The amenities start with two big cards, the path traced by hand and the terraforming, which have no plan to choose
+        return headTop() + (pathCardShown() && !headScrolled() ? headHeight() + GAP : 0);
     }
 
-    /** The hand-traced path card heads the amenities, once that category is unlocked. */
+    private boolean headScrolled()
+    {
+        return pathCardShown() && !grid.headShown();
+    }
+
+    private int cardH()
+    {
+        return pathCardShown() ? PLAN_H : CARD_H;
+    }
+
+    private int headTop()
+    {
+        return y0 + 25 + (needDesc().size() + statusLines().size()) * 9 + 5;
+    }
+
+    /**
+     * The big cards nearly square, but never so tall that no row of plans shows under them.
+     */
+    private int headHeight()
+    {
+        final int room = y0 + h - 6 - headTop() - (PLAN_H + GAP);
+        return Math.max(PathCard.MIN_HEIGHT, Math.min(room, Math.min(PathCard.MAX_HEIGHT, headWidth())));
+    }
+
+    private int headWidth()
+    {
+        return (centerWidth() - GAP) / 2;
+    }
+
+    /** The two big cards head the amenities, once that category is unlocked. */
     private boolean pathCardShown()
     {
         return !fresh && need == CatalogueIndex.Need.GROUNDS && !categoryLocked(need);
@@ -820,14 +851,15 @@ public final class CatalogueScreen extends ParchmentScreen
 
     private boolean overPathCard(final double mouseX, final double mouseY)
     {
-        return pathCardShown() && inside(mouseX, mouseY, centerLeft(), cardsTop() - PathCard.HEIGHT - GAP, centerWidth(), PathCard.HEIGHT);
+        return pathCardShown() && !headScrolled() && inside(mouseX, mouseY, centerLeft(), headTop(), headWidth(), headHeight());
     }
 
     private ScrollGrid grid()
     {
         // Two columns only when each card still has room for a building's name
-        grid.setColumns(centerWidth() >= 2 * CARD_MIN_W + GAP ? 2 : 1);
-        grid.layout(centerLeft(), cardsTop(), centerWidth(), y0 + h - 6, CARD_H);
+        grid.setColumns(pathCardShown() || centerWidth() >= 2 * CARD_MIN_W + GAP ? 2 : 1);
+        grid.setHead(pathCardShown() ? headHeight() + GAP : 0);
+        grid.layout(centerLeft(), headTop(), centerWidth(), y0 + h - 6, cardH());
         return grid;
     }
 
@@ -837,7 +869,7 @@ public final class CatalogueScreen extends ParchmentScreen
      */
     private int[] cardRect(final int index)
     {
-        return new int[] {grid.x(index), grid.y(index), grid.cardWidth(), CARD_H};
+        return new int[] {grid.x(index), grid.y(index), grid.cardWidth(), cardH()};
     }
 
     /**
@@ -882,6 +914,7 @@ public final class CatalogueScreen extends ParchmentScreen
             graphics.drawString(font, line, left, descY, Palette.AMBER_TEXT, false);
             descY += 9;
         }
+        grid();
         final int top = cardsTop();
         // The grid of cards (large zone): its core is the first row
         Anchors.mark(Anchors.CATALOGUE_LIST, left, top, centerWidth(), Math.max(CARD_H, y0 + h - 6 - top), left, top, centerWidth(),
@@ -902,8 +935,17 @@ public final class CatalogueScreen extends ParchmentScreen
         }
         if (pathCardShown())
         {
-            PathCard.render(graphics, font, left, top - PathCard.HEIGHT - GAP, centerWidth(), overPathCard(mouseX, mouseY));
-            Anchors.mark(Anchors.CATALOGUE_PATH, left, top - PathCard.HEIGHT - GAP, centerWidth(), PathCard.HEIGHT);
+            final int headW = headWidth();
+            final int headH = headHeight();
+            // Scrolled away, the path's card is above the list: the tutorial says « Fais défiler »
+            Anchors.mark(Anchors.CATALOGUE_PATH, left, headScrolled() ? headTop() - headH - GAP : headTop(), headW, headH, headTop(), y0 + h - 6);
+        }
+        if (pathCardShown() && !headScrolled())
+        {
+            final int headW = headWidth();
+            final int headH = headHeight();
+            PathCard.path(graphics, font, left, headTop(), headW, headH, overPathCard(mouseX, mouseY));
+            PathCard.terraforming(graphics, font, left + centerWidth() - headW, headTop(), headW, headH);
         }
         if (entries.isEmpty() && !loaded)
         {
@@ -953,6 +995,11 @@ public final class CatalogueScreen extends ParchmentScreen
             final int[] rect = cardRect(i);
             final int cx = rect[0];
             final int cy = rect[1];
+            if (pathCardShown())
+            {
+                renderPlan(graphics, entry, cx, cy, cardW, inside(mouseX, mouseY, cx, cy, cardW, PLAN_H), free, owned);
+                continue;
+            }
             final var built = bati(entry);
             final boolean byLevel = built == null && levelLocked(entry);
             final boolean capped = built == null && atQuota(entry);
@@ -1031,6 +1078,33 @@ public final class CatalogueScreen extends ParchmentScreen
             }
         }
         grid.renderScrollbar(graphics, list.size(), 1);
+    }
+
+    /**
+     * An amenity's card: its picture and its price, its whole name under them.
+     */
+    private void renderPlan(final GuiGraphics graphics, final CatalogueIndex.Entry entry, final int x, final int y, final int width, final boolean hover,
+      final boolean free, final long owned)
+    {
+        Ui.card(graphics, x, y, width, PLAN_H, entry == selected, hover, false);
+        entry.icon().draw(graphics, x + 5, y + 4, 22);
+        final int cost = cost(entry);
+        final String price = free || cost == 0 ? "gratuit" : Integer.toString(cost);
+        final int px = x + width - 6 - font.width(price);
+        Ui.coin(graphics, px - 10, y + 11, 8);
+        graphics.drawString(font, price, px, y + 11, free || owned >= cost ? Palette.INK : Palette.RED, false);
+        final List<FormattedCharSequence> lines = font.split(Component.literal(entry.name()), width - 7);
+        int ly = y + 29;
+        for (int i = 0; i < Math.min(3, lines.size()); i++)
+        {
+            final int end = graphics.drawString(font, lines.get(i), x + 4, ly, Palette.INK, false);
+            if (i == 2 && lines.size() > 3)
+            {
+                // Longer still: the whole name is in the detail, a click away
+                graphics.drawString(font, "…", Math.min(end, x + width - 8), ly, Palette.INK, false);
+            }
+            ly += 10;
+        }
     }
 
     /**
@@ -1455,6 +1529,7 @@ public final class CatalogueScreen extends ParchmentScreen
     public boolean mouseScrolled(final double mouseX, final double mouseY, final double scrollX, final double scrollY)
     {
         grid.scroll(scrollY);
+        grid().clamp(visible().size());
         return true;
     }
 

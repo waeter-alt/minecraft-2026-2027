@@ -140,9 +140,9 @@ class BuildingUnlocksTest
     }
 
     @Test
-    void aroundTheHutsAmenagementsDecorationsAndWallsOpenAtLevelTwo()
+    void amenagementsOpenFromTheStartDecorationsAndWallsAtLevelTwo()
     {
-        assertEquals(2, BuildingUnlocks.GROUNDS_LEVEL);
+        assertEquals(1, BuildingUnlocks.GROUNDS_LEVEL);
         assertEquals(2, BuildingUnlocks.DECORATION_LEVEL);
         assertEquals(2, BuildingUnlocks.WALLS_LEVEL);
         // The town hall's own map has opened from level 2 since the maps were made: the kingdom map follows it
@@ -150,7 +150,7 @@ class BuildingUnlocksTest
 
         assertNotNull(BuildingUnlocks.wallRefusal(1));
         assertNull(BuildingUnlocks.wallRefusal(2));
-        assertNotNull(BuildingUnlocks.planRefusal(BuildingUnlocks.PlanKind.GROUNDS, 1));
+        assertNull(BuildingUnlocks.planRefusal(BuildingUnlocks.PlanKind.GROUNDS, 1));
         assertNotNull(BuildingUnlocks.planRefusal(BuildingUnlocks.PlanKind.DECORATION, 1));
         assertNull(BuildingUnlocks.planRefusal(BuildingUnlocks.PlanKind.DECORATION, 2));
         // A Plantation field follows the Plantation it serves: never locked by itself

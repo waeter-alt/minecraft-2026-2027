@@ -11,6 +11,7 @@ import fr.kodistan.interregne.network.IntendanceActionPayload;
 import fr.kodistan.interregne.network.IntendanceQuotePayload;
 import net.minecraft.util.FormattedCharSequence;
 import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
+import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
@@ -131,11 +132,11 @@ final class HubIntendancePage
         final List<String> lacks = new ArrayList<>();
         if (priced && money < gold)
         {
-            lacks.add(Wallet.format(gold - money) + " Couronnes (trésor de la colonie et ta bourse réunis)");
+            lacks.add(Wallet.format(gold - money) + " Couronnes (trésor de la ville et ta bourse réunis)");
         }
         if (priced && ownInfluence < influence)
         {
-            lacks.add((influence - ownInfluence) + " Influence de la colonie");
+            lacks.add((influence - ownInfluence) + " Influence de la ville");
         }
         final String missing = lacks.isEmpty() ? null : "Il te manque " + String.join(" et ", lacks);
 
@@ -152,10 +153,14 @@ final class HubIntendancePage
             if (missing == null)
             {
                 hub.addHit(x + pad, ty, settleW, 22, () -> ClientIntendance.settle(hub.colony.getID(), action));
+                if (action == IntendanceActionPayload.SETTLE_GRIEVANCES)
+                {
+                    Anchors.mark(Anchors.HUB_GRIEVANCES_PAY, x + pad, ty, settleW, 22, hub.viewTop, hub.viewBottom);
+                }
             }
             if (over)
             {
-                hub.hint = missing != null ? missing + "." : "Payé avec le trésor de la colonie, complété par les couronnes sur toi ; l'Influence est celle de votre colonie.";
+                hub.hint = missing != null ? missing + "." : "Payé avec le trésor de la ville, complété par les couronnes sur toi ; l'Influence est celle de ta ville.";
             }
         }
 
