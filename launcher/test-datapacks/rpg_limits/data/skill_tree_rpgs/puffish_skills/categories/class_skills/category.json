@@ -1,5 +1,5 @@
 {
-	"title": "Class Skills",
+	"title": "Compétences de classe",
 	"icon": {
 		"type": "texture",
 		"data": {
@@ -8,7 +8,7 @@
 	},
 	"unlocked_by_default": true,
 	"spent_points_limit": 28,
-	"exclusive_root": true,
+	"exclusive_root": false,
 	"background": {
 		"texture": "skill_tree_rpgs:textures/gui/background_6_b.png",
 		"width": 768,

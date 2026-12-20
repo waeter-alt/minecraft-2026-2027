@@ -327,7 +327,7 @@ function qui(i, l, o) { const c = C[i], k = c.looks[l]; return { skin: 'steve', 
 function prix(v, x, y, c = P.INK) { icone('hud_coin', x, y - 1, 9); return 11 + texte(String(v).replace(/(\d)(?=(\d{3})+$)/g, '$1 '), x + 11, y, c); }
 const largPrix = v => 11 + larg(String(v).replace(/(\d)(?=(\d{3})+$)/g, '$1 '));
 function slot(x, y, k, bonus) { const s = dans(x, y, 20, 20) && !bloque; plate(x, y, x + 20, y + 20, s ? P.CARD_HOVER : P.PAPER_LIGHT, P.RULE, P.PAPER_LIGHT); objet(k.k, x + 2, y + 2); if (k.q > 1) { const t = '' + k.q; couche += .5; fill(x + 17 - larg(t), y + 10, x + 19, y + 19, 0xB0241A10); texte(t, x + 19 - larg(t), y + 11, P.WHITE, { ombre: true, libre: true }); couche -= .5; } if (s) infobulle(k.n + (k.q > 1 ? ' ×' + k.q : '') + (bonus ? '\n' + k.p + ' Couronnes à la cité' : '')); }
-const PAS_DEF = ["Rien n'est définitif", "Pour changer de classe plus tard, trouve de l'équipement correspondant dans les donjons ou achète-le à la cité impériale."];
+const PAS_DEF = ["Rien n'est définitif", "Dans ton arbre, tu peux mélanger les classes, et récupérer tes points est gratuit. Équipe-toi dans les donjons ou à la cité."];
 
 /* ---------- 1. Galerie ---------- */
 function galerie() {
@@ -440,8 +440,8 @@ function arbre() {
     bulle('Arbre de compétences', 'Ton équipement de classe t\'attend. Prends-le quand tu veux, avec ce bouton.', bx + bw / 2, by + 26, true, 'Compris', () => va('jeu'));
   } else if (r && cible) {
     cadre(cible[0] - cible[2] - 2, cible[1] - cible[2] - 2, cible[0] + cible[2] + 2, cible[1] + cible[2] + 2);
-    if (!voieOuverte) bulle(r.voie, 'Clique sur ce livre pour y placer ton premier point. Les sept autres voies se ferment alors.', mx, my, false);
-    else bulle(r.voie, "Ta voie est ouverte. Pour en changer, « Récupérer mes points », en haut, te rend tout. C'est gratuit.", mx, my, false, 'Jouer', () => va('jeu'));
+    if (!voieOuverte) bulle(r.voie, 'Clique sur ce livre pour y placer ton premier point. Tu pourras aussi en placer dans les autres voies.', mx, my, false);
+    else bulle(r.voie, "Ta voie est ouverte. Tes prochains points vont où tu veux, même dans une autre voie. « Récupérer mes points » les rend tous.", mx, my, false, 'Jouer', () => va('jeu'));
   }
 }
 function bulle(t, s, px, py, enHaut, b, f) { const w = Math.min(172, gw - 20), L = coupe(s, w - 14), h = 6 + 10 + L.length * 10 + (b ? 18 : 2) + 4, x = Math.round(borne(px - w / 2, 10, gw - w - 10)), y = Math.round(enHaut ? py : py - h / 2); couche++; zone(x, y, w, h, null); parchemin(x, y, x + w, y + h); texte(t, x + 7, y + 6, P.MUTED); L.forEach((l, i) => texte(l, x + 7, y + 16 + i * 10, P.INK)); if (b) bouton(x + w - 7 - larg(b) - 12, y + h - 19, larg(b) + 12, 14, b, 'P', true, () => { SON.clic(); f(); }); }

@@ -68,8 +68,8 @@ public final class ArbreGuide
 {
     public static final String OFFERT = "Équipement offert";
     public static final String CLASSES = "Les classes";
-    public static final String CLIQUE = "Clique sur ce livre pour y placer ton premier point. Les sept autres voies se ferment alors.";
-    public static final String OUVERTE = "Ta voie est ouverte. Pour en changer, « Récupérer mes points », en haut, te rend tout. C'est gratuit.";
+    public static final String CLIQUE = "Clique sur ce livre pour y placer ton premier point. Tu pourras aussi en placer dans les autres voies.";
+    public static final String OUVERTE = "Ta voie est ouverte. Tes prochains points vont où tu veux, même dans une autre voie. « Récupérer mes points » les rend tous.";
     public static final String RECUPERER = "Récupérer mes points";
     public static final String TARD_TITRE = "Arbre de compétences";
     public static final String TARD = "Ton équipement de classe t'attend. Prends-le quand tu veux, avec ce bouton.";
@@ -730,6 +730,18 @@ public final class ArbreGuide
         else
         {
             effacerRappel();
+        }
+    }
+
+    /** Centres the open tree at that zoom. */
+    static void cadrer(@Nullable final Screen screen, final float echelle)
+    {
+        final ClientCategoryData data = screen instanceof SkillsScreen s ? categorie(s) : null;
+        if (data != null)
+        {
+            data.setScale(echelle);
+            data.setX(0);
+            data.setY(0);
         }
     }
 
