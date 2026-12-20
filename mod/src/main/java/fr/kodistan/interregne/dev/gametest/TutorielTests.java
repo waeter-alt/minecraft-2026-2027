@@ -630,8 +630,11 @@ public final class TutorielTests
             Tutorial.onChemin(col.colony(), player);
             Tutorial.onMuraille(col.colony(), player);
             Tutorial.handle(player, col.colony(), TutorialActionPayload.of(TutorialActionPayload.Kind.FIN_LUE));
-            check(helper, !paid(helper, col, Parcours.FIN), "la fin attend la décoration, la dernière des cinq");
+            check(helper, !paid(helper, col, Parcours.FIN), "la fin attend la décoration");
             Tutorial.onDecoration(col.colony(), player);
+            Tutorial.handle(player, col.colony(), TutorialActionPayload.of(TutorialActionPayload.Kind.FIN_LUE));
+            check(helper, !paid(helper, col, Parcours.FIN), "la fin attend aussi la doléance réglée");
+            Tutorial.onSoin(col.colony(), player);
             check(helper, !paid(helper, col, Parcours.BINOME), "sans invitation, « binome » reste à faire");
             final long before = balance(helper, col);
             Tutorial.handle(player, col.colony(), TutorialActionPayload.of(TutorialActionPayload.Kind.FIN_LUE));
