@@ -1,0 +1,230 @@
+Calculating task graph as no cached configuration is available for tasks: syncEnv
+
+> Task :syncEnv
+Environnement partagé : mods
+  ↓ accessories-neoforge-1.1.0-beta.52+1.21.1.jar
+  + client/mods/accessories-neoforge-1.1.0-beta.52+1.21.1.jar
+  + server/mods/accessories-neoforge-1.1.0-beta.52+1.21.1.jar
+  ↓ archers-neoforge-3.1.3+1.21.1.jar
+  + client/mods/archers-neoforge-3.1.3+1.21.1.jar
+  + server/mods/archers-neoforge-3.1.3+1.21.1.jar
+  ↓ armor_model_api-neoforge-1.1.0+1.21.1.jar
+  + client/mods/armor_model_api-neoforge-1.1.0+1.21.1.jar
+  + server/mods/armor_model_api-neoforge-1.1.0+1.21.1.jar
+  ↓ armory-neoforge-1.5.2+1.21.1.jar
+  + client/mods/armory-neoforge-1.5.2+1.21.1.jar
+  + server/mods/armory-neoforge-1.5.2+1.21.1.jar
+  ↓ arsenal-neoforge-1.5.0+1.21.1.jar
+  + client/mods/arsenal-neoforge-1.5.0+1.21.1.jar
+  + server/mods/arsenal-neoforge-1.5.0+1.21.1.jar
+  ↓ bettercombat-neoforge-2.3.0+1.21.1.jar
+  + client/mods/bettercombat-neoforge-2.3.0+1.21.1.jar
+  + server/mods/bettercombat-neoforge-2.3.0+1.21.1.jar
+  ↓ bundle-api-neoforge-1.1.0.jar
+  + client/mods/bundle-api-neoforge-1.1.0.jar
+  + server/mods/bundle-api-neoforge-1.1.0.jar
+  ↓ cloth-config-15.0.140-neoforge.jar
+  + client/mods/cloth-config-15.0.140-neoforge.jar
+  + server/mods/cloth-config-15.0.140-neoforge.jar
+  ↓ critical_strike-neoforge-1.0.4+1.21.1.jar
+  + client/mods/critical_strike-neoforge-1.0.4+1.21.1.jar
+  + server/mods/critical_strike-neoforge-1.0.4+1.21.1.jar
+  ↓ curios-neoforge-9.5.1+1.21.1.jar
+  + client/mods/curios-neoforge-9.5.1+1.21.1.jar
+  + server/mods/curios-neoforge-9.5.1+1.21.1.jar
+  ↓ elemental_wizards_rpg-neoforge-3.2.2+1.21.1.jar
+  + client/mods/elemental_wizards_rpg-neoforge-3.2.2+1.21.1.jar
+  + server/mods/elemental_wizards_rpg-neoforge-3.2.2+1.21.1.jar
+  ↓ forgified-fabric-api-0.116.15+2.3.6+1.21.1.jar
+  + client/mods/forgified-fabric-api-0.116.15+2.3.6+1.21.1.jar
+  + server/mods/forgified-fabric-api-0.116.15+2.3.6+1.21.1.jar
+  ↓ gachaaddiction-1.1.4.jar
+  + client/mods/gachaaddiction-1.1.4.jar
+  + server/mods/gachaaddiction-1.1.4.jar
+  ↓ gazebo-neoforge-2.2.0+1.21.1.jar
+  + client/mods/gazebo-neoforge-2.2.0+1.21.1.jar
+  + server/mods/gazebo-neoforge-2.2.0+1.21.1.jar
+  ↓ jewelry-neoforge-2.5.1+1.21.1.jar
+  + client/mods/jewelry-neoforge-2.5.1+1.21.1.jar
+  + server/mods/jewelry-neoforge-2.5.1+1.21.1.jar
+  ↓ kirriscasino-neoforge-1.21.1-0.9.0.jar
+  + client/mods/kirriscasino-neoforge-1.21.1-0.9.0.jar
+  + server/mods/kirriscasino-neoforge-1.21.1-0.9.0.jar
+  + gametest/mods/kirriscasino-neoforge-1.21.1-0.9.0.jar
+  ↓ spell_engine-neoforge-1.10.9+1.21.1.jar
+  + gametest/mods/spell_engine-neoforge-1.10.9+1.21.1.jar
+  ↓ spell_power-neoforge-1.6.0+1.21.1.jar
+  + gametest/mods/spell_power-neoforge-1.6.0+1.21.1.jar
+  + gametest/mods/cloth-config-15.0.140-neoforge.jar
+  ↓ player-animation-lib-forge-2.0.1+1.21.1.jar
+  + gametest/mods/player-animation-lib-forge-2.0.1+1.21.1.jar
+  ↓ wizards-neoforge-3.1.3+1.21.1.jar
+  + gametest/mods/wizards-neoforge-3.1.3+1.21.1.jar
+  + gametest/mods/armor_model_api-neoforge-1.1.0+1.21.1.jar
+  ↓ runes-neoforge-1.3.2+1.21.1.jar
+  + gametest/mods/runes-neoforge-1.3.2+1.21.1.jar
+  ↓ structure_pool_api-neoforge-1.2.1+1.21.1.jar
+  + gametest/mods/structure_pool_api-neoforge-1.2.1+1.21.1.jar
+  ↓ puffish_skills-0.19.2-1.21-neoforge.jar
+  + gametest/mods/puffish_skills-0.19.2-1.21-neoforge.jar
+  ↓ skill_tree-neoforge-1.6.1+1.21.1.jar
+  + gametest/mods/skill_tree-neoforge-1.6.1+1.21.1.jar
+  ↓ ranged_weapon_api-neoforge-2.3.3+1.21.1.jar
+  + gametest/mods/ranged_weapon_api-neoforge-2.3.3+1.21.1.jar
+  ↓ rogues-neoforge-3.1.3+1.21.1.jar
+  + gametest/mods/rogues-neoforge-3.1.3+1.21.1.jar
+  ↓ paladins-neoforge-3.1.3+1.21.1.jar
+  + gametest/mods/paladins-neoforge-3.1.3+1.21.1.jar
+  + gametest/mods/archers-neoforge-3.1.3+1.21.1.jar
+  + gametest/mods/curios-neoforge-9.5.1+1.21.1.jar
+  ↓ mrpg-lib-neoforge-2.8.2+1.21.1.jar
+  + client/mods/mrpg-lib-neoforge-2.8.2+1.21.1.jar
+  + server/mods/mrpg-lib-neoforge-2.8.2+1.21.1.jar
+  ↓ owo-lib-neoforge-0.12.15.6-beta.1+1.21.jar
+  + client/mods/owo-lib-neoforge-0.12.15.6-beta.1+1.21.jar
+  + server/mods/owo-lib-neoforge-0.12.15.6-beta.1+1.21.jar
+  + client/mods/paladins-neoforge-3.1.3+1.21.1.jar
+  + server/mods/paladins-neoforge-3.1.3+1.21.1.jar
+  + client/mods/player-animation-lib-forge-2.0.1+1.21.1.jar
+  + server/mods/player-animation-lib-forge-2.0.1+1.21.1.jar
+  + client/mods/puffish_skills-0.19.2-1.21-neoforge.jar
+  + server/mods/puffish_skills-0.19.2-1.21-neoforge.jar
+  + client/mods/ranged_weapon_api-neoforge-2.3.3+1.21.1.jar
+  + server/mods/ranged_weapon_api-neoforge-2.3.3+1.21.1.jar
+  ↓ relics-neoforge-1.4.0+1.21.1.jar
+  + client/mods/relics-neoforge-1.4.0+1.21.1.jar
+  + server/mods/relics-neoforge-1.4.0+1.21.1.jar
+  + client/mods/rogues-neoforge-3.1.3+1.21.1.jar
+  + server/mods/rogues-neoforge-3.1.3+1.21.1.jar
+  + client/mods/runes-neoforge-1.3.2+1.21.1.jar
+  + server/mods/runes-neoforge-1.3.2+1.21.1.jar
+  ↓ ShoulderSurfing-NeoForge-1.21.1-5.3.1.jar
+  + client/mods/ShoulderSurfing-NeoForge-1.21.1-5.3.1.jar
+  ↓ shield_api-neoforge-2.2.0.jar
+  + client/mods/shield_api-neoforge-2.2.0.jar
+  + server/mods/shield_api-neoforge-2.2.0.jar
+  + client/mods/skill_tree-neoforge-1.6.1+1.21.1.jar
+  + server/mods/skill_tree-neoforge-1.6.1+1.21.1.jar
+  + client/mods/spell_engine-neoforge-1.10.9+1.21.1.jar
+  + server/mods/spell_engine-neoforge-1.10.9+1.21.1.jar
+  + client/mods/spell_power-neoforge-1.6.0+1.21.1.jar
+  + server/mods/spell_power-neoforge-1.6.0+1.21.1.jar
+  + client/mods/structure_pool_api-neoforge-1.2.1+1.21.1.jar
+  + server/mods/structure_pool_api-neoforge-1.2.1+1.21.1.jar
+  + client/mods/wizards-neoforge-3.1.3+1.21.1.jar
+  + server/mods/wizards-neoforge-3.1.3+1.21.1.jar
+  + client/mods/donjon-4.32.0.jar
+  + server/mods/donjon-4.32.0.jar
+  ↓ fancymenu_neoforge_3.10.0_MC_1.21.1.jar
+  + client/mods/fancymenu_neoforge_3.10.0_MC_1.21.1.jar
+  ↓ konkrete_neoforge_1.9.9_MC_1.21.jar
+  + client/mods/konkrete_neoforge_1.9.9_MC_1.21.jar
+  ↓ melody_neoforge_1.0.10_MC_1.21.jar
+  + client/mods/melody_neoforge_1.0.10_MC_1.21.jar
+  ↓ particular-1.21.1-NeoForge-1.6.1.jar
+  + client/mods/particular-1.21.1-NeoForge-1.6.1.jar
+  ↓ sophisticatedcore-1.21.1-1.3.91.1272.jar
+  + client/mods/sophisticatedcore-1.21.1-1.3.91.1272.jar
+  + server/mods/sophisticatedcore-1.21.1-1.3.91.1272.jar
+  ↓ sophisticatedbackpacks-1.21.1-3.25.16.1434.jar
+  + client/mods/sophisticatedbackpacks-1.21.1-3.25.16.1434.jar
+  + server/mods/sophisticatedbackpacks-1.21.1-3.25.16.1434.jar
+  ↓ sodium-neoforge-0.6.13+mc1.21.1.jar
+  + client/mods/sodium-neoforge-0.6.13+mc1.21.1.jar
+  ↓ iris-neoforge-1.8.12+mc1.21.1.jar
+  + client/mods/iris-neoforge-1.8.12+mc1.21.1.jar
+  ↓ smallships-neoforge-1.21.1-2.0.0-b2.1.jar
+  + client/mods/smallships-neoforge-1.21.1-2.0.0-b2.1.jar
+  + server/mods/smallships-neoforge-1.21.1-2.0.0-b2.1.jar
+  ↓ atmospherics-2.6.5-mc-1.21.1.jar
+  + client/mods/atmospherics-2.6.5-mc-1.21.1.jar
+  ↓ AsyncParticles-21.1.4.14+1.21.1.jar
+  + client/mods/AsyncParticles-21.1.4.14+1.21.1.jar
+  ↓ simpleplanes-1.21.1-5.3.6.jar
+  + client/mods/simpleplanes-1.21.1-5.3.6.jar
+  + server/mods/simpleplanes-1.21.1-5.3.6.jar
+  ↓ azurelibarmor-neo-1.21.1-3.1.2.jar
+  + client/mods/azurelibarmor-neo-1.21.1-3.1.2.jar
+  + server/mods/azurelibarmor-neo-1.21.1-3.1.2.jar
+  ↓ architectury-13.0.8-neoforge.jar
+  + client/mods/architectury-13.0.8-neoforge.jar
+  + server/mods/architectury-13.0.8-neoforge.jar
+  ↓ icys-better-horses-2.1.8-neo-1.21.1.jar
+  + client/mods/icys-better-horses-2.1.8-neo-1.21.1.jar
+  + server/mods/icys-better-horses-2.1.8-neo-1.21.1.jar
+  ↓ modonomicon-1.21.1-neoforge-1.123.4.jar
+  + client/mods/modonomicon-1.21.1-neoforge-1.123.4.jar
+  + server/mods/modonomicon-1.21.1-neoforge-1.123.4.jar
+  + client/mods/multipiston-1.2.58-1.21.1.jar
+  + server/mods/multipiston-1.2.58-1.21.1.jar
+  + client/mods/kodistan-packs-1.0.0.jar
+  + server/mods/kodistan-packs-1.0.0.jar
+  + gametest/mods/accessories-neoforge-1.1.0-beta.52+1.21.1.jar
+  + gametest/mods/owo-lib-neoforge-0.12.15.6-beta.1+1.21.jar
+  + gametest/mods/donjon-4.32.0.jar
+  + gametest/mods/icys-better-horses-2.1.8-neo-1.21.1.jar
+  + gametest/mods/modonomicon-1.21.1-neoforge-1.123.4.jar
+Environnement partagé : configs
+  + options.txt
+Environnement partagé : mondes de test
+  ↓ monde « Arene Hub » (10 Mo)
+  + monde « Arene Hub »
+  ↓ monde « Cite_test » (9 Mo)
+  + monde « Cite_test »
+  ~ commandes activées sur « Cite_test »
+  ↓ monde « Cite_test_80 » (12 Mo)
+  + monde « Cite_test_80 »
+  ↓ monde « ColoniesV2 » (47 Mo)
+  + monde « ColoniesV2 »
+  ↓ monde « Fermes_galerie » (3 Mo)
+  + monde « Fermes_galerie »
+  ↓ monde « Routes_A » (246 Mo)
+  + monde « Routes_A »
+  ~ commandes activées sur « Routes_A »
+  ↓ monde « SandboxV2 » (2 Mo)
+  + monde « SandboxV2 »
+  ↓ monde « Test_garnison » (7 Mo)
+  + monde « Test_garnison »
+  ↓ monde « Test_garnison_zero » (0 Mo)
+  + monde « Test_garnison_zero »
+  ↓ monde « rpgtest » (23 Mo)
+  + monde « rpgtest »
+Environnement partagé : musiques
+  + interregne/musiques/assets/interregne/sounds.json
+  + interregne/musiques/pack.mcmeta
+  ↓ assets/interregne/sounds/music/arene/blizzard_kalopsia.ogg
+  + interregne/musiques/assets/interregne/sounds/music/arene/blizzard_kalopsia.ogg
+  ↓ assets/interregne/sounds/music/arene/karacho.ogg
+  + interregne/musiques/assets/interregne/sounds/music/arene/karacho.ogg
+  ↓ assets/interregne/sounds/music/arene/megalomaniac.ogg
+  + interregne/musiques/assets/interregne/sounds/music/arene/megalomaniac.ogg
+  ↓ assets/interregne/sounds/music/arene/spider_eggs.ogg
+  + interregne/musiques/assets/interregne/sounds/music/arene/spider_eggs.ogg
+  ↓ assets/interregne/sounds/music/arene/starjunk_grimestar.ogg
+  + interregne/musiques/assets/interregne/sounds/music/arene/starjunk_grimestar.ogg
+  ↓ assets/interregne/sounds/music/arene/starjunk_groove_district.ogg
+  + interregne/musiques/assets/interregne/sounds/music/arene/starjunk_groove_district.ogg
+  ↓ assets/interregne/sounds/music/arene/starjunk_lx_777.ogg
+  + interregne/musiques/assets/interregne/sounds/music/arene/starjunk_lx_777.ogg
+  ↓ assets/interregne/sounds/music/cite/commons_classic.ogg
+  + interregne/musiques/assets/interregne/sounds/music/cite/commons_classic.ogg
+  ↓ assets/interregne/sounds/music/minijeu/stand_de_tir.ogg
+  + interregne/musiques/assets/interregne/sounds/music/minijeu/stand_de_tir.ogg
+Environnement partagé : shaderpacks
+  ↓ shaderpacks/Solas Shader V3.9.zip
+  + shaderpacks/Solas Shader V3.9.zip
+  + shaderpacks/Solas Shader V3.9.zip.txt
+
+OK : mods à jour, 100 config(s) mise(s) à jour.
+
+[Incubating] Problems report is available at: file:///C:/Users/waete/Documents/Projet-Freelance/duncan-lab/side-projects/Minecraft%202026-2027/.claude/worktrees/points-gratuits-e8a5d3/mod/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.2.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 21s
+1 actionable task: 1 executed
+Configuration cache entry discarded because incompatible task was found: 'task `:syncEnv` of type `org.gradle.api.DefaultTask`'.
