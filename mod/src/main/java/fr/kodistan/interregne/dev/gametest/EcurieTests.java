@@ -1,6 +1,13 @@
 package fr.kodistan.interregne.dev.gametest;
 
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.cite.CiteSpawns;
+import fr.kodistan.interregne.cite.build.Marker;
+import fr.kodistan.interregne.cite.shop.ShopBehaviour;
+import fr.kodistan.interregne.cite.shop.ShopCatalog;
+import fr.kodistan.interregne.cite.shop.ShopCatalogs;
+import fr.kodistan.interregne.cite.shop.ShopkeeperEntity;
+import fr.kodistan.interregne.cite.sud.SudShops;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.ecurie.EcurieData;
 import fr.kodistan.interregne.ecurie.EcurieStatePayload;
@@ -13,11 +20,15 @@ import fr.kodistan.interregne.ecurie.PremierCheval;
 import fr.kodistan.interregne.ecurie.Race;
 import fr.kodistan.interregne.ecurie.Style;
 import icy.betterhorses.net.IHorseData;
+import icy.betterhorses.net.inventory.GearSlot;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -278,5 +289,123 @@ public final class EcurieTests
             }
         }
         helper.succeed();
+    }
+
+    /** Every article of the saddler, on a horse bought from us. */
+    @GameTest(template = "empty_large", batch = BATCH)
+    public static void chaqueArticleDuSellierSertAUnChevalAchete(final GameTestHelper helper)
+    {
+        final ShopCatalog catalogue = ShopCatalogs.get(SudShops.STABLE);
+        check(catalogue != null && catalogue.displayName().equals("Sellier") && catalogue.offers().size() == 9, "le catalogue du sellier est entier");
+        for (final ShopCatalog.Offer offre : catalogue.offers())
+        {
+            check(offre.category().equals("Divers") || !ShopBehaviour.of(SudShops.STABLE).detail(null, null, offre).isEmpty(), "sans description : " + offre.item());
+        }
+        final ItemStack fer = catalogue.offers().get(0).item();
+        final ItemStack givre = catalogue.offers().get(1).item();
+        final ItemStack trousse = catalogue.offers().get(2).item();
+        final ItemStack harnais = catalogue.offers().get(3).item();
+        final ItemStack cartouche = catalogue.offers().get(4).item();
+        final ServerPlayer player = joueur(helper, 3_000);
+        final Monture monture = achete(player, Race.ANDALOU, Style.neuf(Race.ANDALOU));
+        check(Montures.appeler(player) == null, "appelé");
+        final AbstractHorse horse = corps(player, monture);
+        final net.minecraft.world.SimpleContainer gear = IHorseData.of(horse).bh_getGearContainer();
+        check(GearSlot.HOOVES.accepts(fer) && GearSlot.HOOVES.accepts(givre) && GearSlot.MEDKIT.accepts(trousse), "emplacements ouverts");
+
+        // Horseshoe: a twelve-block fall hurts less
+        horse.causeFallDamage(12, 1, horse.damageSources().fall());
+        final float nu = horse.getMaxHealth() - horse.getHealth();
+        horse.setHealth(horse.getMaxHealth());
+        horse.invulnerableTime = 0;
+        gear.setItem(GearSlot.HOOVES.ordinal(), fer.copy());
+        horse.causeFallDamage(12, 1, horse.damageSources().fall());
+        final float ferre = horse.getMaxHealth() - horse.getHealth();
+        check(nu > 0 && ferre < nu, "chute : " + nu + " sans fer, " + ferre + " avec");
+
+        // Food
+        for (int i = 5; i <= 7; i++)
+        {
+            horse.setHealth(2);
+            player.setItemInHand(InteractionHand.MAIN_HAND, catalogue.offers().get(i).item().copy());
+            horse.mobInteract(player, InteractionHand.MAIN_HAND);
+            check(horse.getHealth() - 2 == (i == 5 ? Math.min(20, horse.getMaxHealth() - 2) : 3) && !horse.isInLove(), "nourri de " + catalogue.offers().get(i).item() + " : " + horse.getHealth());
+            player.stopRiding();
+        }
+
+        // Medkit: spent under half health
+        horse.setHealth(horse.getMaxHealth());
+        horse.invulnerableTime = 0;
+        gear.setItem(GearSlot.MEDKIT.ordinal(), trousse.copy());
+        horse.hurt(horse.damageSources().generic(), horse.getMaxHealth() * 0.6F);
+        check(gear.getItem(GearSlot.MEDKIT.ordinal()).isEmpty() && horse.hasEffect(MobEffects.REGENERATION), "trousse utilisée");
+
+        // Harness: fitted by hand, kept through the box; refuelled on an anvil
+        player.setItemInHand(InteractionHand.MAIN_HAND, harnais.copy());
+        horse.mobInteract(player, InteractionHand.MAIN_HAND);
+        check(gear.getItem(GearSlot.STABILIZER.ordinal()).is(harnais.getItem()) && player.getMainHandItem().isEmpty(), "harnais posé d'un clic");
+        check(!horse.causeFallDamage(30, 1, horse.damageSources().fall()) || IHorseData.of(horse).bh_hasStabilizerItem(), "harnais reconnu");
+        final net.minecraft.world.inventory.AnvilMenu enclume = new net.minecraft.world.inventory.AnvilMenu(0, player.getInventory());
+        final ItemStack use = harnais.copy();
+        use.setDamageValue(use.getMaxDamage() - 1);
+        enclume.getSlot(0).set(use);
+        enclume.getSlot(1).set(cartouche.copy());
+        check(enclume.getSlot(2).getItem().getDamageValue() == use.getMaxDamage() - 1 - use.getMaxDamage() * 4 / 5, "cartouche : " + enclume.getSlot(2).getItem());
+
+        // Frost horseshoe: water freezes under the hooves
+        gear.setItem(GearSlot.HOOVES.ordinal(), givre.copy());
+        horse.setHealth(horse.getMaxHealth());
+        final BlockPos eau = horse.blockPosition().below().east();
+        helper.getLevel().setBlockAndUpdate(eau, Blocks.WATER.defaultBlockState());
+        helper.succeedWhen(() -> {
+            check(helper.getLevel().getBlockState(eau).is(Blocks.FROSTED_ICE), "l'eau gèle");
+            helper.getLevel().setBlockAndUpdate(eau, Blocks.STONE.defaultBlockState());
+            check(Montures.revendre(player, monture.id) == null && player.getInventory().countItem(harnais.getItem()) == 1 && player.getInventory().countItem(fer.getItem()) == 1,
+              "l'équipement est rendu à la revente");
+            finir(helper, player);
+        });
+    }
+
+    /** A city built before them: one dealer and one stable-master, each with his window, however often the stables load. */
+    @GameTest(template = "empty_large", batch = BATCH)
+    public static void unSeulDeChaquePnjAuxEcuries(final GameTestHelper helper)
+    {
+        final ServerPlayer player = joueur(helper, 0);
+        final net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        final String base = "essai/ecuries-" + UUID.randomUUID() + "/";
+        final BlockPos coin = helper.absolutePos(new BlockPos(3, 1, 3));
+        final ShopkeeperEntity sellier = (ShopkeeperEntity) CiteSpawns.get(level.getServer()).apply(level,
+          new Marker(Marker.Kind.PNJ, coin.getX(), coin.getY(), coin.getZ(), Direction.EAST, SudShops.STABLE, base + SudShops.STABLE), coin);
+        for (int i = 0; i < 2; i++)
+        {
+            EcurieService.poserMarchand(level, sellier);
+            EcurieService.poserPalefrenier(level, sellier);
+        }
+        final List<ShopkeeperEntity> tous = level.getEntitiesOfClass(ShopkeeperEntity.class, new AABB(coin).inflate(20), e -> e.citeKey().startsWith(base));
+        final ShopkeeperEntity palefrenier = seul(tous, Ecuries.PALEFRENIER);
+        check(tous.size() == 3 && seul(tous, SudShops.STABLE) == sellier && seul(tous, Ecuries.MARCHAND) != null, "trois PNJ : " + tous.size());
+        check(palefrenier.blockPosition().equals(coin.offset(5, 0, 4)) && palefrenier.citeBaseYaw() == Direction.SOUTH.toYRot(), "palefrenier dehors, vers la rue : " + palefrenier.blockPosition());
+        check(sellier.getCustomName().getString().equals("Sellier") && palefrenier.getCustomName().getString().equals("Palefrenier"), "noms");
+        check(ShopBehaviour.of(Ecuries.PALEFRENIER).interact(player, palefrenier), "le palefrenier ouvre les box");
+        check(!ShopBehaviour.of(SudShops.STABLE).interact(player, sellier), "le sellier ouvre sa boutique");
+
+        // Saved under yesterday's name, read back under today's
+        final CompoundTag tag = sellier.saveWithoutId(new CompoundTag());
+        tag.putString("CustomName", "\"Palefrenier\"");
+        sellier.load(tag);
+        check(sellier.getCustomName().getString().equals("Sellier") && sellier.isCustomNameVisible(), "un ancien monde prend le nouveau nom");
+        tag.putString("Vendeur", "passant");
+        tag.putBoolean("CustomNameVisible", true);
+        sellier.load(tag);
+        check(sellier.anonyme() && !sellier.isCustomNameVisible(), "un passant n'affiche pas de nom");
+        tous.forEach(net.minecraft.world.entity.Entity::discard);
+        finir(helper, player);
+    }
+
+    private static ShopkeeperEntity seul(final List<ShopkeeperEntity> tous, final String id)
+    {
+        final List<ShopkeeperEntity> la = tous.stream().filter(e -> e.vendor().equals(id)).toList();
+        check(la.size() == 1, la.size() + " × " + id);
+        return la.getFirst();
     }
 }

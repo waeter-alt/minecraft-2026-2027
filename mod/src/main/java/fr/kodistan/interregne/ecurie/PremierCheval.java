@@ -107,7 +107,7 @@ public final class PremierCheval
     }
 
     /**
-     * Where the dealer stands: himself once loaded, else his marker in the city's plan, else the stable-master's, who faces him
+     * Where the dealer stands: himself once loaded, else his marker in the city's plan, else the saddler's, who faces him
      * (a city built before the dealer: he appears when the stables load). Null without a city here, or when he is not there.
      */
     @Nullable
