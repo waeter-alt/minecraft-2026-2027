@@ -25,6 +25,7 @@ import fr.kodistan.interregne.client.tutorial.Bandeaux;
 import fr.kodistan.interregne.client.tutorial.BubblePlacement.Box;
 import fr.kodistan.interregne.client.tutorial.Bulle;
 import fr.kodistan.interregne.client.tutorial.ClientTutorial;
+import fr.kodistan.interregne.client.tutorial.VisiteScreen;
 import fr.kodistan.interregne.client.tutorial.Conseil;
 import fr.kodistan.interregne.client.tutorial.Conseils;
 import fr.kodistan.interregne.client.warehouse.MagicCircles;
@@ -102,6 +103,12 @@ public final class TutoShots
 
     private TutoShots()
     {
+    }
+
+    /** Made-up states are on screen: nothing of the tutorial opens by itself over them. */
+    public static boolean enCours()
+    {
+        return force != null;
     }
 
     public static void add(final List<UiScenarios.Target> targets, final IColonyView colony)
@@ -324,6 +331,16 @@ public final class TutoShots
             Bandeaux.vider();
             Bandeaux.montrer("Tes habitants sont logés", "+1 caisse de bois", false);
         }));
+        // The visit of the counters top right, bubble by bubble
+        for (int i = 0; i < 6; i++)
+        {
+            final int etape = i;
+            targets.add(new UiScenarios.Target("tuto-visite-" + (i + 1), SETTLE, () -> {
+                chemins(key);
+                Bandeaux.vider();
+                VisiteScreen.montrer(etape);
+            }));
+        }
         // The magic network told, with circles open over the town's nearest buildings in view (one transfer each, as the server tells them)
         targets.add(new UiScenarios.Target("tuto-reseau", SETTLE, () -> {
             apres(key, Set.of(Parcours.SOIN), Parcours.GARNISON);

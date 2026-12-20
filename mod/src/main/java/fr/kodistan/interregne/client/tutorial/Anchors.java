@@ -161,7 +161,9 @@ public final class Anchors
       HUB_TOOLS, HDV_BUY, HDV_TAB_SELL, SHOP_BUY, SHOP_CATEGORY, SKILLS_TABS, SKILLS_POINTS, SKILLS_ZONE, STYLE_CARDS, STYLE_CHOOSE, TOWN_NAME_FIELD,
       TOWN_NAME_CONFIRM, PAIR_SECOND, HUB_TOOL_MEMBERS, HUB_GRIEVANCES_PAY, MEMBERS_INVITE, CATALOGUE_PATH, CATALOGUE_WALL_TRACE, BUILD_PATH_HINT,
       BUILD_PATH_CONFIRM, WALL_PLAN_BUILD);
-    private static final Set<String> PREFIXES = Set.of(CATALOGUE_CATEGORY, CATALOGUE_CARD, HUB_PAGE, PREFIX_BANQUE, PREFIX_RELAIS, PREFIX_CASERNE,
+    /** The counters top right, during their visit ({@code InterregneHud.Compteur} name follows). */
+    public static final String PREFIX_COMPTEUR = "compteur.";
+    private static final Set<String> PREFIXES = Set.of(PREFIX_COMPTEUR, CATALOGUE_CATEGORY, CATALOGUE_CARD, HUB_PAGE, PREFIX_BANQUE, PREFIX_RELAIS, PREFIX_CASERNE,
       PREFIX_TOUR, PREFIX_TAVERNE);
     /** Targets that are text fields: keys reach the screen while one of them is the target of an action. */
     private static final Set<String> TYPING = Set.of(WAREHOUSE_SEARCH, TOWN_NAME_FIELD);
