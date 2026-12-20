@@ -808,11 +808,30 @@ public final class CatalogueScreen extends ParchmentScreen
 
     private int cardsTop()
     {
-        // The amenities start with the path traced by hand, which has no plan to choose
-        return y0 + 25 + (needDesc().size() + statusLines().size()) * 9 + 5 + (pathCardShown() ? PathCard.HEIGHT + GAP : 0);
+        // The amenities start with two big cards, the path traced by hand and the terraforming, which have no plan to choose
+        return headTop() + (pathCardShown() ? headHeight() + GAP : 0);
     }
 
-    /** The hand-traced path card heads the amenities, once that category is unlocked. */
+    private int headTop()
+    {
+        return y0 + 25 + (needDesc().size() + statusLines().size()) * 9 + 5;
+    }
+
+    /**
+     * The big cards nearly square, but never so tall that fewer than two rows of plans show under them.
+     */
+    private int headHeight()
+    {
+        final int room = y0 + h - 6 - headTop() - 2 * (CARD_H + GAP);
+        return Math.max(PathCard.MIN_HEIGHT, Math.min(room, Math.min(PathCard.MAX_HEIGHT, headWidth())));
+    }
+
+    private int headWidth()
+    {
+        return (centerWidth() - GAP) / 2;
+    }
+
+    /** The two big cards head the amenities, once that category is unlocked. */
     private boolean pathCardShown()
     {
         return !fresh && need == CatalogueIndex.Need.GROUNDS && !categoryLocked(need);
@@ -820,7 +839,7 @@ public final class CatalogueScreen extends ParchmentScreen
 
     private boolean overPathCard(final double mouseX, final double mouseY)
     {
-        return pathCardShown() && inside(mouseX, mouseY, centerLeft(), cardsTop() - PathCard.HEIGHT - GAP, centerWidth(), PathCard.HEIGHT);
+        return pathCardShown() && inside(mouseX, mouseY, centerLeft(), headTop(), headWidth(), headHeight());
     }
 
     private ScrollGrid grid()
@@ -902,8 +921,11 @@ public final class CatalogueScreen extends ParchmentScreen
         }
         if (pathCardShown())
         {
-            PathCard.render(graphics, font, left, top - PathCard.HEIGHT - GAP, centerWidth(), overPathCard(mouseX, mouseY));
-            Anchors.mark(Anchors.CATALOGUE_PATH, left, top - PathCard.HEIGHT - GAP, centerWidth(), PathCard.HEIGHT);
+            final int headW = headWidth();
+            final int headH = headHeight();
+            PathCard.path(graphics, font, left, headTop(), headW, headH, overPathCard(mouseX, mouseY));
+            PathCard.terraforming(graphics, font, left + centerWidth() - headW, headTop(), headW, headH);
+            Anchors.mark(Anchors.CATALOGUE_PATH, left, headTop(), headW, headH);
         }
         if (entries.isEmpty() && !loaded)
         {
