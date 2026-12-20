@@ -173,6 +173,10 @@ public final class Config
       .comment("How far away players are told of the magic network's transfers (circles above the roofs), in blocks")
       .defineInRange("circleViewDistance", 384, 32, 512);
 
+    public static final ModConfigSpec.IntValue CIRCLES_AT_ONCE = BUILDER
+      .comment("Huts of one city whose circle is open at the same time, at most (the warehouse's comes on top); every busy hut gets its turn. Only what is shown: the goods never wait (0: no circle)")
+      .defineInRange("circlesAtOnce", 3, 0, 64);
+
     public static final ModConfigSpec.IntValue SWEEP_ITEMS_PER_LEVEL = BUILDER
       .comment("Items a hut sends to the warehouse in one trip, per building level (level 3 hut: 3 x this)")
       .defineInRange("sweepItemsPerLevel", 16, 1, 4096);

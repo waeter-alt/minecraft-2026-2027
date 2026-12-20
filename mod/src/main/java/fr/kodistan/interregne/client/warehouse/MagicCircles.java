@@ -44,7 +44,7 @@ public final class MagicCircles
     private static final int MAX_CIRCLES = 128;
     /** Transfers shown at the same time by one circle; more are not drawn. */
     private static final int MAX_STREAMS = 16;
-    private static final int MAX_ITEMS = 6;
+    static final int MAX_ITEMS = 6;
 
     enum Detail
     {

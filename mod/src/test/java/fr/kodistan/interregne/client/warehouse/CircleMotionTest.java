@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.client.warehouse;
 
+import fr.kodistan.interregne.warehouse.CircleTurns;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -37,5 +38,13 @@ class CircleMotionTest
         {
             assertTrue(CircleMotion.size(t) <= 1.12f);
         }
+    }
+
+    @Test
+    void theServerKnowsWhenACircleCloses()
+    {
+        final int around = CircleMotion.LEAD_TICKS + (MagicCircles.MAX_ITEMS - 1) * CircleMotion.GAP_TICKS + CircleMotion.LINGER_TICKS + CircleMotion.CLOSE_TICKS;
+        assertEquals(CircleTurns.LEAVE_TICKS, around + CircleMotion.UP_TICKS);
+        assertEquals(CircleTurns.REACH_TICKS, around + CircleMotion.ARRIVAL_DELAY_TICKS + CircleMotion.DOWN_TICKS);
     }
 }

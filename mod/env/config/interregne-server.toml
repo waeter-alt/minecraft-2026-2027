@@ -179,6 +179,10 @@
 	# Default: 384
 	# Range: 32 ~ 512
 	circleViewDistance = 384
+	#Huts of one city whose circle is open at the same time, at most (the warehouse's comes on top); every busy hut gets its turn. Only what is shown: the goods never wait (0: no circle)
+	# Default: 3
+	# Range: 0 ~ 64
+	circlesAtOnce = 3
 
 [intendanceAlerts]
 	#A request the Intendance will not buy (strategic items) is reported to the colony's players after this long

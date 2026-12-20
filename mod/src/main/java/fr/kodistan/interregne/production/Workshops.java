@@ -141,8 +141,8 @@ public final class Workshops
         }
         if (crafted)
         {
-            MagicNetwork.show(level, warehouse.getPosition(), building.getPosition(), warehouse.getPosition(), 0, brought);
-            MagicNetwork.show(level, building.getPosition(), warehouse.getPosition(), warehouse.getPosition(), MagicNetwork.ROUND_TRIP_TICKS, made);
+            MagicNetwork.show(level, warehouse.getPosition(), building.getPosition(), warehouse.getPosition(), brought);
+            MagicNetwork.show(level, building.getPosition(), warehouse.getPosition(), warehouse.getPosition(), made);
         }
     }
 

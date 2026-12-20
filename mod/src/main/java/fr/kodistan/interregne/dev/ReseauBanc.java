@@ -45,6 +45,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * tick time, time spent in the network's own tick, packets and bytes the first player was sent for the animation.
  * <pre>
  * livraisons=10     (warehouse to hut transfers shown every ten seconds; -1: no transfer at all, the quiet baseline)
+ * huttes=30         (huts given something to send every ten seconds, another few each time; default: all of them)
  * </pre>
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
@@ -59,6 +60,7 @@ public final class ReseauBanc
     private static MinecraftServer running;
     private static ServerPlayer counted;
     private static int deliveries;
+    private static int senders;
     private static long ticks;
     private static long tickNanos;
     private static long networkNanos;
@@ -88,6 +90,7 @@ public final class ReseauBanc
                 final Properties props = new Properties();
                 props.load(reader);
                 deliveries = Integer.parseInt(props.getProperty("livraisons", "10").trim());
+                senders = Integer.parseInt(props.getProperty("huttes", "1000").trim());
             }
             catch (final IOException e)
             {
@@ -134,7 +137,7 @@ public final class ReseauBanc
             if (deliveries > 0 && ticks % Math.max(1, PERIOD / deliveries) == 0)
             {
                 final IBuilding hut = huts.get((int) (ticks * 7 / Math.max(1, PERIOD / deliveries) % huts.size()));
-                MagicNetwork.show(level, warehouse.getPosition(), hut.getPosition(), warehouse.getPosition(), 0,
+                MagicNetwork.show(level, warehouse.getPosition(), hut.getPosition(), warehouse.getPosition(),
                   List.of(new ItemStack(GOODS[(int) (ticks % GOODS.length)], 6), new ItemStack(Items.BREAD, 3)));
             }
         }
@@ -170,8 +173,9 @@ public final class ReseauBanc
                 }
             }
         }
-        for (int i = 0; i < huts.size(); i++)
+        for (int n = 0; n < Math.min(senders, huts.size()); n++)
         {
+            final int i = (int) ((ticks / PERIOD * senders + n) * 7 % huts.size());
             final IItemHandler hut = huts.get(i).getItemHandlerCap();
             for (int kind = 0; hut != null && kind < 3; kind++)
             {

@@ -39,8 +39,10 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The warehouse's magic network: instead of a courier walking it over, a delivery or pickup lands after a short
@@ -55,11 +57,6 @@ public final class MagicNetwork
      */
     private static final int MAX_ATTEMPTS = 20;
     private static final int RETRY_TICKS  = 100;
-
-    /**
-     * Goods worked in a hut are shown coming back once the eye has seen the ingredients arrive.
-     */
-    public static final int ROUND_TRIP_TICKS = 110;
 
     /**
      * A transfer waiting to land.
@@ -91,6 +88,22 @@ public final class MagicNetwork
     }
 
     private static final SweepRota<Stop> ROTA = new SweepRota<>();
+
+    /**
+     * A transfer as the players will see it.
+     */
+    private record Shown(BlockPos from, BlockPos to, List<ItemStack> goods)
+    {
+    }
+
+    private record City(ServerLevel level, BlockPos warehouse)
+    {
+    }
+
+    /**
+     * Which transfers of each city are shown, and when. Decided here, so that all its players see the same circles.
+     */
+    private static final Map<City, CircleTurns<BlockPos, Shown>> CIRCLES = new HashMap<>();
 
     private static long now;
     private static long lastTickNanos;
@@ -137,6 +150,7 @@ public final class MagicNetwork
     {
         now++;
         sweep(enabled() ? Config.SWEEP_SECONDS.get() * 20 : 0);
+        openCircles();
         if (QUEUE.isEmpty())
         {
             return;
@@ -174,6 +188,7 @@ public final class MagicNetwork
             it.remove();
         }
         ROTA.clear();
+        CIRCLES.clear();
     }
 
     /**
@@ -291,7 +306,7 @@ public final class MagicNetwork
 
         // A rack is not a building of its own: the goods leave by the warehouse's roof
         final boolean hutToHut = fromStart && !startPos.equals(transfer.warehouse) && transfer.colony.getBuildingManager().getBuilding(startPos) != null;
-        show(level, hutToHut ? startPos : transfer.warehouse, targetPos, transfer.warehouse, 0, goods);
+        show(level, hutToHut ? startPos : transfer.warehouse, targetPos, transfer.warehouse, goods);
         return true;
     }
 
@@ -362,7 +377,7 @@ public final class MagicNetwork
         if (!goods.isEmpty())
         {
             hut.markDirty();
-            show(level, hut.getPosition(), warehousePos, warehousePos, 0, goods);
+            show(level, hut.getPosition(), warehousePos, warehousePos, goods);
         }
         return !goods.isEmpty();
     }
@@ -484,17 +499,48 @@ public final class MagicNetwork
     }
 
     /**
-     * Shows a transfer to the players around either end: one packet each, the client plays the rest.
+     * A transfer done, to be shown to the players when its hut's turn comes ({@link CircleTurns}).
      *
      * @param warehouse hut block of the warehouse, whose circle is the big one.
-     * @param delay     ticks before it starts.
      * @param goods     what moved, as gathered by {@link #note}.
      */
-    public static void show(final ServerLevel level, final BlockPos from, final BlockPos to, final BlockPos warehouse, final int delay, final List<ItemStack> goods)
+    public static void show(final ServerLevel level, final BlockPos from, final BlockPos to, final BlockPos warehouse, final List<ItemStack> goods)
     {
+        final boolean reaches = !to.equals(warehouse);
+        CIRCLES.computeIfAbsent(new City(level, warehouse), city -> new CircleTurns<>()).offer(reaches ? to : from, reaches, new Shown(from, to, goods));
+    }
+
+    private static void openCircles()
+    {
+        for (final Iterator<Map.Entry<City, CircleTurns<BlockPos, Shown>>> it = CIRCLES.entrySet().iterator(); it.hasNext(); )
+        {
+            final Map.Entry<City, CircleTurns<BlockPos, Shown>> city = it.next();
+            final CircleTurns.Turn<Shown> turn = city.getValue().poll(now, Config.CIRCLES_AT_ONCE.get());
+            if (turn != null && turn.in() != null)
+            {
+                send(city.getKey(), turn.in(), 0);
+            }
+            if (turn != null && turn.out() != null)
+            {
+                send(city.getKey(), turn.out(), turn.in() == null ? 0 : CircleTurns.ROUND_TRIP_TICKS);
+            }
+            if (turn == null && city.getValue().idle(now))
+            {
+                it.remove();
+            }
+        }
+    }
+
+    /**
+     * One packet to each player around either end, the client plays the rest.
+     */
+    private static void send(final City city, final Shown shown, final int delay)
+    {
+        final BlockPos from = shown.from();
+        final BlockPos to = shown.to();
         final double range = Config.CIRCLE_VIEW_DISTANCE.get();
         MagicTransferPayload transfer = null;
-        for (final ServerPlayer player : level.players())
+        for (final ServerPlayer player : city.level().players())
         {
             if (player.distanceToSqr(from.getX(), from.getY(), from.getZ()) >= range * range && player.distanceToSqr(to.getX(), to.getY(), to.getZ()) >= range * range)
             {
@@ -502,8 +548,8 @@ public final class MagicNetwork
             }
             if (transfer == null)
             {
-                final int heart = from.equals(warehouse) ? MagicTransferPayload.FROM : to.equals(warehouse) ? MagicTransferPayload.TO : MagicTransferPayload.NONE;
-                transfer = new MagicTransferPayload(from, to, heart, delay, List.copyOf(goods));
+                final int heart = from.equals(city.warehouse()) ? MagicTransferPayload.FROM : to.equals(city.warehouse()) ? MagicTransferPayload.TO : MagicTransferPayload.NONE;
+                transfer = new MagicTransferPayload(from, to, heart, delay, List.copyOf(shown.goods()));
             }
             PacketDistributor.sendToPlayer(player, transfer);
         }

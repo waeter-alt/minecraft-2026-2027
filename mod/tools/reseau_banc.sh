@@ -2,6 +2,7 @@
 # Mesure et captures de l'animation du reseau magique (mod/docs/reseau-magique.md). A lancer depuis mod/, sous heavy.sh :
 #   bash tools/reseau_banc.sh monde                    (re)fait le monde Reseau_banc depuis SandboxV2 : 30 huttes, + scenario des livraisons
 #   bash tools/reseau_banc.sh mesure <nom> [livraisons] ShaderBench sans capture en rafale (livraisons=-1 : aucun transfert, la ville au repos)
+#   bash tools/reseau_banc.sh mesure|images <nom> <livraisons> <huttes>  ville ordinaire : si peu de huttes envoient quelque chose toutes les 10 s
 #   bash tools/reseau_banc.sh images <nom> [livraisons] suites d'images (depart, arrivee, entrepot, loin, nuit), sans puis avec Solas
 # Resultats dans run/reseau-banc/<nom>/. Rien d'autre que « ./gradlew syncEnv » n'est suppose fait.
 set -eu
@@ -28,7 +29,7 @@ mesure|images)
   rm -rf "$OUT" "$S" run/client/reseau; mkdir -p "$OUT" "$S/configs" run/client/reseau
   # monde neuf a chaque passage : la mesure d'avant ne doit pas peser sur la suivante
   rm -rf "run/client/saves/$MONDE"; cp -r run/server/world "run/client/saves/$MONDE"; rm -f "run/client/saves/$MONDE/session.lock"
-  echo "livraisons=${3:-10}" > run/client/reseau/request.properties
+  printf 'livraisons=%s\nhuttes=%s\n' "${3:-10}" "${4:-1000}" > run/client/reseau/request.properties
   python - "$1" run/reseau-banc/scenario.txt > "$S/poses.txt" <<'PY'
 import math, sys
 mode, f = sys.argv[1:]
@@ -53,6 +54,7 @@ else:
     pose('rafale_entrepot', w, 28, 60, 3, vise=12)
     pose('rafale_entrepot_nuit', w, 28, 60, 3, 18000, vise=12)
     pose('rafale_ciel', w, 60, 60, 60, vise=0)
+    pose('rafale_ville', w, 75, 60, 26, vise=4)
     pose('rafale_loin', w, 170, 60, 12)
     pose('rafale_loin_nuit', w, 170, 60, 12, 18000)
 PY
@@ -64,5 +66,5 @@ PY
   cp -r "$S/out/." "$S/done.txt" run/client/reseau/mesures.csv "$OUT/"
   rm -rf run/client/reseau
   cat "$S/done.txt"; cut -d, -f1-8 "$OUT/results.csv"; tail -n 40 "$OUT/mesures.csv" ;;
-*) sed -n 2,7p "$0"; exit 2 ;;
+*) sed -n 2,8p "$0"; exit 2 ;;
 esac

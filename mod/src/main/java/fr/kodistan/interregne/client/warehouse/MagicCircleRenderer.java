@@ -225,43 +225,35 @@ public final class MagicCircleRenderer
         final float glow = Mth.lerp(partial, circle.glowBefore, circle.glow);
         final float spin = Mth.lerp(partial, circle.spinBefore, circle.spin);
         final float time = MagicCircles.now() + partial;
-        // Far away a circle is drawn larger, and stands up toward the eye: flat, it would be a mere line above the roofs
+        // Far away a circle is drawn larger. Flat as it always is, its rim of light is what shows from the ground
         final float radius = circle.radius * CircleMotion.size(open) * (1 + (circle.heart ? 0.8f : 1.5f) * far + 0.04f * glow);
-        final float seen = (float) Math.asin(Math.min(1, Math.abs(y) / distance));
-        // From below it shows its underside, from above its top
-        final float lean = far * Mth.clamp(1.3f - seen, 0, 0.95f) * Mth.clamp(1 + 50 * y / distance, -1, 1);
-        // Toward the eye on the ground, and across
-        final float cx = -x / flat;
-        final float cz = -z / flat;
-        final float cos = Mth.cos(lean);
-        final float sin = Mth.sin(lean);
 
         if (day > 0)
         {
             color(alpha * day * (0.62f + 0.16f * far), SHADE_TINT);
-            disc(SHADE, x, y - 0.08f, z, radius * 1.04f, 0, cx, cz, cos, sin);
+            disc(SHADE, x, y - 0.08f, z, radius * 1.04f, 0);
         }
         color(alpha * (0.55f + 0.35f * glow) * (1 - 0.4f * far));
-        disc(GLOW, x, y - 0.06f, z, radius * 1.5f, 0, cx, cz, cos, sin);
+        disc(GLOW, x, y - 0.06f, z, radius * 1.5f, 0);
         if (far < 1)
         {
             color(alpha * (1 - far));
-            disc(OUTER, x, y, z, radius, spin, cx, cz, cos, sin);
-            disc(INNER, x, y + 0.05f, z, radius * (0.74f - 0.05f * glow), -spin * 1.7f, cx, cz, cos, sin);
-            skirt(circle, x, y, z, radius * 0.965f, alpha * (1 - far) * Math.min(1, 0.6f + 0.4f * glow + 0.3f * day), open);
+            disc(OUTER, x, y, z, radius, spin);
+            disc(INNER, x, y + 0.05f, z, radius * (0.74f - 0.05f * glow), -spin * 1.7f);
         }
+        skirt(circle, x, y, z, radius * 0.965f, alpha * Math.min(1, 0.6f + 0.4f * glow + 0.3f * day + 0.4f * far), open, 1 + 1.6f * far);
         if (far > 0)
         {
             // The fine strokes would melt away: a bolder drawing of the same circle takes over
             color(alpha * far);
-            disc(BOLD, x, y, z, radius, spin, cx, cz, cos, sin);
+            disc(BOLD, x, y, z, radius, spin);
             column(circle, x, y, z, radius, alpha * far * Math.min(1, 0.56f + 0.19f * glow + 0.44f * day), open);
         }
         final float ripple = (time - circle.rippleAt) / RIPPLE_TICKS;
         if (ripple > 0 && ripple < 1)
         {
             color(alpha * (1 - ripple) * (1 - ripple) * 0.8f);
-            disc(RING, x, y + 0.02f, z, radius * (0.25f + 1.05f * (1 - (1 - ripple) * (1 - ripple))), 0, cx, cz, cos, sin);
+            disc(RING, x, y + 0.02f, z, radius * (0.25f + 1.05f * (1 - (1 - ripple) * (1 - ripple))), 0);
         }
         final float fine = Mth.lerp(partial, circle.fineBefore, circle.fine);
         if (fine > 0 && sparks > 0)
@@ -291,30 +283,24 @@ public final class MagicCircleRenderer
         out.addVertex(matrix, x, y, z).setColor(color).setUv(u / 1024, v / 1024).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(0, 1, 0);
     }
 
-    /** A square of the picture laid flat, turned by {@code angle}, leaning toward the eye. */
-    private static void disc(final float[] part, final float x, final float y, final float z, final float radius, final float angle,
-      final float cx, final float cz, final float cos, final float sin)
+    /** A square of the picture laid flat, turned by {@code angle}. */
+    private static void disc(final float[] part, final float x, final float y, final float z, final float radius, final float angle)
     {
         // The corners are at 45 degrees from the sides: sqrt(2) times as far
         final float a = Mth.cos(angle) * radius;
         final float b = Mth.sin(angle) * radius;
-        corner(x, y, z, a - b, b + a, cx, cz, cos, sin, part[2], part[3]);
-        corner(x, y, z, -a - b, -b + a, cx, cz, cos, sin, part[0], part[3]);
-        corner(x, y, z, -a + b, -b - a, cx, cz, cos, sin, part[0], part[1]);
-        corner(x, y, z, a + b, b - a, cx, cz, cos, sin, part[2], part[1]);
-    }
-
-    private static void corner(final float x, final float y, final float z, final float across, final float toward, final float cx, final float cz,
-      final float cos, final float sin, final float u, final float v)
-    {
-        vertex(x - cz * across + cx * cos * toward, y + sin * toward, z + cx * across + cz * cos * toward, u, v);
+        vertex(x + a - b, y, z + b + a, part[2], part[3]);
+        vertex(x - a - b, y, z - b + a, part[0], part[3]);
+        vertex(x - a + b, y, z - b - a, part[0], part[1]);
+        vertex(x + a + b, y, z + b - a, part[2], part[1]);
     }
 
     /** A low veil of light standing on the rim: seen from the ground, side on, it gives the circle its body. */
-    private static void skirt(final Circle circle, final float x, final float y, final float z, final float radius, final float alpha, final float open)
+    private static void skirt(final Circle circle, final float x, final float y, final float z, final float radius, final float alpha, final float open,
+      final float tall)
     {
         color(alpha, deep());
-        final float height = (circle.heart ? 1.9f : 0.95f) * CircleMotion.smooth(open * 1.6f - 0.6f);
+        final float height = (circle.heart ? 1.9f : 0.95f) * tall * CircleMotion.smooth(open * 1.6f - 0.6f);
         if (height <= 0.01f)
         {
             return;
