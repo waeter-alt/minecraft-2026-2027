@@ -16,6 +16,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Enemy;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -34,6 +35,8 @@ import java.util.List;
 public final class VisiteScreen extends Screen
 {
     private static final int VOILE = 0xB0000000;
+    /** Room for the arrow between the bubble and the counters. */
+    private static final int PLACE_FLECHE = 30;
     /** A click already on its way when the visit opens is not an answer to it. */
     private static final long SOURD_MS = 350;
     private static final String PASSER = "Passer la visite";
@@ -116,7 +119,14 @@ public final class VisiteScreen extends Screen
         final boolean derniere = VISITE.etape() == etapes.size() - 1;
         final Conseil conseil = new Conseil(Visite.ID, Conseil.Zone.ancre(Anchors.PREFIX_COMPTEUR + etape.compteur().name()), etape.texte(), null, false, false)
           .avecChoix(new Conseil.Choix(etape.titre() + " · " + (VISITE.etape() + 1) + "/" + etapes.size(), derniere ? "" : PASSER, "", derniere ? Bulle.COMPRIS : SUIVANT, ""));
-        rendu = Bulle.dessiner(g, font, width, height, conseil, null, compteurs, null, false, false, now - depuis, now);
+        // Always at the same place, left of the counters: the eye goes from the arrow to the text and back, and no counter is covered
+        final int gauche = compteurs.stream().mapToInt(Box::x).min().orElse(width);
+        final int w = Math.min(BubblePlacement.WIDTHS[0], gauche - PLACE_FLECHE - BubblePlacement.MARGIN);
+        final int h = Bulle.hauteur(Bulle.mesure(font, etape.texte(), null, true, conseil.choix(), w));
+        // The papers side by side are pointed at from below, the first one and the plates from the left
+        final boolean dessous = etape.compteur() == InterregneHud.Compteur.REGIONALE || etape.compteur() == InterregneHud.Compteur.BOURSE;
+        rendu = Bulle.dessiner(g, font, width, height, conseil, null, compteurs, null, false, false, now - depuis, now,
+          z == null ? null : new BubblePlacement.Placement(gauche - PLACE_FLECHE - w, 8, w, h, 1, BubblePlacement.Way.ANYWHERE, false), dessous ? 2 : 1);
         vu(derniere ? Bulle.COMPRIS : SUIVANT, rendu.bouton());
         if (!derniere)
         {
@@ -207,8 +217,7 @@ public final class VisiteScreen extends Screen
     private static Visite.Moment moment(final Minecraft mc, final LocalPlayer player)
     {
         final boolean combat = player.tickCount - coup < Visite.COMBAT
-          || player.getLastHurtMob() != null && player.tickCount - player.getLastHurtMobTimestamp() < Visite.COMBAT
-          || player.tickCount % 10 == 0 && ennemi(player);
+          || player.getLastHurtMob() != null && player.tickCount - player.getLastHurtMobTimestamp() < Visite.COMBAT;
         return new Visite.Moment(ClientTutorial.actif() && !TutoShots.enCours(), ClientTutorial.vu(Visite.ID),
           ClientTutorial.etat().payes().contains(Parcours.OR),
           !mc.options.hideGui && InterregneHud.zone(InterregneHud.Compteur.OR) != null, mc.screen != null, Bandeaux.occupe(), ClientArena.inArena(),
@@ -218,7 +227,8 @@ public final class VisiteScreen extends Screen
 
     private static boolean ennemi(final LocalPlayer player)
     {
-        return !player.level().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(16), mob -> mob.isAlive() && mob.isAggressive()).isEmpty();
+        return !player.level().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(16),
+          mob -> mob.isAlive() && (mob.isAggressive() || mob instanceof Enemy && mob.distanceToSqr(player) < 36)).isEmpty();
     }
 
     /** The assault's clock ({@code WarAssaults}) is on the bars of both towns' members, wherever they are. */
@@ -264,6 +274,10 @@ public final class VisiteScreen extends Screen
             if (!ouverte && (ClientTutorial.vu(Visite.ID) || !ClientTutorial.actif()))
             {
                 return;
+            }
+            if (player.tickCount % 10 == 0 && ennemi(player))
+            {
+                coup = player.tickCount;
             }
             final Visite.Moment moment = moment(mc, player);
             if (ouverte)

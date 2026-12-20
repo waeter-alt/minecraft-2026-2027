@@ -34,6 +34,9 @@ class VisiteTest
         final Visite visite = new Visite();
         assertFalse(ouvre(visite, CALME, Visite.CALME - 1));
         assertTrue(visite.tick(CALME));
+        // Closed at once by an enemy (seen in game, 2026-12-20): not back the next tick
+        assertFalse(ouvre(visite, CALME, Visite.CALME - 1));
+        assertTrue(visite.tick(CALME));
     }
 
     @Test

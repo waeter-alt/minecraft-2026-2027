@@ -19,7 +19,7 @@ public final class Visite
 
     /** Quiet ticks in a row before it opens, so it never lands on the end of something. */
     static final int CALME = 60;
-    /** Ticks after a blow, given or taken, that still count as a fight. */
+    /** Ticks after a blow, given or taken, or an enemy seen close, that still count as a fight. */
     static final int COMBAT = 200;
 
     /**
@@ -76,7 +76,13 @@ public final class Visite
     public boolean tick(final Moment moment)
     {
         calme = moment.due() && moment.calme() ? calme + 1 : 0;
-        return calme >= CALME;
+        if (calme < CALME)
+        {
+            return false;
+        }
+        // Counted again from nothing, should something close it: it must not come back the next tick
+        calme = 0;
+        return true;
     }
 
     /** The bubble it stands at: kept when a blow closes it, so it comes back where it was. */
@@ -115,7 +121,7 @@ public final class Visite
     {
         return List.of(
           new Etape(Compteur.INFLUENCE, "L'Influence",
-            "Le trône ira au seigneur le plus influent. Elle paie aussi les doléances, les déclarations de guerre et les kits d'arène."),
+            "Le trône ira au seigneur qui en a le plus. Elle paie aussi les doléances, les déclarations de guerre et les kits d'arène."),
           new Etape(Compteur.INFLUENCE, "Gagner de l'Influence",
             "Tu en gagnes en jouant, en signant des alliances, en repoussant un assaut et en gagnant une guerre."),
           new Etape(Compteur.OR, "Ton or", "C'est la somme des trois réserves du dessous."),
