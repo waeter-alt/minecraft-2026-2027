@@ -169,9 +169,13 @@ public final class Config
       .comment("Every worker hut's surplus is sent to the warehouse this often (0 disables; MineColonies alone waits days)")
       .defineInRange("sweepSeconds", 10, 0, 3600);
 
-    public static final ModConfigSpec.IntValue COMET_VIEW_DISTANCE = BUILDER
-      .comment("How far away players see the warehouse comets, in blocks (vanilla particles stop at 32)")
-      .defineInRange("cometViewDistance", 384, 32, 512);
+    public static final ModConfigSpec.IntValue CIRCLE_VIEW_DISTANCE = BUILDER
+      .comment("How far away players are told of the magic network's transfers (circles above the roofs), in blocks")
+      .defineInRange("circleViewDistance", 384, 32, 512);
+
+    public static final ModConfigSpec.IntValue CIRCLES_AT_ONCE = BUILDER
+      .comment("Huts of one city whose circle is open at the same time, at most (the warehouse's comes on top); every busy hut gets its turn. Only what is shown: the goods never wait (0: no circle)")
+      .defineInRange("circlesAtOnce", 3, 0, 64);
 
     public static final ModConfigSpec.IntValue SWEEP_ITEMS_PER_LEVEL = BUILDER
       .comment("Items a hut sends to the warehouse in one trip, per building level (level 3 hut: 3 x this)")

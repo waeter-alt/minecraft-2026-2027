@@ -99,6 +99,8 @@ public final class Workshops
         final String key = colony.getID() + ":" + building.getPosition().asLong();
         int budget = budgetOf(building);
         boolean crafted = false;
+        final List<ItemStack> brought = new ArrayList<>();
+        final List<ItemStack> made = new ArrayList<>();
         for (final IRecipeStorage recipe : recipes)
         {
             if (budget <= 0)
@@ -126,6 +128,11 @@ public final class Workshops
                 }
                 budget -= Math.max(1, recipe.getPrimaryOutput().getCount());
                 crafted = true;
+                for (final ItemStorage ingredient : recipe.getCleanedInput())
+                {
+                    MagicNetwork.note(brought, ingredient.getItemStack(), ingredient.getAmount());
+                }
+                MagicNetwork.note(made, recipe.getPrimaryOutput(), recipe.getPrimaryOutput().getCount());
             }
         }
         if (Huts.SIFTER.equals(Huts.id(building)))
@@ -134,8 +141,8 @@ public final class Workshops
         }
         if (crafted)
         {
-            MagicNetwork.comet(level, warehouse.getPosition(), building.getPosition(), building.getBuildingLevel());
-            MagicNetwork.comet(level, building.getPosition(), warehouse.getPosition(), building.getBuildingLevel());
+            MagicNetwork.show(level, colony, warehouse.getPosition(), building.getPosition(), warehouse.getPosition(), brought);
+            MagicNetwork.show(level, colony, building.getPosition(), warehouse.getPosition(), warehouse.getPosition(), made);
         }
     }
 

@@ -175,10 +175,14 @@
 	# Default: 16
 	# Range: 1 ~ 4096
 	sweepItemsPerLevel = 16
-	#How far away players see the warehouse comets, in blocks (vanilla particles stop at 32)
+	#How far away players are told of the magic network's transfers (circles above the roofs), in blocks
 	# Default: 384
 	# Range: 32 ~ 512
-	cometViewDistance = 384
+	circleViewDistance = 384
+	#Huts of one city whose circle is open at the same time, at most (the warehouse's comes on top); every busy hut gets its turn. Only what is shown: the goods never wait (0: no circle)
+	# Default: 3
+	# Range: 0 ~ 64
+	circlesAtOnce = 3
 
 [intendanceAlerts]
 	#A request the Intendance will not buy (strategic items) is reported to the colony's players after this long

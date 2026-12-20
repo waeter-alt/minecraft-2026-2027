@@ -141,6 +141,8 @@ public final class ShaderBench
     private static final List<Double> gpuMs = new ArrayList<>();
     private static final List<Double> cpuMs = new ArrayList<>();
     private static long frameStartNanos;
+    private static final List<Double> tickMs = new ArrayList<>();
+    private static long tickStartNanos;
     private static final List<Double> msptSamples = new ArrayList<>();
     private static final double CROWD_RANGE = 128;
     /**
@@ -219,6 +221,22 @@ public final class ShaderBench
         frameStartNanos = 0;
         pending[slot] = true;
         frameIndex++;
+    }
+
+    /** The client's own ticks (particles, animations) happen outside the frames timed above: {@code tick_client_ms}. */
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
+    public static void onTickStart(final ClientTickEvent.Pre event)
+    {
+        tickStartNanos = measuring ? System.nanoTime() : 0;
+    }
+
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void onTickEnd(final ClientTickEvent.Post event)
+    {
+        if (measuring && tickStartNanos != 0)
+        {
+            tickMs.add((System.nanoTime() - tickStartNanos) / 1_000_000.0);
+        }
     }
 
     @SubscribeEvent
@@ -386,7 +404,7 @@ public final class ShaderBench
             Files.copy(savedOptions, dir().resolve("options-saved.txt"), StandardCopyOption.REPLACE_EXISTING);
         }
         savedShadersOn = IrisBridge.shadersEnabled();
-        csv.add("config,pose,gpu_ms_avg,gpu_ms_median,gpu_ms_p95,cpu_ms_avg,frames,mspt,passants_entites,passants_foule,foule_modele,foule_imposteurs,foule_pas_max,foule_sauts,foule_ticks");
+        csv.add("config,pose,gpu_ms_avg,gpu_ms_median,gpu_ms_p95,cpu_ms_avg,frames,mspt,passants_entites,passants_foule,foule_modele,foule_imposteurs,foule_pas_max,foule_sauts,foule_ticks,tick_client_ms");
         InterregneMod.LOGGER.info("ShaderBench: {} configurations x {} poses, world '{}'", configs.size(), poses.size(), world);
         worldAsked = false;
         configIndex = 0;
@@ -512,6 +530,8 @@ public final class ShaderBench
         }
         gpuMs.clear();
         cpuMs.clear();
+        tickMs.clear();
+        tickStartNanos = 0;
         msptSamples.clear();
         crowdStepMax = 0;
         crowdJumps = 0;
@@ -592,10 +612,10 @@ public final class ShaderBench
                 }
             }
             final int crowd = fr.kodistan.interregne.client.cite.foule.FouleClient.autour(cam.x, cam.z, CROWD_RANGE);
-            csv.add(String.format(Locale.ROOT, "%s,%s,%.3f,%.3f,%.3f,%.3f,%d,%.3f,%d,%d,%d,%d,%.4f,%d,%d", config.name(), pose.name(), avg, gpu[gpu.length / 2],
+            csv.add(String.format(Locale.ROOT, "%s,%s,%.3f,%.3f,%.3f,%.3f,%d,%.3f,%d,%d,%d,%d,%.4f,%d,%d,%.3f", config.name(), pose.name(), avg, gpu[gpu.length / 2],
               gpu[Math.min(gpu.length - 1, (int) (gpu.length * 0.95))], cpu, gpu.length, mspt, strollers, crowd,
               fr.kodistan.interregne.client.cite.foule.FouleRenderer.dessinesModele(), fr.kodistan.interregne.client.cite.foule.FouleRenderer.dessinesImposteurs(),
-              crowdStepMax, crowdJumps, crowdTicks));
+              crowdStepMax, crowdJumps, crowdTicks, tickMs.stream().mapToDouble(Double::doubleValue).average().orElse(0)));
         }
         try (NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget()))
         {
