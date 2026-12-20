@@ -122,7 +122,8 @@ public final class MagicCircles
             // Over the middle of the footprint the roof may be lower than its ridge or its chimney
             final int middle = level.getHeight(Heightmap.Types.MOTION_BLOCKING, Mth.floor(x), Mth.floor(z));
             drop = (float) Mth.clamp(y - middle, heart ? 4.5 : 2.8, heart ? 14 : 9);
-            box = new AABB(x - radius * 2, y - drop - 1, z - radius * 2, x + radius * 2, y + MagicCircleRenderer.columnHeight(heart), z + radius * 2);
+            box = new AABB(x - radius * 2.7, y - Math.max(drop + 1, radius * 2.7), z - radius * 2.7, x + radius * 2.7,
+              y + MagicCircleRenderer.columnHeight(heart), z + radius * 2.7);
         }
     }
 

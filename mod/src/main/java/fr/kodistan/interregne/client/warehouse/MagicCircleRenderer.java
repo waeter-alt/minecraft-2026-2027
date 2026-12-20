@@ -2,6 +2,7 @@ package fr.kodistan.interregne.client.warehouse;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.TextureUtil;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -57,10 +58,17 @@ public final class MagicCircleRenderer
     private static final float[] SPARK = {768, 512, 896, 640};
     private static final float[] SKIRT = {16, 784, 112, 1008};
     private static final float[] COLUMN = {128, 768, 256, 1024};
+    private static final float[] SHADE = {260, 772, 508, 1020};
+
+    /** Under the strokes by day, when the sky is too bright for light alone to show. */
+    private static final int SHADE_TINT = 0x3A0C8C;
+    private static final int WHITE = 0xFFFFFF;
 
     private static Matrix4f matrix;
     private static VertexConsumer out;
     private static int color;
+    /** 0 by night, 1 in full daylight. */
+    private static float day;
 
     private MagicCircleRenderer()
     {
@@ -74,7 +82,10 @@ public final class MagicCircleRenderer
     @SubscribeEvent
     public static void onRender(final RenderLevelStageEvent event)
     {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || MagicCircles.circles().isEmpty())
+        // The goods with the other solid things. The light only after the translucent world: before it, a shaderpack
+        // (Solas) paints its sky and its fog over whatever left no depth, and the circles vanished
+        final boolean goods = event.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES;
+        if (!goods && event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || MagicCircles.circles().isEmpty())
         {
             return;
         }
@@ -89,22 +100,15 @@ public final class MagicCircleRenderer
         final MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         final List<Circle> circles = MagicCircles.circles();
 
-        int items = 0;
-        for (int i = 0; i < circles.size() && items < MAX_ITEMS; i++)
+        if (goods)
         {
-            final Circle circle = circles.get(i);
-            if (circle.detail != Detail.FAR && circle.open > 0 && event.getFrustum().isVisible(circle.box))
-            {
-                items += items(minecraft, circle, partial, eye, pose, buffers, MAX_ITEMS - items);
-            }
-        }
-        if (items > 0)
-        {
-            buffers.endBatch();
+            goods(minecraft, event, partial, eye, pose, buffers, circles);
+            return;
         }
 
         out = null;
         matrix = pose.last().pose();
+        day = CircleMotion.smooth((minecraft.level.getSkyDarken(partial) - 0.3f) / 0.5f);
         final ParticleStatus particles = minecraft.options.particles().get();
         final int sparks = particles == ParticleStatus.ALL ? SPARKS : particles == ParticleStatus.DECREASED ? SPARKS / 3 : 0;
         // Farthest first: a near circle goes over those behind it
@@ -122,8 +126,33 @@ public final class MagicCircleRenderer
         }
         if (out != null)
         {
+            // The fog would paint the far ones the color of the sky: they show through it, up to twice as far as the ground
+            final float fogStart = RenderSystem.getShaderFogStart();
+            final float fogEnd = RenderSystem.getShaderFogEnd();
+            RenderSystem.setShaderFogStart(fogEnd * 1.2f);
+            RenderSystem.setShaderFogEnd(fogEnd * 2.2f);
             buffers.endBatch(Type.get(minecraft));
+            RenderSystem.setShaderFogStart(fogStart);
+            RenderSystem.setShaderFogEnd(fogEnd);
             out = null;
+        }
+    }
+
+    private static void goods(final Minecraft minecraft, final RenderLevelStageEvent event, final float partial, final Vec3 eye, final PoseStack pose,
+      final MultiBufferSource.BufferSource buffers, final List<Circle> circles)
+    {
+        int items = 0;
+        for (int i = 0; i < circles.size() && items < MAX_ITEMS; i++)
+        {
+            final Circle circle = circles.get(i);
+            if (circle.detail != Detail.FAR && circle.open > 0 && event.getFrustum().isVisible(circle.box))
+            {
+                items += items(minecraft, circle, partial, eye, pose, buffers, MAX_ITEMS - items);
+            }
+        }
+        if (items > 0)
+        {
+            buffers.endBatch();
         }
     }
 
@@ -183,15 +212,22 @@ public final class MagicCircleRenderer
         final float glow = Mth.lerp(partial, circle.glowBefore, circle.glow);
         final float spin = Mth.lerp(partial, circle.spinBefore, circle.spin);
         final float time = MagicCircles.now() + partial;
-        // Far away a circle is drawn a little larger, and leans toward the eye: flat, it would be a mere line above the roofs
-        final float radius = circle.radius * CircleMotion.size(open) * (1 + 0.6f * far + 0.04f * glow);
-        final float lean = 0.42f * far * Mth.clamp(y / (0.25f * distance), -1, 1);
+        // Far away a circle is drawn larger, and stands up toward the eye: flat, it would be a mere line above the roofs
+        final float radius = circle.radius * CircleMotion.size(open) * (1 + (circle.heart ? 0.8f : 1.5f) * far + 0.04f * glow);
+        final float seen = (float) Math.asin(Math.min(1, Math.abs(y) / distance));
+        // From below it shows its underside, from above its top
+        final float lean = far * Mth.clamp(1.3f - seen, 0, 0.95f) * Mth.clamp(1 + 50 * y / distance, -1, 1);
         // Toward the eye on the ground, and across
         final float cx = -x / flat;
         final float cz = -z / flat;
         final float cos = Mth.cos(lean);
         final float sin = Mth.sin(lean);
 
+        if (day > 0)
+        {
+            color(alpha * day * (0.62f + 0.16f * far), SHADE_TINT);
+            disc(SHADE, x, y - 0.08f, z, radius * 1.04f, 0, cx, cz, cos, sin);
+        }
         color(alpha * (0.55f + 0.35f * glow) * (1 - 0.4f * far));
         disc(GLOW, x, y - 0.06f, z, radius * 1.5f, 0, cx, cz, cos, sin);
         if (far < 1)
@@ -199,14 +235,14 @@ public final class MagicCircleRenderer
             color(alpha * (1 - far));
             disc(OUTER, x, y, z, radius, spin, cx, cz, cos, sin);
             disc(INNER, x, y + 0.05f, z, radius * (0.74f - 0.05f * glow), -spin * 1.7f, cx, cz, cos, sin);
-            skirt(circle, x, y, z, radius * 0.965f, alpha * (1 - far) * (0.6f + 0.4f * glow), open);
+            skirt(circle, x, y, z, radius * 0.965f, alpha * (1 - far) * Math.min(1, 0.6f + 0.4f * glow + 0.3f * day), open);
         }
         if (far > 0)
         {
             // The fine strokes would melt away: a bolder drawing of the same circle takes over
             color(alpha * far);
             disc(BOLD, x, y, z, radius, spin, cx, cz, cos, sin);
-            column(circle, x, y, z, radius, alpha * far * (0.75f + 0.25f * glow), open);
+            column(circle, x, y, z, radius, alpha * far * Math.min(1, 0.56f + 0.19f * glow + 0.44f * day), open);
         }
         final float ripple = (time - circle.rippleAt) / RIPPLE_TICKS;
         if (ripple > 0 && ripple < 1)
@@ -223,7 +259,18 @@ public final class MagicCircleRenderer
 
     private static void color(final float alpha)
     {
-        color = Mth.clamp((int) (alpha * 255), 0, 255) << 24 | 0xFFFFFF;
+        color(alpha, WHITE);
+    }
+
+    private static void color(final float alpha, final int tint)
+    {
+        color = Mth.clamp((int) (alpha * 255), 0, 255) << 24 | tint;
+    }
+
+    /** White by night, a deeper violet by day: the pale heart of the light would melt into the sky. */
+    private static int deep()
+    {
+        return Mth.lerpInt(day, 255, 190) << 16 | Mth.lerpInt(day, 255, 110) << 8 | 255;
     }
 
     private static void vertex(final float x, final float y, final float z, final float u, final float v)
@@ -253,7 +300,7 @@ public final class MagicCircleRenderer
     /** A low veil of light standing on the rim: seen from the ground, side on, it gives the circle its body. */
     private static void skirt(final Circle circle, final float x, final float y, final float z, final float radius, final float alpha, final float open)
     {
-        color(alpha);
+        color(alpha, deep());
         final float height = (circle.heart ? 1.9f : 0.95f) * CircleMotion.smooth(open * 1.6f - 0.6f);
         if (height <= 0.01f)
         {
@@ -278,7 +325,7 @@ public final class MagicCircleRenderer
     /** A soft column of light from the roof up through the circle, always facing the eye. */
     private static void column(final Circle circle, final float x, final float y, final float z, final float radius, final float alpha, final float open)
     {
-        color(alpha);
+        color(alpha, deep());
         final float flat = Math.max(0.01f, Mth.sqrt(x * x + z * z));
         final float rx = -z / flat * radius * 0.5f;
         final float rz = x / flat * radius * 0.5f;

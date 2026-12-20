@@ -173,6 +173,12 @@ def etincelle():
     return uni(a, np.exp(-(r / 0.28) ** 2) + 0.6 * croix)
 
 
+def fond():
+    """Disque plein aux bords fondus : de jour, il assombrit le ciel derriere les traits. La couleur vient du rendu."""
+    r = radial(256)
+    return np.dstack([np.full((256, 256, 3), 255.0), 255 * lisse((1 - r) / 0.14)])
+
+
 def voile():
     """Bas en bas de l'image : plein sur le bord du cercle, rien en haut."""
     h, l = 256, 128
@@ -187,14 +193,15 @@ def colonne():
     x = np.linspace(-1, 1, l)[None, :]
     travers = np.exp(-(x / 0.38) ** 2) * lisse((1 - np.abs(x)) * 4)
     haut = lisse(y / 0.75) ** 1.3 * lisse((1 - y) / 0.06)
-    return uni(0.72 * travers * haut, 0.75 * np.exp(-(x / 0.16) ** 2) * haut)
+    return uni(0.96 * travers * haut, 0.75 * np.exp(-(x / 0.16) ** 2) * haut)
 
 
 def main():
     image = np.zeros((1024, 1024, 4), float)
     image[..., :3] = BORD  # le vide garde la couleur : pas de lisere sombre quand la carte graphique reduit l'image
     for x, y, piece in ((0, 0, anneau_de_runes()), (512, 0, etoile_couronne()), (0, 512, cercle_gras()), (256, 512, halo()),
-                        (512, 512, onde()), (768, 512, etincelle()), (0, 768, voile()), (128, 768, colonne())):
+                        (512, 512, onde()), (768, 512, etincelle()), (0, 768, voile()), (128, 768, colonne()),
+                        (256, 768, fond())):
         h, l = piece.shape[:2]
         image[y:y + h, x:x + l] = piece
     Image.fromarray(np.clip(image + 0.5, 0, 255).astype(np.uint8), "RGBA").save(SORTIE, optimize=True)
