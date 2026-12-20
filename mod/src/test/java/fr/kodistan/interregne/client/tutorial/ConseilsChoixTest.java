@@ -349,9 +349,9 @@ class ConseilsChoixTest
         final Carte c = Cartes.carte(avec(ctx, "peutAmeliorer", "non"), t -> new Cartes.Categorie("Fondamentaux", "FUNDAMENTALS"));
         assertEquals("Passe ta ville au niveau 2", c.but());
         // What is done folds into the header (T4); « caisses » comes after level 2 (T3)
-        assertEquals(List.of("Invite ton binôme", "Loge tes habitants", "Fais rentrer de l'or", "Nourris tes habitants"),
+        assertEquals(List.of("Invite ton binôme", "Loge tes habitants", "Trace un chemin", "Fais rentrer de l'or", "Nourris tes habitants"),
           c.lignes().stream().map(Carte.Ligne::texte).toList());
-        assertEquals("1 / 5", c.avance());
+        assertEquals("1 / 6", c.avance());
         assertEquals(Carte.Marque.SUIVI, c.lignes().get(1).marque());
         assertEquals("Place 5 habitations", c.detail().taches().get(0).texte());
         assertEquals("2/5", c.detail().taches().get(0).compte());
@@ -428,18 +428,13 @@ class ConseilsChoixTest
           .bati("chickenherder", 1).bati("cook", 1).bati("townhall", 2).ctx(true);
         final Carte c = Cartes.carte(ctx, t -> null);
         assertEquals(Cartes.GRANDIR, c.but());
-        // Bloc B order: path, garrison, wall, crates, decoration
-        assertEquals(List.of("Trace un chemin", "Défends ta ville", "Dresse une muraille", "Produis des caisses", "Décore ta ville"),
+        // Garrison, wall, crates, decoration
+        assertEquals(List.of("Défends ta ville", "Dresse une muraille", "Produis des caisses", "Décore ta ville"),
           c.lignes().stream().map(Carte.Ligne::texte).toList());
         assertEquals(Carte.Marque.SUIVI, c.lignes().get(0).marque());
         assertEquals(Carte.Marque.A_FAIRE, c.lignes().get(1).marque());
-        assertEquals("0 / 5", c.avance());
-        assertEquals("Trace un chemin entre deux bâtiments", c.detail().taches().get(0).texte());
-        assertEquals("Catalogue › Aménagements", c.detail().ou());
-        assertEquals("GROUNDS", c.detail().icone());
-        final Carte garnison = Cartes.carte(niveau2().action(Parcours.CHEMIN).ctx(true), t -> null);
-        assertEquals("1 / 5", garnison.avance());
-        assertEquals("Construis la caserne, qui loge tes soldats", garnison.detail().taches().get(0).texte());
+        assertEquals("0 / 4", c.avance());
+        assertEquals("Construis la caserne, qui loge tes soldats", c.detail().taches().get(0).texte());
     }
 
     @Test
@@ -553,13 +548,13 @@ class ConseilsChoixTest
     @Test
     void carteBinomeCommeLaMaquette()
     {
-        // The warehouse done: the binôme is followed first, « 1 / 5 » (mock-up carteTuto)
+        // The warehouse done: the binôme is followed first, « 1 / 6 »
         final Contexte ctx = acte2().ctx(true);
         assertEquals(Parcours.BINOME, ctx.suivi().id());
         final Carte c = Cartes.carte(avec(ctx, "peutAmeliorer", "non"), t -> null);
         assertEquals("Passe ta ville au niveau 2", c.but());
-        assertEquals("1 / 5", c.avance());
-        assertEquals(List.of("Invite ton binôme", "Loge tes habitants", "Fais rentrer de l'or", "Nourris tes habitants"),
+        assertEquals("1 / 6", c.avance());
+        assertEquals(List.of("Invite ton binôme", "Loge tes habitants", "Trace un chemin", "Fais rentrer de l'or", "Nourris tes habitants"),
           c.lignes().stream().map(Carte.Ligne::texte).toList());
         assertEquals(Carte.Marque.SUIVI, c.lignes().get(0).marque());
         assertEquals("À deux, vous dirigez la même ville.", c.detail().raison());
@@ -568,7 +563,7 @@ class ConseilsChoixTest
         // Done: ticked, « Tu joues seul » or « Invite ton binôme », and counted
         final Contexte fait = acte2().action(Parcours.INVITATION).ctx(true);
         final Carte seul = Cartes.carte(avec(fait, "peutAmeliorer", "non", "seul", "oui"), t -> null);
-        assertEquals("2 / 5", seul.avance());
+        assertEquals("2 / 6", seul.avance());
         assertEquals(Cartes.SEUL, seul.lignes().get(0).texte());
         assertEquals(Carte.Marque.FAIT, seul.lignes().get(0).marque());
         assertEquals("Invite ton binôme", Cartes.carte(avec(fait, "peutAmeliorer", "non", "seul", "non"), t -> null).lignes().get(0).texte());
@@ -599,8 +594,12 @@ class ConseilsChoixTest
     @Test
     void cheminCategoriePuisCartePuisValider()
     {
-        final Contexte ctx = niveau2().ctx(true);
+        final Contexte ctx = acte2().action(Parcours.INVITATION).bati("residence", 1, 1, 1, 1, 1).ctx(true);
         assertEquals(Parcours.CHEMINS, ctx.suivi().id());
+        final Carte carte = Cartes.carte(avec(ctx, "peutAmeliorer", "non"), t -> null);
+        assertEquals("Trace un chemin, même court", carte.detail().taches().get(0).texte());
+        assertEquals("Catalogue › Aménagements", carte.detail().ou());
+        assertEquals("GROUNDS", carte.detail().icone());
         final Conseil categorie = Acte1.catalogue(avec(ctx, "categorie", "", "selection", ""));
         assertEquals(Anchors.category("GROUNDS"), categorie.ancre());
         assertNull(categorie.texte());

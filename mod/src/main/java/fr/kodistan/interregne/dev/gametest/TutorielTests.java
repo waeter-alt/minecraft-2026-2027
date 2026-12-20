@@ -661,17 +661,19 @@ public final class TutorielTests
     {
         final Col col = town(helper, 9730);
         final ServerPlayer player = player(helper, "tuto-9730");
-        final IBuilding townhall = fondee(col, player);
-        townhall.setBuildingLevel(2);
-        finish(WorkOrderType.UPGRADE, townhall, 2);
-        expect(helper, Parcours.CHEMINS, Parcours.suivi(etat(helper, col, player), null).id(), "après le niveau 2, la carte suit le chemin");
+        fondee(col, player);
+        for (int i = 0; i < Parcours.HABITATIONS; i++)
+        {
+            built(col, "residence", 1);
+        }
+        expect(helper, Parcours.CHEMINS, Parcours.suivi(etat(helper, col, player), Parcours.CHEMINS).id(), "les habitations posées, le chemin s'ouvre");
         final long before = balance(helper, col);
         Tutorial.onChemin(col.colony(), player);
         check(helper, paid(helper, col, Parcours.CHEMINS), "chemin payé");
         expect(helper, before + reward(Parcours.CHEMINS), balance(helper, col), "récompense du chemin");
         Tutorial.onChemin(col.colony(), player);
         expect(helper, before + reward(Parcours.CHEMINS), balance(helper, col), "un deuxième chemin ne repaie pas");
-        expect(helper, Parcours.GARNISON, Parcours.suivi(etat(helper, col, player), null).id(), "puis la garnison");
+        expect(helper, Parcours.OR, Parcours.suivi(etat(helper, col, player), Parcours.OR).id(), "puis l'or");
         cleanUp(helper, col);
         helper.succeed();
     }

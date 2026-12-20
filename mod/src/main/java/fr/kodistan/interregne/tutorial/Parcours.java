@@ -172,11 +172,15 @@ public final class Parcours
         // Opened with « diriger » (conception 8.6): the card follows whichever the player moves first
         add(new Objectif(STOCK, Acte.NIVEAU_2, "Construis un entrepôt", "Les ressources de ta ville y sont rangées.",
           List.of(batir("warehouse", 1, 1, "Construis un entrepôt"), ouvrir("warehouse", "Ouvre-le : un cadeau t'attend")), List.of(FONDER), false));
-        // Listed before « loger » so that, the warehouse done, the card follows it first (« 1 / 5 » of the mock-up)
+        // Listed before « loger » so that, the warehouse done, the card follows it first (first of the six)
         add(new Objectif(BINOME, Acte.NIVEAU_2, "Invite ton binôme", "À deux, vous dirigez la même ville.",
           List.of(action(INVITATION, "Invite ton binôme")), List.of(DIRIGER), false));
         add(new Objectif(LOGER, Acte.NIVEAU_2, "Loge tes habitants", "Un lit libre attire un nouvel habitant.",
           List.of(batir("residence", 1, HABITATIONS, "Place 5 habitations")), List.of(STOCK), false));
+        // Right after the houses, before level 2 (2026-12-20): a town lays its paths as it rises. The end never waits for it,
+        // as for the rest of act 2, which the card does not come back to once level 2 is reached
+        add(new Objectif(CHEMINS, Acte.NIVEAU_2, "Trace un chemin", "Un chemin relie tes bâtiments.",
+          List.of(action(CHEMIN, "Trace un chemin, même court")), List.of(LOGER), false));
         // The bank first: the Mine's Ramasser is greyed without one
         add(new Objectif(OR, Acte.NIVEAU_2, "Fais rentrer de l'or", "Tout se paie en Couronnes.",
           List.of(batir("banque_regionale", 1, 1, "Construis la banque, qui garde ton or"), batir("mine_couronnes", 1, 1, "Construis la mine, qui produit de l'or"),
@@ -186,8 +190,6 @@ public final class Parcours
         // Doable as soon as the crates are there; listed after the three, so the card proposes it last
         add(new Objectif(NIVEAU2, Acte.NIVEAU_2, "Passe ta ville au niveau 2", "Débloque l'armée, le commerce et les murailles.",
           List.of(batir("townhall", 2, 1, "Améliore ton hôtel de ville")), List.of(STOCK), false));
-        add(new Objectif(CHEMINS, Acte.DEFENDRE, "Trace un chemin", "Un chemin relie tes bâtiments.",
-          List.of(action(CHEMIN, "Trace un chemin entre deux bâtiments")), List.of(NIVEAU2), false));
         add(new Objectif(GARNISON, Acte.DEFENDRE, "Défends ta ville", "Des soldats protègent tes habitants.",
           List.of(batir("barracks", 1, 1, "Construis la caserne, qui loge tes soldats"), batir("combatacademy", 1, 1, "Construis l'académie, qui les recrute"),
             action(RECRUTEMENT, "Recrute un légionnaire")), List.of(NIVEAU2), false));
@@ -199,7 +201,7 @@ public final class Parcours
         add(new Objectif(DECORATION, Acte.DEFENDRE, "Décore ta ville", "Choisis celle qui te plaît.",
           List.of(action(DECORE, "Pose une décoration")), List.of(NIVEAU2), false));
         add(new Objectif(FIN, Acte.DEFENDRE, "Et maintenant ?", "Ta ville tient debout !",
-          List.of(action(LUE, "Lis la suite")), List.of(CHEMINS, GARNISON, MURAILLES, CAISSES, DECORATION), false));
+          List.of(action(LUE, "Lis la suite")), List.of(GARNISON, MURAILLES, CAISSES, DECORATION), false));
         add(new Objectif(FERME, Acte.DECOUVRIR, "Construis une ferme", "Tes habitants y cultivent la terre.",
           List.of(batir("farmer", 1, 1, "Construis une ferme")), List.of(STOCK), true));
         add(new Objectif(BUCHERON, Acte.DECOUVRIR, "Construis un bûcheron", "Il coupe le bois de ta ville.",

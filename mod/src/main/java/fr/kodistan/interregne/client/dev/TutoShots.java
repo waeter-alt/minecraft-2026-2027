@@ -180,9 +180,13 @@ public final class TutoShots
             loger(key, 2);
             construction("residence");
         });
-        // After level 2 (tour 1, T3; bloc B): « Fais grandir ta ville », path, garrison, wall, crates, decoration
+        // After level 2 (tour 1, T3; bloc B): « Fais grandir ta ville », garrison, wall, crates, decoration
         targets.add(new UiScenarios.Target("tuto-carte-grandir", SETTLE, () -> {
-            apres(key, Set.of(), Parcours.CHEMINS);
+            apres(key, Set.of(), Parcours.GARNISON);
+            mc.setScreen(null);
+        }));
+        targets.add(new UiScenarios.Target("tuto-carte-chemin", SETTLE, () -> {
+            chemins(key);
             mc.setScreen(null);
         }));
         // --- Bloc B: the binôme (mock-up carteTuto), then the three new objectives after level 2 ---
@@ -205,15 +209,15 @@ public final class TutoShots
             mc.setScreen(null);
         }));
         target(targets, "tuto-cat-chemin", "cat.action.categorie", List.of(), () -> {
-            apres(key, Set.of(), Parcours.CHEMINS);
+            chemins(key);
             CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
         });
         target(targets, "tuto-cat-chemin-carte", "cat.chemin", List.of(new Clic(12, s -> clic(s, Anchors.category("GROUNDS")))), () -> {
-            apres(key, Set.of(), Parcours.CHEMINS);
+            chemins(key);
             CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
         });
         target(targets, "tuto-pose-chemin", "pose.chemin", List.of(), () -> {
-            apres(key, Set.of(), Parcours.CHEMINS);
+            chemins(key);
             BuildMode.openPath();
         });
         target(targets, "tuto-cat-muraille", "cat.muraille", List.of(new Clic(12, s -> clic(s, Anchors.category("WALLS")))), () -> {
@@ -346,7 +350,14 @@ public final class TutoShots
           Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK), maisons >= Parcours.HABITATIONS ? Parcours.OR : Parcours.LOGER);
     }
 
-    /** The warehouse done, the binôme followed (« 1 / 5 »), or done by « Je joue seul » and the houses followed. */
+    /** The binôme settled and the five houses placed: the path followed. */
+    private static void chemins(final String key)
+    {
+        etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1), "residence", List.of(1, 1, 1, 1, 1)), Set.of(Parcours.INVITATION),
+          Set.of("townhall", "warehouse"), Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.BINOME, Parcours.LOGER), Parcours.CHEMINS);
+    }
+
+    /** The warehouse done, the binôme followed (« 1 / 6 »), or done by « Je joue seul » and the houses followed. */
     private static void binome(final String key, final boolean fait)
     {
         etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), fait ? Set.of(Parcours.INVITATION) : Set.of(), Set.of("townhall", "warehouse"),

@@ -46,8 +46,8 @@ public final class Cartes
     public static final String GRANDIR = "Fais grandir ta ville";
     public static final String ATTENTE = "Elle commence petite et grandit à chaque niveau.";
     /** The objectives counted in the header of act 2, and of what follows level 2. */
-    static final List<String> ACTE2 = List.of(Parcours.STOCK, Parcours.BINOME, Parcours.LOGER, Parcours.OR, Parcours.NOURRIR);
-    static final List<String> APRES = List.of(Parcours.CHEMINS, Parcours.GARNISON, Parcours.MURAILLES, Parcours.CAISSES, Parcours.DECORATION);
+    static final List<String> ACTE2 = List.of(Parcours.STOCK, Parcours.BINOME, Parcours.LOGER, Parcours.CHEMINS, Parcours.OR, Parcours.NOURRIR);
+    static final List<String> APRES = List.of(Parcours.GARNISON, Parcours.MURAILLES, Parcours.CAISSES, Parcours.DECORATION);
     /** Where the binôme is invited (mock-up {@code carteTuto}). */
     public static final String MEMBRES = "Hôtel de ville › Membres";
     /** The binôme's line once done: invited, or « Je joue seul » (fact {@code seul}). */
