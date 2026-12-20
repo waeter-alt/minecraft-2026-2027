@@ -1,31 +1,45 @@
 package fr.kodistan.interregne.dev.gametest;
 
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.arena.ArenaAccessories;
+import fr.kodistan.interregne.arena.ArenaCurios;
+import fr.kodistan.interregne.arena.ArenaImporter;
 import fr.kodistan.interregne.arena.ArenaSessions;
+import fr.kodistan.interregne.economy.Couronnes;
+import fr.kodistan.interregne.pvp.SansPerte;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 
 import static fr.kodistan.interregne.dev.gametest.SabotageA.*;
 
 /**
  * The death rule on real deaths (a lethal blow, the vanilla drops, the respawn): every Couronne carried falls where the
- * player dies whatever the cause, the rest stays, and the sum of purse and ground never changes.
+ * player dies whatever the cause, or is destroyed in the void and in lava; the rest stays, and no coin is ever made.
  */
 @GameTestHolder(InterregneMod.MODID)
 @PrefixGameTestTemplate(false)
@@ -59,17 +73,120 @@ public final class DeathRuleTests
         deaths(helper, true, victim -> victim.damageSources().playerAttack(killer), () -> ArenaSessionTests.leave(killer));
     }
 
-    /** Dropped there the gold would be destroyed: it stays on the dead player, as before the rule covered every death. */
     @GameTest(template = "empty", batch = "mort_vide", timeoutTicks = 200)
-    public static void theVoidDestroysNoGold(final GameTestHelper helper)
+    public static void theVoidDestroysTheGold(final GameTestHelper helper)
     {
         deaths(helper, false, victim -> victim.damageSources().fellOutOfWorld());
     }
 
     @GameTest(template = "empty", batch = "mort_lave", timeoutTicks = 200)
-    public static void lavaDestroysNoGold(final GameTestHelper helper)
+    public static void lavaDestroysTheGold(final GameTestHelper helper)
     {
         deaths(helper, false, victim -> victim.damageSources().lava());
+    }
+
+    @GameTest(template = "empty", batch = "mort_vide_joueur", timeoutTicks = 200)
+    public static void aPlayerBehindTheVoidGetsNoGold(final GameTestHelper helper)
+    {
+        final ServerPlayer killer = ArenaSessionTests.player(helper);
+        deaths(helper, false, victim -> {
+            pushedBy(victim, killer);
+            return victim.damageSources().fellOutOfWorld();
+        }, () -> ArenaSessionTests.leave(killer));
+    }
+
+    @GameTest(template = "empty", batch = "mort_lave_joueur", timeoutTicks = 200)
+    public static void aPlayerBehindTheLavaGetsNoGold(final GameTestHelper helper)
+    {
+        final ServerPlayer killer = ArenaSessionTests.player(helper);
+        deaths(helper, false, victim -> {
+            pushedBy(victim, killer);
+            return victim.damageSources().lava();
+        }, () -> ArenaSessionTests.leave(killer));
+    }
+
+    private static void pushedBy(final ServerPlayer victim, final ServerPlayer killer)
+    {
+        check(victim.hurt(victim.damageSources().playerAttack(killer), 1), "le coup du joueur n'a pas porté");
+        check(victim.getKillCredit() == killer, "la mort n'est pas mise au compte du joueur");
+    }
+
+    /**
+     * A dimension of the « sans_perte » tag, as a dungeon will be: an arena's, entered without a game, is one. Gold,
+     * cursed item, worn accessories and experience all stay, lava and void included, with and without keepInventory.
+     */
+    @GameTest(template = "empty", batch = "mort_sans_perte", timeoutTicks = 200)
+    public static void nothingIsLostInALosslessDimension(final GameTestHelper helper)
+    {
+        final ServerLevel lossless = ArenaImporter.level(helper.getLevel().getServer(), ArenaSessionTests.openPlain(helper));
+        check(SansPerte.est(lossless) && !SansPerte.est(helper.getLevel()), "étiquette sans_perte mal lue");
+        final List<Function<ServerPlayer, DamageSource>> causes = List.of(p -> p.damageSources().genericKill(), p -> p.damageSources().lava(),
+          p -> p.damageSources().fellOutOfWorld());
+        final ServerPlayer[] players = new ServerPlayer[causes.size() * 2];
+        for (int i = 0; i < players.length; i++)
+        {
+            players[i] = ArenaSessionTests.player(helper);
+        }
+        final Runnable cleanup = () -> {
+            for (final ServerPlayer player : players)
+            {
+                ArenaSessionTests.leave(player);
+            }
+            clearGround(helper);
+        };
+        helper.runAfterDelay(JOINED, () -> ArenaPickupTests.step(cleanup, () -> {
+            final MinecraftServer server = helper.getLevel().getServer();
+            final GameRules.BooleanValue keep = lossless.getGameRules().getRule(GameRules.RULE_KEEPINVENTORY);
+            final boolean keepBefore = keep.get();
+            try
+            {
+                for (int i = 0; i < players.length; i++)
+                {
+                    keep.set(i % 2 == 1, server);
+                    players[i] = dieLossless(players[i], lossless, causes.get(i / 2), "cas " + i);
+                }
+            }
+            finally
+            {
+                keep.set(keepBefore, server);
+            }
+            cleanup.run();
+            helper.succeed();
+        }));
+    }
+
+    private static ServerPlayer dieLossless(final ServerPlayer player, final ServerLevel lossless, final Function<ServerPlayer, DamageSource> cause,
+      final String when)
+    {
+        // In creative the arena does not send a player without a game back home
+        player.setGameMode(GameType.CREATIVE);
+        player.teleportTo(lossless, 0.5, 200, 0.5, 0, 0);
+        player.hasChangedDimension();
+        player.setGameMode(GameType.SURVIVAL);
+        check(player.level() == lossless && !ArenaSessions.inGame(player), "pas dans la dimension sans perte, " + when);
+        fund(player, PURSE);
+        final ItemStack cursed = new ItemStack(Items.DIAMOND_SWORD);
+        cursed.enchant(player.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.VANISHING_CURSE), 1);
+        player.getInventory().add(cursed);
+        player.containerMenu.setCarried(new ItemStack(Couronnes.BOURSE.get(), 3));
+        check(ArenaCurios.put(player, ArenaCuriosTests.SLOT, ArenaCuriosTests.book("Livre porté")), "emplacement Curios introuvable");
+        check(ArenaAccessories.put(player, "ring", ArenaSessionTests.ring(player)), "emplacement Accessories introuvable");
+        player.setExperienceLevels(7);
+
+        final Set<Entity> before = new HashSet<>();
+        lossless.getAllEntities().forEach(before::add);
+        player.hurt(cause.apply(player), Float.MAX_VALUE);
+        check(player.isDeadOrDying(), "la mort n'a pas eu lieu, " + when);
+        final ServerPlayer back = player.server.getPlayerList().respawn(player, false, Entity.RemovalReason.KILLED);
+        back.connection.player = back;
+        lossless.getAllEntities().forEach(e -> check(before.contains(e) || !(e instanceof ItemEntity || e instanceof ExperienceOrb),
+          "tombé au sol : " + e + ", " + when));
+        expect(PURSE + 30, purse(back), "bourse après la réapparition, " + when);
+        expect(1, carried(back, Items.DIAMOND_SWORD), "objet maudit gardé, " + when);
+        check(ArenaCuriosTests.named(ArenaCurios.get(back, ArenaCuriosTests.SLOT), "Livre porté"), "curio perdu, " + when);
+        check(ArenaAccessories.get(back, "ring").is(Items.EMERALD), "accessoire perdu, " + when);
+        expect(7, back.experienceLevel, "niveaux d'XP, " + when);
+        return back;
     }
 
     @GameTest(template = "empty", batch = "mort_arene", timeoutTicks = 200)
@@ -155,7 +272,8 @@ public final class DeathRuleTests
     {
         clearGround(helper);
         place(helper, player, SPOT);
-        fund(player, PURSE);
+        fund(player, PURSE - 30);
+        player.containerMenu.setCarried(new ItemStack(Couronnes.BOURSE.get(), 3));
         player.getInventory().add(new ItemStack(Items.DIAMOND, 5));
         player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
 
@@ -166,7 +284,7 @@ public final class DeathRuleTests
 
         final ServerPlayer back = player.server.getPlayerList().respawn(player, false, Entity.RemovalReason.KILLED);
         back.connection.player = back;
-        expect(falls ? 0 : PURSE, purse(back), "bourse après la réapparition, " + when);
+        expect(0, purse(back), "bourse après la réapparition, " + when);
         expect(falls ? PURSE : 0, coinsOnGround(helper), "or au sol après la réapparition, " + when);
         expect(5, carried(back, Items.DIAMOND), "diamants gardés, " + when);
         expect(1, carried(back, Items.IRON_HELMET), "casque gardé, " + when);

@@ -255,7 +255,7 @@ public final class ArenaSessionTests
      * An emerald Accessories accepts as a ring: on this server no item is in its ring tag, and an item a slot refuses is
      * thrown out of it when Accessories checks the slots again.
      */
-    private static ItemStack ring(final ServerPlayer player)
+    static ItemStack ring(final ServerPlayer player)
     {
         final String json = "{\"id\":\"minecraft:emerald\",\"count\":1,\"components\":{\"accessories:slot_validation\":"
           + "{\"valid_slots\":[\"ring\"],\"invalid_slots\":[]}}}";

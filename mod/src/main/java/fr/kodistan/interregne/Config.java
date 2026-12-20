@@ -261,7 +261,7 @@ public final class Config
       .define("enabled", true);
 
     public static final ModConfigSpec.BooleanValue COINS_DROP = BUILDER
-      .comment("Every Couronne carried drops where the player dies, whatever the cause (never in an arena); in the void or in lava, only when a player is behind the death")
+      .comment("Every Couronne carried is lost on death, whatever the cause: dropped where the player dies, destroyed in the void or in lava; never in the dimension types tagged interregne:sans_perte (arenas, dungeons)")
       .define("coinsDrop", true);
 
     public static final ModConfigSpec.LongValue WAR_DECLARATION_COST = BUILDER
