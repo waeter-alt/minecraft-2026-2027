@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.client.music;
 
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.music.TrackPools;
 import net.minecraft.client.sounds.AudioStream;
 import net.minecraft.client.sounds.JOrbisAudioStream;
 import net.minecraft.resources.ResourceLocation;
@@ -22,7 +23,7 @@ import java.util.HexFormat;
 import java.util.Locale;
 
 /**
- * An arena track as the sound engine reads it: decoded as it goes and looped on the points of {@code music_loops.json}
+ * An arena track, or the imperial domain's theme, as the sound engine reads it: decoded as it goes and looped on the points of {@code music_loops.json}
  * (see {@link LoopedPcm}). Only for the very file those points were measured on: another one plays as before.
  */
 final class LoopedAudioStream implements AudioStream
@@ -58,7 +59,7 @@ final class LoopedAudioStream implements AudioStream
             }
             if (points == null)
             {
-                if (track.startsWith("music." + ClientMusic.ARENA_POOL + "."))
+                if (TrackPools.belongs(track, ClientMusic.ARENA_POOL) || TrackPools.belongs(track, TrackPools.DOMAIN))
                 {
                     InterregneMod.LOGGER.warn("Musique « {} » : pas de points de boucle, le morceau entier reprend au début"
                         + " (mod/tools/boucles_musique.py)", track);
@@ -108,6 +109,15 @@ final class LoopedAudioStream implements AudioStream
             InterregneMod.LOGGER.info("Musique « {} » : raccord passé, retour au début de boucle (tour {})", track, loopsLogged);
         }
         return out;
+    }
+
+    /**
+     * Starts this many ticks into what a listener hears, instead of at the beginning.
+     */
+    void seek(final int ticks) throws IOException
+    {
+        pcm.seek((long) (ticks * (double) getFormat().getSampleRate() / 20));
+        InterregneMod.LOGGER.info("Musique « {} » : reprise après {} s d'écoute", track, ticks / 20);
     }
 
     int loops()

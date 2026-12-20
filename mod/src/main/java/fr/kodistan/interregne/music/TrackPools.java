@@ -22,6 +22,10 @@ public final class TrackPools
      */
     public static final String CITY = "cite";
     /**
+     * Pool of the imperial domain's theme, around the city.
+     */
+    public static final String DOMAIN = "domaine";
+    /**
      * Pool played inside the colonies.
      */
     public static final String COLONY = "colonie";
@@ -122,12 +126,12 @@ public final class TrackPools
     }
 
     /**
-     * The city plays one theme, in a loop: the first of its pool in name order.
+     * The city plays one theme, in a loop, and so does its domain: the first of the pool in name order.
      */
     @Nullable
-    public static String theme(final List<String> cityPool)
+    public static String theme(final List<String> pool)
     {
-        return cityPool.isEmpty() ? null : cityPool.get(0);
+        return pool.isEmpty() ? null : pool.get(0);
     }
 
     /**

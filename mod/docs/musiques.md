@@ -1,4 +1,4 @@
-# Musiques : cité impériale, colonies, mini-jeux, survie élargie
+# Musiques : cité impériale, Domaine impérial, colonies, mini-jeux, survie élargie
 
 Ce document dit comment la musique du jeu est branchée, comment ajouter un morceau, et ce qui reste à vérifier en jeu. Le code est dans `mod/src/main/java/fr/kodistan/interregne/music/` (logique pure et serveur) et `client/music/` (lecture).
 
@@ -12,10 +12,12 @@ De la plus forte à la plus faible :
 |---|---|---|
 | **Mini-jeu** | le serveur dit qu'une partie est en cours pour ce joueur (stand de tir…), où qu'il soit | le morceau que le jeu demande dans la pool `minijeu`, **une seule fois, sans boucle ni relance** (la partie dure le morceau, voir « Les mini-jeux »), devant tout, cité comprise. La musique de Minecraft est coupée. À la fin de la partie, la source suivante reprend en fondu. |
 | **Cité impériale** | le joueur est dans la zone de la cité | un thème unique, **en boucle**, qui passe devant tout. La musique de Minecraft est coupée. |
+| **Arène** | le joueur est dans une arène PvP | le morceau de l'arène, en boucle. Passe devant la cité (ordre réel du code : mini-jeu, arène, cité). |
+| **Domaine impérial** | le joueur est autour de la cité, à moins de `citeExclusion` blocs (300) de son bord | un thème unique, **en boucle** (voir « Le Domaine impérial »). La musique de Minecraft est coupée, en fondu. Sans le fichier du morceau, cette source ne gagne jamais. |
 | **Colonie** | le joueur est dans la zone d'une colonie (la sienne ou celle d'un autre) | un morceau de la pool « colonie », tiré au hasard, **jamais le même deux fois de suite**, avec une pause de 15 à 45 s entre deux morceaux. La musique de Minecraft est coupée. |
 | **Survie** | partout ailleurs | la musique de Minecraft, dans laquelle on mêle les 6 morceaux du mode créatif (environ un morceau sur quatre). |
 
-Le curseur « Musique » des options règle tout : tout est joué dans la catégorie MUSIC du moteur de sons. Les fondus durent 2 s à l'entrée, 3 s à la sortie.
+Le curseur « Musique » des options règle tout : tout est joué dans la catégorie MUSIC du moteur de sons. Les fondus durent 2 s à l'entrée, 3 s à la sortie, sauf autour du Domaine impérial (tableau dans sa section, code dans `music/Passage`).
 
 Quand on quitte une zone, la musique de Minecraft ne revient qu'après 10 s de silence : le morceau de la zone finit de s'éteindre, et un silence vaut mieux qu'un enchaînement brutal.
 
@@ -28,6 +30,7 @@ Une pool n'est **listée nulle part**. C'est l'ensemble des événements de sons
 | Pool | Préfixe | Rôle |
 |---|---|---|
 | `cite` | `music.cite.` | le thème de la cité (un seul : le premier par ordre alphabétique) |
+| `domaine` | `music.domaine.` | le thème du Domaine impérial (un seul, même règle) |
 | `colonie` | `music.colonie.` | les morceaux des colonies |
 | `creatif` | `music.creatif.` | les morceaux du mode créatif mêlés à la survie |
 | `minijeu` | `music.minijeu.` | un morceau par mini-jeu, nommé comme le jeu le demande (`stand_de_tir`) ; si ce nom manque, le premier de la pool ; pool vide : partie en silence, un seul avertissement par partie dans le journal |
@@ -61,6 +64,8 @@ Il y a deux `sounds.json` qui se fusionnent :
 ```json
 "music.cite.village_kakariko": { "sounds": [ { "name": "interregne:music/cite/village_kakariko", "stream": true } ] }
 ```
+
+**Attention** : `syncEnv`, donc chaque `runClient`, remet le `sounds.json` de `launcher/pack/interregne/musiques/` par-dessus cette retouche. Pour que l'essai survive, mettre l'entrée dans celui de `launcher/pack` : un événement dont le fichier manque n'est pas compté comme une piste (`ClientMusic.pool`), Minecraft écrit seulement un avertissement au chargement.
 
 `./gradlew checkEnv` signale ensuite ce morceau comme « local, non partagé » tant qu'il n'est pas publié.
 
@@ -118,6 +123,7 @@ ffmpeg -i source.mp3 -af "silenceremove=start_periods=1:start_threshold=-50dB,ar
 | `arene` | `music.arene.starjunk_grimestar` | **définitif** (2 min 40 s) | Portes. Starjunk 95, « Grimestar », 140 BPM (YouTube `_xyrVkPCr_w`) |
 | `arene` | `music.arene.starjunk_groove_district` | **définitif** (2 min 59 s) | Abysses. Starjunk 95, « Groove District », 125 BPM (YouTube `9EKUSdfVhyU`) |
 | `arene` | `music.arene.blizzard_kalopsia` | **définitif** (3 min 47 s) | Croissant de glace. The Blizzard, « Kalopsia », 135 BPM (YouTube `FU644-9zVjM`) |
+| `domaine` | `music.domaine.hogwarts_day` | choisi par Duncan le 2026-12-20, **local, non publié** (48 s par tour) | « Hogwarts Day », bande-son PC de Harry Potter et la Chambre des secrets (YouTube `Zrz8y0JrYJ8`), 120 BPM |
 | `creatif` | `music.creatif.aria_math`, `biome_fest`, `blind_spots`, `dreiton`, `haunt_muskie`, `taswell` | définitif | `minecraft:music/game/creative/*` (les 6 morceaux propres au mode créatif) |
 | `minijeu` | `music.minijeu.stand_de_tir` | définitif (choisi par Duncan, 62 s, publié en release `env-musiques`) | `interregne:music/minijeu/stand_de_tir` (pack de musiques) |
 
@@ -150,6 +156,38 @@ Les deux écrivent, hors git, 5 s avant et 5 s après chaque jonction, telles qu
 
 Le thème de la cité n'a pas de points : il reprend au début comme avant.
 
+## Le Domaine impérial
+
+**Où** : `zone/DetecteurZone` dit, tick après tick, si un joueur est dans la cité, le Domaine impérial, le Vaste Monde, ou dans une dimension sans cité (`ZoneImperiale`). Logique pure, une instance par usage ; la musique a la sienne, les futurs panneaux d'entrée auront la leur (ou liront `ClientMusic.zoneImperiale()`).
+
+| Limite | Pour entrer | Pour sortir |
+|---|---|---|
+| Cité | au bord, tout de suite | 8 blocs au-delà, pendant 1 s |
+| Domaine ↔ Vaste Monde | à 300 blocs de la cité, pendant 2 s | à 324 blocs, pendant 2 s |
+| Connexion, téléportation (plus de 16 blocs en un tick), autre dimension | tout de suite | tout de suite |
+
+**Fondus** (`music/Passage`) :
+
+| Passage | Fondu |
+|---|---|
+| Cité ↔ Domaine | enchaîné, 4 s, à puissance constante (sinus / cosinus). Seule exception à « jamais deux pistes à la fois ». Il ne part que lorsque le nouveau morceau est décodé ; demi-tour en route : les deux volumes repartent en sens inverse, sans saut. |
+| Vaste Monde → Domaine | 6 s ; la musique de Minecraft s'efface au même rythme (`client/music/VanillaFade`) |
+| Domaine → Vaste Monde | 8 s, puis la musique de Minecraft a le droit de revenir 10 s après la sortie, comme ailleurs |
+| vers un mini-jeu | 1 s, comme depuis la cité |
+
+**Reprise** (`music/Reprise`) : les thèmes de la cité et du Domaine reprennent là où ils en étaient si on y revient en moins de 2 minutes (aller-retour, mini-jeu, mort, changement de dimension, rechargement des ressources, curseur Musique à zéro puis remonté) ; après, du début. Déconnexion : oublié.
+
+**Boucle** (`mod/tools/musique_domaine.py`) : le morceau fait 24 mesures, puis un accord final qui s'éteint. La boucle remplace cet accord par le premier temps du début ; la dernière note de flûte, encore tenue à cet endroit, garde sa résonance (synthétique, 1,6 s) par-dessus. Ce raccord est écrit dans le fichier : un tour propre, puis les premières mesures du tour suivant ; le saut du jeu (`LoopedPcm`, points dans `music_loops.json`) se fait deux mesures plus loin, entre deux passages identiques. Le tour dure 47,989 s : 11 ms de moins que 24 mesures, parce que le début attaque un peu plus tard sur la grille.
+
+```
+python tools/musique_domaine.py preparer source.wav <sortie.ogg>   # fabrique le .ogg et écrit ses points
+python tools/musique_domaine.py verifier <sortie.ogg>              # mesure trois tours : clic, trou, volume, timbre, rythme
+```
+
+Refabriquer le `.ogg` change son empreinte : les points doivent être ceux de ce fichier-là.
+
+**Pour publier ce morceau** (décision de Duncan) : ajouter `domaine` à la liste des pools de `publishMusique` dans `mod/env.gradle`, puis la commande habituelle avec `-Ppool=domaine -Pnom=hogwarts_day`, sur le `.ogg` installé en local, sans le refabriquer.
+
 ## La zone de la cité impériale
 
 - **Règle de Duncan (2026-12-12)** : en venant de la campagne, le thème **commence aux 3/4 du pont de la porte sud**, en fondu d'entrée ; il **s'éteint en fondu de sortie quand on sort de la cité**. Toujours des fondus, jamais une coupure (`Fade` : 2 s pour monter, 3 s pour descendre, par pas réguliers ; aucune attente avant le départ du thème, `CITY_FIRST = 0`).
@@ -162,7 +200,7 @@ Le thème de la cité n'a pas de points : il reprend au début comme avant.
 
 Un mini-jeu de la cité (le stand de tir) dit lui-même quand sa musique commence et s'arrête : `MiniJeuMusique.start(joueur, "stand_de_tir")` au départ de la partie, `MiniJeuMusique.stop(joueur)` à toute fin (score, abandon, mort). Le serveur envoie `MiniJeuMusicPayload` au joueur et retient qui joue quoi (`MiniJeuMusique.playing`, pour les tests) ; il ne joue rien. Le client joue le morceau **une fois, sans boucle** : une fois fini, il n'est pas relancé tant que le serveur n'annonce pas une nouvelle partie (drapeau `miniJeuJoue` de `ClientMusic`, journal « Musique de mini-jeu … : démarrage » puis « … finie après N ticks, pas de relance »). La partie dure exactement le morceau : `ArcheryGame.duree()` = `MusiqueDurees.ticks("minijeu/stand_de_tir")` − la préparation (voir `mod/docs/cite-imperiale-stand-de-tir.md`). Le client oublie le mini-jeu à la déconnexion (`ClientMusic.onLogout`), le serveur aussi (`PlayerLoggedOutEvent`) : une partie coupée par une déconnexion ou un serveur tombé n'emporte jamais sa musique dans le monde suivant.
 
-**Passage de relais (Duncan, 2026-12-12)** : deux pistes du mod ne jouent jamais en même temps. Quand un mini-jeu démarre dans la cité, le thème s'efface en fondu d'1 s (`Voice.YIELD_TICKS`) ; la piste du jeu démarre avec la partie (pour rester calée sur sa durée) mais reste à volume 0 tant que le thème n'est pas éteint, puis entre en fondu (2 s) : on perd environ la première seconde du morceau, pendant la préparation de la partie. À la fin de la partie, si le joueur est toujours dans la cité, le thème revient en fondu d'entrée (après le fondu de sortie de la piste du jeu, si la partie a été coupée avant la fin du morceau) ; s'il est sorti pendant la partie, rien ne revient. Entrer ou sortir de la zone pendant la partie ne change rien : le mini-jeu passe devant la cité. Même règle pour tout changement de source (cité, colonie, mini-jeu) : la nouvelle piste attend, muette, que l'ancienne soit éteinte. Logique pure dans `Voice` (`MusicPriorityTest`).
+**Passage de relais (Duncan, 2026-12-12)** : deux pistes du mod ne jouent jamais en même temps. Quand un mini-jeu démarre dans la cité, le thème s'efface en fondu d'1 s (`Voice.YIELD_TICKS`) ; la piste du jeu démarre avec la partie (pour rester calée sur sa durée) mais reste à volume 0 tant que le thème n'est pas éteint, puis entre en fondu (2 s) : on perd environ la première seconde du morceau, pendant la préparation de la partie. À la fin de la partie, si le joueur est toujours dans la cité, le thème revient en fondu d'entrée (après le fondu de sortie de la piste du jeu, si la partie a été coupée avant la fin du morceau) ; s'il est sorti pendant la partie, rien ne revient. Entrer ou sortir de la zone pendant la partie ne change rien : le mini-jeu passe devant la cité. Même règle pour tout changement de source (colonie, mini-jeu, arène ; entre la cité et son Domaine, c'est un fondu enchaîné) : la nouvelle piste attend, muette, que l'ancienne soit éteinte. Logique pure dans `Voice` (`MusicPriorityTest`).
 
 ## La zone d'une colonie
 
@@ -175,9 +213,11 @@ La zone de la colonie telle que MineColonies la connaît (celle qui déclenche d
 - **Commande de debug client** :
   - `/musique` : source active, zone de la cité (et distance au bord), colonie, mini-jeu en cours (et son morceau), pool, piste en cours (ou délai avant la prochaine), état de la musique de Minecraft, curseur Musique ;
   - `/musique pistes` : toutes les pools, placeholders marqués ;
-  - `/musique forcer cite|colonie|survie|auto` : fait comme si on était dans une zone, pour entendre une pool sans aller la chercher (jusqu'à `auto` ou la déconnexion).
+  - `/musique forcer cite|domaine|colonie|survie|auto` : fait comme si on était dans une zone, pour entendre une pool sans aller la chercher (jusqu'à `auto` ou la déconnexion).
 
 - **Sonde en jeu** (`client/dev/MusicProbe`, client de dev seulement) : dans un monde qui a une cité générée (UiShot `world=Cite_test_80`, `screen=none`), un fichier vide `musicprobe/request.properties` dans le dossier du client lui fait traverser le pont depuis la rive sud jusque dans la barbacane, au pas (4,3 blocs/s, en spectateur pour passer les chaînes et les bordures), attendre, ressortir, puis jouer une partie entière au stand de tir dans la cité ; le curseur Musique est mis à 1 le temps de l essai (un moteur à 0 saute les pistes) puis remis ; à chaque tick, `musicprobe/trace.tsv` note la position (depuis la fontaine), dedans/dehors, la source et, pour chaque piste de zone, son niveau de fondu et le volume passé au moteur de son. Le gain de l'écouteur (volume général) reste à 0,0001, soit −80 dB, pendant tout le lancement (rien n'est écrit dans `options.txt`) : un client caché reste muet. Pas 0 : à 0, le moteur de Minecraft refuse de démarrer tout nouveau son (« master volume was zero »), et rien ne jouerait. Le client se ferme seul après `musicprobe/done.txt`.
+
+  Avec `parcours=domaine` dans `request.properties`, autre trajet, au galop : cité → Domaine → cité → demi-tour en plein fondu → Domaine → huit passages sur la limite → Vaste Monde (une musique de Minecraft y est lancée) → Domaine, puis téléportations, mort, Nether, pause, curseur Musique à zéro, rechargement des ressources. La trace a en plus la zone, l'étape, le niveau de la musique de Minecraft la position de chaque piste en ticks, le curseur Musique et la pause. `etape=rechargement` en plus ne joue que le dernier cas. Mesuré le 2026-12-20 : tout est conforme sauf le **rechargement des ressources**, après lequel le thème n'est pas revenu avant la fin de la sonde (cause non trouvée, à rejouer avec `etape=rechargement`). Pendant la sonde, un client caché joue la catégorie Musique à −80 dB (`ArrierePlan.muet`).
 
 ### À vérifier en jeu (non testable sans client)
 
@@ -190,7 +230,7 @@ Aussi : curseur Musique à 0 (silence complet, pas de crash), changement de dime
 
 ## Limites connues
 
-- La musique de Minecraft **n'a pas de fondu sortant** : en entrant dans une zone, le morceau en cours est coupé net, et c'est le morceau de la zone qui entre en fondu. Un vrai fondu croisé demanderait de remplacer le gestionnaire de musique de Minecraft (mixin), ce qu'on évite.
+- La musique de Minecraft s'efface en fondu quand une zone prend la main (son volume est baissé sur son canal), mais ne revient pas en fondu : son morceau suivant commence à plein volume, après le silence.
 - Le mélange créatif ne s'applique pas au mode créatif en vol (Minecraft y joue déjà ces morceaux), ni au Nether, à l'End, sous l'eau ou dans la Deep Dark, dont l'ambiance fait partie du lieu.
 - La part des morceaux créatifs (un sur quatre) est la constante `CREATIVE_SHARE` de `ClientMusic`.
 - Un mini-jeu compte sa partie en **ticks serveur**, le morceau se joue en **temps réel** : sur un serveur en retard (TPS < 20), la partie dure plus longtemps que le morceau et finit en silence (à 18 TPS, environ 7 s pour le stand de tir), puisque le morceau ne boucle plus. Caler la partie sur l'horloge murale est une question ouverte pour Duncan.

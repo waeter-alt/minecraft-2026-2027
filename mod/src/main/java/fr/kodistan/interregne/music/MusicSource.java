@@ -18,6 +18,10 @@ public enum MusicSource
      */
     CITY("Cité impériale"),
     /**
+     * Around the city, where no town may be founded: one theme, looped.
+     */
+    DOMAINE("Domaine impérial"),
+    /**
      * Inside a colony's zone: its own pool.
      */
     COLONY("Colonie"),

@@ -5,7 +5,8 @@ import java.util.Collection;
 /**
  * The volume of one zone track, tick after tick, without Minecraft in it: it climbs with the fade in, falls with the fade
  * out, and waits in silence while another track is still fading out. Duncan's rule (2026-12-12): two of the mod's tracks
- * never play at the same time, and every handover is a fade, never a cut.
+ * never play at the same time, and every handover is a fade, never a cut. One exception, asked for on 2026-12-20: the city
+ * and its domain cross over at constant power (see {@link Passage}).
  */
 public final class Voice
 {
@@ -18,7 +19,13 @@ public final class Voice
     private float level;
     private boolean fadingOut;
     private boolean held;
+    private int inTicks = Fade.IN_TICKS;
     private int outTicks = Fade.OUT_TICKS;
+    /**
+     * The volume follows a quarter of a sine rather than the level itself: two tracks crossing over the same number of
+     * ticks then add up to the same power all the way.
+     */
+    private boolean constantPower;
 
     /**
      * @param waiting true when another track is still audible: this one starts silent and waits for it
@@ -45,11 +52,11 @@ public final class Voice
     }
 
     /**
-     * Holds the track silent, or lets it fade in once released.
+     * Holds the track silent, or lets it fade in once released. One already heard is never silenced at once.
      */
     public void hold(final boolean wait)
     {
-        held = wait && !fadingOut;
+        held = wait && !fadingOut && level <= Fade.FLOOR;
     }
 
     /**
@@ -62,14 +69,46 @@ public final class Voice
             level = 0F;
             return;
         }
-        level = fadingOut ? Math.max(0F, level - 1F / outTicks) : Math.min(1F, level + 1F / Fade.IN_TICKS);
+        level = fadingOut ? Math.max(0F, level - 1F / outTicks) : Math.min(1F, level + 1F / inTicks);
+    }
+
+    /**
+     * Fades in over this many ticks, from wherever the track is now: one that was fading out turns back without a jump.
+     */
+    public void fadeIn(final int ticks, final boolean crossing)
+    {
+        curve(crossing);
+        fadingOut = false;
+        inTicks = ticks;
     }
 
     public void fadeOut(final int ticks)
     {
+        fadeOut(ticks, false);
+    }
+
+    public void fadeOut(final int ticks, final boolean crossing)
+    {
+        curve(crossing);
         fadingOut = true;
         held = false;
         outTicks = ticks;
+    }
+
+    private void curve(final boolean crossing)
+    {
+        if (crossing != constantPower)
+        {
+            // The same volume on the other curve
+            final float now = heard();
+            level = crossing ? (float) (Math.asin(Math.min(1F, now)) * 2 / Math.PI) : now;
+            constantPower = crossing;
+        }
+    }
+
+    private float heard()
+    {
+        return constantPower ? (float) Math.sin(level * Math.PI / 2) : level;
     }
 
     public float level()
@@ -87,7 +126,7 @@ public final class Voice
         {
             return 0F;
         }
-        return fadingOut ? level : Math.max(level, Fade.FLOOR);
+        return fadingOut ? heard() : Math.max(heard(), Fade.FLOOR);
     }
 
     public boolean held()

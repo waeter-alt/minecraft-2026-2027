@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.music;
 
+import fr.kodistan.interregne.zone.DetecteurZone;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -54,7 +55,11 @@ class ZoneTrackerTest
         assertEquals(MusicSource.CITY, at(99, 0, false));
         assertEquals(MusicSource.CITY, at(105, 0, false), "just past the edge: still the city, no fade out and in");
         assertEquals(MusicSource.CITY, at(100 + CityZone.HYSTERESIS, 0, false));
-        assertEquals(MusicSource.SURVIVAL, at(100 + CityZone.HYSTERESIS + 1, 0, false), "far enough: outside");
+        for (int i = 1; i < DetecteurZone.DELAI_CITE; i++)
+        {
+            assertEquals(MusicSource.CITY, at(100 + CityZone.HYSTERESIS + 1, 0, false), "far enough, but not for long enough");
+        }
+        assertEquals(MusicSource.SURVIVAL, at(100 + CityZone.HYSTERESIS + 1, 0, false), "far enough for a second: outside");
         assertEquals(MusicSource.SURVIVAL, at(105, 0, false), "and coming back needs the real edge, not the margin");
         assertEquals(MusicSource.CITY, at(100, 0, false));
     }

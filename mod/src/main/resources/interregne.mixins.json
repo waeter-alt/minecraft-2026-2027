@@ -127,6 +127,8 @@
     "client.OptionsArrierePlanMixin",
     "client.OpenBuildWindowMessageMixin",
     "client.SettingsModuleWindowAccessor",
+    "client.SoundEngineAccessor",
+    "client.SoundManagerAccessor",
     "client.SubtitleOverlayAccessor",
     "client.WindowAssignCitizenAccessor",
     "client.WindowBuildBuildingMixin",

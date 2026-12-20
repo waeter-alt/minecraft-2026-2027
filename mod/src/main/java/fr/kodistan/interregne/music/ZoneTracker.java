@@ -1,12 +1,14 @@
 package fr.kodistan.interregne.music;
 
+import fr.kodistan.interregne.zone.DetecteurZone;
+import fr.kodistan.interregne.zone.ZoneImperiale;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Decides, tick after tick, who owns the music: the imperial city, a colony or the normal survival music. Pure logic,
+ * Decides, tick after tick, who owns the music: the imperial city, its domain, a colony or the normal survival music. Pure logic,
  * no Minecraft in it, so the priorities can be tested without a client.
  * <p>
- * Priorities, strongest first: mini-game, arena, city, colony, survival. A source without any track to play never wins: a world whose
+ * Priorities, strongest first: mini-game, arena, city, domain, colony, survival. A source without any track to play never wins: a world whose
  * city has no theme file yet falls back to the colony pool, then to survival.
  */
 public final class ZoneTracker
@@ -17,7 +19,7 @@ public final class ZoneTracker
      */
     public static final int RELEASE_HOLD_TICKS = 200;
 
-    private boolean inCity;
+    private final DetecteurZone zones = new DetecteurZone();
     private MusicSource source = MusicSource.SURVIVAL;
     private int hold;
 
@@ -34,21 +36,33 @@ public final class ZoneTracker
     public MusicSource update(@Nullable final CityZone city, final String dimension, final double x, final double z,
                               final boolean inColony, final boolean cityReady, final boolean colonyReady)
     {
-        return update(city, dimension, x, z, inColony, cityReady, colonyReady, false, false, false);
+        return update(city, dimension, x, z, inColony, cityReady, colonyReady, false, false, false, 0, false);
     }
 
     /**
-     * One tick of the decision, mini-game and arena included.
-     *
-     * @param minigame   whether a mini-game is in progress and has a track to play: it wins over everything
-     * @param inArena    whether the player is in an arena dimension
-     * @param arenaReady whether the arena pool has a track to play (empty until the music pack has one)
+     * One tick of the decision, in a world without an imperial domain.
      */
     public MusicSource update(@Nullable final CityZone city, final String dimension, final double x, final double z,
                               final boolean inColony, final boolean cityReady, final boolean colonyReady, final boolean minigame,
                               final boolean inArena, final boolean arenaReady)
     {
-        inCity = city != null && city.contains(dimension, x, z, inCity);
+        return update(city, dimension, x, z, inColony, cityReady, colonyReady, minigame, inArena, arenaReady, 0, false);
+    }
+
+    /**
+     * One tick of the decision, everything included.
+     *
+     * @param minigame   whether a mini-game is in progress and has a track to play: it wins over everything
+     * @param inArena    whether the player is in an arena dimension
+     * @param arenaReady whether the arena pool has a track to play (empty until the music pack has one)
+     * @param exclusion  depth of the imperial domain around the city, in blocks, 0 for none
+     * @param domainReady whether the domain has a theme to play
+     */
+    public MusicSource update(@Nullable final CityZone city, final String dimension, final double x, final double z,
+                              final boolean inColony, final boolean cityReady, final boolean colonyReady, final boolean minigame,
+                              final boolean inArena, final boolean arenaReady, final int exclusion, final boolean domainReady)
+    {
+        final ZoneImperiale zone = zones.update(city, dimension, x, z, exclusion);
         final MusicSource next;
         if (minigame)
         {
@@ -58,9 +72,13 @@ public final class ZoneTracker
         {
             next = MusicSource.ARENE;
         }
-        else if (inCity && cityReady)
+        else if (zone == ZoneImperiale.CITE && cityReady)
         {
             next = MusicSource.CITY;
+        }
+        else if (zone == ZoneImperiale.DOMAINE && domainReady)
+        {
+            next = MusicSource.DOMAINE;
         }
         else if (inColony && colonyReady)
         {
@@ -101,7 +119,12 @@ public final class ZoneTracker
 
     public boolean inCity()
     {
-        return inCity;
+        return zones.zone() == ZoneImperiale.CITE;
+    }
+
+    public ZoneImperiale zone()
+    {
+        return zones.zone();
     }
 
     public int holdLeft()
@@ -114,7 +137,7 @@ public final class ZoneTracker
      */
     public void reset()
     {
-        inCity = false;
+        zones.reset();
         source = MusicSource.SURVIVAL;
         hold = 0;
     }
