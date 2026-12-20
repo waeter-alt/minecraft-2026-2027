@@ -5,8 +5,10 @@ import fr.kodistan.interregne.client.tutorial.Conseils;
 import fr.kodistan.interregne.client.tutorial.Dessin;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
+import fr.kodistan.interregne.network.ArbreRemiseAZeroPayload;
 import fr.kodistan.interregne.network.ClasseGuideVuPayload;
 import fr.kodistan.interregne.rpg.classes.ClasseRpg;
+import fr.kodistan.interregne.rpg.classes.RemiseAZero;
 import net.minecraft.Util;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -27,12 +29,14 @@ import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.puffish.skillsmod.api.Skill;
 import net.puffish.skillsmod.client.SkillsClientMod;
 import net.puffish.skillsmod.client.config.ClientCategoryConfig;
 import net.puffish.skillsmod.client.config.skill.ClientSkillConfig;
 import net.puffish.skillsmod.client.config.skill.ClientSkillDefinitionConfig;
 import net.puffish.skillsmod.client.data.ClientCategoryData;
+import net.puffish.skillsmod.client.data.ClientSkillScreenData;
 import net.puffish.skillsmod.client.gui.SkillsScreen;
 import org.jetbrains.annotations.Nullable;
 
@@ -52,6 +56,10 @@ import java.util.Optional;
  * tard », its bubble « Ton équipement de classe t'attend… » until « Compris ».</li>
  * <li>Outfit received: a quiet « Les classes » button at the same place, back to the gallery (not in the mock-up).</li>
  * </ul>
+ * <p>
+ * On both trees, left of that button: « Récupérer mes points » (grey while nothing is spent), then a confirmation that
+ * takes every click until answered. The server does the reset ({@code RemiseAZero}).
+ * <p>
  * The root's place follows the tree's drag and zoom: Puffish puts a skill at {@code width/2 + cat.x + skill.x * scale}
  * (its {@code getTransformedMousePos}), the category being its private {@code optActiveCategoryData}. Frame and bubbles
  * only on the class category. Never two bubbles: while the tutorial's own bubble shows on this screen, ours waits.
@@ -61,7 +69,8 @@ public final class ArbreGuide
     public static final String OFFERT = "Équipement offert";
     public static final String CLASSES = "Les classes";
     public static final String CLIQUE = "Clique sur ce livre pour y placer ton premier point. Les sept autres voies se ferment alors.";
-    public static final String OUVERTE = "Ta voie est ouverte. Pour en changer, l'Orbe d'oubli du mage de la cité rend tous tes points.";
+    public static final String OUVERTE = "Ta voie est ouverte. Pour en changer, « Récupérer mes points », en haut, te rend tout. C'est gratuit.";
+    public static final String RECUPERER = "Récupérer mes points";
     public static final String TARD_TITRE = "Arbre de compétences";
     public static final String TARD = "Ton équipement de classe t'attend. Prends-le quand tu veux, avec ce bouton.";
     public static final String RAPPEL = "pour ouvrir ton arbre";
@@ -131,6 +140,12 @@ public final class ArbreGuide
     private static Fige fige;
     @Nullable
     private static ClasseRpg figeClasse;
+    private static int figePoints;
+
+    /** The confirmation is up. */
+    private static boolean confirmation;
+    @Nullable
+    private static Field donneesField;
 
     private ArbreGuide()
     {
@@ -150,6 +165,7 @@ public final class ArbreGuide
                 attenteOuverture = false;
             }
             ouverteMontree = false;
+            confirmation = false;
         });
         NeoForge.EVENT_BUS.addListener(ClientPlayerNetworkEvent.LoggingOut.class, event -> {
             attenteOuverture = false;
@@ -264,6 +280,27 @@ public final class ArbreGuide
             EcranClasses.ouvrir(EcranClasses.Depart.GALERIE);
         }));
 
+        // « Récupérer mes points », left of it
+        final int points = fige == null ? investis(screen) : figePoints;
+        final int rw = font.width(RECUPERER) + 12;
+        final Box recuperer = new Box(bx - 4 - rw, 11, rw, 16);
+        Ui.button(g, font, recuperer.x, recuperer.y, recuperer.w, recuperer.h, RECUPERER, Ui.ButtonStyle.SECONDARY, points > 0,
+          recuperer.contains(mx, my));
+        zones.add(new Zone(recuperer, () -> {
+            if (points > 0)
+            {
+                clic(SoundEvents.UI_BUTTON_CLICK.value());
+                confirmation = true;
+            }
+        }));
+        confirmation &= points > 0;
+        if (confirmation)
+        {
+            dessinerConfirmation(g, font, screen, points, mx, my);
+            g.pose().popPose();
+            return;
+        }
+
         if (classes)
         {
             final int left = pad(screen, 1);
@@ -346,6 +383,42 @@ public final class ArbreGuide
             }
         }
         g.pose().popPose();
+    }
+
+    /** Over the whole screen: only its two buttons answer. */
+    private static void dessinerConfirmation(final GuiGraphics g, final Font font, final SkillsScreen screen, final int points, final int mx, final int my)
+    {
+        zones.clear();
+        final String question = points == 1 ? "Récupérer ton point ?" : "Récupérer tes " + points + " points ?";
+        final String oui = "Récupérer";
+        final String non = "Annuler";
+        final int ow = font.width(oui) + 16;
+        final int nw = font.width(non) + 16;
+        final int w = Math.max(font.width(question), ow + 6 + nw) + 20;
+        final int h = 46;
+        final int x = (screen.width - w) / 2;
+        final int y = (screen.height - h) / 2;
+        g.pose().translate(0, 0, 50);
+        g.fill(0, 0, screen.width, screen.height, 0xA0000000);
+        Dessin.parchemin(g, x, y, x + w, y + h, false);
+        g.drawString(font, question, x + (w - font.width(question)) / 2, y + 9, Palette.INK, false);
+        final Box bo = new Box(x + (w - ow - 6 - nw) / 2, y + h - 23, ow, 16);
+        final Box bn = new Box(bo.x + ow + 6, bo.y, nw, 16);
+        Ui.button(g, font, bo.x, bo.y, bo.w, bo.h, oui, Ui.ButtonStyle.PRIMARY, true, bo.contains(mx, my));
+        Ui.button(g, font, bn.x, bn.y, bn.w, bn.h, non, Ui.ButtonStyle.SECONDARY, true, bn.contains(mx, my));
+        zones.add(new Zone(bo, () -> {
+            clic(SoundEvents.UI_BUTTON_CLICK.value());
+            confirmation = false;
+            if (fige == null)
+            {
+                PacketDistributor.sendToServer(new ArbreRemiseAZeroPayload());
+            }
+        }));
+        zones.add(new Zone(bn, () -> {
+            clic(SoundEvents.UI_BUTTON_CLICK.value());
+            confirmation = false;
+        }));
+        bulle = new Box(0, 0, screen.width, screen.height);
     }
 
     /**
@@ -538,6 +611,27 @@ public final class ArbreGuide
         }
     }
 
+    /** Points spent in both trees, as Puffish last told this client. */
+    private static int investis(final SkillsScreen screen)
+    {
+        try
+        {
+            if (donneesField == null)
+            {
+                donneesField = ouvrir(SkillsScreen.class.getDeclaredField("data"));
+            }
+            final ClientSkillScreenData donnees = (ClientSkillScreenData) donneesField.get(screen);
+            return RemiseAZero.CATEGORIES.stream()
+              .mapToInt(id -> donnees.getCategory(id).map(ClientCategoryData::getSpentPoints).orElse(0))
+              .sum();
+        }
+        catch (final ReflectiveOperationException | RuntimeException e)
+        {
+            echouer(e);
+            return 0;
+        }
+    }
+
     /** Puffish's small layout: points and XP bar on two lines at the right. */
     private static boolean petit(final SkillsScreen screen)
     {
@@ -624,6 +718,8 @@ public final class ArbreGuide
     {
         fige = etat;
         figeClasse = classe;
+        figePoints = 0;
+        confirmation = false;
         ouverteVue = false;
         tardCompris = false;
         if (rappel)
@@ -635,5 +731,12 @@ public final class ArbreGuide
         {
             effacerRappel();
         }
+    }
+
+    /** After {@link #figer}: the points the button pretends are spent, and whether its confirmation is up. */
+    public static void figerPoints(final int points, final boolean confirme)
+    {
+        figePoints = points;
+        confirmation = confirme;
     }
 }

@@ -83,6 +83,7 @@ public final class RpgCompat
         if (puffishSkills())
         {
             MonteeNiveauServeur.registerPayloads(registrar);
+            fr.kodistan.interregne.rpg.classes.RemiseAZero.registerPayloads(registrar);
         }
     }
 }

@@ -200,8 +200,7 @@ def mage():
                o("paladins:diamond_holy_wand", 950, c), o("paladins:diamond_holy_staff", 1050, c), o("paladins:ruby_holy_staff", 1800, c),
                o("paladins:netherite_holy_wand", 3500, c), o("paladins:netherite_holy_staff", 3900, c)]
     offres += armure("paladins:priest", c, T1, "robe") + armure("paladins:prior", c, T2, "robe") + armure("paladins:netherite_prior", c, T3, "robe")
-    c = "Oblivion"
-    offres += [o("skill_tree_rpgs:orb_of_oblivion", 2500, c), o("minecraft:experience_bottle", 140, c, quantite=8)]
+    offres += [o("minecraft:experience_bottle", 140, "Divers", quantite=8)]
     offres += REPRISES["mage"]
     return {"nom": "Mage", "offres": offres, "rachat": [
         rachat("minecraft:amethyst_shard", 8, 24), rachat("minecraft:lapis_lazuli", 16, 40), rachat("minecraft:glowstone_dust", 16, 24),
