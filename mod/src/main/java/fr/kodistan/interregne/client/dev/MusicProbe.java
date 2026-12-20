@@ -37,7 +37,7 @@ import java.util.Locale;
  * {@code musicprobe/request.properties} in the client's game directory. Done: {@code musicprobe/done.txt}; the client quits.
  * <p>
  * With {@code parcours=domaine} in that file, another run: the limits between the city, its domain and the wide world, then
- * everything that interrupts music (see {@link #domaine}).
+ * everything that interrupts music (see {@link #domaine}). {@code etape=rechargement} plays its last case alone, from the city.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class MusicProbe
@@ -76,6 +76,7 @@ public final class MusicProbe
     private static boolean parcoursDomaine;
     private static int etape;
     private static int etapeTicks;
+    private static final int RECHARGEMENT = 24;
     private static GameType gameMode = GameType.CREATIVE;
     private static final List<String> TRACE = java.util.Collections.synchronizedList(new ArrayList<>());
 
@@ -107,7 +108,9 @@ public final class MusicProbe
                     ArrierePlan.sonderLaMusique();
                     try
                     {
-                        parcoursDomaine = Files.readString(dir().resolve("request.properties")).contains("parcours=domaine");
+                        final String demande = Files.readString(dir().resolve("request.properties"));
+                        parcoursDomaine = demande.contains("parcours=domaine");
+                        etape = demande.contains("etape=rechargement") ? RECHARGEMENT - 1 : 0;
                     }
                     catch (final IOException e)
                     {
@@ -227,7 +230,8 @@ public final class MusicProbe
           parcoursDomaine ? ClientMusic.zoneImperiale() : ClientMusic.probeInCity() ? "dedans" : "dehors", ClientMusic.probeOwner()));
         if (parcoursDomaine)
         {
-            line.append(String.format(Locale.ROOT, "\t%d\t%.4f", etape, ClientMusic.probeVanilla()));
+            line.append(String.format(Locale.ROOT, "\t%d\t%.4f\t%.2f\t%s", etape, ClientMusic.probeVanilla(),
+              mc.options.getSoundSourceVolume(SoundSource.MUSIC), mc.isPaused() ? "pause" : "jeu"));
         }
         for (final String t : ClientMusic.probeTracks())
         {
