@@ -366,7 +366,8 @@ public final class CatalogueIndex
             final String anchorId = anchor == null ? "" : BuiltInRegistries.BLOCK.getKey(anchor).getPath();
             final Need need = needOfPlan(folder, anchorId);
             final long blocks = blueprint.getBlockInfoAsList().stream().filter(info -> !info.getState().isAir()).count();
-            final Icon icon = piece != null ? decoIcon(pack, piece) : Icon.of(item.isEmpty() ? need.icon() : item);
+            final Item matter = need == Need.GROUNDS ? mainBlock(blueprint) : Items.AIR;
+            final Icon icon = matter != Items.AIR ? Icon.of(matter) : piece != null ? decoIcon(pack, piece) : Icon.of(item.isEmpty() ? need.icon() : item);
             entries.add(new Entry(need, null, "", name, icon, folder, List.of(ref), blocks, aboutDeco(need, anchorId, name)));
         }
         byBuilding.forEach((id, variants) -> {
@@ -385,6 +386,27 @@ public final class CatalogueIndex
         }
         return List.copyOf(entries);
     }
+
+    /**
+     * The block an amenity is mostly made of, its icon: the pictures of the plans seen from above were a thin line for a wall,
+     * a grey square for a road. The ground it stands in and its filling do not count; air when nothing else is left.
+     */
+    private static Item mainBlock(final Blueprint blueprint)
+    {
+        final Map<Item, Integer> counts = new LinkedHashMap<>();
+        blueprint.getBlockInfoAsList().forEach(info -> {
+            final Block block = info.getState().getBlock();
+            final Item item = block.asItem();
+            if (item != Items.AIR && !IGNORED.contains(block) && !"structurize".equals(BuiltInRegistries.BLOCK.getKey(block).getNamespace()))
+            {
+                counts.merge(item, 1, Integer::sum);
+            }
+        });
+        return counts.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(Items.AIR);
+    }
+
+    private static final Set<Block> IGNORED = Set.of(net.minecraft.world.level.block.Blocks.DIRT, net.minecraft.world.level.block.Blocks.GRASS_BLOCK,
+      net.minecraft.world.level.block.Blocks.COARSE_DIRT);
 
     @Nullable
     private static String aboutDeco(final Need need, final String anchorId, final String name)

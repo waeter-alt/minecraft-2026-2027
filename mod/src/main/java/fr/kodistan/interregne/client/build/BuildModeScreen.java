@@ -422,8 +422,8 @@ public final class BuildModeScreen extends Screen
         final List<String[]> rows = new ArrayList<>();
         if (BuildMode.forPath())
         {
-            rows.add(new String[] {"Clic gauche", "Poser un point"});
-            rows.add(new String[] {"Retour", "Reprendre le dernier"});
+            rows.add(new String[] {"Clic gauche", "Placer"});
+            rows.add(new String[] {"Retour", "Annuler"});
             rows.add(new String[] {"Entrée", "Valider"});
         }
         else if (BuildMode.placed())
