@@ -94,6 +94,7 @@
   },
   "client": [
     "client.ChevalApercuAccessor",
+    "client.KeyMappingAccessor",
     "client.AbstractBlockHutMixin",
     "client.BuildToolNameMixin",
     "client.CantFoundColonyMixin",

@@ -97,6 +97,10 @@ neoForge {
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
             // Duncan's preferred test window size
             programArguments.addAll '--width', '1553', '--height', '1011'
+            // ./gradlew runClient -PreleveTouches : réécrit env/touches.tsv puis ferme le jeu
+            if (project.hasProperty('releveTouches')) {
+                systemProperty 'interregne.touches.releve', file('env/touches.tsv').absolutePath
+            }
             // ./gradlew runClient -PquickPlay="Nom du monde" : ouvre directement ce monde, sans passer par les menus
             if (project.hasProperty('quickPlay')) {
                 programArguments.addAll '--quickPlaySingleplayer', project.property('quickPlay').toString()
