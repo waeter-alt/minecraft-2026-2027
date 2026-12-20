@@ -37,6 +37,8 @@ public final class Batiments
     public static final String ID_ENTREPOT = "entrepot.liste";
     /** The hub's page holding « Améliorer ». */
     static final String PAGE_AMELIORER = Anchors.hubPage("OVERVIEW");
+    static final String PAGE_INTENDANCE = Anchors.hubPage("INTENDANCE");
+    public static final String PAYER     = "Payer dépanne. À la longue, le bon bâtiment revient moins cher.";
 
     private Batiments()
     {
@@ -69,6 +71,14 @@ public final class Batiments
         {
             // The card says « Hôtel de ville › Membres »: the tool, accompanied; with its sentence once stuck
             return ctx.cale() ? Conseil.sur("hub.membres", Anchors.HUB_TOOL_MEMBERS, MEMBRES_ICI) : Conseil.cadre("hub.membres", Anchors.HUB_TOOL_MEMBERS);
+        }
+        if (action(ctx.tache(), Parcours.SOIN))
+        {
+            if (ctx.visible(Anchors.HUB_GRIEVANCES_PAY))
+            {
+                return Conseil.sur("hub.doleance", Anchors.HUB_GRIEVANCES_PAY, PAYER);
+            }
+            return ctx.visible(PAGE_INTENDANCE) ? Conseil.cadre("hub.page.intendance", PAGE_INTENDANCE) : null;
         }
         if (niveau1 && !ctx.fait(Parcours.NIVEAU2) && !ctx.vu(ID_BUT))
         {

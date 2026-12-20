@@ -156,7 +156,7 @@ public final class GesteHud
                 case Parcours.FILONS -> "mine_couronnes";
                 case Parcours.RECRUTEMENT -> "combatacademy";
                 // The binôme is invited from the town hall's Membres page
-                case Parcours.INVITATION -> "townhall";
+                case Parcours.INVITATION, Parcours.SOIN -> "townhall";
                 default -> null;
             };
             case BATIR -> tache.nombre() == 1 && tache.niveau() > 1 ? tache.cle() : null;

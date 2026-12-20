@@ -240,7 +240,9 @@ public final class Bandeaux
     {
         final int max = Math.min(260, width - 16);
         final Component title = Component.literal(b.titre()).withStyle(ChatFormatting.BOLD);
-        final int tick = 12;
+        // A subtitle that names a place asks for something to be done: nothing to tick
+        final boolean fait = !b.sousTitre().contains(" › ");
+        final int tick = fait ? 12 : 0;
         final List<FormattedCharSequence> titleLines = font.split(title, max - 16 - tick);
         final boolean coin = b.sousTitre().contains("Couronne");
         final List<FormattedCharSequence> subLines = b.sousTitre().isEmpty() ? List.of() : font.split(Component.literal(b.sousTitre()), max - 16 - (coin ? 12 : 0));
@@ -264,7 +266,10 @@ public final class Bandeaux
         g.fill(x + 3, y + 2, x + w - 3, y + 3, Dessin.alpha(Dessin.GOLD_DARK, alpha * 0.6f));
         // The tick lands: big then settled, over 300 ms
         final float land = Dessin.doux(Math.min(1f, Math.max(0, (t - 120) / 300f)));
-        Dessin.coche(g, x + 8 + 3.5f, y + 6 + 4, 1.7f - 0.7f * land, Dessin.alpha(Palette.GREEN, Math.max(0.05f, alpha * land)));
+        if (fait)
+        {
+            Dessin.coche(g, x + 8 + 3.5f, y + 6 + 4, 1.7f - 0.7f * land, Dessin.alpha(Palette.GREEN, Math.max(0.05f, alpha * land)));
+        }
         int ly = y + 6;
         for (final FormattedCharSequence line : titleLines)
         {

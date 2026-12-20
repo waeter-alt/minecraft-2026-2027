@@ -630,8 +630,11 @@ public final class TutorielTests
             Tutorial.onChemin(col.colony(), player);
             Tutorial.onMuraille(col.colony(), player);
             Tutorial.handle(player, col.colony(), TutorialActionPayload.of(TutorialActionPayload.Kind.FIN_LUE));
-            check(helper, !paid(helper, col, Parcours.FIN), "la fin attend la décoration, la dernière des cinq");
+            check(helper, !paid(helper, col, Parcours.FIN), "la fin attend la décoration");
             Tutorial.onDecoration(col.colony(), player);
+            Tutorial.handle(player, col.colony(), TutorialActionPayload.of(TutorialActionPayload.Kind.FIN_LUE));
+            check(helper, !paid(helper, col, Parcours.FIN), "la fin attend aussi la doléance réglée");
+            Tutorial.onSoin(col.colony(), player);
             check(helper, !paid(helper, col, Parcours.BINOME), "sans invitation, « binome » reste à faire");
             final long before = balance(helper, col);
             Tutorial.handle(player, col.colony(), TutorialActionPayload.of(TutorialActionPayload.Kind.FIN_LUE));
@@ -661,17 +664,19 @@ public final class TutorielTests
     {
         final Col col = town(helper, 9730);
         final ServerPlayer player = player(helper, "tuto-9730");
-        final IBuilding townhall = fondee(col, player);
-        townhall.setBuildingLevel(2);
-        finish(WorkOrderType.UPGRADE, townhall, 2);
-        expect(helper, Parcours.CHEMINS, Parcours.suivi(etat(helper, col, player), null).id(), "après le niveau 2, la carte suit le chemin");
+        fondee(col, player);
+        for (int i = 0; i < Parcours.HABITATIONS; i++)
+        {
+            built(col, "residence", 1);
+        }
+        expect(helper, Parcours.CHEMINS, Parcours.suivi(etat(helper, col, player), Parcours.CHEMINS).id(), "les habitations posées, le chemin s'ouvre");
         final long before = balance(helper, col);
         Tutorial.onChemin(col.colony(), player);
         check(helper, paid(helper, col, Parcours.CHEMINS), "chemin payé");
         expect(helper, before + reward(Parcours.CHEMINS), balance(helper, col), "récompense du chemin");
         Tutorial.onChemin(col.colony(), player);
         expect(helper, before + reward(Parcours.CHEMINS), balance(helper, col), "un deuxième chemin ne repaie pas");
-        expect(helper, Parcours.GARNISON, Parcours.suivi(etat(helper, col, player), null).id(), "puis la garnison");
+        expect(helper, Parcours.OR, Parcours.suivi(etat(helper, col, player), Parcours.OR).id(), "puis l'or");
         cleanUp(helper, col);
         helper.succeed();
     }
@@ -781,6 +786,7 @@ public final class TutorielTests
         built(col, "mine_couronnes", 1);
         built(col, "banque_regionale", 1);
         Tutorial.onFilons(col.colony(), player);
+        Tutorial.onSoin(col.colony(), player);
         Tutorial.onDecoration(col.colony(), player);
         Tutorial.onMuraille(col.colony(), player);
         Tutorial.onChemin(col.colony(), player);
@@ -793,7 +799,7 @@ public final class TutorielTests
         ouvrir(player, col, "warehouse");
         ouvrir(player, col, "townhall");
         final List<String> main = List.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.LOGER, Parcours.OR, Parcours.NOURRIR,
-          Parcours.CAISSES, Parcours.NIVEAU2, Parcours.GARNISON, Parcours.CHEMINS, Parcours.MURAILLES, Parcours.DECORATION);
+          Parcours.CAISSES, Parcours.NIVEAU2, Parcours.DOLEANCES, Parcours.GARNISON, Parcours.CHEMINS, Parcours.MURAILLES, Parcours.DECORATION);
         long total = 0;
         for (final String id : main)
         {

@@ -324,12 +324,7 @@ public final class CarteHud
         {
             rangs.add(new Rang(font.split(Component.literal(Dessin.insecables(carte.note())), inner), Palette.MUTED, null, 0, false));
         }
-        int ch = PAD - 1;
-        for (final Rang r : rangs)
-        {
-            ch += r.lignes().size() * LINE + 2;
-        }
-        ch += PAD - 3;
+        int ch = hauteur(rangs);
         // Anchored top left, above the chat, never cut by the screen's edge: a change of objective rises it in from a few
         // pixels lower instead of sliding it in from the left (tour 1, T4: caught half outside the screen)
         final float glisse = Dessin.doux((now - suiviDepuis) / (float) GLISSE_MS);
@@ -337,6 +332,22 @@ public final class CarteHud
         // Never under a site's bar at the top centre (naif-3, 156): below the bars when its right edge would reach them
         final boolean barres = x + cw >= width / 2 - 100 && Bandeaux.haut(Minecraft.getInstance()) > 6;
         final int y = Math.max(sous, (barres ? Bandeaux.haut(Minecraft.getInstance()) + 2 : 4)) + Math.round((1 - glisse) * 6);
+        // Never over the hearts and the hotbar: the objectives to come leave first, from the last one
+        while (x + cw > width / 2 - 91 && y + ch > height - 40)
+        {
+            int dernier = rangs.size() - 1;
+            while (dernier >= 0 && !(rangs.get(dernier).retrait() == 10 && rangs.get(dernier).ligne() != null
+              && rangs.get(dernier).ligne().marque() != Carte.Marque.SUIVI))
+            {
+                dernier--;
+            }
+            if (dernier < 0)
+            {
+                break;
+            }
+            rangs.remove(dernier);
+            ch = hauteur(rangs);
+        }
         if (sous > 0 && y + ch > height - 52)
         {
             return null;
@@ -368,6 +379,11 @@ public final class CarteHud
             ly += 2;
         }
         return new int[] {x, y, x + cw, y + ch};
+    }
+
+    private static int hauteur(final List<Rang> rangs)
+    {
+        return 2 * PAD - 4 + rangs.stream().mapToInt(r -> r.lignes().size() * LINE + 2).sum();
     }
 
     /**
@@ -480,7 +496,7 @@ public final class CarteHud
     private static final java.util.Set<String> OBJECTIFS = java.util.Set.of(fr.kodistan.interregne.tutorial.Parcours.DIRIGER,
       fr.kodistan.interregne.tutorial.Parcours.STOCK, fr.kodistan.interregne.tutorial.Parcours.BINOME, fr.kodistan.interregne.tutorial.Parcours.LOGER,
       fr.kodistan.interregne.tutorial.Parcours.OR, fr.kodistan.interregne.tutorial.Parcours.NOURRIR, fr.kodistan.interregne.tutorial.Parcours.CAISSES,
-      fr.kodistan.interregne.tutorial.Parcours.GARNISON, fr.kodistan.interregne.tutorial.Parcours.CHEMINS, fr.kodistan.interregne.tutorial.Parcours.MURAILLES,
+      fr.kodistan.interregne.tutorial.Parcours.DOLEANCES, fr.kodistan.interregne.tutorial.Parcours.GARNISON, fr.kodistan.interregne.tutorial.Parcours.CHEMINS, fr.kodistan.interregne.tutorial.Parcours.MURAILLES,
       fr.kodistan.interregne.tutorial.Parcours.DECORATION);
 
     private static void icone(final GuiGraphics g, final String need, final int x, final int y)
