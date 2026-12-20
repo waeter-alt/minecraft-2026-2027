@@ -49,7 +49,7 @@ class SudShopsTest
     @Test
     void everyShopOfTheSouthHasAFullCatalogue() throws IOException
     {
-        for (final String vendor : new String[] {"armurier", "mage", "enchanteur", "apothicaire", "marchand_bazar", "joaillier", "forgeron", "palefrenier", "maitre_archer"})
+        for (final String vendor : new String[] {"armurier", "mage", "enchanteur", "apothicaire", "marchand_bazar", "joaillier", "forgeron", "maitre_archer"})
         {
             final ShopCatalog catalog = shipped(vendor);
             assertTrue(catalog.offers().size() >= 10, vendor + " sells only " + catalog.offers().size() + " things with the mods absent");

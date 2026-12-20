@@ -16,6 +16,8 @@ import fr.kodistan.interregne.network.Net;
 import fr.kodistan.interregne.politics.Membership;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.core.registries.BuiltInRegistries;
+import fr.kodistan.interregne.cite.shop.ShopCatalog;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -40,12 +42,13 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 /**
- * The imperial stables' two vendors and their windows: the horse dealer sells, the stable-master keeps the boxes (and still
- * sells his saddles and fodder, behind a button of his window).
+ * The imperial stables' three vendors: the horse dealer sells the horses, the stable-master keeps the boxes outside the door,
+ * the saddler sells what a horse wears and eats.
  */
 public final class EcurieService
 {
@@ -65,7 +68,8 @@ public final class EcurieService
         {
             event.enqueueWork(() -> {
                 ShopBehaviour.register(Ecuries.MARCHAND, fenetre(EcurieStatePayload.Ecran.ACHAT));
-                ShopBehaviour.register(SudShops.STABLE, fenetre(EcurieStatePayload.Ecran.BOX));
+                ShopBehaviour.register(Ecuries.PALEFRENIER, fenetre(EcurieStatePayload.Ecran.BOX));
+                ShopBehaviour.register(SudShops.STABLE, new Sellier());
             });
         }
     }
@@ -86,6 +90,26 @@ public final class EcurieService
             }
             envoyer(player, ecran, vendor.getId(), null, null);
             return true;
+        }
+    }
+
+    /** His catalogue, each article with what it does for a horse. */
+    private static final class Sellier implements ShopBehaviour
+    {
+        private static final Map<String, String> UTILITE = Map.of(
+          "horse_hooves_gear", "Chutes deux fois moins graves, et marche sur la poudreuse.",
+          "horse_medkit_gear", "Soigne ton cheval sous la moitié de sa vie. Sert une fois.",
+          "horse_stabilizer_gear", "Ton cheval plane au lieu de tomber : 2 min de vol.",
+          "canister", "Rend 80 % de son vol au harnais, sur une enclume.",
+          "hay_block", "Rend 10 cœurs à ton cheval.",
+          "carrot", "Rend 1 cœur et demi à ton cheval.",
+          "apple", "Rend 1 cœur et demi à ton cheval.");
+
+        @Override
+        public String detail(final ServerPlayer player, final ShopkeeperEntity vendor, final ShopCatalog.Offer offer)
+        {
+            return offer.item().isEnchanted() ? "Il gèle l'eau sous ses sabots : ton cheval traverse les rivières."
+                     : UTILITE.getOrDefault(BuiltInRegistries.ITEM.getKey(offer.item().getItem()).getPath(), "");
         }
     }
 
@@ -129,7 +153,7 @@ public final class EcurieService
         {
             return;
         }
-        final boolean gardien = SudShops.STABLE.equals(vendor.vendor());
+        final boolean gardien = Ecuries.PALEFRENIER.equals(vendor.vendor());
         if (!gardien && !Ecuries.MARCHAND.equals(vendor.vendor()) || DoubleAchat.repete(player, "ecurie " + p.action() + " " + p.monture() + " " + p.race()))
         {
             return;
@@ -162,13 +186,6 @@ public final class EcurieService
             case STYLE -> refus = Montures.changerStyle(player, p.monture(), p.style(), p.cout());
             case SOIGNER -> refus = Montures.soigner(player, p.monture());
             case REVENDRE -> refus = gardien ? Montures.revendre(player, p.monture()) : null;
-            case OBJETS -> {
-                if (gardien)
-                {
-                    ShopService.open(player, vendor, null, true);
-                }
-                return;
-            }
         }
         envoyer(player, EcurieStatePayload.Ecran.MAJ, vendor.getId(), p.monture(), refus);
     }
@@ -186,14 +203,14 @@ public final class EcurieService
     }
 
     /**
-     * The street in front of the stables: 14 blocks ahead of the two vendors, in the wicket's lane, halfway between them. Their
+     * The street in front of the stables, in the wicket's lane: 14 blocks ahead of the dealer, 10 of the stable-master. Their
      * marker's cell is the landmark: the NPC editor may have moved them.
      */
     private static BlockPos devant(final ShopkeeperEntity vendor, final Direction rue)
     {
         final Vec3 marker = vendor.citeBase() != null ? vendor.citeBase() : vendor.position();
-        final Direction cote = SudShops.STABLE.equals(vendor.vendor()) ? rue.getCounterClockWise() : rue.getClockWise();
-        return BlockPos.containing(marker).relative(cote, 4).relative(rue, 14);
+        final boolean dehors = Ecuries.PALEFRENIER.equals(vendor.vendor());
+        return BlockPos.containing(marker).relative(rue.getClockWise(), dehors ? 1 : 4).relative(rue, dehors ? 10 : 14);
     }
 
     /** The free spot nearest {@code front} where a horse and its rider stand on dry, solid ground; null if there is none. */
@@ -235,11 +252,11 @@ public final class EcurieService
         return null;
     }
 
-    // ------------------------------------------------------------------------------------------------ The dealer in older cities
+    // ------------------------------------------------------------------------------------------------ The dealer and the stable-master in older cities
 
     /**
-     * A city built before the horse dealer gets him without being built again: when the stable-master loads and the dealer was
-     * never placed, he appears on the cell the plan gives him, eight blocks across the lobby.
+     * A city built before the horse dealer or the stable-master gets them without being built again: when the saddler loads and
+     * one of them was never placed, he appears on the cell the plan gives him (or where the NPC editor moved him).
      */
     @EventBusSubscriber(modid = InterregneMod.MODID)
     public static final class Marchand
@@ -254,7 +271,10 @@ public final class EcurieService
             if (event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof ShopkeeperEntity vendor && SudShops.STABLE.equals(vendor.vendor())
                   && vendor.citeKey().endsWith("/" + SudShops.STABLE) && vendor.citeBase() != null)
             {
-                level.getServer().execute(() -> poserMarchand(level, vendor));
+                level.getServer().execute(() -> {
+                    poserMarchand(level, vendor);
+                    poserPalefrenier(level, vendor);
+                });
             }
         }
 
@@ -280,17 +300,31 @@ public final class EcurieService
         }
     }
 
-    public static void poserMarchand(final ServerLevel level, final ShopkeeperEntity gardien)
+    /** Across the lobby, eight blocks in front of the saddler. */
+    public static void poserMarchand(final ServerLevel level, final ShopkeeperEntity sellier)
     {
-        final String cle = gardien.citeKey().substring(0, gardien.citeKey().lastIndexOf('/') + 1) + Ecuries.MARCHAND;
+        final Direction face = Direction.fromYRot(sellier.citeBaseYaw());
+        poser(level, sellier, Ecuries.MARCHAND, face, 8, 0, face.getOpposite());
+    }
+
+    /** Outside, beside the door, looking at the street: on the right of the saddler, whose counter runs along the lobby. */
+    public static void poserPalefrenier(final ServerLevel level, final ShopkeeperEntity sellier)
+    {
+        final Direction face = Direction.fromYRot(sellier.citeBaseYaw());
+        poser(level, sellier, Ecuries.PALEFRENIER, face, 5, 4, face.getClockWise());
+    }
+
+    private static void poser(final ServerLevel level, final ShopkeeperEntity sellier, final String id, final Direction face, final int devant, final int droite,
+      final Direction regard)
+    {
+        final String cle = sellier.citeKey().substring(0, sellier.citeKey().lastIndexOf('/') + 1) + id;
         final CiteSpawns spawns = CiteSpawns.get(level.getServer());
-        final Vec3 base = gardien.citeBase();
-        if (gardien.isRemoved() || base == null || spawns.known(cle))
+        final Vec3 base = sellier.citeBase();
+        if (sellier.isRemoved() || base == null || spawns.known(cle))
         {
             return;
         }
-        final Direction face = Direction.fromYRot(gardien.citeBaseYaw());
-        final BlockPos pos = BlockPos.containing(base).relative(face, 8);
-        spawns.apply(level, new Marker(Marker.Kind.PNJ, pos.getX(), pos.getY(), pos.getZ(), face.getOpposite(), Ecuries.MARCHAND, cle), pos);
+        final BlockPos pos = BlockPos.containing(base).relative(face, devant).relative(face.getClockWise(), droite);
+        spawns.apply(level, new Marker(Marker.Kind.PNJ, pos.getX(), pos.getY(), pos.getZ(), regard, id, cle), pos);
     }
 }

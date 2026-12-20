@@ -68,8 +68,8 @@ public final class ArbreGuide
 {
     public static final String OFFERT = "Équipement offert";
     public static final String CLASSES = "Les classes";
-    public static final String CLIQUE = "Clique sur ce livre pour y placer ton premier point. Les sept autres voies se ferment alors.";
-    public static final String OUVERTE = "Ta voie est ouverte. Pour en changer, « Récupérer mes points », en haut, te rend tout. C'est gratuit.";
+    public static final String CLIQUE = "Clique sur ce livre pour y placer ton premier point. Tu pourras aussi en placer dans les autres voies.";
+    public static final String OUVERTE = "Ta voie est ouverte. Tes prochains points vont où tu veux, même dans une autre voie. « Récupérer mes points » les rend tous.";
     public static final String RECUPERER = "Récupérer mes points";
     public static final String TARD_TITRE = "Arbre de compétences";
     public static final String TARD = "Ton équipement de classe t'attend. Prends-le quand tu veux, avec ce bouton.";
@@ -141,6 +141,7 @@ public final class ArbreGuide
     @Nullable
     private static ClasseRpg figeClasse;
     private static int figePoints;
+    private static float figeEchelle;
 
     /** The confirmation is up. */
     private static boolean confirmation;
@@ -250,6 +251,13 @@ public final class ArbreGuide
         final boolean tard = fige == null ? ClientClasses.plusTard() : fige == Fige.TARD;
         final ClientCategoryData data = categorie(screen);
         final boolean classes = data != null && ClassesTouche.CLASSES.equals(data.getConfig().id());
+        if (figeEchelle > 0 && data != null)
+        {
+            // Every frame: Puffish only has the category, and sets its own view, after the screen opened
+            data.setScale(figeEchelle);
+            data.setX(0);
+            data.setY(0);
+        }
         // Never two bubbles: the tutorial's one, drawn after ours, came first
         final boolean tutoParle = Conseils.dernier(screen) != null;
 
@@ -719,6 +727,7 @@ public final class ArbreGuide
         fige = etat;
         figeClasse = classe;
         figePoints = 0;
+        figeEchelle = 0;
         confirmation = false;
         ouverteVue = false;
         tardCompris = false;
@@ -731,6 +740,13 @@ public final class ArbreGuide
         {
             effacerRappel();
         }
+    }
+
+    /** After {@link #figer}: the tree centred at that zoom, and « Ta voie est ouverte » out of the way. */
+    static void cadrer(final float echelle)
+    {
+        figeEchelle = echelle;
+        ouverteVue = true;
     }
 
     /** After {@link #figer}: the points the button pretends are spent, and whether its confirmation is up. */

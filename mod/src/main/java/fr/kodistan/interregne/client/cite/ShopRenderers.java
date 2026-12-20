@@ -97,6 +97,13 @@ public final class ShopRenderers
             super.render(entity, yaw, partialTick, pose, buffers, light);
         }
 
+        /** A named mob shows its name under the crosshair even when it is not always visible: not the crowd. */
+        @Override
+        protected boolean shouldShowName(final ShopkeeperEntity entity)
+        {
+            return !entity.anonyme() && super.shouldShowName(entity);
+        }
+
         @Override
         public ResourceLocation getTextureLocation(final ShopkeeperEntity entity)
         {

@@ -19,6 +19,8 @@ import java.util.List;
  * <li>{@code classes-arbre-ouverte}: « Ta voie est ouverte… » + « Jouer » (the tree behind keeps its root untaken).</li>
  * <li>{@code classes-recuperer}: « Récupérer mes points » with points spent; {@code classes-recuperer-confirme}: its
  * confirmation. The targets above show the button grey.</li>
+ * <li>{@code classes-deux-voies}: the warrior's and the fire paths really taken on the integrated server (13 points),
+ * the tree zoomed out on both. Last: it leaves the player's tree that way.</li>
  * <li>{@code classes-tard}: « Équipement offert » + its bubble.</li>
  * <li>{@code classes-rappel-k}: back in game, the K reminder over the hotbar.</li>
  * </ul>
@@ -47,6 +49,34 @@ public final class ArbreUiShots
             NiveauUiShots.exigerHudLibre("classes-rappel-k");
             ArbreGuide.figer(null, null, true);
         }, java.util.Objects::isNull));
+        targets.add(deuxVoies());
+    }
+
+    /** Warrior's seven nearest nodes and fire's six: 13 points over two paths (node ids of Skill Tree RPG's skills.json). */
+    private static final List<String> DEUX_VOIES = List.of(
+      "e5ljj7jx6pmdjatf", "jo7zae6quimtvale", "fcdh1w77xh6xcy21", "zt7gapibsbn7uaum", "xj4cmdbhh1lnqc1u", "0ahpirvac4whfl6b", "1int91be6gixqqnq",
+      "m1pc5vz73nx4b28c", "5finy8ushehch66n", "2ied8j8jkna9q3sb", "lwmfdsnzvemm492u", "nejd72tr8e37suu6", "jf9g15hlqy81pt15");
+
+    private static UiScenarios.Target deuxVoies()
+    {
+        return new UiScenarios.Target("classes-deux-voies", 30, () -> {
+            final Minecraft mc = Minecraft.getInstance();
+            mc.setScreen(null);
+            ArbreGuide.figer(ArbreGuide.Fige.ARBRE, ClasseRpg.GUERRIER, false);
+            ArbreGuide.figerPoints(DEUX_VOIES.size(), false);
+            final var serveur = mc.getSingleplayerServer();
+            final var uuid = mc.player.getUUID();
+            serveur.submit(() -> {
+                final var player = serveur.getPlayerList().getPlayer(uuid);
+                final var categorie = net.puffish.skillsmod.api.SkillsAPI.getCategory(ClassesTouche.CLASSES).orElseThrow();
+                categorie.unlock(player);
+                categorie.resetSkills(player);
+                categorie.addPoints(player, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("interregne", "uishot"), DEUX_VOIES.size());
+                DEUX_VOIES.forEach(id -> categorie.getSkill(id).orElseThrow().unlock(player));
+            }).join();
+            ArbreGuide.cadrer(0.35f);
+            ClassesTouche.ouvrirArbre();
+        }, screen -> screen instanceof SkillsScreen);
     }
 
     private static UiScenarios.Target points(final String nom, final ClasseRpg classe, final boolean confirme)

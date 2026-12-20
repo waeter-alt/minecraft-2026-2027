@@ -301,7 +301,7 @@ public final class Ecuries implements CiteStructure
     private static void lobby(final Canvas c, final Site site, final int yg, final int f1, final Palette p, final long seed)
     {
         final int y = yg + 1;
-        // The lobby behind the cart door (z 22…24): the stable-master behind a counter on the west side, clear of the
+        // The lobby behind the cart door (z 22…24): the saddler behind a counter on the west side, clear of the
         // wicket and of the aisle
         for (int z = 22; z <= ZF - 1; z++)
         {
@@ -311,8 +311,10 @@ public final class Ecuries implements CiteStructure
         c.set(9, y + 1, 22, Bati.candle(Blocks.CANDLE, 2));
         c.set(9, y + 1, 24, st(Blocks.POTTED_RED_TULIP));
         site.vendor(8, y, 23, Direction.EAST, "palefrenier");
-        // The horse dealer faces him; EcurieService.poserMarchand puts him on the same cell in a city built before him
+        // The horse dealer faces him, and the stable-master stands outside, beside the wicket and off its lane; EcurieService
+        // puts both on the same cells in a city built before them
         site.vendor(16, y, 23, Direction.WEST, "marchand_chevaux");
+        site.vendor(13, y, 27, Direction.SOUTH, "garde_ecuries");
         Spots.figurant(site, 11, y, 23, Direction.WEST, "ouvrier", "client-1");
         Spots.figurant(site, 13, y, 22, Direction.WEST, "passant", "client-2");
         site.animal(9, y + 2, 23, "minecraft:cat", "chat-comptoir");

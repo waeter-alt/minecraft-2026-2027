@@ -23,7 +23,9 @@ public final class Vendors
         NAMES.put("joaillier", "Joaillier");
         NAMES.put("aubergiste", "Aubergiste");
         NAMES.put("forgeron", "Forgeron");
-        NAMES.put("palefrenier", "Palefrenier");
+        // Behind the stables' counter: the id dates from when he also kept the boxes, and existing worlds hold it
+        NAMES.put("palefrenier", "Sellier");
+        NAMES.put("garde_ecuries", "Palefrenier");
         NAMES.put("marchand_chevaux", "Marchand de chevaux");
         NAMES.put("commissaire_priseur", "Commissaire-priseur");
         NAMES.put("croupier", "Croupier-changeur");
@@ -78,7 +80,7 @@ public final class Vendors
      * {@link fr.kodistan.interregne.cite.foule.FouleSim#PEAUX_ENFANTS} (textures/entity/foule/), so its vendor skin is
      * never drawn and only answers the rule that every id has one.
      */
-    public static final Map<String, String> SKIN_ALIASES = Map.of("enfant", "passant", "marchand_chevaux", "colporteur");
+    public static final Map<String, String> SKIN_ALIASES = Map.of("enfant", "passant", "marchand_chevaux", "colporteur", "palefrenier", "forgeron");
 
     /**
      * The id of the skin this vendor wears: its own, or the one its alias names.

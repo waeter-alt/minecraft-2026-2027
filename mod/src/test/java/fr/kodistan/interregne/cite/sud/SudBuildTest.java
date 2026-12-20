@@ -42,7 +42,7 @@ class SudBuildTest
       "bazar", List.of("marchand_bazar"),
       "bijouterie", List.of("joaillier"),
       "forge", List.of("forgeron"),
-      "ecuries", List.of("palefrenier", "marchand_chevaux"),
+      "ecuries", List.of("palefrenier", "marchand_chevaux", "garde_ecuries"),
       "stand_de_tir_a_l_arc", List.of("maitre_archer"));
 
     @TestFactory

@@ -303,7 +303,7 @@ class ConseilsChoixTest
         final Carte c = Cartes.carte(neuf().ctx(false), t -> new Cartes.Categorie("Fondamentaux", "FUNDAMENTALS"));
         assertNull(c.but());
         assertEquals("Fonde ta ville", c.detail().titre());
-        assertEquals("Choisis son style et son emplacement.", c.detail().raison());
+        assertEquals(Cartes.EXPLORER, c.detail().raison());
         assertEquals(Cartes.AMI, c.note());
         assertTrue(c.detail().taches().isEmpty());
         assertNull(c.detail().ou());
@@ -340,6 +340,15 @@ class ConseilsChoixTest
         // No wand gesture meanwhile: no town hall can stand here
         assertNull(Monde.geste(avec(neuf().ctx(false), "baguette", "main", Cartes.SORTIE, "480")));
         assertEquals(Monde.BAGUETTE, Monde.geste(avec(neuf().ctx(false), "baguette", "main")).texte());
+    }
+
+    @Test
+    void sansVillePersonneNePresseDePrendreLaBaguette()
+    {
+        assertNull(Monde.geste(avec(neuf().ctx(false), "baguette", "3")));
+        assertNull(Monde.geste(avec(neuf().ctx(false), "baguette", "3", "caleMonde", "oui")));
+        // The warehouse's step keeps its gesture
+        assertEquals(Monde.PRENDRE, Monde.geste(avec(new E().bati("townhall", 1).ctx(Parcours.STOCK), "baguette", "3")).texte());
     }
 
     @Test
@@ -682,7 +691,7 @@ class ConseilsChoixTest
     void gesteBaguetteGuideePuisSeulementEnSecours()
     {
         assertEquals(Monde.BAGUETTE, Monde.geste(avec(neuf().ctx(false), "baguette", "main")).texte());
-        final Geste touche = Monde.geste(avec(neuf().ctx(false), "baguette", "3"));
+        final Geste touche = Monde.geste(avec(new E().bati("townhall", 1).ctx(Parcours.STOCK), "baguette", "3"));
         assertEquals("3", touche.touche());
         // Autonomous: no gesture, unless stuck
         final Contexte loger = acte2().ctx(Parcours.LOGER);

@@ -60,6 +60,19 @@ class FondationLimitesTest
     }
 
     @Test
+    void theLimitToldIsTheOneThatRefuses()
+    {
+        for (final int x : new int[] {0, 2_999, 3_000, 3_001, 5_000})
+        {
+            final FondationLimites.Refus refus = FondationLimites.refus(CITE, OW, x, 0, List.of(), new FondationLimites.Limites(0, 0, 3000));
+            assertEquals(refus != null, FondationLimites.horsEmpire(CITE, OW, x, 0, REGLES) > 0, "x = " + x);
+        }
+        assertEquals(Double.NEGATIVE_INFINITY, FondationLimites.horsEmpire(null, OW, 9_999, 0, REGLES));
+        assertEquals(Double.NEGATIVE_INFINITY, FondationLimites.horsEmpire(CITE, "interregne:arene", 9_999, 0, REGLES));
+        assertEquals(Double.NEGATIVE_INFINITY, FondationLimites.horsEmpire(CITE, OW, 9_999, 0, FondationLimites.Limites.AUCUNE));
+    }
+
+    @Test
     void noCityOrZeroMeansNoRule()
     {
         assertNull(FondationLimites.refus(null, OW, 0, 0, List.of(new FondationLimites.Centre(OW, 1, 1)), REGLES), "monde sans cité : rien");

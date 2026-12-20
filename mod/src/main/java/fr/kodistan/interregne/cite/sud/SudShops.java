@@ -18,12 +18,13 @@ import java.util.List;
 
 /**
  * What the south's smith does beyond selling his catalogue: he repairs (paid in Couronnes, by the
- * missing durability). The stables' two vendors are in fr.kodistan.interregne.ecurie; the other shops of the class quarter only sell, buy back and have their catalogue in data/interregne/cite_shops.
+ * missing durability). The stables' three vendors are in fr.kodistan.interregne.ecurie; the other shops of the class quarter only sell, buy back and have their catalogue in data/interregne/cite_shops.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class SudShops
 {
     public static final String SMITH  = "forgeron";
+    /** The saddler, inside the stables. */
     public static final String STABLE = "palefrenier";
 
     /** The smith's two service lines, always the first two of his catalogue. */

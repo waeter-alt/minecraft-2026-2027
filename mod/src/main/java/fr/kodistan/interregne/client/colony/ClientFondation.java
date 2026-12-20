@@ -56,6 +56,12 @@ public final class ClientFondation
         return FondationLimites.resteAvantCite(ClientMusic.cityZone(), level.dimension().location().toString(), x, z, limites);
     }
 
+    /** How far beyond the Empire's limit this spot lies (FondationLimites.horsEmpire). */
+    public static double horsEmpire(final Level level, final double x, final double z)
+    {
+        return FondationLimites.horsEmpire(ClientMusic.cityZone(), level.dimension().location().toString(), x, z, limites);
+    }
+
     @SubscribeEvent
     public static void onLogout(final ClientPlayerNetworkEvent.LoggingOut event)
     {
