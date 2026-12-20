@@ -901,6 +901,11 @@ public final class Tutorial
             {
                 banner(player, "Tutoriel terminé", TutorialRewards.ligne(objectif.id()), false);
             }
+            if (Parcours.DOLEANCES.equals(objectif.id()))
+            {
+                // Told, never asked: the circles may be late or none, so no objective waits for them
+                banner(player, BandeauPayload.RESEAU, BandeauPayload.RESEAU_TEXTE, false);
+            }
             if (fin)
             {
                 banner(player, colony.getName(), "Ta ville tient debout !", true);

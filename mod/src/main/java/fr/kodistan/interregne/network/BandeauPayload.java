@@ -17,6 +17,11 @@ import java.util.function.Consumer;
  */
 public record BandeauPayload(String titre, String sousTitre, boolean grand) implements CustomPacketPayload
 {
+    /** The title of the banner that tells the magic circles: the client draws one beside it. Nothing to do, no objective. */
+    public static final String RESEAU = "Le réseau runique impérial";
+    public static final String RESEAU_TEXTE = "Tu as sans doute remarqué ces cercles magiques au-dessus de tes bâtiments. Les ressources vont toutes seules de "
+      + "l'entrepôt aux bâtiments de production, et inversement. Tu n'as rien à faire.";
+
     public static final Type<BandeauPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "tutorial_bandeau"));
 
     public static final StreamCodec<FriendlyByteBuf, BandeauPayload> STREAM_CODEC = StreamCodec.of(
