@@ -5,8 +5,10 @@ import fr.kodistan.interregne.client.colony.BuildingNames;
 import fr.kodistan.interregne.network.MagicTransferPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -56,14 +58,17 @@ public final class MagicCircles
         final long start;
         final ItemStack[] items;
         final BakedModel[] models;
+        /** For each flat item, its front and its back alone; null for the others. */
+        final List<BakedQuad>[] faces;
         final float phase;
 
-        private Stream(final boolean up, final long start, final ItemStack[] items, final BakedModel[] models, final float phase)
+        private Stream(final boolean up, final long start, final ItemStack[] items, final BakedModel[] models, final List<BakedQuad>[] faces, final float phase)
         {
             this.up = up;
             this.start = start;
             this.items = items;
             this.models = models;
+            this.faces = faces;
             this.phase = phase;
         }
 
@@ -162,14 +167,33 @@ public final class MagicCircles
         follow(minecraft.level);
         final ItemStack[] items = pick(transfer.goods());
         final BakedModel[] models = new BakedModel[items.length];
+        @SuppressWarnings("unchecked") final List<BakedQuad>[] faces = new List[items.length];
         for (int i = 0; i < items.length; i++)
         {
             models[i] = minecraft.getItemRenderer().getModel(items[i], level, null, 0);
+            faces[i] = faces(models[i]);
         }
         final float phase = level.random.nextFloat();
         final long start = now + transfer.delay() + CircleMotion.LEAD_TICKS;
-        add(transfer.from(), transfer.heart() == MagicTransferPayload.FROM, new Stream(true, start, items, models, phase));
-        add(transfer.to(), transfer.heart() == MagicTransferPayload.TO, new Stream(false, start + CircleMotion.ARRIVAL_DELAY_TICKS, items, models, phase));
+        add(transfer.from(), transfer.heart() == MagicTransferPayload.FROM, new Stream(true, start, items, models, faces, phase));
+        add(transfer.to(), transfer.heart() == MagicTransferPayload.TO, new Stream(false, start + CircleMotion.ARRIVAL_DELAY_TICKS, items, models, faces, phase));
+    }
+
+    private static List<BakedQuad> faces(final BakedModel model)
+    {
+        if (model.isGui3d() || model.isCustomRenderer())
+        {
+            return null;
+        }
+        final List<BakedQuad> faces = new ArrayList<>();
+        for (final BakedQuad quad : model.getQuads(null, null, level.random))
+        {
+            if (quad.getDirection().getAxis() == Direction.Axis.Z)
+            {
+                faces.add(quad);
+            }
+        }
+        return faces.isEmpty() ? null : faces;
     }
 
     private static void add(final BlockPos pos, final boolean heart, final Stream stream)

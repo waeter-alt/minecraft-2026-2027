@@ -17,6 +17,7 @@ import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
@@ -46,6 +47,8 @@ public final class MagicCircleRenderer
     static final int RIPPLE_TICKS = 16;
     /** Items drawn in one frame, all circles together, the nearest first. */
     private static final int MAX_ITEMS = 72;
+    /** A flat item's edge, a hundred tiny faces or so, is drawn within this distance only. */
+    private static final double EDGES = 20;
     private static final int SKIRT_SIDES = 20;
     private static final int SPARKS = 12;
 
@@ -186,8 +189,18 @@ public final class MagicCircleRenderer
                   circle.z + Math.sin(angle) * spread - eye.z);
                 pose.mulPose(Axis.YP.rotation((float) (-angle * 1.6)));
                 pose.scale(scale, scale, scale);
-                minecraft.getItemRenderer().render(stream.items[i], ItemDisplayContext.FIXED, false, pose, buffers, LightTexture.FULL_BRIGHT,
-                  OverlayTexture.NO_OVERLAY, stream.models[i]);
+                if (stream.faces[i] != null && circle.distance2 > EDGES * EDGES)
+                {
+                    stream.models[i].applyTransform(ItemDisplayContext.FIXED, pose, false);
+                    pose.translate(-0.5f, -0.5f, -0.5f);
+                    minecraft.getItemRenderer().renderQuadList(pose, buffers.getBuffer(Sheets.translucentCullBlockSheet()), stream.faces[i], stream.items[i],
+                      LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+                }
+                else
+                {
+                    minecraft.getItemRenderer().render(stream.items[i], ItemDisplayContext.FIXED, false, pose, buffers, LightTexture.FULL_BRIGHT,
+                      OverlayTexture.NO_OVERLAY, stream.models[i]);
+                }
                 pose.popPose();
                 drawn++;
             }
