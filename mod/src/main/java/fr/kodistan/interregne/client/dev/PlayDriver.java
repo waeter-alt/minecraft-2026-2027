@@ -73,6 +73,7 @@ import java.util.Locale;
  * waitnote 200 text            (like waitchat, from the start of the order before: a screen's answer to the click just made)
  * clickat x y                  (GUI coordinates)     type text     key 256 (GLFW key on the open screen)
  * press key.map                (a key binding whose name contains the text, as if tapped)
+ * tape 66                      (that GLFW key pressed for real, whatever is bound to it)
  * use x y z [face]             (right-click that block's face, default up: opens huts, places the held block)
  * useitem      hit [type]      (attack the nearest entity in reach, optionally whose type id contains [type])
  * slot 0-8     look yaw pitch     walk ticks     sneak on|off
@@ -481,6 +482,14 @@ public final class PlayDriver
             case "escrevive":
                 escapeOnRevive = true;
                 return "ok";
+            case "tape":
+                // A real key press, as GLFW hands it to the game (GLFW code), held three ticks
+                if (waited == 0 || waited == 3)
+                {
+                    final int code = Integer.parseInt(a[0]);
+                    mc.keyboardHandler.keyPress(mc.getWindow().getWindow(), code, org.lwjgl.glfw.GLFW.glfwGetKeyScancode(code), waited == 0 ? 1 : 0, 0);
+                }
+                return waited < 3 ? null : "ok";
             case "press":
                 for (final KeyMapping mapping : mc.options.keyMappings)
                 {

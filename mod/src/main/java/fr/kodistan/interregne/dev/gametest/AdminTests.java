@@ -291,6 +291,32 @@ public final class AdminTests
         }
     }
 
+    @GameTest(template = "empty", batch = "admin_refus", timeoutTicks = 200)
+    public static void theAdminCommandIsRefusedToAPlayerWhoIsNotAnOperator(final GameTestHelper helper)
+    {
+        final ServerPlayer passant = player(helper, "admin_commande", new BlockPos(1, 2, 1));
+        try
+        {
+            final var dispatcher = helper.getLevel().getServer().getCommands().getDispatcher();
+            final var admin = dispatcher.getRoot().getChild("admin");
+            helper.assertTrue(admin != null, "/admin n'est pas enregistrée");
+            helper.assertFalse(admin.canUse(passant.createCommandSourceStack()), "/admin ouverte à un non-opérateur");
+            try
+            {
+                dispatcher.execute("admin", passant.createCommandSourceStack());
+                helper.fail("/admin exécutée par un non-opérateur");
+            }
+            catch (final com.mojang.brigadier.exceptions.CommandSyntaxException refusee)
+            {
+                helper.succeed();
+            }
+        }
+        finally
+        {
+            quit(passant);
+        }
+    }
+
     // ---------------------------------------------------------------------------------------------------------------
     // Every action for an operator
 
