@@ -56,7 +56,8 @@ public class InterregneMod
       "com.minecolonies.core.event.EventHandler",
       "com.minecolonies.core.network.messages.server.DecorationBuildRequestMessage",
       "com.minecolonies.core.network.messages.server.colony.building.BuildRequestMessage",
-      "com.minecolonies.core.placementhandlers.main.SurvivalHandler");
+      "com.minecolonies.core.placementhandlers.main.SurvivalHandler",
+      "com.minecolonies.core.network.messages.server.AbstractColonyServerMessage");
 
     public InterregneMod(final IEventBus modEventBus, final ModContainer modContainer)
     {
@@ -78,6 +79,7 @@ public class InterregneMod
         if (FMLEnvironment.dist.isClient())
         {
             fr.kodistan.interregne.client.arena.parts.ArenaClientParts.register(modEventBus);
+            fr.kodistan.interregne.client.hut.membres.MembresClient.init(modEventBus);
         }
         fr.kodistan.interregne.cite.shop.ShopEntities.register(modEventBus);
         fr.kodistan.interregne.cite.kit.KitBlocks.register(modEventBus);
@@ -96,12 +98,15 @@ public class InterregneMod
         fr.kodistan.interregne.cite.services.Services.register(registrar);
         fr.kodistan.interregne.cite.jeux.Jeux.registerPayloads(registrar);
         fr.kodistan.interregne.cite.editeur.PnjEditeur.register(registrar);
+        fr.kodistan.interregne.ecurie.EcurieService.registerPayloads(registrar);
         fr.kodistan.interregne.commerce.CommerceNetwork.register(registrar);
         fr.kodistan.interregne.garrison.GarrisonNetwork.register(registrar);
         fr.kodistan.interregne.music.MusicNetwork.register(registrar);
         ColonyNetwork.register(registrar);
         EconomyNetwork.register(registrar);
         PoliticsNetwork.register(registrar);
+        fr.kodistan.interregne.politics.membres.MembresNetwork.register(registrar);
+        fr.kodistan.interregne.politics.membres.AbandonPaquets.register(registrar);
         RegionNetwork.register(registrar);
         RoutesNetwork.register(registrar);
         WallsNetwork.register(registrar);

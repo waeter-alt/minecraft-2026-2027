@@ -53,7 +53,7 @@ public final class AppearanceScreen extends ModuleScreen
 
     private boolean allowed()
     {
-        return building.getColony().getPermissions().hasPermission(minecraft.player, Action.EDIT_PERMISSIONS);
+        return fr.kodistan.interregne.politics.Membership.isMember(building.getColony(), minecraft.player);
     }
 
     private static String pretty(final String id)

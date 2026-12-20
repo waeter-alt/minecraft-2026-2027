@@ -4,6 +4,10 @@
   "package": "fr.kodistan.interregne.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "MontureCabrageMixin",
+    "MontureLienMixin",
+    "MontureSecondeChanceMixin",
+    "MontureSiffletMixin",
     "GuardDiseaseMixin",
     "GuardSleepMixin",
     "GuardMournMixin",
@@ -44,6 +48,7 @@
     "CitizenManagerMixin",
     "TownHallPlacementMixin",
     "CreateColonyMessageMixin",
+    "MembresPortesMixin",
     "DecorationBuildRequestMessageMixin",
     "DeliverymenRequestResolverMixin",
     "EnchanterStationsModuleMixin",
@@ -62,6 +67,7 @@
     "HarvestTransferMixin",
     "InventoryCitizenMixin",
     "MinecoloniesCropBlockMixin",
+    "ItemCropMixin",
     "ItemStackHandlerMixin",
     "ItemStackMixin",
     "MobAiRegistryMixin",
@@ -86,6 +92,7 @@
     "defaultRequire": 1
   },
   "client": [
+    "client.ChevalApercuAccessor",
     "client.AbstractBlockHutMixin",
     "client.BuildToolNameMixin",
     "client.CantFoundColonyMixin",
@@ -103,6 +110,7 @@
     "client.GuiGraphicsProbeMixin",
     "client.GuiSubtitlesAccessor",
     "client.LivingEntityRendererMixin",
+    "client.MannequinPoseMixin",
     "client.MinecraftGlowMixin",
     "client.ModuleViewWindowMixin",
     "client.RenderBipedCitizenMixin",

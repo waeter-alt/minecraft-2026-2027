@@ -306,12 +306,14 @@ public final class StyleScreen extends ParchmentScreen
         Picture picture = null;
         try
         {
-            final Path icon = pack.getPath().resolve(pack.getIconPath());
-            try (InputStream in = Files.newInputStream(icon))
+            final String key = pack.getName().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_.-]", "_");
+            // Some pack pictures are a montage of several shots (Lost Mesa City): ours, if present, wins
+            final var own = Minecraft.getInstance().getResourceManager()
+              .getResource(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "textures/gui/style/" + key + ".png"));
+            try (InputStream in = own.isPresent() ? own.get().open() : Files.newInputStream(pack.getPath().resolve(pack.getIconPath())))
             {
                 final NativeImage image = NativeImage.read(in);
-                final ResourceLocation texture = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID,
-                  "style/" + pack.getName().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_.-]", "_"));
+                final ResourceLocation texture = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "style/" + key);
                 picture = new Picture(texture, image.getWidth(), image.getHeight());
                 Minecraft.getInstance().getTextureManager().register(texture, new DynamicTexture(image));
             }

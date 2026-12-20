@@ -104,6 +104,7 @@ public final class GesteHud
         final Parcours.Tache tache = ClientTutorial.tache();
         final boolean aBatir = !ClientTutorial.villeFondee() || tache != null && tache.type() == Parcours.Tache.Type.BATIR;
         faits.put("caleMonde", Secours.caleMonde(aBatir, Secours.depuisMonde()) ? "oui" : "non");
+        faits.putAll(PremierChevalClient.faits());
         final int sortie = ClientTutorial.sortieCite();
         if (sortie > 0)
         {
@@ -154,6 +155,8 @@ public final class GesteHud
                 case Parcours.RECOLTE -> "depot_regional";
                 case Parcours.FILONS -> "mine_couronnes";
                 case Parcours.RECRUTEMENT -> "combatacademy";
+                // The binôme is invited from the town hall's Membres page
+                case Parcours.INVITATION -> "townhall";
                 default -> null;
             };
             case BATIR -> tache.nombre() == 1 && tache.niveau() > 1 ? tache.cle() : null;

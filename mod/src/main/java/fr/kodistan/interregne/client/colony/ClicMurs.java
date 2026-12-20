@@ -129,6 +129,13 @@ public final class ClicMurs
         {
             return null;
         }
+        // The binôme sends to the town hall but is never forced: from afar the wand keeps opening the catalogue (naif-1 of
+        // tuto-suite: no more building for 20 gestures, every right click opened the town hall)
+        final Parcours.Tache suivie = ClientTutorial.tache();
+        if (suivie != null && suivie.type() == Parcours.Tache.Type.ACTION && Parcours.INVITATION.equals(suivie.cle()))
+        {
+            return null;
+        }
         final IBuildingView building = cible(level);
         final AABB box = building == null ? null : boite(level, building);
         if (box == null || building.getBuildingLevel() < 1 || building.isDeconstructed())
@@ -162,7 +169,8 @@ public final class ClicMurs
             }
         }
         final IColonyView colony = building.getColony();
-        return colony != null && colony.getPermissions().hasPermission(player, Action.ACCESS_HUTS) ? building : null;
+        return colony != null && colony.getPermissions().hasPermission(player, Action.ACCESS_HUTS) && !fr.kodistan.interregne.politics.membres.Abandon.vue(colony.getID())
+                 ? building : null;
     }
 
     /**
@@ -275,7 +283,8 @@ public final class ClicMurs
             return null;
         }
         final IColonyView colony = building.getColony();
-        return colony != null && colony.getPermissions().hasPermission(player, Action.ACCESS_HUTS) ? building : null;
+        return colony != null && colony.getPermissions().hasPermission(player, Action.ACCESS_HUTS) && !fr.kodistan.interregne.politics.membres.Abandon.vue(colony.getID())
+                 ? building : null;
     }
 
     /**

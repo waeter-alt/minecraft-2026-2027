@@ -12,6 +12,8 @@ import com.minecolonies.core.colony.buildings.modules.BuildingModules;
 import com.minecolonies.core.colony.buildings.workerbuildings.BuildingTownHall;
 import net.minecraft.ChatFormatting;
 import fr.kodistan.interregne.client.hud.InterregneHud;
+import fr.kodistan.interregne.client.hut.membres.ClientMembres;
+import fr.kodistan.interregne.client.hut.membres.MembresScreen;
 import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.client.tutorial.Signals;
 import fr.kodistan.interregne.client.tutorial.TutorialScreen;
@@ -21,6 +23,7 @@ import fr.kodistan.interregne.client.ui.ParchmentScreen;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.colony.ColonyMaps;
 import fr.kodistan.interregne.economy.Wallet;
+import fr.kodistan.interregne.politics.Membership;
 import net.minecraft.Util;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.client.Minecraft;
@@ -276,7 +279,7 @@ public final class ColonyHubScreen extends ParchmentScreen
         final int plateY = y0 + 7;
 
         // The Influence of the player's own colony (even when the hub shows another) and his gold, left of the level, as every building window shows them
-        final String subtitle = "Hôtel de ville · siège de la colonie";
+        final String subtitle = "Hôtel de ville · siège de la ville";
         final Component fullName = Component.literal(colony.getName()).withStyle(ChatFormatting.BOLD);
         final int textRoom = Math.max(font.width(fullName) + 17, font.width("Hôtel de ville"));
         final int walletLeft = drawWallet(graphics, plateX - 10, plateY + 2, 36 + Math.min(textRoom, 120), Palette.GOLD_TEXT);
@@ -516,13 +519,28 @@ public final class ColonyHubScreen extends ParchmentScreen
     List<Tool> tools()
     {
         final BuildingTownHall.View view = (BuildingTownHall.View) townHall;
-        return List.of(
+        final List<Tool> tools = new ArrayList<>(List.of(
           new Tool("Carte", Icon.of(Items.FILLED_MAP), townHall.getBuildingLevel() < ColonyMaps.UNLOCK_LEVEL, this::openMap),
           new Tool("Statistiques", Icon.module("stats"), false, () -> StatsScreen.openColony(townHall, this)),
-          new Tool("Réglages", Icon.module("settings"), false, () -> SettingsScreen.open(townHall, view.getModuleView(BuildingModules.TOWNHALL_SETTINGS), this)),
-          new Tool("Permissions", Icon.module("scepter"), false, () -> PermissionsScreen.open(view, this)),
-          new Tool("Apparence", Icon.module("domum"), false, () -> AppearanceScreen.open(view, this)),
-          new Tool(TutorialScreen.TITLE, Icon.of(Items.COMPASS), false, () -> TutorialScreen.open(view, this)));
+          new Tool("Réglages", Icon.module("settings"), false, () -> SettingsScreen.open(townHall, view.getModuleView(BuildingModules.TOWNHALL_SETTINGS), this))));
+        // The members' page shows the player's own town: in another town's hall (visitor, ally) the tool is absent
+        if (maVille())
+        {
+            tools.add(new Tool(MembresScreen.TITRE, Icon.module("family"), false, () -> MembresScreen.open(view, this)));
+        }
+        tools.add(new Tool("Apparence", Icon.module("domum"), false, () -> AppearanceScreen.open(view, this)));
+        tools.add(new Tool(TutorialScreen.TITLE, Icon.of(Items.COMPASS), false, () -> TutorialScreen.open(view, this)));
+        return tools;
+    }
+
+    /** True when this hub is the player's own town: as the members' state says, else (not received yet) as the town's ranks say. */
+    private boolean maVille()
+    {
+        if (ClientMembres.connu())
+        {
+            return ClientMembres.etat().villeId() == colony.getID();
+        }
+        return minecraft != null && minecraft.player != null && Membership.isMember(colony, minecraft.player.getUUID());
     }
 
     // --- Pages of the colony shown in the hub's frame (permissions, settings…): they keep its header and left column ---
@@ -644,7 +662,13 @@ public final class ColonyHubScreen extends ParchmentScreen
         final int bottom = y0 + h - 6;
         final int room = bottom - top;
         final int step = Ui.NAV_ROW + 1;
-        final List<Tool> tools = tools();
+        final List<Tool> tools = new ArrayList<>(tools());
+        // A column too short to show every tool: the two the tutorial sends to come first, never under the fold
+        // (naif-1 of tuto-suite, GUI scale 3: « Hôtel de ville › Membres » was two rows below the last visible tool)
+        if (Page.values().length * step + SEPARATOR + tools.size() * step > y0 + h - 6 - (y0 + HDR + 7))
+        {
+            tools.sort(java.util.Comparator.comparingInt(t -> MembresScreen.TITRE.equals(t.label()) ? 0 : TutorialScreen.TITLE.equals(t.label()) ? 1 : 2));
+        }
 
         final int pagesH = Page.values().length * step;
         final int perRow = Math.max(1, (width + 1) / step);
@@ -692,6 +716,10 @@ public final class ColonyHubScreen extends ParchmentScreen
             {
                 Anchors.mark(Anchors.HUB_TOOL_TUTORIAL, tx, ty, tw, Ui.NAV_ROW, top, bottom);
             }
+            if (MembresScreen.TITRE.equals(tool.label()))
+            {
+                Anchors.mark(Anchors.HUB_TOOL_MEMBERS, tx, ty, tw, Ui.NAV_ROW, top, bottom);
+            }
             if (ty < top || ty + Ui.NAV_ROW > bottom)
             {
                 continue;
@@ -700,6 +728,12 @@ public final class ColonyHubScreen extends ParchmentScreen
             final boolean over = !lit && Ui.inside(mouseX, mouseY, tx, ty, tw, Ui.NAV_ROW);
             // A narrow item (grid cell or rail) shows the icon alone and names itself on hover
             Ui.navItem(graphics, font, tx, ty, tw, tool.icon(), tool.label(), lit, over);
+            final int membres = MembresScreen.TITRE.equals(tool.label()) ? MembresScreen.compte(colony.getID()) : -1;
+            if (membres >= 0 && tw >= 40)
+            {
+                final String compte = membres + "/2";
+                graphics.drawString(font, compte, tx + tw - 3 - font.width(compte), ty + 5, lit ? 0xFFC9A877 : Palette.MUTED, false);
+            }
             if (tool.locked())
             {
                 final String lock = "niv. " + ColonyMaps.UNLOCK_LEVEL;

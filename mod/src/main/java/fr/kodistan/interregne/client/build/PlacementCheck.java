@@ -46,6 +46,8 @@ final class PlacementCheck
     private static final int STEEP = 6;
     /** Blueprints read for the maximum-level test, by pack and path: the checks run again every few hundred milliseconds. */
     private static final Map<String, Optional<Blueprint>> LUS = new ConcurrentHashMap<>();
+    /** The world {@link #LUS} was read in: a plan keeps the first world it was turned in, and throws « World mismatch » in any other. */
+    private static java.lang.ref.WeakReference<Level> mondeLu = new java.lang.ref.WeakReference<>(null);
 
     /** One line of the report: its colour and what it says. */
     record Row(Ui.State state, String text)
@@ -275,6 +277,12 @@ final class PlacementCheck
     @Nullable
     private static Blueprint lire(final Level level, final String pack, final String path)
     {
+        if (mondeLu.get() != level)
+        {
+            // Reconnected, or back from another dimension (arena, dungeon): the game crashed on the next building placed
+            LUS.clear();
+            mondeLu = new java.lang.ref.WeakReference<>(level);
+        }
         return LUS.computeIfAbsent(pack + "|" + path, key -> {
             try
             {

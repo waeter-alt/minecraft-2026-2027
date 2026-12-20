@@ -67,14 +67,14 @@ public final class InfluenceColonyTests
 
     // ---- stand-ins ----
 
-    /** Real MineColonies permissions: OWNER owns, FRIEND is a friend, HOSTILE is registered as hostile. */
+    /** Real MineColonies permissions: OWNER owns, FRIEND is the second member (Officer, politics/membres), HOSTILE is registered as hostile. */
     private static Permissions permissions(final UUID owner)
     {
         final Permissions perms = new Permissions((Colony) null);
         perms.addPlayer(owner, "Joueur-" + owner.getLeastSignificantBits(), perms.getRankOwner());
         if (owner.equals(OWNER))
         {
-            perms.addPlayer(FRIEND, "Joueur-ami", perms.getRankFriend());
+            perms.addPlayer(FRIEND, "Joueur-ami", perms.getRankOfficer());
             perms.addPlayer(HOSTILE, "Joueur-hostile", perms.getRankHostile());
         }
         return perms;
@@ -209,7 +209,10 @@ public final class InfluenceColonyTests
         check(helper, perms.hasPermission(unknownRank, Action.ACCESS_HUTS), "the Neutral rank has hut access in this test");
         check(helper, !Membership.isMember(home, STRANGER), "an unknown player is not a member, even with Neutral hut access");
         check(helper, !Membership.isMember(home, HOSTILE), "a registered hostile is not a member");
-        check(helper, Membership.isMember(home, FRIEND), "a registered friend is a member");
+        check(helper, Membership.isMember(home, FRIEND), "the second member (Officer) is a member");
+        final Permissions withFriend = permissions(OWNER);
+        withFriend.addPlayer(STRANGER, "Joueur-ancien-ami", withFriend.getRankFriend());
+        check(helper, !Membership.isMember(colony(X, "Aubépine", withFriend), STRANGER), "an old Friend rank is no longer a member");
         check(helper, Membership.isMember(home, OWNER), "the owner is a member");
         helper.succeed();
     }
@@ -220,7 +223,7 @@ public final class InfluenceColonyTests
     {
         for (final String refusal : List.of(Membership.REFUSED_INTENDANCE, Membership.REFUSED_WAR))
         {
-            check(helper, refusal != null && !refusal.isBlank() && refusal.contains("colonie"), "the refusal speaks of the colony: " + refusal);
+            check(helper, refusal != null && !refusal.isBlank() && refusal.contains("ville"), "the refusal speaks of the town (« ville »): " + refusal);
             final String lower = Objects.requireNonNull(refusal).toLowerCase();
             check(helper, !lower.contains("ton influence") && !lower.contains("la tienne") && !lower.contains("personnelle"),
               "the refusal does not speak of a personal Influence: " + refusal);

@@ -180,13 +180,50 @@ public final class TutoShots
             loger(key, 2);
             construction("residence");
         });
-        // After level 2 (tour 1, T3): « Fais grandir ta ville », defend then crates
+        // After level 2 (tour 1, T3; bloc B): « Fais grandir ta ville », path, garrison, wall, crates, decoration
         targets.add(new UiScenarios.Target("tuto-carte-grandir", SETTLE, () -> {
-            etat(key, Map.of("townhall", List.of(2), "warehouse", List.of(1), "residence", List.of(1, 1, 1, 1, 1), "banque_regionale", List.of(1),
-                "mine_couronnes", List.of(1), "chickenherder", List.of(1), "cook", List.of(1)), Set.of(Parcours.FILONS), Set.of("townhall", "warehouse"),
-              Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.LOGER, Parcours.OR, Parcours.NOURRIR, Parcours.NIVEAU2), Parcours.GARNISON);
+            apres(key, Set.of(), Parcours.CHEMINS);
             mc.setScreen(null);
         }));
+        // --- Bloc B: the binôme (mock-up carteTuto), then the three new objectives after level 2 ---
+        targets.add(new UiScenarios.Target("tuto-carte-binome", SETTLE, () -> {
+            binome(key, false);
+            mc.setScreen(null);
+        }));
+        targets.add(new UiScenarios.Target("tuto-carte-binome-seul", SETTLE, () -> {
+            binome(key, true);
+            seul(colony);
+            mc.setScreen(null);
+        }));
+        targets.add(new UiScenarios.Target("tuto-carte-murailles", SETTLE, () -> {
+            apres(key, Set.of(Parcours.CHEMIN, Parcours.RECRUTEMENT), Parcours.MURAILLES);
+            mc.setScreen(null);
+        }));
+        targets.add(new UiScenarios.Target("tuto-carte-fin", SETTLE, () -> {
+            apres(key, Set.of(Parcours.CHEMIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE, Parcours.DECORE), Parcours.FIN);
+            fr.kodistan.interregne.client.rpg.classes.ClientClasses.forcer(null, false);
+            mc.setScreen(null);
+        }));
+        target(targets, "tuto-cat-chemin", "cat.action.categorie", List.of(), () -> {
+            apres(key, Set.of(), Parcours.CHEMINS);
+            CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
+        });
+        target(targets, "tuto-cat-chemin-carte", "cat.chemin", List.of(new Clic(12, s -> clic(s, Anchors.category("GROUNDS")))), () -> {
+            apres(key, Set.of(), Parcours.CHEMINS);
+            CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
+        });
+        target(targets, "tuto-pose-chemin", "pose.chemin", List.of(), () -> {
+            apres(key, Set.of(), Parcours.CHEMINS);
+            BuildMode.openPath();
+        });
+        target(targets, "tuto-cat-muraille", "cat.muraille", List.of(new Clic(12, s -> clic(s, Anchors.category("WALLS")))), () -> {
+            apres(key, Set.of(Parcours.CHEMIN, Parcours.RECRUTEMENT), Parcours.MURAILLES);
+            CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
+        });
+        target(targets, "tuto-cat-decoration", "cat.decoration.carte", List.of(new Clic(12, s -> clic(s, Anchors.category("DECORATION")))), () -> {
+            apres(key, Set.of(Parcours.CHEMIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE), Parcours.DECORATION);
+            CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
+        });
         final IBuildingView hall = types.get("townhall");
         if (hall != null)
         {
@@ -195,6 +232,24 @@ public final class TutoShots
                 etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), Set.of("townhall", "warehouse"),
                   Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK), Parcours.NIVEAU2);
                 ColonyHubScreen.openOn(hall, ColonyHubScreen.Page.CITIZENS);
+            });
+            target(targets, "tuto-hub-membres", "hub.membres", List.of(), () -> {
+                binome(key, false);
+                ColonyHubScreen.open(hall);
+            });
+            target(targets, "tuto-membres-inviter", "membres.inviter", List.of(), () -> {
+                binome(key, false);
+                seul(colony);
+                ColonyHubScreen.open(hall);
+                fr.kodistan.interregne.client.hut.membres.MembresScreen.open(hall, mc.screen);
+            });
+            target(targets, "tuto-hub-fin", "hub.tutoriel", List.of(), () -> {
+                apres(key, Set.of(Parcours.CHEMIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE, Parcours.DECORE), Parcours.FIN);
+                ColonyHubScreen.open(hall);
+            });
+            target(targets, "tuto-muraille-plan", "muraille.deux", List.of(), () -> {
+                apres(key, Set.of(Parcours.CHEMIN, Parcours.RECRUTEMENT), Parcours.MURAILLES);
+                mc.setScreen(new fr.kodistan.interregne.client.walls.WallPlannerScreen(hall));
             });
             target(targets, "tuto-hub-but", "hub.but", List.of(), () -> {
                 etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), Set.of("townhall"), Set.of(Parcours.FONDER), Parcours.STOCK);
@@ -210,6 +265,16 @@ public final class TutoShots
                 final var p = warehouse.getPosition();
                 mc.player.connection.sendCommand("tp @s " + p.getX() + " " + (p.getY() + 1) + " " + p.getZ());
                 HutScreen.open(warehouse);
+            });
+        }
+        final IBuildingView mine = types.get("mine_couronnes");
+        if (mine != null && mine.getBuildingLevel() >= 1)
+        {
+            // Hesitation 5: before the game, « Joue » and not « Clique les pépites »
+            target(targets, "tuto-mine-jouer", "mine.jouer", List.of(), () -> {
+                etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1), "banque_regionale", List.of(1), "mine_couronnes", List.of(1)), Set.of(),
+                  Set.of("townhall", "warehouse"), Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK), Parcours.OR);
+                HutScreen.open(mine);
             });
         }
         for (final Map.Entry<String, IBuildingView> each : types.entrySet())
@@ -267,7 +332,7 @@ public final class TutoShots
     {
         final Minecraft mc = Minecraft.getInstance();
         ClientMusic.setCityZone(CityZone.square(mc.level.dimension().location().toString(), mc.player.getX(), mc.player.getZ() - 10, 20));
-        ClientFondation.set(new FondationPayload(new FondationLimites.Limites(500, 900, 3000), List.of()));
+        ClientFondation.set(new FondationPayload(new FondationLimites.Limites(300, 900, 3000), List.of()));
     }
 
     private static void loger(final String key, final int maisons)
@@ -279,6 +344,59 @@ public final class TutoShots
         }
         etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1), "residence", levels), Set.of(), Set.of("townhall", "warehouse"),
           Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK), maisons >= Parcours.HABITATIONS ? Parcours.OR : Parcours.LOGER);
+    }
+
+    /** The warehouse done, the binôme followed (« 1 / 5 »), or done by « Je joue seul » and the houses followed. */
+    private static void binome(final String key, final boolean fait)
+    {
+        etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), fait ? Set.of(Parcours.INVITATION) : Set.of(), Set.of("townhall", "warehouse"),
+          fait ? Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.BINOME) : Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK),
+          fait ? Parcours.LOGER : Parcours.BINOME);
+    }
+
+    /** The player alone in his town, no invitation out. */
+    private static void seul(final IColonyView colony)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        final var moi = new fr.kodistan.interregne.network.MembresEtatPayload.Membre(mc.player.getUUID(), mc.player.getGameProfile().getName(), true, "", "");
+        fr.kodistan.interregne.client.hut.membres.ClientMembres.forcer(new fr.kodistan.interregne.network.MembresEtatPayload(colony.getID(), colony.getName(),
+          List.of(moi), List.of(), null, 0, false, 0, false), List.of(), List.of());
+    }
+
+    /** Level 2 reached, these actions done (and their objectives paid when whole), {@code suivi} followed. */
+    private static void apres(final String key, final Set<String> actions, final String suivi)
+    {
+        final Map<String, List<Integer>> batiments = new HashMap<>(Map.of("townhall", List.of(2), "warehouse", List.of(1), "residence", List.of(1, 1, 1, 1, 1),
+          "banque_regionale", List.of(1), "mine_couronnes", List.of(1), "chickenherder", List.of(1), "cook", List.of(1)));
+        final Set<String> payes = new java.util.HashSet<>(Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.BINOME, Parcours.LOGER, Parcours.OR,
+          Parcours.NOURRIR, Parcours.NIVEAU2));
+        final Set<String> faites = new java.util.HashSet<>(actions);
+        faites.add(Parcours.FILONS);
+        faites.add(Parcours.INVITATION);
+        if (actions.contains(Parcours.RECRUTEMENT))
+        {
+            batiments.put("barracks", List.of(1));
+            batiments.put("combatacademy", List.of(1));
+            payes.add(Parcours.GARNISON);
+        }
+        if (actions.contains(Parcours.RECOLTE))
+        {
+            batiments.put("depot_regional", List.of(1));
+            payes.add(Parcours.CAISSES);
+        }
+        if (actions.contains(Parcours.CHEMIN))
+        {
+            payes.add(Parcours.CHEMINS);
+        }
+        if (actions.contains(Parcours.MURAILLE))
+        {
+            payes.add(Parcours.MURAILLES);
+        }
+        if (actions.contains(Parcours.DECORE))
+        {
+            payes.add(Parcours.DECORATION);
+        }
+        etat(key, batiments, faites, Set.of("townhall", "warehouse"), payes, suivi);
     }
 
     private static void etat(final String key, final Map<String, List<Integer>> batiments, final Set<String> actions, final Set<String> ouverts,

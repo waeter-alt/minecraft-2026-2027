@@ -91,17 +91,22 @@ public final class CarteHud
         final int width = g.guiWidth();
         final int height = g.guiHeight();
         final Contexte ctx = contexte();
-        // A banner announces the step done: the card steps aside while they would overlap, then comes back with the next one
+        // A banner announces the step done: the card steps down under it while they would overlap, instead of leaving the
+        // screen for seconds (tuto-refonte, hesitation 4); it only steps aside when there is no room left below
         final int[] bandeau = Bandeaux.boitePetit();
-        // The level-up's banner and its points plate run under the card's right edge (integ-2)
-        final boolean cache = Bandeaux.grandVisible() || Bandeaux.autreVisible() || bandeau != null && derniere != null && hits(derniere, bandeau);
+        // The level-up's banner and its points plate run under the card's right edge (integ-2): no box known, the card waits
+        final boolean cache = Bandeaux.autreVisible();
+        final int sous = sous(width, bandeau, Bandeaux.boiteGrand());
         final Carte carte = cache ? null : Cartes.carte(ctx, CarteHud::categorie);
         int[] box = null;
         if (carte != null)
         {
-            box = dessiner(g, font, width, height, carte, ctx);
-            derniere = box;
-            fin(carte);
+            box = dessiner(g, font, width, height, carte, ctx, sous);
+            if (box != null)
+            {
+                derniere = box;
+                fin(carte);
+            }
         }
         final BlockPos cible = ClientTutorial.cibleMonde();
         // Against its wall, or its gesture on screen: no edge arrow either (verif-t3, 010: « 1 bloc » beside « Ouvrir l'hôtel de ville »)
@@ -136,6 +141,28 @@ public final class CarteHud
     }
 
     /**
+     * The lowest edge of a banner that would cover the card's column (+4), 0 when none does.
+     */
+    private static int sous(final int width, @Nullable final int[] petit, @Nullable final int[] grand)
+    {
+        final int right = 4 + largeur(width) + 4;
+        int sous = 0;
+        for (final int[] b : new int[][] {petit, grand})
+        {
+            if (b != null && b[0] < right)
+            {
+                sous = Math.max(sous, b[3] + 4);
+            }
+        }
+        return sous;
+    }
+
+    private static int largeur(final int width)
+    {
+        return Math.min(width - 8, Math.max(MIN_W, Math.min(MAX_W, width / 3)));
+    }
+
+    /**
      * The card's context: the pure state, and whether the town hall's level 2 can be bought now (crates in the warehouse
      * or carried, and the Couronnes) for « Tu as tout ! ».
      */
@@ -143,9 +170,25 @@ public final class CarteHud
     {
         final Contexte base = new Contexte(ClientTutorial.etat(), ClientTutorial.suivi(), ClientTutorial.tache(), java.util.Set.of(), Map.of(), false,
           ClientTutorial.villeFondee(), ClientTutorial.etat().vus());
-        final Contexte ctx = base.avecFait("peutAmeliorer", peutAmeliorer() ? "oui" : "non");
+        final Map<String, String> plus = new HashMap<>();
+        plus.put("peutAmeliorer", peutAmeliorer() ? "oui" : "non");
+        // Stuck in the world (40 s without the wand nor progress) while a building is to go into: the wand is offered too
+        plus.put("caleMonde", ClientTutorial.cibleMonde() != null && Secours.caleMonde(true, Secours.depuisMonde()) ? "oui" : "non");
+        plus.put("seul", seul() ? "oui" : "non");
+        if (fr.kodistan.interregne.client.rpg.classes.ClientClasses.connu())
+        {
+            plus.put("classe", fr.kodistan.interregne.client.rpg.classes.ClientClasses.recue() != null ? "oui" : "non");
+        }
+        final Contexte ctx = base.avecFaits(plus);
         final String type = GesteHud.cibleType();
         final BlockPos cible = ClientTutorial.cibleMonde();
+        final Map<String, String> cheval = PremierChevalClient.faits();
+        if (!cheval.isEmpty())
+        {
+            final Map<String, String> faits = new HashMap<>(cheval);
+            faits.put("fleche", cible != null && !WorldArrows.cachee(cible) ? "oui" : "non");
+            return ctx.avecFaits(faits);
+        }
         final int sortie = ClientTutorial.sortieCite();
         if (sortie > 0)
         {
@@ -158,6 +201,15 @@ public final class CarteHud
         }
         // The same test as the world arrow and the edge arrow: the card names the arrow only while one is drawn
         return ctx.avecFaits(Map.of("cible", type, "distanceCible", Integer.toString(WorldArrows.distance(cible)), "fleche", WorldArrows.cachee(cible) ? "non" : "oui"));
+    }
+
+    /**
+     * The town has one member and no invitation out: its « binôme » was done by « Je joue seul ».
+     */
+    private static boolean seul()
+    {
+        final fr.kodistan.interregne.network.MembresEtatPayload membres = fr.kodistan.interregne.client.hut.membres.ClientMembres.etat();
+        return membres != null && membres.membres().size() < 2 && membres.sorties().isEmpty();
     }
 
     /**
@@ -225,9 +277,11 @@ public final class CarteHud
     }
 
     /**
-     * Draws the card on the left edge and returns its box ({@code left, top, right, bottom}).
+     * Draws the card on the left edge and returns its box ({@code left, top, right, bottom}); null when, pushed under a
+     * banner ({@code sous}), it would run into the hotbar.
      */
-    static int[] dessiner(final GuiGraphics g, final Font font, final int width, final int height, final Carte carte, final Contexte ctx)
+    @Nullable
+    static int[] dessiner(final GuiGraphics g, final Font font, final int width, final int height, final Carte carte, final Contexte ctx, final int sous)
     {
         final long now = Util.getMillis();
         final String id = ctx.suivi() == null ? "" : ctx.suivi().id();
@@ -236,7 +290,7 @@ public final class CarteHud
             suiviAffiche = id;
             suiviDepuis = now;
         }
-        final int cw = Math.min(width - 8, Math.max(MIN_W, Math.min(MAX_W, width / 3)));
+        final int cw = largeur(width);
         final int inner = cw - 2 * PAD;
         final List<Rang> rangs = new ArrayList<>();
         if (carte.but() != null)
@@ -282,7 +336,11 @@ public final class CarteHud
         final int x = 4;
         // Never under a site's bar at the top centre (naif-3, 156): below the bars when its right edge would reach them
         final boolean barres = x + cw >= width / 2 - 100 && Bandeaux.haut(Minecraft.getInstance()) > 6;
-        final int y = (barres ? Bandeaux.haut(Minecraft.getInstance()) + 2 : 4) + Math.round((1 - glisse) * 6);
+        final int y = Math.max(sous, (barres ? Bandeaux.haut(Minecraft.getInstance()) + 2 : 4)) + Math.round((1 - glisse) * 6);
+        if (sous > 0 && y + ch > height - 52)
+        {
+            return null;
+        }
         Dessin.parchemin(g, x, y, x + cw, y + ch, false);
         g.fill(x + 3, y + 2, x + cw - 3, y + 3, Dessin.alpha(Dessin.GOLD_DARK, 0.55f));
         if (carte.but() != null && carte.avance() != null)
@@ -294,7 +352,7 @@ public final class CarteHud
         {
             if (r.ligne() != null)
             {
-                marque(g, x + PAD, ly, r.ligne(), carte.fin(), now);
+                marque(g, x + PAD, ly, r.ligne(), r.retrait() >= 20, carte.fin(), now);
             }
             int rx = x + PAD + r.retrait();
             if (r.icone() && carte.detail() != null && carte.detail().icone() != null)
@@ -376,12 +434,14 @@ public final class CarteHud
         }
     }
 
-    private static void marque(final GuiGraphics g, final int x, final int y, final Carte.Ligne l, final boolean fin, final long now)
+    private static void marque(final GuiGraphics g, final int x, final int y, final Carte.Ligne l, final boolean tache, final boolean fin, final long now)
     {
-        final Carte.Marque before = marques.put(l.id(), l.marque());
+        // A task may share its objective's id (« binome »): told apart by the row's indent, not by the id
+        final String cle = tache ? "tache:" + l.id() : l.id();
+        final Carte.Marque before = marques.put(cle, l.marque());
         if (l.marque() == Carte.Marque.FAIT && before != null && before != Carte.Marque.FAIT)
         {
-            faitA.put(l.id(), now);
+            faitA.put(cle, now);
         }
         if (fin)
         {
@@ -389,12 +449,12 @@ public final class CarteHud
             return;
         }
         // The detail's tasks are indented: their mark sits at 10
-        final int mx = x + (isTache(l) ? 10 : 0);
+        final int mx = x + (tache ? 10 : 0);
         switch (l.marque())
         {
             case FAIT ->
             {
-                final Long at = faitA.get(l.id());
+                final Long at = faitA.get(cle);
                 final float land = at == null ? 1 : Dessin.doux(Math.min(1f, (now - at) / 350f));
                 Dessin.coche(g, mx + 3.5f, y + 3.5f, 1.8f - 0.8f * land, Palette.GREEN);
             }
@@ -418,13 +478,10 @@ public final class CarteHud
     }
 
     private static final java.util.Set<String> OBJECTIFS = java.util.Set.of(fr.kodistan.interregne.tutorial.Parcours.DIRIGER,
-      fr.kodistan.interregne.tutorial.Parcours.STOCK, fr.kodistan.interregne.tutorial.Parcours.LOGER, fr.kodistan.interregne.tutorial.Parcours.OR,
-      fr.kodistan.interregne.tutorial.Parcours.NOURRIR, fr.kodistan.interregne.tutorial.Parcours.CAISSES, fr.kodistan.interregne.tutorial.Parcours.GARNISON);
-
-    private static boolean isTache(final Carte.Ligne l)
-    {
-        return !OBJECTIFS.contains(l.id());
-    }
+      fr.kodistan.interregne.tutorial.Parcours.STOCK, fr.kodistan.interregne.tutorial.Parcours.BINOME, fr.kodistan.interregne.tutorial.Parcours.LOGER,
+      fr.kodistan.interregne.tutorial.Parcours.OR, fr.kodistan.interregne.tutorial.Parcours.NOURRIR, fr.kodistan.interregne.tutorial.Parcours.CAISSES,
+      fr.kodistan.interregne.tutorial.Parcours.GARNISON, fr.kodistan.interregne.tutorial.Parcours.CHEMINS, fr.kodistan.interregne.tutorial.Parcours.MURAILLES,
+      fr.kodistan.interregne.tutorial.Parcours.DECORATION);
 
     private static void icone(final GuiGraphics g, final String need, final int x, final int y)
     {
@@ -452,6 +509,10 @@ public final class CarteHud
     @Nullable
     private static String libelleSortie(final BlockPos cible)
     {
+        if (PremierChevalClient.cible() != null)
+        {
+            return "Marchand de chevaux · " + blocs(WorldArrows.distance(cible));
+        }
         final int sortie = ClientTutorial.sortieCite();
         if (sortie <= 0)
         {
@@ -500,7 +561,7 @@ public final class CarteHud
         final double halfW = width / 2.0 - EDGE_MARGIN;
         final double halfH = height / 2.0 - EDGE_MARGIN;
         final double t = Math.min(Math.abs(cos) < 1e-4 ? Double.MAX_VALUE : halfW / Math.abs(cos), Math.abs(sin) < 1e-4 ? Double.MAX_VALUE : halfH / Math.abs(sin));
-        final float cx = (float) (width / 2.0 + cos * t);
+        float cx = (float) (width / 2.0 + cos * t);
         float cy = (float) (height / 2.0 + sin * t);
         final int dw = font.width(distance);
         int[] label = label(cx, cy, cos, sin, dw, width, height);
@@ -515,6 +576,22 @@ public final class CarteHud
                 final boolean belowFits = below <= height - EDGE_MARGIN / 2f;
                 cy = aboveFits && (!belowFits || Math.abs(cy - above) <= Math.abs(cy - below)) ? above : belowFits ? below : cy;
                 label = label(cx, cy, cos, sin, dw, width, height);
+            }
+        }
+        if (cos < 0)
+        {
+            // A card reaching down to the hotbar leaves no room above nor below it, and the arrow came back over its text
+            // (« Récolte les caisses » unreadable): it goes to the card's right, above the action bar line
+            for (final int[] box : obstacles)
+            {
+                if (hits(arrowBox(cx, cy), box) || hits(label, box))
+                {
+                    final float half = EDGE_ARROW / 2f + 3 + 4;
+                    cx = box[2] + half + 1;
+                    cy = Math.min(box[3], height - 82 - 4) - half;
+                    label = label(cx, cy, cos, sin, dw, width, height);
+                    break;
+                }
             }
         }
         final float bounce = 2 * (0.5f + 0.5f * Mth.sin(Util.getMillis() / 160f));
@@ -691,8 +768,20 @@ public final class CarteHud
             final var suivi = ClientTutorial.actif() ? ClientTutorial.suivi() : null;
             if (event.getNewScreen() instanceof ColonyHubScreen && suivi != null && suivi.id().equals(fr.kodistan.interregne.tutorial.Parcours.FIN))
             {
+                // The card sent him here (« hôtel de ville › Tutoriel »): this hub frames its Tutoriel tool (hesitation 6)
+                finIci = new java.lang.ref.WeakReference<>(event.getNewScreen());
                 ClientTutorial.finLue();
             }
         }
+    }
+
+    private static java.lang.ref.WeakReference<net.minecraft.client.gui.screens.Screen> finIci = new java.lang.ref.WeakReference<>(null);
+
+    /**
+     * Whether this hub was opened while the end card « Et maintenant ? » showed.
+     */
+    public static boolean finIci(@Nullable final net.minecraft.client.gui.screens.Screen screen)
+    {
+        return screen != null && finIci.get() == screen;
     }
 }

@@ -66,7 +66,7 @@ public final class CatalogueIndex
         MINES("Mines et métal", Items.IRON_PICKAXE, BuildingUnlocks.Group.MINES, "Extraire le minerai, le fondre et le forger."),
         SERVICES("Citoyens et services", Items.RED_BED, BuildingUnlocks.Group.SERVICES, "Rassembler, soigner et servir vos citoyens : taverne, hôpital, courrier, teinturier."),
         ARMY("Armée", Items.IRON_SWORD, BuildingUnlocks.Group.ARMY, "Tours de garde, caserne, archers et entraînement des soldats."),
-        WALLS("Murailles", Items.STONE_BRICK_WALL, null, "L'enceinte de la colonie : tracez-la vue du ciel, en deux clics."),
+        WALLS("Murailles", Items.STONE_BRICK_WALL, null, "L'enceinte de ta ville : trace-la vue du ciel, point par point."),
         KNOWLEDGE("Savoir et magie", Items.BOOK, BuildingUnlocks.Group.KNOWLEDGE, "Éducation, recherche, enchantements et alchimie."),
         GROUNDS("Aménagements", Items.DIRT_PATH, null, "Routes, voies ferrées, ponts, pièces de mur et canaux, payés à la taille."),
         DECORATION("Décoration", Items.FLOWER_POT, null, "Pour embellir la ville, payé à la taille.");

@@ -50,16 +50,23 @@ public final class Bulle
     /**
      * What the bubble has, measured: the sentence's lines, the small line's, the row of buttons.
      */
-    public record Mesure(int lignes, int petites, boolean boutons)
+    public record Mesure(int lignes, int petites, boolean boutons, boolean titre, boolean etage)
     {
+        public Mesure(final int lignes, final int petites, final boolean boutons)
+        {
+            this(lignes, petites, boutons, false, false);
+        }
     }
+
+    /** Room of a link above the main button, when the two do not fit side by side. */
+    public static final int ETAGE = 12;
 
     /**
      * The bubble's height: padding, the sentence, the small line, the buttons. Pure, shared by the drawing and the tests.
      */
     public static int hauteur(final Mesure m)
     {
-        return PAD_Y + Math.max(1, m.lignes()) * LIGNE + (m.petites() > 0 ? 2 + m.petites() * LIGNE : 0) + (m.boutons() ? 4 + BOUTON_H : 0) + PAD_Y - 2;
+        return PAD_Y + (m.titre() ? LIGNE : 0) + Math.max(1, m.lignes()) * LIGNE + (m.petites() > 0 ? 2 + m.petites() * LIGNE : 0) + (m.boutons() ? 4 + BOUTON_H : 0) + (m.etage() ? ETAGE : 0) + PAD_Y - 2;
     }
 
     /**
@@ -74,9 +81,10 @@ public final class Bulle
      * What was drawn, for the clicks: the bubble and its buttons (null when absent), and the frame's target.
      */
     public record Rendu(@Nullable Box bulle, @Nullable Box croix, @Nullable Box compris, @Nullable Box continuer, @Nullable Box passer,
-                        @Nullable Box cible, @Nullable BubblePlacement.Placement placement, boolean surCible, List<String> lignes)
+                        @Nullable Box cible, @Nullable BubblePlacement.Placement placement, boolean surCible, List<String> lignes, @Nullable Box lien,
+                        @Nullable Box bouton)
     {
-        public static final Rendu RIEN = new Rendu(null, null, null, null, null, null, null, false, List.of());
+        public static final Rendu RIEN = new Rendu(null, null, null, null, null, null, null, false, List.of(), null, null);
     }
 
     /**
@@ -148,7 +156,7 @@ public final class Bulle
             {
                 fleche(g, cible, libre, rebond(now), width, height, entree);
             }
-            return new Rendu(null, null, null, null, null, target, null, false, List.of());
+            return new Rendu(null, null, null, null, null, target, null, false, List.of(), null, null);
         }
         final List<Box> busy = new ArrayList<>(occupe);
         if (eviter != null)
@@ -162,13 +170,15 @@ public final class Bulle
         }
         final String phrase = confirmer ? QUESTION : texte;
         final String petit = confirmer ? null : conseil.petit();
-        final boolean boutons = confirmer || conseil.compris();
+        final Conseil.Choix choix = confirmer ? null : conseil.choix();
+        final boolean boutons = confirmer || conseil.compris() || choix != null;
+        final boolean titre = choix != null;
         BubblePlacement.Placement at = null;
         if (cible != null)
         {
             // First the bubble where it fits best, then the arrow on the target's side that faces it, so the two read as one
             final BubblePlacement.Placement libre = BubblePlacement.placeSized(new BubblePlacement.Scene(width, height, target, core, null, panel, busy),
-              w -> hauteur(mesure(font, phrase, petit, boutons, w)));
+              w -> hauteur(mesure(font, phrase, petit, boutons, choix, w)));
             final int face = libre == null ? -1 : face(cible, libre.box(), voisins(cible, width, height), width, height);
             if (face >= 0)
             {
@@ -189,7 +199,7 @@ public final class Bulle
                     continue;
                 }
                 final BubblePlacement.Placement p = BubblePlacement.placeSized(new BubblePlacement.Scene(width, height, target, core, fleche, panel, busy),
-                  w -> hauteur(mesure(font, phrase, petit, boutons, w)));
+                  w -> hauteur(mesure(font, phrase, petit, boutons, choix, w)));
                 if (p != null && duCote(cible, p.box(), side))
                 {
                     at = p;
@@ -202,7 +212,7 @@ public final class Bulle
         if (at == null)
         {
             final BubblePlacement.Scene scene = new BubblePlacement.Scene(width, height, target, core, arrowBox, panel, busy);
-            at = BubblePlacement.placeSized(scene, w -> hauteur(mesure(font, phrase, petit, boutons, w)));
+            at = BubblePlacement.placeSized(scene, w -> hauteur(mesure(font, phrase, petit, boutons, choix, w)));
         }
         if (cible != null)
         {
@@ -212,7 +222,7 @@ public final class Bulle
         if (at == null)
         {
             final int w = Math.min(BubblePlacement.WIDTHS[BubblePlacement.WIDTHS.length - 1], width - 2 * BubblePlacement.MARGIN);
-            at = new BubblePlacement.Placement(BubblePlacement.MARGIN, BubblePlacement.MARGIN, w, hauteur(mesure(font, phrase, petit, boutons, w)), 1,
+            at = new BubblePlacement.Placement(BubblePlacement.MARGIN, BubblePlacement.MARGIN, w, hauteur(mesure(font, phrase, petit, boutons, choix, w)), 1,
               BubblePlacement.Way.ANYWHERE, false);
         }
         final int x = at.x();
@@ -235,6 +245,11 @@ public final class Bulle
         final int muted = Dessin.alpha(Palette.MUTED, Math.max(0.3f, entree));
         int ty = y + PAD_Y;
         final List<String> drawn = new ArrayList<>();
+        if (titre)
+        {
+            g.drawString(font, choix.titre(), x + PAD_X, ty, muted, false);
+            ty += LIGNE;
+        }
         for (final FormattedCharSequence line : font.split(Component.literal(Dessin.insecables(phrase)), inner))
         {
             g.drawString(font, line, x + PAD_X, ty, ink, false);
@@ -258,10 +273,25 @@ public final class Bulle
         Box compris = null;
         Box continuer = null;
         Box passer = null;
+        Box lien = null;
+        Box principal = null;
         if (boutons)
         {
             final int by = y + bh - PAD_Y + 2 - BOUTON_H;
-            if (confirmer)
+            if (choix != null)
+            {
+                // The mock-up's pair: the link on the left, underlined, the main button on the right
+                final int bw2 = largeurBouton(font, choix);
+                principal = new Box(x + bw - PAD_X - bw2, by, bw2, BOUTON_H);
+                bouton(g, font, principal, choix.bouton(), true);
+                final int lw = font.width(choix.lien());
+                // Too narrow for both on one row: the link goes just above the button's row
+                final int ly = coteACote(font, choix, bw) ? by : by - ETAGE;
+                lien = new Box(x + PAD_X - 2, ly, lw + 4, BOUTON_H);
+                g.drawString(font, choix.lien(), x + PAD_X, ly + 3, ink, false);
+                g.fill(x + PAD_X, ly + 12, x + PAD_X + lw, ly + 13, muted);
+            }
+            else if (confirmer)
             {
                 final int pw = font.width(PASSER) + 12;
                 final int cw = font.width(CONTINUER) + 12;
@@ -278,16 +308,30 @@ public final class Bulle
             }
         }
         g.pose().popPose();
-        return new Rendu(at.box(), croix.grow(2), compris, continuer, passer, target, at, surCible, drawn);
+        return new Rendu(at.box(), croix.grow(2), compris, continuer, passer, target, at, surCible, drawn, lien, principal);
     }
 
     /**
      * The sentence's, small line's and buttons' measure for a bubble this wide.
      */
-    static Mesure mesure(final Font font, final String phrase, @Nullable final String petit, final boolean boutons, final int largeur)
+    static Mesure mesure(final Font font, final String phrase, @Nullable final String petit, final boolean boutons, @Nullable final Conseil.Choix choix,
+      final int largeur)
     {
         final int inner = interieur(largeur);
-        return new Mesure(font.split(Component.literal(Dessin.insecables(phrase)), inner).size(), petit == null ? 0 : font.split(Component.literal(Dessin.insecables(petit)), inner).size(), boutons);
+        return new Mesure(font.split(Component.literal(Dessin.insecables(phrase)), inner).size(), petit == null ? 0 : font.split(Component.literal(Dessin.insecables(petit)), inner).size(), boutons,
+          choix != null, choix != null && !coteACote(font, choix, largeur));
+    }
+
+    /** The main button's width in a bubble with a choice. */
+    static int largeurBouton(final Font font, final Conseil.Choix choix)
+    {
+        return Math.max(48, font.width(choix.bouton()) + 12);
+    }
+
+    /** Whether the link and the main button fit side by side in a bubble this wide. */
+    static boolean coteACote(final Font font, final Conseil.Choix choix, final int largeur)
+    {
+        return font.width(choix.lien()) + 10 + largeurBouton(font, choix) <= largeur - 2 * PAD_X;
     }
 
     private static String text(final FormattedCharSequence line)

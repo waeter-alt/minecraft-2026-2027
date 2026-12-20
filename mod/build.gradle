@@ -310,6 +310,10 @@ dependencies {
     compileOnly "maven.modrinth:spell-power:RFCD8Aio"
     compileOnly "maven.modrinth:skills:8tfcI2wU" // Modrinth slug « skills »
 
+    // Icy's Better Horses 2.1.8, the pack's version. Compile-only too: only the ecurie/ compat classes, reached when ModList
+    // says the mod is there, may touch its types.
+    compileOnly "maven.modrinth:icys-better-horses:hIDmOrOO"
+
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }

@@ -33,7 +33,7 @@ public final class CaserneRules
         }
         if (building.getBuildingLevel() == 0 && !insideColony(colony, building))
         {
-            return "La caserne et ses quatre tours doivent tenir entièrement dans la colonie : déplacez-la vers le centre.";
+            return "La caserne et ses quatre tours doivent tenir entièrement dans ta ville : rapproche-la du centre.";
         }
         return null;
     }

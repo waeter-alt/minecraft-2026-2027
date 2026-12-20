@@ -129,6 +129,7 @@ public final class Tutorial
                 SEEN.remove(key);
             }
         });
+        fr.kodistan.interregne.politics.membres.Membres.surInvitation(colony -> action(colony, null, Parcours.INVITATION));
     }
 
     public static boolean enabled()
@@ -398,6 +399,43 @@ public final class Tutorial
     }
 
     /**
+     * Hook of {@code HandPaths}: a path drawn by hand was paid and its site launched.
+     */
+    public static void onChemin(final IColony colony, @Nullable final ServerPlayer player)
+    {
+        action(colony, player, Parcours.CHEMIN);
+    }
+
+    /**
+     * Hook of {@code Walls}: a wall site was launched (built, raised or retouched).
+     */
+    public static void onMuraille(final IColony colony, @Nullable final ServerPlayer player)
+    {
+        action(colony, player, Parcours.MURAILLE);
+    }
+
+    /**
+     * Hook of {@code InstantBuilder}: a decoration was paid and its site launched.
+     */
+    public static void onDecoration(final IColony colony, @Nullable final ServerPlayer player)
+    {
+        action(colony, player, Parcours.DECORE);
+    }
+
+    /**
+     * Hook of {@code InstantBuilder}: a hut's site was launched. Its building is already registered at level 0, so a count
+     * (« Place 5 habitations ») moves now instead of at the next check every 100 ticks (tuto-refonte, hesitation 4).
+     */
+    public static void onChantier(final IColony colony, @Nullable final ServerPlayer player)
+    {
+        final MinecraftServer server = serverOf(colony);
+        if (server != null)
+        {
+            advance(server, colony, player);
+        }
+    }
+
+    /**
      * Whether founding must not open the town hall's window: no window ever opens by itself while the tutorial guides.
      *
      * @param enabled  the tutorial is on in the config
@@ -489,6 +527,7 @@ public final class Tutorial
             }
             case OUVRIR -> ouvrir(server, player, colony, action.id());
             case FIN_LUE -> finLue(server, player, colony);
+            case SEUL -> seul(server, player, colony);
         }
         if (colony != null && enabled())
         {
@@ -514,6 +553,22 @@ public final class Tutorial
         for (final Parcours.Objectif moved : Parcours.avances(avant, etat(server, colony, player)))
         {
             data.setDernierAvance(state, moved.id());
+        }
+    }
+
+    /**
+     * « Je joue seul »: « binome » is done for the town, by one of its members only.
+     */
+    private static void seul(final MinecraftServer server, final ServerPlayer player, @Nullable final IColony colony)
+    {
+        if (!enabled() || colony == null || !fr.kodistan.interregne.politics.Membership.isMember(colony, player.getUUID()))
+        {
+            return;
+        }
+        final TutorialData.Colony entry = entry(server, colony);
+        if (!entry.horsTuto())
+        {
+            TutorialData.get(server).act(entry, Parcours.INVITATION);
         }
     }
 
@@ -566,6 +621,10 @@ public final class Tutorial
             return false;
         }
         final String key = RegionalTreasury.keyOf(colony);
+        if (!entry.actions().contains(Parcours.INVITATION) && aSonBinome(colony))
+        {
+            data.act(entry, Parcours.INVITATION);
+        }
         final Parcours.Etat etat = etat(server, colony, player);
         final Parcours.Etat avant = SEEN.get(key);
         boolean changed = false;
@@ -592,6 +651,23 @@ public final class Tutorial
         SEEN.put(key, etat(server, colony, null));
         syncColony(server, colony);
         return changed;
+    }
+
+    /**
+     * Whether the town already has its pair (two members) or sent an invitation: « binome » needs nothing more. A stand-in
+     * town of the GameTests may have no permissions: then not.
+     */
+    private static boolean aSonBinome(final IColony colony)
+    {
+        try
+        {
+            return fr.kodistan.interregne.politics.Membership.members(colony).size() >= 2
+                     || fr.kodistan.interregne.politics.membres.Membres.aInvite(colony);
+        }
+        catch (final RuntimeException e)
+        {
+            return false;
+        }
     }
 
     private static Parcours.Etat withOuverts(final Parcours.Etat etat, final java.util.Set<String> ouverts)
@@ -795,10 +871,10 @@ public final class Tutorial
      */
     private static void announce(final MinecraftServer server, final IColony colony, final Parcours.Objectif objectif)
     {
-        // The last of the two objectives of « Fais grandir ta ville », whichever it is (naif-6: shown with the crates still to do)
+        // The last of the objectives of « Fais grandir ta ville », whichever it is (naif-6: shown with the crates still to do)
         final Set<String> payes = entry(server, colony).payes();
-        final boolean fin = (Parcours.GARNISON.equals(objectif.id()) || Parcours.CAISSES.equals(objectif.id()))
-                              && payes.contains(Parcours.GARNISON) && payes.contains(Parcours.CAISSES);
+        final List<String> avantFin = Parcours.byId(Parcours.FIN).apres();
+        final boolean fin = avantFin.contains(objectif.id()) && payes.containsAll(avantFin);
         for (final ServerPlayer player : members(server, colony))
         {
             if (!follows(server, player))
@@ -836,6 +912,14 @@ public final class Tutorial
     {
         final TutorialData.Player state = TutorialData.get(server).playerIfPresent(player.getUUID());
         return enabled() && (state == null || !state.passe());
+    }
+
+    /**
+     * Whether this player follows the tutorial and has no town yet: the moment of the free horse (ecurie.PremierCheval).
+     */
+    public static boolean suitSansVille(final ServerPlayer player)
+    {
+        return player.getServer() != null && follows(player.getServer(), player) && referenceColony(player) == null;
     }
 
     // --- Sync ---

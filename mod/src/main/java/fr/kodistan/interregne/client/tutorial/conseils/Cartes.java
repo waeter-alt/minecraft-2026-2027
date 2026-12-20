@@ -26,6 +26,14 @@ public final class Cartes
     public static final String AMI = "Un ami a déjà une ville ? Demande-lui de t'y ajouter.";
     /** Fact: the blocks the founder still has to walk away from the imperial city (colony.FondationLimites). */
     public static final String SORTIE = "sortieCite";
+    /**
+     * Fact: the step of the free horse (ecurie.PremierCheval: 1 talk to the dealer, 2 choose, 3 ride), while still in the city.
+     * With it, {@code marchand} (« oui » when the crosshair is on him) and {@code sifflet} (the key that calls the horse).
+     */
+    public static final String CHEVAL = "cheval";
+    public static final String CHEVAL_TITRE  = "Va chercher ton cheval";
+    public static final String CHEVAL_RAISON = "Le premier est offert : il te portera loin de la cité.";
+    static final List<String> CHEVAL_TACHES = List.of("Parle au marchand de chevaux", "Choisis sa robe et son nom", "Monte en selle");
     public static final String SORTIE_RAISON = "On ne fonde pas de ville près de la cité impériale.";
     public static final String FLECHE = "Suis la flèche dorée.";
     /** Where to go when the gesture « Ouvrir » shows, or the building is right there: no arrow is drawn then. */
@@ -38,14 +46,25 @@ public final class Cartes
     public static final String GRANDIR = "Fais grandir ta ville";
     public static final String ATTENTE = "Elle commence petite et grandit à chaque niveau.";
     /** The objectives counted in the header of act 2, and of what follows level 2. */
-    static final List<String> ACTE2 = List.of(Parcours.STOCK, Parcours.LOGER, Parcours.OR, Parcours.NOURRIR);
-    static final List<String> APRES = List.of(Parcours.GARNISON, Parcours.CAISSES);
+    static final List<String> ACTE2 = List.of(Parcours.STOCK, Parcours.BINOME, Parcours.LOGER, Parcours.OR, Parcours.NOURRIR);
+    static final List<String> APRES = List.of(Parcours.CHEMINS, Parcours.GARNISON, Parcours.MURAILLES, Parcours.CAISSES, Parcours.DECORATION);
+    /** Where the binôme is invited (mock-up {@code carteTuto}). */
+    public static final String MEMBRES = "Hôtel de ville › Membres";
+    /** The binôme's line once done: invited, or « Je joue seul » (fact {@code seul}). */
+    public static final String SEUL = "Tu joues seul";
+    /** The end card's line while the player has no class yet (fact {@code classe} « non »): the K key, nothing opens by itself. */
+    public static final String CLASSE = "Choisis ta classe : touche K.";
+    /** The actions done from a catalogue category, and that category (label, {@code CatalogueIndex.Need} name). */
+    public static final java.util.Map<String, Categorie> CATEGORIE_ACTION = java.util.Map.of(
+      Parcours.CHEMIN, new Categorie("Aménagements", "GROUNDS"),
+      Parcours.MURAILLE, new Categorie("Murailles", "WALLS"),
+      Parcours.DECORE, new Categorie("Décoration", "DECORATION"));
     // Short, he read it in passing (naif-4); from this card on the build mode draws the neighbours' maximum level again
     // (ClientTutorial.guide), without a line to say it: nobody found them by it
     public static final List<String> FIN = List.of(
       "Vise le niveau 3.",
       "Trouve des alliés : touche G.",
-      "Un jour, tu verras la cité impériale.");
+      "Retourne à la cité impériale : boutiques, arène.");
     public static final String FIN_NOTE = "D'autres idées : hôtel de ville › Tutoriel.";
 
     /**
@@ -72,12 +91,21 @@ public final class Cartes
         {
             return null;
         }
+        if (ctx.fait(CHEVAL, null) != null)
+        {
+            return cheval(ctx);
+        }
         if (suivi.id().equals(Parcours.FIN))
         {
             final List<Carte.Ligne> idees = new ArrayList<>();
             for (int i = 0; i < FIN.size(); i++)
             {
                 idees.add(new Carte.Ligne("fin" + i, FIN.get(i), Carte.Marque.A_FAIRE, null));
+            }
+            // No class received yet (lot 1, ClientClasses): the key that opens its gallery, said once here, never opened for him
+            if ("non".equals(ctx.fait("classe", null)))
+            {
+                idees.add(new Carte.Ligne("fin.classe", CLASSE, Carte.Marque.A_FAIRE, null));
             }
             return new Carte("Ta ville tient debout !", idees, new Carte.Detail("Et maintenant ?", null, List.of(), null, null), FIN_NOTE, true);
         }
@@ -96,6 +124,24 @@ public final class Cartes
             case DEFENDRE -> liste(ctx, suivi, categorie, GRANDIR, APRES, false);
             default -> new Carte(null, List.of(), detail(ctx, suivi, categorie), null, false);
         };
+    }
+
+    /**
+     * The free horse, before the town: the mock-up's card ({@code maquette-achat-cheval.html}). Once bought and left at the
+     * stables, the key that calls it.
+     */
+    private static Carte cheval(final Contexte ctx)
+    {
+        final int etape = ctx.nombre(CHEVAL);
+        final List<Carte.Ligne> taches = new ArrayList<>();
+        for (int i = 0; i < CHEVAL_TACHES.size(); i++)
+        {
+            final Carte.Marque marque = i + 1 < etape ? Carte.Marque.FAIT : i + 1 == etape ? Carte.Marque.SUIVI : Carte.Marque.A_FAIRE;
+            taches.add(new Carte.Ligne("cheval" + i, CHEVAL_TACHES.get(i), marque, null));
+        }
+        final String ou = etape == CHEVAL_TACHES.size() ? "Siffle-le : touche " + ctx.fait("sifflet", "P") + "."
+                            : "Aux écuries." + (ctx.oui("fleche") ? " " + FLECHE : "");
+        return new Carte(null, List.of(), new Carte.Detail(CHEVAL_TITRE, CHEVAL_RAISON, taches, ou, null), null, false);
     }
 
     /**
@@ -157,6 +203,11 @@ public final class Cartes
             if (Parcours.fait(o, ctx.etat()))
             {
                 faits += ids.contains(id) ? 1 : 0;
+                // The binôme stays ticked in act 2, invited or alone (mock-up carteTuto)
+                if (id.equals(Parcours.BINOME) && ids == ACTE2)
+                {
+                    lignes.add(new Carte.Ligne(id, ctx.oui("seul") ? SEUL : court(o), Carte.Marque.FAIT, null));
+                }
                 continue;
             }
             final Carte.Marque marque = o.equals(suivi) && !tout ? Carte.Marque.SUIVI : Carte.Marque.A_FAIRE;
@@ -228,7 +279,20 @@ public final class Cartes
                         }
                     }
                 }
-                case OUVRIR, ACTION -> ou = fleche(o, ctx);
+                case OUVRIR -> ou = fleche(o, ctx);
+                case ACTION ->
+                {
+                    final Categorie c = CATEGORIE_ACTION.get(suivie.cle());
+                    if (c != null)
+                    {
+                        ou = "Catalogue › " + c.nom();
+                        icone = c.id();
+                    }
+                    else
+                    {
+                        ou = suivie.cle().equals(Parcours.INVITATION) ? MEMBRES : fleche(o, ctx);
+                    }
+                }
             }
         }
         return new Carte.Detail(o.titre(), o.raison(), taches, ou, icone);
@@ -254,7 +318,10 @@ public final class Cartes
         {
             return CLIC;
         }
-        if (o.id().equals(Parcours.DIRIGER) || blocs < LOIN_BAGUETTE)
+        // Stuck (40 s without progress nor the wand), the wand's « Ouvrir » is offered whatever the distance, even for « diriger »:
+        // a fenced town hall can hold the player in (tuto-refonte, hesitation 2)
+        final boolean cale = ctx.oui("caleMonde");
+        if (!cale && (o.id().equals(Parcours.DIRIGER) || blocs < LOIN_BAGUETTE))
         {
             return FLECHE;
         }
@@ -313,6 +380,8 @@ public final class Cartes
                 case Parcours.FILONS -> "Ramasse l'or de la mine";
                 case Parcours.RECOLTE -> "Récolte les caisses du dépôt";
                 case Parcours.RECRUTEMENT -> "Recrute un légionnaire à l'académie";
+                // The mock-up's step: the invitation itself is on the Membres page the « où » names
+                case Parcours.INVITATION -> "Ouvre l'hôtel de ville";
                 default -> t.texte();
             };
             case BATIR -> t.cle().equals("banque_regionale") && ctx.etat().poses("mine_couronnes") > 0 && ctx.etat().poses("banque_regionale") == 0

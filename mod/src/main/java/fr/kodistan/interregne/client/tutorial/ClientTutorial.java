@@ -379,6 +379,11 @@ public final class ClientTutorial
         {
             return null;
         }
+        final int cheval = PremierChevalClient.etape();
+        if (cheval != fr.kodistan.interregne.ecurie.PremierCheval.RIEN)
+        {
+            return PremierChevalClient.cible();
+        }
         final BlockPos sortie = cibleSortie();
         if (sortie != null)
         {
@@ -397,6 +402,8 @@ public final class ClientTutorial
                 case Parcours.RECOLTE -> "depot_regional";
                 case Parcours.FILONS -> "mine_couronnes";
                 case Parcours.RECRUTEMENT -> "combatacademy";
+                // The binôme is invited from the town hall's Membres page
+                case Parcours.INVITATION -> "townhall";
                 default -> null;
             };
             case BATIR -> tache.nombre() == 1 && tache.niveau() > 1 ? tache.cle() : null;
@@ -477,6 +484,14 @@ public final class ClientTutorial
         {
             sendOnce("fin", TutorialActionPayload.of(TutorialActionPayload.Kind.FIN_LUE));
         }
+    }
+
+    /**
+     * « Je joue seul » (the binôme's bubble on the Membres page): the town's « binome » is done without an invitation.
+     */
+    public static void seul()
+    {
+        sendOnce("seul", TutorialActionPayload.of(TutorialActionPayload.Kind.SEUL));
     }
 
     /**
@@ -662,6 +677,7 @@ public final class ClientTutorial
         {
             state = null;
             TutorialSyncPayload.lastReceived = null;
+            PremierChevalClient.receive(null);
             sent.clear();
             seenLocally.clear();
             Signals.clear();

@@ -40,7 +40,7 @@ public final class ArenaCamps
     {
     }
 
-    /** The owned colony, else the first one where the player's rank manages the colony. */
+    /** The owned colony, else the one where the player is a member ({@code Membership}). */
     @Nullable
     public static IColony pick(final ServerPlayer player, @Nullable final IColony owned, final List<IColony> colonies)
     {
@@ -48,10 +48,8 @@ public final class ArenaCamps
         {
             return owned;
         }
-        return colonies.stream().filter(colony -> {
-            final Rank rank = colony.getPermissions().getRank(player);
-            return rank != null && rank.isColonyManager();
-        }).findFirst().orElse(null);
+        return colonies.stream().filter(colony -> fr.kodistan.interregne.politics.Membership.isMember(colony, player.getUUID()))
+                 .min(java.util.Comparator.comparingInt(IColony::getID)).orElse(null);
     }
 
     /** GameTests: colonies that MineColonies does not know of (null puts the Overworld lookup back). */
