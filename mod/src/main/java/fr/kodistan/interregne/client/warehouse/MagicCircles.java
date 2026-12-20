@@ -58,7 +58,7 @@ public final class MagicCircles
         final long start;
         final ItemStack[] items;
         final BakedModel[] models;
-        /** For each flat item, its front and its back alone; null for the others. */
+        /** For each item, all it takes to draw it from afar; null when its model has drawing code of its own. */
         final List<BakedQuad>[] faces;
         final float phase;
 
@@ -171,7 +171,7 @@ public final class MagicCircles
         for (int i = 0; i < items.length; i++)
         {
             models[i] = minecraft.getItemRenderer().getModel(items[i], level, null, 0);
-            faces[i] = faces(models[i]);
+            faces[i] = faces(items[i], models[i]);
         }
         final float phase = level.random.nextFloat();
         final long start = now + transfer.delay() + CircleMotion.LEAD_TICKS;
@@ -179,19 +179,24 @@ public final class MagicCircles
         add(transfer.to(), transfer.heart() == MagicTransferPayload.TO, new Stream(false, start + CircleMotion.ARRIVAL_DELAY_TICKS, items, models, faces, phase));
     }
 
-    private static List<BakedQuad> faces(final BakedModel model)
+    /** A flat item's edge is a hundred tiny faces or so, which nobody sees from afar: its front and its back will do. */
+    private static List<BakedQuad> faces(final ItemStack item, final BakedModel model)
     {
-        if (model.isGui3d() || model.isCustomRenderer())
+        if (model.isCustomRenderer() || !List.of(model).equals(model.getRenderPasses(item, true)))
         {
             return null;
         }
         final List<BakedQuad> faces = new ArrayList<>();
         for (final BakedQuad quad : model.getQuads(null, null, level.random))
         {
-            if (quad.getDirection().getAxis() == Direction.Axis.Z)
+            if (model.isGui3d() || quad.getDirection().getAxis() == Direction.Axis.Z)
             {
                 faces.add(quad);
             }
+        }
+        for (final Direction side : Direction.values())
+        {
+            faces.addAll(model.getQuads(null, side, level.random));
         }
         return faces.isEmpty() ? null : faces;
     }

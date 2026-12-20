@@ -47,7 +47,7 @@ public final class MagicCircleRenderer
     static final int RIPPLE_TICKS = 16;
     /** Items drawn in one frame, all circles together, the nearest first. */
     private static final int MAX_ITEMS = 72;
-    /** A flat item's edge, a hundred tiny faces or so, is drawn within this distance only. */
+    /** Within this distance an item is drawn as the game does it; beyond, by its {@link Stream#faces} alone, all in one batch. */
     private static final double EDGES = 20;
     private static final int SKIRT_SIDES = 20;
     private static final int SPARKS = 12;
@@ -193,7 +193,7 @@ public final class MagicCircleRenderer
                 {
                     stream.models[i].applyTransform(ItemDisplayContext.FIXED, pose, false);
                     pose.translate(-0.5f, -0.5f, -0.5f);
-                    minecraft.getItemRenderer().renderQuadList(pose, buffers.getBuffer(Sheets.translucentCullBlockSheet()), stream.faces[i], stream.items[i],
+                    minecraft.getItemRenderer().renderQuadList(pose, buffers.getBuffer(Sheets.cutoutBlockSheet()), stream.faces[i], stream.items[i],
                       LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
                 }
                 else
