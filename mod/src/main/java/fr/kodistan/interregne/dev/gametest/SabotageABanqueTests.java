@@ -276,7 +276,7 @@ public final class SabotageABanqueTests
             place(helper, respawned, BESIDE);
             throne(helper, respawned, ThroneActionPayload.WITHDRAW, 40);
             expect(treasury + 10, empire.treasury(), "prélèvement normal après la réapparition");
-            // The 950 carried at the death come back with the respawn (DeathRule), plus the 40 just taken
+            // The 950 carried at the death are not lost: kept in the void (DeathRule), plus the 40 just taken
             expect(990, purse(respawned) + coinsOnGround(helper), "bourse après le prélèvement normal");
             cleanup.run();
             helper.succeed();

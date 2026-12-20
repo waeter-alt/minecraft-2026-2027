@@ -247,8 +247,8 @@
 [death]
 	#Players keep armor, hotbar and inventory on death, even with keepInventory off; items tagged interregne:drops_on_death (backpacks) always drop
 	enabled = true
-	#When killed by a player, every Couronne carried drops for the killer to loot
-	pvpDropsCoins = true
+	#Every Couronne carried drops where the player dies, whatever the cause (never in an arena); in the void or in lava, only when a player is behind the death
+	coinsDrop = true
 
 [gear]
 	#Players' tools, weapons and armor never break: they stop at 1 durability and become damaged (abîmé) until repaired

@@ -13,9 +13,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -40,7 +42,8 @@ import java.util.UUID;
 
 /**
  * Death in La Couronne Vacante: players keep armor, hotbar and inventory, but backpacks always fall with their contents,
- * and a player killed by another player also drops every Couronne carried.
+ * and so does every Couronne carried, whatever the cause of the death: anyone may pick them up. In the void or in lava the
+ * coins would be destroyed rather than dropped, so they only fall there when a player is behind the death.
  * <p>
  * Kept items are lifted out of the inventory just before vanilla drops it, stashed in the dead player's
  * persistent data (so a logout on the death screen loses nothing), then put back in the same slots on respawn.
@@ -73,7 +76,7 @@ public final class DeathRule
             return;
         }
         final ServerPlayer killer = killerOf(player, event.getSource());
-        final boolean coinsDrop = killer != null && Config.PVP_DROPS_COINS.get();
+        final boolean coinsDrop = Config.COINS_DROP.get() && (killer != null || !wouldDestroy(player, event.getSource()));
         // With keepInventory on, vanilla drops nothing: drop the lost items ourselves
         final boolean keepInventory = player.serverLevel().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY);
 
@@ -222,6 +225,15 @@ public final class DeathRule
         return credit instanceof ServerPlayer killer && killer != victim ? killer : null;
     }
 
+    /**
+     * Whether what falls here is gone at once, for everybody: the void, or lava.
+     */
+    private static boolean wouldDestroy(final ServerPlayer player, final DamageSource source)
+    {
+        return source.is(DamageTypes.FELL_OUT_OF_WORLD) || player.getY() < player.level().getMinBuildHeight()
+                 || source.is(DamageTypes.LAVA) || player.level().getFluidState(player.blockPosition()).is(FluidTags.LAVA);
+    }
+
     private static Component summary(final ServerPlayer player, @Nullable final ServerPlayer killer, final int kept, final List<String> backpacks,
       final long coins)
     {
@@ -236,7 +248,7 @@ public final class DeathRule
         }
         if (coins > 0)
         {
-            text.append(line("Perdu : " + Wallet.couronnes(coins, "tombée") + " au sol", ChatFormatting.RED));
+            text.append(line("Perdu : " + Wallet.couronnes(coins, "tombée") + " au sol, là où tu es mort", ChatFormatting.RED));
             lost = true;
         }
         if (!lost)
