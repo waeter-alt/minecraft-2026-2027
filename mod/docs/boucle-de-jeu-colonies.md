@@ -66,7 +66,7 @@ Sources d'or :
 4. Le butin de guerre (pris au perdant, point B).
 5. Les primes et les paris de l'arène (l'or circule sans être créé).
 
-Puits d'or : constructions, Intendance, caisses de matériaux, frais de guerre, frais de retrait de la banque, or porté qui tombe au sol à la mort, quelle qu'en soit la cause (réglage `coinsDrop` ; jamais en arène). Tous les montants dans une config réglable par les admins, pour corriger l'inflation en cours de partie.
+Puits d'or : constructions, Intendance, caisses de matériaux, frais de guerre, frais de retrait de la banque, or porté qui tombe au sol à la mort, quelle qu'en soit la cause, ou détruit dans la lave et le vide (réglage `coinsDrop` ; jamais en arène ni en donjon). Tous les montants dans une config réglable par les admins, pour corriger l'inflation en cours de partie.
 
 **E. Aider un allié attaqué** ✅ Validé par Duncan, sur le modèle de l'aide de clan de Clash of Clans :
 - Un allié envoie un **contingent** qui ne sert **qu'en défense**.

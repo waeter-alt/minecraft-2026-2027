@@ -265,7 +265,7 @@ public final class SabotageABanqueTests
             expect(empire.treasury(), reloaded.treasury(), "trésor impérial relu après un redémarrage");
             check(reloaded.isIntendant(player.getUUID()), "Intendant oublié au redémarrage");
 
-            player.hurt(player.damageSources().fellOutOfWorld(), 1000);
+            player.hurt(player.damageSources().genericKill(), Float.MAX_VALUE);
             check(player.isDeadOrDying(), "la mort n'a pas eu lieu");
             DoubleAchat.oublier(player);
             throne(helper, player, ThroneActionPayload.WITHDRAW, 40);
@@ -276,7 +276,7 @@ public final class SabotageABanqueTests
             place(helper, respawned, BESIDE);
             throne(helper, respawned, ThroneActionPayload.WITHDRAW, 40);
             expect(treasury + 10, empire.treasury(), "prélèvement normal après la réapparition");
-            // The 950 carried at the death are not lost: kept in the void (DeathRule), plus the 40 just taken
+            // The 950 carried at the death fell there (DeathRule), plus the 40 just taken
             expect(990, purse(respawned) + coinsOnGround(helper), "bourse après le prélèvement normal");
             cleanup.run();
             helper.succeed();

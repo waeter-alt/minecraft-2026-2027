@@ -29,7 +29,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class ArenaCuriosTests
 {
     private static final String BATCH = "arene_curios";
-    private static final String SLOT = "spell_book";
+    static final String SLOT = "spell_book";
     private static final String SURVIVAL = "Livre de survie";
     private static final String ARENA = "Livre d'arène";
 
@@ -37,7 +37,7 @@ public final class ArenaCuriosTests
     {
     }
 
-    private static ItemStack book(final String name)
+    static ItemStack book(final String name)
     {
         final Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse("spell_engine:spell_book"));
         final ItemStack stack = new ItemStack(item == Items.AIR ? Items.BOOK : item);
@@ -45,7 +45,7 @@ public final class ArenaCuriosTests
         return stack;
     }
 
-    private static boolean named(final ItemStack stack, final String name)
+    static boolean named(final ItemStack stack, final String name)
     {
         return !stack.isEmpty() && Component.literal(name).equals(stack.get(DataComponents.CUSTOM_NAME));
     }
