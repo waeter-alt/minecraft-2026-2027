@@ -428,13 +428,16 @@ class ConseilsChoixTest
           .bati("chickenherder", 1).bati("cook", 1).bati("townhall", 2).ctx(true);
         final Carte c = Cartes.carte(ctx, t -> null);
         assertEquals(Cartes.GRANDIR, c.but());
-        // Garrison, wall, crates, decoration
-        assertEquals(List.of("Défends ta ville", "Dresse une muraille", "Produis des caisses", "Décore ta ville"),
+        // Grievance, garrison, wall, crates, decoration
+        assertEquals(List.of("Règle une doléance", "Défends ta ville", "Dresse une muraille", "Produis des caisses", "Décore ta ville"),
           c.lignes().stream().map(Carte.Ligne::texte).toList());
         assertEquals(Carte.Marque.SUIVI, c.lignes().get(0).marque());
         assertEquals(Carte.Marque.A_FAIRE, c.lignes().get(1).marque());
-        assertEquals("0 / 4", c.avance());
-        assertEquals("Construis la caserne, qui loge tes soldats", c.detail().taches().get(0).texte());
+        assertEquals("0 / 5", c.avance());
+        assertEquals(Cartes.INTENDANCE, c.detail().ou());
+        final Carte garnison = Cartes.carte(niveau2().action(Parcours.SOIN).ctx(true), t -> null);
+        assertEquals("1 / 5", garnison.avance());
+        assertEquals("Construis la caserne, qui loge tes soldats", garnison.detail().taches().get(0).texte());
     }
 
     @Test
@@ -542,7 +545,7 @@ class ConseilsChoixTest
     private static E finAtteinte()
     {
         return niveau2().bati("depot_regional", 1).action(Parcours.RECOLTE).bati("barracks", 1).bati("combatacademy", 1).action(Parcours.RECRUTEMENT)
-          .action(Parcours.CHEMIN).action(Parcours.MURAILLE).action(Parcours.DECORE);
+          .action(Parcours.SOIN).action(Parcours.MURAILLE).action(Parcours.DECORE);
     }
 
     @Test
@@ -592,6 +595,18 @@ class ConseilsChoixTest
     }
 
     @Test
+    void doleancePageIntendancePuisPayer()
+    {
+        final Contexte ctx = niveau2().ctx(true);
+        assertEquals(Parcours.DOLEANCES, ctx.suivi().id());
+        final Contexte hub = avec(ctx, "chantier", "non", "peutAmeliorer", "non");
+        assertEquals(Anchors.hubPage("INTENDANCE"), Batiments.hub(visibles(hub, Anchors.hubPage("INTENDANCE"))).ancre());
+        final Conseil payer = Batiments.hub(visibles(hub, Anchors.hubPage("INTENDANCE"), Anchors.HUB_GRIEVANCES_PAY));
+        assertEquals(Anchors.HUB_GRIEVANCES_PAY, payer.ancre());
+        assertEquals(Batiments.PAYER, payer.texte());
+    }
+
+    @Test
     void cheminCategoriePuisCartePuisValider()
     {
         final Contexte ctx = acte2().action(Parcours.INVITATION).bati("residence", 1, 1, 1, 1, 1).ctx(true);
@@ -615,7 +630,7 @@ class ConseilsChoixTest
     @Test
     void murailleCategorieTracerPuisPlanificateur()
     {
-        final Contexte ctx = niveau2().action(Parcours.CHEMIN).bati("barracks", 1).bati("combatacademy", 1).action(Parcours.RECRUTEMENT).ctx(true);
+        final Contexte ctx = niveau2().action(Parcours.SOIN).bati("barracks", 1).bati("combatacademy", 1).action(Parcours.RECRUTEMENT).ctx(true);
         assertEquals(Parcours.MURAILLES, ctx.suivi().id());
         assertEquals("Catalogue › Murailles", Cartes.carte(ctx, t -> null).detail().ou());
         assertEquals(Anchors.category("WALLS"), Acte1.catalogue(avec(ctx, "categorie", "", "selection", "")).ancre());
@@ -632,7 +647,7 @@ class ConseilsChoixTest
     @Test
     void decorationCategorieGrillePuisPlacer()
     {
-        final Contexte ctx = niveau2().action(Parcours.CHEMIN).bati("barracks", 1).bati("combatacademy", 1).action(Parcours.RECRUTEMENT)
+        final Contexte ctx = niveau2().action(Parcours.SOIN).bati("barracks", 1).bati("combatacademy", 1).action(Parcours.RECRUTEMENT)
           .action(Parcours.MURAILLE).bati("depot_regional", 1).action(Parcours.RECOLTE).ctx(true);
         assertEquals(Parcours.DECORATION, ctx.suivi().id());
         assertEquals(Anchors.category("DECORATION"), Acte1.catalogue(avec(ctx, "categorie", "GROUNDS", "selection", "")).ancre());

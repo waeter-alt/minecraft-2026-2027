@@ -33,7 +33,7 @@ class TutorialRewardsTest
     {
         for (final Parcours.Objectif objectif : Parcours.objectifs())
         {
-            if (!Parcours.BINOME.equals(objectif.id()))
+            if (!Parcours.BINOME.equals(objectif.id()) && !Parcours.DOLEANCES.equals(objectif.id()))
             {
                 assertTrue(TutorialRewards.of(objectif.id()).couronnes() > 0, objectif.id() + " sans récompense");
             }

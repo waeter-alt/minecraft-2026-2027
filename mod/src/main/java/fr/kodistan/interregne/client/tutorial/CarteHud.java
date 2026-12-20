@@ -480,7 +480,7 @@ public final class CarteHud
     private static final java.util.Set<String> OBJECTIFS = java.util.Set.of(fr.kodistan.interregne.tutorial.Parcours.DIRIGER,
       fr.kodistan.interregne.tutorial.Parcours.STOCK, fr.kodistan.interregne.tutorial.Parcours.BINOME, fr.kodistan.interregne.tutorial.Parcours.LOGER,
       fr.kodistan.interregne.tutorial.Parcours.OR, fr.kodistan.interregne.tutorial.Parcours.NOURRIR, fr.kodistan.interregne.tutorial.Parcours.CAISSES,
-      fr.kodistan.interregne.tutorial.Parcours.GARNISON, fr.kodistan.interregne.tutorial.Parcours.CHEMINS, fr.kodistan.interregne.tutorial.Parcours.MURAILLES,
+      fr.kodistan.interregne.tutorial.Parcours.DOLEANCES, fr.kodistan.interregne.tutorial.Parcours.GARNISON, fr.kodistan.interregne.tutorial.Parcours.CHEMINS, fr.kodistan.interregne.tutorial.Parcours.MURAILLES,
       fr.kodistan.interregne.tutorial.Parcours.DECORATION);
 
     private static void icone(final GuiGraphics g, final String need, final int x, final int y)

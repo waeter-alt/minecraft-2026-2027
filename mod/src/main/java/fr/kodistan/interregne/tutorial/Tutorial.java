@@ -407,6 +407,14 @@ public final class Tutorial
     }
 
     /**
+     * Hook of {@code IntendanceDesk}: a sick citizen was cured, and paid for.
+     */
+    public static void onSoin(final IColony colony, @Nullable final ServerPlayer player)
+    {
+        action(colony, player, Parcours.SOIN);
+    }
+
+    /**
      * Hook of {@code Walls}: a wall site was launched (built, raised or retouched).
      */
     public static void onMuraille(final IColony colony, @Nullable final ServerPlayer player)
@@ -1079,6 +1087,12 @@ public final class Tutorial
                 if (!entry.horsTuto())
                 {
                     flushCrates(server, colony, entry);
+                    final List<ServerPlayer> presents = members(server, colony).stream().filter(player -> follows(server, player)).toList();
+                    final com.minecolonies.api.colony.ICitizenData malade = Doleance.tenir(server, colony, entry, presents);
+                    if (malade != null)
+                    {
+                        presents.forEach(player -> banner(player, malade.getName() + " est malade", "Hôtel de ville › Intendance", false));
+                    }
                     advance(server, colony, null);
                 }
             });

@@ -47,9 +47,11 @@ public final class Cartes
     public static final String ATTENTE = "Elle commence petite et grandit à chaque niveau.";
     /** The objectives counted in the header of act 2, and of what follows level 2. */
     static final List<String> ACTE2 = List.of(Parcours.STOCK, Parcours.BINOME, Parcours.LOGER, Parcours.CHEMINS, Parcours.OR, Parcours.NOURRIR);
-    static final List<String> APRES = List.of(Parcours.GARNISON, Parcours.MURAILLES, Parcours.CAISSES, Parcours.DECORATION);
+    static final List<String> APRES = List.of(Parcours.DOLEANCES, Parcours.GARNISON, Parcours.MURAILLES, Parcours.CAISSES, Parcours.DECORATION);
     /** Where the binôme is invited (mock-up {@code carteTuto}). */
     public static final String MEMBRES = "Hôtel de ville › Membres";
+    /** Where the grievances are settled. */
+    public static final String INTENDANCE = "Hôtel de ville › Intendance";
     /** The binôme's line once done: invited, or « Je joue seul » (fact {@code seul}). */
     public static final String SEUL = "Tu joues seul";
     /** The end card's line while the player has no class yet (fact {@code classe} « non »): the K key, nothing opens by itself. */
@@ -290,7 +292,7 @@ public final class Cartes
                     }
                     else
                     {
-                        ou = suivie.cle().equals(Parcours.INVITATION) ? MEMBRES : fleche(o, ctx);
+                        ou = suivie.cle().equals(Parcours.INVITATION) ? MEMBRES : suivie.cle().equals(Parcours.SOIN) ? INTENDANCE : fleche(o, ctx);
                     }
                 }
             }

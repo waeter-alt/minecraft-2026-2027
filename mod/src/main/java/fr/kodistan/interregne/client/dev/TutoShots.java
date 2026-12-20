@@ -180,9 +180,9 @@ public final class TutoShots
             loger(key, 2);
             construction("residence");
         });
-        // After level 2 (tour 1, T3; bloc B): « Fais grandir ta ville », garrison, wall, crates, decoration
+        // After level 2 (tour 1, T3; bloc B): « Fais grandir ta ville », grievance, garrison, wall, crates, decoration
         targets.add(new UiScenarios.Target("tuto-carte-grandir", SETTLE, () -> {
-            apres(key, Set.of(), Parcours.GARNISON);
+            apres(key, Set.of(), Parcours.DOLEANCES);
             mc.setScreen(null);
         }));
         targets.add(new UiScenarios.Target("tuto-carte-chemin", SETTLE, () -> {
@@ -200,11 +200,11 @@ public final class TutoShots
             mc.setScreen(null);
         }));
         targets.add(new UiScenarios.Target("tuto-carte-murailles", SETTLE, () -> {
-            apres(key, Set.of(Parcours.CHEMIN, Parcours.RECRUTEMENT), Parcours.MURAILLES);
+            apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT), Parcours.MURAILLES);
             mc.setScreen(null);
         }));
         targets.add(new UiScenarios.Target("tuto-carte-fin", SETTLE, () -> {
-            apres(key, Set.of(Parcours.CHEMIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE, Parcours.DECORE), Parcours.FIN);
+            apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE, Parcours.DECORE), Parcours.FIN);
             fr.kodistan.interregne.client.rpg.classes.ClientClasses.forcer(null, false);
             mc.setScreen(null);
         }));
@@ -221,11 +221,11 @@ public final class TutoShots
             BuildMode.openPath();
         });
         target(targets, "tuto-cat-muraille", "cat.muraille", List.of(new Clic(12, s -> clic(s, Anchors.category("WALLS")))), () -> {
-            apres(key, Set.of(Parcours.CHEMIN, Parcours.RECRUTEMENT), Parcours.MURAILLES);
+            apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT), Parcours.MURAILLES);
             CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
         });
         target(targets, "tuto-cat-decoration", "cat.decoration.carte", List.of(new Clic(12, s -> clic(s, Anchors.category("DECORATION")))), () -> {
-            apres(key, Set.of(Parcours.CHEMIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE), Parcours.DECORATION);
+            apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE), Parcours.DECORATION);
             CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
         });
         final IBuildingView hall = types.get("townhall");
@@ -247,12 +247,22 @@ public final class TutoShots
                 ColonyHubScreen.open(hall);
                 fr.kodistan.interregne.client.hut.membres.MembresScreen.open(hall, mc.screen);
             });
+            for (final boolean page : new boolean[] {false, true})
+            {
+                target(targets, page ? "tuto-doleance-payer" : "tuto-doleance-page", page ? "hub.doleance" : "hub.page.intendance", List.of(), () -> {
+                    apres(key, Set.of(), Parcours.DOLEANCES);
+                    fr.kodistan.interregne.client.dev.DevOverrides.purse = 40L;
+                    fr.kodistan.interregne.client.dev.DevOverrides.quote = new fr.kodistan.interregne.network.IntendanceQuotePayload(colony.getID(),
+                      List.of(new fr.kodistan.interregne.network.IntendanceQuotePayload.Care(1, "Aldric B. Forestier", true, 20)), 20, 0, List.of(), 0, 0, 5);
+                    ColonyHubScreen.openOn(hall, page ? ColonyHubScreen.Page.INTENDANCE : ColonyHubScreen.Page.OVERVIEW);
+                });
+            }
             target(targets, "tuto-hub-fin", "hub.tutoriel", List.of(), () -> {
-                apres(key, Set.of(Parcours.CHEMIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE, Parcours.DECORE), Parcours.FIN);
+                apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE, Parcours.DECORE), Parcours.FIN);
                 ColonyHubScreen.open(hall);
             });
             target(targets, "tuto-muraille-plan", "muraille.deux", List.of(), () -> {
-                apres(key, Set.of(Parcours.CHEMIN, Parcours.RECRUTEMENT), Parcours.MURAILLES);
+                apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT), Parcours.MURAILLES);
                 mc.setScreen(new fr.kodistan.interregne.client.walls.WallPlannerScreen(hall));
             });
             target(targets, "tuto-hub-but", "hub.but", List.of(), () -> {
@@ -379,10 +389,11 @@ public final class TutoShots
     {
         final Map<String, List<Integer>> batiments = new HashMap<>(Map.of("townhall", List.of(2), "warehouse", List.of(1), "residence", List.of(1, 1, 1, 1, 1),
           "banque_regionale", List.of(1), "mine_couronnes", List.of(1), "chickenherder", List.of(1), "cook", List.of(1)));
-        final Set<String> payes = new java.util.HashSet<>(Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.BINOME, Parcours.LOGER, Parcours.OR,
+        final Set<String> payes = new java.util.HashSet<>(Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.BINOME, Parcours.LOGER, Parcours.CHEMINS, Parcours.OR,
           Parcours.NOURRIR, Parcours.NIVEAU2));
         final Set<String> faites = new java.util.HashSet<>(actions);
         faites.add(Parcours.FILONS);
+        faites.add(Parcours.CHEMIN);
         faites.add(Parcours.INVITATION);
         if (actions.contains(Parcours.RECRUTEMENT))
         {
@@ -395,9 +406,9 @@ public final class TutoShots
             batiments.put("depot_regional", List.of(1));
             payes.add(Parcours.CAISSES);
         }
-        if (actions.contains(Parcours.CHEMIN))
+        if (actions.contains(Parcours.SOIN))
         {
-            payes.add(Parcours.CHEMINS);
+            payes.add(Parcours.DOLEANCES);
         }
         if (actions.contains(Parcours.MURAILLE))
         {

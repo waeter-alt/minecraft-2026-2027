@@ -94,7 +94,7 @@ class ParcoursTest
     @Test
     void table()
     {
-        assertEquals(List.of("fonder", "diriger", "stock", "binome", "loger", "chemins", "or", "nourrir", "niveau2", "garnison", "murailles", "caisses",
+        assertEquals(List.of("fonder", "diriger", "stock", "binome", "loger", "chemins", "or", "nourrir", "niveau2", "doleances", "garnison", "murailles", "caisses",
           "decoration", "fin",
           "ferme", "bucheron", "tour_de_garde", "taverne", "relais"), ids(Parcours.objectifs()));
         for (final Parcours.Objectif objectif : Parcours.objectifs())
@@ -106,8 +106,8 @@ class ParcoursTest
             assertFalse(objectif.raison().toLowerCase().contains("colonie"), objectif.id());
         }
         assertEquals(Set.of("townhall", "warehouse"), Parcours.fenetres());
-        assertEquals(Set.of("binome", "filons", "chemin", "recrutement", "muraille", "recolte", "decoration", "fin"), Parcours.actionsConnues());
-        assertEquals(List.of("garnison", "murailles", "caisses", "decoration"), o("fin").apres());
+        assertEquals(Set.of("binome", "filons", "chemin", "soin", "recrutement", "muraille", "recolte", "decoration", "fin"), Parcours.actionsConnues());
+        assertEquals(List.of("doleances", "garnison", "murailles", "caisses", "decoration"), o("fin").apres());
     }
 
     @Test
@@ -185,7 +185,7 @@ class ParcoursTest
         assertEquals("niveau2", Parcours.suivi(ville.etat(), null).id());
         ville.ameliorer("townhall", 2);
         assertEquals(List.of("niveau2"), ville.payer());
-        assertEquals("garnison", Parcours.suivi(ville.etat(), null).id());
+        assertEquals("doleances", Parcours.suivi(ville.etat(), null).id());
     }
 
     @Test
@@ -195,6 +195,8 @@ class ParcoursTest
         ville.payer();
         assertTrue(Parcours.ouvert(o("caisses"), ville.etat()));
         assertEquals(Parcours.Acte.DEFENDRE, o("caisses").acte());
+        assertEquals("doleances", Parcours.suivi(ville.etat(), null).id());
+        assertEquals(List.of("doleances"), ville.agir(Parcours.SOIN).payer());
         // garnison → murailles → caisses → decoration → fin
         assertEquals("garnison", Parcours.suivi(ville.etat(), null).id());
         ville.batir("barracks", 1).batir("combatacademy", 1).agir(Parcours.RECRUTEMENT).payer();
@@ -309,7 +311,7 @@ class ParcoursTest
         }
         ville.batir("banque_regionale", 1).batir("mine_couronnes", 1).agir(Parcours.FILONS).batir("chickenherder", 1).batir("cook", 1)
           .batir("depot_regional", 1).agir(Parcours.RECOLTE).ameliorer("townhall", 2).batir("barracks", 1).batir("combatacademy", 1)
-          .agir(Parcours.RECRUTEMENT).agir(Parcours.CHEMIN).agir(Parcours.MURAILLE).agir(Parcours.DECORE);
+          .agir(Parcours.RECRUTEMENT).agir(Parcours.SOIN).agir(Parcours.CHEMIN).agir(Parcours.MURAILLE).agir(Parcours.DECORE);
         ville.payer();
         // No invitation sent: « binome » stays open, but the end does not wait for it
         assertFalse(ville.payes.contains(Parcours.BINOME));
@@ -360,7 +362,7 @@ class ParcoursTest
         assertEquals(List.of("murailles"), ville.agir(Parcours.MURAILLE).payer());
         ville.ameliorer("townhall", 2).payer();
         assertFalse(Parcours.ouvert(o("murailles"), ville.etat()));
-        assertEquals("garnison", Parcours.suivi(ville.etat(), null).id());
+        assertEquals("doleances", Parcours.suivi(ville.etat(), null).id());
     }
 
     /** The path comes right after the houses, before level 2; left undone, it neither comes back after it nor holds the end. */
@@ -379,7 +381,7 @@ class ParcoursTest
         assertEquals("chemins", Parcours.suivi(ville.etat(), null).id());
         final Ville saute = new Ville().fondee().ameliorer("townhall", 2);
         saute.payer();
-        assertEquals("garnison", Parcours.suivi(saute.etat(), null).id());
+        assertEquals("doleances", Parcours.suivi(saute.etat(), null).id());
         assertEquals(List.of("chemins"), ville.agir(Parcours.CHEMIN).payer());
         assertEquals("or", Parcours.suivi(ville.etat(), null).id());
     }

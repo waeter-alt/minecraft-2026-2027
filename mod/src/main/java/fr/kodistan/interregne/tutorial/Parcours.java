@@ -135,6 +135,7 @@ public final class Parcours
     public static final String CAISSES   = "caisses";
     public static final String NIVEAU2   = "niveau2";
     public static final String CHEMINS   = "chemins";
+    public static final String DOLEANCES = "doleances";
     public static final String GARNISON  = "garnison";
     public static final String MURAILLES = "murailles";
     public static final String DECORATION = "decoration";
@@ -152,6 +153,8 @@ public final class Parcours
     /** An invitation sent, « Je joue seul », or a town already of two (objective {@link #BINOME}). */
     public static final String INVITATION  = "binome";
     public static final String CHEMIN      = "chemin";
+    /** A sick citizen cured at the Intendance, paid for. */
+    public static final String SOIN        = "soin";
     public static final String MURAILLE    = "muraille";
     public static final String DECORE      = "decoration";
     /** The end card was read (also the action of {@link #FIN}). */
@@ -190,6 +193,9 @@ public final class Parcours
         // Doable as soon as the crates are there; listed after the three, so the card proposes it last
         add(new Objectif(NIVEAU2, Acte.NIVEAU_2, "Passe ta ville au niveau 2", "Débloque l'armée, le commerce et les murailles.",
           List.of(batir("townhall", 2, 1, "Améliore ton hôtel de ville")), List.of(STOCK), false));
+        // Doleance keeps one citizen sick, and the cure payable, as long as it is open
+        add(new Objectif(DOLEANCES, Acte.DEFENDRE, "Règle une doléance", "Un de tes habitants est malade.",
+          List.of(action(SOIN, "Paie pour le soigner")), List.of(NIVEAU2), false));
         add(new Objectif(GARNISON, Acte.DEFENDRE, "Défends ta ville", "Des soldats protègent tes habitants.",
           List.of(batir("barracks", 1, 1, "Construis la caserne, qui loge tes soldats"), batir("combatacademy", 1, 1, "Construis l'académie, qui les recrute"),
             action(RECRUTEMENT, "Recrute un légionnaire")), List.of(NIVEAU2), false));
@@ -201,7 +207,7 @@ public final class Parcours
         add(new Objectif(DECORATION, Acte.DEFENDRE, "Décore ta ville", "Choisis celle qui te plaît.",
           List.of(action(DECORE, "Pose une décoration")), List.of(NIVEAU2), false));
         add(new Objectif(FIN, Acte.DEFENDRE, "Et maintenant ?", "Ta ville tient debout !",
-          List.of(action(LUE, "Lis la suite")), List.of(GARNISON, MURAILLES, CAISSES, DECORATION), false));
+          List.of(action(LUE, "Lis la suite")), List.of(DOLEANCES, GARNISON, MURAILLES, CAISSES, DECORATION), false));
         add(new Objectif(FERME, Acte.DECOUVRIR, "Construis une ferme", "Tes habitants y cultivent la terre.",
           List.of(batir("farmer", 1, 1, "Construis une ferme")), List.of(STOCK), true));
         add(new Objectif(BUCHERON, Acte.DECOUVRIR, "Construis un bûcheron", "Il coupe le bois de ta ville.",

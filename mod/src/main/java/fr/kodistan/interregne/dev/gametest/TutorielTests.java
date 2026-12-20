@@ -783,6 +783,7 @@ public final class TutorielTests
         built(col, "mine_couronnes", 1);
         built(col, "banque_regionale", 1);
         Tutorial.onFilons(col.colony(), player);
+        Tutorial.onSoin(col.colony(), player);
         Tutorial.onDecoration(col.colony(), player);
         Tutorial.onMuraille(col.colony(), player);
         Tutorial.onChemin(col.colony(), player);
@@ -795,7 +796,7 @@ public final class TutorielTests
         ouvrir(player, col, "warehouse");
         ouvrir(player, col, "townhall");
         final List<String> main = List.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.LOGER, Parcours.OR, Parcours.NOURRIR,
-          Parcours.CAISSES, Parcours.NIVEAU2, Parcours.GARNISON, Parcours.CHEMINS, Parcours.MURAILLES, Parcours.DECORATION);
+          Parcours.CAISSES, Parcours.NIVEAU2, Parcours.DOLEANCES, Parcours.GARNISON, Parcours.CHEMINS, Parcours.MURAILLES, Parcours.DECORATION);
         long total = 0;
         for (final String id : main)
         {

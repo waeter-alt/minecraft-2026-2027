@@ -59,6 +59,8 @@ public final class TutorialRewards
         REWARDS.put(Parcours.CAISSES, coins(15));
         REWARDS.put(Parcours.NIVEAU2, new Reward(20, 0, Map.of("bois", 2, "pierre", 2), 0, Map.of()));
         REWARDS.put(Parcours.CHEMINS, coins(5));
+        // Paid by the player on purpose: nothing given back (level 2 has just brought the 20 Couronnes the cure costs)
+        REWARDS.put(Parcours.DOLEANCES, coins(0));
         REWARDS.put(Parcours.GARNISON, coins(20));
         REWARDS.put(Parcours.MURAILLES, coins(10));
         REWARDS.put(Parcours.DECORATION, coins(5));

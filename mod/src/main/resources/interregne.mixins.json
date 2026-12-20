@@ -9,6 +9,7 @@
     "MontureSecondeChanceMixin",
     "MontureSiffletMixin",
     "GuardDiseaseMixin",
+    "CitizenDiseaseAccessor",
     "GuardSleepMixin",
     "GuardMournMixin",
     "GuardGraveMixin",

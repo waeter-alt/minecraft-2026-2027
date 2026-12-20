@@ -129,10 +129,10 @@ public final class ClicMurs
         {
             return null;
         }
-        // The binôme sends to the town hall but is never forced: from afar the wand keeps opening the catalogue (naif-1 of
+        // The binôme (and the grievance) sends to the town hall but is never forced: from afar the wand keeps opening the catalogue (naif-1 of
         // tuto-suite: no more building for 20 gestures, every right click opened the town hall)
         final Parcours.Tache suivie = ClientTutorial.tache();
-        if (suivie != null && suivie.type() == Parcours.Tache.Type.ACTION && Parcours.INVITATION.equals(suivie.cle()))
+        if (suivie != null && suivie.type() == Parcours.Tache.Type.ACTION && (Parcours.INVITATION.equals(suivie.cle()) || Parcours.SOIN.equals(suivie.cle())))
         {
             return null;
         }
