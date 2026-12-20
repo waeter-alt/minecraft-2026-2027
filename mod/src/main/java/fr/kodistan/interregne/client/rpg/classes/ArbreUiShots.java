@@ -17,6 +17,8 @@ import java.util.List;
  * <li>{@code arbreclasses}: the four below; {@code arbreclasses:<class id>} the same for that class (warrior otherwise).</li>
  * <li>{@code classes-arbre}: outfit received, frame + « Clique sur ce livre… ».</li>
  * <li>{@code classes-arbre-ouverte}: « Ta voie est ouverte… » + « Jouer » (the tree behind keeps its root untaken).</li>
+ * <li>{@code classes-recuperer}: « Récupérer mes points » with points spent; {@code classes-recuperer-confirme}: its
+ * confirmation. The targets above show the button grey.</li>
  * <li>{@code classes-tard}: « Équipement offert » + its bubble.</li>
  * <li>{@code classes-rappel-k}: back in game, the K reminder over the hotbar.</li>
  * </ul>
@@ -37,12 +39,24 @@ public final class ArbreUiShots
         targets.add(arbre("classes-arbre", ArbreGuide.Fige.ARBRE, classe));
         targets.add(arbre("classes-arbre-ouverte", ArbreGuide.Fige.OUVERTE, classe));
         targets.add(arbre("classes-tard", ArbreGuide.Fige.TARD, null));
+        targets.add(points("classes-recuperer", classe, false));
+        targets.add(points("classes-recuperer-confirme", classe, true));
         targets.add(new UiScenarios.Target("classes-rappel-k", 0, () -> {
             ArbreGuide.figer(null, null, false);
             Minecraft.getInstance().setScreen(null);
             NiveauUiShots.exigerHudLibre("classes-rappel-k");
             ArbreGuide.figer(null, null, true);
         }, java.util.Objects::isNull));
+    }
+
+    private static UiScenarios.Target points(final String nom, final ClasseRpg classe, final boolean confirme)
+    {
+        return new UiScenarios.Target(nom, 20, () -> {
+            Minecraft.getInstance().setScreen(null);
+            ArbreGuide.figer(ArbreGuide.Fige.ARBRE, classe, false);
+            ArbreGuide.figerPoints(13, confirme);
+            ClassesTouche.ouvrirArbre();
+        }, screen -> screen instanceof SkillsScreen);
     }
 
     private static UiScenarios.Target arbre(final String nom, final ArbreGuide.Fige etat, final ClasseRpg classe)

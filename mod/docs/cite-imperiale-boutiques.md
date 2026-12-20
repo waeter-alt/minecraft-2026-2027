@@ -19,7 +19,7 @@ Ne retouche pas un catalogue JSON à la main : le prochain lancement du script l
 | Vendeur | Ce qu'il fait | Rayons |
 |---|---|---|
 | **Armurier** (n° 17) | Classes physiques : guerrier, voleur, paladin, archer. 134 lignes. | Guerrier, Voleur, Paladin, Archer, Munitions, Légendaire |
-| **Mage** (n° 18 et 19) | Classes de magie : mage, élémentaliste, prêtre ; runes ; **Orbe d'Oblivion**. 127 lignes. | Mage, Élémentaliste, Prêtre, Runes, Oblivion |
+| **Mage** (n° 18 et 19) | Classes de magie : mage, élémentaliste, prêtre ; runes. 127 lignes. | Mage, Élémentaliste, Prêtre, Runes |
 | **Enchanteur** (n° 20) | Livres enchantés vanilla, un enchantement par livre, et le matériel (table, lapis, bibliothèques). 78 lignes. | Armes, Armures, Outils, Distance, Matériel |
 | **Apothicaire** (n° 21) | Potions, potions à lancer, ingrédients, herbes, alambic. 58 lignes. | Potions, Lancer, Ingrédients, Herbes, Alambic |
 | **Marchand du bazar** (n° 22) | Sacs à dos Sophisticated Backpacks et leurs améliorations, établis des classes, voyage, outils, maison. 54 lignes. | Sacs à dos, Établis, Voyage, Outils, Maison |
@@ -36,14 +36,13 @@ Chaque vendeur à boutique rachète aussi quelques matières de son métier (ray
 - Armes : pierre ou silex 35 à 90, fer 120 à 270, or un peu au-dessus du fer, diamant 750 à 1250, rubis 1500 à 2200, netherite 3100 à 4700.
 - **Légendaire** (armes aether et aeternium) : 7 200 à 11 000, **une seule en rayon**, qui revient 4 heures après la première vente.
 - Les objets de butin de donjon ne sont pas à vendre : les « uniques » d'Arsenal et de Jewelry, les reliques (Relics), les ensembles d'Armory (justicar, onslaught, deathmantle, etc.) et leurs cristaux d'amélioration. Ils restent la récompense des donjons.
-- L'Orbe d'Oblivion coûte 2 500 Couronnes : réinitialiser un arbre de compétences doit faire réfléchir.
 - Un petit nombre de lignes a un stock limité (flèches spectrales, larmes de Ghast, souffle de dragon, sac à dos en netherite) : voir `stock` et `reappro_minutes` dans le script.
 
 Toutes ces valeurs sont **à rééquilibrer en jeu** (voir `equilibrage.md`) : elles sont cohérentes entre elles, pas calibrées sur le revenu réel d'un joueur.
 
-## Orbe d'Oblivion (n° 19) : faisable, livré
+## Remise à zéro de l'arbre (n° 19)
 
-Le mod Skill Tree (RPG Series) fournit déjà l'objet `skill_tree_rpgs:orb_of_oblivion` (« Réinitialise tous les points de compétence dépensés dans l'arbre de classe »). Le mage le vend, rayon « Oblivion » : rien à coder de plus.
+L'Orbe d'Oblivion n'est plus vendu (2026-12-20) : la remise à zéro est gratuite, par le bouton « Récupérer mes points » de l'arbre (touche K).
 
 ## Le marché de la fontaine (B2a, 2026-12-08)
 

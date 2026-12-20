@@ -367,7 +367,7 @@ Particules d'enchantement vanilla qui montent autour des cristaux ; la rune et l
 
 ### 9. Ce qui existe déjà
 - Structure `sud/TourDuMage.java`, déjà en `tuile_violette`.
-- Devanture `devanture_mage`, vendeur `mage`, catalogue `cite_shops/mage.json` (avec l'Orbe d'Oblivion), `livre_flottant` (sans modèle en jeu), `arbre_du_mage` dans `plan-boutiques.json`.
+- Devanture `devanture_mage`, vendeur `mage`, catalogue `cite_shops/mage.json`, `livre_flottant` (sans modèle en jeu), `arbre_du_mage` dans `plan-boutiques.json`.
 - **Depuis B2b (2026-12-09)** : `sud/TourDuMage.java` : chapeau pointu, `etoile_geante` à 8 branches, `cristal_flottant` autour de la tour. Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
 
 ### 10. Ce qu'il faut en B
