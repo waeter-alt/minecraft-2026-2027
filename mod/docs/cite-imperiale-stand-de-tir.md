@@ -83,7 +83,7 @@ Les cibles ressortent sans que le sol éblouisse. GameTest `tirSalleEclairee` (l
 
 - Le **maître du tir** (`maitre_du_tir`, au comptoir face à la porte) ouvre la fenêtre du stand : tableau des meilleurs tireurs, record, meilleur score du joueur, prime du record, bouton **Jouer** avec le prix dedans (`PriceButton`, 25 Couronnes).
 - Le **maître archer** (`maitre_archer`) ouvre la même fenêtre, avec en plus le bouton de sa boutique (arcs, flèches). Il garde son bouton « Jouer » tant que Duncan n'a pas tranché (le retirer changerait le comportement d'un marchand existant) : les deux PNJ passent par le même `ArcheryGame.start`.
-- Contrôles **avant** de prendre une Couronne, dans cet ordre : pas de partie déjà en cours pour ce joueur ; piste libre (un tireur à la fois) ; **deux cases libres** dans l'inventaire principal (« Libérez deux cases… ») ; bourse suffisante. Le pas de tir est cherché autour du PNJ (14 blocs).
+- Contrôles **avant** de prendre une Couronne, dans cet ordre : pas de partie déjà en cours pour ce joueur ; piste libre (un tireur à la fois) ; **deux cases libres** dans l'inventaire principal (« Libère deux cases… ») ; de quoi payer (or porté, puis Banque impériale et ses frais). Le pas de tir est cherché autour du PNJ (14 blocs).
 - Après paiement : le stand **prête** l'arc et les flèches, place le joueur au milieu du pas de tir, regard vers la piste (`teleportTo`), le bloque et lance la musique. Titre « Prêt ? », 3 s de préparation, puis le tir.
 
 ### Durée de la partie = durée du morceau (cite-retouches-3)
