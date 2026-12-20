@@ -901,7 +901,7 @@ public final class BuildModeScreen extends Screen
 
     static boolean bonneNouvelle(final String line)
     {
-        return line.startsWith("Chantier lancé") || line.startsWith("Chantier terminé") || line.startsWith("Payé");
+        return line.startsWith("Chantier lancé") || line.startsWith("Chantier terminé") || line.startsWith("Chantier du chemin") || line.startsWith("Payé");
     }
 
     @Override
