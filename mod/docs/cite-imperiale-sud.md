@@ -34,7 +34,6 @@ Les catalogues sont dans `data/interregne/cite_shops/<id>.json`. Chacun vend de 
 - **Forgeron** (`SudShops`) : ses deux premières lignes sont des services, pas des objets. « Réparer l'objet en main » et « Réparer tout ce que je porte » (mains et armure). Le prix est calculé par le forgeron à chaque ouverture : 3 Couronnes plus 1 par 8 points de durabilité manquants, un quart de plus pour un objet enchanté ; il refuse quand il n'y a rien à réparer. Le paiement passe par le Wallet du socle (monnaie rendue).
 - **Palefrenier** et **marchand de chevaux** : les box et l'achat d'une monture, voir `ecuries.md`. Le **sellier** (identifiant `palefrenier`) tient la boutique d'équipement.
 - Les tables d'enchantement et les alambics sont de vrais blocs du jeu : rien à coder.
-- Pas encore branchée : l'Orbe d'Oblivion (n° 19, « à confirmer »), que la liste place dans la tour du mage.
 
 Les apparences des neuf vendeurs sont des skins 64 × 64 propres à chacun (`assets/interregne/textures/entity/vendeur/<id>.png`), générés par `art/cite-vendeurs-sud/gen_skins.py` (planche de contrôle : `art/cite-vendeurs-sud/apercu.png`). Ils sont peints par code faute de Blockbench (le serveur MCP n'était pas joignable) : à reprendre à la main dans Blockbench quand il le sera.
 

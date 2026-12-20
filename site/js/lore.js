@@ -142,7 +142,7 @@ export const PLACES = [
   { id: 'forge', group: 'place', name: 'La forge', text: "Ton équipement a souffert ? On te le répare contre des Couronnes. Si tu préfères tenir le marteau toi-même, les forges sont en libre-service." },
   { id: 'ecuries', group: 'place', name: 'Les écuries', text: "Cinq chevaux t'y attendent, à acheter en Couronnes, chacun avec ses qualités et sa robe. Le cheval de parade est le plus fort de tous." },
   { id: 'atelier_armes', group: 'classes', name: "L'atelier d'armes", text: "Cuir, métal et armures sur mannequins. L'atelier équipe les classes physiques : guerrier, voleur, paladin et archer. Parfois, une arme légendaire y trône, seule en rayon." },
-  { id: 'tour_mage', group: 'classes', name: 'La tour du mage', text: "Tissus, bois et lumières violettes : le mage habille les classes de magie et vend ses runes. Il garde aussi l'Orbe d'Oblivion, pour qui veut reprendre son arbre de compétences à zéro." },
+  { id: 'tour_mage', group: 'classes', name: 'La tour du mage', text: "Tissus, bois et lumières violettes : le mage habille les classes de magie et vend ses runes." },
   { id: 'enchanteur', group: 'boutiques', name: "L'enchanteur", text: "Des livres enchantés, un enchantement par livre, et tout le matériel qui va avec. Ses tables d'enchantement sont à ta disposition." },
   { id: 'apothicaire', group: 'boutiques', name: "L'apothicaire", text: "Tu la reconnaîtras à l'énorme pot sur sa façade. Potions à boire ou à lancer, ingrédients, herbes, et des alambics pour brasser les tiennes." },
   { id: 'bazar', group: 'boutiques', name: 'Le bazar', text: "Un peu de tout : sacs à dos et leurs améliorations, outils, de quoi voyager et de quoi meubler ta maison." },
