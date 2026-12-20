@@ -348,7 +348,7 @@ class ConseilsChoixTest
         assertNull(Monde.geste(avec(neuf().ctx(false), "baguette", "3")));
         assertNull(Monde.geste(avec(neuf().ctx(false), "baguette", "3", "caleMonde", "oui")));
         // The warehouse's step keeps its gesture
-        assertEquals(Monde.PRENDRE, Monde.geste(avec(acte2().ctx(Parcours.STOCK), "baguette", "3")).texte());
+        assertEquals(Monde.PRENDRE, Monde.geste(avec(new E().bati("townhall", 1).ctx(Parcours.STOCK), "baguette", "3")).texte());
     }
 
     @Test
@@ -691,7 +691,7 @@ class ConseilsChoixTest
     void gesteBaguetteGuideePuisSeulementEnSecours()
     {
         assertEquals(Monde.BAGUETTE, Monde.geste(avec(neuf().ctx(false), "baguette", "main")).texte());
-        final Geste touche = Monde.geste(avec(neuf().ctx(false), "baguette", "3"));
+        final Geste touche = Monde.geste(avec(new E().bati("townhall", 1).ctx(Parcours.STOCK), "baguette", "3"));
         assertEquals("3", touche.touche());
         // Autonomous: no gesture, unless stuck
         final Contexte loger = acte2().ctx(Parcours.LOGER);
