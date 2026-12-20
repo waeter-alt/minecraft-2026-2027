@@ -36,8 +36,21 @@ record CircleTint(int pale, int vivid, int deep, int shade)
         final float strong = saturation < 0.05f ? saturation : 0.48f + 0.47f * saturation;
         final float bright = 0.62f + 0.38f * value;
         final int vivid = shift(r, g, b, value, saturation, strong, bright);
-        return new CircleTint(mix(vivid, 0xFFFFFF, 0.5f), vivid, shift(r, g, b, value, saturation, Math.min(1, strong * 1.15f), bright * 0.88f),
+        return new CircleTint(mix(vivid, 0xFFFFFF, 0.5f), vivid, shift(r, g, b, value, saturation, Math.min(1, strong * 1.15f), bright * (0.88f - 0.42f * likeTheSky(r, g, b))),
           shift(r, g, b, value, saturation, Math.min(1, strong * 1.2f), bright * 0.34f));
+    }
+
+    /** 0 to 1: how close to the sky's a hue is. Seen from its side against it, such a circle has to be darker, not brighter. */
+    private static float likeTheSky(final float r, final float g, final float b)
+    {
+        final float most = Math.max(r, Math.max(g, b));
+        final float spread = most - Math.min(r, Math.min(g, b));
+        if (spread < 0.05f * most || r == most)
+        {
+            return 0;
+        }
+        final float hue = b == most ? 240 + 60 * (r - g) / spread : 120 + 60 * (b - r) / spread;
+        return CircleMotion.smooth((75 - Math.abs(hue - 205)) / 50);
     }
 
     /** The same hue with another saturation and value. */
