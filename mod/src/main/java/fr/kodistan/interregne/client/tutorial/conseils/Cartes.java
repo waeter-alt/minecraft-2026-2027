@@ -32,7 +32,7 @@ public final class Cartes
      */
     public static final String CHEVAL = "cheval";
     public static final String CHEVAL_TITRE  = "Va chercher ton cheval";
-    public static final String CHEVAL_RAISON = "Le premier est offert : il te portera loin de la cité.";
+    public static final String CHEVAL_RAISON = "Il te portera loin de la cité.";
     static final List<String> CHEVAL_TACHES = List.of("Parle au marchand de chevaux", "Choisis sa robe et son nom", "Monte en selle");
     public static final String SORTIE_RAISON = "On ne fonde pas de ville près de la cité impériale.";
     public static final String FLECHE = "Suis la flèche dorée.";

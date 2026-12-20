@@ -115,7 +115,7 @@ public final class CatalogueScreen extends ParchmentScreen
 
     private CatalogueScreen(final BlockPos anchor, @Nullable final Screen parent)
     {
-        super(Component.literal("Que voulez-vous construire ?"), parent);
+        super(Component.literal("Que veux-tu construire ?"), parent);
         this.anchor = anchor;
         this.fresh = ClientTutorial.freshCatalogue();
     }

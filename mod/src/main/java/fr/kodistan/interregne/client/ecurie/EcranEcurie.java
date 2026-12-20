@@ -928,10 +928,14 @@ abstract class EcranEcurie extends Screen
         return style.banniere() && !style.armure().isEmpty() ? 56 : 41;
     }
 
+    private static final float BELGE_HAUT = 47;
+
     /** Draws the horse standing in the frame; returns how many screen pixels one model pixel takes. */
     protected final float cheval(final String cle, final Race race, final Style style, final int x, final int y, final int w, final int h, final Pose pose)
     {
-        final float k = Math.min((w - 4) / pose.large, (h - pose.pied - 3) / pose.haut);
+        // The Belgian stands taller than the others: its ears were cut in the boxes
+        final float haut = race == Race.BELGE ? Math.max(BELGE_HAUT, pose.haut) : pose.haut;
+        final float k = Math.min((w - 4) / pose.large, (h - pose.pied - 3) / haut);
         ombreSol(x + w / 2F, y + h - pose.pied, k * 15);
         chevalLibre(cle, race, style, x + w / 2F, y + h - pose.pied, k, pose.lacet, pose.trot ? 0.6F : 0, 0, pose.selle, 0.12F);
         return k;
