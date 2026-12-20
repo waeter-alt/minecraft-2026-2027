@@ -260,9 +260,9 @@ public final class Config
       .comment("Players keep armor, hotbar and inventory on death, even with keepInventory off; items tagged interregne:drops_on_death (backpacks) always drop")
       .define("enabled", true);
 
-    public static final ModConfigSpec.BooleanValue PVP_DROPS_COINS = BUILDER
-      .comment("When killed by a player, every Couronne carried drops for the killer to loot")
-      .define("pvpDropsCoins", true);
+    public static final ModConfigSpec.BooleanValue COINS_DROP = BUILDER
+      .comment("Every Couronne carried drops where the player dies, whatever the cause (never in an arena); in the void or in lava, only when a player is behind the death")
+      .define("coinsDrop", true);
 
     public static final ModConfigSpec.LongValue WAR_DECLARATION_COST = BUILDER
       .comment("Influence the colony that declares war on another colony pays (refused if they cannot)")

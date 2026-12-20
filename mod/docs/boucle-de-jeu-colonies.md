@@ -66,7 +66,7 @@ Sources d'or :
 4. Le butin de guerre (pris au perdant, point B).
 5. Les primes et les paris de l'arène (l'or circule sans être créé).
 
-Puits d'or : constructions, Intendance, caisses de matériaux, frais de guerre, frais de retrait de la banque, or porté perdu à la mort. Tous les montants dans une config réglable par les admins, pour corriger l'inflation en cours de partie.
+Puits d'or : constructions, Intendance, caisses de matériaux, frais de guerre, frais de retrait de la banque, or porté qui tombe au sol à la mort, quelle qu'en soit la cause (réglage `coinsDrop` ; jamais en arène). Tous les montants dans une config réglable par les admins, pour corriger l'inflation en cours de partie.
 
 **E. Aider un allié attaqué** ✅ Validé par Duncan, sur le modèle de l'aide de clan de Clash of Clans :
 - Un allié envoie un **contingent** qui ne sert **qu'en défense**.
@@ -88,7 +88,7 @@ La diplomatie et la fin de guerre touchent à une architecture durable : j'atten
 
 ## Sources d'Influence (PR 4, 26/11)
 
-L'Influence appartient à la **colonie** : toutes les sources ci-dessous lui sont créditées, tous ses membres voient la même valeur, et un joueur sans colonie n'en gagne ni n'en dépense. Mourir en PvP ne fait plus perdre d'Influence (l'or porté se perd toujours). Le commerce n'en donne jamais, et l'or ne se convertit pas en Influence. Montants réglables dans la config :
+L'Influence appartient à la **colonie** : toutes les sources ci-dessous lui sont créditées, tous ses membres voient la même valeur, et un joueur sans colonie n'en gagne ni n'en dépense. Mourir en PvP ne fait plus perdre d'Influence (l'or porté, lui, tombe à chaque mort). Le commerce n'en donne jamais, et l'or ne se convertit pas en Influence. Montants réglables dans la config :
 
 | Source | Défaut | Règle |
 |---|---|---|

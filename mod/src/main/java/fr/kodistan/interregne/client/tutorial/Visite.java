@@ -127,7 +127,7 @@ public final class Visite
           new Etape(Compteur.OR, "Ton or", "C'est la somme des trois réserves du dessous."),
           new Etape(Compteur.REGIONALE, "La banque régionale",
             "Le trésor de ta ville, qui paie tes chantiers. Pendant un assaut, l'ennemi peut en piller une partie."),
-          new Etape(Compteur.BOURSE, "L'or sur toi", "Les Couronnes que tu portes. Si un joueur te tue, il peut ramasser cet or."),
+          new Etape(Compteur.BOURSE, "L'or sur toi", "L'or que tu portes tombe au sol si tu meurs. N'importe qui peut le ramasser."),
           new Etape(Compteur.IMPERIALE, "La banque impériale",
             frais > 0 ? "L'or que tu y déposes est en sécurité. Chaque retrait coûte " + pourcent(frais) + " de frais."
               : "L'or que tu y déposes est en sécurité. Les retraits sont sans frais."));

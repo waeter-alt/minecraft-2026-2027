@@ -45,7 +45,7 @@ Tout le code vit dans un nouveau paquet `fr.kodistan.interregne.arena` (serveur 
 | Existant | Où | Usage dans le mode PvP |
 |---|---|---|
 | **Influence** (une réserve par joueur, `SavedData`, synchro client avec le « +5 » flottant) | `politics/Influence.java` | `Influence.add(server, joueur, montant, raison)` pour chaque gain. Pour payer un kit : **`Influence.remove` ne convient pas tel quel** (il plafonne à zéro et ne refuse jamais) ; on ajoute `Influence.tryRemove` qui vérifie le solde et retire dans le même appel, ou renvoie faux sans rien toucher. |
-| **Règle de mort en survie** (pièces et Influence perdues en PvP, sacs à dos qui tombent) | `pvp/DeathRule.java` | Doit **ne rien faire** dans une arène (garde explicite, en plus de l'annulation de la mort, voir 3.6). |
+| **Règle de mort en survie** (Couronnes portées et sacs à dos qui tombent au sol à chaque mort) | `pvp/DeathRule.java` | Doit **ne rien faire** dans une arène (garde explicite, en plus de l'annulation de la mort, voir 3.6). |
 | **Protection après réapparition** (3 s, saute au premier coup donné) | `war/AssaultRespawn.java` (`PROTECTED`, `onIncomingDamage`) | Même logique, copiée dans `arena/` (pas de factorisation : le code d'assaut est figé et testé). |
 | **Colonie d'un joueur** | `ImperialBank.colonyOf(ServerPlayer)` | **Pas utilisée dans l'arène** : elle cherche dans `player.level()` (les colonies MineColonies sont rangées par dimension, donc rien dans une dimension d'arène) et prend la première colonie qui donne `ACCESS_HUTS`, même à un non-membre. La colonie d'arène est lue **une fois à l'entrée**, dans l'Overworld, par le rang (gestion de la colonie), et mémorisée dans la session (voir 3.7). |
 | **Couleur d'une colonie** | `colony/ColonyColors` + `mixin/PlayerTeamColorMixin` | Le contour prend déjà la couleur RGB de la colonie (le mixin remplace `getTeamColor`). Il suffit que `ColonyColors.sync()` lise la colonie de la session pour un joueur en arène, sinon il lui efface sa couleur à l'entrée (même cause que ci-dessus). |
@@ -240,7 +240,7 @@ C'est la partie la plus sensible du mode. La règle d'or : **le fichier du joueu
 
 **Sacs à dos** (Sophisticated Backpacks) : ce sont des objets, ils partent dans la sauvegarde comme le reste. **Coffre de l'Ender** : inaccessible dans l'arène (mode Aventure, pas de coffre de l'Ender dans les kits).
 
-**Gardes à ajouter au code existant** : `DeathRule` (aucune perte de pièces ni d'Influence), `SafeZoneGuard` et `AssaultRespawn` ne s'appliquent pas dans une dimension d'arène. `ColonyColors.sync()` lit la colonie de la session pour un joueur en arène (3.7).
+**Gardes à ajouter au code existant** : `DeathRule` (aucune perte de pièces), `SafeZoneGuard` et `AssaultRespawn` ne s'appliquent pas dans une dimension d'arène. `ColonyColors.sync()` lit la colonie de la session pour un joueur en arène (3.7).
 
 ### 3.6 Mort et réapparition
 
