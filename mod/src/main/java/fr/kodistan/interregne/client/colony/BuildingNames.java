@@ -178,7 +178,7 @@ public final class BuildingNames
      * level shares (padded to the level 5's size): seen from above at a slant, a name that high floated over the
      * neighbour (naif-4, 068).
      */
-    private static Vec3 roof(final ClientLevel level, final BlockPos pos)
+    public static Vec3 roof(final ClientLevel level, final BlockPos pos)
     {
         if (level.getBlockEntity(pos) instanceof AbstractTileEntityColonyBuilding hut
               && hut.getSchematicCorners() != null && hut.getSchematicCorners().getA() != null && hut.getSchematicCorners().getB() != null)

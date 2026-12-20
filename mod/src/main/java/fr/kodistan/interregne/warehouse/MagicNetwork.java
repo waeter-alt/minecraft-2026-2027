@@ -20,10 +20,10 @@ import com.minecolonies.core.tileentities.TileEntityWareHouse;
 import fr.kodistan.interregne.economy.CoinItem;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.network.MagicTransferPayload;
+import fr.kodistan.interregne.production.Huts;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
@@ -34,16 +34,17 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 
 /**
  * The warehouse's magic network: instead of a courier walking it over, a delivery or pickup lands after a short
- * delay, straight from rack to hut or hut to rack, with a comet of light flying from one to the other.
+ * delay, straight from rack to hut or hut to rack; players see a circle of light open above each of the two roofs.
  * Mirrors what MineColonies' courier does (gather, force into the hut, dump into the racks) minus the walk.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
@@ -54,6 +55,11 @@ public final class MagicNetwork
      */
     private static final int MAX_ATTEMPTS = 20;
     private static final int RETRY_TICKS  = 100;
+
+    /**
+     * Goods worked in a hut are shown coming back once the eye has seen the ingredients arrive.
+     */
+    public static final int ROUND_TRIP_TICKS = 110;
 
     /**
      * A transfer waiting to land.
@@ -78,9 +84,13 @@ public final class MagicNetwork
     private static final List<Transfer> QUEUE = new ArrayList<>();
 
     /**
-     * Comets of light currently flying between buildings.
+     * A hut whose surplus the sweep takes away.
      */
-    private static final List<Comet> COMETS = new ArrayList<>();
+    private record Stop(IColony colony, BlockPos hut)
+    {
+    }
+
+    private static final SweepRota<Stop> ROTA = new SweepRota<>();
 
     private static long now;
     private static long lastTickNanos;
@@ -126,19 +136,7 @@ public final class MagicNetwork
     private static void tick()
     {
         now++;
-        tickComets();
-        final int sweepSeconds = enabled() ? Config.SWEEP_SECONDS.get() : 0;
-        if (sweepSeconds > 0 && now % (sweepSeconds * 20L) == 0)
-        {
-            try
-            {
-                sweep();
-            }
-            catch (final RuntimeException e)
-            {
-                InterregneMod.LOGGER.error("Magic network sweep failed", e);
-            }
-        }
+        sweep(enabled() ? Config.SWEEP_SECONDS.get() * 20 : 0);
         if (QUEUE.isEmpty())
         {
             return;
@@ -175,6 +173,7 @@ public final class MagicNetwork
             finish(it.next(), false);
             it.remove();
         }
+        ROTA.clear();
     }
 
     /**
@@ -252,6 +251,7 @@ public final class MagicNetwork
 
         final ItemStack wanted = delivery.getStack();
         ItemStack moved = source == null ? ItemStack.EMPTY : extractMatching(source, wanted, wanted.getCount());
+        final boolean fromStart = !moved.isEmpty();
         if (moved.getCount() < wanted.getCount())
         {
             // The racks sort themselves, so the item may have moved: look through the whole warehouse
@@ -275,6 +275,8 @@ public final class MagicNetwork
             return false;
         }
 
+        final List<ItemStack> goods = new ArrayList<>();
+        note(goods, moved, moved.getCount());
         final ItemStack leftover = InventoryUtils.forceItemStackToItemHandler(target, moved,
           targetBuilding != null ? targetBuilding::isItemStackInRequest : stack -> true);
         if (!leftover.isEmpty())
@@ -287,7 +289,9 @@ public final class MagicNetwork
             }
         }
 
-        comet(level, startPos, targetPos, targetBuilding != null ? targetBuilding.getBuildingLevel() : 1);
+        // A rack is not a building of its own: the goods leave by the warehouse's roof
+        final boolean hutToHut = fromStart && !startPos.equals(transfer.warehouse) && transfer.colony.getBuildingManager().getBuilding(startPos) != null;
+        show(level, hutToHut ? startPos : transfer.warehouse, targetPos, transfer.warehouse, 0, goods);
         return true;
     }
 
@@ -326,7 +330,7 @@ public final class MagicNetwork
             return false;
         }
         final List<ItemStorage> kept = new ArrayList<>();
-        boolean movedAny = false;
+        final List<ItemStack> goods = new ArrayList<>();
         int budget = Math.max(1, hut.getBuildingLevel()) * Config.SWEEP_ITEMS_PER_LEVEL.get();
         for (int slot = 0; slot < handler.getSlots() && budget > 0; slot++)
         {
@@ -353,48 +357,78 @@ public final class MagicNetwork
                 handler.insertItem(slot, rest, false);
             }
             budget -= taken.getCount() - rest.getCount();
-            movedAny |= rest.getCount() < taken.getCount();
+            note(goods, taken, taken.getCount() - rest.getCount());
         }
-        if (movedAny)
+        if (!goods.isEmpty())
         {
             hut.markDirty();
-            comet(level, hut.getPosition(), warehousePos, hut.getBuildingLevel());
+            show(level, hut.getPosition(), warehousePos, warehousePos, 0, goods);
         }
-        return movedAny;
+        return !goods.isEmpty();
     }
 
     /**
      * MineColonies only schedules pickups days apart: sweep every worker hut's surplus into the warehouse regularly,
-     * so production actually reaches the chest room.
+     * so production actually reaches the chest room. The huts take turns, each once per period, so that neither the
+     * server nor the sky gets them all at once.
      */
-    private static void sweep()
+    private static void sweep(final int period)
     {
+        if (period <= 0)
+        {
+            ROTA.clear();
+            return;
+        }
+        if (ROTA.over(period))
+        {
+            ROTA.begin(stops(), period);
+        }
+        for (Stop stop = ROTA.poll(); stop != null; stop = ROTA.poll())
+        {
+            try
+            {
+                sweep(stop);
+            }
+            catch (final RuntimeException e)
+            {
+                InterregneMod.LOGGER.error("Magic network sweep failed at {}", stop.hut(), e);
+            }
+        }
+        ROTA.step();
+    }
+
+    private static List<Stop> stops()
+    {
+        final List<Stop> stops = new ArrayList<>();
         for (final IColony colony : IColonyManager.getInstance().getAllColonies())
         {
-            if (!(colony.getWorld() instanceof ServerLevel level))
+            if (colony.getWorld() instanceof ServerLevel)
             {
-                continue;
-            }
-            IBuilding warehouse = null;
-            for (final IBuilding building : colony.getBuildingManager().getBuildings().values())
-            {
-                if (building instanceof IWareHouse)
+                for (final IBuilding hut : colony.getBuildingManager().getBuildings().values())
                 {
-                    warehouse = building;
-                    break;
+                    if (!(hut instanceof IWareHouse) && hut.hasModule(WorkerBuildingModule.class))
+                    {
+                        stops.add(new Stop(colony, hut.getPosition()));
+                    }
                 }
             }
-            if (warehouse == null || !level.isLoaded(warehouse.getPosition()) || !(warehouse.getTileEntity() instanceof TileEntityWareHouse storage))
-            {
-                continue;
-            }
-            for (final IBuilding hut : colony.getBuildingManager().getBuildings().values())
-            {
-                if (hut != warehouse && hut.hasModule(WorkerBuildingModule.class) && level.isLoaded(hut.getPosition()) && hut.getTileEntity() != null)
-                {
-                    moveSurplus(level, hut, storage, warehouse.getPosition());
-                }
-            }
+        }
+        // Always in the same order, so that a hut's turn comes back after one period
+        stops.sort(Comparator.comparingInt((Stop stop) -> stop.colony().getID()).thenComparing(Stop::hut));
+        return stops;
+    }
+
+    private static void sweep(final Stop stop)
+    {
+        final IBuilding hut = stop.colony().getBuildingManager().getBuilding(stop.hut());
+        if (hut == null || !(stop.colony().getWorld() instanceof ServerLevel level) || !level.isLoaded(stop.hut()) || hut.getTileEntity() == null)
+        {
+            return;
+        }
+        final IBuilding warehouse = Huts.warehouse(stop.colony());
+        if (warehouse != null && level.isLoaded(warehouse.getPosition()) && warehouse.getTileEntity() instanceof TileEntityWareHouse storage)
+        {
+            moveSurplus(level, hut, storage, warehouse.getPosition());
         }
     }
 
@@ -450,112 +484,53 @@ public final class MagicNetwork
     }
 
     /**
-     * Comet color per building level, same rarity scale as the construction boss bars: grey, green, blue, purple, gold.
+     * Shows a transfer to the players around either end: one packet each, the client plays the rest.
+     *
+     * @param warehouse hut block of the warehouse, whose circle is the big one.
+     * @param delay     ticks before it starts.
+     * @param goods     what moved, as gathered by {@link #note}.
      */
-    private static final DustParticleOptions[] LEVEL_DUST = {
-      new DustParticleOptions(new Vector3f(0.85F, 0.85F, 0.90F), 2.5F),
-      new DustParticleOptions(new Vector3f(0.30F, 1.00F, 0.35F), 2.5F),
-      new DustParticleOptions(new Vector3f(0.30F, 0.60F, 1.00F), 2.5F),
-      new DustParticleOptions(new Vector3f(0.75F, 0.30F, 1.00F), 2.5F),
-      new DustParticleOptions(new Vector3f(1.00F, 0.80F, 0.15F), 2.5F)};
-
-    /**
-     * A comet of light flying from one building to the other along an arc, so players see goods travel,
-     * colored by the building level.
-     */
-    public static void comet(final ServerLevel level, final BlockPos from, final BlockPos to, final int buildingLevel)
+    public static void show(final ServerLevel level, final BlockPos from, final BlockPos to, final BlockPos warehouse, final int delay, final List<ItemStack> goods)
     {
-        final DustParticleOptions dust = LEVEL_DUST[Math.clamp(buildingLevel, 1, LEVEL_DUST.length) - 1];
-        emit(level, dust, from.getX() + 0.5, from.getY() + 1.3, from.getZ() + 0.5, 20, 0.4, 0.5, 0.4, 0.05);
-        emit(level, ParticleTypes.REVERSE_PORTAL, from.getX() + 0.5, from.getY() + 1.3, from.getZ() + 0.5, 15, 0.4, 0.5, 0.4, 0.05);
-        COMETS.add(new Comet(level, from, to, dust));
-    }
-
-    /**
-     * Particles forced to every player within the comet view distance, far beyond the vanilla 32 blocks.
-     */
-    private static void emit(
-      final ServerLevel level,
-      final ParticleOptions particle,
-      final double x,
-      final double y,
-      final double z,
-      final int count,
-      final double spreadX,
-      final double spreadY,
-      final double spreadZ,
-      final double speed)
-    {
-        final double range = Config.COMET_VIEW_DISTANCE.get();
+        final double range = Config.CIRCLE_VIEW_DISTANCE.get();
+        MagicTransferPayload transfer = null;
         for (final ServerPlayer player : level.players())
         {
-            if (player.distanceToSqr(x, y, z) < range * range)
+            if (player.distanceToSqr(from.getX(), from.getY(), from.getZ()) >= range * range && player.distanceToSqr(to.getX(), to.getY(), to.getZ()) >= range * range)
             {
-                level.sendParticles(player, particle, true, x, y, z, count, spreadX, spreadY, spreadZ, speed);
+                continue;
             }
+            if (transfer == null)
+            {
+                final int heart = from.equals(warehouse) ? MagicTransferPayload.FROM : to.equals(warehouse) ? MagicTransferPayload.TO : MagicTransferPayload.NONE;
+                transfer = new MagicTransferPayload(from, to, heart, delay, List.copyOf(goods));
+            }
+            PacketDistributor.sendToPlayer(player, transfer);
         }
-    }
-
-    private static void tickComets()
-    {
-        COMETS.removeIf(Comet::advance);
     }
 
     /**
-     * One comet in flight: its head moves a few steps along the arc every tick, leaving a fading glitter trail.
+     * Adds goods to those a transfer will show: a few kinds, with their quantities. Copies only, never the stack itself.
      */
-    private static final class Comet
+    public static void note(final List<ItemStack> goods, final ItemStack moved, final int count)
     {
-        private static final int STEPS_PER_TICK = 3;
-
-        private final ServerLevel level;
-        private final DustParticleOptions dust;
-        private final BlockPos    from;
-        private final BlockPos    to;
-        private final double      dx;
-        private final double      dy;
-        private final double      dz;
-        private final double      lift;
-        private final int         points;
-        private int               step;
-
-        private Comet(final ServerLevel level, final BlockPos from, final BlockPos to, final DustParticleOptions dust)
+        if (moved.isEmpty() || count <= 0)
         {
-            this.level = level;
-            this.dust = dust;
-            this.from = from;
-            this.to = to;
-            this.dx = to.getX() - from.getX();
-            this.dy = to.getY() - from.getY();
-            this.dz = to.getZ() - from.getZ();
-            final double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            this.points = (int) Math.clamp(length / 0.8, 8, 240);
-            this.lift = Math.min(10.0, 2.0 + length / 6);
+            return;
         }
-
-        /**
-         * @return true once the comet has landed.
-         */
-        private boolean advance()
+        for (final ItemStack known : goods)
         {
-            for (int i = 0; i < STEPS_PER_TICK && step <= points; i++, step++)
+            if (known.is(moved.getItem()))
             {
-                final double t = (double) step / points;
-                final double arc = 4 * t * (1 - t) * lift;
-                final double x = from.getX() + 0.5 + dx * t;
-                final double y = from.getY() + 1.5 + dy * t + arc;
-                final double z = from.getZ() + 0.5 + dz * t;
-                emit(level, dust, x, y, z, 2, 0.08, 0.08, 0.08, 0.0);
-                emit(level, ParticleTypes.END_ROD, x, y, z, 1, 0.04, 0.04, 0.04, 0.003);
-                emit(level, dust, x, y - 0.25, z, 1, 0.2, 0.2, 0.2, 0.0);
+                known.grow(count);
+                return;
             }
-            if (step <= points)
-            {
-                return false;
-            }
-            emit(level, dust, to.getX() + 0.5, to.getY() + 1.5, to.getZ() + 0.5, 30, 0.6, 0.6, 0.6, 0.0);
-            emit(level, ParticleTypes.FIREWORK, to.getX() + 0.5, to.getY() + 1.5, to.getZ() + 0.5, 15, 0.4, 0.4, 0.4, 0.08);
-            return true;
+        }
+        if (goods.size() < MagicTransferPayload.MAX_KINDS)
+        {
+            // The data of an item (a full backpack, a book) would swell the packet; a Domum Ornamentum block needs its own to look like itself
+            final boolean dressed = BuiltInRegistries.ITEM.getKey(moved.getItem()).getNamespace().equals("domum_ornamentum");
+            goods.add(dressed ? moved.copyWithCount(count) : new ItemStack(moved.getItem(), count));
         }
     }
 }

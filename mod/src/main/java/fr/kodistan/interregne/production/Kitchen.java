@@ -17,6 +17,9 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * The restaurant is an early-game building, so it needs no fuel and no recipe setup:
  * raw food in its racks (or in its cook's pockets) is cooked on the spot, an empty menu fills itself with the cooked
@@ -59,7 +62,8 @@ public final class Kitchen
             return;
         }
         int budget = restaurant.getBuildingLevel() * Config.KITCHEN_SURPLUS_PER_LEVEL.get();
-        boolean cooked = false;
+        final List<ItemStack> brought = new ArrayList<>();
+        final List<ItemStack> dishes = new ArrayList<>();
         for (int slot = 0; slot < racks.getSlots() && budget > 0; slot++)
         {
             final ItemStack stack = racks.getStackInSlot(slot);
@@ -70,17 +74,18 @@ public final class Kitchen
             final ItemStack raw = racks.extractItem(slot, Math.min(budget, stack.getCount()), false);
             budget -= raw.getCount();
             final ItemStack result = cooked(raw);
+            MagicNetwork.note(brought, raw, raw.getCount());
+            MagicNetwork.note(dishes, result, result.getCount());
             final ItemStack rest = ItemHandlerHelper.insertItemStacked(racks, result, false);
             if (!rest.isEmpty())
             {
                 Huts.give(warehouse, rest);
             }
-            cooked = true;
         }
-        if (cooked && colony.getWorld() instanceof ServerLevel level)
+        if (!brought.isEmpty() && colony.getWorld() instanceof ServerLevel level)
         {
-            MagicNetwork.comet(level, warehouse.getPosition(), restaurant.getPosition(), restaurant.getBuildingLevel());
-            MagicNetwork.comet(level, restaurant.getPosition(), warehouse.getPosition(), restaurant.getBuildingLevel());
+            MagicNetwork.show(level, warehouse.getPosition(), restaurant.getPosition(), warehouse.getPosition(), 0, brought);
+            MagicNetwork.show(level, restaurant.getPosition(), warehouse.getPosition(), warehouse.getPosition(), MagicNetwork.ROUND_TRIP_TICKS, dishes);
         }
     }
 

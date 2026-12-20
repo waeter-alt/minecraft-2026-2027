@@ -4,6 +4,7 @@ import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.core.colony.buildings.modules.WorkerBuildingModule;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.network.MagicTransferPayload;
 import fr.kodistan.interregne.production.Huts;
 import fr.kodistan.interregne.region.CrateStores;
 import fr.kodistan.interregne.warehouse.MagicNetwork;
@@ -12,6 +13,7 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelOutboundHandlerAdapter;
 import io.netty.channel.ChannelPromise;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -132,7 +134,8 @@ public final class ReseauBanc
             if (deliveries > 0 && ticks % Math.max(1, PERIOD / deliveries) == 0)
             {
                 final IBuilding hut = huts.get((int) (ticks * 7 / Math.max(1, PERIOD / deliveries) % huts.size()));
-                MagicNetwork.comet(level, warehouse.getPosition(), hut.getPosition(), hut.getBuildingLevel());
+                MagicNetwork.show(level, warehouse.getPosition(), hut.getPosition(), warehouse.getPosition(), 0,
+                  List.of(new ItemStack(GOODS[(int) (ticks % GOODS.length)], 6), new ItemStack(Items.BREAD, 3)));
             }
         }
         if (ticks % PERIOD == 0)
@@ -194,6 +197,15 @@ public final class ReseauBanc
             {
                 final RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), level.registryAccess());
                 ClientboundLevelParticlesPacket.STREAM_CODEC.encode(buffer, particles);
+                PACKETS.incrementAndGet();
+                BYTES.addAndGet(buffer.readableBytes() + 2);
+                buffer.release();
+            }
+            else if (message instanceof ClientboundCustomPayloadPacket custom && custom.payload() instanceof MagicTransferPayload transfer)
+            {
+                final RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), level.registryAccess());
+                buffer.writeResourceLocation(transfer.type().id());
+                MagicTransferPayload.STREAM_CODEC.encode(buffer, transfer);
                 PACKETS.incrementAndGet();
                 BYTES.addAndGet(buffer.readableBytes() + 2);
                 buffer.release();

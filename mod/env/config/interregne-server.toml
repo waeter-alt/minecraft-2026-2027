@@ -175,10 +175,10 @@
 	# Default: 16
 	# Range: 1 ~ 4096
 	sweepItemsPerLevel = 16
-	#How far away players see the warehouse comets, in blocks (vanilla particles stop at 32)
+	#How far away players are told of the magic network's transfers (circles above the roofs), in blocks
 	# Default: 384
 	# Range: 32 ~ 512
-	cometViewDistance = 384
+	circleViewDistance = 384
 
 [intendanceAlerts]
 	#A request the Intendance will not buy (strategic items) is reported to the colony's players after this long
