@@ -234,7 +234,7 @@ public final class MagicCircleRenderer
 
         if (day > 0)
         {
-            color(alpha * day * (0.62f + 0.16f * far), tint.shade());
+            color(alpha * day * (0.7f + 0.1f * far), tint.shade());
             disc(SHADE, x, y - 0.08f, z, radius * 1.04f, 0);
         }
         color(alpha * (0.55f + 0.35f * glow) * (1 - 0.4f * far), tint.vivid());

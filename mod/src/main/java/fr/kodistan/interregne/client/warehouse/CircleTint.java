@@ -33,11 +33,11 @@ record CircleTint(int pale, int vivid, int deep, int shade)
         final float value = Math.max(r, Math.max(g, b));
         final float saturation = value <= 0 ? 0 : (value - Math.min(r, Math.min(g, b))) / value;
         // Grey stays silver; a pastel gets enough color to be told from white
-        final float strong = saturation < 0.05f ? saturation : 0.3f + 0.65f * saturation;
+        final float strong = saturation < 0.05f ? saturation : 0.48f + 0.47f * saturation;
         final float bright = 0.62f + 0.38f * value;
         final int vivid = shift(r, g, b, value, saturation, strong, bright);
-        return new CircleTint(mix(vivid, 0xFFFFFF, 0.78f), vivid, shift(r, g, b, value, saturation, Math.min(1, strong * 1.15f), bright * 0.88f),
-          shift(r, g, b, value, saturation, Math.min(1, strong * 1.2f), bright * 0.42f));
+        return new CircleTint(mix(vivid, 0xFFFFFF, 0.5f), vivid, shift(r, g, b, value, saturation, Math.min(1, strong * 1.15f), bright * 0.88f),
+          shift(r, g, b, value, saturation, Math.min(1, strong * 1.2f), bright * 0.34f));
     }
 
     /** The same hue with another saturation and value. */
