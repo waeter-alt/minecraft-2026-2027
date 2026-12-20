@@ -636,6 +636,14 @@ public final class PlayDriver
                 }
                 return "ok " + file;
             }
+            case "taille":
+            {
+                // taille <largeur> <hauteur> <échelle>: the window a later « shot » is taken at
+                ArrierePlan.redimensionner(mc.getWindow().getWindow(), Integer.parseInt(a[0]), Integer.parseInt(a[1]));
+                mc.options.guiScale().set(Integer.parseInt(a[2]));
+                mc.resizeDisplay();
+                return "ok";
+            }
             case "state":
                 if (player == null)
                 {
