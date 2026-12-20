@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.client.ui;
 
 import fr.kodistan.interregne.client.dev.PlayDriver;
+import fr.kodistan.interregne.economy.CitePurse;
 import fr.kodistan.interregne.economy.Wallet;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
@@ -68,6 +69,16 @@ public final class PriceButton
         Ui.coinTight(graphics, cx, y + (height - ICON) / 2, ICON);
         cx += ICON + 3;
         graphics.drawString(font, figure, cx, textY, short_ ? Palette.RED : enabled ? Palette.GREEN_TEXT : Palette.INK, false);
+    }
+
+    /**
+     * A purchase in the imperial city, paid by carried gold then the Imperial Bank: when only the bank's fee cannot be paid,
+     * the figure in red counts it (« 1 000 / 1 020 »).
+     */
+    public static void draw(final GuiGraphics graphics, final Font font, final int x, final int y, final int width, final int height, final String verb,
+      final long price, final CitePurse purse, final boolean enabled, final boolean hover)
+    {
+        draw(graphics, font, x, y, width, height, verb, purse.shown(price), purse.total(), enabled, false, hover);
     }
 
     private static int width(final Font font, final String verb, final String figure)

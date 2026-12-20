@@ -4,10 +4,13 @@ import fr.kodistan.interregne.cite.jeux.ArcheryActionPayload;
 import fr.kodistan.interregne.cite.jeux.ArcheryGame;
 import fr.kodistan.interregne.cite.jeux.ArcheryRange;
 import fr.kodistan.interregne.cite.jeux.ArcheryStatePayload;
+import fr.kodistan.interregne.client.hud.InterregneHud;
+import fr.kodistan.interregne.client.ui.BankShare;
 import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.PriceButton;
 import fr.kodistan.interregne.client.ui.Ui;
+import fr.kodistan.interregne.economy.CitePurse;
 import fr.kodistan.interregne.economy.Wallet;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -64,7 +67,7 @@ public final class ArcheryScreen extends GameScreen
           new ArcheryStatePayload.Row("Ariuk", 301), new ArcheryStatePayload.Row(me, 276), new ArcheryStatePayload.Row("Maëlys-la-Preste", 240),
           new ArcheryStatePayload.Row("Thorn", 199), new ArcheryStatePayload.Row("Wren", 151));
         final boolean busy = variant.equals("occupe");
-        final String notice = variant.equals("refus") ? "Libérez deux cases de votre inventaire : le stand y prête un arc et des flèches." : variant.equals("lance") ? "Partie lancée : 25 couronnes payées." : "";
+        final String notice = variant.equals("refus") ? "Libère deux cases de ton inventaire : le stand y prête un arc et des flèches." : variant.equals("lance") ? "Partie lancée : 25 couronnes payées." : "";
         // The shooting master starts the games and sells nothing; the master archer (range busy) also has his shop
         mc.setScreen(new ArcheryScreen(new ArcheryStatePayload(-1, busy ? "Maître archer" : "Maître du tir", top, 276, 412, ArcheryGame.FEE, 20, busy, notice,
           !variant.equals("refus"), busy ? 18 : 0)));
@@ -88,8 +91,8 @@ public final class ArcheryScreen extends GameScreen
         // The game, its fee inside the button, then the equipment beside it when the vendor sells some
         final int shopW = state.shopCount() > 0 ? Math.min((width - 4) * 45 / 100, font.width(shopLabel(true)) + 26) : 0;
         final int playW = shopW > 0 ? width - 4 - shopW : width;
-        final long purse = purse();
-        final String why = state.busy() ? "Un tireur est déjà en piste : patientez." : null;
+        final CitePurse purse = InterregneHud.citePurse();
+        final String why = state.busy() ? "Un tireur est déjà en piste : patiente." : null;
         priced(graphics, mouseX, mouseY, x, ty, playW, 22, state.busy() ? "En piste" : "Jouer", state.fee(), purse, !state.busy(), why,
           () -> PacketDistributor.sendToServer(new ArcheryActionPayload(state.entity(), ArcheryActionPayload.START)));
         if (shopW > 0)
@@ -97,6 +100,11 @@ public final class ArcheryScreen extends GameScreen
             shop(graphics, mouseX, mouseY, x + playW + 4, ty, shopW);
         }
         ty += 24;
+        if (!state.busy() && BankShare.shown(purse, state.fee()))
+        {
+            BankShare.draw(graphics, font, x, ty, playW, purse, state.fee(), Palette.MUTED);
+            ty += BankShare.H;
+        }
         // What is missing in coins is already the red figure inside the button (and its hover); only a busy range needs a line
         if (state.busy())
         {
@@ -160,7 +168,7 @@ public final class ArcheryScreen extends GameScreen
     private int game(final GuiGraphics graphics, final int x, final int y, final int width)
     {
         // What the game is, its figures read from the game itself; the target's icon only where the text keeps room
-        final String text = "Arc et flèches prêtés pour la partie. " + (ArcheryGame.WARMUP / 20) + " s pour vous préparer, puis " + Math.round(ArcheryGame.duree() / 20F)
+        final String text = "Arc et flèches prêtés pour la partie. " + (ArcheryGame.WARMUP / 20) + " s pour te préparer, puis " + Math.round(ArcheryGame.duree() / 20F)
                               + " s de tir. Rouge " + ArcheryRange.TargetKind.BASCULE.value() + ", bleue " + ArcheryRange.TargetKind.GLISSE.value() + ", or "
                               + ArcheryRange.TargetKind.GLISSE_BASCULE.value() + " ; chaque touche de la série ajoute un point, jusqu'à +" + ArcheryGame.STREAK_CAP
                               + ". Maj maintenue : abandonner.";
@@ -183,9 +191,9 @@ public final class ArcheryScreen extends GameScreen
 
         // The record and the player's best, on two chips (the second below the first when the column is narrow)
         final String record = "Record " + state.record();
-        final String full = "Votre meilleur " + state.mine();
+        final String full = "Ton meilleur " + state.mine();
         final int recordW = Ui.chip(graphics, font, x, ty, record, Ui.State.WAIT);
-        final String mine = recordW + 4 + font.width(full) + 8 <= width ? full : "Vous " + state.mine();
+        final String mine = recordW + 4 + font.width(full) + 8 <= width ? full : "Toi " + state.mine();
         if (recordW + 4 + font.width(mine) + 8 <= width)
         {
             Ui.chip(graphics, font, x + recordW + 4, ty, mine, Ui.State.OK);
@@ -224,7 +232,7 @@ public final class ArcheryScreen extends GameScreen
         int ry = y + 19;
         if (state.top().isEmpty())
         {
-            Ui.wrapped(graphics, font, Component.literal("Personne n'a encore tiré : le tableau vous attend."), x + 5, ry + 2, width - 10, Palette.MUTED, 10);
+            Ui.wrapped(graphics, font, Component.literal("Personne n'a encore tiré : le tableau t'attend."), x + 5, ry + 2, width - 10, Palette.MUTED, 10);
             return y + height;
         }
         final String me = minecraft == null || minecraft.player == null ? "" : minecraft.player.getGameProfile().getName();

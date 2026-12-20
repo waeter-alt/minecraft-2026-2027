@@ -19,6 +19,9 @@ public final class DevOverrides
     public static Long treasury;
     @Nullable
     public static Long purse;
+    /** The Imperial Bank balance believed with a faked purse (none when null). */
+    @Nullable
+    public static Long bank;
     @Nullable
     public static Long influence;
     /**
@@ -67,6 +70,7 @@ public final class DevOverrides
         quoteLoading = false;
         treasury = null;
         purse = null;
+        bank = null;
         influence = null;
         bannerCrate = null;
         hover = null;

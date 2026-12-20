@@ -4,6 +4,7 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.cite.shop.ShopStatePayload;
 import fr.kodistan.interregne.client.dev.DevOverrides;
 import fr.kodistan.interregne.client.hud.InterregneHud;
+import fr.kodistan.interregne.economy.CitePurse;
 import fr.kodistan.interregne.economy.Couronnes;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.rarete.Rarete;
@@ -18,7 +19,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -344,13 +344,15 @@ public abstract class CatalogScreen extends ParchmentScreen
 
     // ---------------------------------------------------------------- data
 
-    protected long purse()
+    @Override
+    protected boolean citePaid()
     {
-        if (DevOverrides.purse != null)
-        {
-            return DevOverrides.purse;
-        }
-        return minecraft == null || minecraft.player == null ? 0 : Wallet.value(new PlayerMainInvWrapper(minecraft.player.getInventory()));
+        return true;
+    }
+
+    private static CitePurse purse()
+    {
+        return InterregneHud.citePurse();
     }
 
     /** The bag slot as the window sees it (a faked bag during captures). */
@@ -437,10 +439,10 @@ public abstract class CatalogScreen extends ParchmentScreen
     private List<CatalogEntry> shown()
     {
         final String query = search == null ? "" : search.getValue().trim().toLowerCase(Locale.ROOT);
-        final long purse = purse();
+        final CitePurse purse = purse();
         List<CatalogEntry> rows = inTab().stream()
           .filter(e -> query.isEmpty() || e.title().toLowerCase(Locale.ROOT).contains(query))
-          .filter(e -> !affordable || (e.price() <= purse && !e.soldOut() && e.enabled()))
+          .filter(e -> !affordable || (purse.canPay(e.price()) && !e.soldOut() && e.enabled()))
           .filter(e -> rarity == null || e.rarete() == rarity)
           .toList();
         if (sort == 1)
@@ -496,7 +498,7 @@ public abstract class CatalogScreen extends ParchmentScreen
         }
         if (entry.price() > 0)
         {
-            max = (int) Math.min(max, purse() / entry.price());
+            max = purse().affordable(entry.price(), max);
         }
         return Math.max(0, max);
     }
@@ -868,10 +870,10 @@ public abstract class CatalogScreen extends ParchmentScreen
         final List<CatalogEntry> rows = shown();
         if (rows.isEmpty())
         {
-            final String none = offers().isEmpty() ? "Rien à vendre pour l'instant." : affordable ? "Rien d'abordable ici avec votre bourse." : "Aucun article ne correspond.";
+            final String none = offers().isEmpty() ? "Rien à vendre pour l'instant." : affordable ? "Rien d'abordable ici avec ton or." : "Aucun article ne correspond.";
             return ItemSheet.wrapped(graphics, font, Component.literal(none), x + 2, y + 2, width - 4, Palette.MUTED) + 2;
         }
-        final long purse = purse();
+        final CitePurse purse = purse();
         int ry = y;
         final List<CatalogEntry> services = rows.stream().filter(CatalogEntry::service).toList();
         final List<CatalogEntry> goods = rows.stream().filter(e -> !e.service()).toList();
@@ -953,7 +955,7 @@ public abstract class CatalogScreen extends ParchmentScreen
     {
         if (Screen.hasShiftDown())
         {
-            if (entry.enabled() && !entry.soldOut() && purse() >= entry.price())
+            if (entry.enabled() && !entry.soldOut() && purse().canPay(entry.price()))
             {
                 once(() -> buy(entry, 1));
             }
@@ -967,7 +969,7 @@ public abstract class CatalogScreen extends ParchmentScreen
         }
     }
 
-    private void gridCell(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final CatalogEntry entry, final long purse)
+    private void gridCell(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final CatalogEntry entry, final CitePurse purse)
     {
         final boolean over = Ui.inside(mouseX, mouseY, x, y, CELL_W - 1, CELL_H - 1);
         final boolean on = selected != null && selected == entry.actionId();
@@ -980,7 +982,7 @@ public abstract class CatalogScreen extends ParchmentScreen
         {
             veil(graphics, x + 3, y + 1, CELL_W - 6, 20);
         }
-        final boolean poor = entry.price() > purse;
+        final boolean poor = !purse.canPay(entry.price());
         smallPrice(graphics, entry.price(), false, x + CELL_W / 2, y + 24, CELL_W - 2, poor || dim ? Palette.RED : Palette.INK, dim ? Palette.MUTED : -1);
         if (over)
         {
@@ -991,7 +993,7 @@ public abstract class CatalogScreen extends ParchmentScreen
     }
 
     private void listRow(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width, final CatalogEntry entry,
-      final long purse)
+      final CitePurse purse)
     {
         final boolean over = Ui.inside(mouseX, mouseY, x, y, width, ROW_H);
         final boolean on = selected != null && selected == entry.actionId();
@@ -1002,7 +1004,7 @@ public abstract class CatalogScreen extends ParchmentScreen
         final String figure = Wallet.format(entry.price());
         final int pw = 9 + 2 + font.width(figure);
         Ui.coinTight(graphics, x + width - 4 - pw, y + 6, 9);
-        graphics.drawString(font, figure, x + width - 4 - font.width(figure), y + 7, entry.price() > purse ? Palette.RED : Palette.INK, false);
+        graphics.drawString(font, figure, x + width - 4 - font.width(figure), y + 7, !purse.canPay(entry.price()) ? Palette.RED : Palette.INK, false);
         final int tx = x + 23;
         final int tw = width - 23 - pw - 8;
         final String sub = sub(entry);
@@ -1024,7 +1026,7 @@ public abstract class CatalogScreen extends ParchmentScreen
     }
 
     private void serviceCard(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width, final CatalogEntry entry,
-      final long purse)
+      final CitePurse purse)
     {
         final boolean over = Ui.inside(mouseX, mouseY, x, y, width, SVC_H);
         final boolean on = selected != null && selected == entry.actionId();
@@ -1033,7 +1035,7 @@ public abstract class CatalogScreen extends ParchmentScreen
         final String figure = Wallet.format(entry.price());
         final int pw = 9 + 2 + font.width(figure);
         Ui.coinTight(graphics, x + width - 4 - pw, y + 8, 9);
-        graphics.drawString(font, figure, x + width - 4 - font.width(figure), y + 9, entry.price() > purse ? Palette.RED : Palette.INK, false);
+        graphics.drawString(font, figure, x + width - 4 - font.width(figure), y + 9, !purse.canPay(entry.price()) ? Palette.RED : Palette.INK, false);
         final int tx = x + 24;
         final int tw = width - 24 - pw - 8;
         line(graphics, entry.title(), tx, y + 4, tw, Palette.INK);
@@ -1140,7 +1142,7 @@ public abstract class CatalogScreen extends ParchmentScreen
                 smallPrice(graphics, line.price(), true, cx + CELL_W / 2, cy + 24, CELL_W - 2, have ? Palette.GREEN : Palette.MUTED, -1);
                 if (overLine)
                 {
-                    hint = "Rachète " + line.stack().getCount() + " × " + line.title() + " pour " + Wallet.format(line.price()) + " · vous en avez " + held(line.stack());
+                    hint = "Rachète " + line.stack().getCount() + " × " + line.title() + " pour " + Wallet.format(line.price()) + " · tu en as " + held(line.stack());
                 }
             }
             ry += (lines.size() + lineCols - 1) / lineCols * CELL_H;
@@ -1202,7 +1204,7 @@ public abstract class CatalogScreen extends ParchmentScreen
     {
         Ui.plate(graphics, x, y, x + width, y + STRIP_H - 2, Palette.PANEL, Palette.RULE, Palette.PANEL);
         small(graphics, "Vendu à l'instant : racheter", x + 4, y + 2, width - 8, Palette.MUTED);
-        final long purse = purse();
+        final CitePurse purse = purse();
         final int cols = Math.max(1, Math.min(6, (width - 6) / CELL_W));
         for (int i = 0; i < Math.min(cols, recent.size()); i++)
         {
@@ -1210,7 +1212,7 @@ public abstract class CatalogScreen extends ParchmentScreen
             final int cx = x + 3 + i * CELL_W;
             final int cy = y + 9;
             final boolean over = Ui.inside(mouseX, mouseY, cx, cy, CELL_W - 1, CELL_H - 1);
-            final boolean poor = sale.price() > purse;
+            final boolean poor = !purse.canPay(sale.price());
             slotPlate(graphics, cx + 2, cy, CELL_W - 4, poor, over, false);
             final int ix = cx + (CELL_W - 16) / 2;
             graphics.renderItem(sale.item(), ix, cy + 3);
@@ -1219,7 +1221,8 @@ public abstract class CatalogScreen extends ParchmentScreen
             if (over)
             {
                 hint = "Racheter " + sale.units() + " × " + sale.item().getHoverName().getString() + " pour " + Wallet.format(sale.price()) + ", le prix reçu"
-                  + (poor ? " : il vous manque " + Wallet.format(sale.price() - purse) + " couronnes." : ".");
+                  + (poor ? ". " + purse.refusal(sale.price()) : BankShare.shown(purse, sale.price()) ? ", dont " + Wallet.format(purse.fromBank(sale.price())) + " de la banque, "
+                  + Wallet.format(purse.fee(sale.price())) + " de frais en plus." : ".");
             }
             if (!poor)
             {
@@ -1239,7 +1242,7 @@ public abstract class CatalogScreen extends ParchmentScreen
         if (entry == null && sell == null)
         {
             int ty = top + 30;
-            ty = centred(graphics, selling() ? "Choisissez un objet de votre sac" : "Choisissez un article", ix, ty, iw, Palette.MUTED);
+            ty = centred(graphics, selling() ? "Choisis un objet de ton sac" : "Choisis un article", ix, ty, iw, Palette.MUTED);
             centred(graphics, selling() ? "Maj+clic : vente directe" : "Maj+clic : achat direct", ix, ty + 6, iw, Palette.MUTED);
             return;
         }
@@ -1375,23 +1378,24 @@ public abstract class CatalogScreen extends ParchmentScreen
             lots = 1;
         }
         ty = buyButton(graphics, mouseX, mouseY, x, ty, width, entry) + 2;
-        final long purse = purse();
+        final CitePurse purse = purse();
         final long total = entry.price() * lots;
         if (entry.soldOut())
         {
-            small(graphics, entry.restockMinutes() > 0 ? "Revient sous " + entry.restockMinutes() + " min" : "Épuisé : revenez plus tard.", x, ty, width, Palette.RED);
+            small(graphics, entry.restockMinutes() > 0 ? "Revient sous " + entry.restockMinutes() + " min" : "Épuisé : reviens plus tard.", x, ty, width, Palette.RED);
         }
         else if (!entry.enabled() && !entry.why().isEmpty())
         {
             small(graphics, entry.why(), x, ty, width, Palette.RED);
         }
-        else if (purse < total)
+        else if (!purse.canPay(total))
         {
-            small(graphics, "Il manque " + Wallet.format(total - purse) + " couronnes", x, ty, width, Palette.RED);
+            small(graphics, "Il te manque " + Wallet.format(purse.missing(total)), x, ty, width, Palette.RED);
         }
         else
         {
-            small(graphics, "Il vous restera " + Wallet.format(purse - total), x, ty, width, Palette.MUTED);
+            BankShare.draw(graphics, font, x, ty, width, purse, total, Palette.MUTED);
+            small(graphics, "Il te restera " + Wallet.format(purse.left(total)), x, ty + BankShare.height(purse, total), width, Palette.MUTED);
         }
     }
 
@@ -1405,9 +1409,9 @@ public abstract class CatalogScreen extends ParchmentScreen
             return y + PriceButton.H;
         }
         final long total = entry.price() * lots;
-        final long purse = purse();
-        final boolean ok = entry.enabled() && purse >= total && !busy();
-        PriceButton.draw(graphics, font, x, y, width, PriceButton.H, verb(entry), total, purse, ok, false, over);
+        final CitePurse purse = purse();
+        final boolean ok = entry.enabled() && purse.canPay(total) && !busy();
+        PriceButton.draw(graphics, font, x, y, width, PriceButton.H, verb(entry), total, purse, ok, over);
         buyAnchor(x, y, width, PriceButton.H, Integer.MIN_VALUE, Integer.MAX_VALUE);
         if (ok)
         {
@@ -1439,7 +1443,7 @@ public abstract class CatalogScreen extends ParchmentScreen
         ty = sellButton(graphics, mouseX, mouseY, x, ty, width, sell, max) + 2;
         if (max == 0)
         {
-            small(graphics, "Il vous en faut " + sell.lot() + ".", x, ty, width, Palette.RED);
+            small(graphics, "Il t'en faut " + sell.lot() + ".", x, ty, width, Palette.RED);
         }
     }
 
@@ -1469,12 +1473,18 @@ public abstract class CatalogScreen extends ParchmentScreen
         {
             return 0;
         }
-        final int extra = entry != null ? buyBarExtraHeight(entry, width - 6) : 0;
+        final int own = entry != null ? buyBarExtraHeight(entry, width - 6) : 0;
+        final int share = entry != null && !entry.soldOut() && entry.enabled() ? BankShare.height(purse(), entry.price() * lots) : 0;
+        final int extra = own + share;
         final int y = bottom - 21;
         Ui.plate(graphics, x, y - 1 - extra, x + width, bottom, Palette.PANEL, Palette.RULE, Palette.PANEL);
-        if (extra > 0)
+        if (own > 0)
         {
-            buyBarExtra(graphics, x + 3, y - extra, width - 6, extra, entry);
+            buyBarExtra(graphics, x + 3, y - extra, width - 6, own, entry);
+        }
+        if (share > 0)
+        {
+            BankShare.draw(graphics, font, x + 3, y - share + 1, width - 6, purse(), entry.price() * lots, Palette.MUTED);
         }
         int bx = x + 3;
         final boolean qty = entry != null ? showsQuantity(entry) : sellQuantity(sell);
@@ -1490,8 +1500,9 @@ public abstract class CatalogScreen extends ParchmentScreen
             buyButton(graphics, mouseX, mouseY, bx, y + 1, bw, entry);
             if (Ui.inside(mouseX, mouseY, bx, y + 1, bw, PriceButton.H) && hint == null)
             {
-                final long rest = purse() - entry.price() * lots;
-                hint = rest >= 0 ? "Il vous restera " + Wallet.format(rest) : "Il manque " + Wallet.format(-rest) + " couronnes";
+                final CitePurse purse = purse();
+                final long total = entry.price() * lots;
+                hint = purse.canPay(total) ? "Il te restera " + Wallet.format(purse.left(total)) : purse.refusal(total);
             }
         }
         else

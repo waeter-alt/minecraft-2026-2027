@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.client.ui;
 
+import fr.kodistan.interregne.economy.CitePurse;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.client.hud.InterregneHud;
 import net.minecraft.client.gui.GuiGraphics;
@@ -60,7 +61,7 @@ public abstract class ParchmentScreen extends Screen
         renderContent(graphics, mouseX, mouseY);
         if (showWallet() && walletW > 0 && Ui.inside(mouseX, mouseY, walletX, y0 + 3, walletW, 15))
         {
-            graphics.renderTooltip(font, font.split(Component.literal(walletHint()), 220), mouseX, mouseY);
+            graphics.renderTooltip(font, font.split(Component.literal(citePaid() ? citeHint() : walletHint()), 220), mouseX, mouseY);
         }
     }
 
@@ -86,6 +87,27 @@ public abstract class ParchmentScreen extends Screen
     protected boolean showWallet()
     {
         return true;
+    }
+
+    /**
+     * Whether what this window sells is paid by the imperial city's rule: its header then counts the carried gold and the
+     * Imperial Bank, not the regional treasury, which pays for nothing here.
+     */
+    protected boolean citePaid()
+    {
+        return false;
+    }
+
+    private static String citeHint()
+    {
+        final CitePurse purse = InterregneHud.citePurse();
+        return "Pour payer ici : " + Wallet.format(purse.carried()) + " sur toi, puis " + Wallet.format(purse.bank())
+          + " à la Banque impériale, frais de retrait en plus.\nLe trésor régional n'est pas accepté.";
+    }
+
+    private long shownGold()
+    {
+        return citePaid() ? InterregneHud.citePurse().total() : walletGold();
     }
 
     protected static String walletHint()
@@ -118,11 +140,11 @@ public abstract class ParchmentScreen extends Screen
     protected int drawWallet(final GuiGraphics graphics, final int right, final int top, final int titleRoom, final int ink)
     {
         String influence = Wallet.format(InterregneHud.influence());
-        String gold = Wallet.format(walletGold());
+        String gold = Wallet.format(shownGold());
         if (tagWidth(influence, gold) > Math.max(0, right - x0 - 8 - titleRoom))
         {
             influence = InterregneHud.compact(InterregneHud.influence());
-            gold = InterregneHud.compact(walletGold());
+            gold = InterregneHud.compact(shownGold());
         }
         final int width = tagWidth(influence, gold);
         int x = right - width;

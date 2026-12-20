@@ -4,6 +4,8 @@ import fr.kodistan.interregne.cite.services.ServiceStatePayload.Row;
 import fr.kodistan.interregne.cite.shop.RecentSales;
 import fr.kodistan.interregne.cite.shop.ShopService;
 import fr.kodistan.interregne.cite.shop.ShopkeeperEntity;
+import fr.kodistan.interregne.economy.CitePayment;
+import fr.kodistan.interregne.economy.CitePurse;
 import fr.kodistan.interregne.economy.Wallet;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
@@ -131,11 +133,9 @@ final class AuctionHouse implements Services.Service
         {
             return new Services.Result("Le prix vient de changer.", false);
         }
-        final PlayerMainInvWrapper purse = new PlayerMainInvWrapper(player.getInventory());
-        final long have = Wallet.value(purse);
-        if (!Wallet.pay(purse, price, change -> player.drop(change, false)))
+        if (CitePayment.pay(player, price) == null)
         {
-            return new Services.Result("Il vous manque " + Wallet.format(price - have) + " Couronnes.", false);
+            return new Services.Result(CitePurse.of(player).refusal(price), false);
         }
         final ItemStack bought = stock.takeOne(lotId);
         final String what = bought.getHoverName().getString();
@@ -144,7 +144,7 @@ final class AuctionHouse implements Services.Service
         if (!rest.isEmpty())
         {
             player.drop(rest, false);
-            return new Services.Result("Inventaire plein : " + what + " posé à vos pieds.", true);
+            return new Services.Result("Inventaire plein : " + what + " posé à tes pieds.", true);
         }
         return new Services.Result("Acheté : " + what + ".", true);
     }
@@ -188,7 +188,7 @@ final class AuctionHouse implements Services.Service
         final Plan plan = plan(player);
         if (plan.slots().isEmpty())
         {
-            return new Services.Result("Rien dans votre sac que l'Empire rachète en bloc : vendez pièce par pièce.", false);
+            return new Services.Result("Rien dans ton sac que l'Empire rachète en bloc : vends pièce par pièce.", false);
         }
         if (plan.total() != quote)
         {
@@ -199,7 +199,7 @@ final class AuctionHouse implements Services.Service
             shelve(player, vendor, slot, Appraisal.total(player.getInventory().items.get(slot)));
         }
         Wallet.give(new PlayerMainInvWrapper(player.getInventory()), plan.total(), coins -> player.drop(coins, false));
-        final String tail = plan.capped() ? " Les étagères ne prennent pas plus de " + SELL_ALL_NEW_LOTS + " objets nouveaux d'un coup : le reste est resté dans votre sac." : "";
+        final String tail = plan.capped() ? " Les étagères ne prennent pas plus de " + SELL_ALL_NEW_LOTS + " objets nouveaux d'un coup : le reste est resté dans ton sac." : "";
         return new Services.Result("Tout vendu : " + plan.slots().size() + " piles pour +" + Wallet.format(plan.total()) + " Couronnes." + tail, true);
     }
 
@@ -218,11 +218,10 @@ final class AuctionHouse implements Services.Service
         {
             return new Services.Result("Le prix vient de changer.", false);
         }
-        final PlayerMainInvWrapper purse = new PlayerMainInvWrapper(player.getInventory());
-        final long have = Wallet.value(purse);
-        if (have < sale.price())
+        final CitePurse purse = CitePurse.of(player);
+        if (!purse.canPay(sale.price()))
         {
-            return new Services.Result("Il vous manque " + Wallet.format(sale.price() - have) + " Couronnes.", false);
+            return new Services.Result(purse.refusal(sale.price()), false);
         }
         final ResaleStock stock = ResaleStock.get(player.server);
         if (!stock.take(sale.lot(), sale.item(), sale.units()))
@@ -230,10 +229,10 @@ final class AuctionHouse implements Services.Service
             RecentSales.forget(player, vendor.vendor(), id);
             return new Services.Result("Cette pile a déjà été revendue par l'Empire.", false);
         }
-        if (!Wallet.pay(purse, sale.price(), change -> player.drop(change, false)))
+        if (CitePayment.pay(player, sale.price()) == null)
         {
             stock.add(sale.item().copyWithCount(sale.units()));
-            return new Services.Result("Il vous manque " + Wallet.format(sale.price() - have) + " Couronnes.", false);
+            return new Services.Result(purse.refusal(sale.price()), false);
         }
         RecentSales.forget(player, vendor.vendor(), id);
         ShopService.give(player, sale.stacks());

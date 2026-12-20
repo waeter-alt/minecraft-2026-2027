@@ -1,6 +1,8 @@
 package fr.kodistan.interregne.rpg.liaison;
 
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.economy.CitePayment;
+import fr.kodistan.interregne.economy.CitePurse;
 import fr.kodistan.interregne.economy.Wallet;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
@@ -13,7 +15,6 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import net.spell_engine.api.spell.Spell;
 import net.spell_engine.api.spell.container.SpellContainerHelper;
@@ -122,10 +123,10 @@ public final class LiaisonServeur
             return true;
         }
         final long prix = CoutLiaison.prix(sort.get().value().tier);
-        final long bourse = Wallet.value(new PlayerMainInvWrapper(player.getInventory()));
-        if (bourse < prix)
+        final CitePurse bourse = CitePurse.of(player);
+        if (!bourse.canPay(prix))
         {
-            player.displayClientMessage(Component.literal("Il manque " + Wallet.couronnes(prix - bourse, null)), true);
+            player.displayClientMessage(Component.literal(bourse.refusal(prix)), true);
             return false;
         }
         // Same test as Spell Engine's own when it consumes the scroll
@@ -173,9 +174,10 @@ public final class LiaisonServeur
         {
             return;
         }
-        if (Wallet.pay(new PlayerMainInvWrapper(player.getInventory()), decision.prix(), rendu -> player.drop(rendu, false)))
+        final CitePayment paiement = CitePayment.pay(player, decision.prix());
+        if (paiement != null)
         {
-            player.displayClientMessage(Component.literal("Sort lié : " + Wallet.couronnes(decision.prix(), "payée")), true);
+            player.displayClientMessage(Component.literal("Sort lié : " + Wallet.couronnes(decision.prix(), "payée") + paiement.note()), true);
             return;
         }
         // Checked a moment ago against the same purse, so this should not happen; never leave a spell bound unpaid

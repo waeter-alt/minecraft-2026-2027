@@ -3,6 +3,7 @@ package fr.kodistan.interregne.client.ecurie;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.economy.Wallet;
+import fr.kodistan.interregne.economy.CitePurse;
 import fr.kodistan.interregne.ecurie.EcurieActionPayload;
 import fr.kodistan.interregne.ecurie.EcurieStatePayload;
 import fr.kodistan.interregne.ecurie.Ecuries;
@@ -278,7 +279,7 @@ final class AchatScreen extends EcranEcurie
 
         final int rx = sx + sw + 8;
         final int rw = f[0] + w - 8 - rx;
-        final int by = f[1] + h - 26;
+        final int by = f[1] + h - 26 - (gratuit(r) ? 0 : partBanque(r.prix));
         int cy = para(r.phrase, rx, sy + 1, rw, Palette.INK) + 4;
         cy = stats(r, rx, cy, rw, height > 300 ? 13 : 11) + 2;
         fond(rx, cy, rx + rw, cy + 1, Palette.RULE);
@@ -319,7 +320,7 @@ final class AchatScreen extends EcranEcurie
         ecriteau(c.appele(race), sx + sw / 2F, sy + sh - 20, c.nom().isBlank() ? 0xFFB89A70 : Palette.GOLD_TEXT);
         final int rx = sx + sw + 8;
         final int rw = f[0] + w - 8 - rx;
-        final int by = f[1] + h - 26;
+        final int by = f[1] + h - 26 - partBanque(total());
         final int cy = onglets(rx, sy, rw);
         panneau(race, c, rx, cy, rw, by - 5 - cy, null, this::saisir);
         boutonPrix(rx, by, rw, 20, total() > 0 ? "Acheter" : "Le prendre", total(), () -> {
@@ -351,7 +352,7 @@ final class AchatScreen extends EcranEcurie
         }
         final int w = Math.min(260, width - 24);
         final int hs = Mth.clamp(height - 100 - lignes.size() * 12, 50, 100);
-        final int h = 21 + hs + 6 + lignes.size() * 12 + 18 + 24;
+        final int h = 21 + hs + 6 + lignes.size() * 12 + 18 + 24 + partBanque(cout);
         final int x = (width - w) / 2;
         final int y = (height - h) / 2 + Math.round(12 * (1 - rebond(depuis() / 0.26F)));
         parchemin(x, y, x + w, y + h);
@@ -379,16 +380,18 @@ final class AchatScreen extends EcranEcurie
         cy += 4;
         if (cout > 0)
         {
-            final long reste = bourse() - cout;
-            final int encre = reste < 0 ? Palette.RED : Palette.MUTED;
-            texte(reste < 0 ? "Il te manque" : "Il te restera", x + 12, cy, encre);
-            prix(Math.abs(reste), x + w - 12 - largPrix(Math.abs(reste)), cy, encre, false);
+            final CitePurse avoir = bourse();
+            final boolean manque = !avoir.canPay(cout);
+            final long reste = manque ? avoir.missing(cout) : avoir.left(cout);
+            final int encre = manque ? Palette.RED : Palette.MUTED;
+            texte(manque ? "Il te manque" : "Il te restera", x + 12, cy, encre);
+            prix(reste, x + w - 12 - largPrix(reste), cy, encre, false);
         }
         else
         {
             centre("Il est à toi pour toujours.", x + w / 2F, cy, Palette.MUTED);
         }
-        final int by = y + h - 24;
+        final int by = y + h - 24 - partBanque(cout);
         final int bw = (w - 24) / 2;
         boutonPrix(x + 10, by, bw, 18, cout > 0 ? "Payer" : "Je le prends", cout, () -> {
             if (!attente)

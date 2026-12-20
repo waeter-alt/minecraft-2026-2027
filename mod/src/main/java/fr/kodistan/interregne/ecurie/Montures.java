@@ -4,6 +4,8 @@ import com.minecolonies.api.colony.IColony;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaDimensions;
 import fr.kodistan.interregne.arena.ArenaSessions;
+import fr.kodistan.interregne.economy.CitePayment;
+import fr.kodistan.interregne.economy.CitePurse;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.politics.Membership;
 import fr.kodistan.interregne.war.WarAssaults;
@@ -123,7 +125,7 @@ public final class Montures
         }
         if (!payer(player, cout))
         {
-            return new Achat(null, "Il te manque des Couronnes.");
+            return new Achat(null, CitePurse.of(player).refusal(cout));
         }
         final Monture monture = new Monture(UUID.randomUUID(), race, style, cadeau);
         horse.setUUID(monture.id);
@@ -145,9 +147,10 @@ public final class Montures
         return new Achat(monture, null);
     }
 
+    /** A stable follows the city's rule wherever it stands, a player's town included: never the regional treasury. */
     private static boolean payer(final ServerPlayer player, final long cout)
     {
-        return Wallet.pay(new PlayerMainInvWrapper(player.getInventory()), cout, change -> player.drop(change, false));
+        return CitePayment.pay(player, cout) != null;
     }
 
     /** Makes this horse the player's mount: the former one goes back to its box. */
@@ -250,7 +253,7 @@ public final class Montures
         }
         else if (!payer(player, vu))
         {
-            refus = "Il te manque des Couronnes.";
+            refus = CitePurse.of(player).refusal(vu);
         }
         else
         {
@@ -283,7 +286,7 @@ public final class Montures
         }
         if (!payer(player, Ecuries.SOIN))
         {
-            return "Il te manque des Couronnes.";
+            return CitePurse.of(player).refusal(Ecuries.SOIN);
         }
         monture.reposFin = 0;
         data.setDirty();

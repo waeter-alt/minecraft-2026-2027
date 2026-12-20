@@ -154,7 +154,7 @@ public abstract class CounterScreen extends PageScreen
         }
         if (over)
         {
-            hint = !earning && have < amount && !enabled ? "Il vous manque " + Wallet.format(amount - have) + " couronnes." : why;
+            hint = !earning && have < amount && !enabled ? "Il te manque " + Wallet.format(amount - have) + " couronnes." : why;
         }
     }
 

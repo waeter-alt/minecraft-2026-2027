@@ -466,7 +466,7 @@ final class BoxScreen extends EcranEcurie
         }
         final boolean ligne = bas - cy < 22 * gestes.size() + 24 + (repos ? 26 : 0);
         final int ha = ligne ? 22 : 22 * gestes.size();
-        final int by = bas - ha - 22;
+        final int by = bas - ha - 22 - (repos ? partBanque(Ecuries.SOIN) : 0);
         final int l = gestes.size() == 3 ? (rw - 64) / 2 : (rw - 3) / 2;
         for (int i = 0; i < gestes.size(); i++)
         {
@@ -557,7 +557,7 @@ final class BoxScreen extends EcranEcurie
         ecriteau(c.appele(r), sx + sw / 2F, sy + sh - 20, Palette.GOLD_TEXT);
         final int rx = sx + sw + 8;
         final int rw = f[0] + w - 8 - rx;
-        final int by = f[1] + h - 26;
+        final int by = f[1] + h - 26 - (c.equals(vue.style()) ? 0 : partBanque(Ecuries.changement(vue.style(), c)));
         final int cy = onglets(rx, sy, rw);
         panneau(r, c, rx, cy, rw, by - 5 - cy, vue.style().armure(), this::saisir);
         if (c.equals(vue.style()))
