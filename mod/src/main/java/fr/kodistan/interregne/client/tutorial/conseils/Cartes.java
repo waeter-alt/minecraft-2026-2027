@@ -24,6 +24,8 @@ import java.util.function.Function;
 public final class Cartes
 {
     public static final String AMI = "Un ami a déjà une ville ? Demande-lui de t'y ajouter.";
+    /** Far enough from the city, free to look around: no hurry to take the wand out. */
+    public static final String EXPLORER = "Explore et trouve un endroit qui te plaît. Puis utilise la baguette de ton inventaire pour y fonder ta ville.";
     /** Fact: the blocks the founder still has to walk away from the imperial city (colony.FondationLimites). */
     public static final String SORTIE = "sortieCite";
     /**
@@ -119,9 +121,9 @@ public final class Cartes
         {
             // Spawned in the imperial city, too close to found: out by the drawbridge first (pretest-complet C)
             case FONDER -> !ctx.ville() && ctx.fait(SORTIE, null) != null ? sortie(ctx, suivi)
-            // Before the town: the title, the reason and the friend's line; the gesture shows the rest
+            // Before the town: the title, the invitation to explore and the friend's line
               : new Carte(null, List.of(), ctx.ville() ? detail(ctx, suivi, categorie)
-              : new Carte.Detail(suivi.titre(), suivi.raison(), List.of(), null, null), ctx.ville() ? attente(ctx, suivi) : AMI, false);
+              : new Carte.Detail(suivi.titre(), EXPLORER, List.of(), null, null), ctx.ville() ? attente(ctx, suivi) : AMI, false);
             case NIVEAU_2 -> niveau2(ctx, suivi, categorie);
             case DEFENDRE -> liste(ctx, suivi, categorie, GRANDIR, APRES, false);
             default -> new Carte(null, List.of(), detail(ctx, suivi, categorie), null, false);

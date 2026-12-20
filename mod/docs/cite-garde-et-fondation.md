@@ -28,6 +28,7 @@ Config serveur (`[fondation]`), 0 = règle levée :
 - `citeExclusion` = 300 : de l'ancre de l'hôtel de ville au **bord** de la cité (zone ci-dessus, sans la marge) ;
 - `espacementVilles` = 900 : centre à centre avec toute autre ville ;
 - `rayonRoyaume` = 3000 : depuis le centre de la cité.
+- **Limite dite au joueur** : pendant le tutoriel, un joueur sans ville qui dépasse `rayonRoyaume` voit un message rouge en haut, puis la marque « Hors de l'Empire » tant qu'il est dehors (`client/tutorial/LimiteEmpire`, `LimiteHud`). Même calcul que le refus (`FondationLimites.horsEmpire`). Rien avant de la franchir, rien une fois la ville fondée ou le tutoriel passé.
 
 Ne s'appliquent **que dans la dimension d'un monde qui a une cité** : monde du tuto, SandboxV2 et mondes de test fondent comme avant. Créatif et Intendants y sont soumis aussi ; une ville déjà fondée n'est jamais touchée.
 

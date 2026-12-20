@@ -158,7 +158,7 @@ public final class Bandeaux
 
     private static boolean libre(final Minecraft minecraft)
     {
-        if (minecraft.screen != null || minecraft.player == null || fr.kodistan.interregne.client.hud.ColonyBanner.enCours())
+        if (minecraft.screen != null || minecraft.player == null || LimiteHud.message() || fr.kodistan.interregne.client.hud.ColonyBanner.enCours())
         {
             return false;
         }
