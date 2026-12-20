@@ -35,11 +35,14 @@ import java.util.Locale;
  * <p>
  * Start: open a world with a city zone (UiShot {@code world=Cite_test_80}, {@code screen=none}), then drop an empty
  * {@code musicprobe/request.properties} in the client's game directory. Done: {@code musicprobe/done.txt}; the client quits.
+ * <p>
+ * With {@code parcours=domaine} in that file, another run: the limits between the city, its domain and the wide world, then
+ * everything that interrupts music (see {@link #domaine}).
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class MusicProbe
 {
-    private enum Phase { IDLE, SETTLE, WALK_IN, HOLD_IN, WALK_OUT, HOLD_OUT, TO_STAND, GAME, AFTER_GAME, DONE }
+    private enum Phase { IDLE, SETTLE, WALK_IN, HOLD_IN, WALK_OUT, HOLD_OUT, TO_STAND, GAME, AFTER_GAME, DOMAINE, DONE }
 
     private static final int SETTLE_TICKS = 80;
     private static final int HOLD_TICKS   = 120;
@@ -63,13 +66,16 @@ public final class MusicProbe
      * The listener's gain for the whole run: -80 dB, nothing anyone hears. Not zero, which makes the engine skip every new
      * sound ("master volume was zero"), so nothing would play at all.
      */
-    private static final float SILENT = 1.0E-4F;
+    public static final float SILENT = 1.0E-4F;
     /** A walk: 4.3 blocks a second. */
     private static final double STEP = 4.3 / 20;
     /** Height of the glide above the fountain's level: over the bridge's deck. */
     private static final double PATH_Y = 6;
     private static double pathZ;
     private static double musicSlider = -1;
+    private static boolean parcoursDomaine;
+    private static int etape;
+    private static int etapeTicks;
     private static GameType gameMode = GameType.CREATIVE;
     private static final List<String> TRACE = java.util.Collections.synchronizedList(new ArrayList<>());
 
@@ -96,6 +102,18 @@ public final class MusicProbe
             if (!requested)
             {
                 requested = Files.exists(dir().resolve("request.properties"));
+                if (requested)
+                {
+                    ArrierePlan.sonderLaMusique();
+                    try
+                    {
+                        parcoursDomaine = Files.readString(dir().resolve("request.properties")).contains("parcours=domaine");
+                    }
+                    catch (final IOException e)
+                    {
+                        InterregneMod.LOGGER.warn("[musicprobe] request", e);
+                    }
+                }
             }
             if (requested)
             {
@@ -124,7 +142,15 @@ public final class MusicProbe
             {
                 if (phaseTicks >= SETTLE_TICKS)
                 {
-                    next(Phase.WALK_IN);
+                    next(parcoursDomaine ? Phase.DOMAINE : Phase.WALK_IN);
+                }
+            }
+            case DOMAINE ->
+            {
+                if (domaine(mc, relZ))
+                {
+                    finish(mc, "fini");
+                    return;
                 }
             }
             case WALK_IN ->
@@ -198,12 +224,115 @@ public final class MusicProbe
             }
         }
         final StringBuilder line = new StringBuilder(String.format(Locale.ROOT, "%d\t%s\t%.2f\t%.2f\t%.2f\t%s\t%s", ticks, phase, player.getX() - fountainX, player.getY(), relZ,
-          ClientMusic.probeInCity() ? "dedans" : "dehors", ClientMusic.probeOwner()));
+          parcoursDomaine ? ClientMusic.zoneImperiale() : ClientMusic.probeInCity() ? "dedans" : "dehors", ClientMusic.probeOwner()));
+        if (parcoursDomaine)
+        {
+            line.append(String.format(Locale.ROOT, "\t%d\t%.4f", etape, ClientMusic.probeVanilla()));
+        }
         for (final String t : ClientMusic.probeTracks())
         {
             line.append('\t').append(t);
         }
         TRACE.add(line.toString());
+    }
+
+    /** A horse at full gallop: 14 blocks a second. */
+    private static final double GALOP = 14.0 / 20;
+
+    /**
+     * City → domain → city → domain → along the domain's limit → wide world → domain, then a teleport, a death, the Nether, a
+     * pause, the Music slider at zero, a resource reload, each time with the time to hear the theme come back.
+     *
+     * @return true once over
+     */
+    private static boolean domaine(final Minecraft mc, final double relZ)
+    {
+        final CityZone zone = ClientMusic.probeZone();
+        final double bord = zone == null ? 0 : zone.distance(fountainX + 0.5, pathZ);
+        etapeTicks++;
+        final boolean suite = switch (etape)
+        {
+            case 0 -> etapeTicks > 160;
+            case 1 -> va(mc, GALOP, pathZ - fountainZ > 330);
+            case 2 -> etapeTicks > 160;
+            case 3 -> va(mc, -GALOP, pathZ - fountainZ < 255);
+            // back out in the middle of the crossfade
+            case 4 -> etapeTicks > 30;
+            case 5 -> va(mc, GALOP, pathZ - fountainZ > 330);
+            case 6 -> etapeTicks > 160;
+            case 7 -> va(mc, GALOP, bord > 295);
+            // eight times across the limit, without going far enough
+            case 8 -> va(mc, etapeTicks / 30 % 2 == 0 ? GALOP : -GALOP, etapeTicks >= 480);
+            case 9 -> va(mc, GALOP, bord > 350);
+            // Minecraft's music is allowed back after 10 s; one of its tracks is started to see it leave
+            case 10 ->
+            {
+                if (etapeTicks == 260)
+                {
+                    mc.getMusicManager().startPlaying(net.minecraft.sounds.Musics.GAME);
+                }
+                yield etapeTicks > 330;
+            }
+            case 11 -> va(mc, -GALOP, bord < 200);
+            case 12 -> etapeTicks > 200;
+            case 13 -> fait(() -> saute(mc, 0), 200);
+            case 14 -> fait(() -> saute(mc, 400), 160);
+            case 15 -> fait(() -> server(mc, sp ->
+            {
+                sp.setGameMode(GameType.SURVIVAL);
+                sp.kill();
+            }), 40);
+            case 16 -> fait(() ->
+            {
+                if (mc.player != null)
+                {
+                    mc.player.respawn();
+                }
+                mc.setScreen(null);
+            }, 60);
+            case 17 -> fait(() -> saute(mc, 400), 200);
+            case 18 -> fait(() -> server(mc, sp -> sp.teleportTo(sp.server.getLevel(net.minecraft.world.level.Level.NETHER), 0, 100, 0, 0F, 0F)), 200);
+            case 19 -> fait(() -> server(mc, sp -> sp.teleportTo(sp.server.overworld(), fountainX + 0.5, fountainY + PATH_Y, fountainZ + 400, 0F, 0F)), 260);
+            case 20 -> fait(() -> mc.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)), 80);
+            case 21 -> fait(() -> mc.setScreen(null), 100);
+            case 22 -> fait(() -> mc.options.getSoundSourceOptionInstance(SoundSource.MUSIC).set(0.0), 100);
+            case 23 -> fait(() -> mc.options.getSoundSourceOptionInstance(SoundSource.MUSIC).set(1.0), 200);
+            case 24 -> fait(mc::reloadResourcePacks, 600);
+            default -> etapeTicks > 900;
+        };
+        if (suite)
+        {
+            etape++;
+            etapeTicks = 0;
+            TRACE.add("# étape " + etape);
+        }
+        return etape > 25;
+    }
+
+    private static boolean va(final Minecraft mc, final double pas, final boolean arrive)
+    {
+        glide(mc, pas);
+        return arrive;
+    }
+
+    private static boolean fait(final Runnable action, final int puisAttendre)
+    {
+        if (etapeTicks == 1)
+        {
+            action.run();
+        }
+        return etapeTicks > puisAttendre;
+    }
+
+    /** Teleports the player to this distance south of the fountain. */
+    private static void saute(final Minecraft mc, final double z)
+    {
+        pathZ = fountainZ + z;
+        server(mc, sp ->
+        {
+            sp.setGameMode(GameType.SPECTATOR);
+            sp.teleportTo(sp.server.overworld(), fountainX + 0.5, fountainY + PATH_Y, fountainZ + z, 0F, 0F);
+        });
     }
 
     private static void start(final Minecraft mc)
@@ -232,7 +361,7 @@ public final class MusicProbe
         TRACE.add("# fontaine " + fountainX + " " + fountainZ + ", bout du pont côté campagne z " + bridgeOut + ", curseur Musique "
                   + mc.options.getSoundSourceVolume(SoundSource.MUSIC) + ", fondu entrée/sortie " + fr.kodistan.interregne.music.Fade.IN_TICKS + "/"
                   + fr.kodistan.interregne.music.Fade.OUT_TICKS + " ticks");
-        TRACE.add("# tick\tphase\tx\ty\tz (depuis la fontaine)\tzone\tsource\t[piste\tniveau\tvolume\tsens\tmoteur]...");
+        TRACE.add("# tick\tphase\tx\ty\tz (depuis la fontaine)\tzone\tsource\t[piste\tniveau\tvolume\tposition\tsens\tmoteur]...");
         mc.getSoundManager().updateSourceVolume(SoundSource.MASTER, SILENT);
         final MinecraftServer server = mc.getSingleplayerServer();
         final LocalPlayer player = mc.player;
@@ -242,7 +371,7 @@ public final class MusicProbe
             return;
         }
         final double x = fountainX + 0.5;
-        final double z = fountainZ + bridgeOut + 6;
+        final double z = parcoursDomaine ? fountainZ + 230 : fountainZ + bridgeOut + 6;
         pathZ = z;
         musicSlider = mc.options.getSoundSourceVolume(SoundSource.MUSIC);
         // The engine skips every track with the Music slider at zero: at full for the probe, put back at the end (the master

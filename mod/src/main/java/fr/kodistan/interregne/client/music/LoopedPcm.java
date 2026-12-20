@@ -103,6 +103,16 @@ final class LoopedPcm
     }
 
     /**
+     * Goes to the place a listener has reached after this many frames, intro and turns of the loop included, and decodes up to
+     * there. Counts as no turn of its own.
+     */
+    void seek(final long frames) throws IOException
+    {
+        position = (int) (frames < loopEnd ? frames : loopStart + (frames - loopStart) % (loopEnd - loopStart));
+        decode(position * channels);
+    }
+
+    /**
      * How many times the track went back to loopStart.
      */
     int loops()

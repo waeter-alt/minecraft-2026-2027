@@ -3,6 +3,7 @@ package fr.kodistan.interregne.client.music;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.dev.ArrierePlan;
 import fr.kodistan.interregne.music.Fade;
+import fr.kodistan.interregne.music.MusiqueDurees;
 import fr.kodistan.interregne.music.Voice;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -18,6 +19,7 @@ import net.minecraft.server.packs.resources.ResourceProvider;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 
+import javax.sound.sampled.AudioFormat;
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.Set;
@@ -34,14 +36,21 @@ final class ZoneMusicInstance extends AbstractTickableSoundInstance
 
     private final ResourceLocation event;
     private final Voice voice;
+    private final int startTicks;
     private int age;
     private int polls;
+    /**
+     * Ticks this track has been heard, from {@link #startTicks} on.
+     */
+    private int heard;
+    private volatile boolean ready;
 
     /**
      * @param loop    true for the city's theme, which plays until the player leaves
      * @param waiting true while another track is still fading out: this one plays on in silence until it is gone
+     * @param startTicks where a looped track is taken up again, in ticks of listening; 0 for its beginning
      */
-    ZoneMusicInstance(final ResourceLocation event, final boolean loop, final boolean waiting)
+    ZoneMusicInstance(final ResourceLocation event, final boolean loop, final boolean waiting, final int startTicks)
     {
         super(SoundEvent.createVariableRangeEvent(event), SoundSource.MUSIC, SoundInstance.createUnseededRandom());
         this.event = event;
@@ -51,6 +60,7 @@ final class ZoneMusicInstance extends AbstractTickableSoundInstance
         this.attenuation = SoundInstance.Attenuation.NONE;
         this.relative = true;
         this.voice = new Voice(waiting);
+        this.startTicks = startTicks;
         // Never zero when handed to the engine, which skips a sound that starts silent; the first tick sets the real volume
         this.volume = Fade.FLOOR;
     }
@@ -59,6 +69,10 @@ final class ZoneMusicInstance extends AbstractTickableSoundInstance
     public void tick()
     {
         age++;
+        if (ready)
+        {
+            heard++;
+        }
         voice.tick();
         volume = voice.volume();
         if (voice.gone())
@@ -74,13 +88,63 @@ final class ZoneMusicInstance extends AbstractTickableSoundInstance
     @Override
     public CompletableFuture<AudioStream> getStream(final SoundBufferLibrary buffers, final Sound sound, final boolean loop)
     {
+        return openStream(buffers, sound, loop).thenApply(stream ->
+        {
+            ready = true;
+            return stream;
+        });
+    }
+
+    private CompletableFuture<AudioStream> openStream(final SoundBufferLibrary buffers, final Sound sound, final boolean loop)
+    {
         if (!loop)
         {
             return buffers.getStream(sound.getPath(), false);
         }
         final ResourceProvider resources = Minecraft.getInstance().getResourceManager();
         return CompletableFuture.supplyAsync(() -> LoopedAudioStream.open(resources, event.getPath(), sound.getPath()), Util.nonCriticalIoPool())
-            .thenCompose(looped -> looped == null ? buffers.getStream(sound.getPath(), true) : CompletableFuture.completedFuture(looped));
+            .thenCompose(looped -> looped == null ? buffers.getStream(sound.getPath(), true) : CompletableFuture.completedFuture(looped))
+            .thenApplyAsync(this::takeUp, Util.nonCriticalIoPool());
+    }
+
+    /**
+     * Brings the stream to {@link #startTicks}, off the sound thread: the samples before it have to be decoded. A file looped
+     * whole needs its length ({@link MusiqueDurees}) to fold the turns already heard; without it, it starts over.
+     */
+    private AudioStream takeUp(final AudioStream stream)
+    {
+        if (startTicks <= 0)
+        {
+            return stream;
+        }
+        try
+        {
+            if (stream instanceof final LoopedAudioStream looped)
+            {
+                looped.seek(startTicks);
+                return stream;
+            }
+            final int length = MusiqueDurees.ticks(event.getPath().substring("music.".length()).replace('.', '/'));
+            if (length > 0)
+            {
+                final AudioFormat format = stream.getFormat();
+                long left = (long) (startTicks % length * (double) format.getFrameRate() / 20) * format.getFrameSize();
+                while (left > 0)
+                {
+                    final int read = stream.read((int) Math.min(left, 1 << 18)).remaining();
+                    if (read == 0)
+                    {
+                        break;
+                    }
+                    left -= read;
+                }
+            }
+        }
+        catch (final IOException e)
+        {
+            InterregneMod.LOGGER.warn("Musique « {} » : reprise impossible", event.getPath(), e);
+        }
+        return stream;
     }
 
     @Override
@@ -124,6 +188,22 @@ final class ZoneMusicInstance extends AbstractTickableSoundInstance
     void fadeOut(final int ticks)
     {
         voice.fadeOut(ticks);
+    }
+
+    /**
+     * Whether its samples are there: until then it must stay silent, or it would come in half way up its fade.
+     */
+    boolean ready()
+    {
+        return ready;
+    }
+
+    /**
+     * Where the listener is in it, in ticks of listening.
+     */
+    int position()
+    {
+        return startTicks + heard;
     }
 
     Voice voice()

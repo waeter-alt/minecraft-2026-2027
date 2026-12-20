@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.mixin.client;
 
 import fr.kodistan.interregne.client.dev.ArrierePlan;
+import fr.kodistan.interregne.client.dev.MusicProbe;
 import net.minecraft.client.Options;
 import net.minecraft.sounds.SoundSource;
 import org.spongepowered.asm.mixin.Mixin;
@@ -21,7 +22,18 @@ public abstract class OptionsArrierePlanMixin
     {
         if (ArrierePlan.ACTIF)
         {
-            cir.setReturnValue(0F);
+            if (ArrierePlan.muet())
+            {
+                cir.setReturnValue(0F);
+            }
+            else if (source == SoundSource.MASTER)
+            {
+                cir.setReturnValue(MusicProbe.SILENT);
+            }
+            else if (source != SoundSource.MUSIC)
+            {
+                cir.setReturnValue(0F);
+            }
         }
     }
 }

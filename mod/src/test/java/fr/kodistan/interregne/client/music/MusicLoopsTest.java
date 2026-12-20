@@ -164,6 +164,70 @@ class MusicLoopsTest
         }
     }
 
+    /**
+     * The domain's theme is not published yet: checked where its file was put by hand, else its points only.
+     */
+    @Test
+    void theDomainsThemeLoopsForThreeTurnsAndIsTakenUpAnywhere() throws IOException
+    {
+        final String track = "music.domaine.hogwarts_day";
+        final LoopedPcm.Points points;
+        try (Reader json = Files.newBufferedReader(LOOPS, StandardCharsets.UTF_8))
+        {
+            points = LoopedPcm.Points.read(json, track);
+        }
+        assertNotNull(points);
+        final int turn = points.loopEnd() - points.loopStart();
+        assertEquals(points.bars() * 4 * 60 / points.bpm(), turn / (double) points.sampleRate(), 0.015);
+        final Path ogg = FILES.resolveSibling("domaine").resolve("hogwarts_day.ogg");
+        assumeTrue(Files.isRegularFile(ogg), "morceau absent");
+
+        final ResourceLocation file = ResourceLocation.fromNamespaceAndPath("interregne", "sounds/music/domaine/test.ogg");
+        final int second = points.sampleRate() * 4;
+        final short[] heard = new short[(points.loopStart() + 3 * turn + 2 * points.sampleRate()) * 2];
+        try (LoopedAudioStream stream = LoopedAudioStream.open(resources(ogg), track, file))
+        {
+            assertNotNull(stream);
+            fill(stream, heard, second);
+            assertEquals(3, stream.loops());
+        }
+        for (int i = points.loopEnd() * 2; i < heard.length; i++)
+        {
+            if (heard[i] != heard[i - turn * 2] && i >= (points.loopEnd() + turn) * 2)
+            {
+                assertEquals(heard[i - turn * 2], heard[i], "chaque tour est le même, échantillon " + i / 2);
+            }
+        }
+        // taken up again after a minute and a half of listening, in the second turn: the same samples from there on
+        final int ticks = 90 * 20;
+        final short[] again = new short[second * 60];
+        try (LoopedAudioStream stream = LoopedAudioStream.open(resources(ogg), track, file))
+        {
+            assertNotNull(stream);
+            stream.seek(ticks);
+            fill(stream, again, second);
+        }
+        final int from = 90 * points.sampleRate() * 2;
+        for (int i = 0; i < Math.min(again.length, heard.length - from); i++)
+        {
+            if (again[i] != heard[from + i])
+            {
+                assertEquals(heard[from + i], again[i], "reprise, échantillon " + i / 2);
+            }
+        }
+    }
+
+    private static void fill(final LoopedAudioStream stream, final short[] into, final int bytes) throws IOException
+    {
+        for (int at = 0; at < into.length; )
+        {
+            final short[] part = shorts(stream.read(bytes));
+            final int length = Math.min(part.length, into.length - at);
+            System.arraycopy(part, 0, into, at, length);
+            at += length;
+        }
+    }
+
     @Test
     void anotherFileOrNoPointsPlaysAsBefore() throws IOException
     {

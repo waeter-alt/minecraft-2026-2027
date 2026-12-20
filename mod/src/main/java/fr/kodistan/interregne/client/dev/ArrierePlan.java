@@ -16,8 +16,27 @@ public final class ArrierePlan
     /** Cap while {@link ShaderBench} times frames: high enough to keep the GPU at its working clocks, bounded all the same. */
     public static final int FPS_MESURE = 240;
 
+    /**
+     * Set by {@link MusicProbe} for its run: the sound engine then plays the music category for nobody, at -80 dB, so that its
+     * volumes and its loops can be measured. A hidden client stays inaudible.
+     */
+    private static volatile boolean sondeMusique;
+
     private ArrierePlan()
     {
+    }
+
+    static void sonderLaMusique()
+    {
+        sondeMusique = true;
+    }
+
+    /**
+     * Whether this client makes no sound at all: the engine then drops every track before playing it.
+     */
+    public static boolean muet()
+    {
+        return ACTIF && !sondeMusique;
     }
 
     /**
