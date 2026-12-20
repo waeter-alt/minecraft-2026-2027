@@ -74,8 +74,8 @@ public final class ArbreUiShots
                 categorie.addPoints(player, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("interregne", "uishot"), DEUX_VOIES.size());
                 DEUX_VOIES.forEach(id -> categorie.getSkill(id).orElseThrow().unlock(player));
             }).join();
+            ArbreGuide.cadrer(0.35f);
             ClassesTouche.ouvrirArbre();
-            ArbreGuide.cadrer(mc.screen, 0.35f);
         }, screen -> screen instanceof SkillsScreen);
     }
 

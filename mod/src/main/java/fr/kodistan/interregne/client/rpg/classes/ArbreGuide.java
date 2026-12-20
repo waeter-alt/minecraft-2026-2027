@@ -141,6 +141,7 @@ public final class ArbreGuide
     @Nullable
     private static ClasseRpg figeClasse;
     private static int figePoints;
+    private static float figeEchelle;
 
     /** The confirmation is up. */
     private static boolean confirmation;
@@ -250,6 +251,13 @@ public final class ArbreGuide
         final boolean tard = fige == null ? ClientClasses.plusTard() : fige == Fige.TARD;
         final ClientCategoryData data = categorie(screen);
         final boolean classes = data != null && ClassesTouche.CLASSES.equals(data.getConfig().id());
+        if (figeEchelle > 0 && data != null)
+        {
+            // Every frame: Puffish only has the category, and sets its own view, after the screen opened
+            data.setScale(figeEchelle);
+            data.setX(0);
+            data.setY(0);
+        }
         // Never two bubbles: the tutorial's one, drawn after ours, came first
         final boolean tutoParle = Conseils.dernier(screen) != null;
 
@@ -719,6 +727,7 @@ public final class ArbreGuide
         fige = etat;
         figeClasse = classe;
         figePoints = 0;
+        figeEchelle = 0;
         confirmation = false;
         ouverteVue = false;
         tardCompris = false;
@@ -733,16 +742,11 @@ public final class ArbreGuide
         }
     }
 
-    /** Centres the open tree at that zoom. */
-    static void cadrer(@Nullable final Screen screen, final float echelle)
+    /** After {@link #figer}: the tree centred at that zoom, and « Ta voie est ouverte » out of the way. */
+    static void cadrer(final float echelle)
     {
-        final ClientCategoryData data = screen instanceof SkillsScreen s ? categorie(s) : null;
-        if (data != null)
-        {
-            data.setScale(echelle);
-            data.setX(0);
-            data.setY(0);
-        }
+        figeEchelle = echelle;
+        ouverteVue = true;
     }
 
     /** After {@link #figer}: the points the button pretends are spent, and whether its confirmation is up. */
