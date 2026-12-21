@@ -45,10 +45,10 @@
       {"texte": "Il y a toujours une pierre à poser dans cette ville."},
       {"texte": "Le chantier ne dort jamais, ni moi non plus."},
       {"texte": "Mon contremaître dit que les remparts tiendront mille ans."},
-      {"texte": "Une colonie ouvre sa route vers l'Empire depuis son Relais commercial, sur son trésor. Une fois bâtie, la route reste.", "astuce": true, "feature": "mod/src/main/java/fr/kodistan/interregne/commerce/ImperialRoutes.java"},
-      {"texte": "Les caravanes qui montent vers l'Empire prennent la route impériale de leur colonie.", "astuce": true, "feature": "mod/src/main/java/fr/kodistan/interregne/commerce/ImperialRoutes.java"},
-      {"texte": "Pour commercer avec une colonie, il faut une alliance, et une route entre les deux.", "astuce": true, "feature": "mod/docs/boucle-de-jeu-colonies.md"},
-      {"texte": "Une alliance signée trace d'elle-même la route entre les deux colonies.", "astuce": true, "feature": "mod/docs/boucle-de-jeu-colonies.md"},
+      {"texte": "Une ville ouvre sa route vers l'Empire depuis son Relais commercial, sur son trésor. Une fois bâtie, la route reste.", "astuce": true, "feature": "mod/src/main/java/fr/kodistan/interregne/commerce/ImperialRoutes.java"},
+      {"texte": "Les caravanes qui montent vers l'Empire prennent la route impériale de leur ville.", "astuce": true, "feature": "mod/src/main/java/fr/kodistan/interregne/commerce/ImperialRoutes.java"},
+      {"texte": "Pour commercer avec une ville, il faut une alliance, et une route entre les deux.", "astuce": true, "feature": "mod/docs/boucle-de-jeu-colonies.md"},
+      {"texte": "Une alliance signée trace d'elle-même la route entre les deux villes.", "astuce": true, "feature": "mod/docs/boucle-de-jeu-colonies.md"},
       {"texte": "Le banquier n'ouvre votre compte que s'il a un guichet à côté de lui.", "astuce": true, "feature": "mod/src/main/java/fr/kodistan/interregne/cite/centre/Banquier.java"}
     ],
     "enfant": [

@@ -161,11 +161,11 @@ public final class Contracts extends SavedData
     {
         if (player != null && !Membership.isMember(seller, player))
         {
-            return "Vous ne faites pas partie de cette colonie.";
+            return "Vous ne faites pas partie de cette ville.";
         }
         if (seller.getID() == buyer.getID())
         {
-            return "Choisissez une autre colonie.";
+            return "Choisissez une autre ville.";
         }
         // Before anything else: a forged price made quantity * price overflow, a negative total the buyer "paid" for free
         if (quantity < 1 || quantity > MAX_QUANTITY || unitPrice < 1 || unitPrice > MAX_UNIT_PRICE)
@@ -178,7 +178,7 @@ public final class Contracts extends SavedData
         }
         if (!mayTrade(server, seller.getID(), buyer.getID()))
         {
-            return "Il faut une alliance et une route entre les deux colonies (onglet Diplomatie de l'hôtel de ville).";
+            return "Il faut une alliance et une route entre les deux villes (onglet Diplomatie de l'hôtel de ville).";
         }
         if (CrateStores.warehouse(buyer) == null)
         {
@@ -235,13 +235,13 @@ public final class Contracts extends SavedData
         }
         if (player != null && !Membership.isMember(buyer, player))
         {
-            return "Vous ne faites pas partie de cette colonie.";
+            return "Vous ne faites pas partie de cette ville.";
         }
         final IColony seller = IColonyManager.getInstance().getColonyByWorld(contract.seller, server.overworld());
         final Crate crate = Crate.byId(contract.crate);
         if (seller == null || crate == null)
         {
-            return "La colonie vendeuse n'existe plus.";
+            return "La ville vendeuse n'existe plus.";
         }
         if (relaisLevel(buyer) < 1)
         {
@@ -253,7 +253,7 @@ public final class Contracts extends SavedData
         }
         if (!mayTrade(server, contract.seller, contract.buyer))
         {
-            return "Il n'y a plus d'alliance ou de route entre vos colonies.";
+            return "Il n'y a plus d'alliance ou de route entre vos villes.";
         }
         if (stock(seller, crate) < contract.quantity)
         {
@@ -317,7 +317,7 @@ public final class Contracts extends SavedData
         }
         if (player != null && !Membership.isMember(colony, player))
         {
-            return "Vous ne faites pas partie de cette colonie.";
+            return "Vous ne faites pas partie de cette ville.";
         }
         contracts.remove(contract);
         refundEscort(player, colony, contract, colony.getWorld() instanceof ServerLevel level ? level.getServer() : null);
@@ -1106,7 +1106,7 @@ public final class Contracts extends SavedData
     {
         if (player != null && !Membership.isMember(seller, player))
         {
-            return "Vous ne faites pas partie de cette colonie.";
+            return "Vous ne faites pas partie de cette ville.";
         }
         if (relaisLevel(seller) < 1)
         {

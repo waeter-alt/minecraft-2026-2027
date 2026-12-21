@@ -119,7 +119,7 @@ public final class BuildWindowPricing
               : TownHallCap.refusal(building instanceof ITownHallView, level + 1, townHall == null ? 0 : townHall.getBuildingLevel());
             if (refusal != null)
             {
-                build.setText(Component.literal(outside ? "Hors de la colonie" : "Hôtel de ville niv. " + (level + 1) + " requis"));
+                build.setText(Component.literal(outside ? "Hors de la ville" : "Hôtel de ville niv. " + (level + 1) + " requis"));
                 build.setEnabled(false);
                 rows.add(0, new PriceRow(Component.literal(refusal), INFO, false));
             }

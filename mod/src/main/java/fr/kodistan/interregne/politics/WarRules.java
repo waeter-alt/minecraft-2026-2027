@@ -48,7 +48,7 @@ public final class WarRules
         }
         final IColony target = IColonyManager.getInstance().getColonyByWorld(defender, server.overworld());
         final IColony other = IColonyManager.getInstance().getColonyByWorld(holder, server.overworld());
-        return lockMessage(target == null ? "Cette colonie" : target.getName(), other == null ? "une autre colonie" : other.getName(),
+        return lockMessage(target == null ? "Cette ville" : target.getName(), other == null ? "une autre ville" : other.getName(),
           wars.lockLeft(defender, now));
     }
 
@@ -68,7 +68,7 @@ public final class WarRules
     {
         final int holder = Wars.get(server).lockedAgainst(attacker, defender, server.overworld().getGameTime());
         final IColony other = holder < 0 ? null : IColonyManager.getInstance().getColonyByWorld(holder, server.overworld());
-        return holder < 0 ? "" : other == null ? "une autre colonie" : other.getName();
+        return holder < 0 ? "" : other == null ? "une autre ville" : other.getName();
     }
 
     /**
