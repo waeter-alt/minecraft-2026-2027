@@ -337,7 +337,7 @@ public final class InfluenceColonyTests
 
         final String text = Politics.rankingText(true, "Aubépine", 5, ranking);
         check(helper, text.contains("Aubépine") && text.contains("Bruyère") && text.contains("Chardon"), "the text names the colonies: " + text);
-        check(helper, text.contains("votre ville"), "the text speaks of the player's colony: " + text);
+        check(helper, text.contains("ta ville"), "the text speaks of the player's colony: " + text);
         check(helper, !text.contains("Joueur-"), "the text names no player: " + text);
         check(helper, Politics.rankingText(true, null, 0, ranking).contains("aucune ville"), "a player without a colony is told so");
         helper.succeed();

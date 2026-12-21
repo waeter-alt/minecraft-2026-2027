@@ -9,6 +9,8 @@ import fr.kodistan.interregne.network.MembresAvisPayload;
 import fr.kodistan.interregne.network.MembresEtatPayload;
 import fr.kodistan.interregne.network.MembresInvitationsPayload;
 import fr.kodistan.interregne.politics.Alliances;
+import fr.kodistan.interregne.politics.Influence;
+import fr.kodistan.interregne.politics.Politics;
 import fr.kodistan.interregne.politics.Membership;
 import fr.kodistan.interregne.politics.Wars;
 import fr.kodistan.interregne.politics.membres.Membres;
@@ -436,6 +438,39 @@ public final class MembresTests
         finally
         {
             fin(helper, List.of(a, b, c), ville, autre);
+        }
+    }
+
+    /** The Influence on the HUD follows the town at once when a member joins or leaves, without waiting for the minute tick. */
+    @GameTest(template = "empty", batch = "membres_influence", timeoutTicks = 200)
+    public static void lInfluenceDuHudSuitLaVilleTouteDeSuite(final GameTestHelper helper)
+    {
+        debut();
+        final MinecraftServer server = helper.getLevel().getServer();
+        final Joueur a = entre(helper);
+        final Joueur b = entre(helper);
+        IColony ville = null;
+        try
+        {
+            ville = ville(helper, a, "Membres Influence");
+            final int id = ville.getID();
+            Influence.add(server, id, 70, "test membres");
+            reussi(Membres.inviter(a, b.getUUID()), "inviter");
+            reussi(Membres.accepter(b, invitationDe(b, ville)), "accepter");
+            long[] hud = Politics.lastSentInfluence(b.getUUID());
+            ok(hud != null && hud[0] == 70 && hud[1] == id, "B voit tout de suite les 70 d'Influence de sa nouvelle ville");
+            reussi(Membres.quitter(b), "quitter");
+            hud = Politics.lastSentInfluence(b.getUUID());
+            ok(hud != null && hud[0] == 0 && hud[1] == -1, "B parti ne voit plus l'Influence de la ville");
+            ok(Influence.get(server, id) == 70, "l'Influence reste à la ville");
+            hud = Politics.lastSentInfluence(a.getUUID());
+            ok(hud != null && hud[0] == 70 && hud[1] == id, "A garde l'Influence de la ville");
+            sansChat(List.of(a, b));
+            helper.succeed();
+        }
+        finally
+        {
+            fin(helper, List.of(a, b), ville);
         }
     }
 
