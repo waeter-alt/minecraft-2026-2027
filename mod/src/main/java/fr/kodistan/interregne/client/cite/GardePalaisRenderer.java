@@ -23,7 +23,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  */
 public final class GardePalaisRenderer extends GeoReplacedEntityRenderer<ShopkeeperEntity, GardePalaisRenderer.Garde>
 {
-    public static final String ROLE = "garde_palais";
+    public static final String ROLE = fr.kodistan.interregne.cite.palais.GardesPalais.ROLE;
     /** A head taller than the players who climb the stairs. */
     private static final float ECHELLE = 1.12F;
 
