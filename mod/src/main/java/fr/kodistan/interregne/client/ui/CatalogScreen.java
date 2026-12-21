@@ -937,8 +937,7 @@ public abstract class CatalogScreen extends ParchmentScreen
         slotPlate(graphics, x + 2, y, CELL_W - 4, dim, over, on);
         final int ix = x + (CELL_W - 16) / 2;
         graphics.renderItem(entry.stack(), ix, y + 3);
-        graphics.renderItemDecorations(font, entry.stack(), ix, y + 3);
-        badge(graphics, entry, x + 3, y + 1);
+        badge(graphics, entry, ix, y + 3);
         if (dim)
         {
             veil(graphics, x + 3, y + 1, CELL_W - 6, 20);
@@ -954,30 +953,31 @@ public abstract class CatalogScreen extends ParchmentScreen
     }
 
     /**
-     * What tells apart tiles that share an icon (enchanted books, potions): the title's level in roman figures, a clock
-     * for a long potion. The full name stays in the hover tooltip and the sheet.
+     * The item's decorations, and what tells apart tiles that share an icon (enchanted books, potions): the title's level
+     * in roman figures where a stack shows its count (a single item has none), a clock for a long potion. The full name
+     * stays in the hover tooltip and the sheet.
      */
-    private void badge(final GuiGraphics graphics, final CatalogEntry entry, final int x, final int y)
+    private void badge(final GuiGraphics graphics, final CatalogEntry entry, final int ix, final int iy)
     {
-        final String title = entry.title();
-        graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, 200);
-        if (title.endsWith(" (longue)"))
+        final java.util.regex.Matcher level = ROMAN.matcher(entry.title());
+        if (entry.stack().getCount() == 1 && level.find())
         {
-            Icon.of(net.minecraft.world.item.Items.CLOCK).draw(graphics, x, y, 8);
+            graphics.renderItemDecorations(font, entry.stack(), ix, iy, level.group(1));
         }
         else
         {
-            final java.util.regex.Matcher level = ROMAN.matcher(title);
-            if (level.find())
-            {
-                graphics.drawString(font, level.group(1), x, y, Palette.WHITE, true);
-            }
+            graphics.renderItemDecorations(font, entry.stack(), ix, iy);
         }
-        graphics.pose().popPose();
+        if (entry.title().endsWith(" (longue)"))
+        {
+            graphics.pose().pushPose();
+            graphics.pose().translate(0, 0, 200);
+            Icon.of(net.minecraft.world.item.Items.CLOCK).draw(graphics, ix - 2, iy - 2, 8);
+            graphics.pose().popPose();
+        }
     }
 
-    private static final java.util.regex.Pattern ROMAN = java.util.regex.Pattern.compile(" ((?:I{1,3}|IV|V|VI{0,3}|IX|X))$");
+    private static final java.util.regex.Pattern ROMAN = java.util.regex.Pattern.compile(" (I{2,3}|IV|V|VI{1,3}|IX|X)$");
 
     // ---------------------------------------------------------------- selling tab
 
