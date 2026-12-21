@@ -249,12 +249,20 @@ public final class Terrassier
         boolean remblai = false;
         if (cible < c.sol() && !eau)
         {
+            // Seulement le naturel du dessus : un bloc de joueur arrête la coupe (le toit d'un bâtiment déjà debout, à
+            // l'amélioration, garde tout ce qu'il couvre ; le plan vide sa propre boîte)
             for (int y = c.sol(); y > cible; y--)
             {
-                if (retirable(level, pos.setY(y), ignore))
+                pos.setY(y);
+                if (pos.equals(ignore) || level.getBlockState(pos).isAir())
                 {
-                    ecrit.put(y, Blocks.AIR.defaultBlockState());
+                    continue;
                 }
+                if (!retirable(level, pos, ignore))
+                {
+                    break;
+                }
+                ecrit.put(y, Blocks.AIR.defaultBlockState());
             }
         }
         else if (cible > base)
