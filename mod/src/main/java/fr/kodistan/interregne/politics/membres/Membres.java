@@ -536,6 +536,7 @@ public final class Membres
             if (p != null)
             {
                 envoyer(p, etat(server, id));
+                fr.kodistan.interregne.politics.Politics.syncInfluence(p, true);
             }
         }
     }
