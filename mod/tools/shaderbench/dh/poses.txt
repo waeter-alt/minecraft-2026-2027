@@ -2,8 +2,8 @@
 # depuis la cité (au-dessus de la place) vers l'est, là où une ville peut s'installer (~1000 blocs)
 cite_jour 56 125 1979 -90 4 6000
 cite_nuit 56 125 1979 -90 4 18000
-# depuis un emplacement de ville à 1044 blocs à l'est, regard vers la cité
-ville_jour 1100 104 1968 90 2 6000
-ville_nuit 1100 104 1968 90 2 18000
+# depuis un emplacement de ville à 1044 blocs à l’est (haut d’une tour, 30 blocs au-dessus du sol), regard vers la cité
+ville_jour 1100 132 1968 90 2 6000
+ville_nuit 1100 132 1968 90 2 18000
 # vue haute au couchant, du sud vers la cité et au-delà
 haut_couchant 56 220 2700 180 18 12300
