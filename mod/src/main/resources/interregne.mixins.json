@@ -67,6 +67,7 @@
     "GuardBuildingModuleMixin",
     "HarvestTransferMixin",
     "InventoryCitizenMixin",
+    "FarmerCropRecipesMixin",
     "MinecoloniesCropBlockMixin",
     "ItemCropMixin",
     "ItemStackHandlerMixin",
