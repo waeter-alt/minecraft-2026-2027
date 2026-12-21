@@ -855,6 +855,11 @@ public final class CatalogueScreen extends ParchmentScreen
         return pathCardShown() && !headScrolled() && inside(mouseX, mouseY, centerLeft(), headTop(), headWidth(), headHeight());
     }
 
+    private boolean overTerraCard(final double mouseX, final double mouseY)
+    {
+        return pathCardShown() && !headScrolled() && inside(mouseX, mouseY, centerLeft() + centerWidth() - headWidth(), headTop(), headWidth(), headHeight());
+    }
+
     private ScrollGrid grid()
     {
         // Two columns only when each card still has room for a building's name
@@ -940,13 +945,15 @@ public final class CatalogueScreen extends ParchmentScreen
             final int headH = headHeight();
             // Scrolled away, the path's card is above the list: the tutorial says « Fais défiler »
             Anchors.mark(Anchors.CATALOGUE_PATH, left, headScrolled() ? headTop() - headH - HEAD_GAP : headTop(), headW, headH, headTop(), y0 + h - 6);
+            Anchors.mark(Anchors.CATALOGUE_TERRA, left + centerWidth() - headW, headScrolled() ? headTop() - headH - HEAD_GAP : headTop(), headW, headH,
+              headTop(), y0 + h - 6);
         }
         if (pathCardShown() && !headScrolled())
         {
             final int headW = headWidth();
             final int headH = headHeight();
             PathCard.path(graphics, font, left, headTop(), headW, headH, overPathCard(mouseX, mouseY));
-            PathCard.terraforming(graphics, font, left + centerWidth() - headW, headTop(), headW, headH);
+            PathCard.terraforming(graphics, font, left + centerWidth() - headW, headTop(), headW, headH, overTerraCard(mouseX, mouseY));
         }
         if (entries.isEmpty() && !loaded)
         {
@@ -1465,6 +1472,11 @@ public final class CatalogueScreen extends ParchmentScreen
         if (overPathCard(mouseX, mouseY))
         {
             BuildMode.openPath();
+            return true;
+        }
+        if (overTerraCard(mouseX, mouseY))
+        {
+            BuildMode.openTerra();
             return true;
         }
         final List<CatalogueIndex.Entry> list = visible();

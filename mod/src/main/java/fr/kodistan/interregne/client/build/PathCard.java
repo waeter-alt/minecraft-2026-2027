@@ -14,8 +14,8 @@ import net.minecraft.world.item.Items;
 import java.util.List;
 
 /**
- * The two big cards heading the Aménagements, side by side: the path traced by hand, which has no plan to choose (a click opens
- * the build mode in path tracing, {@link BuildMode#openPath()}), and the terraforming to come, greyed, without action nor price.
+ * The two big cards heading the Aménagements, side by side, neither with a plan to choose: the path traced by hand (a click opens
+ * the build mode in path tracing, {@link BuildMode#openPath()}) and the terraforming tool ({@link BuildMode#openTerra()}).
  */
 public final class PathCard
 {
@@ -39,11 +39,15 @@ public final class PathCard
         graphics.drawString(font, text, left + 10, under, Palette.MUTED, false);
     }
 
-    public static void terraforming(final GuiGraphics graphics, final Font font, final int x, final int y, final int width, final int height)
+    public static void terraforming(final GuiGraphics graphics, final Font font, final int x, final int y, final int width, final int height,
+      final boolean hover)
     {
-        Ui.card(graphics, x, y, width, height, false, false, true);
-        final int under = head(graphics, font, Items.GRASS_BLOCK, "Terraformation", x, y, width, height, Palette.MUTED);
-        Ui.chip(graphics, font, x + (width - font.width("Bientôt") - 8) / 2, under - 2, "Bientôt", Ui.State.WAIT);
+        Ui.card(graphics, x, y, width, height, false, hover, false);
+        final int under = head(graphics, font, Items.GRASS_BLOCK, "Terraformation", x, y, width, height, Palette.INK);
+        final String text = BuildCosts.forTerra(1) + " par bloc";
+        final int left = x + (width - font.width(text) - 10) / 2;
+        Ui.coin(graphics, left, under, 8);
+        graphics.drawString(font, text, left + 10, under, Palette.MUTED, false);
     }
 
     /**
