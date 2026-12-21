@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=east":  { "model": "interregne:block/ecurie", "y": 0 },
+    "facing=south": { "model": "interregne:block/ecurie", "y": 90 },
+    "facing=west":  { "model": "interregne:block/ecurie", "y": 180 },
+    "facing=north": { "model": "interregne:block/ecurie", "y": 270 }
+  }
+}
