@@ -947,10 +947,20 @@ public final class UiScenarios
             DevOverrides.purse = 3_275L;
             BankScreen.open(new OpenBankPayload(NOWHERE, 7_400, 0.02));
         });
-        blocks.put("regionalbank", () -> ownBody(colony, "banque_regionale", null, b -> HutBodies.receive(
-          new OpenRegionalBankPayload(b.getPosition(), "dev", "Val-de-Loire", 8_400, 10_000, 2, 2_500, 25_000, true, true))));
-        blocks.put("regionalbank-visitor", () -> ownBody(colony, "banque_regionale", null, b -> HutBodies.receive(
-          new OpenRegionalBankPayload(b.getPosition(), "dev", "Val-de-Loire", 8_400, 10_000, 2, 2_500, 25_000, false, false))));
+        blocks.put("regionalbank-loin", () -> {
+            DevOverrides.bankFar = true;
+            ownBody(colony, "banque_regionale", null, b -> HutBodies.receive(
+              new OpenRegionalBankPayload(b.getPosition(), "dev", "Val-de-Loire", 8_400, 10_000, 2, 2_500, 25_000, true, true, -1)));
+        });
+        blocks.put("regionalbank-agrandissement", () -> {
+            DevOverrides.bankFar = false;
+            ownBody(colony, "banque_regionale", null, b -> HutBodies.receive(
+              new OpenRegionalBankPayload(b.getPosition(), "dev", "Val-de-Loire", 10_000, 10_000, b.getBuildingLevel(), -2, 25_000, true, true, 760)));
+        });
+        blocks.put("regionalbank", () -> { DevOverrides.bankFar = false; ownBody(colony, "banque_regionale", null, b -> HutBodies.receive(
+          new OpenRegionalBankPayload(b.getPosition(), "dev", "Val-de-Loire", 8_400, 10_000, b.getBuildingLevel(), 2_500, 25_000, true, true, -1))); });
+        blocks.put("regionalbank-visitor", () -> { DevOverrides.bankFar = false; ownBody(colony, "banque_regionale", null, b -> HutBodies.receive(
+          new OpenRegionalBankPayload(b.getPosition(), "dev", "Val-de-Loire", 8_400, 10_000, b.getBuildingLevel(), 2_500, 25_000, false, false, -1))); });
         // Dépôt régional: reserve 60 at level 2 (80 at level 3); the warehouse racks ready, unloaded, missing or full
         final int[] noSpoils = new int[Crate.values().length];
         final int[] spoils = new int[Crate.values().length];

@@ -60,6 +60,10 @@ public final class DevOverrides
     @Nullable
     public static java.util.List<net.minecraft.world.item.ItemStack> bag;
 
+    /** The regional bank's window believes the player this far (true) or near (false); the real distance when null. */
+    @Nullable
+    public static Boolean bankFar;
+
     private DevOverrides()
     {
     }
@@ -79,5 +83,6 @@ public final class DevOverrides
         war = false;
         crates = null;
         bag = null;
+        bankFar = null;
     }
 }
