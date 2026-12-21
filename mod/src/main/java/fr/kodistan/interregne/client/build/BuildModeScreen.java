@@ -541,12 +541,10 @@ public final class BuildModeScreen extends Screen
             renderRefusalDock(graphics, mouseX, mouseY, left, y, refus);
             return;
         }
-        final String confirm = switch (state)
-        {
-            case OK -> BuildMode.forSupplies() ? (BuildMode.isCamp() ? "Poser le camp" : "Poser le navire") : "Valider la construction";
-            case WAIT -> "Valider malgré les réserves";
-            case BAD -> "Valider malgré tout";
-        };
+        // Ground to level is no reserve: the button stays green and says what it does, the figure on a plate over it (R8)
+        final int blocs = BuildMode.forSupplies() ? 0 : BuildMode.blocsAAplanir();
+        final String confirm = BuildMode.forSupplies() ? (BuildMode.isCamp() ? "Poser le camp" : "Poser le navire")
+          : blocs > 0 ? "Aplanir et construire" : "Construire";
         final String cancel = "Reprendre";
         final int[] at = dockLayout(left, y, 84, font.width(cancel) + 16, Math.max(150, font.width(confirm) + 40), font.width(confirm) + 16);
         button(graphics, mouseX, mouseY, at[0], at[1], at[2], DOCK_H, cancel, Ui.ButtonStyle.SECONDARY, true, BuildMode::pickUp);
@@ -556,14 +554,48 @@ public final class BuildModeScreen extends Screen
         Ui.solidButton(graphics, font, cx, y, confirmW, DOCK_H, confirm, state, hover);
         add(cx, y, confirmW, DOCK_H, this::confirm);
         Anchors.mark(Anchors.BUILD_CONFIRM, cx, y, confirmW, DOCK_H);
-        // Reprendre and Valider, side by side or stacked
-        final int dockX = Math.min(at[0], cx);
-        final int dockY = Math.min(at[1], y);
-        Anchors.mark(Anchors.BUILD_DOCK, dockX, dockY, Math.max(at[0] + at[2], cx + confirmW) - dockX, y + DOCK_H - dockY);
+        // Reprendre and the validation, side by side or stacked; the plate goes over both
+        int dockX = Math.min(at[0], cx);
+        int dockY = Math.min(at[1], y);
+        int dockRight = Math.max(at[0] + at[2], cx + confirmW);
+        if (blocs > 0)
+        {
+            final int[] plaque = renderLevelPlate(graphics, left, cx + confirmW / 2, dockY, PlacementCheck.aplani(blocs));
+            dockX = Math.min(dockX, plaque[0]);
+            dockRight = Math.max(dockRight, plaque[0] + plaque[2]);
+            dockY = plaque[1];
+        }
+        Anchors.mark(Anchors.BUILD_DOCK, dockX, dockY, dockRight - dockX, y + DOCK_H - dockY);
     }
 
     /**
-     * A spot the server is sure to refuse: no « Valider malgré tout » that only leads to a refusal by chat (naif-1, 088), but a
+     * The light plate « Le sol sera aplani : N blocs », centred over {@code centreX} and just above {@code above}, kept inside
+     * the free area (on two lines if it must). Returns {x, y, w, h}.
+     */
+    private int[] renderLevelPlate(final GuiGraphics graphics, final int left, final int centreX, final int above, final String text)
+    {
+        final int room = width - PAD - left;
+        final List<FormattedCharSequence> lines = font.split(Component.literal(text), Math.max(40, room - 16));
+        int textW = 0;
+        for (final FormattedCharSequence line : lines)
+        {
+            textW = Math.max(textW, font.width(line));
+        }
+        final int w = Math.min(room, textW + 16);
+        final int h = 8 + lines.size() * 10;
+        final int x = Mth.clamp(centreX - w / 2, left, width - PAD - w);
+        final int top = above - GAP - h;
+        Ui.plate(graphics, x, top, x + w, top + h, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
+        for (int i = 0; i < lines.size(); i++)
+        {
+            graphics.drawString(font, lines.get(i), x + (w - font.width(lines.get(i))) / 2, top + 5 + i * 10, Palette.INK, false);
+        }
+        panels.add(new int[] {x, top, w, h});
+        return new int[] {x, top, w, h};
+    }
+
+    /**
+     * A spot the server is sure to refuse: no button that only leads to a refusal by chat (naif-1, 088), but a
      * grey button that says why, whole, on two lines if it must. « Reprendre » stays beside it.
      */
     private void renderRefusalDock(final GuiGraphics graphics, final int mouseX, final int mouseY, final int left, final int y, final String refus)
