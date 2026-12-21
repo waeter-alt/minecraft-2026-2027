@@ -1,0 +1,8 @@
+name = "palais/daggerfall_palace"
+filename = "daggerfall_palace.ogg"
+side = "client"
+
+[download]
+url = "https://github.com/waeter-alt/minecraft-2026-2027/releases/download/env-musiques/palais-daggerfall_palace-25692ea0.ogg"
+hash-format = "sha256"
+hash = "25692ea0b9366b753600073070e966c5572f0e0290ae4dce70392906c4d4e9f3"

@@ -128,10 +128,10 @@ ffmpeg -i source.mp3 -af "silenceremove=start_periods=1:start_threshold=-50dB,ar
 | `arene` | `music.arene.starjunk_groove_district` | **définitif** (2 min 59 s) | Abysses. Starjunk 95, « Groove District », 125 BPM (YouTube `9EKUSdfVhyU`) |
 | `arene` | `music.arene.blizzard_kalopsia` | **définitif** (3 min 47 s) | Croissant de glace. The Blizzard, « Kalopsia », 135 BPM (YouTube `FU644-9zVjM`) |
 | `domaine` | `music.domaine.hogwarts_day` | choisi par Duncan le 2026-12-20, **local, non publié** (53,8 s par tour) | « Hogwarts Day », bande-son PC de Harry Potter et la Chambre des secrets (YouTube `Zrz8y0JrYJ8`), 120 BPM |
-| `donjon_1` | `music.donjon_1.deku_tree` | choisi par Duncan le 2026-12-21, **local, non publié** (2 min 43 s) | « Inside the Deku Tree », Zelda : Ocarina of Time Remake (YouTube `Nu2aqjhpz9w`) |
-| `donjon_2` | `music.donjon_2.great_bay_temple` | idem (3 min 12 s) | « Great Bay Temple », Zelda : Majora's Mask (YouTube `aFCXpJvgbP0`) |
-| `donjon_3` | `music.donjon_3.city_in_the_sky` | idem (2 min 55 s) | « City in the Sky », Zelda : Twilight Princess (YouTube `WOgjv7dFOF0`) |
-| `palais` | `music.palais.daggerfall_palace` | idem (1 min 33 s) | « Palace », Daggerfall (HQ Remake) (YouTube `8JWiTUCnmj4`) |
+| `donjon_1` | `music.donjon_1.deku_tree` | choisi par Duncan le 2026-12-21, publié (release `env-musiques`) (2 min 43 s) | « Inside the Deku Tree », Zelda : Ocarina of Time Remake (YouTube `Nu2aqjhpz9w`) |
+| `donjon_2` | `music.donjon_2.great_bay_temple` | publié (3 min 12 s) | « Great Bay Temple », Zelda : Majora's Mask (YouTube `aFCXpJvgbP0`) |
+| `donjon_3` | `music.donjon_3.city_in_the_sky` | publié (2 min 55 s) | « City in the Sky », Zelda : Twilight Princess (YouTube `WOgjv7dFOF0`) |
+| `palais` | `music.palais.daggerfall_palace` | publié (1 min 33 s) | « Palace », Daggerfall (HQ Remake) (YouTube `8JWiTUCnmj4`) |
 | `creatif` | `music.creatif.aria_math`, `biome_fest`, `blind_spots`, `dreiton`, `haunt_muskie`, `taswell` | définitif | `minecraft:music/game/creative/*` (les 6 morceaux propres au mode créatif) |
 | `minijeu` | `music.minijeu.stand_de_tir` | définitif (choisi par Duncan, 62 s, publié en release `env-musiques`) | `interregne:music/minijeu/stand_de_tir` (pack de musiques) |
 
@@ -198,7 +198,7 @@ Refabriquer le `.ogg` change son empreinte : les points doivent être ceux de ce
 
 ## Les donjons et le palais impérial
 
-Quatre thèmes de zone, choisis par Duncan le 2026-12-21, installés **en local seulement** : les `.ogg` ne sont ni dans git ni dans le jar, leurs entrées sont dans le `sounds.json` du pack de musiques et leurs points de boucle dans `music_loops.json` (empreinte du fichier). **Publication en attente du go de Duncan** : pour chaque morceau, ajouter sa pool (`donjon_1`, `donjon_2`, `donjon_3`, `palais`) à la liste de `publishMusique` dans `mod/env.gradle`, puis la commande habituelle sur le `.ogg` installé, sans le refabriquer (son empreinte est celle des points).
+Quatre thèmes de zone, choisis par Duncan le 2026-12-21 et publiés le même jour (release `env-musiques`, `./gradlew publishMusique`, pools `donjon_1`, `donjon_2`, `donjon_3`, `palais` ajoutées à `mod/env.gradle`). Leurs points de boucle sont dans `music_loops.json` (empreinte du fichier : ne jamais refabriquer un `.ogg` publié sans relancer `musique_zone.py`). La musique tient à la **dimension** du donjon, pas à son contenu : Luca peut refaire les salles, les monstres ou le jar du mod `donjon`, la musique reste tant que le portail mène à la même dimension dédiée.
 
 **Quel donjon est lequel** (portails de l'église, `cite/eglise/PortalDefs`) : le 1 = Temple des Mille Racines (grappin), le 2 = Sanctuaire des Marées (cape lestée), le 3 = Archipel des Nuées (paravoile).
 
