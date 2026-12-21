@@ -111,6 +111,9 @@ public final class TerraShots
         targets.add(new UiScenarios.Target("pose-mur", 110, () -> pose(Profil.MUR, false), pose));
         targets.add(new UiScenarios.Target("pose-plat", 110, () -> pose(Profil.PLAT, false), pose));
         targets.add(new UiScenarios.Target("pose-refus", 110, () -> pose(Profil.RAIDE, false), pose));
+        // The mouse over the spot, nothing clicked: what the dock says before the click
+        targets.add(new UiScenarios.Target("pose-survol-pente", 110, () -> pose(Profil.PENTE, false, true), pose));
+        targets.add(new UiScenarios.Target("pose-survol-refus", 110, () -> pose(Profil.RAIDE, false, true), pose));
         if (CARRES.size() > Profil.EAU.ordinal())
         {
             targets.add(new UiScenarios.Target("pose-eau", 110, () -> pose(Profil.EAU, false), pose));
@@ -440,6 +443,12 @@ public final class TerraShots
     /** A house set down by a click on the middle of the square, seen from the south-west, slope rising to the right. */
     private static void pose(final Profil profil, final boolean nuitDeja)
     {
+        pose(profil, nuitDeja, false);
+    }
+
+    /** {@code survol}: the ghost follows the mouse held over the square's middle, never set down. */
+    private static void pose(final Profil profil, final boolean nuitDeja, final boolean survol)
+    {
         final Minecraft mc = Minecraft.getInstance();
         chargerResidence();
         preparer(profil);
@@ -472,6 +481,10 @@ public final class TerraShots
                 if (!(mc.screen instanceof BuildModeScreen))
                 {
                     ouvrir.run();
+                }
+                else if (survol)
+                {
+                    sourisSur(solClient(c));
                 }
                 else if (!BuildMode.placed())
                 {

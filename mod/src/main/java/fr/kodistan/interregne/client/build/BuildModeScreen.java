@@ -173,7 +173,13 @@ public final class BuildModeScreen extends Screen
         renderMessages(graphics, right);
         if (tooltip != null)
         {
-            graphics.renderTooltip(font, Component.literal(tooltip), mouseX, mouseY);
+            // Wrapped: the modes' help is longer than the free area at GUI scale 4
+            final List<FormattedCharSequence> lignes = new ArrayList<>();
+            for (final String part : tooltip.split("\n"))
+            {
+                lignes.addAll(font.split(Component.literal(part), Math.min(200, width - 24)));
+            }
+            graphics.renderTooltip(font, lignes, mouseX, mouseY);
             tooltip = null;
         }
 
@@ -578,13 +584,25 @@ public final class BuildModeScreen extends Screen
         if (!BuildMode.placed())
         {
             final String encore = dockSerie();
-            final String text = !BuildMode.hasBuilding() ? "Chargement du plan…" : BuildMode.hasPosition() ? (encore != null ? encore : "Clique pour poser")
+            final boolean survol = BuildMode.hasBuilding() && BuildMode.hasPosition();
+            // Before the click already: why the spot is refused, in red where the hint stands, or the ground that will be levelled
+            // over it (naif j1, 024 and 020)
+            final String refus = survol && !BuildMode.forSupplies() && BuildMode.worst() == Ui.State.BAD ? PlacementCheck.refus(BuildMode.checks()) : null;
+            final String text = refus != null ? refus : !BuildMode.hasBuilding() ? "Chargement du plan…" : survol ? (encore != null ? encore : "Clique pour poser")
               : "Place ta souris sur le sol";
-            final int w = font.width(text) + 16;
-            Ui.plate(graphics, centre - w / 2, y + 3, centre + w / 2, y + DOCK_H - 3, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
-            graphics.drawString(font, text, centre - w / 2 + 8, y + (DOCK_H - 8) / 2, Palette.INK, false);
-            panels.add(new int[] {centre - w / 2, y + 3, w, DOCK_H - 6});
-            Anchors.mark(Anchors.BUILD_DOCK, centre - w / 2, y + 3, w, DOCK_H - 6);
+            final int[] plaque = renderHintPlate(graphics, left, centre, y, text, refus != null ? Palette.RED : Palette.INK);
+            int dockY = plaque[1];
+            int dockX = plaque[0];
+            int dockRight = plaque[0] + plaque[2];
+            final int blocs = refus == null && survol && !BuildMode.forSupplies() ? BuildMode.blocsAAplanir() : 0;
+            if (blocs > 0)
+            {
+                final int[] sol = renderLevelPlate(graphics, left, centre, dockY, PlacementCheck.aplani(blocs));
+                dockX = Math.min(dockX, sol[0]);
+                dockRight = Math.max(dockRight, sol[0] + sol[2]);
+                dockY = sol[1];
+            }
+            Anchors.mark(Anchors.BUILD_DOCK, dockX, dockY, dockRight - dockX, plaque[1] + plaque[3] - dockY);
             return;
         }
         final Ui.State state = BuildMode.worst();
@@ -619,6 +637,31 @@ public final class BuildModeScreen extends Screen
             dockY = plaque[1];
         }
         Anchors.mark(Anchors.BUILD_DOCK, dockX, dockY, dockRight - dockX, y + DOCK_H - dockY);
+    }
+
+    /**
+     * The hint plate on the dock's row, in this colour, kept inside the free area (on two lines if it must). Returns {x, y, w, h}.
+     */
+    private int[] renderHintPlate(final GuiGraphics graphics, final int left, final int centre, final int y, final String text, final int color)
+    {
+        final int room = width - PAD - left;
+        final List<FormattedCharSequence> lines = font.split(Component.literal(text), Math.max(40, room - 16));
+        int textW = 0;
+        for (final FormattedCharSequence line : lines)
+        {
+            textW = Math.max(textW, font.width(line));
+        }
+        final int w = Math.min(room, textW + 16);
+        final int h = Math.max(DOCK_H - 6, 8 + lines.size() * 10);
+        final int x = Mth.clamp(centre - w / 2, left, width - PAD - w);
+        final int top = y + DOCK_H - 3 - h;
+        Ui.plate(graphics, x, top, x + w, top + h, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
+        for (int i = 0; i < lines.size(); i++)
+        {
+            graphics.drawString(font, lines.get(i), x + (w - font.width(lines.get(i))) / 2, top + (h - lines.size() * 10) / 2 + 1 + i * 10, color, false);
+        }
+        panels.add(new int[] {x, top, w, h});
+        return new int[] {x, top, w, h};
     }
 
     /**
@@ -779,9 +822,14 @@ public final class BuildModeScreen extends Screen
      * How the tool's part of the left card is laid out this frame: the modes as words or as icons (GUI scale 4, or words that do
      * not fit), the brushes on the modes' row when there is room, the state and the blocks on one line or two.
      */
-    private record TerraLayout(boolean icons, boolean brushesBeside, @Nullable String state, String blocks, boolean oneLine, boolean undo, int height)
+    private record TerraLayout(boolean icons, boolean brushesBeside, @Nullable String state, String blocks, boolean oneLine,
+                               List<FormattedCharSequence> aide, boolean undo, int height)
     {
     }
+
+    /** What each mode does, in a few words: on the card while no zone is set, and over its button (naif j1, 031). */
+    private static final String[] MODE_AIDES = {"Clique sur le sol : la zone sera mise à cette hauteur", "Adoucit les bosses et les creux de la zone",
+      "Monte ou creuse la zone, bloc par bloc"};
 
     private TerraLayout terraLayout(final int inner)
     {
@@ -801,9 +849,13 @@ public final class BuildModeScreen extends Screen
         final int n = TerraTool.blocs();
         final String blocks = n + (n > 1 ? " blocs" : " bloc");
         final boolean oneLine = state == null || font.width(state + " · " + blocks) <= inner;
+        // No zone yet: « Hauteur : 0 · 0 bloc » means nothing, the mode's help instead
+        final List<FormattedCharSequence> aide = TerraTool.zones() == 0 ? font.split(Component.literal(MODE_AIDES[TerraTool.mode().ordinal()]), inner)
+          : List.of();
+        final int lignes = aide.isEmpty() ? (oneLine ? 12 : 24) : aide.size() * 10 + 2;
         final boolean undo = TerraTool.annulable();
-        final int height = (TOGGLE_H + TOGGLE_GAP) * (beside ? 1 : 2) + (oneLine ? 12 : 24) + 12 + (undo ? 16 : 0);
-        return new TerraLayout(icons, beside, state, blocks, oneLine, undo, height);
+        final int height = (TOGGLE_H + TOGGLE_GAP) * (beside ? 1 : 2) + lignes + 12 + (undo ? 16 : 0);
+        return new TerraLayout(icons, beside, state, blocks, oneLine, aide, undo, height);
     }
 
     private int brushWidth()
@@ -839,14 +891,14 @@ public final class BuildModeScreen extends Screen
                 graphics.pose().scale(0.75f, 0.75f, 1);
                 graphics.renderItem(new net.minecraft.world.item.ItemStack(MODE_ICONS[i]), 0, 0);
                 graphics.pose().popPose();
-                if (hover)
-                {
-                    tooltip = MODE_NAMES[i];
-                }
             }
             else
             {
                 graphics.drawString(font, MODE_NAMES[i], bx + (modeW - font.width(MODE_NAMES[i])) / 2, cy + 3, Palette.INK, false);
+            }
+            if (hover)
+            {
+                tooltip = layout.icons() ? MODE_NAMES[i] + "\n" + MODE_AIDES[i] : MODE_AIDES[i];
             }
             add(bx, cy, modeW, TOGGLE_H, () -> TerraTool.setMode(mode));
         }
@@ -874,7 +926,16 @@ public final class BuildModeScreen extends Screen
             bx += brushW + TOGGLE_GAP;
         }
         cy += TOGGLE_H + TOGGLE_GAP;
-        if (layout.state() != null && layout.oneLine())
+        if (!layout.aide().isEmpty())
+        {
+            for (final FormattedCharSequence line : layout.aide())
+            {
+                graphics.drawString(font, line, x, cy + 1, Palette.MUTED, false);
+                cy += 10;
+            }
+            cy += 2;
+        }
+        else if (layout.state() != null && layout.oneLine())
         {
             graphics.drawString(font, layout.state() + " · " + layout.blocks(), x, cy + 1, Palette.MUTED, false);
             cy += 12;
@@ -912,23 +973,7 @@ public final class BuildModeScreen extends Screen
         {
             final String text = BuildMode.hasPosition() ? "Clic gauche pour poser la zone" : "Place ta souris sur le sol";
             // Kept in the free area, on two lines if it must (GUI scale 4 on 1280 × 720 leaves about 146 px)
-            final int room = width - PAD - left;
-            final List<FormattedCharSequence> lines = font.split(Component.literal(text), Math.max(40, room - 16));
-            int textW = 0;
-            for (final FormattedCharSequence line : lines)
-            {
-                textW = Math.max(textW, font.width(line));
-            }
-            final int w = Math.min(room, textW + 16);
-            final int h = Math.max(DOCK_H - 6, 8 + lines.size() * 10);
-            final int x = Mth.clamp(centre - w / 2, left, width - PAD - w);
-            final int top = y + DOCK_H - 3 - h;
-            Ui.plate(graphics, x, top, x + w, top + h, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
-            for (int i = 0; i < lines.size(); i++)
-            {
-                graphics.drawString(font, lines.get(i), x + (w - font.width(lines.get(i))) / 2, top + (h - lines.size() * 10) / 2 + 1 + i * 10, Palette.INK, false);
-            }
-            panels.add(new int[] {x, top, w, h});
+            renderHintPlate(graphics, left, centre, y, text, Palette.INK);
             return;
         }
         final boolean free = TerraTool.gratuit();

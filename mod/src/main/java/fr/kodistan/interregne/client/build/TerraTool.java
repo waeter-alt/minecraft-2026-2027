@@ -81,6 +81,19 @@ public final class TerraTool
     private static List<float[]> contour = List.of();
     private static final Map<Long, List<float[]>> CONTOURS = new HashMap<>();
 
+    /**
+     * The zones of the last gesture sent, outlined on the ground {@link #TRACE_MS} so the player sees where it changed (naif j1,
+     * 034 to 036): white, then fading. Their outline is read again now and then, the ground moving under it as the server works.
+     */
+    private static final long TRACE_MS = 15_000;
+    private static final long TRACE_FONDU_MS = 5_000;
+    private static final long TRACE_RELIRE_MS = 500;
+    private static final List<BlockPos> TRACE = new ArrayList<>();
+    private static int traceCote;
+    private static long traceA;
+    private static long traceLueA;
+    private static List<List<float[]>> traceContours = List.of();
+
     private TerraTool()
     {
     }
@@ -93,6 +106,7 @@ public final class TerraTool
         cote = Config.TERRA_PINCEAU_MOYEN.get();
         ecart = 0;
         pas = 1;
+        TRACE.clear();
         forget();
     }
 
@@ -422,6 +436,11 @@ public final class TerraTool
             flat.add(c.getZ());
         }
         PacketDistributor.sendToServer(new TerraPayload(colony.getID(), mode.ordinal(), cote, valeur(), flat));
+        TRACE.clear();
+        TRACE.addAll(ZONES);
+        traceCote = cote;
+        traceA = Util.getMillis();
+        traceLueA = 0;
         clear();
         return true;
     }
@@ -471,7 +490,8 @@ public final class TerraTool
         {
             SolApercu.dessiner(event, cibles, rows.stream().anyMatch(row -> row.state() == Ui.State.BAD) ? BAD : OK);
         }
-        if (cursor == null && ZONES.isEmpty())
+        final float trace = traceAlpha();
+        if (cursor == null && ZONES.isEmpty() && trace <= 0)
         {
             return;
         }
@@ -482,6 +502,13 @@ public final class TerraTool
         final Matrix4f matrix = pose.last().pose();
         final MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         final VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
+        if (trace > 0)
+        {
+            for (final List<float[]> c : traceContours(minecraft.level))
+            {
+                outline(out, matrix, c, trace);
+            }
+        }
         for (final BlockPos zone : ZONES)
         {
             outline(out, matrix, contourOf(minecraft.level, zone), 0.5f);
@@ -500,6 +527,39 @@ public final class TerraTool
         pose.popPose();
     }
 
+    /** The last gesture's outline: full the first ten seconds, then fading out; 0 once it is gone. */
+    private static float traceAlpha()
+    {
+        if (TRACE.isEmpty())
+        {
+            return 0;
+        }
+        final long age = Util.getMillis() - traceA;
+        if (age >= TRACE_MS)
+        {
+            TRACE.clear();
+            return 0;
+        }
+        final long fondu = TRACE_MS - TRACE_FONDU_MS;
+        return age <= fondu ? 0.9f : 0.9f * (TRACE_MS - age) / (float) TRACE_FONDU_MS;
+    }
+
+    private static List<List<float[]>> traceContours(final Level level)
+    {
+        final long now = Util.getMillis();
+        if (now - traceLueA > TRACE_RELIRE_MS)
+        {
+            traceLueA = now;
+            final List<List<float[]>> lus = new ArrayList<>();
+            for (final BlockPos zone : TRACE)
+            {
+                lus.add(border(level, zone, traceCote));
+            }
+            traceContours = lus;
+        }
+        return traceContours;
+    }
+
     private static List<float[]> contourOf(final Level level, final BlockPos zone)
     {
         return CONTOURS.computeIfAbsent(BlockPos.asLong(zone.getX(), 0, zone.getZ()), k -> border(level, zone));
@@ -510,6 +570,11 @@ public final class TerraTool
      * east, 4 north, 8 south).
      */
     private static List<float[]> border(final Level level, final BlockPos centre)
+    {
+        return border(level, centre, cote);
+    }
+
+    private static List<float[]> border(final Level level, final BlockPos centre, final int cote)
     {
         final int avant = cote / 2;
         final int x0 = centre.getX() - avant;

@@ -1054,7 +1054,21 @@ public final class BuildMode
     @SubscribeEvent
     public static void onRender(final RenderLevelStageEvent event)
     {
-        if (!on || event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS)
+        if (!on)
+        {
+            return;
+        }
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES)
+        {
+            // The dig under the ghost, drawn through the ground: before Structurize draws the ghost (after the block entities or
+            // the translucent blocks), so that the building covers it instead of the other way round (naif j1, 020)
+            if (!path && !terraOutil && footprint() != null && terra() && nouveauSol(SolApercu.plan()))
+            {
+                SolApercu.dessiner(event, placed, true);
+            }
+            return;
+        }
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS)
         {
             return;
         }
@@ -1078,7 +1092,7 @@ public final class BuildMode
         // The ground the server will prepare: the footprint lies on the new ground (P + 1), the changed columns are drawn by
         // SolApercu at their future height
         final Sol.Plan sol = terra() ? SolApercu.plan() : null;
-        final boolean nouveauSol = sol != null && (sol.verdict() == Sol.Verdict.OK || sol.verdict() == Sol.Verdict.APLANIR);
+        final boolean nouveauSol = nouveauSol(sol);
         final float fill = placed ? 0.28f : 0.18f;
         final float edge = placed ? 0.85f : 0.55f;
         final Vec3 camera = event.getCamera().getPosition();
@@ -1114,8 +1128,13 @@ public final class BuildMode
         pose.popPose();
         if (nouveauSol)
         {
-            SolApercu.dessiner(event, placed);
+            SolApercu.dessiner(event, placed, false);
         }
+    }
+
+    private static boolean nouveauSol(@Nullable final Sol.Plan sol)
+    {
+        return sol != null && (sol.verdict() == Sol.Verdict.OK || sol.verdict() == Sol.Verdict.APLANIR);
     }
 
     /** The colour of the checks' verdict: green, amber or red. */

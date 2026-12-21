@@ -54,6 +54,9 @@ public final class SolApercu
     @Nullable
     private static Sol.Carte carte;
     private static Map<Long, Sol.Cible> modifiees = Map.of();
+    /** The ghost's own box (its present level): the dig under it is drawn in the ghost's colour, not in earth's. */
+    @Nullable
+    private static BoundingBox fantome;
 
     private SolApercu()
     {
@@ -127,6 +130,7 @@ public final class SolApercu
         plan = nouveau;
         carte = lue;
         modifiees = parColonne;
+        fantome = emprisePlan;
     }
 
     /** The plan of the ghost's ground, or null when no building from the catalogue is being placed. */
@@ -147,6 +151,7 @@ public final class SolApercu
     {
         plan = null;
         carte = null;
+        fantome = null;
         modifiees = Map.of();
         clePlan = "";
         cleHauteur = "";
@@ -256,9 +261,10 @@ public final class SolApercu
     // --- Drawing ---
 
     /**
-     * The ghost's new ground, in the colour of its checks: stronger once the ghost is set down.
+     * The ghost's new ground, in the colour of its checks: stronger once the ghost is set down. Only what the world hides
+     * ({@code creux}: the dig, drawn through the ground, before the ghost so that the building stays over it), or only the rest.
      */
-    static void dessiner(final RenderLevelStageEvent event, final boolean pose)
+    static void dessiner(final RenderLevelStageEvent event, final boolean pose, final boolean creux)
     {
         final Sol.Plan p = plan;
         final Sol.Carte c = carte;
@@ -266,7 +272,7 @@ public final class SolApercu
         {
             return;
         }
-        dessiner(event, p.cibles(), BuildMode.couleur(), pose ? 0.45f : 0.3f, c);
+        dessiner(event, p.cibles(), BuildMode.couleur(), pose ? 0.45f : 0.3f, c, fantome, creux, !creux);
     }
 
     /**
@@ -278,11 +284,12 @@ public final class SolApercu
      */
     public static void dessiner(final RenderLevelStageEvent event, final List<Sol.Cible> cibles, final float[] rgb)
     {
-        dessiner(event, cibles, rgb, 0.4f, null);
+        dessiner(event, cibles, rgb, 0.4f, null, null, true, true);
     }
 
-    private static final float[] TERRE = {0.85f, 0.45f, 0.12f};
-    private static final float[] PAROI = {0.58f, 0.29f, 0.08f};
+    /** Dark earth, hardly saturated: a dig must not read as the amber or red of a warning (naif j1, 020). */
+    private static final float[] TERRE = {0.36f, 0.28f, 0.21f};
+    private static final float[] PAROI = {0.26f, 0.20f, 0.15f};
 
     /** The faces of the last list drawn: worked out again only when the list, the map or the colour change, not each frame. */
     @Nullable
@@ -290,11 +297,13 @@ public final class SolApercu
     @Nullable
     private static Sol.Carte mailleeSur;
     private static float[] mailleeTeinte = new float[4];
+    @Nullable
+    private static BoundingBox mailleeBoite;
     private static final Maillage VISIBLE = new Maillage();
     private static final Maillage TRAVERS = new Maillage();
 
     private static void dessiner(final RenderLevelStageEvent event, final List<Sol.Cible> cibles, final float[] rgb, final float alpha,
-      @Nullable final Sol.Carte lue)
+      @Nullable final Sol.Carte lue, @Nullable final BoundingBox boite, final boolean creux, final boolean plein)
     {
         final Minecraft minecraft = Minecraft.getInstance();
         if (cibles.isEmpty() || minecraft.level == null)
@@ -302,12 +311,13 @@ public final class SolApercu
             return;
         }
         final float[] teinte = {rgb[0], rgb[1], rgb[2], alpha};
-        if (cibles != maillees || lue != mailleeSur || !java.util.Arrays.equals(teinte, mailleeTeinte))
+        if (cibles != maillees || lue != mailleeSur || !java.util.Arrays.equals(teinte, mailleeTeinte) || !java.util.Objects.equals(boite, mailleeBoite))
         {
-            mailler(minecraft.level, cibles, teinte, lue);
+            mailler(minecraft.level, cibles, teinte, lue, boite);
             maillees = cibles;
             mailleeSur = lue;
             mailleeTeinte = teinte;
+            mailleeBoite = boite;
         }
         final Vec3 camera = event.getCamera().getPosition();
         final PoseStack pose = event.getPoseStack();
@@ -316,12 +326,12 @@ public final class SolApercu
         final Matrix4f matrix = pose.last().pose();
         final MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         // The hole first, over everything: the ground over it would hide it
-        if (TRAVERS.n > 0)
+        if (creux && TRAVERS.n > 0)
         {
             TRAVERS.vers(buffers.getBuffer(Types.travers()), matrix);
             buffers.endBatch(Types.travers());
         }
-        if (VISIBLE.n > 0)
+        if (plein && VISIBLE.n > 0)
         {
             VISIBLE.vers(buffers.getBuffer(Types.visible()), matrix);
             buffers.endBatch(Types.visible());
@@ -330,7 +340,8 @@ public final class SolApercu
     }
 
     /** One pass over the columns: each one's new ground, and its faces toward the four neighbours. */
-    private static void mailler(final Level level, final List<Sol.Cible> cibles, final float[] teinte, @Nullable final Sol.Carte lue)
+    private static void mailler(final Level level, final List<Sol.Cible> cibles, final float[] teinte, @Nullable final Sol.Carte lue,
+      @Nullable final BoundingBox boite)
     {
         VISIBLE.n = 0;
         TRAVERS.n = 0;
@@ -341,7 +352,7 @@ public final class SolApercu
         }
         final Map<Long, Integer> solsLus = new HashMap<>();
         final float a = teinte[3];
-        final float aTerre = Math.min(0.85f, a + 0.25f);
+        final float aTerre = Math.min(0.6f, a + 0.15f);
         final int[][] cotes = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
         for (final Sol.Cible cible : cibles)
         {
@@ -352,7 +363,9 @@ public final class SolApercu
             final float y = h + 1.04f;
             if (creuse)
             {
-                TRAVERS.quad(x, y, z, x, y, z + 1, x + 1, y, z + 1, x + 1, y, z, TERRE, aTerre);
+                // Under the building itself the new ground is its footprint: the ghost's colour, so the building stays green
+                final boolean sousFantome = boite != null && x >= boite.minX() && x <= boite.maxX() && z >= boite.minZ() && z <= boite.maxZ();
+                TRAVERS.quad(x, y, z, x, y, z + 1, x + 1, y, z + 1, x + 1, y, z, sousFantome ? teinte : TERRE, sousFantome ? a : aTerre);
             }
             else
             {
