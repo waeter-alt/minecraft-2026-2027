@@ -163,6 +163,36 @@ public final class Montures
         {
             return new Achat(null, CitePurse.of(player).refusal(cout));
         }
+        final Monture monture = mettreAuBox(player, data, ecurie, horse, race, style, cadeau, ville);
+        if (cadeau)
+        {
+            ecurie.cadeau = false;
+            ecurie.cadeauPris = true;
+        }
+        return new Achat(monture, null);
+    }
+
+    /** A horse of this breed, free, in the player's boxes as far as their places go: the test command's. */
+    public static Achat donner(final ServerPlayer player, final Race race)
+    {
+        final EcurieData data = EcurieData.get(player.server);
+        final EcurieData.Ecurie ecurie = data.de(player.getUUID());
+        final IColony ville = Membership.colonyOf(player.server, player.getUUID());
+        if (ecurie.montures.size() >= Ecuries.places(niveau(ville)))
+        {
+            return new Achat(null, "Tes box sont pleins.");
+        }
+        final AbstractHorse horse = disponible() ? MontureEntites.creer(player.serverLevel(), race) : null;
+        if (horse == null)
+        {
+            return new Achat(null, SANS_MOD);
+        }
+        return new Achat(mettreAuBox(player, data, ecurie, horse, race, Style.neuf(race).propre(race, ville != null), false, ville), null);
+    }
+
+    private static Monture mettreAuBox(final ServerPlayer player, final EcurieData data, final EcurieData.Ecurie ecurie, final AbstractHorse horse, final Race race,
+      final Style style, final boolean cadeau, @Nullable final IColony ville)
+    {
         final Monture monture = new Monture(UUID.randomUUID(), race, style, cadeau);
         horse.setUUID(monture.id);
         MontureEntites.seller(horse, player.getUUID());
@@ -170,17 +200,12 @@ public final class Montures
         photographier(monture, horse);
         MontureEntites.oublier(horse);
         ecurie.montures.add(monture);
-        if (cadeau)
-        {
-            ecurie.cadeau = false;
-            ecurie.cadeauPris = true;
-        }
         if (ecurie.active() == null)
         {
             ecurie.active = monture.id;
         }
         data.setDirty();
-        return new Achat(monture, null);
+        return monture;
     }
 
     /** A stable follows the city's rule wherever it stands, a player's town included: never the regional treasury. */
@@ -542,8 +567,20 @@ public final class Montures
         }
     }
 
+    /** The whistle; the horses shown in the town's boxes follow when the horse comes. */
     @Nullable
     public static String appeler(final ServerPlayer player)
+    {
+        final String refus = venir(player);
+        if (refus == null)
+        {
+            EcurieVille.envoyer(player);
+        }
+        return refus;
+    }
+
+    @Nullable
+    private static String venir(final ServerPlayer player)
     {
         if (!disponible())
         {
@@ -807,6 +844,7 @@ public final class Montures
         rentrer(server, monture);
         if (player != null)
         {
+            EcurieVille.envoyer(player);
             player.displayClientMessage(Component.literal(monture.nom() + " est blessé : il se repose " + Ecuries.duree(monture.reposDuree / 20) + " à l'écurie."), true);
         }
     }

@@ -51,6 +51,23 @@ Les chevaux viennent du mod Icy's Better Horses (huit races, robes, lien, capaci
 - La ville du joueur passe par `EcurieService.villeDe` (par défaut `Membership.colonyOf`) : les GameTests y mettent une ville témoin.
 - GameTests `EcurieVilleBoxTests` : refus loin de la hutte et sans ville, refus si la sortie est bouchée (aucun cheval dans le monde), départ sur la case de sortie face à la rue, ferré au niveau 3, puis rangement.
 
+## Les chevaux exposés dans les box (côté serveur)
+
+- Chaque membre de la ville voit **ses propres** chevaux dans les box de l'écurie de sa ville. Un visiteur d'une autre ville ne reçoit rien : il voit des box vides. Aucune entité n'est créée, ni côté serveur ni côté client : le serveur n'envoie que des données, le client dessine des chevaux hors du monde.
+- `ecurie/EcurieVille` calcule ce qu'un joueur voit : `exposition(ServerPlayer)` délègue à `exposition(UUID, ville, EcurieData.Ecurie)`. Vide sans ville, sans écurie construite (niveau 1 ou plus) ou sans le mod des chevaux. S'il reste deux écuries, la plus haute compte.
+  - `parRang(ecurie, places)` : le cheval du rang i (son index parmi les chevaux du joueur, l'ordre de l'écran des box) est dans son box si et seulement si i < places du niveau et qu'il n'est pas `dehors`. Un cheval au repos y est. Une revente décale les chevaux suivants d'un box.
+  - Les places viennent de `EcurieAncres` (le json du générateur), tournées et miroitées comme la hutte posée : le paquet porte des coordonnées monde.
+  - L'apparence est celle rangée dans `Monture.apparence` : aucun cheval n'est reconstruit pour la calculer.
+- Paquet `EcurieExpositionPayload` : dimension, position du bloc de hutte, niveau (0 = rien à montrer), `total` (tous les chevaux du joueur, sortis compris, pour « Tes chevaux : n / places »), armes de la ville, et un `Box(rang, x, y, z, lacet, cheval)` par place ouverte, le cheval étant `Apparence(race, tag)` ou vide.
+- **Envoi** :
+  - tout de suite après une action des écuries (`EcurieService.onAction` : achat, départ, choix, style, soin, revente, rangement), le sifflet (`Montures.appeler`) et une blessure (`Montures.onDeath`, si le maître est en ligne), et après `/interregne ecurie donner` ;
+  - un **filet** toutes les `EcurieVille.FILET` = 10 ticks par joueur (étalé sur les ticks) : il recalcule, compare un hash à la signature du dernier envoi et n'envoie que si elle a changé. Il couvre la hutte construite, améliorée, déplacée ou démolie, l'entrée ou la sortie d'une ville, et l'apparence changée à la main (photographiée quand le corps quitte le monde). Il ne lit qu'avec `EcurieData.trouver` : aucune entrée créée pour un joueur sans cheval.
+  - La table des signatures est purgée à la déconnexion, au changement de dimension et à la réapparition : le passage suivant renvoie tout.
+- Côté client, `client/ecurie/ExpositionClient` garde la dernière exposition reçue (données seulement), vidée à la déconnexion seulement. Le rendu des chevaux, la fiche hutte et le repère de la carte la lisent.
+- Points d'injection pour les tests : `EcurieVille.villeDe` (par défaut la même que `EcurieService.villeDe`) et `EcurieVille.envoi` (par défaut le réseau), à remettre à `VILLE_DU_JOUEUR` et `RESEAU`.
+- `/interregne ecurie donner <joueur> <race> [n]` (opérateur) : n chevaux de cette race, gratuits, dans la limite des places de son écurie (8 au niveau 5). Pour les captures et la mesure des fps.
+- GameTest `EcurieExpositionTests` : ville témoin, paquets capturés à l'achat, au départ, au rangement, au changement de style, au fer posé à la main puis rangé, au sifflet et à la blessure ; le filet n'envoie rien sans changement et renvoie la même exposition après l'oubli de la signature ; aucune entrée d'écurie pour un membre sans cheval ; rien pour un visiteur ; aucun cheval dans le monde en trop ; la déconnexion oublie la signature. Vu seulement en jeu : `Membership` réel, la construction par MineColonies, le rendu.
+
 ## Ferré de frais (proposition par défaut, en attente de l'accord de Duncan)
 
 - `Montures.ferrer(cheval)` : +10 % de vitesse (modificateur transitoire `interregne:ferre_de_frais`) pendant `Ecuries.FERRE_MINUTES` minutes, fin notée dans les données persistantes du cheval. Un tick serveur (toutes les secondes) le retire à l'heure dite ; un corps rechargé le retrouve s'il reste du temps, le perd sinon. À appeler quand un cheval sort de l'écurie de la ville au niveau `Ecuries.NIVEAU_FERRE` ou plus. Tout le code est dans le bloc « Freshly shod » de `Montures` : s'il est refusé, on le retire d'un bloc.
@@ -64,3 +81,4 @@ Les chevaux viennent du mod Icy's Better Horses (huit races, robes, lien, capaci
 - `EcurieTests` (GameTests) : achat, cadeau, sifflet, repos, apparence, revente, lien, robes.
 - UiShot `screen=ecurie` (tout) ou `screen=ecurie:<page>`, pages dans `EcurieClient.CAPTURES`.
 - `/interregne ecurie repos <joueur> <secondes>` met la monture au repos.
+- `/interregne ecurie donner <joueur> <race> [n]` donne n chevaux gratuits (races : `islandais`, `appaloosa`, `belge`, `quarter`, `arabe`, `andalou`, `pursang`, `frison`).

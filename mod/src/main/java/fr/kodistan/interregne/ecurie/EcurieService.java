@@ -3,6 +3,7 @@ package fr.kodistan.interregne.ecurie;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.buildings.IBuilding;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.cite.CitePlan;
 import fr.kodistan.interregne.cite.CiteSpawns;
@@ -16,7 +17,9 @@ import fr.kodistan.interregne.cite.sud.SudShops;
 import fr.kodistan.interregne.ecurie.hutte.EcurieHutte;
 import fr.kodistan.interregne.network.Net;
 import fr.kodistan.interregne.politics.Membership;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.registries.BuiltInRegistries;
 import fr.kodistan.interregne.cite.shop.ShopCatalog;
@@ -123,6 +126,7 @@ public final class EcurieService
         r.playToServer(EcurieActionPayload.TYPE, EcurieActionPayload.STREAM_CODEC, EcurieService::onAction);
         r.playToServer(EcurieOuvrirPayload.TYPE, EcurieOuvrirPayload.STREAM_CODEC, EcurieService::onOuvrir);
         Net.toClient(r, EcurieStatePayload.TYPE, EcurieStatePayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.ecurie.EcurieClient.receive(p));
+        Net.toClient(r, EcurieExpositionPayload.TYPE, EcurieExpositionPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.ecurie.ExpositionClient.receive(p));
         Net.toClient(r, PremierChevalPayload.TYPE, PremierChevalPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.tutorial.PremierChevalClient.receive(p));
     }
 
@@ -152,24 +156,43 @@ public final class EcurieService
           Optional.ofNullable(ecurie.active), Optional.ofNullable(cible), vues);
     }
 
+    /**
+     * What the player does at a vendor or at the town's Écurie; then the horses shown in the town's boxes follow
+     * ({@link EcurieVille}), whatever the action changed.
+     */
     public static void onAction(final EcurieActionPayload p, final IPayloadContext context)
     {
-        if (context.player() instanceof ServerPlayer player && p.entity() == VILLE && !player.isDeadOrDying() && !player.isSpectator()
-              && !DoubleAchat.repete(player, "ecurie ville " + p.action() + " " + p.monture()))
+        if (context.player() instanceof ServerPlayer player && agir(player, p))
         {
-            actionVille(player, p);
-            return;
+            EcurieVille.envoyer(player);
         }
-        if (!(context.player() instanceof ServerPlayer player) || player.isDeadOrDying() || player.isSpectator()
-              || !(player.serverLevel().getEntity(p.entity()) instanceof ShopkeeperEntity vendor)
+    }
+
+    /** True if the action was taken up (done or refused with a reason), false if the packet was dropped. */
+    private static boolean agir(final ServerPlayer player, final EcurieActionPayload p)
+    {
+        if (player.isDeadOrDying() || player.isSpectator())
+        {
+            return false;
+        }
+        if (p.entity() == VILLE)
+        {
+            if (DoubleAchat.repete(player, "ecurie ville " + p.action() + " " + p.monture()))
+            {
+                return false;
+            }
+            actionVille(player, p);
+            return true;
+        }
+        if (!(player.serverLevel().getEntity(p.entity()) instanceof ShopkeeperEntity vendor)
               || !vendor.isAlive() || player.distanceToSqr(vendor) > ShopService.REACH_SQ)
         {
-            return;
+            return false;
         }
         final boolean gardien = Ecuries.PALEFRENIER.equals(vendor.vendor());
         if (!gardien && !Ecuries.MARCHAND.equals(vendor.vendor()) || DoubleAchat.repete(player, "ecurie " + p.action() + " " + p.monture() + " " + p.race()))
         {
-            return;
+            return false;
         }
         String refus = null;
         switch (p.action())
@@ -178,12 +201,12 @@ public final class EcurieService
                 final Race race = Race.de(p.race());
                 if (gardien || race == null)
                 {
-                    return;
+                    return false;
                 }
                 final Montures.Achat achat = Montures.acheter(player, race, p.style(), p.cout());
                 envoyer(player, achat.monture() == null ? EcurieStatePayload.Ecran.MAJ : EcurieStatePayload.Ecran.ARRIVEE, vendor.getId(),
                   achat.monture() == null ? null : achat.monture().id, achat.refus());
-                return;
+                return true;
             }
             case PARTIR -> {
                 final Direction rue = rue(vendor);
@@ -192,7 +215,7 @@ public final class EcurieService
                 if (refus == null)
                 {
                     player.closeContainer();
-                    return;
+                    return true;
                 }
             }
             case CHOISIR -> refus = Montures.choisir(player, p.monture());
@@ -200,10 +223,11 @@ public final class EcurieService
             case SOIGNER -> refus = Montures.soigner(player, p.monture());
             case REVENDRE -> refus = gardien ? Montures.revendre(player, p.monture()) : null;
             case RANGER -> {
-                return;
+                return false;
             }
         }
         envoyer(player, EcurieStatePayload.Ecran.MAJ, vendor.getId(), p.monture(), refus);
+        return true;
     }
 
     // ------------------------------------------------------------------------------------------------ At the town's Écurie
@@ -454,6 +478,13 @@ public final class EcurieService
                     + (donne ? " : premier cheval offert chez le marchand de chevaux." : " a déjà eu son cheval offert.")), true);
                   return donne ? 1 : 0;
               })))
+              .then(Commands.literal("donner").then(Commands.argument("joueur", EntityArgument.player())
+                .then(Commands.argument("race", StringArgumentType.word())
+                  .suggests((c, b) -> SharedSuggestionProvider.suggest(java.util.Arrays.stream(Race.values()).map(r -> r.name().toLowerCase(java.util.Locale.ROOT)), b))
+                  .executes(c -> donner(c.getSource(), EntityArgument.getPlayer(c, "joueur"), StringArgumentType.getString(c, "race"), 1))
+                  .then(Commands.argument("n", IntegerArgumentType.integer(1, Ecuries.PLACES_MAX))
+                    .executes(c -> donner(c.getSource(), EntityArgument.getPlayer(c, "joueur"), StringArgumentType.getString(c, "race"),
+                      IntegerArgumentType.getInteger(c, "n")))))))
               .then(Commands.literal("repos").then(Commands.argument("joueur", EntityArgument.player())
                 .then(Commands.argument("secondes", IntegerArgumentType.integer(0, 3600)).executes(c -> {
                     final ServerPlayer player = EntityArgument.getPlayer(c, "joueur");
@@ -463,6 +494,36 @@ public final class EcurieService
                     return fait ? 1 : 0;
                 }))))));
         }
+    }
+
+    /**
+     * {@code /interregne ecurie donner <joueur> <race> [n]}: n horses of that breed, free, in the player's boxes, as far as
+     * their places go. For the tests (eight horses in a level 5 Écurie); operators only.
+     */
+    private static int donner(final CommandSourceStack source, final ServerPlayer player, final String nom, final int n)
+    {
+        final Race race = Race.de(nom.toUpperCase(java.util.Locale.ROOT));
+        if (race == null)
+        {
+            source.sendFailure(Component.literal("Race inconnue : " + nom + "."));
+            return 0;
+        }
+        int donnes = 0;
+        String refus = null;
+        while (donnes < n && refus == null)
+        {
+            final Montures.Achat don = Montures.donner(player, race);
+            refus = don.refus();
+            donnes += don.monture() == null ? 0 : 1;
+        }
+        final int fait = donnes;
+        final String pourquoi = refus;
+        source.sendSuccess(() -> Component.literal(player.getGameProfile().getName() + " : " + fait + " × " + race.nom + (pourquoi == null ? "." : " (" + pourquoi + ")")), true);
+        if (fait > 0)
+        {
+            EcurieVille.envoyer(player);
+        }
+        return fait;
     }
 
     /** Across the lobby, eight blocks in front of the saddler. */
