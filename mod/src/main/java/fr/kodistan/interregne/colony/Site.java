@@ -51,4 +51,10 @@ interface Site
 
     /** How far it is, 0 to 1. */
     float progress();
+
+    /** Ticks until it is done, -1 when it cannot tell. */
+    default int ticksLeft()
+    {
+        return -1;
+    }
 }

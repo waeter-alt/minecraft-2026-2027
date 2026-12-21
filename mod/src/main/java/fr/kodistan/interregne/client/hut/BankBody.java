@@ -21,11 +21,70 @@ final class BankBody implements HutBody
 
     @Nullable
     private static OpenRegionalBankPayload state;
+    /** When {@link #state} arrived, in game ticks: the upgrade countdown runs from there. */
+    private static long receivedAt;
+    /** When the window last asked the server again, in game ticks. */
+    private static long askedAt = Long.MIN_VALUE;
 
     static void receive(final OpenRegionalBankPayload payload)
     {
         state = payload;
+        receivedAt = gameTime();
         ClientTreasury.set(payload.colonyKey(), payload.balance());
+    }
+
+    private static long gameTime()
+    {
+        final var level = net.minecraft.client.Minecraft.getInstance().level;
+        return level == null ? 0 : level.getGameTime();
+    }
+
+    /**
+     * Ticks left on the upgrade's construction as the window counts them, -1 when none runs.
+     */
+    static int upgradeTicksLeft(final OpenRegionalBankPayload bank)
+    {
+        return bank.upgradeTicks() < 0 ? -1 : (int) Math.max(0, bank.upgradeTicks() - (gameTime() - receivedAt));
+    }
+
+    /**
+     * The window shows the server's answer of a moment ago: once the builder has raised the bank, or once its countdown is
+     * over, it asks again, so the bigger vault shows within a second (playtest 2026-12-20: the old size stayed until the
+     * window was opened again).
+     */
+    private static void refreshIfStale(final OpenRegionalBankPayload bank, final IBuildingView building)
+    {
+        if (building.getBuildingLevel() != bank.level() || (bank.upgradeTicks() >= 0 && upgradeTicksLeft(bank) == 0))
+        {
+            ask(building);
+        }
+    }
+
+    /**
+     * Asks the server for the bank's state, at most once a second.
+     */
+    private static void ask(final IBuildingView building)
+    {
+        final long now = gameTime();
+        if (now - askedAt >= 20 || now < askedAt)
+        {
+            askedAt = now;
+            PacketDistributor.sendToServer(new RegionalBankActionPayload(building.getPosition(), RegionalBankActionPayload.OPEN, 0));
+        }
+    }
+
+    /**
+     * Whether the player stands too far for the server to answer (the catalogue's « Ouvrir » works from anywhere).
+     */
+    static boolean tooFar(final IBuildingView building)
+    {
+        if (fr.kodistan.interregne.client.dev.DevOverrides.bankFar != null)
+        {
+            return fr.kodistan.interregne.client.dev.DevOverrides.bankFar;
+        }
+        final var player = net.minecraft.client.Minecraft.getInstance().player;
+        final double reach = fr.kodistan.interregne.economy.RegionalBank.REACH;
+        return player != null && player.distanceToSqr(building.getPosition().getCenter()) > reach * reach;
     }
 
     private static void send(final OpenRegionalBankPayload bank, final int action, final long amount)
@@ -44,10 +103,21 @@ final class BankBody implements HutBody
       int y, final int width)
     {
         final OpenRegionalBankPayload bank = state;
+        if (building.getBuildingLevel() >= 1 && tooFar(building))
+        {
+            return y + fr.kodistan.interregne.client.ui.Ui.banner(graphics, kit.font(), x, y, width, fr.kodistan.interregne.client.ui.Ui.State.BAD, "Trop loin",
+              "approche-toi à moins de " + fr.kodistan.interregne.economy.RegionalBank.REACH + " blocs de la banque") + 21;
+        }
         if (bank == null || !bank.bank().equals(building.getPosition()))
         {
+            // Walked back within reach after « Trop loin », or the answer was lost: ask again rather than wait forever
+            if (building.getBuildingLevel() >= 1 && fr.kodistan.interregne.client.dev.DevOverrides.bankFar == null)
+            {
+                ask(building);
+            }
             return HutBodies.loading(kit, graphics, x, y, width, building);
         }
+        refreshIfStale(bank, building);
         final boolean full = bank.balance() >= bank.capacity();
         final long room = Math.max(0, bank.capacity() - bank.balance());
         final int top = y;
@@ -66,7 +136,13 @@ final class BankBody implements HutBody
           amount -> !bank.manager() ? MANAGERS : BodyKit.notMore(amount, bank.balance(), "dans le trésor"),
           amount -> send(bank, RegionalBankActionPayload.WITHDRAW, amount), true, amount -> "il restera " + BodyKit.couronnes(bank.balance() - amount));
 
-        if (bank.upgradeCost() >= 0)
+        final int upgrading = upgradeTicksLeft(bank);
+        if (upgrading >= 0)
+        {
+            y = 14 + 4 + y + fr.kodistan.interregne.client.ui.Ui.banner(graphics, kit.font(), x, y, width, fr.kodistan.interregne.client.ui.Ui.State.WAIT,
+              "Agrandissement en cours", BodyKit.couronnes(bank.nextCapacity()) + " dans " + fr.kodistan.interregne.colony.BuildCosts.formatSeconds((upgrading + 19) / 20));
+        }
+        else if (bank.upgradeCost() >= 0)
         {
             y = kit.note(graphics, x + 2, y + 2, width - 4, "Niveau " + (bank.level() + 1) + " : contient jusqu'à " + BodyKit.couronnes(bank.nextCapacity()), Palette.MUTED) + 4;
         }
