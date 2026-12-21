@@ -3,6 +3,8 @@ package fr.kodistan.interregne.music;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.cite.eglise.PortalConfig;
+import fr.kodistan.interregne.cite.eglise.PortalDefs;
 import fr.kodistan.interregne.politics.Empire;
 import fr.kodistan.interregne.region.RegionData;
 import net.minecraft.server.MinecraftServer;
@@ -16,7 +18,9 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -33,6 +37,10 @@ public final class MusicSync
      * The colony each player was last told about ({@link RegionData#key}), nothing outside.
      */
     private static final Map<UUID, String> TOLD = new HashMap<>();
+    /**
+     * The dungeon (1 to 3) each player was last told about, nothing for none.
+     */
+    private static final Map<UUID, Integer> TOLD_DUNGEON = new HashMap<>();
 
     private MusicSync()
     {
@@ -45,8 +53,21 @@ public final class MusicSync
         {
             return;
         }
+        final List<String> destinations = new ArrayList<>();
+        for (final String id : List.of("donjon_1", "donjon_2", "donjon_3"))
+        {
+            final PortalDefs.Def def = PortalDefs.byId(id);
+            final PortalConfig.Destination d = def == null ? null : PortalConfig.destination(def);
+            destinations.add(d == null ? "" : d.dimension().toString());
+        }
         for (final ServerPlayer player : event.getServer().getPlayerList().getPlayers())
         {
+            final int dungeon = DonjonMusique.numero(player.level().dimension().location().toString(), destinations);
+            if (dungeon != TOLD_DUNGEON.getOrDefault(player.getUUID(), 0))
+            {
+                TOLD_DUNGEON.put(player.getUUID(), dungeon);
+                PacketDistributor.sendToPlayer(player, new DonjonPresencePayload(dungeon));
+            }
             final IColony colony = colonyAt(player.serverLevel(), player.blockPosition());
             final String key = colony == null ? "" : RegionData.key(colony);
             if (!key.equals(TOLD.getOrDefault(player.getUUID(), "")))
@@ -64,6 +85,7 @@ public final class MusicSync
         {
             // The client starts from "no colony": forget what it was told on a previous visit
             TOLD.remove(player.getUUID());
+            TOLD_DUNGEON.remove(player.getUUID());
             PacketDistributor.sendToPlayer(player, CityZonePayload.of(Empire.get(player.server).cityZone()));
         }
     }
@@ -72,6 +94,7 @@ public final class MusicSync
     public static void onLogout(final PlayerEvent.PlayerLoggedOutEvent event)
     {
         TOLD.remove(event.getEntity().getUUID());
+        TOLD_DUNGEON.remove(event.getEntity().getUUID());
     }
 
     /**

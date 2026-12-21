@@ -59,7 +59,8 @@ final class LoopedAudioStream implements AudioStream
             }
             if (points == null)
             {
-                if (TrackPools.belongs(track, ClientMusic.ARENA_POOL) || TrackPools.belongs(track, TrackPools.DOMAIN))
+                if (TrackPools.belongs(track, ClientMusic.ARENA_POOL)
+                      || TrackPools.THEME_POOLS.stream().anyMatch(pool -> !pool.equals(TrackPools.CITY) && TrackPools.belongs(track, pool)))
                 {
                     InterregneMod.LOGGER.warn("Musique « {} » : pas de points de boucle, le morceau entier reprend au début"
                         + " (mod/tools/boucles_musique.py)", track);

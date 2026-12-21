@@ -31,6 +31,11 @@ public record Passage(int sortie, int entree, boolean croise)
             // A mini-game's track starts with the game: what it replaces makes room fast, still with a fade
             return new Passage(Voice.YIELD_TICKS, Fade.IN_TICKS, false);
         }
+        // The palace is the city's heart: its theme and the city's cross over like the city's and the domain's
+        if ((de == MusicSource.CITY && vers == MusicSource.PALAIS) || (de == MusicSource.PALAIS && vers == MusicSource.CITY))
+        {
+            return new Passage(CROISE_TICKS, CROISE_TICKS, true);
+        }
         if ((de == MusicSource.CITY && vers == MusicSource.DOMAINE) || (de == MusicSource.DOMAINE && vers == MusicSource.CITY))
         {
             return new Passage(CROISE_TICKS, CROISE_TICKS, true);

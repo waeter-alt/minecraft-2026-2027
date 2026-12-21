@@ -538,7 +538,7 @@ public final class CiteGenerator
      * and the south gate's bridge from three quarters of the way across, counted from the countryside (Duncan, 2026-12-12).
      * Not the generator's bounds, which take in the countryside and its fade.
      */
-    static CityZone musicZone(final CitePlan plan, final String dimension, final int x, final int z)
+    public static CityZone musicZone(final CitePlan plan, final String dimension, final int x, final int z)
     {
         final List<CityZone.Point> walls = new ArrayList<>();
         for (final double[] p : plan.hexagon)
@@ -562,7 +562,47 @@ public final class CiteGenerator
         {
             boxes.add(new CityZone.Box(x + bridge[0], z + bridge[1], x + bridge[2], z + bridge[3]));
         }
-        return new CityZone(dimension, walls, towers, boxes);
+        return new CityZone(dimension, walls, towers, boxes, palace(plan, x, z));
+    }
+
+    /** The plan's palace platform and great stair, by id. */
+    static final String PALACE_PLATFORM = "plateforme_du_palais";
+    static final String GREAT_STAIR = "grand_escalier";
+
+    /**
+     * The palace for the zone detection: the platform's outline with the stair's upper half grafted on where the stair meets it
+     * (the stair's top edge is on the platform's front side), so a panel or a theme starts in the middle of the stair
+     * ({@link CityZone#STAIR_SHARE}). Empty when the plan has no palace.
+     */
+    static List<CityZone.Point> palace(final CitePlan plan, final int x, final int z)
+    {
+        final CitePlan.Element platform = plan.element(PALACE_PLATFORM);
+        final CitePlan.Element stair = plan.element(GREAT_STAIR);
+        if (platform == null || platform.shape().poly() == null)
+        {
+            return List.of();
+        }
+        final double[][] poly = platform.shape().poly();
+        final List<CityZone.Point> out = new ArrayList<>();
+        // The stair runs north-south below the platform's front edge: its top is the edge nearest the platform, its width x0..x1
+        final double[] s = stair == null ? null : stair.shape().bounds();
+        boolean grafted = s == null;
+        for (int i = 0; i < poly.length; i++)
+        {
+            out.add(new CityZone.Point(x + poly[i][0], z + poly[i][1]));
+            final double[] next = poly[(i + 1) % poly.length];
+            // The edge that runs along the stair's top, from east to west
+            if (!grafted && Math.abs(poly[i][1] - s[1]) < 1.5 && Math.abs(next[1] - s[1]) < 1.5 && poly[i][0] > s[2] && next[0] < s[0])
+            {
+                final double mid = s[1] + CityZone.STAIR_SHARE * (s[3] - s[1]);
+                out.add(new CityZone.Point(x + s[2], z + s[1]));
+                out.add(new CityZone.Point(x + s[2], z + mid));
+                out.add(new CityZone.Point(x + s[0], z + mid));
+                out.add(new CityZone.Point(x + s[0], z + s[1]));
+                grafted = true;
+            }
+        }
+        return grafted ? out : List.of();
     }
 
     /**
