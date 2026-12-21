@@ -62,7 +62,7 @@ public final class DepotCollect
 
     public static String unloaded(final String colonyName)
     {
-        return "L'entrepôt de " + colonyName + " est trop loin pour être chargé : reviens dans la colonie pour encaisser. Les caisses attendent dans la réserve.";
+        return "L'entrepôt de " + colonyName + " est trop loin pour être chargé : reviens dans la ville pour encaisser. Les caisses attendent dans la réserve.";
     }
 
     public static String outside(final String colonyName)

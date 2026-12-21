@@ -188,7 +188,7 @@ public final class Diplomacy
         }
         if (wars.between(me, you))
         {
-            return "Il y a déjà une guerre entre ces deux colonies.";
+            return "Il y a déjà une guerre entre ces deux villes.";
         }
         final long shield = wars.shieldLeft(you, player.server.overworld().getGameTime());
         if (shield > 0)
@@ -222,7 +222,7 @@ public final class Diplomacy
     @Nullable
     public static String payDeclaration(final MinecraftServer server, final IColony colony, final long cost, final long roadCost)
     {
-        final String lacking = "Déclarer la guerre coûte " + cost + " d'Influence de votre colonie : il lui en manque.";
+        final String lacking = "Déclarer la guerre coûte " + cost + " d'Influence de votre ville : il lui en manque.";
         if (Influence.get(server, colony.getID()) < cost)
         {
             return lacking;
@@ -230,7 +230,7 @@ public final class Diplomacy
         final RegionalTreasury treasury = RegionalTreasury.get(server);
         if (roadCost > 0 && !treasury.spend(colony, roadCost))
         {
-            return "Il faut " + roadCost + " couronnes au trésor de la colonie pour la route de guerre.";
+            return "Il faut " + roadCost + " couronnes au trésor de la ville pour la route de guerre.";
         }
         if (!Influence.trySpend(server, colony.getID(), cost, "déclaration de guerre"))
         {
@@ -265,7 +265,7 @@ public final class Diplomacy
     {
         if (!wars.declaredBy(attacker.getID(), colony.getID()))
         {
-            return "Seule la colonie attaquée peut capituler.";
+            return "Seule la ville attaquée peut capituler.";
         }
         final long tribute = WarRules.takeTribute(RegionalTreasury.get(server), colony, attacker, Config.WAR_TRIBUTE_PERCENT.get(), 0L);
         if (WarMarches.marching(attacker.getID(), colony.getID()))
@@ -292,7 +292,7 @@ public final class Diplomacy
     {
         if (!wars.declaredBy(attacker.getID(), colony.getID()))
         {
-            return "Seule la colonie attaquée peut exiger la reddition.";
+            return "Seule la ville attaquée peut exiger la reddition.";
         }
         final long wait = WarRules.surrenderWait(server, attacker.getID(), colony.getID());
         if (wait != 0)
@@ -592,7 +592,7 @@ public final class Diplomacy
         final IColony b = IColonyManager.getInstance().getColonyByWorld(IntegerArgumentType.getInteger(ctx, "b"), level);
         if (a == null || b == null || a.getID() == b.getID())
         {
-            ctx.getSource().sendFailure(Component.literal("Deux colonies différentes de l'overworld sont attendues (numéros)."));
+            ctx.getSource().sendFailure(Component.literal("Deux villes différentes de l'overworld sont attendues (numéros)."));
             return 0;
         }
         final Alliances alliances = Alliances.get(server);

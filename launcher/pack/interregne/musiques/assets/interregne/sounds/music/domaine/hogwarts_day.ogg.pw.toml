@@ -1,0 +1,8 @@
+name = "domaine/hogwarts_day"
+filename = "hogwarts_day.ogg"
+side = "client"
+
+[download]
+url = "https://github.com/waeter-alt/minecraft-2026-2027/releases/download/env-musiques/domaine-hogwarts_day-640e02f0.ogg"
+hash-format = "sha256"
+hash = "640e02f057964f5e5267f58eac0d3199511952ff7d7135c943927fe60fd0137f"

@@ -70,7 +70,7 @@ record UpgradeOffer(int level, int target, @Nullable String refusal, boolean fre
      */
     String action()
     {
-        return TownHallCap.OUTSIDE.equals(refusal) ? "Hors de la colonie"
+        return TownHallCap.OUTSIDE.equals(refusal) ? "Hors de la ville"
                  : refusal != null ? "Hôtel de ville niv. " + target + " requis"
                  : !affordable ? "Pas assez de Couronnes"
                      : !cratesReady ? "Il manque des caisses"
@@ -87,7 +87,7 @@ record UpgradeOffer(int level, int target, @Nullable String refusal, boolean fre
         {
             return full;
         }
-        return TownHallCap.OUTSIDE.equals(refusal) ? "Hors colonie"
+        return TownHallCap.OUTSIDE.equals(refusal) ? "Hors ville"
                  : refusal != null ? "Hôtel niv. " + target + " requis"
                  : !affordable ? "Pas assez d'or"
                      : !cratesReady ? "Caisses manquantes"

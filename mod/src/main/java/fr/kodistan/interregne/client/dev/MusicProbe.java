@@ -42,7 +42,7 @@ import java.util.Locale;
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class MusicProbe
 {
-    private enum Phase { IDLE, SETTLE, WALK_IN, HOLD_IN, WALK_OUT, HOLD_OUT, TO_STAND, GAME, AFTER_GAME, DOMAINE, DONE }
+    private enum Phase { IDLE, SETTLE, WALK_IN, HOLD_IN, WALK_OUT, HOLD_OUT, TO_STAND, GAME, AFTER_GAME, DOMAINE, ZONES, DONE }
 
     private static final int SETTLE_TICKS = 80;
     private static final int HOLD_TICKS   = 120;
@@ -74,6 +74,8 @@ public final class MusicProbe
     private static double pathZ;
     private static double musicSlider = -1;
     private static boolean parcoursDomaine;
+    private static boolean parcoursZones;
+    private static int echecsZones;
     private static int etape;
     private static int etapeTicks;
     private static final int RECHARGEMENT = 24;
@@ -110,6 +112,7 @@ public final class MusicProbe
                     {
                         final String demande = Files.readString(dir().resolve("request.properties"));
                         parcoursDomaine = demande.contains("parcours=domaine");
+                        parcoursZones = demande.contains("parcours=zones");
                         etape = demande.contains("etape=rechargement") ? RECHARGEMENT - 1 : 0;
                     }
                     catch (final IOException e)
@@ -145,7 +148,15 @@ public final class MusicProbe
             {
                 if (phaseTicks >= SETTLE_TICKS)
                 {
-                    next(parcoursDomaine ? Phase.DOMAINE : Phase.WALK_IN);
+                    next(parcoursZones ? Phase.ZONES : parcoursDomaine ? Phase.DOMAINE : Phase.WALK_IN);
+                }
+            }
+            case ZONES ->
+            {
+                if (zones(mc))
+                {
+                    finish(mc, echecsZones == 0 ? "fini : toutes les zones jouent le bon morceau" : "ÉCHEC : " + echecsZones + " zone(s) sans le bon morceau");
+                    return;
                 }
             }
             case DOMAINE ->
@@ -238,6 +249,76 @@ public final class MusicProbe
             line.append('\t').append(t);
         }
         TRACE.add(line.toString());
+    }
+
+        private static final int ZONE_TICKS = 300;
+
+    /**
+     * City, the stair's lower half (still the city), the stair past its middle, the platform, then the three dungeons one after
+     * the other and out of them again: each time the source and the track the music plays are written down, and compared to
+     * what the zone must play. Positions are the real ones (the palace's polygon is the plan's, set in the zone as the
+     * generation sets it); the dungeons are told by the client's own entry point, as the server's payload does.
+     *
+     * @return true once over
+     */
+    private static boolean zones(final Minecraft mc)
+    {
+        etapeTicks++;
+        final Object[][] visites = {
+          {"cité, devant l'escalier", fr.kodistan.interregne.music.MusicSource.CITY, "music.cite."},
+          {"escalier, avant le milieu (z -70)", fr.kodistan.interregne.music.MusicSource.CITY, "music.cite."},
+          {"escalier, après le milieu (z -80)", fr.kodistan.interregne.music.MusicSource.PALAIS, "music.palais.daggerfall_palace"},
+          {"plateforme du palais (z -200)", fr.kodistan.interregne.music.MusicSource.PALAIS, "music.palais.daggerfall_palace"},
+          {"donjon 1", fr.kodistan.interregne.music.MusicSource.DONJON_1, "music.donjon_1.deku_tree"},
+          {"donjon 2", fr.kodistan.interregne.music.MusicSource.DONJON_2, "music.donjon_2.great_bay_temple"},
+          {"donjon 3", fr.kodistan.interregne.music.MusicSource.DONJON_3, "music.donjon_3.city_in_the_sky"},
+          {"sortie des donjons, retour sur la plateforme", fr.kodistan.interregne.music.MusicSource.PALAIS, "music.palais.daggerfall_palace"},
+          {"palais à nouveau quitté vers la cité (z -40)", fr.kodistan.interregne.music.MusicSource.CITY, "music.cite."},
+        };
+        if (etape >= visites.length)
+        {
+            return true;
+        }
+        if (etapeTicks == 1)
+        {
+            switch (etape)
+            {
+                case 0 ->
+                {
+                    final CityZone old = ClientMusic.probeZone();
+                    ClientMusic.setCityZone(fr.kodistan.interregne.cite.CiteGenerator.musicZone(CitePlan.load(), old.dimension(), (int) Math.round(fountainX), (int) Math.round(fountainZ)));
+                    saute(mc, 100);
+                }
+                case 1 -> saute(mc, -70);
+                case 2 -> saute(mc, -80);
+                case 3 -> saute(mc, -200);
+                case 4 -> ClientMusic.setDungeon(1);
+                case 5 -> ClientMusic.setDungeon(2);
+                case 6 -> ClientMusic.setDungeon(3);
+                case 7 -> ClientMusic.setDungeon(0);
+                default -> saute(mc, -40);
+            }
+        }
+        if (etapeTicks < ZONE_TICKS)
+        {
+            return false;
+        }
+        final var attendu = (fr.kodistan.interregne.music.MusicSource) visites[etape][1];
+        final String piste = (String) visites[etape][2];
+        final List<String> pistes = ClientMusic.probeTracks();
+        final String premiere = pistes.isEmpty() ? "aucune" : pistes.get(0);
+        final String[] colonnes = premiere.split("\t");
+        final boolean joue = colonnes.length >= 6 && colonnes[0].contains(piste) && colonnes[5].equals("joue") && Double.parseDouble(colonnes[1]) > 0.9;
+        final boolean bon = ClientMusic.probeOwner() == attendu && joue;
+        if (!bon)
+        {
+            echecsZones++;
+        }
+        TRACE.add("# RÉSULTAT " + (bon ? "OK" : "ÉCHEC") + " : " + visites[etape][0] + " : attendu " + attendu + " / " + piste + ", obtenu "
+                  + ClientMusic.probeOwner() + " / " + premiere.replace('\t', ' ') + " ; palais " + ClientMusic.dansLePalais() + ", donjon " + ClientMusic.donjon());
+        etape++;
+        etapeTicks = 0;
+        return false;
     }
 
     /** A horse at full gallop: 14 blocks a second. */

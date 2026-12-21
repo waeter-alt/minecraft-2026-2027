@@ -77,7 +77,7 @@ final class HubDiplomacyPage
         }
         y += Ui.banner(graphics, hub.font(), x, y, width, wars > 0 ? Ui.State.BAD : received > 0 ? Ui.State.WAIT : Ui.State.OK, allies + (allies > 1 ? " alliés" : " allié"),
           wars > 0 ? wars + (wars > 1 ? " guerres" : " guerre") : received > 0 ? received + (received > 1 ? " propositions à examiner" : " proposition à examiner")
-            : sync.entries().size() + (sync.entries().size() > 1 ? " autres colonies" : " autre colonie"));
+            : sync.entries().size() + (sync.entries().size() > 1 ? " autres villes" : " autre ville"));
         y += 20;
         if (!mayAct)
         {
@@ -85,9 +85,9 @@ final class HubDiplomacyPage
         }
         if (sync.entries().isEmpty())
         {
-            return Ui.wrapped(graphics, hub.font(), Component.literal("Aucune autre colonie sur le serveur pour l'instant."), x + 2, y, width - 4, Palette.MUTED, 10) + 6;
+            return Ui.wrapped(graphics, hub.font(), Component.literal("Aucune autre ville sur le serveur pour l'instant."), x + 2, y, width - 4, Palette.MUTED, 10) + 6;
         }
-        final String[] titles = { "PROPOSITIONS REÇUES", "ALLIÉS", "PROPOSITIONS ENVOYÉES", "EN GUERRE", "AUTRES COLONIES" };
+        final String[] titles = { "PROPOSITIONS REÇUES", "ALLIÉS", "PROPOSITIONS ENVOYÉES", "EN GUERRE", "AUTRES VILLES" };
         final int[][] order = { { A_RECEIVED }, { A_ALLIED }, { A_SENT }, { A_WAR_IN_NOTICE, A_WAR_IN, A_WAR_OUT_NOTICE, A_WAR_OUT }, { A_NONE } };
         for (int section = 0; section < order.length; section++)
         {
@@ -506,7 +506,7 @@ final class HubDiplomacyPage
         if (over)
         {
             hub.hint = money < cost ? "Il manque " + fr.kodistan.interregne.economy.Wallet.format(cost - money) + " Couronnes au trésor régional pour remplir le contingent."
-                                    : "Remplit la réserve de soldats pour " + entry.name() + ", payée par le trésor de la colonie : ils apparaissent chez elle au premier assaut qu'elle subit.";
+                                    : "Remplit la réserve de soldats pour " + entry.name() + ", payée par le trésor de la ville : ils apparaissent chez elle au premier assaut qu'elle subit.";
         }
         return x;
     }

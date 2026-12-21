@@ -78,5 +78,37 @@
                 "stream": true
             }
         ]
+    },
+    "music.donjon_1.deku_tree": {
+        "sounds": [
+            {
+                "name": "interregne:music/donjon_1/deku_tree",
+                "stream": true
+            }
+        ]
+    },
+    "music.donjon_2.great_bay_temple": {
+        "sounds": [
+            {
+                "name": "interregne:music/donjon_2/great_bay_temple",
+                "stream": true
+            }
+        ]
+    },
+    "music.donjon_3.city_in_the_sky": {
+        "sounds": [
+            {
+                "name": "interregne:music/donjon_3/city_in_the_sky",
+                "stream": true
+            }
+        ]
+    },
+    "music.palais.daggerfall_palace": {
+        "sounds": [
+            {
+                "name": "interregne:music/palais/daggerfall_palace",
+                "stream": true
+            }
+        ]
     }
 }

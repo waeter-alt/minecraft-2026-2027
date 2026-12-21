@@ -283,7 +283,7 @@ public final class KingdomMapScreen extends ParchmentScreen
         drawStrip(graphics);
         if (data.colonies().isEmpty() && data.caravans().isEmpty())
         {
-            final String none = live ? "Aucune colonie connue pour l'instant." : "Aucune donnée.";
+            final String none = live ? "Aucune ville connue pour l'instant." : "Aucune donnée.";
             graphics.drawString(font, none, mapX + (mapW - font.width(none)) / 2, mapY + mapH / 2 - 4, Palette.MUTED, false);
         }
         if (hotCaravan != null)
@@ -446,7 +446,7 @@ public final class KingdomMapScreen extends ParchmentScreen
     {
         final int y = mapY + mapH + 5;
         final int caravans = data.caravans().size();
-        final String left = data.colonies().size() + " colonies · " + caravans + (caravans > 1 ? " caravanes en route" : " caravane en route");
+        final String left = data.colonies().size() + " villes · " + caravans + (caravans > 1 ? " caravanes en route" : " caravane en route");
         graphics.drawString(font, Ui.fit(font, left, mapW), mapX + 2, y, Palette.INK, false);
         final String hint = "Molette : zoom · Glisser : déplacer · Début : tout voir";
         final int room = mapW - font.width(left) - 14;

@@ -143,7 +143,7 @@ public final class WarMarches
         }
         if (!Diplomacy.mayAssault(server, attacker.getID(), defender.getID()))
         {
-            return "Impossible : aucune guerre ouverte contre cette colonie (ou préavis en cours).";
+            return "Impossible : aucune guerre ouverte contre cette ville (ou préavis en cours).";
         }
         final String locked = fr.kodistan.interregne.politics.WarRules.lockRefusal(server, attacker.getID(), defender.getID());
         if (locked != null)
@@ -152,7 +152,7 @@ public final class WarMarches
         }
         if (marching(attacker.getID(), defender.getID()) || WarAssaults.assaulting(attacker.getID(), defender.getID()))
         {
-            return "Vos troupes sont déjà en campagne contre cette colonie.";
+            return "Vos troupes sont déjà en campagne contre cette ville.";
         }
         if (Garrison.available(server, attacker, Garrison.LEGIONNAIRE) < legionnaires
               || Garrison.available(server, attacker, Garrison.ARCHERE) < archers)
@@ -163,7 +163,7 @@ public final class WarMarches
         final List<Integer> bows = Garrison.depart(server, attacker, Garrison.ARCHERE, archers);
         MARCHES.add(new March(attacker.getID(), defender.getID(), legion, bows));
         Diplomacy.notifyMembers(server, attacker, "⚔ " + legion.size() + " légionnaire(s) et " + bows.size()
-          + " archère(s) quittent la colonie pour marcher sur " + defender.getName() + ".");
+          + " archère(s) quittent la ville pour marcher sur " + defender.getName() + ".");
         return null;
     }
 
@@ -258,7 +258,7 @@ public final class WarMarches
             return;
         }
         Diplomacy.notifyMembers(level.getServer(), attacker, "⚔ Vos troupes donnent l'assaut sur " + defender.getName() + " !");
-        Diplomacy.notifyMembers(level.getServer(), defender, "⚔ " + attacker.getName() + " donne l'assaut sur votre colonie !");
+        Diplomacy.notifyMembers(level.getServer(), defender, "⚔ " + attacker.getName() + " donne l'assaut sur votre ville !");
         Alliances.broadcast(level.getServer(), attacker, defender);
     }
 

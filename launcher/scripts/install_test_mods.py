@@ -32,7 +32,7 @@ CACHE = ROOT / "mod" / "run" / "mods-cache"
 # Pile RPG Series et ses dépendances. Les autres mods du pack (MineColonies, Create...) viennent
 # de `mod/libs/` ; les mods de rendu (Sodium, Iris...) sont volontairement exclus du client de dev.
 MODS = """spell-engine spell-power wizards paladins-and-priests rogues-and-warriors archers jewelry runes
-arsenal-rpg-series relics-rpg armory-rpg-series skill-tree more-rpg-library elemental-wizards-rpg gazebos
+arsenal-rpg-series relics-rpg armory-rpg-series skill-tree gazebos
 armor-model-api puffish-skills gachaaddiction ranged-weapon-api structure-pool-api bundle-api shield-api
 critical-strike better-combat playeranimator cloth-config accessories owo-lib forgified-fabric-api""".split()
 
@@ -84,7 +84,7 @@ def main():
                 for jar in mods.glob("*.jar"):
                     if jar.name not in keep and not jar.name.startswith("grappin") and re.match(
                             r"(spell_|wizards|paladins|rogues|archers|jewelry|runes|arsenal|relics|armory|skill_tree|"
-                            r"mrpg|more_rpg|elemental_wizards|gazebo|armor_model|puffish|gachaaddiction|ranged_weapon|"
+                            r"gazebo|armor_model|puffish|gachaaddiction|ranged_weapon|"
                             r"structure_pool|bundle-api|shield_api|critical_strike|bettercombat|player-animation|cloth-config|"
                             r"accessories|owo-lib|forgified|azurelib)", jar.name):
                         jar.unlink()

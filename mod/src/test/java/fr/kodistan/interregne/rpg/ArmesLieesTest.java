@@ -81,14 +81,10 @@ class ArmesLieesTest
         assertEquals(3, slots("wizards:staff_arcane"));
         assertEquals(4, slots("wizards:staff_netherite_frost"));
         assertEquals(4, slots("wizards:staff_crystal_arcane"));
-        assertEquals(4, slots("elemental_wizards_rpg:wand_netherite_wind"));
         // Spell chosen in hand: no native spell in the table, a place kept for it
         final Arme sorcier = ArmesLiees.armes().get("wizards:staff_wizard");
         assertTrue(sorcier.choix());
         assertEquals(ArmesLiees.ARCANE_FIRE_FROST, sorcier.vivier());
-        final Arme elementaire = ArmesLiees.armes().get("elemental_wizards_rpg:staff_elemental");
-        assertTrue(elementaire.choix(), "staff_elemental porte un SPELL_CHOICE (elemental_wizards_rpg:weapon/elemental_staff)");
-        assertEquals(ArmesLiees.AQUA_TERRA_WIND, elementaire.vivier());
         assertFalse(ArmesLiees.armes().get("wizards:wand_novice").choix());
     }
 

@@ -93,7 +93,7 @@ public final class CommerceCommands
         final IColony colony = colony(ctx, "colonie");
         if (colony == null)
         {
-            return fail(ctx, "Colonie inconnue.");
+            return fail(ctx, "Ville inconnue.");
         }
         final ServerLevel level = ctx.getSource().getServer().overworld();
         final int wanted = IntegerArgumentType.getInteger(ctx, "niveau");
@@ -116,7 +116,7 @@ public final class CommerceCommands
         final IBuilding building = colony.getBuildingManager().getBuilding(pos);
         if (building == null)
         {
-            return fail(ctx, "Le Relais n'a pas été reconnu par la colonie (hors de son territoire ?) en " + pos.toShortString());
+            return fail(ctx, "Le Relais n'a pas été reconnu par la ville (hors de son territoire ?) en " + pos.toShortString());
         }
         building.setBuildingLevel(wanted);
         return say(ctx, "Relais posé pour " + colony.getName() + " en " + pos.toShortString() + ", niveau " + wanted + ".");
@@ -130,7 +130,7 @@ public final class CommerceCommands
         final IColony colony = colony(ctx, "colonie");
         if (colony == null)
         {
-            return fail(ctx, "Colonie inconnue.");
+            return fail(ctx, "Ville inconnue.");
         }
         final ServerLevel level = ctx.getSource().getServer().overworld();
         final BlockPos centre = colony.getCenter();
@@ -150,7 +150,7 @@ public final class CommerceCommands
         final IBuilding building = colony.getBuildingManager().getBuilding(pos);
         if (building == null)
         {
-            return fail(ctx, "Le Relais n'a pas été reconnu par la colonie en " + pos.toShortString());
+            return fail(ctx, "Le Relais n'a pas été reconnu par la ville en " + pos.toShortString());
         }
         // the work order builds the blueprint of the level after the current one: start just below the wanted level
         building.setBuildingLevel(wanted - 1);
@@ -170,7 +170,7 @@ public final class CommerceCommands
         final Crate crate = Crate.byId(StringArgumentType.getString(ctx, "type"));
         if (colony == null || crate == null)
         {
-            return fail(ctx, "Colonie ou type de caisse inconnu (bois, brique, ble, pierre, minerai).");
+            return fail(ctx, "Ville ou type de caisse inconnu (bois, brique, ble, pierre, minerai).");
         }
         // Contracts loads the warehouse chunk: reuse its access
         final int count = IntegerArgumentType.getInteger(ctx, "nombre");
@@ -212,7 +212,7 @@ public final class CommerceCommands
         final IColony colony = colony(ctx, "colonie");
         if (colony == null)
         {
-            return fail(ctx, "Colonie inconnue.");
+            return fail(ctx, "Ville inconnue.");
         }
         final var server = ctx.getSource().getServer();
         final BlockPos market = ImperialGate.find(server, colony, 0);
@@ -230,7 +230,7 @@ public final class CommerceCommands
         final Crate crate = Crate.byId(StringArgumentType.getString(ctx, "type"));
         if (colony == null || crate == null)
         {
-            return fail(ctx, "Colonie ou type de caisse inconnu.");
+            return fail(ctx, "Ville ou type de caisse inconnu.");
         }
         final var server = ctx.getSource().getServer();
         final BlockPos market = ImperialGate.find(server, colony, 0);
@@ -247,7 +247,7 @@ public final class CommerceCommands
         final IColony colony = colony(ctx, "colonie");
         if (colony == null)
         {
-            return fail(ctx, "Colonie inconnue.");
+            return fail(ctx, "Ville inconnue.");
         }
         final long amount = LongArgumentType.getLong(ctx, "montant");
         RegionalTreasury.get(ctx.getSource().getServer()).credit(colony, amount);
@@ -261,7 +261,7 @@ public final class CommerceCommands
         final Crate crate = Crate.byId(StringArgumentType.getString(ctx, "type"));
         if (seller == null || buyer == null || crate == null)
         {
-            return fail(ctx, "Colonie ou type de caisse inconnu.");
+            return fail(ctx, "Ville ou type de caisse inconnu.");
         }
         final String refusal = Contracts.get(ctx.getSource().getServer()).offer(null, ctx.getSource().getServer(), seller, buyer, crate,
           IntegerArgumentType.getInteger(ctx, "nombre"), LongArgumentType.getLong(ctx, "prix"), optional(ctx, "escorte"));
@@ -285,7 +285,7 @@ public final class CommerceCommands
         final IColony colony = colony(ctx, "colonie");
         if (colony == null)
         {
-            return fail(ctx, "Colonie inconnue.");
+            return fail(ctx, "Ville inconnue.");
         }
         final String refusal = Contracts.get(ctx.getSource().getServer()).cancel(null, colony, LongArgumentType.getLong(ctx, "contrat"));
         return refusal == null ? say(ctx, "Offre retirée (l'escorte payée est rendue au trésor du vendeur).") : fail(ctx, refusal);
@@ -296,7 +296,7 @@ public final class CommerceCommands
         final IColony buyer = colony(ctx, "acheteur");
         if (buyer == null)
         {
-            return fail(ctx, "Colonie inconnue.");
+            return fail(ctx, "Ville inconnue.");
         }
         final String refusal = Contracts.get(ctx.getSource().getServer()).accept(null, ctx.getSource().getServer(), buyer, LongArgumentType.getLong(ctx, "contrat"));
         return refusal == null ? say(ctx, "Offre acceptée : la caravane part.") : fail(ctx, refusal);
@@ -312,7 +312,7 @@ public final class CommerceCommands
             {
                 crates.append(' ').append(crate.id()).append('=').append(Contracts.stockOf(colony, crate));
             }
-            say(ctx, "Colonie " + colony.getID() + " " + colony.getName() + " : relais niv " + Contracts.relaisLevel(colony) + ", trésor "
+            say(ctx, "Ville " + colony.getID() + " " + colony.getName() + " : relais niv " + Contracts.relaisLevel(colony) + ", trésor "
                        + RegionalTreasury.get(ctx.getSource().getServer()).balance(colony) + ", entrepôt" + crates);
         }
         if (contracts.all().isEmpty())

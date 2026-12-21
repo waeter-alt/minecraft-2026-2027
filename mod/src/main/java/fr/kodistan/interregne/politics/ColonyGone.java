@@ -86,7 +86,7 @@ public final class ColonyGone
      */
     private static void purge(final MinecraftServer server, final int colony, final String name, final IntFunction<IColony> colonies, final boolean founding)
     {
-        endRelations(server, colony, colonies, "La colonie " + name + " a disparu : la guerre prend fin.");
+        endRelations(server, colony, colonies, "La ville " + name + " a disparu : la guerre prend fin.");
         RouteRegistry.get(server).forgetColony(colony);
         forgetOwnData(server, colony, founding);
         InterregneMod.LOGGER.info("[colonie supprimée] #{} ({}) : guerres, assauts, aides, alliances, contrats, routes, Influence, trésor, région, murailles, "
@@ -314,7 +314,7 @@ public final class ColonyGone
         if (!absent.isEmpty())
         {
             InterregneMod.LOGGER.warn("[colonies absentes] MineColonies n'a pas chargé les colonies {} au démarrage alors que nos données les nomment "
-                                        + "(trésor, région, muraille, guerres, alliances…). Rien n'est effacé : si une colonie a vraiment été supprimée, "
+                                        + "(trésor, région, muraille, guerres, alliances…). Rien n'est effacé : si une ville a vraiment été supprimée, "
                                         + "ses données partiront à la fondation d'une ville sous le même numéro ; si son fichier n'a pas pu être lu, "
                                         + "restaure-le et tout est encore là.", absent);
         }

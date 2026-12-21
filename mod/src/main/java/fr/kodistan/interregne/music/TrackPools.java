@@ -26,6 +26,20 @@ public final class TrackPools
      */
     public static final String DOMAIN = "domaine";
     /**
+     * Pool of the imperial palace's theme (platform and great stair, from the middle of the stair up).
+     */
+    public static final String PALACE = "palais";
+    /**
+     * Pools of the three dungeons, one theme each, looped for as long as the player is inside.
+     */
+    public static final String DUNGEON_1 = "donjon_1";
+    public static final String DUNGEON_2 = "donjon_2";
+    public static final String DUNGEON_3 = "donjon_3";
+    /**
+     * Every pool that has one looped theme taken up again where it was left, in the order of the sources.
+     */
+    public static final List<String> THEME_POOLS = List.of(CITY, DOMAIN, PALACE, DUNGEON_1, DUNGEON_2, DUNGEON_3);
+    /**
      * Pool played inside the colonies.
      */
     public static final String COLONY = "colonie";
@@ -59,6 +73,21 @@ public final class TrackPools
 
     private TrackPools()
     {
+    }
+
+    /**
+     * The pool of dungeon n (1 to 3), null for another number.
+     */
+    @Nullable
+    public static String dungeon(final int n)
+    {
+        return switch (n)
+        {
+            case 1 -> DUNGEON_1;
+            case 2 -> DUNGEON_2;
+            case 3 -> DUNGEON_3;
+            default -> null;
+        };
     }
 
     /**

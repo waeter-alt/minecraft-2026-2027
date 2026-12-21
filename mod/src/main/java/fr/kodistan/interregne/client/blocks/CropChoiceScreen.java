@@ -58,7 +58,7 @@ public final class CropChoiceScreen extends PageScreen
         {
             (crop.ordinal() <= Crop.BETTERAVE.ordinal() ? first : rest).add(crop);
         }
-        return List.of(new Section("Cultures de base", first), new Section("Légumes de la colonie", rest));
+        return List.of(new Section("Cultures de base", first), new Section("Légumes de la ville", rest));
     }
 
     private record Section(String title, List<Crop> crops)

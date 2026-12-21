@@ -455,7 +455,7 @@ final class DepotBody implements HutBody
         return depot.assault() && !DepotTuning.CASH_DURING_ASSAULT ? "Assaut en cours"
           : total <= 0 ? "Réserve vide"
             : depot.warehouse() == OpenComptoirPayload.WAREHOUSE_NONE ? "Pas d'entrepôt"
-              : depot.warehouse() == OpenComptoirPayload.WAREHOUSE_UNLOADED ? "Hors de la colonie"
+              : depot.warehouse() == OpenComptoirPayload.WAREHOUSE_UNLOADED ? "Hors de la ville"
                 : "Entrepôt plein";
     }
 
@@ -624,7 +624,7 @@ final class DepotBody implements HutBody
 
     private static int crates(final BodyKit kit, final GuiGraphics graphics, final int x, int y, final int width)
     {
-        Ui.label(graphics, kit.font(), "CAISSES À L'ENTREPÔT DE LA COLONIE", x, y);
+        Ui.label(graphics, kit.font(), "CAISSES À L'ENTREPÔT DE LA VILLE", x, y);
         y += 11;
         final Crate[] all = Crate.values();
         // One column when two would cut the names

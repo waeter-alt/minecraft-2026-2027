@@ -55,7 +55,7 @@ public final class UniqueHuts
     {
         final String label = LABELS.get(buildingId);
         final boolean feminine = label.startsWith("banque") || label.equals("caserne");
-        return "Une colonie n'a qu'" + (feminine ? "une " : "un ") + label + " : " + (feminine ? "celle" : "celui") + " de " + colonyName + " est déjà en " + existing.toShortString() + ".";
+        return "Une ville n'a qu'" + (feminine ? "une " : "un ") + label + " : " + (feminine ? "celle" : "celui") + " de " + colonyName + " est déjà en " + existing.toShortString() + ".";
     }
 
     /**
