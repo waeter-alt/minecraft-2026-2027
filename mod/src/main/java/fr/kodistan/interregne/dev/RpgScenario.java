@@ -64,18 +64,15 @@ public final class RpgScenario implements Scenario
     static
     {
         WEAPONS.put("Baguettes novices (1)", List.of(
-          "wizards:wand_novice", "paladins:acolyte_wand", "elemental_wizards_rpg:wand_kelp",
-          "elemental_wizards_rpg:wand_clay", "elemental_wizards_rpg:wand_feather"));
+          "wizards:wand_novice", "paladins:acolyte_wand"));
         WEAPONS.put("Baguettes d'école (2)", List.of(
-          "wizards:wand_arcane", "wizards:wand_fire", "wizards:wand_frost", "paladins:holy_wand",
-          "elemental_wizards_rpg:wand_aqua", "elemental_wizards_rpg:wand_terra", "elemental_wizards_rpg:wand_wind"));
+          "wizards:wand_arcane", "wizards:wand_fire", "wizards:wand_frost", "paladins:holy_wand"));
         WEAPONS.put("Bâtons (3)", List.of(
           "wizards:staff_wizard", "wizards:staff_arcane", "wizards:staff_fire", "wizards:staff_frost",
-          "paladins:holy_staff", "elemental_wizards_rpg:staff_elemental", "elemental_wizards_rpg:staff_aqua"));
+          "paladins:holy_staff"));
         WEAPONS.put("Netherite, Cristal (4)", List.of(
           "wizards:wand_netherite_arcane", "wizards:wand_netherite_fire", "wizards:staff_netherite_frost",
-          "paladins:netherite_holy_staff", "wizards:staff_crystal_arcane", "wizards:staff_ruby_fire",
-          "elemental_wizards_rpg:staff_crystal_aqua"));
+          "paladins:netherite_holy_staff", "wizards:staff_crystal_arcane", "wizards:staff_ruby_fire"));
         // Melee weapons, slots = material rank + 1 (flint/stone/wooden 1, iron 2, diamond 3, netherite 4); the spear has no class list
         MELEE.put("Dagues (1 à 4)", List.of(
           "rogues:flint_dagger", "rogues:iron_dagger", "rogues:diamond_dagger", "rogues:netherite_dagger"));

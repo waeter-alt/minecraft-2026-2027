@@ -42,7 +42,6 @@ class RareteReglesTest {
         assertEquals(Rarete.RARE, equipement("minecraft:diamond_chestplate"));
         assertEquals(Rarete.PEU_COMMUN, equipement("minecraft:iron_pickaxe"));
         assertEquals(Rarete.PEU_COMMUN, equipement("minecraft:golden_helmet"));
-        assertEquals(Rarete.RARE, equipement("elemental_wizards_rpg:ruby_staff"));
     }
 
     @Test

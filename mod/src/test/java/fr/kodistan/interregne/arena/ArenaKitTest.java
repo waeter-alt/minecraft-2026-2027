@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class ArenaKitTest
 {
-    private static final List<String> KITS = List.of("base", "mage_feu", "mage_givre", "paladin", "archere", "voleur", "guerrier", "elementaliste");
+    private static final List<String> KITS = List.of("base", "mage_feu", "mage_givre", "paladin", "archere", "voleur", "guerrier");
     private static final Predicate<String> ALL = id -> true;
     private static final Set<String> WEARS = Set.of("minecraft:iron_sword", "minecraft:bow", "minecraft:leather_helmet", "minecraft:wooden_sword");
 
