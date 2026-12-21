@@ -12,14 +12,16 @@ import net.minecraft.Util;
 import java.util.UUID;
 
 /**
- * Client to server, at the vendor whose entity id is {@code entity}: what the player does with a horse. {@code race} only counts
+ * Client to server, at the vendor whose entity id is {@code entity} ({@link EcurieService#VILLE} at the town's Écurie): what the player does with a horse. {@code race} only counts
  * for a purchase, {@code style} for a purchase or a change of look, {@code cout} is the price the player saw.
  */
 public record EcurieActionPayload(int entity, Action action, UUID monture, String race, Style style, int cout) implements CustomPacketPayload
 {
     public enum Action
     {
-        ACHETER, PARTIR, CHOISIR, STYLE, SOIGNER, REVENDRE
+        ACHETER, PARTIR, CHOISIR, STYLE, SOIGNER, REVENDRE,
+        /** At the town's Écurie only: the active horse, which is out, goes back to its box and stays the mount. */
+        RANGER
     }
 
     private static final Style AUCUN = new Style("", "", "", false, false, "");

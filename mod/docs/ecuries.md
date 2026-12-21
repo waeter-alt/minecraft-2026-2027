@@ -42,6 +42,15 @@ Les chevaux viennent du mod Icy's Better Horses (huit races, robes, lien, capaci
 - **`Monture.apparence`** (sauvegardée) : tout ce que Better Horses dessine (robe, sexe, lignée, espèce, tout le conteneur d'équipement, drapeaux d'équipement, coffre de l'Ender, armure, bannière, selle, nom ; inventaire détaillé en commentaire de `MontureEntites.apparence`). Calculée à chaque photographie du corps (achat, changement de style, rangement, déchargement), jamais en reconstruisant un cheval ; `MontureEntites.appliquer` la rejoue sur un cheval hors du monde.
 - `EcurieData.trouver(joueur)` lit sans créer d'entrée (à utiliser partout où l'on ne fait que lire).
 
+## Les box de l'écurie de la ville
+
+- Le client envoie `EcurieOuvrirPayload(hutte)` (bouton de la fiche hutte). Le serveur (`EcurieService.ouvrir`) n'ouvre l'écran des box que si le joueur est membre de la ville de cette hutte, que la hutte est une écurie de niveau 1 ou plus, et qu'il est **à portée** : dans l'emprise du bâtiment gonflée de `PORTEE` = 4 blocs. Sinon il ne répond rien.
+- L'écran porte l'identifiant sentinelle `EcurieService.VILLE` à la place d'un PNJ, `Contexte.ville = true` et le niveau de la hutte. Chaque action (`actionVille`) revérifie la portée (« Approche-toi de ton écurie. ») : depuis le hub, la fiche s'ouvre de loin, et un cheval sorti n'importe où contournerait les refus du sifflet.
+- Actions : Partir en selle, Choisir, Style, Soigner et **Ranger** (`Montures.ranger`). Acheter et revendre restent aux écuries de la cité.
+- **Partir en selle** : la place libre est cherchée autour de la sortie de la hutte (`EcurieAncres.sortie`, tournée et miroitée comme la hutte posée), face à la rue, **avant** de sortir le cheval. S'il n'y en a pas (un joueur a construit devant la porte) : « Pas de place devant ton écurie pour sortir ton cheval. », sans repli à côté du joueur (qui est dans la grange). Au niveau 3 et plus, le cheval sort ferré de frais.
+- La ville du joueur passe par `EcurieService.villeDe` (par défaut `Membership.colonyOf`) : les GameTests y mettent une ville témoin.
+- GameTests `EcurieVilleBoxTests` : refus loin de la hutte et sans ville, refus si la sortie est bouchée (aucun cheval dans le monde), départ sur la case de sortie face à la rue, ferré au niveau 3, puis rangement.
+
 ## Ferré de frais (proposition par défaut, en attente de l'accord de Duncan)
 
 - `Montures.ferrer(cheval)` : +10 % de vitesse (modificateur transitoire `interregne:ferre_de_frais`) pendant `Ecuries.FERRE_MINUTES` minutes, fin notée dans les données persistantes du cheval. Un tick serveur (toutes les secondes) le retire à l'heure dite ; un corps rechargé le retrouve s'il reste du temps, le perd sinon. À appeler quand un cheval sort de l'écurie de la ville au niveau `Ecuries.NIVEAU_FERRE` ou plus. Tout le code est dans le bloc « Freshly shod » de `Montures` : s'il est refusé, on le retire d'un bloc.
