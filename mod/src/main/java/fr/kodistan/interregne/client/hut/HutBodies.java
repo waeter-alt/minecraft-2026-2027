@@ -105,6 +105,12 @@ public final class HutBodies
     /**
      * Fake Relais data that is never refreshed (UiShot).
      */
+    /** UiShot: goods already chosen for the Relais' caravan to the Hôtel des Ventes. */
+    public static void previewRelaisChosen(final java.util.List<net.minecraft.world.item.ItemStack> goods)
+    {
+        RelaisBody.previewChosen(goods);
+    }
+
     public static void preview(final RelaisStatePayload payload, final int escort)
     {
         RelaisBody.preview(payload, escort);

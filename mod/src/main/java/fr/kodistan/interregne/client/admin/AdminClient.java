@@ -38,6 +38,7 @@ public final class AdminClient
         Net.onClient(AdminOpenPayload.TYPE, ClientAdmin::onOpen);
         Net.onClient(AdminResultPayload.TYPE, ClientAdmin::onResult);
         Net.onClient(AdminVillesPayload.TYPE, ClientAdmin::onVilles);
+        Net.onClient(fr.kodistan.interregne.admin.net.AdminEconomiePayload.TYPE, ClientAdmin::onEconomie);
         Net.onClient(AdminJoueursPayload.TYPE, ClientAdmin::onJoueurs);
         Net.onClient(AdminGuerresPayload.TYPE, ClientAdmin::onGuerres);
         Net.onClient(AdminArenePayload.TYPE, ClientAdmin::onArene);
