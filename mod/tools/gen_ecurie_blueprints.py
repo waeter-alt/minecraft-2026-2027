@@ -20,6 +20,7 @@ One box per place of the player's stables (Ecuries.places: 3, 4, 5, 6, 8):
 Same frame as the other huts: x east, y up, z south, hut at the origin (y=1), ground y=0, the stables face north.
 """
 import argparse
+import json
 import os
 import sys
 
@@ -33,6 +34,9 @@ import check_blueprints  # noqa: E402
 RES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'main', 'resources')
 OUT = os.path.join(RES, 'blueprints', 'interregne', 'interregne', 'ecurie')
 HUT = 'interregne:ecurie'
+ANCRES = os.path.join(RES, 'data', 'interregne', 'ecurie_ancres.json')
+SIGN = 'interregne:enseigne_ecurie'           # the horseshoe on the front gable (cite kit, 'facing')
+VANE = 'interregne:girouette_fer_a_cheval'    # the cupola's weathervane topped by the same horseshoe (cite kit, 'deco')
 
 M = 'minecraft:'
 LOG = M + 'spruce_log'
@@ -75,6 +79,12 @@ ROW_TOP = 5                   # its last wall row: the eaves over the yard are a
 # back row bays, west to east: (name, x0, x1 inside, level it appears at); walls between them
 ROW_BAYS = [('B7', -10, -8, 5), ('B5', -6, -4, 3), ('forge', -2, 2, 3), ('B6', 4, 6, 4), ('B8', 8, 10, 5)]
 BOXES_BY_LEVEL = {1: 3, 2: 4, 3: 5, 4: 6, 5: 8}   # Ecuries.places(level)
+# The ranks of the places (index of EcurieData's horses, BoxScreen's places), written out and NOT derived from ROW_BAYS
+# (west to east): rank r is the box that opens with the place r. NIVEAU_PLACE is Ecuries.PLACE copied by hand.
+RANGS = ['A_ouest', 'A_est', 'B_ouest', 'B_est', 'B5', 'B6', 'B7', 'B8']
+NIVEAU_PLACE = [0, 0, 0, 2, 3, 4, 5, 5]
+SIGN_AT = (0, 8, FRONT)       # on the front gable, over the beam band and under the gable window; back on the wall z -8
+EXIT = (0.5, 0, FRONT + 0.5)  # where a horse is let out (Partir en selle from the city's stables): middle of the forecourt
 
 
 def h3(x, y, z):
@@ -356,7 +366,7 @@ def cupola(g):
     g.fill(-1, 1, ridge + 3, ridge + 3, -3, -1, PLANK)
     g.lantern(0, ridge + 1, -2)   # the cupola glows at night (and no monster spawns in it)
     g.roof('x', -1, 1, -3, -1, ridge + 4, wall=PLANK)
-    g.put(0, ridge + 7, -2, M + 'lightning_rod', facing='up', powered='false', waterlogged='false')
+    g.put(0, ridge + 7, -2, VANE)
 
 
 # ---------------------------------------------------------------- outside
@@ -494,6 +504,11 @@ def forge(g, bx0, bx1):
     g.must.append((0, 1, z0 + 2))
 
 
+def sign(g):
+    """Every level: the horseshoe, flat on the front gable, its back against the wall, the opening up."""
+    g.put(*SIGN_AT, SIGN, facing='north')
+
+
 def banners(g):
     """Level 5: the colony's banners either side of the door and on the back row."""
     for x in (-2, 2):
@@ -534,6 +549,7 @@ def level(n):
         if n >= 4:
             stable_master_room(g)
         barn_roof(g, n)
+        sign(g)
         if n >= 5:
             cupola(g)
             banners(g)
@@ -553,6 +569,53 @@ def build_grid(n):
     if len(g.boxes) != BOXES_BY_LEVEL[n]:
         raise SystemExit('ecurie%d: %d boxes, %d expected' % (n, len(g.boxes), BOXES_BY_LEVEL[n]))
     return g
+
+
+# ---------------------------------------------------------------- where the horses of the player stand (ecurie_ancres.json)
+
+def anchor(name, cells):
+    """The horse of a box: lying along the box's depth, its head toward the aisle (barn) or the yard (back row), its rump
+    in front of the column of hay and water at the back. Returns (x, z, yaw) in blocks from the hut block's corner."""
+    xs = sorted({x for x, _ in cells})
+    zs = sorted({z for _, z in cells})
+    if name in dict((b[0], b) for b in BARN_BOXES):
+        side = dict((b[0], b[1]) for b in BARN_BOXES)[name]
+        free_x = [x for x in xs if x != 6 * side]          # the back column holds the hay and the cauldron
+        x = (min(free_x) + max(free_x) + 1) / 2
+        z = (zs[0] + zs[-1] + 1) / 2
+        yaw = 90 if side > 0 else -90                         # east box looks west, west box looks east (MC yaw)
+        free = [(a, b) for a in free_x for b in zs]
+    else:
+        free_z = [z for z in zs if z != ROW[1] - 1]           # the back row of the box holds the hay and the cauldron
+        x = (xs[0] + xs[-1] + 1) / 2
+        z = (min(free_z) + max(free_z) + 1) / 2
+        yaw = 180                                             # toward the doors and the yard (north)
+        free = [(a, b) for a in xs for b in free_z]
+    return x, z, yaw, free
+
+
+def anchors(gs):
+    """One anchor per rank, checked against the plans: the rank's box appears at the level of its place, the straw lies
+    under the whole free part of it."""
+    first = {}
+    for n in sorted(gs):
+        for name, _cells in gs[n].boxes:
+            first.setdefault(name, n)
+    assert sorted(first) == sorted(RANGS), 'boxes %s, ranks %s' % (sorted(first), RANGS)
+    row_level = {b[0]: b[3] for b in ROW_BAYS}
+    out = []
+    for rang, name in enumerate(RANGS):
+        level = max(1, NIVEAU_PLACE[rang])
+        assert first[name] == level, '%s (rank %d) appears at level %d, its place opens at %d' % (name, rang, first[name], level)
+        assert name not in row_level or row_level[name] == level, '%s: ROW_BAYS says level %d' % (name, row_level[name])
+        g = gs[level]
+        cells = dict(g.boxes)[name]
+        x, z, yaw, free = anchor(name, cells)
+        for c in free:
+            got = g.get(c[0], 1, c[1])
+            assert got and got[0] == STRAW, '%s: no straw at %s (%s)' % (name, c, got)
+        out.append({'rang': rang, 'box': name, 'niveau': level, 'x': x, 'y': 1 / 16, 'z': z, 'lacet': yaw})
+    return {'rangs': out, 'sortie': {'x': EXIT[0], 'y': EXIT[1], 'z': EXIT[2], 'lacet': 180}}
 
 
 def to_root(g, n, box):
@@ -579,6 +642,7 @@ def common_box(gs):
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', default=OUT)
+    ap.add_argument('--ancres', default=ANCRES, help='where to write the anchors of the horses (json)')
     a = ap.parse_args()
     MG.dug = lambda g: set()   # nothing dug under the stables
     MG.HUT = HUT
@@ -595,3 +659,8 @@ if __name__ == '__main__':
         nbtlib.File(root, gzipped=True).save(os.path.join(a.out, name + '.blueprint'))
         print('wrote', name, (box[1] - box[0] + 1, box[3] - box[2] + 1, box[5] - box[4] + 1),
               len(gs[int(name[-1])].d), 'blocks,', len(gs[int(name[-1])].boxes), 'boxes')
+    os.makedirs(os.path.dirname(a.ancres), exist_ok=True)
+    with open(a.ancres, 'w', encoding='utf8', newline='\n') as f:
+        json.dump(anchors(gs), f, indent=1)
+        f.write('\n')
+    print('wrote', a.ancres)

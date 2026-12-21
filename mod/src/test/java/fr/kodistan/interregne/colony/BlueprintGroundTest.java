@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class BlueprintGroundTest
 {
-    private static final String[] PACKS     = {"commerce/relais", "regions/banque", "regions/depot", "mine/mine"};
+    private static final String[] PACKS     = {"commerce/relais", "regions/banque", "regions/depot", "mine/mine", "ecurie/ecurie"};
     // cave_air is dug on purpose (the Mine à couronnes' shaft and races), as in check_blueprints.py
     private static final Set<String> AIR    = Set.of("minecraft:air", "minecraft:void_air");
     private static final String SUBSTITUTION = "structurize:blocksubstitution";

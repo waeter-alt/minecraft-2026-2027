@@ -15,10 +15,17 @@ For each level:
   rider      a mounted player (two cells wide, four high: the horse plus the rider's head at about 3.2 blocks) rides
              from the street to the counter, and to the yard where there is one
   boxes      as many boxes as Ecuries.places(level): 3, 4, 5, 6, 8
+  ancres     data/interregne/ecurie_ancres.json: the ranks in the order of RANGS, each opening at Ecuries.niveauPlace; the
+             horse of every rank open at this level (the Belge, the biggest: 1.59 wide, 2.4 long) lies, turned by its yaw,
+             entirely on the straw of its own box, clear of the hay, the cauldron, the partitions and the bars, with room
+             over it; a rank not open yet has no box
+  sortie     the exit point is on the forecourt row, inside the box, on a floor, free two cells high
 The boxes, the places to reach and the yard come from gen_ecurie_blueprints.py (the plan); everything they are tested
 against comes from the blueprint files.
 """
 import argparse
+import json
+import math
 import os
 import sys
 from collections import deque
@@ -32,11 +39,12 @@ import gen_ecurie_blueprints as GE  # noqa: E402
 PARTIAL = ('_stairs', '_slab', '_fence', '_wall', 'pane', 'iron_bars', '_door', '_trapdoor', 'carpet', 'lantern', 'chain',
            'ladder', 'banner', 'torch', 'cauldron', 'anvil', 'grindstone', 'lectern', '_bed', 'lightning_rod', 'campfire',
            'fence_gate', 'rail', 'pressure_plate', 'flower_pot', 'button', '_sign', 'shingle', 'hopper', 'water', 'glass',
-           'interregne:ecurie', 'chest', 'leaves')
+           'interregne:ecurie', 'chest', 'leaves', 'interregne:enseigne_ecurie', 'interregne:girouette_fer_a_cheval')
 LIGHT = {'lantern': 15, 'campfire': 15, 'torch': 14, 'blast_furnace': 13, 'furnace': 13, 'smoker': 13, 'glowstone': 15,
          'sea_lantern': 15, 'jack_o_lantern': 15}
 SPAWN_TOP = ('_slab', '_stairs')   # partial blocks whose top face is full when upside down
 STARTS_MARGIN = 3
+HORSE_W, HORSE_L, HORSE_H = 1.59, 2.4, 1.95   # Icy's Better Horses' Belge (ModEntities: 1.59 x 1.95), model ~2.4 long
 
 
 def load(path):
@@ -120,7 +128,7 @@ def support(w):
                 bad = None if has((x, y - 1, z)) else 'stands on nothing'
         elif n == 'chain':
             bad = None if has((x, y + 1, z)) else 'chain hangs from nothing'
-        elif n == 'ladder' or n.endswith('wall_banner') or n == 'wall_torch':
+        elif n == 'ladder' or n.endswith('wall_banner') or n == 'wall_torch' or n == 'enseigne_ecurie':
             d = HANG[props['facing']]
             bad = None if opaque(w.get((x + d[0], y, z + d[2]))) else 'not against a wall'
         elif n.endswith('_door'):
@@ -144,7 +152,7 @@ def support(w):
                 bad = 'bed on nothing'
         elif n.endswith('carpet') or n in ('cauldron', 'water_cauldron', 'anvil', 'lectern', 'campfire', 'lightning_rod',
                                            'flower_pot', 'torch', 'smithing_table', 'grindstone', 'crafting_table', 'loom',
-                                           'barrel', 'hay_block', 'blast_furnace'):
+                                           'barrel', 'hay_block', 'blast_furnace', 'girouette_fer_a_cheval'):
             bad = None if full_below(p) else 'stands on nothing'
         if bad:
             problems.append('%s at %s: %s' % (name, p, bad))
@@ -310,9 +318,71 @@ def covers(corners, cell):
     return any((x - a, y, z - b) in corners for a in (0, 1) for b in (0, 1))
 
 
+# ---------------------------------------------------------------- the horses of the player (ecurie_ancres.json)
+
+def footprint(a):
+    """Floor cells (x, z) under a horse standing at the anchor, HORSE_L along its yaw and HORSE_W across."""
+    yaw = math.radians(a['lacet'])
+    fx, fz = -math.sin(yaw), math.cos(yaw)          # where the head points (MC: yaw 0 = south, 90 = west)
+    along_x = abs(fx) > abs(fz)
+    hx = (HORSE_L if along_x else HORSE_W) / 2
+    hz = (HORSE_W if along_x else HORSE_L) / 2
+    eps = 1e-6
+    xs = range(math.floor(a['x'] - hx + eps), math.floor(a['x'] + hx - eps) + 1)
+    zs = range(math.floor(a['z'] - hz + eps), math.floor(a['z'] + hz - eps) + 1)
+    return [(x, z) for x in xs for z in zs]
+
+
+def ancres(w, n, g, data):
+    pr = []
+    rangs = data.get('rangs', [])
+    if [r['box'] for r in rangs] != GE.RANGS or [r['rang'] for r in rangs] != list(range(len(GE.RANGS))):
+        pr.append('ranks %s, expected %s' % ([r['box'] for r in rangs], GE.RANGS))
+        return pr
+    boxes = dict(g.boxes)
+    for r in rangs:
+        opens = max(1, GE.NIVEAU_PLACE[r['rang']])
+        if r.get('niveau') != opens:
+            pr.append('rank %d (%s): written for level %s, Ecuries.niveauPlace gives %d' % (r['rang'], r['box'], r.get('niveau'), opens))
+        if n < opens:
+            if r['box'] in boxes:
+                pr.append('rank %d (%s): the box exists at level %d, its place opens at %d' % (r['rang'], r['box'], n, opens))
+            continue
+        if r['box'] not in boxes:
+            pr.append('rank %d (%s): no such box at level %d' % (r['rang'], r['box'], n))
+            continue
+        own = set(boxes[r['box']])
+        y = math.floor(r['y']) + 1    # json: from the hut block's corner; the blueprint here: hut at y 1
+        for c in footprint(r):
+            e = w.get((c[0], y, c[1]))
+            if c not in own:
+                pr.append('rank %d (%s): the horse reaches out of its box at %s (%s)' % (r['rang'], r['box'], c, e and e[0]))
+            elif not e or e[0] != GE.STRAW:
+                pr.append('rank %d (%s): no straw under the horse at %s (%s)' % (r['rang'], r['box'], c, e and e[0]))
+            for k in range(1, math.ceil(r['y'] - math.floor(r['y']) + HORSE_H)):
+                if not w.free((c[0], y + k, c[1])):
+                    pr.append('rank %d (%s): %s over the horse at %s' % (r['rang'], r['box'], w.get((c[0], y + k, c[1]))[0], (c[0], y + k, c[1])))
+    return pr
+
+
+def sortie(w, data):
+    s = data.get('sortie')
+    if not s:
+        return ['no exit point']
+    x, y, z = math.floor(s['x']), math.floor(s['y']) + 1, math.floor(s['z'])
+    pr = []
+    if z != GE.FRONT or not w.inside(x, z):
+        pr.append('the exit %s is not on the forecourt row inside the box' % ((x, y, z),))
+    if not (w.free((x, y, z)) and w.free((x, y + 1, z))):
+        pr.append('the exit %s is not free two cells high' % ((x, y, z),))
+    if not w.solid_under((x, y, z)):
+        pr.append('the exit %s has no floor' % ((x, y, z),))
+    return pr
+
+
 # ---------------------------------------------------------------- main
 
-def check_level(n, src, verbose=False):
+def check_level(n, src, verbose=False, data=None):
     rel, bounds = load(os.path.join(src, 'ecurie%d.blueprint' % n))
     w = World(rel, bounds)
     g = GE.build_grid(n)   # the plan: boxes, places to reach
@@ -349,6 +419,8 @@ def check_level(n, src, verbose=False):
         rp.append('a rider cannot reach the yard from the street')
     out['rider'] = rp
     out['boxes'] = [] if len(g.boxes) == GE.BOXES_BY_LEVEL[n] else ['%d boxes, %d places at this level' % (len(g.boxes), GE.BOXES_BY_LEVEL[n])]
+    out['ancres'] = ancres(w, n, g, data)
+    out['sortie'] = sortie(w, data)
     stats = {'horse places': len(horse), 'rider places': len(rider), 'cells on foot': len(walk),
              'dark cells under the eaves, outdoors': len(eaves), 'boxes': ', '.join(b[0] for b in g.boxes)}
     return out, stats
@@ -357,11 +429,14 @@ def check_level(n, src, verbose=False):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--src', default=GE.OUT)
+    ap.add_argument('--ancres', default=GE.ANCRES)
     ap.add_argument('--verbose', action='store_true')
     a = ap.parse_args()
+    with open(a.ancres, encoding='utf8') as f:
+        data = json.load(f)
     failed = 0
     for n in range(1, 6):
-        out, stats = check_level(n, a.src, a.verbose)
+        out, stats = check_level(n, a.src, a.verbose, data)
         bad = sum(len(v) for v in out.values())
         failed += bad
         print('ecurie%d  %s   (%s)' % (n, 'OK' if not bad else '%d PROBLEME(S)' % bad,
