@@ -1711,6 +1711,26 @@
       ]
     },
     {
+      "id": "enseigne_ecurie",
+      "kind": "facing",
+      "name": "Enseigne d'écurie",
+      "role": "Fer à cheval en volume, ouverture en haut, sur une plaque de bois sombre, pour le pignon de l'écurie (dos contre le mur, le devant regarde la direction du bloc)",
+      "orient": "facing",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "metal",
+      "boxes": [
+        [
+          2,
+          1,
+          13,
+          14,
+          15,
+          16
+        ]
+      ]
+    },
+    {
       "id": "merlon_cite",
       "kind": "facing",
       "name": "Merlon de la cité",
@@ -1795,6 +1815,26 @@
           10,
           16,
           10
+        ]
+      ]
+    },
+    {
+      "id": "girouette_fer_a_cheval",
+      "kind": "deco",
+      "name": "Girouette au fer à cheval",
+      "role": "Épi de girouette doré surmonté du fer à cheval de l'enseigne d'écurie, pour le lanternon de l'écurie",
+      "orient": "non",
+      "light": 0,
+      "hardness": 1.0,
+      "sound": "metal",
+      "boxes": [
+        [
+          7,
+          0,
+          7,
+          9,
+          16,
+          9
         ]
       ]
     },
