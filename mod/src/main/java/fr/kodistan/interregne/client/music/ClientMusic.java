@@ -101,6 +101,10 @@ public final class ClientMusic
     private static boolean inColony;
     private static String colonyName = "";
     /**
+     * The dungeon the server says the player is in (1 to 3), 0 outside the dungeons.
+     */
+    private static int dungeon;
+    /**
      * The track the mini-game under way asks for ({@code stand_de_tir}), null when no game is under way.
      */
     @Nullable
@@ -179,6 +183,11 @@ public final class ClientMusic
     {
         inColony = in;
         colonyName = name;
+    }
+
+    public static void setDungeon(final int number)
+    {
+        dungeon = number;
     }
 
     public static void setMiniGame(final boolean on, final String track)
@@ -265,12 +274,22 @@ public final class ClientMusic
         final double z = mc.player.getZ();
         clock++;
         final CityZone city = forced == MusicSource.CITY ? CityZone.square(dimension, x, z, 1_000_000)
+          : forced == MusicSource.PALAIS ? palaceAround(dimension, x, z)
           : forced == MusicSource.DOMAINE ? CityZone.square(dimension, x + 20, z, 10) : forced == null ? cityZone : null;
         final int exclusion = forced == MusicSource.DOMAINE ? 100 : ClientFondation.limites().citeExclusion();
+        final int inDungeon = switch (forced == null ? MusicSource.SURVIVAL : forced)
+        {
+            case DONJON_1 -> 1;
+            case DONJON_2 -> 2;
+            case DONJON_3 -> 3;
+            default -> forced == null ? dungeon : 0;
+        };
+        final String dungeonPool = TrackPools.dungeon(inDungeon);
         final boolean colony = forced == MusicSource.COLONY || (forced == null && inColony);
         final boolean arena = forced == MusicSource.ARENE || (forced == null && ClientArena.inArena());
         final MusicSource now = TRACKER.update(city, dimension, x, z, colony, !pool(TrackPools.CITY).isEmpty(), !pool(TrackPools.COLONY).isEmpty(),
-          miniGameTrack() != null, arena, !pool(ARENA_POOL).isEmpty(), exclusion, !pool(TrackPools.DOMAIN).isEmpty());
+          miniGameTrack() != null, arena, !pool(ARENA_POOL).isEmpty(), exclusion, !pool(TrackPools.DOMAIN).isEmpty(),
+          inDungeon, dungeonPool != null && !pool(dungeonPool).isEmpty(), !pool(TrackPools.PALACE).isEmpty());
 
         if (now != owner)
         {
@@ -279,9 +298,10 @@ public final class ClientMusic
             gap = switch (now)
             {
                 case ARENE -> between(ARENA_GAP_MIN, ARENA_GAP_MAX);
-                case CITY, DOMAINE -> CITY_FIRST;
                 case COLONY -> between(COLONY_FIRST_MIN, COLONY_FIRST_MAX);
                 case MINIGAME, SURVIVAL -> 0;
+                // A theme (city, domain, palace, dungeon) starts where its zone starts
+                default -> CITY_FIRST;
             };
         }
         else if (owner == MusicSource.ARENE && current != null && !currentArena().equals(arenaId))
@@ -318,7 +338,7 @@ public final class ClientMusic
                 InterregneMod.LOGGER.info("Musique de mini-jeu « {} » finie après {} ticks, pas de relance", miniGame, current.age());
             }
             current = null;
-            gap = owner == MusicSource.CITY || owner == MusicSource.DOMAINE || owner == MusicSource.MINIGAME ? CITY_RESTART
+            gap = owner.isTheme() || owner == MusicSource.MINIGAME ? CITY_RESTART
               : owner == MusicSource.ARENE ? between(ARENA_GAP_MIN, ARENA_GAP_MAX) : between(COLONY_GAP_MIN, COLONY_GAP_MAX);
         }
         if (current == null && owner != MusicSource.SURVIVAL && !(owner == MusicSource.MINIGAME && miniJeuJoue) && gap-- <= 0)
@@ -386,12 +406,7 @@ public final class ClientMusic
     @Nullable
     private static String theme(final MusicSource source)
     {
-        return switch (source)
-        {
-            case CITY -> TrackPools.theme(pool(TrackPools.CITY));
-            case DOMAINE -> TrackPools.theme(pool(TrackPools.DOMAIN));
-            default -> null;
-        };
+        return source.isTheme() ? TrackPools.theme(pool(source.themePool())) : null;
     }
 
     private static void rememberPlaces(final SoundManager sounds)
@@ -403,7 +418,7 @@ public final class ClientMusic
     private static void rememberPlace(@Nullable final ZoneMusicInstance track, final SoundManager sounds)
     {
         if (track != null && track.ready() && sounds.isActive(track)
-              && (TrackPools.belongs(track.event().getPath(), TrackPools.CITY) || TrackPools.belongs(track.event().getPath(), TrackPools.DOMAIN)))
+              && TrackPools.THEME_POOLS.stream().anyMatch(pool -> TrackPools.belongs(track.event().getPath(), pool)))
         {
             PLACES.entendu(track.event().getPath(), track.position(), clock);
         }
@@ -417,10 +432,9 @@ public final class ClientMusic
         {
             arenaId = currentArena();
         }
-        final String track = switch (owner)
+        final String track = owner.isTheme() ? theme(owner) : switch (owner)
         {
             case MINIGAME -> miniGameTrack();
-            case CITY, DOMAINE -> theme(owner);
             case ARENE -> TrackPools.arenaTrack(pool(ARENA_POOL), arenaId);
             default -> TrackPools.pick(pool(TrackPools.COLONY), lastColonyTrack, RANDOM::nextInt);
         };
@@ -501,6 +515,7 @@ public final class ClientMusic
         cityZone = null;
         inColony = false;
         colonyName = "";
+        dungeon = 0;
         forced = null;
         // A game cut short by leaving (or by a server gone) never carries its music into the next world
         miniGame = null;
@@ -535,13 +550,25 @@ public final class ClientMusic
                 }
             }
             final Map<String, List<String>> built = new HashMap<>();
-            for (final String name : List.of(ARENA_POOL, TrackPools.CITY, TrackPools.DOMAIN, TrackPools.COLONY, TrackPools.CREATIVE, TrackPools.MINIGAME))
+            final List<String> names = new ArrayList<>(List.of(ARENA_POOL, TrackPools.COLONY, TrackPools.CREATIVE, TrackPools.MINIGAME));
+            names.addAll(TrackPools.THEME_POOLS);
+            for (final String name : names)
             {
                 built.put(name, TrackPools.tracks(paths, name));
             }
             pools = built;
         }
         return pools.getOrDefault(pool, List.of());
+    }
+
+    /**
+     * A city made of one big square with a palace around the player: for {@code /musique forcer palais}.
+     */
+    private static CityZone palaceAround(final String dimension, final double x, final double z)
+    {
+        final CityZone big = CityZone.square(dimension, x, z, 1_000_000);
+        return new CityZone(dimension, big.walls(), big.towers(), big.boxes(),
+          List.of(new CityZone.Point(x - 20, z - 20), new CityZone.Point(x + 20, z - 20), new CityZone.Point(x + 20, z + 20), new CityZone.Point(x - 20, z + 20)));
     }
 
     private static ResourceLocation eventId(final String path)
@@ -592,6 +619,23 @@ public final class ClientMusic
     public static ZoneImperiale zoneImperiale()
     {
         return TRACKER.zone();
+    }
+
+    /**
+     * Whether the player stands in the imperial palace (its platform, and the great stair from its middle up): what the
+     * palace's zone panel reads, the way the city's panels read {@link #zoneImperiale()}.
+     */
+    public static boolean dansLePalais()
+    {
+        return TRACKER.inPalace();
+    }
+
+    /**
+     * The dungeon the player is in (1 to 3), 0 outside the dungeons, as the server last said it.
+     */
+    public static int donjon()
+    {
+        return dungeon;
     }
 
     public static boolean probeInCity()

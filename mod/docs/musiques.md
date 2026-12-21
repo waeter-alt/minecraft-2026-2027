@@ -11,6 +11,8 @@ De la plus forte à la plus faible :
 | Source | Quand | Ce qui joue |
 |---|---|---|
 | **Mini-jeu** | le serveur dit qu'une partie est en cours pour ce joueur (stand de tir…), où qu'il soit | le morceau que le jeu demande dans la pool `minijeu`, **une seule fois, sans boucle ni relance** (la partie dure le morceau, voir « Les mini-jeux »), devant tout, cité comprise. La musique de Minecraft est coupée. À la fin de la partie, la source suivante reprend en fondu. |
+| **Donjon** | le serveur dit que le joueur est dans le donjon 1, 2 ou 3 (la dimension où mène son portail) | le thème du donjon, **en boucle**, tant qu'on y reste. Passe devant tout sauf le mini-jeu et l'arène (un donjon n'a pas de cité autour). |
+| **Palais impérial** | le joueur est sur la plateforme du palais ou à partir du **milieu du grand escalier** | un thème unique, **en boucle**, en fondu enchaîné avec celui de la cité (4 s). Passe devant la cité. Sans le fichier du morceau, la cité continue. |
 | **Cité impériale** | le joueur est dans la zone de la cité | un thème unique, **en boucle**, qui passe devant tout. La musique de Minecraft est coupée. |
 | **Arène** | le joueur est dans une arène PvP | le morceau de l'arène, en boucle. Passe devant la cité (ordre réel du code : mini-jeu, arène, cité). |
 | **Domaine impérial** | le joueur est autour de la cité, à moins de `citeExclusion` blocs (300) de son bord | un thème unique, **en boucle** (voir « Le Domaine impérial »). La musique de Minecraft est coupée, en fondu. Sans le fichier du morceau, cette source ne gagne jamais. |
@@ -31,6 +33,8 @@ Une pool n'est **listée nulle part**. C'est l'ensemble des événements de sons
 |---|---|---|
 | `cite` | `music.cite.` | le thème de la cité (un seul : le premier par ordre alphabétique) |
 | `domaine` | `music.domaine.` | le thème du Domaine impérial (un seul, même règle) |
+| `palais` | `music.palais.` | le thème du palais impérial (un seul, même règle) |
+| `donjon_1`, `donjon_2`, `donjon_3` | `music.donjon_N.` | le thème de chaque donjon (un seul, même règle) |
 | `colonie` | `music.colonie.` | les morceaux des colonies |
 | `creatif` | `music.creatif.` | les morceaux du mode créatif mêlés à la survie |
 | `minijeu` | `music.minijeu.` | un morceau par mini-jeu, nommé comme le jeu le demande (`stand_de_tir`) ; si ce nom manque, le premier de la pool ; pool vide : partie en silence, un seul avertissement par partie dans le journal |
@@ -124,6 +128,10 @@ ffmpeg -i source.mp3 -af "silenceremove=start_periods=1:start_threshold=-50dB,ar
 | `arene` | `music.arene.starjunk_groove_district` | **définitif** (2 min 59 s) | Abysses. Starjunk 95, « Groove District », 125 BPM (YouTube `9EKUSdfVhyU`) |
 | `arene` | `music.arene.blizzard_kalopsia` | **définitif** (3 min 47 s) | Croissant de glace. The Blizzard, « Kalopsia », 135 BPM (YouTube `FU644-9zVjM`) |
 | `domaine` | `music.domaine.hogwarts_day` | choisi par Duncan le 2026-12-20, **local, non publié** (53,8 s par tour) | « Hogwarts Day », bande-son PC de Harry Potter et la Chambre des secrets (YouTube `Zrz8y0JrYJ8`), 120 BPM |
+| `donjon_1` | `music.donjon_1.deku_tree` | choisi par Duncan le 2026-12-21, **local, non publié** (2 min 43 s) | « Inside the Deku Tree », Zelda : Ocarina of Time Remake (YouTube `Nu2aqjhpz9w`) |
+| `donjon_2` | `music.donjon_2.great_bay_temple` | idem (3 min 12 s) | « Great Bay Temple », Zelda : Majora's Mask (YouTube `aFCXpJvgbP0`) |
+| `donjon_3` | `music.donjon_3.city_in_the_sky` | idem (2 min 55 s) | « City in the Sky », Zelda : Twilight Princess (YouTube `WOgjv7dFOF0`) |
+| `palais` | `music.palais.daggerfall_palace` | idem (1 min 33 s) | « Palace », Daggerfall (HQ Remake) (YouTube `8JWiTUCnmj4`) |
 | `creatif` | `music.creatif.aria_math`, `biome_fest`, `blind_spots`, `dreiton`, `haunt_muskie`, `taswell` | définitif | `minecraft:music/game/creative/*` (les 6 morceaux propres au mode créatif) |
 | `minijeu` | `music.minijeu.stand_de_tir` | définitif (choisi par Duncan, 62 s, publié en release `env-musiques`) | `interregne:music/minijeu/stand_de_tir` (pack de musiques) |
 
@@ -187,6 +195,36 @@ python tools/musique_domaine.py verifier <sortie.ogg>              # mesure troi
 Refabriquer le `.ogg` change son empreinte : les points doivent être ceux de ce fichier-là.
 
 **Pour publier ce morceau** (décision de Duncan) : ajouter `domaine` à la liste des pools de `publishMusique` dans `mod/env.gradle`, puis la commande habituelle avec `-Ppool=domaine -Pnom=hogwarts_day`, sur le `.ogg` installé en local, sans le refabriquer.
+
+## Les donjons et le palais impérial
+
+Quatre thèmes de zone, choisis par Duncan le 2026-12-21, installés **en local seulement** : les `.ogg` ne sont ni dans git ni dans le jar, leurs entrées sont dans le `sounds.json` du pack de musiques et leurs points de boucle dans `music_loops.json` (empreinte du fichier). **Publication en attente du go de Duncan** : pour chaque morceau, ajouter sa pool (`donjon_1`, `donjon_2`, `donjon_3`, `palais`) à la liste de `publishMusique` dans `mod/env.gradle`, puis la commande habituelle sur le `.ogg` installé, sans le refabriquer (son empreinte est celle des points).
+
+**Quel donjon est lequel** (portails de l'église, `cite/eglise/PortalDefs`) : le 1 = Temple des Mille Racines (grappin), le 2 = Sanctuaire des Marées (cape lestée), le 3 = Archipel des Nuées (paravoile).
+
+**Détection d'un donjon** : un donjon est une dimension à lui, celle où mène son portail (`cite_portails.json`, dimension non vanilla), ou à défaut une dimension nommée `interregne:donjon_1` à `donjon_3` (`music/DonjonMusique`). Le serveur le dit au joueur à chaque changement (`DonjonPresencePayload`, vérifié chaque seconde dans `MusicSync`) ; le client le lit par `ClientMusic.donjon()` (0 hors d'un donjon). Tant qu'un portail n'a pas de destination dédiée, sa musique ne joue pas.
+
+**Détection du palais** (réutilisable, pour le panneau d'entrée) : `CityZone.palace()` est un polygone, posé par la génération de la cité (`CiteGenerator.palace`) : le contour de la plateforme (`plateforme_du_palais`) avec la moitié haute du grand escalier greffée dessus (`CityZone.STAIR_SHARE` = 0,5, soit z −77 depuis la fontaine ; l'escalier fait z −130 à −24). Un monde dont la zone a été posée avant n'a pas de palais : générer la cité de nouveau (ou la zone se recrée à la prochaine génération). `zone/DetecteurPalais`, logique pure, une instance par usage, dit tick après tick si le joueur est dedans : entrée tout de suite, sortie 4 blocs au-delà du bord pendant 1 s, connexion et téléportation tout de suite. La musique a la sienne ; le panneau de zone du palais fait `new DetecteurPalais().update(cityZone, dimension, x, z)` avec `ClientMusic.cityZone()`, ou lit simplement `ClientMusic.dansLePalais()`.
+
+**Les boucles** (`mod/tools/musique_zone.py`) : coupe le silence aux deux bouts, amène le morceau à −17,8 LUFS (comme le thème de la cité), encode en Vorbis, écrit les points.
+
+```
+python tools/musique_zone.py preparer source.wav sortie.ogg --piste music.donjon_2.great_bay_temple [--sans-tempo]
+python tools/musique_zone.py verifier sortie.ogg --piste music.donjon_2.great_bay_temple [--extrait jonction.wav]
+```
+
+| Morceau | Boucle | Raccord |
+|---|---|---|
+| Great Bay Temple | 44,2 → 175,1 s, 108 mesures à 198 BPM, fondu de 50 ms | points de `boucles_musique.py`, contrôlés (saut, énergie, spectre, longueur) |
+| City in the Sky | 56,5 → 150,2 s, 72 mesures à 184 BPM, fondu de 50 ms | idem |
+| Inside the Deku Tree | morceau entier (1,5 → 160,6 s), fondu enchaîné de 1,5 s | sans pulsation franche (aucune paire de mesures ne passe le contrôle) : la fin du morceau passe sous ses premières mesures |
+| Palace | morceau entier (1,5 → 93,0 s), fondu enchaîné de 1,5 s | idem |
+
+Pour les deux morceaux sans tempo, `musique_zone.py` cherche la fin de boucle la plus tardive où le fondu ne creuse pas de plus de 3 dB par rapport aux mêmes mesures jouées seules : la dernière note tenue, pas sa queue qui s'éteint, passe sous le début. `verifier` contrôle aussi, sur trois tours : saut d'échantillon au raccord sous le 99,9e centile du morceau, aucune fenêtre de 100 ms sous −60 dB près du raccord, pas de silence en tête.
+
+**Commande** : `/musique forcer palais|donjon1|donjon2|donjon3` joue le thème sans aller le chercher.
+
+**Sonde** : `musicprobe/request.properties` avec `parcours=zones` (UiShot `world=Cite_test_80`, `screen=none`, client caché) : pose dans le client la zone de la cité telle que la génération la pose maintenant (palais compris), puis visite la cité, le bas de l'escalier (z −70, encore la cité), son milieu (z −80), la plateforme, les trois donjons (annoncés comme le fait le serveur), la sortie des donjons et le retour vers la cité. Chaque étape écrit dans `trace.tsv` une ligne `# RÉSULTAT OK|ÉCHEC` : source attendue et obtenue, piste jouée par le moteur, niveau du fondu. Mesuré le 2026-12-21 : les 9 étapes OK, et le journal du client confirme les quatre boucles (points lus, fondus de 50 ms ou 1,5 s).
 
 ## La zone de la cité impériale
 

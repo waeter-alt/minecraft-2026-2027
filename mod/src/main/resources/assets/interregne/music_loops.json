@@ -78,5 +78,45 @@
     "crossfade": 2205,
     "bpm": 120.0,
     "bars": 24
+  },
+  "music.donjon_2.great_bay_temple": {
+    "sha256": "cb8dc95b927cb381f4520179ec35fc8b3f67d4b987cd1072dd00498528680843",
+    "sampleRate": 44100,
+    "frames": 8454919,
+    "loopStart": 1950929,
+    "loopEnd": 7723988,
+    "crossfade": 2205,
+    "bpm": 198.001,
+    "bars": 108
+  },
+  "music.donjon_3.city_in_the_sky": {
+    "sha256": "5b79baae68a10868c284d780c33dce0d519c1f0e9110bbf1fc514df511eeb864",
+    "sampleRate": 44100,
+    "frames": 7717041,
+    "loopStart": 2489258,
+    "loopEnd": 6623465,
+    "crossfade": 2205,
+    "bpm": 184.341,
+    "bars": 72
+  },
+  "music.palais.daggerfall_palace": {
+    "sha256": "25692ea0b9366b753600073070e966c5572f0e0290ae4dce70392906c4d4e9f3",
+    "sampleRate": 44100,
+    "frames": 4118459,
+    "loopStart": 66150,
+    "loopEnd": 4100819,
+    "crossfade": 66150,
+    "bpm": 0.0,
+    "bars": 0
+  },
+  "music.donjon_1.deku_tree": {
+    "sha256": "1141cf65b1d13387235820b3889d2f77a8012ca474580b6d680de592b7188c13",
+    "sampleRate": 44100,
+    "frames": 7173937,
+    "loopStart": 66150,
+    "loopEnd": 7083532,
+    "crossfade": 66150,
+    "bpm": 0.0,
+    "bars": 0
   }
 }
