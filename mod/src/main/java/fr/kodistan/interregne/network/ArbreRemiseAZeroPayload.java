@@ -7,7 +7,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * Client to server: « Récupérer mes points » confirmed on the skill tree.
+ * Client to server: « Rembourser les points investis » confirmed on the skill tree.
  */
 public record ArbreRemiseAZeroPayload() implements CustomPacketPayload
 {
