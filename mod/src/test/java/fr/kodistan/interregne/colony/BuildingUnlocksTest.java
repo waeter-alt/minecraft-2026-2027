@@ -45,23 +45,23 @@ class BuildingUnlocksTest
 
     /**
      * Duncan's table of 2026-12-01: 8, 18, 14, 8 and 2 buildings at levels 1 to 5, 50 in all, in these categories; plus the
-     * Mine à couronnes (2026-12-02) in the fundamentals at level 1.
+     * Mine à couronnes (2026-12-02) and the Écurie (2026-12-21), both in the fundamentals at level 1.
      */
     @Test
     void theTableIsDuncans()
     {
-        final int[] perLevel = {9, 18, 14, 8, 2};
+        final int[] perLevel = {10, 18, 14, 8, 2};
         for (int level = 1; level <= 5; level++)
         {
             final int each = level;
             assertEquals(perLevel[level - 1], BuildingUnlocks.rules().stream().filter(r -> r.counted() && r.level() == each).count(), "level " + level);
         }
-        assertEquals(51, BuildingUnlocks.total());
-        assertEquals(9, BuildingUnlocks.unlocked(1));
-        assertEquals(27, BuildingUnlocks.unlocked(2));
-        assertEquals(51, BuildingUnlocks.unlocked(BuildingUnlocks.MAX_LEVEL));
+        assertEquals(52, BuildingUnlocks.total());
+        assertEquals(10, BuildingUnlocks.unlocked(1));
+        assertEquals(28, BuildingUnlocks.unlocked(2));
+        assertEquals(52, BuildingUnlocks.unlocked(BuildingUnlocks.MAX_LEVEL));
 
-        final int[] perGroup = {7, 13, 10, 5, 7, 5, 4};
+        final int[] perGroup = {8, 13, 10, 5, 7, 5, 4};
         for (final BuildingUnlocks.Group group : BuildingUnlocks.Group.values())
         {
             assertEquals(perGroup[group.ordinal()], BuildingUnlocks.total(group), group.name());

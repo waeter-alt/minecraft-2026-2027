@@ -24,6 +24,15 @@ Les chevaux viennent du mod Icy's Better Horses (huit races, robes, lien, capaci
 - En selle, la vue passe derrière le cavalier, et revient à la descente.
 - **Premier cheval offert** : le tutoriel montre « Va chercher ton cheval » avant « Fonde ta ville », à un joueur sans ville, dans les murs de la cité (`ecurie/PremierCheval`, carte dans `client/tutorial/conseils/Cartes`). L'étape s'efface dès qu'il monte, passe le pont-levis, ou si le marchand manque. Cadeau à la main : `/interregne ecurie cadeau <joueur>`.
 
+## La hutte de la ville
+
+- Hutte MineColonies `interregne:ecurie` (paquet `ecurie/hutte` : `EcurieHutte` enregistre le bloc, l'objet et le bâtiment ; `EcurieHutBlock`, nom de hutte `blockhutecurie` ; `BuildingEcurie`, 5 niveaux, plans `ecurie/ecurie1..5` du pack partagé « Couronne Vacante »). Aucun citoyen n'y travaille.
+- Le bloc est une écurie miniature (Blockbench, `art/ecurie/ecurie_hutte.bbmodel`) ; c'est aussi l'icône de sa carte au catalogue.
+- Débloquée dès l'Hôtel de ville niveau 1, catégorie Fondamentaux (`BuildingUnlocks`). **Une seule par ville** (`UniqueHuts`) : la seconde est refusée à la pose (« Une ville n'a qu'une écurie : celle de … ») et grisée au catalogue. Son prix suit la règle commune des huttes (`BuildCosts`).
+- Textes : `building_info.json` (`ecurie`), langues (`block.`, `item.`, `com.interregne.building.ecurie[.desc]`, survol du repère Xaero `interregne.ecurie.carte.survol`).
+- Construire pour tester : `/playtest hutte <ville> ecurie <niveau>` pose la hutte dans une place libre de la ville (ou reprend celle qui existe) et la construit niveau après niveau par le chantier instantané, en relevant l'Hôtel de ville s'il le faut.
+- GameTests `EcurieHutteTests` : l'entrée (5 niveaux, plans `ecurie`, Fondamentaux niveau 1, unique), la pose Structurize des 5 niveaux sur terrain plat et sur pente sans creuser autour, le refus de la seconde.
+
 ## À brancher plus tard
 
 - La hutte « écurie » de la ville : `Montures.niveauEcurie` renvoie 0 tant qu'elle n'existe pas. L'écran des box sait déjà l'afficher (`contexte.ville`). Le « ferré de frais » et le changement de monture partout n'ont pas de code serveur.
