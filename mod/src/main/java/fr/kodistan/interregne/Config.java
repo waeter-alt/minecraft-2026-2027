@@ -1277,6 +1277,73 @@ public final class Config
         BUILDER.pop();
     }
 
+    // Terraformation (terrain/): ground prepared under a new building, the terraforming tool, the first territory smoothed
+    static
+    {
+        BUILDER.push("terraformation");
+    }
+
+    public static final ModConfigSpec.BooleanValue TERRA_SOL_AUTO = BUILDER
+      .comment("Prepare the ground under a building placed from the catalogue: platform, slopes, retaining wall (terrain/Sol)")
+      .define("solAuto", true);
+
+    public static final ModConfigSpec.IntValue TERRA_TALUS_MAX = BUILDER
+      .comment("Relief of a building's footprint (q95 - q5 of its ground), in blocks, up to which slopes alone absorb it")
+      .defineInRange("talusMax", 6, 0, 64);
+
+    public static final ModConfigSpec.IntValue TERRA_MUR_MAX = BUILDER
+      .comment("Relief up to which a retaining wall completes the slopes; beyond it the building is refused")
+      .defineInRange("murMax", 10, 0, 64);
+
+    public static final ModConfigSpec.IntValue TERRA_EAU_POURCENT = BUILDER
+      .comment("Share of the footprint in water, in percent, beyond which the building is refused")
+      .defineInRange("eauPourCent", 33, 0, 100);
+
+    public static final ModConfigSpec.IntValue TERRA_REMBLAI_MAX = BUILDER
+      .comment("Deepest column of the footprint the ground may fill, in blocks; deeper is refused")
+      .defineInRange("remblaiMax", 16, 0, 128);
+
+    public static final ModConfigSpec.IntValue TERRA_DECALAGE = BUILDER
+      .comment("How far the player may raise or lower the advised ground height of a building (Ctrl up/down), in blocks")
+      .defineInRange("decalage", 2, 0, 16);
+
+    public static final ModConfigSpec.IntValue TERRA_PINCEAU_PETIT = BUILDER
+      .comment("Terraforming tool: small brush side, in blocks")
+      .defineInRange("pinceauPetit", 3, 1, 63);
+
+    public static final ModConfigSpec.IntValue TERRA_PINCEAU_MOYEN = BUILDER
+      .comment("Terraforming tool: medium brush side, in blocks")
+      .defineInRange("pinceauMoyen", 7, 1, 63);
+
+    public static final ModConfigSpec.IntValue TERRA_PINCEAU_GRAND = BUILDER
+      .comment("Terraforming tool: large brush side, in blocks")
+      .defineInRange("pinceauGrand", 15, 1, 63);
+
+    public static final ModConfigSpec.IntValue TERRA_LIMITE = BUILDER
+      .comment("Terraforming tool: how far a column may move from its original ground, in blocks")
+      .defineInRange("limite", 4, 1, 32);
+
+    public static final ModConfigSpec.BooleanValue TERRA_TERRITOIRE = BUILDER
+      .comment("Smooth the first territory lightly when a town hall is founded (terrain/TerritoireLisse)")
+      .define("territoire", true);
+
+    public static final ModConfigSpec.IntValue TERRA_COMBLE_MAX = BUILDER
+      .comment("Territory smoothing: deepest hole or crack filled, in blocks")
+      .defineInRange("combleMax", 8, 0, 64);
+
+    public static final ModConfigSpec.IntValue TERRA_RASE = BUILDER
+      .comment("Territory smoothing: trees felled up to this distance from the town hall, in blocks (one in six kept)")
+      .defineInRange("rase", 24, 0, 256);
+
+    public static final ModConfigSpec.IntValue TERRA_BOIS = BUILDER
+      .comment("Territory smoothing: beyond this distance from the town hall every tree is kept; between rase and bois, a thinning edge")
+      .defineInRange("bois", 48, 0, 256);
+
+    static
+    {
+        BUILDER.pop();
+    }
+
     static final ModConfigSpec SPEC = BUILDER.build();
 
     private Config()
