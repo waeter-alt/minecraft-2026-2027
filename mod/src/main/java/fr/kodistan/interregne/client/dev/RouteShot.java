@@ -61,7 +61,8 @@ import java.util.stream.Stream;
  *                                 "name x y z yaw pitch [time]" — time of day in ticks, 18000 for midnight, kept for the next poses — the camera's own position, Minecraft degrees;
  *                                 empty lines and lines starting with # are skipped; a line
  *                                 "find name block[prop=value,...] x z radius count distance [time]" looks for that block
- *                                 within radius of x z and frames up to count of them, see {@link Find})
+ *                                 within radius of x z and frames up to count of them, see {@link Find}; a line
+ *                                 "cmd command" runs that server command when its turn comes, between two poses)
  * posts=x,z;x,z;...             (optional: a Poste commercial set on the ground of each column first)
  * routes=ax,ay,az,bx,by,bz;...   (optional: routes laid at once through {@link RouteDev#build} next; the poses
  *                                 each one proposes for itself are captured after those of the pose file)
@@ -96,8 +97,13 @@ public final class RouteShot
     }
 
     /** time: time of day in ticks (6000 noon, 18000 midnight), or -1 to leave the clock where the previous pose put it. */
-    private record Pose(String name, double x, double y, double z, float yaw, float pitch, long time)
+    /** command: a "cmd" line of the pose file, run on the server when its turn comes, nothing captured (a cut through the ground). */
+    private record Pose(String name, double x, double y, double z, float yaw, float pitch, long time, @javax.annotation.Nullable String command)
     {
+        Pose(final String name, final double x, final double y, final double z, final float yaw, final float pitch, final long time)
+        {
+            this(name, x, y, z, yaw, pitch, time, null);
+        }
     }
 
     /**
@@ -447,6 +453,11 @@ public final class RouteShot
                 readFind(p, trimmed);
                 continue;
             }
+            if (p[0].equals("cmd") && p.length > 1)
+            {
+                poses.add(new Pose("cmd", 0, 0, 0, 0, 0, -1L, trimmed.substring(3).trim()));
+                continue;
+            }
             if (p.length != 6 && p.length != 7)
             {
                 report.add("ERROR pose ignored, expected name x y z yaw pitch [time]: " + trimmed);
@@ -722,6 +733,14 @@ public final class RouteShot
         }
         final IntegratedServer server = mc.getSingleplayerServer();
         final Pose pose = poses.get(index);
+        if (pose.command() != null)
+        {
+            server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withPermission(4).withSuppressedOutput(),
+              pose.command()));
+            report.add("cmd " + pose.command());
+            index++;
+            return;
+        }
         final UUID id = mc.player.getUUID();
         server.execute(() -> {
             if (pose.time() >= 0)
