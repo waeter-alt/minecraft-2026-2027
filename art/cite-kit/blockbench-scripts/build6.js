@@ -21,7 +21,8 @@ var TEXTES = {
   'enseigne_armurerie': 'Armurerie',
   'enseigne_hotel_ventes': 'Hôtel|des ventes',
   'ecriteau_ecuries': 'Écuries',
-  'enseigne_pub': 'PUB'
+  'enseigne_pub': 'PUB',
+  'enseigne_enchanteur': 'Enchantements|de qualité|supérieure'
 };
 // Police de chaque texte (le livre, calligraphié, est fait à part avec sa texture : on ne contrôle ici que ses caractères).
 var POLICE = {
@@ -35,7 +36,8 @@ var POLICE = {
   'enseigne_armurerie': 'etroite',
   'enseigne_hotel_ventes': 'baton',
   'ecriteau_ecuries': 'etroite',
-  'enseigne_pub': 'baton'
+  'enseigne_pub': 'baton',
+  'enseigne_enchanteur': 'etroite'
 };
 
 // Police bâton 5 × 7 : 7 rangées au-dessus de la ligne de base, 2 de jambage (g, j, p, q, y). Minuscules : hauteur d'x de 5 (rangées 2 à 6),
