@@ -24,6 +24,13 @@ public final class Monture
     long        reposDuree;
     /** It fell: the next time it leaves its box, it leaves it healed. */
     boolean     blesse;
+    /**
+     * Its body was put into the world ({@code partir}, {@code sortir}) and not taken back by {@code rentrer}: its box is empty,
+     * whether that body's chunk is loaded or not. A body that leaves the world any other way keeps it true until {@code ranger}.
+     */
+    boolean     dehors;
+    /** What it looks like ({@link MontureEntites#apparence}), read from its body each time it is photographed. */
+    CompoundTag apparence = new CompoundTag();
 
     Monture(final UUID id, final Race race, final Style style, final boolean offert)
     {
@@ -41,6 +48,17 @@ public final class Monture
     public int lien()
     {
         return lien;
+    }
+
+    public boolean dehors()
+    {
+        return dehors;
+    }
+
+    /** Never changed by the reader: a copy is not made, the stables' exhibition reads it on every check. */
+    public CompoundTag apparence()
+    {
+        return apparence;
     }
 
     public String nom()
@@ -66,6 +84,8 @@ public final class Monture
         tag.putLong("repos_duree", reposDuree);
         tag.putBoolean("blesse", blesse);
         tag.putBoolean("offert", offert);
+        tag.putBoolean("dehors", dehors);
+        tag.put("apparence", apparence);
         return tag;
     }
 
@@ -78,6 +98,8 @@ public final class Monture
         monture.reposFin = tag.getLong("repos_fin");
         monture.reposDuree = tag.getLong("repos_duree");
         monture.blesse = tag.getBoolean("blesse");
+        monture.dehors = tag.getBoolean("dehors");
+        monture.apparence = tag.getCompound("apparence");
         return monture;
     }
 }

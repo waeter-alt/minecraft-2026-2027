@@ -31,11 +31,24 @@ Les chevaux viennent du mod Icy's Better Horses (huit races, robes, lien, capaci
 - Débloquée dès l'Hôtel de ville niveau 1, catégorie Fondamentaux (`BuildingUnlocks`). **Une seule par ville** (`UniqueHuts`) : la seconde est refusée à la pose (« Une ville n'a qu'une écurie : celle de … ») et grisée au catalogue. Son prix suit la règle commune des huttes (`BuildCosts`).
 - Textes : `building_info.json` (`ecurie`), langues (`block.`, `item.`, `com.interregne.building.ecurie[.desc]`, survol du repère Xaero `interregne.ecurie.carte.survol`).
 - Construire pour tester : `/playtest hutte <ville> ecurie <niveau>` pose la hutte dans une place libre de la ville (ou reprend celle qui existe) et la construit niveau après niveau par le chantier instantané, en relevant l'Hôtel de ville s'il le faut.
-- GameTests `EcurieHutteTests` : l'entrée (5 niveaux, plans `ecurie`, Fondamentaux niveau 1, unique), la pose Structurize des 5 niveaux sur terrain plat et sur pente sans creuser autour, le refus de la seconde.
+- GameTests `EcurieHutteTests` : l'entrée (5 niveaux, plans `ecurie`, Fondamentaux niveau 1, unique), la pose Structurize des 5 niveaux sur terrain plat et sur pente sans creuser autour, le refus de la seconde, le niveau de la ville et ses places, le rangement d'un cheval dont le corps a disparu.
+
+## Le niveau, « dehors », l'apparence rangée
+
+- **Niveau** : `Montures.niveau(ville)` = le plus haut niveau construit parmi les écuries de la ville (0 sans ville ni écurie ; s'il en reste deux, la meilleure compte). `Montures.niveauEcurie(server, joueur)` passe par `Membership.colonyOf`, qui marche hors ligne : un cheval blessé pendant l'absence de son maître se repose selon l'écurie de sa ville. Il règle les places (3, 4, 5, 6, 8 aux niveaux 1 à 5) et le repos.
+- **`Monture.dehors`** (sauvegardé) : vrai quand son corps a été mis dans le monde (`partir`, sifflet), faux quand `rentrer` le reprend. Le cheval d'un box est exposé si et seulement s'il n'est pas dehors.
+  - **Limite** : un corps qui quitte le monde par un autre chemin que `rentrer` (retiré par un autre mod ou un nettoyage d'entités, laissé dans un chunk jamais rechargé) laisse `dehors` vrai : le box reste vide jusqu'au sifflet ou à **Ranger**. `onLeave` ne fait que photographier, il ne distingue pas un déchargement de chunk d'une disparition.
+- **Ranger** (`Montures.ranger(joueur)`) : remet au box le cheval actif qui est dehors ; il reste la monture. Refusé s'il est attelé. Si son corps est introuvable, la dernière photo rentrée au box et `dehors` repasse à faux : ce corps est déjà périmé par sa génération, mais une charrette encore attelée à lui n'est pas récupérée.
+- **`Monture.apparence`** (sauvegardée) : tout ce que Better Horses dessine (robe, sexe, lignée, espèce, tout le conteneur d'équipement, drapeaux d'équipement, coffre de l'Ender, armure, bannière, selle, nom ; inventaire détaillé en commentaire de `MontureEntites.apparence`). Calculée à chaque photographie du corps (achat, changement de style, rangement, déchargement), jamais en reconstruisant un cheval ; `MontureEntites.appliquer` la rejoue sur un cheval hors du monde.
+- `EcurieData.trouver(joueur)` lit sans créer d'entrée (à utiliser partout où l'on ne fait que lire).
+
+## Ferré de frais (proposition par défaut, en attente de l'accord de Duncan)
+
+- `Montures.ferrer(cheval)` : +10 % de vitesse (modificateur transitoire `interregne:ferre_de_frais`) pendant `Ecuries.FERRE_MINUTES` minutes, fin notée dans les données persistantes du cheval. Un tick serveur (toutes les secondes) le retire à l'heure dite ; un corps rechargé le retrouve s'il reste du temps, le perd sinon. À appeler quand un cheval sort de l'écurie de la ville au niveau `Ecuries.NIVEAU_FERRE` ou plus. Tout le code est dans le bloc « Freshly shod » de `Montures` : s'il est refusé, on le retire d'un bloc.
 
 ## À brancher plus tard
 
-- La hutte « écurie » de la ville : `Montures.niveauEcurie` renvoie 0 tant qu'elle n'existe pas. L'écran des box sait déjà l'afficher (`contexte.ville`). Le « ferré de frais » et le changement de monture partout n'ont pas de code serveur.
+- Le changement de monture partout (niveau 5) n'a pas de code serveur.
 
 ## Tester
 

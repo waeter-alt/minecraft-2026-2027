@@ -17,20 +17,31 @@ import com.minecolonies.api.util.constant.TypeConstants;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.BuildingUnlocks;
 import fr.kodistan.interregne.colony.UniqueHuts;
+import fr.kodistan.interregne.economy.Wallet;
+import fr.kodistan.interregne.ecurie.EcurieData;
+import fr.kodistan.interregne.ecurie.Ecuries;
+import fr.kodistan.interregne.ecurie.Monture;
+import fr.kodistan.interregne.ecurie.Montures;
+import fr.kodistan.interregne.ecurie.Race;
+import fr.kodistan.interregne.ecurie.Style;
 import fr.kodistan.interregne.ecurie.hutte.BuildingEcurie;
 import fr.kodistan.interregne.ecurie.hutte.EcurieHutte;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 
 import java.lang.reflect.Proxy;
 import java.util.List;
@@ -40,7 +51,8 @@ import java.util.Map;
  * The town's Écurie as a MineColonies hut: (a) its entry makes a five-level building drawn from {@code ecurie1..5};
  * (b) each level, posed by Structurize as our construction sites do, stands on flat ground and on a hillside without
  * digging the terrain around its floor; (c) a town that already has one is refused a second, with the message in the
- * feminine. The GameTest server has no colony: (a) and (c) use a stand-in.
+ * feminine; (d) the town's level is its Écurie's, and gives the horses their places. The GameTest server has no colony: (a), (c)
+ * and (d) use a stand-in. Then a horse whose body vanished without being put away goes back to its box when asked.
  */
 @GameTestHolder(InterregneMod.MODID)
 @PrefixGameTestTemplate(false)
@@ -276,5 +288,102 @@ public final class EcurieHutteTests
         existing.setBuildingLevel(5);
         helper.assertTrue(UniqueHuts.refusal(colony, EcurieHutte.BLOCK.get()) != null, "refused next to a level 5 Écurie too");
         helper.succeed();
+    }
+
+    /** (d) The town's stables level is the highest built Écurie's, and opens 3, 4, 5, 6 then 8 places. */
+    @GameTest(template = "empty")
+    public static void theLevelIsTheEcuries(final GameTestHelper helper)
+    {
+        helper.assertTrue(Montures.niveau(null) == 0, "no town, no stables");
+        final java.util.HashMap<BlockPos, IBuilding> buildings = new java.util.HashMap<>();
+        final IColony colony = stub(IColony.class, buildings);
+        helper.assertTrue(Montures.niveau(colony) == 0 && Ecuries.places(0) == 3, "a town without an Écurie: level 0, three places");
+        final IBuilding ecurie = EcurieHutte.ENTRY.get().produceBuilding(new BlockPos(120, 64, -40), colony);
+        buildings.put(ecurie.getPosition(), ecurie);
+        final int[] places = {3, 4, 5, 6, 8};
+        for (int n = 1; n <= 5; n++)
+        {
+            ecurie.setBuildingLevel(n);
+            helper.assertTrue(Montures.niveau(colony) == n, "level " + n + " expected, got " + Montures.niveau(colony));
+            helper.assertTrue(Ecuries.places(Montures.niveau(colony)) == places[n - 1],
+              "level " + n + ": " + places[n - 1] + " places expected, got " + Ecuries.places(Montures.niveau(colony)));
+        }
+        // A second one left by an old world: the best one counts
+        final IBuilding autre = EcurieHutte.ENTRY.get().produceBuilding(new BlockPos(150, 64, -40), colony);
+        autre.setBuildingLevel(2);
+        buildings.put(autre.getPosition(), autre);
+        helper.assertTrue(Montures.niveau(colony) == 5, "the highest Écurie counts, got " + Montures.niveau(colony));
+        helper.succeed();
+    }
+
+    /**
+     * A body removed by something else than the stables leaves its horse "out" with an empty box; putting it away brings its last
+     * picture back, and the next call makes a new body. Freshly shod: +10 % speed until its time is up.
+     */
+    @GameTest(template = "empty_large", batch = "ecurieRanger")
+    public static void aLostBodyIsPutAway(final GameTestHelper helper)
+    {
+        for (int x = 0; x < 16; x++)
+        {
+            for (int z = 0; z < 16; z++)
+            {
+                helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+                for (int y = 1; y < 5; y++)
+                {
+                    helper.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+                }
+            }
+        }
+        final ServerPlayer player = ArenaSessionTests.player(helper);
+        try
+        {
+            final Vec3 at = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(8, 1, 8)));
+            player.teleportTo(helper.getLevel(), at.x, at.y, at.z, 0, 0);
+            player.getInventory().clearContent();
+            Wallet.give(new PlayerMainInvWrapper(player.getInventory()), 2_000, stack -> helper.fail("the starting purse overflowed"));
+            helper.assertTrue(EcurieData.get(player.server).trouver(player.getUUID()) == null, "reading the stables creates no entry");
+            helper.assertTrue(Montures.ranger(player) != null, "nothing to put away without a horse");
+
+            final Style style = Style.neuf(Race.ISLANDAIS).nom("Brume");
+            final Montures.Achat achat = Montures.acheter(player, Race.ISLANDAIS, style, Ecuries.total(Race.ISLANDAIS, style, false));
+            helper.assertTrue(achat.refus() == null, "purchase refused: " + achat.refus());
+            final Monture brume = achat.monture();
+            helper.assertTrue(!brume.dehors(), "a horse just bought waits in its box");
+            helper.assertTrue(!brume.apparence().isEmpty() && "Brume".equals(brume.apparence().getString("nom")), "its look is kept: " + brume.apparence());
+            helper.assertTrue(Montures.ranger(player) != null, "a horse in its box is not put away again");
+
+            helper.assertTrue(Montures.appeler(player) == null, "the whistle brings it out");
+            helper.assertTrue(brume.dehors(), "out after the whistle");
+            final AbstractHorse corps = Montures.trouver(player.server, brume);
+            helper.assertTrue(corps != null, "its body is in the world");
+
+            Montures.ferrer(corps);
+            final double base = corps.getAttributeBaseValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+            helper.assertTrue(Montures.ferre(corps) && Math.abs(corps.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) - base * 1.1) < 1e-9,
+              "freshly shod: +10 %");
+            Montures.finirFerres(player.server, player.server.overworld().getGameTime() + 1);
+            helper.assertTrue(Montures.ferre(corps), "still shod before its time is up");
+            Montures.finirFerres(player.server, player.server.overworld().getGameTime() + Ecuries.FERRE_MINUTES * 60 * 20L + 1);
+            helper.assertTrue(!Montures.ferre(corps), "the bonus ends after " + Ecuries.FERRE_MINUTES + " minutes");
+
+            corps.discard();
+            helper.assertTrue(Montures.trouver(player.server, brume) == null && brume.dehors(), "a body gone another way leaves the horse out");
+            final String rangee = Montures.ranger(player);
+            helper.assertTrue(rangee == null, "put away refused: " + rangee);
+            helper.assertTrue(!brume.dehors(), "back in its box");
+            helper.assertTrue(EcurieData.get(player.server).trouver(player.getUUID()).active() == brume, "it stays the mount");
+            helper.assertTrue(!brume.apparence().isEmpty(), "its picture came back with it");
+
+            helper.assertTrue(Montures.appeler(player) == null, "the whistle brings it out again");
+            final AbstractHorse nouveau = Montures.trouver(player.server, brume);
+            helper.assertTrue(nouveau != null && nouveau != corps && brume.dehors(), "a new body from its picture");
+            helper.assertTrue(Montures.ranger(player) == null && !brume.dehors() && Montures.trouver(player.server, brume) == null,
+              "putting a body away takes it out of the world");
+            helper.succeed();
+        }
+        finally
+        {
+            ArenaSessionTests.leave(player);
+        }
     }
 }
