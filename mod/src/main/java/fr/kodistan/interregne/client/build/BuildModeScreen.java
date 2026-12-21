@@ -691,7 +691,7 @@ public final class BuildModeScreen extends Screen
         if (refusal != null)
         {
             // The server's good news (site started, done, paid) is not a refusal: green, not the red plate
-            final boolean bon = bonneNouvelle(refusal.getString());
+            final boolean bon = bonneNouvelle(refusal);
             y = bubble(graphics, font.split(bon ? Component.literal(refusal.getString()) : refusal, room), left, y,
               bon ? Palette.GREEN_SOFT : Palette.RED_SOFT, bon ? Palette.GREEN : Palette.RED) + GAP;
         }
@@ -874,7 +874,7 @@ public final class BuildModeScreen extends Screen
             return;
         }
         final Component said = BuildMode.recentMessage();
-        if (said != null && !siteStarted(said.getString()) && !bonneNouvelle(said.getString()))
+        if (said != null && !siteStarted(said.getString()) && !bonneNouvelle(said))
         {
             closeRefused = true;
         }
@@ -897,6 +897,13 @@ public final class BuildModeScreen extends Screen
     private static boolean siteStarted(final String line)
     {
         return line.startsWith("Chantier lancé") || line.startsWith("Écarte-toi du chantier");
+    }
+
+    /** Our server lines are green for what went through (the path's site too) and red for a refusal: the colour tells them apart. */
+    static boolean bonneNouvelle(final Component line)
+    {
+        final var color = line.getStyle().getColor();
+        return color != null && color.getValue() == net.minecraft.ChatFormatting.GREEN.getColor() || bonneNouvelle(line.getString());
     }
 
     static boolean bonneNouvelle(final String line)

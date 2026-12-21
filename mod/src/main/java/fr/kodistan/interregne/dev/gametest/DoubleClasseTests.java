@@ -32,7 +32,7 @@ import java.util.UUID;
 
 /**
  * Two paths of the class tree at once (our category.json lifts Skill Tree RPG's {@code exclusive_root}): warrior and fire
- * both open, the spells of both are on the player, the 13 point cap still holds over the two, and the button gives
+ * both open, the spells of both are on the player, two full paths (16 points each) fit under the 32 point cap, a third is refused, and the button gives
  * everything back.
  */
 @GameTestHolder(InterregneMod.MODID)
@@ -41,7 +41,7 @@ public final class DoubleClasseTests
 {
     private static final ResourceLocation CLASSE = ResourceLocation.fromNamespaceAndPath("skill_tree_rpgs", "class_skills");
     private static final ResourceLocation SOURCE = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "gametest");
-    private static final int PLAFOND = 13;
+    private static final int PLAFOND = 32;
 
     private DoubleClasseTests()
     {
@@ -123,7 +123,7 @@ public final class DoubleClasseTests
         final ServerPlayer player = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "double-classe"));
         final Category categorie = SkillsAPI.getCategory(CLASSE).orElseThrow();
         categorie.unlock(player);
-        categorie.addPoints(player, SOURCE, 30);
+        categorie.addPoints(player, SOURCE, 60);
 
         final JsonObject skills = lire(helper, "skills.json");
         final JsonObject connections = lire(helper, "connections.json");
@@ -132,7 +132,9 @@ public final class DoubleClasseTests
         helper.assertTrue(prendre(categorie, player, guerrier.get(0)), "racine du guerrier refusée");
         helper.assertTrue(prendre(categorie, player, feu.get(0)), "racine du feu fermée par celle du guerrier : notre category.json ne gagne pas");
 
-        for (int i = 1; i < Math.max(guerrier.size(), feu.size()); i++)
+        final List<String> givre = voie(skills, connections, "frost_root");
+        helper.assertTrue(prendre(categorie, player, givre.get(0)), "racine du givre refusée avant le plafond");
+        for (int i = 1; i < Math.max(guerrier.size(), Math.max(feu.size(), givre.size())); i++)
         {
             if (i < guerrier.size())
             {
@@ -141,6 +143,10 @@ public final class DoubleClasseTests
             if (i < feu.size())
             {
                 prendre(categorie, player, feu.get(i));
+            }
+            if (i < givre.size())
+            {
+                prendre(categorie, player, givre.get(i));
             }
         }
         helper.assertTrue(categorie.getSpentPoints(player) == PLAFOND, "points placés : " + categorie.getSpentPoints(player) + " au lieu de " + PLAFOND);

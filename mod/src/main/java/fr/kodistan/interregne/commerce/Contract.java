@@ -23,6 +23,12 @@ public final class Contract
      */
     public static final int IMPERIAL = -1;
 
+    /**
+     * The {@link #crate} of a caravan of goods to the Hôtel des Ventes: it carries {@link #goods} instead of crates, and the
+     * Empire pays {@link #fixedTotal}, the fixed price quoted at departure.
+     */
+    public static final String HOTEL_VENTES = "hotel_des_ventes";
+
     public final long id;
     public final int seller;
     public final int buyer;
@@ -61,6 +67,10 @@ public final class Contract
     public boolean engaged;
     /** Delivery checks in a row that found the buyer with no warehouse (not saved: a restart only waits a little longer). */
     public int noWarehouseChecks;
+    /** What a caravan to the Hôtel des Ventes carries (saved by {@link Contracts}, which has the registries). */
+    public final java.util.List<net.minecraft.world.item.ItemStack> goods = new java.util.ArrayList<>();
+    /** What the Empire pays for {@link #goods} on arrival, fixed at departure. */
+    public long fixedTotal;
 
     public Contract(final long id, final int seller, final int buyer, final String crate, final int quantity, final long unitPrice)
     {
@@ -77,6 +87,12 @@ public final class Contract
         return buyer == IMPERIAL;
     }
 
+    /** A caravan of goods to the Hôtel des Ventes, not of crates. */
+    public boolean hotelVentes()
+    {
+        return HOTEL_VENTES.equals(crate);
+    }
+
     public long escortPaid()
     {
         return escortFromTreasury + escortFromPurse;
@@ -84,7 +100,7 @@ public final class Contract
 
     public long total()
     {
-        return unitPrice * quantity;
+        return hotelVentes() ? fixedTotal : unitPrice * quantity;
     }
 
     /**
@@ -131,6 +147,7 @@ public final class Contract
         }
         tag.putInt("swordsmen", swordsmenLeft);
         tag.putInt("archers", archersLeft);
+        tag.putLong("fixedTotal", fixedTotal);
         return tag;
     }
 
@@ -149,6 +166,7 @@ public final class Contract
         contract.escortPayer = tag.hasUUID("escortPayer") ? tag.getUUID("escortPayer") : null;
         contract.swordsmenLeft = tag.getInt("swordsmen");
         contract.archersLeft = tag.getInt("archers");
+        contract.fixedTotal = tag.getLong("fixedTotal");
         return contract;
     }
 }
