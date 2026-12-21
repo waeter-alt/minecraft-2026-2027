@@ -250,11 +250,6 @@ hash = "31737368c78d4a5acf325023806ab22b51d6ae2f25142e6e827300019296d8be"
 metafile = true
 
 [[files]]
-file = "mods/elemental-wizards-rpg.pw.toml"
-hash = "d7c04b4bfecae0845e14c7b2ea37366781191054ef3af4b367faef53a4e63794"
-metafile = true
-
-[[files]]
 file = "mods/enchantment-descriptions.pw.toml"
 hash = "7d9ae4b0063d22316f99805f5f97510aa10e884207c7ce805fe4d14908e60baf"
 metafile = true
@@ -342,11 +337,6 @@ metafile = true
 [[files]]
 file = "mods/modonomicon.pw.toml"
 hash = "8ca0b8ac684400d043b2a6c12005944cdd5a4e7dd6619f427d3a94f01ef90b17"
-metafile = true
-
-[[files]]
-file = "mods/more-rpg-library.pw.toml"
-hash = "a51691ea08cd32b9455b960d379e8abab917b04b2ef54a54954167c91da19b70"
 metafile = true
 
 [[files]]
