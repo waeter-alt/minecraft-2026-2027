@@ -132,7 +132,7 @@ metafile = true
 
 [[files]]
 file = "interregne/musiques/pack.mcmeta"
-hash = "1ee788206e5fd2d5f117407bcf6163484dc1cb840e232d4415be63621c9f4cd8"
+hash = "30b882087bd591b3d2a04dad4d48bda67c74e48a370f5c3dc439d3b66b9d616f"
 
 [[files]]
 file = "mods/accessories.pw.toml"

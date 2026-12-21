@@ -65,8 +65,8 @@ public final class BoardScreen extends CounterScreen
     protected int renderTop(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, int y, final int width)
     {
         y = hero(graphics, x, y, width, null, "TRÉSOR IMPÉRIAL", couronnes(state.empireTreasury()),
-          state.colonies().size() + (state.colonies().size() > 1 ? " colonies" : " colonie") + " · " + state.online() + " en ligne");
-        final List<String> tabs = state.intendant() ? List.of("Colonies", "Banques", "Or porté") : List.of("Colonies", "Banques");
+          state.colonies().size() + (state.colonies().size() > 1 ? " villes" : " ville") + " · " + state.online() + " en ligne");
+        final List<String> tabs = state.intendant() ? List.of("Villes", "Banques", "Or porté") : List.of("Villes", "Banques");
         segmented(graphics, mouseX, mouseY, x, y, tabs, Math.min(tab, tabs.size() - 1), index -> {
             tab = index;
             resetScroll();
@@ -125,7 +125,7 @@ public final class BoardScreen extends CounterScreen
         final List<ColonyRow> rows = state.colonies();
         if (rows.isEmpty())
         {
-            return empty(graphics, x, y, "Aucune colonie n'est encore fondée.");
+            return empty(graphics, x, y, "Aucune ville n'est encore fondée.");
         }
         int rank = 1;
         for (final ColonyRow row : rows)
@@ -182,7 +182,7 @@ public final class BoardScreen extends CounterScreen
             final int right = figure(graphics, x, y + 8, width, false, Wallet.format(row.carried()), row.carried() > 0 ? Palette.INK : Palette.MUTED);
             final int room = width - right - 14;
             graphics.drawString(font, strong(row.player(), room), x + 6, y + 5, Palette.INK, false);
-            graphics.drawString(font, fit(row.colony().isEmpty() ? "sans colonie" : row.colony(), room), x + 6, y + 15, Palette.MUTED, false);
+            graphics.drawString(font, fit(row.colony().isEmpty() ? "sans ville" : row.colony(), room), x + 6, y + 15, Palette.MUTED, false);
             y += ROW;
         }
         return y;

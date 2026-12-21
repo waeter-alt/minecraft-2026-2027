@@ -173,7 +173,7 @@ public final class PlaytestBot
         };
         if (colony == null || block == null)
         {
-            source.sendFailure(Component.literal("Colonie inconnue ou type inconnu (banque, depot, relais, mine, restaurant, ferme)."));
+            source.sendFailure(Component.literal("Ville inconnue ou type inconnu (banque, depot, relais, mine, restaurant, ferme)."));
             return 0;
         }
         final int dx = switch (type) { case "banque" -> 8; case "depot" -> -8; case "mine" -> -24; default -> 8; };
@@ -189,7 +189,7 @@ public final class PlaytestBot
         final var building = colony.getBuildingManager().getBuilding(pos);
         if (building == null)
         {
-            source.sendFailure(Component.literal("Pas reconnu par la colonie en " + pos.toShortString()));
+            source.sendFailure(Component.literal("Pas reconnu par la ville en " + pos.toShortString()));
             return 0;
         }
         building.setBuildingLevel(level);
@@ -220,7 +220,7 @@ public final class PlaytestBot
         final var crop = cropId == null ? fr.kodistan.interregne.production.Farms.Crop.BLE : fr.kodistan.interregne.production.Farms.Crop.byId(cropId);
         if (colony == null || crop == null)
         {
-            source.sendFailure(Component.literal(colony == null ? "Colonie inconnue." : "Culture inconnue : " + cropId + " (ble, riz, mais, carotte…)."));
+            source.sendFailure(Component.literal(colony == null ? "Ville inconnue." : "Culture inconnue : " + cropId + " (ble, riz, mais, carotte…)."));
             return 0;
         }
         if (farmJob != null)
@@ -308,7 +308,7 @@ public final class PlaytestBot
         final IColony colony = IColonyManager.getInstance().getColonyByWorld(colonyId, source.getServer().overworld());
         if (colony == null)
         {
-            source.sendFailure(Component.literal("Colonie inconnue."));
+            source.sendFailure(Component.literal("Ville inconnue."));
             return 0;
         }
         for (final var building : colony.getBuildingManager().getBuildings().values())
@@ -340,7 +340,7 @@ public final class PlaytestBot
         final IColony b = IColonyManager.getInstance().getColonyByWorld(botId, level);
         if (h == null || b == null || humanId == botId)
         {
-            source.sendFailure(Component.literal("Deux colonies différentes de l'overworld sont attendues (numéros)."));
+            source.sendFailure(Component.literal("Deux villes différentes de l'overworld sont attendues (numéros)."));
             return 0;
         }
         human = humanId;
@@ -370,7 +370,7 @@ public final class PlaytestBot
         {
             event("ATTENTION : alliance posée mais pas de route entre " + humanId + " et " + botId + " : aucun contrat possible.");
         }
-        event("Bot lancé : il joue la colonie " + botId + " (" + b.getName() + ") face à la colonie " + humanId + " (" + h.getName() + ").");
+        event("Bot lancé : il joue la ville " + botId + " (" + b.getName() + ") face à la ville " + humanId + " (" + h.getName() + ").");
         source.sendSuccess(() -> Component.literal("Bot lancé. Suivi : /playtest etat"), false);
         return 1;
     }
@@ -395,7 +395,7 @@ public final class PlaytestBot
         final IColony humanColony = IColonyManager.getInstance().getColonyByWorld(human, server.overworld());
         if (botColony == null || humanColony == null)
         {
-            event("Colonie introuvable : bot arrêté.");
+            event("Ville introuvable : bot arrêté.");
             bot = -1;
             return;
         }
@@ -450,7 +450,7 @@ public final class PlaytestBot
     private static String report(final MinecraftServer server)
     {
         final StringBuilder out = new StringBuilder();
-        out.append(bot < 0 ? "Bot inactif." : "Bot actif sur la colonie " + bot + " face à " + human + ".");
+        out.append(bot < 0 ? "Bot inactif." : "Bot actif sur la ville " + bot + " face à " + human + ".");
         for (final Contract c : Contracts.get(server).all())
         {
             if (c.seller == bot || c.buyer == bot)

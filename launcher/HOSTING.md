@@ -4,7 +4,7 @@ Le cadre :
 
 - 7 jours, de décembre 2026 à janvier 2027 ;
 - 5 à 10 joueurs ;
-- NeoForge 21.1.216 et environ 54 mods côté serveur, dont MineColonies (une colonie par faction, des dizaines de citoyens), Create, la série RPG et Distant Horizons avec génération des LOD côté serveur ;
+- NeoForge 21.1.216 et environ 54 mods côté serveur, dont MineColonies (une ville par faction, des dizaines de citoyens), Create, la série RPG et Distant Horizons avec génération des LOD côté serveur ;
 - notre mod `interregne`.
 
 > Prix indicatifs relevés fin 2026, TTC, à **revérifier au moment de commander**. Les gammes et tarifs changent souvent.
@@ -76,7 +76,7 @@ Exemples : location-minecraft.fr (utilisé en 2025), Minestrator, Nitroserv, Peb
 2. **Pendant l'événement :** un **VPS OVHcloud 8 vCores et 24 Go** (environ 15 à 20 € pour le mois).
    - Il est en France, il a une large marge de RAM pour 12 Go de heap plus Distant Horizons, et l'UDP du vocal est libre.
    - Le pack s'installe avec la même commande packwiz que les clients.
-   - **Faire un test de charge 2 semaines avant**, avec 5 joueurs et des colonies actives, en surveillant le TPS via `/neoforge tps`.
+   - **Faire un test de charge 2 semaines avant**, avec 5 joueurs et des villes actives, en surveillant le TPS via `/neoforge tps`.
    - Si le TPS chute à cause des vCPU partagés, basculer sur **Hetzner CCX33** (vCPU dédiés, facturé à l'heure, environ 15 à 20 € pour 10 jours).
 3. **Plan B sans administration :** un hébergeur de jeu « Ryzen » de 12 Go (environ 30 à 45 €), à condition qu'il fournisse le port UDP du vocal.
 

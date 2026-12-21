@@ -116,7 +116,7 @@ public final class SiegeBanners
         final String where = " (" + spot.getX() + ", " + spot.getY() + ", " + spot.getZ() + ")";
         Diplomacy.notifyMembers(level.getServer(), attacker, "⚑ Votre étendard de siège est planté devant " + defender.getName() + where
           + " : vos combattants tombés y réapparaissent tant qu'il tient.");
-        Diplomacy.notifyMembers(level.getServer(), defender, "⚑ " + attacker.getName() + " plante son étendard de siège devant la colonie" + where
+        Diplomacy.notifyMembers(level.getServer(), defender, "⚑ " + attacker.getName() + " plante son étendard de siège devant la ville" + where
           + " : tenez son cercle pour l'abattre.");
     }
 

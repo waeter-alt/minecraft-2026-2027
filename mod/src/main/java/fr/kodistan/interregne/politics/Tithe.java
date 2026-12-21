@@ -86,7 +86,7 @@ public final class Tithe
         }
         if (colony == null)
         {
-            player.sendSystemMessage(Component.literal("Tu n'appartiens à aucune colonie.").withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(Component.literal("Tu n'appartiens à aucune ville.").withStyle(ChatFormatting.RED));
             return;
         }
 
@@ -133,7 +133,7 @@ public final class Tithe
     public static void launch(final MinecraftServer server)
     {
         Empire.get(server).startTithe(System.currentTimeMillis() + Config.TITHE_HOURS.get() * 3_600_000L);
-        Proclamations.announce(server, "La dîme impériale est exigée. Chaque colonie doit livrer ses caisses au Trône impérial avant "
+        Proclamations.announce(server, "La dîme impériale est exigée. Chaque ville doit livrer ses caisses au Trône impérial avant "
                                          + Proclamations.formatDelay(Config.TITHE_HOURS.get() * 3_600_000L) + ".");
     }
 
@@ -158,7 +158,7 @@ public final class Tithe
             final int penalty = Config.TITHE_PENALTY.get();
             Influence.remove(server, colony.getID(), penalty, "dîme impayée");
             empire.addTreasury(100L * left.values().stream().mapToInt(Integer::intValue).sum());
-            server.getPlayerList().broadcastSystemMessage(Component.literal("⚜ " + colony.getName() + " n'a pas acquitté la dîme : la colonie perd "
+            server.getPlayerList().broadcastSystemMessage(Component.literal("⚜ " + colony.getName() + " n'a pas acquitté la dîme : la ville perd "
                                                                               + penalty + " d'Influence.").withStyle(ChatFormatting.DARK_PURPLE), false);
         }
         empire.endTithe();

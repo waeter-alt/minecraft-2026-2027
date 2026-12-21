@@ -31,8 +31,8 @@ public final class HappinessFactors
         return switch (id)
         {
             case "security" -> good
-              ? new Reading("Sécurité", "La colonie a sa garnison.", null)
-              : new Reading("Sécurité", "Aucun garde ne protège la colonie.", "Achetez des gardes à l'académie ou au champ de tir.");
+              ? new Reading("Sécurité", "La ville a sa garnison.", null)
+              : new Reading("Sécurité", "Aucun garde ne protège la ville.", "Achetez des gardes à l'académie ou au champ de tir.");
             case "social" -> good
               ? new Reading("Ambiance", "Ses voisins vont bien.", null)
               : new Reading("Ambiance", "Des voisins sont sans maison, malades ou affamés, et ça le touche.",
@@ -51,10 +51,10 @@ public final class HappinessFactors
             case "school" -> good
               ? new Reading("École", "Il va à l'école.", null)
               : new Reading("École", "Cet enfant ne va pas à l'école.", "Construisez une école.");
-            case "mysticalsite" -> new Reading("Site mystique", "La colonie possède un site mystique.", null);
+            case "mysticalsite" -> new Reading("Site mystique", "La ville possède un site mystique.", null);
             case "damage" -> new Reading("Blessure", "Il a été blessé aujourd'hui.", null);
             case "death" -> new Reading("Deuil", "Un habitant est mort ces derniers jours.", null);
-            case "raidwithoutdeath" -> new Reading("Raid repoussé", "La colonie a repoussé un raid sans perdre personne.", null);
+            case "raidwithoutdeath" -> new Reading("Raid repoussé", "La ville a repoussé un raid sans perdre personne.", null);
             case "quest" -> new Reading("Quête", good ? "Une quête lui a fait plaisir." : "Une quête l'a contrarié.", null);
             default -> new Reading(Component.translatable(NAME_KEY + id).getString(), Component.translatable(DESC_KEY + id).getString(), null);
         };

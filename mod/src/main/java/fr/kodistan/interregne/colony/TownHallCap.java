@@ -11,7 +11,7 @@ public final class TownHallCap
     /**
      * Refusal for a hut that stands outside the colony's claimed land (its town hall level is then irrelevant).
      */
-    public static final String OUTSIDE = "Hors des terres de ta colonie.";
+    public static final String OUTSIDE = "Hors des terres de ta ville.";
 
     private TownHallCap()
     {
