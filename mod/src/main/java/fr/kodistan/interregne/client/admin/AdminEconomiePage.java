@@ -46,8 +46,8 @@ final class AdminEconomiePage extends AdminPage
         y += 36;
 
         y = s.section(g, x, y, width, "Hôtel des Ventes, aujourd'hui");
-        y = line(g, x, y, width, "Rachats", p.rachetes() + " objets", "-" + Wallet.format(p.rachatsPayes()));
-        y = line(g, x, y, width, "Reventes", p.revendus() + " objets", "+" + Wallet.format(p.reventesEncaissees()));
+        y = line(g, x, y, width, "Rachats", Wallet.format(p.rachetes()) + " objets", "-" + Wallet.format(p.rachatsPayes()));
+        y = line(g, x, y, width, "Reventes", Wallet.format(p.revendus()) + " objets", "+" + Wallet.format(p.reventesEncaissees()));
         y = line(g, x, y, width, "Marge versée au Trésor", "", "+" + Wallet.format(p.marge()));
         y = s.note(g, "Remis à zéro chaque jour à minuit. Le rachat ne prend rien au Trésor ; seule la marge de chaque revente y entre.", x, y + 2, width) + 8;
 

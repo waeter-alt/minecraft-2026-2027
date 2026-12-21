@@ -85,7 +85,7 @@ final class RelaisBody implements HutBody
     {
         return List.of(new Tab(OFFER, "Nouvelle offre", Icon.of(Crate.values()[0].stack(1))),
           new Tab(IMPERIAL, "Empire", Icon.of(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLD_INGOT))),
-          new Tab(HDV, "Hôtel des Ventes", Icon.of(new ItemStack(Items.GOLD_NUGGET))));
+          new Tab(HDV, "Ventes", Icon.of(new ItemStack(fr.kodistan.interregne.economy.Couronnes.BOURSE.get()))));
     }
 
     @Override
@@ -315,7 +315,7 @@ final class RelaisBody implements HutBody
         final int iy = y + (TILE - 16) / 2 - 2;
         graphics.renderItem(good.item(), ix, iy);
         kit.slot(ix, iy, 16, good.item());
-        final String count = good.count() >= 10_000 ? (good.count() / 1000) + "k" : String.valueOf(good.count());
+        final String count = good.count() >= 1_000 ? String.format(java.util.Locale.FRANCE, "%.1fk", good.count() / 1000.0).replace(",0k", "k") : String.valueOf(good.count());
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 200);
         graphics.drawString(font, count, x + TILE - 2 - font.width(count), y + TILE - 10, Palette.INK, false);
