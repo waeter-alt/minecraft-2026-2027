@@ -255,6 +255,22 @@ public final class UiScenarios
                         }
                     }
                 }
+                case "zone" -> {
+                    // The sign at the top of the screen, one capture per zone: zone:cite, zone:domaine, zone:vaste or all
+                    for (final fr.kodistan.interregne.zone.ZoneImperiale zone : new fr.kodistan.interregne.zone.ZoneImperiale[] {
+                      fr.kodistan.interregne.zone.ZoneImperiale.CITE, fr.kodistan.interregne.zone.ZoneImperiale.DOMAINE,
+                      fr.kodistan.interregne.zone.ZoneImperiale.VASTE_MONDE})
+                    {
+                        final String id = switch (zone) { case CITE -> "cite"; case DOMAINE -> "domaine"; default -> "vaste"; };
+                        if (arg.isEmpty() || arg.equals("all") || arg.equals(id))
+                        {
+                            targets.add(new Target("zone-" + id, 0, () -> {
+                                Minecraft.getInstance().setScreen(null);
+                                fr.kodistan.interregne.client.zone.PanneauZone.apercu(zone);
+                            }, java.util.Objects::isNull));
+                        }
+                    }
+                }
                 case "hud-caisses" -> targets.add(new Target("hud-caisses", 0, () -> {
                     Minecraft.getInstance().setScreen(null);
                     DevOverrides.crates = 23;
