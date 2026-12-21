@@ -17,6 +17,7 @@ Same renderer as the Relais (render_relais.py): it proves shapes and placement, 
 every block (see feedback in procedure-nouvelle-hutte.md: the roof check is check_blueprints.py).
 """
 import argparse
+import glob
 import io
 import json
 import os
@@ -50,7 +51,7 @@ DOMUM = zipfile.ZipFile(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 DOMUM_TEX = {os.path.basename(f)[:-4]: f for f in DOMUM.namelist() if '/textures/block/' in f and f.endswith('.png')}
 ALIAS = {'spruce_wood': 'spruce_log', 'oak_wood': 'oak_log', 'dark_oak_wood': 'dark_oak_log', 'stripped_spruce_wood': 'stripped_spruce_log',
          'stripped_oak_wood': 'stripped_oak_log', 'stripped_dark_oak_wood': 'stripped_dark_oak_log', 'chest': 'barrel_side'}
-CREATE = zipfile.ZipFile(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'libs', 'create-1.21.1-6.0.9.jar'))
+CREATE = zipfile.ZipFile(sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'libs', 'create-1.21.1-*.jar')))[-1])  # whichever version libs/ holds
 TINY = ('_button', '_sign', 'wall_torch', 'torch', 'potted_', 'redstone_wire', 'tripwire', 'lever')
 
 
