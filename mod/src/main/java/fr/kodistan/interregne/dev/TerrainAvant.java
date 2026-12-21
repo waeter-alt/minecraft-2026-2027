@@ -111,7 +111,7 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
         joueur.setGameMode(GameType.CREATIVE);
         joueur.moveTo(plat.getX() + 0.5, plat.getY() + 1, plat.getZ() + 0.5);
 
-        final Pose hotel = pose(level, "plat", TOWNHALL, plat);
+        final Pose hotel = baguette(level, null, pose(level, "plat", TOWNHALL, plat));
         if (hotel == null)
         {
             done = true;
@@ -174,6 +174,27 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
         return new Pose(spot, path, anchor, sol, plan);
     }
 
+    /**
+     * Avec le sol automatique (chantier terraformation), la baguette ne pose plus au Y du bloc visé mais à la hauteur conseillée
+     * (médiane de l'emprise, calée sur un plateau voisin) : la mesure « après » pose comme le joueur le ferait.
+     */
+    @Nullable
+    private static Pose baguette(final ServerLevel level, @Nullable final IColony ville, @Nullable final Pose pose)
+    {
+        if (pose == null || !fr.kodistan.interregne.Config.TERRA_SOL_AUTO.get())
+        {
+            return pose;
+        }
+        final int p = fr.kodistan.interregne.terrain.SolAuto.hauteurConseillee(level, ville, pose.plan(), PACK, pose.path(), pose.anchor(),
+          RotationMirror.NONE);
+        if (p == fr.kodistan.interregne.terrain.Sol.SANS_HAUTEUR)
+        {
+            return pose;
+        }
+        final int decalage = pose.anchor().getY() - pose.sol();
+        return new Pose(pose.spot(), pose.path(), pose.anchor().atY(p + decalage), p, pose.plan());
+    }
+
     @Override
     public void tick(final IColony ignored, final ServerLevel level, final long tick)
     {
@@ -200,7 +221,8 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
                     phase = Phase.CHANTIERS;
                     return;
                 }
-                final Pose pose = poses.get(next++);
+                final Pose pose = baguette(level, colony, poses.get(next));
+                poses.set(next++, pose);
                 recus.clear();
                 new SurvivalHandler().handle(plan(level, pose.path()), PACK, pose.path(), false, level, joueur, pose.anchor(), RotationMirror.NONE);
                 final IBuilding building = colony.getBuildingManager().getBuilding(pose.anchor());
