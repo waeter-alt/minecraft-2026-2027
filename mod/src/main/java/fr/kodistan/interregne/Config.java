@@ -96,7 +96,7 @@ public final class Config
       .defineInRange("sickSlowdown", 3.0, 1.0, 10.0);
 
     public static final ModConfigSpec.IntValue IMMIGRATION_SECONDS = BUILDER
-      .comment("An adult settler moves into a colony with a free bed every this many seconds (0 disables; children are still born as usual)")
+      .comment("An adult settler moves into a town with a free bed every this many seconds (0 disables; children are still born as usual)")
       .defineInRange("immigrationSeconds", 180, 0, 86400);
 
     static
@@ -124,7 +124,7 @@ public final class Config
     }
 
     public static final ModConfigSpec.BooleanValue INTENDANCE = BUILDER
-      .comment("Requests nobody in the colony can fill are bought automatically from the town hall treasury after a grace period (off: players settle them from the town hall's Intendance page)")
+      .comment("Requests nobody in the town can fill are bought automatically from the town hall treasury after a grace period (off: players settle them from the town hall's Intendance page)")
       .define("enabled", false);
 
     public static final ModConfigSpec.DoubleValue INTENDANCE_MARKUP = BUILDER
@@ -140,7 +140,7 @@ public final class Config
       .defineInRange("mealCost", 3, 0, 100_000);
 
     public static final ModConfigSpec.IntValue INTENDANCE_CROWNS_PER_INFLUENCE = BUILDER
-      .comment("Settling with the Intendance also costs the colony one Influence per this many Couronnes (at least one)")
+      .comment("Settling with the Intendance also costs the town one Influence per this many Couronnes (at least one)")
       .defineInRange("crownsPerInfluence", 10, 1, 100_000);
 
     public static final ModConfigSpec.IntValue GRACE_SECONDS = BUILDER
@@ -192,7 +192,7 @@ public final class Config
     }
 
     public static final ModConfigSpec.IntValue ALERT_SECONDS = BUILDER
-      .comment("A request the Intendance will not buy (strategic items) is reported to the colony's players after this long")
+      .comment("A request the Intendance will not buy (strategic items) is reported to the town's players after this long")
       .defineInRange("alertSeconds", 120, 0, 86400);
 
     static
@@ -265,7 +265,7 @@ public final class Config
       .define("coinsDrop", true);
 
     public static final ModConfigSpec.LongValue WAR_DECLARATION_COST = BUILDER
-      .comment("Influence the colony that declares war on another colony pays (refused if they cannot)")
+      .comment("Influence the town that declares war on another town pays (refused if they cannot)")
       .defineInRange("warDeclarationCost", 20L, 0L, Long.MAX_VALUE);
 
     public static final ModConfigSpec.IntValue CARAVAN_BLOCKS_PER_SECOND = BUILDER
@@ -314,7 +314,7 @@ public final class Config
       .defineInRange("siegeBannerRadius", 6, 2, 32);
 
     public static final ModConfigSpec.IntValue SIEGE_BANNER_DISTANCE = BUILDER
-      .comment("Blocks between the defender colony's border and the siege banner, along the war road")
+      .comment("Blocks between the defender town's border and the siege banner, along the war road")
       .defineInRange("siegeBannerDistance", 40, 8, 200);
 
     public static final ModConfigSpec.IntValue ROAD_DECAY_SECONDS = BUILDER
@@ -322,7 +322,7 @@ public final class Config
       .defineInRange("roadDecaySeconds", 300, 10, 86400);
 
     public static final ModConfigSpec.LongValue WAR_ROAD_COST = BUILDER
-      .comment("Couronnes taken from the declaring colony's treasury to build the war road when the two colonies have no road yet (the war is refused without them)")
+      .comment("Couronnes taken from the declaring town's treasury to build the war road when the two towns have no road yet (the war is refused without them)")
       .defineInRange("warRoadCost", 300L, 0L, Long.MAX_VALUE);
 
     public static final ModConfigSpec.IntValue WAR_ROAD_SECONDS = BUILDER
@@ -330,21 +330,21 @@ public final class Config
       .defineInRange("warRoadSeconds", 60, 5, 3600);
 
     public static final ModConfigSpec.LongValue ALLIANCE_ROAD_COST = BUILDER
-      .comment("Couronnes taken from a colony's treasury when it traces the road to an ally from the Diplomatie tab (given back if no road can be traced). "
+      .comment("Couronnes taken from a town's treasury when it traces the road to an ally from the Diplomatie tab (given back if no road can be traced). "
                  + "The road the signing of an alliance lays is free; this is the price of tracing it again when that one failed. Below the war road "
                  + "(imposed on an enemy) and the imperial road (opens the Empire's market)")
       .defineInRange("allianceRoadCost", 200L, 0L, Long.MAX_VALUE);
 
     public static final ModConfigSpec.IntValue WAR_TRIBUTE_PERCENT = BUILDER
-      .comment("Percent of its own treasury the loser pays the winner: the defender to capitulate, or the attacker when its surrender is demanded. A share rather than a fixed sum, so it hurts a young colony as much as a rich one")
+      .comment("Percent of its own treasury the loser pays the winner: the defender to capitulate, or the attacker when its surrender is demanded. A share rather than a fixed sum, so it hurts a young town as much as a rich one")
       .defineInRange("warTributePercent", 25, 0, 100);
 
     public static final ModConfigSpec.IntValue WAR_SHIELD_SECONDS = BUILDER
-      .comment("Seconds a colony that lost a war (town hall taken or capitulation) cannot be declared war on")
+      .comment("Seconds a town that lost a war (town hall taken or capitulation) cannot be declared war on")
       .defineInRange("warShieldSeconds", 7200, 0, 604800);
 
     public static final ModConfigSpec.IntValue WAR_ASSAULT_LOCK_MINUTES = BUILDER
-      .comment("Minutes of game time a defender is reserved for the colony that first assaulted it: the others at war with it cannot assault it meanwhile")
+      .comment("Minutes of game time a defender is reserved for the town that first assaulted it: the others at war with it cannot assault it meanwhile")
       .defineInRange("warAssaultLockMinutes", 120, 0, 10080);
 
     public static final ModConfigSpec.IntValue WAR_IDLE_SURRENDER_HOURS = BUILDER
@@ -368,27 +368,27 @@ public final class Config
       .defineInRange("warTreasuryReserve", 200L, 0L, Long.MAX_VALUE);
 
     public static final ModConfigSpec.LongValue WAR_VICTORY_INFLUENCE = BUILDER
-      .comment("Influence given to the winning colony's owner when the enemy town hall falls or the enemy capitulates")
+      .comment("Influence given to the winning town's owner when the enemy town hall falls or the enemy capitulates")
       .defineInRange("warVictoryInfluence", 50L, 0L, Long.MAX_VALUE);
 
     public static final ModConfigSpec.LongValue INFLUENCE_REPELLED = BUILDER
-      .comment("Influence given to the defending colony's owner for each assault it repels (its troops all fell or the clock ran out; not a recall)")
+      .comment("Influence given to the defending town's owner for each assault it repels (its troops all fell or the clock ran out; not a recall)")
       .defineInRange("influenceRepelled", 12L, 0L, Long.MAX_VALUE);
 
     public static final ModConfigSpec.LongValue INFLUENCE_ALLY_AID = BUILDER
-      .comment("Influence given to the owner of each allied colony whose clan-aid contingent was at the defender when an assault was repelled")
+      .comment("Influence given to the owner of each allied town whose clan-aid contingent was at the defender when an assault was repelled")
       .defineInRange("influenceAllyAid", 12L, 0L, Long.MAX_VALUE);
 
     public static final ModConfigSpec.LongValue INFLUENCE_ALLIANCE_SIGNED = BUILDER
-      .comment("Influence given to both colonies' owners the first time a pair of colonies signs an alliance (never again for that pair)")
+      .comment("Influence given to both towns' owners the first time a pair of towns signs an alliance (never again for that pair)")
       .defineInRange("influenceAllianceSigned", 10L, 0L, Long.MAX_VALUE);
 
     public static final ModConfigSpec.LongValue INFLUENCE_ALLIANCE_DAILY = BUILDER
-      .comment("Influence given to both colonies' owners for each full Minecraft day (24000 ticks) of active alliance")
+      .comment("Influence given to both towns' owners for each full Minecraft day (24000 ticks) of active alliance")
       .defineInRange("influenceAllianceDaily", 1L, 0L, Long.MAX_VALUE);
 
     public static final ModConfigSpec.IntValue ALLY_AID_MAX_TROOPS = BUILDER
-      .comment("Aide de clan (provisional): most soldiers a colony keeps in reserve for one ally")
+      .comment("Aide de clan (provisional): most soldiers a town keeps in reserve for one ally")
       .defineInRange("allyAidMaxTroops", 10, 1, 100);
 
     public static final ModConfigSpec.LongValue ALLY_AID_TROOP_PRICE = BUILDER
@@ -454,11 +454,11 @@ public final class Config
       .defineInRange("cratesSlowMax", 4, 0, 10);
 
     public static final ModConfigSpec.LongValue FOUNDING_TREASURY = BUILDER
-      .comment("Couronnes put in a colony's treasury when it is founded: a new player has none, and every hut after the free town hall costs some")
+      .comment("Couronnes put in a town's treasury when it is founded: a new player has none, and every hut after the free town hall costs some")
       .defineInRange("foundingTreasury", 500L, 0L, Long.MAX_VALUE);
 
     public static final ModConfigSpec.LongValue IMPERIAL_ROAD_COST = BUILDER
-      .comment("Couronnes taken from a colony's treasury to open its road to the Entrepôts de la Couronne (refused without them, given back if no road can be traced)")
+      .comment("Couronnes taken from a town's treasury to open its road to the Entrepôts de la Couronne (refused without them, given back if no road can be traced)")
       .defineInRange("imperialRoadCost", 400L, 0L, Long.MAX_VALUE);
 
     public static final ModConfigSpec.IntValue IMPERIAL_ROAD_SECONDS = BUILDER
@@ -540,15 +540,15 @@ public final class Config
     }
 
     public static final ModConfigSpec.IntValue PRESENCE_MINUTES = BUILDER
-      .comment("Online minutes for each point of presence Influence (credited to the player's colony)")
+      .comment("Online minutes for each point of presence Influence (credited to the player's town)")
       .defineInRange("presenceMinutes", 10, 1, 1440);
 
     public static final ModConfigSpec.IntValue PRESENCE_CAP = BUILDER
-      .comment("Most presence Influence a colony can earn per real day from each of its players")
+      .comment("Most presence Influence a town can earn per real day from each of its players")
       .defineInRange("presenceDailyCap", 12, 0, 10_000);
 
     public static final ModConfigSpec.IntValue FAVOR_CAP = BUILDER
-      .comment("Most Influence the Intendants can grant to or remove from a colony with one edict")
+      .comment("Most Influence the Intendants can grant to or remove from a town with one edict")
       .defineInRange("favorCap", 10, 1, 10_000);
 
     public static final ModConfigSpec.IntValue TITHE_HOURS = BUILDER
@@ -556,15 +556,15 @@ public final class Config
       .defineInRange("titheHours", 48, 1, 24 * 30);
 
     public static final ModConfigSpec.IntValue TITHE_PER_TYPE = BUILDER
-      .comment("Crates of each type (except the colony's own) owed per tithe, before the tithe-weight edict")
+      .comment("Crates of each type (except the town's own) owed per tithe, before the tithe-weight edict")
       .defineInRange("tithePerType", 2, 0, 64);
 
     public static final ModConfigSpec.IntValue TITHE_BONUS = BUILDER
-      .comment("Influence the colony earns per crate delivered to the tithe")
+      .comment("Influence the town earns per crate delivered to the tithe")
       .defineInRange("titheInfluencePerCrate", 1, 0, 100);
 
     public static final ModConfigSpec.IntValue TITHE_PENALTY = BUILDER
-      .comment("Influence the colony loses when the tithe is not fully paid at the deadline")
+      .comment("Influence the town loses when the tithe is not fully paid at the deadline")
       .defineInRange("tithePenalty", 10, 0, 10_000);
 
     static
@@ -685,7 +685,7 @@ public final class Config
     }
 
     public static final ModConfigSpec.BooleanValue TUTORIAL = BUILDER
-      .comment("Whether new players are guided through founding their colony (steps, rewards, faster first constructions)",
+      .comment("Whether new players are guided through founding their town (steps, rewards, faster first constructions)",
         "and through the first opening of each system. Off: no guide, no reward, no speed-up (tutorial/Tutorial.java)")
       .define("enabled", true);
 
@@ -707,7 +707,7 @@ public final class Config
     }
 
     public static final ModConfigSpec.IntValue XP_COLONIE_HDV_PAR_NIVEAU = BUILDER
-      .comment("Skill tree (K) XP given to the colony's members when the town hall reaches level N: this value times N")
+      .comment("Skill tree (K) XP given to the town's members when the town hall reaches level N: this value times N")
       .defineInRange("hotelDeVilleParNiveau", 250, 0, 100_000);
 
     public static final ModConfigSpec.IntValue XP_COLONIE_BATIMENT_PAR_NIVEAU = BUILDER
@@ -715,7 +715,7 @@ public final class Config
       .defineInRange("batimentParNiveau", 30, 0, 100_000);
 
     public static final ModConfigSpec.IntValue XP_COLONIE_ROUTE = BUILDER
-      .comment("Skill tree XP to each linked colony's members when a new trade road (alliance or imperial) is finished")
+      .comment("Skill tree XP to each linked town's members when a new trade road (alliance or imperial) is finished")
       .defineInRange("route", 200, 0, 100_000);
 
     public static final ModConfigSpec.IntValue XP_COLONIE_RELAIS = BUILDER
@@ -924,7 +924,7 @@ public final class Config
       .defineInRange("carrierHoldSeconds", 30, 1, 600);
 
     public static final ModConfigSpec.BooleanValue ARENA_OBJECTIVE_NEEDS_OPPONENT = BUILDER
-      .comment("An objective pays only while an active player of another colony is in the arena")
+      .comment("An objective pays only while an active player of another town is in the arena")
       .define("objectiveNeedsOpponent", true);
 
     public static final ModConfigSpec.IntValue ARENA_BOUNTY_STREAK = BUILDER

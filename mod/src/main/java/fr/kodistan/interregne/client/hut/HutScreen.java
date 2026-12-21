@@ -489,7 +489,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
     @Override
     protected String crumb()
     {
-        return parent instanceof ColonyHubScreen ? "Colonie" : null;
+        return parent instanceof ColonyHubScreen ? "Ville" : null;
     }
 
     // --- Middle: state, workers, production, requests ---
@@ -864,7 +864,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         }
         if (Ui.inside(mouseX, mouseY, x, y, width, cy + 10 - y))
         {
-            hint = "La tour tire seule sur les monstres et sur les troupes d'un assaut contre la colonie, jamais sur vos citoyens ni vos joueurs. "
+            hint = "La tour tire seule sur les monstres et sur les troupes d'un assaut contre la ville, jamais sur vos citoyens ni vos joueurs. "
                      + fr.kodistan.interregne.garrison.Tourelle.degats(level) + " dégâts par flèche, "
                      + fr.kodistan.interregne.garrison.Tourelle.cadenceTexte(level) + ", portée " + fr.kodistan.interregne.garrison.Tourelle.portee(level)
                      + " blocs. " + (flame ? "Flèches enflammées : la cible prend feu." : "Flèches enflammées au niveau " + fr.kodistan.interregne.garrison.Tourelle.NIVEAU_FLAMME + ".")

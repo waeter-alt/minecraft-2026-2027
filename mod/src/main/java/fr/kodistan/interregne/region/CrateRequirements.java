@@ -136,7 +136,7 @@ public final class CrateRequirements
         if (!missing.isEmpty())
         {
             player.sendSystemMessage(Component.literal("Caisses manquantes pour ce chantier : " + describe(missing) + ".").withStyle(ChatFormatting.RED));
-            player.sendSystemMessage(Component.literal("Il faut en tout " + describe(needs) + ", prises sur toi puis dans l'entrepôt de la colonie.")
+            player.sendSystemMessage(Component.literal("Il faut en tout " + describe(needs) + ", prises sur toi puis dans l'entrepôt de la ville.")
                                        .withStyle(ChatFormatting.GRAY));
             return Plan.REFUSED;
         }

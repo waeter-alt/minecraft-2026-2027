@@ -189,7 +189,7 @@ public final class AllyAid extends SavedData
         final long cost = missing * price();
         if (!pay.test(cost))
         {
-            return "Il faut " + Wallet.format(cost) + " couronnes au trésor de la colonie pour remplir le contingent.";
+            return "Il faut " + Wallet.format(cost) + " couronnes au trésor de la ville pour remplir le contingent.";
         }
         reserves.put(pair(helper, helped), max());
         setDirty();

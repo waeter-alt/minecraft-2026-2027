@@ -17,7 +17,7 @@ import java.util.List;
  * <li>{@code arbreclasses}: the four below; {@code arbreclasses:<class id>} the same for that class (warrior otherwise).</li>
  * <li>{@code classes-arbre}: outfit received, frame + « Clique sur ce livre… ».</li>
  * <li>{@code classes-arbre-ouverte}: « Ta voie est ouverte… » + « Jouer » (the tree behind keeps its root untaken).</li>
- * <li>{@code classes-recuperer}: « Récupérer mes points » with points spent; {@code classes-recuperer-confirme}: its
+ * <li>{@code classes-recuperer}: « Rembourser les points investis » with points spent; {@code classes-recuperer-confirme}: its
  * confirmation. The targets above show the button grey.</li>
  * <li>{@code classes-deux-voies}: the warrior's and the fire paths really taken on the integrated server (13 points),
  * the tree zoomed out on both. Last: it leaves the player's tree that way.</li>

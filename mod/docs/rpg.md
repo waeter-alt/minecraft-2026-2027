@@ -62,7 +62,7 @@ Environ ×2,5 par rang. Un bâton d'école rempli (rangs 2, 3 et 4) revient à 1
 | Route commerciale neuve terminée | 200 | à chaque colonie reliée |
 | Siège gagné, attaque ou défense | 400 | environ un niveau d'arbre en début de partie |
 
-**Remise à zéro** : bouton « Récupérer mes points » sur l'arbre (K), gratuit, les deux arbres d'un coup (`RemiseAZero`). L'Orbe d'oubli de Skill Tree n'est plus vendu ni fabricable.
+**Remise à zéro** : bouton « Rembourser les points investis » sur l'arbre (K), gratuit, les deux arbres d'un coup (`RemiseAZero`). L'Orbe d'oubli de Skill Tree n'est plus vendu ni fabricable.
 
 Un niveau d'arbre coûte 153 XP au niveau 1, 409 au niveau 3, 800 au niveau 5. Farmer reste permis (pas d'anti-farm).
 

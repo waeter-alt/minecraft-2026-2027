@@ -123,7 +123,7 @@ ffmpeg -i source.mp3 -af "silenceremove=start_periods=1:start_threshold=-50dB,ar
 | `arene` | `music.arene.starjunk_grimestar` | **définitif** (2 min 40 s) | Portes. Starjunk 95, « Grimestar », 140 BPM (YouTube `_xyrVkPCr_w`) |
 | `arene` | `music.arene.starjunk_groove_district` | **définitif** (2 min 59 s) | Abysses. Starjunk 95, « Groove District », 125 BPM (YouTube `9EKUSdfVhyU`) |
 | `arene` | `music.arene.blizzard_kalopsia` | **définitif** (3 min 47 s) | Croissant de glace. The Blizzard, « Kalopsia », 135 BPM (YouTube `FU644-9zVjM`) |
-| `domaine` | `music.domaine.hogwarts_day` | choisi par Duncan le 2026-12-20, **local, non publié** (48 s par tour) | « Hogwarts Day », bande-son PC de Harry Potter et la Chambre des secrets (YouTube `Zrz8y0JrYJ8`), 120 BPM |
+| `domaine` | `music.domaine.hogwarts_day` | choisi par Duncan le 2026-12-20, **local, non publié** (53,8 s par tour) | « Hogwarts Day », bande-son PC de Harry Potter et la Chambre des secrets (YouTube `Zrz8y0JrYJ8`), 120 BPM |
 | `creatif` | `music.creatif.aria_math`, `biome_fest`, `blind_spots`, `dreiton`, `haunt_muskie`, `taswell` | définitif | `minecraft:music/game/creative/*` (les 6 morceaux propres au mode créatif) |
 | `minijeu` | `music.minijeu.stand_de_tir` | définitif (choisi par Duncan, 62 s, publié en release `env-musiques`) | `interregne:music/minijeu/stand_de_tir` (pack de musiques) |
 
@@ -177,11 +177,11 @@ Le thème de la cité n'a pas de points : il reprend au début comme avant.
 
 **Reprise** (`music/Reprise`) : les thèmes de la cité et du Domaine reprennent là où ils en étaient si on y revient en moins de 2 minutes (aller-retour, mini-jeu, mort, changement de dimension, rechargement des ressources, curseur Musique à zéro puis remonté) ; après, du début. Déconnexion : oublié.
 
-**Boucle** (`mod/tools/musique_domaine.py`) : le morceau fait 24 mesures, puis un accord final qui s'éteint. La boucle remplace cet accord par le premier temps du début ; la dernière note de flûte, encore tenue à cet endroit, garde sa résonance (synthétique, 1,6 s) par-dessus. Ce raccord est écrit dans le fichier : un tour propre, puis les premières mesures du tour suivant ; le saut du jeu (`LoopedPcm`, points dans `music_loops.json`) se fait deux mesures plus loin, entre deux passages identiques. Le tour dure 47,989 s : 11 ms de moins que 24 mesures, parce que le début attaque un peu plus tard sur la grille.
+**Boucle** (`mod/tools/musique_domaine.py`) : le morceau est joué **en entier** (24 mesures puis l'accord final, qui s'éteint jusqu'au silence, 53,8 s), puis reprend au début, comme le fichier d'origine. Le fichier porte 50 ms de silence avant le morceau ; la boucle revient là (`loopStart` = `crossfade`, `loopEnd` = fin du fichier) et le fondu enchaîné du jeu (`LoopedPcm`) se fait entre deux silences. (Corrigé le 2026-12-21 : la première version coupait l'accord final et bouclait à 48 s, trop tôt.)
 
 ```
 python tools/musique_domaine.py preparer source.wav <sortie.ogg>   # fabrique le .ogg et écrit ses points
-python tools/musique_domaine.py verifier <sortie.ogg>              # mesure trois tours : clic, trou, volume, timbre, rythme
+python tools/musique_domaine.py verifier <sortie.ogg>              # mesure trois tours : empreinte, volume, clic au raccord
 ```
 
 Refabriquer le `.ogg` change son empreinte : les points doivent être ceux de ce fichier-là.

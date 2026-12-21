@@ -62,7 +62,7 @@ public final class MusicDebugCommand
             say("Zone de la cité : x " + Math.round(b[0]) + " à " + Math.round(b[2]) + ", z " + Math.round(b[1]) + " à " + Math.round(b[3]) + ", " + city.dimension() + " ; "
                   + (ClientMusic.tracker().inCity() ? "tu es dedans" : "tu es dehors, " + ClientMusic.zoneImperiale().nom()) + (edge > 0 ? " (" + Math.round(edge) + " blocs du bord)" : ""));
         }
-        say("Colonie : " + (ClientMusic.inColony() ? ClientMusic.colonyName() : "aucune") + " (zone de la colonie)");
+        say("Ville : " + (ClientMusic.inColony() ? ClientMusic.colonyName() : "aucune") + " (zone de la ville)");
         say("Mini-jeu : " + (ClientMusic.miniGame() == null ? "aucun"
           : ClientMusic.miniGame() + (ClientMusic.miniGameTrack() == null ? " (pool minijeu vide : partie en silence)" : " → " + ClientMusic.miniGameTrack())));
 
