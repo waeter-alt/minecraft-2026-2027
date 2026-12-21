@@ -195,6 +195,34 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
         return new Pose(pose.spot(), pose.path(), pose.anchor().atY(p + decalage), p, pose.plan());
     }
 
+    /** Pour un refus du sol : P, la hauteur conseillée et les colonnes de l'emprise les plus profondes sous P. */
+    private String diagnostic(final ServerLevel level, final Pose pose)
+    {
+        final fr.kodistan.interregne.terrain.SolAuto.Etude etude = fr.kodistan.interregne.terrain.SolAuto.etudier(level, colony, pose.plan(), PACK,
+          pose.path(), pose.anchor(), RotationMirror.NONE);
+        final fr.kodistan.interregne.terrain.Sol.Emprise e = etude.emprise();
+        final List<String> pires = new ArrayList<>();
+        final List<int[]> cols = new ArrayList<>();
+        for (int x = e.minX(); x <= e.maxX(); x++)
+        {
+            for (int z = e.minZ(); z <= e.maxZ(); z++)
+            {
+                final fr.kodistan.interregne.terrain.Sol.Colonne c = etude.carte().en(x, z);
+                cols.add(new int[] {x, z, c.sol(), c.lit(), c.drapeaux()});
+            }
+        }
+        cols.sort((a, b) -> Integer.compare(a[3], b[3]));
+        for (int i = 0; i < Math.min(8, cols.size()); i++)
+        {
+            final int[] c = cols.get(i);
+            pires.add(c[0] + " " + c[1] + " sol " + c[2] + " lit " + c[3] + " drapeaux " + c[4] + " ("
+                        + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(new BlockPos(c[0], c[2], c[1])).getBlock()) + ")");
+        }
+        final fr.kodistan.interregne.terrain.Sol.Plan plan = etude.plan();
+        return "DIAG " + pose.spot() + " : emprise " + e + ", P " + etude.hauteur() + ", conseillée " + etude.conseillee() + ", verdict " + plan.verdict()
+                 + " dénivelé " + plan.denivele() + " ; plus profondes : " + pires;
+    }
+
     @Override
     public void tick(final IColony ignored, final ServerLevel level, final long tick)
     {
@@ -228,6 +256,10 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
                 final IBuilding building = colony.getBuildingManager().getBuilding(pose.anchor());
                 lines.add("pose " + pose.path() + " sur " + pose.spot() + " en " + pose.anchor().toShortString() + " (sol visé Y " + pose.sol() + ") : "
                             + (building == null ? "REFUSÉE" : "acceptée") + (recus.isEmpty() ? "" : ", reçu : " + recus));
+                if (building == null)
+                {
+                    lines.add(diagnostic(level, pose));
+                }
             }
             case CHANTIERS ->
             {
