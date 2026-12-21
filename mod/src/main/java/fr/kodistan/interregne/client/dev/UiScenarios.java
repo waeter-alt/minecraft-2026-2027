@@ -120,6 +120,12 @@ public final class UiScenarios
     {
     }
 
+    /** What to undo once the current target is captured (TerraShots: its timed steps, the weather): replaces any earlier one. */
+    static void apresCapture(@org.jetbrains.annotations.Nullable final Runnable undo)
+    {
+        cleanup = undo;
+    }
+
     static void endTarget()
     {
         final Runnable undo = cleanup;
@@ -397,6 +403,7 @@ public final class UiScenarios
                 case "ecrans" -> EcransShots.add(targets);
                 case "admin" -> AdminShots.add(targets, arg);
                 case "tuto" -> TutoShots.add(targets, colony);
+                case "terra" -> TerraShots.add(targets, colony);
                 case "pnj-editeur", "pnj-editeur-hud", "pnj-editeur-liste" -> {
                     // The NPC editor (F7): its overlay with a long-named NPC selected, a pending move, one aimed at and the
                     // server's answer; and its list of twelve made-up NPCs
@@ -1345,7 +1352,7 @@ public final class UiScenarios
      * that ends on a death screen proves nothing (slimes of the superflat SandboxV2 killed him once). The game mode and
      * the invulnerability are put back by {@link #restorePlayer()} at the end of the session.
      */
-    private static void survival(final Minecraft mc)
+    static void survival(final Minecraft mc)
     {
         final var server = mc.getSingleplayerServer();
         if (server != null)
@@ -1403,7 +1410,7 @@ public final class UiScenarios
     private static boolean savedInvulnerable;
 
     /** On the server thread: the player's own game mode and invulnerability, kept the first time a target changes them. */
-    private static void remember(final net.minecraft.server.level.ServerPlayer player)
+    static void remember(final net.minecraft.server.level.ServerPlayer player)
     {
         if (savedMode == null)
         {
@@ -1519,6 +1526,6 @@ public final class UiScenarios
 
     static String describe()
     {
-        return Arrays.toString(new String[] {"hub:<page|all>", "hubtool:<tool|all>", "building:<type|all>", "citizen:<n>", "hud", "hud-war", "hud-caisses", "block:<name|all> (dont relais, relais-escorte, carte)", "catalogue", "ecrans", "tuto", "creatif[:<onglet>]", "boutique[:<vendeur>] (-riche, -categorie, -revente, -fiche, -rachat)", "services (hdv-achat, hdv-vente, -riche, -fiche, -rachat)", "casino", "inventaire", "conteneur"});
+        return Arrays.toString(new String[] {"hub:<page|all>", "hubtool:<tool|all>", "building:<type|all>", "citizen:<n>", "hud", "hud-war", "hud-caisses", "block:<name|all> (dont relais, relais-escorte, carte)", "catalogue", "ecrans", "tuto", "terra", "creatif[:<onglet>]", "boutique[:<vendeur>] (-riche, -categorie, -revente, -fiche, -rachat)", "services (hdv-achat, hdv-vente, -riche, -fiche, -rachat)", "casino", "inventaire", "conteneur"});
     }
 }
