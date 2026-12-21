@@ -27,8 +27,28 @@
         "echantillons": 5411070,
         "frequence": 44100
     },
+    "domaine/hogwarts_day": {
+        "echantillons": 2376990,
+        "frequence": 44100
+    },
+    "donjon_1/deku_tree": {
+        "echantillons": 7173937,
+        "frequence": 44100
+    },
+    "donjon_2/great_bay_temple": {
+        "echantillons": 8454919,
+        "frequence": 44100
+    },
+    "donjon_3/city_in_the_sky": {
+        "echantillons": 7717041,
+        "frequence": 44100
+    },
     "minijeu/stand_de_tir": {
         "echantillons": 2761248,
+        "frequence": 44100
+    },
+    "palais/daggerfall_palace": {
+        "echantillons": 4118459,
         "frequence": 44100
     }
 }

@@ -35,6 +35,7 @@ public final class ClientAdmin
     static AdminOpenPayload header;
     @Nullable
     static AdminVillesPayload villes;
+    static fr.kodistan.interregne.admin.net.AdminEconomiePayload economie;
     @Nullable
     static AdminJoueursPayload joueurs;
     @Nullable
@@ -112,6 +113,14 @@ public final class ClientAdmin
         }
     }
 
+    static void onEconomie(final fr.kodistan.interregne.admin.net.AdminEconomiePayload p)
+    {
+        if (!fake)
+        {
+            economie = p;
+        }
+    }
+
     static void onJoueurs(final AdminJoueursPayload p)
     {
         if (!fake)
@@ -174,6 +183,7 @@ public final class ClientAdmin
     {
         header = null;
         villes = null;
+        economie = null;
         joueurs = null;
         guerres = null;
         arene = null;
@@ -272,6 +282,7 @@ public final class ClientAdmin
         {
             header = new AdminOpenPayload(false, "", "", AdminArenePayload.MODE_AUTO, 0, 1, false, false, false, false, 0, false);
             villes = new AdminVillesPayload(List.of());
+            economie = new fr.kodistan.interregne.admin.net.AdminEconomiePayload(0, "2026-12-21", 0, 0, 0, 0, 0, List.of(), 0, 80, List.of());
             joueurs = new AdminJoueursPayload(List.of());
             guerres = new AdminGuerresPayload(List.of(), List.of());
             arene = new AdminArenePayload(AdminArenePayload.MODE_FERMEE, "", "", AdminArenePayload.STATUT_FERMEE, false, List.of(), List.of());
@@ -296,6 +307,14 @@ public final class ClientAdmin
         }
         villes = new AdminVillesPayload(towns);
         ville = 1;
+        economie = new fr.kodistan.interregne.admin.net.AdminEconomiePayload(48_620, "2026-12-21", 1_284, 6_930, 312, 9_870, 3_640,
+          List.of(new fr.kodistan.interregne.admin.net.AdminEconomiePayload.CaravaneRow(names[0], 214, 1_076, 35, 412),
+            new fr.kodistan.interregne.admin.net.AdminEconomiePayload.CaravaneRow("Bourg-Épine", 64, 128, 88, 37)),
+          63, 80, List.of(new fr.kodistan.interregne.admin.net.AdminEconomiePayload.LotRow("minecraft:elytra", "Élytres", 1, 640),
+            new fr.kodistan.interregne.admin.net.AdminEconomiePayload.LotRow("minecraft:totem_of_undying", "Totem d'immortalité", 2, 240),
+            new fr.kodistan.interregne.admin.net.AdminEconomiePayload.LotRow("minecraft:diamond_sword", "Épée en diamant", 3, 76),
+            new fr.kodistan.interregne.admin.net.AdminEconomiePayload.LotRow("minecraft:diamond", "Diamant", 41, 32),
+            new fr.kodistan.interregne.admin.net.AdminEconomiePayload.LotRow("minecraft:emerald", "Émeraude", 120, 13)));
 
         final String[] places = {"Cité", "Ville : Bourg-Épine", "Arène : Jungle", "Donjon 2", "Nature"};
         final List<AdminJoueursPayload.JoueurRow> players = new ArrayList<>();

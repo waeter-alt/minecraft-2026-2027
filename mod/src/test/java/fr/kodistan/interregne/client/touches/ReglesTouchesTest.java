@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -49,5 +50,39 @@ class ReglesTouchesTest
         final List<String> problemes = ReglesTouches.problemes(touches);
         assertTrue(problemes.stream().anyMatch(p -> p.startsWith("menu de réglages") && p.contains("key.nouveau.open")), problemes.toString());
         assertTrue(problemes.stream().anyMatch(p -> p.startsWith("conflit") && p.contains("key.nouveau.saut")), problemes.toString());
+    }
+
+    /** What each key prints on a French AZERTY keyboard, where it differs from QWERTY (glfwGetKeyName). */
+    private static final Map<String, String> AZERTY = Map.of(
+      "key.keyboard.q", "a", "key.keyboard.a", "q", "key.keyboard.w", "z", "key.keyboard.z", "w",
+      "key.keyboard.semicolon", "m", "key.keyboard.m", ",", "key.keyboard.comma", ";", "key.keyboard.period", ":");
+
+    private static String imprime(final Map<String, String> clavier, final String touche)
+    {
+        return clavier.getOrDefault(touche, touche.substring("key.keyboard.".length()));
+    }
+
+    @Test
+    void theMapFollowsTheLetterMOnAzerty()
+    {
+        assertEquals("key.keyboard.semicolon", ReglesTouches.toucheDeLettre('m', t -> imprime(AZERTY, t)));
+    }
+
+    @Test
+    void theMapStaysOnMOnQwerty()
+    {
+        assertEquals("key.keyboard.m", ReglesTouches.toucheDeLettre('m', t -> imprime(Map.of(), t)));
+    }
+
+    @Test
+    void noNameKeepsTheQwertyPlace()
+    {
+        assertEquals("key.keyboard.m", ReglesTouches.toucheDeLettre('m', t -> null));
+    }
+
+    @Test
+    void theMapIsNamedByItsLetter()
+    {
+        assertEquals('m', ReglesTouches.PAR_LETTRE.get("key.interregne.carte"));
     }
 }

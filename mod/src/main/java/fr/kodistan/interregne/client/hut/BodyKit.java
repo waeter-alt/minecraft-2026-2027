@@ -73,6 +73,12 @@ public final class BodyKit
         return host.font();
     }
 
+    /** A clickable area of this frame. */
+    public void hit(final int x, final int y, final int width, final int height, final Runnable action)
+    {
+        host.hit(x, y, width, height, action);
+    }
+
     public void slot(final int x, final int y, final int size, final ItemStack stack)
     {
         host.slot(x, y, size, stack);

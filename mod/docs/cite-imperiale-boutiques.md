@@ -42,7 +42,7 @@ Toutes ces valeurs sont **à rééquilibrer en jeu** (voir `equilibrage.md`) : e
 
 ## Remise à zéro de l'arbre (n° 19)
 
-L'Orbe d'Oblivion n'est plus vendu (2026-12-20) : la remise à zéro est gratuite, par le bouton « Récupérer mes points » de l'arbre (touche K).
+L'Orbe d'Oblivion n'est plus vendu (2026-12-20) : la remise à zéro est gratuite, par le bouton « Rembourser les points investis » de l'arbre (touche K).
 
 ## Le marché de la fontaine (B2a, 2026-12-08)
 

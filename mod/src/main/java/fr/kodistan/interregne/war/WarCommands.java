@@ -94,7 +94,7 @@ public final class WarCommands
         }
         if (defender == null)
         {
-            ctx.getSource().sendFailure(Component.literal("Aucune colonie ici — place-toi dedans pour l'assiéger."));
+            ctx.getSource().sendFailure(Component.literal("Aucune ville ici — place-toi dedans pour l'assiéger."));
             return 0;
         }
         // The slice attacks with the defender's own treasury as payout account; real attacker colonies come with the war table.
@@ -120,7 +120,7 @@ public final class WarCommands
           .getColonyByWorld(IntegerArgumentType.getInteger(ctx, "defenseur"), level);
         if (attacker == null || defender == null || attacker.getID() == defender.getID())
         {
-            ctx.getSource().sendFailure(Component.literal("Deux colonies différentes, par leur numéro (/mc colony list)."));
+            ctx.getSource().sendFailure(Component.literal("Deux villes différentes, par leur numéro (/mc colony list)."));
             return 0;
         }
         final java.util.List<Integer> legion = java.util.Collections.nCopies(legionnaires, 1);

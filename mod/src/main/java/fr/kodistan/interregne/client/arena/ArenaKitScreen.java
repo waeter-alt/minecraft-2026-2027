@@ -498,9 +498,6 @@ public final class ArenaKitScreen extends ParchmentScreen
           "archers:archer_armor_chest"));
         kits.add(demoKit("voleur", "Voleur", 30, "rogues:iron_dagger", "rogues:iron_dagger", "rogues:iron_dagger", "rogues:rogue_armor_chest"));
         kits.add(demoKit("guerrier", "Guerrier", 30, "rogues:iron_double_axe", "rogues:iron_double_axe", "spell_engine:spell_book", "rogues:warrior_armor_chest"));
-        kits.add(demoKit("elementaliste", poor ? "Élémentaliste des Abysses insondables" : "Élémentaliste", 60,
-          "elemental_wizards_rpg:staff_aqua", "elemental_wizards_rpg:staff_aqua", "elemental_wizards_rpg:ocean_robe_chest",
-          "jewelry:sapphire_ring", "jewelry:sapphire_necklace"));
         final boolean respawn = context == ArenaKitsPayload.Context.RESPAWN;
         final ArenaKitsPayload state = new ArenaKitsPayload(kits, poor ? List.of("base") : List.of("base", "mage_feu"), poor ? "base" : "mage_feu",
           poor ? 12 : 45, context, respawn ? 52 : 11 * 20, 0, respawn ? -1 : poor ? 7 * 20 : 0);

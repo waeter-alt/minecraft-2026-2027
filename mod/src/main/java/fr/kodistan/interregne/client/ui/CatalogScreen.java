@@ -17,23 +17,20 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * A shop window drawn after the validated mock-up (mod/docs/maquette-boutiques.html): tabs on the left (one per shelf,
- * plus the selling tab), the articles in the middle as a grid or a list with a search, an « Abordable » filter, a sort
+ * plus the selling tab), the articles in the middle as a grid of tiles (rarity frame, price under each) with a search, an « Abordable » filter, a sort
  * and rarity pastilles, and the selected article's sheet on the right (pedestal, the item's real tooltip, the gap with
  * what the player wears, quantity and the price inside the button). Under the articles, what the player just sold here
  * and may buy back at the price received.
@@ -53,8 +50,6 @@ public abstract class CatalogScreen extends ParchmentScreen
 
     private static final int CELL_W  = 26;
     private static final int CELL_H  = 32;
-    private static final int ROW_H   = 22;
-    private static final int SVC_H   = 26;
     private static final int TAB_ROW = 18;
     private static final int STRIP_H = 42;
     private static final long CONFIRM_MS = 3000;
@@ -875,34 +870,12 @@ public abstract class CatalogScreen extends ParchmentScreen
         }
         final CitePurse purse = purse();
         int ry = y;
-        final List<CatalogEntry> services = rows.stream().filter(CatalogEntry::service).toList();
-        final List<CatalogEntry> goods = rows.stream().filter(e -> !e.service()).toList();
-        for (final CatalogEntry entry : services)
-        {
-            serviceCard(graphics, mouseX, mouseY, x, ry, width, entry, purse);
-            ry += SVC_H + 2;
-        }
-        if (goods.isEmpty())
-        {
-            return ry;
-        }
-        if (!services.isEmpty())
-        {
-            ry += 2;
-        }
-        // « Auto »: a list when icons repeat (books, potions, horses), a grid otherwise
-        final Set<Item> icons = new HashSet<>();
-        for (final CatalogEntry entry : goods)
-        {
-            icons.add(entry.stack().getItem());
-        }
-        final boolean list = icons.size() < goods.size() * 0.6;
         final List<String> categories = categories();
         final boolean sections = tabAll() && ALL.equals(tab) && sort == 0 && !categories.isEmpty();
         final List<String> groups = sections ? categories : java.util.Collections.singletonList(null);
         for (final String group : groups)
         {
-            final List<CatalogEntry> in = group == null ? goods : goods.stream().filter(e -> e.category().equals(group)).toList();
+            final List<CatalogEntry> in = group == null ? rows : rows.stream().filter(e -> e.category().equals(group)).toList();
             if (in.isEmpty())
             {
                 continue;
@@ -913,26 +886,13 @@ public abstract class CatalogScreen extends ParchmentScreen
                 graphics.drawString(font, String.valueOf(in.size()), x + 1 + tw + 4, ry + 2, Palette.MUTED, false);
                 ry += 12;
             }
-            if (list)
+            final int cols = Math.max(1, width / CELL_W);
+            for (int i = 0; i < in.size(); i++)
             {
-                for (final CatalogEntry entry : in)
-                {
-                    listRow(graphics, mouseX, mouseY, x, ry, width, entry, purse);
-                    ry += ROW_H + 1;
-                }
+                final CatalogEntry entry = in.get(i);
+                gridCell(graphics, mouseX, mouseY, x + (i % cols) * CELL_W, ry + (i / cols) * CELL_H, entry, purse);
             }
-            else
-            {
-                final int cols = Math.max(1, width / CELL_W);
-                for (int i = 0; i < in.size(); i++)
-                {
-                    final CatalogEntry entry = in.get(i);
-                    final int cx = x + (i % cols) * CELL_W;
-                    final int cy = ry + (i / cols) * CELL_H;
-                    gridCell(graphics, mouseX, mouseY, cx, cy, entry, purse);
-                }
-                ry += (in.size() + cols - 1) / cols * CELL_H;
-            }
+            ry += (in.size() + cols - 1) / cols * CELL_H;
             ry += 3;
         }
         return ry;
@@ -977,7 +937,7 @@ public abstract class CatalogScreen extends ParchmentScreen
         slotPlate(graphics, x + 2, y, CELL_W - 4, dim, over, on);
         final int ix = x + (CELL_W - 16) / 2;
         graphics.renderItem(entry.stack(), ix, y + 3);
-        graphics.renderItemDecorations(font, entry.stack(), ix, y + 3);
+        badge(graphics, entry, ix, y + 3);
         if (dim)
         {
             veil(graphics, x + 3, y + 1, CELL_W - 6, 20);
@@ -992,80 +952,32 @@ public abstract class CatalogScreen extends ParchmentScreen
         addHit(x, y, CELL_W - 1, CELL_H - 1, () -> onArticle(entry));
     }
 
-    private void listRow(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width, final CatalogEntry entry,
-      final CitePurse purse)
+    /**
+     * The item's decorations, and what tells apart tiles that share an icon (enchanted books, potions): the title's level
+     * in roman figures where a stack shows its count (a single item has none), a clock for a long potion. The full name
+     * stays in the hover tooltip and the sheet.
+     */
+    private void badge(final GuiGraphics graphics, final CatalogEntry entry, final int ix, final int iy)
     {
-        final boolean over = Ui.inside(mouseX, mouseY, x, y, width, ROW_H);
-        final boolean on = selected != null && selected == entry.actionId();
-        final boolean dim = entry.soldOut() || !entry.enabled();
-        Ui.card(graphics, x, y, width, ROW_H, on, over, dim);
-        graphics.renderItem(entry.stack(), x + 3, y + 3);
-        graphics.renderItemDecorations(font, entry.stack(), x + 3, y + 3);
-        final String figure = Wallet.format(entry.price());
-        final int pw = 9 + 2 + font.width(figure);
-        Ui.coinTight(graphics, x + width - 4 - pw, y + 6, 9);
-        graphics.drawString(font, figure, x + width - 4 - font.width(figure), y + 7, !purse.canPay(entry.price()) ? Palette.RED : Palette.INK, false);
-        final int tx = x + 23;
-        final int tw = width - 23 - pw - 8;
-        final String sub = sub(entry);
-        if (sub.isEmpty())
+        final java.util.regex.Matcher level = ROMAN.matcher(entry.title());
+        if (entry.stack().getCount() == 1 && level.find())
         {
-            line(graphics, entry.title(), tx, y + 7, tw, 0xFF000000 | entry.rarete().nomParchemin());
+            graphics.renderItemDecorations(font, entry.stack(), ix, iy, level.group(1));
         }
         else
         {
-            line(graphics, entry.title(), tx, y + 2, tw, 0xFF000000 | entry.rarete().nomParchemin());
-            line(graphics, sub, tx, y + 12, tw, entry.soldOut() ? Palette.RED : Palette.MUTED);
+            graphics.renderItemDecorations(font, entry.stack(), ix, iy);
         }
-        if (over && mouseX < tx)
+        if (entry.title().endsWith(" (longue)"))
         {
-            hoverStack = entry.stack();
+            graphics.pose().pushPose();
+            graphics.pose().translate(0, 0, 200);
+            Icon.of(net.minecraft.world.item.Items.CLOCK).draw(graphics, ix - 2, iy - 2, 8);
+            graphics.pose().popPose();
         }
-        firstArticleAnchor(x, y, width, ROW_H);
-        addHit(x, y, width, ROW_H, () -> onArticle(entry));
     }
 
-    private void serviceCard(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width, final CatalogEntry entry,
-      final CitePurse purse)
-    {
-        final boolean over = Ui.inside(mouseX, mouseY, x, y, width, SVC_H);
-        final boolean on = selected != null && selected == entry.actionId();
-        Ui.card(graphics, x, y, width, SVC_H, on, over, !entry.enabled() || entry.soldOut());
-        graphics.renderItem(entry.stack(), x + 4, y + 5);
-        final String figure = Wallet.format(entry.price());
-        final int pw = 9 + 2 + font.width(figure);
-        Ui.coinTight(graphics, x + width - 4 - pw, y + 8, 9);
-        graphics.drawString(font, figure, x + width - 4 - font.width(figure), y + 9, !purse.canPay(entry.price()) ? Palette.RED : Palette.INK, false);
-        final int tx = x + 24;
-        final int tw = width - 24 - pw - 8;
-        line(graphics, entry.title(), tx, y + 4, tw, Palette.INK);
-        final String sub = entry.detail().isEmpty() ? sub(entry) : entry.detail();
-        if (!sub.isEmpty())
-        {
-            line(graphics, sub, tx, y + 14, tw, Palette.MUTED);
-        }
-        firstArticleAnchor(x, y, width, SVC_H);
-        addHit(x, y, width, SVC_H, () -> onArticle(entry));
-    }
-
-    /** The grey second line of a list row: stock news, else what the item's lore says first. */
-    private static String sub(final CatalogEntry entry)
-    {
-        if (entry.soldOut())
-        {
-            return entry.restockMinutes() > 0 ? "Épuisé : revient sous " + entry.restockMinutes() + " min" : "Épuisé";
-        }
-        if (entry.stock() > 0)
-        {
-            return "Stock : " + entry.stock();
-        }
-        if (!entry.detail().isEmpty())
-        {
-            return entry.detail();
-        }
-        final var lore = entry.stack().get(net.minecraft.core.component.DataComponents.LORE);
-        return lore == null || lore.lines().isEmpty() ? "" : lore.lines().getFirst().getString();
-    }
+    private static final java.util.regex.Pattern ROMAN = java.util.regex.Pattern.compile(" (I{2,3}|IV|V|VI{1,3}|IX|X)$");
 
     // ---------------------------------------------------------------- selling tab
 

@@ -396,7 +396,7 @@ public final class ArenaSessions
         final IColony colony = ArenaCamps.resolve(player);
         if (colony != null && atWar(colony.getID()))
         {
-            return "Impossible pendant un assaut ou une marche de guerre de ta colonie.";
+            return "Impossible pendant un assaut ou une marche de guerre de ta ville.";
         }
         if (recentlyHit(player))
         {

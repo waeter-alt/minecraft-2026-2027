@@ -97,9 +97,19 @@ public final class Politics
     }
 
     /**
-     * Send the player their colony's Influence (0 and colony -1 without one), unless it is what they already have.
+     * What this player's HUD was last told, as {Influence, town id}; null before any send. For GameTests.
      */
-    private static void syncInfluence(final ServerPlayer player, final boolean force)
+    public static long[] lastSentInfluence(final UUID player)
+    {
+        final Sent sent = LAST_SENT.get(player);
+        return sent == null ? null : new long[] {sent.influence(), sent.colony()};
+    }
+
+    /**
+     * Send the player their colony's Influence (0 and colony -1 without one), unless it is what they already have.
+     * Also called when the members of a town change, so the HUD does not wait for the minute tick.
+     */
+    public static void syncInfluence(final ServerPlayer player, final boolean force)
     {
         final IColony colony = Membership.colonyOf(player.server, player.getUUID());
         final Sent now = new Sent(colony == null ? 0 : Influence.get(player.server, colony.getID()), colony == null ? -1 : colony.getID());
@@ -273,7 +283,7 @@ public final class Politics
         final IColony colony = resolveColony(context.getSource().getServer(), text);
         if (colony == null)
         {
-            throw new SimpleCommandExceptionType(Component.literal("Aucune colonie n°" + text + ".")).create();
+            throw new SimpleCommandExceptionType(Component.literal("Aucune ville n°" + text + ".")).create();
         }
         return colony;
     }
@@ -290,12 +300,12 @@ public final class Politics
         final StringBuilder text = new StringBuilder("✦ Influence");
         if (player)
         {
-            text.append(colonyName == null ? "\nVous n'appartenez à aucune colonie : pas d'Influence."
-                          : "\nInfluence de votre colonie (" + colonyName + ") : " + colonyPoints);
+            text.append(colonyName == null ? "\nVous n'appartenez à aucune ville : pas d'Influence."
+                          : "\nInfluence de ta ville (" + colonyName + ") : " + colonyPoints);
         }
         if (!ranking.isEmpty())
         {
-            text.append("\nClassement des colonies :");
+            text.append("\nClassement des villes :");
         }
         for (int i = 0; i < Math.min(10, ranking.size()); i++)
         {
@@ -318,7 +328,7 @@ public final class Politics
     private static int adjust(final CommandSourceStack source, final IColony colony, final int amount)
     {
         final long now = Influence.add(source.getServer(), colony.getID(), amount, "ajusté par " + source.getTextName());
-        source.sendSuccess(() -> Component.literal("La colonie " + colony.getName() + " a maintenant " + now + " d'Influence."), true);
+        source.sendSuccess(() -> Component.literal("La ville " + colony.getName() + " a maintenant " + now + " d'Influence."), true);
         return 1;
     }
 

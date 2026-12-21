@@ -710,6 +710,23 @@
       "son": "wood"
     },
     {
+      "id": "enseigne_enchanteur",
+      "nom": "Enseigne de l'enchanteur",
+      "taille": [
+        10,
+        7,
+        1
+      ],
+      "accroche": [
+        5,
+        0,
+        0
+      ],
+      "tuile": 3,
+      "repli": "white",
+      "son": "wood"
+    },
+    {
       "id": "enseigne_armurerie",
       "nom": "Enseigne de l'armurerie",
       "taille": [

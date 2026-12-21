@@ -160,4 +160,20 @@ class CiteGeneratorMusicZoneTest
         assertFalse(zone.contains(DIM, X + CiteBounds.MAX_X, Z + CiteBounds.MAX_Z, false), "the countryside's corner");
         assertFalse(zone.contains(DIM, X + 60, Z + 200, false), "the river beside the barbican");
     }
+
+    @Test
+    void thePalaceStartsInTheMiddleOfTheGreatStair()
+    {
+        assertTrue(zone.palace().size() >= 8, "the platform's outline with the stair grafted on");
+        // The stair: x -15..15, z -130 (top) to -24 (foot), middle at z -77
+        assertFalse(zone.inPalace(DIM, X, Z - 70, false), "at the foot of the stair's upper half, still outside");
+        assertFalse(zone.inPalace(DIM, X, Z - 76, false));
+        assertTrue(zone.inPalace(DIM, X, Z - 78, false), "past the middle of the stair");
+        assertTrue(zone.inPalace(DIM, X, Z - 125, false), "top of the stair");
+        assertTrue(zone.inPalace(DIM, X, Z - 190, false), "the palace's front, on the platform");
+        assertTrue(zone.inPalace(DIM, X + 100, Z - 160, false), "the platform, away from the avenue");
+        assertFalse(zone.inPalace(DIM, X + 25, Z - 100, false), "beside the stair, below the platform: not the palace");
+        assertFalse(zone.inPalace(DIM, X, Z, false), "the fountain");
+        assertEquals(zone.palace(), CityZone.load(zone.save()).palace(), "the palace survives the world's saved data");
+    }
 }

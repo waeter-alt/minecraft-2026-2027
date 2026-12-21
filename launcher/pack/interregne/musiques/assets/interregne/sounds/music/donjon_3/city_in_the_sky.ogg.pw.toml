@@ -1,0 +1,8 @@
+name = "donjon_3/city_in_the_sky"
+filename = "city_in_the_sky.ogg"
+side = "client"
+
+[download]
+url = "https://github.com/waeter-alt/minecraft-2026-2027/releases/download/env-musiques/donjon_3-city_in_the_sky-5b79baae.ogg"
+hash-format = "sha256"
+hash = "5b79baae68a10868c284d780c33dce0d519c1f0e9110bbf1fc514df511eeb864"

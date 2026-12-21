@@ -457,8 +457,7 @@
     "subtitle": "subtitles.interregne.arene.largage.annonce",
     "sounds": [
       {
-        "name": "minecraft:block.bell.use",
-        "type": "event"
+        "name": "interregne:arene/largage_annonce"
       }
     ]
   },
@@ -847,8 +846,7 @@
     "subtitle": "subtitles.interregne.arene.coeur_or",
     "sounds": [
       {
-        "name": "minecraft:block.beacon.power_select",
-        "type": "event"
+        "name": "interregne:arene/coeur_or"
       }
     ]
   },
@@ -917,8 +915,7 @@
     "subtitle": "subtitles.interregne.arene.roue.verrou",
     "sounds": [
       {
-        "name": "minecraft:block.iron_trapdoor.close",
-        "type": "event"
+        "name": "interregne:arene/roue_verrou"
       }
     ]
   },

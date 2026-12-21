@@ -173,6 +173,12 @@ public final class ConstructionSite implements Site
     }
 
     @Override
+    public int ticksLeft()
+    {
+        return Math.max(0, durationTicks - age);
+    }
+
+    @Override
     public float progress()
     {
         return durationTicks <= 0 ? 1 : Math.min(1F, (float) age / durationTicks);

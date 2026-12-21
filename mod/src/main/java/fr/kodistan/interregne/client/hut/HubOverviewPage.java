@@ -298,7 +298,7 @@ final class HubOverviewPage
         int ly = Ui.wrapped(graphics, hub.font(), Component.literal(unlock), c1, bodyY + 13, textW, Palette.GREEN, 10);
         if (map)
         {
-            ly = Ui.wrapped(graphics, hub.font(), Component.literal("+ Carte de la colonie"), c1, ly, textW, Palette.GREEN, 10);
+            ly = Ui.wrapped(graphics, hub.font(), Component.literal("+ Carte de la ville"), c1, ly, textW, Palette.GREEN, 10);
         }
         final int priceY = wide ? bodyY : ly + 6;
         if (wide)

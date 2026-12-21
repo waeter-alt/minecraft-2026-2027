@@ -103,7 +103,7 @@ public final class CitizenScreen extends ParchmentScreen
     @Override
     protected String crumb()
     {
-        return parent instanceof ColonyHubScreen ? "Colonie" : null;
+        return parent instanceof ColonyHubScreen ? "Ville" : null;
     }
 
     @Override

@@ -7,6 +7,7 @@ import fr.kodistan.interregne.cite.shop.ShopkeeperEntity;
 import fr.kodistan.interregne.economy.CitePayment;
 import fr.kodistan.interregne.economy.CitePurse;
 import fr.kodistan.interregne.economy.Wallet;
+import fr.kodistan.interregne.politics.Empire;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -138,6 +139,10 @@ final class AuctionHouse implements Services.Service
             return new Services.Result(CitePurse.of(player).refusal(price), false);
         }
         final ItemStack bought = stock.takeOne(lotId);
+        // The spread between what the Empire paid and what it asks feeds the imperial Treasury
+        final long margin = Math.max(0, price - Appraisal.unit(bought));
+        Empire.get(player.server).addTreasury(margin);
+        HdvLedger.get(player.server).sold(price, margin);
         final String what = bought.getHoverName().getString();
         final ItemStack rest = bought.copy();
         player.getInventory().add(rest);
@@ -168,6 +173,7 @@ final class AuctionHouse implements Services.Service
             return new Services.Result("Le prix vient de changer.", false);
         }
         final ItemStack sold = shelve(player, vendor, slot, price);
+        HdvLedger.get(player.server).bought(sold.getCount(), price);
         Wallet.give(new PlayerMainInvWrapper(inventory), price, coins -> player.drop(coins, false));
         return new Services.Result("Vendu : " + sold.getCount() + " × " + sold.getHoverName().getString() + " pour " + Wallet.format(price) + " Couronnes.", true);
     }
@@ -194,10 +200,12 @@ final class AuctionHouse implements Services.Service
         {
             return new Services.Result("Le prix vient de changer.", false);
         }
+        long units = 0;
         for (final int slot : plan.slots())
         {
-            shelve(player, vendor, slot, Appraisal.total(player.getInventory().items.get(slot)));
+            units += shelve(player, vendor, slot, Appraisal.total(player.getInventory().items.get(slot))).getCount();
         }
+        HdvLedger.get(player.server).bought(units, plan.total());
         Wallet.give(new PlayerMainInvWrapper(player.getInventory()), plan.total(), coins -> player.drop(coins, false));
         final String tail = plan.capped() ? " Les étagères ne prennent pas plus de " + SELL_ALL_NEW_LOTS + " objets nouveaux d'un coup : le reste est resté dans ton sac." : "";
         return new Services.Result("Tout vendu : " + plan.slots().size() + " piles pour +" + Wallet.format(plan.total()) + " Couronnes." + tail, true);

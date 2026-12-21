@@ -382,7 +382,7 @@ public final class ArenaKitTests
      * slot (Curios is in the pack, but the arena stashes and empties every Curios slot: see {@link ArenaCuriosTests}).
      */
     private static final Map<String, ArenaKit.Where> SPELL_CARRIERS = Map.of("mage_feu", ArenaKit.Where.OFFHAND, "mage_givre", ArenaKit.Where.OFFHAND,
-      "archere", ArenaKit.Where.OFFHAND, "guerrier", ArenaKit.Where.OFFHAND, "elementaliste", ArenaKit.Where.OFFHAND,
+      "archere", ArenaKit.Where.OFFHAND, "guerrier", ArenaKit.Where.OFFHAND,
       "paladin", ArenaKit.Where.CHEST, "voleur", ArenaKit.Where.CHEST);
     private static final String CONTAINER = "spell_engine:spell_container";
     private static final String WHIRLWIND = "rpg_series:whirlwind";
@@ -501,7 +501,7 @@ public final class ArenaKitTests
     @GameTest(template = "empty", batch = BATCH)
     public static void noKitGivesAmmunitionAndTheBowShootsWithout(final GameTestHelper helper)
     {
-        for (final String id : List.of(ArenaKit.BASE, "archere", "mage_feu", "mage_givre", "paladin", "voleur", "guerrier", "elementaliste"))
+        for (final String id : List.of(ArenaKit.BASE, "archere", "mage_feu", "mage_givre", "paladin", "voleur", "guerrier"))
         {
             final ArenaKit kit = ArenaKit.parse(id, kitFile(id), item -> true, item -> false);
             helper.assertTrue(kit.items().stream().noneMatch(entry -> entry.item().equals("minecraft:arrow")), id + " donne encore des flèches");

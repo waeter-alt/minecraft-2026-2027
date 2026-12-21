@@ -2,6 +2,8 @@ package fr.kodistan.interregne.client.touches;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.function.Function;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -49,6 +51,53 @@ public final class ReglesTouches
       "key.mute_microphone", "key.keyboard.comma",
       "key.curios.open.desc", "key.keyboard.j",
       "key.icys-better-horses.cart_menu", "key.keyboard.n");
+
+    /**
+     * Actions whose key is the letter printed on the player's keyboard, not the place it has on a QWERTY one: the
+     * interface names them by their letter. Minecraft binds a place: on an AZERTY keyboard « M » is the QWERTY « ; », and
+     * the map key stayed on the key printed « , » (playtest 2026-12-20: « La carte (touche ;) ne fonctionne pas »).
+     */
+    public static final Map<String, Character> PAR_LETTRE = Map.of("key.interregne.carte", 'm');
+
+    /** Every printable key a letter may sit on, whatever the layout. */
+    private static final List<String> TOUCHES_IMPRIMABLES;
+
+    static
+    {
+        final List<String> touches = new ArrayList<>();
+        for (char c = 'a'; c <= 'z'; c++)
+        {
+            touches.add("key.keyboard." + c);
+        }
+        touches.addAll(List.of("key.keyboard.semicolon", "key.keyboard.comma", "key.keyboard.period", "key.keyboard.slash", "key.keyboard.apostrophe",
+          "key.keyboard.left.bracket", "key.keyboard.right.bracket", "key.keyboard.backslash", "key.keyboard.grave.accent", "key.keyboard.minus",
+          "key.keyboard.equal", "key.keyboard.world.1", "key.keyboard.world.2"));
+        TOUCHES_IMPRIMABLES = List.copyOf(touches);
+    }
+
+    /**
+     * The key that prints this letter on the player's keyboard, given what each key prints ({@code glfwGetKeyName}); the
+     * QWERTY place of the letter when no key says it (a layout without it, or no name at all).
+     */
+    public static String toucheDeLettre(final char lettre, final Function<String, String> imprime)
+    {
+        final String voulue = String.valueOf(lettre).toLowerCase(Locale.ROOT);
+        for (final String touche : TOUCHES_IMPRIMABLES)
+        {
+            final String nom = imprime.apply(touche);
+            if (nom != null && nom.toLowerCase(Locale.ROOT).equals(voulue))
+            {
+                return touche;
+            }
+        }
+        return "key.keyboard." + voulue;
+    }
+
+    /** Whether these two actions are declared to share a key. */
+    public static boolean partagent(final String a, final String b)
+    {
+        return partage(a, b);
+    }
 
     public static final Map<String, Situation> SITUATIONS = Map.of(
       "keybind.sophisticatedbackpacks.open_backpack", Situation.A_PIED,

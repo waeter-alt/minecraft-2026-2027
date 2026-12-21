@@ -22,7 +22,7 @@ import static net.minecraft.commands.Commands.literal;
 
 /**
  * Client command {@code /musique}: says which source owns the music, which pool and which track are active, and where
- * the city zone is. {@code /musique pistes} lists every pool; {@code /musique forcer cite|domaine|colonie|survie|auto} pretends
+ * the city zone is. {@code /musique pistes} lists every pool; {@code /musique forcer cite|domaine|palais|donjon1|donjon2|donjon3|colonie|survie|auto} pretends
  * to be in a zone, to hear a pool without walking to it.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
@@ -40,7 +40,7 @@ public final class MusicDebugCommand
           .then(literal("pistes").executes(context -> pools()))
           .then(literal("forcer")
                   .then(argument("zone", StringArgumentType.word())
-                          .suggests((context, builder) -> SharedSuggestionProvider.suggest(List.of("cite", "domaine", "colonie", "survie", "auto"), builder))
+                          .suggests((context, builder) -> SharedSuggestionProvider.suggest(List.of("cite", "domaine", "palais", "donjon1", "donjon2", "donjon3", "colonie", "survie", "auto"), builder))
                           .executes(context -> force(StringArgumentType.getString(context, "zone"))))));
     }
 
@@ -62,18 +62,17 @@ public final class MusicDebugCommand
             say("Zone de la cité : x " + Math.round(b[0]) + " à " + Math.round(b[2]) + ", z " + Math.round(b[1]) + " à " + Math.round(b[3]) + ", " + city.dimension() + " ; "
                   + (ClientMusic.tracker().inCity() ? "tu es dedans" : "tu es dehors, " + ClientMusic.zoneImperiale().nom()) + (edge > 0 ? " (" + Math.round(edge) + " blocs du bord)" : ""));
         }
-        say("Colonie : " + (ClientMusic.inColony() ? ClientMusic.colonyName() : "aucune") + " (zone de la colonie)");
+        say("Ville : " + (ClientMusic.inColony() ? ClientMusic.colonyName() : "aucune") + " (zone de la ville)");
         say("Mini-jeu : " + (ClientMusic.miniGame() == null ? "aucun"
           : ClientMusic.miniGame() + (ClientMusic.miniGameTrack() == null ? " (pool minijeu vide : partie en silence)" : " → " + ClientMusic.miniGameTrack())));
 
-        final List<String> pool = switch (owner)
+        say("Palais : " + (ClientMusic.dansLePalais() ? "tu es dedans" : "tu es dehors") + " ; donjon : " + (ClientMusic.donjon() == 0 ? "aucun" : ClientMusic.donjon()));
+        final List<String> pool = owner.isTheme() ? ClientMusic.pool(owner.themePool()) : switch (owner)
         {
             case MINIGAME -> ClientMusic.pool(TrackPools.MINIGAME);
             case ARENE -> ClientMusic.pool("arene");
-            case CITY -> ClientMusic.pool(TrackPools.CITY);
-            case DOMAINE -> ClientMusic.pool(TrackPools.DOMAIN);
             case COLONY -> ClientMusic.pool(TrackPools.COLONY);
-            case SURVIVAL -> ClientMusic.pool(TrackPools.CREATIVE);
+            default -> ClientMusic.pool(TrackPools.CREATIVE);
         };
         say("Pool : " + owner.label() + (owner == MusicSource.SURVIVAL ? " (pool créative mêlée à la musique de Minecraft)" : "") + ", " + pool.size() + " piste(s)");
 
@@ -101,7 +100,9 @@ public final class MusicDebugCommand
 
     private static int pools()
     {
-        for (final String name : List.of(TrackPools.CITY, TrackPools.DOMAIN, TrackPools.COLONY, TrackPools.CREATIVE, TrackPools.MINIGAME))
+        final List<String> names = new java.util.ArrayList<>(TrackPools.THEME_POOLS);
+        names.addAll(List.of(TrackPools.COLONY, TrackPools.CREATIVE, TrackPools.MINIGAME));
+        for (final String name : names)
         {
             final List<String> tracks = ClientMusic.pool(name);
             say("Pool « " + name + " » : " + (tracks.isEmpty() ? "vide" : tracks.size() + " piste(s)"));
@@ -119,6 +120,10 @@ public final class MusicDebugCommand
         {
             case "cite" -> MusicSource.CITY;
             case "domaine" -> MusicSource.DOMAINE;
+            case "palais" -> MusicSource.PALAIS;
+            case "donjon1" -> MusicSource.DONJON_1;
+            case "donjon2" -> MusicSource.DONJON_2;
+            case "donjon3" -> MusicSource.DONJON_3;
             case "colonie" -> MusicSource.COLONY;
             case "survie" -> MusicSource.SURVIVAL;
             default -> null;
