@@ -120,7 +120,9 @@ public final class SolApercu
         planA = maintenant;
         final Contexte ctx = contexte(level, emprisePlan, planRef, ancre, buildingId);
         final Sol.Carte lue = carte(level, ctx);
-        final Sol.Plan nouveau = Sol.plan(lue, ctx.emprise(), ancre.getY() - ancreHauteur, Sol.Reglages.config());
+        final Sol.Plan nouveau = pourLEau(level, planRef, ancreHauteur)
+          ? new Sol.Plan(Sol.Verdict.OK, "", ancre.getY() - ancreHauteur, 0, 0, java.util.List.of())
+          : Sol.plan(lue, ctx.emprise(), ancre.getY() - ancreHauteur, Sol.Reglages.config());
         final Map<Long, Sol.Cible> parColonne = new HashMap<>();
         for (final Sol.Cible cible : nouveau.cibles())
         {
@@ -131,6 +133,20 @@ public final class SolApercu
         carte = lue;
         modifiees = parColonne;
         fantome = emprisePlan;
+    }
+
+    /**
+     * A plan made for water ({@link RegleSol#pourLEau}, the server's own rule): no ground is prepared, the button says
+     * « Construire ».
+     */
+    private static boolean pourLEau(final Level level, final PlacementCheck.Plan planRef, final int ancreHauteur)
+    {
+        if (planRef.pack() == null || planRef.path() == null)
+        {
+            return false;
+        }
+        final Blueprint blueprint = PlacementCheck.lire(level, planRef.pack(), planRef.path());
+        return blueprint != null && RegleSol.pourLEau(blueprint, blueprint.getPrimaryBlockOffset().getY() - ancreHauteur);
     }
 
     /** The plan of the ghost's ground, or null when no building from the catalogue is being placed. */

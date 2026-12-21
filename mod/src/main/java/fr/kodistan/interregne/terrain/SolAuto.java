@@ -12,9 +12,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.jetbrains.annotations.Nullable;
 
@@ -29,7 +27,8 @@ import java.util.function.Predicate;
  * <ul>
  *   <li>Sans ville (hôtel de ville pas encore fondé) : seules les colonnes dans le territoire d'une AUTRE ville sont
  *   intouchables.</li>
- *   <li>Plan fait pour l'eau (une eau du plan à P ou dessous) : ni terrassement, ni refus pour l'eau.</li>
+ *   <li>Plan fait pour l'eau ({@link RegleSol#pourLEau} : une part significative de ses colonnes a de l'eau à P ou dessous) :
+ *   ni terrassement, ni refus pour l'eau.</li>
  *   <li>Refus : la raison de {@link Sol#plan}, ou {@link #TROP_HAUT_BAS} quand P s'écarte de plus de
  *   {@code TERRA_DECALAGE} de la hauteur conseillée (calée sur les mêmes plateaux voisins que le client).</li>
  * </ul>
@@ -180,26 +179,9 @@ public final class SolAuto
         return new BoundingBox(e.minX(), pos.getY() - 64, e.minZ(), e.maxX(), pos.getY() + 64, e.maxZ());
     }
 
-    /** Un plan qui contient de l'eau au niveau de son sol ou dessous (ferme d'algues, pêcherie…) : fait pour l'eau. */
+    /** Voir {@link RegleSol#pourLEau}. */
     static boolean pourLEau(final Blueprint blueprint, final int hauteur, final BlockPos pos)
     {
-        final BlockState[] palette = blueprint.getPalette();
-        final short[][][] structure = blueprint.getStructure();
-        // Couche du plan posée à P : l'ancre est à la couche primaryOffset.y, P est sous l'ancre de son décalage
-        final int coucheP = blueprint.getPrimaryBlockOffset().getY() - (pos.getY() - hauteur);
-        for (int y = 0; y <= Math.min(coucheP, structure.length - 1); y++)
-        {
-            for (final short[] rang : structure[y])
-            {
-                for (final short id : rang)
-                {
-                    if (palette[id].getFluidState().is(FluidTags.WATER))
-                    {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
+        return RegleSol.pourLEau(blueprint, blueprint.getPrimaryBlockOffset().getY() - (pos.getY() - hauteur));
     }
 }

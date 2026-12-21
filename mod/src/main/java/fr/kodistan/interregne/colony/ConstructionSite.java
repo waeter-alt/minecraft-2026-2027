@@ -519,16 +519,22 @@ public final class ConstructionSite implements Site
      */
     private void preparerSol(final BlockPos center)
     {
-        if (!Config.TERRA_SOL_AUTO.get() || !(order instanceof WorkOrderBuilding)
-              || order.getWorkOrderType() == WorkOrderType.REPAIR || order.getWorkOrderType() == WorkOrderType.REMOVE)
+        if (!(order instanceof WorkOrderBuilding) || order.getWorkOrderType() == WorkOrderType.REPAIR || order.getWorkOrderType() == WorkOrderType.REMOVE)
         {
             return;
         }
+        if (!Config.TERRA_SOL_AUTO.get())
+        {
+            solSaute("sol automatique coupé dans la config");
+            return;
+        }
+        final SolAuto.Etude etude;
         final Sol.Plan plan;
         try
         {
-            plan = SolAuto.plan(level, colony, handler.getBluePrint(), order.getStructurePack(), order.getStructurePath(), order.getLocation(),
+            etude = SolAuto.etudier(level, colony, handler.getBluePrint(), order.getStructurePack(), order.getStructurePath(), order.getLocation(),
               order.getRotationMirror());
+            plan = etude.plan();
         }
         catch (final RuntimeException e)
         {
@@ -536,12 +542,11 @@ public final class ConstructionSite implements Site
             return;
         }
         final boolean arbres = plan.cibles().stream().anyMatch(Sol.Cible::abattage);
-        if (plan.verdict() == Sol.Verdict.REFUS || plan.verdict() == Sol.Verdict.INCONNU || plan.blocs() == 0 && !arbres)
+        if (etude.pourLEau() || plan.verdict() == Sol.Verdict.REFUS || plan.verdict() == Sol.Verdict.INCONNU || plan.blocs() == 0 && !arbres)
         {
-            if (plan.refus())
-            {
-                InterregneMod.LOGGER.info("Sol automatique : {} en {} posé sans terrassement ({})", order.getStructurePath(), order.getLocation(), plan.raison());
-            }
+            // Toujours dit, pour qu'un « Aplanir et construire » du client sans rien côté serveur se voie dans le journal
+            solSaute(etude.pourLEau() ? "plan fait pour l'eau" : plan.refus() ? "refus : " + plan.raison()
+                       : plan.verdict() == Sol.Verdict.INCONNU ? "terrain non chargé" : "sol déjà prêt, rien à déplacer");
             return;
         }
         terrassement = new Terrassier.Travail(level, plan.cibles(), plan.hauteur(), colony.getID(), order.getLocation());
@@ -554,6 +559,11 @@ public final class ConstructionSite implements Site
         {
             solFini();
         }
+    }
+
+    private void solSaute(final String raison)
+    {
+        InterregneMod.LOGGER.info("Sol automatique sauté : {} en {} ({})", order.getStructurePath(), order.getLocation(), raison);
     }
 
     /** The ground is done: the plan's estimate is counted on it, not on the ground that was there. */
