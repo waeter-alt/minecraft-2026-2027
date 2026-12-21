@@ -20,13 +20,18 @@ var PX0 = 8, PX1 = W - 8, PY0 = YB, PY1 = YH, PZ0 = RZ - RS/2 + 0.5, PZ1 = PZ0 +
 
 function roll(nom, y, tex, capTex, capR){
   var o = [W/2, y, RZ], h = RS/2;
-  KB.cube(nom, [PX0 - 4, y - h, RZ - h], [PX1 + 4, y + h, RZ + h], {tex: tex, origin: o});
-  KB.cube(nom + '_45', [PX0 - 4, y - h, RZ - h], [PX1 + 4, y + h, RZ + h], {tex: tex, origin: o, rot: [45, 0, 0]});
+  // coupé aux bords des tuiles de 3 blocs : un cube tourné reste entier à l'export et doit tenir dans sa tuile
+  var bornes = [PX0 - 4, 48, 96, 144, PX1 + 4];
+  for(var i = 0; i + 1 < bornes.length; i++){
+    KB.cube(nom + '_' + i, [bornes[i], y - h, RZ - h], [bornes[i + 1], y + h, RZ + h], {tex: tex, origin: o});
+    KB.cube(nom + '_' + i + '_45', [bornes[i], y - h, RZ - h], [bornes[i + 1], y + h, RZ + h], {tex: tex, origin: o, rot: [45, 0, 0]});
+  }
   // embouts : un peu plus gros que le rouleau
   var c = capR || h + 1;
   [[0, PX0 - 4], [PX1 + 4, W]].forEach(function(a, i){
     KB.cube(nom + '_bout' + i, [a[0], y - c, RZ - c], [a[1], y + c, RZ + c], {tex: capTex, origin: o});
-    KB.cube(nom + '_bout' + i + '_45', [a[0], y - c, RZ - c], [a[1], y + c, RZ + c], {tex: capTex, origin: o, rot: [45, 0, 0]});
+    var c45 = Math.min(c, 5.6);
+    KB.cube(nom + '_bout' + i + '_45', [a[0], y - c45, RZ - c45], [a[1], y + c45, RZ + c45], {tex: capTex, origin: o, rot: [45, 0, 0]});
   });
 }
 
@@ -34,6 +39,10 @@ function papier(tex){
   var w = PX1 - PX0, h = PY1 - PY0, bord = {tex: tex, uv: [0, 15, 0.5, 15.5]};
   KB.cube('#papier', [PX0, PY0, PZ0], [PX1, PY1, PZ1], {tex: tex, faces: {
     north: {uv: [0, 0, w/16, h/16]}, south: {uv: [0, 0, w/16, h/16]}, east: bord, west: bord, up: bord, down: bord}});
+  // support sans face derrière le papier : il fait compter les cellules du milieu comme pleines (sinon leurs tuiles ne sont pas
+  // posées et le papier n'est pas dessiné) et donne au parchemin une collision
+  var off = {off: true};
+  KB.cube('support', [PX0, PY0 + 8, PZ1], [PX1, PY1 - 8, PZ1 + 8], {faces: {north: off, south: off, east: off, west: off, up: off, down: off}});
 }
 
 // Fond de parchemin : grain, taches, bords brûlés plus foncés ; (w, h) = taille du papier en pixels
