@@ -57,7 +57,7 @@ Tout le code vit dans un nouveau paquet `fr.kodistan.interregne.arena` (serveur 
 | **UiShot / UiScenarios** | `client/dev/` | Une cible par écran et par élément de HUD. |
 | **GameTests** | `dev/gametest/` | Fichiers `Arena*Tests`. |
 
-**Pile RPG Series dans le pack** (`mod/env/mods.txt`) : Wizards 3.1.3, Paladins 3.1.3, Rogues 3.1.3, Archers 3.1.3, Elemental Wizards 3.2.2, Arsenal 1.5.0, Armory 1.5.2, Jewelry 2.5.1, Relics 1.4.0, Spell Engine 1.10.9, Runes 1.3.2, Accessories 1.1.0-beta.52 (emplacements de bijoux et de grimoire), Better Combat 2.3.0. Les jars sont dans `mod/run/.env-cache/mods/` après `syncEnv`.
+**Pile RPG Series dans le pack** (`mod/env/mods.txt`) : Wizards 3.1.3, Paladins 3.1.3, Rogues 3.1.3, Archers 3.1.3, Arsenal 1.5.0, Armory 1.5.2, Jewelry 2.5.1, Relics 1.4.0, Spell Engine 1.10.9, Runes 1.3.2, Accessories 1.1.0-beta.52 (emplacements de bijoux et de grimoire), Better Combat 2.3.0. Les jars sont dans `mod/run/.env-cache/mods/` après `syncEnv`.
 
 **Create 6.0.9** est déjà là pour les arènes (`libs/create-1.21.1-6.0.9.jar` en dev, `launcher/pack/mods/create.pw.toml` pour les joueurs).
 
@@ -379,7 +379,6 @@ Un kit dont un objet est inconnu (mod absent) est désactivé au chargement, ave
 | Archère | moyen | arc long Archers, armure d'archer | flèches |
 | Voleur | moyen | dagues Rogues, armure de voleur | aucune (voir question 6) |
 | Guerrier | moyen | hache double Rogues & Warriors, armure de guerrier | aucune |
-| Élémentaliste | cher | bâton Elemental Wizards, bijoux Jewelry | une seule rune (à choisir) |
 
 Les identifiants Wizards ci-dessus sont relevés dans le jar (`mod/run/.env-cache/mods/wizards-neoforge-3.1.3+1.21.1.jar`, fichier de langue et `models/item/`) ; ceux des autres mods le seront de la même façon au moment d'écrire les fichiers, jamais devinés.
 
@@ -387,7 +386,7 @@ Les identifiants Wizards ci-dessus sont relevés dans le jar (`mod/run/.env-cach
 
 **Livré en T7** (`arena/ArenaKit`, `ArenaKits`, `ArenaLoadout`, `ArenaKitParts`, `entity/ArenaVendor` ; client `ArenaKitScreen`, `VendorRenderer`) :
 - **Guichetier** : `ArenaVendor extends PathfinderMob`, aucune classe MineColonies, invulnérable, immobile, regarde le joueur proche, non persistant. Posé à l'ouverture (`ArenaRuntime.onOpened`, par les trois chemins d'ouverture), **reposé sans doublon** par `ensureFixtures` à l'entrée d'un joueur puis toutes les 100 ticks tant que quelqu'un joue (il disparaîtrait sinon au déchargement des chunks), retiré à la fermeture. Rendu provisoire : modèle humanoïde vanilla, texture à nous `textures/entity/guichetier.png`.
-- **Huit kits** dans `data/interregne/arene_kit/` : base (gratuit, flèches 16/32), mage de feu, mage de givre, paladin (runes 20/60), archère (flèches 32/64), voleur et guerrier (mode « recharge », sans munition), élémentaliste (`mrpg_lib:aqua_stone`, 20/60). **Prix posés : 30 pour les kits « moyens », 60 pour l'élémentaliste (« cher »)** : de la donnée, à valider par Duncan. Les kits RPG portent leur grimoire de classe et ses sorts (`ArenaAccessories`). Identifiants relevés dans les jars ; un objet inconnu désactive le kit au chargement.
+- **Sept kits** dans `data/interregne/arene_kit/` : base (gratuit, flèches 16/32), mage de feu, mage de givre, paladin (runes 20/60), archère (flèches 32/64), voleur et guerrier (mode « recharge », sans munition). **Prix posés : 30 pour les kits « moyens »** : de la donnée, à valider par Duncan. Les kits RPG portent leur grimoire de classe et ses sorts (`ArenaAccessories`). Identifiants relevés dans les jars ; un objet inconnu désactive le kit au chargement.
 - **Acheté pour la session** (décision de Duncan) : redonné gratuitement à chaque réapparition, oublié à la sortie. Paiement par `Influence.tryRemove` côté serveur.
 - **Changement de kit** : depuis l'écran de réapparition (appliqué à la réapparition ; un choix reçu alors que le joueur est déjà vivant est refusé, rien n'est débité), ou au guichet : le clic sur le guichetier **pendant la protection d'apparition** et à moins de 4 blocs ouvre une **fenêtre de 15 s** (la protection ne dure que 3 s, trop peu pour lire un menu) ; le joueur n'est pas protégé plus longtemps pour autant. Délai de 30 s entre deux changements au guichet. Les munitions sont converties et plafonnées, jamais un plein gratuit.
 - **Écart** : le compte à rebours de réapparition (4 s) continue pendant le menu des kits ; geler le compte tant que le menu est ouvert est une question pour Duncan (passation, section 7).

@@ -68,7 +68,7 @@ public final class MercenaryScreen extends ModuleScreen
         final IColonyView colony = building.getColony();
         final int count = count(colony);
         y = Ui.wrapped(graphics, font, net.minecraft.network.chat.Component.literal(
-          "Une troupe de " + count + " mercenaires vient défendre la colonie pendant un moment. Il en vient un de plus par tranche de dix citoyens."), x + 2, y, width - 4,
+          "Une troupe de " + count + " mercenaires vient défendre la ville pendant un moment. Il en vient un de plus par tranche de dix citoyens."), x + 2, y, width - 4,
           Palette.MUTED, 10) + 4;
         for (int i = 0; i < Math.min(count, 12); i++)
         {

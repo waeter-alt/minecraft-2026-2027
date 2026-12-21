@@ -53,7 +53,7 @@ public final class GarrisonCommands
         final boolean tower = hut.equals("tour");
         if (colony == null || !(archery || barracks || tower || hut.equals("academie")))
         {
-            ctx.getSource().sendFailure(Component.literal("Colonie inconnue, ou hutte autre que academie / tir / caserne / tour."));
+            ctx.getSource().sendFailure(Component.literal("Ville inconnue, ou hutte autre que academie / tir / caserne / tour."));
             return 0;
         }
         final int wanted = IntegerArgumentType.getInteger(ctx, "niveau");
@@ -75,7 +75,7 @@ public final class GarrisonCommands
             building = colony.getBuildingManager().getBuilding(pos);
             if (building == null)
             {
-                ctx.getSource().sendFailure(Component.literal("La hutte n'a pas été reconnue par la colonie en " + pos.toShortString()));
+                ctx.getSource().sendFailure(Component.literal("La hutte n'a pas été reconnue par la ville en " + pos.toShortString()));
                 return 0;
             }
         }

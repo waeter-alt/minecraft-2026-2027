@@ -178,7 +178,9 @@ class MusicLoopsTest
         }
         assertNotNull(points);
         final int turn = points.loopEnd() - points.loopStart();
-        assertEquals(points.bars() * 4 * 60 / points.bpm(), turn / (double) points.sampleRate(), 0.015);
+        // the whole piece is the turn: its ending is played, the loop returns to the silence put before its beginning
+        assertEquals(points.crossfade(), points.loopStart());
+        assertEquals(points.frames(), points.loopEnd());
         final Path ogg = FILES.resolveSibling("domaine").resolve("hogwarts_day.ogg");
         assumeTrue(Files.isRegularFile(ogg), "morceau absent");
 

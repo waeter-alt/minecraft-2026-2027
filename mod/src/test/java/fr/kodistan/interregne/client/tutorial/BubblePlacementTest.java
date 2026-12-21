@@ -39,7 +39,7 @@ class BubblePlacementTest
       + "cet écran. La barre de recherche trouve un objet par son nom, sans faire défiler les rayons un par un.";
     private static final String[] TEXTS = {SHORT, CAPTURE_30, LONGEST_N1, WORST};
     private static final String TREE  =
-      "L'arbre de compétences de ton personnage. Ses niveaux sont les tiens : ce n'est ni le niveau de ta colonie ni celui de ton hôtel de ville.";
+      "L'arbre de compétences de ton personnage. Ses niveaux sont les tiens : ce n'est ni le niveau de ta ville ni celui de ton hôtel de ville.";
 
     // The overlay's arrow (Overlay: ARROW, ARROW_GAP, BOUNCE, ARROW_MIN)
     private static final int ARROW     = 16;

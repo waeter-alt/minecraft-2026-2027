@@ -92,7 +92,7 @@ public class ThroneBlock extends Block
                 final IColony target = Politics.resolveColony(server, payload.target());
                 if (target == null)
                 {
-                    player.sendSystemMessage(Component.literal("Colonie introuvable.").withStyle(ChatFormatting.RED));
+                    player.sendSystemMessage(Component.literal("Ville introuvable.").withStyle(ChatFormatting.RED));
                 }
                 else if (payload.action() == ThroneActionPayload.FAVOR)
                 {

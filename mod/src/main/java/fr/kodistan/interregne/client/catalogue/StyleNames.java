@@ -53,7 +53,7 @@ public final class StyleNames
           + "et faites trembler vos voisins.");
         put("Dark Oak Treehouse", "Cabanes en chêne noir", "Ces cabanes perchées et reliées entre elles se fondent dans la forêt de chênes noirs "
           + "tout en protégeant vos citoyens.");
-        put("Warped Netherlands", "Terres biscornues du Nether", "Le style idéal pour fonder une colonie dans le Nether. Gare aux piglins zombifiés !");
+        put("Warped Netherlands", "Terres biscornues du Nether", "Le style idéal pour fonder une ville dans le Nether. Gare aux piglins zombifiés !");
     }
 
     private StyleNames()

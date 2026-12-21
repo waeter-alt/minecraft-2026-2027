@@ -24,7 +24,7 @@ final class CrieurMarche implements ShopBehaviour
             player.sendSystemMessage(Component.literal("  • " + crate.displayName() + " : l'Empire la vend " + market.buyPrice(crate) + ", la rachète " + market.sellPrice(crate)
                                                          + " (stock " + market.stock(crate) + ")").withStyle(ChatFormatting.YELLOW));
         }
-        say(player, "Pour les grosses cargaisons, passe par le Relais commercial de ta colonie : les caravanes font le trajet pour toi.");
+        say(player, "Pour les grosses cargaisons, passe par le Relais commercial de ta ville : les caravanes font le trajet pour toi.");
         return true;
     }
 

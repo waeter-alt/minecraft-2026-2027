@@ -21,8 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Every shop must carry its big front sign (see {@link Devanture}), on a wall, with the cells around it empty: the sign is
  * drawn well beyond its own cell, so a lantern, an awning or a pillar next to it would cut through the model. Each
  * structure is built alone on flat ground: where the sign stands next to the door and whether the street sees it is
- * {@link fr.kodistan.interregne.cite.build.CiteSignsTest}'s job, on the whole city. {@code sud.StandDeTir} is not built in
- * the city (the stand there is {@code jeux.StandDeTir}): it is no longer checked here.
+ * {@link fr.kodistan.interregne.cite.build.CiteSignsTest}'s job, on the whole city.
  */
 class ShopFrontSignsTest
 {

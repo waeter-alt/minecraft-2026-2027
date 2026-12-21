@@ -83,12 +83,8 @@ public final class ArmesLiees
     public static final String ARCANE = "arcane";
     public static final String FIRE = "fire";
     public static final String FROST = "frost";
-    public static final String AQUA = "aqua";
-    public static final String TERRA = "terra";
-    public static final String WIND = "wind";
     public static final String PRIEST = "priest";
     public static final String ARCANE_FIRE_FROST = "arcane_fire_frost";
-    public static final String AQUA_TERRA_WIND = "aqua_terra_wind";
     public static final String ARCANE_FIRE = "arcane_fire";
     public static final String ARCANE_FROST = "arcane_frost";
     public static final String FIRE_FROST = "fire_frost";
@@ -103,18 +99,12 @@ public final class ArmesLiees
     {
         // Novice wands (tier 0)
         wand("wizards:wand_novice", FIRE, 0, Qualite.BAGUETTE_NOVICE, "wizards:fire_scorch");
-        wand("elemental_wizards_rpg:wand_kelp", AQUA, 0, Qualite.BAGUETTE_NOVICE, "elemental_wizards_rpg:aqua_splash");
-        wand("elemental_wizards_rpg:wand_clay", TERRA, 0, Qualite.BAGUETTE_NOVICE, "elemental_wizards_rpg:terra_stone_throw");
-        wand("elemental_wizards_rpg:wand_feather", WIND, 0, Qualite.BAGUETTE_NOVICE, "elemental_wizards_rpg:wind_gust");
         wand("paladins:acolyte_wand", PRIEST, 0, Qualite.BAGUETTE_NOVICE, "paladins:heal");
 
         // School wands (tiers 1-2)
         wand("wizards:wand_arcane", ARCANE, 2, Qualite.BAGUETTE_ECOLE, "wizards:arcane_bolt");
         wand("wizards:wand_fire", FIRE, 2, Qualite.BAGUETTE_ECOLE, "wizards:fireball");
         wand("wizards:wand_frost", FROST, 2, Qualite.BAGUETTE_ECOLE, "wizards:frost_shard");
-        wand("elemental_wizards_rpg:wand_aqua", AQUA, 2, Qualite.BAGUETTE_ECOLE, "elemental_wizards_rpg:aqua_splash");
-        wand("elemental_wizards_rpg:wand_terra", TERRA, 2, Qualite.BAGUETTE_ECOLE, "elemental_wizards_rpg:terra_stone_throw");
-        wand("elemental_wizards_rpg:wand_wind", WIND, 2, Qualite.BAGUETTE_ECOLE, "elemental_wizards_rpg:wind_gust");
         wand("paladins:holy_wand", PRIEST, 1, Qualite.BAGUETTE_ECOLE, "paladins:heal");
         wand("paladins:diamond_holy_wand", PRIEST, 2, Qualite.BAGUETTE_ECOLE, "paladins:heal");
 
@@ -123,10 +113,6 @@ public final class ArmesLiees
         staff("wizards:staff_arcane", ARCANE, 2, Qualite.BATON, "wizards:arcane_blast");
         staff("wizards:staff_fire", FIRE, 2, Qualite.BATON, "wizards:fire_blast");
         staff("wizards:staff_frost", FROST, 2, Qualite.BATON, "wizards:frostbolt");
-        staff("elemental_wizards_rpg:staff_elemental", AQUA_TERRA_WIND, 1, Qualite.BATON, null);
-        staff("elemental_wizards_rpg:staff_aqua", AQUA, 2, Qualite.BATON, "elemental_wizards_rpg:aqua_water_whip");
-        staff("elemental_wizards_rpg:staff_terra", TERRA, 2, Qualite.BATON, "elemental_wizards_rpg:terra_stone_spear");
-        staff("elemental_wizards_rpg:staff_wind", WIND, 2, Qualite.BATON, "elemental_wizards_rpg:wind_air_cutter");
         staff("paladins:holy_staff", PRIEST, 1, Qualite.BATON, "paladins:holy_shock");
         staff("paladins:diamond_holy_staff", PRIEST, 2, Qualite.BATON, "paladins:holy_shock");
 
@@ -134,16 +120,10 @@ public final class ArmesLiees
         wand("wizards:wand_netherite_arcane", ARCANE, 3, Qualite.SUPERIEURE, "wizards:arcane_bolt");
         wand("wizards:wand_netherite_fire", FIRE, 3, Qualite.SUPERIEURE, "wizards:fireball");
         wand("wizards:wand_netherite_frost", FROST, 3, Qualite.SUPERIEURE, "wizards:frost_shard");
-        wand("elemental_wizards_rpg:wand_netherite_aqua", AQUA, 3, Qualite.SUPERIEURE, "elemental_wizards_rpg:aqua_splash");
-        wand("elemental_wizards_rpg:wand_netherite_terra", TERRA, 3, Qualite.SUPERIEURE, "elemental_wizards_rpg:terra_stone_throw");
-        wand("elemental_wizards_rpg:wand_netherite_wind", WIND, 3, Qualite.SUPERIEURE, "elemental_wizards_rpg:wind_gust");
         wand("paladins:netherite_holy_wand", PRIEST, 3, Qualite.SUPERIEURE, "paladins:heal");
         staff("wizards:staff_netherite_arcane", ARCANE, 3, Qualite.SUPERIEURE, "wizards:arcane_blast");
         staff("wizards:staff_netherite_fire", FIRE, 3, Qualite.SUPERIEURE, "wizards:fire_blast");
         staff("wizards:staff_netherite_frost", FROST, 3, Qualite.SUPERIEURE, "wizards:frostbolt");
-        staff("elemental_wizards_rpg:staff_netherite_aqua", AQUA, 3, Qualite.SUPERIEURE, "elemental_wizards_rpg:aqua_water_whip");
-        staff("elemental_wizards_rpg:staff_netherite_terra", TERRA, 3, Qualite.SUPERIEURE, "elemental_wizards_rpg:terra_stone_spear");
-        staff("elemental_wizards_rpg:staff_netherite_wind", WIND, 3, Qualite.SUPERIEURE, "elemental_wizards_rpg:wind_air_cutter");
         staff("paladins:netherite_holy_staff", PRIEST, 3, Qualite.SUPERIEURE, "paladins:holy_shock");
 
         // Crystal and the other tier 4 gems, aether (only registered with the Aether mod or its tweak)
@@ -151,15 +131,10 @@ public final class ArmesLiees
         staff("wizards:staff_ruby_fire", FIRE, 4, Qualite.SUPERIEURE, "wizards:fire_blast");
         staff("wizards:staff_smaragdant_frost", FROST, 4, Qualite.SUPERIEURE, "wizards:frostbolt");
         staff("wizards:aether_wizard_staff", ARCANE_FIRE_FROST, 4, Qualite.SUPERIEURE, null);
-        staff("elemental_wizards_rpg:staff_crystal_aqua", AQUA, 4, Qualite.SUPERIEURE, "elemental_wizards_rpg:aqua_water_whip");
-        staff("elemental_wizards_rpg:staff_ruby_terra", TERRA, 4, Qualite.SUPERIEURE, "elemental_wizards_rpg:terra_stone_spear");
-        staff("elemental_wizards_rpg:staff_aeternium_wind", WIND, 4, Qualite.SUPERIEURE, "elemental_wizards_rpg:wind_air_cutter");
-        staff("elemental_wizards_rpg:staff_aether", AQUA_TERRA_WIND, 4, Qualite.SUPERIEURE, null);
         staff("paladins:ruby_holy_staff", PRIEST, 4, Qualite.SUPERIEURE, "paladins:holy_shock");
         staff("paladins:aether_holy_staff", PRIEST, 4, Qualite.SUPERIEURE, "paladins:holy_shock");
 
         // Uniques (tier 5): their arsenal:weapon/staff_* spell choice gives their schools
-        staff("elemental_wizards_rpg:unique_staff_1", AQUA_TERRA_WIND, 5, Qualite.SUPERIEURE, null);
         staff("arsenal:unique_staff_damage_1", ARCANE_FROST, 5, Qualite.SUPERIEURE, null);
         staff("arsenal:unique_staff_damage_2", ARCANE_FIRE, 5, Qualite.SUPERIEURE, null);
         staff("arsenal:unique_staff_damage_3", ARCANE_FIRE, 5, Qualite.SUPERIEURE, null);

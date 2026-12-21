@@ -38,7 +38,7 @@ public enum MusicSource
     /**
      * Inside a colony's zone: its own pool.
      */
-    COLONY("Colonie", null),
+    COLONY("Ville", null),
     /**
      * Anywhere else: Minecraft's own choice, with the creative tracks added to it.
      */

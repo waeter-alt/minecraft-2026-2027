@@ -148,7 +148,7 @@ public final class HutBodies
         final var player = net.minecraft.client.Minecraft.getInstance().player;
         if (player != null)
         {
-            player.displayClientMessage(net.minecraft.network.chat.Component.literal("Une colonie n'a qu'un " + what + " : celui de " + building.getColony().getName() + " est en "
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal("Une ville n'a qu'un " + what + " : celui de " + building.getColony().getName() + " est en "
                                                                                        + active.getPosition().toShortString() + ". Celui-ci est en trop, tu peux le démolir.")
                                           .withStyle(net.minecraft.ChatFormatting.GRAY), false);
         }

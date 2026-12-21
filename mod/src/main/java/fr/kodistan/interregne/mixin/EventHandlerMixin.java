@@ -41,7 +41,7 @@ public abstract class EventHandlerMixin
                                   .anyMatch(building -> building instanceof BuildingWareHouse && !building.getPosition().equals(pos));
         if (another)
         {
-            player.sendSystemMessage(Component.literal("Ta colonie a déjà un entrepôt : il ne peut y en avoir qu'un.").withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(Component.literal("Ta ville a déjà un entrepôt : il ne peut y en avoir qu'un.").withStyle(ChatFormatting.RED));
             cir.setReturnValue(false);
         }
     }
