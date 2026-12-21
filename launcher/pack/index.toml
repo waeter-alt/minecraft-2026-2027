@@ -1,6 +1,10 @@
 hash-format = "sha256"
 
 [[files]]
+file = "config/DistantHorizons.toml"
+hash = "f15b169faaa2b31ba6245d91e729e2c241a2c62569556fbe6fc035741902eae3"
+
+[[files]]
 file = "config/fancymenu/assets/kodistan/titre_avant.afma"
 hash = "1cea8e66fde5858145c3c68b15eb83b6fc854c9661a3eb8df5a9b37c5fa17fe1"
 
@@ -261,7 +265,7 @@ metafile = true
 
 [[files]]
 file = "mods/distanthorizons.pw.toml"
-hash = "0bb9c96ee3d8e7262b9422bf65948f9ad56b864ea0ea90d10c4fbbacd7c7ac33"
+hash = "79d9f036e7e4c097cea12803b20e632b8892570717ad05442225ecdf6db58cbd"
 metafile = true
 
 [[files]]
