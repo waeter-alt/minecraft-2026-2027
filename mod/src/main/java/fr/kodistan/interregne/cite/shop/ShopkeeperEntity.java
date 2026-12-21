@@ -170,7 +170,7 @@ public class ShopkeeperEntity extends PathfinderMob
     /** One of the crowd: nothing is ever written above its head. */
     public boolean anonyme()
     {
-        return Figurants.has(vendor());
+        return Figurants.has(vendor()) || Vendors.MUETS.contains(vendor());
     }
 
     /**
