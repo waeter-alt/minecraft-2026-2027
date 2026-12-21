@@ -6,6 +6,7 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.dev.DevOverrides;
 import fr.kodistan.interregne.client.hut.ClientDiplomacy;
 import fr.kodistan.interregne.client.hut.DiplomacyKey;
+import fr.kodistan.interregne.client.zone.PanneauZone;
 import fr.kodistan.interregne.network.DiplomacySyncPayload;
 import fr.kodistan.interregne.politics.Alliances;
 import fr.kodistan.interregne.region.Crate;
@@ -143,6 +144,7 @@ public final class InterregneHud
         event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "score"), InterregneHud::render);
         event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "key_hints"), InterregneHud::renderKeyHints);
         event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "crates"), InterregneHud::renderCrates);
+        event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "panneau_zone"), PanneauZone::render);
     }
 
     /**
