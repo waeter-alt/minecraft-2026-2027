@@ -318,6 +318,10 @@ dependencies {
     // says the mod is there, may touch its types.
     compileOnly "maven.modrinth:icys-better-horses:hIDmOrOO"
 
+    // Xaero's World Map 1.39.12, the pack's version: compile-only, for the Écurie marker on the world map. Only
+    // client/carte/XaeroEcurie touches its types, and only XaeroCrochet calls it, once ModList says the mod is there.
+    compileOnly "maven.modrinth:xaeros-world-map:3WghnUq9"
+
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
