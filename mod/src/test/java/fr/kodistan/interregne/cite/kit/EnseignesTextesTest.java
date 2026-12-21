@@ -24,12 +24,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The shop signs of the city (conception cite-retouches-2, §2.2): their names are painted into the textures by build6.js in
  * Blockbench, so a typo would only show in game. This test reads build6.js itself: the texts glued back from their lines are
- * exactly the eleven of the brief (accents and case included), and every character has a glyph in the font of its sign.
+ * exactly the ten of the brief (accents and case included), and every character has a glyph in the font of its sign. The
+ * giant book's two texts became the enchanter's parchment (2026-12-21), one sign of three lines.
  */
 class EnseignesTextesTest
 {
-    /** The eleven texts of the brief, word for word. */
-    private static final List<String> FICHE = List.of("BAZAR", "Apothicaire", "FORGE", "Stand de Tir", "Enchantements", "de qualité supérieure",
+    /** The ten texts of the brief, word for word. */
+    private static final List<String> FICHE = List.of("BAZAR", "Apothicaire", "FORGE", "Stand de Tir", "Enchantements de qualité supérieure",
       "Magie et sortilèges", "Armurerie", "Hôtel des ventes", "Écuries", "PUB");
     private static final Set<String> ACCENT_KINDS = Set.of("aigu", "grave", "circ", "trema", "cedille");
 

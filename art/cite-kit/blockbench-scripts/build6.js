@@ -15,8 +15,6 @@ var TEXTES = {
   'enseigne_apothicaire': 'Apothicaire',
   'ecriteau_forge': 'FORGE',
   'enseigne_stand_tir': 'Stand de Tir',
-  'livre_geant/haut': 'Enchantements',
-  'livre_geant/bas': 'de qualité|supérieure',
   'enseigne_mage': 'Magie et|sortilèges',
   'enseigne_armurerie': 'Armurerie',
   'enseigne_hotel_ventes': 'Hôtel|des ventes',
@@ -24,14 +22,12 @@ var TEXTES = {
   'enseigne_pub': 'PUB',
   'enseigne_enchanteur': 'Enchantements|de qualité|supérieure'
 };
-// Police de chaque texte (le livre, calligraphié, est fait à part avec sa texture : on ne contrôle ici que ses caractères).
+// Police de chaque texte. Le parchemin de l'enchanteur (build8.js), qui a remplacé le livre géant, lit ses lignes ici.
 var POLICE = {
   'enseigne_bazar': 'baton',
   'enseigne_apothicaire': 'etroite',
   'ecriteau_forge': 'baton',
   'enseigne_stand_tir': 'etroite',
-  'livre_geant/haut': 'baton',
-  'livre_geant/bas': 'baton',
   'enseigne_mage': 'etroite',
   'enseigne_armurerie': 'etroite',
   'enseigne_hotel_ventes': 'baton',

@@ -124,7 +124,7 @@ public final class GardesPalais
      * there. Null when the zone was not made from this plan (its walls do not match).
      */
     @Nullable
-    static double[] fontaine(final CitePlan plan, final CityZone zone)
+    public static double[] fontaine(final CitePlan plan, final CityZone zone)
     {
         final double fx = zone.walls().get(0).x() - plan.hexagon[0][0];
         final double fz = zone.walls().get(0).z() - plan.hexagon[0][1];
