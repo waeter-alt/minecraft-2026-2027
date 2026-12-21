@@ -42,9 +42,9 @@ GARDE = {f"arene.{n}" for n in """
   feu.forge_prise feu.lame_enclume feu.lame_fin feu.forge_tiedit feu.forge_cloche
   tenebres.panne tenebres.bruit tenebres.preavis tenebres.vacille tenebres.sanctuaire tenebres.flamme tenebres.retour
   abysses.maelstrom abysses.maelstrom_grondement abysses.pulsation
-  bonus.effet frenesie.preavis
+  bonus.effet frenesie.preavis foule.kill foule.grand
 """.split()}
-A_TROUVER = {f"arene.{n}" for n in "foule.kill foule.grand coeur_or largage.annonce roue.verrou".split()}
+A_TROUVER = {f"arene.{n}" for n in "".split()}
 
 
 DUREE = (0.05, 8.0)

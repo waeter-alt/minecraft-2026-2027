@@ -74,6 +74,9 @@ tirées au hasard) et ajoute la ligne au tableau ci-dessous. Il ne télécharge 
 | `arene.portes.doree_gain` : `arene/carillon.ogg` | https://mixkit.co/free-sound-effects/win/ (« Winning chimes », n° 2015) | 20.8 ko |
 | `arene.feu.lame` : `arene/feu_lame.ogg` | https://mixkit.co/free-sound-effects/swoosh/ (« Big fire magic swoosh », n° 1327) | 18.0 ko |
 | `arene.abysses.capture` : `arene/abysses_capture.ogg` | https://mixkit.co/free-sound-effects/water/ (« Healing water spell with deep hit », n° 877) | 36.2 ko |
+| `arene.coeur_or` : `arene/coeur_or.ogg` | https://mixkit.co/free-sound-effects/magic/ (« Magic notification ring », n° 2344) | 30.5 ko |
+| `arene.largage.annonce` : `arene/largage_annonce.ogg` | https://mixkit.co/free-sound-effects/flying/ (« Aircraft flyby », n° 3170) | 40.6 ko |
+| `arene.roue.verrou` : `arene/roue_verrou.ogg` | https://mixkit.co/free-sound-effects/arcade/ (« Video game lock », n° 2851) | 14.5 ko |
 
 ## Annonceuse de l'arène (privée, jamais dans le dépôt)
 
