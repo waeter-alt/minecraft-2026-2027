@@ -65,6 +65,21 @@ public final class ConstructionManager
     }
 
     /**
+     * Ticks until the site raising this building to a higher level is done, or -1 when no such site runs.
+     */
+    public static int upgradeTicksLeft(final IBuilding building)
+    {
+        for (final Site site : SITES)
+        {
+            if (site.building() == building && site.targetLevel() > building.getBuildingLevel() && !(site instanceof DemolitionSite))
+            {
+                return site.ticksLeft();
+            }
+        }
+        return -1;
+    }
+
+    /**
      * A site of a town as /admin lists it.
      *
      * @param building the building it works on, null for a wall

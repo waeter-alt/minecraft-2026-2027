@@ -133,6 +133,14 @@ public final class HutBodies
     }
 
     /**
+     * Whether the regional bank stands too far for its window to be answered.
+     */
+    public static boolean bankTooFar(final IBuildingView building)
+    {
+        return BankBody.tooFar(building);
+    }
+
+    /**
      * Says in the chat that this building is one too many and where the one that counts stands.
      */
     public static void tellDuplicate(final IBuildingView building, final IBuildingView active, final String what)
