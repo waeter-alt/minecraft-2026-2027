@@ -7,8 +7,11 @@ import com.ldtteam.structurize.storage.StructurePacks;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.buildings.IBuilding;
+import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.PlacementOverlap;
+import fr.kodistan.interregne.terrain.Sol;
+import fr.kodistan.interregne.terrain.SondeSol;
 import fr.kodistan.interregne.walls.Terrain;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -39,8 +42,12 @@ import java.util.Locale;
  *   <li>(b) colonnes de l'emprise dont le plus bas bloc du plan n'a pas de sol dessous : nombre, profondeur max et totale du vide,
  *   dont celles au-dessus de l'eau ;</li>
  *   <li>(c) colonnes du pourtour (1 à 3 blocs autour de la boîte) où le sol naturel dépasse de plus de 1 bloc le niveau du sol du
- *   bâtiment (le bloc de terrain sur lequel le plan est posé) : nombre et dépassement max.</li>
+ *   bâtiment (le bloc de terrain sur lequel le plan est posé) : nombre et dépassement max ;</li>
+ *   <li>(d) la plus haute marche créée au bord de l'emprise et dans la marge : entre deux colonnes voisines (au moins une hors
+ *   de l'emprise au niveau max), dont l'une a changé et dont l'écart a grandi, l'écart final (une eau compte par sa surface) ;</li>
+ *   <li>(e) les colonnes de la marge (au-delà de la marge plate) montées ou descendues de plus de {@code talusMax}.</li>
  * </ul>
+ * (d) et (e) demandent le terrain d'avant la pose ({@link Avant}, lu par {@link #avant}) : sans lui, ils ne sont pas mesurés.
  * Une seule fonction pour tout le monde : {@link #mesurer(ServerLevel, String, Blueprint, BlockPos, int)} (plan déjà tourné,
  * utilisable en GameTest sans ville), {@link #mesurer(ServerLevel, IBuilding)} pour un bâtiment d'une ville, et la commande
  * d'op {@code /controlebati} pour tous les bâtiments de la ville où l'on se tient.
@@ -60,13 +67,25 @@ public final class ControleBati
     /**
      * @param solY y du bloc de terrain sur lequel le plan est posé (l'ancre moins son décalage de niveau du sol)
      */
+    /** Le terrain lu avant la pose, sur l'emprise au niveau max et sa marge ; {@code hauteur} = P. */
+    public record Avant(Sol.Emprise emprise, int hauteur, Sol.Carte carte)
+    {
+    }
+
+    /** (d) et (e), ou -1 quand l'état d'avant manque. */
+    public record Marges(int marcheMax, String marcheOu, int margeTrop, int margeTropMax)
+    {
+        static final Marges NON_MESURE = new Marges(-1, "", -1, -1);
+    }
+
     public record Mesure(String nom, BlockPos ancre, int solY, int planBlocs, int absents, int differents, int terreDansPlan, int emprise,
                          int colonnesVide, int videMax, int videTotal, int videSurEau, int pourtour, int pourtourEnterre, int enterreMax,
-                         List<String> exemples)
+                         List<String> exemples, Marges marges)
     {
         public boolean sain()
         {
-            return absents == 0 && differents == 0 && terreDansPlan == 0 && colonnesVide == 0 && pourtourEnterre == 0;
+            return absents == 0 && differents == 0 && terreDansPlan == 0 && colonnesVide == 0 && pourtourEnterre == 0
+                     && marges.marcheMax() <= Config.TERRA_MUR_MAX.get() && marges.margeTrop() <= 0;
         }
 
         public String ligne()
@@ -76,7 +95,10 @@ public final class ControleBati
                 + "(b) emprise %d colonnes, %d sans sol dessous (vide max %d, total %d, dont %d sur l'eau) ; "
                 + "(c) pourtour 1-%d : %d colonnes, %d où le terrain dépasse le sol de plus de 1 (max +%d)%s",
               nom, ancre.toShortString(), solY, planBlocs, absents, differents, terreDansPlan, emprise, colonnesVide, videMax, videTotal, videSurEau,
-              POURTOUR, pourtour, pourtourEnterre, enterreMax, exemples.isEmpty() ? "" : " ; exemples : " + String.join(", ", exemples));
+              POURTOUR, pourtour, pourtourEnterre, enterreMax, exemples.isEmpty() ? "" : " ; exemples : " + String.join(", ", exemples))
+                     + (marges.marcheMax() < 0 ? " ; (d)(e) non mesurés (pas de terrain d'avant)"
+                          : String.format(Locale.ROOT, " ; (d) marche créée la plus haute %d%s ; (e) marge : %d colonnes bougées de plus de %d (max %d)",
+                            marges.marcheMax(), marges.marcheOu(), marges.margeTrop(), Config.TERRA_TALUS_MAX.get(), marges.margeTropMax()));
         }
     }
 
@@ -87,6 +109,13 @@ public final class ControleBati
      */
     @Nullable
     public static Mesure mesurer(final ServerLevel level, final IBuilding building)
+    {
+        return mesurer(level, building, null);
+    }
+
+    /** Pareil, avec (d) et (e) mesurés contre le terrain d'avant la pose. */
+    @Nullable
+    public static Mesure mesurer(final ServerLevel level, final IBuilding building, @Nullable final Avant avant)
     {
         final int niveau = building.getBuildingLevel();
         final String chemin = PlacementOverlap.cheminNiveau(building.getBlueprintPath(), niveau);
@@ -110,7 +139,85 @@ public final class ControleBati
         final int decalage = BlueprintTagUtils.getGroundAnchorOffset(plan, 1);
         plan.setRotationMirror(building.getRotationMirror(), level);
         final BlockPos ancre = building.getPosition();
-        return mesurer(level, building.getBuildingType().getRegistryName().getPath() + " niv " + niveau, plan, ancre, ancre.getY() - decalage);
+        final Mesure m = mesurer(level, building.getBuildingType().getRegistryName().getPath() + " niv " + niveau, plan, ancre, ancre.getY() - decalage);
+        return avant == null ? m : avecMarges(m, marges(level, avant));
+    }
+
+    private static Mesure avecMarges(final Mesure m, final Marges marges)
+    {
+        return new Mesure(m.nom(), m.ancre(), m.solY(), m.planBlocs(), m.absents(), m.differents(), m.terreDansPlan(), m.emprise(), m.colonnesVide(),
+          m.videMax(), m.videTotal(), m.videSurEau(), m.pourtour(), m.pourtourEnterre(), m.enterreMax(), m.exemples(), marges);
+    }
+
+    /** Le terrain avant la pose : l'emprise au niveau max de ce plan à cette ancre, sa marge et une colonne de plus. */
+    public static Avant avant(final ServerLevel level, final Sol.Emprise emprise, final int hauteur)
+    {
+        final int bord = Sol.MARGE + 1;
+        return new Avant(emprise, hauteur, SondeSol.lire(level, emprise.minX() - bord, emprise.minZ() - bord, emprise.maxX() + bord, emprise.maxZ() + bord,
+          (x, z) -> false, null));
+    }
+
+    /** (d) et (e) : le terrain d'avant contre celui de maintenant, l'emprise comptée à P. */
+    public static Marges marges(final ServerLevel level, final Avant avant)
+    {
+        final Sol.Carte a = avant.carte();
+        final Sol.Carte n = SondeSol.lire(level, a.minX(), a.minZ(), a.minX() + a.largeur() - 1, a.minZ() + a.profondeur() - 1, (x, z) -> false, null);
+        final Sol.Emprise e = avant.emprise();
+        final int talusMax = Config.TERRA_TALUS_MAX.get();
+        int marche = 0;
+        String ou = "";
+        int trop = 0;
+        int tropMax = 0;
+        for (int z = a.minZ(); z < a.minZ() + a.profondeur(); z++)
+        {
+            for (int x = a.minX(); x < a.minX() + a.largeur(); x++)
+            {
+                final Integer av = lisible(a.en(x, z), e, x, z, avant.hauteur(), true);
+                final Integer ap = lisible(n.en(x, z), e, x, z, avant.hauteur(), false);
+                if (av == null || ap == null)
+                {
+                    continue;
+                }
+                if (e.distance(x, z) > 1 && Math.abs(ap - av) > talusMax)
+                {
+                    trop++;
+                    tropMax = Math.max(tropMax, Math.abs(ap - av));
+                }
+                for (final int[] d : new int[][] {{1, 0}, {0, 1}})
+                {
+                    final int vx = x + d[0];
+                    final int vz = z + d[1];
+                    if (!a.contient(vx, vz) || e.contient(x, z) && e.contient(vx, vz))
+                    {
+                        continue;
+                    }
+                    final Integer vav = lisible(a.en(vx, vz), e, vx, vz, avant.hauteur(), true);
+                    final Integer vap = lisible(n.en(vx, vz), e, vx, vz, avant.hauteur(), false);
+                    if (vav == null || vap == null || ap.equals(av) && vap.equals(vav))
+                    {
+                        continue;
+                    }
+                    final int ecart = Math.abs(ap - vap);
+                    if (ecart > Math.abs(av - vav) && ecart > marche)
+                    {
+                        marche = ecart;
+                        ou = " (" + x + " " + z + " / " + vx + " " + vz + ")";
+                    }
+                }
+            }
+        }
+        return new Marges(marche, ou, trop, tropMax);
+    }
+
+    /** Le sol d'une colonne pour (d) et (e) : P dans l'emprise après la pose, rien pour une colonne sans sol lisible ou bâtie. */
+    @Nullable
+    private static Integer lisible(final Sol.Colonne c, final Sol.Emprise e, final int x, final int z, final int p, final boolean avant)
+    {
+        if (!avant && e.contient(x, z))
+        {
+            return p;
+        }
+        return c.a(Sol.INTOUCHABLE) || c.a(Sol.INCONNU) || c.a(Sol.BATI) ? null : c.sol();
     }
 
     /**
@@ -242,7 +349,7 @@ public final class ControleBati
             }
         }
         return new Mesure(nom, ancre, solY, planBlocs, absents, differents, terre, sx * sz, colonnesVide, videMax, videTotal, surEau, pourtour, enterre,
-          enterreMax, exemples);
+          enterreMax, exemples, Marges.NON_MESURE);
     }
 
     private static boolean solide(final ServerLevel level, final BlockPos pos, final BlockState state)

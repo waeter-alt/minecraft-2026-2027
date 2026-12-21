@@ -6,6 +6,9 @@
 #   cd mod && bash tools/monde_accidente.sh              fabrique run/client/saves/Terrain_accidente
 #   cd mod && bash tools/monde_accidente.sh avant        fonde une ville et pose 5 bâtiments sans préparer le sol, mesure
 #                                                        (run/client/saves/Terrain_accidente_avant, rapport terrain-avant-done.txt dedans)
+#   cd mod && bash tools/monde_accidente.sh j1           rejoue les 4 poses du joueur naïf j1 (Forteresse), lissage actif,
+#                                                        mesure (a) à (e) de chaque bâtiment (run/client/saves/Terrain_accidente_j1,
+#                                                        rapport terrain-j1-done.txt dedans) ; images : tools/routeshot_copie.sh
 #   cd mod && bash tools/monde_accidente.sh territoire   fonde une ville sur le plat, lissage du territoire forcé, mesure
 #                                                        (run/client/saves/Terrain_accidente_territoire, rapport territoire-done.txt dedans)
 #   cd mod && bash tools/monde_accidente.sh captures-territoire <dossier>   trois vues aériennes avant puis après le lissage
@@ -140,6 +143,20 @@ gzip.open(sys.argv[1], 'wb').write(data)
     livrer "$SAVES/$AVANT"
     echo "monde_accidente : $SAVES/$AVANT prêt, mesures dans $SAVES/$AVANT/terrain-avant-done.txt"
     ;;
+  j1)
+    [ -f "$SAVES/$NOM/level.dat" ] || bash "$0" monde
+    J1=Terrain_accidente_j1
+    rm -rf "${SERVER:?}/$J1"
+    cp -r "$SAVES/$NOM" "$SERVER/$J1"
+    rm -f "$SERVER/$J1/session.lock"
+    serveur "$J1" terrain-j1 30000 ""
+    ranger "$J1"
+    cp -r "$SERVER/$J1" "$SAVES/$J1"
+    rm -rf "${SERVER:?}/$J1"
+    cp "$SERVER/scenario/done.txt" "$SAVES/$J1/terrain-j1-done.txt"
+    livrer "$SAVES/$J1"
+    echo "monde_accidente : $SAVES/$J1 prêt, mesures dans $SAVES/$J1/terrain-j1-done.txt"
+    ;;
   territoire)
     [ -f "$SAVES/$NOM/level.dat" ] || bash "$0" monde
     TER=Terrain_accidente_territoire
@@ -215,7 +232,7 @@ PY
     echo "monde_accidente : images dans $DEST"
     ;;
   *)
-    echo "usage : monde_accidente.sh [monde|avant|territoire|captures <dossier>|captures-territoire <dossier>]" >&2
+    echo "usage : monde_accidente.sh [monde|avant|j1|territoire|captures <dossier>|captures-territoire <dossier>]" >&2
     exit 2
     ;;
 esac

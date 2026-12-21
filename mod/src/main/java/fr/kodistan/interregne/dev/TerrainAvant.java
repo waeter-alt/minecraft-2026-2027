@@ -383,7 +383,7 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
     }
 
     /** Un vrai joueur serveur sur une connexion qui garde ce qu'on lui envoie (lignes de chat), hors liste des joueurs. */
-    private static ServerPlayer joueur(final ServerLevel level, final List<Object> recus)
+    static ServerPlayer joueur(final ServerLevel level, final List<Object> recus)
     {
         final CommonListenerCookie cookie = CommonListenerCookie.createInitial(DEV, false);
         final ServerPlayer player = new ServerPlayer(level.getServer(), level, cookie.gameProfile(), cookie.clientInformation());
