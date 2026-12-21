@@ -138,7 +138,7 @@ public final class ClipboardScreen extends ParchmentScreen
         final int carrying = (int) entries.stream().filter(e -> CitizenBits.carried(e.request()) > 0).count();
         if (entries.isEmpty())
         {
-            top += Ui.banner(graphics, font, x, top, width, Ui.State.OK, "Rien à apporter", "la colonie ne t'attend pour rien");
+            top += Ui.banner(graphics, font, x, top, width, Ui.State.OK, "Rien à apporter", "la ville ne t'attend pour rien");
         }
         else
         {

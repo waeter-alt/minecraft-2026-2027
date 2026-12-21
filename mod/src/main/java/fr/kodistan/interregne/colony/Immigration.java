@@ -93,7 +93,7 @@ public final class Immigration
         IMinecoloniesAPI.getInstance().getEventBus().post(new CitizenAddedModEvent(settler, CitizenAddedModEvent.CitizenAddedSource.HIRED));
 
         colony.getMessagePlayerEntities().forEach(player -> {
-            player.sendSystemMessage(Component.literal("Un nouveau colon s'installe à " + colony.getName() + " : " + settler.getName())
+            player.sendSystemMessage(Component.literal("Un nouvel habitant s'installe à " + colony.getName() + " : " + settler.getName())
                                        .withStyle(ChatFormatting.AQUA));
             player.playNotifySound(SoundEvents.VILLAGER_CELEBRATE, SoundSource.NEUTRAL, 0.6F, 1.0F);
         });

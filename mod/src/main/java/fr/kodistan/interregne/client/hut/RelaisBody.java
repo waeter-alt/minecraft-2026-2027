@@ -168,7 +168,7 @@ final class RelaisBody implements HutBody
             }
             final boolean failed = target.state() == RelaisStatePayload.Dock.FAILED;
             y = kit.note(graphics, x + 2, y, width - 4, failed
-              ? "La dernière étude n'a trouvé aucun tracé jusqu'à ces Entrepôts (relief, eau, colonies sur le chemin) : le prix a été rendu au trésor. Vous pouvez réessayer."
+              ? "La dernière étude n'a trouvé aucun tracé jusqu'à ces Entrepôts (relief, eau, villes sur le chemin) : le prix a été rendu au trésor. Vous pouvez réessayer."
               : "Aucune route jusqu'à ces Entrepôts : il en faut une pour envoyer des caravanes. Elle reste ouverte pour toujours.", failed ? Palette.RED : Palette.MUTED) + 4;
             final long missing = imperial.routeCost() - imperial.treasury();
             return kit.priceButton(graphics, mouseX, mouseY, x, y, width, failed ? "Réessayer la route impériale" : "Ouvrir la route impériale", imperial.routeCost(),

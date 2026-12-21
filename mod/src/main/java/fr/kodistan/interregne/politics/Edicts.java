@@ -33,14 +33,14 @@ public final class Edicts
     {
         final int granted = Math.clamp(amount, 1, Config.FAVOR_CAP.get());
         Influence.add(server, colony.getID(), granted, "faveur impériale");
-        Proclamations.announce(server, "La colonie " + colony.getName() + " reçoit la faveur impériale (+" + granted + " d'Influence).");
+        Proclamations.announce(server, "La ville " + colony.getName() + " reçoit la faveur impériale (+" + granted + " d'Influence).");
     }
 
     public static void disgrace(final MinecraftServer server, final IColony colony, final int amount)
     {
         final int removed = Math.clamp(amount, 1, Config.FAVOR_CAP.get());
         Influence.remove(server, colony.getID(), removed, "disgrâce impériale");
-        Proclamations.announce(server, "La colonie " + colony.getName() + " tombe en disgrâce (−" + removed + " d'Influence).");
+        Proclamations.announce(server, "La ville " + colony.getName() + " tombe en disgrâce (−" + removed + " d'Influence).");
     }
 
 

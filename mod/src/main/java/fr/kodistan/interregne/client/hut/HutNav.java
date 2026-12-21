@@ -176,7 +176,7 @@ public final class HutNav
         final ITownHallView townHall = building.getColony().getTownHall();
         if (!hut.fromHub() && townHall != null && townHall != building)
         {
-            tools.add(new Tool("Colonie", Icon.of(townHall.getBuildingType().getBuildingBlock()), () -> ColonyHubScreen.open(townHall)));
+            tools.add(new Tool("Ville", Icon.of(townHall.getBuildingType().getBuildingBlock()), () -> ColonyHubScreen.open(townHall)));
         }
         if (townHall != null)
         {

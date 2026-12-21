@@ -17,7 +17,7 @@ import org.jetbrains.annotations.Nullable;
  */
 final class BankBody implements HutBody
 {
-    private static final String MANAGERS = "Réservé au propriétaire et aux officiers de la colonie.";
+    private static final String MANAGERS = "Réservé au propriétaire et aux officiers de la ville.";
 
     @Nullable
     private static OpenRegionalBankPayload state;
@@ -51,12 +51,12 @@ final class BankBody implements HutBody
         final boolean full = bank.balance() >= bank.capacity();
         final long room = Math.max(0, bank.capacity() - bank.balance());
         final int top = y;
-        y = kit.heroCapped(graphics, x, y, width, "TRÉSOR DE LA COLONIE", bank.balance(), bank.capacity());
+        y = kit.heroCapped(graphics, x, y, width, "TRÉSOR DE LA VILLE", bank.balance(), bank.capacity());
         kit.heroGauge(graphics, x, top, width, bank.balance(), bank.capacity());
         kit.anchor(Anchors.BANQUE_TRESOR, x, top, width, y - 6 - top);
 
         final long purse = kit.purse();
-        final String depositWhy = !bank.member() ? "Réservé aux membres de la colonie." : full ? "Le trésor est plein : améliore la banque."
+        final String depositWhy = !bank.member() ? "Réservé aux membres de la ville." : full ? "Le trésor est plein : améliore la banque."
           : purse <= 0 ? "Tu ne portes aucune couronne." : null;
         y = kit.bigButton(graphics, mouseX, mouseY, x, y, width, purse > 0 ? "Verser mes " + BodyKit.couronnes(Math.min(purse, room)) + " au trésor" : "Rien à verser",
           depositWhy == null, depositWhy == null ? (purse > room ? "Le trésor ne prend que " + BodyKit.couronnes(room) + " de plus." : null) : depositWhy,

@@ -124,7 +124,7 @@ public final class AllianceRoad
                 peace(server, registry, road, a, b);
                 return null;
             }
-            return "Une route relie déjà vos deux colonies.";
+            return "Une route relie déjà vos deux villes.";
         }
         if (building(a, b) || WarRoad.building(a, b))
         {

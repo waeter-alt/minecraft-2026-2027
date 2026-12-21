@@ -164,7 +164,7 @@ public final class ThroneScreen extends CounterScreen
         }
         else if (state.colonyName().isEmpty())
         {
-            y = hero(graphics, x, y, width, new ItemStack(Items.GOLDEN_HELMET), "DÎME IMPÉRIALE", "Tu n'as pas de colonie",
+            y = hero(graphics, x, y, width, new ItemStack(Items.GOLDEN_HELMET), "DÎME IMPÉRIALE", "Tu n'as pas de ville",
               "Échéance dans " + BuildCosts.formatSeconds((int) secondsLeft) + " · poids " + weight.toLowerCase() + auto);
         }
         else
@@ -201,7 +201,7 @@ public final class ThroneScreen extends CounterScreen
                 }
             }
             y += 33;
-            final String why = owed == 0 ? "La dîme de ta colonie est complète." : deliverable == 0 ? "Tu ne portes aucune des caisses qui manquent." : null;
+            final String why = owed == 0 ? "La dîme de ta ville est complète." : deliverable == 0 ? "Tu ne portes aucune des caisses qui manquent." : null;
             y = bigButton(graphics, mouseX, mouseY, x, y, width,
               deliverable > 0 ? "Livrer " + deliverable + (deliverable > 1 ? " caisses" : " caisse") : "Livrer la dîme", why == null, why == null
                 ? "Prend dans ton inventaire les caisses qui manquent." : why, () -> send(ThroneActionPayload.DELIVER, "", 0));
@@ -229,17 +229,17 @@ public final class ThroneScreen extends CounterScreen
         final int rows = Math.max(1, narrow ? shown : (shown + 1) / 2);
         final int height = 20 + rows * RANK_ROW + (ownBelow ? RANK_ROW + 4 : 0);
         Ui.plate(graphics, x, y, x + width, y + height, Palette.PAPER_LIGHT, Palette.RULE, Palette.PAPER_LIGHT);
-        final String title = "Classement des colonies";
+        final String title = "Classement des villes";
         graphics.drawString(font, Component.literal(title).withStyle(ChatFormatting.BOLD), x + 6, y + 6, Palette.INK, false);
-        final String note = own >= 0 ? "Votre colonie : " + rank(own + 1) + " sur " + standings.size()
-          : state.ownColony() < 0 ? "Vous n'avez pas de colonie" : "";
+        final String note = own >= 0 ? "Votre ville : " + rank(own + 1) + " sur " + standings.size()
+          : state.ownColony() < 0 ? "Vous n'avez pas de ville" : "";
         final String fitted = fit(note, width - 12 - font.width(Component.literal(title).withStyle(ChatFormatting.BOLD)) - 10);
         graphics.drawString(font, fitted, x + width - 6 - font.width(fitted), y + 6, Palette.MUTED, false);
 
         final int top = y + 19;
         if (standings.isEmpty())
         {
-            graphics.drawString(font, fit("Aucune colonie fondée pour l'instant.", width - 12), x + 6, top + 1, Palette.MUTED, false);
+            graphics.drawString(font, fit("Aucune ville fondée pour l'instant.", width - 12), x + 6, top + 1, Palette.MUTED, false);
             return y + height + 5;
         }
         for (int i = 0; i < shown; i++)
@@ -318,17 +318,17 @@ public final class ThroneScreen extends CounterScreen
         final int index = indexOf(target);
         final OpenThronePayload.Standing aimed = index < 0 ? null : standings.get(index);
         final int sy = y + 31;
-        graphics.drawString(font, "Colonie visée", x + 6, sy + 3, Palette.MUTED, false);
+        graphics.drawString(font, "Ville visée", x + 6, sy + 3, Palette.MUTED, false);
         final boolean many = standings.size() > 1;
         final int arrowW = buttonWidth("◀");
-        button(graphics, mouseX, mouseY, cx, sy, "◀", Ui.ButtonStyle.SECONDARY, many, many ? "Colonie précédente" : null,
+        button(graphics, mouseX, mouseY, cx, sy, "◀", Ui.ButtonStyle.SECONDARY, many, many ? "Ville précédente" : null,
           () -> target = standings.get((indexOf(target) + standings.size() - 1) % standings.size()).id());
         final int px = cx + arrowW + 2;
         final int pw = x + width - 6 - arrowW - 2 - px;
         Ui.plate(graphics, px, sy, px + pw, sy + 14, Palette.PAPER, Palette.RULE, Palette.PAPER);
         if (aimed == null)
         {
-            graphics.drawString(font, fit("Aucune colonie", pw - 8), px + 4, sy + 3, Palette.MUTED, false);
+            graphics.drawString(font, fit("Aucune ville", pw - 8), px + 4, sy + 3, Palette.MUTED, false);
         }
         else
         {
@@ -338,7 +338,7 @@ public final class ThroneScreen extends CounterScreen
             Ui.influence(graphics, valueX - 10, sy + 3, 8);
             graphics.drawString(font, fit((index + 1) + ". " + aimed.name(), valueX - 14 - px - 4), px + 4, sy + 3, Palette.INK, false);
         }
-        button(graphics, mouseX, mouseY, px + pw + 2, sy, "▶", Ui.ButtonStyle.SECONDARY, many, many ? "Colonie suivante" : null,
+        button(graphics, mouseX, mouseY, px + pw + 2, sy, "▶", Ui.ButtonStyle.SECONDARY, many, many ? "Ville suivante" : null,
           () -> target = standings.get((indexOf(target) + 1) % standings.size()).id());
 
         // Favour or disgrace for that colony
@@ -351,7 +351,7 @@ public final class ThroneScreen extends CounterScreen
         graphics.drawString(font, amount, bx + 13 - font.width(amount) / 2, ry + 3, Palette.INK, false);
         bx += 28;
         bx += button(graphics, mouseX, mouseY, bx, ry, "+", Ui.ButtonStyle.SECONDARY, true, "Maj : par 10", () -> influence += step()) + 6;
-        final String why = aimed == null ? "Aucune colonie à viser." : null;
+        final String why = aimed == null ? "Aucune ville à viser." : null;
         final String id = aimed == null ? "" : String.valueOf(aimed.id());
         bx += button(graphics, mouseX, mouseY, bx, ry, "Faveur", Ui.ButtonStyle.PRIMARY, why == null,
           why == null ? "Donne " + influence + " d'Influence à " + aimed.name() + "." : why, () -> send(ThroneActionPayload.FAVOR, id, influence)) + 3;

@@ -271,7 +271,7 @@ public final class InfluenceColonyTests
         treasury.credit(home, 500);
         final String refusal = Diplomacy.payDeclaration(server, home, cost, 100);
         check(helper, refusal != null, "a colony short of Influence cannot declare war");
-        check(helper, refusal != null && refusal.contains("colonie"), "the refusal speaks of the colony: " + refusal);
+        check(helper, refusal != null && refusal.contains("ville"), "the refusal speaks of the colony: " + refusal);
         expect(helper, 500, treasury.balance(home), "the treasury keeps the road's gold");
         expect(helper, cost - 1, Influence.get(server, X), "the colony keeps its Influence");
         helper.succeed();
@@ -337,9 +337,9 @@ public final class InfluenceColonyTests
 
         final String text = Politics.rankingText(true, "Aubépine", 5, ranking);
         check(helper, text.contains("Aubépine") && text.contains("Bruyère") && text.contains("Chardon"), "the text names the colonies: " + text);
-        check(helper, text.contains("votre colonie"), "the text speaks of the player's colony: " + text);
+        check(helper, text.contains("votre ville"), "the text speaks of the player's colony: " + text);
         check(helper, !text.contains("Joueur-"), "the text names no player: " + text);
-        check(helper, Politics.rankingText(true, null, 0, ranking).contains("aucune colonie"), "a player without a colony is told so");
+        check(helper, Politics.rankingText(true, null, 0, ranking).contains("aucune ville"), "a player without a colony is told so");
         helper.succeed();
     }
 
