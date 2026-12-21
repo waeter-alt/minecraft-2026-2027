@@ -35,6 +35,8 @@ public final class PanneauZone
     /** The zone the sign is for. */
     private static ZoneImperiale montre = ZoneImperiale.AUCUNE;
     private static long debut;
+    /** Set by {@link #apercu}: the sign stays up, fully shown. */
+    private static boolean figee;
 
     private PanneauZone()
     {
@@ -44,7 +46,7 @@ public final class PanneauZone
     public static void onTick(final ClientTickEvent.Post event)
     {
         final ZoneImperiale zone = ClientMusic.zoneImperiale();
-        if (zone == vue)
+        if (figee || zone == vue)
         {
             return;
         }
@@ -56,6 +58,16 @@ public final class PanneauZone
         }
     }
 
+    /**
+     * Test hook for UiShot: shows the sign of {@code zone}, fully and until the next call, whatever the player's position.
+     */
+    public static void apercu(final ZoneImperiale zone)
+    {
+        vue = zone;
+        montre = zone;
+        figee = true;
+    }
+
     /** Draws the sign, if the player is still in the zone it was made for and the time is not up. */
     public static void render(final GuiGraphics graphics, final DeltaTracker delta)
     {
@@ -65,11 +77,11 @@ public final class PanneauZone
             return;
         }
         final long ecoule = System.currentTimeMillis() - debut;
-        if (ecoule >= AFFICHAGE_MS)
+        if (!figee && ecoule >= AFFICHAGE_MS)
         {
             return;
         }
-        final float fondu = Math.min(1F, Math.min(ecoule / (float) FONDU_MS, (AFFICHAGE_MS - ecoule) / (float) FONDU_MS));
+        final float fondu = figee ? 1F : Math.min(1F, Math.min(ecoule / (float) FONDU_MS, (AFFICHAGE_MS - ecoule) / (float) FONDU_MS));
         final int a = (int) (fondu * 255);
         if (a < 8)
         {
