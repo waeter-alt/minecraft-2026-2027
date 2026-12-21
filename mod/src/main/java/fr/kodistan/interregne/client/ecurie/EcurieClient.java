@@ -20,7 +20,7 @@ public final class EcurieClient
 {
     /** What UiShot captures: {@code ecurie} for all of it, {@code ecurie:<name>} for one. */
     public static final List<String> CAPTURES = List.of("cadeau", "galerie", "fiche", "fiche-cadeau", "robe", "tapis", "parure", "nom", "confirme", "confirme-cadeau", "porte", "cabre",
-      "arrive", "pauvre", "banque", "banque-confirme", "banque-frais", "banque-soin", "box", "box-vide", "cheval", "repos", "apparence", "renommer", "vendre", "ville-1", "ville-3", "ville-5", "refus");
+      "arrive", "pauvre", "banque", "banque-confirme", "banque-frais", "banque-soin", "box", "box-vide", "cheval", "repos", "apparence", "renommer", "vendre", "ville-1", "ville-3", "ville-5", "ville-ranger", "refus");
 
     private EcurieClient()
     {
@@ -101,6 +101,7 @@ public final class EcurieClient
             case "ville-1" -> box(1, true, 3).montrer(BoxScreen.Page.BOX, 0, Onglet.ROBE);
             case "ville-3" -> box(3, true, 4).montrer(BoxScreen.Page.BOX, 0, Onglet.ROBE);
             case "ville-5" -> box(5, true, 6).montrer(BoxScreen.Page.BOX, 0, Onglet.ROBE);
+            case "ville-ranger" -> box(3, true, 4).montrer(BoxScreen.Page.FICHE, 0, Onglet.ROBE).dehors();
             default -> achat(false, "");
         };
         ecran.figer(switch (quoi)

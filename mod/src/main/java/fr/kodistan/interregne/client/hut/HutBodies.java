@@ -19,6 +19,7 @@ public final class HutBodies
     private static final HutBody RELAIS = new RelaisBody();
     private static final HutBody GARRISON = new GarrisonBody();
     private static final HutBody MINE = new MineBody();
+    private static final HutBody ECURIE = new EcurieBody();
 
     private HutBodies()
     {
@@ -34,6 +35,7 @@ public final class HutBodies
             case "relais_commercial" -> RELAIS;
             case "combatacademy", "archery" -> GARRISON;
             case "mine_couronnes" -> MINE;
+            case "ecurie" -> ECURIE;
             default -> null;
         };
     }
@@ -81,6 +83,15 @@ public final class HutBodies
       final double time, final boolean newRecord, final boolean aim)
     {
         ((MineBody) MINE).preview(mine.getPosition(), state, hits, shots, time, newRecord, aim);
+    }
+
+    /**
+     * The next Écurie hut window shows {@code total} horses owned and stands near its Écurie or not (UiShot), whatever the
+     * server sent and wherever the player is.
+     */
+    public static void previewEcurie(final int total, final boolean loin)
+    {
+        EcurieBody.preview(total, loin);
     }
 
     /**
