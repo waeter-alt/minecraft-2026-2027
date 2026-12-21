@@ -118,6 +118,12 @@ public final class ScenarioRunner
         return requestKeys;
     }
 
+    /** Vrai pendant un scénario (mise en route comprise) : un décor de test ne doit pas bouger tout seul (terrain.TerritoireLisse). */
+    public static boolean actif()
+    {
+        return phase != Phase.IDLE;
+    }
+
     private static Path dir(final MinecraftServer server)
     {
         return server.getServerDirectory().resolve("scenario");

@@ -156,8 +156,53 @@ public final class Lissage
                 }
                 cible[i] = c;
             }
+        sansMarche(sol, cible, largeur, profondeur);
         return cible;
     }
+
+    /**
+     * Passe finale : aucune marche de plus d'un bloc qui n'existait pas. Une colonne modifiée dont l'écart avec une de ses
+     * 4 voisines dépasserait {@code max(1, écart d'avant)} reprend son sol d'origine ; on recommence jusqu'à ce que plus
+     * rien ne change (une colonne remise peut en gêner une autre). Les comblements et rabotages d'une seule colonne restent.
+     */
+    static void sansMarche(int[] sol, int[] cible, int largeur, int profondeur)
+    {
+        java.util.ArrayDeque<Integer> file = new java.util.ArrayDeque<>();
+        for (int i = 0; i < sol.length; i++)
+            if (cible[i] != sol[i])
+                file.add(i);
+        while (!file.isEmpty())
+        {
+            int i = file.poll();
+            if (cible[i] == sol[i])
+                continue;
+            int x = i % largeur, z = i / largeur;
+            boolean tenable = true;
+            for (int[] d : COTES)
+            {
+                int vx = x + d[0], vz = z + d[1];
+                if (vx < 0 || vz < 0 || vx >= largeur || vz >= profondeur)
+                    continue;
+                int v = vx + largeur * vz;
+                if (Math.abs(cible[i] - cible[v]) > Math.max(1, Math.abs(sol[i] - sol[v])))
+                {
+                    tenable = false;
+                    break;
+                }
+            }
+            if (tenable)
+                continue;
+            cible[i] = sol[i];
+            for (int[] d : COTES)
+            {
+                int vx = x + d[0], vz = z + d[1];
+                if (vx >= 0 && vz >= 0 && vx < largeur && vz < profondeur && cible[vx + largeur * vz] != sol[vx + largeur * vz])
+                    file.add(vx + largeur * vz);
+            }
+        }
+    }
+
+    private static final int[][] COTES = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
 
     /**
      * Arbre gardé ou abattu à la fondation (arbitrage 31) : rasé jusqu'à {@code rase} blocs de l'hôtel de ville, sauf

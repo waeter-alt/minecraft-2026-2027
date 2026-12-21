@@ -240,4 +240,64 @@ class LissageTest
         }
         assertTrue(a42 > a30, "lisière progressive : " + a30 + " gardés à 30, " + a42 + " à 42");
     }
+
+    @Test
+    void fosseContreColonneFixeLaissee()
+    {
+        // Une fosse de 3 × 3 et 4 de fond dont la colonne du milieu est fixe (grotte) : combler les autres ferait des
+        // marches de 4 contre elle, la fosse reste comme elle est.
+        int[] sol = plat(64);
+        for (int z = 9; z <= 11; z++)
+            for (int x = 9; x <= 11; x++)
+                sol[i(x, z)] = 60;
+        boolean[] fixe = aucun();
+        fixe[i(10, 10)] = true;
+        int[] c = Lissage.cibles(sol, fixe, L, P);
+        assertArrayEquals(sol, c);
+    }
+
+    @Test
+    void jamaisDeMarcheCreee()
+    {
+        // Pour toute colonne modifiée : écart avec chaque voisine après <= max(1, écart d'avant), sur des terrains
+        // bosselés au hasard avec colonnes fixes, ancres, eau et air aux flancs.
+        for (int graine = 0; graine < 300; graine++)
+        {
+            Random r = new Random(graine);
+            int[] sol = new int[L * P];
+            int[] eau = new int[L * P];
+            int[] air = new int[L * P];
+            Arrays.fill(eau, Lissage.AUCUNE);
+            Arrays.fill(air, Lissage.AUCUNE);
+            boolean[] fixe = aucun();
+            boolean[] ancre = aucun();
+            for (int k = 0; k < sol.length; k++)
+            {
+                sol[k] = 64 + r.nextInt(3 + graine % 5) - (r.nextInt(12) == 0 ? r.nextInt(9) : 0);
+                fixe[k] = r.nextInt(15) == 0;
+                ancre[k] = r.nextInt(60) == 0;
+                if (r.nextInt(40) == 0)
+                    eau[k] = sol[k];
+                if (r.nextInt(30) == 0)
+                    air[k] = sol[k] + 1 + r.nextInt(3);
+            }
+            int[] c = Lissage.cibles(sol, fixe, ancre, eau, air, L, P, 8, 2);
+            for (int z = 0; z < P; z++)
+                for (int x = 0; x < L; x++)
+                {
+                    int k = i(x, z);
+                    if (c[k] == sol[k])
+                        continue;
+                    for (int[] d : new int[][] { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } })
+                    {
+                        int vx = x + d[0], vz = z + d[1];
+                        if (vx < 0 || vz < 0 || vx >= L || vz >= P)
+                            continue;
+                        int v = i(vx, vz);
+                        assertTrue(Math.abs(c[k] - c[v]) <= Math.max(1, Math.abs(sol[k] - sol[v])),
+                                "graine " + graine + " : marche créée en " + x + "," + z + " (" + sol[k] + "→" + c[k] + " contre " + sol[v] + "→" + c[v] + ")");
+                    }
+                }
+        }
+    }
 }

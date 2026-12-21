@@ -11,6 +11,9 @@ import fr.kodistan.interregne.colony.PlacementOverlap;
 import fr.kodistan.interregne.dev.ScenarioRunner;
 import fr.kodistan.interregne.walls.Walls;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import com.ldtteam.structurize.blueprints.v1.Blueprint;
+import com.ldtteam.structurize.storage.StructurePacks;
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTestServer;
@@ -33,11 +36,13 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
-import java.lang.reflect.Field;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
@@ -55,7 +60,7 @@ import java.util.UUID;
  *   des bâtiments + 10, chunk non chargé, chunk déjà lissé ; ancres élargies de 2 : bloc non naturel et arbre gardé.</li>
  *   <li>Arbres ({@link Lissage#arbreGarde}) : rasés jusqu'à {@code TERRA_RASE}, sauf un sur six, lisière jusqu'à
  *   {@code TERRA_BOIS}, forêt au-delà ; abattus entiers par {@link Terrassier#abattre}.</li>
- *   <li>Étalé : lecture 1 chunk par tick, puis l'air des flancs, un tick de calcul, écriture en spirale depuis le centre,
+ *   <li>Étalé : lecture 1 chunk par tick, puis l'air des flancs, trois ticks de calcul, écriture en spirale depuis le centre,
  *   2 chunks et {@value #BUDGET} blocs par tick au plus. Un chunk non chargé est remis en file, abandonné après 60 s.</li>
  *   <li>Une seule fois par endroit : chunks notés dans la {@code SavedData} {@value #NOM}. À l'arrêt du serveur, seuls les
  *   chunks chargés sont finis, les autres sont abandonnés sans être notés.</li>
@@ -85,6 +90,7 @@ public final class TerritoireLisse
     private static final List<Attente> ATTENTES = new ArrayList<>();
     private static final Deque<Chantier> CHANTIERS = new ArrayDeque<>();
     private static final List<Chantier> FINIS = new ArrayList<>();
+    private static final List<Pret> PRETS = new ArrayList<>();
 
     private record Attente(ResourceKey<Level> dimension, int ville, long depuis)
     {
@@ -125,26 +131,10 @@ public final class TerritoireLisse
         return force || Config.TERRA_TERRITOIRE.get() && !(server instanceof GameTestServer) && !scenarioActif();
     }
 
-    /**
-     * ScenarioRunner ne se signale pas publiquement : sa phase privée vaut IDLE hors scénario. Les scénarios qui fondent
-     * une ville ne doivent pas voir leur décor bouger (arbitrage 9).
-     */
+    /** Les scénarios de dev qui fondent une ville ne doivent pas voir leur décor bouger (arbitrage 9). */
     private static boolean scenarioActif()
     {
-        if (FMLEnvironment.production)
-        {
-            return false;
-        }
-        try
-        {
-            final Field phase = ScenarioRunner.class.getDeclaredField("phase");
-            phase.setAccessible(true);
-            return !"IDLE".equals(String.valueOf(phase.get(null)));
-        }
-        catch (final ReflectiveOperationException | RuntimeException e)
-        {
-            return false;
-        }
+        return !FMLEnvironment.production && ScenarioRunner.actif();
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -156,6 +146,7 @@ public final class TerritoireLisse
         ATTENTES.clear();
         CHANTIERS.clear();
         FINIS.clear();
+        PRETS.clear();
         if (abonne)
         {
             return;
@@ -176,7 +167,7 @@ public final class TerritoireLisse
     @SubscribeEvent
     public static void onTick(final ServerTickEvent.Post event)
     {
-        if (ATTENTES.isEmpty() && CHANTIERS.isEmpty())
+        if (ATTENTES.isEmpty() && CHANTIERS.isEmpty() && PRETS.isEmpty())
         {
             return;
         }
@@ -186,6 +177,12 @@ public final class TerritoireLisse
         if (tick % 20 == 0)
         {
             attendre(server, tick);
+        }
+        if (demarrerPrets())
+        {
+            // Le lancement (emprises des bâtiments, chunks notés) a son propre tick
+            ((ArrayDeque<Chantier>) CHANTIERS).peekLast().lancement = System.nanoTime() - debut;
+            return;
         }
         final Chantier c = CHANTIERS.peek();
         if (c == null)
@@ -206,6 +203,7 @@ public final class TerritoireLisse
     public static void onServerStopping(final ServerStoppingEvent event)
     {
         ATTENTES.clear();
+        PRETS.clear();
         final long tick = event.getServer().getTickCount();
         while (!CHANTIERS.isEmpty())
         {
@@ -231,7 +229,32 @@ public final class TerritoireLisse
                 it.remove();
                 if (actif(server))
                 {
-                    lancer(level, ville);
+                    // Les plans au niveau max se lisent hors du fil du serveur (88 ms sur le monde accidenté, mesure T8)
+                    final List<String[]> voulus = new ArrayList<>();
+                    for (final IBuilding b : ville.getBuildingManager().getBuildings().values())
+                    {
+                        final String chemin = b.getBlueprintPath() == null ? null : PlacementOverlap.cheminNiveau(b.getBlueprintPath(), b.getMaxBuildingLevel());
+                        if (b.getStructurePack() != null && chemin != null)
+                        {
+                            voulus.add(new String[] {b.getStructurePack(), chemin});
+                        }
+                    }
+                    final var acces = level.registryAccess();
+                    PRETS.add(new Pret(level, ville, CompletableFuture.supplyAsync(() -> {
+                        final Map<String, Blueprint> plans = new HashMap<>();
+                        for (final String[] v : voulus)
+                        {
+                            try
+                            {
+                                plans.put(v[0] + "|" + v[1], StructurePacks.getBlueprint(v[0], v[1], true, acces));
+                            }
+                            catch (final RuntimeException e)
+                            {
+                                // Lu plus tard sur le fil du serveur, ou emprise actuelle
+                            }
+                        }
+                        return plans;
+                    }, Util.backgroundExecutor())));
                 }
             }
             else if (tick - a.depuis() > ATTENTE)
@@ -240,6 +263,35 @@ public final class TerritoireLisse
                 InterregneMod.LOGGER.info("Territoire de la ville {} non lissé : pas d'hôtel de ville au bout de 60 s", a.ville());
             }
         }
+    }
+
+    private record Pret(ServerLevel level, IColony ville, CompletableFuture<Map<String, Blueprint>> plans)
+    {
+    }
+
+    /** Lance les lissages dont les plans sont lus. */
+    private static boolean demarrerPrets()
+    {
+        boolean lance = false;
+        for (final var it = PRETS.iterator(); it.hasNext(); )
+        {
+            final Pret p = it.next();
+            if (!p.plans().isDone())
+            {
+                continue;
+            }
+            it.remove();
+            final Map<String, Blueprint> plans = p.plans().getNow(Map.of());
+            final PlacementOverlap.Chargeur lus = (pack, path) -> plans.containsKey(pack + "|" + path) ? plans.get(pack + "|" + path)
+                                                                     : PlacementOverlap.chargeur(p.level()).charger(pack, path);
+            final Zone zone = zone(p.level(), p.ville(), lus);
+            if (zone != null)
+            {
+                CHANTIERS.add(new Chantier(p.level(), zone, p.level().getServer().getTickCount()));
+                lance = true;
+            }
+        }
+        return lance;
     }
 
     private static void terminer(final Chantier c)
@@ -272,6 +324,12 @@ public final class TerritoireLisse
     @Nullable
     public static Zone zone(final ServerLevel level, final IColony ville)
     {
+        return zone(level, ville, PlacementOverlap.chargeur(level));
+    }
+
+    @Nullable
+    private static Zone zone(final ServerLevel level, final IColony ville, final PlacementOverlap.Chargeur chargeur)
+    {
         final IBuilding hotel = ville.getBuildingManager().getTownHall();
         if (hotel == null)
         {
@@ -289,7 +347,9 @@ public final class TerritoireLisse
         final List<BoundingBox> boites = new ArrayList<>();
         for (final IBuilding b : ville.getBuildingManager().getBuildings().values())
         {
-            boites.add(PlacementOverlap.existingBox(level, b, tout));
+            final var coins = b.getCorners();
+            boites.add(PlacementOverlap.existingBox(level, BoundingBox.fromCorners(coins.getA(), coins.getB()), b.getBuildingLevel(),
+              b.getMaxBuildingLevel(), b.getStructurePack(), b.getBlueprintPath(), b.getPosition(), b.getRotationMirror(), tout, chargeur));
         }
         return new Zone(c.getX(), c.getZ(), minX, minZ, maxX, maxZ,
           (x, z) -> ville.isCoordInColony(level, new BlockPos((x << 4) + 8, 0, (z << 4) + 8)), boites, Config.TERRA_RASE.get(),
@@ -326,7 +386,7 @@ public final class TerritoireLisse
     /** Vrai tant qu'une ville attend son hôtel de ville ou qu'un lissage tourne. */
     public static boolean occupe()
     {
-        return !ATTENTES.isEmpty() || !CHANTIERS.isEmpty();
+        return !ATTENTES.isEmpty() || !CHANTIERS.isEmpty() || !PRETS.isEmpty();
     }
 
     /** Oublie que ces chunks ont été lissés (tests). */
@@ -350,7 +410,7 @@ public final class TerritoireLisse
 
     private enum Phase
     {
-        LIRE, FLANC, CALCUL, ECRIRE, FINI
+        LIRE, FLANC, ARBRES, LISSAGE, LISTES, ECRIRE, FINI
     }
 
     private static final class Tuile
@@ -407,6 +467,10 @@ public final class TerritoireLisse
         private final long debut;
         private long fin = -1;
         private long maxNanos;
+        private long lancement;
+        private int lents;
+        private long pireLecture;
+        private String pireTuile = "";
         private final long[] maxParPhase = new long[Phase.values().length];
         private int lues;
         private int fixes;
@@ -478,7 +542,14 @@ public final class TerritoireLisse
                             }
                             continue;
                         }
+                        final long t0 = System.nanoTime();
                         lire(t);
+                        final long dt = System.nanoTime() - t0;
+                        if (dt > pireLecture)
+                        {
+                            pireLecture = dt;
+                            pireTuile = t.cx + "," + t.cz + " (" + (tuiles.indexOf(t) + 1) + "e)";
+                        }
                     }
                     if (file.isEmpty())
                     {
@@ -500,12 +571,23 @@ public final class TerritoireLisse
                     }
                     if (file.isEmpty())
                     {
-                        phase = Phase.CALCUL;
+                        phase = Phase.ARBRES;
                     }
                 }
-                case CALCUL ->
+                // Le calcul en trois ticks : un seul tick passait 50 ms sur le monde accidenté (mesure T8)
+                case ARBRES ->
                 {
-                    calculer();
+                    arbresEtBatiments();
+                    phase = Phase.LISSAGE;
+                }
+                case LISSAGE ->
+                {
+                    cible = Lissage.cibles(sol, fixe, ancre, eau, flanc, largeur, profondeur, zone.combleMax(), ECART);
+                    phase = Phase.LISTES;
+                }
+                case LISTES ->
+                {
+                    listes();
                     phase = Phase.ECRIRE;
                     prevenir();
                 }
@@ -547,6 +629,10 @@ public final class TerritoireLisse
         {
             maxNanos = Math.max(maxNanos, nanos);
             maxParPhase[phase] = Math.max(maxParPhase[phase], nanos);
+            if (nanos > 50_000_000L)
+            {
+                lents++;
+            }
         }
 
         /** Le chunk est-il là ? Sinon remis en file, ou abandonné ({@code t.inconnue}) après l'attente ou à l'arrêt. */
@@ -698,7 +784,7 @@ public final class TerritoireLisse
             }
         }
 
-        private void calculer()
+        private void arbresEtBatiments()
         {
             // Arbres : un arbre de 2 × 2 a jusqu'à 4 colonnes de tronc, décidées ensemble depuis son coin
             final boolean[] vu = new boolean[arbre.length];
@@ -768,8 +854,10 @@ public final class TerritoireLisse
                 }
             }
 
-            cible = Lissage.cibles(sol, fixe, ancre, eau, flanc, largeur, profondeur, zone.combleMax(), ECART);
+        }
 
+        private void listes()
+        {
             for (int z = 0; z < profondeur; z++)
             {
                 for (int x = 0; x < largeur; x++)
@@ -1029,7 +1117,7 @@ public final class TerritoireLisse
 
         public double maxMs()
         {
-            return maxNanos / 1e6;
+            return Math.max(maxNanos, lancement) / 1e6;
         }
 
         public String ligne()
@@ -1037,10 +1125,10 @@ public final class TerritoireLisse
             return String.format(Locale.ROOT,
               "ville %d, colonnes lues %d, fixes %d, modifiées %d (montées %d, descendues %d, écart max %d), blocs %d, arbres abattus %s gardés %s "
                 + "(anneaux 0-%d, %d-%d, %d+), chunks abandonnés %d, marches > 1 créées %d agrandies %d, colonnes seules %d, pics %d, "
-                + "durée %d ticks, max %.2f ms par tick (lire %.1f, flancs %.1f, calcul %.1f, écrire %.1f), fondateur prévenu %s",
+                + "durée %d ticks, %d ticks > 50 ms, pire chunk lu %.1f ms en %s, max %.2f ms par tick (lancement %.1f, lire %.1f, flancs %.1f, arbres %.1f, lissage %.1f, listes %.1f, écrire %.1f), fondateur prévenu %s",
               zone.ville(), lues, fixes, modifiees, montees, descendues, ecartMax, blocs, Arrays.toString(abattus), Arrays.toString(gardes),
-              ANNEAUX[0], ANNEAUX[0], ANNEAUX[1], ANNEAUX[1], abandonnes, marchesCreees, marchesAgrandies, isolees, pics, duree(), maxMs(),
-              maxParPhase[0] / 1e6, maxParPhase[1] / 1e6, maxParPhase[2] / 1e6, maxParPhase[3] / 1e6,
+              ANNEAUX[0], ANNEAUX[0], ANNEAUX[1], ANNEAUX[1], abandonnes, marchesCreees, marchesAgrandies, isolees, pics, duree(), lents, pireLecture / 1e6, pireTuile, maxMs(), lancement / 1e6,
+              maxParPhase[0] / 1e6, maxParPhase[1] / 1e6, maxParPhase[2] / 1e6, maxParPhase[3] / 1e6, maxParPhase[4] / 1e6, maxParPhase[5] / 1e6,
               prevenu ? "oui" : "non");
         }
     }
