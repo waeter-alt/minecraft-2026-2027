@@ -6,6 +6,10 @@
 #   cd mod && bash tools/monde_accidente.sh              fabrique run/client/saves/Terrain_accidente
 #   cd mod && bash tools/monde_accidente.sh avant        fonde une ville et pose 5 bâtiments sans préparer le sol, mesure
 #                                                        (run/client/saves/Terrain_accidente_avant, rapport terrain-avant-done.txt dedans)
+#   cd mod && bash tools/monde_accidente.sh territoire   fonde une ville sur le plat, lissage du territoire forcé, mesure
+#                                                        (run/client/saves/Terrain_accidente_territoire, rapport territoire-done.txt dedans)
+#   cd mod && bash tools/monde_accidente.sh captures-territoire <dossier>   trois vues aériennes avant puis après le lissage
+#                                                        (RouteShot, client caché, commande de dev /territoire_mesure entre les deux)
 #   cd mod && bash tools/monde_accidente.sh captures <dossier>   photographie ces bâtiments (RouteShot, client caché),
 #                                                        trois vues et une coupe de profil chacun, images copiées dans <dossier>
 #
@@ -136,6 +140,58 @@ gzip.open(sys.argv[1], 'wb').write(data)
     livrer "$SAVES/$AVANT"
     echo "monde_accidente : $SAVES/$AVANT prêt, mesures dans $SAVES/$AVANT/terrain-avant-done.txt"
     ;;
+  territoire)
+    [ -f "$SAVES/$NOM/level.dat" ] || bash "$0" monde
+    TER=Terrain_accidente_territoire
+    rm -rf "${SERVER:?}/$TER"
+    cp -r "$SAVES/$NOM" "$SERVER/$TER"
+    rm -f "$SERVER/$TER/session.lock"
+    serveur "$TER" territoire-mesure 12000 ""
+    ranger "$TER"
+    cp -r "$SERVER/$TER" "$SAVES/$TER"
+    rm -rf "${SERVER:?}/$TER"
+    cp "$SERVER/scenario/done.txt" "$SAVES/$TER/territoire-done.txt"
+    livrer "$SAVES/$TER"
+    echo "monde_accidente : $SAVES/$TER prêt, mesures dans $SAVES/$TER/territoire-done.txt"
+    ;;
+  captures-territoire)
+    DEST="${2:?dossier des images}"
+    [ -f "$SAVES/$NOM/interregne_terrain_accidente.txt" ] || bash "$0" monde
+    COPIE=${NOM}_t8
+    rm -rf "${SAVES:?}/$COPIE"
+    cp -r "$SAVES/$NOM" "$SAVES/$COPIE"
+    rm -f "$SAVES/$COPIE/session.lock"
+    # Vues aériennes autour de l'emplacement plat (centre du territoire), avant puis après /territoire_mesure
+    read -r PX PY PZ < <(grep -E '^plat ' "$SAVES/$NOM/interregne_terrain_accidente.txt" | awk '{print $2, $3, $4}')
+    RS=run/client/routeshot
+    mkdir -p "$RS/out" "$DEST"
+    rm -f "$RS"/out/t8-*.png "$RS/done.txt"
+    python -I - "$PX" "$PY" "$PZ" > "$RS/shots.txt" <<'PY'
+import math, sys
+x, y, z = (float(v) for v in sys.argv[1:4])
+def look(nom, cx, cy, cz):
+    dx, dy, dz = x - cx, y - cy, z - cz
+    yaw = math.degrees(math.atan2(-dx, dz))
+    pitch = math.degrees(math.atan2(-dy, math.hypot(dx, dz)))
+    return "%s %.1f %.1f %.1f %.1f %.1f 6000" % (nom, cx, cy, cz, yaw, pitch)
+for moment in ("avant", "apres"):
+    print(look("t8-%s-sud-est" % moment, x + 75, y + 70, z + 75))
+    print(look("t8-%s-nord-ouest" % moment, x - 75, y + 70, z - 75))
+    print("t8-%s-haut %.1f %.1f %.1f 0.0 89.9 6000" % (moment, x, y + 150, z + 0.5))
+    if moment == "avant":
+        print("cmd territoire_mesure")
+PY
+    printf 'world=%s\nshots=routeshot/shots.txt\nsize=1280x720\nsettle=200\nquit=true\n' "$COPIE" > "$RS/request.properties"
+    trap 'rm -f "$RS/request.properties"' EXIT
+    echo "monde_accidente : RouteShot sur $COPIE (journal : run/monde_accidente_territoire.log)"
+    ./gradlew runClient --console=plain > run/monde_accidente_territoire.log 2>&1 || true
+    [ -f "$RS/done.txt" ] || { echo "ÉCHEC : $RS/done.txt absent" >&2; exit 1; }
+    cat "$RS/done.txt"
+    cp "$RS"/out/t8-*.png "$DEST/"
+    rm -rf "${SAVES:?}/$COPIE"
+    grep -q ERROR "$RS/done.txt" && { echo "AVERTISSEMENT : RouteShot signale une erreur" >&2; }
+    echo "monde_accidente : images dans $DEST"
+    ;;
   captures)
     DEST="${2:?dossier des images}"
     [ -f "$SAVES/$AVANT/terrain-avant-shots.txt" ] || { echo "ÉCHEC : lancer d'abord « monde_accidente.sh avant »" >&2; exit 1; }
@@ -159,7 +215,7 @@ gzip.open(sys.argv[1], 'wb').write(data)
     echo "monde_accidente : images dans $DEST"
     ;;
   *)
-    echo "usage : monde_accidente.sh [monde|avant|captures <dossier>]" >&2
+    echo "usage : monde_accidente.sh [monde|avant|territoire|captures <dossier>|captures-territoire <dossier>]" >&2
     exit 2
     ;;
 esac

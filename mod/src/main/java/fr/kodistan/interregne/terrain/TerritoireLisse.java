@@ -55,7 +55,7 @@ import java.util.UUID;
  *   des bâtiments + 10, chunk non chargé, chunk déjà lissé ; ancres élargies de 2 : bloc non naturel et arbre gardé.</li>
  *   <li>Arbres ({@link Lissage#arbreGarde}) : rasés jusqu'à {@code TERRA_RASE}, sauf un sur six, lisière jusqu'à
  *   {@code TERRA_BOIS}, forêt au-delà ; abattus entiers par {@link Terrassier#abattre}.</li>
- *   <li>Étalé : lecture 16 chunks par tick, puis l'air des flancs, un tick de calcul, écriture en spirale depuis le centre,
+ *   <li>Étalé : lecture 1 chunk par tick, puis l'air des flancs, un tick de calcul, écriture en spirale depuis le centre,
  *   2 chunks et {@value #BUDGET} blocs par tick au plus. Un chunk non chargé est remis en file, abandonné après 60 s.</li>
  *   <li>Une seule fois par endroit : chunks notés dans la {@code SavedData} {@value #NOM}. À l'arrêt du serveur, seuls les
  *   chunks chargés sont finis, les autres sont abandonnés sans être notés.</li>
@@ -67,7 +67,8 @@ public final class TerritoireLisse
     public static final String MESSAGE = "Le terrain de ta ville est préparé : bosses rabotées, trous comblés.";
     public static final String NOM = "interregne_territoires_lisses";
 
-    static final int LECTURE = 16;
+    /** Chunks lus par tick : 16 coûtaient jusqu'à 107 ms d'un tick sur le monde accidenté, 4 jusqu'à 89 ms (mesures T8). */
+    static final int LECTURE = 1;
     static final int ECRITURE = 2;
     static final int BUDGET = 1500;
     /** Part du budget d'un tick comptée pour un arbre abattu (Terrassier ne dit pas combien de blocs il a retirés). */
@@ -191,8 +192,9 @@ public final class TerritoireLisse
         {
             return;
         }
+        final int phase = c.phase.ordinal();
         final boolean fini = c.avancer(tick, false);
-        c.mesurer(System.nanoTime() - debut);
+        c.mesurer(phase, System.nanoTime() - debut);
         if (fini)
         {
             CHANTIERS.poll();
@@ -405,6 +407,7 @@ public final class TerritoireLisse
         private final long debut;
         private long fin = -1;
         private long maxNanos;
+        private final long[] maxParPhase = new long[Phase.values().length];
         private int lues;
         private int fixes;
         private int modifiees;
@@ -540,9 +543,10 @@ public final class TerritoireLisse
             return phase == Phase.FINI;
         }
 
-        void mesurer(final long nanos)
+        void mesurer(final int phase, final long nanos)
         {
             maxNanos = Math.max(maxNanos, nanos);
+            maxParPhase[phase] = Math.max(maxParPhase[phase], nanos);
         }
 
         /** Le chunk est-il là ? Sinon remis en file, ou abandonné ({@code t.inconnue}) après l'attente ou à l'arrêt. */
@@ -1033,9 +1037,10 @@ public final class TerritoireLisse
             return String.format(Locale.ROOT,
               "ville %d, colonnes lues %d, fixes %d, modifiées %d (montées %d, descendues %d, écart max %d), blocs %d, arbres abattus %s gardés %s "
                 + "(anneaux 0-%d, %d-%d, %d+), chunks abandonnés %d, marches > 1 créées %d agrandies %d, colonnes seules %d, pics %d, "
-                + "durée %d ticks, max %.2f ms par tick, fondateur prévenu %s",
+                + "durée %d ticks, max %.2f ms par tick (lire %.1f, flancs %.1f, calcul %.1f, écrire %.1f), fondateur prévenu %s",
               zone.ville(), lues, fixes, modifiees, montees, descendues, ecartMax, blocs, Arrays.toString(abattus), Arrays.toString(gardes),
               ANNEAUX[0], ANNEAUX[0], ANNEAUX[1], ANNEAUX[1], abandonnes, marchesCreees, marchesAgrandies, isolees, pics, duree(), maxMs(),
+              maxParPhase[0] / 1e6, maxParPhase[1] / 1e6, maxParPhase[2] / 1e6, maxParPhase[3] / 1e6,
               prevenu ? "oui" : "non");
         }
     }
