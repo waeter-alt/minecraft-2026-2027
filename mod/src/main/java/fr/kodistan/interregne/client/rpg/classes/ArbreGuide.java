@@ -57,7 +57,7 @@ import java.util.Optional;
  * <li>Outfit received: a quiet « Les classes » button at the same place, back to the gallery (not in the mock-up).</li>
  * </ul>
  * <p>
- * On both trees, left of that button: « Récupérer mes points » (grey while nothing is spent), then a confirmation that
+ * On both trees, left of that button: « Rembourser les points investis » (grey while nothing is spent), then a confirmation that
  * takes every click until answered. The server does the reset ({@code RemiseAZero}).
  * <p>
  * The root's place follows the tree's drag and zoom: Puffish puts a skill at {@code width/2 + cat.x + skill.x * scale}
@@ -69,8 +69,8 @@ public final class ArbreGuide
     public static final String OFFERT = "Équipement offert";
     public static final String CLASSES = "Les classes";
     public static final String CLIQUE = "Clique sur ce livre pour y placer ton premier point. Tu pourras aussi en placer dans les autres voies.";
-    public static final String OUVERTE = "Ta voie est ouverte. Tes prochains points vont où tu veux, même dans une autre voie. « Récupérer mes points » les rend tous.";
-    public static final String RECUPERER = "Récupérer mes points";
+    public static final String OUVERTE = "Ta voie est ouverte. Tes prochains points vont où tu veux, même dans une autre voie. « Rembourser les points investis » les rend tous.";
+    public static final String RECUPERER = "Rembourser les points investis";
     public static final String TARD_TITRE = "Arbre de compétences";
     public static final String TARD = "Ton équipement de classe t'attend. Prends-le quand tu veux, avec ce bouton.";
     public static final String RAPPEL = "pour ouvrir ton arbre";
@@ -288,7 +288,7 @@ public final class ArbreGuide
             EcranClasses.ouvrir(EcranClasses.Depart.GALERIE);
         }));
 
-        // « Récupérer mes points », left of it
+        // « Rembourser les points investis », left of it
         final int points = fige == null ? investis(screen) : figePoints;
         final int rw = font.width(RECUPERER) + 12;
         final Box recuperer = new Box(bx - 4 - rw, 11, rw, 16);
