@@ -35,7 +35,8 @@ import java.util.Set;
  *   {@code ignore} (la hutte déjà posée).</li>
  *   <li>Peau recopiée seulement si c'est de la terre, du sable, de la neige, de la terre cuite, de la pierre de base, du
  *   gravier ou du grès ; sinon {@code STONE}. Une case de {@code STONE} sous toute peau qui tombe posée sur du vide.</li>
- *   <li>Parement de soutènement sous la peau seulement, sur {@code murMax} blocs au plus.</li>
+ *   <li>Parement de soutènement sous la peau seulement, sur {@code murMax} blocs au plus, sur la seule face que le plan met à
+ *   nu, et d'une seule famille de pierre par terrassement (grès si la plupart des peaux du mur sont du sable, sinon pavé).</li>
  *   <li>Arbres abattus entiers, arbre par arbre, avant le sol ; entités vivantes des colonnes modifiées relevées à la fin.</li>
  *   <li>Colonnes remblayées notées dans {@link Faconnage} quand une ville est donnée.</li>
  * </ul>
@@ -57,7 +58,7 @@ public final class Terrassier
     /** Les blocs d'une colonne, lue seule (les voisines sont lues dans le monde pour le parement). */
     public static List<RouteStep> blocs(final ServerLevel level, final Sol.Cible cible)
     {
-        return colonne(level, cible, Map.of(), null, Integer.MIN_VALUE).pas();
+        return colonne(level, cible, Map.of(), Map.of(), null, Integer.MIN_VALUE, null).pas();
     }
 
     /** Tout le plan, d'un coup : arbres, sol, entités relevées. */
@@ -134,13 +135,28 @@ public final class Terrassier
             this.ignore = ignore;
             abattre(level, cibles);
             final Map<Long, Integer> parCle = new HashMap<>();
+            final Map<Long, Integer> origines = new HashMap<>();
+            int murs = 0;
+            int sables = 0;
             for (final Sol.Cible c : cibles)
             {
                 parCle.put(cle(c.x(), c.z()), c.cible());
+                origines.put(cle(c.x(), c.z()), c.sol());
+                if (c.nature() == Sol.Nature.SOUTENEMENT)
+                {
+                    final BlockState peau = level.getBlockState(new BlockPos(c.x(), c.sol(), c.z()));
+                    if (peau.getFluidState().isEmpty())
+                    {
+                        murs++;
+                        sables += filtre(peau).is(BlockTags.SAND) ? 1 : 0;
+                    }
+                }
             }
+            // Une seule famille pour tout le mur (partie j1 : bandes verticales de grès dans un mur de pierre)
+            final Boolean sable = murs == 0 ? null : 2 * sables > murs;
             for (final Sol.Cible c : cibles)
             {
-                final Colonne col = colonne(level, c, parCle, ignore, plateau);
+                final Colonne col = colonne(level, c, parCle, origines, ignore, plateau, sable);
                 pas.addAll(col.pas());
                 if (col.remblai())
                 {
@@ -214,8 +230,8 @@ public final class Terrassier
      * Les blocs d'une colonne. {@code parCle} : cible des autres colonnes du plan (le parement regarde ses voisines) ;
      * {@code plateau} : P, pour la semelle des colonnes du soutènement au niveau de la plateforme.
      */
-    private static Colonne colonne(final ServerLevel level, final Sol.Cible c, final Map<Long, Integer> parCle, @Nullable final BlockPos ignore,
-      final int plateau)
+    private static Colonne colonne(final ServerLevel level, final Sol.Cible c, final Map<Long, Integer> parCle, final Map<Long, Integer> origines,
+      @Nullable final BlockPos ignore, final int plateau, @Nullable final Boolean sableDuMur)
     {
         final int x = c.x();
         final int z = c.z();
@@ -302,17 +318,29 @@ public final class Terrassier
 
         if (c.nature() == Sol.Nature.SOUTENEMENT)
         {
-            int voisine = cible;
+            // La face que le plan met à nu, côté par côté : au-dessus du nouveau sol de la voisine, sauf ce qui était déjà
+            // à nu avant (au-dessus de l'ancien sol de la voisine et sous l'ancien sol de la colonne)
+            final java.util.TreeSet<Integer> face = new java.util.TreeSet<>();
+            final int bas = cible - Config.TERRA_MUR_MAX.get();
             for (final int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
             {
-                final Integer v = parCle.get(cle(x + d[0], z + d[1]));
-                voisine = Math.min(voisine, v != null ? v : Terrain.probe(level, x + d[0], z + d[1]).ground());
+                final long k = cle(x + d[0], z + d[1]);
+                final Integer v = parCle.get(k);
+                final int fin = v != null ? v : Terrain.probe(level, x + d[0], z + d[1]).ground();
+                final int avant = v != null ? origines.getOrDefault(k, v) : fin;
+                for (int y = Math.max(fin + 1, bas); y < cible; y++)
+                {
+                    if (y <= avant || y > c.sol())
+                    {
+                        face.add(y);
+                    }
+                }
             }
-            final boolean sable = peau.is(BlockTags.SAND);
-            for (int y = Math.max(voisine + 1, cible - Config.TERRA_MUR_MAX.get()); y < cible; y++)
+            final boolean sable = sableDuMur != null ? sableDuMur : peau.is(BlockTags.SAND);
+            for (final int y : face)
             {
                 final BlockState s = etat(level, ecrit, pos.setY(y));
-                if (s.is(BlockTags.DIRT) || s.is(BlockTags.SAND) || s.is(Tags.Blocks.GRAVELS))
+                if (s.is(BlockTags.DIRT) || s.is(BlockTags.SAND) || s.is(Tags.Blocks.GRAVELS) || ecrit.containsKey(y) && !s.isAir())
                 {
                     ecrit.put(y, sable ? Blocks.SANDSTONE.defaultBlockState()
                                        : Math.floorMod(Long.hashCode(BlockPos.asLong(x, y, z) * 0x9E3779B97F4A7C15L), 5) == 0

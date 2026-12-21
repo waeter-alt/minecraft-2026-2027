@@ -517,4 +517,137 @@ class SolTest
         final int p = hauteurConseillee(m.carte(), m.emprise, null);
         rejoueSansRien(m, p);
     }
+
+    // --- Correction 3 (partie j1) ---
+
+    /** Un lac à l'est : la marge plate (x = 10) est sur l'eau, surface {@code surfaceBord} ; plus loin, surface {@code surface}. */
+    private static Monde lacALEst(final int surfaceBord, final int surface)
+    {
+        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> 70);
+        for (int z = m.minZ; z < m.minZ + m.h; z++)
+        {
+            for (int x = 10; x < m.minX + m.w; x++)
+            {
+                m.poser(x, z, x == 10 ? new Colonne(surfaceBord, 50, EAU) : new Colonne(surface, 48, EAU));
+            }
+        }
+        return m;
+    }
+
+    @Test
+    void murSortiDuLacRefuseAuDelaDeMurMax()
+    {
+        final Plan haut = lacALEst(61, 58).plan(70);
+        assertEquals(Verdict.REFUS, haut.verdict());
+        assertEquals("Terrain trop raide : 12 blocs de dénivelé, 10 au plus", haut.raison());
+        assertTrue(haut.cibles().isEmpty());
+        // 10 blocs au-dessus de l'eau : un mur, permis
+        final Plan dix = lacALEst(61, 60).plan(70);
+        assertEquals(Verdict.APLANIR, dix.verdict());
+        assertEquals(Nature.SOUTENEMENT, cibleEn(dix, 10, 5).nature());
+        assertEquals(70, cibleEn(dix, 10, 5).cible());
+    }
+
+    @Test
+    void falaiseNaturelleAuBordNeRefusePas()
+    {
+        // Une falaise de 20 blocs que le plan ne crée pas (la plateforme est déjà à P, rien ne bouge) : pas de refus
+        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> x >= 11 ? 50 : 70);
+        assertNotEquals(Verdict.REFUS, m.plan(70).verdict());
+    }
+
+    @Test
+    void ravinPasBoucheParLeTalus()
+    {
+        // Un ravin de 40 blocs à 5 colonnes à l'est, et derrière lui un replat à 60 que le talus aurait remonté
+        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> x >= 15 && x <= 16 ? 30 : x >= 17 ? 60 : 70);
+        final Plan plan = m.plan(70);
+        assertNotEquals(Verdict.REFUS, plan.verdict());
+        for (final Cible c : plan.cibles())
+        {
+            if (m.emprise.distance(c.x(), c.z()) > 1)
+            {
+                assertTrue(Math.abs(c.cible() - c.sol()) <= R.talusMax(), "colonne de marge trop bougée : " + c);
+            }
+            if (c.z() >= 2 && c.z() <= 7)
+            {
+                assertTrue(c.x() < 15 || c.cible() == c.sol(), "ravin ou ce qu'il cache touché : " + c);
+            }
+        }
+        rejoueSiBouge(m, 70);
+    }
+
+    @Test
+    void collineDeLaMargeLaisseeSansIlot()
+    {
+        // Une colline de 20 blocs dans la marge, avec une colonne basse isolée dedans : rien ne bouge au-delà de talusMax, et la
+        // colonne basse ne devient pas un pilier taillé seul au milieu des colonnes laissées
+        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> x >= 13 ? 90 : 70);
+        m.poser(15, 5, new Colonne(75, 75, 0));
+        final Plan plan = m.plan(70);
+        assertNotEquals(Verdict.REFUS, plan.verdict());
+        assertNull(cibleEn(plan, 15, 5));
+        for (final Cible c : plan.cibles())
+        {
+            assertTrue(m.emprise.distance(c.x(), c.z()) <= 1 || Math.abs(c.cible() - c.sol()) <= R.talusMax(), "trop bougée : " + c);
+        }
+    }
+
+    @Test
+    void penteSansMarcheDePlusDUnBlocEtSansAngleDroit()
+    {
+        for (final Emprise e : new Emprise[] {new Emprise(0, 0, 4, 4), new Emprise(-7, 3, 24, 12), new Emprise(100, -40, 102, -10)})
+        {
+            for (int z = e.minZ() - MARGE; z <= e.maxZ() + MARGE; z++)
+            {
+                for (int x = e.minX() - MARGE; x <= e.maxX() + MARGE; x++)
+                {
+                    assertTrue(Math.abs(Sol.pente(e, x, z) - Sol.pente(e, x + 1, z)) <= 1, "pente en " + x + "," + z);
+                    assertTrue(Math.abs(Sol.pente(e, x, z) - Sol.pente(e, x, z + 1)) <= 1, "pente en " + x + "," + z);
+                }
+            }
+        }
+        // Le long d'un grand côté, à 5 colonnes du bâtiment, l'écart permis varie : la ligne de niveau n'est pas droite
+        final Emprise grand = new Emprise(0, 0, 39, 9);
+        final java.util.Set<Integer> valeurs = new java.util.HashSet<>();
+        for (int x = 0; x <= 39; x++)
+        {
+            valeurs.add(Sol.pente(grand, x, -5));
+        }
+        assertTrue(valeurs.size() >= 2, "ligne de niveau droite : " + valeurs);
+    }
+
+    @Test
+    void talusGrandBatimentMarchesDUnBlocEtIdempotent()
+    {
+        final Monde m = new Monde(new Emprise(0, 0, 29, 15), (x, z) -> 70 + Math.floorDiv(x, 3) / 2 + Math.floorDiv(z, 4));
+        final int p = hauteurConseillee(m.carte(), m.emprise, null);
+        final Plan plan = m.plan(p);
+        final Map<Long, Integer> f = m.finales(plan);
+        for (int z = m.minZ; z < m.minZ + m.h; z++)
+        {
+            for (int x = m.minX; x < m.minX + m.w; x++)
+            {
+                for (final int[] d : new int[][] {{1, 0}, {0, 1}})
+                {
+                    if (m.emprise.distance(x, z) <= MARGE && m.emprise.distance(x + d[0], z + d[1]) <= MARGE)
+                    {
+                        assertTrue(Math.abs(m.finale(f, x, z) - m.finale(f, x + d[0], z + d[1])) <= 1, "marche en " + x + "," + z);
+                    }
+                }
+            }
+        }
+        rejoueSansRien(m, p);
+    }
+
+    private static void rejoueSiBouge(final Monde m, final int p)
+    {
+        final Plan premier = m.plan(p);
+        if (premier.cibles().isEmpty())
+        {
+            return;
+        }
+        rejoueSansRien(m, p);
+    }
 }
+

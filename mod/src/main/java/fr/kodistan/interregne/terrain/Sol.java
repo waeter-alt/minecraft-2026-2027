@@ -53,7 +53,9 @@ public final class Sol
     public static final int FAILLE_POUR_CENT = 5;
 
     private static final int SEL_TALUS = 0x5017A1;
-    private static final int PAS_TALUS = 4;
+    private static final int PAS_TALUS = 16;
+    /** Rayon des coins arrondis du rectangle sur lequel le talus compte ses distances. */
+    private static final double ARRONDI = 3;
 
     private Sol()
     {
@@ -320,25 +322,30 @@ public final class Sol
             else if (dist[i] <= MARGE && c.terre() && !rive(carte, x, z, c))
             {
                 talus[i] = true;
-                pente[i] = (int) Math.floor(0.8 * (dist[i] - 1) + 0.6 * Bruit.lisse(x, z, PAS_TALUS, SEL_TALUS));
+                pente[i] = pente(emprise, x, z);
             }
         }
+        final Integer[] ordre = new Integer[w * h];
+        for (int i = 0; i < w * h; i++)
+        {
+            ordre[i] = i;
+        }
+        Arrays.sort(ordre, (a, b) -> Double.compare(dist[a], dist[b]));
         final int murPossible = Math.max(0, reglages.murMax() - reglages.talusMax());
-        int mur = Math.max(0, denivele - reglages.talusMax());
+        final int mur = Math.max(0, denivele - reglages.talusMax());
+        Talus t = talus(carte, emprise, talus, pente, ordre, p, mur, reglages.talusMax());
         if (plat)
         {
-            // Déjà terrassé (ou plat de nature) : le talus garde le mur dans lequel il tient déjà
-            int tient = 0;
-            for (int i = 0; i < w * h; i++)
+            // Déjà terrassé (ou plat de nature) : l'emprise plate n'a plus de dénivelé, le talus garde le plus petit mur dans
+            // lequel il tient déjà (sans lui, rejouer le plan raboterait le talus d'un mur qui n'existe plus)
+            for (int m = mur; m <= murPossible; m++)
             {
-                if (talus[i])
+                final Talus essai = talus(carte, emprise, talus, pente, ordre, p, m, reglages.talusMax());
+                if (!essai.bouge())
                 {
-                    tient = Math.max(tient, Math.abs(carte.colonnes()[i].sol() - p) - pente[i]);
+                    t = essai;
+                    break;
                 }
-            }
-            if (tient <= murPossible)
-            {
-                mur = Math.max(mur, tient);
             }
         }
 
@@ -355,11 +362,10 @@ public final class Sol
                 cible[i] = p;
                 modifie[i] = p != c.sol() || c.a(EAU);
             }
-            else if (talus[i])
+            else if (t.modifie()[i])
             {
-                final int e = mur + pente[i];
-                cible[i] = Math.max(p - e, Math.min(p + e, c.sol()));
-                modifie[i] = cible[i] != c.sol();
+                cible[i] = t.cible()[i];
+                modifie[i] = true;
             }
         }
 
@@ -395,6 +401,44 @@ public final class Sol
                 modifie[i] = true;
                 nature[i] = Nature.DIGUE;
             }
+        }
+
+        // Aucune marche créée par la plateforme (emprise et marge plate) ne dépasse murMax, contre la terre comme contre une
+        // surface d'eau : au-delà, la pose est refusée (partie j1 : mur de 10 à 12 blocs dressé hors d'un lac)
+        int marche = 0;
+        for (int i = 0; i < w * h; i++)
+        {
+            final Colonne c = carte.colonnes()[i];
+            if (dist[i] > 1 || c.fixe())
+            {
+                continue;
+            }
+            final int x = i % w;
+            final int z = i / w;
+            for (final int[] d : COTES)
+            {
+                final int nx = x + d[0];
+                final int nz = z + d[1];
+                if (nx < 0 || nz < 0 || nx >= w || nz >= h)
+                {
+                    continue;
+                }
+                final int j = nx + w * nz;
+                final Colonne v = carte.colonnes()[j];
+                if (dist[j] <= 1 || v.fixe() || !modifie[i] && !modifie[j])
+                {
+                    continue;
+                }
+                final int apres = Math.abs(cible[i] - cible[j]);
+                if (apres > Math.abs(c.sol() - v.sol()))
+                {
+                    marche = Math.max(marche, apres);
+                }
+            }
+        }
+        if (marche > reglages.murMax())
+        {
+            return refus("Terrain trop raide : " + marche + " blocs de dénivelé, " + reglages.murMax() + " au plus", p, marche);
         }
 
         // Soutènement : la colonne haute d'une marche de 2 ou plus créée par le plan
@@ -444,6 +488,128 @@ public final class Sol
     }
 
     private static final int[][] COTES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+    /**
+     * Le talus pour un mur {@code mur} : la cible de chaque colonne de marge, ou la colonne laissée. Une colonne qui devrait
+     * monter ou descendre de plus de {@code talusMax} n'est pas touchée (un ravin, une falaise : partie j1, ravin en partie
+     * bouché par un pilier), ni celles qu'elle cache vue de l'emprise, ni une colonne qui resterait seule entre des laissées.
+     */
+    private record Talus(int[] cible, boolean[] modifie)
+    {
+        boolean bouge()
+        {
+            for (final boolean m : modifie)
+            {
+                if (m)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    private static Talus talus(final Carte carte, final Emprise emprise, final boolean[] talus, final int[] pente, final Integer[] ordre, final int p,
+      final int mur, final int talusMax)
+    {
+        final int w = carte.largeur();
+        final int h = carte.profondeur();
+        final int n = w * h;
+        final int[] cible = new int[n];
+        final boolean[] laisse = new boolean[n];
+        for (int i = 0; i < n; i++)
+        {
+            final Colonne c = carte.colonnes()[i];
+            cible[i] = c.sol();
+            if (talus[i])
+            {
+                final int e = mur + pente[i];
+                cible[i] = Math.max(p - e, Math.min(p + e, c.sol()));
+                laisse[i] = Math.abs(cible[i] - c.sol()) > talusMax;
+            }
+        }
+        boolean change = true;
+        for (int passe = 0; change && passe < 16; passe++)
+        {
+            change = false;
+            // L'ombre : du plus près au plus loin de l'emprise, une colonne derrière une laissée est laissée
+            for (final int i : ordre)
+            {
+                if (talus[i] && !laisse[i] && parentLaisse(carte, emprise, laisse, i))
+                {
+                    laisse[i] = true;
+                    change = true;
+                }
+            }
+            // Les îlots : une colonne que trois laissées entourent ne reste pas seule debout
+            for (final int i : ordre)
+            {
+                if (!talus[i] || laisse[i])
+                {
+                    continue;
+                }
+                int autour = 0;
+                for (final int[] d : COTES)
+                {
+                    final int nx = i % w + d[0];
+                    final int nz = i / w + d[1];
+                    if (nx >= 0 && nz >= 0 && nx < w && nz < h && laisse[nx + w * nz])
+                    {
+                        autour++;
+                    }
+                }
+                if (autour >= 3)
+                {
+                    laisse[i] = true;
+                    change = true;
+                }
+            }
+        }
+        final boolean[] modifie = new boolean[n];
+        for (int i = 0; i < n; i++)
+        {
+            if (laisse[i])
+            {
+                cible[i] = carte.colonnes()[i].sol();
+            }
+            modifie[i] = talus[i] && !laisse[i] && cible[i] != carte.colonnes()[i].sol();
+        }
+        return new Talus(cible, modifie);
+    }
+
+    /** La ou les colonnes voisines par où l'on vient de l'emprise (vers son point le plus proche) : l'une est-elle laissée ? */
+    private static boolean parentLaisse(final Carte carte, final Emprise emprise, final boolean[] laisse, final int i)
+    {
+        final int w = carte.largeur();
+        final int x = carte.minX() + i % w;
+        final int z = carte.minZ() + i / w;
+        final int ex = x - Math.max(emprise.minX(), Math.min(emprise.maxX(), x));
+        final int ez = z - Math.max(emprise.minZ(), Math.min(emprise.maxZ(), z));
+        if (ex != 0 && 2 * Math.abs(ex) >= Math.abs(ez) && carte.contient(x - Integer.signum(ex), z)
+              && laisse[(x - Integer.signum(ex) - carte.minX()) + w * (z - carte.minZ())])
+        {
+            return true;
+        }
+        return ez != 0 && 2 * Math.abs(ez) >= Math.abs(ex) && carte.contient(x, z - Integer.signum(ez))
+                 && laisse[(x - carte.minX()) + w * (z - Integer.signum(ez) - carte.minZ())];
+    }
+
+    /**
+     * L'écart au plan que le talus permet à cette colonne, en plus du mur : 0,72 bloc par colonne d'éloignement, compté sur un
+     * rectangle aux coins arrondis, plus un bruit lent de ±1,1 bloc qui croît avec la distance. Les lignes de niveau ne
+     * suivent plus l'angle droit du bâtiment (partie j1 : anneaux rectangulaires de l'entrepôt). Entre deux colonnes voisines
+     * la valeur continue change de moins d'un bloc (0,72 + 2,2 / 16 + 1,1 / 8 < 1) : le talus garde ses marches d'un bloc.
+     */
+    static int pente(final Emprise emprise, final int x, final int z)
+    {
+        final double r = Math.min(ARRONDI, Math.min((emprise.maxX() - emprise.minX()) / 2.0, (emprise.maxZ() - emprise.minZ()) / 2.0));
+        final double dx = Math.max(Math.max(emprise.minX() + r - x, 0), x - (emprise.maxX() - r));
+        final double dz = Math.max(Math.max(emprise.minZ() + r - z, 0), z - (emprise.maxZ() - r));
+        final double d = Math.sqrt(dx * dx + dz * dz) - r;
+        final double poids = Math.max(0, Math.min(1, (d - 1) / 8));
+        final double f = 0.72 * (d - 1) + 2.2 * (Bruit.lisse(x, z, PAS_TALUS, SEL_TALUS) - 0.5) * poids;
+        return Math.max(0, (int) Math.floor(f));
+    }
 
     private static Plan refus(final String raison, final int p, final int denivele)
     {
