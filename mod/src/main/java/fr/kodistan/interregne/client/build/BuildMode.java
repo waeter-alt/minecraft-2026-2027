@@ -96,6 +96,8 @@ public final class BuildMode
     private static WindowSupplies supplies;
     /** A path is being traced by hand ({@link PathTool}) instead of a building being placed. */
     private static boolean path;
+    /** The terraforming tool ({@link TerraTool}) is in use instead of a building being placed. */
+    private static boolean terraOutil;
     /** The window to choose another style is open over the mode: the mode waits for it instead of ending. */
     private static boolean switching;
     @Nullable
@@ -175,6 +177,8 @@ public final class BuildMode
         supplies = null;
         path = false;
         PathTool.reset();
+        terraOutil = false;
+        TerraTool.reset();
         if (refs.isEmpty() || !load(refs.get(Math.min(variant, refs.size() - 1)), RotationMirror.NONE))
         {
             return false;
@@ -218,6 +222,8 @@ public final class BuildMode
         switching = false;
         path = false;
         PathTool.reset();
+        terraOutil = false;
+        TerraTool.reset();
         RenderingCache.removeBlueprint(KEY);
         key = SUPPLIES_KEY;
         supplies = window;
@@ -313,6 +319,8 @@ public final class BuildMode
         checks = List.of();
         checksKey = "";
         PathTool.reset();
+        terraOutil = false;
+        TerraTool.reset();
         path = true;
     }
 
@@ -329,6 +337,32 @@ public final class BuildMode
     static boolean forPath()
     {
         return path;
+    }
+
+    /**
+     * Starts the terraforming tool instead of placing a building: zones stamped on the ground, priced by the blocks moved
+     * (conception C). From the catalogue when the mode is not up yet (the caller then shows a {@link BuildModeScreen}).
+     */
+    public static void beginTerra()
+    {
+        beginPath();
+        path = false;
+        PathTool.reset();
+        name = "Terraformation";
+        terraOutil = true;
+    }
+
+    /** From the catalogue: the build mode opens on the terraforming tool. */
+    public static void openTerra()
+    {
+        beginTerra();
+        Minecraft.getInstance().setScreen(new BuildModeScreen());
+    }
+
+    /** The terraforming tool is in use. */
+    public static boolean forTerra()
+    {
+        return terraOutil;
     }
 
     /** The ship floats: the water's surface is its ground. */
@@ -453,6 +487,8 @@ public final class BuildMode
         switching = false;
         path = false;
         PathTool.reset();
+        terraOutil = false;
+        TerraTool.reset();
         if (!load(ref, rotation))
         {
             return false;
@@ -505,7 +541,7 @@ public final class BuildMode
 
     public static boolean hasBuilding()
     {
-        if (path)
+        if (path || terraOutil)
         {
             return false;
         }
@@ -543,7 +579,7 @@ public final class BuildMode
     /** The ghost has a position, from the mouse or from a click. */
     static boolean hasPosition()
     {
-        return path ? PathTool.hasCursor() : surface != null;
+        return path ? PathTool.hasCursor() : terraOutil ? TerraTool.hasCursor() : surface != null;
     }
 
     /**
@@ -620,6 +656,8 @@ public final class BuildMode
         switching = false;
         path = false;
         PathTool.reset();
+        terraOutil = false;
+        TerraTool.reset();
         pack = null;
         message = null;
         placed = false;
@@ -643,6 +681,10 @@ public final class BuildMode
         {
             PathTool.aim(hit);
         }
+        else if (terraOutil)
+        {
+            TerraTool.aim(hit);
+        }
         else if (hasBuilding() && !placed)
         {
             surface = hit.getBlockPos();
@@ -659,6 +701,10 @@ public final class BuildMode
         if (path)
         {
             PathTool.add(hit);
+        }
+        else if (terraOutil)
+        {
+            TerraTool.add(hit);
         }
         else if (hasBuilding())
         {
@@ -827,6 +873,11 @@ public final class BuildMode
             checks = PathTool.checks();
             return checks;
         }
+        if (terraOutil)
+        {
+            checks = TerraTool.checks();
+            return checks;
+        }
         final BoundingBox box = footprint();
         if (box == null || minecraft.level == null)
         {
@@ -898,6 +949,10 @@ public final class BuildMode
         if (path)
         {
             return PathTool.send();
+        }
+        if (terraOutil)
+        {
+            return TerraTool.send();
         }
         if (!hasBuilding())
         {
@@ -1007,6 +1062,11 @@ public final class BuildMode
         if (path)
         {
             PathTool.render(event);
+            return;
+        }
+        if (terraOutil)
+        {
+            TerraTool.render(event);
             return;
         }
         final BoundingBox box = footprint();

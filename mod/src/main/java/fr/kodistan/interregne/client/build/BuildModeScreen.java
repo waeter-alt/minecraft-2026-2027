@@ -7,6 +7,7 @@ import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
+import fr.kodistan.interregne.terrain.Pinceau;
 import fr.kodistan.interregne.tutorial.Parcours;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
@@ -81,6 +82,9 @@ public final class BuildModeScreen extends Screen
     private int bottom;
     /** This frame, the checks card is left out (see render). */
     private boolean hideChecks;
+    /** This frame, the name of the terraforming mode under the mouse when the modes show as icons, drawn last. */
+    @Nullable
+    private String tooltip;
 
     public BuildModeScreen()
     {
@@ -151,7 +155,7 @@ public final class BuildModeScreen extends Screen
         hideChecks = !BuildMode.placed() && overUi(mouseX, mouseY);
         buttons.clear();
         panels.clear();
-        if (!BuildMode.forPath())
+        if (!BuildMode.forPath() && !BuildMode.forTerra())
         {
             fr.kodistan.interregne.client.colony.BuildingNames.draw(graphics, AerialCamera::ecran);
         }
@@ -167,6 +171,11 @@ public final class BuildModeScreen extends Screen
         bottom = renderKeysLine(graphics, right);
         renderDock(graphics, mouseX, mouseY, right);
         renderMessages(graphics, right);
+        if (tooltip != null)
+        {
+            graphics.renderTooltip(font, Component.literal(tooltip), mouseX, mouseY);
+            tooltip = null;
+        }
 
         if (!BuildMode.placed() && !orbiting && !overUi(mouseX, mouseY))
         {
@@ -241,9 +250,12 @@ public final class BuildModeScreen extends Screen
         final int variants = BuildMode.variantCount();
         final boolean supplies = BuildMode.forSupplies();
         final boolean path = BuildMode.forPath();
-        final String serie = supplies || path ? null : serie();
-        final String loin = supplies || path ? null : loin();
-        final int headH = 6 + 12 + (variants > 1 ? 16 : 0) + (serie != null ? 12 : 0) + (loin != null ? 12 : 0) + (supplies ? 18 : 0) + (path ? 24 : 0) + (supplies ? 0 : 18) + 4;
+        final boolean terra = BuildMode.forTerra();
+        final String serie = supplies || path || terra ? null : serie();
+        final String loin = supplies || path || terra ? null : loin();
+        final TerraLayout terraLayout = terra ? terraLayout(inner) : null;
+        final int headH = 6 + 12 + (variants > 1 ? 16 : 0) + (serie != null ? 12 : 0) + (loin != null ? 12 : 0) + (supplies ? 18 : 0) + (path ? 24 : 0)
+                            + (terraLayout != null ? terraLayout.height() : 0) + (supplies ? 0 : 18) + 4;
         card(graphics, PAD, y, w, headH);
         int cy = y + 6;
         graphics.drawString(font, Component.literal(Ui.fitBold(font, BuildMode.name(), inner - 20)).withStyle(ChatFormatting.BOLD), PAD + 6, cy + 1, Palette.INK, false);
@@ -280,6 +292,10 @@ public final class BuildModeScreen extends Screen
             final boolean affordable = price <= PathTool.owned();
             Ui.priceLine(graphics, font, PAD + 6, cy + 13, inner, points < 2 ? "—" : price == 0 ? "gratuit" : price + " Couronnes", affordable);
             cy += 24;
+        }
+        else if (terraLayout != null)
+        {
+            cy = renderTerraCard(graphics, mouseX, mouseY, PAD + 6, cy, inner, terraLayout);
         }
         else if (supplies)
         {
@@ -392,7 +408,15 @@ public final class BuildModeScreen extends Screen
         final List<String[]> rows = helpRows();
         final boolean open = Boolean.TRUE.equals(helpOpen);
         // Unfolded only if it fits under the other cards and above the bottom
-        final int full = 6 + 12 + rows.size() * ROW + 6;
+        final List<List<FormattedCharSequence>> texts = new ArrayList<>();
+        int full = 6 + 12 + 6;
+        for (final String[] row : rows)
+        {
+            // A text too long beside its keys goes on as many lines as it needs, never cut
+            final List<FormattedCharSequence> split = font.split(Component.literal(row[1]), Math.max(20, w - 12 - (font.width(row[0]) + 8) - 4));
+            texts.add(split);
+            full += ROW + (Math.max(1, split.size()) - 1) * 10;
+        }
         final boolean show = open && y + full <= height - PAD;
         final int h = show ? full : 6 + 12 + 6 - 4;
         card(graphics, PAD, y, w, h);
@@ -404,11 +428,15 @@ public final class BuildModeScreen extends Screen
         if (show)
         {
             int ry = y + 6 + 14;
-            for (final String[] row : rows)
+            for (int i = 0; i < rows.size(); i++)
             {
-                final int caps = keycaps(graphics, PAD + 6, ry, row[0]);
-                graphics.drawString(font, Ui.fit(font, row[1], w - 12 - caps - 4), PAD + 6 + caps + 4, ry + 2, Palette.INK, false);
-                ry += ROW;
+                final int caps = keycaps(graphics, PAD + 6, ry, rows.get(i)[0]);
+                final List<FormattedCharSequence> lines = texts.get(i);
+                for (int l = 0; l < lines.size(); l++)
+                {
+                    graphics.drawString(font, lines.get(l), PAD + 6 + caps + 4, ry + 2 + l * 10, Palette.INK, false);
+                }
+                ry += ROW + (Math.max(1, lines.size()) - 1) * 10;
             }
         }
         return y + h + GAP;
@@ -420,11 +448,27 @@ public final class BuildModeScreen extends Screen
     private List<String[]> helpRows()
     {
         final List<String[]> rows = new ArrayList<>();
+        final boolean terra = BuildMode.forTerra();
         if (BuildMode.forPath())
         {
             rows.add(new String[] {"Clic gauche", "Placer"});
             rows.add(new String[] {"Retour", "Annuler"});
             rows.add(new String[] {"Entrée", "Valider"});
+        }
+        else if (terra)
+        {
+            rows.add(new String[] {"Clic gauche", "Poser une zone"});
+            rows.add(new String[] {"Retour", "Retirer la zone"});
+            if (TerraTool.mode() == Pinceau.Mode.APLANIR)
+            {
+                rows.add(new String[] {"Ctrl ↑↓", "Hauteur"});
+            }
+            else if (TerraTool.mode() == Pinceau.Mode.ELEVER)
+            {
+                rows.add(new String[] {"Ctrl ↑↓", "Monter, creuser"});
+            }
+            rows.add(new String[] {"Entrée", "Valider"});
+            rows.add(new String[] {"Ctrl Z", "Annuler le dernier geste"});
         }
         else if (BuildMode.placed())
         {
@@ -437,7 +481,7 @@ public final class BuildModeScreen extends Screen
         {
             rows.add(new String[] {"Clic gauche", "Poser"});
         }
-        if (!BuildMode.forPath())
+        if (!BuildMode.forPath() && !terra)
         {
             rows.add(new String[] {"R F", "Tourner, retourner"});
         }
@@ -459,6 +503,10 @@ public final class BuildModeScreen extends Screen
         if (BuildMode.forPath())
         {
             rows.add(new String[] {"Échap", PathTool.points() > 0 ? "Tout effacer" : "Quitter"});
+        }
+        else if (terra)
+        {
+            rows.add(new String[] {"Échap", TerraTool.zones() > 0 ? "Tout effacer" : "Quitter"});
         }
         else if (!BuildMode.placed())
         {
@@ -483,7 +531,7 @@ public final class BuildModeScreen extends Screen
      */
     private int renderKeysLine(final GuiGraphics graphics, final int left)
     {
-        if (!ClientTutorial.actif() || BuildMode.forPath() || BuildMode.forSupplies())
+        if (!ClientTutorial.actif() || BuildMode.forPath() || BuildMode.forTerra() || BuildMode.forSupplies())
         {
             return height - PAD;
         }
@@ -520,6 +568,11 @@ public final class BuildModeScreen extends Screen
         if (BuildMode.forPath())
         {
             renderPathDock(graphics, mouseX, mouseY, left, centre, y);
+            return;
+        }
+        if (BuildMode.forTerra())
+        {
+            renderTerraDock(graphics, mouseX, mouseY, left, centre, y);
             return;
         }
         if (!BuildMode.placed())
@@ -712,6 +765,225 @@ public final class BuildModeScreen extends Screen
         Anchors.mark(Anchors.BUILD_PATH_CONFIRM, cx, y, confirmW, DOCK_H);
     }
 
+    // --- Terraforming tool (conception C2, C5) ---
+
+    /** The terraforming tool's three modes, in the order of their buttons, with the item shown when they turn into icons. */
+    private static final Pinceau.Mode[] MODES = {Pinceau.Mode.APLANIR, Pinceau.Mode.LISSER, Pinceau.Mode.ELEVER};
+    private static final String[] MODE_NAMES = {"Aplanir", "Lisser", "Élever"};
+    private static final net.minecraft.world.item.Item[] MODE_ICONS = {net.minecraft.world.item.Items.IRON_SHOVEL, net.minecraft.world.item.Items.IRON_HOE,
+      net.minecraft.world.item.Items.IRON_PICKAXE};
+    private static final int TOGGLE_H = 14;
+    private static final int TOGGLE_GAP = 2;
+
+    /**
+     * How the tool's part of the left card is laid out this frame: the modes as words or as icons (GUI scale 4, or words that do
+     * not fit), the brushes on the modes' row when there is room, the state and the blocks on one line or two.
+     */
+    private record TerraLayout(boolean icons, boolean brushesBeside, @Nullable String state, String blocks, boolean oneLine, boolean undo, int height)
+    {
+    }
+
+    private TerraLayout terraLayout(final int inner)
+    {
+        int widest = 0;
+        for (final String name : MODE_NAMES)
+        {
+            widest = Math.max(widest, font.width(name));
+        }
+        final boolean icons = minecraft.getWindow().getGuiScale() >= 4 || widest + 6 > (inner - 2 * TOGGLE_GAP) / 3;
+        final boolean beside = icons && 3 * 18 + 2 * TOGGLE_GAP + 6 + 3 * brushWidth() + 2 * TOGGLE_GAP <= inner;
+        final String state = switch (TerraTool.mode())
+        {
+            case APLANIR -> "Hauteur : " + signed(TerraTool.ecart());
+            case ELEVER -> TerraTool.pas() > 0 ? "Élever de " + TerraTool.pas() : "Creuser de " + -TerraTool.pas();
+            case LISSER -> null;
+        };
+        final int n = TerraTool.blocs();
+        final String blocks = n + (n > 1 ? " blocs" : " bloc");
+        final boolean oneLine = state == null || font.width(state + " · " + blocks) <= inner;
+        final boolean undo = TerraTool.annulable();
+        final int height = (TOGGLE_H + TOGGLE_GAP) * (beside ? 1 : 2) + (oneLine ? 12 : 24) + 12 + (undo ? 16 : 0);
+        return new TerraLayout(icons, beside, state, blocks, oneLine, undo, height);
+    }
+
+    private int brushWidth()
+    {
+        return Math.max(18, font.width("15") + 8);
+    }
+
+    private static String signed(final int n)
+    {
+        return n > 0 ? "+" + n : n < 0 ? "-" + -n : "0";
+    }
+
+    /**
+     * The tool's part of the left card: the modes, the brushes, the state of the gesture (« Hauteur : +1 »), the blocks moved,
+     * the price, and « Annuler le dernier geste » when the server says it can be. Returns the y under it.
+     */
+    private int renderTerraCard(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int top, final int inner,
+      final TerraLayout layout)
+    {
+        int cy = top + 1;
+        final int modeW = layout.icons() ? 18 : (inner - 2 * TOGGLE_GAP) / 3;
+        for (int i = 0; i < MODES.length; i++)
+        {
+            final Pinceau.Mode mode = MODES[i];
+            final int bx = x + i * (modeW + TOGGLE_GAP);
+            final boolean hover = Ui.inside(mouseX, mouseY, bx, cy, modeW, TOGGLE_H);
+            Ui.card(graphics, bx, cy, modeW, TOGGLE_H, TerraTool.mode() == mode, hover, false);
+            fr.kodistan.interregne.client.dev.PlayDriver.seen(MODE_NAMES[i], bx, cy, modeW, TOGGLE_H, true);
+            if (layout.icons())
+            {
+                graphics.pose().pushPose();
+                graphics.pose().translate(bx + (modeW - 12) / 2f, cy + 1, 0);
+                graphics.pose().scale(0.75f, 0.75f, 1);
+                graphics.renderItem(new net.minecraft.world.item.ItemStack(MODE_ICONS[i]), 0, 0);
+                graphics.pose().popPose();
+                if (hover)
+                {
+                    tooltip = MODE_NAMES[i];
+                }
+            }
+            else
+            {
+                graphics.drawString(font, MODE_NAMES[i], bx + (modeW - font.width(MODE_NAMES[i])) / 2, cy + 3, Palette.INK, false);
+            }
+            add(bx, cy, modeW, TOGGLE_H, () -> TerraTool.setMode(mode));
+        }
+        int bx;
+        final int brushW;
+        if (layout.brushesBeside())
+        {
+            brushW = brushWidth();
+            bx = x + inner - 3 * brushW - 2 * TOGGLE_GAP;
+        }
+        else
+        {
+            cy += TOGGLE_H + TOGGLE_GAP;
+            brushW = (inner - 2 * TOGGLE_GAP) / 3;
+            bx = x;
+        }
+        for (final int cote : TerraTool.pinceaux())
+        {
+            final String label = Integer.toString(cote);
+            final boolean hover = Ui.inside(mouseX, mouseY, bx, cy, brushW, TOGGLE_H);
+            Ui.card(graphics, bx, cy, brushW, TOGGLE_H, TerraTool.cote() == cote, hover, false);
+            fr.kodistan.interregne.client.dev.PlayDriver.seen(label, bx, cy, brushW, TOGGLE_H, true);
+            graphics.drawString(font, label, bx + (brushW - font.width(label)) / 2, cy + 3, Palette.INK, false);
+            add(bx, cy, brushW, TOGGLE_H, () -> TerraTool.setCote(cote));
+            bx += brushW + TOGGLE_GAP;
+        }
+        cy += TOGGLE_H + TOGGLE_GAP;
+        if (layout.state() != null && layout.oneLine())
+        {
+            graphics.drawString(font, layout.state() + " · " + layout.blocks(), x, cy + 1, Palette.MUTED, false);
+            cy += 12;
+        }
+        else
+        {
+            if (layout.state() != null)
+            {
+                graphics.drawString(font, layout.state(), x, cy + 1, Palette.MUTED, false);
+                cy += 12;
+            }
+            graphics.drawString(font, layout.blocks(), x, cy + 1, Palette.MUTED, false);
+            cy += 12;
+        }
+        final long price = TerraTool.price();
+        final String text = TerraTool.zones() == 0 ? "—" : TerraTool.gratuit() ? "gratuit" : price + " Couronnes";
+        Ui.priceLine(graphics, font, x, cy + 1, inner, text, price <= TerraTool.owned());
+        cy += 12;
+        if (layout.undo())
+        {
+            button(graphics, mouseX, mouseY, x, cy + 1, inner, 14, "Annuler le dernier geste", Ui.ButtonStyle.SECONDARY, true, TerraTool::annuler);
+            cy += 16;
+        }
+        return cy - 1;
+    }
+
+    /**
+     * The terraforming tool's dock, made like the path's: a hint until a zone is set, then « Retirer la zone » and the validation,
+     * named by the mode's verb with the price inside it. Green when it can be paid and nothing is refused; grey otherwise, with
+     * what the player has against what it costs in red when it is the money that is short; « gratuit » without a coin in creative.
+     */
+    private void renderTerraDock(final GuiGraphics graphics, final int mouseX, final int mouseY, final int left, final int centre, final int y)
+    {
+        if (TerraTool.zones() == 0)
+        {
+            final String text = BuildMode.hasPosition() ? "Clic gauche pour poser la zone" : "Place ta souris sur le sol";
+            // Kept in the free area, on two lines if it must (GUI scale 4 on 1280 × 720 leaves about 146 px)
+            final int room = width - PAD - left;
+            final List<FormattedCharSequence> lines = font.split(Component.literal(text), Math.max(40, room - 16));
+            int textW = 0;
+            for (final FormattedCharSequence line : lines)
+            {
+                textW = Math.max(textW, font.width(line));
+            }
+            final int w = Math.min(room, textW + 16);
+            final int h = Math.max(DOCK_H - 6, 8 + lines.size() * 10);
+            final int x = Mth.clamp(centre - w / 2, left, width - PAD - w);
+            final int top = y + DOCK_H - 3 - h;
+            Ui.plate(graphics, x, top, x + w, top + h, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
+            for (int i = 0; i < lines.size(); i++)
+            {
+                graphics.drawString(font, lines.get(i), x + (w - font.width(lines.get(i))) / 2, top + (h - lines.size() * 10) / 2 + 1 + i * 10, Palette.INK, false);
+            }
+            panels.add(new int[] {x, top, w, h});
+            return;
+        }
+        final boolean free = TerraTool.gratuit();
+        final long price = TerraTool.price();
+        final long owned = TerraTool.owned();
+        final boolean payable = price <= owned;
+        final boolean enabled = payable && TerraTool.valid();
+        final String label = switch (TerraTool.mode())
+        {
+            case APLANIR -> "Aplanir";
+            case LISSER -> "Lisser";
+            case ELEVER -> TerraTool.pas() > 0 ? "Élever" : "Creuser";
+        };
+        final String figure = free ? "gratuit" : payable ? Long.toString(price) : owned + " / " + price;
+        final int priceW = (free ? 0 : 12) + font.width(figure);
+        final int content = font.width(label) + 8 + priceW;
+        final String undo = "Retirer la zone";
+        final int[] at = dockLayout(left, y, Math.max(84, font.width(undo) + 16), font.width(undo) + 16, content + 20, content + 12);
+        button(graphics, mouseX, mouseY, at[0], at[1], at[2], DOCK_H, undo, Ui.ButtonStyle.SECONDARY, true, TerraTool::undo);
+        panels.add(new int[] {at[0], at[1], at[2], DOCK_H});
+        final int cx = at[3];
+        final int confirmW = at[4];
+        final boolean hover = enabled && Ui.inside(mouseX, mouseY, cx, y, confirmW, DOCK_H);
+        fr.kodistan.interregne.client.dev.PlayDriver.seen(label, cx, y, confirmW, DOCK_H, enabled);
+        if (enabled)
+        {
+            Ui.plate(graphics, cx, y, cx + confirmW, y + DOCK_H, hover ? Palette.GREEN_HOVER : Palette.GREEN, Palette.EDGE, Palette.GREEN_LIGHT);
+        }
+        else
+        {
+            Ui.plate(graphics, cx, y, cx + confirmW, y + DOCK_H, Palette.PAPER_DARK, Palette.EDGE, Palette.PAPER_DARK);
+        }
+        final int textY = y + (DOCK_H - 8) / 2;
+        final int startX = cx + (confirmW - content) / 2;
+        graphics.drawString(font, label, startX, textY, enabled ? Palette.GREEN_TEXT : Palette.MUTED, false);
+        final int priceX = startX + font.width(label) + 8;
+        if (!free)
+        {
+            Ui.coin(graphics, priceX, textY - 1, 9);
+        }
+        graphics.drawString(font, figure, priceX + (free ? 0 : 12), textY, enabled ? Palette.GREEN_TEXT : payable ? Palette.MUTED : Palette.RED, false);
+        panels.add(new int[] {cx, y, confirmW, DOCK_H});
+        if (enabled)
+        {
+            add(cx, y, confirmW, DOCK_H, this::confirm);
+        }
+    }
+
+    /** Ctrl Z on the key that reads Z, whatever the keyboard (W on AZERTY's physical place). */
+    private static boolean toucheZ(final int keyCode, final int scanCode)
+    {
+        final String name = GLFW.glfwGetKeyName(keyCode, scanCode);
+        return name != null ? name.equalsIgnoreCase("z") : keyCode == GLFW.GLFW_KEY_Z;
+    }
+
     /**
      * The server's last word (a refusal, mostly) and the order just sent, at the top of the free area.
      */
@@ -835,11 +1107,11 @@ public final class BuildModeScreen extends Screen
     private void confirm()
     {
         final long now = Util.getMillis();
-        if (!(BuildMode.placed() || BuildMode.forPath()) || now - lastSent < SEND_COOLDOWN_MS)
+        if (!(BuildMode.placed() || BuildMode.forPath() || BuildMode.forTerra()) || now - lastSent < SEND_COOLDOWN_MS)
         {
             return;
         }
-        final boolean forBuilding = !BuildMode.forPath() && !BuildMode.forSupplies();
+        final boolean forBuilding = !BuildMode.forPath() && !BuildMode.forTerra() && !BuildMode.forSupplies();
         if (forBuilding && PlacementCheck.refus(BuildMode.checks()) != null)
         {
             // The grey button says why; Entrée does not send it either
@@ -933,7 +1205,8 @@ public final class BuildModeScreen extends Screen
 
     static boolean bonneNouvelle(final String line)
     {
-        return line.startsWith("Chantier lancé") || line.startsWith("Chantier terminé") || line.startsWith("Chantier du chemin") || line.startsWith("Payé");
+        return line.startsWith("Chantier lancé") || line.startsWith("Chantier terminé") || line.startsWith("Chantier du chemin") || line.startsWith("Payé")
+                 || line.startsWith("Terrassement :") || line.startsWith("Dernier geste annulé");
     }
 
     @Override
@@ -1058,6 +1331,10 @@ public final class BuildModeScreen extends Screen
                 {
                     PathTool.clear();
                 }
+                else if (BuildMode.forTerra() && TerraTool.zones() > 0)
+                {
+                    TerraTool.clear();
+                }
                 else
                 {
                     onClose();
@@ -1069,6 +1346,11 @@ public final class BuildModeScreen extends Screen
                 if (BuildMode.forPath())
                 {
                     PathTool.undo();
+                    return true;
+                }
+                if (BuildMode.forTerra())
+                {
+                    TerraTool.undo();
                     return true;
                 }
             }
@@ -1107,6 +1389,19 @@ public final class BuildModeScreen extends Screen
             }
             default ->
             {
+            }
+        }
+        if (BuildMode.forTerra())
+        {
+            if (hasControlDown() && (keyCode == GLFW.GLFW_KEY_UP || keyCode == GLFW.GLFW_KEY_DOWN))
+            {
+                TerraTool.decaler(keyCode == GLFW.GLFW_KEY_UP ? 1 : -1);
+                return true;
+            }
+            if (hasControlDown() && toucheZ(keyCode, scanCode))
+            {
+                TerraTool.annuler();
+                return true;
             }
         }
         if (BuildMode.placed())
