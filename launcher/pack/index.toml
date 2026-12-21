@@ -126,8 +126,28 @@ hash = "d0033abc138d66450731324b94cda3c8efc32132b008b063a15b4acd63d5d65e"
 metafile = true
 
 [[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/donjon_1/deku_tree.ogg.pw.toml"
+hash = "7fdf15bd1f829d807b8b639a8b466d85d90bbd91762fbd9990440da00e2b2e12"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/donjon_2/great_bay_temple.ogg.pw.toml"
+hash = "2aa3b0666d675b6cfcddd47dca9802e5baac50a99115860c7ce1a64b1ab9ab71"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/donjon_3/city_in_the_sky.ogg.pw.toml"
+hash = "cc2410a4391eaada44e761d0020c78105fb9cb10498be43e1cf984c0c846dff9"
+metafile = true
+
+[[files]]
 file = "interregne/musiques/assets/interregne/sounds/music/minijeu/stand_de_tir.ogg.pw.toml"
 hash = "c1e8ed9592e57821ff19308175f2c256f3f59b6c4c0b9723a1b1219ebe1fb54c"
+metafile = true
+
+[[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/palais/daggerfall_palace.ogg.pw.toml"
+hash = "90dd949fe14293613e9847b30998e1fb9a7739df3914b1ce734c7f32ec4458bd"
 metafile = true
 
 [[files]]
