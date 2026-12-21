@@ -270,115 +270,250 @@ public final class SolApercu
     }
 
     /**
-     * Draws a ground to be: each changed column at its future height when it rises (the new ground floats over the old), on
-     * the present ground and darker when it is dug, and grey faces where a retaining wall will stand. Columns not changed are
-     * not drawn. For the build mode and the terraforming tool.
+     * Draws a ground to be, as a volume: each changed column's new ground at its future height, and the vertical faces where two
+     * neighbouring columns (changed, or changed and not) will end at different heights. A fill floats over the old ground in the
+     * given colour, its sides darker; a dig is drawn in earth colour at the bottom of the hole, with its walls, seen through the
+     * ground that hides it; grey faces where a retaining wall will stand. Columns not changed are not drawn. For the build mode
+     * and the terraforming tool.
      */
     public static void dessiner(final RenderLevelStageEvent event, final List<Sol.Cible> cibles, final float[] rgb)
     {
         dessiner(event, cibles, rgb, 0.4f, null);
     }
 
+    private static final float[] TERRE = {0.85f, 0.45f, 0.12f};
+    private static final float[] PAROI = {0.58f, 0.29f, 0.08f};
+
+    /** The faces of the last list drawn: worked out again only when the list, the map or the colour change, not each frame. */
+    @Nullable
+    private static List<Sol.Cible> maillees;
+    @Nullable
+    private static Sol.Carte mailleeSur;
+    private static float[] mailleeTeinte = new float[4];
+    private static final Maillage VISIBLE = new Maillage();
+    private static final Maillage TRAVERS = new Maillage();
+
     private static void dessiner(final RenderLevelStageEvent event, final List<Sol.Cible> cibles, final float[] rgb, final float alpha,
       @Nullable final Sol.Carte lue)
     {
-        if (cibles.isEmpty())
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (cibles.isEmpty() || minecraft.level == null)
         {
             return;
         }
-        final Map<Long, Sol.Cible> par = new HashMap<>();
-        for (final Sol.Cible cible : cibles)
+        final float[] teinte = {rgb[0], rgb[1], rgb[2], alpha};
+        if (cibles != maillees || lue != mailleeSur || !java.util.Arrays.equals(teinte, mailleeTeinte))
         {
-            par.put(BlockPos.asLong(cible.x(), 0, cible.z()), cible);
+            mailler(minecraft.level, cibles, teinte, lue);
+            maillees = cibles;
+            mailleeSur = lue;
+            mailleeTeinte = teinte;
         }
-        final Minecraft minecraft = Minecraft.getInstance();
         final Vec3 camera = event.getCamera().getPosition();
         final PoseStack pose = event.getPoseStack();
         pose.pushPose();
         pose.translate(-camera.x, -camera.y, -camera.z);
         final Matrix4f matrix = pose.last().pose();
         final MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
-        final VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
+        // The hole first, over everything: the ground over it would hide it
+        if (TRAVERS.n > 0)
+        {
+            TRAVERS.vers(buffers.getBuffer(Types.travers()), matrix);
+            buffers.endBatch(Types.travers());
+        }
+        if (VISIBLE.n > 0)
+        {
+            VISIBLE.vers(buffers.getBuffer(Types.visible()), matrix);
+            buffers.endBatch(Types.visible());
+        }
+        pose.popPose();
+    }
+
+    /** One pass over the columns: each one's new ground, and its faces toward the four neighbours. */
+    private static void mailler(final Level level, final List<Sol.Cible> cibles, final float[] teinte, @Nullable final Sol.Carte lue)
+    {
+        VISIBLE.n = 0;
+        TRAVERS.n = 0;
+        final Map<Long, Sol.Cible> par = new HashMap<>();
+        for (final Sol.Cible cible : cibles)
+        {
+            par.put(BlockPos.asLong(cible.x(), 0, cible.z()), cible);
+        }
+        final Map<Long, Integer> solsLus = new HashMap<>();
+        final float a = teinte[3];
+        final float aTerre = Math.min(0.85f, a + 0.25f);
+        final int[][] cotes = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
         for (final Sol.Cible cible : cibles)
         {
             final int x = cible.x();
             final int z = cible.z();
-            final boolean creuse = cible.cible() < cible.sol();
-            final float k = creuse ? 0.55f : 1f;
-            final float y = Math.max(cible.cible(), cible.sol()) + 1.04f;
-            final float r = rgb[0] * k;
-            final float g = rgb[1] * k;
-            final float b = rgb[2] * k;
-            out.addVertex(matrix, x, y, z).setColor(r, g, b, alpha);
-            out.addVertex(matrix, x, y, z + 1).setColor(r, g, b, alpha);
-            out.addVertex(matrix, x + 1, y, z + 1).setColor(r, g, b, alpha);
-            out.addVertex(matrix, x + 1, y, z).setColor(r, g, b, alpha);
-            if (cible.nature() == Sol.Nature.SOUTENEMENT)
+            final int h = cible.cible();
+            final boolean creuse = h < cible.sol();
+            final float y = h + 1.04f;
+            if (creuse)
             {
-                mur(out, matrix, cible, par, lue, 1, 0);
-                mur(out, matrix, cible, par, lue, -1, 0);
-                mur(out, matrix, cible, par, lue, 0, 1);
-                mur(out, matrix, cible, par, lue, 0, -1);
+                TRAVERS.quad(x, y, z, x, y, z + 1, x + 1, y, z + 1, x + 1, y, z, TERRE, aTerre);
+            }
+            else
+            {
+                VISIBLE.quad(x, y, z, x, y, z + 1, x + 1, y, z + 1, x + 1, y, z, teinte, a);
+            }
+            for (final int[] cote : cotes)
+            {
+                final int nx = x + cote[0];
+                final int nz = z + cote[1];
+                final Sol.Cible voisine = par.get(BlockPos.asLong(nx, 0, nz));
+                final int hv;
+                if (voisine != null)
+                {
+                    // Between two changed columns, the higher one draws the face
+                    if (voisine.cible() >= h)
+                    {
+                        continue;
+                    }
+                    hv = voisine.cible();
+                }
+                else
+                {
+                    final int sol = solLu(level, lue, solsLus, nx, nz);
+                    if (sol == Sol.SANS_HAUTEUR || sol == h)
+                    {
+                        continue;
+                    }
+                    hv = sol;
+                }
+                final float y0 = Math.min(h, hv) + 1;
+                final float y1 = Math.max(h, hv) + 1;
+                final float ax;
+                final float az;
+                final float bx;
+                final float bz;
+                if (cote[0] != 0)
+                {
+                    ax = bx = cote[0] > 0 ? x + 1 : x;
+                    az = z;
+                    bz = z + 1;
+                }
+                else
+                {
+                    az = bz = cote[1] > 0 ? z + 1 : z;
+                    ax = x;
+                    bx = x + 1;
+                }
+                // The face belongs to the lower side's hole when that side is dug, else to the higher side's fill
+                final boolean basCreuse = hv < h ? voisine != null && voisine.cible() < voisine.sol() : creuse;
+                if (basCreuse)
+                {
+                    TRAVERS.quad(ax, y0, az, ax, y1, az, bx, y1, bz, bx, y0, bz, PAROI, aTerre);
+                }
+                else if (h > hv && cible.nature() == Sol.Nature.SOUTENEMENT && h - hv >= 2)
+                {
+                    VISIBLE.quad(ax, y0, az, ax, y1, az, bx, y1, bz, bx, y0, bz, MUR, 0.8f);
+                }
+                else if (h > hv && h > cible.sol())
+                {
+                    final float[] flanc = {teinte[0] * 0.7f, teinte[1] * 0.7f, teinte[2] * 0.7f};
+                    VISIBLE.quad(ax, y0, az, ax, y1, az, bx, y1, bz, bx, y0, bz, flanc, a);
+                }
             }
         }
-        buffers.endBatch(RenderType.debugQuads());
-        pose.popPose();
     }
 
-    /**
-     * The grey face of a retaining wall column on one side, where the neighbour's ground ends 2 blocks or more lower.
-     */
-    private static void mur(final VertexConsumer out, final Matrix4f matrix, final Sol.Cible cible, final Map<Long, Sol.Cible> par,
-      @Nullable final Sol.Carte lue, final int dx, final int dz)
+    /** The present ground of a column the plan does not change: from the map read, else from the world, once. */
+    private static int solLu(final Level level, @Nullable final Sol.Carte lue, final Map<Long, Integer> solsLus, final int x, final int z)
     {
-        final int nx = cible.x() + dx;
-        final int nz = cible.z() + dz;
-        final Sol.Cible voisine = par.get(BlockPos.asLong(nx, 0, nz));
-        final int bas;
-        if (voisine != null)
+        if (lue != null && lue.contient(x, z))
         {
-            bas = voisine.cible();
+            final Sol.Colonne c = lue.en(x, z);
+            return c.a(Sol.INCONNU) ? Sol.SANS_HAUTEUR : c.sol();
         }
-        else if (lue != null && lue.contient(nx, nz) && !lue.en(nx, nz).a(Sol.INCONNU))
+        return solsLus.computeIfAbsent(BlockPos.asLong(x, 0, z), k -> {
+            final Sol.Colonne c = SondeSol.lire(level, x, z, x, z, (a, b) -> false, null).en(x, z);
+            return c.a(Sol.INCONNU) ? Sol.SANS_HAUTEUR : c.sol();
+        });
+    }
+
+    /** Quads kept as plain numbers (position, colour), sent again each frame without being worked out. */
+    private static final class Maillage
+    {
+        private float[] v = new float[7 * 4 * 256];
+        private int n;
+
+        void quad(final float x0, final float y0, final float z0, final float x1, final float y1, final float z1, final float x2, final float y2,
+          final float z2, final float x3, final float y3, final float z3, final float[] rgb, final float a)
         {
-            bas = lue.en(nx, nz).sol();
+            if (n + 28 > v.length)
+            {
+                v = java.util.Arrays.copyOf(v, v.length * 2);
+            }
+            sommet(x0, y0, z0, rgb, a);
+            sommet(x1, y1, z1, rgb, a);
+            sommet(x2, y2, z2, rgb, a);
+            sommet(x3, y3, z3, rgb, a);
         }
-        else
+
+        private void sommet(final float x, final float y, final float z, final float[] rgb, final float a)
         {
-            return;
+            v[n++] = x;
+            v[n++] = y;
+            v[n++] = z;
+            v[n++] = rgb[0];
+            v[n++] = rgb[1];
+            v[n++] = rgb[2];
+            v[n++] = a;
         }
-        if (cible.cible() - bas < 2)
+
+        void vers(final VertexConsumer out, final Matrix4f matrix)
         {
-            return;
+            for (int i = 0; i < n; i += 7)
+            {
+                out.addVertex(matrix, v[i], v[i + 1], v[i + 2]).setColor(v[i + 3], v[i + 4], v[i + 5], v[i + 6]);
+            }
         }
-        final float y0 = bas + 1;
-        final float y1 = cible.cible() + 1;
-        // The face on the side of the neighbour, as two corners along it
-        final float ax;
-        final float az;
-        final float bx;
-        final float bz;
-        if (dx != 0)
+    }
+
+    /** Coloured quads seen from both sides: hidden by the world as usual, or drawn through it (the bottom of a hole). */
+    private static final class Types extends RenderType
+    {
+        @Nullable
+        private static RenderType visible;
+        @Nullable
+        private static RenderType travers;
+
+        private Types()
         {
-            ax = bx = dx > 0 ? cible.x() + 1 : cible.x();
-            az = cible.z();
-            bz = cible.z() + 1;
+            super("", com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR, com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, 0, false,
+              false, () -> {}, () -> {});
         }
-        else
+
+        static RenderType visible()
         {
-            az = bz = dz > 0 ? cible.z() + 1 : cible.z();
-            ax = cible.x();
-            bx = cible.x() + 1;
+            if (visible == null)
+            {
+                visible = type("interregne_sol_apercu", LEQUAL_DEPTH_TEST);
+            }
+            return visible;
         }
-        final float a = 0.6f;
-        // Both faces: the camera may be on either side
-        out.addVertex(matrix, ax, y0, az).setColor(MUR[0], MUR[1], MUR[2], a);
-        out.addVertex(matrix, ax, y1, az).setColor(MUR[0], MUR[1], MUR[2], a);
-        out.addVertex(matrix, bx, y1, bz).setColor(MUR[0], MUR[1], MUR[2], a);
-        out.addVertex(matrix, bx, y0, bz).setColor(MUR[0], MUR[1], MUR[2], a);
-        out.addVertex(matrix, bx, y0, bz).setColor(MUR[0], MUR[1], MUR[2], a);
-        out.addVertex(matrix, bx, y1, bz).setColor(MUR[0], MUR[1], MUR[2], a);
-        out.addVertex(matrix, ax, y1, az).setColor(MUR[0], MUR[1], MUR[2], a);
-        out.addVertex(matrix, ax, y0, az).setColor(MUR[0], MUR[1], MUR[2], a);
+
+        static RenderType travers()
+        {
+            if (travers == null)
+            {
+                travers = type("interregne_sol_apercu_travers", NO_DEPTH_TEST);
+            }
+            return travers;
+        }
+
+        private static RenderType type(final String nom, final DepthTestStateShard profondeur)
+        {
+            return create(nom, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR, com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS,
+              4096, false, true, CompositeState.builder()
+                .setShaderState(POSITION_COLOR_SHADER)
+                .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                .setCullState(NO_CULL)
+                .setDepthTestState(profondeur)
+                .setWriteMaskState(COLOR_WRITE)
+                .createCompositeState(false));
+        }
     }
 }
