@@ -64,15 +64,12 @@ public final class ButinGameTests {
         aide.assertTrue(!Butin.dejaServi(a, c), "A est servi avant d'ouvrir");
         List<ItemStack> recus = Butin.ouvrir(a, c, a.getRandom(), objets());
         aide.assertTrue(recus.size() == Butin.OBJETS, "A recoit " + recus.size() + " objets au lieu de " + Butin.OBJETS);
-        int dansSac = 0;
-        for (int k = 0; k < a.getInventory().getContainerSize(); k++) {
-            dansSac += a.getInventory().getItem(k).isEmpty() ? 0 : 1;
-        }
-        aide.assertTrue(dansSac >= 1, "A n'a rien dans son sac");
+        Butin.livrerTout(a);
         aide.assertTrue(Butin.dejaServi(a, c), "A pourrait rouvrir le coffre");
         aide.assertTrue(!Butin.dejaServi(b, c), "B est servi par l'ouverture de A");
         Butin.ouvrir(b, c, b.getRandom(), objets());
         aide.assertTrue(Butin.dejaServi(b, c), "B pourrait rouvrir le coffre");
+        Butin.livrerTout(b);
         aide.assertTrue(!a.getInventory().isEmpty() && !b.getInventory().isEmpty(), "un des deux n'a rien recu");
         aide.assertTrue(c.isEmpty(), "le butin est reste dans le coffre (les autres joueurs le prendraient)");
         aide.assertTrue(Butin.protege(a), "A peut etre blesse pendant la roue");
@@ -117,6 +114,52 @@ public final class ButinGameTests {
         }
         aide.assertTrue(vus.size() >= 3, "40 tirages ne donnent que " + vus.size() + " objets differents : le hasard est fige");
         aide.succeed();
+    }
+
+    /** Rien dans le sac pendant que la roue tourne ; chaque objet arrive quand sa ligne s'arrete ; les 5, une seule fois. */
+    @GameTest(template = "vide", timeoutTicks = 260)
+    public static void objetsALArretDesLignes(GameTestHelper aide) {
+        CoffreRacinesEntite c = coffre(aide, "essai_livraison");
+        ServerPlayer a = joueur(aide, "Butin_L");
+        Butin.dejaServi(a, c);
+        Butin.ouvrir(a, c, a.getRandom(), objets());
+        aide.assertTrue(a.getInventory().isEmpty(), "des objets sont dans le sac avant que la roue tourne");
+        aide.assertTrue(Butin.enAttente(a) == Butin.OBJETS, "objets en attente : " + Butin.enAttente(a));
+        aide.runAfterDelay(ButinLogique.tickLivraison(0) - 5, () ->
+                aide.assertTrue(a.getInventory().isEmpty(), "un objet est arrive avant l'arret de la premiere ligne"));
+        aide.runAfterDelay(ButinLogique.tickLivraison(0) + 3, () ->
+                aide.assertTrue(Butin.enAttente(a) == Butin.OBJETS - 1 && !a.getInventory().isEmpty(), "la premiere ligne arretee n'a rien donne"));
+        aide.runAfterDelay(ButinLogique.tickLivraison(Butin.OBJETS - 1) + 5, () -> {
+            aide.assertTrue(Butin.enAttente(a) == 0, "il reste des objets a livrer apres la derniere ligne");
+            int recus = compte(a);
+            Butin.livrerTout(a);                    // une deconnexion maintenant ne redonne rien
+            aide.assertTrue(compte(a) == recus, "un objet a ete donne deux fois");
+            aide.succeed();
+        });
+    }
+
+    /** Fermer la roue ou se deconnecter en cours : les objets restants arrivent tout de suite, une seule fois. */
+    @GameTest(template = "vide", timeoutTicks = 260)
+    public static void deconnexionEnCoursLivreTout(GameTestHelper aide) {
+        CoffreRacinesEntite c = coffre(aide, "essai_deconnexion");
+        ServerPlayer a = joueur(aide, "Butin_M");
+        Butin.dejaServi(a, c);
+        Butin.ouvrir(a, c, a.getRandom(), objets());
+        Butin.livrerTout(a);
+        aide.assertTrue(Butin.enAttente(a) == 0 && !a.getInventory().isEmpty(), "la deconnexion n'a pas livre les objets");
+        int recus = compte(a);
+        aide.runAfterDelay(ButinLogique.tickLivraison(Butin.OBJETS - 1) + 5, () -> {
+            aide.assertTrue(compte(a) == recus, "des objets sont arrives une deuxieme fois apres la deconnexion");
+            aide.succeed();
+        });
+    }
+
+    private static int compte(ServerPlayer j) {
+        int n = 0;
+        for (int k = 0; k < j.getInventory().getContainerSize(); k++) {
+            n += j.getInventory().getItem(k).getCount();
+        }
+        return n;
     }
 
     /** Minerais par lots dans leurs bornes ; equipement vanilla toujours enchante, plus fort aux raretes hautes ; la marque de rarete se relit. */

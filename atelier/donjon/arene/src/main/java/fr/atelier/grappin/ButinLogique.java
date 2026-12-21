@@ -25,7 +25,21 @@ public final class ButinLogique {
 
     public static final List<Rarete> RARETES = List.of(Rarete.values());
 
+    /** La roue (ButinRoueEcran) : la premiere ligne s'arrete apres DUREE secondes, puis une ligne toutes les ECART secondes. */
+    public static final float DUREE = 4.5F, ECART = 0.8F;
+
     private ButinLogique() {
+    }
+
+    /** La fin du defilement de la ligne i, en secondes (la 5e : 4,5 + 4 x 0,8 = 7,7 s). */
+    public static float arret(int i) {
+        return DUREE + ECART * i;
+    }
+
+    /** Le tick ou l'objet de la ligne i arrive dans l'inventaire : quand sa ligne s'arrete a l'ecran (Luca, 2026-12-21 : « j'avais l'item
+     *  dans l'inventaire avant meme que la cinematique du gacha se termine »). */
+    public static int tickLivraison(int i) {
+        return Math.round(arret(i) * 20);
     }
 
     /** La rarete d'un tirage de 0 a 99. */

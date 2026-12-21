@@ -62,6 +62,23 @@ public final class Butin {
     public static final int OBJETS = 5;
     private static final Map<java.util.UUID, Integer> PROTEGES = new HashMap<>();
 
+    /** Un objet gagne, pas encore donne : il arrive quand sa ligne de la roue s'arrete (reste : ticks avant la livraison). */
+    private static final class Livraison {
+        final java.util.UUID joueur;
+        final ServerPlayer faux;            // un FakePlayer (GameTests) : il n'est pas dans la liste des joueurs
+        final ItemStack objet;
+        int reste;
+
+        Livraison(ServerPlayer joueur, ItemStack objet, int reste) {
+            this.joueur = joueur.getUUID();
+            this.faux = joueur instanceof net.neoforged.neoforge.common.util.FakePlayer ? joueur : null;
+            this.objet = objet;
+            this.reste = reste;
+        }
+    }
+
+    private static final List<Livraison> LIVRAISONS = new ArrayList<>();
+
     private Butin() {
     }
 
@@ -180,11 +197,10 @@ public final class Butin {
         }
         PacketDistributor.sendToPlayer(joueur, new OpenGachaScreenPayload(Optional.of(ButinRoue.TYPE), List.of(), roue, montres));
 
-        for (ItemStack gagne : gagnes) {
-            ItemStack donne = gagne.copy();
-            if (!joueur.getInventory().add(donne) && !donne.isEmpty()) {
-                joueur.serverLevel().addFreshEntity(new ItemEntity(joueur.serverLevel(), joueur.getX(), joueur.getY() + 0.5, joueur.getZ(), donne));
-            }
+        // Rien dans l'inventaire avant que la ligne s'arrete ; fermer la roue ne change rien (le serveur livre a l'heure), une deconnexion
+        // ou l'arret du serveur livre tout de suite ce qui reste. Chaque objet n'est livre qu'une fois (retire de la liste en le donnant).
+        for (int k = 0; k < gagnes.size(); k++) {
+            LIVRAISONS.add(new Livraison(joueur, gagnes.get(k).copy(), ButinLogique.tickLivraison(k)));
         }
         joueur.containerMenu.broadcastChanges();
         BlockPos pos = coffre.getBlockPos().immutable();
@@ -203,6 +219,45 @@ public final class Butin {
         return Math.max(1, Math.round(r.chances * 10.0F * part / Math.max(1, n)));
     }
 
+    private static void donner(ServerPlayer joueur, ItemStack objet) {
+        ItemStack donne = objet.copy();
+        if (!joueur.getInventory().add(donne) && !donne.isEmpty()) {
+            joueur.serverLevel().addFreshEntity(new ItemEntity(joueur.serverLevel(), joueur.getX(), joueur.getY() + 0.5, joueur.getZ(), donne));
+        }
+        joueur.containerMenu.broadcastChanges();
+    }
+
+    /** Les objets encore attendus par ce joueur. */
+    static int enAttente(ServerPlayer joueur) {
+        return (int) LIVRAISONS.stream().filter(l -> l.joueur.equals(joueur.getUUID())).count();
+    }
+
+    /** Donne tout de suite a ce joueur ce qui lui reste a recevoir (deconnexion, arret du serveur). */
+    static void livrerTout(ServerPlayer joueur) {
+        for (var it = LIVRAISONS.iterator(); it.hasNext();) {
+            Livraison l = it.next();
+            if (l.joueur.equals(joueur.getUUID())) {
+                it.remove();
+                donner(joueur, l.objet);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    static void depart(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent evenement) {
+        if (evenement.getEntity() instanceof ServerPlayer joueur) {
+            livrerTout(joueur);                     // avant la sauvegarde du joueur (l'evenement passe avant)
+        }
+    }
+
+    @SubscribeEvent
+    static void arretServeur(net.neoforged.neoforge.event.server.ServerStoppingEvent evenement) {
+        for (ServerPlayer joueur : evenement.getServer().getPlayerList().getPlayers()) {
+            livrerTout(joueur);
+        }
+        LIVRAISONS.clear();
+    }
+
     static boolean protege(ServerPlayer joueur) {
         return PROTEGES.containsKey(joueur.getUUID());
     }
@@ -219,6 +274,20 @@ public final class Butin {
     static void tick(ServerTickEvent.Post evenement) {
         PROTEGES.replaceAll((u, reste) -> reste - 1);
         PROTEGES.values().removeIf(reste -> reste <= 0);
+        for (var it = LIVRAISONS.iterator(); it.hasNext();) {
+            Livraison l = it.next();
+            if (--l.reste > 0) {
+                continue;
+            }
+            ServerPlayer joueur = evenement.getServer().getPlayerList().getPlayer(l.joueur);
+            if (joueur == null) {
+                joueur = l.faux;
+            }
+            it.remove();
+            if (joueur != null) {
+                donner(joueur, l.objet);
+            }
+        }
         if (OUVERTS.isEmpty()) {
             return;
         }

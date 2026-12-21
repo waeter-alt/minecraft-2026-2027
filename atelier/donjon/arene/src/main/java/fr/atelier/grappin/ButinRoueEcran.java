@@ -31,7 +31,7 @@ public class ButinRoueEcran extends BasicGachaScreen {
     /** Cases d'une bande, et place de la case gagnante (assez loin pour que la bande file longtemps). */
     private static final int CASES = 70, GAGNANTE = 60;
     /** Duree du defilement de la premiere ligne, ecart entre deux arrets, puis temps des objets montres avant de fermer, en secondes. */
-    private static final float DUREE = 4.5F, ECART = 0.8F, APRES = 3.0F;
+    private static final float APRES = 3.0F;
 
     /** Une ligne : sa bande, son objet et l'endroit ou elle s'arrete dans la case gagnante (-0.4 a 0.4 case). */
     private static final class Ligne {
@@ -53,7 +53,7 @@ public class ButinRoueEcran extends BasicGachaScreen {
 
     /** La fin du defilement de la ligne i (la derniere : 4,5 + 4 x 0,8 = 7,7 s ; ButinDisparition.DELAI attend apres). */
     static float arret(int i) {
-        return DUREE + ECART * i;
+        return ButinLogique.arret(i);
     }
 
     @Override
