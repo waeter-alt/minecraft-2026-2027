@@ -49,6 +49,8 @@ public final class Sol
     public static final int AIMANT = 2;
     /** Rendu par {@link #hauteurConseillee} quand l'emprise n'a aucune colonne libre : garder la hauteur visée. */
     public static final int SANS_HAUTEUR = Integer.MIN_VALUE;
+    /** Part des colonnes libres de l'emprise trop profondes (plus de remblaiMax) au-delà de laquelle le bâtiment est refusé. */
+    public static final int FAILLE_POUR_CENT = 5;
 
     private static final int SEL_TALUS = 0x5017A1;
     private static final int PAS_TALUS = 4;
@@ -280,16 +282,23 @@ public final class Sol
                 return refus("De la lave sous le bâtiment", p, denivele);
             }
         }
+        // Faille : seulement quand plus de FAILLE_POUR_CENT des colonnes libres sont à combler de plus de remblaiMax ; un puits
+        // isolé est comblé jusqu'en bas. L'eau se mesure depuis sa surface (un lac profond sous l'emprise se comble).
+        int profondes = 0;
         for (int z = emprise.minZ(); z <= emprise.maxZ(); z++)
         {
             for (int x = emprise.minX(); x <= emprise.maxX(); x++)
             {
                 final Colonne c = carte.en(x, z);
-                if (!c.fixe() && p - base(c) > reglages.remblaiMax())
+                if (c.libre() && p - c.sol() > reglages.remblaiMax())
                 {
-                    return refus("Faille trop profonde sous le bâtiment", p, denivele);
+                    profondes++;
                 }
             }
+        }
+        if (profondes * 100L > (long) FAILLE_POUR_CENT * n)
+        {
+            return refus("Faille trop profonde sous le bâtiment", p, denivele);
         }
 
         // Talus : quelles colonnes il peut toucher, et l'écart que le bruit et la distance y permettent

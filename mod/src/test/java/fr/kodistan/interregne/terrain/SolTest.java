@@ -303,15 +303,53 @@ class SolTest
     }
 
     @Test
-    void failleTropProfonde()
+    void puitsIsoleComble()
     {
+        // Une seule colonne à 17 sous P : comblée jusqu'en bas, pas de refus
         final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> 70);
         m.poser(3, 3, new Colonne(53, 53, 0));
         final Plan plan = m.plan(70);
-        assertEquals(Verdict.REFUS, plan.verdict());
-        assertEquals("Faille trop profonde sous le bâtiment", plan.raison());
-        m.poser(3, 3, new Colonne(54, 54, 0));
+        assertEquals(Verdict.APLANIR, plan.verdict());
+        assertEquals(70, cibleEn(plan, 3, 3).cible());
+        assertEquals(17, plan.blocs());
+        rejoueSansRien(m, 70);
+    }
+
+    @Test
+    void failleSeulementAuDelaDeCinqPourCent()
+    {
+        // 4 colonnes profondes sur 100 : comblées ; 6 : refus (avec les réglages par défaut, le dénivelé q95 − q5 les voit
+        // aussi et refuse le premier)
+        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> 70);
+        for (int i = 0; i < 4; i++)
+        {
+            m.poser(i, 4, new Colonne(50, 50, 0));
+        }
         assertEquals(Verdict.APLANIR, m.plan(70).verdict());
+        m.poser(4, 4, new Colonne(50, 50, 0));
+        m.poser(5, 4, new Colonne(50, 50, 0));
+        assertEquals(Verdict.REFUS, m.plan(70).verdict());
+        // Règle seule, dénivelé permis : 6 % de colonnes à plus de 16 refusent, 5 % non
+        final Reglages large = new Reglages(6, 40, 33, 16);
+        assertEquals("Faille trop profonde sous le bâtiment", Sol.plan(m.carte(), m.emprise, 70, large).raison());
+        m.poser(5, 4, new Colonne(70, 70, 0));
+        assertEquals(Verdict.APLANIR, Sol.plan(m.carte(), m.emprise, 70, large).verdict());
+    }
+
+    @Test
+    void lacProfondSousMoinsDUnTiersComble()
+    {
+        // 30 colonnes d'un lac de 20 de fond, surface au niveau de P : mesuré depuis la surface, il se comble
+        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> 70);
+        for (int i = 0; i < 30; i++)
+        {
+            m.poser(i % 10, i / 10, new Colonne(69, 49, EAU));
+        }
+        final Plan plan = m.plan(70);
+        assertEquals(Verdict.APLANIR, plan.verdict());
+        // Le compte part du fond : 21 blocs par colonne d'eau
+        assertEquals(30 * 21, plan.blocs());
+        rejoueSansRien(m, 70);
     }
 
     @Test
