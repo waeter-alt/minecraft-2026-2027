@@ -127,7 +127,7 @@ ffmpeg -i source.mp3 -af "silenceremove=start_periods=1:start_threshold=-50dB,ar
 | `arene` | `music.arene.starjunk_grimestar` | **définitif** (2 min 40 s) | Portes. Starjunk 95, « Grimestar », 140 BPM (YouTube `_xyrVkPCr_w`) |
 | `arene` | `music.arene.starjunk_groove_district` | **définitif** (2 min 59 s) | Abysses. Starjunk 95, « Groove District », 125 BPM (YouTube `9EKUSdfVhyU`) |
 | `arene` | `music.arene.blizzard_kalopsia` | **définitif** (3 min 47 s) | Croissant de glace. The Blizzard, « Kalopsia », 135 BPM (YouTube `FU644-9zVjM`) |
-| `domaine` | `music.domaine.hogwarts_day` | choisi par Duncan le 2026-12-20, **local, non publié** (53,8 s par tour) | « Hogwarts Day », bande-son PC de Harry Potter et la Chambre des secrets (YouTube `Zrz8y0JrYJ8`), 120 BPM |
+| `domaine` | `music.domaine.hogwarts_day` | choisi par Duncan le 2026-12-20, publié (release `env-musiques`) (53,8 s par tour) | « Hogwarts Day », bande-son PC de Harry Potter et la Chambre des secrets (YouTube `Zrz8y0JrYJ8`), 120 BPM |
 | `donjon_1` | `music.donjon_1.deku_tree` | choisi par Duncan le 2026-12-21, publié (release `env-musiques`) (2 min 43 s) | « Inside the Deku Tree », Zelda : Ocarina of Time Remake (YouTube `Nu2aqjhpz9w`) |
 | `donjon_2` | `music.donjon_2.great_bay_temple` | publié (3 min 12 s) | « Great Bay Temple », Zelda : Majora's Mask (YouTube `aFCXpJvgbP0`) |
 | `donjon_3` | `music.donjon_3.city_in_the_sky` | publié (2 min 55 s) | « City in the Sky », Zelda : Twilight Princess (YouTube `WOgjv7dFOF0`) |

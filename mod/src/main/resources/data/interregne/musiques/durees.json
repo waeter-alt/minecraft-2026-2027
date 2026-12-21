@@ -27,6 +27,10 @@
         "echantillons": 5411070,
         "frequence": 44100
     },
+    "domaine/hogwarts_day": {
+        "echantillons": 2376990,
+        "frequence": 44100
+    },
     "donjon_1/deku_tree": {
         "echantillons": 7173937,
         "frequence": 44100

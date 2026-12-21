@@ -126,6 +126,11 @@ hash = "d0033abc138d66450731324b94cda3c8efc32132b008b063a15b4acd63d5d65e"
 metafile = true
 
 [[files]]
+file = "interregne/musiques/assets/interregne/sounds/music/domaine/hogwarts_day.ogg.pw.toml"
+hash = "2741e8e88c4ed8628d4ae568d42544216eb97b0c2deff19caccf7a90d3495191"
+metafile = true
+
+[[files]]
 file = "interregne/musiques/assets/interregne/sounds/music/donjon_1/deku_tree.ogg.pw.toml"
 hash = "7fdf15bd1f829d807b8b639a8b466d85d90bbd91762fbd9990440da00e2b2e12"
 metafile = true
