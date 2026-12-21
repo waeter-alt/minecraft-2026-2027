@@ -42,11 +42,18 @@ class PlacementCheckTest
     {
         final java.util.List<PlacementCheck.Row> rows = java.util.List.of(
           new PlacementCheck.Row(fr.kodistan.interregne.client.ui.Ui.State.OK, "Dans ta ville"),
-          new PlacementCheck.Row(fr.kodistan.interregne.client.ui.Ui.State.WAIT, "Pente : 7 blocs"),
+          new PlacementCheck.Row(fr.kodistan.interregne.client.ui.Ui.State.WAIT, "Terres pas encore chargées"),
           new PlacementCheck.Row(fr.kodistan.interregne.client.ui.Ui.State.BAD, "Touche : Banque régionale"),
           new PlacementCheck.Row(fr.kodistan.interregne.client.ui.Ui.State.BAD, "Un seul par ville : déjà construit"));
         assertEquals("Touche : Banque régionale", PlacementCheck.refus(rows));
         assertEquals(null, PlacementCheck.refus(rows.subList(0, 2)));
+    }
+
+    @Test
+    void theLevelPlateSaysOneBlockInTheSingular()
+    {
+        assertEquals("Le sol sera aplani : 1 bloc", PlacementCheck.aplani(1));
+        assertEquals("Le sol sera aplani : 37 blocs", PlacementCheck.aplani(37));
     }
 
     @Test

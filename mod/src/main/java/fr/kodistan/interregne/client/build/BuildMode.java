@@ -15,6 +15,7 @@ import com.minecolonies.core.client.gui.WindowSupplies;
 import com.minecolonies.core.client.render.worldevent.HighlightManager;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.mixin.client.AbstractBlueprintManipulationWindowAccessor;
 import fr.kodistan.interregne.mixin.client.WindowSuppliesInvoker;
@@ -28,6 +29,7 @@ import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.client.ui.ParchmentScreen;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.colony.DoorSide;
+import fr.kodistan.interregne.terrain.Sol;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -108,6 +110,13 @@ public final class BuildMode
     /** The ground block the building stands on. */
     @Nullable
     private static BlockPos surface;
+    /**
+     * The player's offset (Ctrl ↑↓) over the advised height of a building from the catalogue, within {@code TERRA_DECALAGE}:
+     * the ghost no longer takes the height of the block under the mouse (terrain/Sol).
+     */
+    private static int decalage;
+    /** UiShot: the ghost stays at the height it was given. */
+    private static boolean hauteurFixe;
     /** The ghost is set down: it no longer follows the mouse and waits to be confirmed. */
     private static boolean placed;
     /** A building's placement order left during this session (the tutorial's « Valider » is then done). */
@@ -176,6 +185,9 @@ public final class BuildMode
         buildingId = entry.buildingId();
         hut = entry.hut() != null;
         surface = null;
+        decalage = 0;
+        hauteurFixe = false;
+        SolApercu.vider();
         placed = false;
         ordered = false;
         message = null;
@@ -294,6 +306,8 @@ public final class BuildMode
         buildingId = "";
         hut = false;
         surface = null;
+        hauteurFixe = false;
+        SolApercu.vider();
         placed = false;
         message = null;
         checks = List.of();
@@ -449,6 +463,9 @@ public final class BuildMode
         buildingId = "";
         hut = true;
         surface = ground;
+        decalage = 0;
+        hauteurFixe = true;
+        SolApercu.vider();
         placed = true;
         ordered = false;
         message = null;
@@ -608,6 +625,9 @@ public final class BuildMode
         placed = false;
         ordered = false;
         surface = null;
+        decalage = 0;
+        hauteurFixe = false;
+        SolApercu.vider();
         variants = List.of();
         door = null;
     }
@@ -658,6 +678,7 @@ public final class BuildMode
     static void pickUp()
     {
         placed = false;
+        decalage = 0;
     }
 
     /**
@@ -677,9 +698,28 @@ public final class BuildMode
     {
         if (surface != null && hasBuilding())
         {
-            surface = surface.offset(dx, dy, dz);
+            if (terra())
+            {
+                // The height follows the ground: Ctrl ↑↓ moves it off the advised one, a little only
+                final int borne = Config.TERRA_DECALAGE.get();
+                decalage = Mth.clamp(decalage + dy, -borne, borne);
+                surface = surface.offset(dx, 0, dz);
+            }
+            else
+            {
+                surface = surface.offset(dx, dy, dz);
+            }
             applyPosition();
         }
+    }
+
+    /**
+     * A building with a hut placed from the catalogue: its ground is prepared by the server, its height is the ground's
+     * (terrain/Sol). The camp, the ship, decorations and the catalogue's grounds keep the height under the mouse.
+     */
+    static boolean terra()
+    {
+        return hut && supplies == null && !path && !hauteurFixe && pack != null && Config.TERRA_SOL_AUTO.get();
     }
 
     /**
@@ -691,6 +731,10 @@ public final class BuildMode
         {
             return;
         }
+        if (terra())
+        {
+            surface = new BlockPos(surface.getX(), hauteurTerra(surface), surface.getZ());
+        }
         final BlockPos pos = surface.above(anchorHeight());
         final BlueprintPreviewData data = RenderingCache.getOrCreateBlueprintPreviewData(key);
         // Only a real change: setting the position may send it to the server
@@ -700,11 +744,34 @@ public final class BuildMode
         }
     }
 
+    /**
+     * The ground height P for a ghost whose ground block is aimed at {@code aimed}: the advised one with the player's offset,
+     * or the aimed one when no free ground of the footprint is read.
+     */
+    private static int hauteurTerra(final BlockPos aimed)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        final BlueprintPreviewData data = RenderingCache.getOrCreateBlueprintPreviewData(key);
+        final BlockPos anchor = aimed.above(anchorHeight);
+        final BoundingBox box = footprintAt(data.getBlueprint(), anchor);
+        if (box == null || minecraft.level == null)
+        {
+            return aimed.getY();
+        }
+        final int p = SolApercu.hauteurConseillee(minecraft.level, box, new PlacementCheck.Plan(pack, subPath(data.getBlueprint()), data.getRotationMirror()),
+          anchor, buildingId, decalage);
+        return p == Sol.SANS_HAUTEUR ? aimed.getY() : p;
+    }
+
     static void rotate(final Rotation rotation)
     {
         if (hasBuilding())
         {
             RenderingCache.getOrCreateBlueprintPreviewData(key).rotate(rotation);
+            if (terra())
+            {
+                applyPosition();
+            }
         }
     }
 
@@ -713,6 +780,10 @@ public final class BuildMode
         if (hasBuilding())
         {
             RenderingCache.getOrCreateBlueprintPreviewData(key).mirror();
+            if (terra())
+            {
+                applyPosition();
+            }
         }
     }
 
@@ -727,12 +798,18 @@ public final class BuildMode
             return null;
         }
         final BlueprintPreviewData data = RenderingCache.getOrCreateBlueprintPreviewData(key);
-        final Blueprint blueprint = data.getBlueprint();
-        if (blueprint == null || data.getPos() == null)
+        return footprintAt(data.getBlueprint(), data.getPos());
+    }
+
+    /** The ground a blueprint covers with its anchor there. */
+    @Nullable
+    private static BoundingBox footprintAt(@Nullable final Blueprint blueprint, @Nullable final BlockPos anchor)
+    {
+        if (blueprint == null || anchor == null)
         {
             return null;
         }
-        final BlockPos zero = data.getPos().subtract(blueprint.getPrimaryBlockOffset());
+        final BlockPos zero = anchor.subtract(blueprint.getPrimaryBlockOffset());
         return new BoundingBox(zero.getX(), zero.getY(), zero.getZ(), zero.getX() + blueprint.getSizeX() - 1, zero.getY() + blueprint.getSizeY() - 1,
           zero.getZ() + blueprint.getSizeZ() - 1);
     }
@@ -740,7 +817,7 @@ public final class BuildMode
     // --- Checks ---
 
     /**
-     * What the client can tell of the spot (colony, free ground, uniqueness, slope), made again when the ghost moved or now and then.
+     * What the client can tell of the spot (colony, free ground, uniqueness, the ground to prepare), made again when the ghost moved or now and then.
      */
     static List<PlacementCheck.Row> checks()
     {
@@ -762,9 +839,18 @@ public final class BuildMode
         {
             checksKey = stamp;
             checksAt = now;
+            final PlacementCheck.Plan plan = new PlacementCheck.Plan(pack, subPath(data.getBlueprint()), data.getRotationMirror());
+            if (terra())
+            {
+                SolApercu.actualiser(minecraft.level, box, plan, data.getPos(), anchorHeight, buildingId);
+            }
+            else
+            {
+                SolApercu.vider();
+            }
             checks = supplies != null && minecraft.player != null
               ? PlacementCheck.ofSupplies(minecraft.level, isCamp(), data.getPos(), data.getBlueprint(), minecraft.player)
-              : PlacementCheck.of(minecraft.level, box, data.getPos(), buildingId, hut, new PlacementCheck.Plan(pack, subPath(data.getBlueprint()), data.getRotationMirror()));
+              : PlacementCheck.of(minecraft.level, box, data.getPos(), buildingId, hut, plan, terra() ? SolApercu.plan() : null);
         }
         return checks;
     }
@@ -792,6 +878,13 @@ public final class BuildMode
             }
         }
         return worst;
+    }
+
+    /** Blocks of ground the server will move under the ghost where it stands, 0 when the ground is flat or not ours to prepare. */
+    static int blocsAAplanir()
+    {
+        final Sol.Plan sol = terra() ? SolApercu.plan() : null;
+        return sol != null && sol.verdict() == Sol.Verdict.APLANIR ? sol.blocs() : 0;
     }
 
     // --- Order ---
@@ -921,12 +1014,11 @@ public final class BuildMode
         {
             return;
         }
-        final float[] rgb = COLORS[switch (worst())
-        {
-            case OK -> 0;
-            case WAIT -> 1;
-            case BAD -> 2;
-        }];
+        final float[] rgb = couleur();
+        // The ground the server will prepare: the footprint lies on the new ground (P + 1), the changed columns are drawn by
+        // SolApercu at their future height
+        final Sol.Plan sol = terra() ? SolApercu.plan() : null;
+        final boolean nouveauSol = sol != null && (sol.verdict() == Sol.Verdict.OK || sol.verdict() == Sol.Verdict.APLANIR);
         final float fill = placed ? 0.28f : 0.18f;
         final float edge = placed ? 0.85f : 0.55f;
         final Vec3 camera = event.getCamera().getPosition();
@@ -944,7 +1036,11 @@ public final class BuildMode
                 {
                     continue;
                 }
-                final float y = minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) + 0.03f;
+                if (nouveauSol && SolApercu.modifiee(x, z))
+                {
+                    continue;
+                }
+                final float y = (nouveauSol ? sol.hauteur() + 1 : minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z)) + 0.03f;
                 final boolean rim = x == box.minX() || x == box.maxX() || z == box.minZ() || z == box.maxZ();
                 final float a = rim ? edge : fill;
                 out.addVertex(matrix, x, y, z).setColor(rgb[0], rgb[1], rgb[2], a);
@@ -956,6 +1052,21 @@ public final class BuildMode
         doorArrow(minecraft, box, matrix, out);
         buffers.endBatch(RenderType.debugQuads());
         pose.popPose();
+        if (nouveauSol)
+        {
+            SolApercu.dessiner(event, placed);
+        }
+    }
+
+    /** The colour of the checks' verdict: green, amber or red. */
+    static float[] couleur()
+    {
+        return COLORS[switch (worst())
+        {
+            case OK -> 0;
+            case WAIT -> 1;
+            case BAD -> 2;
+        }];
     }
 
     // --- Green door arrow ---
