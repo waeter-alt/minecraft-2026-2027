@@ -442,27 +442,15 @@ public final class CatalogueScreen extends ParchmentScreen
     }
 
     /**
-     * A full card's status on one line, or on two (the name moves up) when the card is too narrow for it: never cut.
+     * A full card's status on one line under the name, the short form (« Hôtel niv. 3 ») when the sentence does not fit: a third
+     * line would touch the card's bottom, and the right panel keeps the whole sentence.
      */
     private List<String> quotaLines(final CatalogueIndex.Entry entry, final int cardW)
     {
         final String text = HutQuotas.cardText(entry.buildingId(), countBuilt(entry), townHallLevel);
         final boolean more = HutQuotas.nextLevel(entry.buildingId(), townHallLevel) > 0;
         final int width = cardW - 25 - (more ? Ui.LOCK_W + 3 : 0) - 4;
-        if (font.width(text) <= width)
-        {
-            return List.of(text);
-        }
-        final String first = font.plainSubstrByWidth(text, width);
-        final int cut = first.lastIndexOf(' ');
-        final String head = cut > 0 && first.length() < text.length() ? first.substring(0, cut) : first;
-        final String tail = text.substring(head.length()).strip();
-        if (font.width(tail) <= width)
-        {
-            return List.of(head, tail);
-        }
-        // Too narrow even on two lines: the short form (« Hôtel niv. 3 »), the right panel keeps the whole sentence
-        return List.of(fit(HutQuotas.cardShort(entry.buildingId(), countBuilt(entry), townHallLevel), width));
+        return List.of(font.width(text) <= width ? text : HutQuotas.cardShort(entry.buildingId(), countBuilt(entry), townHallLevel));
     }
 
     private List<MutableComponent> requirementsOf(final CatalogueIndex.Entry entry)

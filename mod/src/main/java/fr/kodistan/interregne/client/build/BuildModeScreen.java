@@ -942,8 +942,11 @@ public final class BuildModeScreen extends Screen
             case LISSER -> "Lisser";
             case ELEVER -> TerraTool.pas() > 0 ? "Élever" : "Creuser";
         };
-        final String figure = free ? "gratuit" : payable ? Long.toString(price) : owned + " / " + price;
-        final int priceW = (free ? 0 : 12) + font.width(figure);
+        // Nothing to do: « — » like the card on the left, no coin with a 0
+        final boolean rien = TerraTool.blocs() == 0;
+        final boolean coin = !free && !rien;
+        final String figure = rien ? "—" : free ? "gratuit" : payable ? Long.toString(price) : owned + " / " + price;
+        final int priceW = (coin ? 12 : 0) + font.width(figure);
         final int content = font.width(label) + 8 + priceW;
         final String undo = "Retirer la zone";
         final int[] at = dockLayout(left, y, Math.max(84, font.width(undo) + 16), font.width(undo) + 16, content + 20, content + 12);
@@ -965,11 +968,11 @@ public final class BuildModeScreen extends Screen
         final int startX = cx + (confirmW - content) / 2;
         graphics.drawString(font, label, startX, textY, enabled ? Palette.GREEN_TEXT : Palette.MUTED, false);
         final int priceX = startX + font.width(label) + 8;
-        if (!free)
+        if (coin)
         {
             Ui.coin(graphics, priceX, textY - 1, 9);
         }
-        graphics.drawString(font, figure, priceX + (free ? 0 : 12), textY, enabled ? Palette.GREEN_TEXT : payable ? Palette.MUTED : Palette.RED, false);
+        graphics.drawString(font, figure, priceX + (coin ? 12 : 0), textY, enabled ? Palette.GREEN_TEXT : payable ? Palette.MUTED : Palette.RED, false);
         panels.add(new int[] {cx, y, confirmW, DOCK_H});
         if (enabled)
         {
