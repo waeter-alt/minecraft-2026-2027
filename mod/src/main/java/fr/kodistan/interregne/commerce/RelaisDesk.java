@@ -68,6 +68,25 @@ public final class RelaisDesk
         send(player, colony, notice);
     }
 
+    /**
+     * A caravan of warehouse goods to the Hôtel des Ventes.
+     */
+    public static void onShip(final RelaisShipPayload payload, final IPayloadContext context)
+    {
+        if (!(context.player() instanceof ServerPlayer player))
+        {
+            return;
+        }
+        final IColony colony = IColonyManager.getInstance().getColonyByWorld(payload.colony(), player.server.overworld());
+        if (colony == null || !Membership.isMember(colony, player))
+        {
+            return;
+        }
+        final BlockPos market = ImperialGate.find(player.server, colony, payload.dock());
+        final String notice = market == null ? "Vente invalide." : Contracts.get(player.server).sellHotelVentes(player, player.server, colony, market, payload.goods(), payload.quote());
+        send(player, colony, notice);
+    }
+
     public static void send(final ServerPlayer player, final IColony colony, @Nullable final String notice)
     {
         final Contracts contracts = Contracts.get(player.server);
@@ -89,7 +108,8 @@ public final class RelaisDesk
             rows.add(new RelaisStatePayload.Row(contract.id, contract.seller, seller == null ? "?" : seller.getName(), contract.buyer,
               contract.imperial() ? "l'Empire" : buyer == null ? "?" : buyer.getName(),
               crate == null ? 0 : crate.ordinal(), contract.quantity, contract.unitPrice, contract.state, percent, contract.escort,
-              contract.state == Contract.OFFER ? Escort.headcount(contract.escort) : contract.swordsmenLeft + contract.archersLeft));
+              contract.state == Contract.OFFER ? Escort.headcount(contract.escort) : contract.swordsmenLeft + contract.archersLeft,
+              contract.hotelVentes() && !contract.goods.isEmpty() ? contract.goods.getFirst().copyWithCount(1) : net.minecraft.world.item.ItemStack.EMPTY, contract.total()));
         }
         final List<RelaisStatePayload.Tier> tiers = new ArrayList<>();
         for (int tier = 1; tier <= Escort.MAX_TIER; tier++)
@@ -118,7 +138,16 @@ public final class RelaisDesk
         {
             stock[crate.ordinal()] = market.stock(crate);
         }
+        final List<RelaisStatePayload.Good> goods = new ArrayList<>();
+        for (final net.minecraft.world.item.ItemStack good : Contracts.warehouseGoods(colony))
+        {
+            if (goods.size() >= RelaisStatePayload.MAX_GOODS)
+            {
+                break;
+            }
+            goods.add(new RelaisStatePayload.Good(good.copyWithCount(1), good.getCount(), fr.kodistan.interregne.cite.services.Appraisal.unit(good)));
+        }
         return new RelaisStatePayload.Imperial(Config.IMPERIAL_ROAD_COST.get(), RegionalTreasury.get(server).balance(colony), Contracts.maxImperial(), stock,
-          ImperialMarket.sellCurve(), docks);
+          ImperialMarket.sellCurve(), docks, goods);
     }
 }

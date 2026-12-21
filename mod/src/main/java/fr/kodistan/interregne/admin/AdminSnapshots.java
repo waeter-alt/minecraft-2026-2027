@@ -106,8 +106,40 @@ public final class AdminSnapshots
             case AdminRequestPayload.JOUEURS -> joueurs(server);
             case AdminRequestPayload.JOURNAL -> request.pageJournal() < 0 ? null : AdminJournal.get(server).page(request.pageJournal(), request.filtre());
             case AdminRequestPayload.SERVEUR -> Admin.header(player);
+            case AdminRequestPayload.ECONOMIE -> economie(server);
             default -> null;
         };
+    }
+
+    /**
+     * The « Économie » page: the imperial Treasury, the Hôtel des Ventes' day, its caravans on the road, its dearest lots.
+     */
+    public static fr.kodistan.interregne.admin.net.AdminEconomiePayload economie(final MinecraftServer server)
+    {
+        final var day = fr.kodistan.interregne.cite.services.HdvLedger.get(server).today();
+        final List<fr.kodistan.interregne.admin.net.AdminEconomiePayload.CaravaneRow> caravanes = new ArrayList<>();
+        final double pace = Math.max(0.01, fr.kodistan.interregne.Config.CARAVAN_BLOCKS_PER_SECOND.get());
+        for (final fr.kodistan.interregne.commerce.Contract contract : fr.kodistan.interregne.commerce.Contracts.get(server).all())
+        {
+            if (!contract.hotelVentes())
+            {
+                continue;
+            }
+            final IColony seller = com.minecolonies.api.colony.IColonyManager.getInstance().getColonyByWorld(contract.seller, server.overworld());
+            final int cells = Math.max(1, contract.path.length - 1);
+            caravanes.add(new fr.kodistan.interregne.admin.net.AdminEconomiePayload.CaravaneRow(seller == null ? "?" : seller.getName(), contract.quantity,
+              contract.total(), (int) Math.round(100.0 * contract.progress / cells), (long) Math.ceil((cells - contract.progress) / pace)));
+        }
+        final var shelves = fr.kodistan.interregne.cite.services.ResaleStock.get(server);
+        final List<fr.kodistan.interregne.admin.net.AdminEconomiePayload.LotRow> lots = new ArrayList<>();
+        shelves.lots().stream()
+          .sorted(Comparator.comparingLong((fr.kodistan.interregne.cite.services.ResaleStock.Lot lot) -> fr.kodistan.interregne.cite.services.Appraisal.resale(lot.item())).reversed())
+          .limit(fr.kodistan.interregne.admin.net.AdminEconomiePayload.MAX_LOTS)
+          .forEach(lot -> lots.add(new fr.kodistan.interregne.admin.net.AdminEconomiePayload.LotRow(
+            net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(lot.item().getItem()).toString(), lot.item().getHoverName().getString(), lot.count(),
+            fr.kodistan.interregne.cite.services.Appraisal.resale(lot.item()))));
+        return new fr.kodistan.interregne.admin.net.AdminEconomiePayload(fr.kodistan.interregne.politics.Empire.get(server).treasury(), day.date(), day.boughtUnits(),
+          day.boughtPaid(), day.soldUnits(), day.soldTaken(), day.margin(), caravanes, shelves.lots().size(), fr.kodistan.interregne.cite.services.ResaleStock.MAX_LOTS, lots);
     }
 
     static int warCount(final Wars wars)

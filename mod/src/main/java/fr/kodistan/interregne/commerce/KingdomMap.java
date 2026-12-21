@@ -62,8 +62,10 @@ public final class KingdomMap
             }
             final double[] where = Contracts.where(contract);
             final Crate crate = Crate.byId(contract.crate);
-            final String label = names.getOrDefault(contract.seller, "?") + " → " + (contract.imperial() ? "l'Empire" : names.getOrDefault(contract.buyer, "?")) + " : " + contract.quantity + " × "
-                                   + (crate == null ? "?" : crate.displayName().toLowerCase());
+            final String label = contract.hotelVentes()
+              ? names.getOrDefault(contract.seller, "?") + " → l'Hôtel des Ventes : " + contract.quantity + " objets"
+              : names.getOrDefault(contract.seller, "?") + " → " + (contract.imperial() ? "l'Empire" : names.getOrDefault(contract.buyer, "?")) + " : " + contract.quantity + " × "
+                + (crate == null ? "?" : crate.displayName().toLowerCase());
             final int percent = (int) Math.round(100.0 * contract.progress / (contract.path.length - 1));
             caravans.add(new MapStatePayload.Caravan(contract.id, contract.seller, contract.buyer, label, (int) Math.round(where[0]), (int) Math.round(where[1]),
               (int) Math.round(where[2]), percent, contract.escort, contract.engaged));
