@@ -106,7 +106,7 @@ Ce sont les 61 mods du pack, moins les 7 mods client (Sodium, Iris Shaders, Ench
 |---|---|
 | Mod maison | L'Interrègne (`interregne`) |
 | MineColonies (CurseForge) | MineColonies 1.1.1041, Structurize 1.0.793, BlockUI 1.0.205, Domum Ornamentum 1.0.223, TownTalk 1.2.0 |
-| Série RPG et combat | Wizards, Paladins & Priests, Rogues & Warriors, Archers, Arsenal, Jewelry, Runes, Elemental Wizards, Gazebos (serveur seul), Spell Engine, Spell Power Attributes, More RPG Library, Critical Strike, Better Combat, Ranged Weapon API, Shield API, Bundle API, Structure Pool API, playerAnimator, Accessories, oωo (owo-lib) |
+| Série RPG et combat | Wizards, Paladins & Priests, Rogues & Warriors, Archers, Arsenal, Jewelry, Runes, Gazebos (serveur seul), Spell Engine, Spell Power Attributes, Critical Strike, Better Combat, Ranged Weapon API, Shield API, Bundle API, Structure Pool API, playerAnimator, Accessories, oωo (owo-lib) |
 | Contenu | Create 6.0.8, Sophisticated Backpacks, Sophisticated Core, Small Ships, What Are They Up To (Watut), CoroUtil, Tree Harvester (serveur seul), Collective |
 | Monde et carte | Distant Horizons 2.4.5, Xaero's World Map (partage du world-ID) |
 | Outils et techniques | WorldEdit, Simple Voice Chat, JEI, AppleSkin (synchro de la saturation), Lithium, Forgified Fabric API, Cloth Config API, Bookshelf, Prickle |
