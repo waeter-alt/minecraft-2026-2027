@@ -100,12 +100,13 @@ public final class EnseigneEnchanteur
         }
         final Direction out = Devanture.facingOf(level.getBlockState(enseigne));
         final BlockPos accroche = enseigne.above(AU_DESSUS);
-        if (!level.getBlockState(accroche).is(livre))
+        // The anchor itself may be the book's filler (geant_plein): the book is there when one of its tiles is
+        final Geant.Pose pose = Geant.pose(Geant.piece(LIVRE), accroche, out);
+        if (pose.cellules().stream().noneMatch(m -> level.getBlockState(pose.monde(m)).is(livre)))
         {
             return false;
         }
         int retires = 0;
-        final Geant.Pose pose = Geant.pose(Geant.piece(LIVRE), accroche, out);
         for (final BlockPos m : pose.cellules())
         {
             final BlockPos w = pose.monde(m);

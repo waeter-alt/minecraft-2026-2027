@@ -18,20 +18,24 @@ var RZ = 8, RS = 11, YH = HP - 8, YB = 8;
 // Papier : entre les rouleaux, tangent à leur face avant
 var PX0 = 8, PX1 = W - 8, PY0 = YB, PY1 = YH, PZ0 = RZ - RS/2 + 0.5, PZ1 = PZ0 + 1.5;
 
+// UV posées à la main : les UV automatiques de KB.cube suivent la position du cube et sortent de la texture de 16 px pour un
+// cube loin de l'origine (le jeu y lit alors d'autres textures de l'atlas)
+function uv(t, u){ var f = {}; ['north', 'east', 'south', 'west', 'up', 'down'].forEach(function(k){ f[k] = {tex: t, uv: u || [0, 0, 16, 16]}; }); return f; }
+
 function roll(nom, y, tex, capTex, capR){
   var o = [W/2, y, RZ], h = RS/2;
   // coupé aux bords des tuiles de 3 blocs : un cube tourné reste entier à l'export et doit tenir dans sa tuile
   var bornes = [PX0 - 4, 48, 96, 144, PX1 + 4];
   for(var i = 0; i + 1 < bornes.length; i++){
-    KB.cube(nom + '_' + i, [bornes[i], y - h, RZ - h], [bornes[i + 1], y + h, RZ + h], {tex: tex, origin: o});
-    KB.cube(nom + '_' + i + '_45', [bornes[i], y - h, RZ - h], [bornes[i + 1], y + h, RZ + h], {tex: tex, origin: o, rot: [45, 0, 0]});
+    KB.cube(nom + '_' + i, [bornes[i], y - h, RZ - h], [bornes[i + 1], y + h, RZ + h], {tex: tex, origin: o, faces: uv(tex)});
+    KB.cube(nom + '_' + i + '_45', [bornes[i], y - h, RZ - h], [bornes[i + 1], y + h, RZ + h], {tex: tex, origin: o, rot: [45, 0, 0], faces: uv(tex)});
   }
   // embouts : un peu plus gros que le rouleau
   var c = capR || h + 1;
   [[0, PX0 - 4], [PX1 + 4, W]].forEach(function(a, i){
-    KB.cube(nom + '_bout' + i, [a[0], y - c, RZ - c], [a[1], y + c, RZ + c], {tex: capTex, origin: o});
+    KB.cube(nom + '_bout' + i, [a[0], y - c, RZ - c], [a[1], y + c, RZ + c], {tex: capTex, origin: o, faces: uv(capTex)});
     var c45 = Math.min(c, 5.6);
-    KB.cube(nom + '_bout' + i + '_45', [a[0], y - c45, RZ - c45], [a[1], y + c45, RZ + c45], {tex: capTex, origin: o, rot: [45, 0, 0]});
+    KB.cube(nom + '_bout' + i + '_45', [a[0], y - c45, RZ - c45], [a[1], y + c45, RZ + c45], {tex: capTex, origin: o, rot: [45, 0, 0], faces: uv(capTex)});
   });
 }
 
@@ -111,10 +115,10 @@ R8.a = function(id){
   var cire = plein('mat_' + id + '_cire', H('#a8202a'), H('#701418'), H('#d84a4a'));
   var ruban = stries('mat_' + id + '_ruban', H('#6a3a9a'), H('#4a2470'), H('#8a5ac0'), true);
   var sx = PX0 + 14;
-  KB.cube('ruban_g', [sx - 5, 8, PZ0 - 1], [sx - 2, 24, PZ0], {tex: ruban});
-  KB.cube('ruban_d', [sx + 2, 8, PZ0 - 1], [sx + 5, 24, PZ0], {tex: ruban});
-  KB.cube('sceau', [sx - 5, 18, PZ0 - 2], [sx + 5, 28, PZ0 - 1], {tex: cire});
-  KB.cube('sceau_45', [sx - 5, 18, PZ0 - 2], [sx + 5, 28, PZ0 - 1], {tex: cire, origin: [sx, 23, PZ0 - 1.5], rot: [0, 0, 45]});
+  KB.cube('ruban_g', [sx - 5, 8, PZ0 - 1], [sx - 2, 24, PZ0], {tex: ruban, faces: uv(ruban, [0, 0, 3, 16])});
+  KB.cube('ruban_d', [sx + 2, 8, PZ0 - 1], [sx + 5, 24, PZ0], {tex: ruban, faces: uv(ruban, [0, 0, 3, 16])});
+  KB.cube('sceau', [sx - 5, 18, PZ0 - 2], [sx + 5, 28, PZ0 - 1], {tex: cire, faces: uv(cire)});
+  KB.cube('sceau_45', [sx - 5, 18, PZ0 - 2], [sx + 5, 28, PZ0 - 1], {tex: cire, origin: [sx, 23, PZ0 - 1.5], rot: [0, 0, 45], faces: uv(cire)});
   return Project;
 };
 
