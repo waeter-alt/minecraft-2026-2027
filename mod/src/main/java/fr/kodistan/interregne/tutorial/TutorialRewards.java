@@ -131,6 +131,15 @@ public final class TutorialRewards
         return text.toString();
     }
 
+    /**
+     * The line of « fonder »: its Couronnes and the treasury the town was founded with, as one figure (the same treasury
+     * received both).
+     */
+    public static String ligneFondation(final long tresor)
+    {
+        return "+" + (of(Parcours.FONDER).couronnes() + Math.max(0, tresor)) + " Couronnes";
+    }
+
     private static void add(final StringBuilder text, final String part)
     {
         if (!text.isEmpty())

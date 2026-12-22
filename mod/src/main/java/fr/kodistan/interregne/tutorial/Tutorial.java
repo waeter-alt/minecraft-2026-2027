@@ -284,24 +284,12 @@ public final class Tutorial
         {
             return;
         }
-        long founding = 0;
-        try
-        {
-            founding = Config.FOUNDING_TREASURY.get();
-        }
-        catch (final IllegalStateException e)
-        {
-            // Config not loaded: no figure
-        }
         final ServerPlayer owner = colony.getPermissions() == null || colony.getPermissions().getOwner() == null ? null
           : server.getPlayerList().getPlayer(colony.getPermissions().getOwner());
         if (owner != null && follows(server, owner))
         {
+            // The founding treasury is said with the reward of « fonder » (announce): one announcement, not two
             banner(owner, colony.getName(), "Ta ville est fondée", true);
-            if (founding > 0)
-            {
-                banner(owner, "+" + founding + " Couronnes", "au trésor de ta ville", false);
-            }
         }
     }
 
@@ -910,7 +898,10 @@ public final class Tutorial
             }
             if (!Parcours.FIN.equals(objectif.id()))
             {
-                banner(player, "✓ " + objectif.titre(), TutorialRewards.ligne(objectif.id()), false);
+                // The client knows a paid objective by this « ✓ » and finds it by its title (client Bandeaux.montrer): it plays
+                // it as the change of task on the central plate. Neither is to change without changing the client
+                banner(player, "✓ " + objectif.titre(), Parcours.FONDER.equals(objectif.id()) ? TutorialRewards.ligneFondation(tresorDeFondation())
+                                                          : TutorialRewards.ligne(objectif.id()), false);
             }
             else
             {
@@ -925,6 +916,19 @@ public final class Tutorial
             {
                 banner(player, colony.getName(), "Ta ville tient debout !", true);
             }
+        }
+    }
+
+    /** The Couronnes a new town starts with, 0 when the config is not loaded. */
+    private static long tresorDeFondation()
+    {
+        try
+        {
+            return Config.FOUNDING_TREASURY.get();
+        }
+        catch (final IllegalStateException e)
+        {
+            return 0;
         }
     }
 
@@ -1111,7 +1115,7 @@ public final class Tutorial
                     final com.minecolonies.api.colony.ICitizenData malade = Doleance.tenir(server, colony, entry, presents);
                     if (malade != null)
                     {
-                        presents.forEach(player -> banner(player, malade.getName() + " est malade", "Hôtel de ville › Intendance", false));
+                        presents.forEach(player -> banner(player, malade.getName() + " est malade", "", false));
                     }
                     advance(server, colony, null);
                 }

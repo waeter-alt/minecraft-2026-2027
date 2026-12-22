@@ -59,6 +59,14 @@ class TutorialRewardsTest
         assertEquals("+10 Couronnes", TutorialRewards.ligne(Parcours.MURAILLES));
     }
 
+    /** « fonder » says the founding treasury with its own Couronnes: one figure, one announcement. */
+    @Test
+    void foundingLineAddsTheTreasury()
+    {
+        assertEquals("+505 Couronnes", TutorialRewards.ligneFondation(500));
+        assertEquals(TutorialRewards.ligne(Parcours.FONDER), TutorialRewards.ligneFondation(0));
+    }
+
     @Test
     void totalIsAtMost175()
     {
