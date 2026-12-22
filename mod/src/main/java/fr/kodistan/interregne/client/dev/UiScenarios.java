@@ -255,6 +255,7 @@ public final class UiScenarios
                 case "building" -> buildings(targets, arg, colony);
                 case "citizen" -> citizen(targets, arg, colony);
                 case "recettes" -> dishes(targets, colony);
+                case "artisans" -> artisans(targets, arg, colony);
                 case "legume" -> targets.add(new Target("legume", 5, () -> Minecraft.getInstance().setScreen(vegetableTooltip())));
                 case "hud" -> targets.add(new Target("hud", 0, () -> {
                     Minecraft.getInstance().setScreen(null);
@@ -949,6 +950,34 @@ public final class UiScenarios
                 menu.getWindow().open();
             }));
         }
+    }
+
+    /**
+     * {@code artisans:<hut>[@level]}: the recipes grid of a crafter (sawmill by default, level 2), with its real trade
+     * worked out by the integrated server and fake states (locked above the level, some switched off). Framed in the
+     * colony's hut of that type, or the town hall when there is none.
+     */
+    private static void artisans(final List<Target> targets, final String arg, final IColonyView colony)
+    {
+        final String spec = arg.isEmpty() ? "sawmill" : arg;
+        final int at = spec.indexOf('@');
+        final String hut = at < 0 ? spec : spec.substring(0, at);
+        final int level = at < 0 ? 2 : Integer.parseInt(spec.substring(at + 1));
+        targets.add(new Target("artisans-" + hut + "-" + level, 10, () -> {
+            final Minecraft mc = Minecraft.getInstance();
+            final var server = mc.getSingleplayerServer();
+            if (server == null)
+            {
+                throw new IllegalStateException("artisans needs a single-player world");
+            }
+            final net.minecraft.nbt.CompoundTag state = server.submit(
+              () -> fr.kodistan.interregne.production.ArtisanNetwork.preview(server.overworld(), hut, level)).join();
+            final IBuildingView building = firstOfEachType(colony).getOrDefault(hut, colony.getTownHall());
+            fr.kodistan.interregne.client.hut.ArtisanRecipesScreen.preview(state);
+            cleanup = () -> fr.kodistan.interregne.client.hut.ArtisanRecipesScreen.preview(null);
+            HutScreen.open(building);
+            fr.kodistan.interregne.client.hut.ArtisanRecipesScreen.open(building, state.getString("module"), mc.screen);
+        }));
     }
 
     private static void citizen(final List<Target> targets, final String arg, final IColonyView colony)
@@ -1840,6 +1869,6 @@ public final class UiScenarios
 
     static String describe()
     {
-        return Arrays.toString(new String[] {"hub:<page|all>", "hubtool:<tool|all>", "building:<type|all>", "citizen:<n>", "hud", "hud-war", "hud-caisses", "block:<name|all> (dont relais, relais-escorte, carte)", "catalogue", "ecrans", "tuto", "terra", "chemin", "creatif[:<onglet>]", "boutique[:<vendeur>] (-riche, -categorie, -revente, -fiche, -rachat)", "services (hdv-achat, hdv-vente, -riche, -fiche, -rachat)", "casino", "inventaire", "conteneur"});
+        return Arrays.toString(new String[] {"hub:<page|all>", "hubtool:<tool|all>", "building:<type|all>", "citizen:<n>", "artisans:<hut>[@niveau]", "hud", "hud-war", "hud-caisses", "block:<name|all> (dont relais, relais-escorte, carte)", "catalogue", "ecrans", "tuto", "terra", "chemin", "creatif[:<onglet>]", "boutique[:<vendeur>] (-riche, -categorie, -revente, -fiche, -rachat)", "services (hdv-achat, hdv-vente, -riche, -fiche, -rachat)", "casino", "inventaire", "conteneur"});
     }
 }

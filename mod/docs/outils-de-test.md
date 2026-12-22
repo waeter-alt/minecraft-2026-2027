@@ -101,6 +101,7 @@ Le client ouvre le monde, affiche chaque écran demandé avec des données facti
    Valeurs possibles pour `screen=` (liste séparée par des virgules) :
    - `hub:<page|all>`
    - `hubtool:<clipboard|alliances|appearance|mercenary|stats|all>`
+   - `artisans:<hutte>[@niveau]` : la grille des recettes d'un artisan (`sawmill` et niveau 2 par défaut ; `blacksmith`, `glassblower`, `baker`…), avec son vrai métier calculé par le serveur intégré et des états inventés (verrouillé au-dessus du niveau, une recette de grille sur trois en marche). Encadrée dans la hutte de ce type si la ville en a une, sinon l'hôtel de ville. Tests : `ArtisanRecipesTests` (GameTests), `RecipeLevelsTest` (JUnit). Code : `client/hut/ArtisanRecipesScreen.java`, `production/ArtisanRecipes.java`
    - `membres` : l'outil « Membres » de l'hôtel de ville, un état factice par moment de la maquette `docs/maquette-invitation.html` (`membres-membres`, `-liste`, `-envoye`, `-envoye-membres`, `-complet`, `-guerre`, `-renvoi-1`/`-2`, `-preavis`, `-preavis-parti`, `-quitter-1`/`-2`, `-dernier-1`/`-2`/`-3`) ; `membres-<moment>` pour un seul. Rien n'est demandé au serveur. Code : `client/hut/membres/MembresUiShots.java`
    - `building:<type|all>` : vue d'ensemble + chaque page de la colonne de gauche, nommées `<type>-<page>` (ex. `farmer-overview` pour la vue d'ensemble)
    - `citizen:<n>`, `hud`
