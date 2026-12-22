@@ -4,6 +4,7 @@ import fr.kodistan.interregne.colony.UniqueHuts;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 /**
  * What the build mode does once « Valider la construction » sent a building (conception tutoriel-1b, 2.7; Duncan's points
@@ -24,6 +25,12 @@ public final class PlacementClose
         FOUNDING
     }
 
+    /**
+     * Whether the tutorial waits for the town's first decoration (objective open, action not done yet). Set by
+     * {@code client/ui/FermetureEtape} at login: this class stays without Minecraft.
+     */
+    public static BooleanSupplier decorationDemandee = () -> false;
+
     private PlacementClose()
     {
     }
@@ -36,9 +43,20 @@ public final class PlacementClose
      */
     public static Outcome after(@Nullable final String buildingId, @Nullable final String tutoStepBuilding, final int tutoCount, final int placedOfType)
     {
+        return after(buildingId, tutoStepBuilding, tutoCount, placedOfType, decorationDemandee.getAsBoolean());
+    }
+
+    /**
+     * @param decoration whether the tutorial waits for the town's first decoration: a plan without hut then closes the
+     *                   mode, the player has nothing left to do there for the step (Duncan's window rule, tuto-interface)
+     */
+    public static Outcome after(@Nullable final String buildingId, @Nullable final String tutoStepBuilding, final int tutoCount, final int placedOfType,
+      final boolean decoration)
+    {
         if (buildingId == null || buildingId.isEmpty())
         {
-            return Outcome.STAY;
+            // Outside that step, decorations are placed in a row as before
+            return decoration ? Outcome.CLOSE : Outcome.STAY;
         }
         if (TOWN_HALL.equals(buildingId))
         {
