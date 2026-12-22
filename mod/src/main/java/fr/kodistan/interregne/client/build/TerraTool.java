@@ -8,9 +8,12 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.client.ClientTreasury;
 import fr.kodistan.interregne.client.colony.VilleJoueur;
+import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.colony.BuildCosts;
+import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.economy.Wallet;
+import fr.kodistan.interregne.network.TutorialSyncPayload;
 import fr.kodistan.interregne.terrain.Pinceau;
 import fr.kodistan.interregne.terrain.RegleSol;
 import fr.kodistan.interregne.terrain.Sol;
@@ -401,7 +404,19 @@ public final class TerraTool
     static boolean gratuit()
     {
         final Minecraft minecraft = Minecraft.getInstance();
-        return minecraft.player != null && minecraft.player.isCreative();
+        return minecraft.player != null && minecraft.player.isCreative() || offertParLeTuto();
+    }
+
+    /** The town's first gesture while the tutorial asks for it: the server takes nothing, the button must not ask. */
+    static boolean offertParLeTuto()
+    {
+        final TutorialSyncPayload etat = ClientTutorial.state();
+        if (etat == null)
+        {
+            return false;
+        }
+        final boolean saVille = colony == null || etat.colonyKey().equals(RegionalTreasury.keyOf(colony.getDimension(), colony.getID()));
+        return TerraOffre.offert(etat.actif(), saVille, etat.etat());
     }
 
     public static long price()

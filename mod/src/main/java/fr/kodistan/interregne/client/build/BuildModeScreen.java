@@ -951,7 +951,8 @@ public final class BuildModeScreen extends Screen
             cy += 12;
         }
         final long price = TerraTool.price();
-        final String text = TerraTool.zones() == 0 ? "—" : TerraTool.gratuit() ? "gratuit" : price + " Couronnes";
+        final String text = TerraTool.zones() == 0 ? "—" : TerraTool.offertParLeTuto() ? TerraOffre.OFFERT : TerraTool.gratuit() ? "gratuit"
+                              : price + " Couronnes";
         Ui.priceLine(graphics, font, x, cy + 1, inner, text, price <= TerraTool.owned());
         cy += 12;
         if (layout.undo())
@@ -965,7 +966,8 @@ public final class BuildModeScreen extends Screen
     /**
      * The terraforming tool's dock, made like the path's: a hint until a zone is set, then « Retirer la zone » and the validation,
      * named by the mode's verb with the price inside it. Green when it can be paid and nothing is refused; grey otherwise, with
-     * what the player has against what it costs in red when it is the money that is short; « gratuit » without a coin in creative.
+     * what the player has against what it costs in red when it is the money that is short; « gratuit » without a coin in creative,
+     * « Offert » for the tutorial's first gesture, green even without a Couronne.
      */
     private void renderTerraDock(final GuiGraphics graphics, final int mouseX, final int mouseY, final int left, final int centre, final int y)
     {
@@ -990,7 +992,7 @@ public final class BuildModeScreen extends Screen
         // Nothing to do: « — » like the card on the left, no coin with a 0
         final boolean rien = TerraTool.blocs() == 0;
         final boolean coin = !free && !rien;
-        final String figure = rien ? "—" : free ? "gratuit" : payable ? Long.toString(price) : owned + " / " + price;
+        final String figure = TerraOffre.figure(rien, TerraTool.offertParLeTuto(), free, price, owned);
         final int priceW = (coin ? 12 : 0) + font.width(figure);
         final int content = font.width(label) + 8 + priceW;
         final String undo = "Retirer la zone";
@@ -1001,6 +1003,7 @@ public final class BuildModeScreen extends Screen
         final int confirmW = at[4];
         final boolean hover = enabled && Ui.inside(mouseX, mouseY, cx, y, confirmW, DOCK_H);
         fr.kodistan.interregne.client.dev.PlayDriver.seen(label, cx, y, confirmW, DOCK_H, enabled);
+        Anchors.mark(Anchors.BUILD_TERRA_CONFIRM, cx, y, confirmW, DOCK_H);
         if (enabled)
         {
             Ui.plate(graphics, cx, y, cx + confirmW, y + DOCK_H, hover ? Palette.GREEN_HOVER : Palette.GREEN, Palette.EDGE, Palette.GREEN_LIGHT);
@@ -1150,7 +1153,8 @@ public final class BuildModeScreen extends Screen
 
     /**
      * The player validated: the order goes out, and the ghost goes back to following the mouse for the next one. When
-     * {@link PlacementClose} says so, the mode then closes ({@link #tick}).
+     * {@link PlacementClose} says so, the mode then closes ({@link #tick}). The path and the terraforming tool never close,
+     * not even on the tutorial's first gesture: they are tools one keeps using.
      */
     private void confirm()
     {
