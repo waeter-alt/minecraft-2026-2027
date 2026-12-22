@@ -483,6 +483,16 @@ public final class TutoShots
                 ColonyHubScreen.open(hall);
             });
         }
+        final IBuildingView relais = types.get("relais_commercial");
+        if (relais != null)
+        {
+            // The Relais' Empire tab while the road is followed: the frame on « Ouvrir la route impériale »
+            target(targets, "tuto-relais-route", "relais.route", List.of(), () -> {
+                etat(key, Map.of("townhall", List.of(2), "warehouse", List.of(1), "relais_commercial", List.of(1)), Set.of(Parcours.MURAILLE),
+                  Set.of("townhall", "warehouse"), Set.of(Parcours.FONDER, Parcours.MURAILLES, Parcours.RELAIS), Parcours.ROUTE_IMPERIALE);
+                HutScreen.openTab(relais, "empire");
+            });
+        }
         final IBuildingView warehouse = types.get("warehouse");
         if (warehouse != null)
         {
