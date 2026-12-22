@@ -49,9 +49,12 @@ public final class Contract
     public double progress;
     /** Crates not yet stored at the buyer's, once the caravan has arrived. */
     public int left;
-    /** The mule. */
+    /** The animal: a draft horse when Icy's Better Horses is there, a mule otherwise. */
     @Nullable
     public UUID puppet;
+    /** The large cart the draft horse pulls (not saved: it only exists while a player is near, like the driver). */
+    @Nullable
+    public UUID cart;
     /** The man walking beside it. */
     @Nullable
     public UUID driver;

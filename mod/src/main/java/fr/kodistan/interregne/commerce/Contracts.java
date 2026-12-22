@@ -62,6 +62,13 @@ import java.util.UUID;
 public final class Contracts extends SavedData
 {
     public static final String PUPPET_TAG = "interregne_caravan";
+    /**
+     * The large cart of a caravan's draft horse: a tag of its own, so counting PUPPET_TAG still counts the animal and its
+     * driver.
+     */
+    public static final String CART_TAG = "interregne_caravan_cart";
+    /** For the GameTests only: the next caravans shown get the mule even with Icy's Better Horses there. */
+    public static boolean muleForcee;
     public static final int MAX_QUANTITY = 256;
     /** Highest price per crate: far above any market price, and MAX_QUANTITY times it stays far from overflowing. */
     public static final long MAX_UNIT_PRICE = 1_000_000L;
@@ -616,10 +623,12 @@ public final class Contracts extends SavedData
         final String name = caravanName(contract, seller, buyer);
         boolean added = false;
 
-        final Entity mule = contract.puppet == null ? null : level.getEntity(contract.puppet);
-        if (mule == null || !mule.isAlive())
+        final Entity animal = contract.puppet == null ? null : level.getEntity(contract.puppet);
+        if (animal == null || !animal.isAlive())
         {
-            final net.minecraft.world.entity.animal.horse.Mule fresh = EntityType.MULE.create(level);
+            discard(level, contract.cart);
+            contract.cart = null;
+            final net.minecraft.world.entity.animal.horse.AbstractHorse fresh = freshAnimal(level);
             if (fresh == null)
             {
                 return;
@@ -628,8 +637,6 @@ public final class Contracts extends SavedData
             fresh.setSilent(true);
             fresh.setPersistenceRequired();
             fresh.setTamed(true);
-            fresh.setChest(true);
-            fresh.getSlot(400).set(new ItemStack(net.minecraft.world.item.Items.SADDLE));
             fresh.addTag(PUPPET_TAG);
             fresh.setCustomName(net.minecraft.network.chat.Component.literal(name));
             fresh.setCustomNameVisible(true);
@@ -639,6 +646,7 @@ public final class Contracts extends SavedData
             level.addFreshEntity(fresh);
             added = true;
         }
+        added |= hitch(level, contract);
 
         final Entity driver = contract.driver == null ? null : level.getEntity(contract.driver);
         if (driver == null || !driver.isAlive())
@@ -688,6 +696,67 @@ public final class Contracts extends SavedData
         if (added)
         {
             movePuppet(level, contract);
+        }
+    }
+
+    /**
+     * A caravan's animal, not in the world yet: a draft horse harnessed to the large cart when Icy's Better Horses is
+     * there, else the mule with its saddle and chest.
+     */
+    @Nullable
+    private static net.minecraft.world.entity.animal.horse.AbstractHorse freshAnimal(final ServerLevel level)
+    {
+        if (fr.kodistan.interregne.ecurie.Montures.disponible() && !muleForcee)
+        {
+            final net.minecraft.world.entity.animal.horse.AbstractHorse horse = CaravanEntities.Chariots.cheval(level);
+            if (horse != null)
+            {
+                return horse;
+            }
+        }
+        final net.minecraft.world.entity.animal.horse.Mule mule = EntityType.MULE.create(level);
+        if (mule != null)
+        {
+            mule.setChest(true);
+            mule.getSlot(400).set(new ItemStack(net.minecraft.world.item.Items.SADDLE));
+        }
+        return mule;
+    }
+
+    /**
+     * The draft horse's cart, made when the horse has just joined the world or the cart has gone (a chunk, the mod's own
+     * tidying). Answers whether a cart was made. Nothing for a mule.
+     */
+    private static boolean hitch(final ServerLevel level, final Contract contract)
+    {
+        if (!fr.kodistan.interregne.ecurie.Montures.disponible() || contract.puppet == null
+              || !(level.getEntity(contract.puppet) instanceof net.minecraft.world.entity.animal.horse.AbstractHorse horse) || horse instanceof net.minecraft.world.entity.animal.horse.Mule)
+        {
+            return false;
+        }
+        final Entity before = contract.cart == null ? null : level.getEntity(contract.cart);
+        if (before != null && !before.isRemoved())
+        {
+            return false;
+        }
+        final Entity cart = CaravanEntities.Chariots.atteler(horse);
+        contract.cart = cart == null ? null : cart.getUUID();
+        return cart != null;
+    }
+
+    /**
+     * The cart stands where the mod would put it: on the horse's own position (its axle offset is zero), facing its way.
+     * The mod moves it itself only during the horse's tick, where a horse nobody rides stays pinned in place
+     * ({@code CartRig.freezeWhenUnridden}); the caravan is moved after that, so the cart is moved with it.
+     */
+    private static void cartFollows(final ServerLevel level, final Contract contract, final Entity animal)
+    {
+        final Entity cart = contract.cart == null ? null : level.getEntity(contract.cart);
+        if (cart != null)
+        {
+            cart.setPos(animal.getX(), animal.getY(), animal.getZ());
+            cart.setYRot(animal.getYRot());
+            cart.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
         }
     }
 
@@ -865,6 +934,7 @@ public final class Contracts extends SavedData
         if (mule != null)
         {
             placeOnGround(level, mule, spot.x, spot.y, spot.z, spot.yaw + 90.0F);
+            cartFollows(level, contract, mule);
         }
         final Entity driver = contract.driver == null ? null : level.getEntity(contract.driver);
         if (driver != null)
@@ -936,6 +1006,7 @@ public final class Contracts extends SavedData
         if (mule != null)
         {
             placeOnGround(level, mule, spot.x, spot.y, spot.z, spot.yaw);
+            cartFollows(level, contract, mule);
         }
         final Entity driver = contract.driver == null ? null : level.getEntity(contract.driver);
         if (driver != null)
@@ -960,10 +1031,11 @@ public final class Contracts extends SavedData
     }
 
     /**
-     * Takes the whole caravan off the road: mule, driver and soldiers.
+     * Takes the whole caravan off the road: animal, cart, driver and soldiers.
      */
     private void removePuppet(final ServerLevel level, final Contract contract)
     {
+        discard(level, contract.cart);
         discard(level, contract.puppet);
         discard(level, contract.driver);
         for (final UUID id : contract.escorts)
@@ -971,6 +1043,7 @@ public final class Contracts extends SavedData
             discard(level, id);
         }
         contract.puppet = null;
+        contract.cart = null;
         contract.driver = null;
         contract.escorts.clear();
         contract.engaged = false;
@@ -1735,14 +1808,15 @@ public final class Contracts extends SavedData
     // ------------------------------------------------------------------ pillage
 
     /**
-     * The contract a caravan entity (mule, driver or soldier) belongs to.
+     * The contract a caravan entity (animal, cart, driver or soldier) belongs to.
      */
     @Nullable
     private Contract ofPuppet(final Entity entity)
     {
         for (final Contract contract : contracts)
         {
-            if (entity.getUUID().equals(contract.puppet) || entity.getUUID().equals(contract.driver) || contract.escorts.contains(entity.getUUID()))
+            if (entity.getUUID().equals(contract.puppet) || entity.getUUID().equals(contract.cart) || entity.getUUID().equals(contract.driver)
+                  || contract.escorts.contains(entity.getUUID()))
             {
                 return contract;
             }
@@ -1752,7 +1826,7 @@ public final class Contracts extends SavedData
 
     private static boolean isCaravanEntity(final Entity entity)
     {
-        return entity.getTags().contains(PUPPET_TAG) || entity.getTags().contains(ESCORT_TAG);
+        return entity.getTags().contains(PUPPET_TAG) || entity.getTags().contains(ESCORT_TAG) || entity.getTags().contains(CART_TAG);
     }
 
     /**
@@ -1823,6 +1897,13 @@ public final class Contracts extends SavedData
         {
             return;
         }
+        if (target.getTags().contains(PUPPET_TAG) && target instanceof net.minecraft.world.entity.animal.horse.AbstractHorse horse
+              && !(horse instanceof net.minecraft.world.entity.animal.horse.Mule) && fr.kodistan.interregne.ecurie.Montures.disponible())
+        {
+            // Now, before die() reaches the drops, where the mod would set the cart down on its own
+            CaravanEntities.Chariots.deteler(horse);
+            diedAt(level, target.position());
+        }
         final Contracts contracts = get(level.getServer());
         final Contract contract = contracts.ofPuppet(target);
         if (contract == null)
@@ -1846,6 +1927,8 @@ public final class Contracts extends SavedData
         contracts.plunder(level, contract, target.blockPosition(), id -> IColonyManager.getInstance().getColonyByWorld(id, level));
         // The rest of the caravan (the other half of the pair, the soldiers) goes with it
         final UUID dead = target.getUUID();
+        discard(level, contract.cart);
+        contract.cart = null;
         if (!dead.equals(contract.puppet))
         {
             discard(level, contract.puppet);
@@ -1976,6 +2059,12 @@ public final class Contracts extends SavedData
     @SubscribeEvent
     public static void onJoin(final EntityJoinLevelEvent event)
     {
+        if (event.getLevel() instanceof ServerLevel level && !event.getEntity().getTags().contains(CART_TAG) && fr.kodistan.interregne.ecurie.Montures.disponible()
+              && CaravanEntities.Chariots.estCharrette(event.getEntity()))
+        {
+            onCartJoin(event, level);
+            return;
+        }
         if (event.getLevel() instanceof ServerLevel level && isCaravanEntity(event.getEntity()))
         {
             final Contract contract = get(level.getServer()).ofPuppet(event.getEntity());
@@ -1984,6 +2073,53 @@ public final class Contracts extends SavedData
                 event.setCanceled(true);
             }
         }
+    }
+
+    /**
+     * A cart of Icy's Better Horses joins the world, whoever made it: bound to a caravan's horse it becomes the caravan's
+     * (marked, unbreakable, known to the contract), or is refused if that horse has no contract any more. A cart standing on
+     * its own where a caravan's horse has just died is the mod's death drop ({@code HorseCartEntity.strand}), refused too:
+     * the harness is emptied before, this is only the net under it.
+     */
+    private static void onCartJoin(final EntityJoinLevelEvent event, final ServerLevel level)
+    {
+        final Entity cart = event.getEntity();
+        final Entity horse = CaravanEntities.Chariots.chevalDe(cart);
+        if (horse != null && horse.getTags().contains(PUPPET_TAG))
+        {
+            final Contract contract = get(level.getServer()).ofPuppet(horse);
+            if (contract == null)
+            {
+                event.setCanceled(true);
+                return;
+            }
+            CaravanEntities.Chariots.marquer(cart);
+            contract.cart = cart.getUUID();
+            return;
+        }
+        if (horse == null && diedHere(level, cart.position()))
+        {
+            event.setCanceled(true);
+        }
+    }
+
+    /** Where caravan horses died during the tick {@link #deathsTick}: the strand net looks no further back. */
+    private static final List<net.minecraft.world.phys.Vec3> deaths = new ArrayList<>();
+    private static long deathsTick = -1;
+
+    private static void diedAt(final ServerLevel level, final net.minecraft.world.phys.Vec3 at)
+    {
+        if (deathsTick != level.getGameTime())
+        {
+            deaths.clear();
+            deathsTick = level.getGameTime();
+        }
+        deaths.add(at);
+    }
+
+    private static boolean diedHere(final ServerLevel level, final net.minecraft.world.phys.Vec3 at)
+    {
+        return deathsTick == level.getGameTime() && deaths.stream().anyMatch(dead -> dead.distanceToSqr(at) < 6.0 * 6.0);
     }
 
     /**
