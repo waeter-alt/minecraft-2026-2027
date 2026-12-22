@@ -3,7 +3,11 @@ package fr.atelier.grappin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -11,8 +15,19 @@ import net.minecraft.resources.ResourceLocation;
 public class GolemRendu extends MobRenderer<Golem, GolemModele> {
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(Grappin.MODID, "textures/entity/golem.png");
 
+    private static final RenderType HALO = RenderType.eyes(TEXTURE);
+
     public GolemRendu(EntityRendererProvider.Context contexte) {
         super(contexte, new GolemModele(contexte.bakeLayer(GolemModele.COUCHE)), 0.0F);
+        this.addLayer(new RenderLayer<>(this) {                 // le halo des points faibles, par-dessus le modele (GolemModele.renderHalo)
+            @Override
+            public void render(PoseStack pose, MultiBufferSource tampons, int lumiere, Golem boss, float limbSwing, float limbSwingAmount,
+                               float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
+                if (!boss.mort.isStarted()) {
+                    this.getParentModel().renderHalo(pose, tampons.getBuffer(HALO), OverlayTexture.NO_OVERLAY, boss.pieceOuverte(), ageInTicks);
+                }
+            }
+        });
     }
 
     @Override

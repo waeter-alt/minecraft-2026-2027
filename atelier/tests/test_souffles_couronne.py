@@ -388,8 +388,9 @@ class TestLeSommet(unittest.TestCase):
 
     def test_six_coffres_a_la_victoire_seulement(self):
         for p in sc.COFFRES:
-            self.assertEqual([n for n, t in F.items() if f"setblock {monde(p)} minecraft:chest" in t], ["souffles_coffres_couronne"], p)
-            self.assertIn(f"setblock {monde(p)} minecraft:chest[facing=east]", lignes("souffles_coffres_couronne"))
+            self.assertEqual([n for n, t in F.items() if f"setblock {monde(p)} donjon:coffre_souffles" in t], ["souffles_coffres_couronne"], p)
+            self.assertIn(f'setblock {monde(p)} donjon:coffre_souffles[facing=east]{{NeoForgeData:{{butin:"tour"}}}}',   # le butin (4.40.0)
+                          lignes("souffles_coffres_couronne"))
 
     def _declare(self, tag, valeur):
         with tempfile.TemporaryDirectory() as dossier:
@@ -451,7 +452,7 @@ class TestLeSommet(unittest.TestCase):
                 self.assertLess(angle, 30, (oeil, but))
 
     def test_les_boss_ne_viennent_que_la_ou_on_les_attend(self):
-        self.assertEqual([n for n, t in F.items() if "summon donjon:seraphin " in t], ["souffles_aire_atteinte"])
+        self.assertEqual([n for n, t in F.items() if "summon donjon:seraphin " in t], ["souffles_seraphin_vient"])     # avec sa presentation
         self.assertEqual([n for n, t in F.items() if "summon donjon:roc " in t], ["souffles_couronne_atteinte"])
 
 

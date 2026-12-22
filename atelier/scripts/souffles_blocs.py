@@ -192,6 +192,20 @@ def toile(base, ombre, clair, graine):
     return img
 
 
+COULEURS_PETALES = (("#e5322d", "#c4221f"), ("#f28a1e", "#d8700e"), ("#f7d21e", "#e2b70c"), ("#3cb54a", "#2c9a3a"),
+                    ("#2ea6e6", "#1d8cc9"), ("#2c4fc2", "#213ea3"), ("#7b3fc4", "#6430a6"), ("#d8329a", "#ba2181"))
+
+
+def petale(base, ombre, graine):
+    """Un petale de plastique brillant : la couleur, ses ombres, quelques reflets."""
+    img = bruit([base, ombre], [6, 2], graine)
+    r = random.Random(graine)
+    reflet = tuple(min(255, c + 45) for c in rgb(base)[:3]) + (255,)
+    for _ in range(6):
+        point(img, r.randrange(16), r.randrange(16), reflet)
+    return img
+
+
 def bois():
     img = bruit(["#7a5c3c", "#866746", "#6a4e32"], [5, 4, 3], 115)
     for x in range(16):
@@ -435,7 +449,7 @@ def textures():
          "carreaux_bassin": carreaux_bassin(), "enduit_ciel": enduit_ciel(), "lum_dalle": dalle_lumineuse(), "plafond_lames": plafond_lames(),
          "nuage": nuage(), "lum_coeur": lum_coeur(), "verre_corps": verre(), "main_courante": main_courante(),
          "toile_corail": toile("#e8798c", "#d4637a", "#f6a4b2", 113), "toile_blanche": toile("#f6f1e8", "#e6dfd2", "#d8cfbe", 114),
-         "bois": bois(), "cerisier": cerisier(), "lierre": lierre(), "racines": racines(), "cuir": cuir(),
+         "bois": bois(), **{n: petale(c, o, 140 + i) for i, (n, (c, o)) in enumerate(zip(PETALES, COULEURS_PETALES))}, "cerisier": cerisier(), "lierre": lierre(), "racines": racines(), "cuir": cuir(),
          "toile_bleue": toile("#3468aa", "#2a5692", "#78b4e6", 117), "email_bleu": email_bleu(),
          "nid_brindilles": nid_brindilles(), "nid_branche": nid_branche()}
     for i, (nom, (verts, fleurs)) in enumerate(PARTERRES.items()):
@@ -714,19 +728,54 @@ def deflecteur():
     return m
 
 
-def rotor_vent(etat):
-    """Un moulinet de toile dans un cadre de bois ; `arret`, puis `a` et `b` : les deux images de sa rotation (voyant allume)."""
-    m = Modele(f"rotor_vent_{etat}")
-    tourne = etat != "arret"
-    m.cube("pied", (1, 0, 5), (15, 1.5, 11), "pierre_blanche")
-    m.cube("montant_g", (0.5, 1.5, 7), (2, 18, 9), "bois").cube("montant_d", (14, 1.5, 7), (15.5, 18, 9), "bois")
-    m.cube("linteau", (0.5, 18, 7), (15.5, 19.5, 9), "bois")
-    m.cube("barre", (2, 9, 8.4), (14, 10.5, 9), "fer").cube("moyeu", (6.5, 8.25, 5.4), (9.5, 11.25, 8.4), "bronze")
-    ang, o = {"arret": 0, "a": 22.5, "b": -22.5}[etat], (8, 9.75, 6.2)
-    m.cube("pale_h", (7.4, 11, 6), (11, 17, 6.5), "toile_blanche", "z", ang, o).cube("pale_b", (5, 2.5, 6), (8.6, 8.5, 6.5), "toile_blanche", "z", ang, o)
-    m.cube("pale_g", (1.5, 9, 5.8), (6.8, 13, 6.3), "toile_corail", "z", ang, o).cube("pale_d", (9.2, 6.5, 5.8), (14.5, 10.5, 6.3), "toile_corail", "z", ang, o)
-    m.cube("voyant", (6.5, 19.5, 6.5), (9.5, 22.5, 9.5), "lum_vent" if tourne else "ombre")
+# Le moulinet de la chambre des rotors (Luca, 12/12, d'apres la photo d'un moulinet d'enfant) : huit petales aux couleurs de l'arc-en-ciel,
+# chacun rabattu au bout, sur un baton de bois. Le bloc ne porte que le baton et la tete d'epingle ; l'helice est un modele a part que
+# RotorVentRendu fait tourner autour du moyeu (en pixels du modele nord : l'helice regarde le nord, z = 0).
+MOYEU = (8, 15, 6.5)
+PETALES = ("petale_rouge", "petale_orange", "petale_jaune", "petale_vert", "petale_ciel", "petale_bleu", "petale_violet", "petale_magenta")
+
+
+def _petales(m):
+    """Petale k a 45 k degres (de +x vers +y) ; les petales impairs sont dessines a 45 k - 45 puis tournes de 45 degres autour du moyeu
+    (Minecraft ne tourne un element que de 0, 22,5 ou 45 degres)."""
+    ox, oy, oz = MOYEU
+    for k, tex in enumerate(PETALES):
+        base = 45 * k - (45 if k % 2 else 0)
+        ux, uy = round(math.cos(math.radians(base))), round(math.sin(math.radians(base)))
+        vx, vy = -uy, ux
+
+        def boite(r0, r1, p0, p1):
+            xs = [ox + r * ux + q * vx for r in (r0, r1) for q in (p0, p1)]
+            ys = [oy + r * uy + q * vy for r in (r0, r1) for q in (p0, p1)]
+            return (min(xs), min(ys)), (max(xs), max(ys))
+
+        angle = 45 if k % 2 else 0
+        (x0, y0), (x1, y1) = boite(1, 7, -1.75, 1.75)
+        m.cube(f"petale{k}_corps", (x0, y0, oz - 0.5), (x1, y1, oz), tex, "z", angle, MOYEU)
+        (x0, y0), (x1, y1) = boite(4.5, 10, 0.75, 3.75)                                    # le bout rabattu, un peu en avant
+        m.cube(f"petale{k}_bout", (x0, y0, oz - 0.9), (x1, y1, oz - 0.4), tex, "z", angle, MOYEU)
     return m
+
+
+def _baton(m, tete):
+    m.cube("pied", (4.5, 0, 4.5), (11.5, 1.5, 11.5), "pierre_blanche")
+    m.cube("baton", (7.25, 1.5, MOYEU[2]), (8.75, 16, MOYEU[2] + 1.5), "bois")
+    m.cube("tete", (7, MOYEU[1] - 1, MOYEU[2] - 2), (9, MOYEU[1] + 1, MOYEU[2] - 0.9), tete)
+    return m
+
+
+def rotor_vent(etat):
+    """Le bloc : le baton et la tete d'epingle, allumee quand le souffle le fait tourner (`marche`)."""
+    return _baton(Modele(f"rotor_vent_{etat}"), "lum_vent" if etat == "marche" else "bois")
+
+
+def rotor_vent_helice():
+    return _petales(Modele("rotor_vent_helice"))
+
+
+def rotor_vent_entier():
+    """Le moulinet entier, pour l'objet en main."""
+    return _petales(_baton(Modele("rotor_vent"), "bois"))
 
 
 def nid(version):
@@ -756,7 +805,7 @@ def modeles():
              *[manche_a_air(f) for f in ("molle", "demi", "tendue")], levier_girouette("gauche"), levier_girouette("droite"),
              *[bouton_carillon(e) for e in ("repos", "enfonce", "rappel")], *[roue_aubes(e) for e in ("arret", "a", "b")],
              soufflet("gonfle"), soufflet("comprime"), tuyau_orgue("muet"), tuyau_orgue("sonne"),
-             anneau_traction("repos"), anneau_traction("tire"), deflecteur(), *[rotor_vent(e) for e in ("arret", "a", "b")],
+             anneau_traction("repos"), anneau_traction("tire"), deflecteur(), *[rotor_vent(e) for e in ("arret", "marche")], rotor_vent_helice(), rotor_vent_entier(),
              nid("a"), nid("b")]
     return {m.nom: m for m in liste}
 

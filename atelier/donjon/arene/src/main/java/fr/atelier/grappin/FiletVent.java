@@ -22,7 +22,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 public class FiletVent extends TextureSheetParticle {
-    private static final float DEMI_LARGEUR = 0.06f;
+    private static final float DEMI_LARGEUR = 0.09f;
     private static final int SORTIE = 4;                  // ticks pour s'effacer une fois hors du courant
 
     private final Vector3f sens;
@@ -68,11 +68,11 @@ public class FiletVent extends TextureSheetParticle {
         }
     }
 
-    /** Assez de lumiere pour qu'un filet se voie dans une salle sombre, sans briller comme une etincelle. */
+    /** Toujours en pleine lumiere de bloc : un filet se voit autant dans une salle sombre qu'au soleil. */
     @Override
     protected int getLightColor(float partialTick) {
         int c = super.getLightColor(partialTick);
-        return LightTexture.pack(Math.max(LightTexture.block(c), 12), LightTexture.sky(c));
+        return LightTexture.pack(15, LightTexture.sky(c));
     }
 
     @Override

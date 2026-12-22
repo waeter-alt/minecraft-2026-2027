@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "facing=north,open=false": {
+      "model": "donjon:block/coffre_racines"
+    },
+    "facing=north,open=true": {
+      "model": "donjon:block/coffre_racines"
+    },
+    "facing=east,open=false": {
+      "model": "donjon:block/coffre_racines"
+    },
+    "facing=east,open=true": {
+      "model": "donjon:block/coffre_racines"
+    },
+    "facing=south,open=false": {
+      "model": "donjon:block/coffre_racines"
+    },
+    "facing=south,open=true": {
+      "model": "donjon:block/coffre_racines"
+    },
+    "facing=west,open=false": {
+      "model": "donjon:block/coffre_racines"
+    },
+    "facing=west,open=true": {
+      "model": "donjon:block/coffre_racines"
+    }
+  }
+}

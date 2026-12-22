@@ -60,8 +60,8 @@ LIEUX = {
 
 
 def titre(cle):
-    """Les commandes qui annoncent un lieu : son nom, seul."""
-    return ["title @a times 10 70 20", f'title @a title {{"text":"{LIEUX[cle]}","color":"gold"}}']
+    """Les commandes qui annoncent un lieu : son nom, seul, et jamais a qui regarde une cinematique (Luca, 12/12)."""
+    return ["title @a[tag=!cine] times 10 70 20", f'title @a[tag=!cine] title {{"text":"{LIEUX[cle]}","color":"gold"}}']
 
 
 def fonctions():
