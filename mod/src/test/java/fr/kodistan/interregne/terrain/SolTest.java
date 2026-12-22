@@ -3,7 +3,9 @@ package fr.kodistan.interregne.terrain;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.IntBinaryOperator;
 
 import static fr.kodistan.interregne.terrain.Sol.*;
@@ -13,7 +15,7 @@ class SolTest
 {
     private static final Reglages R = Reglages.DEFAUT;
 
-    /** Un bout de monde modifiable, couvrant l'emprise + MARGE + 1. */
+    /** Un bout de monde modifiable, couvrant l'emprise + {@code bord} colonnes. */
     private static final class Monde
     {
         final Emprise emprise;
@@ -25,17 +27,27 @@ class SolTest
 
         Monde(final Emprise emprise, final IntBinaryOperator sol)
         {
+            this(emprise, MARGE_MAX + 1, sol);
+        }
+
+        Monde(final Emprise emprise, final int bord, final IntBinaryOperator sol)
+        {
             this.emprise = emprise;
-            this.minX = emprise.minX() - MARGE - 1;
-            this.minZ = emprise.minZ() - MARGE - 1;
-            this.w = emprise.maxX() - emprise.minX() + 1 + 2 * (MARGE + 1);
-            this.h = emprise.maxZ() - emprise.minZ() + 1 + 2 * (MARGE + 1);
+            this.minX = emprise.minX() - bord;
+            this.minZ = emprise.minZ() - bord;
+            this.w = emprise.maxX() - emprise.minX() + 1 + 2 * bord;
+            this.h = emprise.maxZ() - emprise.minZ() + 1 + 2 * bord;
             this.colonnes = new Colonne[w * h];
             for (int i = 0; i < w * h; i++)
             {
                 final int s = sol.applyAsInt(minX + i % w, minZ + i / w);
                 colonnes[i] = new Colonne(s, s, 0);
             }
+        }
+
+        boolean contient(final int x, final int z)
+        {
+            return x >= minX && z >= minZ && x < minX + w && z < minZ + h;
         }
 
         void poser(final int x, final int z, final Colonne c)
@@ -58,6 +70,11 @@ class SolTest
             return Sol.plan(carte(), emprise, p, R);
         }
 
+        Plan plan(final int p, final Mode mode)
+        {
+            return Sol.plan(carte(), emprise, p, R, mode);
+        }
+
         /** Ce que fera le terrassier : le sol prend la cible, l'eau comblée devient terre, l'arbre abattu disparaît. */
         void appliquer(final Plan plan)
         {
@@ -65,7 +82,7 @@ class SolTest
             {
                 final Colonne avant = en(c.x(), c.z());
                 int drapeaux = avant.drapeaux();
-                if (c.cible() != avant.sol() || c.nature() == Nature.DIGUE || avant.a(EAU) && c.nature() == Nature.PLATEFORME)
+                if (c.cible() != avant.sol() || c.nature() == Nature.DIGUE || avant.a(EAU) && c.sol() - avant.lit() > 0 && enPlateforme(c))
                 {
                     drapeaux &= ~EAU;
                 }
@@ -77,20 +94,61 @@ class SolTest
             }
         }
 
-        /** Hauteur finale d'une colonne après le plan. */
-        Map<Long, Integer> finales(final Plan plan)
+        private boolean enPlateforme(final Cible c)
         {
-            final Map<Long, Integer> f = new HashMap<>();
+            return emprise.distance(c.x(), c.z()) <= 1;
+        }
+
+        /** Hauteur finale d'une colonne après le plan. */
+        Map<Long, Cible> parColonne(final Plan plan)
+        {
+            final Map<Long, Cible> f = new HashMap<>();
             for (final Cible c : plan.cibles())
             {
-                f.put(cle(c.x(), c.z()), c.cible());
+                f.put(cle(c.x(), c.z()), c);
             }
             return f;
         }
 
-        int finale(final Map<Long, Integer> f, final int x, final int z)
+        /**
+         * Aucune marche de plus d'un bloc créée par le plan, hors escarpement : entre deux colonnes voisines dont l'une
+         * bouge, l'écart final ne dépasse ni 1 ni l'écart d'avant, sauf si la colonne haute est un escarpement, un obstacle
+         * (eau, bâti, intouchable, inconnue) ou une digue.
+         */
+        void sansMarche(final Plan plan)
         {
-            return f.getOrDefault(cle(x, z), en(x, z).sol());
+            final Map<Long, Cible> f = parColonne(plan);
+            for (int z = minZ; z < minZ + h; z++)
+            {
+                for (int x = minX; x < minX + w; x++)
+                {
+                    for (final int[] d : new int[][] {{1, 0}, {0, 1}})
+                    {
+                        final int nx = x + d[0];
+                        final int nz = z + d[1];
+                        if (!contient(nx, nz))
+                        {
+                            continue;
+                        }
+                        final Cible a = f.get(cle(x, z));
+                        final Cible b = f.get(cle(nx, nz));
+                        final int avantA = en(x, z).sol();
+                        final int avantB = en(nx, nz).sol();
+                        final int apresA = a != null ? a.cible() : avantA;
+                        final int apresB = b != null ? b.cible() : avantB;
+                        if (apresA == avantA && apresB == avantB || Math.abs(apresA - apresB) <= Math.max(1, Math.abs(avantA - avantB)))
+                        {
+                            continue;
+                        }
+                        final Cible haute = apresA > apresB ? a : b;
+                        final Colonne colHaute = apresA > apresB ? en(x, z) : en(nx, nz);
+                        final Colonne colBasse = apresA > apresB ? en(nx, nz) : en(x, z);
+                        final boolean permis = haute != null && (haute.nature() == Nature.SOUTENEMENT || haute.nature() == Nature.DIGUE)
+                                                 || !colHaute.terre() || colBasse.a(INCONNU);
+                        assertTrue(permis, "marche de " + Math.abs(apresA - apresB) + " en " + x + "," + z + " vers " + nx + "," + nz + " : " + a + " / " + b);
+                    }
+                }
+            }
         }
     }
 
@@ -102,6 +160,11 @@ class SolTest
     private static Cible cibleEn(final Plan plan, final int x, final int z)
     {
         return plan.cibles().stream().filter(c -> c.x() == x && c.z() == z).findFirst().orElse(null);
+    }
+
+    private static boolean escarpement(final Plan plan)
+    {
+        return plan.cibles().stream().anyMatch(c -> c.nature() == Nature.SOUTENEMENT);
     }
 
     // --- Hauteur ---
@@ -151,7 +214,7 @@ class SolTest
         assertEquals(68, hauteurConseillee(m.carte(), m.emprise, new int[] {72, 68}));
     }
 
-    // --- Plan ---
+    // --- Forme ---
 
     @Test
     void platSansRien()
@@ -163,40 +226,116 @@ class SolTest
         assertEquals(0, plan.denivele());
         assertTrue(plan.cibles().isEmpty());
         assertEquals("", plan.raison());
+        assertFalse(plan.partiel());
+        assertEquals(PALIER, plan.marge(), "du plat ne demande que le premier palier");
+        assertEquals(0, plan.aLire());
     }
 
     @Test
-    void penteDouceTalusMarchesDUnBloc()
+    void contourDeLaPlateformeNonRectangulaire()
     {
-        final Monde m = new Monde(new Emprise(0, 0, 4, 4), (x, z) -> 70 + Math.floorDiv(x, 4) + Math.floorDiv(z, 5));
+        // Une cuvette trop haute de 2 partout : tout ce qui est mis à P hors de l'emprise dessine le tablier
+        final Monde m = new Monde(new Emprise(0, 0, 29, 15), (x, z) -> 72);
+        final Plan plan = m.plan(70);
+        assertEquals(Verdict.APLANIR, plan.verdict());
+        final Map<Long, Cible> f = m.parColonne(plan);
+        final Set<Integer> largeursNord = new HashSet<>();
+        final Set<Integer> largeursEst = new HashSet<>();
+        for (int x = 0; x <= 29; x++)
+        {
+            int l = 0;
+            while (f.containsKey(cle(x, -1 - l)) && f.get(cle(x, -1 - l)).cible() == 70)
+            {
+                l++;
+            }
+            largeursNord.add(l);
+        }
+        for (int z = 0; z <= 15; z++)
+        {
+            int l = 0;
+            while (f.containsKey(cle(30 + l, z)) && f.get(cle(30 + l, z)).cible() == 70)
+            {
+                l++;
+            }
+            largeursEst.add(l);
+        }
+        assertTrue(largeursNord.size() >= 2, "bord nord droit : " + largeursNord);
+        assertTrue(largeursEst.size() >= 2, "bord est droit : " + largeursEst);
+        for (final int l : largeursNord)
+        {
+            assertTrue(l >= 1 && l <= 3, "tablier de 1 à 3 colonnes : " + largeursNord);
+        }
+        for (final Cible c : plan.cibles())
+        {
+            final double d = m.emprise.distance(c.x(), c.z());
+            if (d <= 1)
+            {
+                assertEquals(70, c.cible());
+                assertEquals(Nature.PLATEFORME, c.nature());
+            }
+            if (c.nature() == Nature.PLATEFORME)
+            {
+                assertTrue(d <= 3, "plateforme à " + d);
+                assertEquals(70, c.cible());
+            }
+        }
+        m.sansMarche(plan);
+    }
+
+    @Test
+    void penteDouceQuandLaMargeSuffit()
+    {
+        // Un versant à 0,3 bloc par colonne : la marge grandit jusqu'à rejoindre le relief, la pente reste douce
+        final Monde m = new Monde(new Emprise(0, 0, 7, 7), (x, z) -> 70 + (int) Math.floor(0.3 * x));
         final int p = hauteurConseillee(m.carte(), m.emprise, null);
         final Plan plan = m.plan(p);
         assertEquals(Verdict.APLANIR, plan.verdict());
-        assertTrue(plan.blocs() > 0);
-        assertTrue(plan.cibles().stream().noneMatch(c -> c.nature() == Nature.SOUTENEMENT), "pas de mur sur une pente douce");
-        final Map<Long, Integer> f = m.finales(plan);
-        for (int z = m.minZ; z < m.minZ + m.h; z++)
+        assertEquals(40, plan.pente(), "la marge suffit : pente douce");
+        assertTrue(plan.marge() > PALIER && plan.marge() <= MARGE_MAX, "marge " + plan.marge());
+        assertEquals(0, plan.aLire());
+        assertFalse(escarpement(plan), "aucun escarpement sans obstacle ni relief hors d'atteinte");
+        double somme = 0;
+        int n = 0;
+        for (final Cible c : plan.cibles())
         {
-            for (int x = m.minX; x < m.minX + m.w; x++)
+            final double d = m.emprise.distance(c.x(), c.z());
+            if (c.nature() == Nature.TALUS && c.cible() != c.sol())
             {
-                for (final int[] d : new int[][] {{1, 0}, {0, 1}})
-                {
-                    final int nx = x + d[0];
-                    final int nz = z + d[1];
-                    if (m.emprise.distance(x, z) <= MARGE && m.emprise.distance(nx, nz) <= MARGE)
-                    {
-                        assertTrue(Math.abs(m.finale(f, x, z) - m.finale(f, nx, nz)) <= 1, "marche en " + x + "," + z);
-                    }
-                }
+                somme += Math.abs(c.cible() - p) / d;
+                n++;
+                assertTrue(d <= plan.marge(), "modifiée au-delà de la marge : " + c);
             }
         }
-        for (int z = 0; z <= 4; z++)
+        assertTrue(n > 20, "le talus existe : " + n);
+        assertTrue(somme / n <= 0.45, "pente moyenne " + somme / n);
+        m.sansMarche(plan);
+        for (int z = 0; z <= 7; z++)
         {
-            for (int x = 0; x <= 4; x++)
+            for (int x = 0; x <= 7; x++)
             {
-                assertEquals(p, m.finale(f, x, z));
+                final Cible c = cibleEn(plan, x, z);
+                assertEquals(p, c != null ? c.cible() : m.en(x, z).sol());
             }
         }
+        rejoueSansRien(m, p);
+    }
+
+    @Test
+    void reliefDejaDouxIntact()
+    {
+        // Des bosses d'un bloc, loin de l'emprise plate : rien à faire là où le sol tient déjà dans l'écart permis
+        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> m(x, z));
+        final Plan plan = m.plan(70);
+        for (final Cible c : plan.cibles())
+        {
+            assertTrue(m.emprise.distance(c.x(), c.z()) <= PALIER, "touchée loin : " + c);
+        }
+        assertEquals(PALIER, plan.marge());
+    }
+
+    private static int m(final int x, final int z)
+    {
+        return x >= -5 && x <= 14 && z >= -5 && z <= 14 ? 70 : 70 + Math.floorMod(x / 3 + z / 4, 2);
     }
 
     @Test
@@ -214,66 +353,185 @@ class SolTest
         }
     }
 
-    private static Monde marche(final int haut)
+    // --- Pose permissive : plus aucun refus pour le relief ---
+
+    private static Monde versant(final double pente)
     {
-        // Emprise 10 × 10 : la moitié ouest à 70, la moitié est (et tout l'est) à 70 + haut
-        return new Monde(new Emprise(0, 0, 9, 9), (x, z) -> x <= 4 ? 70 : 70 + haut);
+        return new Monde(new Emprise(0, 0, 15, 11), (x, z) -> 70 + (int) Math.floor(pente * x));
     }
 
-    @Test
-    void deniveleHuitSoutenementAuPied()
+    private static void poseSurVersant(final double pente, final int deniveleMin)
     {
-        final Monde m = marche(8);
+        final Monde m = versant(pente);
         final int p = hauteurConseillee(m.carte(), m.emprise, null);
-        assertEquals(70, p);
         final Plan plan = m.plan(p);
-        assertEquals(Verdict.APLANIR, plan.verdict());
-        assertEquals(8, plan.denivele());
-        final Cible pied = cibleEn(plan, 11, 5);
-        assertNotNull(pied);
-        assertEquals(Nature.SOUTENEMENT, pied.nature());
-        // Mur de m = 2, plus au plus un bloc de talus
-        assertTrue(pied.cible() - p >= 2 && pied.cible() - p <= 3, "mur " + (pied.cible() - p));
+        assertEquals(Verdict.APLANIR, plan.verdict(), plan.raison());
+        assertTrue(plan.denivele() >= deniveleMin - 3, "dénivelé " + plan.denivele());
+        assertEquals(MARGE_MAX, plan.marge());
+        for (int z = 0; z <= 11; z++)
+        {
+            for (int x = 0; x <= 15; x++)
+            {
+                assertEquals(p, cibleEn(plan, x, z) != null ? cibleEn(plan, x, z).cible() : m.en(x, z).sol(), "plateforme en " + x + "," + z);
+            }
+        }
+        m.sansMarche(plan);
+        rejoueSansRien(m, p);
     }
 
     @Test
-    void deniveleOnzeRefuse()
+    void deniveleSeizeSansRefus()
     {
-        final Plan plan = marche(11).plan(70);
-        assertEquals(Verdict.REFUS, plan.verdict());
-        assertEquals("Terrain trop raide : 11 blocs de dénivelé, 10 au plus", plan.raison());
+        poseSurVersant(1.0, 16);
+    }
+
+    @Test
+    void deniveleVingtQuatreSansRefus()
+    {
+        poseSurVersant(1.5, 24);
+    }
+
+    @Test
+    void deniveleQuaranteHuitSansRefus()
+    {
+        final Monde m = versant(3.0);
+        final int p = hauteurConseillee(m.carte(), m.emprise, null);
+        final Plan plan = m.plan(p);
+        assertEquals(Verdict.APLANIR, plan.verdict(), plan.raison());
+        assertEquals(100, plan.pente(), "relief hors d'atteinte : la pente plafonne à un bloc par colonne");
+        assertTrue(escarpement(plan), "ce qui dépasse finit en escarpement");
+        m.sansMarche(plan);
+        rejoueSansRien(m, p);
+    }
+
+    @Test
+    void marcheDansLEmpriseSansRefus()
+    {
+        // L'ancien refus « Terrain trop raide : 11 blocs de dénivelé » : la moitié de l'emprise 11 blocs plus haut
+        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> x <= 4 ? 70 : 81);
+        final Plan plan = m.plan(70);
+        assertEquals(Verdict.APLANIR, plan.verdict(), plan.raison());
         assertEquals(11, plan.denivele());
-        assertTrue(plan.cibles().isEmpty());
+        m.sansMarche(plan);
+        rejoueSansRien(m, 70);
     }
 
     @Test
-    void deniveleSixSansMur()
+    void replatAuPiedDUneFalaise()
     {
-        final Plan plan = marche(6).plan(70);
+        // L'emprise est plate (dénivelé 0) ; une falaise de 12 se dresse à 5 colonnes : la marge et la pente viennent de la
+        // marge, pas de l'emprise
+        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> x >= 15 ? 82 : 70);
+        final Plan plan = m.plan(70);
+        assertEquals(0, plan.denivele());
         assertEquals(Verdict.APLANIR, plan.verdict());
-        // Au pied de la plateforme, côté amont : un talus, pas de mur (plus loin, la falaise naturelle nord-sud de la
-        // marche est rabotée en partie et garde un mur, c'est voulu)
-        assertTrue(plan.cibles().stream().noneMatch(c -> c.nature() == Nature.SOUTENEMENT && c.z() >= 0 && c.z() <= 9));
-        final Cible pied = cibleEn(plan, 11, 5);
-        assertTrue(pied.cible() - 70 <= 1);
+        assertEquals(MARGE_MAX, plan.marge());
+        assertTrue(plan.pente() > 40 && plan.pente() < 100, "pente tirée de l'anneau extérieur : " + plan.pente());
+        final Cible pied = cibleEn(plan, 15, 5);
+        assertNotNull(pied, "le pied de la falaise est raboté");
+        assertTrue(pied.cible() - 70 <= 5, "pied " + pied);
+        // La falaise est à portée : elle devient un talus. Il ne reste d'escarpement que sur sa propre ligne, là où elle
+        // était déjà (rabotée, jamais créée ailleurs), et bien plus bas qu'elle
+        for (final Cible c : plan.cibles())
+        {
+            if (c.nature() == Nature.SOUTENEMENT)
+            {
+                assertEquals(15, c.x(), "escarpement hors de la falaise d'origine : " + c);
+            }
+            if (c.x() == 15 && c.z() >= 0 && c.z() <= 9)
+            {
+                assertTrue(c.cible() - 70 <= 4, "falaise de 12 ramenée à 4 au plus devant le bâtiment : " + c);
+            }
+        }
+        m.sansMarche(plan);
+        rejoueSansRien(m, 70);
     }
 
-    private static Monde mare(final int colonnesDEau)
+    @Test
+    void falaiseHorsDAtteinteResteUneFalaise()
+    {
+        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> x >= 15 ? 110 : 70);
+        final Plan plan = m.plan(70);
+        assertEquals(Verdict.APLANIR, plan.verdict(), plan.raison());
+        assertEquals(100, plan.pente());
+        assertTrue(escarpement(plan));
+        // Le haut de la falaise, au bord extérieur, n'est pas touché
+        final Cible haut = cibleEn(plan, 9 + MARGE_MAX, 5);
+        assertTrue(haut == null || haut.cible() == haut.sol(), "bord extérieur raboté : " + haut);
+        m.sansMarche(plan);
+        rejoueSansRien(m, 70);
+    }
+
+    @Test
+    void carteDeLAncienneTailleSansRefus()
+    {
+        // Les appelants de la v1 lisent encore l'emprise + MARGE + 1 : le talus tient dans ce qu'ils ont lu
+        final Monde m = new Monde(new Emprise(0, 0, 15, 11), MARGE + 1, (x, z) -> 70 + x);
+        final int p = hauteurConseillee(m.carte(), m.emprise, null);
+        final Plan plan = m.plan(p);
+        assertEquals(Verdict.APLANIR, plan.verdict(), plan.raison());
+        assertEquals(MARGE, plan.marge());
+        for (final Cible c : plan.cibles())
+        {
+            assertTrue(m.emprise.distance(c.x(), c.z()) <= MARGE, "hors de la carte lue : " + c);
+        }
+        m.sansMarche(plan);
+    }
+
+    // --- Lecture par paliers ---
+
+    @Test
+    void margeALireParPaliers()
+    {
+        final IntBinaryOperator raide = (x, z) -> 70 + x;
+        final Emprise e = new Emprise(0, 0, 15, 11);
+        final int p = 78;
+        assertEquals(12, margeALire(new Monde(e, 7, raide).carte(), e, p, R));
+        assertEquals(18, margeALire(new Monde(e, 13, raide).carte(), e, p, R));
+        assertEquals(24, margeALire(new Monde(e, 19, raide).carte(), e, p, R));
+        assertEquals(0, margeALire(new Monde(e, 25, raide).carte(), e, p, R));
+        // Du plat : le premier palier suffit, et lire plus large ne change pas le plan
+        final IntBinaryOperator bosse = (x, z) -> x >= 2 && x <= 4 && z == 3 ? 72 : 70;
+        assertEquals(0, margeALire(new Monde(e, 7, bosse).carte(), e, 70, R));
+        final Plan court = new Monde(e, 7, bosse).plan(70);
+        final Plan large = new Monde(e, 25, bosse).plan(70);
+        assertEquals(court.cibles(), large.cibles());
+        assertEquals(court.marge(), large.marge());
+    }
+
+    // --- Refus qui restent ---
+
+    private static Monde mare(final int colonnesDEau, final int fond)
     {
         final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> 70);
         for (int i = 0; i < colonnesDEau; i++)
         {
-            m.poser(i % 10, i / 10, new Colonne(70, 67, EAU));
+            m.poser(i % 10, i / 10, new Colonne(70, 70 - fond, EAU));
         }
         return m;
     }
 
     @Test
-    void eauTrentePourCentComblee()
+    void refusEauProfondePlusDeLaMoitie()
     {
-        final Plan plan = mare(30).plan(70);
-        assertEquals(Verdict.APLANIR, plan.verdict());
-        assertEquals(30 * 3, plan.blocs());
+        final Plan plan = mare(51, 3).plan(70);
+        assertEquals(Verdict.REFUS, plan.verdict());
+        assertEquals("Trop d'eau profonde sous le bâtiment", plan.raison());
+        assertTrue(plan.cibles().isEmpty());
+        assertEquals(51, plan.fautives().size());
+        assertTrue(plan.fautives().contains(new Point(0, 0)));
+        // La moitié tout juste : comblée
+        final Plan moitie = mare(50, 3).plan(70);
+        assertEquals(Verdict.APLANIR, moitie.verdict());
+        assertEquals(50 * 3, moitie.blocs());
+        assertTrue(moitie.fautives().isEmpty());
+    }
+
+    @Test
+    void eauPeuProfondeToujoursComblee()
+    {
+        final Plan plan = mare(100, 2).plan(70);
+        assertEquals(Verdict.APLANIR, plan.verdict(), plan.raison());
         final Cible c = cibleEn(plan, 0, 0);
         assertNotNull(c);
         assertEquals(70, c.cible());
@@ -281,65 +539,56 @@ class SolTest
     }
 
     @Test
-    void eauQuarantePourCentRefusee()
-    {
-        final Plan plan = mare(40).plan(70);
-        assertEquals(Verdict.REFUS, plan.verdict());
-        assertEquals("Trop d'eau : plus du tiers du bâtiment", plan.raison());
-    }
-
-    @Test
-    void lave()
+    void refusLave()
     {
         final Monde m = new Monde(new Emprise(0, 0, 4, 4), (x, z) -> 70);
         m.poser(5, 2, new Colonne(70, 70, LAVE));
         final Plan plan = m.plan(70);
         assertEquals(Verdict.REFUS, plan.verdict());
         assertEquals("De la lave sous le bâtiment", plan.raison());
-        // Plus loin que la plateforme : pas de refus
+        assertEquals(java.util.List.of(new Point(5, 2)), plan.fautives());
+        // Plus loin que le bâtiment : pas de refus, la lave est un obstacle
         final Monde loin = new Monde(new Emprise(0, 0, 4, 4), (x, z) -> 70);
         loin.poser(7, 2, new Colonne(70, 70, LAVE));
         assertEquals(Verdict.OK, loin.plan(70).verdict());
     }
 
     @Test
+    void refusFailleAuDelaDUnQuart()
+    {
+        // 25 colonnes sur 100 à 33 sous P : comblées ; 26 : refus
+        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> 70);
+        for (int i = 0; i < 25; i++)
+        {
+            m.poser(i % 10, i / 10, new Colonne(37, 37, 0));
+        }
+        assertEquals(Verdict.APLANIR, m.plan(70).verdict());
+        m.poser(5, 2, new Colonne(37, 37, 0));
+        final Plan plan = m.plan(70);
+        assertEquals(Verdict.REFUS, plan.verdict());
+        assertEquals("Faille trop profonde sous le bâtiment", plan.raison());
+        assertEquals(26, plan.fautives().size());
+        // 32 de fond tout juste, sur toute l'emprise : ce n'est pas une faille
+        final Monde creux = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> x >= 0 && x <= 9 && z >= 0 && z <= 9 ? 38 : 70);
+        assertNotEquals(Verdict.REFUS, creux.plan(70).verdict());
+    }
+
+    @Test
     void puitsIsoleComble()
     {
-        // Une seule colonne à 17 sous P : comblée jusqu'en bas, pas de refus
         final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> 70);
-        m.poser(3, 3, new Colonne(53, 53, 0));
+        m.poser(3, 3, new Colonne(20, 20, 0));
         final Plan plan = m.plan(70);
         assertEquals(Verdict.APLANIR, plan.verdict());
         assertEquals(70, cibleEn(plan, 3, 3).cible());
-        assertEquals(17, plan.blocs());
+        assertEquals(50, plan.blocs());
         rejoueSansRien(m, 70);
     }
 
     @Test
-    void failleSeulementAuDelaDeCinqPourCent()
+    void lacProfondSousLaMoitieComble()
     {
-        // 4 colonnes profondes sur 100 : comblées ; 6 : refus (avec les réglages par défaut, le dénivelé q95 − q5 les voit
-        // aussi et refuse le premier)
-        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> 70);
-        for (int i = 0; i < 4; i++)
-        {
-            m.poser(i, 4, new Colonne(50, 50, 0));
-        }
-        assertEquals(Verdict.APLANIR, m.plan(70).verdict());
-        m.poser(4, 4, new Colonne(50, 50, 0));
-        m.poser(5, 4, new Colonne(50, 50, 0));
-        assertEquals(Verdict.REFUS, m.plan(70).verdict());
-        // Règle seule, dénivelé permis : 6 % de colonnes à plus de 16 refusent, 5 % non
-        final Reglages large = new Reglages(6, 40, 33, 16);
-        assertEquals("Faille trop profonde sous le bâtiment", Sol.plan(m.carte(), m.emprise, 70, large).raison());
-        m.poser(5, 4, new Colonne(70, 70, 0));
-        assertEquals(Verdict.APLANIR, Sol.plan(m.carte(), m.emprise, 70, large).verdict());
-    }
-
-    @Test
-    void lacProfondSousMoinsDUnTiersComble()
-    {
-        // 30 colonnes d'un lac de 20 de fond, surface au niveau de P : mesuré depuis la surface, il se comble
+        // 30 colonnes d'un lac de 20 de fond, surface juste sous P : mesuré depuis la surface, ce n'est pas une faille
         final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> 70);
         for (int i = 0; i < 30; i++)
         {
@@ -350,6 +599,149 @@ class SolTest
         // Le compte part du fond : 21 blocs par colonne d'eau
         assertEquals(30 * 21, plan.blocs());
         rejoueSansRien(m, 70);
+    }
+
+    @Test
+    void inconnu()
+    {
+        final Monde m = new Monde(new Emprise(0, 0, 4, 4), (x, z) -> 70);
+        m.poser(4, 4, Colonne.HORS);
+        assertEquals(Verdict.INCONNU, m.plan(70).verdict());
+        // Dans l'emprise + 6 : on attend encore
+        final Monde pres = new Monde(new Emprise(0, 0, 4, 4), (x, z) -> 70);
+        pres.poser(10, 2, Colonne.HORS);
+        assertEquals(Verdict.INCONNU, pres.plan(70).verdict());
+        // Dans la marge utile : le plan se fait, et dit qu'il est partiel
+        final Monde marge = new Monde(new Emprise(0, 0, 4, 4), (x, z) -> 70);
+        marge.poser(11, 2, Colonne.HORS);
+        final Plan partiel = marge.plan(70);
+        assertEquals(Verdict.OK, partiel.verdict());
+        assertTrue(partiel.partiel());
+        // Plus loin que la marge utile : rien à dire
+        final Monde loin = new Monde(new Emprise(0, 0, 4, 4), (x, z) -> 70);
+        loin.poser(20, 2, Colonne.HORS);
+        assertFalse(loin.plan(70).partiel());
+    }
+
+    @Test
+    void inconnuDansLeTalusPasDEscarpementContreLui()
+    {
+        // Un remblai de 6 qui bute sur des colonnes non chargées : partiel, et aucune colonne n'est marquée contre l'inconnu
+        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> 64);
+        for (int z = m.minZ; z < m.minZ + m.h; z++)
+        {
+            for (int x = 18; x < m.minX + m.w; x++)
+            {
+                m.poser(x, z, Colonne.HORS);
+            }
+        }
+        final Plan plan = m.plan(70);
+        assertEquals(Verdict.APLANIR, plan.verdict());
+        assertTrue(plan.partiel());
+        for (int z = 0; z <= 9; z++)
+        {
+            final Cible bord = cibleEn(plan, 17, z);
+            assertTrue(bord == null || bord.nature() != Nature.SOUTENEMENT, "escarpement contre l'inconnu : " + bord);
+        }
+    }
+
+    // --- Obstacles ---
+
+    @Test
+    void cheminBatiTraiteEnObstacle()
+    {
+        // Un remblai de 6 ; un chemin (BATI) traverse le talus à 4 colonnes : il n'est pas touché, le talus s'arrête
+        // contre lui en escarpement
+        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> 64);
+        for (int z = m.minZ; z < m.minZ + m.h; z++)
+        {
+            m.poser(13, z, new Colonne(64, 64, BATI));
+        }
+        final Plan plan = m.plan(70);
+        assertEquals(Verdict.APLANIR, plan.verdict());
+        for (int z = m.minZ; z < m.minZ + m.h; z++)
+        {
+            final Cible chemin = cibleEn(plan, 13, z);
+            assertTrue(chemin == null || chemin.cible() == chemin.sol() && chemin.nature() != Nature.SOUTENEMENT, "chemin touché : " + chemin);
+        }
+        final Cible contre = cibleEn(plan, 12, 5);
+        assertNotNull(contre);
+        assertTrue(contre.cible() >= 68, "remblai contre le chemin : " + contre);
+        assertEquals(Nature.SOUTENEMENT, contre.nature());
+        m.sansMarche(plan);
+        rejoueSansRien(m, 70);
+    }
+
+    @Test
+    void voisinIntouchableEscarpement()
+    {
+        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> 64);
+        for (int z = m.minZ; z < m.minZ + m.h; z++)
+        {
+            for (int x = 13; x < m.minX + m.w; x++)
+            {
+                m.poser(x, z, new Colonne(64, 64, INTOUCHABLE));
+            }
+        }
+        final Plan plan = m.plan(70);
+        for (final Cible c : plan.cibles())
+        {
+            assertTrue(c.x() < 13, "écrit chez le voisin : " + c);
+        }
+        assertEquals(Nature.SOUTENEMENT, cibleEn(plan, 12, 5).nature());
+        m.sansMarche(plan);
+    }
+
+    @Test
+    void intouchableJamaisDansLePlanEtHorsDuDenivele()
+    {
+        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> 70 + (x + z) % 3);
+        m.poser(2, 2, new Colonne(-64, -64, INTOUCHABLE));
+        m.poser(3, 3, new Colonne(120, 120, INTOUCHABLE));
+        m.poser(12, 4, new Colonne(90, 90, INTOUCHABLE));
+        final Plan plan = m.plan(71);
+        assertNotEquals(Verdict.REFUS, plan.verdict());
+        assertTrue(plan.denivele() <= 2);
+        assertNull(cibleEn(plan, 2, 2));
+        assertNull(cibleEn(plan, 3, 3));
+        assertNull(cibleEn(plan, 12, 4));
+    }
+
+    @Test
+    void batiNiveleSousLeBatimentIntactAilleurs()
+    {
+        final Monde m = new Monde(new Emprise(0, 0, 4, 4), (x, z) -> 70);
+        m.poser(2, 2, new Colonne(72, 72, BATI));
+        m.poser(9, 2, new Colonne(75, 75, BATI));
+        m.poser(8, 2, new Colonne(75, 75, 0));
+        m.poser(2, 6, new Colonne(72, 72, BATI));
+        final Plan plan = m.plan(70);
+        final Cible c = cibleEn(plan, 2, 2);
+        assertNotNull(c);
+        assertEquals(70, c.cible());
+        final Cible t = cibleEn(plan, 9, 2);
+        assertTrue(t == null || t.cible() == 75, "le bâti du talus garde sa hauteur");
+        final Cible tablier = cibleEn(plan, 2, 6);
+        assertTrue(tablier == null || tablier.cible() == 72, "le bâti du tablier garde sa hauteur");
+    }
+
+    @Test
+    void platformeAuBordDUnLacSansRefus()
+    {
+        // L'ancien refus « mur sorti du lac » : la colonne qui touche l'emprise est comblée, 12 blocs au-dessus de l'eau
+        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> 70);
+        for (int z = m.minZ; z < m.minZ + m.h; z++)
+        {
+            for (int x = 10; x < m.minX + m.w; x++)
+            {
+                m.poser(x, z, x == 10 ? new Colonne(61, 50, EAU) : new Colonne(58, 48, EAU));
+            }
+        }
+        final Plan plan = m.plan(70);
+        assertEquals(Verdict.APLANIR, plan.verdict(), plan.raison());
+        assertEquals(Nature.SOUTENEMENT, cibleEn(plan, 10, 5).nature());
+        assertEquals(70, cibleEn(plan, 10, 5).cible());
+        assertNull(cibleEn(plan, 11, 5), "le lac n'est pas comblé");
     }
 
     @Test
@@ -375,50 +767,8 @@ class SolTest
         assertEquals(attendu, plan.blocs());
         // Une eau dont aucune voisine ne descend sous sa surface reste intacte
         final Monde loin = new Monde(new Emprise(0, 0, 4, 4), (x, z) -> x >= -1 && x <= 5 && z >= -1 && z <= 5 ? 66 : 72);
-        loin.poser(2, -8, new Colonne(70, 68, EAU));
-        assertNull(cibleEn(loin.plan(66), 2, -8));
-    }
-
-    @Test
-    void intouchableJamaisDansLePlanEtHorsDuDenivele()
-    {
-        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> 70 + (x + z) % 3);
-        m.poser(2, 2, new Colonne(-64, -64, INTOUCHABLE));
-        m.poser(3, 3, new Colonne(120, 120, INTOUCHABLE));
-        m.poser(12, 4, new Colonne(90, 90, INTOUCHABLE));
-        final Plan plan = m.plan(71);
-        assertNotEquals(Verdict.REFUS, plan.verdict());
-        assertTrue(plan.denivele() <= 2);
-        assertNull(cibleEn(plan, 2, 2));
-        assertNull(cibleEn(plan, 3, 3));
-        assertNull(cibleEn(plan, 12, 4));
-    }
-
-    @Test
-    void batiNiveleEnPlateformeIntactEnTalus()
-    {
-        final Monde m = new Monde(new Emprise(0, 0, 4, 4), (x, z) -> 70);
-        m.poser(2, 2, new Colonne(72, 72, BATI));
-        m.poser(9, 2, new Colonne(75, 75, BATI));
-        m.poser(8, 2, new Colonne(75, 75, 0));
-        final Plan plan = m.plan(70);
-        final Cible c = cibleEn(plan, 2, 2);
-        assertNotNull(c);
-        assertEquals(70, c.cible());
-        final Cible t = cibleEn(plan, 9, 2);
-        assertTrue(t == null || t.cible() == 75, "le bâti du talus garde sa hauteur");
-    }
-
-    @Test
-    void inconnuDansLEmprise()
-    {
-        final Monde m = new Monde(new Emprise(0, 0, 4, 4), (x, z) -> 70);
-        m.poser(4, 4, Colonne.HORS);
-        assertEquals(Verdict.INCONNU, m.plan(70).verdict());
-        // Dans la marge : traitée comme intouchable
-        final Monde marge = new Monde(new Emprise(0, 0, 4, 4), (x, z) -> 70);
-        marge.poser(7, 7, Colonne.HORS);
-        assertEquals(Verdict.OK, marge.plan(70).verdict());
+        loin.poser(2, -23, new Colonne(70, 68, EAU));
+        assertNull(cibleEn(loin.plan(66), 2, -23));
     }
 
     @Test
@@ -435,125 +785,18 @@ class SolTest
         assertNull(cibleEn(plan, 10, 2));
     }
 
+    // --- Colonnes hors d'atteinte ---
+
     @Test
-    void bornesDeLaMarge()
+    void falaiseEnContrebasNiRefuseeNiComblee()
     {
-        // Un mur de terre haut tout autour, loin : la plateforme est à 70, le talus le rabote jusqu'à MARGE
-        final Monde m = new Monde(new Emprise(0, 0, 4, 4), (x, z) -> 76);
-        for (int z = 0; z <= 4; z++)
-        {
-            for (int x = 0; x <= 4; x++)
-            {
-                m.poser(x, z, new Colonne(70, 70, 0));
-            }
-        }
+        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> x >= 11 ? 40 : 70);
         final Plan plan = m.plan(70);
-        assertEquals(Verdict.APLANIR, plan.verdict());
-        boolean auBord = false;
+        assertNotEquals(Verdict.REFUS, plan.verdict());
         for (final Cible c : plan.cibles())
         {
-            final double d = m.emprise.distance(c.x(), c.z());
-            assertTrue(d <= MARGE, "modifiée au-delà de la marge : " + c);
-            if (c.nature() == Nature.PLATEFORME)
-            {
-                assertTrue(d <= 1);
-            }
-            if (d > 1 && c.cible() != c.sol())
-            {
-                auBord |= d > 4;
-            }
+            assertTrue(c.x() < 11 || c.cible() == c.sol(), "vide comblé : " + c);
         }
-        assertTrue(auBord, "le talus va plus loin que la plateforme");
-        // La diagonale de l'angle (distance √2) est du talus, le côté (distance 1) de la plateforme
-        assertEquals(Nature.PLATEFORME, cibleEn(plan, 5, 2).nature());
-        assertNotEquals(Nature.PLATEFORME, cibleEn(plan, 5, 5).nature());
-        assertEquals(70, cibleEn(plan, 5, 2).cible());
-    }
-
-    // --- Idempotence ---
-
-    private static void rejoueSansRien(final Monde m, final int p)
-    {
-        final Plan premier = m.plan(p);
-        assertTrue(premier.blocs() > 0 || !premier.cibles().isEmpty());
-        m.appliquer(premier);
-        final Plan second = m.plan(p);
-        assertEquals(0, second.blocs(), "rejoué : " + second.cibles());
-        assertTrue(second.cibles().isEmpty(), "rejoué : " + second.cibles());
-        assertEquals(Verdict.OK, second.verdict());
-    }
-
-    @Test
-    void idempotentSurPente()
-    {
-        final Monde m = new Monde(new Emprise(0, 0, 4, 4), (x, z) -> 70 + Math.floorDiv(x, 4) + Math.floorDiv(z, 5));
-        rejoueSansRien(m, hauteurConseillee(m.carte(), m.emprise, null));
-    }
-
-    @Test
-    void idempotentAvecMur()
-    {
-        final Monde m = marche(9);
-        rejoueSansRien(m, 70);
-        // Côté remblai aussi : le mur est en bas
-        final Monde bas = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> x <= 4 ? 79 : 70);
-        rejoueSansRien(bas, 79);
-    }
-
-    @Test
-    void idempotentAvecDigueEauEtArbres()
-    {
-        final Monde m = new Monde(new Emprise(0, 0, 4, 4), (x, z) -> x >= -1 && x <= 5 && z >= -1 && z <= 5 ? 66 : 72);
-        m.poser(2, -3, new Colonne(70, 68, EAU));
-        m.poser(1, 1, new Colonne(66, 64, EAU));
-        m.poser(7, 7, new Colonne(72, 72, ARBRE));
-        rejoueSansRien(m, 66);
-    }
-
-    @Test
-    void idempotentSurTerrainBossele()
-    {
-        final Monde m = new Monde(new Emprise(0, 0, 7, 5), (x, z) -> 70 + (int) Math.round(2 * Math.sin(x * 0.7) + 1.5 * Math.cos(z * 0.5)));
-        final int p = hauteurConseillee(m.carte(), m.emprise, null);
-        rejoueSansRien(m, p);
-    }
-
-    // --- Correction 3 (partie j1) ---
-
-    /** Un lac à l'est : la marge plate (x = 10) est sur l'eau, surface {@code surfaceBord} ; plus loin, surface {@code surface}. */
-    private static Monde lacALEst(final int surfaceBord, final int surface)
-    {
-        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> 70);
-        for (int z = m.minZ; z < m.minZ + m.h; z++)
-        {
-            for (int x = 10; x < m.minX + m.w; x++)
-            {
-                m.poser(x, z, x == 10 ? new Colonne(surfaceBord, 50, EAU) : new Colonne(surface, 48, EAU));
-            }
-        }
-        return m;
-    }
-
-    @Test
-    void murSortiDuLacRefuseAuDelaDeMurMax()
-    {
-        final Plan haut = lacALEst(61, 58).plan(70);
-        assertEquals(Verdict.REFUS, haut.verdict());
-        assertEquals("Terrain trop raide : 12 blocs de dénivelé, 10 au plus", haut.raison());
-        assertTrue(haut.cibles().isEmpty());
-        // 10 blocs au-dessus de l'eau : un mur, permis
-        final Plan dix = lacALEst(61, 60).plan(70);
-        assertEquals(Verdict.APLANIR, dix.verdict());
-        assertEquals(Nature.SOUTENEMENT, cibleEn(dix, 10, 5).nature());
-        assertEquals(70, cibleEn(dix, 10, 5).cible());
-    }
-
-    @Test
-    void falaiseNaturelleAuBordNeRefusePas()
-    {
-        // Une falaise de 20 blocs que le plan ne crée pas (la plateforme est déjà à P, rien ne bouge) : pas de refus
-        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> x >= 11 ? 50 : 70);
-        assertNotEquals(Verdict.REFUS, m.plan(70).verdict());
     }
 
     @Test
@@ -567,101 +810,186 @@ class SolTest
         {
             if (m.emprise.distance(c.x(), c.z()) > 1)
             {
-                assertTrue(c.cible() - c.sol() <= R.talusMax(), "colonne de marge trop remontée : " + c);
+                assertTrue(c.cible() - c.sol() <= R.ravinProfondeur(), "colonne de marge trop remontée : " + c);
             }
             if (c.z() >= 2 && c.z() <= 7)
             {
                 assertTrue(c.x() < 15 || c.cible() == c.sol(), "ravin ou ce qu'il cache touché : " + c);
             }
         }
+        m.sansMarche(plan);
         rejoueSiBouge(m, 70);
-    }
-
-    @Test
-    void collineDeLaMargeRaboteeEnPente()
-    {
-        // Arbitrage corr3 : seule une colonne à REMONTER de plus de talusMax est laissée ; une colline se rabote en pente
-        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> x >= 13 ? 90 : 70);
-        final Plan plan = m.plan(70);
-        assertNotEquals(Verdict.REFUS, plan.verdict());
-        final Cible pied = cibleEn(plan, 13, 5);
-        assertNotNull(pied, "la colline n'est plus laissée");
-        assertTrue(pied.cible() < pied.sol());
-        assertTrue(pied.cible() - 70 <= 3, "pas de mur au pied : " + pied);
-        rejoueSansRien(m, 70);
     }
 
     @Test
     void trouDeLaMargeLaisseSansIlot()
     {
         // Un creux à 20 sous P dans la marge, avec une colonne moins basse isolée dedans : rien n'est remonté de plus de
-        // talusMax, et la colonne isolée n'est pas remontée seule en pilier
-        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> x >= 13 ? 50 : 70);
-        m.poser(15, 5, new Colonne(60, 60, 0));
+        // ravinProfondeur, et la colonne isolée n'est pas remontée seule en pilier
+        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> x >= 14 ? 50 : 70);
+        m.poser(16, 5, new Colonne(60, 60, 0));
         final Plan plan = m.plan(70);
         assertNotEquals(Verdict.REFUS, plan.verdict());
-        assertNull(cibleEn(plan, 15, 5));
+        final Cible ilot = cibleEn(plan, 16, 5);
+        assertTrue(ilot == null || ilot.cible() == ilot.sol(), "pilier : " + ilot);
         for (final Cible c : plan.cibles())
         {
-            assertTrue(m.emprise.distance(c.x(), c.z()) <= 1 || c.cible() - c.sol() <= R.talusMax(), "trop remontée : " + c);
+            assertTrue(m.emprise.distance(c.x(), c.z()) <= 1 || c.cible() - c.sol() <= R.ravinProfondeur(), "trop remontée : " + c);
         }
     }
 
-    @Test
-    void penteSansMarcheDePlusDUnBlocEtSansAngleDroit()
-    {
-        for (final Emprise e : new Emprise[] {new Emprise(0, 0, 4, 4), new Emprise(-7, 3, 24, 12), new Emprise(100, -40, 102, -10)})
-        {
-            for (int z = e.minZ() - MARGE; z <= e.maxZ() + MARGE; z++)
-            {
-                for (int x = e.minX() - MARGE; x <= e.maxX() + MARGE; x++)
-                {
-                    assertTrue(Math.abs(Sol.pente(e, x, z) - Sol.pente(e, x + 1, z)) <= 1, "pente en " + x + "," + z);
-                    assertTrue(Math.abs(Sol.pente(e, x, z) - Sol.pente(e, x, z + 1)) <= 1, "pente en " + x + "," + z);
-                }
-            }
-        }
-        // Le long d'un grand côté, à 5 colonnes du bâtiment, l'écart permis varie : la ligne de niveau n'est pas droite
-        final Emprise grand = new Emprise(0, 0, 39, 9);
-        final java.util.Set<Integer> valeurs = new java.util.HashSet<>();
-        for (int x = 0; x <= 39; x++)
-        {
-            valeurs.add(Sol.pente(grand, x, -5));
-        }
-        assertTrue(valeurs.size() >= 2, "ligne de niveau droite : " + valeurs);
-    }
+    // --- Modes et idempotence ---
 
-    @Test
-    void talusGrandBatimentMarchesDUnBlocEtIdempotent()
+    private static void rejoueSansRien(final Monde m, final int p)
     {
-        final Monde m = new Monde(new Emprise(0, 0, 29, 15), (x, z) -> 70 + Math.floorDiv(x, 3) / 2 + Math.floorDiv(z, 4));
-        final int p = hauteurConseillee(m.carte(), m.emprise, null);
-        final Plan plan = m.plan(p);
-        final Map<Long, Integer> f = m.finales(plan);
-        for (int z = m.minZ; z < m.minZ + m.h; z++)
-        {
-            for (int x = m.minX; x < m.minX + m.w; x++)
-            {
-                for (final int[] d : new int[][] {{1, 0}, {0, 1}})
-                {
-                    if (m.emprise.distance(x, z) <= MARGE && m.emprise.distance(x + d[0], z + d[1]) <= MARGE)
-                    {
-                        assertTrue(Math.abs(m.finale(f, x, z) - m.finale(f, x + d[0], z + d[1])) <= 1, "marche en " + x + "," + z);
-                    }
-                }
-            }
-        }
-        rejoueSansRien(m, p);
+        final Plan premier = m.plan(p);
+        assertTrue(premier.blocs() > 0 || !premier.cibles().isEmpty());
+        m.appliquer(premier);
+        final Plan second = m.plan(p);
+        assertEquals(0, second.blocs(), "rejoué : " + second.cibles());
+        assertTrue(second.cibles().isEmpty(), "rejoué : " + second.cibles());
+        assertEquals(Verdict.OK, second.verdict());
     }
 
     private static void rejoueSiBouge(final Monde m, final int p)
     {
-        final Plan premier = m.plan(p);
-        if (premier.cibles().isEmpty())
+        if (!m.plan(p).cibles().isEmpty())
         {
-            return;
+            rejoueSansRien(m, p);
         }
+    }
+
+    @Test
+    void poseRejoueeSurTerrainBossele()
+    {
+        final Monde m = new Monde(new Emprise(0, 0, 7, 5), (x, z) -> 70 + (int) Math.round(2 * Math.sin(x * 0.7) + 1.5 * Math.cos(z * 0.5)));
+        final int p = hauteurConseillee(m.carte(), m.emprise, null);
+        m.sansMarche(m.plan(p));
         rejoueSansRien(m, p);
     }
-}
 
+    @Test
+    void poseRejoueeGrandBatimentSurPente()
+    {
+        final Monde m = new Monde(new Emprise(0, 0, 29, 15), (x, z) -> 70 + Math.floorDiv(x, 3) / 2 + Math.floorDiv(z, 4));
+        final int p = hauteurConseillee(m.carte(), m.emprise, null);
+        m.sansMarche(m.plan(p));
+        rejoueSansRien(m, p);
+    }
+
+    @Test
+    void poseRejoueeSurCentTerrains()
+    {
+        // Des reliefs tirés d'une graine, du doux au très raide : jamais de refus, jamais de marche créée, et le plan
+        // rejoué sur son résultat ne déplace plus rien
+        for (int graine = 0; graine < 100; graine++)
+        {
+            final int g = graine;
+            final double raideur = 0.2 + 0.03 * graine;
+            final Emprise e = new Emprise(0, 0, 5 + graine % 17, 4 + graine % 11);
+            final Monde m = new Monde(e, (x, z) -> 70 + (int) Math.round(raideur * (10 * Bruit.lisse(x, z, 12, g) + 4 * Bruit.lisse(x, z, 5, g + 1000))));
+            final int p = hauteurConseillee(m.carte(), e, null);
+            final Plan plan = m.plan(p);
+            assertNotEquals(Verdict.REFUS, plan.verdict(), "graine " + graine + " : " + plan.raison());
+            m.sansMarche(plan);
+            m.appliquer(plan);
+            final Plan second = m.plan(p);
+            assertEquals(0, second.blocs(), "graine " + graine + " rejouée : " + second.cibles());
+        }
+    }
+
+    @Test
+    void poseRejoueeAvecLacDigueEtArbres()
+    {
+        // Un lac (surface 70) au nord de la cuvette : sa première rangée devient digue, et reste une rive au tour suivant
+        final Monde m = new Monde(new Emprise(0, 0, 4, 4), (x, z) -> x >= -1 && x <= 5 && z >= -1 && z <= 5 ? 66 : 72);
+        for (int z = m.minZ; z <= -4; z++)
+        {
+            for (int x = m.minX; x < m.minX + m.w; x++)
+            {
+                m.poser(x, z, new Colonne(70, 62, EAU));
+            }
+        }
+        m.poser(1, 1, new Colonne(66, 64, EAU));
+        m.poser(7, 7, new Colonne(72, 72, ARBRE));
+        final Plan plan = m.plan(66);
+        assertTrue(plan.cibles().stream().anyMatch(c -> c.nature() == Nature.DIGUE));
+        rejoueSansRien(m, 66);
+    }
+
+    @Test
+    void entretienNeRemetQueLaPlateforme()
+    {
+        final Monde m = versant(1.0);
+        final int p = hauteurConseillee(m.carte(), m.emprise, null);
+        final Plan pose = m.plan(p);
+        m.appliquer(pose);
+        assertTrue(m.plan(p, Mode.ENTRETIEN).cibles().isEmpty(), "rien n'a bougé : rien à entretenir");
+
+        // Un bloc creusé dans le tablier, trois dans le remblai du talus, un bloc posé (BATI) dans l'emprise
+        final Cible tablier = pose.cibles().stream()
+          .filter(c -> c.nature() == Nature.PLATEFORME && m.emprise.distance(c.x(), c.z()) > 1).findFirst().orElseThrow();
+        final Cible talus = pose.cibles().stream()
+          .filter(c -> c.nature() == Nature.TALUS && c.cible() > c.sol() && m.emprise.distance(c.x(), c.z()) > 8).findFirst().orElseThrow();
+        m.poser(tablier.x(), tablier.z(), new Colonne(p - 1, p - 1, 0));
+        m.poser(talus.x(), talus.z(), new Colonne(talus.cible() - 3, talus.cible() - 3, 0));
+        m.poser(3, 3, new Colonne(p + 4, p + 4, BATI));
+        final Plan entretien = m.plan(p, Mode.ENTRETIEN);
+        assertEquals(1, entretien.cibles().size(), "cette seule colonne : " + entretien.cibles());
+        final Cible c = entretien.cibles().get(0);
+        assertEquals(tablier.x(), c.x());
+        assertEquals(tablier.z(), c.z());
+        assertEquals(p, c.cible());
+        assertEquals(Nature.PLATEFORME, c.nature());
+        assertEquals(1, entretien.blocs());
+        assertEquals(0, entretien.aLire());
+
+        // La pose, elle, refait aussi le talus et nivelle le bloc posé
+        final Plan repose = m.plan(p);
+        assertNotNull(cibleEn(repose, talus.x(), talus.z()));
+        assertEquals(p, cibleEn(repose, 3, 3).cible());
+    }
+
+    @Test
+    void entretienSurTerrainJamaisTerrasseSansTalus()
+    {
+        final Monde m = versant(1.0);
+        final int p = hauteurConseillee(m.carte(), m.emprise, null);
+        final Plan plan = m.plan(p, Mode.ENTRETIEN);
+        assertEquals(Verdict.APLANIR, plan.verdict());
+        for (final Cible c : plan.cibles())
+        {
+            assertTrue(m.emprise.distance(c.x(), c.z()) <= 3, "talus recalculé : " + c);
+            assertTrue(c.cible() == p || c.cible() == c.sol(), "hors plateforme : " + c);
+        }
+    }
+
+    // --- Réglages ---
+
+    @Test
+    void reglagesDeLaV1GardentLesNouveauxParDefaut()
+    {
+        final Reglages v1 = new Reglages(6, 10, 33, 16);
+        assertEquals(Reglages.DEFAUT, v1);
+        assertEquals(40, v1.penteCentiemes());
+        assertEquals(12, v1.ravinProfondeur());
+        assertEquals(MARGE_MAX, v1.margeMax());
+        assertEquals(50, v1.eauProfondePourCent());
+        assertEquals(32, v1.failleProfondeur());
+        assertEquals(25, v1.faillePourCent());
+    }
+
+    @Test
+    void margeMaxReglable()
+    {
+        final Monde m = versant(1.0);
+        final Reglages court = new Reglages(6, 10, 33, 16, 40, 12, 12, 50, 32, 25);
+        final Plan plan = Sol.plan(m.carte(), m.emprise, 78, court);
+        assertEquals(12, plan.marge());
+        assertEquals(0, plan.aLire());
+        for (final Cible c : plan.cibles())
+        {
+            assertTrue(m.emprise.distance(c.x(), c.z()) <= 12, "au-delà de la marge : " + c);
+        }
+    }
+}

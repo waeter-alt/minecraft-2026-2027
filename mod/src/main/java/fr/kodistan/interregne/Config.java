@@ -1323,6 +1323,46 @@ public final class Config
       .comment("Terraforming tool: how far a column may move from its original ground, in blocks")
       .defineInRange("limite", 4, 1, 32);
 
+    public static final ModConfigSpec.IntValue TERRA_PENTE_CENTIEMES = BUILDER
+      .comment("Ground under a building: gentle slope of the banks around the platform, in hundredths of a block per column (40 = 1 block every 2.5 columns); a steeper relief raises it up to 100")
+      .defineInRange("penteCentiemes", 40, 10, 100);
+
+    public static final ModConfigSpec.IntValue TERRA_RAVIN_PROFONDEUR = BUILDER
+      .comment("Ground under a building: a column of the banks that would be raised by more than this, in blocks, is left as it is (ravine, pit)")
+      .defineInRange("ravinProfondeur", 12, 0, 64);
+
+    public static final ModConfigSpec.IntValue TERRA_MARGE_MAX = BUILDER
+      .comment("Ground under a building: widest banks around the footprint, in columns (they grow by steps of 6 as the relief asks)")
+      .defineInRange("margeMax", 24, 0, 24);
+
+    public static final ModConfigSpec.IntValue TERRA_EAU_PROFONDE_POURCENT = BUILDER
+      .comment("Share of the footprint in water more than 2 blocks deep, in percent, beyond which the building is refused; shallower water is filled")
+      .defineInRange("eauProfondePourCent", 50, 0, 100);
+
+    public static final ModConfigSpec.IntValue TERRA_FAILLE_PROFONDEUR = BUILDER
+      .comment("A column of the footprint more than this many blocks under the building's ground counts as a chasm")
+      .defineInRange("failleProfondeur", 32, 0, 256);
+
+    public static final ModConfigSpec.IntValue TERRA_FAILLE_POURCENT = BUILDER
+      .comment("Share of the footprint in chasm columns, in percent, beyond which the building is refused")
+      .defineInRange("faillePourCent", 25, 0, 100);
+
+    public static final ModConfigSpec.IntValue TERRA_BROSSE_MIN = BUILDER
+      .comment("Terraforming brush: smallest diameter, in blocks (odd)")
+      .defineInRange("brosseMin", 3, 1, 63);
+
+    public static final ModConfigSpec.IntValue TERRA_BROSSE_MAX = BUILDER
+      .comment("Terraforming brush: largest diameter, in blocks (odd)")
+      .defineInRange("brosseMax", 21, 1, 63);
+
+    public static final ModConfigSpec.IntValue TERRA_BROSSE_LIMITE = BUILDER
+      .comment("Terraforming brush: how far a column may move from its original ground, in blocks")
+      .defineInRange("brosseLimite", 12, 1, 64);
+
+    public static final ModConfigSpec.IntValue TERRA_BROSSE_ANNULATIONS = BUILDER
+      .comment("Terraforming brush: strokes a player can undo")
+      .defineInRange("brosseAnnulations", 32, 1, 256);
+
     public static final ModConfigSpec.BooleanValue TERRA_TERRITOIRE = BUILDER
       .comment("Smooth the first territory lightly when a town hall is founded (terrain/TerritoireLisse)")
       .define("territoire", true);
