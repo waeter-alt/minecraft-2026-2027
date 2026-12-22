@@ -24,6 +24,7 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
+import fr.kodistan.interregne.admin.Pause;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -496,7 +497,8 @@ public final class ArenaRuntime
         }
         final Optional<String> wanted = ArenaRotation.open(today, ArenaState.get(server).forcing(),
           ArenaRotation.parse(Config.ARENA_ROTATION.get()), id -> openable(server, id));
-        final String target = wanted.orElse(null);
+        // The admin pause closes the arena (portal included); it reopens at the resume (Pause calls apply)
+        final String target = Pause.active() ? null : wanted.orElse(null);
         failed = failedFor(failed, target);
         if (Objects.equals(target, open) || (target != null && (target.equals(opening) || target.equals(failed))))
         {
@@ -548,6 +550,12 @@ public final class ArenaRuntime
         InterregneMod.LOGGER.info("Arène fermée : {}", open);
         final String closing = open;
         open = null;
+        // Pause, midnight or an admin's change: the kits bought are refunded to whoever is inside.
+        // TODO Duncan à confirmer : remboursement du kit au changement d'arène de minuit.
+        for (final ServerPlayer player : ArenaSessions.playersIn(server, closing))
+        {
+            ArenaSessions.safely(player, "remboursement des kits", () -> ArenaLoadout.refundKits(player));
+        }
         ArenaSessions.closeArena(server, closing);
         ArenaScoring.newOpening();
         onClosed(server, closing);
