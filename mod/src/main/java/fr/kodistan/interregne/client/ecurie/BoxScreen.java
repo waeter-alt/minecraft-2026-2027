@@ -628,24 +628,23 @@ final class BoxScreen extends EcranEcurie
             PlayDriver.seen(c.nom, px, y, pw, 20, !interdit);
             final int f = interdit ? Palette.PAPER_DARK : pris ? Palette.GREEN_SOFT : sur ? Palette.CARD_HOVER : Palette.PAPER_LIGHT;
             plaque(px, y, px + pw, y + 20, f, pris ? Palette.GREEN : interdit ? Palette.EDGE : Palette.RULE, f);
-            final String mot = larg(c.nom) + (c == Charrette.AUCUNE ? 0 : 15) <= pw - 6 ? c.nom : c == Charrette.CHARIOT ? "Chariot" : c.nom;
-            final boolean icone = c != Charrette.AUCUNE && larg(mot) + 15 <= pw - 6;
-            int tx = Math.round(px + (pw - larg(mot) - (icone ? 15 : 0)) / 2F);
-            if (icone)
+            // Its whole name first, then its icon (a padlock when locked), then the short name
+            final String court = c == Charrette.CHARIOT ? "Chariot" : c.nom;
+            final boolean marque = c != Charrette.AUCUNE;
+            final boolean entier = larg(c.nom) <= pw - 6;
+            final String mot = entier ? c.nom : court;
+            final boolean icone = marque && larg(mot) + 15 <= pw - 6;
+            final int tx = Math.round(px + (pw - larg(mot) - (icone ? 15 : 0)) / 2F);
+            if (icone && interdit)
+            {
+                icone("cadenas", tx, y + 4, 11);
+            }
+            else if (icone)
             {
                 final ItemStack stack = objet(c);
-                fondu(interdit ? 0.45F : 1, () -> objet(stack, Math.round(px + (pw - larg(mot) - 15) / 2F), y + 3, 13));
-                tx += 15;
+                objet(stack, tx, y + 3, 13);
             }
-            texte(Ui.fit(font, mot, pw - 4), Math.max(px + 2, tx), y + 6, interdit ? Palette.MUTED : Palette.INK);
-            if (interdit)
-            {
-                icone("cadenas", px + pw - 10, y + 1, 8);
-            }
-            else if (n > 0 && c != Charrette.AUCUNE)
-            {
-                texte("×" + n, px + pw - 3 - larg("×" + n), y + 1, Palette.GREEN, false, false);
-            }
+            texte(Ui.fit(font, mot, pw - 4), Math.max(px + 2, tx + (icone ? 15 : 0)), y + 6, interdit ? Palette.MUTED : Palette.INK);
             if (sur)
             {
                 infobulle(interdit ? "Réservé aux chevaux de trait."
