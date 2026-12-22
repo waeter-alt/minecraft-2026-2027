@@ -11,6 +11,7 @@ import fr.kodistan.interregne.music.MusicSync;
 import fr.kodistan.interregne.politics.Empire;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -42,8 +43,10 @@ import java.util.Set;
 public final class GardesPalais
 {
     public static final String ROLE = "garde_palais";
-    /** The palace building's element in the plan ("Palais impérial"). */
-    private static final String PALAIS = "palais_imperial";
+    /** The imperial throne (Hall: local 49, 4 of the palace, plan x -1, z -246). */
+    private static final ResourceLocation TRONE = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "trone_imperial");
+    private static final int TRONE_DX = -1;
+    private static final int TRONE_DZ = -246;
     /** One look every 5 s until done: the city may be generated while the server runs. */
     private static final int PERIODE = 100;
 
@@ -171,7 +174,7 @@ public final class GardesPalais
             InterregneMod.LOGGER.info("Cité : le palais de la zone de la cité est remis au plan (fontaine en {} {})", fx, fz);
         }
         poster(level, fx, fz);
-        posterSalle(level, fx, fz, plan);
+        posterSalle(level, fx, fz);
         fait = true;
     }
 
@@ -198,12 +201,18 @@ public final class GardesPalais
         return new double[] {fx, fz};
     }
 
-    private static void posterSalle(final ServerLevel level, final int fx, final int fz, final CitePlan plan)
+    private static void posterSalle(final ServerLevel level, final int fx, final int fz)
     {
         final CiteSpawns spawns = CiteSpawns.get(level.getServer());
-        final CitePlan.Element palais = plan.element(PALAIS);
-        // The hall's floor is the plan's palace ground + 3 (PalaisBuild fl + 1); the world is looked at rather than trusted
-        final int haut = (palais == null ? 100 : palais.y()) + 9;
+        // The world's height is looked at, not the plan's (a test world sits lower): the throne stands three blocks over the
+        // hall's floor (Hall: throne at a + 3); the search starts a little above the dais
+        final Integer trone = trone(level, fx + TRONE_DX, fz + TRONE_DZ);
+        if (trone == null)
+        {
+            InterregneMod.LOGGER.warn("Cité : trône impérial introuvable en {} {}, pas de gardes dans la salle du trône", fx + TRONE_DX, fz + TRONE_DZ);
+            return;
+        }
+        final int haut = trone + 3;
         int poses = 0;
         for (int i = 0; i < POSTES_SALLE.size(); i++)
         {
@@ -231,8 +240,24 @@ public final class GardesPalais
         }
         if (poses > 0)
         {
-            InterregneMod.LOGGER.info("Cité : {} gardes en poste dans la salle du trône", poses);
+            InterregneMod.LOGGER.info("Cité : {} gardes en poste dans la salle du trône (trône en Y {})", poses, trone);
         }
+    }
+
+    /** The imperial throne's height in its column, null when it is not there. */
+    @Nullable
+    static Integer trone(final ServerLevel level, final int x, final int z)
+    {
+        level.getChunk(x >> 4, z >> 4);
+        for (int y = level.getMaxBuildHeight() - 1; y >= level.getMinBuildHeight(); y--)
+        {
+            final ResourceLocation id = BuiltInRegistries.BLOCK.getKey(level.getBlockState(new BlockPos(x, y, z)).getBlock());
+            if (TRONE.equals(id))
+            {
+                return y;
+            }
+        }
+        return null;
     }
 
     /** The first cell under {@code haut} where a guard stands: feet and head free and dry, a sturdy floor (a carpet's cell counts). */
