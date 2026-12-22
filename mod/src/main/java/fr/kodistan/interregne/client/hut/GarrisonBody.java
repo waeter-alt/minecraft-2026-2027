@@ -2,10 +2,12 @@ package fr.kodistan.interregne.client.hut;
 
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import fr.kodistan.interregne.client.tutorial.Anchors;
+import fr.kodistan.interregne.client.ui.FermetureEtape;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.garrison.GarrisonActionPayload;
 import fr.kodistan.interregne.garrison.GarrisonStatePayload;
+import fr.kodistan.interregne.tutorial.Parcours;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -32,6 +34,11 @@ final class GarrisonBody implements HutBody
     static void receive(final GarrisonStatePayload payload)
     {
         state = payload;
+        if (!payload.notice().isEmpty())
+        {
+            // Refused: a recruit of the other member within the same seconds must not close this window
+            FermetureEtape.desarmer();
+        }
     }
 
     static void preview(final GarrisonStatePayload payload)
@@ -101,6 +108,10 @@ final class GarrisonBody implements HutBody
           : null;
         kit.anchor(Anchors.GARRISON_RECRUIT, x, y, width, 20);
         return kit.priceButton(graphics, mouseX, mouseY, x, y, width, archers ? "Recruter une archère" : "Recruter un légionnaire", garrison.price(),
-          garrison.available(), why, () -> PacketDistributor.sendToServer(new GarrisonActionPayload(GarrisonActionPayload.BUY, garrison.colony(), kind)));
+          garrison.available(), why, () -> {
+              // The town's first recruit of the tutorial closes the window (Duncan, retour 2); the next ones do not
+              FermetureEtape.armer(Parcours.RECRUTEMENT);
+              PacketDistributor.sendToServer(new GarrisonActionPayload(GarrisonActionPayload.BUY, garrison.colony(), kind));
+          });
     }
 }

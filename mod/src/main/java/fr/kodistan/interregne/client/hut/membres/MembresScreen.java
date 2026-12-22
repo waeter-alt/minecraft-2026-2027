@@ -4,6 +4,7 @@ import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.hut.ModuleScreen;
 import fr.kodistan.interregne.client.tutorial.Anchors;
+import fr.kodistan.interregne.client.ui.FermetureEtape;
 import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
@@ -11,6 +12,7 @@ import fr.kodistan.interregne.network.MembresActionPayload;
 import fr.kodistan.interregne.network.MembresEtatPayload;
 import fr.kodistan.interregne.network.MembresJoueursPayload;
 import fr.kodistan.interregne.network.MembresReponsePayload;
+import fr.kodistan.interregne.tutorial.Parcours;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -102,6 +104,21 @@ public final class MembresScreen extends ModuleScreen
     {
         ClientMembres.retirer(surReponse);
         super.removed();
+    }
+
+    /**
+     * « Je joue seul » is the link of the tutorial's bubble, which takes the click before this page: once the server ticks
+     * the binôme, the page closes, there is nothing left to do here. An invitation never closes it (the list must show
+     * « Envoyée », as the mock-up does): {@link #versListe} and {@link #envoyer} drop the closing.
+     */
+    @Override
+    public void tick()
+    {
+        super.tick();
+        if (!factice && vue == Vue.MEMBRES && modale == null && bulleTuto.getAsBoolean())
+        {
+            FermetureEtape.armerDuClicAvale(Parcours.BINOME);
+        }
     }
 
     private void reponse(final MembresReponsePayload p)
@@ -428,6 +445,7 @@ public final class MembresScreen extends ModuleScreen
 
     private void envoyer(final MembresActionPayload.Action action, @Nullable final UUID cible)
     {
+        FermetureEtape.desarmer();
         if (!factice)
         {
             ClientMembres.envoyer(action, cible, 0);
@@ -436,6 +454,7 @@ public final class MembresScreen extends ModuleScreen
 
     private void versListe()
     {
+        FermetureEtape.desarmer();
         vue = Vue.LISTE;
         cherche = "";
         resetScroll();
