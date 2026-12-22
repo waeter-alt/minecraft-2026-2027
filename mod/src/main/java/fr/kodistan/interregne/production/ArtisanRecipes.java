@@ -214,8 +214,9 @@ public final class ArtisanRecipes
     private static List<IRecipeStorage> variants(final IGenericRecipe recipe)
     {
         final ItemStack output = recipe.getPrimaryOutput();
-        final List<List<ItemStack>> inputs = recipe.getInputs();
-        if (output.isEmpty() || inputs.isEmpty())
+        // The empty cells of a shaped recipe come as one empty ingredient
+        final List<List<ItemStack>> inputs = recipe.getInputs().stream().filter(slot -> !slot.isEmpty()).toList();
+        if (output.isEmpty() || inputs.isEmpty() || isHut(output))
         {
             return List.of();
         }
@@ -223,10 +224,6 @@ public final class ArtisanRecipes
         boolean shared = true;
         for (final List<ItemStack> slot : inputs)
         {
-            if (slot.isEmpty())
-            {
-                return List.of();
-            }
             if (slot.size() > 1)
             {
                 if (choices == null)
@@ -258,6 +255,15 @@ public final class ArtisanRecipes
               .build());
         }
         return storages;
+    }
+
+    /**
+     * A MineColonies hut block: huts come from the catalogue, no crafter makes them.
+     */
+    private static boolean isHut(final ItemStack stack)
+    {
+        final var id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        return id.getNamespace().equals("minecolonies") && id.getPath().startsWith("blockhut");
     }
 
     private static boolean sameItems(final List<ItemStack> a, final List<ItemStack> b)

@@ -31,6 +31,11 @@ public final class RecipeLevels
      */
     public static int tierOf(final String path)
     {
+        if (path.equals("charcoal"))
+        {
+            // Burnt wood, not coal
+            return 1;
+        }
         for (int i = 0; i < TIERS.size(); i++)
         {
             for (final String part : TIERS.get(i))

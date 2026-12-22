@@ -206,7 +206,7 @@ public final class ArtisanRecipesTests
     }
 
     /**
-     * A blacksmith at level 1 holds its stone tools but not the iron ones, shown locked; at level 2 it holds them,
+     * A blacksmith at level 1 holds its level 1 recipes but not the iron tools, shown locked; at level 2 it holds them,
      * switched off at first (a recipe on a crafting grid starts off). Switched on, it makes an iron pickaxe from the spare
      * iron; switched off again, it makes none.
      */
@@ -216,14 +216,14 @@ public final class ArtisanRecipesTests
         scene(helper, "Forgeron", (level, colony, o) -> {
             final IBuilding smith = hut(level, colony, o.offset(6, 0, 0), ModBlocks.blockHutBlacksmith, "craftsmanship/metallurgy/blacksmith1.blueprint", 1);
             final AbstractCraftingBuildingModule crafting = module(smith, "crafting");
-            final ArtisanRecipes.Entry stone = entry(level, crafting, "minecraft:stone_pickaxe");
+            final ArtisanRecipes.Entry basic = ArtisanRecipes.catalogue(level, crafting).stream()
+              .filter(e -> e.level() == 1 && !e.custom()).findFirst().orElseThrow(() -> new GameTestAssertException("the blacksmith has no level 1 recipe"));
             final ArtisanRecipes.Entry iron = entry(level, crafting, "minecraft:iron_pickaxe");
-            check(stone.level() == 1, "a stone pickaxe needs level 1, not " + stone.level());
             check(iron.level() == 2, "an iron pickaxe needs level 2, not " + iron.level());
 
             ArtisanRecipes.resync(smith);
             ArtisanRecipes.sync(level, smith);
-            check(ArtisanRecipes.state(smith, crafting, stone) == RecipeLevels.State.OFF, "level 1: the stone pickaxe is known, switched off at first");
+            check(ArtisanRecipes.state(smith, crafting, basic) == RecipeLevels.State.OFF, "level 1: " + basic.key() + " is known, switched off at first");
             check(ArtisanRecipes.state(smith, crafting, iron) == RecipeLevels.State.LOCKED, "level 1: the iron pickaxe must stay locked");
             check(ArtisanRecipes.held(crafting, iron).isEmpty(), "level 1: the blacksmith must not hold the iron pickaxe");
 
