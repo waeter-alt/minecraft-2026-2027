@@ -34,8 +34,13 @@ public final class Brosse
     public static final int MAX = 21;
     /** Écart maximal au sol d'origine (recommandation de la fiche, A7). */
     public static final int LIMITE = 12;
-    /** Portée du talus du geste, en colonnes hors du masque. */
-    public static final int TALUS = 12;
+    /**
+     * Portée du talus du geste, en colonnes hors du masque. Sur du plat le talus ne dépasse jamais {@link #LIMITE}
+     * colonnes ; cette portée ne compte que sur un versant raide, où un changement doit courir jusqu'au bout de la
+     * pente pour n'agrandir aucun écart. Trop courte (12), le filet retirait toute la passe et le pinceau restait
+     * sans effet sur un versant de plus de 12 colonnes.
+     */
+    public static final int TALUS = 40;
     /** Fond d'eau au-delà duquel la colonne est laissée. */
     public static final int EAU_MAX = 2;
     /** Blocs par passe au centre : un clic bref déplace exactement un bloc, rester appuyé continue doucement. */

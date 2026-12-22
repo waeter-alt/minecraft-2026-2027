@@ -571,6 +571,111 @@ class BrosseTest
         }
     }
 
+    // ---- Versants raides : le pinceau agit, il ne reste pas bloqué par son propre talus ----
+
+    private static int[] grain(final int valeurs)
+    {
+        final Random r = new Random(5);
+        final int[] g = new int[L * L];
+        for (int i = 0; i < L * L; i++)
+        {
+            g[i] = r.nextInt(valeurs);
+        }
+        return g;
+    }
+
+    private static Map<String, IntBinaryOperator> versants()
+    {
+        final int[] b2 = grain(2), b3 = grain(3);
+        final Map<String, IntBinaryOperator> v = new java.util.LinkedHashMap<>();
+        v.put("pente 3/4 bruitée", (x, z) -> 28 + 3 * x / 4 + b2[x + L * z]);
+        v.put("versant à 45° haut de 40", (x, z) -> 64 + Math.max(0, Math.min(40, x - 28)));
+        v.put("versant à 45° haut de 40, bruité", (x, z) -> 64 + Math.max(0, Math.min(40, x - 28)) + b2[x + L * z]);
+        v.put("flanc de colline à 45° haute de 30", (x, z) -> 64 + (int) Math.max(0, 30 - Math.hypot(x - 48, z - 70)) + b2[x + L * z]);
+        v.put("relief vallonné", (x, z) -> 64 + (int) Math.round(8 * Math.sin(x / 9.0) + 6 * Math.cos(z / 7.0)) + b3[x + L * z]);
+        return v;
+    }
+
+    @Test
+    void aplanirFaitSaPlaceSurUnVersantRaide()
+    {
+        for (final Map.Entry<String, IntBinaryOperator> versant : versants().entrySet())
+        {
+            for (final int d : new int[]{5, 11, 21})
+            {
+                final Monde m = new Monde(versant.getValue());
+                final int[] debut = m.sol.clone();
+                final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.APLANIR, 1, Brosse.LIMITE, SOL);
+                final Brosse.Lecture lecture = m.uneFois();
+                final String ou = versant.getKey() + ", pinceau " + d + " : ";
+                for (int k = 0; k < 80; k++)
+                {
+                    final int[] avant = m.sol.clone();
+                    final Brosse.Passe p = g.passe(lecture, 48, 48, d);
+                    assertFalse(p.bloquee(), ou + "passe " + k + " bloquée");
+                    m.ecrire(p.cibles());
+                    for (final Sol.Cible c : p.cibles())
+                    {
+                        for (final int[] v : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
+                        {
+                            final int i = c.x() + L * c.z(), j = c.x() + v[0] + L * (c.z() + v[1]);
+                            if (m.dedans(c.x() + v[0], c.z() + v[1]))
+                            {
+                                assertTrue(Math.abs(m.sol[i] - m.sol[j]) <= Math.max(1, Math.abs(avant[i] - avant[j])), ou + "marche créée");
+                            }
+                        }
+                    }
+                }
+                int coeur = 0;
+                for (int z = 38; z <= 58; z++)
+                {
+                    for (int x = 38; x <= 58; x++)
+                    {
+                        // Le cœur du pinceau, là où la hauteur visée est dans la limite : tout doit y être arrivé.
+                        if (Brosse.poids(48, 48, x, z, d) == 1 && Math.abs(debut[x + L * z] - g.visee()) <= Brosse.LIMITE)
+                        {
+                            coeur++;
+                            assertEquals(g.visee(), m.sol(x, z), ou + "colonne " + x + "," + z + " pas à la hauteur visée");
+                        }
+                    }
+                }
+                assertTrue(coeur >= 9, ou + "le cœur du pinceau est mesuré");
+            }
+        }
+    }
+
+    @Test
+    void eleverEtCreuserAvancentSurUnVersantRaideCommeSurLePlat()
+    {
+        final int[] b2 = grain(2);
+        final Map<String, IntBinaryOperator> pentes = new java.util.LinkedHashMap<>();
+        pentes.put("pente à 45° haute de 24", (x, z) -> 64 + Math.max(0, Math.min(24, x - 36)));
+        pentes.put("pente à 45° haute de 40", (x, z) -> 64 + Math.max(0, Math.min(40, x - 28)));
+        pentes.put("pente 3/4 bruitée", (x, z) -> 28 + 3 * x / 4 + b2[x + L * z]);
+        for (final Map.Entry<String, IntBinaryOperator> pente : pentes.entrySet())
+        {
+            for (final int d : new int[]{5, 21})
+            {
+                for (final int sens : new int[]{1, -1})
+                {
+                    final Monde m = new Monde(pente.getValue());
+                    final int centre = m.sol(48, 48);
+                    final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.ELEVER, sens, Brosse.LIMITE, SOL);
+                    final Brosse.Lecture lecture = m.uneFois();
+                    final String ou = pente.getKey() + ", pinceau " + d + ", sens " + sens + " : ";
+                    for (int k = 0; k < 40; k++)
+                    {
+                        final Brosse.Passe p = g.passe(lecture, 48, 48, d);
+                        assertFalse(p.bloquee(), ou + "passe " + k + " bloquée");
+                        m.ecrire(p.cibles());
+                    }
+                    // Sur le plat, 40 passes tenues déplacent le centre de 10 blocs.
+                    assertTrue(sens * (m.sol(48, 48) - centre) >= 10, ou + "centre déplacé de " + (m.sol(48, 48) - centre) + " seulement");
+                }
+            }
+        }
+    }
+
     private static Monde terrain(final Random r)
     {
         final double a = r.nextDouble() * 10, b = r.nextDouble() * 10;
