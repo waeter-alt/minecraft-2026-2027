@@ -462,6 +462,27 @@ public final class UiScenarios
                     targets.add(new Target("wallbuild-demolish", 30, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.demolishDemo(colony.getTownHall())));
                     targets.add(new Target("wallbuild-gone", 160, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.reopenDemo(colony.getTownHall())));
                 }
+                case "wallupgrade" -> {
+                    // Screen04/05 of 2026-12-22: a wall half in a pond, cluttered by a player, then upgraded; the
+                    // planner over the standing wall shows no ghost (no flicker), the upgrade no obstacle
+                    targets.add(new Target("wallupgrade-vide", 120, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.clearDemo(colony.getTownHall())));
+                    targets.add(new Target("wallupgrade-niv1", 1000, () -> {
+                        if (!fr.kodistan.interregne.client.walls.WallPlannerScreen.buildDemo(colony.getTownHall(), true))
+                        {
+                            fr.kodistan.interregne.InterregneMod.LOGGER.warn("UiShot: no free square for a demo wall");
+                        }
+                    }));
+                    targets.add(new Target("wallupgrade-batie", 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.reopenDemo(colony.getTownHall())));
+                    targets.add(new Target("wallupgrade-encombree", 100, () -> {
+                        fr.kodistan.interregne.client.walls.WallPlannerScreen.clutterDemo(colony.getTownHall());
+                        fr.kodistan.interregne.client.walls.WallPlannerScreen.closeUpDemo(colony.getTownHall(), 0);
+                    }));
+                    targets.add(new Target("wallupgrade-apercu", 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.upgradeDemo(colony.getTownHall(), false)));
+                    targets.add(new Target("wallupgrade-chantier", 300, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.upgradeDemo(colony.getTownHall(), true)));
+                    targets.add(new Target("wallupgrade-finie", 900, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.reopenDemo(colony.getTownHall())));
+                    targets.add(new Target("wallupgrade-pres", 60, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.closeUpDemo(colony.getTownHall(), 0)));
+                    targets.add(new Target("wallupgrade-pres2", 60, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.closeUpDemo(colony.getTownHall(), 135)));
+                }
                 case "walledit" -> {
                     // Over a built wall: the planner retracing it unchanged, then with its first tower moved
                     targets.add(new Target("walledit-same", 80, () -> net.minecraft.client.Minecraft.getInstance().setScreen(new fr.kodistan.interregne.client.walls.WallPlannerScreen(colony.getTownHall()))));
