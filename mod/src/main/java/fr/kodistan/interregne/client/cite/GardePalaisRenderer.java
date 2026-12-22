@@ -34,6 +34,13 @@ public final class GardePalaisRenderer extends GeoReplacedEntityRenderer<Shopkee
         withScale(ECHELLE);
     }
 
+    /** Nothing written over a guard, not even under the crosshair (the shop renderers' rule for the anonymous NPCs). */
+    @Override
+    public boolean shouldShowName(final ShopkeeperEntity entity)
+    {
+        return false;
+    }
+
     /**
      * Must be a {@link GeoReplacedEntity}: GeckoLib only feeds the entity's tick to the animation clock for those.
      */
