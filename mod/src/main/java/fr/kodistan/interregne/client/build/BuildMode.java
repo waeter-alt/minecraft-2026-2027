@@ -576,6 +576,13 @@ public final class BuildMode
         return ordered;
     }
 
+    /** The ground block the ghost stands on, or null. */
+    @Nullable
+    static BlockPos surface()
+    {
+        return surface;
+    }
+
     /** The ghost has a position, from the mouse or from a click. */
     static boolean hasPosition()
     {

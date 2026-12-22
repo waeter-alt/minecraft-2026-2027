@@ -108,11 +108,64 @@ class ConsigneSuiteTest
         assertTrue(s.occupe());
         assertEquals(0, s.image(5000, BINOME, true, false, "or").t());
         assertEquals(700, s.image(5700, BINOME, true, false, "or").t());
-        // A window opens over it: it starts again from the beginning once closed
+        // A window opens over it before the success was seen: it starts again from the beginning once closed
         s.ecran();
+        assertTrue(s.occupe());
         final ConsigneSuite.Vue reprise = s.image(60_000, BINOME, true, false, "or");
         assertEquals(0, reprise.t());
         assertEquals("Ouvre ton entrepôt", reprise.sequence().reussite());
+    }
+
+    /** naif-1b, 045, 052, 092, 100: each closing of a window played the success before last again, then the new one. */
+    @Test
+    void unSuccesDejaVuNEstJamaisRejoue()
+    {
+        final ConsigneSuite s = posee(OUVRIR);
+        s.reussite("stock", "Ouvre ton entrepôt", "+10 Couronnes");
+        s.image(0, BINOME, true, false, "or");
+        s.image(ConsigneSuite.VUE_MS, BINOME, true, false, "or");
+        // The wand opened during the success: seen, and the task not read yet
+        s.ecran();
+        assertFalse(s.occupe());
+        // The next objective is paid in the window: its success alone at the closing, then the task of the moment
+        s.reussite("loger", "Construis 5 habitations", "+15 Couronnes");
+        final ConsigneSuite.Vue vue = s.image(60_000, ENTREPOT, true, false, "or");
+        assertEquals("Construis 5 habitations", vue.sequence().reussite());
+        assertEquals("+15 Couronnes", vue.sequence().recompense());
+        assertEquals(ENTREPOT, vue.sequence().nouvelle());
+        assertEquals(0, vue.t());
+    }
+
+    @Test
+    void apresUneFenetreLaConsigneNonLueEntreSeuleLaLueSePose()
+    {
+        final ConsigneSuite s = posee(OUVRIR);
+        s.reussite("stock", "Ouvre ton entrepôt", "+10 Couronnes");
+        s.image(0, BINOME, true, false, "or");
+        s.image(Changement.REUSSITE_MS + ConsigneSuite.LUE_MS - 1, BINOME, true, false, "or");
+        s.ecran();
+        // Not read: its entry alone, without the success
+        final ConsigneSuite.Vue entree = s.image(60_000, BINOME, true, false, "or");
+        assertNull(entree.sequence().reussite());
+        assertEquals(BINOME, entree.sequence().nouvelle());
+        s.image(60_000 + ConsigneSuite.LUE_MS, BINOME, true, false, "or");
+        s.ecran();
+        // Read: the card, no second entry
+        final ConsigneSuite.Vue carte = s.image(120_000, BINOME, true, false, "or");
+        assertNull(carte.sequence());
+        assertEquals(BINOME, carte.carte());
+    }
+
+    @Test
+    void unPaiementPendantLAnnoncePrendLaPlaqueToutDeSuite()
+    {
+        final ConsigneSuite s = posee(ENTREPOT);
+        s.image(0, OUVRIR, true, false, "or");
+        s.reussite("stock", "Ouvre ton entrepôt", "+10 Couronnes");
+        final ConsigneSuite.Vue vue = s.image(500, BINOME, true, false, "or");
+        assertEquals("Ouvre ton entrepôt", vue.sequence().reussite());
+        assertEquals(BINOME, vue.sequence().nouvelle());
+        assertEquals(0, vue.t());
     }
 
     @Test
@@ -125,7 +178,8 @@ class ConsigneSuiteTest
         final long fin = Changement.duree(reussite.sequence());
         // The success over: the top is free for the visit, nothing is drawn while it is awaited
         final ConsigneSuite.Vue apres = s.image(fin, BINOME, true, true, "or");
-        assertNull(apres.carte());
+        // Never an empty screen while the visit is awaited: the card, without its entry
+        assertEquals(BINOME, apres.carte());
         assertNull(apres.sequence());
         assertFalse(s.occupe());
         // The visit seen: the task enters at the centre

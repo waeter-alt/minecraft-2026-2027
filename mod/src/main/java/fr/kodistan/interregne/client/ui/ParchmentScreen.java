@@ -276,7 +276,7 @@ public abstract class ParchmentScreen extends Screen
         {
             if (overClose(mouseX, mouseY))
             {
-                onClose();
+                closeByCross();
                 return true;
             }
             if (clicked(mouseX, mouseY))
@@ -285,6 +285,12 @@ public abstract class ParchmentScreen extends Screen
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    /** The ✕ of the header; Escape is {@link #onClose}. */
+    protected void closeByCross()
+    {
+        onClose();
     }
 
     protected boolean overClose(final double mouseX, final double mouseY)

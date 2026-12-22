@@ -62,6 +62,13 @@ public final class ClicMurs
      * steps too far for a block click, opened the catalogue).
      */
     private static final double PROCHE = 6;
+    /**
+     * The wand in hand, a block of any finished building of the town aimed at this far opens THAT building; the catalogue
+     * opens when no building is aimed at (naif-1b, 026 and 096: « Ouvre ton hôtel de ville », the wand aimed at its walls
+     * from ten blocks, and the catalogue came up, twice). A block, not the air around it: {@link #loin} keeps its wider aim
+     * for the one building the task sends into.
+     */
+    private static final double BAGUETTE = 24;
     /** The air this high over the roof still aims at the building: from afar, a click just over it is a click on it. */
     private static final double AU_DESSUS = 3;
 
@@ -96,13 +103,15 @@ public final class ClicMurs
     }
 
     /**
-     * The building whose block is aimed at past the vanilla reach, up to {@link #PROCHE} blocks, its rules met; or null.
+     * The building whose block is aimed at past the vanilla reach, up to {@link #PROCHE} blocks ({@link #BAGUETTE} with the
+     * wand), its rules met; or null.
      */
     @Nullable
     private static IBuildingView proche(final Level level, final Player player)
     {
         final Vec3 eye = player.getEyePosition();
-        final BlockHitResult hit = level.clip(new ClipContext(eye, eye.add(player.getViewVector(1f).scale(PROCHE)), ClipContext.Block.OUTLINE,
+        final double portee = player.getMainHandItem().getItem() instanceof ItemBuildTool ? BAGUETTE : PROCHE;
+        final BlockHitResult hit = level.clip(new ClipContext(eye, eye.add(player.getViewVector(1f).scale(portee)), ClipContext.Block.OUTLINE,
           ClipContext.Fluid.NONE, player));
         return hit.getType() == HitResult.Type.BLOCK ? ouvrable(level, player, hit, player.getMainHandItem()) : null;
     }
@@ -263,7 +272,8 @@ public final class ClicMurs
             return null;
         }
         final BlockState state = level.getBlockState(pos);
-        final boolean usage = aUnUsage(state, level, pos);
+        // A block's own use only counts where the hand reaches it: from afar its door or its hut block is a wall like another
+        final boolean usage = player.getEyePosition().distanceTo(hit.getLocation()) <= player.blockInteractionRange() && aUnUsage(state, level, pos);
         if (usage || player.isShiftKeyDown())
         {
             return null;

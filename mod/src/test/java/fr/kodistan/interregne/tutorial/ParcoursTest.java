@@ -216,6 +216,13 @@ class ParcoursTest
         assertEquals("decoration", Parcours.suivi(ville.etat(), null).id());
         assertFalse(Parcours.ouvert(o("fin"), ville.etat()), "la fin attend la décoration");
         assertEquals(List.of("decoration"), ville.agir(Parcours.DECORE).payer());
+        // The end card waits for the « À découvrir » ones (naif-2: « Et maintenant ? » with five tasks behind it)
+        assertTrue(Parcours.ouvert(o("fin"), ville.etat()));
+        assertEquals("ferme", Parcours.suivi(ville.etat(), null).id());
+        assertEquals("ferme", Parcours.suivi(ville.etat(), "fin").id());
+        ville.batir("farmer", 1).batir("lumberjack", 1).batir("guardtower", 1).batir("tavern", 1).payer();
+        assertEquals("relais", Parcours.suivi(ville.etat(), null).id());
+        ville.batir("relais_commercial", 1).payer();
         assertEquals("fin", Parcours.suivi(ville.etat(), null).id());
     }
 
@@ -324,16 +331,16 @@ class ParcoursTest
         ville.payer();
         // No invitation sent: « binome » stays open, but the end does not wait for it
         assertFalse(ville.payes.contains(Parcours.BINOME));
+        assertTrue(Parcours.ouvert(o("fin"), ville.etat()));
+        // The optional ones first, the end card once they are built (naif-2); « binome » is never followed again after level 2
+        assertEquals("ferme", Parcours.suivi(ville.etat(), null).id());
+        ville.batir("farmer", 1).batir("lumberjack", 1).batir("guardtower", 1).batir("tavern", 1).batir("relais_commercial", 1).payer();
         assertEquals("fin", Parcours.suivi(ville.etat(), null).id());
         assertFalse(Parcours.termine(ville.payes));
         ville.agir(Parcours.LUE);
         assertEquals(List.of("fin"), ville.payer());
         assertTrue(Parcours.termine(ville.payes));
-        // Only the optional ones are left (and « binome », never followed again after level 2)
-        assertEquals("ferme", Parcours.suivi(ville.etat(), null).id());
         ville.agir(Parcours.INVITATION).payer();
-        assertTrue(Parcours.ouverts(ville.etat()).stream().allMatch(Parcours.Objectif::facultatif));
-        ville.batir("farmer", 1).batir("lumberjack", 1).batir("guardtower", 1).batir("tavern", 1).batir("relais_commercial", 1).payer();
         assertNull(Parcours.suivi(ville.etat(), null));
     }
 

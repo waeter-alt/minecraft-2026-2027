@@ -217,6 +217,19 @@ public final class Anchors
     /** Cores marked by the screens this frame, over the defaults of {@link #CORES}. */
     private static final Map<String, Rect> CORE_FRAME = new HashMap<>();
     private static final Set<String> warned = new java.util.HashSet<>();
+    /** What a target is called (« l'entrepôt »), told by its screen: a bubble that sends to it out of sight names it. */
+    private static final Map<String, String> NOMS = new HashMap<>();
+
+    public static void nommer(final String id, final String nom)
+    {
+        NOMS.put(id, nom);
+    }
+
+    @Nullable
+    public static String nom(@Nullable final String id)
+    {
+        return id == null ? null : NOMS.get(id);
+    }
 
     private Anchors()
     {

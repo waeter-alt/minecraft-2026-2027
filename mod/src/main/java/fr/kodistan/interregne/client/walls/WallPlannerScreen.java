@@ -82,6 +82,24 @@ public final class WallPlannerScreen extends Screen
     private int dragging = -1;
     @Nullable
     private WallTrace.Point grab;
+    /** The tower under the left button now held: a drag moves it, a plain click chooses it (or ends the trace on it). */
+    private int pressed = -1;
+    private double pressTravel;
+    /** The tower a click chose: the next click on the ground is its new place. -1 when none. */
+    private int selected = -1;
+    /** The ground under the mouse at the last look, before any magnet. */
+    @Nullable
+    private WallTrace.Point survol;
+    /** After « Entourer ma ville »: the buildings it had to leave outside, said until the trace changes. */
+    @Nullable
+    private String horsMurs;
+    private int horsMursVersion = -1;
+    /** The building whose room the wall crosses, by its name with « du / de la / de l' »; null when none. */
+    @Nullable
+    private String fautif;
+    @Nullable
+    private WallLayout fautifDe;
+    private boolean vueReglee;
 
     private boolean hiddenGui;
     private long lastFrame;
@@ -338,6 +356,18 @@ public final class WallPlannerScreen extends Screen
             case "vide" ->
             {
             }
+            case "ouverture", "entourer", "dehors", "aide" ->
+            {
+                // The planner as it opens on the town (no focus given): the whole town and its limit in the picture;
+                // « entourer » then presses « Entourer ma ville », « aide » opens the commands
+                screen.focus = null;
+                screen.maquetteOfferte = true;
+                if (cas.equals("aide"))
+                {
+                    screen.helpOpen = true;
+                    screen.vueReglee = true;
+                }
+            }
             case "trace" ->
             {
                 screen.trace.add(nw);
@@ -444,7 +474,27 @@ public final class WallPlannerScreen extends Screen
             screen.wasDone = screen.trace.done();
             screen.gateMode = screen.trace.done() && screen.gates.isEmpty();
         }
+        if (cas.equals("choisie"))
+        {
+            // A tower chosen by a click, waiting for its new place
+            screen.retouche = true;
+            screen.selected = 1;
+        }
         net.minecraft.client.Minecraft.getInstance().setScreen(screen);
+        if (cas.equals("dehors"))
+        {
+            // A made-up hen house right against the town's north limit: no wall fits behind it
+            int z = c.getZ();
+            while (z > c.getZ() - 200 && screen.inColony(c.getX(), z - 1))
+            {
+                z--;
+            }
+            WallPlanner.essai(new net.minecraft.world.level.levelgen.structure.BoundingBox(c.getX() - 5, c.getY(), z + 2, c.getX() + 5, c.getY() + 4, z + 12));
+        }
+        if (cas.equals("entourer") || cas.equals("dehors"))
+        {
+            screen.entourer();
+        }
     }
 
     /**
@@ -958,9 +1008,47 @@ public final class WallPlannerScreen extends Screen
     {
         if (!WallPlanner.active())
         {
-            final BlockPos at = focus != null ? focus : townHall.getPosition();
-            final float yaw = minecraft.player == null ? 0 : minecraft.player.getYRot();
-            WallPlanner.start(at, yaw, townHall.getPosition(), RANGE);
+            // Straight (north up, hardly tilted) and far enough back for the whole town and its limit to be in the
+            // picture: the first tower goes where the player sees his town end, not where his character happened to look
+            final List<int[]> limite = colonyBorder();
+            BlockPos at = focus != null ? focus : townHall.getPosition();
+            double recul = 60;
+            float pitch = 70;
+            double plafond = AerialCamera.MAX_DISTANCE;
+            if (!limite.isEmpty())
+            {
+                int x0 = Integer.MAX_VALUE;
+                int z0 = Integer.MAX_VALUE;
+                int x1 = Integer.MIN_VALUE;
+                int z1 = Integer.MIN_VALUE;
+                for (final int[] edge : limite)
+                {
+                    x0 = Math.min(x0, edge[0]);
+                    z0 = Math.min(z0, edge[1]);
+                    x1 = Math.max(x1, edge[0] + 1);
+                    z1 = Math.max(z1, edge[1] + 1);
+                }
+                final double tout = Math.min(reculPour((x1 - x0) / 2.0 + 3, (z1 - z0) / 2.0 + 3, VUE_PITCH), Math.max(60, WallPlanner.reculVisible()));
+                fr.kodistan.interregne.InterregneMod.LOGGER.info("Murailles, vue d'ouverture : limite de {},{} à {},{} ({} arêtes), recul {} (fenêtre {}x{}, champ {})",
+                  x0, z0, x1, z1, limite.size(), tout, width, height, minecraft.options.fov().get());
+                plafond = Math.max(plafond, Math.min(tout * 1.2, WallPlanner.reculVisible()));
+                if (focus == null)
+                {
+                    at = new BlockPos((x0 + x1) / 2, townHall.getPosition().getY(), (z0 + z1) / 2);
+                    recul = tout;
+                    pitch = VUE_PITCH;
+                }
+            }
+            WallPlanner.start(at, NORD, townHall.getPosition(), RANGE);
+            AerialCamera.cadrer(NORD, pitch, recul, plafond);
+            WallPlanner.border(limite);
+            borderAge = 0;
+            if (!vueReglee)
+            {
+                // On a narrow window the panel would hide a third of the town: it opens folded
+                vueReglee = true;
+                panelHidden = panelHidden || width < 480;
+            }
             hiddenGui = minecraft.options.hideGui;
             minecraft.options.hideGui = true;
             lastFrame = Util.getMillis();
@@ -973,6 +1061,34 @@ public final class WallPlannerScreen extends Screen
         }
         WallPlanner.batiments(colony);
         seeThrough();
+    }
+
+    /** Minecraft's yaw looking north: north is up on the screen. */
+    private static final float NORD = 180;
+    /** Nearly a plan, with just enough tilt for the buildings and the ghost to keep their relief. */
+    private static final float VUE_PITCH = 80;
+
+    /**
+     * How far back the camera stands, looking north at this pitch, for a rectangle of ground of these half sides
+     * around the point looked at to fit between the thread of steps (top) and the buttons (bottom).
+     */
+    private double reculPour(final double demiX, final double demiZ, final float pitch)
+    {
+        final double t = Math.tan(Math.toRadians(minecraft.options.fov().get() / 2.0));
+        final double aspect = width / (double) Math.max(1, height);
+        final double sin = Math.sin(Math.toRadians(pitch));
+        final double cos = Math.cos(Math.toRadians(pitch));
+        for (double d = 30; d < 400; d += 2)
+        {
+            // The far side (north) shrinks, the near one grows: both are checked
+            final double far = d + demiZ * cos;
+            final double near = d - demiZ * cos;
+            if (near > 1 && demiZ * sin / (far * t) <= 0.56 && demiZ * sin / (near * t) <= 0.62 && demiX / (near * t * aspect) <= 0.94)
+            {
+                return d;
+            }
+        }
+        return 400;
     }
 
     /**
@@ -1031,6 +1147,14 @@ public final class WallPlannerScreen extends Screen
         lastFrame = now;
         steer(seconds);
         aim(mouseX, mouseY);
+        if (layout != fautifDe)
+        {
+            // The building whose room the wall crosses: named in the reason, its room in red on the ground
+            fautifDe = layout;
+            final int index = forgiving() || building() ? -1 : WallPlanner.traversee(layout);
+            WallPlanner.fautive(index);
+            fautif = index < 0 || index >= WallPlanner.noms().size() || WallPlanner.noms().get(index).isBlank() ? null : du(WallPlanner.noms().get(index));
+        }
 
         if (++borderAge > 40)
         {
@@ -1065,38 +1189,138 @@ public final class WallPlannerScreen extends Screen
         hintBox = null;
         final String hint = consigne(raison);
         {
-            // Beside the panel, never over it: wrapped onto several lines when the room is short
-            final int left = panelX1 + 8;
+            // One compact line under the thread, beside the panel (two when the window is narrow). It never hides the
+            // ground one clicks: it folds away as soon as the mouse comes under it, and takes no click
+            final int hy = barBottom > 0 ? barBottom + 2 : PAD;
+            // « Démolir la muraille » sits under the panel: beside it when it reaches up to this line
+            final int left = Math.max(panelX1, hy < demolirBas ? demolirDroite : 0) + 8;
             final int room = Math.max(60, width - PAD - left);
+            // The gift is said before the first tower, in green: it changes how wide one dares to trace. Later, only
+            // when there is something to pay after all: the further gates, never the wall
+            final String vert = !offerte() || building() ? null : trace.isEmpty() ? "Offerte : entoure toute ta ville."
+                                  : trace.done() && layout != null && layout.gatesCost(level) > 0 ? "Mur et 1ʳᵉ porte offerts : tu ne paies que les portes en plus." : null;
+            final boolean uneLigne = vert != null && font.width(hint) + 6 + font.width(vert) <= room - 16;
             final List<net.minecraft.util.FormattedCharSequence> lines = new ArrayList<>(font.split(Component.literal(hint), room - 16));
             final int plain = lines.size();
-            if (offerte() && !trace.done() && !building())
+            if (vert != null && !uneLigne)
             {
-                // The gift is said before the trace, in green under the instruction: it changes how wide one dares to trace
-                lines.addAll(font.split(Component.literal("Offerte, quelle que soit sa taille : entoure toute ta ville."), room - 16));
+                lines.addAll(font.split(Component.literal(vert), room - 16));
             }
-            else if (offerte() && !building() && layout != null && layout.gatesCost(level) > 0)
-            {
-                // Something to pay after all: said here that it is the further gates, never the wall
-                lines.addAll(font.split(Component.literal("Mur et 1ʳᵉ porte offerts : tu ne paies que les portes en plus."), room - 16));
-            }
-            int textW = 0;
+            int textW = uneLigne ? font.width(hint) + 6 + font.width(vert) : 0;
             for (final net.minecraft.util.FormattedCharSequence line : lines)
             {
                 textW = Math.max(textW, font.width(line));
             }
-            final int hw = textW + 16;
+            final int hw = textW + 12;
             final int hx = Math.max(left, Math.min((width - hw) / 2, width - PAD - hw));
-            final int hh = 8 + lines.size() * 10;
-            final int hy = barBottom > 0 ? barBottom + 4 : PAD;
-            Ui.plate(graphics, hx, hy, hx + hw, hy + hh, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
+            final int hh = 6 + lines.size() * 10;
             hintBox = new int[] {hx, hy, hw, hh};
-            // A click on the hint is not a click on the ground under it
-            buttons.add(new Button(hx, hy, hw, hh, () -> { }));
-            for (int i = 0; i < lines.size(); i++)
+            if (!Ui.inside(mouseX, mouseY, hx - 3, hy - 3, hw + 6, hh + 6))
             {
-                graphics.drawString(font, lines.get(i), hx + 8, hy + 5 + i * 10, i >= plain ? Palette.GREEN : Palette.INK, false);
+                Ui.plate(graphics, hx, hy, hx + hw, hy + hh, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
+                for (int i = 0; i < lines.size(); i++)
+                {
+                    graphics.drawString(font, lines.get(i), hx + 6, hy + 4 + i * 10, i >= plain ? Palette.GREEN : Palette.INK, false);
+                }
+                if (uneLigne)
+                {
+                    graphics.drawString(font, vert, hx + 6 + font.width(hint) + 6, hy + 4, Palette.GREEN, false);
+                }
             }
+        }
+        renderLien(graphics, mouseX, mouseY);
+    }
+
+    /**
+     * A thin dotted line from the mouse to the tower's ghost when the ghost is not under it: the magnet pulled it into
+     * line, or the town's limit or a building's room held it back. Without it the ghost reads as late, or stuck.
+     */
+    private void renderLien(final GuiGraphics graphics, final int mouseX, final int mouseY)
+    {
+        final WallTrace.Point ghost = dragging >= 0 && dragging < trace.points().size() ? trace.points().get(dragging) : closing || finishing ? null : candidate;
+        if (ghost == null || survol == null || ghost.distanceSq(survol) <= 9)
+        {
+            return;
+        }
+        final fr.kodistan.interregne.walls.Terrain.Probe probe = WallPlanner.probe(ghost.x(), ghost.z());
+        final double[] at = gui(ghost.x() + 1, (probe.loaded() ? probe.ground() : townHall.getPosition().getY()) + 1, ghost.z() + 1);
+        if (at == null)
+        {
+            return;
+        }
+        final double dx = at[0] - mouseX;
+        final double dy = at[1] - mouseY;
+        final double length = Math.sqrt(dx * dx + dy * dy);
+        for (double k = 4; k < length - 2; k += 3)
+        {
+            final int x = (int) Math.round(mouseX + dx * k / length);
+            final int y = (int) Math.round(mouseY + dy * k / length);
+            graphics.fill(x, y, x + 1, y + 1, 0xE0FFFFFF);
+        }
+        final int ex = (int) Math.round(at[0]);
+        final int ey = (int) Math.round(at[1]);
+        graphics.fill(ex - 1, ey - 1, ex + 2, ey + 2, 0xFFFFFFFF);
+    }
+
+    /** Where a point of the world falls on the screen, in GUI coordinates; null when it is behind the camera. */
+    @Nullable
+    private double[] gui(final double x, final double y, final double z)
+    {
+        final double[] f = AerialCamera.ecran(new net.minecraft.world.phys.Vec3(x, y, z));
+        return f == null ? null : new double[] {f[0] * width, f[1] * height};
+    }
+
+    /**
+     * The tower under the mouse, -1 when none: judged on the screen, against the tower as it is drawn (its whole height,
+     * its whole width, a few pixels around), not against the two blocks of ground at its foot. Seen from above and
+     * aslant, a tower's top is several blocks away from its foot: aiming at what one sees found nothing.
+     */
+    private int towerAt(final double mouseX, final double mouseY)
+    {
+        if (gateMode || building())
+        {
+            return -1;
+        }
+        int best = -1;
+        double bestDistance = Double.MAX_VALUE;
+        final List<WallTrace.Point> points = trace.points();
+        for (int i = 0; i < points.size(); i++)
+        {
+            final WallTrace.Point p = points.get(i);
+            final fr.kodistan.interregne.walls.Terrain.Probe probe = WallPlanner.probe(p.x(), p.z());
+            final double y0 = (probe.loaded() ? probe.ground() : townHall.getPosition().getY()) + 1;
+            final double[] a = gui(p.x() + 1, y0, p.z() + 1);
+            final double[] b = gui(p.x() + 1, y0 + level.height() + level.towerExtra(), p.z() + 1);
+            final double[] e = gui(p.x() + 1 + level.towerSize() / 2.0, y0, p.z() + 1);
+            if (a == null || b == null)
+            {
+                continue;
+            }
+            final double radius = Math.max(7, e == null ? 7 : Math.hypot(e[0] - a[0], e[1] - a[1]) + 3);
+            final double vx = b[0] - a[0];
+            final double vy = b[1] - a[1];
+            final double vv = vx * vx + vy * vy;
+            final double k = vv < 1.0E-6 ? 0 : Math.max(0, Math.min(1, ((mouseX - a[0]) * vx + (mouseY - a[1]) * vy) / vv));
+            final double distance = Math.hypot(mouseX - (a[0] + vx * k), mouseY - (a[1] + vy * k));
+            if (distance <= radius && distance < bestDistance)
+            {
+                best = i;
+                bestDistance = distance;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * The mouse is followed as it moves, not at the next frame: the ghost is under it at once, and a click lands where
+     * the ghost stands.
+     */
+    @Override
+    public void mouseMoved(final double mouseX, final double mouseY)
+    {
+        if (WallPlanner.active() && !buttons.isEmpty())
+        {
+            aim((int) mouseX, (int) mouseY);
         }
     }
 
@@ -1107,7 +1331,8 @@ public final class WallPlannerScreen extends Screen
     {
         final double forward = (held(minecraft.options.keyUp) ? 1 : 0) - (held(minecraft.options.keyDown) ? 1 : 0);
         final double right = (held(minecraft.options.keyRight) ? 1 : 0) - (held(minecraft.options.keyLeft) ? 1 : 0);
-        final double speed = AerialCamera.distance() * (held(minecraft.options.keySprint) ? 1.8 : 0.9) * seconds;
+        // A third of the picture's height a second: a full second of a key leaves the town in view
+        final double speed = AerialCamera.distance() * (held(minecraft.options.keySprint) ? 0.7 : 0.3) * seconds;
         AerialCamera.move(forward * speed, right * speed, seconds);
     }
 
@@ -1170,47 +1395,93 @@ public final class WallPlannerScreen extends Screen
         }
         gateSpot = null;
         grab = null;
-        // Towers are only taken hold of at step 1: at step 3 the trace is read over, not nudged by a stray click
-        if (trace.done() && !overUi && (retouche || dragging >= 0))
+        final int count = trace.points().size();
+        if (selected >= count)
         {
-            final WallTrace.Point at = WallPlanner.pick(mouseX / (double) width, mouseY / (double) height);
-            if (dragging >= 0 && at != null)
-            {
-                trace.move(dragging, aimantTour(dragging, at, hasShiftDown()));
-                if (trace.version() != reposeVersion)
-                {
-                    reposeVersion = trace.version();
-                    reposerPortes();
-                }
-            }
-            grab = dragging >= 0 ? trace.points().get(dragging) : at == null ? null : towerNear(at);
+            selected = -1;
         }
-        final WallTrace.Point hover = overUi || trace.done() ? null : WallPlanner.pick(mouseX / (double) width, mouseY / (double) height);
-        candidate = hover == null ? null : aimant(hover, hasShiftDown());
+        if (dragging >= count)
+        {
+            dragging = -1;
+        }
+        final WallTrace.Point hover = overUi ? null : WallPlanner.pick(mouseX / (double) width, mouseY / (double) height);
+        survol = hover;
+        // The tower under the mouse, as it is drawn: a click chooses it, a drag moves it (at step 3 too: taking hold of
+        // a tower there goes back to step 1 by itself)
+        final int over = overUi || dragging >= 0 ? -1 : towerAt(mouseX, mouseY);
+        if (dragging >= 0)
+        {
+            grab = trace.points().get(dragging);
+        }
+        else if (over >= 0)
+        {
+            grab = trace.points().get(over);
+        }
+        candidate = null;
         closing = false;
         finishing = false;
-        if (hover != null && trace.surDerniereTour(hover, visee))
+        if (dragging >= 0)
         {
-            // Over the last tower: a click ends the wall there, open
-            candidate = trace.points().getLast();
-            finishing = true;
+            // Moved by mouseDragged, as the mouse moves
         }
-        else if (candidate != null && trace.points().size() >= 3)
+        else if (selected >= 0)
         {
-            final WallTrace.Point first = trace.points().getFirst();
-            if (candidate.distanceSq(first) <= 4 || hover.distanceSq(first) <= 4)
+            // The chosen tower's new place follows the mouse
+            if (hover != null && over < 0)
             {
-                candidate = first;
-                closing = true;
+                candidate = aimantTour(selected, hover, hasShiftDown());
             }
         }
-        final String key = trace.version() + "|" + candidate + "|" + closing + "|" + finishing + "|" + gates + "|" + ClientRoads.version() + "|" + target();
+        else if (!trace.done() && hover != null)
+        {
+            if (over >= 0)
+            {
+                if (over == count - 1 && count >= 2)
+                {
+                    // Over the last tower: a click ends the wall there, open
+                    candidate = trace.points().getLast();
+                    finishing = true;
+                }
+                else if (over == 0 && count >= 3)
+                {
+                    candidate = trace.points().getFirst();
+                    closing = true;
+                }
+            }
+            else
+            {
+                candidate = aimant(hover, hasShiftDown());
+                if (trace.surDerniereTour(hover, visee))
+                {
+                    candidate = trace.points().getLast();
+                    finishing = true;
+                }
+                else if (count >= 3)
+                {
+                    final WallTrace.Point first = trace.points().getFirst();
+                    if (candidate.distanceSq(first) <= 4 || hover.distanceSq(first) <= 4)
+                    {
+                        candidate = first;
+                        closing = true;
+                    }
+                }
+            }
+        }
+        final String key = trace.version() + "|" + candidate + "|" + closing + "|" + finishing + "|" + gates + "|" + ClientRoads.version() + "|" + target() + "|" + selected;
         if (!key.equals(layoutKey))
         {
             layoutKey = key;
             final List<WallTrace.Point> points = new ArrayList<>(trace.points());
             boolean closed = trace.closed();
-            if (closing)
+            if (selected >= 0)
+            {
+                if (candidate != null)
+                {
+                    // The wall as it would run with the chosen tower there
+                    points.set(selected, candidate);
+                }
+            }
+            else if (closing)
             {
                 closed = true;
             }
@@ -1220,7 +1491,93 @@ public final class WallPlannerScreen extends Screen
             }
             layout = points.isEmpty() ? null : WallLayout.of(points, closed, withCrossings(points, closed), level, WallPlanner::probe, this::inColony, forgive());
         }
-        WallPlanner.show(Double.isNaN(closeYaw) && !overBuiltWall() ? layout : null, candidate != null ? candidate : grab, closing || finishing || grab != null, null);
+        WallPlanner.choisie(selected >= 0 && candidate == null ? trace.points().get(selected) : selected >= 0 ? candidate : null);
+        WallPlanner.show(Double.isNaN(closeYaw) && !overBuiltWall() ? layout : null, candidate != null ? candidate : grab, closing || finishing || candidate == null && grab != null, null);
+    }
+
+    private static final java.util.Set<String> FEMININS = java.util.Set.of("académie", "archerie", "banque", "bibliothèque", "boulangerie", "boîte", "cachette",
+      "carrière", "caserne", "cuisine", "ferme", "fonderie", "forge", "grande", "habitation", "hutte", "maison", "mine", "petite", "résidence", "scierie", "taverne",
+      "tour", "université", "école", "écurie", "aire");
+
+    /** « du poulailler », « de la mine », « de l'hôtel de ville ». */
+    static String du(final String nom)
+    {
+        final String bas = minuscule(nom);
+        return "aeiouyhàâéèêîôûœ".indexOf(bas.charAt(0)) >= 0 && !bas.startsWith("hutte") ? "de l'" + bas : FEMININS.contains(bas.split("[ '’-]")[0]) ? "de la " + bas : "du " + bas;
+    }
+
+    /** « le poulailler », « la mine », « l'hôtel de ville ». */
+    static String le(final String nom)
+    {
+        final String bas = minuscule(nom);
+        return "aeiouyhàâéèêîôûœ".indexOf(bas.charAt(0)) >= 0 && !bas.startsWith("hutte") ? "l'" + bas : FEMININS.contains(bas.split("[ '’-]")[0]) ? "la " + bas : "le " + bas;
+    }
+
+    /** Whether the wall of this rectangle can stand as it is: no ravine under it, no building's room crossed, inside the town. */
+    private boolean batissable(final fr.kodistan.interregne.walls.WallEnclos.Enclos enclos)
+    {
+        final int[] causes = WallLayout.of(enclos.coins(), true, List.of(), level, WallPlanner::probe, this::inColony).causes();
+        return causes[WallLayout.RAVIN] == 0 && causes[WallLayout.BATIMENT] == 0 && causes[WallLayout.HORS_VILLE] == 0;
+    }
+
+    private static String minuscule(final String nom)
+    {
+        return nom.isEmpty() ? "bâtiment" : nom.toLowerCase(java.util.Locale.FRENCH);
+    }
+
+    /** Blocks kept between the proposed rectangle and the furthest a wall may stand inside the town's limit. */
+    private static final int ENTOURER_RETRAIT = 3;
+
+    /**
+     * « Entourer ma ville » : the widest rectangle round the room of every building, inside the town's limit, as a first trace the
+     * player may touch up or wipe. A building too close to the limit to be walled in stays outside, and a line says so.
+     */
+    private void entourer()
+    {
+        // Wide: as far as the town's limit lets it, this setback kept (naif-2, 183: no room left inside tight walls)
+        WallPlanner.batiments(colony);
+        final List<net.minecraft.world.level.levelgen.structure.BoundingBox> boxes = WallPlanner.boites();
+        final List<fr.kodistan.interregne.walls.WallEnclos.Boite> boites = new ArrayList<>();
+        for (final net.minecraft.world.level.levelgen.structure.BoundingBox box : boxes)
+        {
+            boites.add(new fr.kodistan.interregne.walls.WallEnclos.Boite(box.minX(), box.minZ(), box.maxX(), box.maxZ()));
+        }
+        final java.util.Map<Long, Boolean> dedans = new java.util.HashMap<>();
+        final java.util.function.BiPredicate<Integer, Integer> ville = (x, z) -> dedans.computeIfAbsent(WallRegistryCell.of(x, z), k -> inColony(x, z));
+        final int demi = WallLevels.WIDTH / 2 + 1;
+        final fr.kodistan.interregne.walls.WallEnclos.Enclos enclos = fr.kodistan.interregne.walls.WallEnclos.proposer(boites, WallPlanner.huttes().indexOf(townHall.getPosition()),
+          (x, z) -> tourDansLaVille(new WallTrace.Point(x, z)),
+          (x, z) -> ville.test(x - demi, z - demi) && ville.test(x + demi, z - demi) && ville.test(x - demi, z + demi) && ville.test(x + demi, z + demi),
+          level.towerSize() / 2 + 3, WallLevels.WIDTH / 2 + 2, ENTOURER_RETRAIT, this::batissable);
+        fr.kodistan.interregne.InterregneMod.LOGGER.info("Murailles, « Entourer ma ville » : {} bâtiment(s) {}, hôtel de ville n° {} -> {}", boites.size(), boites,
+          WallPlanner.huttes().indexOf(townHall.getPosition()), enclos);
+        if (enclos == null)
+        {
+            avis = "Pas de rectangle possible autour de ta ville : trace ta muraille à la main.";
+            avisKey = shapeKey();
+            return;
+        }
+        trace.clear();
+        gates.clear();
+        selected = -1;
+        for (final WallTrace.Point coin : enclos.coins())
+        {
+            trace.add(coin);
+        }
+        trace.close();
+        final List<String> dehors = new ArrayList<>();
+        for (final int index : enclos.dehors())
+        {
+            final String nom = index < WallPlanner.noms().size() ? WallPlanner.noms().get(index) : "";
+            if (!dehors.contains(le(nom)))
+            {
+                dehors.add(le(nom));
+            }
+        }
+        horsMursVersion = trace.version();
+        horsMurs = dehors.isEmpty() ? null
+                     : dehors.size() == 1 ? Character.toUpperCase(dehors.getFirst().charAt(0)) + dehors.getFirst().substring(1) + " reste hors des murs : trop près de la limite."
+                         : "Restent hors des murs, trop près de la limite : " + String.join(", ", dehors) + ".";
     }
 
     /**
@@ -1241,6 +1598,45 @@ public final class WallPlannerScreen extends Screen
         }
         final WallTrace.Point clear = ClientRoads.any() ? WallLayout.offRoad(inside, from, cell -> ClientRoads.at((int) (cell >> 32), (int) cell) != null) : inside;
         return tourDansLaVille(clear) ? clear : inside;
+    }
+
+    /**
+     * Why the tower does not go where the click is, or null when it does: said in the reason's line (naif-3, 115-116: a
+     * tower slid along its axis, the next one was refused without a word).
+     */
+    @Nullable
+    private String ecartDuClic(@Nullable final WallTrace.Point clic, final WallTrace.Point pose)
+    {
+        if (clic == null)
+        {
+            return null;
+        }
+        final boolean rien = !trace.isEmpty() && trace.points().getLast().equals(pose);
+        if (!rien && pose.distanceSq(clic) <= 9)
+        {
+            return null;
+        }
+        final WallTrace.Point droit = trace.snap(clic, hasShiftDown());
+        // Pulled onto its axis first: that is why it is not under the mouse, whatever held it back after (116)
+        if (droit.distanceSq(clic) > 9)
+        {
+            return "Les murs vont droit : Maj + clic pour un angle libre.";
+        }
+        final int r = level.towerSize() / 2 + 1;
+        for (int dx = -r; dx <= r; dx++)
+        {
+            for (int dz = -r; dz <= r; dz++)
+            {
+                final int index = WallPlanner.boiteSur(droit.x() + dx, droit.z() + dz);
+                if (index >= 0)
+                {
+                    final String nom = index < WallPlanner.noms().size() ? WallPlanner.noms().get(index) : "";
+                    return nom.isBlank() ? "Trop près d'un bâtiment." : "Trop près " + du(nom) + ".";
+                }
+            }
+        }
+        return !tourDansLaVille(droit) ? "Trop près de la limite de ta ville." : rien ? "Une tour est déjà là."
+                 : "Pas de tour sur une route : une route se franchit par une porte.";
     }
 
     /**
@@ -1337,25 +1733,6 @@ public final class WallPlannerScreen extends Screen
     }
 
     /**
-     * Index of the tower within two blocks of this cell, -1 when none.
-     */
-    private int towerIndex(final WallTrace.Point at)
-    {
-        int best = -1;
-        int bestDistance = 5;
-        for (int i = 0; i < trace.points().size(); i++)
-        {
-            final int distance = trace.points().get(i).distanceSq(at);
-            if (distance < bestDistance)
-            {
-                best = i;
-                bestDistance = distance;
-            }
-        }
-        return best;
-    }
-
-    /**
      * A new tower on the stretch of wall within two blocks of this cell, if any.
      */
     private void insertTower(final WallTrace.Point at)
@@ -1404,13 +1781,6 @@ public final class WallPlannerScreen extends Screen
             }
         }
         return best;
-    }
-
-    @Nullable
-    private WallTrace.Point towerNear(final WallTrace.Point at)
-    {
-        final int index = towerIndex(at);
-        return index < 0 ? null : trace.points().get(index);
     }
 
     /**
@@ -1640,22 +2010,55 @@ public final class WallPlannerScreen extends Screen
           new String[] {keys(), "se déplacer"},
           new String[] {"Molette", "zoom"},
           new String[] {"Clic droit glissé", "pivoter"}) : List.of(
-          new String[] {"Clic", "poser un point"},
-          new String[] {"Clic dernière tour", "finir ouverte"},
+          new String[] {"Clic au sol", "poser une tour"},
+          new String[] {"Clic 1ʳᵉ tour", "fermer"},
+          new String[] {"Clic dernière tour", "finir"},
           new String[] {"Clic droit", "annuler"},
-          new String[] {"Glisser une tour", "la déplacer"},
-          new String[] {"Double clic", "nouvelle tour"},
+          new String[] {"Clic tour puis sol", "déplacer"},
+          new String[] {"Glisser une tour", "déplacer"},
+          new String[] {"Double clic sur un pan", "tour"},
           new String[] {"G", "portes"},
           new String[] {keys(), "se déplacer"},
           new String[] {"Molette", "zoom"},
           new String[] {"Clic droit glissé", "pivoter"},
-          new String[] {"Maj", "angle libre"});
+          new String[] {"Maj + clic", "angle libre"});
         final int blocked = layout == null || forgiving() ? 0 : layout.blocked();
         final List<String> roads = roadLines();
         final boolean showHelp = helpOpen != null && helpOpen;
-        final int helpLines = showHelp ? help.size() : 1;
+        if (showHelp)
+        {
+            // The commands take the whole panel, the figures come back with H: every line whole, at any window size.
+            // A line too long for one row puts its effect on the next
+            final int helpRow = 10;
+            int rows = 0;
+            for (final String[] line : help)
+            {
+                rows += font.width(line[0]) + 8 + font.width(line[1]) <= inner ? 1 : 2;
+            }
+            final int height = pad + 10 + 6 + rows * helpRow + 4 + helpRow + pad - 4;
+            panelX1 = x + panelW;
+            panelY1 = y + height;
+            Ui.plate(graphics, x, y, x + panelW, y + height, translucent(Palette.PANEL), Palette.EDGE, translucent(Palette.PAPER_LIGHT));
+            int hy = y + pad;
+            graphics.drawString(font, Ui.fitBold(font, "Commandes", inner), x + pad, hy, Palette.INK, false);
+            hy += 10 + 6;
+            for (final String[] line : help)
+            {
+                graphics.drawString(font, line[0], x + pad, hy, Palette.INK, false);
+                if (font.width(line[0]) + 8 + font.width(line[1]) > inner)
+                {
+                    hy += helpRow;
+                }
+                graphics.drawString(font, line[1], x + pad + inner - font.width(line[1]), hy, Palette.MUTED, false);
+                hy += helpRow;
+            }
+            hy += 4;
+            graphics.drawString(font, "H", x + pad, hy, Palette.INK, false);
+            graphics.drawString(font, "infos", x + pad + 12, hy, Palette.MUTED, false);
+            return;
+        }
         final boolean batiment = layout != null && layout.causes()[WallLayout.BATIMENT] > 0;
-        final int height = pad + 10 + row + 8 + row * 3 + roads.size() * row + (blocked > 0 ? row * 2 : 0) + (batiment ? row : 0) + row + 5 + 1 + 7 + helpLines * row + pad - 4;
+        final int height = pad + 10 + row + 8 + row * 3 + roads.size() * row + (blocked > 0 ? row * 2 : 0) + (batiment ? row : 0) + row + 5 + 1 + 7 + row + pad - 4;
         panelX1 = x + panelW;
         panelY1 = y + height;
         Ui.plate(graphics, x, y, x + panelW, y + height, translucent(Palette.PANEL), Palette.EDGE, translucent(Palette.PAPER_LIGHT));
@@ -1674,7 +2077,8 @@ public final class WallPlannerScreen extends Screen
         graphics.drawString(font, Ui.fit(font, levelLine(inner), inner), x + pad, ty, Palette.MUTED, false);
         ty += row + 8;
         final int length = layout == null ? 0 : layout.length();
-        final int towers = layout == null ? 0 : layout.towers().size();
+        // The towers put down, not the ghost following the mouse
+        final int towers = trace.points().size();
         ty = stat(graphics, x + pad, ty, inner, "Longueur", length + (length > 1 ? " blocs" : " bloc"), row);
         ty = stat(graphics, x + pad, ty, inner, "Tours", Integer.toString(towers), row);
         // The roads' own gates are listed under this line: they are not among the five
@@ -1712,24 +2116,8 @@ public final class WallPlannerScreen extends Screen
         ty += 5;
         graphics.fill(x + pad, ty, x + pad + inner, ty + 1, 0x30000000);
         ty += 1 + 7;
-        if (!showHelp)
-        {
-            graphics.drawString(font, "H", x + pad, ty, Palette.INK, false);
-            graphics.drawString(font, Ui.fit(font, "commandes", inner - 14), x + pad + 12, ty, Palette.MUTED, false);
-            return;
-        }
-        int keyW = 0;
-        for (final String[] line : help)
-        {
-            keyW = Math.max(keyW, font.width(line[0]));
-        }
-        keyW = Math.min(keyW + 10, inner * 3 / 5);
-        for (final String[] line : help)
-        {
-            graphics.drawString(font, Ui.fit(font, line[0], keyW - 6), x + pad, ty, Palette.INK, false);
-            graphics.drawString(font, Ui.fit(font, line[1], inner - keyW), x + pad + keyW, ty, Palette.MUTED, false);
-            ty += row;
-        }
+        graphics.drawString(font, "H", x + pad, ty, Palette.INK, false);
+        graphics.drawString(font, Ui.fit(font, "commandes", inner - 14), x + pad + 12, ty, Palette.MUTED, false);
     }
 
     /**
@@ -1754,6 +2142,8 @@ public final class WallPlannerScreen extends Screen
      */
     private void renderDemolish(final GuiGraphics graphics, final int mouseX, final int mouseY)
     {
+        demolirDroite = 0;
+        demolirBas = 0;
         if (existing == null || building() || Util.getMillis() - sentAt < 2500)
         {
             return;
@@ -1769,6 +2159,8 @@ public final class WallPlannerScreen extends Screen
         final int y = panelY1 + 4;
         final boolean over = Ui.inside(mouseX, mouseY, x, y, w, h);
         final int ty = y + (h - 8) / 2;
+        demolirDroite = x + w;
+        demolirBas = y + h;
         if (armed)
         {
             Ui.plate(graphics, x, y, x + w, y + h, 0xFFB03A2E, Palette.EDGE, 0xFFD2574A);
@@ -1804,6 +2196,10 @@ public final class WallPlannerScreen extends Screen
               : "Abat toute la muraille et ses portes d'un coup." + refunded + " Un second clic confirme."), 200), mouseX, mouseY);
         }
     }
+
+    /** Right and bottom of « Démolir la muraille » as drawn this frame, 0 when it is not. */
+    private int demolirDroite;
+    private int demolirBas;
 
     private int stat(final GuiGraphics graphics, final int x, final int y, final int width, final String label, final String value, final int row)
     {
@@ -1857,10 +2253,10 @@ public final class WallPlannerScreen extends Screen
                                 : !trace.done() ? PAS_FINI
                                 : upgrade && townHall.getBuildingLevel() < target() ? "Hôtel de ville niveau " + target() + " requis : améliore-le d'abord, la muraille ne dépasse pas son niveau."
                                 : causes[WallLayout.TROP_DE_PORTES] > 0 ? "Trop de portes : " + WallLevels.MAX_GATES + " au plus (celles des routes ne comptent pas). Au pas 2, clic droit sur une porte pour la retirer."
-                                : causes[WallLayout.BATIMENT] > 0 ? "Le tracé traverse la place d'un bâtiment (liseré clair au sol), en rouge. Au pas 1, glisse une tour pour la contourner."
-                                : causes[WallLayout.ROUTE] > 0 ? "Un mur ou une tour coupe une route, en rouge : une route se franchit par une porte. Au pas 1, glisse la tour le long du mur."
-                                : causes[WallLayout.RAVIN] > 0 ? "Ravin trop profond sous le mur, en rouge (plus de " + WallLayout.PLAFOND + " blocs). Au pas 1, glisse une tour pour le contourner."
-                                : causes[WallLayout.HORS_VILLE] > 0 ? "Le tracé sort du territoire de ta ville, en orange. Au pas 1, ramène les tours à l'intérieur."
+                                : causes[WallLayout.BATIMENT] > 0 ? "Le mur traverse la place " + (fautif != null ? fautif : "d'un bâtiment") + ", en rouge. " + DEPLACER + " pour la contourner."
+                                : causes[WallLayout.ROUTE] > 0 ? "Un mur ou une tour coupe une route, en rouge : une route se franchit par une porte. " + DEPLACER + " le long du mur."
+                                : causes[WallLayout.RAVIN] > 0 ? "Ravin trop profond sous le mur, en rouge (plus de " + WallLayout.PLAFOND + " blocs). " + DEPLACER + " pour le contourner."
+                                : causes[WallLayout.HORS_VILLE] > 0 ? "Le tracé sort de la limite de ta ville, en orange. " + DEPLACER + ", à l'intérieur."
                                 : causes[WallLayout.PORTE] > 0 ? "Une porte ne tient pas à sa place, en rouge. Au pas 2, glisse-la sur un pan droit, ou clic droit pour la retirer."
                                 // Only a wall that closes the town in needs a way through: an open one is walked round
                                 : gateCount() == 0 && trace.closed() ? !placePourPorte() ? AUCUN_PAN + " : il en faut un tout droit, nord-sud ou est-ouest, de " + panPourPorte()
@@ -1884,8 +2280,14 @@ public final class WallPlannerScreen extends Screen
             visee = null;
         };
         // The server's last refusal is shown the same way but holds nothing back: the player may well try again
-        final String ecrit = raison != null ? raison : refusServeur != null ? refusServeur : avis;
-        final boolean plaque = ecrit != null && !PAS_FINI.equals(raison) && !SANS_PORTE.equals(raison);
+        if (horsMurs != null && horsMursVersion != trace.version())
+        {
+            horsMurs = null;
+        }
+        // Before two towers stand, the reason only says to place them: a word of the planner's own comes first
+        final boolean mot = avis != null && (points < 2 || !trace.done());
+        final String ecrit = mot ? avis : raison != null ? raison : refusServeur != null ? refusServeur : avis != null ? avis : horsMurs;
+        final boolean plaque = ecrit != null && (mot || !PAS_FINI.equals(raison) && !SANS_PORTE.equals(raison));
         final String build = ordre != null ? ordre : upgrade ? "Améliorer · niv. " + target() : resume ? "Reprendre le chantier" : repair ? "Réparer" : editing ? "Modifier" : "Bâtir";
         final boolean cadeau = offerte && cost == 0 && !creative;
         final String price = cadeau ? "Offerte" : creative || resume ? "gratuit" : affordable ? Integer.toString(cost) : compact(money) + "/" + compact(cost);
@@ -1963,7 +2365,17 @@ public final class WallPlannerScreen extends Screen
             buttons.add(new Button(ex, y, clearW, buttonH, () -> {
                 trace.clear();
                 gates.clear();
+                selected = -1;
             }));
+        }
+        else if (existing == null && trace.isEmpty() && !building())
+        {
+            // A first trace offered ready-made: round every building, inside the limit. Touched up or wiped like any other
+            final String around = "Entourer ma ville";
+            final int aroundW = font.width(around) + 16;
+            final int ax = right - aroundW;
+            Ui.button(graphics, font, ax, y, aroundW, buttonH, around, Ui.ButtonStyle.PRIMARY, true, Ui.inside(mouseX, mouseY, ax, y, aroundW, buttonH));
+            buttons.add(new Button(ax, y, aroundW, buttonH, this::entourer));
         }
 
         if (plaque)
@@ -1983,13 +2395,16 @@ public final class WallPlannerScreen extends Screen
             final int fh = 8 + fitted.size() * 10;
             final int rx = width - PAD - rw;
             final int ry = y - 4 - fh;
-            Ui.plate(graphics, rx, ry, rx + rw, ry + fh, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
-            graphics.fill(rx + 2, ry + 2, rx + 5, ry + fh - 2, Palette.AMBER);
-            for (int i = 0; i < fitted.size(); i++)
+            // Like the instruction: folded away while the mouse is under it, so it never hides ground one clicks
+            if (!Ui.inside(mouseX, mouseY, rx - 3, ry - 3, rw + 6, fh + 6))
             {
-                graphics.drawString(font, fitted.get(i), rx + 11, ry + 5 + i * 10, Palette.INK, false);
+                Ui.plate(graphics, rx, ry, rx + rw, ry + fh, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
+                graphics.fill(rx + 2, ry + 2, rx + 5, ry + fh - 2, Palette.AMBER);
+                for (int i = 0; i < fitted.size(); i++)
+                {
+                    graphics.drawString(font, fitted.get(i), rx + 11, ry + 5 + i * 10, Palette.INK, false);
+                }
             }
-            buttons.add(new Button(rx, ry, rw, fh, () -> { }));
         }
 
         if (overBuild && ready)
@@ -2005,6 +2420,8 @@ public final class WallPlannerScreen extends Screen
         return raison;
     }
 
+    /** How a tower is moved, said wherever a reason asks for it. */
+    private static final String DEPLACER = "Clique une tour, puis sa nouvelle place";
     private static final String PAS_FINI = "Tracé pas fini : reclique la dernière tour, ou clique « Finir le tracé ».";
     private static final String SANS_PORTE = "Il manque une porte : va au pas 2, puis clique un pan droit.";
     /** At step 2 the instruction under the thread already says where to click: the reason only names what is missing. */
@@ -2138,6 +2555,14 @@ public final class WallPlannerScreen extends Screen
     /**
      * The one line that is always there, under the thread: what to do right now.
      */
+    /** « , 60 Couronnes » : what one more gate costs, said before the click that places it (naif-3, 121). */
+    private String prixPorteSuivante()
+    {
+        final int posees = committed == null ? gates.size() : committed.ownGates();
+        final int prix = level.gatePrice(posees);
+        return prix <= 0 ? "" : ", " + prix + " Couronnes";
+    }
+
     private String consigne(@Nullable final String raison)
     {
         if (building())
@@ -2145,12 +2570,18 @@ public final class WallPlannerScreen extends Screen
             return "Le chantier est lancé : regarde-le monter, ou quitte.";
         }
         final int points = trace.points().size();
+        if (selected >= 0)
+        {
+            return "Tour choisie : clique sa nouvelle place (clic droit : annuler).";
+        }
         if (!trace.done())
         {
-            return points == 0 ? "Clique au sol pour poser la première tour."
+            // The ghost in red through a building's room: said at once, with the building's name
+            return points >= 1 && fautif != null ? "Le mur traverse la place " + fautif + ", en rouge : vise ailleurs, ou clic droit pour annuler."
+                     : points == 0 ? "Clique au sol pour poser la première tour."
                      : points == 1 ? "Clique plus loin pour poser la tour suivante."
                          : points == 2 ? "Clique pour ajouter une tour. Reclique la dernière pour finir."
-                             : "Ajoute une tour, reclique la dernière pour finir, ou la première pour fermer.";
+                             : "Ajoute une tour, ou reclique la première pour fermer.";
         }
         if (upgrade)
         {
@@ -2164,11 +2595,12 @@ public final class WallPlannerScreen extends Screen
                      : count == 0 && !placePourPorte() ? trace.closed() ? "Aucune porte ne tient sur ce tracé."
                                                              : "Aucun pan droit assez long pour une porte : un mur ouvert s'en passe, passe au pas 3."
                          : count == 0 ? "Clique un pan droit (nord-sud ou est-ouest), loin des tours, pour poser la porte."
-                             : "Autre porte : clique un pan droit, à " + (2 * WallLayout.GATE_HALF + 1) + " blocs d'une autre. Glisse une porte pour la déplacer.";
+                             : "Autre porte" + prixPorteSuivante() + " : clique un pan sans porte, à " + (2 * WallLayout.GATE_HALF + 1)
+                                 + " blocs d'une autre. Glisse une porte pour la déplacer.";
         }
         if (retouche)
         {
-            return "Glisse une tour pour la déplacer. Double-clic sur un pan : nouvelle tour.";
+            return "Clique une tour, puis sa nouvelle place (ou glisse-la).";
         }
         return raison == null ? refusServeur != null ? "Refusé : la raison est au-dessus du bouton." : "Prêt : clique le bouton vert."
                  : SANS_PORTE.equals(raison) ? "Il manque une porte : passe au pas 2."
@@ -2304,6 +2736,11 @@ public final class WallPlannerScreen extends Screen
         {
             final WallTrace.Point at = WallPlanner.pick(mouseX / (double) width, mouseY / (double) height);
             final WallTrace.Point gate = button == 0 && at != null ? gateNear(at) : null;
+            if (gate == null)
+            {
+                // Where the mouse is now, not where it was at the last frame
+                aimGate(at);
+            }
             if (gate != null)
             {
                 heldGate = gate;
@@ -2325,15 +2762,34 @@ public final class WallPlannerScreen extends Screen
             }
             return true;
         }
-        if (button == 0 && trace.done() && grab != null)
+        // Where the mouse is now, not where it was at the last frame
+        aim((int) mouseX, (int) mouseY);
+        final int over = button == 0 ? towerAt(mouseX, mouseY) : -1;
+        if (over >= 0)
         {
-            dragging = trace.points().indexOf(grab);
-            gatesAvant = List.copyOf(gates);
+            // A tower is held: a drag moves it, a plain click (see mouseReleased) chooses it or ends the trace on it.
+            // At step 3 this is how the trace is touched up: no trip to step 1 first
+            if (trace.done() && !retouche)
+            {
+                retouche = true;
+            }
+            pressed = over;
+            pressTravel = 0;
+            return true;
+        }
+        if (button == 0 && selected >= 0)
+        {
+            // The chosen tower goes where the click is (where its ghost stands)
+            if (candidate != null)
+            {
+                trace.move(selected, candidate);
+            }
+            selected = -1;
             return true;
         }
         if (button == 0 && trace.done() && !retouche)
         {
-            // Step 3 reads the trace over: the ground takes no click there (step 1 moves the towers)
+            // Step 3 reads the trace over: the ground takes no click there
             return true;
         }
         if (button == 0 && trace.done())
@@ -2365,8 +2821,14 @@ public final class WallPlannerScreen extends Screen
             }
             else
             {
-                trace.add(candidate);
                 visee = WallPlanner.pick(mouseX / (double) width, mouseY / (double) height);
+                final String ecart = ecartDuClic(visee, candidate);
+                trace.add(candidate);
+                if (ecart != null)
+                {
+                    avis = ecart;
+                    avisKey = shapeKey();
+                }
             }
             return true;
         }
@@ -2391,6 +2853,39 @@ public final class WallPlannerScreen extends Screen
             }
             return true;
         }
+        if (button == 0 && heldGate != null)
+        {
+            // The held gate follows the mouse as it moves: aimed only at each frame, it was set down where it was taken
+            // and the ghost under the mouse read as a second gate to pay (naif-3, 121)
+            aimGate(WallPlanner.pick(mouseX / (double) width, mouseY / (double) height));
+            return true;
+        }
+        if (button == 0 && pressed >= 0 && pressed < trace.points().size())
+        {
+            pressTravel += Math.abs(dragX) + Math.abs(dragY);
+            if (dragging < 0 && pressTravel > DRAG_SLOP)
+            {
+                dragging = pressed;
+                selected = -1;
+                gatesAvant = List.copyOf(gates);
+            }
+            if (dragging >= 0)
+            {
+                // The tower follows the mouse as it moves, not at the next frame
+                final WallTrace.Point at = WallPlanner.pick(mouseX / (double) width, mouseY / (double) height);
+                survol = at;
+                if (at != null)
+                {
+                    trace.move(dragging, aimantTour(dragging, at, hasShiftDown()));
+                    if (trace.done() && trace.version() != reposeVersion)
+                    {
+                        reposeVersion = trace.version();
+                        reposerPortes();
+                    }
+                }
+            }
+            return true;
+        }
         return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
     }
 
@@ -2400,20 +2895,45 @@ public final class WallPlannerScreen extends Screen
         if (button == 0 && dragging >= 0)
         {
             dragging = -1;
-            // The gates settle where the trace now leaves them; one with no place left is taken off, with a word
-            final List<WallTrace.Point> avant = gatesAvant;
-            reposerPortes();
-            gatesAvant = null;
-            if (avant != null && gates.size() < avant.size())
+            pressed = -1;
+            if (trace.done())
             {
-                avis = "Une porte a été retirée : plus aucun pan droit pour elle.";
-                avisKey = shapeKey();
+                // The gates settle where the trace now leaves them; one with no place left is taken off, with a word
+                final List<WallTrace.Point> avant = gatesAvant;
+                reposerPortes();
+                if (avant != null && gates.size() < avant.size())
+                {
+                    avis = "Une porte a été retirée : plus aucun pan droit pour elle.";
+                    avisKey = shapeKey();
+                }
+            }
+            gatesAvant = null;
+            return true;
+        }
+        if (button == 0 && pressed >= 0)
+        {
+            // A plain click on a tower: it ends the trace on its last tower, closes it on its first, chooses any other
+            final int index = pressed;
+            final int count = trace.points().size();
+            pressed = -1;
+            if (!trace.done() && selected < 0 && index == count - 1 && count >= 2)
+            {
+                trace.finish();
+            }
+            else if (!trace.done() && selected < 0 && index == 0 && count >= 3)
+            {
+                trace.close();
+            }
+            else
+            {
+                selected = selected == index ? -1 : index;
             }
             return true;
         }
         if (button == 0 && heldGate != null)
         {
             // Set down where it now snaps, or back where it was
+            aimGate(WallPlanner.pick(mouseX / (double) width, mouseY / (double) height));
             gates.add(gateSpot != null ? gateSpot : heldGate);
             heldGate = null;
             return true;
@@ -2426,6 +2946,11 @@ public final class WallPlannerScreen extends Screen
                 if (gateMode)
                 {
                     removeGateUnderMouse();
+                }
+                else if (selected >= 0)
+                {
+                    // The choice is let go, nothing is undone
+                    selected = -1;
                 }
                 else
                 {

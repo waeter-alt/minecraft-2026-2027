@@ -58,9 +58,11 @@ public final class TutorialScreen extends ModuleScreen
         final Parcours.Objectif current = ClientTutorial.suivi();
         // The task of the moment, as the HUD writes it, rather than the objective's title
         final Parcours.Tache tache = ClientTutorial.tache();
-        final String where = current == null ? "parcours terminé" : tache != null ? tache.texte() : current.titre();
-        y += 14 + Ui.banner(graphics, font, x, y, width, state.passe() ? Ui.State.WAIT : Ui.State.OK, state.passe() ? "Tuto passé" : "Tuto en cours",
-          state.passe() ? "rien ne s'affiche plus" : where);
+        // The end card followed, or nothing left: over, never « en cours » (naif-2, 186: « Tuto en cours · parcours terminé »)
+        final boolean termine = current == null || current.id().equals(Parcours.FIN);
+        final String where = termine ? "tous les objectifs sont faits" : tache != null ? tache.texte() : current.titre();
+        y += 14 + Ui.banner(graphics, font, x, y, width, state.passe() ? Ui.State.WAIT : Ui.State.OK,
+          state.passe() ? "Tuto passé" : termine ? "Tutoriel terminé" : "Tuto en cours", state.passe() ? "rien ne s'affiche plus" : where);
         y += 5;
 
         // Side by side when they fit, one under the other otherwise: never cut

@@ -213,7 +213,8 @@ public final class WorldArrows
         {
             return;
         }
-        final BlockPos target = ClientTutorial.cibleMonde();
+        final BlockPos repere = ClientTutorial.repere();
+        final BlockPos target = repere != null ? repere : ClientTutorial.cibleMonde();
         if (target == null || cachee(target))
         {
             return;

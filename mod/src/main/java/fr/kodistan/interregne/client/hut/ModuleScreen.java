@@ -135,6 +135,16 @@ public abstract class ModuleScreen extends PageScreen
         return framed() ? Palette.levelText(building.getBuildingLevel()) : super.headerText();
     }
 
+    /**
+     * The ✕ closes the window for good; Escape and the rail go back to the building or the town hall (naif-1b, 034: the ✕
+     * of the Membres page led back to the town hall's first page, a second ✕ was needed to leave).
+     */
+    @Override
+    protected void closeByCross()
+    {
+        minecraft.setScreen(null);
+    }
+
     @Override
     public void onClose()
     {

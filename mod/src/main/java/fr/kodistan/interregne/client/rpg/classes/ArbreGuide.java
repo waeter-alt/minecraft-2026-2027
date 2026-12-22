@@ -236,7 +236,8 @@ public final class ArbreGuide
         final int gw = g.guiWidth();
         final int w = 6 + tw + 5 + font.width(RAPPEL) + 6;
         final int x = (gw - w) / 2;
-        final int y = g.guiHeight() - 68;
+        // Above the held item's name, which the game writes at height - 59 (naif-3, 204: « Baguette de givre » over it)
+        final int y = g.guiHeight() - 84;
         Dessin.parchemin(g, x, y, x + w, y + 19, false);
         Dessin.touche(g, font, x + 6, y + 3, touche, true);
         g.drawString(font, RAPPEL, x + 6 + tw + 5, y + 6, Palette.INK, false);
