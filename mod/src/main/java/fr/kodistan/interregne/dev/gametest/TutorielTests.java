@@ -657,7 +657,7 @@ public final class TutorielTests
     // --- Block B: path, wall, decoration ---
 
     /**
-     * A path paid and launched (HandPaths' hook) pays « chemins »; once only.
+     * A path paid and launched (HandPaths' hook) pays « chemins »; once only. It opens with the terraforming done.
      */
     @GameTest(template = "empty")
     public static void chemin(final GameTestHelper helper)
@@ -669,21 +669,23 @@ public final class TutorielTests
         {
             built(col, "residence", 1);
         }
-        expect(helper, Parcours.CHEMINS, Parcours.suivi(etat(helper, col, player), Parcours.CHEMINS).id(), "les habitations posées, le chemin s'ouvre");
+        check(helper, !Parcours.ouvert(Parcours.byId(Parcours.CHEMINS), etat(helper, col, player)), "le chemin attend la terraformation");
+        Tutorial.onTerrassement(col.colony(), player);
+        expect(helper, Parcours.CHEMINS, Parcours.suivi(etat(helper, col, player), Parcours.CHEMINS).id(), "la terraformation faite, le chemin s'ouvre");
         final long before = balance(helper, col);
         Tutorial.onChemin(col.colony(), player);
         check(helper, paid(helper, col, Parcours.CHEMINS), "chemin payé");
         expect(helper, before + reward(Parcours.CHEMINS), balance(helper, col), "récompense du chemin");
         Tutorial.onChemin(col.colony(), player);
         expect(helper, before + reward(Parcours.CHEMINS), balance(helper, col), "un deuxième chemin ne repaie pas");
-        expect(helper, Parcours.TERRAFORMATION, Parcours.suivi(etat(helper, col, player), Parcours.TERRAFORMATION).id(), "puis la terraformation");
+        expect(helper, Parcours.OR, Parcours.suivi(etat(helper, col, player), Parcours.OR).id(), "puis l'or");
         cleanUp(helper, col);
         helper.succeed();
     }
 
     /**
-     * « Aplanis une zone » opens with the path traced: the town's first gesture pays the objective (Terraformation's
-     * hook), once. The tool itself costs nothing to anyone.
+     * « Aplanis une zone » opens with the houses placed, just before the path: the town's first gesture pays the
+     * objective (Terraformation's hook), once. The tool itself costs nothing to anyone.
      */
     @GameTest(template = "empty")
     public static void terraformation(final GameTestHelper helper)
@@ -695,14 +697,14 @@ public final class TutorielTests
         {
             built(col, "residence", 1);
         }
-        Tutorial.onChemin(col.colony(), player);
+        expect(helper, Parcours.TERRAFORMATION, Parcours.suivi(etat(helper, col, player), null).id(), "les habitations posées, la terraformation s'ouvre");
         final long before = balance(helper, col);
         Tutorial.onTerrassement(col.colony(), player);
         check(helper, paid(helper, col, Parcours.TERRAFORMATION), "terraformation payée");
         expect(helper, before + reward(Parcours.TERRAFORMATION), balance(helper, col), "récompense de la terraformation");
         Tutorial.onTerrassement(col.colony(), player);
         expect(helper, before + reward(Parcours.TERRAFORMATION), balance(helper, col), "un deuxième geste ne repaie pas");
-        expect(helper, Parcours.OR, Parcours.suivi(etat(helper, col, player), Parcours.OR).id(), "puis l'or");
+        expect(helper, Parcours.CHEMINS, Parcours.suivi(etat(helper, col, player), null).id(), "puis le chemin");
         cleanUp(helper, col);
         helper.succeed();
     }

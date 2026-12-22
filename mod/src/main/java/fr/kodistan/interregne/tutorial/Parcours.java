@@ -183,14 +183,14 @@ public final class Parcours
           List.of(action(INVITATION, "Invite ton binôme")), List.of(DIRIGER), false));
         add(new Objectif(LOGER, Acte.NIVEAU_2, "Loge tes habitants", "Un lit libre attire un nouvel habitant.",
           List.of(batir("residence", 1, HABITATIONS, "Construis 5 habitations")), List.of(STOCK), false));
-        // Right after the houses, before level 2 (2026-12-20): a town lays its paths as it rises. The end never waits for it,
-        // as for the rest of act 2, which the card does not come back to once level 2 is reached
-        add(new Objectif(CHEMINS, Acte.NIVEAU_2, "Trace un chemin", "Un chemin relie tes bâtiments. Même court, il compte.",
-          List.of(action(CHEMIN, "Trace un chemin")), List.of(LOGER), false));
-        // Right after the path (decision 9.6): same page of the catalogue, and before most of the town is placed. Any of the
-        // tool's three modes does (the tool costs nothing)
+        // Right after the houses and just before the path (terraformation v2, E1): the ground is shaped before a path is laid
+        // on it, on the same page of the catalogue. Any of the tool's modes does (the tool costs nothing)
         add(new Objectif(TERRAFORMATION, Acte.NIVEAU_2, "Aplanis une zone", "Sous tes bâtiments, le sol s'aplanit seul. Ici, à la main.",
-          List.of(action(TERRASSEMENT, "Aplanis une zone")), List.of(CHEMINS), false));
+          List.of(action(TERRASSEMENT, "Aplanis une zone")), List.of(LOGER), false));
+        // Before level 2 (2026-12-20): a town lays its paths as it rises. The end never waits for it, as for the rest of
+        // act 2, which the card does not come back to once level 2 is reached
+        add(new Objectif(CHEMINS, Acte.NIVEAU_2, "Trace un chemin", "Un chemin relie tes bâtiments. Même court, il compte.",
+          List.of(action(CHEMIN, "Trace un chemin")), List.of(TERRAFORMATION), false));
         // The bank first: the Mine's Ramasser is greyed without one
         add(new Objectif(OR, Acte.NIVEAU_2, "Fais rentrer de l'or", "Tout se paie en Couronnes.",
           List.of(batir("banque_regionale", 1, 1, "Construis la banque"), batir("mine_couronnes", 1, 1, "Construis la mine"),
@@ -457,13 +457,13 @@ public final class Parcours
 
     /**
      * What « niveau2 » waits for before it is followed (decision 9.6: binôme, path, gold, and the step that comes right
-     * after the path); it stays payable all along.
+     * before the path); it stays payable all along.
      */
-    public static final List<String> AVANT_NIVEAU2 = List.of(BINOME, CHEMINS, TERRAFORMATION, OR);
+    public static final List<String> AVANT_NIVEAU2 = List.of(BINOME, TERRAFORMATION, CHEMINS, OR);
 
     /**
      * The objective followed. « niveau2 » leads as soon as the town has what its level 2 costs (crates and Couronnes, read
-     * by the client) AND the binôme, the path, the terraforming and the gold are done (decision 9.6): followed earlier, the single line of
+     * by the client) AND the binôme, the terraforming, the path and the gold are done (decision 9.6): followed earlier, the single line of
      * the card hid them and the player never knew they existed (critique B2). The upgrade is never refused meanwhile.
      */
     @Nullable

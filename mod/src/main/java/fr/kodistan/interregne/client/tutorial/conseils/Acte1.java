@@ -18,8 +18,8 @@ import org.jetbrains.annotations.Nullable;
  * building the task opens); gallery {@code premier}
  * (the first choice) and {@code image} (a picture clicked); build mode {@code pose} (ghost set down), {@code batiment}
  * (type placed), {@code caserneDeborde}, {@code terra} (the terraforming tool is in use),
- * {@code zones} (zones set by the terraforming tool), {@code rien} (they change nothing), {@code ici} (the tutorial's actions
- * done since this screen opened, {@link #ici}); name {@code vide} (field empty), {@code refus}.
+ * {@code ici} (the tutorial's actions done since this screen opened, {@link #ici}); name {@code vide} (field empty),
+ * {@code refus}.
  * <p>
  * The walls planner has no bubble any more: its own line says each step (tuto-interface, lot C). Only the frame on its
  * main button is left.
@@ -41,12 +41,10 @@ public final class Acte1
     public static final String CHEMIN_POSE   = "Un clic au sol à chaque bout, puis Valider.";
     /** The build mode stays open after the first path (a network is traced in several stretches, conception 8.7). */
     public static final String CHEMIN_LANCE  = "Chemin lancé. Continue, ou Échap pour sortir.";
-    public static final String TERRA_POSE    = "Clique le sol pour poser une zone, puis valide.";
-    /** The zone changes nothing (« Rien à modifier ici », terrain.Terraformation): the three modes are the tool's own. */
-    public static final String TERRA_RIEN    = "Rien à modifier ici : essaie une autre zone, ou « Élever ».";
-    public static final String TERRA_FAIT    = "Terrain aplani. Continue, ou Échap pour sortir.";
-    /** The step ticked on ground that needed nothing (the server counts the gesture all the same). */
-    public static final String TERRA_PLAT    = "Terrain déjà plat : c'est bon. Échap pour sortir.";
+    /** The brush's held gesture: the step's single instruction. */
+    public static final String TERRA_POSE    = "Maintiens le clic et glisse sur le sol.";
+    /** The first pass ticks the step, whatever the mode and even on ground that needed nothing: no mode is named. */
+    public static final String TERRA_FAIT    = "C'est fait. Continue, ou Échap pour sortir.";
     /** Where the path and the terraforming tool are: the catalogue's Aménagements ({@code CatalogueIndex.Need.GROUNDS}). */
     private static final Cartes.Categorie AMENAGEMENTS = new Cartes.Categorie("Aménagements", "GROUNDS");
 
@@ -168,7 +166,7 @@ public final class Acte1
     }
 
     /**
-     * The path, the terraforming, the wall and the decoration start from a category: a frame on it, then on what to press
+     * The terraforming, the path, the wall and the decoration start from a category: a frame on it, then on what to press
      * there (the path's card, the terraforming tool's, « Tracer la muraille », any decoration then « Placer »). Stuck, the
      * category's frame gets its sentence.
      */
@@ -283,29 +281,17 @@ public final class Acte1
 
     /**
      * The terraforming tool, while « Aplanis une zone » is still to do (followed or not: the tool is where it is done):
-     * the gesture in one sentence until a zone is set, then a frame on the dock's validation; a zone that changes nothing
-     * says what to try. Once done, the mode stays open and says so.
+     * the held gesture in one sentence, nothing else (the ground changes under the cursor, there is nothing to validate).
+     * Once done, the mode stays open and says so.
      */
     @Nullable
     private static Conseil terra(final Contexte ctx)
     {
         if (ici(ctx, Parcours.TERRASSEMENT))
         {
-            return new Conseil("pose.terra.fait", null, ctx.oui("rien") ? TERRA_PLAT : TERRA_FAIT, null, true, false);
+            return new Conseil("pose.terra.fait", null, TERRA_FAIT, null, true, false);
         }
-        if (!ctx.ouvert(Parcours.TERRAFORMATION))
-        {
-            return null;
-        }
-        if (ctx.nombre("zones") == 0)
-        {
-            return new Conseil("pose.terra", null, TERRA_POSE, null, false, false);
-        }
-        if (ctx.oui("rien"))
-        {
-            return new Conseil("pose.terra.rien", null, TERRA_RIEN, null, false, false);
-        }
-        return ctx.visible(Anchors.BUILD_TERRA_CONFIRM) ? Conseil.cadre("pose.terra.valider", Anchors.BUILD_TERRA_CONFIRM) : null;
+        return ctx.ouvert(Parcours.TERRAFORMATION) ? new Conseil("pose.terra", null, TERRA_POSE, null, false, false) : null;
     }
 
     /**

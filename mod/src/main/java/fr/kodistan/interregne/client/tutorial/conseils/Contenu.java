@@ -4,7 +4,6 @@ import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.build.BuildMode;
 import fr.kodistan.interregne.client.build.BuildModeScreen;
-import fr.kodistan.interregne.client.build.TerraTool;
 import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
 import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
 import fr.kodistan.interregne.client.catalogue.StyleScreen;
@@ -140,8 +139,6 @@ public final class Contenu
         if (BuildMode.forTerra())
         {
             faits.put("terra", "oui");
-            faits.put("zones", String.valueOf(TerraTool.zones()));
-            faits.put("rien", TerraTool.zones() > 0 && TerraTool.blocs() == 0 ? "oui" : "non");
         }
         faits.put("ici", String.join(",", faitesIci(screen)));
         return faits;
