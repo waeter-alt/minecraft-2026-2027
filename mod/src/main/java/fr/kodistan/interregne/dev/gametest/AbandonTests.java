@@ -168,8 +168,8 @@ public final class AbandonTests
     {
         for (final MembresTests.Joueur j : joueurs)
         {
-            // Not messages of this feature: MineColonies' refusal to a stranger who breaks, the bank's withdrawal line (it predates us)
-            final List<net.minecraft.network.chat.Component> notres = j.chat.stream().filter(c -> !c.getString().contains("permission") && !c.getString().startsWith("⚖")).toList();
+            // Not messages of this feature: the refusal to a stranger who breaks (MineColonies' or our guard's), the bank's withdrawal line (it predates us)
+            final List<net.minecraft.network.chat.Component> notres = j.chat.stream().filter(c -> !c.getString().contains("permission") && !c.getString().equals(Abandon.REFUS_ABANDONNEE) && !c.getString().startsWith("⚖")).toList();
             if (!notres.isEmpty())
             {
                 throw new GameTestAssertException(j.getGameProfile().getName() + " a reçu un message dans le chat : " + notres.get(0).getString());

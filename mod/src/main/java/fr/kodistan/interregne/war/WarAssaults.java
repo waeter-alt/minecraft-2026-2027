@@ -2156,6 +2156,24 @@ public final class WarAssaults
         }
     }
 
+    /** Dev and GameTests: the troops of the assault on {@code defender} standing on the field. */
+    public static List<AssaultTroop> troopsOf(final IColony defender)
+    {
+        final Assault assault = BY_DEFENDER.get(defender.getID());
+        final List<AssaultTroop> troops = new ArrayList<>();
+        if (assault != null && assault.defender.getWorld() instanceof ServerLevel level)
+        {
+            for (final int id : assault.troopIds)
+            {
+                if (level.getEntity(id) instanceof AssaultTroop troop)
+                {
+                    troops.add(troop);
+                }
+            }
+        }
+        return troops;
+    }
+
     public static boolean engaged(final IColony defender)
     {
         final Assault assault = BY_DEFENDER.get(defender.getID());

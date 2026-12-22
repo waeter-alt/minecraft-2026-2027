@@ -125,7 +125,7 @@ public final class ArenaBatTests
         }
     }
 
-    private static void setSpawnInvulnerability(final ServerPlayer player, final int ticks)
+    static void setSpawnInvulnerability(final ServerPlayer player, final int ticks)
     {
         try
         {
