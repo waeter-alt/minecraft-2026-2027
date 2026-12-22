@@ -19,7 +19,6 @@ public final class Premieres
     public static final String ARBRE        = "premiere.arbre";
     public static final String HDV          = "premiere.hdv";
     public static final String BOUTIQUE     = "premiere.boutique";
-    public static final String MURAILLES    = "premiere.murailles";
 
     /**
      * Building type → its first-opening bubble: anchor (null for none) and sentence.
@@ -72,7 +71,7 @@ public final class Premieres
     }
 
     /**
-     * The bubbles of screens recognised by what they mark (skill tree, auction house, shops), or by their name.
+     * The bubbles of screens recognised by what they mark (skill tree, auction house, shops).
      */
     @Nullable
     public static Conseil ecran(final Contexte ctx)
@@ -92,11 +91,7 @@ public final class Premieres
         {
             return Conseil.premiere(BOUTIQUE, Anchors.SHOP_BUY, "Choisis un article : son prix est dans le bouton d'achat, vert si ta bourse suffit.");
         }
-        // The walls' category: « tracez-la vue du ciel, en deux clics »
-        if (ctx.oui("murailles") && !ctx.vu(MURAILLES))
-        {
-            return Conseil.premiere(MURAILLES, null, "Trace ton enceinte vue du ciel, en deux clics.");
-        }
+        // No bubble on the walls planner any more: its own line says each step, all along (tuto-interface)
         return null;
     }
 }

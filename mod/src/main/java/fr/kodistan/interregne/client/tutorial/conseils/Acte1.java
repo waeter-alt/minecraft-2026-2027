@@ -17,7 +17,12 @@ import org.jetbrains.annotations.Nullable;
  * selected), {@code categorieCible} (category of the building asked), {@code nomCible} (its name), {@code ouvrirCible} (the
  * building the task opens); gallery {@code premier}
  * (the first choice) and {@code image} (a picture clicked); build mode {@code pose} (ghost set down), {@code batiment}
- * (type placed), {@code caserneDeborde}; name {@code vide} (field empty), {@code refus}.
+ * (type placed), {@code caserneDeborde}, {@code terra} (the terraforming tool is in use),
+ * {@code zones} (zones set by the terraforming tool), {@code rien} (they change nothing), {@code ici} (the tutorial's actions
+ * done since this screen opened, {@link #ici}); name {@code vide} (field empty), {@code refus}.
+ * <p>
+ * The walls planner has no bubble any more: its own line says each step (tuto-interface, lot C). Only the frame on its
+ * main button is left.
  */
 public final class Acte1
 {
@@ -34,8 +39,14 @@ public final class Acte1
     public static final String PREMIER_CATALOGUE = "Choisis une catégorie, puis un bâtiment, puis Placer.";
     public static final String PREMIER_POSE  = "Clique sur le sol pour poser, puis valide.";
     public static final String CHEMIN_POSE   = "Un clic au sol à chaque bout, puis Valider.";
-    public static final String MURAILLE_DEUX = "Deux clics, puis une porte.";
-    public static final String MURAILLE_FINIR = "Reclique la dernière tour pour finir.";
+    /** The build mode stays open after the first path (a network is traced in several stretches, conception 8.7). */
+    public static final String CHEMIN_LANCE  = "Chemin lancé. Continue, ou Échap pour sortir.";
+    public static final String TERRA_POSE    = "Clique le sol pour poser une zone, puis valide.";
+    /** The zone changes nothing (« Rien à modifier ici », terrain.Terraformation): the three modes are the tool's own. */
+    public static final String TERRA_RIEN    = "Rien à modifier ici : essaie une autre zone, ou « Élever ».";
+    public static final String TERRA_FAIT    = "Terrain aplani. Continue, ou Échap pour sortir.";
+    /** Where the path and the terraforming tool are: the catalogue's Aménagements ({@code CatalogueIndex.Need.GROUNDS}). */
+    private static final Cartes.Categorie AMENAGEMENTS = new Cartes.Categorie("Aménagements", "GROUNDS");
 
     private Acte1()
     {
@@ -70,7 +81,7 @@ public final class Acte1
     {
         final Parcours.Tache tache = ctx.tache();
         // An action done from a category (path, wall, decoration): its category, then what to press there
-        final Cartes.Categorie action = tache == null || tache.type() != Parcours.Tache.Type.ACTION || guide(ctx) ? null : Cartes.CATEGORIE_ACTION.get(tache.cle());
+        final Cartes.Categorie action = tache == null || tache.type() != Parcours.Tache.Type.ACTION || guide(ctx) ? null : categorieAction(tache.cle());
         if (action != null)
         {
             return actionAuCatalogue(ctx, tache.cle(), action);
@@ -146,9 +157,16 @@ public final class Acte1
         return premiereCatalogue(ctx);
     }
 
+    @Nullable
+    private static Cartes.Categorie categorieAction(final String cle)
+    {
+        return cle.equals(Parcours.TERRASSEMENT) ? AMENAGEMENTS : Cartes.CATEGORIE_ACTION.get(cle);
+    }
+
     /**
-     * The path, the wall and the decoration start from a category: a frame on it, then on what to press there (the path's
-     * card, « Tracer la muraille », any decoration then « Placer »). Stuck, the category's frame gets its sentence.
+     * The path, the terraforming, the wall and the decoration start from a category: a frame on it, then on what to press
+     * there (the path's card, the terraforming tool's, « Tracer la muraille », any decoration then « Placer »). Stuck, the
+     * category's frame gets its sentence.
      */
     @Nullable
     private static Conseil actionAuCatalogue(final Contexte ctx, final String cle, final Cartes.Categorie categorie)
@@ -162,6 +180,7 @@ public final class Acte1
         return switch (cle)
         {
             case Parcours.CHEMIN -> ctx.visible(Anchors.CATALOGUE_PATH) ? Conseil.cadre("cat.chemin", Anchors.CATALOGUE_PATH) : null;
+            case Parcours.TERRASSEMENT -> ctx.visible(Anchors.CATALOGUE_TERRA) ? Conseil.cadre("cat.terra", Anchors.CATALOGUE_TERRA) : null;
             case Parcours.MURAILLE -> ctx.visible(Anchors.CATALOGUE_WALL_TRACE) ? Conseil.cadre("cat.muraille", Anchors.CATALOGUE_WALL_TRACE) : null;
             // Any decoration will do (« Choisis celle qui te plaît »): the whole grid, without an arrow picking one
             default -> ctx.fait("selection", "").isEmpty() ? Conseil.cadre("cat.decoration.carte", Anchors.CATALOGUE_LIST).sansFleche()
@@ -174,6 +193,7 @@ public final class Acte1
         return switch (cle)
         {
             case Parcours.CHEMIN -> "Le chemin";
+            case Parcours.TERRASSEMENT -> "La terraformation";
             case Parcours.MURAILLE -> "La muraille";
             default -> "Les décorations";
         };
@@ -214,6 +234,15 @@ public final class Acte1
             return new Conseil("pose.deborde", null, DEBORDE, null, false, false, false, true);
         }
         final Parcours.Tache tache = ctx.tache();
+        if (ctx.oui("terra"))
+        {
+            return terra(ctx);
+        }
+        // The first path is launched and the mode stays open: said here, the HUD is not drawn under a screen (8.7)
+        if ((ctx.visible(Anchors.BUILD_PATH_HINT) || ctx.visible(Anchors.BUILD_PATH_CONFIRM)) && ici(ctx, Parcours.CHEMIN))
+        {
+            return new Conseil("pose.chemin.lance", null, CHEMIN_LANCE, null, true, false);
+        }
         // The path traced by hand: a click on the ground at each end, then its « Valider » (the dock says each step)
         if (action(tache, Parcours.CHEMIN))
         {
@@ -248,11 +277,47 @@ public final class Acte1
         return null;
     }
 
+    /**
+     * The terraforming tool, while « Aplanis une zone » is still to do (followed or not: the tool is where it is done):
+     * the gesture in one sentence until a zone is set, then a frame on the dock's validation; a zone that changes nothing
+     * says what to try. Once done, the mode stays open and says so.
+     */
+    @Nullable
+    private static Conseil terra(final Contexte ctx)
+    {
+        if (ici(ctx, Parcours.TERRASSEMENT))
+        {
+            return new Conseil("pose.terra.fait", null, TERRA_FAIT, null, true, false);
+        }
+        if (!ctx.ouvert(Parcours.TERRAFORMATION))
+        {
+            return null;
+        }
+        if (ctx.nombre("zones") == 0)
+        {
+            return new Conseil("pose.terra", null, TERRA_POSE, null, false, false);
+        }
+        if (ctx.oui("rien"))
+        {
+            return new Conseil("pose.terra.rien", null, TERRA_RIEN, null, false, false);
+        }
+        return ctx.visible(Anchors.BUILD_TERRA_CONFIRM) ? Conseil.cadre("pose.terra.valider", Anchors.BUILD_TERRA_CONFIRM) : null;
+    }
+
+    /**
+     * Whether this action of the tutorial was done since the screen opened (fact {@code ici}: the ids, comma separated).
+     */
+    static boolean ici(final Contexte ctx, final String action)
+    {
+        return java.util.List.of(ctx.fait("ici", "").split(",")).contains(action);
+    }
+
     // --- The walls planner (bloc B: « Dresse une muraille ») ---
 
     /**
      * The walls planner, while « Dresse une muraille » is followed. Fact {@code etape} (WallPlannerScreen.etapeTuto):
-     * {@code points}, {@code finir}, {@code porte}, {@code pret}. The gate step has the planner's own hint, no bubble.
+     * only {@code pret} is read. Each step of the trace is said by the planner's own line (« Clique pour ajouter une tour.
+     * Reclique la dernière pour finir. »): a bubble repeated it.
      */
     @Nullable
     public static Conseil muraille(final Contexte ctx)
@@ -261,14 +326,7 @@ public final class Acte1
         {
             return null;
         }
-        return switch (ctx.fait("etape", ""))
-        {
-            // A short open trace is enough: two points, then the gate (bloc B, §3)
-            case "points" -> new Conseil("muraille.deux", null, MURAILLE_DEUX, null, false, false);
-            case "finir" -> new Conseil("muraille.finir", null, MURAILLE_FINIR, null, false, false);
-            case "pret" -> ctx.visible(Anchors.WALL_PLAN_BUILD) ? Conseil.cadre("muraille.construire", Anchors.WALL_PLAN_BUILD) : null;
-            default -> null;
-        };
+        return "pret".equals(ctx.fait("etape", "")) && ctx.visible(Anchors.WALL_PLAN_BUILD) ? Conseil.cadre("muraille.construire", Anchors.WALL_PLAN_BUILD) : null;
     }
 
     private static boolean action(@Nullable final Parcours.Tache tache, final String id)

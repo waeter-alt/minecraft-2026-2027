@@ -4,6 +4,7 @@ import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.build.BuildMode;
 import fr.kodistan.interregne.client.build.BuildModeScreen;
+import fr.kodistan.interregne.client.build.TerraTool;
 import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
 import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
 import fr.kodistan.interregne.client.catalogue.StyleScreen;
@@ -46,9 +47,9 @@ public final class Contenu
         Conseils.enregistrer(NomVilleScreen.class, (screen, ctx) -> Acte1.nom(ctx.avecFaits(nom(screen))));
         Conseils.enregistrer(ColonyHubScreen.class, (screen, ctx) -> Batiments.hub(ctx.avecFaits(hub(screen))));
         Conseils.enregistrer(HutScreen.class, (screen, ctx) -> Batiments.hutte(ctx.avecFaits(hutte(screen))));
-        Conseils.enregistrer(MembresScreen.class, (screen, ctx) -> Batiments.membres(ctx));
+        Conseils.enregistrer(MembresScreen.class, (screen, ctx) -> Batiments.membres(ctx.avecFait("envoyee", invitationPartie() ? "oui" : "non")));
         Conseils.enregistrer(WallPlannerScreen.class, (screen, ctx) -> Acte1.muraille(ctx.avecFait("etape", ((WallPlannerScreen) screen).etapeTuto())));
-        Conseils.enregistrer(Screen.class, (screen, ctx) -> Premieres.ecran(ctx.avecFait("murailles", murailles(screen) ? "oui" : "non")));
+        Conseils.enregistrer(Screen.class, (screen, ctx) -> Premieres.ecran(ctx));
         // A guided tip stands for the first opening of its screen: the founder is not told again what he just did
         Conseils.impliquer("cat.fonder.", Premieres.CATALOGUE);
         Conseils.impliquer("cat.stock.", Premieres.CATALOGUE);
@@ -56,7 +57,7 @@ public final class Contenu
         Conseils.impliquer("cat.ouvrir.", Premieres.CATALOGUE);
         Conseils.impliquer("cat.action.", Premieres.CATALOGUE);
         Conseils.impliquer("pose.chemin", Premieres.CONSTRUCTION);
-        Conseils.impliquer("muraille.", Premieres.MURAILLES);
+        Conseils.impliquer("pose.terra", Premieres.CONSTRUCTION);
         // The binôme's bubble: « Je joue seul » is the tutorial's own move (block B, T1), « Inviter » the page's own button
         Conseils.action(Batiments.ACTION_SEUL, screen -> ClientTutorial.seul());
         Conseils.action(Batiments.ACTION_INVITER, screen -> {
@@ -136,7 +137,42 @@ public final class Contenu
         {
             faits.put("caserneDeborde", "oui");
         }
+        if (BuildMode.forTerra())
+        {
+            faits.put("terra", "oui");
+            faits.put("zones", String.valueOf(TerraTool.zones()));
+            faits.put("rien", TerraTool.zones() > 0 && TerraTool.blocs() == 0 ? "oui" : "non");
+        }
+        faits.put("ici", String.join(",", faitesIci(screen)));
         return faits;
+    }
+
+    /** The screen the actions are watched on, and those already done when it opened. */
+    private static java.lang.ref.WeakReference<Screen> ecranSuivi = new java.lang.ref.WeakReference<>(null);
+    private static java.util.Set<String> actionsAvant = java.util.Set.of();
+
+    /**
+     * The tutorial's actions done since this screen opened: a mode that stays open after its step says so once, and only
+     * in the very screen where it was done (« Chemin lancé. » was false on a later visit).
+     */
+    private static java.util.Set<String> faitesIci(final Screen screen)
+    {
+        final java.util.Set<String> actions = ClientTutorial.etat().actions();
+        if (ecranSuivi.get() != screen)
+        {
+            ecranSuivi = new java.lang.ref.WeakReference<>(screen);
+            actionsAvant = java.util.Set.copyOf(actions);
+        }
+        final java.util.Set<String> faites = new java.util.TreeSet<>(actions);
+        faites.removeAll(actionsAvant);
+        return faites;
+    }
+
+    /** Whether the town has an invitation waiting for its answer (the Membres page then shows « Envoyée »). */
+    private static boolean invitationPartie()
+    {
+        final fr.kodistan.interregne.network.MembresEtatPayload etat = fr.kodistan.interregne.client.hut.membres.ClientMembres.etat();
+        return etat != null && !etat.sorties().isEmpty();
     }
 
     private static Map<String, String> nom(final Screen screen)
@@ -180,11 +216,6 @@ public final class Contenu
     private static boolean dedans(final IBuildingView view)
     {
         return HutScreen.registreAPortee(view);
-    }
-
-    private static boolean murailles(final Screen screen)
-    {
-        return screen.getClass().getSimpleName().equals("WallPlannerScreen");
     }
 
     // --- Reflection on private fields of screens kept as they are ---
