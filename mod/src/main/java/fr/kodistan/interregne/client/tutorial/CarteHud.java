@@ -109,10 +109,6 @@ public final class CarteHud
     {
     }
 
-    /** The card's box last drawn, {x0, y0, x1, y1}: read by name by the members' notices ({@code hut.membres.Avis}). */
-    @Nullable
-    private static int[] derniere;
-
     // --- What the rest of the HUD may ask ---
 
     /**
@@ -131,6 +127,19 @@ public final class CarteHud
             out.add(plaque);
         }
         return out;
+    }
+
+    /** The card's right edge at this frame, 0 when it is not drawn: the members' notices start right of it. */
+    public static int bordDroit()
+    {
+        return carte == null ? 0 : carte[2];
+    }
+
+    /** Where the counters of the top right corner begin: a sign moved off the card stays left of them. */
+    public static int droiteLibre()
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        return place(minecraft, minecraft.getWindow().getGuiScaledWidth(), minecraft.getWindow().getGuiScaledHeight()).droiteLibre();
     }
 
     /** The task written on the HUD now, word for word (the referee's « que dois-tu faire maintenant ? »), or null. */
@@ -254,7 +263,9 @@ public final class CarteHud
         }
         relance = cale;
 
-        final boolean libre = !Bandeaux.enCours() && !fr.kodistan.interregne.client.hud.ColonyBanner.enCours() && !LimiteHud.message();
+        // One after the other: the change of task never plays over the town's sign nor the zone's
+        final boolean libre = !Bandeaux.enCours() && !fr.kodistan.interregne.client.hud.ColonyBanner.enCours() && !LimiteHud.message()
+                                && !fr.kodistan.interregne.client.zone.PanneauZone.enCours();
         final boolean visite = !ClientTutorial.vu(Visite.ID) && !fr.kodistan.interregne.client.dev.TutoShots.enCours()
                                  && InterregneHud.zone(InterregneHud.Compteur.OR) != null;
         final ConsigneSuite.Vue vue = figee != null ? new ConsigneSuite.Vue(null, figee, figeeA, List.of())
@@ -272,6 +283,12 @@ public final class CarteHud
             }
             texteAffiche = s.nouvelle() != null && vue.t() >= Changement.debutAnnonce(s) ? ecrit(s.nouvelle()) : s.reussite();
         }
+        else if (vue.carte() != null && (fr.kodistan.interregne.client.zone.PanneauZone.carteCede()
+                                           || fr.kodistan.interregne.client.hud.ColonyBanner.carteCede()))
+        {
+            // A sign of the top of the screen found no place clear of the card (Duncan's scale 4): the card comes back after it
+            texteAffiche = ecrit(vue.carte());
+        }
         else if (vue.carte() != null)
         {
             final Consigne c = vue.carte();
@@ -288,7 +305,6 @@ public final class CarteHud
             ConsigneDessin.dessiner(g, font, mise, c, now, pulse);
             g.pose().popPose();
             carte = new int[] {b[0], b[1] + dy, b[2], b[3] + dy};
-            derniere = carte;
             texteAffiche = ecrit(c);
             fin(c);
             rendu = new Rendu(c, mise, place, longue, carte, new ArrayList<>());
@@ -335,7 +351,8 @@ public final class CarteHud
         if (rendu != null)
         {
             rendu.autres().addAll(fleches);
-            for (final int[] each : new int[][] {Bandeaux.boitePetit(), Bandeaux.boiteGrand(), GesteHud.boite()})
+            for (final int[] each : new int[][] {Bandeaux.boitePetit(), Bandeaux.boiteGrand(), GesteHud.boite(),
+              fr.kodistan.interregne.client.zone.PanneauZone.boite(), fr.kodistan.interregne.client.hud.ColonyBanner.boite()})
             {
                 if (each != null)
                 {

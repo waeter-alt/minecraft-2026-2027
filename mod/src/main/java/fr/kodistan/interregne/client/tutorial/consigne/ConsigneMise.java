@@ -125,6 +125,54 @@ public final class ConsigneMise
         return Math.min(ecran - 8, Math.min(210, ecran * 52 / 100));
     }
 
+    /**
+     * Where a sign hung at the top centre of the screen goes so that it covers none of {@code boites} (the quest card, the
+     * central plate): its own place when it is free, else right of them while it stays left of the counters, else under
+     * them while it stays clear of the crosshair. Null when none of the three holds: the card steps aside for it.
+     *
+     * @param boites       {x0, y0, x1, y1} each
+     * @param x            the sign's left edge at its own place, its top being the top of the screen
+     * @param droiteLibre  where the counters of the top right corner begin
+     * @param hauteurEcran the screen's height
+     * @return {x, y} of its top left corner
+     */
+    @Nullable
+    public static int[] degager(final List<int[]> boites, final int x, final int w, final int h, final int droiteLibre, final int hauteurEcran)
+    {
+        if (!touche(boites, x, 0, w, h))
+        {
+            return new int[] {x, 0};
+        }
+        int droite = x;
+        int bas = 0;
+        for (final int[] b : boites)
+        {
+            droite = Math.max(droite, b[2] + 4);
+            bas = Math.max(bas, b[3] + 3);
+        }
+        if (droite + w <= droiteLibre - 2 && !touche(boites, droite, 0, w, h))
+        {
+            return new int[] {droite, 0};
+        }
+        if (bas + h <= hauteurEcran / 2 - 10 && !touche(boites, x, bas, w, h))
+        {
+            return new int[] {x, bas};
+        }
+        return null;
+    }
+
+    private static boolean touche(final List<int[]> boites, final int x, final int y, final int w, final int h)
+    {
+        for (final int[] b : boites)
+        {
+            if (x < b[2] + 2 && b[0] - 2 < x + w && y < b[3] + 2 && b[1] - 2 < y + h)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // --- A and B: the card of the top left corner ---
 
     private static Mise carte(final Mesure m, final Style style, final Consigne c, final Place place, final boolean relance)

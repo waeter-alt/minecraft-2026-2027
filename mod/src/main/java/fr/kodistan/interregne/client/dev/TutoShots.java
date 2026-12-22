@@ -204,6 +204,20 @@ public final class TutoShots
             mc.player.getInventory().selected = 0;
             mc.setScreen(null);
         });
+        // The zone's sign and the town's sign with the card on screen: beside it, under it, or the card steps aside (scale 4)
+        carte(targets, "tuto-carte-zone", () -> {
+            sansVille();
+            citeAutour();
+            mc.player.getInventory().selected = 4;
+            mc.setScreen(null);
+            fr.kodistan.interregne.client.zone.PanneauZone.apercu(fr.kodistan.interregne.zone.ZoneImperiale.CITE);
+            UiScenarios.apresCapture(fr.kodistan.interregne.client.zone.PanneauZone::relacher);
+        });
+        carte(targets, "tuto-carte-enseigne", () -> {
+            etat(key, Map.of("townhall", List.of(1)), Set.of(), Set.of("townhall"), Set.of(Parcours.FONDER, Parcours.DIRIGER), Parcours.STOCK);
+            fr.kodistan.interregne.client.dev.DevOverrides.bannerCrate = "bois";
+            UiScenarios.apresCapture(() -> fr.kodistan.interregne.client.dev.DevOverrides.bannerCrate = null);
+        });
         // The free horse's card, at its first step: « Va chercher ton cheval »
         carte(targets, "tuto-carte-cheval", () -> {
             sansVille();
@@ -349,7 +363,7 @@ public final class TutoShots
         // A banner the server still sends while the card shows: it goes under the card, never over it
         carte(targets, "tuto-carte-bandeau", () -> {
             apres(key, Set.of(), Parcours.DOLEANCES);
-            carteApres = () -> Bandeaux.montrer("Aldric est malade", "Hôtel de ville › Intendance", false);
+            carteApres = () -> Bandeaux.montrer("Aldric est malade", "", false);
         });
         // The card with a site's bar at the top
         carte(targets, "tuto-carte-barre", () -> {
@@ -591,7 +605,11 @@ public final class TutoShots
         if (r == null)
         {
             // A change of task: the central plate
-            if (boites.isEmpty())
+            if (boites.isEmpty() && (fr.kodistan.interregne.client.zone.PanneauZone.carteCede() || fr.kodistan.interregne.client.hud.ColonyBanner.carteCede()))
+            {
+                out.add("    carte effacée le temps de l'enseigne du haut (aucune place libre à cette taille)");
+            }
+            else if (boites.isEmpty())
             {
                 out.add("    ! ni carte ni plaque à l'écran");
             }

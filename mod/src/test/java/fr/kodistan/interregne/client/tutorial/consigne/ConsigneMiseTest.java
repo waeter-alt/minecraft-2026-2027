@@ -156,6 +156,43 @@ class ConsigneMiseTest
         assertEquals(2500 + Changement.GLISSE_MS, Changement.duree(sans));
     }
 
+    /** The zone's sign and the town's sign never cover the card nor the plate (finitions, point 1). */
+    @Test
+    void uneEnseigneDuHautNeCouvreNiLaCarteNiLaPlaque()
+    {
+        final List<int[]> carte = List.of(new int[] {4, 6, 205, 93});
+        // Free: its own place
+        assertEquals(List.of(293, 0), liste(ConsigneMise.degager(carte, 293, 190, 74, 720, 505)));
+        assertEquals(List.of(99, 0), liste(ConsigneMise.degager(List.of(), 99, 190, 74, 347, 252)));
+        // The town's sign, 95 wide at scale 4: right of the card, left of the counters
+        assertEquals(List.of(209, 0), liste(ConsigneMise.degager(carte, 146, 95, 33, 347, 252)));
+        // The zone's sign at 517×337: beside the card; with wider counters, under it and above the crosshair
+        final List<int[]> courte = List.of(new int[] {4, 6, 210, 60});
+        assertEquals(List.of(214, 0), liste(ConsigneMise.degager(courte, 163, 190, 74, 462, 337)));
+        assertEquals(List.of(163, 63), liste(ConsigneMise.degager(courte, 163, 190, 74, 380, 337)));
+        // Duncan's scale 4: neither beside nor under without covering the crosshair, the card steps aside
+        assertNull(ConsigneMise.degager(carte, 99, 190, 74, 347, 252));
+        // Whatever it answers, nothing is covered and nothing leaves the screen
+        for (final int[] ecran : ECRANS)
+        {
+            for (final int w : new int[] {95, 127, 190})
+            {
+                final int[] p = ConsigneMise.degager(carte, (ecran[0] - w) / 2, w, 74, ecran[0] - 45, ecran[1]);
+                if (p != null)
+                {
+                    assertTrue(p[0] >= 0 && p[0] + w <= ecran[0] && p[1] + 74 <= ecran[1] / 2, ecran[0] + "×" + ecran[1] + " " + w);
+                    assertTrue(p[0] >= 205 || p[1] >= 93 || p[0] + w <= 4, ecran[0] + "×" + ecran[1] + " " + w);
+                }
+            }
+        }
+    }
+
+    private static List<Integer> liste(final int[] p)
+    {
+        assertNotNull(p);
+        return List.of(p[0], p[1]);
+    }
+
     private static MaquetteCarte.Cas cas(final String id)
     {
         return MaquetteCarte.cas(false).stream().filter(c -> c.id().equals(id)).findFirst().orElseThrow();

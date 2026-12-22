@@ -2,7 +2,11 @@ package fr.kodistan.interregne.client.zone;
 
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.music.ClientMusic;
+import fr.kodistan.interregne.client.tutorial.Bandeaux;
+import fr.kodistan.interregne.client.tutorial.CarteHud;
+import fr.kodistan.interregne.client.tutorial.consigne.ConsigneMise;
 import fr.kodistan.interregne.zone.ZoneImperiale;
+import net.minecraft.Util;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -18,7 +22,8 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
  * are the mockup's own ({@code .claude/manager/maquettes/panneaux-zones.html}, rendered at native size into
  * {@code textures/gui/panneau_zone_*.png}; the palace's from {@code panneau-palais.html}, proposal A), drawn one GUI pixel per texel so the GUI scale keeps them whole. The mockup's
  * motion: slides down from above the screen with an overshoot, stays, slides back up; same durations and curve.
- * Each entry into a zone plays it once.
+ * Each entry into a zone plays it once. It never covers the tutorial's quest card nor its central plate: it waits for a
+ * change of task to end, and hangs beside or under the card, or the card steps aside for it ({@link #place}).
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class PanneauZone
@@ -38,6 +43,12 @@ public final class PanneauZone
     private static long debut;
     /** Set by {@link #apercu}: the sign stands at rest, for the captures. */
     private static boolean figee;
+    /** A banner or a change of task held the screen when the zone was entered: the sign plays after it. */
+    private static boolean attend;
+    /** Where this play hangs, {x, y}; kept for the whole play once moved, the sign never jumps back. */
+    private static int[] accroche;
+    /** No free place on this screen: the quest card steps aside until the sign has gone. */
+    private static boolean carteCede;
 
     private PanneauZone()
     {
@@ -52,11 +63,45 @@ public final class PanneauZone
             return;
         }
         vue = ici;
-        if (ici != null)
+        // The tutorial's captures move the player from zone to zone: no sign of its own over them
+        if (ici != null && !fr.kodistan.interregne.client.dev.TutoShots.enCours())
         {
             joue = ici;
-            debut = System.currentTimeMillis();
+            debut = Util.getMillis();
+            attend = Bandeaux.occupe();
+            accroche = null;
+            carteCede = false;
         }
+    }
+
+    /** Whether the sign is on screen now: the tutorial's banners and its change of task wait for it, as it waits for them. */
+    public static boolean enCours()
+    {
+        return joue != null && !figee && !attend && Util.getMillis() - debut < ENTREE + TENUE + SORTIE;
+    }
+
+    /** Whether the quest card is to step aside at this frame: the sign found no place clear of it. */
+    public static boolean carteCede()
+    {
+        return carteCede && (figee || enCours());
+    }
+
+    /** Where the sign was drawn at this frame, {x0, y0, x1, y1}, or null (the captures' check of the quest card). */
+    @org.jetbrains.annotations.Nullable
+    public static int[] boite()
+    {
+        return boite;
+    }
+
+    private static int[] boite;
+
+    /** Test hook for UiShot: the sign held by {@link #apercu} goes. */
+    public static void relacher()
+    {
+        figee = false;
+        joue = null;
+        carteCede = false;
+        accroche = null;
     }
 
     /** Test hook for UiShot: the sign of {@code zone} at rest, whatever the player's position. */
@@ -65,6 +110,8 @@ public final class PanneauZone
         vue = Panneau.de(zone);
         joue = vue;
         figee = true;
+        accroche = null;
+        carteCede = false;
     }
 
     /** Test hook for UiShot: the palace's sign at rest. */
@@ -73,6 +120,8 @@ public final class PanneauZone
         vue = Panneau.PALAIS;
         joue = vue;
         figee = true;
+        accroche = null;
+        carteCede = false;
     }
 
     /** Draws the sign while it plays. */
@@ -80,6 +129,7 @@ public final class PanneauZone
     {
         final Minecraft mc = Minecraft.getInstance();
         final Panneau panneau = joue;
+        boite = null;
         if (panneau == null || mc.options.hideGui || mc.level == null)
         {
             return;
@@ -91,7 +141,16 @@ public final class PanneauZone
         }
         else
         {
-            final long ecoule = System.currentTimeMillis() - debut;
+            if (attend)
+            {
+                if (Bandeaux.occupe())
+                {
+                    return;
+                }
+                attend = false;
+                debut = Util.getMillis();
+            }
+            final long ecoule = Util.getMillis() - debut;
             if (ecoule >= ENTREE + TENUE + SORTIE + PAUSE)
             {
                 joue = null;
@@ -99,9 +158,44 @@ public final class PanneauZone
             }
             haut = (int) Math.round(-(panneau.hauteur() + 1) * cache(Math.max(0, ecoule)));
         }
-        final int x = (graphics.guiWidth() - panneau.largeur) / 2;
-        // The texture's first rows (the chains above the sign) sit above the sign's own top: at rest they are off the screen
-        graphics.blit(panneau.texture, x, haut - MARGE, 0F, 0F, panneau.largeur, panneau.total, panneau.largeur, panneau.total);
+        final int[] p = place(graphics.guiWidth(), graphics.guiHeight(), panneau.largeur, panneau.hauteur());
+        // The texture's first rows (the chains above the sign) sit above the sign's own top: at rest they are off the screen,
+        // or cut at the line the sign hangs from when it hangs under the card
+        if (p[1] > 0)
+        {
+            graphics.enableScissor(0, p[1], graphics.guiWidth(), graphics.guiHeight());
+        }
+        graphics.blit(panneau.texture, p[0], p[1] + haut - MARGE, 0F, 0F, panneau.largeur, panneau.total, panneau.largeur, panneau.total);
+        boite = new int[] {p[0], p[1], p[0] + panneau.largeur, Math.max(p[1], p[1] + haut + panneau.hauteur())};
+        if (p[1] > 0)
+        {
+            graphics.disableScissor();
+        }
+    }
+
+    /**
+     * Where the sign hangs, {x, y}: the top centre, or clear of the tutorial's card and plate. Once moved it stays there for
+     * the play; with no free place it keeps the top centre and the card steps aside.
+     */
+    private static int[] place(final int width, final int height, final int w, final int h)
+    {
+        final int[] centre = {(width - w) / 2, 0};
+        if (carteCede)
+        {
+            return centre;
+        }
+        final int[] ici = accroche != null ? accroche : centre;
+        final int[] libre = ConsigneMise.degager(CarteHud.boites(), ici[0], w, h, CarteHud.droiteLibre(), height);
+        if (libre == null)
+        {
+            carteCede = true;
+            return centre;
+        }
+        if (libre != null && (libre[0] != centre[0] || libre[1] != 0))
+        {
+            accroche = libre;
+        }
+        return accroche != null ? accroche : centre;
     }
 
     /** The mockup's curve: 1 hidden above the screen, 0 at rest (with an overshoot), 1 again when gone. */

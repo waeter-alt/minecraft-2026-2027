@@ -153,7 +153,7 @@ public final class MaquetteCarte
           null, new Ou("Catalogue › Murailles", "WALLS"), null, ACTE3, 2, 5, false, false), false, false));
         out.add(new Cas("fin", new Consigne("Ta ville tient debout !", null, null, null, null,
           List.of(new Pas("Vise le niveau 3.", Etat.IDEE), new Pas("Trouve des alliés : touche G.", Etat.IDEE),
-            new Pas("Retourne à la cité impériale : boutiques, arène.", Etat.IDEE)), null, null, "D'autres idées : hôtel de ville › Tutoriel.", ACTE3, 0, 0,
+            new Pas("Cité impériale : boutiques, arène.", Etat.IDEE)), null, null, "D'autres idées : hôtel de ville › Tutoriel.", ACTE3, 0, 0,
           false, false), false, false));
         // The longest task of the course, with everything a card can carry
         out.add(new Cas("longue", new Consigne("Construis l'académie de combat", "Des soldats protègent tes habitants.", null, academie, null,
@@ -192,17 +192,15 @@ public final class MaquetteCarte
         final boolean idees = c.pas().stream().anyMatch(p -> p.etat() == Etat.IDEE);
         if (idees)
         {
-            // Title, three ideas (one on two lines), the note on two; one more for the class line while it shows
-            return 4 + (int) c.pas().stream().filter(p -> p.etat() == Etat.IDEE).count();
+            // Title, one line an idea, the note on two: 7 lines with the class line, at every scale
+            return 3 + (int) c.pas().stream().filter(p -> p.etat() == Etat.IDEE).count();
         }
         if (style == Style.C)
         {
             return relance ? 3 : 1;
         }
         // A task over 25 characters (section 8, point 9 forbids them) costs a line at the tightest scale
-        // So does a « où » that names the building after its category (« Fondamentaux › Banque régionale »): the card is 210 wide at most
-        return (style == Style.A ? 5 : 6) + (relance ? 1 : 0) + (c.note() != null ? 2 : 0) + (c.texte().length() > 25 ? 1 : 0)
-                 + (style != Style.C && c.ou() != null && c.ou().texte().length() > 26 ? 1 : 0);
+        return (style == Style.A ? 5 : 6) + (relance ? 1 : 0) + (c.note() != null ? 2 : 0) + (c.texte().length() > 25 ? 1 : 0);
     }
 
     private static Icone icone(final boolean icones, final String id)
