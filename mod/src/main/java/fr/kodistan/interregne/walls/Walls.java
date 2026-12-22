@@ -336,7 +336,10 @@ public final class Walls
                     removals.add(new WallBlocks.Step(pos, Blocks.AIR.defaultBlockState(), -1));
                 }
             }
-            removals.sort(Comparator.comparingInt((WallBlocks.Step step) -> step.pos().getY()).reversed());
+            // What hangs on the old wall (ladders, lanterns, banners) goes first: taken down after its support, it
+            // would pop off as a loose item on the ground
+            removals.sort(Comparator.comparingInt((WallBlocks.Step step) -> level.getBlockState(step.pos()).isCollisionShapeFullBlock(level, step.pos()) ? 1 : 0)
+                            .thenComparing(Comparator.comparingInt((WallBlocks.Step step) -> step.pos().getY()).reversed()));
             steps.addAll(0, removals);
         }
 

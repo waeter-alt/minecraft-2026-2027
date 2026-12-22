@@ -73,6 +73,10 @@ public final class WallSite implements Site
      * Every column the wall stands on.
      */
     private final java.util.Set<Long> columns = new java.util.HashSet<>();
+    /**
+     * Every block this site puts up (not those it takes down).
+     */
+    private final java.util.Set<Long> designed = new java.util.HashSet<>();
 
     /**
      * Tearing the wall down: every step is a block broken, with its own particles and sound.
@@ -91,6 +95,7 @@ public final class WallSite implements Site
             if (!step.state().isAir())
             {
                 columns.add(fr.kodistan.interregne.walls.WallRegistry.cell(step.pos().getX(), step.pos().getZ()));
+                designed.add(step.pos().asLong());
             }
         }
         this.banner = banner;
@@ -218,7 +223,7 @@ public final class WallSite implements Site
             }
             // An upgrade takes the old wall down around its ladders and lanterns: they must go with it, not pop
             // off as loose items on the ground
-            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
+            set(pos, Blocks.AIR.defaultBlockState());
             return;
         }
         BlockState state = Block.updateFromNeighbourShapes(step.state(), level, pos);
@@ -228,7 +233,7 @@ public final class WallSite implements Site
             // be silently turned to air by the neighbour-shape update: place what was designed, as designed.
             state = step.state();
         }
-        level.setBlock(pos, state, Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
+        set(pos, state);
         if (banner != null && level.getBlockEntity(pos) instanceof BannerBlockEntity entity)
         {
             entity.applyComponentsFromItemStack(banner);
@@ -251,6 +256,30 @@ public final class WallSite implements Site
         {
             flights.add(FlyingBlocks.launch(level, pos, state, age, 6, random));
         }
+    }
+
+    /**
+     * Sets one block of the site. What hangs on the old wall there (a lantern on a turret the new gate's corridor goes
+     * through, a ladder on a face rebuilt) and loses its support goes with it, quietly: the neighbour update would
+     * otherwise pop it off as a loose item on the ground. Blocks this site designs are left to the usual updates.
+     */
+    private void set(final BlockPos pos, final BlockState state)
+    {
+        final BlockState old = level.getBlockState(pos);
+        level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+        for (final net.minecraft.core.Direction side : net.minecraft.core.Direction.values())
+        {
+            final BlockPos near = pos.relative(side);
+            final BlockState there = level.getBlockState(near);
+            if (!there.isAir() && !designed.contains(near.asLong()) && !there.canSurvive(level, near))
+            {
+                level.setBlock(near, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+        }
+        level.updateNeighborsAt(pos, state.getBlock());
+        old.updateIndirectNeighbourShapes(level, pos, Block.UPDATE_CLIENTS);
+        state.updateNeighbourShapes(level, pos, Block.UPDATE_CLIENTS);
+        state.updateIndirectNeighbourShapes(level, pos, Block.UPDATE_CLIENTS);
     }
 
     /**

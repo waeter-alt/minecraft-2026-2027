@@ -372,13 +372,18 @@ public final class WallPlannerScreen extends Screen
     }
 
     /**
-     * Dev captures only: the colony's wall torn down at once, before a demo builds a new one.
+     * Dev captures only: the colony's wall torn down at once, before a demo builds a new one; its town hall raised to
+     * level 3 if lower, so the demo wall may be built and upgraded.
      */
     public static void clearDemo(final IBuildingView townHall)
     {
         final int id = townHall.getColony().getID();
         onServer(level -> {
             final com.minecolonies.api.colony.IColony colony = IColonyManager.getInstance().getColonyByWorld(id, level);
+            if (colony != null && colony.getBuildingManager().getTownHall() != null && colony.getBuildingManager().getTownHall().getBuildingLevel() < 3)
+            {
+                colony.getBuildingManager().getTownHall().setBuildingLevel(3);
+            }
             if (colony != null && fr.kodistan.interregne.walls.WallRegistry.get(level.getServer()).of(colony) != null)
             {
                 for (final long packed : fr.kodistan.interregne.walls.WallRegistry.get(level.getServer()).of(colony).placed())
