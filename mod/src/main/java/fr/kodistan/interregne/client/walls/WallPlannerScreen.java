@@ -543,9 +543,16 @@ public final class WallPlannerScreen extends Screen
             {
                 reach++;
             }
-            fr.kodistan.interregne.InterregneMod.LOGGER.info("UiShot: enclosure of half-side {} around the town hall: {} ; length {}, cost {}, gate set alone {}, in a building {}, on a road {}, ravine {}, outside the town {}, gates that do not hold {}; the town reaches {} blocks east",
+            // The same trace against the buildings as they stand today (not their room at the highest level), for the record
+            final WallLayout.Ground debout = WallPlanner.solBatimentsDebout();
+            final WallTrace.Point seuleDebout = WallLayout.bestGate(screen.trace.points(), true, List.of(), screen.level, debout, screen::inColony);
+            final List<WallTrace.Point> portesDebout = new ArrayList<>(seuleDebout == null ? List.<WallTrace.Point>of() : List.of(seuleDebout));
+            portesDebout.addAll(WallLayout.crossings(screen.trace.points(), true, portesDebout, cell -> ClientRoads.at((int) (cell >> 32), (int) cell) != null));
+            final WallLayout essaiDebout = WallLayout.of(screen.trace.points(), true, portesDebout, screen.level, debout, screen::inColony);
+            fr.kodistan.interregne.InterregneMod.LOGGER.info("UiShot: enclosure of half-side {} around the town hall: {} ; length {}, cost {}, gate set alone {}, in a building {}, on a road {}, ravine {}, outside the town {}, gates that do not hold {}; the town reaches {} blocks east ; with the buildings as they stand today: {} (in a building {}, other {})",
               r, essai.blocked() == 0 && (seule != null || essai.gates().size() > 0) ? "ACCEPTEE" : "REFUSEE", essai.length(), essai.cost(screen.level), seule,
-              causes[WallLayout.BATIMENT], causes[WallLayout.ROUTE], causes[WallLayout.RAVIN], causes[WallLayout.HORS_VILLE], causes[WallLayout.PORTE] + causes[WallLayout.TROP_DE_PORTES], reach);
+              causes[WallLayout.BATIMENT], causes[WallLayout.ROUTE], causes[WallLayout.RAVIN], causes[WallLayout.HORS_VILLE], causes[WallLayout.PORTE] + causes[WallLayout.TROP_DE_PORTES], reach,
+              essaiDebout.blocked() == 0 && !portesDebout.isEmpty() ? "ACCEPTEE" : "REFUSEE", essaiDebout.causes()[WallLayout.BATIMENT], essaiDebout.blocked() - essaiDebout.causes()[WallLayout.BATIMENT]);
             net.minecraft.client.Minecraft.getInstance().setScreen(screen);
             if (bati)
             {
@@ -1534,7 +1541,7 @@ public final class WallPlannerScreen extends Screen
         ty = stat(graphics, x + pad, ty, inner, "Longueur", length + (length > 1 ? " blocs" : " bloc"), row);
         ty = stat(graphics, x + pad, ty, inner, "Tours", Integer.toString(towers), row);
         // The roads' own gates are listed under this line: they are not among the five
-        final int next = Math.max(0, gateCount() - roads.size());
+        final int next = layout == null ? 0 : Math.max(0, layout.ownGates() - (gateMode && gateSpot != null ? 1 : 0));
         ty = stat(graphics, x + pad, ty, inner, "Portes", next + " / " + WallLevels.MAX_GATES + (next >= WallLevels.MAX_GATES ? ""
           : offerte() && next == 0 ? " · 1ʳᵉ offerte" : " · +" + level.gatePrice(next)), row);
         for (final String road : roads)

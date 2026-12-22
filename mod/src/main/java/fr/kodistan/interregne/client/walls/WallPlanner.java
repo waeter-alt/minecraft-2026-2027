@@ -123,6 +123,7 @@ public final class WallPlanner
     {
         final Minecraft minecraft = Minecraft.getInstance();
         final java.util.List<net.minecraft.world.level.levelgen.structure.BoundingBox> found = new java.util.ArrayList<>();
+        final java.util.List<net.minecraft.world.level.levelgen.structure.BoundingBox> standing = new java.util.ArrayList<>();
         if (minecraft.level != null)
         {
             final net.minecraft.world.level.levelgen.structure.BoundingBox everywhere = new net.minecraft.world.level.levelgen.structure.BoundingBox(
@@ -140,11 +141,13 @@ public final class WallPlanner
                 }
                 final net.minecraft.world.level.levelgen.structure.BoundingBox current =
                   net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(building.getPosition().offset(corners.getA()), building.getPosition().offset(corners.getB()));
+                standing.add(current);
                 found.add(building.getStructurePack() == null || building.getStructurePath() == null ? current
                             : fr.kodistan.interregne.colony.PlacementOverlap.existingBox(minecraft.level, current, building.getBuildingLevel(), building.getBuildingMaxLevel(),
                               building.getStructurePack(), building.getStructurePath(), building.getPosition(), building.getRotationMirror(), everywhere, WallPlanner::plan));
             }
         }
+        debout = standing;
         if (found.equals(boites))
         {
             return false;
@@ -402,6 +405,21 @@ public final class WallPlanner
         out.addVertex(m, bx, y, bz).setColor(EMPRISE[0], EMPRISE[1], EMPRISE[2], 0.35f);
         out.addVertex(m, bx, y + 1.2f, bz).setColor(EMPRISE[0], EMPRISE[1], EMPRISE[2], 0f);
         out.addVertex(m, ax, y + 1.2f, az).setColor(EMPRISE[0], EMPRISE[1], EMPRISE[2], 0f);
+    }
+
+    private static java.util.List<net.minecraft.world.level.levelgen.structure.BoundingBox> debout = java.util.List.of();
+
+    /**
+     * Dev trials only: the ground read with the buildings' boxes as they stand today, not at their highest level, to
+     * measure what the choice between the two costs a wall.
+     */
+    static fr.kodistan.interregne.walls.WallLayout.Ground solBatimentsDebout()
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        final fr.kodistan.interregne.terrain.SondeSol.Intouchable now = fr.kodistan.interregne.walls.WallGround.emprises(debout);
+        final Map<Long, Terrain.Probe> memo = new HashMap<>();
+        return (x, z) -> memo.computeIfAbsent(key(x, z), k -> fr.kodistan.interregne.walls.WallGround.probe(minecraft.level, x, z, now, false,
+          cell -> ClientRoads.at((int) (cell >> 32), (int) cell) != null));
     }
 
     /**
