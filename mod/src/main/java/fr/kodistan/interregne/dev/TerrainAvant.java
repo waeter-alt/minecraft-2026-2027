@@ -47,9 +47,14 @@ import java.util.UUID;
  * la baguette quand on vise le sol au centre de l'emplacement : l'ancre au-dessus du bloc de sol visé, à la hauteur du niveau
  * du sol du plan (BuildMode.applyPosition).
  * <p>
- * Le verdict donne pour chaque bâtiment les chiffres de {@link ControleBati} (la mesure « avant »), et le scénario écrit dans
- * {@code scenario/terrain-avant-shots.txt} les poses RouteShot de chaque bâtiment (trois vues, puis une coupe de profil faite
- * par {@code cmd fill ... air}).
+ * Le verdict donne pour chaque bâtiment les chiffres de {@link ControleBati}, (a) à (f), marche créée et terre nue comprises
+ * (le terrain est lu avant chaque pose, sur {@link ControleBati#TERRE_MARGE} colonnes autour de l'emprise), et le scénario écrit
+ * dans {@code scenario/terrain-avant-shots.txt} les poses RouteShot de chaque emplacement : trois vues à hauteur d'yeux, une vue
+ * aérienne, deux vues aériennes de la ville, puis une coupe de profil par bâtiment faite par {@code cmd fill ... air}.
+ * <p>
+ * Terraformation v2 : les emplacements {@code raide16} et {@code creux24} s'ajoutent, et l'entrepôt va sur la pente forte
+ * (la capture 3 de Duncan). Une pose refusée par le sol n'est pas un échec du scénario : elle est notée {@code REFUS}, avec
+ * son diagnostic, et l'emplacement est photographié nu. C'est la mesure « avant » du refus de pente ; après, il n'en reste aucun.
  */
 final class TerrainAvant implements ScenarioRunner.WithoutColony
 {
@@ -59,11 +64,13 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
     private static final GameProfile DEV = new GameProfile(UUID.fromString("380df991-f603-344c-a090-369bad2a924a"), "Dev");
     /** Quel bâtiment sur quel emplacement : ceux que le niveau 1 de l'hôtel de ville débloque. */
     private static final String[][] POSES = {
-      {"forte", "fundamentals/residence1.blueprint"},
-      {"foret", "craftsmanship/storage/warehouse1.blueprint"},
+      {"forte", "craftsmanship/storage/warehouse1.blueprint"},
+      {"foret", "fundamentals/residence1.blueprint"},
       {"creux", "fundamentals/cook1.blueprint"},
       {"rive", "fundamentals/lumberjack1.blueprint"},
-      {"douce", "fundamentals/residence1.blueprint"}};
+      {"douce", "fundamentals/residence1.blueprint"},
+      {TerrainAccidente.RAIDE, "fundamentals/residence1.blueprint"},
+      {TerrainAccidente.CREUX_BOISE, "fundamentals/residence1.blueprint"}};
     private static final long TIMEOUT = 30000;
 
     private enum Phase
@@ -78,6 +85,13 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
     private final List<String> lines = new ArrayList<>();
     private final List<Object> recus = new ArrayList<>();
     private final List<Pose> poses = new ArrayList<>();
+    private final Map<String, ControleBati.Avant> avants = new java.util.HashMap<>();
+    private final List<String> refus = new ArrayList<>();
+    /** (d) et (e) de chaque bâtiment, mesurés à la fin de son chantier, avant la pose suivante. */
+    private final Map<String, ControleBati.Marges> marges = new java.util.HashMap<>();
+    private String terreAvant = "";
+    @Nullable
+    private String enCours;
     private ServerPlayer joueur;
     private IColony colony;
     private Phase phase = Phase.HOTEL;
@@ -118,6 +132,7 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
             return List.of();
         }
         poses.add(hotel);
+        lire(level, hotel);
         new SurvivalHandler().handle(plan(level, TOWNHALL), PACK, TOWNHALL, false, level, joueur, hotel.anchor(), RotationMirror.NONE);
         ((CreateColonyMessageInvoker) new CreateColonyMessage(hotel.anchor(), false, "Terrain accidenté", PACK, TOWNHALL)).interregne$execute(null, joueur);
         colony = IColonyManager.getInstance().getColonyByPosFromWorld(level, hotel.anchor());
@@ -129,6 +144,7 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
         }
         fr.kodistan.interregne.tutorial.Tutorial.exempt(colony);
         lines.add("ville fondée en " + hotel.anchor().toShortString() + " (id " + colony.getID() + "), hôtel de ville commandé");
+        terreAvant = TerritoireMesure.terreNue(level, fr.kodistan.interregne.terrain.TerritoireLisse.zone(level, colony), null, true);
         for (final String[] p : POSES)
         {
             final BlockPos spot = spots.get(p[0]);
@@ -155,6 +171,14 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
             lines.add("FAIL plan introuvable : " + PACK + " / " + path);
         }
         return plan;
+    }
+
+    /** Le terrain d'avant cette pose, gardé pour (d) et (e). */
+    private void lire(final ServerLevel level, final Pose pose)
+    {
+        final fr.kodistan.interregne.terrain.SolAuto.Etude etude = fr.kodistan.interregne.terrain.SolAuto.etudier(level, colony, pose.plan(), PACK,
+          pose.path(), pose.anchor(), RotationMirror.NONE);
+        avants.put(pose.spot(), ControleBati.avant(level, etude.emprise(), etude.hauteur(), ControleBati.TERRE_MARGE));
     }
 
     /** Où la baguette pose ce plan quand on vise le sol au centre de cet emplacement (rotation d'origine). */
@@ -238,12 +262,23 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
                 if (hotel != null && hotel.getBuildingLevel() >= 1 && !ConstructionManager.siteAt(hotel.getPosition()))
                 {
                     lines.add("hôtel de ville niveau 1 fini au tick " + tick);
+                    marges.put("plat", ControleBati.marges(level, avants.get("plat")));
                     phase = Phase.POSES;
                     next = 1;
                 }
             }
             case POSES ->
             {
+                // Une pose à la fois : le terrain d'avant de chacune est celui que la précédente a laissé
+                if (!ConstructionManager.sitesOf(colony).isEmpty())
+                {
+                    return;
+                }
+                if (enCours != null)
+                {
+                    marges.put(enCours, ControleBati.marges(level, avants.get(enCours)));
+                    enCours = null;
+                }
                 if (next >= poses.size())
                 {
                     phase = Phase.CHANTIERS;
@@ -252,12 +287,16 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
                 final Pose pose = baguette(level, colony, poses.get(next));
                 poses.set(next++, pose);
                 recus.clear();
+                lire(level, pose);
                 new SurvivalHandler().handle(plan(level, pose.path()), PACK, pose.path(), false, level, joueur, pose.anchor(), RotationMirror.NONE);
                 final IBuilding building = colony.getBuildingManager().getBuilding(pose.anchor());
                 lines.add("pose " + pose.path() + " sur " + pose.spot() + " en " + pose.anchor().toShortString() + " (sol visé Y " + pose.sol() + ") : "
                             + (building == null ? "REFUSÉE" : "acceptée") + (recus.isEmpty() ? "" : ", reçu : " + recus));
+                enCours = building == null ? null : pose.spot();
                 if (building == null)
                 {
+                    refus.add(pose.spot());
+                    lines.add("REFUS " + pose.spot() + " : " + pose.path() + ", reçu : " + recus);
                     lines.add(diagnostic(level, pose));
                 }
             }
@@ -305,27 +344,43 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
         out.add((phase == Phase.FINI ? "PASS " : "FAIL ") + "chantiers terminés (phase " + phase + ")");
         final List<String> shots = new ArrayList<>();
         final List<String> cuts = new ArrayList<>();
-        shots.add("# Poses RouteShot écrites par le scénario terrain-avant : trois vues par bâtiment, puis la coupe de profil");
+        shots.add("# Poses RouteShot écrites par le scénario terrain-avant : par emplacement trois vues à hauteur d'yeux et une vue");
+        shots.add("# aérienne, deux vues aériennes de la ville, puis les coupes de profil (cmd fill ... air)");
         int finis = 0;
+        int nue = 0;
         for (final Pose pose : poses)
         {
             final IBuilding building = colony.getBuildingManager().getBuilding(pose.anchor());
             if (building == null)
             {
-                out.add("MESURE " + pose.spot() + " : pas de bâtiment en " + pose.anchor().toShortString());
+                out.add("MESURE " + pose.spot() + " : pas de bâtiment en " + pose.anchor().toShortString()
+                          + (refus.contains(pose.spot()) ? " (pose refusée)" : ""));
+                poses(level, pose, shots, null);
                 continue;
             }
-            final ControleBati.Mesure mesure = ControleBati.mesurer(level, building);
+            final ControleBati.Mesure mesure = ControleBati.mesurerAvec(level, building, marges.get(pose.spot()));
             if (mesure == null)
             {
                 out.add("MESURE " + pose.spot() + " : " + pose.path() + " au niveau " + building.getBuildingLevel() + ", rien à mesurer");
                 continue;
             }
             finis++;
+            nue += mesure.terreNue();
             out.add("MESURE " + pose.spot() + " : " + mesure.ligne());
-            poses(pose, shots, cuts);
+            poses(level, pose, shots, cuts);
         }
-        out.add((finis == poses.size() ? "PASS " : "FAIL ") + finis + " bâtiment(s) construits et mesurés sur " + poses.size());
+        final int acceptes = poses.size() - refus.size();
+        out.add((finis == acceptes ? "PASS " : "FAIL ") + finis + " bâtiment(s) construits et mesurés sur " + acceptes + " pose(s) acceptée(s), "
+                  + refus.size() + " refusée(s) par le sol " + refus);
+        out.add("MESURE total : terre nue en surface " + nue + " blocs autour des " + finis + " bâtiments (les bandeaux de deux voisins se recouvrent)");
+        out.add("MESURE territoire, terre nue en surface avant toute pose : " + terreAvant);
+        out.add("MESURE territoire, terre nue en surface après les chantiers : "
+                  + TerritoireMesure.terreNue(level, fr.kodistan.interregne.terrain.TerritoireLisse.zone(level, colony), null, true));
+        final Pose hotel = poses.get(0);
+        final double hx = hotel.anchor().getX() + 0.5;
+        final double hz = hotel.anchor().getZ() + 0.5;
+        shots.add(look("sol-ville-aerienne", hx + 45, hotel.sol() + 60, hz + 45, hx, hotel.sol(), hz));
+        shots.add(String.format(Locale.ROOT, "sol-ville-dessus %.1f %.1f %.1f 180.0 89.9", hx, hotel.sol() + 110.0, hz));
         shots.addAll(cuts);
         try
         {
@@ -341,35 +396,99 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
         return out;
     }
 
-    /** Trois vues de biais autour du bâtiment, puis une coupe nord-sud par son milieu, vue du sud. */
-    private static void poses(final Pose pose, final List<String> shots, final List<String> cuts)
+    /**
+     * Trois vues à hauteur d'yeux autour de l'emplacement, une vue aérienne, puis, si {@code cuts} n'est pas null, une coupe
+     * nord-sud par le milieu du bâtiment, vue du sud. Le client de test a un champ de vision large (96° en hauteur) : la caméra
+     * se tient à 9 blocs des murs, sinon le bâtiment est minuscule dans l'image.
+     */
+    private void poses(final ServerLevel level, final Pose pose, final List<String> shots, @Nullable final List<String> cuts)
     {
         final Blueprint plan = pose.plan();
         final BlockPos origin = pose.anchor().subtract(plan.getPrimaryBlockOffset());
         final double cx = origin.getX() + plan.getSizeX() / 2.0;
         final double cz = origin.getZ() + plan.getSizeZ() / 2.0;
         final double cy = pose.sol() + plan.getSizeY() / 3.0;
-        final double d = Math.max(plan.getSizeX(), plan.getSizeZ()) * 1.3 + 8;
-        final String name = "vague0-" + pose.spot();
-        shots.add(look(name + "-sud-est", cx + d * 0.75, cy + d * 0.55, cz + d * 0.75, cx, cy, cz));
-        shots.add(look(name + "-nord-ouest", cx - d * 0.75, cy + d * 0.55, cz - d * 0.75, cx, cy, cz));
-        shots.add(look(name + "-ras-ouest", cx - d, pose.sol() + 2.5, cz + 0.5, cx, pose.sol() + 2.0, cz));
+        final double half = Math.max(plan.getSizeX(), plan.getSizeZ()) / 2.0;
+        final double d = half + 9;
+        final String name = "sol-" + pose.spot();
+        final String[] noms = {"sud-est", "nord", "ouest"};
+        final double[] caps = {45, 180, 270};
+        for (int i = 0; i < noms.length; i++)
+        {
+            // Si un autre bâtiment occupe la place de la caméra, elle tourne autour de l'emplacement jusqu'à une place libre
+            double x = cx;
+            double z = cz;
+            for (final double ecart : new double[] {0, 45, -45, 90, -90})
+            {
+                final double cap = Math.toRadians(caps[i] + ecart);
+                x = cx + Math.sin(cap) * d;
+                z = cz + Math.cos(cap) * d;
+                if (!dansUnBatiment(x, z))
+                {
+                    break;
+                }
+            }
+            shots.add(look(name + "-" + noms[i], x, yeux(level, x, z, pose.sol()), z, cx, cy, cz));
+        }
+        shots.add(look(name + "-aerienne", cx + (half + 8) * 0.75, pose.sol() + half + 14, cz + (half + 8) * 0.75, cx, pose.sol(), cz));
+        if (cuts == null)
+        {
+            return;
+        }
 
-        // Coupe : tout ce qui est au sud du milieu du bâtiment part, terrain compris, sur une tranche un peu plus large que lui
-        final int x0 = origin.getX() - 8;
-        final int x1 = origin.getX() + plan.getSizeX() + 7;
+        // Coupe : tout ce qui est au sud du milieu du bâtiment part, terrain et arbres compris, jusque derrière la caméra
+        final double back = Math.max(8, Math.max(0.6 * (plan.getSizeX() / 2.0 + 6), plan.getSizeY() * 0.5 + 2));
+        final int x0 = origin.getX() - 10;
+        final int x1 = origin.getX() + plan.getSizeX() + 9;
         final int z0 = origin.getZ() + plan.getSizeZ() / 2 + 1;
-        final int z1 = origin.getZ() + plan.getSizeZ() + 10;
-        final int y0 = pose.sol() - 14;
-        final int y1 = origin.getY() + plan.getSizeY() + 6;
+        final int z1 = z0 + (int) back + 3;
+        final int y0 = pose.sol() - 10;
+        final int y1 = pose.sol() + 40;
         final int perLayer = (x1 - x0 + 1) * (z1 - z0 + 1);
         final int step = Math.max(1, 32000 / perLayer);
-        for (int y = y0; y <= y1; y += step)
+        for (int y = y1; y >= y0; y -= step)
         {
-            cuts.add(String.format(Locale.ROOT, "cmd fill %d %d %d %d %d %d minecraft:air", x0, y, z0, x1, Math.min(y1, y + step - 1), z1));
+            cuts.add(String.format(Locale.ROOT, "cmd fill %d %d %d %d %d %d minecraft:air", x0, Math.max(y0, y - step + 1), z0, x1, y, z1));
         }
-        final double back = Math.max(plan.getSizeX(), plan.getSizeY()) * 1.25 + 6;
-        cuts.add(look(name + "-coupe", cx, pose.sol() + plan.getSizeY() / 3.0, z0 + back, cx, pose.sol() + plan.getSizeY() / 3.0 - 2, z0 - 1));
+        final double oeil = pose.sol() + plan.getSizeY() * 0.3;
+        cuts.add(look(name + "-coupe", cx, oeil, z0 + back, cx, oeil - 1, z0 - 1));
+    }
+
+    /** Vrai si cette colonne est dans la boîte d'un plan posé (2 blocs de marge) : la caméra n'y verrait qu'un mur. */
+    private boolean dansUnBatiment(final double x, final double z)
+    {
+        for (final Pose pose : poses)
+        {
+            if (refus.contains(pose.spot()))
+            {
+                continue;
+            }
+            final BlockPos o = pose.anchor().subtract(pose.plan().getPrimaryBlockOffset());
+            if (x >= o.getX() - 2 && x <= o.getX() + pose.plan().getSizeX() + 2 && z >= o.getZ() - 2 && z <= o.getZ() + pose.plan().getSizeZ() + 2)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * La hauteur des yeux d'un joueur debout sur le sol de cette colonne, remontée s'il a la tête dans un arbre ou un mur, et
+     * jamais à plus de 3 blocs sous le sol de l'emplacement (au fond d'une faille, on ne verrait que ses parois).
+     */
+    private static double yeux(final ServerLevel level, final double x, final double z, final int cible)
+    {
+        final Terrain.Probe sonde = Terrain.probe(level, (int) Math.floor(x), (int) Math.floor(z));
+        final int sol = Math.max(sonde.loaded() ? sonde.ground() : cible, cible - 5);
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int y = sol + 2; y < sol + 14; y++)
+        {
+            if (level.getBlockState(pos.set((int) Math.floor(x), y, (int) Math.floor(z))).isAir() && level.getBlockState(pos.move(0, 1, 0)).isAir())
+            {
+                return y + 0.6;
+            }
+        }
+        return sol + 2.6;
     }
 
     private static String look(final String name, final double x, final double y, final double z, final double tx, final double ty, final double tz)

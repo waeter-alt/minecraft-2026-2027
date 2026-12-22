@@ -45,7 +45,10 @@ import java.util.Locale;
  *   bâtiment (le bloc de terrain sur lequel le plan est posé) : nombre et dépassement max ;</li>
  *   <li>(d) la plus haute marche créée au bord de l'emprise et dans la marge : entre deux colonnes voisines (au moins une hors
  *   de l'emprise au niveau max), dont l'une a changé et dont l'écart a grandi, l'écart final (une eau compte par sa surface) ;</li>
- *   <li>(e) les colonnes de la marge (au-delà de la marge plate) montées ou descendues de plus de {@code talusMax}.</li>
+ *   <li>(e) les colonnes de la marge (au-delà de la marge plate) montées ou descendues de plus de {@code talusMax} ;</li>
+ *   <li>(f) les blocs de terre nue en surface ({@link #terreNue}) dans la boîte du plan, sauf là où le plan nomme lui-même de
+ *   la terre, et sur le sol des {@value #TERRE_MARGE} colonnes autour (la plus large marge qu'un talus puisse prendre, pour
+ *   que la mesure compte les mêmes colonnes d'une version du sol à l'autre). Compté, pas encore exigé par {@link Mesure#sain}.</li>
  * </ul>
  * (d) et (e) demandent le terrain d'avant la pose ({@link Avant}, lu par {@link #avant}) : sans lui, ils ne sont pas mesurés.
  * Une seule fonction pour tout le monde : {@link #mesurer(ServerLevel, String, Blueprint, BlockPos, int)} (plan déjà tourné,
@@ -57,6 +60,8 @@ public final class ControleBati
 {
     /** Bandeau du pourtour contrôlé autour de la boîte du plan. */
     public static final int POURTOUR = 3;
+    /** Bandeau autour de la boîte du plan où la terre nue est comptée, et le terrain d'avant lu pour (d) quand on le demande large. */
+    public static final int TERRE_MARGE = 25;
     private static final int VIDE_MAX = 64;
     private static final int EXEMPLES = 6;
 
@@ -80,7 +85,7 @@ public final class ControleBati
 
     public record Mesure(String nom, BlockPos ancre, int solY, int planBlocs, int absents, int differents, int terreDansPlan, int emprise,
                          int colonnesVide, int videMax, int videTotal, int videSurEau, int pourtour, int pourtourEnterre, int enterreMax,
-                         List<String> exemples, Marges marges)
+                         List<String> exemples, Marges marges, int terreNue, int terreNueEmprise)
     {
         public boolean sain()
         {
@@ -98,7 +103,8 @@ public final class ControleBati
               POURTOUR, pourtour, pourtourEnterre, enterreMax, exemples.isEmpty() ? "" : " ; exemples : " + String.join(", ", exemples))
                      + (marges.marcheMax() < 0 ? " ; (d)(e) non mesurés (pas de terrain d'avant)"
                           : String.format(Locale.ROOT, " ; (d) marche créée la plus haute %d%s ; (e) marge : %d colonnes bougées de plus de %d (max %d)",
-                            marges.marcheMax(), marges.marcheOu(), marges.margeTrop(), Config.TERRA_TALUS_MAX.get(), marges.margeTropMax()));
+                            marges.marcheMax(), marges.marcheOu(), marges.margeTrop(), Config.TERRA_TALUS_MAX.get(), marges.margeTropMax()))
+                     + String.format(Locale.ROOT, " ; (f) terre nue en surface : %d blocs, dont %d dans la boîte du plan", terreNue, terreNueEmprise);
         }
     }
 
@@ -143,16 +149,52 @@ public final class ControleBati
         return avant == null ? m : avecMarges(m, marges(level, avant));
     }
 
+    /**
+     * Pareil, avec (d) et (e) déjà mesurés ({@link #marges}) : quand plusieurs bâtiments se suivent, chacun se mesure à la fin
+     * de son propre chantier, sinon le sol refait par un voisin compterait pour lui.
+     */
+    @Nullable
+    public static Mesure mesurerAvec(final ServerLevel level, final IBuilding building, @Nullable final Marges marges)
+    {
+        final Mesure m = mesurer(level, building, null);
+        return m == null || marges == null ? m : avecMarges(m, marges);
+    }
+
     private static Mesure avecMarges(final Mesure m, final Marges marges)
     {
         return new Mesure(m.nom(), m.ancre(), m.solY(), m.planBlocs(), m.absents(), m.differents(), m.terreDansPlan(), m.emprise(), m.colonnesVide(),
-          m.videMax(), m.videTotal(), m.videSurEau(), m.pourtour(), m.pourtourEnterre(), m.enterreMax(), m.exemples(), marges);
+          m.videMax(), m.videTotal(), m.videSurEau(), m.pourtour(), m.pourtourEnterre(), m.enterreMax(), m.exemples(), marges, m.terreNue(),
+          m.terreNueEmprise());
+    }
+
+    /**
+     * Terre nue en surface : un bloc de terre, de terre stérile ou de terre racinaire dont le dessus est à l'air ou sous une
+     * plante (ni sous un bloc plein, un tronc ou des feuilles, ni sous la neige, ni sous l'eau).
+     */
+    public static boolean terreNue(final ServerLevel level, final BlockPos pos)
+    {
+        if (!terre(level.getBlockState(pos)))
+        {
+            return false;
+        }
+        final BlockState dessus = level.getBlockState(pos.above());
+        return !dessus.blocksMotion() && dessus.getFluidState().isEmpty() && !dessus.is(Blocks.SNOW);
+    }
+
+    private static boolean terre(final BlockState state)
+    {
+        return state.is(Blocks.DIRT) || state.is(Blocks.COARSE_DIRT) || state.is(Blocks.ROOTED_DIRT);
     }
 
     /** Le terrain avant la pose : l'emprise au niveau max de ce plan à cette ancre, sa marge et une colonne de plus. */
     public static Avant avant(final ServerLevel level, final Sol.Emprise emprise, final int hauteur)
     {
-        final int bord = Sol.MARGE + 1;
+        return avant(level, emprise, hauteur, Sol.MARGE + 1);
+    }
+
+    /** Pareil, lu sur {@code bord} colonnes autour de l'emprise ({@link #TERRE_MARGE} : assez pour le plus large talus). */
+    public static Avant avant(final ServerLevel level, final Sol.Emprise emprise, final int hauteur, final int bord)
+    {
         return new Avant(emprise, hauteur, SondeSol.lire(level, emprise.minX() - bord, emprise.minZ() - bord, emprise.maxX() + bord, emprise.maxZ() + bord,
           (x, z) -> false, null));
     }
@@ -242,6 +284,8 @@ public final class ControleBati
         int videMax = 0;
         int videTotal = 0;
         int surEau = 0;
+        int nue = 0;
+        int nueEmprise = 0;
         final BlockPos.MutableBlockPos cur = new BlockPos.MutableBlockPos();
         for (int x = 0; x < sx; x++)
         {
@@ -253,6 +297,12 @@ public final class ControleBati
                     final BlockState voulu = palette[structure[y][z][x]];
                     cur.set(origine.getX() + x, origine.getY() + y, origine.getZ() + z);
                     final BlockState monde = level.getBlockState(cur);
+                    if (terre(monde) && !terre(voulu) && terreNue(level, cur))
+                    {
+                        nue++;
+                        nueEmprise++;
+                        exemple(exemples, "terre nue " + nomDe(monde) + " " + cur.toShortString());
+                    }
                     if (voulu.isAir())
                     {
                         if (!monde.isAir() && !(monde.getBlock() instanceof LiquidBlock) && Terrain.natural(monde))
@@ -348,8 +398,23 @@ public final class ControleBati
                 }
             }
         }
+        for (int x = -TERRE_MARGE; x < sx + TERRE_MARGE; x++)
+        {
+            for (int z = -TERRE_MARGE; z < sz + TERRE_MARGE; z++)
+            {
+                if (x >= 0 && x < sx && z >= 0 && z < sz)
+                {
+                    continue;
+                }
+                final Terrain.Probe sonde = Terrain.probe(level, origine.getX() + x, origine.getZ() + z);
+                if (sonde.loaded() && terreNue(level, cur.set(origine.getX() + x, sonde.ground(), origine.getZ() + z)))
+                {
+                    nue++;
+                }
+            }
+        }
         return new Mesure(nom, ancre, solY, planBlocs, absents, differents, terre, sx * sz, colonnesVide, videMax, videTotal, surEau, pourtour, enterre,
-          enterreMax, exemples, Marges.NON_MESURE);
+          enterreMax, exemples, Marges.NON_MESURE, nue, nueEmprise);
     }
 
     private static boolean solide(final ServerLevel level, final BlockPos pos, final BlockState state)
@@ -425,7 +490,10 @@ public final class ControleBati
             source.sendSuccess(() -> Component.literal(mesure.ligne()), false);
         }
         final int total = sains;
-        source.sendSuccess(() -> Component.literal(total + " bâtiment(s) sain(s) sur " + mesures.size() + "."), false);
+        final int nue = mesures.stream().mapToInt(Mesure::terreNue).sum();
+        InterregneMod.LOGGER.info("controlebati : {} sain(s) sur {}, terre nue en surface {} blocs", total, mesures.size(), nue);
+        source.sendSuccess(() -> Component.literal(total + " bâtiment(s) sain(s) sur " + mesures.size() + ", " + nue
+                                                     + " bloc(s) de terre nue en surface autour d'eux."), false);
         return mesures.size();
     }
 }

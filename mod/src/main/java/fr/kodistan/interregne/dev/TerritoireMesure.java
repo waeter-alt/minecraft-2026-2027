@@ -44,7 +44,8 @@ import java.util.UUID;
  * Scénario {@code territoire-mesure} (chantier terraformation, T8) : sur le monde Terrain_accidente, une ville est fondée
  * sur l'emplacement plat par le vrai chemin de la baguette (comme {@code terrain-avant}), lissage du territoire forcé
  * (les scénarios le coupent sinon), et le lissage est mesuré : colonnes lues / fixes / modifiées, blocs, arbres par
- * anneau, durée, temps serveur par tick, marches et colonnes seules créées, sol final comparé à la cible.
+ * anneau, durée, temps serveur par tick, marches et colonnes seules créées, sol final comparé à la cible, blocs de terre
+ * nue en surface ({@link ControleBati#terreNue}) sur tout le territoire avant et après, et plus haute marche créée.
  * <p>
  * Commande de dev {@code /territoire_mesure} (client de captures) : même fondation avec le premier joueur connecté, puis le
  * lissage fini d'un coup, pour photographier avant et après dans un seul lancement.
@@ -61,6 +62,7 @@ final class TerritoireMesure implements ScenarioRunner.WithoutColony
     private IColony colony;
     @Nullable
     private TerritoireLisse.Chantier chantier;
+    private String terreAvant = "";
     private long tickDebut = -1;
     private double maxServeurMs;
     private double sommeServeurMs;
@@ -91,6 +93,7 @@ final class TerritoireMesure implements ScenarioRunner.WithoutColony
             return List.of();
         }
         lines.add("ville fondée (id " + colony.getID() + "), hôtel de ville en " + colony.getBuildingManager().getTownHall().getPosition().toShortString());
+        terreAvant = terreNue(level, TerritoireLisse.zone(level, colony), null, true);
         return List.of();
     }
 
@@ -184,6 +187,9 @@ final class TerritoireMesure implements ScenarioRunner.WithoutColony
         out.add(String.format(java.util.Locale.ROOT, "MESURE serveur pendant le lissage : %d ticks mesurés, max %.1f ms, moyenne %.1f ms (tick de 50 ms)",
           ticksMesures, maxServeurMs, ticksMesures == 0 ? 0 : sommeServeurMs / ticksMesures));
         out.add("MESURE " + ecarts(level, chantier));
+        out.add("MESURE terre nue en surface avant le lissage : " + terreAvant);
+        out.add("MESURE terre nue en surface après le lissage : " + terreNue(level, chantier.zone(), chantier, false));
+        out.add("MESURE " + marche(level, chantier));
         out.add("reçu par le fondateur : " + recus);
         level.getServer().saveEverything(true, true, true);
         return out;
@@ -217,6 +223,107 @@ final class TerritoireMesure implements ScenarioRunner.WithoutColony
         return "sol final : " + justes + " colonnes à leur cible sur " + visees + ", écart max " + maxEcart;
     }
 
+    /**
+     * Les blocs de terre nue en surface sur toutes les colonnes du territoire de la zone, et, lissage fait, sur les seules
+     * colonnes qu'il a changées. {@code charger} : les chunks du territoire pas encore chargés le sont (avant le lissage, qui
+     * les attend) ; sinon une colonne non chargée n'est pas comptée.
+     */
+    static String terreNue(final ServerLevel level, @Nullable final TerritoireLisse.Zone z, @Nullable final TerritoireLisse.Chantier c, final boolean charger)
+    {
+        if (z == null)
+        {
+            return "non mesurée (pas de zone)";
+        }
+        int colonnes = 0;
+        int nues = 0;
+        int changees = 0;
+        int nuesChangees = 0;
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int cx = z.minX() >> 4; cx <= z.maxX() >> 4; cx++)
+        {
+            for (int cz = z.minZ() >> 4; cz <= z.maxZ() >> 4; cz++)
+            {
+                if (!z.dansZone().test(cx, cz))
+                {
+                    continue;
+                }
+                if (charger)
+                {
+                    level.getChunk(cx, cz);
+                }
+                for (int x = cx << 4; x < (cx << 4) + 16; x++)
+                {
+                    for (int zz = cz << 4; zz < (cz << 4) + 16; zz++)
+                    {
+                        final Terrain.Probe sonde = Terrain.probe(level, x, zz);
+                        if (!sonde.loaded())
+                        {
+                            continue;
+                        }
+                        colonnes++;
+                        final boolean nue = ControleBati.terreNue(level, pos.set(x, sonde.ground(), zz));
+                        final int[] col = c == null ? null : c.colonne(x, zz);
+                        final boolean changee = col != null && col[0] != col[1];
+                        if (nue)
+                        {
+                            nues++;
+                        }
+                        if (changee)
+                        {
+                            changees++;
+                            if (nue)
+                            {
+                                nuesChangees++;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return nues + " blocs sur " + colonnes + " colonnes du territoire" + (c == null ? "" : ", dont " + nuesChangees + " sur les " + changees
+                                                                                                      + " colonnes changées par le lissage");
+    }
+
+    /** La plus haute marche créée par le lissage : deux colonnes voisines dont une a changé et dont l'écart a grandi. */
+    static String marche(final ServerLevel level, final TerritoireLisse.Chantier c)
+    {
+        final TerritoireLisse.Zone z = c.zone();
+        int marche = 0;
+        String ou = "";
+        for (int x = z.minX(); x <= z.maxX(); x++)
+        {
+            for (int zz = z.minZ(); zz <= z.maxZ(); zz++)
+            {
+                final int[] a = c.colonne(x, zz);
+                if (a == null)
+                {
+                    continue;
+                }
+                for (final int[] d : new int[][] {{1, 0}, {0, 1}})
+                {
+                    final int[] b = c.colonne(x + d[0], zz + d[1]);
+                    if (b == null || a[0] == a[1] && b[0] == b[1])
+                    {
+                        continue;
+                    }
+                    final Terrain.Probe pa = Terrain.probe(level, x, zz);
+                    final Terrain.Probe pb = Terrain.probe(level, x + d[0], zz + d[1]);
+                    if (!pa.loaded() || !pb.loaded())
+                    {
+                        continue;
+                    }
+                    final int ecart = Math.abs(pa.ground() - pb.ground());
+                    if (ecart > Math.abs(a[0] - b[0]) && ecart > marche)
+                    {
+                        marche = ecart;
+                        ou = " (" + x + " " + zz + " / " + (x + d[0]) + " " + (zz + d[1]) + ")";
+                    }
+                }
+            }
+        }
+        return "plus haute marche créée par le lissage : " + marche + ou;
+    }
+
     @SubscribeEvent
     public static void onCommands(final RegisterCommandsEvent event)
     {
@@ -236,6 +343,7 @@ final class TerritoireMesure implements ScenarioRunner.WithoutColony
             try
             {
                 final IColony ville = fonder(level, joueurs.get(0));
+                final String terreAvant = terreNue(level, TerritoireLisse.zone(level, ville), null, true);
                 TerritoireLisse.Chantier c = TerritoireLisse.de(ville.getID());
                 if (c == null)
                 {
@@ -244,6 +352,8 @@ final class TerritoireMesure implements ScenarioRunner.WithoutColony
                 c.finir(server.getTickCount(), false);
                 ctx.getSource().sendSuccess(() -> Component.literal("Territoire lissé."), false);
                 InterregneMod.LOGGER.info("territoire_mesure : {} ; {}", ctx.getSource().getServer().getTickCount(), ecarts(level, c));
+                InterregneMod.LOGGER.info("territoire_mesure : terre nue en surface avant {} ; après {} ; {}", terreAvant,
+                  terreNue(level, c.zone(), c, false), marche(level, c));
                 return 1;
             }
             catch (final IOException | IllegalStateException e)
