@@ -19,7 +19,7 @@ public final class ClientWarRuins
 
     public static void put(final WarRuinsSyncPayload payload)
     {
-        if (payload.count() <= 0 && !payload.wallDamaged())
+        if (payload.count() <= 0 && !payload.wallDamaged() && payload.pierced() <= 0)
         {
             RUINS.remove(payload.colony());
             return;

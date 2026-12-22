@@ -233,6 +233,12 @@ public class AssaultGoal extends Goal
 
     private void march(final BlockPos to)
     {
+        // A player's wall in the way: the troop cuts its corridor instead of walking round or teleporting
+        if (troop.breaker().handles(to))
+        {
+            marching = null;
+            return;
+        }
         // A correct path already in flight is left alone — re-requesting every tick floods the pathfinder queue.
         if (!troop.getNavigation().isDone() && to.equals(marching))
         {
