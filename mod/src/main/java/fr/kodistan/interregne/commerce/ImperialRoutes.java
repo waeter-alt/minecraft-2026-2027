@@ -278,6 +278,7 @@ public final class ImperialRoutes extends SavedData
                     path[i] = cells[i].asLong();
                 }
                 get(level.getServer()).complete(id, market, path);
+                fr.kodistan.interregne.tutorial.Tutorial.onRoute(colony, null);
                 tell(level, id, "⚒ La route impériale est achevée : vos caravanes peuvent partir vendre à l'Empire.");
                 XpColonie.gagner(level.getServer(), XpColonie.Source.ROUTE, 0, colony);
             });

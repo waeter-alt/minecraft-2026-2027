@@ -9,6 +9,7 @@ import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.colony.BuildCosts;
 import fr.kodistan.interregne.colony.TownHallCap;
 import fr.kodistan.interregne.economy.Wallet;
+import fr.kodistan.interregne.region.CrateRequirements;
 import fr.kodistan.interregne.mixin.client.BossHealthOverlayAccessor;
 import fr.kodistan.interregne.tutorial.TutorialSpeed;
 import net.minecraft.client.Minecraft;
@@ -26,7 +27,7 @@ import java.util.Map;
  * colony hub, so both say the same thing.
  */
 record UpgradeOffer(int level, int target, @Nullable String refusal, boolean free, int cost, boolean affordable, List<CrateRows.Row> crates,
-                    boolean cratesReady, int seconds)
+                    boolean cratesReady, int seconds, String caissesManquantes)
 {
     static UpgradeOffer of(final IBuildingView building)
     {
@@ -42,7 +43,22 @@ record UpgradeOffer(int level, int target, @Nullable String refusal, boolean fre
         final int cost = BuildCosts.forLevel(building.getBuildingType().getRegistryName().getPath(), target);
         final List<CrateRows.Row> crates = CrateRows.forBuilding(building, true);
         return new UpgradeOffer(level, target, refusal, free, cost, free || owned >= cost, crates, crates.stream().allMatch(CrateRows.Row::available),
-          siteSeconds(building, target));
+          siteSeconds(building, target), caissesManquantes(building, townHall));
+    }
+
+    /**
+     * The button's words when crates are missing: it sends to the Relais once the town can have one
+     * ({@link CrateRequirements#renvoi}).
+     */
+    private static String caissesManquantes(final IBuildingView building, @Nullable final ITownHallView townHall)
+    {
+        final boolean relais = building.getColony().getBuildings().stream().anyMatch(
+          b -> b.getBuildingLevel() >= 1 && b.getBuildingType().getRegistryName().getPath().equals("relais_commercial"));
+        if (CrateRequirements.renvoi(townHall == null ? 0 : townHall.getBuildingLevel(), relais) == null)
+        {
+            return "Il manque des caisses";
+        }
+        return relais ? "Caisses : voir le Relais" : "Caisses : bâtis un Relais";
     }
 
     /**
@@ -73,7 +89,7 @@ record UpgradeOffer(int level, int target, @Nullable String refusal, boolean fre
         return TownHallCap.OUTSIDE.equals(refusal) ? "Hors de la ville"
                  : refusal != null ? "Hôtel de ville niv. " + target + " requis"
                  : !affordable ? "Pas assez de Couronnes"
-                     : !cratesReady ? "Il manque des caisses"
+                     : !cratesReady ? caissesManquantes
                          : (level == 0 ? "Construire" : "Améliorer") + " (" + BuildCosts.formatSeconds(seconds) + ")";
     }
 

@@ -406,7 +406,7 @@ class CartesConsigneTest
         assertEquals("1/2", compteur(enChantier));
         final Consigne recolter = d.bati("depot_regional", 1).consigne();
         assertEquals("Récolte les caisses", recolter.texte());
-        assertEquals("Les autres s'échangent avec tes alliés.", recolter.raison());
+        assertEquals("Les autres s'échangent ou s'achètent au Relais commercial.", recolter.raison());
 
         final Consigne decoration = d.action(Parcours.RECOLTE).paye(Parcours.CAISSES).consigne();
         assertEquals("Construis une décoration", decoration.texte());
@@ -425,7 +425,7 @@ class CartesConsigneTest
     private static E toutFait()
     {
         return finAtteinte().bati("farmer", 1).bati("lumberjack", 1).bati("guardtower", 1).bati("tavern", 1).bati("relais_commercial", 1)
-          .paye(Parcours.FERME, Parcours.BUCHERON, Parcours.TOUR, Parcours.TAVERNE, Parcours.RELAIS);
+          .action(Parcours.ROUTE).paye(Parcours.FERME, Parcours.BUCHERON, Parcours.TOUR, Parcours.TAVERNE, Parcours.RELAIS, Parcours.ROUTE_IMPERIALE);
     }
 
     @Test
@@ -467,6 +467,9 @@ class CartesConsigneTest
         final Consigne relais = e.bati("guardtower", 1).bati("tavern", 1).consigne();
         assertEquals("Construis un relais", relais.texte());
         assertEquals("Catalogue › Fondamentaux", ou(relais));
+        final Consigne route = e.bati("relais_commercial", 1).consigne();
+        assertEquals("Ouvre la route impériale", route.texte());
+        assertEquals(Cartes.ONGLET_EMPIRE, ou(route));
     }
 
     // --- Every task of the table holds on the card ---

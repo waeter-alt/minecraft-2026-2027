@@ -146,6 +146,7 @@ public final class Parcours
     public static final String TOUR      = "tour_de_garde";
     public static final String TAVERNE   = "taverne";
     public static final String RELAIS    = "relais";
+    public static final String ROUTE_IMPERIALE = "route_imperiale";
 
     /** Action ids. */
     public static final String RECOLTE     = "recolte";
@@ -159,6 +160,8 @@ public final class Parcours
     /** A sick citizen cured at the Intendance, paid for. */
     public static final String SOIN        = "soin";
     public static final String MURAILLE    = "muraille";
+    /** The road to the Empire opened from the Relais commercial. */
+    public static final String ROUTE       = "route";
     public static final String DECORE      = "decoration";
     /** The end card was read (also the action of {@link #FIN}). */
     public static final String LUE         = "fin";
@@ -211,7 +214,7 @@ public final class Parcours
         add(new Objectif(MURAILLES, Acte.DEFENDRE, "Dresse une muraille", "Offerte, quelle que soit sa taille : entoure toute ta ville.",
           List.of(action(MURAILLE, "Trace une muraille")), List.of(NIVEAU2), false));
         // After level 2 (tour 1, T3): level 2's crates come from « loger » and « nourrir »; done earlier, it still counts
-        add(new Objectif(CAISSES, Acte.DEFENDRE, "Produis des caisses", "Ton dépôt fabrique les caisses de ta région. Les autres s'échangent avec tes alliés.",
+        add(new Objectif(CAISSES, Acte.DEFENDRE, "Produis des caisses", "Ton dépôt fabrique les caisses de ta région. Les autres s'échangent avec tes alliés ou s'achètent à l'Empire, au Relais commercial.",
           List.of(batir("depot_regional", 1, 1, "Construis le dépôt"), action(RECOLTE, "Récolte les caisses")), List.of(NIVEAU2), false));
         add(new Objectif(DECORATION, Acte.DEFENDRE, "Décore ta ville", "Choisis celle qui te plaît.",
           List.of(action(DECORE, "Construis une décoration")), List.of(NIVEAU2), false));
@@ -225,8 +228,12 @@ public final class Parcours
           List.of(batir("guardtower", 1, 1, "Construis une tour")), List.of(NIVEAU2), true));
         add(new Objectif(TAVERNE, Acte.DECOUVRIR, "Construis une taverne", "Des visiteurs s'y arrêtent.",
           List.of(batir("tavern", 1, 1, "Construis une taverne")), List.of(NIVEAU2), true));
-        add(new Objectif(RELAIS, Acte.DECOUVRIR, "Construis un relais commercial", "Il ouvre le commerce avec tes alliés.",
-          List.of(batir("relais_commercial", 1, 1, "Construis un relais")), List.of(NIVEAU2), true));
+        // After the wall: the road to the Empire starts at its gate (walls, then Relais, then road)
+        add(new Objectif(RELAIS, Acte.DECOUVRIR, "Construis un relais commercial", "Il ouvre le commerce avec tes alliés et la route vers l'Empire.",
+          List.of(batir("relais_commercial", 1, 1, "Construis un relais")), List.of(MURAILLES), true));
+        add(new Objectif(ROUTE_IMPERIALE, Acte.DECOUVRIR, "Ouvre la route impériale",
+          "Depuis ton Relais commercial : tes caravanes vendent et achètent des caisses à l'Empire.",
+          List.of(action(ROUTE, "Ouvre la route impériale")), List.of(RELAIS), true));
     }
 
     private Parcours()
