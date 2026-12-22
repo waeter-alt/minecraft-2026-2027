@@ -2,14 +2,24 @@ package fr.kodistan.interregne.client.ecurie;
 
 import fr.kodistan.interregne.client.dev.PlayDriver;
 import fr.kodistan.interregne.client.ui.Palette;
+import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.ecurie.EcurieActionPayload;
 import fr.kodistan.interregne.ecurie.EcurieActionPayload.Action;
 import fr.kodistan.interregne.ecurie.EcurieStatePayload;
+import fr.kodistan.interregne.ecurie.EcurieStatePayload.Charrette;
 import fr.kodistan.interregne.ecurie.EcurieStatePayload.Vue;
 import fr.kodistan.interregne.ecurie.Ecuries;
 import fr.kodistan.interregne.ecurie.Race;
 import fr.kodistan.interregne.ecurie.Style;
 import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.util.Mth;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
@@ -44,6 +54,8 @@ final class BoxScreen extends EcranEcurie
     /** UiShot: the active horse is out, whatever the exhibition says. */
     @Nullable
     private Boolean dehorsFige;
+    /** The cart the mount will leave hitched to, picked on its sheet; none again for another horse. */
+    private Charrette attelage = Charrette.AUCUNE;
 
     BoxScreen(final EcurieStatePayload etat)
     {
@@ -58,6 +70,13 @@ final class BoxScreen extends EcranEcurie
         this.arrete = true;
         sel = etat.montures().get(rang).id();
         brouillon = etat.montures().get(rang).style();
+        return this;
+    }
+
+    /** For UiShot: this cart is picked on the sheet. */
+    BoxScreen attelage(final Charrette charrette)
+    {
+        attelage = charrette;
         return this;
     }
 
@@ -119,6 +138,7 @@ final class BoxScreen extends EcranEcurie
         if (!vue.id().equals(sel))
         {
             sel = vue.id();
+            attelage = Charrette.AUCUNE;
             sansTour();
         }
         aller(Page.FICHE);
@@ -496,9 +516,14 @@ final class BoxScreen extends EcranEcurie
                 aller(Page.VENDRE);
             }));
         }
-        final boolean ligne = bas - cy < 22 * gestes.size() + 24 + (repos ? 26 : 0);
+        // The mount leaves from here: which cart it pulls is picked above its button
+        final boolean rangee = moi && !repos;
+        final Charrette charrette = attelage == Charrette.CHARIOT && !vue.trait() ? Charrette.AUCUNE : attelage;
+        final boolean porte = charrette != Charrette.AUCUNE && enMain(charrette) > 0;
+        final int achat = rangee && charrette != Charrette.AUCUNE && !porte ? charrette.prix : 0;
+        final boolean ligne = bas - cy < 22 * gestes.size() + 24 + (repos ? 26 : 0) + (rangee ? 22 + partBanque(achat) : 0);
         final int ha = ligne ? 22 : 22 * gestes.size();
-        final int by = bas - ha - 22 - (repos ? partBanque(Ecuries.SOIN) : 0);
+        final int by = bas - ha - 22 - (repos ? partBanque(Ecuries.SOIN) : achat > 0 ? partBanque(achat) : 0);
         final int l = gestes.size() == 3 ? (rw - 64) / 2 : (rw - 3) / 2;
         for (int i = 0; i < gestes.size(); i++)
         {
@@ -522,10 +547,22 @@ final class BoxScreen extends EcranEcurie
         }
         else if (moi)
         {
-            bouton(rx, by, rw, 20, rw > 130 ? "Partir en selle" : "En selle", true, null, () -> {
-                son("horse_snort", 0.6F);
-                envoyer(Action.PARTIR, vue, 0);
-            });
+            attelages(vue, rx, by - 22, rw);
+            if (charrette == Charrette.AUCUNE)
+            {
+                bouton(rx, by, rw, 20, rw > 130 ? "Partir en selle" : "En selle", true, null, () -> {
+                    son("horse_snort", 0.6F);
+                    envoyer(Action.PARTIR, vue, 0);
+                });
+            }
+            else if (porte)
+            {
+                bouton(rx, by, rw, 20, rw > 130 ? "Partir attelé" : "Atteler", true, null, () -> atteler(vue, charrette, 0));
+            }
+            else
+            {
+                boutonPrix(rx, by, rw, 20, rw > 150 ? "Acheter et atteler" : "Atteler", achat, () -> atteler(vue, charrette, achat));
+            }
         }
         else
         {
@@ -537,6 +574,86 @@ final class BoxScreen extends EcranEcurie
             });
         }
         refus(f[0] + 10, f[1] + h - 2, w - 20);
+    }
+
+    // ------------------------------------------------------------------------------------------------ Its cart
+
+    private static int enMain(final Charrette charrette)
+    {
+        final var player = Minecraft.getInstance().player;
+        return player == null ? 0 : charrette.dans(player.getInventory());
+    }
+
+    /** The cart's item as the mod draws it, by its type; empty without the mod. */
+    private static ItemStack objet(final Charrette charrette)
+    {
+        final var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(Charrette.OBJET));
+        if (item == Items.AIR)
+        {
+            return ItemStack.EMPTY;
+        }
+        final CompoundTag type = new CompoundTag();
+        type.putString("Type", charrette.id);
+        final CompoundTag tag = new CompoundTag();
+        tag.put("Cart", type);
+        final ItemStack stack = new ItemStack(item);
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        return stack;
+    }
+
+    private void atteler(final Vue vue, final Charrette charrette, final int cout)
+    {
+        son("horse_snort", 0.6F);
+        oublierRefus();
+        PacketDistributor.sendToServer(EcurieActionPayload.atteler(etat.entity(), vue.id(), charrette, cout));
+    }
+
+    /** None, the cart, the large cart: picked here, hitched as the horse leaves. The large one is locked to a draft horse. */
+    private void attelages(final Vue vue, final int x, final int y, final int w)
+    {
+        final Charrette[] choix = Charrette.values();
+        final float l = (w - 6) / 3F;
+        for (int i = 0; i < choix.length; i++)
+        {
+            final Charrette c = choix[i];
+            final int px = Math.round(x + i * (l + 3));
+            final int pw = Math.round(x + i * (l + 3) + l) - px;
+            final boolean interdit = c == Charrette.CHARIOT && !vue.trait();
+            final boolean pris = !interdit && (attelage == c || c == Charrette.AUCUNE && attelage == Charrette.CHARIOT && !vue.trait());
+            final int n = enMain(c);
+            final boolean sur = interdit ? dans(px, y, pw, 20) : zone(px, y, pw, 20, () -> {
+                clic();
+                attelage = c;
+            });
+            PlayDriver.seen(c.nom, px, y, pw, 20, !interdit);
+            final int f = interdit ? Palette.PAPER_DARK : pris ? Palette.GREEN_SOFT : sur ? Palette.CARD_HOVER : Palette.PAPER_LIGHT;
+            plaque(px, y, px + pw, y + 20, f, pris ? Palette.GREEN : interdit ? Palette.EDGE : Palette.RULE, f);
+            final String mot = larg(c.nom) + (c == Charrette.AUCUNE ? 0 : 15) <= pw - 6 ? c.nom : c == Charrette.CHARIOT ? "Chariot" : c.nom;
+            final boolean icone = c != Charrette.AUCUNE && larg(mot) + 15 <= pw - 6;
+            int tx = Math.round(px + (pw - larg(mot) - (icone ? 15 : 0)) / 2F);
+            if (icone)
+            {
+                final ItemStack stack = objet(c);
+                fondu(interdit ? 0.45F : 1, () -> objet(stack, Math.round(px + (pw - larg(mot) - 15) / 2F), y + 3, 13));
+                tx += 15;
+            }
+            texte(Ui.fit(font, mot, pw - 4), Math.max(px + 2, tx), y + 6, interdit ? Palette.MUTED : Palette.INK);
+            if (interdit)
+            {
+                icone("cadenas", px + pw - 10, y + 1, 8);
+            }
+            else if (n > 0 && c != Charrette.AUCUNE)
+            {
+                texte("×" + n, px + pw - 3 - larg("×" + n), y + 1, Palette.GREEN, false, false);
+            }
+            if (sur)
+            {
+                infobulle(interdit ? "Réservé aux chevaux de trait."
+                  : c == Charrette.AUCUNE ? "Il part sans charrette."
+                  : (n > 0 ? "Tu en as " + n + " : elle est attelée au départ." : "Achetée et attelée au départ.")
+                    + " Un cheval attelé ne vient pas quand tu siffles." + (c == Charrette.CHARIOT ? " Réservé aux chevaux de trait." : ""));
+            }
+        }
     }
 
     /** Icon and word; the icon alone when it is too narrow. */
@@ -559,7 +676,7 @@ final class BoxScreen extends EcranEcurie
         }
         if (mot)
         {
-            texte(fr.kodistan.interregne.client.ui.Ui.fit(font, a.mot, w - 4), Math.max(x + 2, tx), y + 6, ok ? Palette.INK : Palette.MUTED);
+            texte(Ui.fit(font, a.mot, w - 4), Math.max(x + 2, tx), y + 6, ok ? Palette.INK : Palette.MUTED);
             tx += larg(a.mot) + 6;
         }
         if (gain > 0)

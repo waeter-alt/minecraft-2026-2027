@@ -75,6 +75,8 @@ import java.util.stream.Stream;
  * frames=600                     (frames measured per window)
  * repeat=4                       (windows with, then without, the horses, this many times over: drift is read from it)
  * visite=false                   (true: built level after level from 1, every level shot outside and in, see below)
+ * charrette=                     (charrette or chariot: the rank 0 horse leaves hitched to it, given for free, through the
+ *                                 same Montures.partir as the window's button; attele-cote.png, attele-trois-quarts.png)
  * quit=true                      (close the game once done)
  * </pre>
  * With {@code visite=true} the Écurie goes up one level at a time and, at each, the camera takes the pictures of the
@@ -129,6 +131,8 @@ public final class EcurieBench
     private static String  chevaux;
     private static int     donnes;
     private static boolean visite;
+    /** The cart the rank 0 horse leaves hitched to, AUCUNE for none. */
+    private static fr.kodistan.interregne.ecurie.EcurieStatePayload.Charrette attelage = fr.kodistan.interregne.ecurie.EcurieStatePayload.Charrette.AUCUNE;
     /** The level being built or shot, up to {@link #niveau}. */
     private static int     courant;
     private static boolean chevauxDonnes;
@@ -294,6 +298,10 @@ public final class EcurieBench
         frames = Integer.parseInt(props.getProperty("frames", "600").trim());
         repeat = Integer.parseInt(props.getProperty("repeat", "4").trim());
         visite = Boolean.parseBoolean(props.getProperty("visite", "false").trim());
+        final String charrette = props.getProperty("charrette", "").trim().toLowerCase(Locale.ROOT);
+        attelage = charrette.equals("chariot") ? fr.kodistan.interregne.ecurie.EcurieStatePayload.Charrette.CHARIOT
+          : charrette.equals("charrette") ? fr.kodistan.interregne.ecurie.EcurieStatePayload.Charrette.CHARRETTE
+          : fr.kodistan.interregne.ecurie.EcurieStatePayload.Charrette.AUCUNE;
         courant = visite ? 1 : niveau;
         chevauxDonnes = false;
         voisinsFaits = false;
@@ -1000,11 +1008,16 @@ public final class EcurieBench
             }
             final Monture premier = ecurie.montures().get(0);
             final Vec3 ou = dehors;
-            final String r = Montures.partir(player, premier.id, h -> ou, 0);
+            if (attelage != fr.kodistan.interregne.ecurie.EcurieStatePayload.Charrette.AUCUNE)
+            {
+                player.getInventory().add(fr.kodistan.interregne.ecurie.MontureEntites.objet(attelage));
+            }
+            final String r = Montures.partir(player, premier.id, h -> ou, 0, attelage, 0);
             player.stopRiding();
             return r;
         }).join();
-        report.add("sortie du cheval du rang 0 : " + (refus == null ? "faite" : "refusée (" + refus + ")"));
+        report.add("sortie du cheval du rang 0" + (attelage == fr.kodistan.interregne.ecurie.EcurieStatePayload.Charrette.AUCUNE ? "" : ", attelé : " + attelage.nom)
+          + " : " + (refus == null ? "faite" : "refusée (" + refus + ")"));
         ticks = 0;
         phase = refus == null ? Phase.VIDE : Phase.DONE;
     }
@@ -1016,7 +1029,14 @@ public final class EcurieBench
         if (ExpositionClient.version() != versionSortie && expo != null && expo.box(0) != null && expo.box(0).cheval().isEmpty())
         {
             report.add("exposition mise à jour en " + ticks + " ticks : box 0 vide, " + auBox(expo) + " chevaux au box");
-            suite(List.of(new Vue(devant(expo.box(0), DEVANT, HAUT), "box-vide"), new Vue(devant(expo.box(0), 2.8, 2.0), "box-vide-proche")), Phase.DONE);
+            final List<Vue> vues = new ArrayList<>(List.of(new Vue(devant(expo.box(0), DEVANT, HAUT), "box-vide"), new Vue(devant(expo.box(0), 2.8, 2.0), "box-vide-proche")));
+            if (attelage != fr.kodistan.interregne.ecurie.EcurieStatePayload.Charrette.AUCUNE)
+            {
+                // The horse faces south (yaw 0) where the player came in, its cart behind it, to the north
+                vues.add(new Vue(regard(dehors.add(7, 2.5, -1.5), dehors.add(0, 1, -1.5)), "attele-cote"));
+                vues.add(new Vue(regard(dehors.add(6, 4, 6), dehors.add(0, 1, -1)), "attele-trois-quarts"));
+            }
+            suite(vues, Phase.DONE);
             return;
         }
         if (ticks > WAIT_TIMEOUT_TICKS)

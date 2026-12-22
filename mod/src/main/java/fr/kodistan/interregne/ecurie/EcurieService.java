@@ -113,9 +113,18 @@ public final class EcurieService
           "carrot", "Rend 1 cœur et demi à ton cheval.",
           "apple", "Rend 1 cœur et demi à ton cheval.");
 
+        private static final String CHARRETTE = "Se fixe à la selle améliorée : ton cheval la tire, avec des places et un coffre. Attelle-la chez le palefrenier "
+          + "avant de partir. Un cheval attelé ne vient pas quand tu siffles : dételle-le d'abord.";
+
         @Override
         public String detail(final ServerPlayer player, final ShopkeeperEntity vendor, final ShopCatalog.Offer offer)
         {
+            // Both carts are the same item: their type tells them apart
+            final EcurieStatePayload.Charrette charrette = EcurieStatePayload.Charrette.de(offer.item());
+            if (charrette != EcurieStatePayload.Charrette.AUCUNE)
+            {
+                return charrette == EcurieStatePayload.Charrette.CHARIOT ? CHARRETTE + " Réservé aux chevaux de trait." : CHARRETTE;
+            }
             return offer.item().isEnchanted() ? "Il gèle l'eau sous ses sabots : ton cheval traverse les rivières."
                      : UTILITE.getOrDefault(BuiltInRegistries.ITEM.getKey(offer.item().getItem()).getPath(), "");
         }
@@ -149,7 +158,8 @@ public final class EcurieService
             final AbstractHorse dehors = Montures.trouver(player.server, m);
             final Style style = dehors == null ? m.style : MontureEntites.style(dehors, m.style);
             vues.add(new EcurieStatePayload.Vue(m.id, m.race, style, dehors == null ? m.lien : MontureEntites.lien(dehors),
-              new EcurieStatePayload.Repos((int) ((m.reste(maintenant) + 19) / 20), (int) (m.reposDuree / 20)), m.offert));
+              new EcurieStatePayload.Repos((int) ((m.reste(maintenant) + 19) / 20), (int) (m.reposDuree / 20)), m.offert,
+              Montures.disponible() && MontureEntites.trait(player.serverLevel(), m.race)));
         }
         return new EcurieStatePayload(ecran, entity, new EcurieStatePayload.Contexte(ecurie.cadeau, Montures.niveau(ville), enVille,
             ville == null ? Optional.empty() : Optional.of(ville.getColonyFlag() == null ? BannerPatternLayers.EMPTY : ville.getColonyFlag()), refus == null ? "" : refus),
@@ -168,8 +178,11 @@ public final class EcurieService
         }
     }
 
-    /** True if the action was taken up (done or refused with a reason), false if the packet was dropped. */
-    private static boolean agir(final ServerPlayer player, final EcurieActionPayload p)
+    /**
+     * True if the action was taken up (done or refused with a reason), false if the packet was dropped. The payload's handler,
+     * open for the GameTests that play a click.
+     */
+    public static boolean agir(final ServerPlayer player, final EcurieActionPayload p)
     {
         if (player.isDeadOrDying() || player.isSpectator())
         {
@@ -208,10 +221,15 @@ public final class EcurieService
                   achat.monture() == null ? null : achat.monture().id, achat.refus());
                 return true;
             }
-            case PARTIR -> {
+            case PARTIR, ATTELER -> {
                 final Direction rue = rue(vendor);
+                final EcurieStatePayload.Charrette charrette = charrette(p);
+                if (charrette == null)
+                {
+                    return false;
+                }
                 refus = Montures.partir(player, p.monture(), horse -> rue == null ? null : placeLibre(player, horse, devant(vendor, rue), rue),
-                  rue == null ? player.getYRot() : rue.toYRot());
+                  rue == null ? player.getYRot() : rue.toYRot(), charrette, p.cout());
                 if (refus == null)
                 {
                     player.closeContainer();
@@ -228,6 +246,18 @@ public final class EcurieService
         }
         envoyer(player, EcurieStatePayload.Ecran.MAJ, vendor.getId(), p.monture(), refus);
         return true;
+    }
+
+    /** The cart a departure asks for: none for PARTIR, the payload's for ATTELER; null for an unknown one. */
+    @Nullable
+    private static EcurieStatePayload.Charrette charrette(final EcurieActionPayload p)
+    {
+        if (p.action() != EcurieActionPayload.Action.ATTELER)
+        {
+            return EcurieStatePayload.Charrette.AUCUNE;
+        }
+        final EcurieStatePayload.Charrette c = EcurieStatePayload.Charrette.de(p.race());
+        return c == EcurieStatePayload.Charrette.AUCUNE ? null : c;
     }
 
     // ------------------------------------------------------------------------------------------------ At the town's Écurie
@@ -284,8 +314,9 @@ public final class EcurieService
         {
             switch (p.action())
             {
-                case PARTIR -> {
-                    refus = partirEnVille(player, p.monture(), ecurie);
+                case PARTIR, ATTELER -> {
+                    final EcurieStatePayload.Charrette charrette = charrette(p);
+                    refus = charrette == null ? "Charrette inconnue." : partirEnVille(player, p.monture(), ecurie, charrette, p.cout());
                     if (refus == null)
                     {
                         player.closeContainer();
@@ -309,7 +340,7 @@ public final class EcurieService
      * from {@link Ecuries#NIVEAU_FERRE}.
      */
     @Nullable
-    private static String partirEnVille(final ServerPlayer player, final UUID id, final IBuilding ecurie)
+    private static String partirEnVille(final ServerPlayer player, final UUID id, final IBuilding ecurie, final EcurieStatePayload.Charrette charrette, final int vu)
     {
         final EcurieData.Ecurie data = EcurieData.get(player.server).trouver(player.getUUID());
         final Monture monture = data == null ? null : data.monture(id);
@@ -332,7 +363,7 @@ public final class EcurieService
         {
             return BOUCHEE;
         }
-        final String refus = Montures.partir(player, id, horse -> place, rue.toYRot());
+        final String refus = Montures.partir(player, id, horse -> place, rue.toYRot(), charrette, vu);
         if (refus == null && ecurie.getBuildingLevel() >= Ecuries.NIVEAU_FERRE)
         {
             final AbstractHorse horse = Montures.trouver(player.server, monture);
@@ -485,6 +516,9 @@ public final class EcurieService
                   .then(Commands.argument("n", IntegerArgumentType.integer(1, Ecuries.PLACES_MAX))
                     .executes(c -> donner(c.getSource(), EntityArgument.getPlayer(c, "joueur"), StringArgumentType.getString(c, "race"),
                       IntegerArgumentType.getInteger(c, "n")))))))
+              .then(Commands.literal("atteler").then(Commands.argument("joueur", EntityArgument.player())
+                .then(Commands.argument("charrette", StringArgumentType.word()).suggests((c, b) -> SharedSuggestionProvider.suggest(new String[] {"charrette", "chariot"}, b))
+                  .executes(c -> atteler(c.getSource(), EntityArgument.getPlayer(c, "joueur"), StringArgumentType.getString(c, "charrette"))))))
               .then(Commands.literal("repos").then(Commands.argument("joueur", EntityArgument.player())
                 .then(Commands.argument("secondes", IntegerArgumentType.integer(0, 3600)).executes(c -> {
                     final ServerPlayer player = EntityArgument.getPlayer(c, "joueur");
@@ -524,6 +558,49 @@ public final class EcurieService
             EcurieVille.envoyer(player);
         }
         return fait;
+    }
+
+    /**
+     * {@code /interregne ecurie atteler <joueur> charrette|chariot}: the player's mount leaves beside them, hitched, the cart
+     * given for free. For the pictures in game; operators only. The click goes through {@link #agir}.
+     */
+    private static int atteler(final CommandSourceStack source, final ServerPlayer player, final String nom)
+    {
+        final EcurieStatePayload.Charrette charrette = switch (nom.toLowerCase(java.util.Locale.ROOT))
+        {
+            case "charrette" -> EcurieStatePayload.Charrette.CHARRETTE;
+            case "chariot" -> EcurieStatePayload.Charrette.CHARIOT;
+            default -> null;
+        };
+        final EcurieData.Ecurie ecurie = EcurieData.get(player.server).trouver(player.getUUID());
+        final Monture monture = ecurie == null ? null : ecurie.active();
+        String refus = charrette == null ? "Charrette inconnue : " + nom + " (charrette ou chariot)." : monture == null ? "Pas de monture." : !Montures.disponible() ? "Pas de mod de chevaux." : null;
+        if (refus == null)
+        {
+            final net.minecraft.world.item.ItemStack objet = MontureEntites.objet(charrette);
+            if (!player.getInventory().add(objet))
+            {
+                refus = "Inventaire plein.";
+            }
+            else
+            {
+                refus = Montures.partir(player, monture.id, horse -> null, player.getYRot(), charrette, 0);
+                if (refus != null)
+                {
+                    // The free cart does not stay: only what the player had before
+                    player.getInventory().clearOrCountMatchingItems(s -> net.minecraft.world.item.ItemStack.isSameItemSameComponents(s, objet), 1, player.inventoryMenu.getCraftSlots());
+                }
+            }
+        }
+        final String pourquoi = refus;
+        if (pourquoi != null)
+        {
+            source.sendFailure(Component.literal(pourquoi));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal(player.getGameProfile().getName() + " part attelé : " + charrette.nom + "."), true);
+        EcurieVille.envoyer(player);
+        return 1;
     }
 
     /** Across the lobby, eight blocks in front of the saddler. */
