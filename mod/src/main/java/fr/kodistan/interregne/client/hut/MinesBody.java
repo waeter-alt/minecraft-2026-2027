@@ -219,20 +219,27 @@ final class MinesBody implements HutBody
         }
         final int columns = Math.max(1, Math.min(3, width / 96));
         final int cell = (width - (columns - 1) * 3) / columns;
+        // A long name (« Pierres des abîmes ») goes on two lines rather than being cut: every card then grows alike
+        boolean twoLines = false;
+        for (final Item item : MineWaste.STONE)
+        {
+            twoLines |= kit.font().width("☑ " + new ItemStack(item).getHoverName().getString()) > cell - 25;
+        }
+        final int cardH = twoLines ? 26 : 20;
         int column = 0;
         for (final Item item : MineWaste.STONE)
         {
             final String key = MineWaste.key(item);
             final boolean kept = !discarded.contains(key);
             final int cx = x + column * (cell + 3);
-            final boolean over = Ui.inside(mouseX, mouseY, cx, y, cell, 20);
-            Ui.card(graphics, cx, y, cell, 20, false, over, !kept);
+            final boolean over = Ui.inside(mouseX, mouseY, cx, y, cell, cardH);
+            Ui.card(graphics, cx, y, cell, cardH, false, over, !kept);
             final ItemStack stack = new ItemStack(item);
-            Icon.of(stack).draw(graphics, cx + 3, y + 2, 16);
-            final String mark = kept ? "☑ " : "☐ ";
-            final String name = kit.fit(mark + stack.getHoverName().getString(), cell - 25);
-            graphics.drawString(kit.font(), name, cx + 22, y + 6, kept ? Palette.INK : Palette.MUTED, false);
-            kit.hit(cx, y, cell, 20, () -> {
+            Icon.of(stack).draw(graphics, cx + 3, y + (cardH - 16) / 2, 16);
+            final Component name = Component.literal((kept ? "☑ " : "☐ ") + stack.getHoverName().getString());
+            final int lines = kit.font().split(name, cell - 25).size();
+            Ui.wrapped(graphics, kit.font(), name, cx + 22, y + (cardH - lines * 9) / 2 + 1, cell - 25, kept ? Palette.INK : Palette.MUTED, 9);
+            kit.hit(cx, y, cell, cardH, () -> {
                 if (kept)
                 {
                     discarded.add(key);
@@ -253,12 +260,12 @@ final class MinesBody implements HutBody
             if (++column == columns)
             {
                 column = 0;
-                y += 22;
+                y += cardH + 2;
             }
         }
         if (column != 0)
         {
-            y += 22;
+            y += cardH + 2;
         }
         return kit.note(graphics, x, y + 2, width, "Les blocs décochés sont détruits sur place. Le minerai et tout le reste sont toujours gardés.", Palette.MUTED) + 6;
     }
@@ -304,34 +311,41 @@ final class MinesBody implements HutBody
         {
             final boolean open = level >= destination.level;
             final boolean selected = destination.ordinal() == chosen;
-            final boolean over = Ui.inside(mouseX, mouseY, x, y, width, 22);
-            Ui.card(graphics, x, y, width, 22, selected, over && open, !open);
-            Icon.of(new ItemStack(destination.icon)).draw(graphics, x + 3, y + 3, 16);
             final String risk = selected && open ? mine.getInt("risk") + " %" : Math.round(destination.risk * 100) + " %";
             final String info = open ? destination.minutes + " min · risque " + risk : "mine niveau " + destination.level;
             final int infoW = kit.font().width(info);
-            final Component name = Component.literal(kit.fit(destination.label, width - 30 - infoW)).withStyle(ChatFormatting.BOLD);
-            graphics.drawString(kit.font(), name, x + 22, y + 7, open ? Palette.INK : Palette.MUTED, false);
-            final int lootX = x + 26 + kit.font().width(name);
-            // What the place brings back, as small icons between its name and its figures when there is room
-            int ix = lootX + 4;
+            final Component name = Component.literal(destination.label).withStyle(ChatFormatting.BOLD);
+            // Narrow: the figures go under the name instead of over it
+            final boolean twoLines = 22 + kit.font().width(name) + 8 + infoW > width - 5;
+            final int cardH = twoLines ? 30 : 22;
+            final boolean over = Ui.inside(mouseX, mouseY, x, y, width, cardH);
+            Ui.card(graphics, x, y, width, cardH, selected, over && open, !open);
+            Icon.of(new ItemStack(destination.icon)).draw(graphics, x + 3, y + (cardH - 16) / 2, 16);
+            final Component shownName = Component.literal(kit.fit(destination.label, width - 30 - (twoLines ? 0 : infoW))).withStyle(ChatFormatting.BOLD);
+            graphics.drawString(kit.font(), shownName, x + 22, twoLines ? y + 5 : y + 7, open ? Palette.INK : Palette.MUTED, false);
+            final int infoX = twoLines ? x + 22 : x + width - 5 - infoW;
+            final int infoY = twoLines ? y + 17 : y + 7;
+            graphics.drawString(kit.font(), info, infoX, infoY, open ? Palette.MUTED : Palette.RED, false);
+            // What the place brings back, as small icons in the room left on the line of its figures (or of its name)
+            int ix = twoLines ? infoX + infoW + 6 : x + 26 + kit.font().width(shownName);
+            final int iconY = twoLines ? y + 15 : y + 5;
+            final int stop = twoLines ? x + width - 4 : x + width - 8 - infoW;
             for (final Item item : destination.highlights())
             {
-                if (ix + 12 > x + width - 8 - infoW)
+                if (ix + 12 > stop)
                 {
                     break;
                 }
                 graphics.pose().pushPose();
-                graphics.pose().translate(ix, y + 5, 0);
+                graphics.pose().translate(ix, iconY, 0);
                 graphics.pose().scale(0.75f, 0.75f, 1f);
                 Icon.of(new ItemStack(item)).draw(graphics, 0, 0, 16);
                 graphics.pose().popPose();
                 ix += 13;
             }
-            graphics.drawString(kit.font(), info, x + width - 5 - infoW, y + 7, open ? Palette.MUTED : Palette.RED, false);
             if (open)
             {
-                kit.hit(x, y, width, 22, () -> {
+                kit.hit(x, y, width, cardH, () -> {
                     mine.putInt("destination", destination.ordinal());
                     send(building, MineActionPayload.DESTINATION, destination.ordinal(), "");
                 });
@@ -340,7 +354,7 @@ final class MinesBody implements HutBody
             {
                 kit.hint(lootHint(destination, open));
             }
-            y += 24;
+            y += cardH + 2;
         }
         return y + 2;
     }
