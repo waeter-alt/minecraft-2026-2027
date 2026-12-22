@@ -8,7 +8,9 @@ import java.util.function.BiPredicate;
 /**
  * « Entourer ma ville » : the rectangle a beginner means, worked out for him. It goes round the room of every building
  * (each box at its highest level), is brought back inside the town's limit, and leaves outside any building it cannot
- * go round (too close to the limit). Free of any Minecraft class, so it is tested alone.
+ * go round (too close to the limit). Then it is pushed out as far as the limit lets it, a small setback kept: tight
+ * round the buildings of the day, it left no room inside for the next ones (naif-2, 183: the trade post built outside
+ * the walls). Free of any Minecraft class, so it is tested alone.
  */
 public final class WallEnclos
 {
@@ -42,10 +44,63 @@ public final class WallEnclos
      * @param mur     whether the wall may run on this cell (inside the town, its width counted)
      * @param marge   blocks kept between a building's room and the wall's axis around it
      * @param ecart   a room this close to the wall's axis is crossed by the wall
+     * @param retrait blocks kept between the wall's axis and the furthest it could stand; negative: the tight rectangle
      * @return null when no rectangle holds the town hall inside the limit
      */
     @Nullable
     public static Enclos proposer(final List<Boite> boites, final int coeur, final BiPredicate<Integer, Integer> tour,
+      final BiPredicate<Integer, Integer> mur, final int marge, final int ecart, final int retrait)
+    {
+        final Enclos serre = serre(boites, coeur, tour, mur, marge, ecart);
+        if (serre == null || retrait < 0)
+        {
+            return serre;
+        }
+        // Each side in turn goes out one block while the rectangle, pushed out by the setback, still stands inside the
+        // limit and crosses nobody's room: a building left outside stops the side that faces it
+        final int[] r = {serre.x0(), serre.z0(), serre.x1(), serre.z1()};
+        boolean moved = true;
+        for (int pass = 0; pass < 4096 && moved; pass++)
+        {
+            moved = false;
+            for (int side = 0; side < 4; side++)
+            {
+                final int step = side < 2 ? -1 : 1;
+                r[side] += step;
+                final int[] large = {r[0] - retrait, r[1] - retrait, r[2] + retrait, r[3] + retrait};
+                boolean ok = debout(r, tour, mur) && debout(large, tour, mur);
+                for (int i = 0; i < boites.size() && ok; i++)
+                {
+                    ok = dedans(boites.get(i), r, ecart) || dehors(boites.get(i), r, ecart);
+                }
+                if (ok)
+                {
+                    moved = true;
+                }
+                else
+                {
+                    r[side] -= step;
+                }
+            }
+        }
+        return new Enclos(r[0], r[1], r[2], r[3], serre.dehors());
+    }
+
+    private static boolean debout(final int[] r, final BiPredicate<Integer, Integer> tour, final BiPredicate<Integer, Integer> mur)
+    {
+        for (int side = 0; side < 4; side++)
+        {
+            if (!tient(r, side, tour, mur))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The tight rectangle: round the buildings' rooms, brought back inside the limit. */
+    @Nullable
+    private static Enclos serre(final List<Boite> boites, final int coeur, final BiPredicate<Integer, Integer> tour,
       final BiPredicate<Integer, Integer> mur, final int marge, final int ecart)
     {
         if (coeur < 0 || coeur >= boites.size())

@@ -1518,12 +1518,16 @@ public final class WallPlannerScreen extends Screen
         return nom.isEmpty() ? "bâtiment" : nom.toLowerCase(java.util.Locale.FRENCH);
     }
 
+    /** Blocks kept between the proposed rectangle and the furthest a wall may stand inside the town's limit. */
+    private static final int ENTOURER_RETRAIT = 3;
+
     /**
-     * « Entourer ma ville » : a rectangle round the room of every building, inside the town's limit, as a first trace the
+     * « Entourer ma ville » : the widest rectangle round the room of every building, inside the town's limit, as a first trace the
      * player may touch up or wipe. A building too close to the limit to be walled in stays outside, and a line says so.
      */
     private void entourer()
     {
+        // Wide: as far as the town's limit lets it, this setback kept (naif-2, 183: no room left inside tight walls)
         WallPlanner.batiments(colony);
         final List<net.minecraft.world.level.levelgen.structure.BoundingBox> boxes = WallPlanner.boites();
         final List<fr.kodistan.interregne.walls.WallEnclos.Boite> boites = new ArrayList<>();
@@ -1537,7 +1541,7 @@ public final class WallPlannerScreen extends Screen
         final fr.kodistan.interregne.walls.WallEnclos.Enclos enclos = fr.kodistan.interregne.walls.WallEnclos.proposer(boites, WallPlanner.huttes().indexOf(townHall.getPosition()),
           (x, z) -> tourDansLaVille(new WallTrace.Point(x, z)),
           (x, z) -> ville.test(x - demi, z - demi) && ville.test(x + demi, z - demi) && ville.test(x - demi, z + demi) && ville.test(x + demi, z + demi),
-          level.towerSize() / 2 + 3, WallLevels.WIDTH / 2 + 2);
+          level.towerSize() / 2 + 3, WallLevels.WIDTH / 2 + 2, ENTOURER_RETRAIT);
         fr.kodistan.interregne.InterregneMod.LOGGER.info("Murailles, « Entourer ma ville » : {} bâtiment(s) {}, hôtel de ville n° {} -> {}", boites.size(), boites,
           WallPlanner.huttes().indexOf(townHall.getPosition()), enclos);
         if (enclos == null)
