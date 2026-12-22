@@ -361,6 +361,7 @@ public final class TerraTool
         else if (cibles.isEmpty())
         {
             out.add(new PlacementCheck.Row(Ui.State.BAD, Terraformation.RIEN));
+            rienPourLeTuto(ville, centres);
         }
         else if (mode == Pinceau.Mode.APLANIR)
         {
@@ -391,6 +392,30 @@ public final class TerraTool
     {
         return blocs;
     }
+
+    /**
+     * The tutorial asks for a first gesture and the zone set changes nothing (ground already flat): the gesture is sent all
+     * the same, once, so that the server ticks the step as it promises (Terraformation.geste) instead of leaving the player
+     * before a grey button (naif-1b, 057). The zone stays, nothing is moved.
+     */
+    private static void rienPourLeTuto(final IColonyView ville, final List<int[]> centres)
+    {
+        if (carte == null || rienEnvoye || !fr.kodistan.interregne.client.tutorial.ClientTutorial.actif()
+              || fr.kodistan.interregne.client.tutorial.ClientTutorial.etat().actions().contains(fr.kodistan.interregne.tutorial.Parcours.TERRASSEMENT))
+        {
+            return;
+        }
+        rienEnvoye = true;
+        final List<Integer> flat = new ArrayList<>();
+        for (final int[] c : centres)
+        {
+            flat.add(c[0]);
+            flat.add(c[1]);
+        }
+        PacketDistributor.sendToServer(new TerraPayload(ville.getID(), mode.ordinal(), cote, valeur(), flat));
+    }
+
+    private static boolean rienEnvoye;
 
     // --- Orders ---
 

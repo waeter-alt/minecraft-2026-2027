@@ -45,6 +45,8 @@ public final class Acte1
     /** The zone changes nothing (« Rien à modifier ici », terrain.Terraformation): the three modes are the tool's own. */
     public static final String TERRA_RIEN    = "Rien à modifier ici : essaie une autre zone, ou « Élever ».";
     public static final String TERRA_FAIT    = "Terrain aplani. Continue, ou Échap pour sortir.";
+    /** The step ticked on ground that needed nothing (the server counts the gesture all the same). */
+    public static final String TERRA_PLAT    = "Terrain déjà plat : c'est bon. Échap pour sortir.";
     /** Where the path and the terraforming tool are: the catalogue's Aménagements ({@code CatalogueIndex.Need.GROUNDS}). */
     private static final Cartes.Categorie AMENAGEMENTS = new Cartes.Categorie("Aménagements", "GROUNDS");
 
@@ -287,7 +289,7 @@ public final class Acte1
     {
         if (ici(ctx, Parcours.TERRASSEMENT))
         {
-            return new Conseil("pose.terra.fait", null, TERRA_FAIT, null, true, false);
+            return new Conseil("pose.terra.fait", null, ctx.oui("rien") ? TERRA_PLAT : TERRA_FAIT, null, true, false);
         }
         if (!ctx.ouvert(Parcours.TERRAFORMATION))
         {

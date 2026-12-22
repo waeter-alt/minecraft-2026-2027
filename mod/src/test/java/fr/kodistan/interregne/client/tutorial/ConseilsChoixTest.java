@@ -504,6 +504,9 @@ class ConseilsChoixTest
         final Conseil fin = Acte1.construction(avec(fait, "pose", "non", "batiment", "", "terra", "oui", "zones", "0", "rien", "non", "ici", Parcours.TERRASSEMENT));
         assertEquals(Acte1.TERRA_FAIT, fin.texte());
         assertTrue(fin.compris());
+        // Done on ground already flat (the zone is still there and changes nothing): said, the player did nothing wrong
+        assertEquals(Acte1.TERRA_PLAT,
+          Acte1.construction(avec(fait, "pose", "non", "batiment", "", "terra", "oui", "zones", "1", "rien", "oui", "ici", Parcours.TERRASSEMENT)).texte());
         // Later, or before the step is open: the tool is left alone
         assertNull(Acte1.construction(avec(fait, "pose", "non", "batiment", "", "terra", "oui", "zones", "0", "rien", "non", "ici", "")));
         assertNull(Acte1.construction(avec(acte2().ctx(true), "pose", "non", "batiment", "", "terra", "oui", "zones", "0", "rien", "non", "ici", "")));

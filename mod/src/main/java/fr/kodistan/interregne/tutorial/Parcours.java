@@ -185,7 +185,7 @@ public final class Parcours
           List.of(batir("residence", 1, HABITATIONS, "Construis 5 habitations")), List.of(STOCK), false));
         // Right after the houses, before level 2 (2026-12-20): a town lays its paths as it rises. The end never waits for it,
         // as for the rest of act 2, which the card does not come back to once level 2 is reached
-        add(new Objectif(CHEMINS, Acte.NIVEAU_2, "Trace un chemin", "Un chemin relie tes bâtiments.",
+        add(new Objectif(CHEMINS, Acte.NIVEAU_2, "Trace un chemin", "Un chemin relie tes bâtiments. Même court, il compte.",
           List.of(action(CHEMIN, "Trace un chemin")), List.of(LOGER), false));
         // Right after the path (decision 9.6): same page of the catalogue, and before most of the town is placed. Any of the
         // tool's three modes does (the tool costs nothing)
