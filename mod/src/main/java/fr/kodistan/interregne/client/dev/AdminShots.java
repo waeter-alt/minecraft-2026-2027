@@ -13,7 +13,7 @@ import java.util.List;
  */
 public final class AdminShots
 {
-    private static final String[] PAGES = {"tests", "arene", "guerres", "donjons", "villes", "joueurs", "journal", "serveur"};
+    private static final String[] PAGES = {"tests", "arene", "guerres", "donjons", "villes", "joueurs", "economie", "journal", "serveur"};
 
     private AdminShots()
     {

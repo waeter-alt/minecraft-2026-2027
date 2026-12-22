@@ -7,7 +7,7 @@
 		}
 	},
 	"unlocked_by_default": true,
-	"spent_points_limit": 13,
+	"spent_points_limit": 32,
 	"exclusive_root": false,
 	"background": {
 		"texture": "skill_tree_rpgs:textures/gui/background_6_b.png",

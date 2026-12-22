@@ -12,6 +12,11 @@ import com.minecolonies.core.colony.workorders.WorkOrderBuilding;
 import com.mojang.math.Transformation;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.terrain.Sol;
+import fr.kodistan.interregne.terrain.SolAuto;
+import fr.kodistan.interregne.terrain.Terrassier;
+import fr.kodistan.interregne.walls.Terrain;
+import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -92,6 +97,11 @@ public final class ConstructionSite implements Site
     private final List<Flight>            flights = new ArrayList<>();
     private int                           expected;
     private final int                     durationTicks;
+    /** P : le Y de la couche de sol du plan (aucun bloc du plan à cette hauteur ou dessous ne vole). */
+    private final int                     plateau;
+    /** Le sol automatique en cours, posé avant le premier bloc du plan (chantier terraformation). */
+    @Nullable
+    private Terrassier.Travail            terrassement;
 
     private int        age;
     private int        placed;
@@ -119,6 +129,7 @@ public final class ConstructionSite implements Site
         this.operation = new PlaceStructureOperation(new StructurePlacer(handler), player);
         this.expected = Math.max(1, countChanges(level, order.getLocation(), handler.getBluePrint()));
         this.durationTicks = durationSeconds(colony, order) * 20;
+        this.plateau = order.getLocation().getY() - BlueprintTagUtils.getGroundAnchorOffset(blueprint, 1);
         this.area = areaOf(order, blueprint);
 
         final boolean leveled = order instanceof WorkOrderBuilding && order.getWorkOrderType() != WorkOrderType.REPAIR;
@@ -197,6 +208,7 @@ public final class ConstructionSite implements Site
             }
         }
         final BlockPos center = BlockPos.containing(area.getCenter());
+        preparerSol(center);
         level.playSound(null, center, SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.7F, 0.6F);
         level.playSound(null, center, SoundEvents.BELL_BLOCK, SoundSource.BLOCKS, 1.0F, 0.8F);
         SiteEffects.runeOutline(level, area, 3);
@@ -209,6 +221,15 @@ public final class ConstructionSite implements Site
     @Override
     public boolean tick()
     {
+        // The ground first, all of it, then the plan's first block: the build time only runs once it is done
+        if (terrassement != null)
+        {
+            if (!terrassement.avancer(Terrassier.PAR_TICK))
+            {
+                return false;
+            }
+            solFini();
+        }
         age++;
         if (!placementDone)
         {
@@ -236,6 +257,11 @@ public final class ConstructionSite implements Site
     @Override
     public void finishNow()
     {
+        if (terrassement != null)
+        {
+            terrassement.avancer(Integer.MAX_VALUE);
+            solFini();
+        }
         int calls = 0;
         while (!placementDone && calls++ < 1_000_000)
         {
@@ -355,6 +381,12 @@ public final class ConstructionSite implements Site
         {
             return false;
         }
+        // Nothing at the ground layer or under it, and nothing holding up sand or gravel: what falls into the gap would
+        // have the block thrown away on landing
+        if (pos.getY() <= plateau || level.getBlockState(pos.above()).getBlock() instanceof FallingBlock)
+        {
+            return false;
+        }
         for (final Direction direction : Direction.values())
         {
             if (!level.getFluidState(pos.relative(direction)).isEmpty())
@@ -399,7 +431,7 @@ public final class ConstructionSite implements Site
             {
                 final BlockPos pos = flight.pos();
                 final BlockState current = level.getBlockState(pos);
-                if (current.isAir() || !current.getFluidState().isEmpty())
+                if (libre(current))
                 {
                     level.setBlock(pos, flight.state(), Block.UPDATE_ALL);
                     if (!landAll)
@@ -418,6 +450,11 @@ public final class ConstructionSite implements Site
     {
         bossBar.setProgress(1);
         bossBar.removeAllPlayers();
+        final int reposes = reposerManquants();
+        if (reposes > 0)
+        {
+            InterregneMod.LOGGER.info("Construction {}: {} blocs reposés", order.getStructurePath(), reposes);
+        }
         restoreFluids();
         InterregneMod.LOGGER.info("Construction {} done: {} blocks placed (estimate {}), {} ticks for {} planned",
           order.getStructurePath(), placed, expected, age, durationTicks);
@@ -426,6 +463,114 @@ public final class ConstructionSite implements Site
         level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, top.x, top.y, top.z, 80, area.getXsize() / 4, 1.0, area.getZsize() / 4, 0.4);
         level.playSound(null, top.x, top.y, top.z, SoundEvents.FIREWORK_ROCKET_TWINKLE, SoundSource.BLOCKS, 1.0F, 1.0F);
         InstantBuilder.complete(colony, order, building, handler.getBluePrint());
+    }
+
+    /**
+     * A landing spot that something filled while the block flew (sand or gravel fallen, a plant, loose ground): the block
+     * still goes there.
+     */
+    private static boolean libre(final BlockState current)
+    {
+        return current.isAir() || !current.getFluidState().isEmpty() || current.canBeReplaced() || Terrain.natural(current)
+                 || current.getBlock() instanceof FallingBlock;
+    }
+
+    /**
+     * Last pass over the plan: every plain full block (the kind that flies) missing from the world is put back. This is the
+     * "no block of the plan missing" check of the terraforming work.
+     */
+    private int reposerManquants()
+    {
+        final Blueprint blueprint = handler.getBluePrint();
+        final BlockState[] palette = blueprint.getPalette();
+        final short[][][] structure = blueprint.getStructure();
+        final BlockPos origin = order.getLocation().subtract(blueprint.getPrimaryBlockOffset());
+        int count = 0;
+        for (int y = 0; y < structure.length; y++)
+        {
+            for (int z = 0; z < structure[y].length; z++)
+            {
+                for (int x = 0; x < structure[y][z].length; x++)
+                {
+                    final BlockState planned = palette[structure[y][z][x]];
+                    if (planned.isAir() || planned.hasBlockEntity() || planned.getBlock() instanceof FallingBlock
+                          || BuiltInRegistries.BLOCK.getKey(planned.getBlock()).getNamespace().equals("structurize"))
+                    {
+                        continue;
+                    }
+                    final BlockPos pos = origin.offset(x, y, z);
+                    final BlockState current = level.getBlockState(pos);
+                    if (current.getBlock() != planned.getBlock() && planned.isCollisionShapeFullBlock(level, pos)
+                          && (current.isAir() || !current.getFluidState().isEmpty() || current.canBeReplaced()))
+                    {
+                        level.setBlock(pos, planned, Block.UPDATE_ALL);
+                        count++;
+                    }
+                }
+            }
+        }
+        return count;
+    }
+
+    /**
+     * The automatic ground (chantier terraformation): levelled, sloped and shored up before the plan's first block, at once
+     * up to {@link Terrassier#PAR_TICK} blocks, then that many per tick while the plan waits. Not for a repair or a removal;
+     * a plan made for water, or one the build tool would have refused, is laid as before.
+     */
+    private void preparerSol(final BlockPos center)
+    {
+        if (!(order instanceof WorkOrderBuilding) || order.getWorkOrderType() == WorkOrderType.REPAIR || order.getWorkOrderType() == WorkOrderType.REMOVE)
+        {
+            return;
+        }
+        if (!Config.TERRA_SOL_AUTO.get())
+        {
+            solSaute("sol automatique coupé dans la config");
+            return;
+        }
+        final SolAuto.Etude etude;
+        final Sol.Plan plan;
+        try
+        {
+            etude = SolAuto.etudier(level, colony, handler.getBluePrint(), order.getStructurePack(), order.getStructurePath(), order.getLocation(),
+              order.getRotationMirror());
+            plan = etude.plan();
+        }
+        catch (final RuntimeException e)
+        {
+            InterregneMod.LOGGER.warn("Sol automatique impossible pour {} en {}", order.getStructurePath(), order.getLocation(), e);
+            return;
+        }
+        final boolean arbres = plan.cibles().stream().anyMatch(Sol.Cible::abattage);
+        if (etude.pourLEau() || plan.verdict() == Sol.Verdict.REFUS || plan.verdict() == Sol.Verdict.INCONNU || plan.blocs() == 0 && !arbres)
+        {
+            // Toujours dit, pour qu'un « Aplanir et construire » du client sans rien côté serveur se voie dans le journal
+            solSaute(etude.pourLEau() ? "plan fait pour l'eau" : plan.refus() ? "refus : " + plan.raison()
+                       : plan.verdict() == Sol.Verdict.INCONNU ? "terrain non chargé" : "sol déjà prêt, rien à déplacer");
+            return;
+        }
+        terrassement = new Terrassier.Travail(level, plan.cibles(), plan.hauteur(), colony.getID(), order.getLocation());
+        InterregneMod.LOGGER.info("Sol automatique : {} en {}, P {}, {} blocs de sol, {} colonnes, {} blocs à poser", order.getStructurePath(),
+          order.getLocation(), plan.hauteur(), plan.blocs(), plan.cibles().size(), terrassement.total());
+        level.sendParticles(ParticleTypes.POOF, center.getX() + 0.5, plan.hauteur() + 1.5, center.getZ() + 0.5, 40, area.getXsize() / 4, 0.5,
+          area.getZsize() / 4, 0.05);
+        level.playSound(null, center, SoundEvents.GRAVEL_BREAK, SoundSource.BLOCKS, 1.0F, 0.7F);
+        if (terrassement.avancer(Terrassier.PAR_TICK))
+        {
+            solFini();
+        }
+    }
+
+    private void solSaute(final String raison)
+    {
+        InterregneMod.LOGGER.info("Sol automatique sauté : {} en {} ({})", order.getStructurePath(), order.getLocation(), raison);
+    }
+
+    /** The ground is done: the plan's estimate is counted on it, not on the ground that was there. */
+    private void solFini()
+    {
+        terrassement = null;
+        expected = Math.max(1, countChanges(level, order.getLocation(), handler.getBluePrint()));
     }
 
     /**

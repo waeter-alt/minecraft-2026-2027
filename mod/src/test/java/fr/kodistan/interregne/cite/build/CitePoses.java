@@ -509,7 +509,7 @@ class CitePoses
       // cite-retouches-3: in the axis of the signboard's new face (Forge), not Duncan's capture 4, which looked at the old one
       new Cadrage("forge", "ecriteau_forge", "forgeron", 10, 0, 4, false),
       new Cadrage("stand_de_tir", "enseigne_stand_tir", "stand_de_tir", 13, 10, 2.5, false),
-      new Cadrage("enchanteur", "livre_geant", "enchanteur", 18, 0, 5, false),
+      new Cadrage("enchanteur", "enseigne_enchanteur", "enchanteur", 18, 0, 5, false),
       new Cadrage("tour_du_mage", "enseigne_mage", "mage", 15, 0, 2, false),
       new Cadrage("armurerie", "enseigne_armurerie", "armurier", 14, 0, 2.5, false),
       new Cadrage("hotel_des_ventes", "enseigne_hotel_ventes", "hotel_des_ventes", 10, 0, EYE, false),
@@ -779,7 +779,7 @@ class CitePoses
      */
     private static Pose enchanteurPlace()
     {
-        final Cible t = signTarget("livre_geant");
+        final Cible t = signTarget("enseigne_enchanteur");
         if (t == null)
         {
             return null;
@@ -878,7 +878,7 @@ class CitePoses
     @Test
     void carreDevantLeLivre()
     {
-        final Cible t = signTarget("livre_geant");
+        final Cible t = signTarget("enseigne_enchanteur");
         assertTrue(t != null, "livre_geant absent");
         final Pose cam = frame(CADRAGES.stream().filter(c -> c.batiment().equals("enchanteur")).findFirst().orElseThrow(), t);
         assertTrue(cam != null, "pas de pose 93_enseigne_enchanteur");

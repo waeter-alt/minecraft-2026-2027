@@ -15,7 +15,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  *   <li>{@link #JOUEURS}: {@link AdminJoueursPayload};</li>
  *   <li>{@link #JOURNAL}: {@link AdminJournalPayload} of page {@code pageJournal} (0 = the most recent), filtered by
  *       {@code filtre} ({@link AdminJournalPayload#FILTRE_TOUT} or one of its {@code FILTRE_*});</li>
- *   <li>{@link #SERVEUR}: {@link AdminOpenPayload} (the header).</li>
+ *   <li>{@link #SERVEUR}: {@link AdminOpenPayload} (the header);</li>
+ *   <li>{@link #ECONOMIE}: {@link AdminEconomiePayload}.</li>
  * </ul>
  * A request out of bounds is dropped; one from a player who is not an operator gets nothing at all.
  */
@@ -29,6 +30,7 @@ public record AdminRequestPayload(byte page, String arg, int pageJournal, byte f
     public static final byte JOUEURS = 5;
     public static final byte JOURNAL = 6;
     public static final byte SERVEUR = 7;
+    public static final byte ECONOMIE = 8;
 
     public static final Type<AdminRequestPayload> TYPE = Wire.type("request");
 

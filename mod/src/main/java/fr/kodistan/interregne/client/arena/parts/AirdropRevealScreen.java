@@ -350,6 +350,7 @@ public final class AirdropRevealScreen extends Screen
         if (AirdropReveal.locked(t) && !lockPlayed)
         {
             lockPlayed = true;
+            play(ArenaSounds.WHEEL_LOCK, 1.0F, 1.0F);
             play(rewardSound(reward), 1.0F, 2.0F);
         }
         if (t >= AirdropReveal.LOCK_TICKS + 2 && !rewardPlayed)

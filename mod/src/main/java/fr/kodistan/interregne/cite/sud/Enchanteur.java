@@ -23,8 +23,9 @@ import static fr.kodistan.interregne.cite.sud.Bati.st;
 
 /**
  * The enchanter's house (n° 20, concept 9): a narrow, tall house of night-blue plaster under a steep slate roof, its gable
- * on the street, a gilded cornice, tall stained-glass windows. A giant open book covers the top of the front, its pages
- * glowing and shedding enchantment glyphs; under it the shop's sign, then the door of 4 × 4 in the middle. Ground floor:
+ * on the street, a gilded cornice, tall stained-glass windows. A parchment rolled top and bottom covers the top of the
+ * front (in place of the giant book, Duncan 2026-12-12), enchantment glyphs rising before it; under it the shop's sign,
+ * then the door of 4 × 4 in the middle. Ground floor:
  * the shop and, at the back, a chapel where an enchanting table stands in a ring of bookcases laid out so that it reaches
  * full power (usable by anyone); upstairs, the reading hall with a second table, lecterns and floating grimoires.
  * <p>
@@ -142,8 +143,7 @@ public final class Enchanteur implements CiteStructure
 
     /**
      * The front (concept 9): the building's only door, a bay of 4 × 4 in the middle (fixed leaves round a wicket of two
-     * leaves), the shop's sign just over it, then the giant open book over the whole top of the front, glyphs rising from
-     * its pages.
+     * leaves), the shop's sign just over it, then the parchment sign over the top of the front, glyphs rising before it.
      */
     private static void front(final Canvas c, final Palette p, final int yg)
     {
@@ -151,7 +151,7 @@ public final class Enchanteur implements CiteStructure
         Geant.put(c, "vantail_bois_4x4", DOOR_X, yg + 1, ZF, Direction.SOUTH);
         Brush.doubleDoor(c, DOOR_X, yg + 1, ZF, Direction.SOUTH, p.door());
         Devanture.put(c, DOOR_X, yg + 6, ZF + 1, Direction.SOUTH, "enchanteur");
-        Geant.put(c, "livre_geant", DOOR_X, yg + 8, ZF + 1, Direction.SOUTH);
+        Geant.put(c, EnseigneEnchanteur.ID, DOOR_X, yg + 8, ZF + 1, Direction.SOUTH);
         foyer(c, 3, yg + 12, ZF + 3);
         foyer(c, 10, yg + 13, ZF + 3);
         // Lanterns either side of the door

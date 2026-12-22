@@ -1,0 +1,1 @@
+# Chauffe : premier passage à chaque vue, le temps que Distant Horizons charge ses LOD (réglages d’usine de Solas)

@@ -39,6 +39,7 @@ public final class AdminNetwork
         Net.toClientDelegated(r, AdminResultPayload.TYPE, AdminResultPayload.STREAM_CODEC);
         Net.toClientDelegated(r, AdminVillesPayload.TYPE, AdminVillesPayload.STREAM_CODEC);
         Net.toClientDelegated(r, AdminJoueursPayload.TYPE, AdminJoueursPayload.STREAM_CODEC);
+        Net.toClientDelegated(r, fr.kodistan.interregne.admin.net.AdminEconomiePayload.TYPE, fr.kodistan.interregne.admin.net.AdminEconomiePayload.STREAM_CODEC);
         Net.toClientDelegated(r, AdminGuerresPayload.TYPE, AdminGuerresPayload.STREAM_CODEC);
         Net.toClientDelegated(r, AdminArenePayload.TYPE, AdminArenePayload.STREAM_CODEC);
         Net.toClientDelegated(r, AdminDonjonsPayload.TYPE, AdminDonjonsPayload.STREAM_CODEC);

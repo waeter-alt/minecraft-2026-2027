@@ -222,7 +222,7 @@ public final class Diplomacy
     @Nullable
     public static String payDeclaration(final MinecraftServer server, final IColony colony, final long cost, final long roadCost)
     {
-        final String lacking = "Déclarer la guerre coûte " + cost + " d'Influence de votre ville : il lui en manque.";
+        final String lacking = "Déclarer la guerre coûte " + cost + " d'Influence de ta ville : il lui en manque.";
         if (Influence.get(server, colony.getID()) < cost)
         {
             return lacking;
