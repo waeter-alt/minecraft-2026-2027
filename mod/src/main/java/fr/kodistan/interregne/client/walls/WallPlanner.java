@@ -240,8 +240,8 @@ public final class WallPlanner
         pose.popPose();
     }
 
-    private static final float[] BORDER = {0.62f, 1.0f, 0.86f, 0.55f};
-    private static final float BORDER_HEIGHT = 2.5f;
+    private static final float[] BORDER = {0.44f, 0.88f, 0.72f, 0.85f};
+    private static final float BORDER_HEIGHT = 5f;
 
     /**
      * The colony's limits: a low glowing curtain standing on the ground, fading upward, unlike anything the wall uses.
@@ -268,7 +268,7 @@ public final class WallPlanner
             out.addVertex(m, x1, y1, z1).setColor(BORDER[0], BORDER[1], BORDER[2], 0f);
             out.addVertex(m, x, y1, z).setColor(BORDER[0], BORDER[1], BORDER[2], 0f);
             // A bright line along the foot, readable from high up
-            final float w = 0.12f;
+            final float w = 0.5f;
             if (alongX)
             {
                 quad(out, m, BORDER, x, y0 + 0.01f, z - w, x, y0 + 0.01f, z + w, x1, y0 + 0.01f, z + w, x1, y0 + 0.01f, z - w);

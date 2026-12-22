@@ -424,6 +424,20 @@ public final class UiScenarios
                     targets.add(new Target("walls-closed", 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openDemo(colony.getTownHall(), true)));
                     targets.add(new Target("walls-open", 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openDemo(colony.getTownHall(), false)));
                 }
+                case "maq-mur" -> {
+                    // The planner as a first-time player meets it, one moment per capture (mock-ups, nothing is sent)
+                    for (final String cas : new String[] {"vide", "vide-offerte", "trace", "trace-offerte", "sans-porte", "aucune-place", "diagonale", "obstacles", "offerte", "payant", "trop-cher", "refus"})
+                    {
+                        targets.add(new Target("maq-mur-" + cas, 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openMaquette(colony.getTownHall(), cas)));
+                    }
+                }
+                case "essai-mur" -> {
+                    // Trials of the wall rules as a player meets them; they change the world, run them on a copy of the save
+                    targets.add(new Target("essai-mur-frole", 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openEssai(colony.getTownHall(), "frole")));
+                    targets.add(new Target("essai-mur-loin", 100, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openEssai(colony.getTownHall(), "loin")));
+                    targets.add(new Target("essai-mur-chemin-pose", 500, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openEssai(colony.getTownHall(), "chemin-pose")));
+                    targets.add(new Target("essai-mur-chemin", 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openEssai(colony.getTownHall(), "chemin")));
+                }
                 case "wallbuild" -> {
                     // Builds a real wall in the test world: one capture mid-site, one once it stands
                     targets.add(new Target("wallbuild-site", 300, () -> {
