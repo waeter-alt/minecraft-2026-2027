@@ -165,7 +165,8 @@ public final class Farms
     public static void produce(final IColony colony, final IBuilding farm)
     {
         final Crop crop = cropOf(colony.getWorld().getServer(), farm);
-        final int amount = baseAmount(farm.getBuildingLevel(), Config.PRODUCTION_PER_LEVEL.get());
+        final int base = baseAmount(farm.getBuildingLevel(), Config.PRODUCTION_PER_LEVEL.get());
+        final int amount = ServiceHuts.useCompost(farm) ? ServiceRules.withCompost(base) : base;
         Huts.give(farm, new ItemStack(crop.produce.get(), amount));
         if (crop == Crop.BLE)
         {

@@ -175,6 +175,7 @@ public final class ColonyGone
         ColonyMaps.forget(server, colony);
         Farms.forget(server, colony);
         Workshops.forget(colony);
+        fr.kodistan.interregne.production.ServiceHuts.forget(colony);
         Immigration.forget(colony);
         Intendance.forget(colony);
     }
