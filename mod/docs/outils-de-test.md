@@ -307,6 +307,33 @@ Fichiers d'échange (`run/joueur/pilote/`) : `partie.txt` (écrit par l'arbitre)
 - Le tuto ne refuse aucun clic destiné au jeu : un `REFUSÉ` ou un « ANNULÉ » hors de la bulle du tuto est un défaut à signaler. Un clic sur la bulle sort en « ANNULÉ … mais l'écran a changé » (elle change de côté ou se ferme) : l'événement n'a pas atteint l'écran, c'est voulu.
 - Les notifications (progrès, recettes) et le chat sont figés en plein mouvement s'ils arrivent juste avant la capture ; un `attendre 2` les laisse finir.
 
+## 4 quater. Terraformation : monde accidenté, mesures et captures
+
+Le sol automatique, le lissage du territoire et l'aperçu de pose se jugent sur un vrai relief : `tools/monde_accidente.sh` (Git Bash, depuis `mod/`, client fermé, sous `heavy.sh` pour un agent) fabrique tout lui-même, rien n'est supposé en place dans `run/`. **Ne pas modifier le script pendant qu'il tourne** : Bash le relit en cours de route.
+
+| Commande | Ce qu'elle fait | Résultat |
+|---|---|---|
+| `bash tools/monde_accidente.sh` | monde `Terrain_accidente` (graine 20261221, `GRAINE=<n>` pour une autre), emplacements choisis par mesure du relief (`dev/TerrainAccidente`) | `run/client/saves/Terrain_accidente/interregne_terrain_accidente.txt` |
+| `… avant` | ville fondée sur le plat, 7 poses sans préparer le sol, par le chemin serveur de la baguette, une à la fois (`dev/TerrainAvant`) | `Terrain_accidente_avant/terrain-avant-done.txt` et `terrain-avant-shots.txt` |
+| `… territoire` | ville fondée, lissage du territoire forcé et mesuré (`dev/TerritoireMesure`) | `Terrain_accidente_territoire/territoire-done.txt` |
+| `… captures <dossier>` | RouteShot sur le monde « avant » : par emplacement 3 vues à hauteur d'yeux et 1 vue aérienne, 2 vues de la ville, 1 coupe de profil par bâtiment | `sol-<emplacement>-<vue>.png` |
+| `… captures-territoire <dossier>` | RouteShot : 3 vues aériennes avant puis après le lissage (`/territoire_mesure` entre les deux) | `t8-avant-*.png`, `t8-apres-*.png` |
+| `… captures-pose <dossier>` | l'aperçu de pose joué par PlayDriver (client `pilote1`) : fantôme de l'Entrepôt sur la pente forte vu des quatre côtés à 40 blocs, face avant à 15, 50 et 100 blocs (pente forte et forêt), emplacements `raide16` et `creux24` | `pose-*.png`, `pose-outbox.txt` |
+
+**Emplacements** (centre d'un carré de 15 × 15, tous dans le premier territoire de la ville) : `plat`, `douce`, `forte`, `foret`, `rive`, `creux`, et pour la terraformation v2 `raide16` (16 blocs de dénivelé sur le carré : l'Entrepôt y lit 17 sur son emprise, la capture 7 de Duncan) et `creux24` (bord d'un trou de 25 blocs ; s'il porte moins de 6 troncs, des chênes y sont plantés par `/place feature`, et le journal le dit). Ces deux-là sont cherchés après les autres, qui ne bougent donc jamais ; `creux24` peut être à 72 blocs du plat au lieu de 56.
+
+**Mesures par bâtiment** : `ControleBati` (commande d'op `/controlebati`, dans sa ville ; une ligne par bâtiment dans le chat et le journal, puis le total). De (a) à (f), un bâtiment bien posé donne 0 partout :
+
+- (a) blocs du plan absents ou différents, cases d'air du plan prises par le terrain ; (b) colonnes de l'emprise sans sol dessous ; (c) pourtour où le terrain dépasse le sol du bâtiment ;
+- (d) plus haute marche créée et (e) colonnes de la marge trop bougées : seulement si le terrain d'avant la pose a été lu (`ControleBati.avant`, ce que font les scénarios ; la commande ne les donne pas) ;
+- (f) **terre nue en surface** : blocs de terre, terre stérile ou terre racinaire dont le dessus est à l'air ou sous une plante (ni sous un bloc plein, des feuilles, la neige ou l'eau), dans la boîte du plan (sauf là où le plan nomme lui-même de la terre) et sur le sol des 25 colonnes autour. Les bandeaux de deux bâtiments voisins se recouvrent : pour un total sans double compte, lire la mesure du territoire. `Mesure.sain()` ne l'exige pas encore.
+
+**Mesures du territoire** : `terrain-avant-done.txt` donne la terre nue sur toutes les colonnes du territoire avant toute pose puis après les chantiers ; `territoire-done.txt` la donne avant et après le lissage (dont la part sur les colonnes que le lissage a changées), avec la plus haute marche créée par le lissage, les colonnes modifiées et le temps par tick. Pour ce compte, les chunks du territoire sont chargés d'office avant le lissage.
+
+**Refus** : une pose refusée par le sol n'est pas un échec du scénario `terrain-avant` ; elle sort en ligne `REFUS <emplacement>` avec son diagnostic, et l'emplacement est photographié nu.
+
+**Refaire les mêmes images après un changement** : les poses RouteShot du monde « avant » sont écrites par le scénario (`terrain-avant-shots.txt`) ; pour comparer à cadrage identique, garder ce fichier et le repasser tel quel (`shots=` de RouteShot). Les ordres de `captures-pose` sont écrits par la fonction `ordres_pose` du script (repères en tête de la fonction) ; `ORDRES=<fichier>` en passe d'autres, `ORDRES=main` n'en envoie aucun, pour chercher un cadrage à la main dans `run/client1/playdriver/inbox.txt`. Le champ de vision du client de test est large (96° en hauteur) : une caméra à plus de 10 blocs d'un mur rend le bâtiment minuscule.
+
 ## 5. Outils de routes (à venir)
 
 RouteBench (tracé de route testé hors du jeu en ~2 s), TerrainDump (copie d'un vrai terrain) et RouteShot (captures des routes en jeu) sont sur la branche `feature/route-commerciale-test`, pas encore sur `main`. Leur mode d'emploi sera ajouté ici avec la PR des routes.
