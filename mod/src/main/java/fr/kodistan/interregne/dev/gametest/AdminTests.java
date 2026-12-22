@@ -498,6 +498,22 @@ public final class AdminTests
             expect(helper, run(op, act(AdminAction.REDEVENIR_INTENDANT, "", "", 0)), AdminAction.REDEVENIR_INTENDANT, done);
             helper.assertTrue(Empire.get(server).isIntendant(op.getUUID()) && !AdminData.get(server).isTesteur(op.getUUID()), "pas redevenu Intendant");
 
+            // The stands and « Public assis », then the tablet put away
+            final BlockPos stair = helper.absolutePos(new BlockPos(3, 2, 3));
+            helper.getLevel().setBlock(stair, Blocks.OAK_STAIRS.defaultBlockState(), Block.UPDATE_ALL);
+            op.teleportTo(helper.getLevel(), stair.getX() - 0.5, stair.getY(), stair.getZ() - 0.5, 0, 0);
+            expect(helper, run(op, act(AdminAction.ESTRADE_COIN, "", "", 0)), AdminAction.ESTRADE_COIN, done);
+            op.teleportTo(helper.getLevel(), stair.getX() + 1.5, stair.getY(), stair.getZ() + 1.5, 0, 0);
+            expect(helper, run(op, act(AdminAction.ESTRADE_COIN, "", "", 1)), AdminAction.ESTRADE_COIN, done);
+            helper.assertTrue(fr.kodistan.interregne.admin.tablette.Estrade.get(server).seatCount() == 1, "l'escalier n'est pas compté comme siège");
+            expect(helper, run(op, act(AdminAction.PUBLIC_ASSIS, "", "", 0)), AdminAction.PUBLIC_ASSIS, done);
+            helper.assertFalse(fr.kodistan.interregne.admin.tablette.PublicAssis.isSeated(op), "l'opérateur a été assis avec le public");
+            expect(helper, run(op, act(AdminAction.PUBLIC_LIBERER, "", "", 0)), AdminAction.PUBLIC_LIBERER, done);
+            helper.assertFalse(fr.kodistan.interregne.admin.tablette.PublicAssis.active(), "public toujours assis");
+            fr.kodistan.interregne.admin.tablette.Tablette.give(op);
+            expect(helper, run(op, act(AdminAction.RANGER_TABLETTE, "", "", 0)), AdminAction.RANGER_TABLETTE, done);
+            helper.assertFalse(fr.kodistan.interregne.admin.tablette.Tablette.carries(op), "tablette pas rangée");
+
             final Set<AdminAction> missing = EnumSet.allOf(AdminAction.class);
             missing.removeAll(done);
             helper.assertTrue(missing.isEmpty(), "actions jamais essayées pour l'opérateur : " + missing);
@@ -505,6 +521,7 @@ public final class AdminTests
         }
         finally
         {
+            fr.kodistan.interregne.admin.tablette.PublicAssis.release(server);
             PortalConfig.put(Map.of());
             PortalService.QUEUES.clear();
             if (Pause.active())

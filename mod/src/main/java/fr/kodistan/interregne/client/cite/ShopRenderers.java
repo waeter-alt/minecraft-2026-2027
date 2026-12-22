@@ -44,6 +44,7 @@ public final class ShopRenderers
     {
         event.registerEntityRenderer(ShopEntities.VENDEUR.get(), Vendor::new);
         event.registerEntityRenderer(KitEntities.SIEGE.get(), NoopRenderer::new);
+        event.registerEntityRenderer(fr.kodistan.interregne.admin.tablette.Tablette.SIEGE_ESTRADE.get(), NoopRenderer::new);
         event.registerBlockEntityRenderer(KitBlockEntities.AMPOULE.get(), AmpouleRenderer::new);
         event.registerBlockEntityRenderer(KitBlockEntities.HORLOGE_CLOCHER.get(), context -> new HorlogeRenderer(true));
         event.registerBlockEntityRenderer(KitBlockEntities.HORLOGE_LANTERNON.get(), context -> new HorlogeRenderer(false));

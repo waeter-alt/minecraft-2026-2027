@@ -21,10 +21,12 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param dimeDefaut     towns that have not delivered it yet (settling now takes Influence from them)
  * @param ouvrir         sent by {@code /admin}: opens the window; otherwise only refreshes it (an answer never reopens a
  *                       window just closed, whatever the server's lag, ADM-03)
+ * @param estrade        seats of the stands of « Public assis », -1 when its box is not set
+ * @param assis          players seated by « Public assis », -1 when it is off
  */
 public record AdminOpenPayload(boolean paused, String pausedBy, String arenaOpen, byte arenaMode, int wars, int online,
                                boolean testeur, boolean passage, boolean arriveeCite, boolean dimeEnCours,
-                               int dimeDefaut, boolean ouvrir) implements CustomPacketPayload
+                               int dimeDefaut, boolean ouvrir, int estrade, int assis) implements CustomPacketPayload
 {
     public static final Type<AdminOpenPayload> TYPE = Wire.type("open");
 
@@ -48,9 +50,12 @@ public record AdminOpenPayload(boolean paused, String pausedBy, String arenaOpen
           buf.writeBoolean(p.dimeEnCours());
           buf.writeVarInt(p.dimeDefaut());
           buf.writeBoolean(p.ouvrir());
+          buf.writeVarInt(p.estrade() + 1);
+          buf.writeVarInt(p.assis() + 1);
       },
       buf -> new AdminOpenPayload(buf.readBoolean(), buf.readUtf(16), buf.readUtf(32), buf.readByte(), buf.readVarInt(), buf.readVarInt(),
-        buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readVarInt(), buf.readBoolean()));
+        buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readVarInt(), buf.readBoolean(),
+        buf.readVarInt() - 1, buf.readVarInt() - 1));
 
     @Override
     public Type<? extends CustomPacketPayload> type()

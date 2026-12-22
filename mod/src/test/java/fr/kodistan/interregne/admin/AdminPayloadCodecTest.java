@@ -58,7 +58,7 @@ class AdminPayloadCodecTest
     @Test
     void everyPayloadRoundTripsAtItsLargest()
     {
-        final AdminOpenPayload open = new AdminOpenPayload(true, s(16), s(32), AdminArenePayload.MODE_FORCEE, 99, 300, true, true, true, true, 12, true);
+        final AdminOpenPayload open = new AdminOpenPayload(true, s(16), s(32), AdminArenePayload.MODE_FORCEE, 99, 300, true, true, true, true, 12, true, 40, -1);
         assertEquals(open, roundTrip(AdminOpenPayload.STREAM_CODEC, open));
         final AdminRequestPayload req = new AdminRequestPayload(AdminRequestPayload.JOURNAL, s(64), 24, AdminJournalPayload.FILTRE_MORTS);
         assertEquals(req, roundTrip(AdminRequestPayload.STREAM_CODEC, req));
