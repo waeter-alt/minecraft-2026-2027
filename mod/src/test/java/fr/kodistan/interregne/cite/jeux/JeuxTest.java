@@ -81,7 +81,7 @@ class JeuxTest
         final ArcheryScores.Result first = board.submit(a, "Aelith", 100);
         assertTrue(first.record());
         assertEquals(1, first.rank());
-        assertEquals(ArcheryScores.PRIME_PER_POINT * 100, first.prime());
+        assertEquals(ArcheryScores.PRIME_MAX, first.prime(), "capped per game");
 
         final ArcheryScores.Result second = board.submit(b, "Duncan", 80);
         assertFalse(second.record());
@@ -93,16 +93,26 @@ class JeuxTest
         assertEquals(0, worse.rank());
         assertEquals(100, board.bestOf(a));
 
-        // Beating the record pays per point gained over the old one, never the whole score again
+        // Beating the record pays per point gained over the old one, never the whole score again, and never over the cap
         final ArcheryScores.Result better = board.submit(a, "Aelith", 150);
         assertTrue(better.record());
-        assertEquals(ArcheryScores.PRIME_PER_POINT * 50, better.prime());
+        assertEquals(ArcheryScores.PRIME_MAX, better.prime());
         assertEquals(150, board.record());
         assertEquals("Aelith", board.top(10).get(0).name());
         assertEquals("Duncan", board.top(10).get(1).name());
 
         // Tying the record is not beating it
         assertFalse(board.submit(b, "Duncan", 150).record());
+    }
+
+    @Test
+    void theRecordPaysTwentyAPointAboveTheOldOneUpToAHundred()
+    {
+        final ArcheryScores board = new ArcheryScores();
+        assertEquals(100, board.submit(UUID.randomUUID(), "Aelith", 38).prime(), "first record at 38 points: 760 capped at 100");
+        assertEquals(40, board.submit(UUID.randomUUID(), "Duncan", 40).prime(), "record beaten by 2 points");
+        assertEquals(0, board.submit(UUID.randomUUID(), "Luca", 40).prime(), "a tie pays nothing");
+        assertEquals(100, board.submit(UUID.randomUUID(), "Luca", 45).prime(), "5 points above: exactly the cap");
     }
 
     @Test
