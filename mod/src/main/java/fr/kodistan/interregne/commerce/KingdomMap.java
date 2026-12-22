@@ -71,7 +71,8 @@ public final class KingdomMap
         for (final ImperialGate.Dock dock : ImperialGate.docks(server, BlockPos.ZERO))
         {
             final BlockPos pos = dock.pos();
-            places.add(new MapStatePayload.Place(MapStatePayload.DOCK, "Entrepôts de la Couronne", pos.getX(), pos.getZ(), pos.getX(), pos.getZ()));
+            places.add(new MapStatePayload.Place(MapStatePayload.DOCK, dock.porteSud() ? ImperialGate.NOM_PORTE_SUD : "Entrepôts de la Couronne", pos.getX(), pos.getZ(),
+              pos.getX(), pos.getZ()));
         }
         final List<MapStatePayload.Caravan> caravans = new ArrayList<>();
         for (final Contract contract : Contracts.get(server).all())
