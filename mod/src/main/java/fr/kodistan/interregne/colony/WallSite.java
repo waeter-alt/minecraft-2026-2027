@@ -216,7 +216,9 @@ public final class WallSite implements Site
                 level.destroyBlock(pos, false);
                 return;
             }
-            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            // An upgrade takes the old wall down around its ladders and lanterns: they must go with it, not pop
+            // off as loose items on the ground
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
             return;
         }
         BlockState state = Block.updateFromNeighbourShapes(step.state(), level, pos);
@@ -226,7 +228,7 @@ public final class WallSite implements Site
             // be silently turned to air by the neighbour-shape update: place what was designed, as designed.
             state = step.state();
         }
-        level.setBlock(pos, state, Block.UPDATE_ALL);
+        level.setBlock(pos, state, Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
         if (banner != null && level.getBlockEntity(pos) instanceof BannerBlockEntity entity)
         {
             entity.applyComponentsFromItemStack(banner);

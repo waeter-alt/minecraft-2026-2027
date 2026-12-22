@@ -87,7 +87,7 @@ public final class WallUpgradeTests
                 {
                     for (int y = 0; y < 14; y++)
                     {
-                        level.setBlock(breach.offset(dx, y, dz), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+                        level.setBlock(breach.offset(dx, y, dz), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
                     }
                 }
             }
@@ -114,10 +114,28 @@ public final class WallUpgradeTests
               "la brèche bouchée de planches doit être remaçonnée en pierre : " + plank);
             final BlockState pile = level.getBlockState(helper.absolutePos(new BlockPos(LAKE + 8, -2, 0)));
             helper.assertTrue(pile.getFluidState().isEmpty(), "la muraille dans le lac doit reposer sur des pilotis : " + pile);
+            final net.minecraft.world.phys.AABB area = new net.minecraft.world.phys.AABB(helper.absolutePos(new BlockPos(WEST - 8, -DEPTH - 2, -16)).getCenter(),
+              helper.absolutePos(new BlockPos(EAST + 6, 30, 10)).getCenter());
+            final List<net.minecraft.world.entity.item.ItemEntity> loose = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, area.inflate(2));
+            helper.assertTrue(loose.isEmpty(), "l'amélioration ne doit rien faire tomber au sol : " + loose);
             helper.succeed();
         }
         finally
         {
+            // Nothing of this wall may be left for the tests run after it in the same place
+            for (int x = WEST - 8; x <= EAST + 6; x++)
+            {
+                for (int z = -16; z <= 10; z++)
+                {
+                    for (int y = -DEPTH - 2; y <= 30; y++)
+                    {
+                        level.setBlock(helper.absolutePos(new BlockPos(x, y, z)), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    }
+                }
+            }
+            level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(
+              helper.absolutePos(new BlockPos(WEST - 10, -DEPTH - 4, -18)).getCenter(), helper.absolutePos(new BlockPos(EAST + 8, 32, 12)).getCenter()))
+              .forEach(net.minecraft.world.entity.Entity::discard);
             if (town != null)
             {
                 WallRegistry.get(level.getServer()).remove(town);
