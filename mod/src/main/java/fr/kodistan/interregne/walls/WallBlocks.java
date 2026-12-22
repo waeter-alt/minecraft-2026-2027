@@ -15,8 +15,9 @@ import java.util.List;
 
 /**
  * Turns a laid-out wall into the blocks to set, in building order: along the trace, bottom to top, so the wall rises
- * as a wave following the path. Trees and grass in its way are cleared first (set to air); a wall on water stands on
- * piles down to the bottom.
+ * as a wave following the path. Trees and grass in its way are cleared first (set to air), and so is whatever a player
+ * left there outside any building (a lone block, a hand path, a bare trunk); a wall on water stands on piles down to the
+ * bottom; over a hollow it stands on earth filled in under it.
  */
 public final class WallBlocks
 {
@@ -113,7 +114,8 @@ public final class WallBlocks
         final List<WallLayout.Column> buildableColumns = layout.columns().stream().filter(c -> c.status() == WallLayout.Status.OK).toList();
         final List<WallLayout.Tower> buildableTowers = layout.towers().stream().filter(t -> t.status() == WallLayout.Status.OK).toList();
         final List<WallLayout.Gate> buildableGates = layout.gates().stream().filter(g -> g.status() == WallLayout.Status.OK).toList();
-        final java.util.Set<Long> body = footprint(buildableColumns, buildableTowers, buildableGates);
+        final java.util.Set<Long> body = footprint(layout, buildableColumns, buildableTowers, buildableGates);
+        final int height = WallLevels.of(wallLevel).height();
         final java.util.Map<Long, WallLayout.Column> columns = new java.util.HashMap<>();
         final java.util.Set<Long> faces = new java.util.HashSet<>();
         for (final WallLayout.Column column : buildableColumns)
@@ -132,8 +134,16 @@ public final class WallBlocks
                                    || !body.contains(WallRegistry.cell(x, z + 1)) || !body.contains(WallRegistry.cell(x, z - 1));
             final Direction rise = !face && (column.riseDx() != 0 || column.riseDz() != 0)
                                       ? Direction.fromDelta(column.riseDx(), 0, column.riseDz()) : null;
+            // Deeper than a pier is worth, the hollow is filled in with the ground's own earth and the wall stands on it
+            final int earthTop = column.top() - height - WallLayout.PILE;
+            final BlockState earth = earthTop >= column.bottom() ? earth(level, x, column.bottom() - 1, z) : null;
             for (int y = column.bottom(); y <= column.top(); y++)
             {
+                if (earth != null && y <= earthTop)
+                {
+                    steps.add(new Step(new BlockPos(x, y, z), earth, order));
+                    continue;
+                }
                 final BlockState top = face ? style.cap() : rise != null ? style.stair().setValue(net.minecraft.world.level.block.StairBlock.FACING, rise) : style.floor();
                 steps.add(new Step(new BlockPos(x, y, z), y < column.top() ? style.body() : top, order));
             }
@@ -145,7 +155,7 @@ public final class WallBlocks
         }
         for (final WallLayout.Tower tower : buildableTowers)
         {
-            tower(level, steps, tower, style, ground, columns, faces);
+            tower(level, steps, layout, tower, style, ground, columns, faces);
         }
         final java.util.Map<Long, Step> overrides = new java.util.HashMap<>();
         for (final WallLayout.Gate gate : buildableGates)
@@ -169,6 +179,17 @@ public final class WallBlocks
         }
         overrides.keySet().removeAll(matched);
         steps.addAll(overrides.values());
+        // Where the wall sets a block, nothing is cleared first: the block replaces what stood there, and a wall already
+        // standing (a repair, a retouch) is not torn down to be rebuilt
+        final java.util.Set<Long> solid = new java.util.HashSet<>();
+        for (final Step step : steps)
+        {
+            if (!step.state().isAir())
+            {
+                solid.add(step.pos().asLong());
+            }
+        }
+        steps.removeIf(step -> step.state().isAir() && solid.contains(step.pos().asLong()));
         steps.sort(Comparator.comparingInt(Step::order).thenComparingInt(step -> step.state().isAir() ? 0 : 1).thenComparingInt(step -> step.pos().getY()));
         // Ladders go up last, once every block they hang on stands: set earlier, a later neighbour update would knock them off
         final List<Step> ladders = new ArrayList<>();
@@ -181,7 +202,7 @@ public final class WallBlocks
     /**
      * Every cell the wall stands on: columns, towers and gatehouses.
      */
-    private static java.util.Set<Long> footprint(final List<WallLayout.Column> columns, final List<WallLayout.Tower> towers,
+    private static java.util.Set<Long> footprint(final WallLayout layout, final List<WallLayout.Column> columns, final List<WallLayout.Tower> towers,
       final List<WallLayout.Gate> gates)
     {
         final java.util.Set<Long> cells = new java.util.HashSet<>();
@@ -195,7 +216,7 @@ public final class WallBlocks
             {
                 for (int dz = 0; dz < tower.size(); dz++)
                 {
-                    if (tower.covers(tower.x() + dx, tower.z() + dz))
+                    if (tower.covers(tower.x() + dx, tower.z() + dz) && !layout.spared(tower.x() + dx, tower.z() + dz))
                     {
                         cells.add(WallRegistry.cell(tower.x() + dx, tower.z() + dz));
                     }
@@ -219,7 +240,8 @@ public final class WallBlocks
      * A round tower: solid up to the wall's walkway, then a room the walkway runs into through openings where the wall
      * meets it, with arrow slits, a lantern and a ladder up to the crenellated roof.
      */
-    private static void tower(final LevelReader level, final List<Step> steps, final WallLayout.Tower tower, final Style style, final WallLayout.Ground ground,
+    private static void tower(final LevelReader level, final List<Step> steps, final WallLayout layout, final WallLayout.Tower tower, final Style style,
+      final WallLayout.Ground ground,
       final java.util.Map<Long, WallLayout.Column> columns, final java.util.Set<Long> faces)
     {
         final int order = tower.index() * 2 + 1;
@@ -254,7 +276,8 @@ public final class WallBlocks
             {
                 final int x = tower.x() + dx;
                 final int z = tower.z() + dz;
-                if (!tower.covers(x, z))
+                // A cell of the rim in a building's footprint, or past the town's limit, is left as it is
+                if (!tower.covers(x, z) || layout.spared(x, z))
                 {
                     continue;
                 }
@@ -527,7 +550,20 @@ public final class WallBlocks
     }
 
     /**
-     * Air over what the wall clears: grass, flowers, the trunk and leaves of natural trees, from its foot up.
+     * The earth a hollow is filled with under the wall: the ground's own, as the terraforming copies it (common soils,
+     * stone otherwise), bare earth where it was grass.
+     */
+    private static BlockState earth(final LevelReader level, final int x, final int y, final int z)
+    {
+        final BlockState ground = fr.kodistan.interregne.terrain.Terrassier.filtre(level.getBlockState(new BlockPos(x, y, z)));
+        return ground.is(net.minecraft.tags.BlockTags.DIRT) ? Blocks.DIRT.defaultBlockState()
+                 : ground.is(net.minecraft.tags.BlockTags.SNOW) ? Blocks.SNOW_BLOCK.defaultBlockState() : ground;
+    }
+
+    /**
+     * Air over what the wall clears, from its foot up: grass, flowers, the trunk and leaves of natural trees, and what
+     * is not natural terrain (the ground reader keeps the wall out of every building: what is left is a player's lone
+     * block, a hand path, placed leaves, a bare trunk).
      */
     private static void clear(final LevelReader level, final List<Step> steps, final int x, final int z, final int from, final int to, final int order)
     {
@@ -537,7 +573,8 @@ public final class WallBlocks
         {
             pos.setY(y);
             final BlockState state = level.getBlockState(pos);
-            if (!state.isAir() && Terrain.clearable(level, pos, state))
+            if (!state.isAir() && !(state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock)
+                  && (Terrain.clearable(level, pos, state) || !Terrain.natural(state)))
             {
                 steps.add(new Step(pos.immutable(), Blocks.AIR.defaultBlockState(), order));
             }

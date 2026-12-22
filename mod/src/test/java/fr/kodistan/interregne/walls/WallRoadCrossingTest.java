@@ -289,7 +289,10 @@ class WallRoadCrossingTest
         final Result r = plan(RING, true, List.of(), road);
         assertEquals(6, r.gates().size(), r.toString());
         neverSilentlyCut(r);
-        assertTrue(r.refused(), "a 6th gate is past the limit: " + r);
+        // The roads' gates are the roads': they are not among the five a wall may have, and cost nothing
+        assertTrue(!r.refused() && r.cut() == 0, "six roads, six gates, none past a limit: " + r);
+        assertEquals(0, r.layout().ownGates());
+        assertEquals(0, r.layout().gatesCost(LEVEL));
     }
 
     @Test

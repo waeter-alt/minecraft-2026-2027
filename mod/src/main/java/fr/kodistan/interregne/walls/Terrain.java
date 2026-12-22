@@ -87,6 +87,41 @@ public final class Terrain
     }
 
     /**
+     * What is known of a column whose chunk is not loaded here and that no building claims: nothing, and nothing against it.
+     */
+    public static final Probe LIBRE = new Probe(0, false, false, false);
+
+    /**
+     * The natural ground under whatever stands there: read through trees and grass as {@link #probe}, and through
+     * anything that is not natural terrain as well (a player's lone block, a hand-laid path, placed leaves, a bare trunk),
+     * which the wall replaces. Never used inside a building's footprint: there the wall is refused instead.
+     */
+    public static Probe through(final LevelReader level, final int x, final int z, @Nullable final Predicate<BlockState> ignore)
+    {
+        if (!level.hasChunk(x >> 4, z >> 4))
+        {
+            return LIBRE;
+        }
+        final int min = level.getMinBuildHeight();
+        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, y, z);
+        while (y > min)
+        {
+            pos.setY(y);
+            final BlockState state = level.getBlockState(pos);
+            if (submergedPlant(state) || state.getBlock() instanceof LiquidBlock
+                  || natural(state) && !clearable(level, pos, state) && (ignore == null || !ignore.test(state)))
+            {
+                break;
+            }
+            y--;
+        }
+        pos.setY(y);
+        final BlockState ground = level.getBlockState(pos);
+        return new Probe(y, false, ground.getBlock() instanceof LiquidBlock || submergedPlant(ground), true);
+    }
+
+    /**
      * A plant that grows under water, in the water block itself (kelp, seagrass, sea pickles, corals): not a liquid
      * block, but the wall reads it as water.
      */
