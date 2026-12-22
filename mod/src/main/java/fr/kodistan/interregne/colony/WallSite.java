@@ -76,7 +76,7 @@ public final class WallSite implements Site
     /**
      * Every block this site puts up (not those it takes down).
      */
-    private final java.util.Set<Long> designed = new java.util.HashSet<>();
+    private final java.util.Map<Long, BlockState> designed = new java.util.HashMap<>();
 
     /**
      * Tearing the wall down: every step is a block broken, with its own particles and sound.
@@ -95,7 +95,7 @@ public final class WallSite implements Site
             if (!step.state().isAir())
             {
                 columns.add(fr.kodistan.interregne.walls.WallRegistry.cell(step.pos().getX(), step.pos().getZ()));
-                designed.add(step.pos().asLong());
+                designed.put(step.pos().asLong(), step.state());
             }
         }
         this.banner = banner;
@@ -261,7 +261,8 @@ public final class WallSite implements Site
     /**
      * Sets one block of the site. What hangs on the old wall there (a lantern on a turret the new gate's corridor goes
      * through, a ladder on a face rebuilt) and loses its support goes with it, quietly: the neighbour update would
-     * otherwise pop it off as a loose item on the ground. Blocks this site designs are left to the usual updates.
+     * otherwise pop it off as a loose item on the ground. Blocks this site has already put up are left to the usual
+     * updates.
      */
     private void set(final BlockPos pos, final BlockState state)
     {
@@ -271,7 +272,8 @@ public final class WallSite implements Site
         {
             final BlockPos near = pos.relative(side);
             final BlockState there = level.getBlockState(near);
-            if (!there.isAir() && !designed.contains(near.asLong()) && !there.canSurvive(level, near))
+            final BlockState mine = designed.get(near.asLong());
+            if (!there.isAir() && (mine == null || !there.is(mine.getBlock())) && !there.canSurvive(level, near))
             {
                 level.setBlock(near, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
             }
