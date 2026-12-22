@@ -290,7 +290,7 @@ class CartesConsigneTest
         assertEquals("Construis la banque", banque.texte());
         assertEquals("1/3", compteur(banque));
         assertEquals("Elle garde l'or de ta ville.", banque.raison());
-        assertEquals("Fondamentaux › Banque régionale", ou(banque));
+        assertEquals("Catalogue › Fondamentaux", ou(banque));
 
         final Consigne dabord = avantOr().bati("mine_couronnes", 0).consigne();
         assertEquals("Construis la banque", dabord.texte());
@@ -300,7 +300,7 @@ class CartesConsigneTest
         assertEquals("Construis la mine", mine.texte());
         assertEquals("2/3", compteur(mine));
         assertEquals("Elle produit de l'or.", mine.raison());
-        assertEquals("Fondamentaux › Mine à couronnes", ou(mine));
+        assertEquals("Catalogue › Fondamentaux", ou(mine));
 
         final Consigne chantier = avantOr().bati("banque_regionale", 1).bati("mine_couronnes", 0).consigne();
         assertEquals("Mine en chantier…", chantier.texte());
@@ -382,7 +382,7 @@ class CartesConsigneTest
         final Consigne academie = g.bati("barracks", 1).consigne();
         assertEquals("Construis l'académie", academie.texte());
         assertEquals("Tu y recrutes tes soldats.", academie.raison());
-        assertEquals("Armée › Académie de combat", ou(academie));
+        assertEquals("Catalogue › Armée", ou(academie));
         final Consigne recruter = g.bati("combatacademy", 1).fait("cible", "combatacademy").fait("distanceCible", "13").consigne();
         assertEquals("Recrute un légionnaire", recruter.texte());
         assertEquals("3/3", compteur(recruter));
@@ -400,7 +400,7 @@ class CartesConsigneTest
         final Consigne depot = d.consigne();
         assertEquals("Construis le dépôt", depot.texte());
         assertEquals("Il fabrique les caisses de ta région.", depot.raison());
-        assertEquals("Fondamentaux › Dépôt Régional", ou(depot));
+        assertEquals("Catalogue › Fondamentaux", ou(depot));
         final Consigne enChantier = d.bati("depot_regional", 0).consigne();
         assertEquals("Dépôt en chantier…", enChantier.texte());
         assertEquals("1/2", compteur(enChantier));
@@ -430,6 +430,14 @@ class CartesConsigneTest
         assertTrue(c.pas().stream().allMatch(p -> p.etat() == Consigne.Etat.IDEE));
         assertEquals(Cartes.FIN_NOTE, c.note());
         assertEquals(4, finAtteinte().fait("classe", "non").consigne().pas().size());
+        // Seven lines at Duncan's scale 4, the class line included: title, four ideas, the note on two
+        final Consigne classe = finAtteinte().fait("classe", "non").consigne();
+        int lignes = 0;
+        for (final ConsigneMise.Bloc b : ConsigneMise.calculer(POLICE, Style.A, classe, new Place(388, 252, 0, 347), false).blocs())
+        {
+            lignes += b.genre() == ConsigneMise.Genre.PIED ? 0 : b.lignes().size();
+        }
+        assertEquals(7, lignes);
         // The title is the card's first block, the ideas come under it
         final Mise mise = ConsigneMise.calculer(POLICE, Style.A, c, new Place(388, 252, 0, 340), false);
         assertEquals(ConsigneMise.Genre.CONSIGNE, mise.blocs().get(0).genre());
@@ -447,10 +455,10 @@ class CartesConsigneTest
         assertEquals("Catalogue › Nourriture et cultures", ou(ferme));
         final Consigne tour = e.bati("farmer", 1).bati("lumberjack", 1).consigne();
         assertEquals("Construis une tour", tour.texte());
-        assertEquals("Armée › Tour de garde", ou(tour));
+        assertEquals("Catalogue › Armée", ou(tour));
         final Consigne relais = e.bati("guardtower", 1).bati("tavern", 1).consigne();
         assertEquals("Construis un relais", relais.texte());
-        assertEquals("Fondamentaux › Relais commercial", ou(relais));
+        assertEquals("Catalogue › Fondamentaux", ou(relais));
     }
 
     // --- Every task of the table holds on the card ---
@@ -491,6 +499,15 @@ class CartesConsigneTest
         toutes.add(niveau2().action(Parcours.SOIN).paye(Parcours.DOLEANCES).bati("barracks", 1).consigne());
         toutes.add(niveau2().action(Parcours.SOIN).action(Parcours.RECRUTEMENT).paye(Parcours.DOLEANCES, Parcours.GARNISON).consigne());
         toutes.add(finAtteinte().fait("classe", "non").consigne());
+        toutes.add(finAtteinte().consigne());
+        // The longest « où » and the facultative ones
+        toutes.add(avantOr().bati("banque_regionale", 1).bati("mine_couronnes", 1).action(Parcours.FILONS).paye(Parcours.OR).consigne());
+        toutes.add(niveau2().action(Parcours.SOIN).action(Parcours.RECRUTEMENT).action(Parcours.MURAILLE).paye(Parcours.DOLEANCES, Parcours.GARNISON, Parcours.MURAILLES)
+          .consigne());
+        final E apresFin = finAtteinte().action(Parcours.LUE).paye(Parcours.FIN);
+        toutes.add(apresFin.consigne());
+        toutes.add(apresFin.bati("farmer", 1).bati("lumberjack", 1).consigne());
+        toutes.add(apresFin.bati("guardtower", 1).bati("tavern", 1).consigne());
         final List<String> ecarts = new ArrayList<>();
         for (final Consigne c : toutes)
         {

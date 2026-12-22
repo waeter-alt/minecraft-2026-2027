@@ -2,7 +2,6 @@ package fr.kodistan.interregne.client.tutorial;
 
 import fr.kodistan.interregne.client.tutorial.conseils.Acte1;
 import fr.kodistan.interregne.client.tutorial.conseils.Batiments;
-import fr.kodistan.interregne.client.tutorial.conseils.Cartes;
 import fr.kodistan.interregne.client.tutorial.conseils.Monde;
 import fr.kodistan.interregne.client.tutorial.conseils.Premieres;
 import fr.kodistan.interregne.tutorial.Parcours;
@@ -347,49 +346,6 @@ class ConseilsChoixTest
         assertEquals(Monde.PRENDRE, Monde.geste(avec(new E().bati("townhall", 1).ctx(Parcours.STOCK), "baguette", "3")).texte());
     }
 
-    // --- tour 5, point 1: the arrow's line only with an arrow drawn ---
-
-    @Test
-    void pendantLeChantierLaCarteResteSurConstruis()
-    {
-        // The warehouse's site rises: nothing to open yet, so neither the next task nor the arrow (naif-5b, 016)
-        final Contexte ctx = new E().bati("townhall", 1).ouvert("townhall").bati("warehouse", 0).ctx(Parcours.STOCK);
-        final Carte c = Cartes.carte(avec(ctx, "peutAmeliorer", "non"), t -> new Cartes.Categorie("Fondamentaux", "FUNDAMENTALS"));
-        assertEquals(List.of("Construis un entrepôt"), c.detail().taches().stream().map(Carte.Ligne::texte).toList());
-        assertEquals(Carte.Marque.SUIVI, c.detail().taches().get(0).marque());
-        assertEquals(Cartes.CHANTIER, c.detail().ou());
-        // Built: the task to open appears, with the arrow when one is drawn
-        final Contexte fini = new E().bati("townhall", 1).ouvert("townhall").bati("warehouse", 1).ctx(Parcours.STOCK);
-        final Carte apres = Cartes.carte(avec(fini, "peutAmeliorer", "non", "cible", "warehouse", "distanceCible", "10", "fleche", "oui"), t -> null);
-        assertEquals(Carte.Marque.SUIVI, apres.detail().taches().get(1).marque());
-        assertEquals(Cartes.FLECHE, apres.detail().ou());
-    }
-
-    @Test
-    void pasDePhraseFlecheSansFlecheDessinee()
-    {
-        final Contexte ctx = new E().bati("townhall", 1).ouvert("townhall").bati("warehouse", 1).ctx(Parcours.STOCK);
-        // The gesture « Ouvrir » shows, or the player stands by the wall: no arrow, the line says the click
-        assertEquals(Cartes.CLIC, Cartes.carte(avec(ctx, "peutAmeliorer", "non", "cible", "warehouse", "distanceCible", "3", "fleche", "non"), t -> null).detail().ou());
-        // From afar too: no « suis la flèche » while none is drawn
-        assertEquals(Cartes.CLIC, Cartes.carte(avec(ctx, "peutAmeliorer", "non", "cible", "warehouse", "distanceCible", "50", "fleche", "non"), t -> null).detail().ou());
-        // No target in the world at all: nothing
-        assertNull(Cartes.carte(avec(ctx, "peutAmeliorer", "non"), t -> null).detail().ou());
-    }
-
-    @Test
-    void uneAutrePoseIndependantePasseAuChantierSuivant()
-    {
-        // The henhouse rises, the restaurant is another placement: the card moves on (rule kept from naif-2, 083)
-        final Contexte ctx = acte2().bati("chickenherder", 0).ctx(Parcours.NOURRIR);
-        final Carte c = Cartes.carte(avec(ctx, "peutAmeliorer", "non"), t -> new Cartes.Categorie(t, t));
-        assertEquals(2, c.detail().taches().size());
-        assertEquals(Carte.Marque.SUIVI, c.detail().taches().get(1).marque());
-        // Both rising: the card waits on the first site, without the arrow
-        final Contexte deux = acte2().bati("chickenherder", 0).bati("cook", 0).ctx(Parcours.NOURRIR);
-        assertEquals(Cartes.CHANTIER, Cartes.carte(avec(deux, "peutAmeliorer", "non"), t -> null).detail().ou());
-    }
-
     @Test
     void hubOuvertSurUneAutrePageEclaireLaPage()
     {
@@ -496,10 +452,6 @@ class ConseilsChoixTest
     {
         final Contexte ctx = acte2().action(Parcours.INVITATION).bati("residence", 1, 1, 1, 1, 1).ctx(true);
         assertEquals(Parcours.CHEMINS, ctx.suivi().id());
-        final Carte carte = Cartes.carte(avec(ctx, "peutAmeliorer", "non"), t -> null);
-        assertEquals("Trace un chemin", carte.detail().taches().get(0).texte());
-        assertEquals("Catalogue › Aménagements", carte.detail().ou());
-        assertEquals("GROUNDS", carte.detail().icone());
         final Conseil categorie = Acte1.catalogue(avec(ctx, "categorie", "", "selection", ""));
         assertEquals(Anchors.category("GROUNDS"), categorie.ancre());
         assertNull(categorie.texte());
@@ -562,7 +514,6 @@ class ConseilsChoixTest
     {
         final Contexte ctx = niveau2().action(Parcours.SOIN).bati("barracks", 1).bati("combatacademy", 1).action(Parcours.RECRUTEMENT).ctx(true);
         assertEquals(Parcours.MURAILLES, ctx.suivi().id());
-        assertEquals("Catalogue › Murailles", Cartes.carte(ctx, t -> null).detail().ou());
         assertEquals(Anchors.category("WALLS"), Acte1.catalogue(avec(ctx, "categorie", "", "selection", "")).ancre());
         assertEquals(Anchors.CATALOGUE_WALL_TRACE, Acte1.catalogue(visibles(avec(ctx, "categorie", "WALLS", "selection", ""), Anchors.CATALOGUE_WALL_TRACE)).ancre());
         // The planner's own line says each step of the trace: no bubble repeats it
@@ -587,15 +538,6 @@ class ConseilsChoixTest
         assertFalse(grille.fleche());
         assertEquals(Anchors.CATALOGUE_PLACE, Acte1.catalogue(avec(ctx, "categorie", "DECORATION", "selection", "fontaine")).ancre());
         assertEquals(Anchors.BUILD_CONFIRM, Acte1.construction(visibles(avec(ctx, "pose", "oui", "batiment", ""), Anchors.BUILD_CONFIRM)).ancre());
-    }
-
-    @Test
-    void caleLaBaguetteQuelleQueSoitLaDistance()
-    {
-        // Hesitation 2: fenced in by his town hall, stuck 40 s: the wand is offered even for « diriger », even close
-        final Contexte ctx = new E().bati("townhall", 1).ctx(Parcours.DIRIGER);
-        assertEquals("À 6 blocs : suis la flèche, ou ouvre-le depuis la baguette.",
-          Cartes.carte(avec(ctx, "peutAmeliorer", "non", "cible", "townhall", "distanceCible", "6", "fleche", "oui", "caleMonde", "oui"), t -> null).detail().ou());
     }
 
     @Test
