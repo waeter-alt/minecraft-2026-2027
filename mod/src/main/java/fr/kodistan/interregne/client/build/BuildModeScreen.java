@@ -74,6 +74,9 @@ public final class BuildModeScreen extends Screen
     private final String building;
     /** When « Valider » armed the closing ({@link PlacementClose.Outcome#CLOSE}), or 0. */
     private long closeArmedAt;
+    /** Where the tutorial's first decoration was ordered: the world arrow shows it once the mode has closed. */
+    @Nullable
+    private net.minecraft.core.BlockPos closeRepere;
     /** How many of the building the colony had placed before the order. */
     private int closeBaseline;
     /** The server answered by chat since the order: a refusal, the mode stays open to show it. */
@@ -1149,6 +1152,7 @@ public final class BuildModeScreen extends Screen
         }
         final int before = forBuilding ? ClientTutorial.placed(building) : 0;
         final PlacementClose.Outcome outcome = forBuilding ? closeRule(before) : PlacementClose.Outcome.STAY;
+        final net.minecraft.core.BlockPos ici = forBuilding && (building == null || building.isEmpty()) ? BuildMode.surface() : null;
         if (BuildMode.send())
         {
             if (!BuildMode.active())
@@ -1170,6 +1174,7 @@ public final class BuildModeScreen extends Screen
                 closeArmedAt = now;
                 closeBaseline = before;
                 closeRefused = false;
+                closeRepere = ici;
             }
         }
     }
@@ -1217,6 +1222,10 @@ public final class BuildModeScreen extends Screen
         if (shows || !closeRefused && elapsed >= CLOSE_WAIT_MS)
         {
             closeArmedAt = 0;
+            if (closeRepere != null)
+            {
+                ClientTutorial.reperer(closeRepere, "Ta décoration", 10_000);
+            }
             minecraft.setScreen(null);
         }
         else if (elapsed >= CLOSE_GIVE_UP_MS)

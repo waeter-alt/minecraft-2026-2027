@@ -412,6 +412,36 @@ public final class ClientTutorial
         return view == null ? null : view.getPosition();
     }
 
+    // --- A place shown a moment ---
+
+    @Nullable
+    private static BlockPos repere;
+    private static long repereFin;
+    private static String repereNom = "";
+
+    /**
+     * Shows a place with the world arrow for a moment, before the task's own building: the decoration just ordered, whose
+     * mode closed before the player saw where it went (naif-1b, 186-187).
+     */
+    public static void reperer(final BlockPos pos, final String nom, final long ms)
+    {
+        repere = pos.immutable();
+        repereNom = nom;
+        repereFin = net.minecraft.Util.getMillis() + ms;
+    }
+
+    /** The place shown now, or null. */
+    @Nullable
+    public static BlockPos repere()
+    {
+        return repere != null && actif() && net.minecraft.Util.getMillis() < repereFin ? repere : null;
+    }
+
+    public static String repereNom()
+    {
+        return repereNom;
+    }
+
     // --- Out of the imperial city (pretest-complet C) ---
 
     /**
