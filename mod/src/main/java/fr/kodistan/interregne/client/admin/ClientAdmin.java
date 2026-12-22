@@ -280,7 +280,7 @@ public final class ClientAdmin
         donjonsAt = Util.getMillis();
         if (empty)
         {
-            header = new AdminOpenPayload(false, "", "", AdminArenePayload.MODE_AUTO, 0, 1, false, false, false, false, 0, false);
+            header = new AdminOpenPayload(false, "", "", AdminArenePayload.MODE_AUTO, 0, 1, false, false, false, false, 0, false, -1, -1);
             villes = new AdminVillesPayload(List.of());
             economie = new fr.kodistan.interregne.admin.net.AdminEconomiePayload(0, "2026-12-21", 0, 0, 0, 0, 0, List.of(), 0, 80, List.of());
             joueurs = new AdminJoueursPayload(List.of());
@@ -294,7 +294,7 @@ public final class ClientAdmin
             journal = new AdminJournalPayload(0, 0, AdminJournalPayload.FILTRE_TOUT, List.of());
             return;
         }
-        header = new AdminOpenPayload(false, "", "jungle", AdminArenePayload.MODE_FORCEE, 3, 12, false, false, true, true, 4, false);
+        header = new AdminOpenPayload(false, "", "jungle", AdminArenePayload.MODE_FORCEE, 3, 12, false, false, true, true, 4, false, 18, -1);
 
         final String[] names = {"Les Tanneurs de Haute-Brume", "Bourg-Épine", "Valcendre", "Port-aux-Saules", "Mornegarde", "Clairefontaine",
           "Roche-Aiguë", "Les Hauts-de-Lys", "Fontbrune", "Gué-Morel"};
@@ -375,7 +375,7 @@ public final class ClientAdmin
     static void fakePause()
     {
         header = new AdminOpenPayload(true, "Bartholomew_1987", header == null ? "" : header.arenaOpen(), header == null ? 0 : header.arenaMode(),
-          3, 12, false, false, true, true, 4, false);
+          3, 12, false, false, true, true, 4, false, 18, 11);
         paused = true;
     }
 
