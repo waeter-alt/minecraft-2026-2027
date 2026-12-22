@@ -1110,7 +1110,13 @@ public final class UiScenarios
           new fr.kodistan.interregne.garrison.GarrisonStatePayload(b.getColony().getID(), 1, 0, 0, 5_000, 0, 0, 4, ""))));
         blocks.put("relais-chantier", () -> relais(colony, null, 0, 0, 0, "", List.of(), cid -> List.of(), tiers, 0));
         blocks.put("carte", () -> Minecraft.getInstance().setScreen(KingdomMapScreen.preview(fakeMap(), fakeRoads())));
-        blocks.put("carte-vide", () -> Minecraft.getInstance().setScreen(KingdomMapScreen.preview(new MapStatePayload(List.of(), List.of()), List.of())));
+        blocks.put("carte-vide", () -> Minecraft.getInstance().setScreen(KingdomMapScreen.preview(new MapStatePayload(List.of(), List.of(), List.of()), List.of())));
+        // A lone town and the imperial city, no road yet: the first evening of a server
+        blocks.put("carte-seule", () -> Minecraft.getInstance().setScreen(KingdomMapScreen.preview(new MapStatePayload(
+          List.of(new MapStatePayload.Colony(1, "Ville de Duncan", 640, 410)),
+          List.of(new MapStatePayload.Place(MapStatePayload.CITE, "Cité impériale", -70, -70, 70, 70),
+            new MapStatePayload.Place(MapStatePayload.DOCK, "Entrepôts de la Couronne", 0, 80, 0, 80)),
+          List.of()), List.of())));
         final var perks = List.of("+10 % de vitesse", "+20 % de vitesse · chute de +0 bloc sans dégât", "+30 % de vitesse · +5 % de saut · chute de +1 bloc sans dégât",
           "+40 % de vitesse · +10 % de saut · chute de +2 blocs sans dégât · régénération",
           "+50 % de vitesse · +15 % de saut · monte les marches sans sauter · chute de +3 blocs sans dégât · régénération et résistance");
@@ -1234,6 +1240,8 @@ public final class UiScenarios
         return new MapStatePayload(List.of(
           new MapStatePayload.Colony(1, "Vielle Ville", 0, 0), new MapStatePayload.Colony(2, "Ville Neuve", 600, 120),
           new MapStatePayload.Colony(3, "Marches de l'Ouest", -420, 380), new MapStatePayload.Colony(4, "Val-de-Loire", 180, -520)),
+          List.of(new MapStatePayload.Place(MapStatePayload.CITE, "Cité impériale", -330, -170, -190, -60),
+            new MapStatePayload.Place(MapStatePayload.DOCK, "Entrepôts de la Couronne", -260, -50, -260, -50)),
           List.of(new MapStatePayload.Caravan(1, 1, 2, "Vielle Ville → Ville Neuve : 40 × caisse de bois", 270, 55, -75, 45, 2, false),
             new MapStatePayload.Caravan(2, 3, 1, "Marches de l'Ouest → Vielle Ville : 25 × caisse de pierre", -250, 230, 140, 40, 0, false),
             new MapStatePayload.Caravan(3, 4, 1, "Val-de-Loire → Vielle Ville : 8 × caisse de minerai", 90, -260, 10, 50, 3, true)));

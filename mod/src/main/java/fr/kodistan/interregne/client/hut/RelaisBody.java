@@ -135,6 +135,8 @@ final class RelaisBody implements HutBody
             y += Ui.banner(graphics, kit.font(), x, y, width, Ui.State.BAD, "Refusé", relais.notice());
             y += 25;
         }
+        // The body starts on the scissor's top edge: the accent of a capital or of « ô » on the first line was cut (« Hötel »)
+        y += 2;
         if (HDV.equals(tab))
         {
             return hotelVentes(kit, graphics, mouseX, mouseY, relais, x, y, width);
