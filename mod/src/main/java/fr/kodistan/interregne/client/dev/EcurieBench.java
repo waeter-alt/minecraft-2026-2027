@@ -12,6 +12,7 @@ import fr.kodistan.interregne.ecurie.Monture;
 import fr.kodistan.interregne.ecurie.Montures;
 import icy.betterhorses.net.ModItems;
 import icy.betterhorses.net.inventory.GearSlot;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -23,6 +24,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
@@ -65,12 +67,14 @@ import java.util.stream.Stream;
  * quit=true                      (close the game once done)
  * </pre>
  * Steps: the Écurie is built for real to its level, the horses given, then the camera stands in the aisle in front of
- * the rank 0 box ({@code box-cheval.png}, crosshair on the horse: its name shows) and down the aisle ({@code allee.png});
+ * the rank 0 box ({@code box-cheval.png}, closer {@code box-cheval-proche.png}, crosshair on the horse: its name shows) and
+ * from above its back, inside the box ({@code box-dessus.png});
  * frames are measured with the horses drawn and not ({@link ExpositionRendu#actif}), alternated; then the rank 0 horse
  * leaves its box for real ({@code Montures.partir}) and the same box is shot empty ({@code box-vide.png}) once the
- * server's exhibition shows it gone. For each window: {@code cpu_ms}, the CPU time of a frame from
+ * server's exhibition shows it gone ({@code box-vide-proche.png} too). For each window: {@code cpu_ms}, the CPU time of a frame from
  * {@link RenderFrameEvent.Pre} to {@link RenderFrameEvent.Post} (the background mode's frame cap is outside it),
- * {@code gpu_ms} from OpenGL timer queries, the level's entity count and the horses drawn. Results in
+ * {@code gpu_ms} from OpenGL timer queries, the level's entity count, the horses drawn, and the horse entities and
+ * negative ids among the level's entities (the drawn ones must never be there: 0 horses while all are in their boxes). Results in
  * {@code ecuriebench/out/results.csv}, pictures in {@code ecuriebench/out/}, the report in {@code ecuriebench/done.txt},
  * and one line in the log: {@code [EcurieBench] entites avec=… sans=… | cpu_ms avec=… sans=… ecart=…}.
  */
@@ -85,7 +89,7 @@ public final class EcurieBench
     private static final int RING                = 16;
     /** How far in front of its box the camera stands, and at what height above the horse's feet. */
     private static final double DEVANT = 4;
-    private static final double HAUT   = 2.0;
+    private static final double HAUT   = 2.3;
 
     private enum Phase
     {
@@ -258,7 +262,7 @@ public final class EcurieBench
         quit = Boolean.parseBoolean(props.getProperty("quit", "true").trim());
         report.clear();
         csv.clear();
-        csv.add("fenetre,exposition,cpu_ms,cpu_p95,gpu_ms,gpu_p95,images,entites,entites_rendu,chevaux_dessines");
+        csv.add("fenetre,exposition,cpu_ms,cpu_p95,gpu_ms,gpu_p95,images,entites,entites_rendu,chevaux_dessines,chevaux_entites,ids_negatifs");
         avec.clear();
         sans.clear();
         worldAsked = false;
@@ -344,6 +348,11 @@ public final class EcurieBench
             report.add("ERROR the Écurie stays at level " + fait + " (" + niveau + " wanted)");
             phase = Phase.DONE;
         }
+        else if (ticks % 600 == 0)
+        {
+            // Refused while another building site of the command was still running: asked again, it builds on what stands
+            server.submit(() -> commande(server, id, "playtest hutte " + colonie + " ecurie " + niveau)).join();
+        }
     }
 
     private static void donner(final Minecraft mc)
@@ -404,8 +413,8 @@ public final class EcurieBench
         {
             report.add("exposition reçue : niveau " + expo.niveau() + ", " + expo.boxes().size() + " box, " + auBox(expo) + " chevaux");
             final EcurieExpositionPayload.Box zero = expo.box(0);
-            final EcurieExpositionPayload.Box loin = expo.box(Math.min(2, expo.boxes().size() - 1));
-            suite(List.of(new Vue(devant(zero, DEVANT, HAUT), "box-cheval"), new Vue(allee(loin == null ? zero : loin, zero), "allee"),
+            suite(List.of(new Vue(devant(zero, DEVANT, HAUT), "box-cheval"), new Vue(devant(zero, 2.8, 2.0), "box-cheval-proche"),
+              new Vue(dessus(zero), "box-dessus"),
               new Vue(devant(zero, DEVANT, HAUT), null)), Phase.MEASURE);
             return;
         }
@@ -431,13 +440,14 @@ public final class EcurieBench
         return new double[] {x, box.y() + haut, z, Mth.wrapDegrees(box.lacet() + 180), pitch};
     }
 
-    /** From the aisle beside box {@code de}, up high, looking down the aisle towards the spot in front of box {@code vers}. */
-    private static double[] allee(final EcurieExpositionPayload.Box de, final EcurieExpositionPayload.Box vers)
+    /** Inside the box, beside the horse and above its back, looking down on its flank: saddle, stabilizer, hooves. */
+    private static double[] dessus(final EcurieExpositionPayload.Box box)
     {
-        final double[] a = devant(de, DEVANT, 3.0);
-        final double[] b = devant(vers, DEVANT, HAUT);
-        final float yaw = (float) (Mth.atan2(-(b[0] - a[0]), b[2] - a[2]) * Mth.RAD_TO_DEG);
-        return new double[] {a[0], a[1], a[2], yaw, 25};
+        final double rad = box.lacet() * Mth.DEG_TO_RAD;
+        final double x = box.x() - Math.sin(rad) * 0.3 + Math.cos(rad) * 1.2;
+        final double z = box.z() + Math.cos(rad) * 0.3 + Math.sin(rad) * 1.2;
+        final float yaw = (float) (Mth.atan2(-(box.x() - x), box.z() - z) * Mth.RAD_TO_DEG);
+        return new double[] {x, box.y() + 3.0, z, yaw, 55};
     }
 
     private static void suite(final List<Vue> vues, final Phase ensuite)
@@ -467,6 +477,8 @@ public final class EcurieBench
         final IntegratedServer server = mc.getSingleplayerServer();
         final UUID id = mc.player.getUUID();
         final double[] p = pose;
+        // The player's own eyes: a camera behind the shoulder would stand outside the aisle, the player in the picture
+        mc.options.setCameraType(CameraType.FIRST_PERSON);
         server.submit(() -> {
             final ServerPlayer player = server.getPlayerList().getPlayer(id);
             if (player != null)
@@ -529,16 +541,20 @@ public final class EcurieBench
         measuring = false;
         final int entites = mc.level.getEntityCount();
         int rendu = 0;
-        for (final Entity ignored : mc.level.entitiesForRendering())
+        int chevaux = 0;
+        int negatifs = 0;
+        for (final Entity e : mc.level.entitiesForRendering())
         {
             rendu++;
+            chevaux += e instanceof AbstractHorse ? 1 : 0;
+            negatifs += e.getId() < 0 ? 1 : 0;
         }
         final double[] cpu = cpuMs.stream().mapToDouble(Double::doubleValue).sorted().toArray();
         final double[] gpu = gpuMs.stream().mapToDouble(Double::doubleValue).sorted().toArray();
-        final double[] ligne = {moyenne(cpu), p95(cpu), moyenne(gpu), p95(gpu), cpu.length, entites, rendu, expose ? ExpositionRendu.dessines() : 0};
+        final double[] ligne = {moyenne(cpu), p95(cpu), moyenne(gpu), p95(gpu), cpu.length, entites, rendu, expose ? ExpositionRendu.dessines() : 0, chevaux, negatifs};
         (expose ? avec : sans).add(ligne);
-        csv.add(String.format(Locale.ROOT, "%d,%s,%.3f,%.3f,%.3f,%.3f,%d,%d,%d,%d", window, expose ? "avec" : "sans", ligne[0], ligne[1], ligne[2], ligne[3], cpu.length,
-          entites, rendu, (int) ligne[7]));
+        csv.add(String.format(Locale.ROOT, "%d,%s,%.3f,%.3f,%.3f,%.3f,%d,%d,%d,%d,%d,%d", window, expose ? "avec" : "sans", ligne[0], ligne[1], ligne[2], ligne[3], cpu.length,
+          entites, rendu, (int) ligne[7], chevaux, negatifs));
         window++;
         if (window < 2 * repeat)
         {
@@ -549,8 +565,10 @@ public final class EcurieBench
         final double cpuSans = sans.stream().mapToDouble(l -> l[0]).average().orElse(0);
         final double gpuAvec = avec.stream().mapToDouble(l -> l[2]).average().orElse(0);
         final double gpuSans = sans.stream().mapToDouble(l -> l[2]).average().orElse(0);
-        final String bilan = String.format(Locale.ROOT, "[EcurieBench] entites avec=%s sans=%s | chevaux dessines=%d | cpu_ms avec=%.3f sans=%.3f ecart=%+.3f | gpu_ms avec=%.3f sans=%.3f ecart=%+.3f",
+        final String bilan = String.format(Locale.ROOT, "[EcurieBench] entites avec=%s sans=%s | chevaux entites avec=%s sans=%s, ids negatifs avec=%s | chevaux dessines=%d | cpu_ms avec=%.3f sans=%.3f ecart=%+.3f | gpu_ms avec=%.3f sans=%.3f ecart=%+.3f",
           avec.stream().map(l -> String.valueOf((int) l[5])).toList(), sans.stream().map(l -> String.valueOf((int) l[5])).toList(),
+          avec.stream().map(l -> String.valueOf((int) l[8])).toList(), sans.stream().map(l -> String.valueOf((int) l[8])).toList(),
+          avec.stream().map(l -> String.valueOf((int) l[9])).toList(),
           avec.isEmpty() ? 0 : (int) avec.get(0)[7], cpuAvec, cpuSans, cpuAvec - cpuSans, gpuAvec, gpuSans, gpuAvec - gpuSans);
         InterregneMod.LOGGER.info(bilan);
         report.add(bilan);
@@ -598,7 +616,7 @@ public final class EcurieBench
         if (ExpositionClient.version() != versionSortie && expo != null && expo.box(0) != null && expo.box(0).cheval().isEmpty())
         {
             report.add("exposition mise à jour en " + ticks + " ticks : box 0 vide, " + auBox(expo) + " chevaux au box");
-            suite(List.of(new Vue(devant(expo.box(0), DEVANT, HAUT), "box-vide")), Phase.DONE);
+            suite(List.of(new Vue(devant(expo.box(0), DEVANT, HAUT), "box-vide"), new Vue(devant(expo.box(0), 2.8, 2.0), "box-vide-proche")), Phase.DONE);
             return;
         }
         if (ticks > WAIT_TIMEOUT_TICKS)
