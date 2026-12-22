@@ -490,8 +490,8 @@ public final class Sol
     private static final int[][] COTES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
     /**
-     * Le talus pour un mur {@code mur} : la cible de chaque colonne de marge, ou la colonne laissée. Une colonne qui devrait
-     * monter ou descendre de plus de {@code talusMax} n'est pas touchée (un ravin, une falaise : partie j1, ravin en partie
+     * Le talus pour un mur {@code mur} : la cible de chaque colonne de marge, ou la colonne laissée. Une colonne qu'il faudrait
+     * remonter de plus de {@code talusMax} n'est pas touchée (un ravin, une falaise : partie j1, ravin en partie
      * bouché par un pilier), ni celles qu'elle cache vue de l'emprise, ni une colonne qui resterait seule entre des laissées.
      */
     private record Talus(int[] cible, boolean[] modifie)
@@ -525,7 +525,8 @@ public final class Sol
             {
                 final int e = mur + pente[i];
                 cible[i] = Math.max(p - e, Math.min(p + e, c.sol()));
-                laisse[i] = Math.abs(cible[i] - c.sol()) > talusMax;
+                // Seulement à remonter (ravin, trou) : une colline de la marge se rabote en pente comme avant
+                laisse[i] = cible[i] - c.sol() > talusMax;
             }
         }
         boolean change = true;

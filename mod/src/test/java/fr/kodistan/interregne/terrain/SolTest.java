@@ -567,7 +567,7 @@ class SolTest
         {
             if (m.emprise.distance(c.x(), c.z()) > 1)
             {
-                assertTrue(Math.abs(c.cible() - c.sol()) <= R.talusMax(), "colonne de marge trop bougée : " + c);
+                assertTrue(c.cible() - c.sol() <= R.talusMax(), "colonne de marge trop remontée : " + c);
             }
             if (c.z() >= 2 && c.z() <= 7)
             {
@@ -578,18 +578,32 @@ class SolTest
     }
 
     @Test
-    void collineDeLaMargeLaisseeSansIlot()
+    void collineDeLaMargeRaboteeEnPente()
     {
-        // Une colline de 20 blocs dans la marge, avec une colonne basse isolée dedans : rien ne bouge au-delà de talusMax, et la
-        // colonne basse ne devient pas un pilier taillé seul au milieu des colonnes laissées
+        // Arbitrage corr3 : seule une colonne à REMONTER de plus de talusMax est laissée ; une colline se rabote en pente
         final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> x >= 13 ? 90 : 70);
-        m.poser(15, 5, new Colonne(75, 75, 0));
+        final Plan plan = m.plan(70);
+        assertNotEquals(Verdict.REFUS, plan.verdict());
+        final Cible pied = cibleEn(plan, 13, 5);
+        assertNotNull(pied, "la colline n'est plus laissée");
+        assertTrue(pied.cible() < pied.sol());
+        assertTrue(pied.cible() - 70 <= 3, "pas de mur au pied : " + pied);
+        rejoueSansRien(m, 70);
+    }
+
+    @Test
+    void trouDeLaMargeLaisseSansIlot()
+    {
+        // Un creux à 20 sous P dans la marge, avec une colonne moins basse isolée dedans : rien n'est remonté de plus de
+        // talusMax, et la colonne isolée n'est pas remontée seule en pilier
+        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> x >= 13 ? 50 : 70);
+        m.poser(15, 5, new Colonne(60, 60, 0));
         final Plan plan = m.plan(70);
         assertNotEquals(Verdict.REFUS, plan.verdict());
         assertNull(cibleEn(plan, 15, 5));
         for (final Cible c : plan.cibles())
         {
-            assertTrue(m.emprise.distance(c.x(), c.z()) <= 1 || Math.abs(c.cible() - c.sol()) <= R.talusMax(), "trop bougée : " + c);
+            assertTrue(m.emprise.distance(c.x(), c.z()) <= 1 || c.cible() - c.sol() <= R.talusMax(), "trop remontée : " + c);
         }
     }
 

@@ -195,6 +195,7 @@ final class TerrainJ1 implements ScenarioRunner.WithoutColony
         int lus = 0;
         final List<String> pourLEau = new ArrayList<>();
         final List<String> unPeu = new ArrayList<>();
+        final List<String> fermes = new ArrayList<>();
         for (final StructurePackMeta meta : StructurePacks.getPackMetas())
         {
             final Path racine = meta.getPath();
@@ -232,6 +233,10 @@ final class TerrainJ1 implements ScenarioRunner.WithoutColony
                 {
                     pourLEau.add(meta.getName() + " " + chemin + " " + part + " %");
                 }
+                else if (part >= RegleSol.EAU_DU_PLAN_POUR_CENT)
+                {
+                    fermes.add(meta.getName() + " " + chemin + " " + part + " %");
+                }
                 else if (hasWater(plan, couche))
                 {
                     unPeu.add(meta.getName() + " " + chemin + " " + part + " %");
@@ -239,9 +244,11 @@ final class TerrainJ1 implements ScenarioRunner.WithoutColony
             }
         }
         lines.add("REVUE eau : " + lus + " plans de niveau 1 dans " + StructurePacks.getPackMetas().size() + " packs ; " + pourLEau.size()
-                    + " « pour l'eau » (" + RegleSol.EAU_DU_PLAN_POUR_CENT + " % ou plus des colonnes) ; " + unPeu.size()
+                    + " « pour l'eau » (" + RegleSol.EAU_DU_PLAN_POUR_CENT + " % ou plus des colonnes, eau reliée au bord) ; " + fermes.size()
+                    + " à bassin fermé de " + RegleSol.EAU_DU_PLAN_POUR_CENT + " % ou plus, sol automatique fait ; " + unPeu.size()
                     + " avec un peu d'eau à P ou dessous, sol automatique fait (l'ancienne règle les sautait)");
         pourLEau.forEach(l -> lines.add("REVUE pour l'eau : " + l));
+        fermes.forEach(l -> lines.add("REVUE bassin fermé : " + l));
         unPeu.forEach(l -> lines.add("REVUE un peu d'eau : " + l));
     }
 

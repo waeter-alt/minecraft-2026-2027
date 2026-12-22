@@ -58,18 +58,27 @@ public final class RegleSol
 
     /**
      * Un plan fait pour l'eau (ferme d'algues, pêcherie…) : au moins {@link #EAU_DU_PLAN_POUR_CENT} % de ses colonnes ont de
-     * l'eau dans sa couche de sol ou dessous. Ni terrassement ni refus pour l'eau. Le même calcul chez le client (bouton
+     * l'eau dans sa couche de sol ou dessous, reliée au bord du plan (un bassin fermé ne compte pas). Ni terrassement ni refus pour l'eau. Le même calcul chez le client (bouton
      * « Construire » / « Aplanir et construire ») et chez le serveur (le sol fait ou non) ; la rotation n'y change rien.
      *
      * @param coucheP la couche du plan posée à P : {@code primaryOffset.y − (ancre.y − P)}
      */
     public static boolean pourLEau(final Blueprint blueprint, final int coucheP)
     {
-        return partEau(blueprint, coucheP) >= EAU_DU_PLAN_POUR_CENT;
+        return partEau(blueprint, coucheP, true) >= EAU_DU_PLAN_POUR_CENT;
     }
 
     /** La part (en %, arrondie en dessous) des colonnes du plan qui ont de l'eau dans sa couche {@code coucheP} ou dessous. */
     public static int partEau(final Blueprint blueprint, final int coucheP)
+    {
+        return partEau(blueprint, coucheP, false);
+    }
+
+    /**
+     * @param ouverte ne compter que l'eau reliée (par les côtés) à une colonne du bord du plan : un pêcheur, un quai, un
+     *                bateau ouvrent sur l'eau du dehors, un bassin fermé (abreuvoir, fontaine, plantation) non
+     */
+    private static int partEau(final Blueprint blueprint, final int coucheP, final boolean ouverte)
     {
         final BlockState[] palette = blueprint.getPalette();
         final short[][][] structure = blueprint.getStructure();
@@ -79,7 +88,7 @@ public final class RegleSol
         }
         final int sz = structure[0].length;
         final int sx = structure[0][0].length;
-        int mouillees = 0;
+        final boolean[] eau = new boolean[sx * sz];
         for (int z = 0; z < sz; z++)
         {
             for (int x = 0; x < sx; x++)
@@ -88,12 +97,50 @@ public final class RegleSol
                 {
                     if (palette[structure[y][z][x]].getFluidState().is(FluidTags.WATER))
                     {
-                        mouillees++;
+                        eau[x + sx * z] = true;
                         break;
                     }
                 }
             }
         }
-        return (int) (mouillees * 100L / ((long) sx * sz));
+        boolean[] compte = eau;
+        if (ouverte)
+        {
+            compte = new boolean[sx * sz];
+            final java.util.ArrayDeque<Integer> file = new java.util.ArrayDeque<>();
+            for (int i = 0; i < sx * sz; i++)
+            {
+                final int x = i % sx;
+                final int z = i / sx;
+                if (eau[i] && (x == 0 || z == 0 || x == sx - 1 || z == sz - 1))
+                {
+                    compte[i] = true;
+                    file.add(i);
+                }
+            }
+            while (!file.isEmpty())
+            {
+                final int i = file.poll();
+                final int x = i % sx;
+                final int z = i / sx;
+                for (final int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
+                {
+                    final int nx = x + d[0];
+                    final int nz = z + d[1];
+                    final int j = nx + sx * nz;
+                    if (nx >= 0 && nz >= 0 && nx < sx && nz < sz && eau[j] && !compte[j])
+                    {
+                        compte[j] = true;
+                        file.add(j);
+                    }
+                }
+            }
+        }
+        int n = 0;
+        for (final boolean b : compte)
+        {
+            n += b ? 1 : 0;
+        }
+        return (int) (n * 100L / ((long) sx * sz));
     }
 }
