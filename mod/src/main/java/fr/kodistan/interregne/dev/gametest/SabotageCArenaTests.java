@@ -351,10 +351,53 @@ public final class SabotageCArenaTests
         ArenaPickupTests.whenLoaded(helper, level, player.blockPosition(), 200, () -> bothSetAsides(helper, player, level, chunk));
     }
 
+    /** What happened to the diamond swords of the level during {@link #bothSetAsides}, while it is not null. */
+    private static volatile List<String> swordTrail;
+    private static boolean trailing;
+
+    /** Each diamond sword that joins or leaves a level, with where and why, for the rare failure's message. */
+    private static synchronized void trailSwords()
+    {
+        if (trailing)
+        {
+            return;
+        }
+        trailing = true;
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, true,
+          net.neoforged.neoforge.event.entity.EntityJoinLevelEvent.class, event -> {
+              final List<String> trail = swordTrail;
+              if (trail != null && !event.getLevel().isClientSide() && event.getEntity() instanceof ItemEntity item && item.getItem().is(Items.DIAMOND_SWORD))
+              {
+                  trail.add("arrive " + item.position() + (event.isCanceled() ? " ANNULÉE" : ""));
+              }
+          });
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent.class, event -> {
+            final List<String> trail = swordTrail;
+            if (trail != null && !event.getLevel().isClientSide() && event.getEntity() instanceof ItemEntity item && item.getItem().is(Items.DIAMOND_SWORD))
+            {
+                final StringBuilder where = new StringBuilder();
+                for (final StackTraceElement frame : Thread.currentThread().getStackTrace())
+                {
+                    final String c = frame.getClassName();
+                    if (!c.startsWith("java.") && !c.startsWith("net.neoforged.bus") && !c.contains("SabotageCArenaTests") && where.length() < 600)
+                    {
+                        where.append(' ').append(c.substring(c.lastIndexOf('.') + 1)).append('.').append(frame.getMethodName());
+                    }
+                }
+                trail.add("part " + item.position() + " " + item.getRemovalReason() + " compte " + item.getItem().getCount() + " par" + where);
+            }
+        });
+    }
+
     private static void bothSetAsides(final GameTestHelper helper, final ServerPlayer player, final net.minecraft.server.level.ServerLevel level,
       final net.minecraft.world.level.ChunkPos chunk)
     {
-        final Runnable dropped = () -> around(player).forEach(ItemEntity::discard);
+        trailSwords();
+        swordTrail = new java.util.concurrent.CopyOnWriteArrayList<>();
+        final Runnable dropped = () -> {
+            swordTrail = null;
+            around(player).forEach(ItemEntity::discard);
+        };
         stepClean(dropped, () -> {
             fullHotbar(player);
             for (int i = ARENA.size(); i < 36; i++)
@@ -376,8 +419,9 @@ public final class SabotageCArenaTests
         helper.runAfterDelay(3, () -> stepClean(dropped, () -> {
             check(!ArenaBat.carries(player), "batte pas cassée");
             check(carriedOrAround(player, Items.DIAMOND_SWORD) == 1, "épée mise de côté perdue : " + carriedOrAround(player, Items.DIAMOND_SWORD)
-              + swordReport(player, level));
+              + swordReport(player, level) + " trajet : " + swordTrail);
             check(carriedOrAround(player, Items.GLOWSTONE_DUST) == 1, "objet de la case perdu");
+            swordTrail = null;
             around(player).forEach(ItemEntity::discard);
             level.setChunkForced(chunk.x, chunk.z, false);
             out(player);
