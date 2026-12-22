@@ -27,6 +27,12 @@ public final class ArenaLayouts
         return loaded.getOrDefault(id, ArenaLayout.EMPTY);
     }
 
+    /** The file's layout, whatever a test overrides (to find what an earlier real layout left in the world). */
+    public static ArenaLayout fromFile(final String id)
+    {
+        return loaded.getOrDefault(id, ArenaLayout.EMPTY);
+    }
+
     public static ArenaLayout get(final ArenaDefinition arena)
     {
         return get(arena.id());

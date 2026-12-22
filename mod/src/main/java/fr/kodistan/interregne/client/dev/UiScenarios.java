@@ -777,6 +777,24 @@ public final class UiScenarios
                 }
                 continue;
             }
+            if (page.equals("overview"))
+            {
+                // The war banner and « Tout reconstruire » after an assault: only players' walls pierced, then everything at once
+                final String key = fr.kodistan.interregne.economy.RegionalTreasury.keyOf(colony.getDimension(), colony.getID());
+                targets.add(new Target("hub-overview-murs", () -> {
+                    fr.kodistan.interregne.client.war.ClientWarRuins.put(new fr.kodistan.interregne.network.WarRuinsSyncPayload(key, 0, 0, false, 0, 12, 1));
+                    ColonyHubScreen.openDev(colony.getTownHall(), page, 0);
+                }));
+                targets.add(new Target("hub-overview-guerre", () -> {
+                    fr.kodistan.interregne.client.war.ClientWarRuins.put(new fr.kodistan.interregne.network.WarRuinsSyncPayload(key, 2, 8, true, 40, 137, 2));
+                    ColonyHubScreen.openDev(colony.getTownHall(), page, 0);
+                }));
+                targets.add(new Target("hub-overview", () -> {
+                    fr.kodistan.interregne.client.war.ClientWarRuins.put(new fr.kodistan.interregne.network.WarRuinsSyncPayload(key, 0, 0, false, 0, 0, 0));
+                    ColonyHubScreen.openDev(colony.getTownHall(), page, 0);
+                }));
+                continue;
+            }
             if (!page.equals("intendance"))
             {
                 targets.add(new Target("hub-" + page, () -> ColonyHubScreen.openDev(colony.getTownHall(), page, 0)));

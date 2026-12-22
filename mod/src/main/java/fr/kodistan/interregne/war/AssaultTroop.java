@@ -2,6 +2,7 @@ package fr.kodistan.interregne.war;
 
 import com.minecolonies.api.entity.mobs.AbstractEntityMinecoloniesRaider;
 import com.minecolonies.api.entity.mobs.RaiderType;
+import com.minecolonies.api.entity.pathfinding.IStuckHandler;
 import com.minecolonies.core.entity.pathfinding.navigation.AbstractAdvancedPathNavigate;
 import com.minecolonies.core.entity.pathfinding.navigation.PathingStuckHandler;
 import net.minecraft.nbt.CompoundTag;
@@ -50,6 +51,7 @@ public abstract class AssaultTroop extends AbstractEntityMinecoloniesRaider impl
     private static int defaultLevel = 1;
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
+    private final WallBreaker breaker = new WallBreaker(this);
 
     protected AssaultTroop(final EntityType<? extends AbstractEntityMinecoloniesRaider> type, final Level world)
     {
@@ -221,6 +223,12 @@ public abstract class AssaultTroop extends AbstractEntityMinecoloniesRaider impl
         return null;
     }
 
+    /** What the troop does about players' walls on its way (see {@link WallBreaker}). */
+    public WallBreaker breaker()
+    {
+        return breaker;
+    }
+
     @Override
     public AnimatableInstanceCache getAnimatableInstanceCache()
     {
@@ -232,20 +240,48 @@ public abstract class AssaultTroop extends AbstractEntityMinecoloniesRaider impl
      * (dobarbariansbreakthroughwalls), silently sets blocks to air around a stuck raider — building blocks vanished
      * with no troop battering them — and that also places ladders and leaf bridges to climb out, blocks left in the
      * world for good. Ours never touches a block: a stuck troop skips ahead along its path, and teleports to its goal
-     * when it is completely stuck. Only the troops' own counted blows wreck anything.
+     * when it is completely stuck — unless a player's wall is what holds it: then {@link WallBreaker} cuts a corridor
+     * and the teleport waits. Only the troops' own counted blows wreck anything.
      */
     @Override
+    @SuppressWarnings({"rawtypes", "unchecked"})
     public AbstractAdvancedPathNavigate getNavigation()
     {
         final boolean fresh = this.newNavigator == null;
         final AbstractAdvancedPathNavigate navigator = super.getNavigation();
         if (fresh)
         {
-            navigator.setStuckHandler(PathingStuckHandler.createStuckHandler()
-              .withTakeDamageOnStuck(0.4f)
+            final PathingStuckHandler stuck = PathingStuckHandler.createStuckHandler();
+            stuck.withTakeDamageOnStuck(0.4f)
               .withChanceToByPassMovingAway(0.20)
               .withTeleportSteps(5)
-              .withTeleportOnFullStuck());
+              .withTeleportOnFullStuck();
+            // A troop breaking a player's wall stays on its side of it: no skip ahead, no teleport (rules of 2026-12-19)
+            navigator.setStuckHandler(new IStuckHandler()
+            {
+                @Override
+                public void checkStuck(final net.minecraft.world.entity.ai.navigation.PathNavigation nav)
+                {
+                    if (breaker.holdsTeleport())
+                    {
+                        stuck.resetGlobalStuckTimers();
+                        return;
+                    }
+                    stuck.checkStuck(nav);
+                }
+
+                @Override
+                public void resetGlobalStuckTimers()
+                {
+                    stuck.resetGlobalStuckTimers();
+                }
+
+                @Override
+                public int getStuckLevel()
+                {
+                    return stuck.getStuckLevel();
+                }
+            });
         }
         return navigator;
     }

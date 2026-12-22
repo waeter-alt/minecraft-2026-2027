@@ -112,6 +112,7 @@ public final class ArenaSafeZones
         ArenaRuntime.addCloseHook((level, arena) -> ALLOWED.clear());
         ArenaRuntime.addTimer(ArenaSafeZones::tick);
         ArenaRuntime.addFixture(ArenaSafeZones::placeReturnPortals);
+        ArenaRuntime.addCloseHook((level, arena) -> removeReturnPortals(level, arena, false));
         ArenaDamageRules.addCancel(ArenaSafeZones::cancels);
         ArenaTargets.setSafeZoneTest(player -> zoneOf(player) != null);
         ArenaLoadout.setCounterRule(ArenaSafeZones::mayUseCounter);
@@ -328,6 +329,22 @@ public final class ArenaSafeZones
             for (final net.minecraft.core.BlockPos pos : portal.frame())
             {
                 ArenaRuntime.ensureBlock(level, pos, net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN.defaultBlockState());
+            }
+        }
+    }
+
+    /** At the closing the frames go: they must not outlive the layout that asked for them (a test's, a re-placed arena's). */
+    /** @param load whether to load the chunks to find the frames (the GameTests, which clean up before anyone plays) */
+    public static void removeReturnPortals(final ServerLevel level, final ArenaDefinition arena, final boolean load)
+    {
+        for (final ArenaLayout.SafeZone zone : ArenaLayouts.fromFile(arena.id()).safeZones())
+        {
+            for (final net.minecraft.core.BlockPos pos : returnPortal(zone).frame())
+            {
+                if ((load || level.isLoaded(pos)) && level.getBlockState(pos).is(net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN))
+                {
+                    level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+                }
             }
         }
     }

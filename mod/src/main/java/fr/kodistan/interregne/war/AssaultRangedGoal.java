@@ -275,6 +275,12 @@ public class AssaultRangedGoal extends Goal
 
     private void march(final BlockPos to)
     {
+        // A player's wall in the way: the troop cuts its corridor instead of walking round or teleporting
+        if (troop.breaker().handles(to))
+        {
+            marching = null;
+            return;
+        }
         if (!troop.getNavigation().isDone() && to.equals(marching))
         {
             return;
