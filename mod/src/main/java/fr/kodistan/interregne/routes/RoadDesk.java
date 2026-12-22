@@ -81,6 +81,10 @@ public final class RoadDesk
 
     private static String name(final ServerLevel level, final int colony)
     {
+        if (colony == RouteRegistry.EMPIRE)
+        {
+            return "Empire";
+        }
         final IColony found = IColonyManager.getInstance().getColonyByWorld(colony, level);
         return found == null ? "#" + colony : found.getName();
     }

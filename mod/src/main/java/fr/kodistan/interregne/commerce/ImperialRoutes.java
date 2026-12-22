@@ -234,8 +234,11 @@ public final class ImperialRoutes extends SavedData
      * no real colony).
      */
     @Nullable
-    public String open(final ServerLevel level, final IColony colony, final BlockPos market, final RouteEnds.End endA, final RouteEnds.End endB)
+    public String open(final ServerLevel level, final IColony colony, final BlockPos market, final RouteEnds.End endA, final RouteEnds.End given)
     {
+        // The Empire is a named end: a later road to it may end on this one, and the caravans follow both to the gate
+        final RouteEnds.End endB = given.colony() == RouteRegistry.EMPIRE ? given
+                                   : new RouteEnds.End(given.at(), given.lead(), RouteRegistry.EMPIRE, given.gate(), given.border());
         final String refusal = pay(level.getServer(), colony, market);
         if (refusal != null)
         {
@@ -256,12 +259,19 @@ public final class ImperialRoutes extends SavedData
                 fail(level, id, market);
                 return;
             }
+            if (plan.joined)
+            {
+                joined(level, colony);
+            }
             final int seconds = Config.IMPERIAL_ROAD_SECONDS.get();
             RouteSite.launch(level, new RouteBuilder(level, plan), seconds, Component.literal("⚒ Route impériale"), () -> {
                 final RouteRegistry registry = RouteRegistry.get(level.getServer());
                 registry.record(plan, endA, endB);
                 registry.broadcast();
-                final BlockPos[] cells = registry.path(registry.roadCount() - 1);
+                // Frozen once: the branch, then the road it ends on up to the gate (the caravans never read the registry live)
+                final int recorded = registry.roadCount() - 1;
+                final BlockPos[] through = registry.pathThrough(recorded);
+                final BlockPos[] cells = through != null ? through : registry.path(recorded);
                 final long[] path = new long[cells.length];
                 for (int i = 0; i < cells.length; i++)
                 {
@@ -281,6 +291,28 @@ public final class ImperialRoutes extends SavedData
                      + portee + " blocs) : aucune route possible.";
         }
         return null;
+    }
+
+    /**
+     * The road ends on one already leading to the Empire: only its branch is built, so part of its price goes back.
+     */
+    private static void joined(final ServerLevel level, final IColony colony)
+    {
+        final long back = joinRefund(Config.IMPERIAL_ROAD_COST.get(), Config.IMPERIAL_ROAD_JOIN_SHARE.get());
+        if (back <= 0)
+        {
+            return;
+        }
+        RegionalTreasury.get(level.getServer()).credit(colony, back);
+        InterregneMod.LOGGER.info("[route impériale] #{} : se greffe sur une route impériale déjà bâtie, {} couronnes rendues au trésor", colony.getID(), back);
+        tell(level, colony.getID(), "⚒ La route impériale rejoint une route impériale déjà bâtie : seul l'embranchement est construit, " + back
+                                      + " couronnes rendues au trésor régional.");
+    }
+
+    /** What a road that ends on another gets back of its price. */
+    public static long joinRefund(final long cost, final double share)
+    {
+        return Math.round(cost * Math.clamp(share, 0.0, 1.0));
     }
 
     private static void fail(final ServerLevel level, final int colonyId, final BlockPos market)

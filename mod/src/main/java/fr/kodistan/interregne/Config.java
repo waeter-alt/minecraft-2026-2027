@@ -465,6 +465,10 @@ public final class Config
       .comment("Seconds the road to the Entrepôts de la Couronne takes to build")
       .defineInRange("imperialRoadSeconds", 60, 5, 3600);
 
+    public static final ModConfigSpec.DoubleValue IMPERIAL_ROAD_JOIN_SHARE = BUILDER
+      .comment("Share of imperialRoadCost given back to a town whose road to the Empire ends on one already built (only its branch is built)")
+      .defineInRange("imperialRoadJoinShare", 0.5, 0.0, 1.0);
+
     public static final ModConfigSpec.IntValue IMPERIAL_MAX_CRATES = BUILDER
       .comment("Most crates one caravan to the Entrepôts de la Couronne may carry")
       .defineInRange("imperialMaxCrates", 64, 1, 256);
