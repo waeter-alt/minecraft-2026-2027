@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.ecurie;
 
+import icy.betterhorses.net.BhHorseAttachments;
 import icy.betterhorses.net.BhJumpHeight;
 import icy.betterhorses.net.HorsePlacement;
 import icy.betterhorses.net.HorseTracker;
@@ -9,7 +10,11 @@ import icy.betterhorses.net.entity.BhBreedHorse;
 import icy.betterhorses.net.inventory.GearSlot;
 import icy.betterhorses.net.registry.BhContent;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EntityType;
@@ -142,6 +147,103 @@ public final class MontureEntites
         final String nom = horse.getCustomName() == null ? "" : horse.getCustomName().getString();
         return new Style(connu.robe(), couleur == null ? "" : couleur.getName(), armure, !data.bh_getGearContainer().getItem(GearSlot.CHEST.ordinal()).isEmpty(),
           !data.bh_getBannerContainer().getItem(0).isEmpty(), nom);
+    }
+
+    /**
+     * Everything Icy's Better Horses 2.1.8 draws of this horse, so a copy that is not in the world can be drawn the same
+     * ({@link #appliquer}). Read only from a living horse, once each time its body changes ({@code Montures.photographier}).
+     * <p>
+     * Inventory of the jar (renderers {@code BhHorseRenderer}, {@code BhNamedCoats}, {@code BhBreedCarpets}, layers
+     * {@code BhTackLayer}, {@code HorseChestLayer}, {@code BhBannerLayer}, {@code HorseStabilizerLayer},
+     * {@code BhUnicornHornLayer}, model {@code BhHorseModel}, the breeds' {@code *StabilizerGeoModel}):
+     * <ul>
+     * <li>coat: {@code BhBreedHorse.bhCoat()} (synched entity data), read with the coat set of the breed;</li>
+     * <li>blood: attachments {@code GENDER}, {@code BREED}, {@code SPECIES} (strings) and {@code BREED_MIXED};</li>
+     * <li>gear: the whole {@code bh_getGearContainer()}, one stack per {@code GearSlot} (CHEST, HOOVES, MEDKIT, STABILIZER,
+     * CARPET), and what the server derives from it for the client, which has no container: {@code GEAR_FLAGS} whole (read by
+     * {@code bh_hasGear}, so the chest layer, the stabilizer layer and the renderer), {@code CARPET} (colour id, read by
+     * {@code bh_getCarpet}), {@code ENDER_CHEST}, {@code UPGRADED_SADDLE}, {@code CART}, {@code STABILIZER_STATE};</li>
+     * <li>body armour ({@code getBodyArmorItem}, read by the renderer, the banner and the horn layers);</li>
+     * <li>banner: {@code bh_getBannerContainer()} slot 0 on the server, the {@code BANNER} attachment on the client;</li>
+     * <li>saddle and name: {@code isSaddled}, {@code getCustomName} (a named coat follows the name).</li>
+     * </ul>
+     * Not kept: what only moves (gait, begging, kick, combat, surge, charge), the owner, the bond and the cart's own entity.
+     */
+    public static CompoundTag apparence(final AbstractHorse horse)
+    {
+        final HolderLookup.Provider registres = horse.registryAccess();
+        final IHorseData data = IHorseData.of(horse);
+        final CompoundTag tag = new CompoundTag();
+        if (horse instanceof BhBreedHorse race)
+        {
+            tag.putInt("robe", race.bhCoat());
+        }
+        tag.putString("sexe", horse.getData(BhHorseAttachments.GENDER));
+        tag.putString("lignee", horse.getData(BhHorseAttachments.BREED));
+        tag.putString("espece", horse.getData(BhHorseAttachments.SPECIES));
+        tag.putBoolean("croise", horse.getData(BhHorseAttachments.BREED_MIXED));
+        tag.putInt("equipement_drapeaux", horse.getData(BhHorseAttachments.GEAR_FLAGS));
+        tag.putInt("tapis", horse.getData(BhHorseAttachments.CARPET));
+        tag.putBoolean("coffre_ender", horse.getData(BhHorseAttachments.ENDER_CHEST));
+        tag.putBoolean("selle_amelioree", horse.getData(BhHorseAttachments.UPGRADED_SADDLE));
+        tag.putBoolean("charrette", horse.getData(BhHorseAttachments.CART));
+        tag.putInt("stabilisateur", horse.getData(BhHorseAttachments.STABILIZER_STATE));
+        final ListTag equipement = new ListTag();
+        final SimpleContainer gear = data.bh_getGearContainer();
+        for (int i = 0; i < gear.getContainerSize(); i++)
+        {
+            equipement.add(gear.getItem(i).saveOptional(registres));
+        }
+        tag.put("equipement", equipement);
+        tag.put("armure", horse.getBodyArmorItem().saveOptional(registres));
+        tag.put("banniere", data.bh_getBannerContainer().getItem(0).saveOptional(registres));
+        tag.putBoolean("selle", horse.isSaddled());
+        if (horse.getCustomName() != null)
+        {
+            tag.putString("nom", horse.getCustomName().getString());
+        }
+        return tag;
+    }
+
+    /** Dresses a horse that is not in the world (a box's, a screen's) as {@link #apparence} saw the real one; either side. */
+    public static void appliquer(final AbstractHorse horse, final CompoundTag tag)
+    {
+        if (tag.isEmpty())
+        {
+            return;
+        }
+        final HolderLookup.Provider registres = horse.registryAccess();
+        final IHorseData data = IHorseData.of(horse);
+        if (horse instanceof BhBreedHorse race)
+        {
+            race.bhSetCoat(tag.getInt("robe"));
+        }
+        horse.setData(BhHorseAttachments.GENDER, tag.getString("sexe"));
+        horse.setData(BhHorseAttachments.BREED, tag.getString("lignee"));
+        horse.setData(BhHorseAttachments.SPECIES, tag.getString("espece"));
+        horse.setData(BhHorseAttachments.BREED_MIXED, tag.getBoolean("croise"));
+        final ListTag equipement = tag.getList("equipement", Tag.TAG_COMPOUND);
+        final SimpleContainer gear = data.bh_getGearContainer();
+        for (int i = 0; i < gear.getContainerSize() && i < equipement.size(); i++)
+        {
+            gear.setItem(i, ItemStack.parseOptional(registres, equipement.getCompound(i)));
+        }
+        // After the container: on the server, filling it derives these again, the same
+        horse.setData(BhHorseAttachments.GEAR_FLAGS, tag.getInt("equipement_drapeaux"));
+        horse.setData(BhHorseAttachments.CARPET, tag.getInt("tapis"));
+        horse.setData(BhHorseAttachments.ENDER_CHEST, tag.getBoolean("coffre_ender"));
+        horse.setData(BhHorseAttachments.UPGRADED_SADDLE, tag.getBoolean("selle_amelioree"));
+        horse.setData(BhHorseAttachments.CART, tag.getBoolean("charrette"));
+        horse.setData(BhHorseAttachments.STABILIZER_STATE, tag.getInt("stabilisateur"));
+        horse.setItemSlot(EquipmentSlot.BODY, ItemStack.parseOptional(registres, tag.getCompound("armure")));
+        final ItemStack banniere = ItemStack.parseOptional(registres, tag.getCompound("banniere"));
+        data.bh_getBannerContainer().setItem(0, banniere);
+        horse.setData(BhHorseAttachments.BANNER, banniere);
+        if (tag.getBoolean("selle") && !horse.isSaddled())
+        {
+            horse.equipSaddle(new ItemStack(ModItems.UPGRADED_SADDLE), null);
+        }
+        horse.setCustomName(tag.contains("nom") ? Component.literal(tag.getString("nom")) : null);
     }
 
     public static int lien(final AbstractHorse horse)

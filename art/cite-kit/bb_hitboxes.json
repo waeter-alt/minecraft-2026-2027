@@ -643,6 +643,16 @@
    16
   ]
  ],
+ "enseigne_ecurie": [
+  [
+   2,
+   1,
+   13,
+   14,
+   15,
+   16
+  ]
+ ],
  "enseigne_enclume": [
   [
    7,
@@ -807,6 +817,16 @@
    10,
    16,
    10
+  ]
+ ],
+ "girouette_fer_a_cheval": [
+  [
+   7,
+   0,
+   7,
+   9,
+   16,
+   9
   ]
  ],
  "guichet_imperial": [
