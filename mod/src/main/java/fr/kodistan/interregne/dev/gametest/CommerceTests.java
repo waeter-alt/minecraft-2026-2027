@@ -148,7 +148,16 @@ public final class CommerceTests
         final ServerLevel level = helper.getLevel();
         final Contracts contracts = Contracts.get(level.getServer());
         final Contract contract = caravan(helper, contracts);
-        contracts.showOrHide(level.getServer(), level, contract, true);
+        // The horse mod is loaded in GameTests, which would give a draught horse and its cart: this test is about the mule.
+        Contracts.muleForcee = true;
+        try
+        {
+            contracts.showOrHide(level.getServer(), level, contract, true);
+        }
+        finally
+        {
+            Contracts.muleForcee = false;
+        }
         final Entity mule = contract.puppet == null ? null : level.getEntity(contract.puppet);
         final Entity driver = contract.driver == null ? null : level.getEntity(contract.driver);
         final String problem;
