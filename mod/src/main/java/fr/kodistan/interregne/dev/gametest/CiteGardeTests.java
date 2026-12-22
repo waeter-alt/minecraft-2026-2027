@@ -387,6 +387,12 @@ public final class CiteGardeTests
         final GameRules.BooleanValue rule = helper.getLevel().getGameRules().getRule(GameRules.RULE_DOFIRETICK);
         final boolean before = rule.get();
         rule.set(true, helper.getLevel().getServer());
+        // Under the rain, vanilla fire goes out at random on each tick (20 % and more): the witness outside the city then
+        // died now and then (2026-12-22), depending on the test world's weather. No rain for the time of the test.
+        final float rain = helper.getLevel().getRainLevel(1f);
+        final float thunder = helper.getLevel().getThunderLevel(1f);
+        helper.getLevel().setRainLevel(0f);
+        helper.getLevel().setThunderLevel(0f);
         try
         {
             avecCite(helper, level -> {
@@ -425,8 +431,11 @@ public final class CiteGardeTests
                 }
                 check(level.getBlockState(brasero).is(Blocks.FIRE) && level.getBlockState(brasero).getValue(FireBlock.AGE) == 0, "un brasero sur netherrack s'est éteint");
 
+                // On stone, nothing to burn around: a vanilla fire of age 0 then always lives through its tick. On planks,
+                // the tick could burn the planks away (8 % of the time) and the fire, with nothing left under it, went out
+                // with them (2026-12-22)
                 final BlockPos temoin = DEHORS.offset(2, 0, 2);
-                level.setBlock(temoin.below(), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+                level.setBlock(temoin.below(), Blocks.STONE.defaultBlockState(), 3);
                 level.setBlock(temoin, Blocks.FIRE.defaultBlockState(), 3);
                 level.getBlockState(temoin).tick(level, temoin, level.getRandom());
                 check(level.getBlockState(temoin).is(Blocks.FIRE), "témoin : hors de la cité le feu vit après un tic");
@@ -437,6 +446,8 @@ public final class CiteGardeTests
         finally
         {
             rule.set(before, helper.getLevel().getServer());
+            helper.getLevel().setRainLevel(rain);
+            helper.getLevel().setThunderLevel(thunder);
         }
     }
 
