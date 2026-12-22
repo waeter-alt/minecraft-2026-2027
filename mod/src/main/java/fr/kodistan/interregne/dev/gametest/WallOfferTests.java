@@ -35,8 +35,10 @@ import java.util.UUID;
 
 /**
  * What a town pays for its walls ({@code Walls.build} and {@code demolish}, the packets' handlers once the town is
- * known): the first one is a gift whatever its length and its gates, nothing comes back when it is torn down, the next
- * one is paid and refunded, a refusal leaves the gift whole, and the course's « murailles » step is still ticked.
+ * known): the first one is a gift whatever its length, with its towers and its first gate (the further gates keep their
+ * price), nothing comes back when it is torn down, the next one is paid and refunded, a refusal leaves the gift whole,
+ * and the course's « murailles » step is still ticked. And what stops a wall: a building of the town, nothing else a
+ * player left on the ground; an open wall needs no gate.
  * <p>
  * Each test lays its own ground far from the test grid (a wall is much larger than a test's cell) and keeps those chunks
  * loaded while it runs.
@@ -66,11 +68,44 @@ public final class WallOfferTests
             case "getCenter" -> center;
             case "getWorld" -> level;
             case "isCoordInColony" -> true;
+            case "getBuildingManager" -> manager(method.getReturnType(), id);
             case "hashCode" -> System.identityHashCode(proxy);
             case "equals" -> proxy == args[0];
             case "toString", "getName" -> "ville-muraille-" + id;
             default -> nothing(method.getReturnType());
         });
+    }
+
+    /** The stand-in towns' buildings, by town: a box each, at its highest level. */
+    private static final Map<Integer, Map<BlockPos, com.minecolonies.api.colony.buildings.IBuilding>> BUILDINGS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static Object manager(final Class<?> type, final int id)
+    {
+        return Proxy.newProxyInstance(WallOfferTests.class.getClassLoader(), new Class<?>[] {type}, (proxy, method, args) -> switch (method.getName())
+        {
+            case "getBuildings" -> BUILDINGS.getOrDefault(id, Map.of());
+            case "hashCode" -> System.identityHashCode(proxy);
+            case "equals" -> proxy == args[0];
+            case "toString" -> "batiments-" + id;
+            default -> nothing(method.getReturnType());
+        });
+    }
+
+    /** A building of the stand-in town standing in this box. */
+    private static void building(final int id, final BlockPos from, final BlockPos to)
+    {
+        final Object building = Proxy.newProxyInstance(WallOfferTests.class.getClassLoader(), new Class<?>[] {com.minecolonies.api.colony.buildings.IBuilding.class},
+          (proxy, method, args) -> switch (method.getName())
+          {
+              case "getCorners" -> new net.minecraft.util.Tuple<>(from, to);
+              case "getPosition", "getID" -> from;
+              case "getBuildingLevel", "getMaxBuildingLevel" -> 1;
+              case "hashCode" -> System.identityHashCode(proxy);
+              case "equals" -> proxy == args[0];
+              case "toString" -> "batiment-" + from.toShortString();
+              default -> nothing(method.getReturnType());
+          });
+        BUILDINGS.computeIfAbsent(id, k -> new java.util.concurrent.ConcurrentHashMap<>()).put(from, (com.minecolonies.api.colony.buildings.IBuilding) building);
     }
 
     private static Object stub(final Class<?> type)
@@ -164,6 +199,7 @@ public final class WallOfferTests
         final MinecraftServer server = helper.getLevel().getServer();
         final String key = RegionalTreasury.keyOf(colony);
         WallRegistry.get(server).forget(key);
+        BUILDINGS.remove(colony.getID());
         final RegionalTreasury treasury = RegionalTreasury.get(server);
         treasury.spend(colony, treasury.balance(colony));
         treasury.forget(key);
@@ -298,10 +334,11 @@ public final class WallOfferTests
     }
 
     /**
-     * A wall along the edge of the starting land, five gates, for a town without a single Couronne: free all the same.
+     * A wall along the edge of the starting land, five gates: the wall, its towers and its first gate are the gift, the
+     * four other gates keep their price (60 + 120 + 240 + 480). Without that sum nothing starts and the gift stays whole.
      */
     @GameTest(template = "empty", timeoutTicks = 3600)
-    public static void grandeMurailleCinqPortesOfferte(final GameTestHelper helper)
+    public static void grandeMurailleOfferteSaufLesPortesEnPlus(final GameTestHelper helper)
     {
         final ServerLevel level = helper.getLevel();
         final MinecraftServer server = level.getServer();
@@ -318,19 +355,30 @@ public final class WallOfferTests
         final List<WallTrace.Point> points = square(x, z, side);
         final List<WallTrace.Point> gates = gates(helper, points, true, new WallTrace.Point(x + 80, z), new WallTrace.Point(x + side, z + 80),
           new WallTrace.Point(x + 80, z + side), new WallTrace.Point(x, z + 80), new WallTrace.Point(x + 40, z));
-        final long price = layout(level, points, true, gates).cost(LEVEL);
-        EcoTests.check(helper, price > 2_000, "une grande muraille à cinq portes vaut cher : " + price);
+        final WallLayout layout = layout(level, points, true, gates);
+        EcoTests.check(helper, layout.cost(LEVEL) > 2_000, "une grande muraille à cinq portes vaut cher : " + layout.cost(LEVEL));
+        EcoTests.expect(helper, 900, layout.gatesCost(LEVEL), "les quatre portes en plus");
         EcoTests.expect(helper, 0, balance(helper, colony), "la ville n'a rien");
 
         Walls.build(player, colony, payload(colony, points, gates, true));
-        EcoTests.check(helper, Walls.building(colony), "le chantier démarre sans une Couronne");
+        EcoTests.check(helper, !Walls.building(colony), "sans de quoi payer les portes en plus : refusé");
+        EcoTests.check(helper, Walls.dernierRefus().contains("portes en plus") && Walls.dernierRefus().contains("offerts"), "le refus dit ce qui est à payer : " + Walls.dernierRefus());
+        EcoTests.check(helper, registry(helper).firstWallOffered(key), "ce refus ne consomme pas l'offre");
+
+        // One gate: nothing to pay at all, whatever the length
+        final long credited = 900 + 55;
+        RegionalTreasury.get(server).credit(colony, credited);
+        final long before = balance(helper, colony);
+        Walls.build(player, colony, payload(colony, points, gates, true));
+        EcoTests.check(helper, Walls.building(colony), "le chantier démarre : " + Walls.dernierRefus());
         EcoTests.expect(helper, 5, registry(helper).of(colony).gates().size(), "les cinq portes sont du chantier");
-        EcoTests.expect(helper, 0, registry(helper).of(colony).spent(), "rien de dépensé");
+        EcoTests.expect(helper, 900, registry(helper).of(colony).spent(), "seules les portes 2 à 5 sont dépensées");
+        EcoTests.check(helper, balance(helper, colony) >= before - 900, "rien d'autre n'est débité (" + before + " → " + balance(helper, colony) + ")");
         EcoTests.check(helper, !registry(helper).firstWallOffered(key), "l'offre est consommée");
         helper.onEachTick(() -> {
             if (!Walls.building(colony))
             {
-                EcoTests.expect(helper, 0, registry(helper).of(colony).spent(), "toujours rien à rembourser une fois bâtie");
+                EcoTests.expect(helper, 900, registry(helper).of(colony).spent(), "la démolition rendra les portes payées, rien de plus");
                 release(helper, forced, colony);
                 helper.succeed();
             }
@@ -338,7 +386,8 @@ public final class WallOfferTests
     }
 
     /**
-     * A wall refused (no gate, then something in the way) leaves the gift whole: the next valid trace is free.
+     * A wall refused (closed without a gate, then through a building of the town) leaves the gift whole; a block a
+     * player left on the trace is no refusal: the wall takes its place, and the building is never touched.
      */
     @GameTest(template = "empty", timeoutTicks = 1200)
     public static void unRefusNeConsommePasLOffre(final GameTestHelper helper)
@@ -359,26 +408,95 @@ public final class WallOfferTests
         final List<WallTrace.Point> gates = gates(helper, points, true, new WallTrace.Point(x + 20, z));
 
         Walls.build(player, colony, payload(colony, points, List.of(), true));
-        EcoTests.check(helper, !Walls.building(colony), "sans porte : refusé");
+        EcoTests.check(helper, !Walls.building(colony), "fermée sans porte : refusé");
         EcoTests.check(helper, registry(helper).firstWallOffered(key), "le refus « pas de porte » ne consomme pas l'offre");
 
-        final BlockPos obstacle = new BlockPos(x + side, Y + 1, z + 20);
-        level.setBlock(obstacle, Blocks.OAK_PLANKS.defaultBlockState(), 2);
+        // A hut of the town across the east side: refused, said so, and not a block of it moves
+        final BlockPos hutFrom = new BlockPos(x + side - 2, Y + 1, z + 18);
+        final BlockPos hutTo = new BlockPos(x + side + 2, Y + 4, z + 22);
+        for (final BlockPos pos : BlockPos.betweenClosed(hutFrom, hutTo))
+        {
+            level.setBlock(pos.immutable(), Blocks.OAK_PLANKS.defaultBlockState(), 2);
+        }
+        building(9873, hutFrom, hutTo);
         Walls.build(player, colony, payload(colony, points, gates, true));
-        EcoTests.check(helper, !Walls.building(colony), "un bloc posé sous le tracé : refusé");
+        EcoTests.check(helper, !Walls.building(colony), "à travers un bâtiment de la ville : refusé");
+        EcoTests.check(helper, Walls.dernierRefus().contains("bâtiment"), "le refus dit pourquoi : " + Walls.dernierRefus());
         EcoTests.check(helper, registry(helper).of(colony) == null, "aucune muraille gardée après un refus");
-        EcoTests.check(helper, registry(helper).firstWallOffered(key), "le refus « obstacle » ne consomme pas l'offre");
-        level.setBlock(obstacle, Blocks.AIR.defaultBlockState(), 2);
+        EcoTests.check(helper, registry(helper).firstWallOffered(key), "le refus « bâtiment » ne consomme pas l'offre");
+
+        // The same hut no longer the town's (demolished in its books), its planks left standing, and a lone pillar on
+        // the north side, taller than the wall: nothing is refused any more, the wall takes their place
+        BUILDINGS.remove(9873);
+        final BlockPos pillar = new BlockPos(x + 8, Y + 1, z);
+        for (int dy = 0; dy < 14; dy++)
+        {
+            level.setBlock(pillar.above(dy), Blocks.COBBLESTONE.defaultBlockState(), 2);
+        }
+        // A hut beside the wall, two blocks from its side: no margin keeps the wall away, and the hut stays whole
+        final BlockPos besideFrom = new BlockPos(x + 14, Y + 1, z + side + 5);
+        final BlockPos besideTo = new BlockPos(x + 18, Y + 3, z + side + 9);
+        for (final BlockPos pos : BlockPos.betweenClosed(besideFrom, besideTo))
+        {
+            level.setBlock(pos.immutable(), Blocks.BRICKS.defaultBlockState(), 2);
+        }
+        building(9873, besideFrom, besideTo);
 
         final long before = balance(helper, colony);
         Walls.build(player, colony, payload(colony, points, gates, true));
-        EcoTests.check(helper, Walls.building(colony), "le tracé corrigé démarre");
+        EcoTests.check(helper, Walls.building(colony), "des blocs de joueur sur le tracé, un bâtiment à côté : le chantier démarre (" + Walls.dernierRefus() + ")");
         EcoTests.check(helper, balance(helper, colony) >= before, "et il est offert");
         EcoTests.expect(helper, 0, registry(helper).of(colony).spent(), "rien de dépensé");
         EcoTests.check(helper, !registry(helper).firstWallOffered(key), "l'offre est consommée cette fois");
         helper.onEachTick(() -> {
             if (!Walls.building(colony))
             {
+                for (int dy = 0; dy < 14; dy++)
+                {
+                    EcoTests.check(helper, !level.getBlockState(pillar.above(dy)).is(Blocks.COBBLESTONE), "le pilier du joueur est dégagé à y+" + dy);
+                }
+                for (final BlockPos pos : BlockPos.betweenClosed(hutFrom, hutTo))
+                {
+                    EcoTests.check(helper, !level.getBlockState(pos).is(Blocks.OAK_PLANKS), "les planches laissées sur le tracé sont remplacées à " + pos.toShortString());
+                }
+                for (final BlockPos pos : BlockPos.betweenClosed(besideFrom, besideTo))
+                {
+                    EcoTests.check(helper, level.getBlockState(pos).is(Blocks.BRICKS), "le bâtiment voisin n'est pas touché à " + pos.toShortString());
+                }
+                release(helper, forced, colony);
+                helper.succeed();
+            }
+        });
+    }
+
+    /**
+     * An open wall is walked round: it needs no gate. Two towers and the stretch between them, nothing else.
+     */
+    @GameTest(template = "empty", timeoutTicks = 1200)
+    public static void uneMurailleOuverteSePasseDePorte(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final MinecraftServer server = level.getServer();
+        final List<long[]> forced = new ArrayList<>();
+        final int x = 46_000;
+        final int z = 40_000;
+        ground(level, forced, x - 16, z - 16, x + 32, z + 16);
+        final IColony colony = town(level, 9874, new BlockPos(x + 6, Y, z));
+        final String key = RegionalTreasury.keyOf(colony);
+        final ServerPlayer player = player(helper, "muraille-9874");
+        Tutorial.entry(server, colony);
+
+        // Ten blocks: too short for any gate, the trace a beginner's « two clicks » gives
+        final List<WallTrace.Point> points = List.of(new WallTrace.Point(x, z), new WallTrace.Point(x + 10, z));
+        Walls.build(player, colony, payload(colony, points, List.of(), false));
+        EcoTests.check(helper, Walls.building(colony), "ouverte, sans porte : le chantier démarre (" + Walls.dernierRefus() + ")");
+        EcoTests.expect(helper, 0, registry(helper).of(colony).spent(), "offerte");
+        EcoTests.check(helper, !registry(helper).firstWallOffered(key), "l'offre est consommée");
+        EcoTests.check(helper, Tutorial.entry(server, colony).actions().contains(Parcours.MURAILLE), "l'action « muraille » du tuto est cochée");
+        helper.onEachTick(() -> {
+            if (!Walls.building(colony))
+            {
+                EcoTests.check(helper, !level.getBlockState(new BlockPos(x + 5, Y + 2, z)).isAir(), "le mur est debout");
                 release(helper, forced, colony);
                 helper.succeed();
             }

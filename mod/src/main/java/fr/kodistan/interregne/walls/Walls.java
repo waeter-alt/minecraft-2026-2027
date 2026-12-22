@@ -109,20 +109,17 @@ public final class Walls
         final List<WallTrace.Point> points = WallTrace.unflat(payload.points());
         final List<WallTrace.Point> gates = new ArrayList<>(WallTrace.unflat(payload.gates()));
         final int count = points.size();
-        if (count < 2 || count > MAX_POINTS || (payload.closed() && count < 3) || gates.size() > WallLevels.MAX_GATES)
+        // The gates on the roads come on top of the wall's own (counted once the wall is laid out, see apply)
+        if (count < 2 || count > MAX_POINTS || (payload.closed() && count < 3) || gates.size() > WallLevels.MAX_GATES + MAX_POINTS)
         {
             return;
         }
         // The planner already adds a gate where the trace crosses a trade road; a road built meanwhile gets one too
         gates.addAll(WallLayout.crossings(points, payload.closed(), gates, fr.kodistan.interregne.routes.RouteRegistry.get(player.server)::onRoad));
-        if (gates.size() > WallLevels.MAX_GATES)
+        // An open wall is walked round: only one that closes the town in needs a way through
+        if (gates.isEmpty() && payload.closed())
         {
-            refuse(player, "Trop de portes : " + WallLevels.MAX_GATES + " au plus, routes commerciales comprises.");
-            return;
-        }
-        if (gates.isEmpty())
-        {
-            refuse(player, "Une muraille a besoin d'au moins une porte.");
+            refuse(player, "Une muraille fermée a besoin d'au moins une porte.");
             return;
         }
         final BlockPos center = colony.getCenter();
@@ -196,21 +193,9 @@ public final class Walls
         // A new wall looks through wall blocks on its own trace too: those of a site cut short by a server stop
         // before this was saved would otherwise block the very wall that resumes them
         final java.util.Set<Long> own = old == null ? WallLayout.ownCells(points, closed) : WallLayout.ownCells(old.points(), old.closed());
-        final java.util.function.LongPredicate roads = fr.kodistan.interregne.routes.RouteRegistry.get(level.getServer())::onRoad;
-        final WallLayout.Ground reader = (x, z) -> {
-            final long cell = WallRegistry.cell(x, z);
-            final Terrain.Probe known = ground.get(cell);
-            if (known != null)
-            {
-                return known;
-            }
-            final Terrain.Probe probe = WallLayout.overRoad(Terrain.probe(level, x, z, own.contains(cell) ? WallBlocks::isWallBlock : null), x, z, roads);
-            if (probe.loaded() && !probe.blocked())
-            {
-                ground.put(cell, probe);
-            }
-            return probe;
-        };
+        // The whole trace is read here, wherever the player stands: what his client had not loaded is no reason to refuse
+        charger(level, WallLayout.ownCells(points, closed));
+        final WallLayout.Ground reader = reader(level, colony, ground, own);
         final WallLayout.Claim claim = (x, z) -> colony.isCoordInColony(level, new BlockPos(x, 64, z));
         final WallLevels.Level look = WallLevels.of(wallLevel);
         final WallLayout layout = WallLayout.of(points, closed, gates, look, reader, claim);
@@ -218,7 +203,7 @@ public final class Walls
         {
             if (!upgrade)
             {
-                refuse(player, "La muraille touche un bâtiment, se pose sur une route, sort de la ville ou une porte ne tient pas : retire les parties rouges.");
+                refuse(player, raison(layout.causes()));
                 return;
             }
             player.sendSystemMessage(Component.literal("Attention : " + layout.blocked() + " section(s) de la muraille n'ont pas pu être générées "
@@ -231,26 +216,32 @@ public final class Walls
             final WallLayout before = WallLayout.of(old.points(), old.closed(), old.gates(), look, reader, claim);
             cost = WallLevels.editCost(cost, before.cost(look), look);
         }
-        // The town's first wall is a gift, whatever its length and its gates: a player who cannot afford the wall he
-        // traced builds none and never finishes the course. Nothing is spent, so its demolition gives nothing back.
+        // The town's first wall is a gift, whatever its length: a player who cannot afford the wall he traced builds
+        // none and never finishes the course. Only its gates beyond the first are paid (and given back at its demolition).
         final boolean offered = old == null && WallRegistry.get(player.server).firstWallOffered(key);
-        if (player.isCreative() || offered)
+        if (player.isCreative())
         {
             cost = 0;
+        }
+        else if (offered)
+        {
+            // The wall, its towers and its first gate (free anyway); the further gates keep their price
+            cost = layout.gatesCost(look);
         }
         final TreasuryPayment payment = TreasuryPayment.pay(player, colony, cost);
         if (payment == null)
         {
-            refuse(player, "Il te faut " + Wallet.couronnes(cost, null) + " pour ce chantier (trésor régional compris).");
+            refuse(player, offered ? "Il te faut " + Wallet.couronnes(cost, null) + " pour les portes en plus (le mur et la première porte sont offerts) : retire des portes, ou reviens plus riche."
+                             : "Il te faut " + Wallet.couronnes(cost, null) + " pour ce chantier (trésor régional compris).");
             return;
+        }
+        if (offered && !player.isCreative())
+        {
+            player.sendSystemMessage(Component.literal("Première muraille : mur, tours et première porte offerts.").withStyle(ChatFormatting.GRAY));
         }
         if (cost > 0)
         {
             player.sendSystemMessage(Component.literal("Payé : " + payment.describe() + ".").withStyle(ChatFormatting.GRAY));
-        }
-        else if (offered && !player.isCreative())
-        {
-            player.sendSystemMessage(Component.literal("Première muraille : offerte.").withStyle(ChatFormatting.GRAY));
         }
         buildSite(player, colony, level, old, points, gates, closed, wallLevel, ground, reader, claim, layout, cost);
     }
@@ -371,25 +362,85 @@ public final class Walls
         final ServerLevel level = player.serverLevel();
         final Map<Long, Terrain.Probe> ground = new HashMap<>(wall.ground());
         final java.util.Set<Long> own = WallLayout.ownCells(wall.points(), wall.closed());
+        final WallLayout.Ground reader = reader(level, colony, ground, own);
+        final WallLayout.Claim claim = (x, z) -> colony.isCoordInColony(level, new BlockPos(x, 64, z));
+        final WallLevels.Level look = WallLevels.of(wall.level());
+        final WallLayout layout = WallLayout.of(wall.points(), wall.closed(), wall.gates(), look, reader, claim);
+        buildSite(player, colony, level, wall, wall.points(), wall.gates(), wall.closed(), wall.level(), ground, reader, claim, layout, spent);
+    }
+
+    /**
+     * The ground under a wall of this town: what is remembered under its own wall first, then the live terrain as
+     * {@link WallGround} reads it (only a building of the town blocks), remembered in turn where a wall may stand.
+     */
+    private static WallLayout.Ground reader(final ServerLevel level, final IColony colony, final Map<Long, Terrain.Probe> ground, final Set<Long> own)
+    {
         final java.util.function.LongPredicate roads = fr.kodistan.interregne.routes.RouteRegistry.get(level.getServer())::onRoad;
-        final WallLayout.Ground reader = (x, z) -> {
+        final fr.kodistan.interregne.terrain.SondeSol.Intouchable emprises = emprises(level, colony);
+        return (x, z) -> {
             final long cell = WallRegistry.cell(x, z);
             final Terrain.Probe known = ground.get(cell);
             if (known != null)
             {
                 return known;
             }
-            final Terrain.Probe probe = WallLayout.overRoad(Terrain.probe(level, x, z, own.contains(cell) ? WallBlocks::isWallBlock : null), x, z, roads);
+            final Terrain.Probe probe = WallGround.probe(level, x, z, emprises, own.contains(cell), roads);
             if (probe.loaded() && !probe.blocked())
             {
                 ground.put(cell, probe);
             }
             return probe;
         };
-        final WallLayout.Claim claim = (x, z) -> colony.isCoordInColony(level, new BlockPos(x, 64, z));
-        final WallLevels.Level look = WallLevels.of(wall.level());
-        final WallLayout layout = WallLayout.of(wall.points(), wall.closed(), wall.gates(), look, reader, claim);
-        buildSite(player, colony, level, wall, wall.points(), wall.gates(), wall.closed(), wall.level(), ground, reader, claim, layout, spent);
+    }
+
+    /**
+     * The footprints of the town's buildings, each at its highest level: the same boxes the terraforming keeps off.
+     */
+    private static fr.kodistan.interregne.terrain.SondeSol.Intouchable emprises(final ServerLevel level, final IColony colony)
+    {
+        final List<net.minecraft.world.level.levelgen.structure.BoundingBox> boxes = new ArrayList<>();
+        final net.minecraft.world.level.levelgen.structure.BoundingBox everywhere =
+          new net.minecraft.world.level.levelgen.structure.BoundingBox(-30_000_000, level.getMinBuildHeight(), -30_000_000, 30_000_000, level.getMaxBuildHeight(), 30_000_000);
+        if (colony.getBuildingManager() != null && colony.getBuildingManager().getBuildings() != null)
+        {
+            for (final com.minecolonies.api.colony.buildings.IBuilding building : colony.getBuildingManager().getBuildings().values())
+            {
+                if (building.getCorners() != null && building.getCorners().getA() != null && building.getCorners().getB() != null)
+                {
+                    boxes.add(fr.kodistan.interregne.colony.PlacementOverlap.existingBox(level, building, everywhere));
+                }
+            }
+        }
+        return WallGround.emprises(boxes);
+    }
+
+    /**
+     * Loads the chunks under these cells.
+     */
+    private static void charger(final ServerLevel level, final Set<Long> cells)
+    {
+        final Set<Long> chunks = new HashSet<>();
+        for (final long cell : cells)
+        {
+            chunks.add(net.minecraft.world.level.ChunkPos.asLong((int) (cell >> 32) >> 4, (int) cell >> 4));
+        }
+        for (final long chunk : chunks)
+        {
+            level.getChunk(net.minecraft.world.level.ChunkPos.getX(chunk), net.minecraft.world.level.ChunkPos.getZ(chunk));
+        }
+    }
+
+    /**
+     * Why the wall is refused, in the player's words, from what its layout counted (see {@link WallLayout#causes}).
+     */
+    static String raison(final int[] causes)
+    {
+        return causes[WallLayout.BATIMENT] > 0 ? "La muraille traverse un bâtiment de ta ville : écarte le tracé du bâtiment."
+                 : causes[WallLayout.ROUTE] > 0 ? "Un mur ou une tour coupe une route commerciale : une route ne se franchit que par une porte."
+                 : causes[WallLayout.HORS_VILLE] > 0 ? "Le tracé sort du territoire de ta ville : ramène les tours à l'intérieur."
+                 : causes[WallLayout.RAVIN] > 0 ? "Un ravin est trop profond sous la muraille (plus de " + WallLayout.PLAFOND + " blocs) : contourne-le."
+                 : causes[WallLayout.TROP_DE_PORTES] > 0 ? "Trop de portes : " + WallLevels.MAX_GATES + " au plus (celles des routes ne comptent pas)."
+                 : "Une porte ne tient pas à sa place : il lui faut un pan droit, nord-sud ou est-ouest.";
     }
 
     /**
@@ -547,9 +598,29 @@ public final class Walls
         player.sendSystemMessage(Component.literal("La muraille tombe.").withStyle(ChatFormatting.GOLD));
     }
 
+    private static String dernierRefus = "";
+
+    /**
+     * The last refusal sent to a player, for the GameTests (a stand-in player receives no packet).
+     */
+    public static String dernierRefus()
+    {
+        return dernierRefus;
+    }
+
+    /**
+     * The planner hides the chat: the refusal goes to the client, which writes it above the planner's main button when
+     * the planner is open, and in the chat otherwise.
+     */
     private static void refuse(final ServerPlayer player, final String message)
     {
-        player.sendSystemMessage(Component.literal(message).withStyle(ChatFormatting.RED));
+        dernierRefus = message;
+        if (player.connection == null)
+        {
+            player.sendSystemMessage(Component.literal(message).withStyle(ChatFormatting.RED));
+            return;
+        }
+        PacketDistributor.sendToPlayer(player, new fr.kodistan.interregne.network.WallRefusPayload(message));
     }
 
     private static WallSyncPayload payloadOf(final MinecraftServer server, final String key, final WallRegistry.Wall wall, final boolean building)

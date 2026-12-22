@@ -441,7 +441,8 @@ public final class UiScenarios
                 }
                 case "maq-mur" -> {
                     // The planner as a first-time player meets it, one moment per capture (mock-ups, nothing is sent)
-                    for (final String cas : new String[] {"vide", "vide-offerte", "trace", "trace-offerte", "sans-porte", "aucune-place", "diagonale", "obstacles", "offerte", "payant", "trop-cher", "refus"})
+                    for (final String cas : new String[] {"vide", "vide-offerte", "trace", "trace-offerte", "sans-porte", "aucune-place", "diagonale", "obstacles", "offerte", "payant", "trop-cher", "refus",
+                      "porte-seule", "porte-seule-offerte", "offerte-portes", "limite"})
                     {
                         targets.add(new Target("maq-mur-" + cas, 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openMaquette(colony.getTownHall(), cas)));
                     }
@@ -452,6 +453,14 @@ public final class UiScenarios
                     targets.add(new Target("essai-mur-loin", 100, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openEssai(colony.getTownHall(), "loin")));
                     targets.add(new Target("essai-mur-chemin-pose", 500, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openEssai(colony.getTownHall(), "chemin-pose")));
                     targets.add(new Target("essai-mur-chemin", 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openEssai(colony.getTownHall(), "chemin")));
+                    // A player's lone blocks under a tower and a stretch: set, shown under the trace, then built over
+                    targets.add(new Target("essai-mur-bloc-pose", 60, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openEssai(colony.getTownHall(), "bloc-pose")));
+                    targets.add(new Target("essai-mur-bloc", 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openEssai(colony.getTownHall(), "bloc")));
+                    targets.add(new Target("essai-mur-bloc-bati", 700, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openEssai(colony.getTownHall(), "bloc-bati")));
+                }
+                case "essai-bati" -> {
+                    // One enclosure really sent to the server (« essai-bati:48 »): its site, or its refusal, on the screen
+                    targets.add(new Target("essai-bati-" + arg, 200, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openEssai(colony.getTownHall(), "tour-bati-" + arg)));
                 }
                 case "essai-tour" -> {
                     // A square enclosure around the town hall at several sizes, on whatever terrain the world has

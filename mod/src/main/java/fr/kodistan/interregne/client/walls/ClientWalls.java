@@ -56,6 +56,20 @@ public final class ClientWalls
         return offersUsed != null && !offersUsed.contains(key) && !WALLS.containsKey(key);
     }
 
+    /**
+     * The server turned a wall order down: the planner writes why above its main button (it hides the chat) and stays
+     * open, even during the course's step; with the planner closed the reason goes to the chat as before.
+     */
+    public static void refus(final fr.kodistan.interregne.network.WallRefusPayload payload)
+    {
+        fr.kodistan.interregne.client.ui.FermetureEtape.desarmer();
+        final net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        if (!WallPlannerScreen.refus(payload.message()) && minecraft.player != null)
+        {
+            minecraft.player.displayClientMessage(net.minecraft.network.chat.Component.literal(payload.message()).withStyle(net.minecraft.ChatFormatting.RED), false);
+        }
+    }
+
     @Nullable
     public static WallSyncPayload of(final IColonyView colony)
     {
