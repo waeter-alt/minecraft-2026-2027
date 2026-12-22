@@ -63,13 +63,16 @@ final class EcurieBody implements HutBody
     public List<String> upgradeGains(final IBuildingView building, final int target)
     {
         final List<String> gains = new ArrayList<>();
-        if (Ecuries.places(target) > Ecuries.places(target - 1))
+        // What the level adds, with the total after it: "+ 6 places" read as six more when it was one
+        final int places = Ecuries.places(target);
+        final int ajout = places - Ecuries.places(target - 1);
+        if (ajout > 0)
         {
-            gains.add("+ " + Ecuries.places(target) + " places");
+            gains.add("+ " + ajout + (ajout > 1 ? " places" : " place") + " (" + places + " en tout)");
         }
         if (Ecuries.repos(target) < Ecuries.repos(target - 1))
         {
-            gains.add("+ Repos en " + Ecuries.repos(target) / 60 + " min");
+            gains.add("+ Repos plus court : " + Ecuries.repos(target) / 60 + " min");
         }
         if (target == Ecuries.NIVEAU_FERRE)
         {
