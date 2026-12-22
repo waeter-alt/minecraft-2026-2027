@@ -410,6 +410,7 @@ public final class UiScenarios
                 case "ecrans" -> EcransShots.add(targets);
                 case "admin" -> AdminShots.add(targets, arg);
                 case "tuto" -> TutoShots.add(targets, colony);
+                case "maq" -> MaquetteCarte.add(targets, colony);
                 case "terra" -> TerraShots.add(targets, colony);
                 case "pnj-editeur", "pnj-editeur-hud", "pnj-editeur-liste" -> {
                     // The NPC editor (F7): its overlay with a long-named NPC selected, a pending move, one aimed at and the
@@ -451,6 +452,13 @@ public final class UiScenarios
                     targets.add(new Target("essai-mur-loin", 100, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openEssai(colony.getTownHall(), "loin")));
                     targets.add(new Target("essai-mur-chemin-pose", 500, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openEssai(colony.getTownHall(), "chemin-pose")));
                     targets.add(new Target("essai-mur-chemin", 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openEssai(colony.getTownHall(), "chemin")));
+                }
+                case "essai-tour" -> {
+                    // A square enclosure around the town hall at several sizes, on whatever terrain the world has
+                    for (final int r : new int[] {16, 24, 32, 40, 48, 56, 64, 80})
+                    {
+                        targets.add(new Target("essai-tour-" + r, 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openEssai(colony.getTownHall(), "tour-" + r)));
+                    }
                 }
                 case "wallbuild" -> {
                     // Builds a real wall in the test world: one capture mid-site, one once it stands

@@ -397,6 +397,33 @@ public final class WallPlannerScreen extends Screen
     {
         final WallPlannerScreen probe = new WallPlannerScreen(townHall);
         final BlockPos c = townHall.getPosition();
+        if (cas.startsWith("tour-"))
+        {
+            // A beginner's enclosure: a square around the town hall, one gate in the middle of its north side
+            final int r = Integer.parseInt(cas.substring(5));
+            final WallPlannerScreen screen = new WallPlannerScreen(townHall);
+            screen.maquette = true;
+            screen.adopt(null);
+            screen.maquetteBourse = 100000L;
+            screen.trace.add(new WallTrace.Point(c.getX() - r, c.getZ() - r));
+            screen.trace.add(new WallTrace.Point(c.getX() + r, c.getZ() - r));
+            screen.trace.add(new WallTrace.Point(c.getX() + r, c.getZ() + r));
+            screen.trace.add(new WallTrace.Point(c.getX() - r, c.getZ() + r));
+            screen.trace.close();
+            screen.gates.add(new WallTrace.Point(c.getX(), c.getZ() - r));
+            screen.layout = WallLayout.of(screen.trace.points(), true, screen.gates, screen.level, WallPlanner::probe, screen::inColony);
+            final int[] genes = screen.genes();
+            int reach = 0;
+            while (reach < 200 && screen.inColony(c.getX() + reach, c.getZ()))
+            {
+                reach++;
+            }
+            fr.kodistan.interregne.InterregneMod.LOGGER.info("UiShot: enclosure of half-side {} around the town hall: length {}, cost {}, on an obstacle {}, outside the town {}, gates that do not hold {}; the town reaches {} blocks east",
+              r, screen.layout.length(), screen.layout.cost(screen.level), genes[0], genes[1], genes[2], reach);
+            screen.layout = null;
+            net.minecraft.client.Minecraft.getInstance().setScreen(screen);
+            return;
+        }
         final WallTrace.Point nw = probe.maquetteOrigine(32);
         switch (cas)
         {
@@ -480,9 +507,6 @@ public final class WallPlannerScreen extends Screen
         fr.kodistan.interregne.InterregneMod.LOGGER.warn("UiShot: no free square for the wall mock-ups");
         maquetteCoin = new WallTrace.Point(c.getX() - side / 2, c.getZ() - side / 2);
         return maquetteCoin;
-    }
-
-    private String shapeKey()        net.minecraft.client.Minecraft.getInstance().setScreen(screen);
     }
 
     private String shapeKey()
@@ -1357,8 +1381,7 @@ public final class WallPlannerScreen extends Screen
         final int points = trace.points().size();
         final int[] genes = genes();
         final String raison = live != null && live.building() || Util.getMillis() - sentAt < 2500 ? "Chantier en cours : attends sa fin pour retoucher la muraille."
-                                : refusServeur != null ? refusServeur
-                                : points < 2 ? "Rien à bâtir pour l'instant : pose au moins deux tours."
+                                : points < 2 ? "Pose d'abord deux tours."
                                 : !trace.done() ? PAS_FINI
                                 : upgrade && townHall.getBuildingLevel() < target() ? "Hôtel de ville niveau " + target() + " requis : améliore-le d'abord, la muraille ne dépasse pas son niveau."
                                 : gateCount() > WallLevels.MAX_GATES ? "Trop de portes : " + WallLevels.MAX_GATES + " au plus, celles des routes comprises. Au pas 2, clic droit sur une porte pour la retirer."
@@ -1384,7 +1407,9 @@ public final class WallPlannerScreen extends Screen
             trace.undo();
             visee = null;
         };
-        final boolean plaque = raison != null && !PAS_FINI.equals(raison) && !SANS_PORTE.equals(raison);
+        // The server's last refusal is shown the same way but holds nothing back: the player may well try again
+        final String ecrit = raison != null ? raison : refusServeur;
+        final boolean plaque = ecrit != null && !PAS_FINI.equals(raison) && !SANS_PORTE.equals(raison);
         final String build = ordre != null ? ordre : upgrade ? "Améliorer · niv. " + target() : resume ? "Reprendre le chantier" : repair ? "Réparer" : editing ? "Modifier" : "Bâtir";
         final String price = offerte ? "Offerte" : creative || resume ? "gratuit" : affordable ? Integer.toString(cost) : compact(money) + "/" + compact(cost);
         // No price before there is anything to price
@@ -1467,11 +1492,11 @@ public final class WallPlannerScreen extends Screen
         if (plaque)
         {
             // Just above the main button, in ink; beside the panel when the panel comes down that far
-            final List<net.minecraft.util.FormattedCharSequence> lines = font.split(Component.literal(raison), Math.min(232, width - 2 * PAD) - 19);
+            final List<net.minecraft.util.FormattedCharSequence> lines = font.split(Component.literal(ecrit), Math.min(232, width - 2 * PAD) - 19);
             final int rh = 8 + lines.size() * 10;
             final int top = y - 4 - rh;
             final int left = top < panelY1 + 4 ? panelX1 + 6 : PAD;
-            final List<net.minecraft.util.FormattedCharSequence> fitted = font.split(Component.literal(raison), Math.max(60, Math.min(232, width - PAD - left) - 19));
+            final List<net.minecraft.util.FormattedCharSequence> fitted = font.split(Component.literal(ecrit), Math.max(60, Math.min(232, width - PAD - left) - 19));
             int textW = 0;
             for (final net.minecraft.util.FormattedCharSequence line : fitted)
             {
@@ -1611,7 +1636,7 @@ public final class WallPlannerScreen extends Screen
         final boolean done = trace.done();
         final boolean[] fait = {done, done && gateCount() > 0, false};
         final int pas = pas();
-        final int left = panelX1 + 8;
+        final int left = panelX1 + 6;
         final int room = Math.max(60, width - PAD - left);
         final int h = Ui.BUTTON_H + 2;
         final String[] marks = new String[3];
@@ -1625,7 +1650,7 @@ public final class WallPlannerScreen extends Screen
                 marks[i] = fait[i] && pas != i + 1 ? "✔" : Integer.toString(i + 1);
                 // When the room is short, only the current step keeps its name
                 final boolean named = !compact || pas == i + 1;
-                widths[i] = 6 + font.width(marks[i]) + (named ? 4 + font.width(names[i]) : 0) + 6;
+                widths[i] = 5 + font.width(marks[i]) + (named ? 3 + font.width(names[i]) : 0) + 5;
                 total += widths[i] - (i > 0 ? 1 : 0);
             }
             if (total <= room || compact)
@@ -1647,10 +1672,10 @@ public final class WallPlannerScreen extends Screen
                         Ui.plate(graphics, x, top, x + widths[i], top + h, fill, Palette.EDGE, fill);
                     }
                     final int ty = top + (h - 8) / 2;
-                    graphics.drawString(font, marks[i], x + 6, ty, current ? Palette.GOLD_TEXT : fait[i] ? Palette.GREEN : Palette.MUTED, false);
+                    graphics.drawString(font, marks[i], x + 5, ty, current ? Palette.GOLD_TEXT : fait[i] ? Palette.GREEN : Palette.MUTED, false);
                     if (named)
                     {
-                        graphics.drawString(font, names[i], x + 6 + font.width(marks[i]) + 4, ty, current ? Palette.GOLD_TEXT : clickable ? Palette.INK : Palette.MUTED, false);
+                        graphics.drawString(font, names[i], x + 5 + font.width(marks[i]) + 3, ty, current ? Palette.GOLD_TEXT : clickable ? Palette.INK : Palette.MUTED, false);
                     }
                     final int step = i + 1;
                     fr.kodistan.interregne.client.dev.PlayDriver.seen(step + " " + names[i], x, top, widths[i], h, clickable);
@@ -1697,7 +1722,7 @@ public final class WallPlannerScreen extends Screen
         {
             return "Glisse une tour pour la déplacer. Double-clic sur un pan : nouvelle tour.";
         }
-        return raison == null ? "Tout est prêt : clique le bouton vert."
+        return raison == null ? refusServeur != null ? "Refusé : la raison est au-dessus du bouton." : "Prêt : clique le bouton vert."
                  : SANS_PORTE.equals(raison) ? "Il manque une porte : passe au pas 2."
                      : "Encore un point à régler : il est écrit au-dessus du bouton.";
     }
