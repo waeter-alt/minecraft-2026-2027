@@ -38,6 +38,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class AssautSansCombatTests
 {
     private static final AtomicInteger NEXT = new AtomicInteger();
+    /** Chunks kept loaded around the defending town, in each direction. */
+    private static final int FORCE = 12;
 
     private AssautSansCombatTests()
     {
@@ -110,6 +112,16 @@ public final class AssautSansCombatTests
         wars.declare(a.getID(), d.getID(), t0 - Diplomacy.noticeTicks() - 1);
         wars.declare(d.getID(), a.getID(), t0 - Diplomacy.noticeTicks() - 1);
         final long[] before = {Influence.get(server, a.getID()), Influence.get(server, d.getID())};
+        // The troops spawn on a ring around the town: its chunks are loaded first, or a troop may land in one that is not
+        final int ccx = d.getCenter().getX() >> 4;
+        final int ccz = d.getCenter().getZ() >> 4;
+        for (int dx = -FORCE; dx <= FORCE; dx++)
+        {
+            for (int dz = -FORCE; dz <= FORCE; dz++)
+            {
+                helper.getLevel().setChunkForced(ccx + dx, ccz + dz, true);
+            }
+        }
         final Runnable clean = () -> {
             for (final IColony[] pair : WarAssaults.running())
             {
@@ -122,6 +134,13 @@ public final class AssautSansCombatTests
             }
             ArenaSessionTests.leave(pa);
             ArenaSessionTests.leave(pd);
+            for (int dx = -FORCE; dx <= FORCE; dx++)
+            {
+                for (int dz = -FORCE; dz <= FORCE; dz++)
+                {
+                    helper.getLevel().setChunkForced(ccx + dx, ccz + dz, false);
+                }
+            }
         };
         // Round 1: A attacks B, once the players' 3 s of protection after joining are over; the blow (if any) falls
         // at once, while the troops stand in loaded chunks

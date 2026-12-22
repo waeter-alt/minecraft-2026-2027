@@ -417,7 +417,12 @@ public final class AbandonTests
             final BlockPos hdv = helper.absolutePos(new BlockPos(2 + 18 * 3, 2, 2 + 18 * 3));
             b.moveTo(hdv.getX() + 0.5, hdv.getY(), hdv.getZ() - 1.5, 0F, 0F);
             final BlockState hutte = level.getBlockState(hdv);
-            ok(!b.gameMode.destroyBlock(hdv), "un inconnu casse l'hôtel de ville juste après le départ du dernier membre");
+            final BlockPos bloc = hdv.offset(3, -1, 0);
+            level.setBlock(bloc, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+            final String droits = "BREAK_HUTS=" + perms.hasPermission(b, Action.BREAK_HUTS) + ", BREAK_BLOCKS=" + perms.hasPermission(b, Action.BREAK_BLOCKS);
+            ok(!b.gameMode.destroyBlock(bloc), "un inconnu casse un bloc juste après le départ du dernier membre (" + droits + ")");
+            ok(level.getBlockState(bloc).is(Blocks.STONE), "le bloc a disparu");
+            ok(!b.gameMode.destroyBlock(hdv), "un inconnu casse l'hôtel de ville juste après le départ du dernier membre (" + droits + ")");
             egal(hutte.getBlock(), level.getBlockState(hdv).getBlock(), "l'hôtel de ville est toujours là");
             helper.succeed();
         }
