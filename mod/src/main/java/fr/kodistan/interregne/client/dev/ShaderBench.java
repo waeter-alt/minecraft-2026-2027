@@ -3,6 +3,7 @@ package fr.kodistan.interregne.client.dev;
 import com.mojang.blaze3d.platform.NativeImage;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.tutorial.ClientTutorial;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -440,6 +441,8 @@ public final class ShaderBench
         GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), width, height);
         mc.resizeDisplay();
         mc.options.hideGui = true;
+        // la caméra à l'épaule (Shoulder Surfing) montrait la tête translucide du spectateur au milieu de chaque vue
+        mc.options.setCameraType(CameraType.FIRST_PERSON);
         mc.options.pauseOnLostFocus = false;
         mc.options.cloudStatus().set(CloudStatus.OFF);
         mc.options.renderDistance().set(distance);

@@ -65,6 +65,8 @@ both sophisticated-core
 both sophisticated-backpacks
 client sodium
 client iris
+# Distant Horizons des deux côtés : le serveur (ou le serveur intégré) fabrique les LOD et les envoie aux clients
+both distanthorizons
 both small-ships
 client atmospherics
 client asyncparticles
