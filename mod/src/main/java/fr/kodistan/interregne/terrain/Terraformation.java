@@ -6,10 +6,7 @@ import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.api.colony.permissions.Action;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
-import fr.kodistan.interregne.colony.BuildCosts;
 import fr.kodistan.interregne.colony.PlacementOverlap;
-import fr.kodistan.interregne.economy.TreasuryPayment;
-import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.politics.Membership;
 import fr.kodistan.interregne.routes.RouteStep;
 import fr.kodistan.interregne.walls.Terrain;
@@ -34,13 +31,11 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * L'outil de terraformation côté serveur (conception C4, arbitrage 2, 25, 26) : un membre de la ville envoie un geste, le
- * serveur le revalide en entier, le recalcule sur son monde avec le sol d'origine du journal, le fait payer (trésor puis
- * bourse, gratuit en créatif) et l'applique par {@link Terrassier} : d'un coup jusqu'à {@link Terrassier#PAR_TICK} blocs,
- * puis autant par tick. Un seul terrassement à la fois par ville ; le dernier geste fini peut être annulé tant qu'aucune
+ * serveur le revalide en entier, le recalcule sur son monde avec le sol d'origine du journal et l'applique gratuitement
+ * par {@link Terrassier} : d'un coup jusqu'à {@link Terrassier#PAR_TICK} blocs, puis autant par tick. Un seul terrassement à la fois par ville ; le dernier geste fini peut être annulé tant qu'aucune
  * position écrite n'a changé. Les arbres abattus par un geste ne reviennent pas à l'annulation.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
@@ -70,20 +65,16 @@ public final class Terraformation
         private final List<Ecrit> ecrits;
         /** Entrée du journal de chaque colonne avant le geste (null : jamais façonnée). */
         private final Map<Long, int[]> journalAvant;
-        private final TreasuryPayment paiement;
-        private final UUID payeur;
         private int curseur;
 
         private Geste(final ServerLevel level, final int ville, final List<Sol.Cible> cibles, final List<Ecrit> ecrits,
-          final Map<Long, int[]> journalAvant, final TreasuryPayment paiement, final UUID payeur)
+          final Map<Long, int[]> journalAvant)
         {
             this.level = level;
             this.ville = ville;
             this.cibles = cibles;
             this.ecrits = ecrits;
             this.journalAvant = journalAvant;
-            this.paiement = paiement;
-            this.payeur = payeur;
         }
 
         /** Pose au plus {@code max} blocs ; vrai une fois tout posé. */
@@ -208,7 +199,7 @@ public final class Terraformation
     }
 
     /**
-     * Un geste : revalidé, recalculé, payé puis lancé.
+     * Un geste : revalidé, recalculé puis lancé.
      *
      * @return le refus à montrer au joueur, ou null si le terrassement est lancé
      */
@@ -260,12 +251,6 @@ public final class Terraformation
             return RIEN;
         }
         final int blocs = Pinceau.blocs(cibles);
-        final long cout = player.isCreative() ? 0 : BuildCosts.forTerra(blocs);
-        final TreasuryPayment paiement = TreasuryPayment.pay(player, colony, cout);
-        if (paiement == null)
-        {
-            return "Il te faut " + Wallet.couronnes(cout, null) + " pour ce terrassement (trésor régional compris).";
-        }
 
         // Arbres d'abord (ils ne reviennent pas), puis les blocs de chaque colonne, lus après l'abattage
         Terrassier.abattre(level, cibles);
@@ -285,7 +270,7 @@ public final class Terraformation
             journalAvant.put(cle(c.x(), c.z()), e);
             noter(journal, ville, c, e);
         }
-        final Geste g = new Geste(level, ville, cibles, ecrits, journalAvant, paiement, player.getUUID());
+        final Geste g = new Geste(level, ville, cibles, ecrits, journalAvant);
         DERNIER.remove(ville);
         EN_COURS_PAR_VILLE.put(ville, g);
         if (g.avancer(Terrassier.PAR_TICK))
@@ -296,14 +281,13 @@ public final class Terraformation
         {
             etat(level.getServer(), colony, false);
         }
-        player.sendSystemMessage(Component.literal("Terrassement : " + blocs + " blocs" + (cout > 0 ? ", payé " + paiement.describe() : "") + ".")
+        player.sendSystemMessage(Component.literal("Terrassement : " + blocs + " blocs.")
                                    .withStyle(ChatFormatting.GREEN));
         return null;
     }
 
     /**
-     * Annule le dernier geste fini de la ville : blocs d'avant remis, journal rendu, paiement remboursé là d'où il venait
-     * (la part de bourse au joueur qui a payé s'il est en ligne, sinon à celui qui annule).
+     * Annule le dernier geste fini de la ville : blocs d'avant remis, journal rendu.
      *
      * @return le refus à montrer, ou null si c'est fait
      */
@@ -354,12 +338,9 @@ public final class Terraformation
             }
             Terrassier.relever(level, new Sol.Cible(c.x(), c.z(), c.cible(), c.sol(), c.nature(), false));
         }
-        final ServerPlayer payeur = level.getServer().getPlayerList().getPlayer(g.payeur);
-        g.paiement.refund(payeur != null ? payeur : player, colony);
         DERNIER.remove(ville);
         etat(level.getServer(), colony, false);
-        final boolean paye = g.paiement.fromTreasury() + g.paiement.fromPurse() > 0;
-        player.sendSystemMessage(Component.literal("Dernier geste annulé" + (paye ? ", remboursé : " + g.paiement.describe() : "") + ".")
+        player.sendSystemMessage(Component.literal("Dernier geste annulé.")
                                    .withStyle(ChatFormatting.GREEN));
         return null;
     }

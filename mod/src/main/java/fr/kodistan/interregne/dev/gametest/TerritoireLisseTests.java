@@ -175,8 +175,8 @@ public final class TerritoireLisseTests
     }
 
     /**
-     * Centre à 32 blocs à l'ouest du terrain : un arbre à moins de 18 blocs du centre (hors de la part gardée) est abattu
-     * entier, feuilles comprises ; un arbre à plus de 54 blocs est gardé, et la petite bosse à son pied ne bouge pas.
+     * Centre à 60 blocs à l'ouest du terrain : un arbre à moins de 42 blocs du centre (hors de la part gardée) est abattu
+     * entier, feuilles comprises ; un arbre à plus de 79 blocs est gardé, et la petite bosse à son pied ne bouge pas.
      */
     @GameTest(template = "empty", batch = "territoire_arbres", timeoutTicks = 100)
     public static void arbreDuCentreAbattuForetGardee(final GameTestHelper helper)
@@ -184,7 +184,7 @@ public final class TerritoireLisseTests
         final ServerLevel level = helper.getLevel();
         final BlockPos o = helper.absolutePos(new BlockPos(1, BAS, 1));
         final int h = o.getY();
-        final int cx = o.getX() - 32;
+        final int cx = o.getX() - 60;
         final int cz = o.getZ();
         try
         {
@@ -197,11 +197,11 @@ public final class TerritoireLisseTests
                     final int x = o.getX() + dx;
                     final int z = o.getZ() + dz;
                     final double r = Math.hypot(x - cx, z - cz);
-                    if (rase == null && r <= 18 && !Lissage.arbreGarde(x, z, cx, cz, 24, 48))
+                    if (rase == null && r <= 42 && !Lissage.arbreGarde(x, z, cx, cz, 48, 72))
                     {
                         rase = new int[] {dx, dz};
                     }
-                    if (foret == null && r >= 55 && Lissage.arbreGarde(x, z, cx, cz, 24, 48))
+                    if (foret == null && r >= 79 && Lissage.arbreGarde(x, z, cx, cz, 48, 72))
                     {
                         foret = new int[] {dx, dz};
                     }
@@ -329,7 +329,7 @@ public final class TerritoireLisseTests
     private static TerritoireLisse.Chantier lisser(final ServerLevel level, final BlockPos o, final int cx, final int cz, final boolean unique)
     {
         final TerritoireLisse.Zone zone = new TerritoireLisse.Zone(cx, cz, o.getX() - R, o.getZ() - R, o.getX() + R, o.getZ() + R, (x, z) -> true,
-          List.of(), 24, 48, 8, unique, null, -1);
+          List.of(), 48, 72, 8, unique, null, -1);
         final TerritoireLisse.Chantier c = TerritoireLisse.preparer(level, zone);
         c.finir(level.getServer().getTickCount(), false);
         return c;

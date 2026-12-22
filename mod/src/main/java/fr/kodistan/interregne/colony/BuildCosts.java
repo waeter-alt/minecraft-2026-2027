@@ -73,14 +73,6 @@ public final class BuildCosts
     }
 
     /**
-     * A terraforming gesture: the path's price for each block of ground moved.
-     */
-    public static long forTerra(final int blocs)
-    {
-        return (long) Config.PATH_COST_PER_BLOCK.get() * Math.max(0, blocs);
-    }
-
-    /**
      * Construction time of a building reaching this level: from the minimum at level 1 to the maximum at level 5.
      */
     public static int secondsForLevel(final int targetLevel)

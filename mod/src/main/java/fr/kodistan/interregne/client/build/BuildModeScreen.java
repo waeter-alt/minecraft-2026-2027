@@ -854,7 +854,7 @@ public final class BuildModeScreen extends Screen
           : List.of();
         final int lignes = aide.isEmpty() ? (oneLine ? 12 : 24) : aide.size() * 10 + 2;
         final boolean undo = TerraTool.annulable();
-        final int height = (TOGGLE_H + TOGGLE_GAP) * (beside ? 1 : 2) + lignes + 12 + (undo ? 16 : 0);
+        final int height = (TOGGLE_H + TOGGLE_GAP) * (beside ? 1 : 2) + lignes + (undo ? 16 : 0);
         return new TerraLayout(icons, beside, state, blocks, oneLine, aide, undo, height);
     }
 
@@ -869,8 +869,8 @@ public final class BuildModeScreen extends Screen
     }
 
     /**
-     * The tool's part of the left card: the modes, the brushes, the state of the gesture (« Hauteur : +1 »), the blocks moved,
-     * the price, and « Annuler le dernier geste » when the server says it can be. Returns the y under it.
+     * The tool's part of the left card: the modes, the brushes, the state of the gesture (« Hauteur : +1 »), the blocks moved
+     * and « Annuler le dernier geste » when the server says it can be. Returns the y under it.
      */
     private int renderTerraCard(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int top, final int inner,
       final TerraLayout layout)
@@ -950,10 +950,6 @@ public final class BuildModeScreen extends Screen
             graphics.drawString(font, layout.blocks(), x, cy + 1, Palette.MUTED, false);
             cy += 12;
         }
-        final long price = TerraTool.price();
-        final String text = TerraTool.zones() == 0 ? "—" : TerraTool.gratuit() ? "gratuit" : price + " Couronnes";
-        Ui.priceLine(graphics, font, x, cy + 1, inner, text, price <= TerraTool.owned());
-        cy += 12;
         if (layout.undo())
         {
             button(graphics, mouseX, mouseY, x, cy + 1, inner, 14, "Annuler le dernier geste", Ui.ButtonStyle.SECONDARY, true, TerraTool::annuler);
@@ -964,8 +960,7 @@ public final class BuildModeScreen extends Screen
 
     /**
      * The terraforming tool's dock, made like the path's: a hint until a zone is set, then « Retirer la zone » and the validation,
-     * named by the mode's verb with the price inside it. Green when it can be paid and nothing is refused; grey otherwise, with
-     * what the player has against what it costs in red when it is the money that is short; « gratuit » without a coin in creative.
+     * named by the mode's verb alone (the tool costs nothing). Green when the gesture can be done, grey otherwise.
      */
     private void renderTerraDock(final GuiGraphics graphics, final int mouseX, final int mouseY, final int left, final int centre, final int y)
     {
@@ -976,23 +971,14 @@ public final class BuildModeScreen extends Screen
             renderHintPlate(graphics, left, centre, y, text, Palette.INK);
             return;
         }
-        final boolean free = TerraTool.gratuit();
-        final long price = TerraTool.price();
-        final long owned = TerraTool.owned();
-        final boolean payable = price <= owned;
-        final boolean enabled = payable && TerraTool.valid();
+        final boolean enabled = TerraTool.valid();
         final String label = switch (TerraTool.mode())
         {
             case APLANIR -> "Aplanir";
             case LISSER -> "Lisser";
             case ELEVER -> TerraTool.pas() > 0 ? "Élever" : "Creuser";
         };
-        // Nothing to do: « — » like the card on the left, no coin with a 0
-        final boolean rien = TerraTool.blocs() == 0;
-        final boolean coin = !free && !rien;
-        final String figure = rien ? "—" : free ? "gratuit" : payable ? Long.toString(price) : owned + " / " + price;
-        final int priceW = (coin ? 12 : 0) + font.width(figure);
-        final int content = font.width(label) + 8 + priceW;
+        final int content = font.width(label);
         final String undo = "Retirer la zone";
         final int[] at = dockLayout(left, y, Math.max(84, font.width(undo) + 16), font.width(undo) + 16, content + 20, content + 12);
         button(graphics, mouseX, mouseY, at[0], at[1], at[2], DOCK_H, undo, Ui.ButtonStyle.SECONDARY, true, TerraTool::undo);
@@ -1012,12 +998,6 @@ public final class BuildModeScreen extends Screen
         final int textY = y + (DOCK_H - 8) / 2;
         final int startX = cx + (confirmW - content) / 2;
         graphics.drawString(font, label, startX, textY, enabled ? Palette.GREEN_TEXT : Palette.MUTED, false);
-        final int priceX = startX + font.width(label) + 8;
-        if (coin)
-        {
-            Ui.coin(graphics, priceX, textY - 1, 9);
-        }
-        graphics.drawString(font, figure, priceX + (coin ? 12 : 0), textY, enabled ? Palette.GREEN_TEXT : payable ? Palette.MUTED : Palette.RED, false);
         panels.add(new int[] {cx, y, confirmW, DOCK_H});
         if (enabled)
         {

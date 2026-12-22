@@ -9,9 +9,9 @@ import com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding;
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
-import fr.kodistan.interregne.colony.BuildCosts;
 import fr.kodistan.interregne.colony.PlacementOverlap;
 import fr.kodistan.interregne.economy.RegionalTreasury;
+import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.terrain.Faconnage;
 import fr.kodistan.interregne.terrain.Pinceau;
 import fr.kodistan.interregne.terrain.TerraPayload;
@@ -29,6 +29,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -38,8 +39,8 @@ import java.util.function.IntBinaryOperator;
 
 /**
  * L'outil de terraformation côté serveur (chantier terraformation, T6 ; conception C4 et G, arbitrage 25, 26) : un geste
- * payé au bon prix, refusé hors de la ville, qui laisse intacts les blocs de joueur et l'emprise des bâtiments, borné à
- * {@code origine ± TERRA_LIMITE} avec l'origine du journal, annulable (blocs et Couronnes revenus) sauf si une position
+ * qui ne coûte rien (trésor et bourse intacts), refusé hors de la ville, qui laisse intacts les blocs de joueur et l'emprise des
+ * bâtiments, borné à {@code origine ± TERRA_LIMITE} avec l'origine du journal, annulable (blocs revenus) sauf si une position
  * écrite a changé, et qui refuse un paquet hors bornes. Chaque test fabrique son terrain et sa ville, dans son propre lot
  * (la ville déborde de la boîte), et les retire à la fin.
  */
@@ -54,6 +55,7 @@ public final class TerraformationTests
     private static final int BAS = 8;
     private static final int HAUT = 30;
     private static final long FONDS = 100_000;
+    private static final long BOURSE = 1_000;
     private static final int DRAPEAUX = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
     private TerraformationTests()
@@ -66,6 +68,17 @@ public final class TerraformationTests
         long tresor()
         {
             return RegionalTreasury.get(level.getServer()).balance(ville);
+        }
+
+        long bourse()
+        {
+            return Wallet.value(new PlayerMainInvWrapper(joueur.getInventory()));
+        }
+
+        /** Trésor et bourse ensemble : ce qu'un geste ne doit jamais toucher. */
+        long argent()
+        {
+            return tresor() + bourse();
         }
 
         TerraPayload geste(final Pinceau.Mode mode, final int cote, final int valeur, final Integer... centres)
@@ -94,6 +107,7 @@ public final class TerraformationTests
             ville = ville(level, joueur, o.offset(0, 4, -45), nom);
             Faconnage.get(level).oublier(ville.getID());
             RegionalTreasury.get(level.getServer()).credit(ville, FONDS);
+            Wallet.give(new PlayerMainInvWrapper(joueur.getInventory()), BOURSE, stack -> { });
             corps.jouer(new Scene(level, o, ville, joueur));
             helper.succeed();
         }
@@ -120,22 +134,23 @@ public final class TerraformationTests
     }
 
     /**
-     * Aplanir un carré de 7 sur trois bandes : 14 colonnes remblayées d'un bloc, 28 colonnes déblayées de deux, 56 blocs
-     * payés au prix du chemin par le trésor ; nouveau sol à la hauteur visée ; journal écrit (origine, étendue posée,
+     * Aplanir un carré de 7 sur trois bandes : 14 colonnes remblayées d'un bloc, 28 colonnes déblayées de deux, sans rien
+     * coûter (trésor et bourse inchangés) ; nouveau sol à la hauteur visée ; journal écrit (origine, étendue posée,
      * colonne seulement creusée).
      */
     @GameTest(template = "empty", batch = "terra_aplanir", timeoutTicks = 300)
-    public static void aplanirPayeAuBonPrixEtJournalEcrit(final GameTestHelper helper)
+    public static void aplanirNeCouteRienEtJournalEcrit(final GameTestHelper helper)
     {
         final BlockPos o0 = helper.absolutePos(new BlockPos(1, BAS, 1));
         scene(helper, "terra_aplanir", marches(o0), s -> {
             final int h = s.o().getY() + 4;
-            final long avant = s.tresor();
+            final long tresor = s.tresor();
+            final long bourse = s.bourse();
+            check(bourse == BOURSE, "mise en place : bourse de " + bourse + " au lieu de " + BOURSE);
             final String refus = Terraformation.geste(s.joueur(), s.geste(Pinceau.Mode.APLANIR, 7, h, s.o().getX(), s.o().getZ()));
             check(refus == null, "geste refusé : " + refus);
-            final long attendu = BuildCosts.forTerra(56);
-            check(attendu == 56L * Config.PATH_COST_PER_BLOCK.get(), "prix du chemin");
-            check(avant - s.tresor() == attendu, "payé " + (avant - s.tresor()) + " au lieu de " + attendu);
+            check(s.tresor() == tresor, "trésor touché : " + s.tresor() + " au lieu de " + tresor);
+            check(s.bourse() == bourse, "bourse touchée : " + s.bourse() + " au lieu de " + bourse);
             check(!Terraformation.enCours(s.ville().getID()) && Terraformation.annulable(s.ville().getID()), "le geste devait être fini et annulable");
             for (int dx = -3; dx <= 3; dx++)
             {
@@ -159,19 +174,19 @@ public final class TerraformationTests
         });
     }
 
-    /** Un centre hors de la ville : refusé, rien payé, rien touché. */
+    /** Un centre hors de la ville : refusé, rien touché. */
     @GameTest(template = "empty", batch = "terra_hors_ville", timeoutTicks = 300)
     public static void horsVilleRefuse(final GameTestHelper helper)
     {
         final BlockPos o0 = helper.absolutePos(new BlockPos(1, BAS, 1));
         scene(helper, "terra_hors_ville", marches(o0), s -> {
             final int h = s.o().getY() + 4;
-            final long avant = s.tresor();
+            final long avant = s.argent();
             final int loinZ = s.o().getZ() + 150;
             check(!s.ville().isCoordInColony(s.level(), new BlockPos(s.o().getX(), 0, loinZ)), "mise en place : le centre lointain est dans la ville");
             final String refus = Terraformation.geste(s.joueur(), s.geste(Pinceau.Mode.APLANIR, 7, h, s.o().getX(), s.o().getZ(), s.o().getX(), loinZ));
             check(Terraformation.HORS_VILLE.equals(refus), "refus attendu « " + Terraformation.HORS_VILLE + " », reçu " + refus);
-            check(s.tresor() == avant, "payé malgré le refus");
+            check(s.argent() == avant, "argent touché malgré le refus");
             check(s.level().getBlockState(s.o().offset(2, 0, 0).atY(h + 2)).is(Blocks.GRASS_BLOCK), "terrain touché malgré le refus");
         });
     }
@@ -208,7 +223,7 @@ public final class TerraformationTests
         });
     }
 
-    /** Élever de 3 puis encore de 3 : la seconde fois, la colonne s'arrête à origine + 4 (payé 1 bloc), la troisième, rien. */
+    /** Élever de 3 puis encore de 3 : la seconde fois, la colonne s'arrête à origine + 4 (1 bloc), la troisième, rien. */
     @GameTest(template = "empty", batch = "terra_limite", timeoutTicks = 300)
     public static void limiteDeQuatreBlocs(final GameTestHelper helper)
     {
@@ -220,29 +235,30 @@ public final class TerraformationTests
             final int x = s.o().getX(), z = s.o().getZ();
             check(Terraformation.geste(s.joueur(), s.geste(Pinceau.Mode.ELEVER, 3, 3, x, z)) == null, "premier geste refusé");
             check(s.level().getBlockState(s.o().atY(h + 3)).is(Blocks.GRASS_BLOCK), "pas monté de 3");
-            final long avant = s.tresor();
+            final long avant = s.argent();
             check(Terraformation.geste(s.joueur(), s.geste(Pinceau.Mode.ELEVER, 3, 3, x, z)) == null, "deuxième geste refusé");
             check(s.level().getBlockState(s.o().atY(h + 4)).is(Blocks.GRASS_BLOCK) && s.level().getBlockState(s.o().atY(h + 5)).isAir(),
               "la colonne dépasse origine + 4");
-            check(avant - s.tresor() == BuildCosts.forTerra(9), "deuxième geste payé " + (avant - s.tresor()) + " au lieu de 9 blocs");
+            check(s.argent() == avant, "argent touché par le deuxième geste");
             check(Terraformation.RIEN.equals(Terraformation.geste(s.joueur(), s.geste(Pinceau.Mode.ELEVER, 3, 1, x, z))), "troisième geste accepté");
         });
     }
 
-    /** Aplanir puis annuler : chaque bloc de la zone revient, le trésor aussi, le journal ne marque plus rien. */
+    /** Aplanir puis annuler : chaque bloc de la zone revient, l'argent n'a bougé à aucun moment, le journal ne marque plus rien. */
     @GameTest(template = "empty", batch = "terra_annuler", timeoutTicks = 300)
-    public static void annulationRendBlocsEtCouronnes(final GameTestHelper helper)
+    public static void annulationRendLesBlocsSansToucherArgent(final GameTestHelper helper)
     {
         final BlockPos o0 = helper.absolutePos(new BlockPos(1, BAS, 1));
         scene(helper, "terra_annuler", marches(o0), s -> {
             final int h = s.o().getY() + 4;
             final List<BlockState> avantBlocs = cliche(s.level(), s.o(), h);
-            final long avant = s.tresor();
+            final long tresor = s.tresor();
+            final long bourse = s.bourse();
             check(Terraformation.geste(s.joueur(), s.geste(Pinceau.Mode.APLANIR, 7, h, s.o().getX(), s.o().getZ())) == null, "geste refusé");
-            check(s.tresor() < avant, "rien payé");
             final String refus = Terraformation.annuler(s.joueur(), s.ville().getID());
             check(refus == null, "annulation refusée : " + refus);
-            check(s.tresor() == avant, "trésor non rendu : " + s.tresor() + " au lieu de " + avant);
+            check(s.tresor() == tresor && s.bourse() == bourse, "argent touché : trésor " + s.tresor() + " au lieu de " + tresor + ", bourse "
+                                                                + s.bourse() + " au lieu de " + bourse);
             final List<BlockState> apres = cliche(s.level(), s.o(), h);
             int diff = 0;
             for (int i = 0; i < apres.size(); i++)
@@ -255,7 +271,7 @@ public final class TerraformationTests
         });
     }
 
-    /** Aplanir, miner un bloc du remblai, annuler : refusé, rien rendu. */
+    /** Aplanir, miner un bloc du remblai, annuler : refusé, aucun bloc remis. */
     @GameTest(template = "empty", batch = "terra_annuler_refus", timeoutTicks = 300)
     public static void annulationRefuseeApresUnBlocMine(final GameTestHelper helper)
     {
@@ -263,13 +279,13 @@ public final class TerraformationTests
         scene(helper, "terra_annuler_refus", marches(o0), s -> {
             final int h = s.o().getY() + 4;
             check(Terraformation.geste(s.joueur(), s.geste(Pinceau.Mode.APLANIR, 7, h, s.o().getX(), s.o().getZ())) == null, "geste refusé");
-            final long paye = s.tresor();
+            final long avant = s.argent();
             final BlockPos mine = s.o().offset(-3, 0, 0).atY(h);
             check(s.level().getBlockState(mine).is(Blocks.GRASS_BLOCK), "mise en place : pas de remblai en " + mine.toShortString());
             s.level().setBlock(mine, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             final String refus = Terraformation.annuler(s.joueur(), s.ville().getID());
             check(Terraformation.CHANGE.equals(refus), "refus attendu « " + Terraformation.CHANGE + " », reçu " + refus);
-            check(s.tresor() == paye, "remboursé malgré le refus");
+            check(s.argent() == avant, "argent touché par l'annulation refusée");
             check(s.level().getBlockState(s.o().offset(2, 0, 0).atY(h + 2)).isAir(), "des blocs sont revenus malgré le refus");
         });
     }
@@ -300,13 +316,13 @@ public final class TerraformationTests
               new TerraPayload(id, Pinceau.Mode.APLANIR.ordinal(), 7, h, List.of(x, z, x + 250, z)),
               new TerraPayload(id, Pinceau.Mode.APLANIR.ordinal(), 7, h + 10, List.of(x, z)),
               new TerraPayload(id + 1000, Pinceau.Mode.APLANIR.ordinal(), 7, h, List.of(x, z)));
-            final long avant = s.tresor();
+            final long avant = s.argent();
             for (final TerraPayload p : mauvais)
             {
                 final String refus = Terraformation.geste(s.joueur(), p);
                 check(refus != null, "paquet accepté : " + p);
             }
-            check(s.tresor() == avant, "payé pour un paquet refusé");
+            check(s.argent() == avant, "argent touché par un paquet refusé");
             check(s.level().getBlockState(s.o().offset(2, 0, 0).atY(h + 2)).is(Blocks.GRASS_BLOCK)
                     && s.level().getBlockState(s.o().offset(-3, 0, 0).atY(h - 1)).is(Blocks.GRASS_BLOCK), "terrain touché par un paquet refusé");
             // Témoin : le même geste, bien formé, passe

@@ -45,16 +45,13 @@ public final class PathCard
       final boolean hover)
     {
         Ui.card(graphics, x, y, width, height, false, hover, false);
-        final int under = head(graphics, font, Items.GRASS_BLOCK, TERRA_TITLE, x, y, width, height, Palette.INK);
-        final String text = BuildCosts.forTerra(1) + " par bloc";
-        final int left = x + (width - font.width(text) - 10) / 2;
-        Ui.coin(graphics, left, under, 8);
-        graphics.drawString(font, text, left + 10, under, Palette.MUTED, false);
+        // No price line: the tool costs nothing; the icon and title stay level with the path's
+        head(graphics, font, Items.GRASS_BLOCK, TERRA_TITLE, x, y, width, height, Palette.INK);
     }
 
     /**
      * The icon as large as the card allows, over the title; returns the y of the line under it. Both cards keep room for the
-     * longer of the two titles, so that their icons, titles and prices stand at the same heights side by side.
+     * longer of the two titles, so that their icons and titles stand at the same heights side by side.
      */
     private static int head(final GuiGraphics graphics, final Font font, final Item item, final String title, final int x, final int y, final int width,
       final int height, final int color)
