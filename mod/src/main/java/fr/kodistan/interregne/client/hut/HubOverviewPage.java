@@ -47,6 +47,9 @@ final class HubOverviewPage
         final List<IBuildingView> buildings = hub.colony.getBuildings();
         final List<ICitizenDataView> citizens = new ArrayList<>(hub.colony.getCitizens().values());
         int blocked = 0;
+        // The only building « blocked » is one nobody works in (stateOf): named when it is alone (naif-1b, 091: « 1 bâtiment
+        // bloqué » over a restaurant just built, never explained)
+        String blockedName = null;
         // Placed but level 0 (a barracks' towers come that way): waiting for the player to pay, not broken
         int unbuilt = 0;
         int sites = 0;
@@ -62,6 +65,7 @@ final class HubOverviewPage
                 else
                 {
                     blocked++;
+                    blockedName = HubBuildingsPage.nameOf(building);
                 }
             }
             if (building.isBuilding() || building.isRepairing() || building.isDeconstructing())
@@ -83,6 +87,7 @@ final class HubOverviewPage
         // What the Intendance would settle, as its page lists it
         final IntendanceQuotePayload intendance = ClientIntendance.of(hub.colony.getID());
         final int requests = intendance == null ? -1 : intendance.care().size() + intendance.supplies().size();
+        final int sick = intendance == null ? 0 : (int) intendance.care().stream().filter(IntendanceQuotePayload.Care::sick).count();
 
         final WarRuinsSyncPayload ruins = ClientWarRuins.of(hub.colony);
         if (ruins != null && (ruins.count() > 0 || ruins.wallDamaged()))
@@ -100,7 +105,7 @@ final class HubOverviewPage
         final int bannerY = y;
         if (blocked > 0 || unbuilt > 0)
         {
-            final String blockedPart = blocked == 0 ? null : blocked + (blocked == 1 ? " bâtiment bloqué" : " bâtiments bloqués");
+            final String blockedPart = blocked == 0 ? null : blocked == 1 ? blockedName + " : sans ouvrier" : blocked + " bâtiments sans ouvrier";
             final String unbuiltPart = unbuilt == 0 ? null : unbuilt + (unbuilt == 1 ? " bâtiment à construire" : " bâtiments à construire");
             y += Ui.banner(graphics, hub.font(), x, y, width, Ui.State.BAD, "À régler",
               blockedPart == null ? unbuiltPart : unbuiltPart == null ? blockedPart : blockedPart + ", " + unbuiltPart);
@@ -111,9 +116,18 @@ final class HubOverviewPage
             y += Ui.banner(graphics, hub.font(), x, y, width, Ui.State.WAIT, "À surveiller", troubled + (troubled == 1 ? " citoyen a" : " citoyens ont") + " des doléances");
             hub.addHit(x, y, width, 14, () -> hub.show(ColonyHubScreen.Page.CITIZENS));
         }
+        else if (requests > 0)
+        {
+            // What the Intendance page lists: « Tout va bien · aucune doléance » stood here over a sick citizen to cure, while
+            // the tutorial asked to settle a grievance (naif-1b, 098-099)
+            final String quoi = sick == requests ? sick + (sick == 1 ? " malade à soigner" : " malades à soigner")
+                                  : requests + (requests == 1 ? " demande à régler" : " demandes à régler");
+            y += Ui.banner(graphics, hub.font(), x, y, width, Ui.State.WAIT, "À surveiller", quoi + " à l'Intendance");
+            hub.addHit(x, y, width, 14, () -> hub.show(ColonyHubScreen.Page.INTENDANCE));
+        }
         else
         {
-            y += Ui.banner(graphics, hub.font(), x, y, width, Ui.State.OK, "Tout va bien", "aucun bâtiment bloqué, aucune doléance");
+            y += Ui.banner(graphics, hub.font(), x, y, width, Ui.State.OK, "Tout va bien", "aucun bâtiment sans ouvrier, aucune doléance");
         }
         // Whichever the banner says: À régler, À surveiller or Tout va bien
         Anchors.mark(Anchors.HUB_SETTLE, x, bannerY, width, 14 + y - bannerY, hub.viewTop, hub.viewBottom);
