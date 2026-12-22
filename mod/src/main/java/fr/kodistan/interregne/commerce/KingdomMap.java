@@ -2,7 +2,10 @@ package fr.kodistan.interregne.commerce;
 
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
+import fr.kodistan.interregne.music.CityZone;
+import fr.kodistan.interregne.politics.Empire;
 import fr.kodistan.interregne.region.Crate;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -53,6 +56,23 @@ public final class KingdomMap
             colonies.add(new MapStatePayload.Colony(colony.getID(), colony.getName(), colony.getCenter().getX(), colony.getCenter().getZ()));
             names.put(colony.getID(), colony.getName());
         }
+        final List<MapStatePayload.Place> places = new ArrayList<>();
+        final CityZone cite = Empire.get(server).cityZone();
+        if (cite != null && cite.dimension().equals(server.overworld().dimension().location().toString()))
+        {
+            final double[] box = cite.bounds();
+            if (box[0] <= box[2])
+            {
+                places.add(new MapStatePayload.Place(MapStatePayload.CITE, "Cité impériale", (int) Math.floor(box[0]), (int) Math.floor(box[1]), (int) Math.ceil(box[2]),
+                  (int) Math.ceil(box[3])));
+            }
+        }
+        // Where the caravans to the Empire arrive (ImperialGate is the one place that knows it)
+        for (final ImperialGate.Dock dock : ImperialGate.docks(server, BlockPos.ZERO))
+        {
+            final BlockPos pos = dock.pos();
+            places.add(new MapStatePayload.Place(MapStatePayload.DOCK, "Entrepôts de la Couronne", pos.getX(), pos.getZ(), pos.getX(), pos.getZ()));
+        }
         final List<MapStatePayload.Caravan> caravans = new ArrayList<>();
         for (final Contract contract : Contracts.get(server).all())
         {
@@ -70,6 +90,6 @@ public final class KingdomMap
             caravans.add(new MapStatePayload.Caravan(contract.id, contract.seller, contract.buyer, label, (int) Math.round(where[0]), (int) Math.round(where[1]),
               (int) Math.round(where[2]), percent, contract.escort, contract.engaged));
         }
-        return new MapStatePayload(colonies, caravans);
+        return new MapStatePayload(colonies, places, caravans);
     }
 }
