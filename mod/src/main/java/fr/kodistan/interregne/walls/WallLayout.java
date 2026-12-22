@@ -109,6 +109,10 @@ public final class WallLayout
      */
     public static final int GATE_HALF = 3;
     public static final int PASSAGE_HALF = 1;
+    /**
+     * Blocks of wall past each side of a road's gatehouse where the road's core is left open (a 45-degree road).
+     */
+    private static final int FLANK = 3;
 
     /**
      * How much taller than the wall's nominal height the crest may climb above its own local ground to bridge a
@@ -1154,6 +1158,9 @@ public final class WallLayout
         final List<Gate> gates = new ArrayList<>();
         final Set<Long> gateCells = new HashSet<>();
         final Set<Integer> gateIndexes = new HashSet<>();
+        // Beside a road's gate: a slanted road (up to 45 degrees) runs past the gatehouse's 7 blocks on the wall's
+        // faces, so its walkable core there is left open instead of refusing the crossing
+        final List<Gate> roadGates = new ArrayList<>();
         int ownGates = 0;
         for (final WallTrace.Point point : gatePoints)
         {
@@ -1218,6 +1225,10 @@ public final class WallLayout
                 causes[TROP_DE_PORTES]++;
             }
             gates.add(new Gate(point.x(), point.z(), u[0], u[1], depth, floor, Math.max(floor + level.height(), w[index]), status, index));
+            if (!own)
+            {
+                roadGates.add(gates.getLast());
+            }
         }
 
         // Columns: one uniform top per index (the crest), built from the cells assigned earlier, minus whatever a
@@ -1253,6 +1264,10 @@ public final class WallLayout
                 }
                 continue;
             }
+            if (forgiving == null && probe.road() && roadFlank(roadGates, x, z, ground))
+            {
+                continue;
+            }
             // Not loaded here is no reason against a cell, forgiving or not: the server reads it
             final Status status = forgiving != null ? Status.OK : onRoad(probe, statusOf(probe, claim, x, z));
             if (status != Status.OK)
@@ -1274,6 +1289,28 @@ public final class WallLayout
         }
         return new WallLayout(markRises(new ArrayList<>(columns.values()), w, center, closed), towers, gates, length, center, closed, towerCells, spared,
           ownGates, causes);
+    }
+
+    /**
+     * Whether this cell lies just past a road gate's turrets, on the wall's width, while the wall's own axis there is
+     * clear of the road: a slanted road's core passing the gatehouse on the faces. A road running along the wall at the
+     * gate's side covers the axis too, and stays red.
+     */
+    private static boolean roadFlank(final List<Gate> roadGates, final int x, final int z, final Ground ground)
+    {
+        for (final Gate gate : roadGates)
+        {
+            final int dx = x - gate.x();
+            final int dz = z - gate.z();
+            final int along = dx * gate.ux() + dz * gate.uz();
+            final int across = -dx * gate.uz() + dz * gate.ux();
+            if (Math.abs(along) > GATE_HALF && Math.abs(along) <= GATE_HALF + FLANK && Math.abs(across) <= gate.depth()
+                  && !ground.at(gate.x() + along * gate.ux(), gate.z() + along * gate.uz()).road())
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

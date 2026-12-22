@@ -289,9 +289,11 @@ class WallRoadCrossingTest
     @Test
     void roadAtFortyFiveDegrees()
     {
-        // Too slanted to go through a straight gatehouse: red, the player bends the wall square to the road there
+        // The road's core passes the gatehouse's turrets on the wall's faces: left open there, the wall's axis still built
         final Result r = plan(List.of(p(-40, 0), p(40, 0)), false, List.of(), new Road().line(-30, -30, 30, 30));
-        neverSilentlyCut(r);
+        accepted(r);
+        assertEquals(1, r.gates().size(), r.toString());
+        sealedBesideTheGates(r);
     }
 
     @Test
@@ -322,6 +324,28 @@ class WallRoadCrossingTest
     private static void accepted(final Result result)
     {
         assertTrue(!result.refused() && result.cut() == 0, "the road should have been let through: " + result);
+    }
+
+    /** Beside each gate the wall's axis is still masonry: the road's core left open on the faces never opens a way round the gate. */
+    private static void sealedBesideTheGates(final Result result)
+    {
+        final Set<Long> built = new HashSet<>();
+        for (final WallLayout.Column column : result.layout().columns())
+        {
+            built.add(key(column.x(), column.z()));
+        }
+        for (final WallLayout.Gate gate : result.layout().gates())
+        {
+            for (int along = WallLayout.GATE_HALF + 1; along <= WallLayout.GATE_HALF + 3; along++)
+            {
+                for (final int side : new int[] {-1, 1})
+                {
+                    final int x = gate.x() + side * along * gate.ux();
+                    final int z = gate.z() + side * along * gate.uz();
+                    assertTrue(built.contains(key(x, z)), "no masonry on the wall's axis at " + x + "," + z + " beside the gate: " + result);
+                }
+            }
+        }
     }
 
     /** Every point the game added or moved stays near a road: it never reshapes the wall away from one. */
@@ -399,10 +423,14 @@ class WallRoadCrossingTest
     @Test
     void roadAtFortyFiveDegreesThroughACorner()
     {
-        final Result r = plan(RING, true, List.of(), new Road().line(60, -60, 0, 0));
-        neverSilentlyCut(r);
-        // Too slanted for any straight gatehouse: what cannot be let through says so
-        assertTrue(!r.refused() || r.accommodement().notes().contains(WallLayout.NOTE_ROUGE), r.toString());
+        // A staircase road at 45 degrees (the game's roads only go in 4 directions) onto the ring's corner
+        final Road road = new Road().line(60, -60, 0, 0);
+        final Result r = plan(RING, true, List.of(), road);
+        accepted(r);
+        assertEquals(1, r.gates().size(), r.toString());
+        sealedBesideTheGates(r);
+        bounded(RING, r, road);
+        idempotent(true, List.of(), road, r);
     }
 
     @Test
