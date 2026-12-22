@@ -270,7 +270,7 @@ public final class WallPlanner
         return -1;
     }
 
-    private static int boiteSur(final int x, final int z)
+    static int boiteSur(final int x, final int z)
     {
         for (int i = 0; i < boites.size(); i++)
         {

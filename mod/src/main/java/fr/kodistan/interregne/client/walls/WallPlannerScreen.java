@@ -1601,6 +1601,44 @@ public final class WallPlannerScreen extends Screen
     }
 
     /**
+     * Why the tower does not go where the click is, or null when it does: said in the reason's line (naif-3, 115-116: a
+     * tower slid along its axis, the next one was refused without a word).
+     */
+    @Nullable
+    private String ecartDuClic(@Nullable final WallTrace.Point clic, final WallTrace.Point pose)
+    {
+        if (clic == null)
+        {
+            return null;
+        }
+        final boolean rien = !trace.isEmpty() && trace.points().getLast().equals(pose);
+        if (!rien && pose.distanceSq(clic) <= 9)
+        {
+            return null;
+        }
+        final WallTrace.Point droit = trace.snap(clic, hasShiftDown());
+        if (droit.distanceSq(clic) > 9 && (tourDansLaVille(droit) || rien && droit.equals(pose)))
+        {
+            return "Les murs vont droit : Maj + clic pour un angle libre.";
+        }
+        final int r = level.towerSize() / 2 + 1;
+        for (int dx = -r; dx <= r; dx++)
+        {
+            for (int dz = -r; dz <= r; dz++)
+            {
+                final int index = WallPlanner.boiteSur(droit.x() + dx, droit.z() + dz);
+                if (index >= 0)
+                {
+                    final String nom = index < WallPlanner.noms().size() ? WallPlanner.noms().get(index) : "";
+                    return nom.isBlank() ? "Trop près d'un bâtiment." : "Trop près " + du(nom) + ".";
+                }
+            }
+        }
+        return !tourDansLaVille(droit) ? "Trop près de la limite de ta ville." : rien ? "Une tour est déjà là."
+                 : "Pas de tour sur une route : une route se franchit par une porte.";
+    }
+
+    /**
      * The same for a tower being dragged: pulled into line with its neighbours, kept inside the town, off the roads.
      */
     private WallTrace.Point aimantTour(final int index, final WallTrace.Point at, final boolean free)
@@ -2246,8 +2284,9 @@ public final class WallPlannerScreen extends Screen
             horsMurs = null;
         }
         // Before two towers stand, the reason only says to place them: a word of the planner's own comes first
-        final String ecrit = avis != null && points < 2 ? avis : raison != null ? raison : refusServeur != null ? refusServeur : avis != null ? avis : horsMurs;
-        final boolean plaque = ecrit != null && !PAS_FINI.equals(raison) && !SANS_PORTE.equals(raison);
+        final boolean mot = avis != null && (points < 2 || !trace.done());
+        final String ecrit = mot ? avis : raison != null ? raison : refusServeur != null ? refusServeur : avis != null ? avis : horsMurs;
+        final boolean plaque = ecrit != null && (mot || !PAS_FINI.equals(raison) && !SANS_PORTE.equals(raison));
         final String build = ordre != null ? ordre : upgrade ? "Améliorer · niv. " + target() : resume ? "Reprendre le chantier" : repair ? "Réparer" : editing ? "Modifier" : "Bâtir";
         final boolean cadeau = offerte && cost == 0 && !creative;
         final String price = cadeau ? "Offerte" : creative || resume ? "gratuit" : affordable ? Integer.toString(cost) : compact(money) + "/" + compact(cost);
@@ -2515,6 +2554,14 @@ public final class WallPlannerScreen extends Screen
     /**
      * The one line that is always there, under the thread: what to do right now.
      */
+    /** « , 60 Couronnes » : what one more gate costs, said before the click that places it (naif-3, 121). */
+    private String prixPorteSuivante()
+    {
+        final int posees = committed == null ? gates.size() : committed.ownGates();
+        final int prix = level.gatePrice(posees);
+        return prix <= 0 ? "" : ", " + prix + " Couronnes";
+    }
+
     private String consigne(@Nullable final String raison)
     {
         if (building())
@@ -2547,7 +2594,8 @@ public final class WallPlannerScreen extends Screen
                      : count == 0 && !placePourPorte() ? trace.closed() ? "Aucune porte ne tient sur ce tracé."
                                                              : "Aucun pan droit assez long pour une porte : un mur ouvert s'en passe, passe au pas 3."
                          : count == 0 ? "Clique un pan droit (nord-sud ou est-ouest), loin des tours, pour poser la porte."
-                             : "Autre porte : clique un pan droit, à " + (2 * WallLayout.GATE_HALF + 1) + " blocs d'une autre. Glisse une porte pour la déplacer.";
+                             : "Autre porte" + prixPorteSuivante() + " : clique un pan sans porte, à " + (2 * WallLayout.GATE_HALF + 1)
+                                 + " blocs d'une autre. Glisse une porte pour la déplacer.";
         }
         if (retouche)
         {
@@ -2687,6 +2735,11 @@ public final class WallPlannerScreen extends Screen
         {
             final WallTrace.Point at = WallPlanner.pick(mouseX / (double) width, mouseY / (double) height);
             final WallTrace.Point gate = button == 0 && at != null ? gateNear(at) : null;
+            if (gate == null)
+            {
+                // Where the mouse is now, not where it was at the last frame
+                aimGate(at);
+            }
             if (gate != null)
             {
                 heldGate = gate;
@@ -2767,8 +2820,14 @@ public final class WallPlannerScreen extends Screen
             }
             else
             {
-                trace.add(candidate);
                 visee = WallPlanner.pick(mouseX / (double) width, mouseY / (double) height);
+                final String ecart = ecartDuClic(visee, candidate);
+                trace.add(candidate);
+                if (ecart != null)
+                {
+                    avis = ecart;
+                    avisKey = shapeKey();
+                }
             }
             return true;
         }
@@ -2791,6 +2850,13 @@ public final class WallPlannerScreen extends Screen
             {
                 AerialCamera.rotate(dragX * 0.5, dragY * 0.4);
             }
+            return true;
+        }
+        if (button == 0 && heldGate != null)
+        {
+            // The held gate follows the mouse as it moves: aimed only at each frame, it was set down where it was taken
+            // and the ghost under the mouse read as a second gate to pay (naif-3, 121)
+            aimGate(WallPlanner.pick(mouseX / (double) width, mouseY / (double) height));
             return true;
         }
         if (button == 0 && pressed >= 0 && pressed < trace.points().size())
@@ -2866,6 +2932,7 @@ public final class WallPlannerScreen extends Screen
         if (button == 0 && heldGate != null)
         {
             // Set down where it now snaps, or back where it was
+            aimGate(WallPlanner.pick(mouseX / (double) width, mouseY / (double) height));
             gates.add(gateSpot != null ? gateSpot : heldGate);
             heldGate = null;
             return true;
