@@ -178,7 +178,8 @@ class ConsigneSuiteTest
         final long fin = Changement.duree(reussite.sequence());
         // The success over: the top is free for the visit, nothing is drawn while it is awaited
         final ConsigneSuite.Vue apres = s.image(fin, BINOME, true, true, "or");
-        assertNull(apres.carte());
+        // Never an empty screen while the visit is awaited: the card, without its entry
+        assertEquals(BINOME, apres.carte());
         assertNull(apres.sequence());
         assertFalse(s.occupe());
         // The visit seen: the task enters at the centre

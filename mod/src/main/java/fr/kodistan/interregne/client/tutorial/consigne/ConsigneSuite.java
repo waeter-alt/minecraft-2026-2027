@@ -212,7 +212,9 @@ public final class ConsigneSuite
         {
             if (visite && maintenant - visiteDepuis < VISITE_MS)
             {
-                return new Vue(null, null, 0, sons);
+                // The card at its place, quietly: its entry at the centre is kept for after the visit (naif-3, 092: five
+                // seconds with no task on screen)
+                return new Vue(c, null, 0, sons);
             }
             visiteDepuis = -1;
         }

@@ -29,6 +29,8 @@ public final class Changement
     public static final long REUSSITE_MS = 1300;
     public static final long BASCULE_MS  = 200;
     public static final long GLISSE_MS   = 400;
+    /** Between the success and the task, the words never fade under this: the plate was caught empty (naif-3, 141). */
+    private static final float PLANCHER  = 0.3f;
     private static final long COCHE_MS   = 350;
     private static final ResourceLocation PIECE = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "textures/gui/hud_coin.png");
     private static final int PAD_X = 10;
@@ -163,11 +165,11 @@ public final class Changement
             // One leaves, then the other comes: drawn together they were two lines of text over each other (naif-1b, 089)
             if (bascule < 0.5f)
             {
-                reussite(g, font, m, plaque, titre1, sous1, t, entree * (1 - 2 * bascule));
+                reussite(g, font, m, plaque, titre1, sous1, t, entree * Math.max(PLANCHER, 1 - 2 * bascule));
             }
             else
             {
-                annonce(g, font, m, plaque, n, titre2, sous2, entree * (2 * bascule - 1));
+                annonce(g, font, m, plaque, n, titre2, sous2, entree * Math.max(PLANCHER, 2 * bascule - 1));
             }
             g.pose().popPose();
             return;
