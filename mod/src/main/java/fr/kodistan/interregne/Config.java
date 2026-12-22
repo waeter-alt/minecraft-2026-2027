@@ -1270,7 +1270,7 @@ public final class Config
 
     public static final ModConfigSpec.IntValue FONDATION_RAYON_ROYAUME = BUILDER
       .comment("Greatest distance from the imperial city's centre to a new town hall, in blocks (0 = no rule). Only in a world that has a city")
-      .defineInRange("rayonRoyaume", 3000, 0, 100_000);
+      .defineInRange("rayonRoyaume", fr.kodistan.interregne.colony.FondationLimites.RAYON_ROYAUME_DEFAUT, 0, 100_000);
 
     static
     {
