@@ -1617,7 +1617,8 @@ public final class WallPlannerScreen extends Screen
             return null;
         }
         final WallTrace.Point droit = trace.snap(clic, hasShiftDown());
-        if (droit.distanceSq(clic) > 9 && (tourDansLaVille(droit) || rien && droit.equals(pose)))
+        // Pulled onto its axis first: that is why it is not under the mouse, whatever held it back after (116)
+        if (droit.distanceSq(clic) > 9)
         {
             return "Les murs vont droit : Maj + clic pour un angle libre.";
         }
