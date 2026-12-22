@@ -129,6 +129,13 @@ public final class CarteHud
         return out;
     }
 
+    /** The central plate of a change of task at this frame, or null. */
+    @Nullable
+    static int[] boitePlaque()
+    {
+        return plaque;
+    }
+
     /** The card's right edge at this frame, 0 when it is not drawn: the members' notices start right of it. */
     public static int bordDroit()
     {
@@ -139,7 +146,10 @@ public final class CarteHud
     public static int droiteLibre()
     {
         final Minecraft minecraft = Minecraft.getInstance();
-        return place(minecraft, minecraft.getWindow().getGuiScaledWidth(), minecraft.getWindow().getGuiScaledHeight()).droiteLibre();
+        final int width = minecraft.getWindow().getGuiScaledWidth();
+        // The counters' zones are their figures; their plates are 164 real pixels wide (the zone's sign ran over the gold at 854×480)
+        final int plaques = width - (int) Math.ceil(164 / minecraft.getWindow().getGuiScale()) - 2;
+        return Math.min(plaques, place(minecraft, width, minecraft.getWindow().getGuiScaledHeight()).droiteLibre());
     }
 
     /** The task written on the HUD now, word for word (the referee's « que dois-tu faire maintenant ? »), or null. */
@@ -245,6 +255,13 @@ public final class CarteHud
             return;
         }
         Secours.monde(ClientTutorial.etat());
+        if (figee == null && LimiteHud.message() && SUITE.enSequence())
+        {
+            // The Empire's red message came up at the frame the task changed (it is drawn after the card): the change of
+            // task starts again once it has gone, as after a window, instead of playing under it
+            SUITE.ecran();
+            return;
+        }
         final Font font = minecraft.font;
         final int width = g.guiWidth();
         final int height = g.guiHeight();

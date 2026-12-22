@@ -246,8 +246,13 @@ public final class TutoShots
             mc.player.getInventory().selected = 4;
             mc.setScreen(null);
         });
-        target(targets, "tuto-pose-maisons", "pose.maisons", List.of(), () -> {
+        // No bubble for the houses: the dock (« Encore 4 : clique pour poser ») says what is left, a bubble covered the house
+        target(targets, "tuto-pose-maisons", null, List.of(), () -> {
             loger(key, 2);
+            // He placed his town hall and his warehouse: the build mode's first bubble is long read
+            appliquer(new TutorialSyncPayload(key, "Bourg-Épine", true, false, false, Map.of("townhall", List.of(1), "warehouse", List.of(1), "residence",
+              List.of(0, 0)), Set.of(), Set.of("townhall", "warehouse"), Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK),
+              Set.of(fr.kodistan.interregne.client.tutorial.conseils.Premieres.CONSTRUCTION), Parcours.LOGER, 0));
             construction("residence");
         });
         // After level 2 (tour 1, T3; bloc B): « Fais grandir ta ville », grievance, garrison, wall, crates, decoration
@@ -419,6 +424,9 @@ public final class TutoShots
         });
         target(targets, "tuto-cat-muraille", "cat.muraille", List.of(new Clic(12, s -> clic(s, Anchors.category("WALLS")))), () -> {
             apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT), Parcours.MURAILLES);
+            // The walls open at the town hall's level 2, where this step is; the test town's hall is at level 1
+            fr.kodistan.interregne.client.dev.DevOverrides.townHallLevel = 2;
+            UiScenarios.apresCapture(() -> fr.kodistan.interregne.client.dev.DevOverrides.townHallLevel = null);
             CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
         });
         target(targets, "tuto-cat-decoration", "cat.decoration.carte", List.of(new Clic(12, s -> clic(s, Anchors.category("DECORATION")))), () -> {

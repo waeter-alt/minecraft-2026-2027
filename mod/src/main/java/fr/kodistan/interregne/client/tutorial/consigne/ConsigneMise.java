@@ -209,13 +209,15 @@ public final class ConsigneMise
         {
             voulu = Math.max(voulu, each == null ? 0 : surDeuxLignes(m, each));
         }
+        // Measured as written: the unbreakable space before « : » is not as wide as a plain one (« Cité impériale : boutiques,
+        // arène. » broke for one pixel, finitions)
         for (final Pas each : idees)
         {
-            voulu = Math.max(voulu, m.largeur(each.texte(), false));
+            voulu = Math.max(voulu, m.largeur(Dessin.insecables(each.texte()), false));
         }
         for (final Pas each : faits)
         {
-            voulu = Math.max(voulu, m.largeur(each.texte(), false));
+            voulu = Math.max(voulu, m.largeur(Dessin.insecables(each.texte()), false));
         }
         if (ou != null)
         {

@@ -215,7 +215,10 @@ public final class GesteHud
         {
             // Another building than the task's: a small pale line under the crosshair, no pill, no mouse
             final String ligne = "Clic droit : " + Character.toLowerCase(geste.texte().charAt(0)) + geste.texte().substring(1);
-            g.drawString(font, ligne, (width - font.width(ligne)) / 2, height / 2 + 16, Dessin.alpha(0xFFF3E6C4, 0.6f * entree), true);
+            final int lx = (width - font.width(ligne)) / 2;
+            g.drawString(font, ligne, lx, height / 2 + 16, Dessin.alpha(0xFFF3E6C4, 0.6f * entree), true);
+            // The edge arrow's label keeps clear of it too (« Pont-levis · 320 blocs » ran over it, finitions)
+            boite = new int[] {lx, height / 2 + 15, lx + font.width(ligne), height / 2 + 26};
             return;
         }
         final float pulse = 0.5f + 0.5f * Mth.sin(now / 220f);
