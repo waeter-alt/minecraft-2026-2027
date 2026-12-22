@@ -51,7 +51,8 @@ import java.util.UUID;
  * Carts at the town's Écurie, every step played as a click: through the payload's handler ({@code EcurieService.onAction}),
  * never through the test command. A draft horse leaves hitched to the large cart, bought in the button; a horse that is not
  * one is refused it before anything is paid; a hitched horse does not answer the whistle; putting it away unhitches it and
- * gives the cart back, refused while the cart's chest holds something; the cart carried leaves again for free; no cart stays
+ * gives the cart back, refused while the cart's chest holds something; a horse wounded while hitched, once rested, leaves
+ * unhitched with its cart and its chest's content given back; the cart carried leaves again for free; no cart stays
  * in the world once the horse is in its box. A stand-in town holds the Écurie, as in EcurieVilleBoxTests.
  */
 @GameTestHolder(InterregneMod.MODID)
@@ -209,7 +210,33 @@ public final class EcurieCharretteTests
               "hitched again with the cart carried");
             helper.assertTrue(CitePurse.of(player).total() == apres && Charrette.CHARIOT.dans(player.getInventory()) == 0, "nothing paid, the cart taken from the inventory");
 
+            // Wounded while hitched, its cart's chest full: back in its box still harnessed. Once rested, a plain departure
+            // unhitches it and gives back the cart and everything its chest held
+            player.stopRiding();
+            stand(helper, player, DANS_LA_GRANGE);
+            // A chest set on the cart, as a player does: the mod keeps the chest's content in the horse's save only with one
+            IHorseData.of(encore).bh_setCartChest(new ItemStack(Items.CHEST));
+            IHorseData.of(encore).bh_getCartChestContainer().setItem(3, new ItemStack(Items.WHEAT, 17));
+            final int coffres = player.getInventory().countItem(Items.CHEST);
+            encore.kill();
+            helper.assertTrue(!belge.dehors() && Montures.trouver(player.server, belge) == null && charrettes(helper).isEmpty(),
+              "wounded: the Belge is back in its box, its cart out of the world");
+            reposFini(belge);
+            final int ble = player.getInventory().countItem(Items.WHEAT);
+            clic(player, new EcurieActionPayload(EcurieService.VILLE, EcurieActionPayload.Action.PARTIR, belge.id, 0));
+            final AbstractHorse gueri = Montures.trouver(player.server, belge);
+            helper.assertTrue(gueri != null && !MontureEntites.attele(gueri) && charrettes(helper).isEmpty(), "rested, « Partir en selle »: unhitched, no cart");
+            helper.assertTrue(player.getInventory().countItem(Items.WHEAT) == ble + 17, "the 17 wheat of the cart's chest are given back, got "
+              + (player.getInventory().countItem(Items.WHEAT) - ble));
+            helper.assertTrue(Charrette.CHARIOT.dans(player.getInventory()) == 1 && player.getInventory().countItem(Items.CHEST) == coffres + 1,
+              "the large cart and the chest set on it are given back");
+            helper.assertTrue(MontureEntites.coffreCharretteVide(gueri), "the cart's chest is emptied: nothing comes back twice");
+
             // A plain departure from the box leaves the cart behind in the inventory
+            player.stopRiding();
+            stand(helper, player, DANS_LA_GRANGE);
+            clic(player, new EcurieActionPayload(EcurieService.VILLE, EcurieActionPayload.Action.RANGER, belge.id, 0));
+            clic(player, EcurieActionPayload.atteler(EcurieService.VILLE, belge.id, Charrette.CHARIOT, 0));
             player.stopRiding();
             stand(helper, player, DANS_LA_GRANGE);
             clic(player, new EcurieActionPayload(EcurieService.VILLE, EcurieActionPayload.Action.RANGER, belge.id, 0));
@@ -231,6 +258,21 @@ public final class EcurieCharretteTests
                 c.discard();
             }
             ArenaSessionTests.leave(player);
+        }
+    }
+
+    /** The wound's rest over at once (the record keeps it package-private, as nothing else may shorten it). */
+    private static void reposFini(final Monture monture)
+    {
+        try
+        {
+            final java.lang.reflect.Field fin = Monture.class.getDeclaredField("reposFin");
+            fin.setAccessible(true);
+            fin.setLong(monture, 0L);
+        }
+        catch (final ReflectiveOperationException e)
+        {
+            throw new IllegalStateException(e);
         }
     }
 

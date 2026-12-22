@@ -402,9 +402,10 @@ public final class MontureEntites
     }
 
     /**
-     * Unhitches: the cart leaves the world, the harness is emptied (the mod sees no cart any more), and what was fitted is
-     * answered for the player: the cart's item, and the chest and the plough set on it. The chest's content is not: check
-     * {@link #coffreCharretteVide} first.
+     * Unhitches: the cart leaves the world, the harness is emptied (the mod sees no cart any more), and everything is answered
+     * for the player: what lay in the cart's chest (emptied, so nothing comes back twice), the cart's item, and the chest and
+     * the plough set on it. A horse wounded while hitched comes out of its box still harnessed: whatever unhitches it then
+     * must lose nothing.
      */
     public static List<ItemStack> deteler(final AbstractHorse horse)
     {
@@ -412,6 +413,12 @@ public final class MontureEntites
         final List<ItemStack> rendu = new ArrayList<>();
         retirerCharrette(horse);
         data.bh_setCartId(null);
+        final SimpleContainer coffre = data.bh_getCartChestContainer();
+        for (int i = 0; i < coffre.getContainerSize(); i++)
+        {
+            rendu.add(coffre.removeItemNoUpdate(i));
+        }
+        coffre.setChanged();
         if (data.bh_hasCartChest())
         {
             rendu.add(data.bh_getCartChestItem().copy());
