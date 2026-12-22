@@ -624,7 +624,9 @@ public final class ArenaFeuTests
             helper.assertTrue(bomb != null && bomb.isAlive(), "pas de bombe");
             helper.assertTrue(!bomb.shouldBeSaved(), "la bombe serait sauvée");
             final int flight = bomb.ticksLeft();
-            helper.runAfterDelay(flight + 5, () -> ArenaPickupTests.step(setup::cleanup, () -> {
+            // Le chunk d'arrivée ne fait pas toujours tourner ses entités dès le premier tick d'un monde de test neuf :
+            // la bombe peut atterrir quelques ticks après son vol. On attend donc qu'elle disparaisse (au plus 60 ticks de plus).
+            whenLanded(helper, bomb, flight + 5, 60, () -> ArenaPickupTests.step(setup::cleanup, () -> {
                 helper.assertTrue(!bomb.isAlive(), "la bombe n'a pas atterri");
                 helper.assertTrue(FeuGimmick.INSTANCE.shadowsSent() > shadows, "aucune ombre envoyée avant l'impact");
                 helper.assertTrue(target.getHealth() < targetBefore, "la bombe ne blesse pas : " + targetBefore + " -> " + target.getHealth());
@@ -634,6 +636,19 @@ public final class ArenaFeuTests
                 setup.cleanup();
                 helper.succeed();
             }));
+        });
+    }
+
+    /** Lance {@code check} une fois la bombe disparue, ou au bout de {@code margin} ticks d'attente si elle vole encore. */
+    private static void whenLanded(final GameTestHelper helper, final ArenaLavaBomb bomb, final int delay, final int margin, final Runnable check)
+    {
+        helper.runAfterDelay(delay, () -> {
+            if (bomb.isAlive() && margin > 0)
+            {
+                whenLanded(helper, bomb, 1, margin - 1, check);
+                return;
+            }
+            check.run();
         });
     }
 
