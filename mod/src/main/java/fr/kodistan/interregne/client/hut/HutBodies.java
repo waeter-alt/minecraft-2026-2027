@@ -20,6 +20,7 @@ public final class HutBodies
     private static final HutBody GARRISON = new GarrisonBody();
     private static final HutBody MINE = new MineBody();
     private static final HutBody ECURIE = new EcurieBody();
+    private static final HutBody MINES = new MinesBody();
 
     private HutBodies()
     {
@@ -36,6 +37,7 @@ public final class HutBodies
             case "combatacademy", "archery" -> GARRISON;
             case "mine_couronnes" -> MINE;
             case "ecurie" -> ECURIE;
+            case "miner", "netherworker", "simplequarry", "mediumquarry" -> MINES;
             default -> null;
         };
     }
@@ -43,6 +45,19 @@ public final class HutBodies
     public static void receive(final OpenRegionalBankPayload payload)
     {
         BankBody.receive(payload);
+    }
+
+    public static void receive(final fr.kodistan.interregne.mines.MineStatePayload payload)
+    {
+        MinesBody.receive(payload);
+    }
+
+    /**
+     * Fake state for the next mine, quarry or Nether mine window, never refreshed (UiShot): as {@code MinesDesk.state} writes it.
+     */
+    public static void previewMines(final net.minecraft.nbt.CompoundTag state)
+    {
+        MinesBody.preview(state);
     }
 
     public static void receive(final OpenComptoirPayload payload)

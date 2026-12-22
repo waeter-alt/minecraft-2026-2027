@@ -1014,6 +1014,57 @@ public final class UiScenarios
         });
     }
 
+    /** A mine's state as {@code MinesDesk.state} writes it, made up for a capture. */
+    private static net.minecraft.nbt.CompoundTag minesState(final IBuildingView b, final String hut, final int ore, final boolean keep, final int depth)
+    {
+        final net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        tag.putInt("colony", b.getColony().getID());
+        tag.putLong("pos", b.getPosition().asLong());
+        tag.putString("hut", hut);
+        tag.putInt("level", Math.max(1, b.getBuildingLevel()));
+        tag.putInt("ore", ore);
+        tag.putBoolean("keep", keep);
+        tag.put("discarded", new net.minecraft.nbt.ListTag());
+        tag.putInt("depth", depth);
+        return tag;
+    }
+
+    /** The Nether mine's state for a capture: destination, food in the warehouse, armour pieces, away or not, last return. */
+    private static net.minecraft.nbt.CompoundTag netherState(final IBuildingView b, final int destination, final int food, final int[] armor, final boolean away,
+      final boolean last)
+    {
+        final net.minecraft.nbt.CompoundTag tag = minesState(b, "netherworker", 0, false, 0);
+        tag.remove("depth");
+        tag.putInt("level", 3);
+        tag.putInt("destination", destination);
+        final fr.kodistan.interregne.mines.NetherDestination chosen = fr.kodistan.interregne.mines.NetherDestination.of(destination);
+        tag.putInt("food", food);
+        tag.putInt("foodNeeded", chosen.food);
+        tag.putIntArray("armor", armor);
+        tag.putInt("risk", (int) Math.round(chosen.riskWith(9) * 100));
+        if (away)
+        {
+            tag.putInt("away", destination);
+            tag.putInt("remaining", 135);
+            tag.putInt("total", chosen.minutes * 60);
+        }
+        if (last)
+        {
+            tag.putInt("lastDestination", 1);
+            tag.putBoolean("lastWounded", true);
+            final net.minecraft.nbt.ListTag loot = new net.minecraft.nbt.ListTag();
+            final var access = net.minecraft.client.Minecraft.getInstance().level.registryAccess();
+            for (final net.minecraft.world.item.ItemStack stack : java.util.List.of(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.QUARTZ, 12),
+              new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BONE, 9), new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SOUL_SAND, 14),
+              new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLD_NUGGET, 4), new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GHAST_TEAR, 1)))
+            {
+                loot.add(stack.save(access));
+            }
+            tag.put("lastLoot", loot);
+        }
+        return tag;
+    }
+
     /** The Dépôt régional's reserve at levels 1 to 5, as {@code comptoirReserve} ships. */
     private static final int[] DEPOT_RESERVE = {48, 60, 80, 120, 240};
 
@@ -1174,6 +1225,21 @@ public final class UiScenarios
         blocks.put("ecurie-hutte-5", () -> ecurie(colony, 5, 8, false));
         blocks.put("ecurie-hutte-loin", () -> ecurie(colony, 3, 4, true));
         blocks.put("ecurie-hutte-sans-cheval", () -> ecurie(colony, 1, 0, false));
+        // The mines' own settings (/playtest hutte <colonie> mineur|nether|carriere <niveau>): fake state, never refreshed
+        blocks.put("mines-mineur", () -> ownBody(colony, "miner", null, b -> HutBodies.previewMines(minesState(b, "miner", 2, false, 16))));
+        blocks.put("mines-mineur-tout", () -> ownBody(colony, "miner", null, b -> HutBodies.previewMines(minesState(b, "miner", 0, true, -20))));
+        blocks.put("mines-carriere", () -> ownBody(colony, "simplequarry", null, b -> {
+            final net.minecraft.nbt.CompoundTag state = minesState(b, "simplequarry", 0, false, 0);
+            final net.minecraft.nbt.ListTag out = new net.minecraft.nbt.ListTag();
+            out.add(net.minecraft.nbt.StringTag.valueOf("minecraft:dirt"));
+            out.add(net.minecraft.nbt.StringTag.valueOf("minecraft:gravel"));
+            out.add(net.minecraft.nbt.StringTag.valueOf("minecraft:diorite"));
+            state.put("discarded", out);
+            HutBodies.previewMines(state);
+        }));
+        blocks.put("mines-nether", () -> ownBody(colony, "netherworker", null, b -> HutBodies.previewMines(netherState(b, 1, 16, new int[] {1, 2, 2, 1}, false, true))));
+        blocks.put("mines-nether-manque", () -> ownBody(colony, "netherworker", null, b -> HutBodies.previewMines(netherState(b, 1, 3, new int[] {0, 2, 1, 0}, false, false))));
+        blocks.put("mines-nether-parti", () -> ownBody(colony, "netherworker", null, b -> HutBodies.previewMines(netherState(b, 0, 8, new int[] {1, 1, 1, 1}, true, true))));
         final int crates = Crate.values().length;
         blocks.put("market",() -> openMarket(5_600));
         blocks.put("market-poor", () -> MarketScreen.open(new OpenMarketPayload(NOWHERE, series(crates, 120, 35), series(crates, 80, 25),

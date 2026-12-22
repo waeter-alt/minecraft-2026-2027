@@ -137,11 +137,17 @@ public final class HutNav
         final boolean guards = building instanceof AbstractBuildingGuards.View;
         final String path = building.getBuildingType().getRegistryName().getPath();
         final boolean school = "combatacademy".equals(path) || "archery".equals(path);
+        // The Nether mine's trips are ours (mines/NetherExpeditions): MineColonies' recipes, food menu, settings and log are dead
+        final boolean nether = "netherworker".equals(path);
         for (final IBuildingModuleView view : building.getAllModuleViews())
         {
             if (view.isPageVisible() && !(view instanceof CourierAssignmentModuleView) && !(view instanceof WarehouseRequestTaskModuleView)
               && !((barracks || tower) && view instanceof IMinimumStockModuleView) && !((tower || school) && view instanceof WorkerBuildingModuleView)
               && !(guards && view instanceof ToolModuleView)
+              && !(nether && (view instanceof com.minecolonies.core.colony.buildings.moduleviews.CraftingModuleView
+                                || view instanceof com.minecolonies.core.colony.buildings.moduleviews.RestaurantMenuModuleView
+                                || view instanceof com.minecolonies.core.colony.buildings.moduleviews.SettingsModuleView
+                                || view instanceof com.minecolonies.core.colony.buildings.moduleviews.ExpeditionLogModuleView))
               // The farm's field is part of its own plan: no scarecrow fields to manage
               && !(view instanceof BuildingFarmer.FarmerFieldsModuleView))
             {
