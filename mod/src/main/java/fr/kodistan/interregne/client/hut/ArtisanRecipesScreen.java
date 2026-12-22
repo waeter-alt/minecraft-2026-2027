@@ -134,6 +134,8 @@ public final class ArtisanRecipesScreen extends ModuleScreen
             parsed.add(new Entry(tag.getString("k"), tag.getInt("l"), states[Math.max(0, Math.min(states.length - 1, tag.getInt("s")))], tag.getBoolean("c"),
               stacks(tag.getList("o", Tag.TAG_COMPOUND), registries), variants, tag.getString("n")));
         }
+        // The server sorts by English names: by the player's language here
+        parsed.sort(java.util.Comparator.comparingInt(Entry::level).thenComparing(Entry::name, String.CASE_INSENSITIVE_ORDER));
         entries = parsed;
         if (selected == null && !parsed.isEmpty())
         {
