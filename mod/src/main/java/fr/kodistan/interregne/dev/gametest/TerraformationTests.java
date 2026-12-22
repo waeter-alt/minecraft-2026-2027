@@ -93,6 +93,9 @@ public final class TerraformationTests
             joueur.moveTo(o.getX() + 0.5, o.getY() + 20, o.getZ() + 0.5);
             ville = ville(level, joueur, o.offset(0, 4, -45), nom);
             Faconnage.get(level).oublier(ville.getID());
+            // Hors tutoriel, comme toute ville d'outil de test : sinon le premier geste paie l'objectif « terraformation »
+            // (5 Couronnes au trésor) et fausse les comptes de ces tests
+            fr.kodistan.interregne.tutorial.Tutorial.exempt(ville);
             RegionalTreasury.get(level.getServer()).credit(ville, FONDS);
             corps.jouer(new Scene(level, o, ville, joueur));
             helper.succeed();

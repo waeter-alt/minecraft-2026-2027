@@ -676,7 +676,7 @@ public final class TutorielTests
         expect(helper, before + reward(Parcours.CHEMINS), balance(helper, col), "récompense du chemin");
         Tutorial.onChemin(col.colony(), player);
         expect(helper, before + reward(Parcours.CHEMINS), balance(helper, col), "un deuxième chemin ne repaie pas");
-        expect(helper, Parcours.TERRAFORMATION, Parcours.suivi(etat(helper, col, player), null).id(), "puis la terraformation");
+        expect(helper, Parcours.TERRAFORMATION, Parcours.suivi(etat(helper, col, player), Parcours.TERRAFORMATION).id(), "puis la terraformation");
         cleanUp(helper, col);
         helper.succeed();
     }
@@ -705,7 +705,7 @@ public final class TutorielTests
         check(helper, !Tutorial.terrassementOffert(col.colony()), "le geste suivant est payant");
         Tutorial.onTerrassement(col.colony(), player);
         expect(helper, before + reward(Parcours.TERRAFORMATION), balance(helper, col), "un deuxième geste ne repaie pas");
-        expect(helper, Parcours.OR, Parcours.suivi(etat(helper, col, player), null).id(), "puis l'or");
+        expect(helper, Parcours.OR, Parcours.suivi(etat(helper, col, player), Parcours.OR).id(), "puis l'or");
         final Col exempt = colony(helper, 9734);
         Tutorial.exempt(exempt.colony());
         check(helper, !Tutorial.terrassementOffert(exempt.colony()), "ville hors tuto : rien d'offert");
