@@ -482,6 +482,7 @@ public final class ArenaSessionTests
     {
         open(helper);
         final ServerPlayer player = player(helper);
+        player.getInventory().clearContent(); // le kit de départ contient aussi des vivres
         player.getInventory().setItem(8, new ItemStack(Items.COOKED_BEEF, 3));
         final ResourceKeyPos departure = ResourceKeyPos.of(player);
         enter(helper, player);
@@ -542,6 +543,7 @@ public final class ArenaSessionTests
     {
         open(helper);
         final ServerPlayer player = player(helper);
+        player.getInventory().clearContent(); // le kit de départ contient aussi des vivres
         player.getInventory().setItem(0, new ItemStack(Items.BREAD, 2));
         final Zombie zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(2, 2, 2));
         // The first 3 s after joining, a player takes no hit
