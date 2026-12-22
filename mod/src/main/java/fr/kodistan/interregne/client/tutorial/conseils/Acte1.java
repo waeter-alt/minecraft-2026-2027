@@ -94,7 +94,9 @@ public final class Acte1
             // A building to open (harvest, recruit, upgrade…): its category, its starred card, then « Ouvrir » (hesitation 3:
             // « ouvre-la depuis la baguette » had no frame before the card was chosen)
             final String ouvrir = ctx.fait("ouvrirCible", null);
-            if (ouvrir == null)
+            // Only once stuck, with its sentence: a bare frame on « Fondamentaux » during « Ramasse l'or » read as another
+            // order than the card's (naif-3, 078). The card keeps its star and its « Ouvrir »
+            if (ouvrir == null || !ctx.cale())
             {
                 return premiereCatalogue(ctx);
             }

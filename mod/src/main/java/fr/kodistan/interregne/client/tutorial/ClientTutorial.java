@@ -437,6 +437,12 @@ public final class ClientTutorial
         return repere != null && actif() && net.minecraft.Util.getMillis() < repereFin ? repere : null;
     }
 
+    /** The task changed: the place shown belongs to the one before (naif-3, 161: « Ta décoration » under « Construis une ferme »). */
+    public static void oublierRepere()
+    {
+        repere = null;
+    }
+
     public static String repereNom()
     {
         return repereNom;

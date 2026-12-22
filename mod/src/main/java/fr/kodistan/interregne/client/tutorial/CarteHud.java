@@ -299,6 +299,10 @@ public final class CarteHud
                 carte = ConsigneMise.calculer(mesure, Style.A, s.nouvelle(), place, false).boite();
             }
             texteAffiche = s.nouvelle() != null && vue.t() >= Changement.debutAnnonce(s) ? ecrit(s.nouvelle()) : s.reussite();
+            if (s.nouvelle() != null && vue.t() >= Changement.debutAnnonce(s))
+            {
+                ClientTutorial.oublierRepere();
+            }
         }
         else if (vue.carte() != null && (fr.kodistan.interregne.client.zone.PanneauZone.carteCede()
                                            || fr.kodistan.interregne.client.hud.ColonyBanner.carteCede()))

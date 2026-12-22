@@ -378,9 +378,16 @@ public final class CatalogueScreen extends ParchmentScreen
         return avecOuvrir(ClientTutorial.demandes());
     }
 
+    /**
+     * The full star: the one building the card's task of the moment asks, not every building of its objective (naif-3, 070
+     * and 128: « Construis la banque » with a full star on the mine, two full stars in Armée).
+     */
     private static java.util.Set<String> suivies()
     {
-        return avecOuvrir(ClientTutorial.demandesSuivies());
+        final fr.kodistan.interregne.tutorial.Parcours.Tache tache = ClientTutorial.tache();
+        final java.util.Set<String> du = tache != null && tache.type() == fr.kodistan.interregne.tutorial.Parcours.Tache.Type.BATIR
+                                           && ClientTutorial.demandesSuivies().contains(tache.cle()) ? java.util.Set.of(tache.cle()) : java.util.Set.of();
+        return avecOuvrir(du);
     }
 
     /**

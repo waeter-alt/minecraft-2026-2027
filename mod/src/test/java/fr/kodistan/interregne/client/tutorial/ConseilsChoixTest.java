@@ -372,16 +372,17 @@ class ConseilsChoixTest
     void catalogueCadreOuvrirSurLaCarteDuBatiment()
     {
         final Contexte ctx = acte2().bati("residence", 1, 1, 1, 1, 1).bati("banque_regionale", 1).bati("mine_couronnes", 1).vu(Premieres.CATALOGUE).ctx(Parcours.OR);
-        final Conseil c = Acte1.catalogue(avec(ctx, "categorie", "", "selection", "mine_couronnes", "ouvrirCible", "mine_couronnes"));
+        // The task is not a building to place: no frame in the catalogue (naif-3, 078), the star and « Ouvrir » are enough
+        assertNull(Acte1.catalogue(avec(ctx, "categorie", "", "selection", "mine_couronnes", "ouvrirCible", "mine_couronnes")));
+        assertNull(Acte1.catalogue(avec(ctx, "categorie", "FOOD", "selection", "", "ouvrirCible", "mine_couronnes", "categorieOuvrir", "ECONOMY")));
+        // Stuck: « Ouvrir », or before the card is chosen its category, then the card itself
+        final Contexte cale = ctx.cale(true);
+        final Conseil c = Acte1.catalogue(avec(cale, "categorie", "", "selection", "mine_couronnes", "ouvrirCible", "mine_couronnes"));
         assertEquals(Anchors.CATALOGUE_OPEN, c.ancre());
         assertNull(c.texte());
-        // Hesitation 3: before the card is chosen, its category, then the card itself
-        assertEquals(Anchors.card("mine_couronnes"), Acte1.catalogue(avec(ctx, "categorie", "", "selection", "cook", "ouvrirCible", "mine_couronnes")).ancre());
-        final Conseil categorie = Acte1.catalogue(avec(ctx, "categorie", "FOOD", "selection", "", "ouvrirCible", "mine_couronnes", "categorieOuvrir", "ECONOMY"));
-        assertEquals(Anchors.category("ECONOMY"), categorie.ancre());
-        assertNull(categorie.texte());
+        assertEquals(Anchors.card("mine_couronnes"), Acte1.catalogue(avec(cale, "categorie", "", "selection", "cook", "ouvrirCible", "mine_couronnes")).ancre());
         assertEquals(Anchors.card("mine_couronnes"),
-          Acte1.catalogue(avec(ctx, "categorie", "ECONOMY", "selection", "", "ouvrirCible", "mine_couronnes", "categorieOuvrir", "ECONOMY")).ancre());
+          Acte1.catalogue(avec(cale, "categorie", "ECONOMY", "selection", "", "ouvrirCible", "mine_couronnes", "categorieOuvrir", "ECONOMY")).ancre());
         // Stuck: the category's frame says where
         assertEquals("La mine : dans « Économie ».", Acte1.catalogue(avec(ctx, "categorie", "FOOD", "selection", "", "ouvrirCible", "mine_couronnes",
           "categorieOuvrir", "ECONOMY", "nomCible", "La mine", "nomCategorie", "Économie").cale(true)).texte());
