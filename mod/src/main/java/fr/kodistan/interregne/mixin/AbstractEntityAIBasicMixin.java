@@ -11,6 +11,10 @@ import fr.kodistan.interregne.colony.Yields;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import com.minecolonies.api.util.InventoryUtils;
+import com.minecolonies.api.util.ItemStackUtils;
+import com.minecolonies.core.colony.buildings.workerbuildings.BuildingMiner;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * Every worker paces its actions through setDelay: shorten the waits as the building levels up,
@@ -24,6 +28,29 @@ public abstract class AbstractEntityAIBasicMixin
     {
         final AbstractEntityAIBasic<?, ?> ai = (AbstractEntityAIBasic<?, ?>) (Object) this;
         AutoTools.equip(((AbstractAISkeletonAccessor) ai).interregne$getWorker(), ai.building, toolType, minimalLevel);
+    }
+
+    /**
+     * The miner asks for nothing (ladders, stone for the shaft, fill): he finds what he needs on the spot, one at a time.
+     */
+    @Inject(method = "checkIfRequestForItemExistOrCreate(Lnet/minecraft/world/item/ItemStack;II)Z", at = @At("HEAD"), cancellable = true)
+    private void interregne$minerFindsItself(final ItemStack stack, final int count, final int minCount, final CallbackInfoReturnable<Boolean> cir)
+    {
+        final AbstractEntityAIBasic<?, ?> ai = (AbstractEntityAIBasic<?, ?>) (Object) this;
+        if (!(ai.building instanceof BuildingMiner) || stack.isEmpty())
+        {
+            return;
+        }
+        final AbstractEntityCitizen worker = ((AbstractAISkeletonAccessor) ai).interregne$getWorker();
+        if (worker == null)
+        {
+            return;
+        }
+        if (!InventoryUtils.hasItemInItemHandler(worker.getInventoryCitizen(), s -> ItemStackUtils.compareItemStacksIgnoreStackSize(s, stack)))
+        {
+            InventoryUtils.addItemStackToItemHandler(worker.getInventoryCitizen(), stack.copyWithCount(1));
+        }
+        cir.setReturnValue(true);
     }
 
     @ModifyVariable(method = "setDelay", at = @At("HEAD"), argsOnly = true)
