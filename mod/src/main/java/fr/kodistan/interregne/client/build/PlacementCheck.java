@@ -22,8 +22,8 @@ import fr.kodistan.interregne.colony.UniqueHuts;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Tuple;
+import fr.kodistan.interregne.terrain.Sol;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.jetbrains.annotations.Nullable;
 
@@ -37,13 +37,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * What the client can tell, before the order goes out, of the spot where a building would stand. A red line is a sure
  * refusal: it is worked out as the server works it out (MineColonies' own « inside the colony » test, our overlap test at
  * the maximum level of both buildings, the unique huts, the quotas, the barracks' towers), so the build mode greys the
- * validation and says why instead of sending an order bound to fail (tour 1, E3). Amber is only a doubt (slope, ground not
- * loaded yet) and never forbids confirming.
+ * validation and says why instead of sending an order bound to fail (tour 1, E3). Amber is kept for ground not loaded yet
+ * and never forbids confirming. Ground to level is no doubt: the server prepares it (terrain/Sol), the line stays green.
  */
 final class PlacementCheck
 {
-    /** A drop of this many blocks between points of the footprint is worth a word. */
-    private static final int STEEP = 6;
     /** Blueprints read for the maximum-level test, by pack and path: the checks run again every few hundred milliseconds. */
     private static final Map<String, Optional<Blueprint>> LUS = new ConcurrentHashMap<>();
     /** The world {@link #LUS} was read in: a plan keeps the first world it was turned in, and throws « World mismatch » in any other. */
@@ -64,8 +62,20 @@ final class PlacementCheck
     }
 
     public static final String CASERNE_DEBORDE = "La caserne doit tenir dans ta ville";
+    static final String NON_CHARGEES = "Terres pas encore chargées";
 
-    static List<Row> of(final Level level, final BoundingBox box, @Nullable final BlockPos anchor, final String buildingId, final boolean hut, final Plan plan)
+    /** The plate over the validation, and the line of the report, when the ground will be levelled. */
+    static String aplani(final int blocs)
+    {
+        return "Le sol sera aplani : " + blocs + (blocs == 1 ? " bloc" : " blocs");
+    }
+
+    /**
+     * @param sol the ground's plan under a building placed from the catalogue ({@link SolApercu}), null for any other
+     *            placing: no line about the ground then
+     */
+    static List<Row> of(final Level level, final BoundingBox box, @Nullable final BlockPos anchor, final String buildingId, final boolean hut, final Plan plan,
+      @Nullable final Sol.Plan sol)
     {
         final List<Row> rows = new ArrayList<>();
         final BlockPos centre = new BlockPos(box.getCenter().getX(), anchor == null ? box.minY() : anchor.getY(), box.getCenter().getZ());
@@ -89,7 +99,7 @@ final class PlacementCheck
             final Boolean dedans = dansLaVille(level, colony, box, anchor == null ? centre.getY() : anchor.getY(), Caserne.ID.equals(buildingId));
             if (dedans == null)
             {
-                rows.add(new Row(Ui.State.WAIT, "Terres pas encore chargées"));
+                rows.add(new Row(Ui.State.WAIT, NON_CHARGEES));
             }
             else if (!dedans)
             {
@@ -118,15 +128,21 @@ final class PlacementCheck
             }
         }
 
-        final int drop = slope(level, box);
-        if (drop >= STEEP)
+        if (sol != null)
         {
-            // « Terrain en pente : 12 blocs » was cut on the plate
-            rows.add(new Row(Ui.State.WAIT, "Pente : " + drop + " blocs"));
-        }
-        else if (drop >= 0)
-        {
-            rows.add(new Row(Ui.State.OK, "Terrain praticable"));
+            // The core's verdict, its refusals word for word: the server refuses with the same text
+            switch (sol.verdict())
+            {
+                case INCONNU -> {
+                    if (rows.stream().noneMatch(row -> NON_CHARGEES.equals(row.text())))
+                    {
+                        rows.add(new Row(Ui.State.WAIT, NON_CHARGEES));
+                    }
+                }
+                case REFUS -> rows.add(new Row(Ui.State.BAD, sol.raison()));
+                case APLANIR -> rows.add(new Row(Ui.State.OK, aplani(sol.blocs())));
+                case OK -> rows.add(new Row(Ui.State.OK, "Terrain praticable"));
+            }
         }
         return rows;
     }
@@ -235,15 +251,27 @@ final class PlacementCheck
         return rows.isEmpty() ? List.of(new Row(Ui.State.BAD, "Terrain inadapté")) : rows;
     }
 
-    /**
-     * The name of a building whose present extent the footprint touches, or null.
-     */
-    @Nullable
-    private static String touched(final Level level, final IColonyView colony, final BoundingBox box, @Nullable final BlockPos anchor, final Plan plan)
+    /** A building of the town and its extent, grown to its maximum level when near the spot as the server grows it. */
+    record Voisin(IBuildingView building, BoundingBox existing)
     {
-        // Both at their maximum level, as the server's PlacementOverlap: a level 1 that fits can still grow into the neighbour
-        final BoundingBox placed = anchor != null && plan.pack() != null && plan.path() != null
+    }
+
+    /**
+     * The footprint of the plan being placed at its maximum level, as the server's PlacementOverlap and the ground's plan
+     * take it.
+     */
+    static BoundingBox maxBox(final Level level, final BoundingBox box, @Nullable final BlockPos anchor, final Plan plan)
+    {
+        return anchor != null && plan.pack() != null && plan.path() != null
           ? PlacementOverlap.maxLevelBox(level, box, plan.pack(), plan.path(), anchor, plan.rotation(), (pack, path) -> lire(level, pack, path)) : box;
+    }
+
+    /**
+     * The town's other buildings whose hut block the client has, with their extent seen from {@code placed}.
+     */
+    static List<Voisin> voisins(final Level level, final IColonyView colony, final BoundingBox placed, @Nullable final BlockPos anchor)
+    {
+        final List<Voisin> voisins = new ArrayList<>();
         for (final IBuildingView building : colony.getBuildings())
         {
             // The same hut put down again where it stands is MineColonies' own business, not an overlap
@@ -260,10 +288,26 @@ final class PlacementCheck
             final BoundingBox existing = building.getStructurePack() == null || building.getStructurePath() == null ? current
               : PlacementOverlap.existingBox(level, current, building.getBuildingLevel(), building.getBuildingMaxLevel(), building.getStructurePack(),
                 building.getStructurePath(), building.getPosition(), building.getRotationMirror(), placed, (pack, path) -> lire(level, pack, path));
-            if (placed.intersects(existing))
+            voisins.add(new Voisin(building, existing));
+        }
+        return voisins;
+    }
+
+    /**
+     * The name of a building whose present extent the footprint touches, or null.
+     */
+    @Nullable
+    private static String touched(final Level level, final IColonyView colony, final BoundingBox box, @Nullable final BlockPos anchor, final Plan plan)
+    {
+        // Both at their maximum level, as the server's PlacementOverlap: a level 1 that fits can still grow into the neighbour
+        final BoundingBox placed = maxBox(level, box, anchor, plan);
+        for (final Voisin voisin : voisins(level, colony, placed, anchor))
+        {
+            if (placed.intersects(voisin.existing()))
             {
                 // A building its parent's plan put down (the warehouse's « Hutte du Livre ») is named by that parent: the
                 // player never placed it (naif-2, 057). The catalogue's name: the registry id read « Touche : warehouse » (integ-1)
+                final IBuildingView building = voisin.building();
                 final BlockPos parentPos = building.getParent();
                 final IBuildingView parent = parentPos == null || BlockPos.ZERO.equals(parentPos) ? null : colony.getBuilding(parentPos);
                 final IBuildingView named = parent != null && parent.getBuildingType() != null ? parent : building;
@@ -275,7 +319,7 @@ final class PlacementCheck
     }
 
     @Nullable
-    private static Blueprint lire(final Level level, final String pack, final String path)
+    static Blueprint lire(final Level level, final String pack, final String path)
     {
         if (mondeLu.get() != level)
         {
@@ -314,28 +358,5 @@ final class PlacementCheck
             }
         }
         return count;
-    }
-
-    /**
-     * The greatest difference in ground height between the corners and the centre of the footprint, -1 when it is not loaded.
-     */
-    private static int slope(final Level level, final BoundingBox box)
-    {
-        final int[][] points = {
-          {box.minX(), box.minZ()}, {box.maxX(), box.minZ()}, {box.minX(), box.maxZ()}, {box.maxX(), box.maxZ()},
-          {box.getCenter().getX(), box.getCenter().getZ()}};
-        int low = Integer.MAX_VALUE;
-        int high = Integer.MIN_VALUE;
-        for (final int[] point : points)
-        {
-            if (!level.hasChunk(point[0] >> 4, point[1] >> 4))
-            {
-                return -1;
-            }
-            final int height = level.getHeight(Heightmap.Types.MOTION_BLOCKING, point[0], point[1]);
-            low = Math.min(low, height);
-            high = Math.max(high, height);
-        }
-        return high - low;
     }
 }

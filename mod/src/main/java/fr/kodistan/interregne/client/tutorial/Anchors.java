@@ -45,6 +45,8 @@ public final class Anchors
     public static final String BUILD_CONFIRM      = "construction.valider";
     /** The hand-traced path's card, at the head of the amenities. */
     public static final String CATALOGUE_PATH     = "catalogue.chemin";
+    /** The terraforming tool's card, beside the path's. */
+    public static final String CATALOGUE_TERRA    = "catalogue.terraformation";
     /** « Tracer la muraille » in the catalogue's Murailles category, while it can be pressed. */
     public static final String CATALOGUE_WALL_TRACE = "catalogue.muraille.tracer";
     /** The path dock's hint while fewer than two points are set. */
@@ -159,7 +161,7 @@ public final class Anchors
       MINE_PLAY, MINE_CASH, HUT_NAV, HUT_TOOLS, HUT_LEVEL, HUT_REPAIR, HUT_BODY, WAREHOUSE_SEARCH, WAREHOUSE_STORE, WAREHOUSE_LIST,
       GARRISON_PLACES, GARRISON_RECRUIT, HUB_TOOL_TUTORIAL, HUB_TREASURY, HUB_LEVEL, HUB_SETTLE, HUB_UPGRADE, HUB_UPGRADE_BUTTON, HUB_TILES,
       HUB_TOOLS, HDV_BUY, HDV_TAB_SELL, SHOP_BUY, SHOP_CATEGORY, SKILLS_TABS, SKILLS_POINTS, SKILLS_ZONE, STYLE_CARDS, STYLE_CHOOSE, TOWN_NAME_FIELD,
-      TOWN_NAME_CONFIRM, PAIR_SECOND, HUB_TOOL_MEMBERS, HUB_GRIEVANCES_PAY, MEMBERS_INVITE, CATALOGUE_PATH, CATALOGUE_WALL_TRACE, BUILD_PATH_HINT,
+      TOWN_NAME_CONFIRM, PAIR_SECOND, HUB_TOOL_MEMBERS, HUB_GRIEVANCES_PAY, MEMBERS_INVITE, CATALOGUE_PATH, CATALOGUE_TERRA, CATALOGUE_WALL_TRACE, BUILD_PATH_HINT,
       BUILD_PATH_CONFIRM, WALL_PLAN_BUILD);
     /** The counters top right, during their visit ({@code InterregneHud.Compteur} name follows). */
     public static final String PREFIX_COMPTEUR = "compteur.";

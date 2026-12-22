@@ -306,17 +306,18 @@ public final class CatalogueScreen extends ParchmentScreen
         // The building the followed task asks (to place or to open) first: the Mine sat last, greyed, unfound (naif-5b, 065)
         final java.util.Set<String> stars = stars();
         final Comparator<CatalogueIndex.Entry> order = Comparator.comparingInt((CatalogueIndex.Entry e) -> starred(e, stars) ? 0 : 1)
-          .thenComparingInt(e -> grise(e) ? 1 : 0)
-          .thenComparingInt(e -> grise(e) ? e.unlockLevel() : 0).thenComparingInt(CatalogueIndex::rank);
+          .thenComparingInt(e -> etat(e).ordinal())
+          .thenComparingInt(e -> etat(e) == CarteEtat.VERROUILLE ? e.unlockLevel() : 0).thenComparingInt(CatalogueIndex::rank);
         return entries.stream().filter(e -> e.need() == need).sorted(order).toList();
     }
 
     /**
-     * Greyed on its card: cannot be placed, and the town has none built to open instead.
+     * What the card says: placeable (no mark), waiting for a level, or no longer placeable (unique built, quota reached).
      */
-    private boolean grise(final CatalogueIndex.Entry entry)
+    private CarteEtat etat(final CatalogueIndex.Entry entry)
     {
-        return unavailable(entry) && bati(entry) == null;
+        final boolean unique = entry.hut() != null && UniqueHuts.isUnique(entry.buildingId());
+        return CarteEtat.de(unique, unique && existing(entry) != null ? 1 : 0, atQuota(entry), levelLocked(entry) || locked(entry));
     }
 
     /**
@@ -441,27 +442,15 @@ public final class CatalogueScreen extends ParchmentScreen
     }
 
     /**
-     * A full card's status on one line, or on two (the name moves up) when the card is too narrow for it: never cut.
+     * A full card's status on one line under the name, the short form (« Hôtel niv. 3 ») when the sentence does not fit: a third
+     * line would touch the card's bottom, and the right panel keeps the whole sentence.
      */
     private List<String> quotaLines(final CatalogueIndex.Entry entry, final int cardW)
     {
         final String text = HutQuotas.cardText(entry.buildingId(), countBuilt(entry), townHallLevel);
         final boolean more = HutQuotas.nextLevel(entry.buildingId(), townHallLevel) > 0;
         final int width = cardW - 25 - (more ? Ui.LOCK_W + 3 : 0) - 4;
-        if (font.width(text) <= width)
-        {
-            return List.of(text);
-        }
-        final String first = font.plainSubstrByWidth(text, width);
-        final int cut = first.lastIndexOf(' ');
-        final String head = cut > 0 && first.length() < text.length() ? first.substring(0, cut) : first;
-        final String tail = text.substring(head.length()).strip();
-        if (font.width(tail) <= width)
-        {
-            return List.of(head, tail);
-        }
-        // Too narrow even on two lines: the short form (« Hôtel niv. 3 »), the right panel keeps the whole sentence
-        return List.of(fit(HutQuotas.cardShort(entry.buildingId(), countBuilt(entry), townHallLevel), width));
+        return List.of(font.width(text) <= width ? text : HutQuotas.cardShort(entry.buildingId(), countBuilt(entry), townHallLevel));
     }
 
     private List<MutableComponent> requirementsOf(final CatalogueIndex.Entry entry)
@@ -854,6 +843,11 @@ public final class CatalogueScreen extends ParchmentScreen
         return pathCardShown() && !headScrolled() && inside(mouseX, mouseY, centerLeft(), headTop(), headWidth(), headHeight());
     }
 
+    private boolean overTerraCard(final double mouseX, final double mouseY)
+    {
+        return pathCardShown() && !headScrolled() && inside(mouseX, mouseY, centerLeft() + centerWidth() - headWidth(), headTop(), headWidth(), headHeight());
+    }
+
     private ScrollGrid grid()
     {
         // Two columns only when each card still has room for a building's name
@@ -939,13 +933,15 @@ public final class CatalogueScreen extends ParchmentScreen
             final int headH = headHeight();
             // Scrolled away, the path's card is above the list: the tutorial says « Fais défiler »
             Anchors.mark(Anchors.CATALOGUE_PATH, left, headScrolled() ? headTop() - headH - HEAD_GAP : headTop(), headW, headH, headTop(), y0 + h - 6);
+            Anchors.mark(Anchors.CATALOGUE_TERRA, left + centerWidth() - headW, headScrolled() ? headTop() - headH - HEAD_GAP : headTop(), headW, headH,
+              headTop(), y0 + h - 6);
         }
         if (pathCardShown() && !headScrolled())
         {
             final int headW = headWidth();
             final int headH = headHeight();
             PathCard.path(graphics, font, left, headTop(), headW, headH, overPathCard(mouseX, mouseY));
-            PathCard.terraforming(graphics, font, left + centerWidth() - headW, headTop(), headW, headH);
+            PathCard.terraforming(graphics, font, left + centerWidth() - headW, headTop(), headW, headH, overTerraCard(mouseX, mouseY));
         }
         if (entries.isEmpty() && !loaded)
         {
@@ -996,15 +992,14 @@ public final class CatalogueScreen extends ParchmentScreen
             final int[] rect = cardRect(i);
             final int cx = rect[0];
             final int cy = rect[1];
-            final var built = bati(entry);
-            final boolean byLevel = built == null && levelLocked(entry);
-            final boolean capped = built == null && atQuota(entry);
-            final boolean locked = built == null && (byLevel || capped || locked(entry));
+            final CarteEtat state = etat(entry);
+            final boolean done = state == CarteEtat.PLUS_POSABLE;
+            // The status of a card no longer placeable; null when none is found (then the quota or lock text says why)
+            final var built = done ? bati(entry) : null;
+            final boolean byLevel = state == CarteEtat.VERROUILLE && levelLocked(entry);
+            final boolean capped = done && built == null && atQuota(entry);
+            final boolean locked = state != CarteEtat.POSABLE;
             Ui.card(graphics, cx, cy, cardW, CARD_H, entry == selected, inside(mouseX, mouseY, cx, cy, cardW, CARD_H), locked);
-            if (UniqueHuts.isUnique(entry.buildingId()) && entry != selected)
-            {
-                graphics.renderOutline(cx + 1, cy + 1, cardW - 2, CARD_H - 2, Palette.AMBER);
-            }
             if (entry.icon().isItem())
             {
                 entry.icon().draw(graphics, cx + 5, cy + 8, 16);
@@ -1013,7 +1008,7 @@ public final class CatalogueScreen extends ParchmentScreen
             {
                 entry.icon().draw(graphics, cx + 3, cy + 6, 20);
             }
-            if (byLevel || capped)
+            if (byLevel || done)
             {
                 // Greyed: a veil of the card's own paper over the picture
                 graphics.fill(cx + 2, cy + 4, cx + 25, cy + 28, 0xA0DCC48E);
@@ -1033,8 +1028,13 @@ public final class CatalogueScreen extends ParchmentScreen
             if (built != null)
             {
                 final int level = built.getBuildingLevel();
-                graphics.drawString(font, level > 0 ? "✔ Bâti · niv. " + level : "⚒ En chantier", cx + 25, cy + 18,
-                  level > 0 ? Palette.GREEN_LIGHT : Palette.AMBER_TEXT, false);
+                String status = level > 0 ? "✔ Bâti · niv. " + level : "⚒ En chantier";
+                if (HutQuotas.has(entry.buildingId()))
+                {
+                    final String full = status + " · " + HutQuotas.cardShort(entry.buildingId(), countBuilt(entry), townHallLevel);
+                    status = font.width(full) <= cardW - 25 - 4 ? full : status;
+                }
+                graphics.drawString(font, status, cx + 25, cy + 18, level > 0 ? Palette.GREEN_LIGHT : Palette.AMBER_TEXT, false);
             }
             else if (byLevel)
             {
@@ -1066,11 +1066,6 @@ public final class CatalogueScreen extends ParchmentScreen
                 Ui.coin(graphics, cx + 25, cy + 18, 8);
                 graphics.drawString(font, free || cost == 0 ? "gratuit" : Integer.toString(cost), cx + 35, cy + 18, free || owned >= cost ? Palette.INK : Palette.RED, false);
                 final int crates = crates(entry).values().stream().mapToInt(Integer::intValue).sum();
-                if (crates == 0 && entry.hut() != null && nearestBuilt(entry.buildingId()) != null)
-                {
-                    // Several allowed: the price stays, but the player sees he already has one to open (naif-6, 095)
-                    graphics.drawString(font, "✔ Bâti", cx + cardW - 5 - font.width("✔ Bâti"), cy + 18, Palette.GREEN_LIGHT, false);
-                }
                 if (crates > 0)
                 {
                     final String text = crates + (crates > 1 ? " caisses" : " caisse");
@@ -1213,7 +1208,10 @@ public final class CatalogueScreen extends ParchmentScreen
             // It can only be opened: no price, time, variants nor red reasons, which read as a refusal (naif-5b, 073, 094)
             y = Ui.separator(graphics, x, y, width);
             Anchors.mark(Anchors.CATALOGUE_DESCRIPTION, x - 2, descTop, width + 4, Math.max(10, y - 4 - descTop));
-            graphics.drawString(font, "✔ Bâti · niv. " + openTarget.getBuildingLevel(), x, y + 1, Palette.GREEN_LIGHT, false);
+            if (etat(selected) == CarteEtat.PLUS_POSABLE)
+            {
+                graphics.drawString(font, "✔ Bâti · niv. " + openTarget.getBuildingLevel(), x, y + 1, Palette.GREEN_LIGHT, false);
+            }
             openButton = place.clone();
             Ui.button(graphics, font, place[0], place[1], place[2], place[3], "Ouvrir", Ui.ButtonStyle.PRIMARY, true, inside(mouseX, mouseY, place[0], place[1], place[2], place[3]));
             Anchors.mark(Anchors.CATALOGUE_OPEN, place[0], place[1], place[2], place[3]);
@@ -1462,6 +1460,11 @@ public final class CatalogueScreen extends ParchmentScreen
         if (overPathCard(mouseX, mouseY))
         {
             BuildMode.openPath();
+            return true;
+        }
+        if (overTerraCard(mouseX, mouseY))
+        {
+            BuildMode.openTerra();
             return true;
         }
         final List<CatalogueIndex.Entry> list = visible();

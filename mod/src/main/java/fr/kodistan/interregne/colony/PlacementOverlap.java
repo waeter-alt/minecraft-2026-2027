@@ -78,7 +78,8 @@ public final class PlacementOverlap
         Blueprint charger(String pack, String path);
     }
 
-    private static BoundingBox maxLevelBox(
+    /** The footprint of a blueprint about to be placed at {@code pos}, at its highest level (server side: the plans are read here). */
+    public static BoundingBox maxLevelBox(
       final Level world,
       final Blueprint blueprint,
       final String packName,
@@ -118,7 +119,8 @@ public final class PlacementOverlap
         return current;
     }
 
-    private static BoundingBox existingBox(final Level world, final IBuilding building, final BoundingBox near)
+    /** The extent of a building of the colony, at its maximum level when it is near {@code near} (server side). */
+    public static BoundingBox existingBox(final Level world, final IBuilding building, final BoundingBox near)
     {
         return existingBox(world, box(building.getCorners()), building.getBuildingLevel(), building.getMaxBuildingLevel(), building.getStructurePack(),
           building.getBlueprintPath(), building.getPosition(), building.getRotationMirror(), near, (pack, path) -> load(world, pack, path));
@@ -150,6 +152,29 @@ public final class PlacementOverlap
     }
 
     /**
+     * The plateau P of a building standing at {@code pos} with this plan: the Y of the plan's ground layer
+     * ({@code pos.y − ground anchor offset}). Shared by the server's automatic ground and the build mode, so a new building
+     * snaps to the same neighbour plateau on both sides (terrain.Sol.hauteurConseillee). {@link Integer#MIN_VALUE} when the
+     * plan cannot be read.
+     */
+    public static int plateau(final BlockPos pos, final String pack, final String path, final Chargeur chargeur)
+    {
+        final Blueprint plan = chargeur.charger(pack, path);
+        return plan == null ? Integer.MIN_VALUE : pos.getY() - com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils.getGroundAnchorOffset(plan, 1);
+    }
+
+    /**
+     * A building's box counts as a neighbour of a footprint for the plateau snapping when the horizontal gap between them is
+     * at most {@code terrain.Sol.MARGE} columns on both axes (as client.build.SolApercu).
+     */
+    public static boolean voisin(final BoundingBox autre, final BoundingBox emprise)
+    {
+        final int dx = Math.max(0, Math.max(emprise.minX() - autre.maxX(), autre.minX() - emprise.maxX()));
+        final int dz = Math.max(0, Math.max(emprise.minZ() - autre.maxZ(), autre.minZ() - emprise.maxZ()));
+        return Math.max(dx, dz) <= fr.kodistan.interregne.terrain.Sol.MARGE;
+    }
+
+    /**
      * The path of the same plan at another level: {@code fundamentals/townhall1.blueprint} at 5 is
      * {@code fundamentals/townhall5.blueprint}. Null for a plan whose name does not end with its level.
      */
@@ -169,6 +194,12 @@ public final class PlacementOverlap
     {
         final String stem = path.replace(".blueprint", "");
         return stem.isEmpty() || !Character.isDigit(stem.charAt(stem.length() - 1)) ? 0 : stem.charAt(stem.length() - 1) - '0';
+    }
+
+    /** Reads the plans from the structure packs (server side). */
+    public static Chargeur chargeur(final Level world)
+    {
+        return (pack, path) -> load(world, pack, path);
     }
 
     @Nullable
