@@ -144,7 +144,7 @@ def _voliere(b):
     for y in range(ay + 1, HAUT_CAGE):
         b[(ax, y, az)] = S("chain", axis="y", waterlogged=False)
     aa._lumiere(b, (ax, ay - 2, az))
-    b[COFFRE_16] = S("chest", facing="east", type="single", waterlogged=False)
+    b[COFFRE_16] = S("donjon:coffre_souffles", facing="east", open=False, waterlogged=False)
     aa._socle(b, RAPPEL_16)
     b[RAPPEL_16] = S("donjon:bouton_carillon", face="floor", facing="north", powered=False, rappel=True)
     for x in range(CAGE[0] + 4, CAGE[1], 8):                                                # la lumiere, a trois hauteurs

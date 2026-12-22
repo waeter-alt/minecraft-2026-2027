@@ -67,6 +67,7 @@ FANIONS_Z = 80
 COFFRE_NID = (-56, PIEDS_C, 77)
 PORTE_NID = (-36, PIEDS_C, 69)
 ALCOVE_HAUTE = (-76, -73, 66, 72)                           # x0, x1, z0, z1 : sol a 60 (bloc), hors de portee sans la paravoile
+COFFRE_HAUT = (ALCOVE_HAUTE[0] + 1, 61, (ALCOVE_HAUTE[2] + ALCOVE_HAUTE[3]) // 2)   # le coffre de l'alcove haute (butin, souffles_butin.py)
 SQUELETTES = ((-60, PIEDS_C, 62), (-52, PIEDS_C, 76))
 BRISE = (-56, 55, 70)
 RAPPELS = ((-50, PIEDS_C + 1, 58),)
@@ -223,7 +224,7 @@ def _citerne(b):
             _lumiere(b, (x, y, z))
     souffles_pied._roche(b, x0, x1, z0, z1, FOND - 1, 18, 311)
     nx, ny, nz = NICHE                                                                  # le coffre immerge : une niche dans le mur nord
-    b[NICHE] = S("chest", facing="south", type="single", waterlogged=True)
+    b[NICHE] = S("donjon:coffre_souffles", facing="south", open=False, waterlogged=True)
     b[(nx, ny + 1, nz)] = S("water", level=0)                                          # sous un bloc plein, le coffre ne s'ouvre pas
     for dy in (0, 1):
         b[(nx, ny + dy, nz - 1)] = S("donjon:pierre_blonde")                           # son dos : l'eau ne doit pas fuir dehors
@@ -328,7 +329,7 @@ def _carillon(b):
             for y in range(PIEDS_C, 60):
                 b[(x, y, z)] = S("donjon:pierre_blonde")
             b[(x, 60, z)] = _dalle(x, z)
-    b[(ax0 + 1, 61, (az0 + az1) // 2)] = S("chest", facing="east", type="single", waterlogged=False)
+    b[COFFRE_HAUT] = S("donjon:coffre_souffles", facing="east", open=False, waterlogged=False)
     _lumiere(b, (ax0 + 2, 63, (az0 + az1) // 2))
     nx, ny, nz = PORTE_NID                                                               # la porte du Nid, scellee jusqu'a la version suivante
     for dz in (-1, 1):

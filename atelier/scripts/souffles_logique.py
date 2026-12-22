@@ -9,6 +9,7 @@ gabarit ; `txt(p)` : une case du gabarit en coordonnees monde ; `pos(p)` : le me
 """
 import re
 
+import souffles_butin as butin
 import souffles_explications as ex
 import souffles_scenes as scn
 import souffles_logique_aile_a as ail
@@ -22,7 +23,7 @@ import station_cine
 import suspendu_cine
 import souffles_monstres as mon
 
-OBJECTIFS = ("souffles", "souffles_perche", "cine", "cine_mode")
+OBJECTIFS = ("souffles", "souffles_perche", "souffles_chute", "cine", "cine_mode")
 REGLES = ("gamerule doMobSpawning false", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "gamerule keepInventory true",
           "gamerule fallDamage false", "gamerule commandBlockOutput false", "gamerule announceAdvancements false", "gamerule spawnRadius 0",
           "difficulty normal", "time set noon", "weather clear")
@@ -79,7 +80,7 @@ def _avant(cible, depart, reste, duree):
     return [(1, depart), (duree, fin)], [(1, cible), (duree, cible)]
 
 
-PUR = re.compile(r"^(execute .* run )?(playsound|particle|stopsound) ")      # un evenement de scene qui ne change rien au monde
+PUR = re.compile(r"^(execute .* run )?(playsound|particle|stopsound|title) ")   # un evenement de scene qui ne change rien au monde (title : la carte du Seraphin)
 LIBRE = "scoreboard players operation #libre cine = #t cine"
 COUPE = "execute if score #rejoue cine matches 1 run function atelier:souffles_cine_fin"
 
@@ -90,9 +91,10 @@ def _garde(commande):
 
 
 def _cinematiques(txt, origine, plus=None):
-    def scene(cible, depart, reste, duree, centre, rayon, evenements):
+    def scene(cible, depart, reste, duree, centre, rayon, evenements, cles=None):
+        """`cles` : un chemin a soi (cles de la camera, cles de la cible) au lieu du travelling avant de `depart` vers `cible`."""
         evenements = {t: [_garde(c) for c in cs] for t, cs in evenements.items()}
-        return {"cles": _avant(cible, depart, reste, duree), "duree": duree, "centre": txt(centre), "rayon": rayon, "evenements": evenements}
+        return {"cles": cles or _avant(cible, depart, reste, duree), "duree": duree, "centre": txt(centre), "rayon": rayon, "evenements": evenements}
 
     note = station_cine.son
     scenes = {
@@ -103,10 +105,7 @@ def _cinematiques(txt, origine, plus=None):
         # au fond du Puits : la camera plonge sur une roue dans sa fosse, sous les soufflets a l'arret ; c'est elle qu'il faut lancer
         "puits": scene((-45.5, 15.5, -9.5), (-32.6, 29.6, 1.3), 0.55, 100, (0, 21, 17), 30,
                        {8: [note("chime", 0.8)], 30: [note("chime", 1.0)], 52: [note("chime", 1.2)]}),
-        # la Tour reprend son souffle
-        "soufflets": scene((-52.0, 22.5, 0.5), (-31.5, 29.5, 0.5), 0.55, 120, (-40, 22, 0), 26,
-                           {4: [note("bass", 0.5, 2)], 44: [note("flute", 1.0, 2)], 84: [note("flute", 1.35, 2)]}),
-        # la grille de l'escalier
+        # la grille de l'escalier, seule, des que les deux roues tournent (Luca, 12/12 : « montre juste la porte des escaliers qui s'ouvre »)
         "escalier": scene((-29.5, 23.0, -11.5), (-36.5, 27.0, 0.5), 0.45, 90, (-40, 22, 0), 30,
                           {35: ["function atelier:souffles_grille"], 40: [note("bell", 1.0, 2)]}),
     }
@@ -123,6 +122,7 @@ def _cinematiques(txt, origine, plus=None):
             "scoreboard players set #rejoue cine 1", *corps[:-1],
             "execute as @a[tag=cine_invite] at @s run function atelier:souffles_cine_joueur"]) + "\n"
     f["souffles_cine_fin"] += "scoreboard players set #rejoue cine 0\n"
+    f["souffles_cine_joueur"] += "title @s clear\n"          # le nom d'un lieu annonce au meme tick que la scene part ne reste pas
     return f
 
 
@@ -151,7 +151,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
     # -------------------------------------------------------------------------------------------- la pose
     f["souffles_charger"] = _fichier(
         "A chaque chargement : les objectifs ; si le monde n'est pas a cette version de la pose, on repose.",
-        *[f"scoreboard objectives add {o} dummy" for o in OBJECTIFS], *etage2["charger"], *etage3["charger"],
+        *[f"scoreboard objectives add {o} dummy" for o in OBJECTIFS], butin.OBJECTIF, *etage2["charger"], *etage3["charger"],
         f"execute unless score #version souffles matches {version} run function atelier:souffles_preparer")
     f["souffles_preparer"] = _fichier(
         "Avant la pose : une scene en cours s'arrete, les joueurs flottent en spectateurs (le monde est vide dessous), puis la pose commence.",
@@ -177,6 +177,11 @@ def fonctions(infos, places, bornes, version, txt, pos):
         *REGLES, "defaultgamemode adventure", f"setworldspawn {apparition(arrivee)}", "function atelier:souffles_reset",
         f"forceload remove {coins}", f"scoreboard players set #version souffles {version}", "scoreboard players set #pret souffles 1",
         'tellraw @a {"text":"La Tour des Souffles est prête.","color":"green"}')
+    # une pose coupee (monde quitte pendant la pose) laisse son etape suivante en attente dans le monde : a la reouverture elle repartirait
+    # a cote de la nouvelle, et ses tranches videes a l'air passeraient apres les gabarits (vu le 12/12, 88 000 blocs manquants)
+    annule = [f"schedule clear atelier:{n}" for n in ["souffles_pose", *[f"souffles_pose_{i + 2}" for i in range(len(etapes))], "souffles_pose_fin"]]
+    f["souffles_preparer"] = f["souffles_preparer"].replace("schedule function atelier:souffles_pose 100t\n",
+                                                            "\n".join([*annule, "schedule function atelier:souffles_pose 100t"]) + "\n")
     # -------------------------------------------------------------------------------------------- l'etat de depart
     roues, grille = infos["roues"], infos["grille"]
     roue = lambda r, lancee: (f"setblock {txt(r['pos'])} donjon:roue_aubes[facing={r['facing']},lancee={lancee},fixee={lancee},"       # noqa: E731
@@ -196,6 +201,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
         "kill @e[type=minecraft:drowned,tag=souffles_noye]", "tag @a remove souffles_ici",
         # les cles repartent (une cle gardee ouvre sa porte toute seule)
         "clear @a donjon:cle_etain", "clear @a donjon:cle_nid", "scoreboard players set #bloque souffles 0", "scoreboard players set #derniere souffles 0",
+        butin.OBJECTIF, butin.NOUVEAU_TOUR,                       # un nouveau tour : chaque coffre vide redonne un objet a chaque joueur
         *etage1["reset"], *etage2["reset"], *etage3["reset"], *aile_a["reset"], *aile_b["reset"], *aile_c["reset"], *couronne["reset"])
     # -------------------------------------------------------------------------------------------- les courants (endormis dans cette version)
     for groupe in ("grand", "petit"):
@@ -254,9 +260,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
         "scoreboard players set #etape souffles 2", "scoreboard players set #anim souffles 0", *[roue(r, "true") for r in roues],
         "function atelier:souffles_corniche_on", "function atelier:souffles_expl_soufflets",
         f"playsound minecraft:block.beacon.power_select master @a {txt(infos['soufflets'][0]['pos'])} 4 0.6",
-        "scoreboard players operation #libre cine = #t cine",
-        "execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_soufflets",
-        "schedule function atelier:souffles_escalier 140t")
+        "schedule function atelier:souffles_escalier 20t")
     f["souffles_escalier"] = _fichier(
         "Apres le reveil des soufflets : la grille de l'escalier (sa cinematique, ou tout de suite si une autre scene est en cours).",
         "execute unless score #souffle souffles matches 1 run return 0", "scoreboard players operation #libre cine = #t cine",
@@ -341,6 +345,7 @@ def fonctions(infos, places, bornes, version, txt, pos):
              "execute if score #souffle souffles matches 1 run function atelier:souffles_anime",
              f"execute if {cloche(infos['rappel'])} positioned {txt(infos['rappel'])} as @a[distance=..4,gamemode=!spectator] "
              "run function atelier:souffles_rappel"]
+    tick += butin.marquer(txt)
     tick += etage1["tick"] + etage2["tick"] + etage3["tick"] + aile_a["tick"] + aile_b["tick"] + aile_c["tick"] + couronne["tick"]
     for k, (cle, p) in enumerate(plateformes, start=1):
         tick.append(f"execute as @a[{_selecteur(p, 1, 3, pos)},gamemode=!spectator] run scoreboard players set @s souffles_perche {k}")
@@ -349,8 +354,15 @@ def fonctions(infos, places, bornes, version, txt, pos):
     for bx0, bz0, bx1, bz1 in infos["bassin"]:
         coin = pos((bx0, -26, bz0))
         tick.append(f"tag @a[x={coin[0]},y={coin[1]},z={coin[2]},dx={bx1 - bx0},dy={infos['chute'] + 27},dz={bz1 - bz0}] add souffles_bassin")
+    # en chute libre : ramene sous la mer de nuages ; sous le seuil sans tomber (pose, sous la paravoile, pendu au grappin : les trois remettent
+    # FallDistance a zero) : ramene aussitot, sinon on irait sous les iles et l'on remonterait par en dessous
+    sous = f"at @s if entity @s[y=-64,dy={pos((0, infos['chute'], 0))[1] + 64}]"
     tick += ["execute as @a[gamemode=!spectator,gamemode=!creative,tag=!souffles_bassin] at @s "       # `at @s` : la colonne du joueur
-             f"if entity @s[y=-64,dy={pos((0, infos['chute'], 0))[1] + 64}] run function atelier:souffles_rattrape",
+             f"if entity @s[y=-64,dy={pos((0, infos['chute_libre'], 0))[1] + 64}] run function atelier:souffles_rattrape",
+             f"execute as @a[gamemode=!spectator,gamemode=!creative,tag=!souffles_bassin] {sous} "
+             "store result score @s souffles_chute run data get entity @s FallDistance 10",
+             f"execute as @a[gamemode=!spectator,gamemode=!creative,tag=!souffles_bassin,scores={{souffles_chute=..9}}] {sous} "
+             "run function atelier:souffles_rattrape",
              "tag @a remove souffles_bassin",
              "scoreboard players add #tic souffles 1", "execute if score #tic souffles matches 40.. run function atelier:souffles_son",
              # qui bloque revoit la scene de sa derniere etape (Luca, 10/12 : on comprend par les cinematiques seules)
