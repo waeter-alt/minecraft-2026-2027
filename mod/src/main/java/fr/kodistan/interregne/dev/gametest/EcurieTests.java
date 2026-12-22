@@ -180,10 +180,32 @@ public final class EcurieTests
         finir(helper, player);
     }
 
-    @GameTest(template = "empty_large", batch = BATCH)
+    /**
+     * The far body must stay in the world: teleported into a chunk whose entities are not shown, the level no longer finds
+     * it by its UUID but still knows that UUID, so the whistle builds a new body that the level refuses (2026-12-22, « le
+     * sifflet répond de loin » now and then, depending on whether a neighbouring test had loaded that chunk). Its chunk is
+     * forced and awaited first, in real time as {@code ArenaPickupTests.whenLoaded} does.
+     */
+    @GameTest(template = "empty_large", batch = BATCH, timeoutTicks = 400)
     public static void leSiffletNeLaisseQuUnCorps(final GameTestHelper helper)
     {
         final ServerPlayer player = joueur(helper, 10_000);
+        final BlockPos loin = player.blockPosition().offset(60, 0, 0);
+        final net.minecraft.world.level.ChunkPos chunk = new net.minecraft.world.level.ChunkPos(loin);
+        ArenaPickupTests.whenLoaded(helper, helper.getLevel(), loin, 200, () -> {
+            try
+            {
+                siffletDeLoin(helper, player, loin);
+            }
+            finally
+            {
+                helper.getLevel().setChunkForced(chunk.x, chunk.z, false);
+            }
+        });
+    }
+
+    private static void siffletDeLoin(final GameTestHelper helper, final ServerPlayer player, final BlockPos loin)
+    {
         refuse(Montures.appeler(player), "pas encore de monture");
         final Monture comete = achete(player, Race.PURSANG, Style.neuf(Race.PURSANG).robe("red").nom("Comète"));
         check(Montures.appeler(player) == null, "le sifflet répond");
@@ -196,8 +218,10 @@ public final class EcurieTests
         // Far away: the one that comes is another body, and the first is gone
         final CompoundTag copie = new CompoundTag();
         check(premier.save(copie), "copie du corps");
-        premier.teleportTo(premier.getX() + 60, premier.getY(), premier.getZ());
-        check(Montures.appeler(player) == null, "le sifflet répond de loin");
+        premier.teleportTo(loin.getX() + 0.5, premier.getY(), loin.getZ() + 0.5);
+        check(Montures.trouver(player.server, comete) == premier && premier.distanceTo(player) > 32, "le premier corps, au loin, est toujours dans le monde");
+        final String deLoin = Montures.appeler(player);
+        check(deLoin == null, "le sifflet répond de loin : " + deLoin);
         final AbstractHorse second = corps(player, comete);
         check(second != premier && premier.isRemoved() && second.distanceTo(player) < 16, "un seul corps, près du joueur");
         check(MontureEntites.lien(second) == 57, "le lien suit : " + MontureEntites.lien(second));

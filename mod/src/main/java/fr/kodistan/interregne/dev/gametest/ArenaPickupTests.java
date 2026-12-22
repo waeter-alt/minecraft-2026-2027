@@ -89,7 +89,9 @@ public final class ArenaPickupTests
         // Generated here and now rather than in the background
         level.getChunk(chunk.x, chunk.z);
         final boolean blocks = level.isLoaded(pos);
-        final boolean entities = level.areEntitiesLoaded(chunk.toLong());
+        // Loaded is not enough: until the chunk ticks its entities, one added there is kept out of every lookup, even
+        // getAllEntities (2026-12-22, the sword the bat sets aside found nowhere, then seen by the next batch)
+        final boolean entities = level.areEntitiesLoaded(chunk.toLong()) && level.isPositionEntityTicking(pos);
         if (blocks && entities)
         {
             then.run();

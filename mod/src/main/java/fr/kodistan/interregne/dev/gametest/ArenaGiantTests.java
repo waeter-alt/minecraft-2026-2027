@@ -353,14 +353,49 @@ public final class ArenaGiantTests
     // ---------------------------------------------------------------------------------------------------------------
     // Readings
 
+    /**
+     * The hotbar items carry their player's name: the tests of a batch stand side by side in the arena, and the item one
+     * of them drops at its giant's feet (or a leftover of an earlier batch) must not be counted by another
+     * (2026-12-22, « objet par terre alors que sa case était libre » now and then).
+     */
     private static void hotbar(final ServerPlayer player, final int filled)
     {
         player.getInventory().clearContent();
         for (int i = 0; i < filled; i++)
         {
-            player.getInventory().setItem(i, new ItemStack(HOTBAR.get(i)));
+            final ItemStack stack = new ItemStack(HOTBAR.get(i));
+            stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal(player.getGameProfile().getName()));
+            player.getInventory().setItem(i, stack);
         }
         player.getInventory().selected = 0;
+    }
+
+    private static boolean mine(final ServerPlayer player, final ItemStack stack)
+    {
+        final net.minecraft.network.chat.Component name = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
+        return name != null && name.getString().equals(player.getGameProfile().getName());
+    }
+
+    /**
+     * Runs {@code then} once the player's chunk ticks its entities, the chunk forced meanwhile and let go after: an item
+     * dropped in a chunk not shown yet is in no lookup, and a test looking for it on the ground saw nothing, or saw it
+     * later in another test.
+     */
+    private static void whenFeetTicking(final GameTestHelper helper, final ServerPlayer player, final Runnable then)
+    {
+        final ServerLevel level = player.serverLevel();
+        final BlockPos feet = player.blockPosition();
+        final ChunkPos chunk = new ChunkPos(feet);
+        ArenaPickupTests.whenLoaded(helper, level, feet, 0, () -> {
+            try
+            {
+                then.run();
+            }
+            finally
+            {
+                level.setChunkForced(chunk.x, chunk.z, false);
+            }
+        });
     }
 
     private static int count(final ServerPlayer player, final Item item)
@@ -378,7 +413,8 @@ public final class ArenaGiantTests
 
     private static List<ItemEntity> onTheGround(final ServerPlayer player, final Item item)
     {
-        return player.serverLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(8), entity -> entity.getItem().is(item));
+        return player.serverLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(8),
+          entity -> entity.getItem().is(item) && mine(player, entity.getItem()));
     }
 
     private static AttributeModifier modifier(final LivingEntity entity, final Holder<Attribute> attribute, final ResourceLocation id)
@@ -445,12 +481,12 @@ public final class ArenaGiantTests
         }, giant));
     }
 
-    @GameTest(template = "empty", batch = BATCH, timeoutTicks = 100)
+    @GameTest(template = "empty", batch = BATCH, timeoutTicks = 400)
     public static void aFullHotbarSetsTheHeldItemAsideAndARageTakenTwiceGivesItBackOnce(final GameTestHelper helper)
     {
         openPlain(helper);
         final ServerPlayer giant = fighter(helper, null);
-        helper.runAfterDelay(2, () -> step(() -> {
+        helper.runAfterDelay(2, () -> whenFeetTicking(helper, giant, () -> step(() -> {
             hotbar(giant, 9);
             giant.getInventory().selected = 2;
             final Item held = HOTBAR.get(2);
@@ -471,15 +507,15 @@ public final class ArenaGiantTests
             helper.assertTrue(onTheGround(giant, held).isEmpty(), "objet par terre alors que sa case était libre");
             done(giant);
             helper.succeed();
-        }, giant));
+        }, giant)));
     }
 
-    @GameTest(template = "empty", batch = BATCH, timeoutTicks = 100)
+    @GameTest(template = "empty", batch = BATCH, timeoutTicks = 400)
     public static void anItemSetAsideWhoseSlotWasTakenIsDroppedNotLost(final GameTestHelper helper)
     {
         openPlain(helper);
         final ServerPlayer giant = fighter(helper, null);
-        helper.runAfterDelay(2, () -> step(() -> {
+        helper.runAfterDelay(2, () -> whenFeetTicking(helper, giant, () -> step(() -> {
             hotbar(giant, 9);
             for (int i = Inventory.getSelectionSize(); i < Inventory.INVENTORY_SIZE; i++)
             {
@@ -500,7 +536,7 @@ public final class ArenaGiantTests
             dropped.forEach(Entity::discard);
             done(giant);
             helper.succeed();
-        }, giant));
+        }, giant)));
     }
 
     @GameTest(template = "empty", batch = BATCH, timeoutTicks = 100)
@@ -725,16 +761,42 @@ public final class ArenaGiantTests
             }
             scaffold.restore();
         };
+        // Every chunk around the scene ticking, then the dummy seen by the level: the dummy 2 blocks off may stand in a
+        // neighbouring chunk, and the sweep missed it now and then after a fixed wait (2026-12-22)
         helper.runAfterDelay(JOINED - STAGE_TICKS, () -> scaffold.stage(giant.blockPosition()));
-        helper.runAfterDelay(JOINED, () -> step(() -> {
+        helper.runAfterDelay(JOINED, () -> scaffold.whenTicking(helper, System.nanoTime() + 30_000_000_000L, () -> step(() -> {
             final BlockPos at = scaffold.staged();
-            scaffold.keepTicking(at);
             scaffold.pad(at);
             standAt(giant, level, at, 0);
             dummy[0] = ArenaMannequins.spawn(level, new Vec3(at.getX() + 0.5, at.getY(), at.getZ() + 2.5), 180);
             helper.assertTrue(dummy[0] != null && dummy[0].arena() != null, "mannequin refusé ou hors de l'arène");
-        }, cleanup, giant));
-        helper.runAfterDelay(JOINED + 5, () -> step(() -> {
+            helper.runAfterDelay(5, () -> whenSeen(helper, level, dummy[0], System.nanoTime() + 30_000_000_000L,
+              () -> sweepTheLyingDummy(helper, giant, dummy, cleanup), cleanup, giant));
+        }, cleanup, giant), giant));
+    }
+
+    /** Runs {@code then} once the level's lookups find {@code entity}, the way the giant's blows look for their targets. */
+    private static void whenSeen(final GameTestHelper helper, final ServerLevel level, final Entity entity, final long deadline, final Runnable then,
+      final Runnable cleanup, final ServerPlayer... players)
+    {
+        if (level.getEntities((Entity) null, entity.getBoundingBox().inflate(1), e -> e == entity).contains(entity))
+        {
+            then.run();
+            return;
+        }
+        if (System.nanoTime() > deadline)
+        {
+            cleanup.run();
+            done(players);
+            helper.fail("le niveau ne voit pas " + entity + " après 30 s");
+            return;
+        }
+        helper.runAfterDelay(1, () -> whenSeen(helper, level, entity, deadline, then, cleanup, players));
+    }
+
+    private static void sweepTheLyingDummy(final GameTestHelper helper, final ServerPlayer giant, final ArenaMannequin[] dummy, final Runnable cleanup)
+    {
+        step(() -> {
             ArenaStun.apply(dummy[0], GiantNumbers.Tier.RED, 200);
             helper.assertTrue(ArenaStun.lying(dummy[0]) && dummy[0].isLying(), "mannequin pas couché");
             helper.assertTrue(dummy[0].getBbHeight() < 1, "mannequin couché encore haut de " + fmt(dummy[0].getBbHeight()));
@@ -746,7 +808,7 @@ public final class ArenaGiantTests
             cleanup.run();
             done(giant);
             helper.succeed();
-        }, cleanup, giant));
+        }, cleanup, giant);
     }
 
     // ---------------------------------------------------------------------------------------------------------------
