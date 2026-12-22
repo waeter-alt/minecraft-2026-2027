@@ -49,6 +49,8 @@ public final class WallUpgradeTests
     private static final int LAKE = 8;
     private static final int DEPTH = 6;
 
+    private static final BlockPos HALL = new BlockPos(4, 1, -48);
+
     private WallUpgradeTests()
     {
     }
@@ -60,12 +62,13 @@ public final class WallUpgradeTests
         terrain(helper);
         final ServerPlayer owner = ArenaSessionTests.join(helper, new GameProfile(UUID.randomUUID(), "muraille_" + NEXT.incrementAndGet()));
         owner.setGameMode(GameType.CREATIVE);
-        final BlockPos at = helper.absolutePos(new BlockPos(4, 1, -12));
+        // Away from the trace: a new wall is refused inside the town hall's footprint, taken at its highest level
+        final BlockPos at = helper.absolutePos(HALL);
         owner.teleportTo(level, at.getX() + 0.5, at.getY() + 2, at.getZ() + 0.5, 0, 0);
         IColony town = null;
         try
         {
-            town = AdminTests.town(helper, owner, "Muraille " + NEXT.get(), new BlockPos(4, 1, -12));
+            town = AdminTests.town(helper, owner, "Muraille " + NEXT.get(), HALL);
             town.getBuildingManager().getTownHall().setBuildingLevel(3);
 
             final List<WallTrace.Point> points = List.of(point(helper, WEST, 0), point(helper, EAST, 0));
@@ -132,6 +135,8 @@ public final class WallUpgradeTests
                     }
                 }
             }
+            level.setBlock(helper.absolutePos(HALL), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            level.setBlock(helper.absolutePos(HALL).below(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
             level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(
               helper.absolutePos(new BlockPos(WEST - 10, -DEPTH - 4, -18)).getCenter(), helper.absolutePos(new BlockPos(EAST + 8, 32, 12)).getCenter()))
               .forEach(net.minecraft.world.entity.Entity::discard);
@@ -192,7 +197,7 @@ public final class WallUpgradeTests
     private static void finish(final GameTestHelper helper, final IColony town)
     {
         final ConstructionManager.SiteView site = ConstructionManager.sitesOf(town).stream().filter(ConstructionManager.SiteView::wall).findFirst().orElse(null);
-        helper.assertTrue(site != null, "aucun chantier de muraille lancé");
+        helper.assertTrue(site != null, "aucun chantier de muraille lancé : " + Walls.dernierRefus());
         helper.assertTrue(ConstructionManager.finishNow(town, site.anchor()), "le chantier de muraille n'a pas fini");
     }
 
