@@ -697,14 +697,14 @@ public final class TutorielTests
         {
             built(col, "residence", 1);
         }
-        expect(helper, Parcours.TERRAFORMATION, Parcours.suivi(etat(helper, col, player), null).id(), "les habitations posées, la terraformation s'ouvre");
+        expect(helper, Parcours.TERRAFORMATION, Parcours.suivi(etat(helper, col, player), Parcours.TERRAFORMATION).id(), "les habitations posées, la terraformation s'ouvre");
         final long before = balance(helper, col);
         Tutorial.onTerrassement(col.colony(), player);
         check(helper, paid(helper, col, Parcours.TERRAFORMATION), "terraformation payée");
         expect(helper, before + reward(Parcours.TERRAFORMATION), balance(helper, col), "récompense de la terraformation");
         Tutorial.onTerrassement(col.colony(), player);
         expect(helper, before + reward(Parcours.TERRAFORMATION), balance(helper, col), "un deuxième geste ne repaie pas");
-        expect(helper, Parcours.CHEMINS, Parcours.suivi(etat(helper, col, player), null).id(), "puis le chemin");
+        expect(helper, Parcours.CHEMINS, Parcours.suivi(etat(helper, col, player), Parcours.CHEMINS).id(), "puis le chemin");
         cleanUp(helper, col);
         helper.succeed();
     }
