@@ -557,6 +557,8 @@ public final class EcurieBench
         vues.add(vue(r, p + "dos", new double[] {7, 11, fond + 10}, new double[] {0.5, 6, fond / 2 - 3}));
         vues.add(vue(r, p + "dos-trois-quarts", new double[] {21, 14, fond + 15}, new double[] {0.5, 6, fond / 2 - 3}));
         vues.add(vue(r, p + "pignon", new double[] {0.5, 6.5, -19}, new double[] {0.5, 9.5, -8}));
+        // Close enough for the horseshoe to read: it hangs at y 8 on the front gable (SIGN_AT in the generator)
+        vues.add(vue(r, p + "enseigne", new double[] {0.5, 8.2, -12.5}, new double[] {0.5, 8.5, -8.5}));
         vues.add(vue(r, p + "allee", new double[] {0.5, 2.6, -7.3}, new double[] {0.5, 2.0, 4}));
         vues.add(new Vue(devant(zero, DEVANT, HAUT), p + "box"));
         if (n >= 2)

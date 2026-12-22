@@ -192,7 +192,8 @@ public final class BuildingNames
             {
                 for (int z = Math.min(a.getZ(), b.getZ()); z <= Math.max(a.getZ(), b.getZ()); z++)
                 {
-                    roof = Math.max(roof, Math.min(top, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z)));
+                    // WORLD_SURFACE, not MOTION_BLOCKING: a weathervane or a spire has no collision, and the name sat on it
+                    roof = Math.max(roof, Math.min(top, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z)));
                 }
             }
             return new Vec3((a.getX() + b.getX() + 1) / 2.0, roof + 0.3, (a.getZ() + b.getZ() + 1) / 2.0);
