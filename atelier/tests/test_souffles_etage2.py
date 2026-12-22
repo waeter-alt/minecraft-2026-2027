@@ -156,7 +156,7 @@ class TestCiterne(unittest.TestCase):
         self.assertEqual(len(e2.NOYES), 3)
         for p in e2.NOYES:
             self.assertTrue(eau(p), p)
-        self.assertEqual(nom(e2.NICHE), "minecraft:chest")
+        self.assertEqual(nom(e2.NICHE), "donjon:coffre_souffles")
         self.assertEqual(dict(BLOCS[e2.NICHE][1])["waterlogged"], "true")
         self.assertTrue(eau((e2.NICHE[0], e2.NICHE[1], e2.NICHE[2] + 1)))                          # de l'eau devant la niche
         nx, ny, nz = e2.NICHE
@@ -257,7 +257,7 @@ class TestGalerieEtCarillon(unittest.TestCase):
     def test_l_alcove_haute_existe_avec_un_coffre_mais_reste_hors_de_portee_sans_la_paravoile(self):
         ax0, ax1, az0, az1 = e2.ALCOVE_HAUTE
         coffre = (ax0 + 1, 61, (az0 + az1) // 2)
-        self.assertEqual(nom(coffre), "minecraft:chest")
+        self.assertEqual(nom(coffre), "donjon:coffre_souffles")
         self.assertEqual(nom((ax0 + 1, 60, coffre[2])) not in VIDES, True)
         tout = verif.atteindre(BLOCS, INFOS, grappin=True, cape=True)
         self.assertFalse([c for c in tout if ax0 <= c[0] <= ax1 and az0 <= c[2] <= az1 and 61 <= c[1] <= 65][:3])         # (le toit est a 67)
@@ -483,7 +483,7 @@ class TestLogiqueEtage2(unittest.TestCase):
 
     def test_le_coffre_de_la_cle_du_nid_et_la_remise_a_zero(self):
         coffre = lignes("souffles_coffre_nid")[0]
-        self.assertIn(f"setblock {texte(e2.COFFRE_NID)} minecraft:chest[facing=north]", coffre)
+        self.assertIn(f"setblock {texte(e2.COFFRE_NID)} donjon:coffre_souffles[facing=north]", coffre)
         self.assertIn('id:"donjon:cle_nid",count:1', coffre)
         reset = lignes("souffles_reset")
         for attendu in ("function atelier:souffles_fanions", f"setblock {texte(e2.COFFRE_NID)} minecraft:air"):

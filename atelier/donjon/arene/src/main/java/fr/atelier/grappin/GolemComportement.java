@@ -124,10 +124,7 @@ public final class GolemComportement {
             derniere = i;
             ouvert = GolemLogique.dureeOuverture(golem.phase(), Reglages.GOLEM_OUVERTURE.get());
             golem.playSound(SoundEvents.BEACON_ACTIVATE, 4.0F, 0.6F);
-            for (net.minecraft.server.level.ServerPlayer j : ((ServerLevel) golem.level()).getPlayers(p -> p.distanceToSqr(golem) < 90 * 90)) {
-                j.displayClientMessage(net.minecraft.network.chat.Component.translatable("entity.donjon.golem.point_faible", net.minecraft.network.chat.Component.translatable("entity.donjon.golem.piece." + Golem.NOMS_PIECES[i])), true);
-            }
-            signaler(i);
+            signaler(i);                                       // pas de texte (demande de Luca) : le point ouvert se voit a sa lueur et a son faisceau
         }
     }
 

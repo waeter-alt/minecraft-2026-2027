@@ -1,0 +1,417 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "archers:crystal_longbow",
+      "required": false
+    },
+    {
+      "id": "archers:diamond_spear",
+      "required": false
+    },
+    {
+      "id": "archers:heavy_crossbow",
+      "required": false
+    },
+    {
+      "id": "archers:mechanic_shortbow",
+      "required": false
+    },
+    {
+      "id": "archers:medium_quiver",
+      "required": false
+    },
+    {
+      "id": "archers:ranger_armor_chest",
+      "required": false
+    },
+    {
+      "id": "archers:ranger_armor_feet",
+      "required": false
+    },
+    {
+      "id": "archers:ranger_armor_head",
+      "required": false
+    },
+    {
+      "id": "archers:ranger_armor_legs",
+      "required": false
+    },
+    {
+      "id": "archers:rapid_crossbow",
+      "required": false
+    },
+    {
+      "id": "archers:royal_longbow",
+      "required": false
+    },
+    {
+      "id": "archers:ruby_heavy_crossbow",
+      "required": false
+    },
+    {
+      "id": "archers:ruby_rapid_crossbow",
+      "required": false
+    },
+    {
+      "id": "archers:ruby_spear",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:hurricane_robe_chest",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:hurricane_robe_feet",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:hurricane_robe_head",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:hurricane_robe_legs",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:mountain_robe_chest",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:mountain_robe_feet",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:mountain_robe_head",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:mountain_robe_legs",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:ocean_robe_chest",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:ocean_robe_feet",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:ocean_robe_head",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:ocean_robe_legs",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:staff_aeternium_wind",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:staff_aether",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:staff_aqua",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:staff_terra",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:staff_wind",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:wand_aqua",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:wand_terra",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:wand_wind",
+      "required": false
+    },
+    {
+      "id": "jewelry:citrine_necklace",
+      "required": false
+    },
+    {
+      "id": "jewelry:citrine_ring",
+      "required": false
+    },
+    {
+      "id": "jewelry:diamond_necklace",
+      "required": false
+    },
+    {
+      "id": "jewelry:diamond_ring",
+      "required": false
+    },
+    {
+      "id": "jewelry:emerald_necklace",
+      "required": false
+    },
+    {
+      "id": "jewelry:jade_necklace",
+      "required": false
+    },
+    {
+      "id": "jewelry:jade_ring",
+      "required": false
+    },
+    {
+      "id": "jewelry:ruby_necklace",
+      "required": false
+    },
+    {
+      "id": "jewelry:ruby_ring",
+      "required": false
+    },
+    {
+      "id": "jewelry:sapphire_necklace",
+      "required": false
+    },
+    {
+      "id": "jewelry:sapphire_ring",
+      "required": false
+    },
+    {
+      "id": "jewelry:tanzanite_necklace",
+      "required": false
+    },
+    {
+      "id": "jewelry:tanzanite_ring",
+      "required": false
+    },
+    {
+      "id": "jewelry:topaz_necklace",
+      "required": false
+    },
+    {
+      "id": "jewelry:topaz_ring",
+      "required": false
+    },
+    {
+      "id": "paladins:crusader_armor_chest",
+      "required": false
+    },
+    {
+      "id": "paladins:crusader_armor_feet",
+      "required": false
+    },
+    {
+      "id": "paladins:crusader_armor_head",
+      "required": false
+    },
+    {
+      "id": "paladins:crusader_armor_legs",
+      "required": false
+    },
+    {
+      "id": "paladins:diamond_claymore",
+      "required": false
+    },
+    {
+      "id": "paladins:diamond_great_hammer",
+      "required": false
+    },
+    {
+      "id": "paladins:diamond_holy_staff",
+      "required": false
+    },
+    {
+      "id": "paladins:diamond_holy_wand",
+      "required": false
+    },
+    {
+      "id": "paladins:diamond_kite_shield",
+      "required": false
+    },
+    {
+      "id": "paladins:diamond_mace",
+      "required": false
+    },
+    {
+      "id": "paladins:holy_staff",
+      "required": false
+    },
+    {
+      "id": "paladins:prior_robe_chest",
+      "required": false
+    },
+    {
+      "id": "paladins:prior_robe_feet",
+      "required": false
+    },
+    {
+      "id": "paladins:prior_robe_head",
+      "required": false
+    },
+    {
+      "id": "paladins:prior_robe_legs",
+      "required": false
+    },
+    {
+      "id": "paladins:ruby_claymore",
+      "required": false
+    },
+    {
+      "id": "paladins:ruby_great_hammer",
+      "required": false
+    },
+    {
+      "id": "paladins:ruby_kite_shield",
+      "required": false
+    },
+    {
+      "id": "paladins:ruby_mace",
+      "required": false
+    },
+    {
+      "id": "rogues:assassin_armor_chest",
+      "required": false
+    },
+    {
+      "id": "rogues:assassin_armor_feet",
+      "required": false
+    },
+    {
+      "id": "rogues:assassin_armor_head",
+      "required": false
+    },
+    {
+      "id": "rogues:assassin_armor_legs",
+      "required": false
+    },
+    {
+      "id": "rogues:berserker_armor_chest",
+      "required": false
+    },
+    {
+      "id": "rogues:berserker_armor_feet",
+      "required": false
+    },
+    {
+      "id": "rogues:berserker_armor_head",
+      "required": false
+    },
+    {
+      "id": "rogues:berserker_armor_legs",
+      "required": false
+    },
+    {
+      "id": "rogues:diamond_dagger",
+      "required": false
+    },
+    {
+      "id": "rogues:diamond_double_axe",
+      "required": false
+    },
+    {
+      "id": "rogues:diamond_glaive",
+      "required": false
+    },
+    {
+      "id": "rogues:diamond_sickle",
+      "required": false
+    },
+    {
+      "id": "rogues:ruby_dagger",
+      "required": false
+    },
+    {
+      "id": "rogues:ruby_double_axe",
+      "required": false
+    },
+    {
+      "id": "rogues:ruby_glaive",
+      "required": false
+    },
+    {
+      "id": "rogues:ruby_sickle",
+      "required": false
+    },
+    {
+      "id": "runes:medium_rune_pouch",
+      "required": false
+    },
+    {
+      "id": "wizards:arcane_robe_chest",
+      "required": false
+    },
+    {
+      "id": "wizards:arcane_robe_feet",
+      "required": false
+    },
+    {
+      "id": "wizards:arcane_robe_head",
+      "required": false
+    },
+    {
+      "id": "wizards:arcane_robe_legs",
+      "required": false
+    },
+    {
+      "id": "wizards:fire_robe_chest",
+      "required": false
+    },
+    {
+      "id": "wizards:fire_robe_feet",
+      "required": false
+    },
+    {
+      "id": "wizards:fire_robe_head",
+      "required": false
+    },
+    {
+      "id": "wizards:fire_robe_legs",
+      "required": false
+    },
+    {
+      "id": "wizards:frost_robe_chest",
+      "required": false
+    },
+    {
+      "id": "wizards:frost_robe_feet",
+      "required": false
+    },
+    {
+      "id": "wizards:frost_robe_head",
+      "required": false
+    },
+    {
+      "id": "wizards:frost_robe_legs",
+      "required": false
+    },
+    {
+      "id": "wizards:staff_arcane",
+      "required": false
+    },
+    {
+      "id": "wizards:staff_fire",
+      "required": false
+    },
+    {
+      "id": "wizards:staff_frost",
+      "required": false
+    },
+    {
+      "id": "wizards:wand_arcane",
+      "required": false
+    },
+    {
+      "id": "wizards:wand_fire",
+      "required": false
+    },
+    {
+      "id": "wizards:wand_frost",
+      "required": false
+    }
+  ]
+}

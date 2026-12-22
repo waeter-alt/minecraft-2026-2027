@@ -1,5 +1,6 @@
 // [claude-build] Les filets de vent d'un courant d'air : plus le courant est fort, plus ils sont nombreux, rapides et longs ; chacun apparait
-// en fondu, ondule a peine, puis s'efface (Luca, 10/12 : « plus visible et realiste »).
+// en fondu, ondule a peine, puis s'efface (Luca, 10/12 : « plus visible et realiste » ; 12/12 : « rends l'animation des courants d'air plus
+// visible » : plus nombreux, plus longs, plus marques, mais toujours transparents).
 package fr.atelier.grappin;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -10,13 +11,13 @@ import org.junit.jupiter.api.Test;
 class FiletVentCalculTest {
     @Test
     void plusLeCourantEstFortPlusLesFiletsSontNombreuxRapidesEtLongs() {
-        assertEquals(1.0 / 3, FiletVentCalcul.chance(1), 1e-9);
-        assertEquals(0.5, FiletVentCalcul.chance(2), 1e-9);
+        assertEquals(0.6, FiletVentCalcul.chance(1), 1e-9);
+        assertEquals(0.85, FiletVentCalcul.chance(2), 1e-9);
         assertEquals(1.0, FiletVentCalcul.chance(3), 1e-9);
         assertEquals(0.25, FiletVentCalcul.vitesse(1), 1e-9);
         assertEquals(0.45, FiletVentCalcul.vitesse(3), 1e-9);
-        assertEquals(1.5, FiletVentCalcul.longueur(1), 1e-9);
-        assertEquals(2.1, FiletVentCalcul.longueur(3), 1e-9);
+        assertEquals(2.0, FiletVentCalcul.longueur(1), 1e-9);
+        assertEquals(2.8, FiletVentCalcul.longueur(3), 1e-9);
         for (int f = 1; f < 3; f++) {
             assertTrue(FiletVentCalcul.chance(f + 1) > FiletVentCalcul.chance(f));
             assertTrue(FiletVentCalcul.vitesse(f + 1) > FiletVentCalcul.vitesse(f));
@@ -38,7 +39,7 @@ class FiletVentCalculTest {
         assertEquals(0f, FiletVentCalcul.opacite(0, vie), 1e-6);
         assertEquals(0f, FiletVentCalcul.opacite(vie, vie), 1e-6);
         assertEquals(FiletVentCalcul.OPACITE_MAX, FiletVentCalcul.opacite(vie * 0.4f, vie), 1e-6);
-        assertTrue(FiletVentCalcul.OPACITE_MAX <= 0.55f);
+        assertTrue(FiletVentCalcul.OPACITE_MAX >= 0.75f && FiletVentCalcul.OPACITE_MAX <= 0.85f);   // bien marque, jamais opaque
         float avant = -1;
         for (float a = 0; a <= vie * 0.2f; a += 0.5f) {             // monte...
             float o = FiletVentCalcul.opacite(a, vie);
@@ -62,8 +63,8 @@ class FiletVentCalculTest {
         for (float a = 0; a < 40; a += 0.5f) {
             for (float phase = 0; phase < 6.3f; phase += 0.7f) {
                 float e = FiletVentCalcul.ecart(a, phase);
-                assertTrue(Math.abs(e) <= 0.12f, a + " " + phase);
-                bouge |= Math.abs(e - FiletVentCalcul.ecart(0, phase)) > 0.02f;
+                assertTrue(Math.abs(e) <= 0.17f, a + " " + phase);
+                bouge |= Math.abs(e - FiletVentCalcul.ecart(0, phase)) > 0.1f;
             }
         }
         assertTrue(bouge, "le filet doit onduler");

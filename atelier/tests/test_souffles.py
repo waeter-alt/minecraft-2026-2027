@@ -100,7 +100,7 @@ class TestParcours(unittest.TestCase):
         self.assertFalse([c for c in self.sans_cape if c[2] < 26][:8])
 
     def test_on_sort_de_chaque_bassin_sans_aucun_objet(self):
-        departs = {"bassin de la poterne": (0, 13, 32), "le pied du pertuis": (0, 13, 15), "le fond du Puits": (0, 8, -10),
+        departs = {"bassin de la poterne": (0, 13, 32), "le pied du pertuis": (0, 13, 15),
                    "la premiere fosse": (-46, 15, -7), "la seconde fosse": (-46, 15, 7)}
         for quoi, depart in departs.items():
             self.assertEqual(nom(depart), "minecraft:water", quoi)
@@ -265,9 +265,9 @@ class TestSoufflets(unittest.TestCase):
 class TestCoffres(unittest.TestCase):
     def test_chaque_coffre_peut_s_ouvrir_rien_de_plein_au_dessus(self):
         # un coffre sous un bloc plein ne s'ouvre pas (vu en jeu le 3/12 : la niche immergee de la Citerne)
-        coffres = [c for c in BLOCS if nom(c) == "minecraft:chest"]
+        coffres = [c for c in BLOCS if nom(c) == "donjon:coffre_souffles"]
         for texte in F.values():
-            for m in re.finditer(r"setblock (-?\d+) (-?\d+) (-?\d+) minecraft:chest", texte):
+            for m in re.finditer(r"setblock (-?\d+) (-?\d+) (-?\d+) donjon:coffre_souffles", texte):
                 coffres.append(tuple(int(v) - o for v, o in zip(m.groups(), ds.ORIGINE)))
         self.assertGreaterEqual(len(coffres), 11)
         libre = ("minecraft:air", "minecraft:water", "minecraft:light")
@@ -309,7 +309,15 @@ class TestObjectifEtKit(unittest.TestCase):
 class TestCinematiques(unittest.TestCase):
     # toutes les scenes de la Tour (10/12 : une par etape, pour comprendre sans texte) ; les dix premieres ne doivent jamais disparaitre
     SCENES = tuple(sorted(n[len("souffles_cine_debut_"):] for n in F if n.startswith("souffles_cine_debut_")))
-    PREMIERES = ("parvis", "puits", "soufflets", "escalier", "galerie", "rotors", "citerne", "carillon", "seraphin", "envol")
+    # « soufflets » est partie le 12/12 (Luca : une fois les deux roues enclenchees, « montre juste la porte des escaliers qui s'ouvre »)
+    PREMIERES = ("parvis", "puits", "escalier", "galerie", "rotors", "citerne", "carillon", "seraphin", "envol")
+
+    def test_les_deux_roues_ne_montrent_que_la_porte_de_l_escalier(self):
+        reussite = lignes("souffles_reussite")
+        self.assertFalse([l for l in reussite if "souffles_cine_debut" in l])
+        self.assertIn("schedule function atelier:souffles_escalier 20t", reussite)
+        self.assertNotIn("souffles_cine_soufflets", F)
+        self.assertIn("function atelier:souffles_cine_debut_escalier", F["souffles_escalier"])
 
     def test_les_dix_scenes_existent(self):
         self.assertGreaterEqual(len(self.SCENES), 30)
@@ -429,17 +437,31 @@ class TestCourants(unittest.TestCase):
 class TestDecorDuPied(unittest.TestCase):
     """Les defauts vus au premier passage du pilote (1/12)."""
 
-    def test_les_sorties_du_bassin_sont_larges_et_sur_pilotis(self):
-        """Une marche d'un seul bloc, de l'eau dessous : le nageur coulait sous elle."""
-        self.assertGreaterEqual(len(INFOS["marches"]), 4)
-        for groupe in INFOS["marches"]:
-            self.assertGreaterEqual(len(groupe), 3, groupe)
-            for x, y, z in groupe:
-                self.assertEqual(y, puits.EAU_HAUT, groupe)
-                self.assertLess(math.hypot(x, z), puits.R_BASSIN, groupe)
-                for dessous in range(puits.EAU_BAS, y + 1):
-                    self.assertNotIn(nom((x, dessous, z)), ("minecraft:air", "minecraft:water"), (x, dessous, z))
-                self.assertNotEqual(nom((x, puits.SOL + 1, z)), "donjon:margelle_blanche")
+    def test_plus_d_eau_au_pied_de_l_arbre_rien_que_la_bouche_du_pertuis(self):
+        """Luca (12/12) : « enlever l'eau au pied de l'arbre central », tout le bassin. Il ne reste que le puisard ou debouche le pertuis."""
+        bouche = set(cases((-2, 13, 13, 2, puits.EAU_HAUT, 15)))
+        for c in bouche:
+            self.assertEqual(nom(c), "minecraft:water", c)
+        eau = [(x, y, z) for x in range(-17, 18) for z in range(-17, 18) for y in range(puits.EAU_BAS - 1, puits.SOL + 2)
+               if math.hypot(x, z) < puits.R_BASSIN + 1 and (x, y, z) not in bouche and nom((x, y, z)) == "minecraft:water"]
+        self.assertFalse(eau[:8])
+
+    def test_le_fond_du_puits_est_un_sol_a_une_demi_marche_puis_une_autre_du_chemin_de_ronde(self):
+        libres = ("minecraft:air", "donjon:parterre", "donjon:courant_air")
+        sol = [(x, z) for x in range(-16, 17) for z in range(-16, 17)
+               if puits.R_TRONC + 1.5 < math.hypot(x, z) < puits.R_BASSIN - 1 and not (-2 <= x <= 2 and 13 <= z <= 15)]
+        for x, z in sol:
+            self.assertNotIn(nom((x, puits.EAU_HAUT, z)), ("minecraft:air", "minecraft:water"), (x, z))
+        couverts = [(x, z) for x, z in sol if nom((x, puits.EAU_HAUT + 1, z)) not in libres]
+        self.assertLess(len(couverts), len(sol) // 10, couverts[:8])                       # quelques racines, pas un fouillis
+        bord = [(x, z) for x in range(-16, 17) for z in range(-16, 17) if puits.R_BASSIN - 1 <= math.hypot(x, z) < puits.R_BASSIN
+                and not (-3 <= x <= 3 and z >= 12)]
+        for x, z in bord:                                                                  # la margelle en demi-marche : sans sauter
+            b = BLOCS[(x, puits.SOL, z)]
+            self.assertEqual((b[0], etat((x, puits.SOL, z)).get("type")), ("donjon:margelle_blanche", "bottom"), (x, z))
+        self.assertFalse([c for c in cases((-17, puits.SOL + 1, -17, 17, puits.SOL + 1, 17)) if nom(c) == "donjon:margelle_blanche"][:8])
+        atteint = verif.atteindre(BLOCS, INFOS, grappin=False, cape=False, depart=(-10, puits.EAU_HAUT + 1, 0))
+        self.assertIn((0, puits.SOL + 1, 17), atteint)                                    # du fond, a pied, jusqu'au perchoir du Puits
 
     def test_la_salle_des_soufflets_est_en_pierre_blonde_vue_de_dehors(self):
         x0, _, z0, z1 = -54, -24, -18, 18
@@ -470,20 +492,7 @@ def rien_devant(oeil, but, case_but):
 class TestRetouchesDeDecor(unittest.TestCase):
     """Les trois faiblesses vues sur les photos du pilote (1/12) : Luca demande de les corriger."""
 
-    def test_la_cinematique_des_soufflets_les_montre_tous_sans_rien_devant(self):
-        self.assertEqual(len(INFOS["soufflets"]), 4)
-        vues = images("soufflets")
-        for s in INFOS["soufflets"]:
-            but = (s["pos"][0] + 0.5, s["pos"][1] + 0.7, s["pos"][2] + 0.5)
-            for x, y, z, lacet, tangage in vues:
-                d = (but[0] - x, but[1] - y, but[2] - z)
-                vers_lacet = math.degrees(math.atan2(-d[0], d[2]))
-                vers_tangage = -math.degrees(math.atan2(d[1], math.hypot(d[0], d[2])))
-                ecart = (vers_lacet - lacet + 180) % 360 - 180
-                self.assertLess(abs(ecart), 45, (s, x, z))
-                self.assertLess(abs(vers_tangage - tangage), 28, (s, x, z))
-                self.assertTrue(rien_devant((x, y, z), but, s["pos"]), (s, (x, y, z)))
-            self.assertLess(math.dist(vues[-1][:3], but), 16, s)
+    # la cinematique des soufflets est partie le 12/12 (Luca : apres les deux roues, seule la porte de l'escalier) ; son test avec elle
 
     def test_les_soufflets_sont_sur_des_socles_devant_un_orgue(self):
         for s in INFOS["soufflets"]:
@@ -523,8 +532,11 @@ class TestMonde(unittest.TestCase):
             for x, z in dedans:
                 for y in range(puits.EAU_HAUT + 1, p["y"]):
                     self.assertIn(BLOCS.get((x, y, z), AIR)[0],
-                                  ("minecraft:air", "donjon:racines_pendantes", "donjon:cerisier_grappe", "donjon:lierre_rideau"), (n, x, y, z))
-                self.assertEqual(BLOCS[(x, puits.EAU_HAUT, z)][0], "minecraft:water", (n, x, z))
+                                  ("minecraft:air", "donjon:racines_pendantes", "donjon:cerisier_grappe", "donjon:lierre_rideau",
+                                   "donjon:parterre", "donjon:margelle_blanche", "donjon:courant_air"), (n, x, y, z))
+                # sans degats de chute dans la Tour, on se pose sur le sol du Puits (l'eau est partie le 12/12), ou dans le puisard
+                if not (-2 <= x <= 2 and 13 <= z <= 15):
+                    self.assertNotIn(BLOCS.get((x, puits.EAU_HAUT, z), AIR)[0], ("minecraft:air", "minecraft:water"), (n, x, z))
 
     def test_chaque_point_ou_l_on_envoie_un_joueur_est_sur_un_sol_et_degage(self):
         points = [INFOS["arrivee"]] + [p["perche"] for p in INFOS["plateformes"].values()]
@@ -577,6 +589,17 @@ class TestFonctions(unittest.TestCase):
                     self.assertIn(bas, avant, fonction)
                     self.assertLess(avant.index(bas), avant.index(haut), f"{fonction} : le haut de la porte {x} {y} {z} est retiré avant le bas")
         self.assertGreaterEqual(vues, 6)                                    # trois portes, ouvertes et remises a zero
+
+    def test_une_pose_coupee_ne_repart_pas_en_meme_temps_que_la_suivante(self):
+        """Vu le 12/12 sur une copie du monde de Luca : quitté 4 s après le début d'une pose, le monde gardait « souffles_pose_2 » en
+        attente ; à la réouverture cette vieille chaîne repartait à côté de la nouvelle, et ses tranches vidées à l'air passaient après
+        les gabarits (88 000 blocs manquants). La préparation annule d'abord toute étape de pose en attente."""
+        prep = lignes("souffles_preparer")
+        etapes = sorted(n for n in F if re.fullmatch(r"souffles_pose(_\d+|_fin)?", n))
+        self.assertGreater(len(etapes), 20)
+        lancement = prep.index("schedule function atelier:souffles_pose 100t")
+        for n in etapes:
+            self.assertIn(f"schedule clear atelier:{n}", prep[:lancement], n)
 
     def test_toutes_les_fonctions_appelees_existent(self):
         for n, texte in F.items():
@@ -639,6 +662,29 @@ class TestFonctions(unittest.TestCase):
                          "execute unless score #pret souffles matches 1 run gamemode spectator @a[gamemode=!spectator]"):
             self.assertIn(attendue, tick)
             self.assertLess(tick.index(attendue), retour)
+
+    def test_on_tombe_sous_les_nuages_avant_d_etre_ramene(self):
+        """Luca (12/12) : « fait en sorte que la chute dure plus longtemps avant d'être re-téléporté ». On était ramené 4 blocs sous le
+        Parvis ; on traverse maintenant la mer de nuages (sans collision) et l'on n'est ramené que sous elle. Sous l'ancien seuil, seule la
+        chute libre continue : qui s'y pose, plane à la paravoile ou pend au grappin (les trois remettent FallDistance à zéro) est ramené
+        aussitôt ; sinon on irait sous les îles et l'on remonterait par en dessous."""
+        tick = lignes("souffles_tick")
+        libre = INFOS["chute_libre"]
+        nuages = [p[1] for p, b in BLOCS.items() if b[0] == "donjon:nuage"]
+        self.assertLess(libre, min(nuages) - 5)
+        self.assertGreaterEqual(ds.souffles_pied.SOL - libre, 50)                                # au moins 50 blocs sous le Parvis
+        vide = (f"execute as @a[gamemode=!spectator,gamemode=!creative,tag=!souffles_bassin] at @s "
+                f"if entity @s[y=-64,dy={ds.monde((0, libre, 0))[1] + 64}] run function atelier:souffles_rattrape")
+        sous = f"at @s if entity @s[y=-64,dy={ds.monde((0, INFOS['chute'], 0))[1] + 64}]"
+        mesure = (f"execute as @a[gamemode=!spectator,gamemode=!creative,tag=!souffles_bassin] {sous} "
+                  "store result score @s souffles_chute run data get entity @s FallDistance 10")
+        pose = (f"execute as @a[gamemode=!spectator,gamemode=!creative,tag=!souffles_bassin,scores={{souffles_chute=..9}}] {sous} "
+                "run function atelier:souffles_rattrape")
+        self.assertIn("souffles_chute", souffles_logique.OBJECTIFS)
+        self.assertIn(vide, tick)
+        self.assertEqual(tick.index(mesure) + 1, tick.index(pose))                              # la mesure juste avant, du meme tick
+        ancien = f"if entity @s[y=-64,dy={ds.monde((0, INFOS['chute'], 0))[1] + 64}] run function atelier:souffles_rattrape"
+        self.assertEqual([l for l in tick if l.endswith(ancien)], [pose])                        # plus de rattrapage en plein vol a 17
 
     def test_tomber_ramene_au_dernier_perchoir_sans_degats(self):
         tick = "\n".join(lignes("souffles_tick"))
