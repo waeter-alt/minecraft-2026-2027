@@ -570,9 +570,9 @@ public final class CiteGenerator
     static final String GREAT_STAIR = "grand_escalier";
 
     /**
-     * The palace for the zone detection: the platform's outline with the stair's upper half grafted on where the stair meets it
-     * (the stair's top edge is on the platform's front side), so a panel or a theme starts in the middle of the stair
-     * ({@link CityZone#STAIR_SHARE}). Empty when the plan has no palace.
+     * The palace for the zone detection: the platform's outline with the stair's top terrace grafted on where the stair meets it
+     * (the stair's top edge is on the platform's front side), so a panel or a theme starts at the top of the steps
+     * ({@link CityZone#STAIR_TOP}). Empty when the plan has no palace.
      */
     static List<CityZone.Point> palace(final CitePlan plan, final int x, final int z)
     {
@@ -594,7 +594,7 @@ public final class CiteGenerator
             // The edge that runs along the stair's top, from east to west
             if (!grafted && Math.abs(poly[i][1] - s[1]) < 1.5 && Math.abs(next[1] - s[1]) < 1.5 && poly[i][0] > s[2] && next[0] < s[0])
             {
-                final double mid = s[1] + CityZone.STAIR_SHARE * (s[3] - s[1]);
+                final double mid = s[1] + CityZone.STAIR_TOP;
                 out.add(new CityZone.Point(x + s[2], z + s[1]));
                 out.add(new CityZone.Point(x + s[2], z + mid));
                 out.add(new CityZone.Point(x + s[0], z + mid));

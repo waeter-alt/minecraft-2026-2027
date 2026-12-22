@@ -272,7 +272,7 @@ class TestSanctuaire(unittest.TestCase):
         self.assertEqual((x1 - x0 + 1, z1 - e3.SANCTUAIRE[2] + 1), (31, 28))
 
     def test_le_nid_et_son_coffre_et_la_porte_du_couloir(self):
-        self.assertEqual(nom(e3.COFFRE_NID_SALLE), "minecraft:chest")                              # (le nid : TestLeNidDuSanctuaire)
+        self.assertEqual(nom(e3.COFFRE_NID_SALLE), "donjon:coffre_souffles")                              # (le nid : TestLeNidDuSanctuaire)
         x0, x1, z0, z1 = e3.SANCTUAIRE
         for x in range(e3.SORTIE_X[0], e3.SORTIE_X[1] + 1):
             for y in range(e3.PIEDS3, e3.PIEDS3 + 3):
@@ -431,6 +431,7 @@ class Combat:
 
     def commencer(self):
         self.jouer("souffles_aire_atteinte")
+        self.jouer("souffles_seraphin_vient")                                           # aucune autre scene ne joue : il vient tout de suite
 
     def tick(self):
         """Un tick du combat : les lignes de souffles_tick qui le font avancer."""
@@ -442,6 +443,11 @@ class Combat:
         """Les joueurs l'ont acheve : le mod appelle le tag de sa mort."""
         self.vivant = False
         self.jouer("souffles_seraphin_mort")
+
+
+def ex_scenes():
+    import souffles_explications as ex
+    return list(ex.SCENE_ETAPE.values()) + list(ex.SCENE_FOSSE.values())
 
 
 class TestLogiqueEtage3(unittest.TestCase):
@@ -461,7 +467,9 @@ class TestLogiqueEtage3(unittest.TestCase):
         aire = INFOS["etage3"]["aire"]
         corps = lignes("souffles_aire_atteinte")
         self.assertIn("function atelier:souffles_mats_prets", corps)
-        invocations = [l for l in corps if l.startswith("summon ")]
+        self.assertFalse([l for l in corps if l.startswith("summon ")])                 # il vient avec sa presentation (souffles_seraphin_vient)
+        vient = lignes("souffles_seraphin_vient")
+        invocations = [l for l in vient if l.startswith("summon ")]
         self.assertEqual(len(invocations), 1)
         self.assertTrue(invocations[0].startswith(f"summon donjon:seraphin {texte(aire['apparition'])} "), invocations[0])
         perche = ",".join(f"{v}d" for v in mondial(aire["perche"]))
@@ -475,12 +483,47 @@ class TestLogiqueEtage3(unittest.TestCase):
             self.assertIn(attendu, invocations[0])
         # un reste d'ancien combat part AVANT que le combat soit declare : sa mort ne compte pas comme une victoire
         self.assertLess(corps.index("kill @e[type=donjon:seraphin,tag=souffles_seraphin]"), corps.index("scoreboard players set #boss souffles 1"))
-        self.assertLess(corps.index("scoreboard players set #boss souffles 1"), corps.index(invocations[0]))
+        self.assertIn("scoreboard players set #boss souffles 1", corps)
         self.assertIn("kill @e[type=donjon:plume]", corps)
         self.assertTrue(any(l.startswith("execute if score #aire souffles matches 0 if score #boss souffles matches 0 if entity @a[") for l in lignes("souffles_tick")))
         for a in aire["ancres_mats"]:
             self.assertIn(f"setblock {texte(a)} donjon:ancrage", lignes("souffles_mats_prets"))
             self.assertIn(f"setblock {texte(a)} minecraft:lightning_rod[facing=up,powered=false]", lignes("souffles_mats_repos"))
+
+    def test_le_seraphin_est_presente_une_fois_avant_le_combat(self):
+        """Luca (12/12) : « une petite animation pour présenter le mini boss comme sur la vidéo Zelda » : la caméra va sur lui, son nom en
+        grand et son surnom dessous, puis le combat. Les joueurs regardent en spectateurs : il ne peut viser personne pendant la scène.
+        Si une autre scène joue, il attend qu'elle finisse."""
+        regle = "execute if score #boss souffles matches 1 if score #venu souffles matches 0 if score #t cine matches 0 run function atelier:souffles_seraphin_vient"
+        self.assertIn(regle, lignes("souffles_tick"))
+        self.assertIn("scoreboard players set #venu souffles 0", lignes("souffles_aire_atteinte"))
+        self.assertIn("scoreboard players set #venu souffles 0", lignes("souffles_reset"))
+        vient = lignes("souffles_seraphin_vient")
+        self.assertEqual(vient[0], "scoreboard players set #venu souffles 1")             # une seule fois : jamais rejouee
+        sommation = next(i for i, l in enumerate(vient) if l.startswith("summon donjon:seraphin "))
+        self.assertEqual(vient[sommation + 1:], ["function atelier:souffles_cine_debut_seraphin_presente"])
+        self.assertNotIn("seraphin_presente", " ".join(ex_scenes()))                     # pas une scene d'etape : on ne la rejoue pas
+        # la camera finit en gros plan sous lui, le regard sur lui
+        aire = INFOS["etage3"]["aire"]
+        bx, by, bz = mondial(aire["apparition"])
+        scene = lignes("souffles_cine_seraphin_presente")
+        images = [l for l in scene if " run tp @e[type=minecraft:item_display,tag=cine_cam] " in l]
+        x, y, z, yaw, pitch = map(float, images[-1].split()[-5:])
+        loin = math.dist((x, y, z), (bx, by + 1.5, bz))
+        self.assertTrue(5 <= loin <= 9, loin)
+        self.assertLess(y, by + 1.5)                                                   # en contre-plongee
+        vise = math.degrees(math.atan2(-(bx - x), bz - z))
+        self.assertLess(abs((vise - yaw + 180) % 360 - 180), 3)
+        # la carte : le surnom (sous-titre) avant le nom (titre), pendant la scene, environ 3 s pleines
+        carte = [l for l in scene if " title @a[tag=cine] " in l]
+        temps = next(l for l in carte if "title @a[tag=cine] times " in l)
+        entree, tenue, sortie = map(int, temps.split()[-3:])
+        self.assertTrue(50 <= tenue <= 70, tenue)
+        sous = next(i for i, l in enumerate(carte) if 'subtitle {"text":"Gardien ailé de l\'Aire"' in l)
+        nom_ = next(i for i, l in enumerate(carte) if 'title @a[tag=cine] title {"text":"SÉRAPHIN","color":"gold","bold":true}' in l)
+        self.assertLess(sous, nom_)
+        debut = int(re.search(r"#t cine matches (\d+) ", carte[0]).group(1))
+        self.assertLessEqual(debut + entree + tenue, len(images))
 
     def test_il_ne_reste_rien_de_la_bourrasque(self):
         self.assertEqual([n for n, t in F.items() if "bourrasque" in n or "Bourrasque" in t or "breeze,tag=souffles_boss" in t
@@ -489,7 +532,7 @@ class TestLogiqueEtage3(unittest.TestCase):
     def test_ni_herse_d_entree_ni_cinematique_a_l_arrivee(self):
         # demande de Luca (4/12) : la herse tombait devant lui sur le seuil et la cinematique revenait ; les deux sont retirees
         self.assertFalse([n for n, t in F.items() if "herse_entree" in n or "herse_entree" in t])
-        self.assertNotIn("souffles_cine_aire", F)
+        self.assertNotIn("souffles_cine_aire", F)                                     # (la presentation du Seraphin, elle, ne joue qu'une fois)
         self.assertNotIn("cine_debut_aire", "".join(F.values()))
         for c in INFOS["etage3"]["aire"]["entree"]:
             self.assertFalse([t for t in F.values() if f"setblock {texte(c)} minecraft:iron_bars" in t], c)
@@ -544,12 +587,12 @@ class TestLogiqueEtage3(unittest.TestCase):
     def test_plus_aucun_coffre_a_l_entree_de_l_aire(self):
         # Luca (5/12) : la paravoile s'obtient apres le mini-boss ; le coffre qui la tenait a l'entree de l'Aire disparait.
         x0, y0, z0, x1, y1, z1 = INFOS["etage3"]["aire"]["zone"]
-        coffres = [q for q, b in BLOCS.items() if b[0] == "minecraft:chest" and x0 <= q[0] <= x1 and y0 <= q[1] <= y1 and z0 <= q[2] <= z1]
+        coffres = [q for q, b in BLOCS.items() if b[0] == "donjon:coffre_souffles" and x0 <= q[0] <= x1 and y0 <= q[1] <= y1 and z0 <= q[2] <= z1]
         self.assertEqual(coffres, [])
 
     def test_la_paravoile_est_dans_le_coffre_du_nid_a_la_victoire_pas_avant_avec_son_infobulle(self):
         # Un objet promis par un coffre est DANS le coffre ; et celui du Nid reste vide tant que le Seraphin vit.
-        self.assertEqual(nom(INFOS["etage3"]["sanctuaire"]["coffre"]), "minecraft:chest")
+        self.assertEqual(nom(INFOS["etage3"]["sanctuaire"]["coffre"]), "donjon:coffre_souffles")
         coffre = texte(INFOS["etage3"]["sanctuaire"]["coffre"])
         pose = lignes("souffles_paravoile_coffre")
         objet = next(l for l in pose if l.startswith(f"item replace block {coffre} container.13 with donjon:paravoile["))
@@ -557,7 +600,7 @@ class TestLogiqueEtage3(unittest.TestCase):
         self.assertIn("Plane au-dessus du vide", objet)
         self.assertIn("grappin en main", objet)                     # au dos, la voile reste ouverte quand on prend le grappin (Voliere)
         self.assertIn("scoreboard players set #rempli souffles 1", pose)
-        self.assertIn(f"execute if score #boss souffles matches 2 if score #rempli souffles matches 0 if block {coffre} minecraft:chest "
+        self.assertIn(f"execute if score #boss souffles matches 2 if score #rempli souffles matches 0 if block {coffre} donjon:coffre_souffles "
                       "run function atelier:souffles_paravoile_coffre", lignes("souffles_tick"))
         # seules deux regles la font apparaitre : celle-la, et le regarnissage (dont le compte exige aussi la victoire, voir plus bas)
         appels = [l for t in F.values() for l in t.splitlines() if l.endswith("function atelier:souffles_paravoile_coffre")]
@@ -612,6 +655,39 @@ class TestLogiqueEtage3(unittest.TestCase):
         self.assertTrue(any("levier_girouette[face=floor,facing=north,powered=true]" in l for l in fin))     # sans cela le levier eteindrait tout
         tick = next(l for l in lignes("souffles_tick") if l.endswith("function atelier:souffles_envol_atteint"))
         self.assertIn("if score #boss souffles matches 2", tick)
+
+    def test_la_paravoile_en_main_on_saute_tout_en_bas_et_au_sol_la_camera_montre_les_courants_se_lever(self):
+        """Luca (12/12) : « paravoile obtenu : dire au joueur de sauter tout en bas ; une fois le sol touché, animation (plan fixe puis camera
+        qui monte) des courants d'air qui apparaissent autour de l'arbre ». Le Grand Souffle part du fond (grand_1 commence au sol du Puits)."""
+        prise = lignes("souffles_paravoile_prise")
+        self.assertIn('title @s subtitle {"text":"Saute tout en bas du Puits","color":"aqua","italic":true}', prise)
+        self.assertLess(prise.index('title @s subtitle {"text":"Saute tout en bas du Puits","color":"aqua","italic":true}'),
+                        prise.index('title @s title {"text":""}'))
+        tick = [l for l in lignes("souffles_tick") if l.endswith("function atelier:souffles_envol_atteint")]
+        self.assertEqual(len(tick), 1)
+        bas = ds.monde((-17, 8, -17))
+        self.assertIn(f"x={bas[0]},y={bas[1]},z={bas[2]},dx=34,dy=13,dz=34", tick[0])                # du fond du bassin aux pieds sur le chemin de ronde
+        self.assertIn("tag=souffles_paravoile", tick[0])
+        self.assertIn("if score #envol souffles matches 0", tick[0])
+        images = [(int(m.group(1)), float(m.group(3))) for m in
+                  (re.match(r"execute if score #t cine matches (\d+) run tp @e\[type=minecraft:item_display,tag=cine_cam\] (\S+) (\S+) ", l)
+                   for l in lignes("souffles_cine_envol")) if m]
+        hauteur = dict(images)
+        fixe = [y for t_, y in images if t_ <= 40]
+        self.assertLess(max(fixe) - min(fixe), 0.05)                                              # le plan fixe
+        self.assertLess(hauteur[1] - ds.ORIGINE[1], 26)                                            # au fond, a hauteur d'homme
+        self.assertGreater(hauteur[max(hauteur)] - hauteur[1], 45)                                 # puis elle monte le long du mat
+        montee = [hauteur[k] for k in sorted(hauteur) if k >= 40]
+        self.assertEqual(montee, sorted(montee))                                                    # sans jamais redescendre
+        quand = {}
+        for l in lignes("souffles_cine_envol"):
+            m = re.match(r"execute if score #t cine matches (\d+) run .*function atelier:souffles_grand_on_(\d)", l)
+            if m:
+                quand[int(m.group(2))] = int(m.group(1))
+        self.assertLess(quand[1], 40)                                                              # le premier courant se leve sous le plan fixe
+        for k, c in enumerate([c for c in INFOS["courants"] if c["groupe"] == "grand"], start=1):
+            y_cam = hauteur[quand[k]] - ds.ORIGINE[1]
+            self.assertTrue(c["boite"][1] - 16 <= y_cam <= c["boite"][4], (k, y_cam, c["boite"]))      # la camera est a sa hauteur quand il se leve
 
     def test_le_levier_de_la_corniche_ne_leve_rien_tant_que_le_seraphin_vit(self):
         """La paravoile mene a ce levier ; elle ne s'obtient qu'apres le Seraphin, et la regle verifie quand meme sa defaite."""

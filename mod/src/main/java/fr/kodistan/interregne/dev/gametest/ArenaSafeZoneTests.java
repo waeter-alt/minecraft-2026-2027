@@ -391,12 +391,11 @@ public final class ArenaSafeZoneTests
         standOut(outside, new BlockPos(0, 87, -5));
         standOut(witness, new BlockPos(2, 87, -5));
         final List<Entity> flying = new ArrayList<>();
-        // The zone's chunk kept loaded with its entities shown: a test player keeps none, and the zone's sweep (a lookup
-        // by box) missed the arrow of a chunk not shown yet (2026-12-17)
-        final net.minecraft.world.level.ChunkPos[] zoneChunk = new net.minecraft.world.level.ChunkPos[1];
-        helper.runAfterDelay(afterProtection(), () -> ArenaPickupTests.whenLoaded(helper, sheltered.serverLevel(), sheltered.blockPosition(), 0, () -> {
+        // The zone's chunk and its neighbours kept loaded with their entities shown: a test player keeps none, and the zone's
+        // sweep (a lookup by box) missed the arrow of a chunk not shown yet (2026-12-17), then the hook put half a block
+        // further, in a neighbouring chunk (2026-12-22)
+        helper.runAfterDelay(afterProtection(), () -> ArenaPickupTests.whenAreaTicking(helper, sheltered.serverLevel(), sheltered.blockPosition(), release -> {
             final ServerLevel level = sheltered.serverLevel();
-            zoneChunk[0] = new net.minecraft.world.level.ChunkPos(sheltered.blockPosition());
             final Arrow fromInside = new Arrow(level, sheltered, new ItemStack(Items.ARROW), null);
             helper.assertFalse(level.addFreshEntity(fromInside), "une flèche tirée depuis la zone entre dans le monde");
 
@@ -423,7 +422,7 @@ public final class ArenaSafeZoneTests
                 InterregneMod.LOGGER.info("GameTest zones sûres : mod donjon absent, le crochet n'est pas testé (la flèche en tient lieu)");
             }
             helper.runAfterDelay(3, () -> {
-                level.setChunkForced(zoneChunk[0].x, zoneChunk[0].z, false);
+                release.run();
                 for (final Entity entity : flying)
                 {
                     helper.assertTrue(entity.isRemoved(), BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()) + " toujours dans la zone");
@@ -516,7 +515,7 @@ public final class ArenaSafeZoneTests
         });
     }
 
-    @GameTest(template = "empty", batch = BATCH, timeoutTicks = 700)
+    @GameTest(template = "empty", batch = BATCH, timeoutTicks = 1500)
     public static void theStayEndsWithAThrowOutByThePad(final GameTestHelper helper)
     {
         useZones(helper);

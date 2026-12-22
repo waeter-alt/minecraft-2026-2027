@@ -52,9 +52,9 @@ class CiteVieTest
         {
             // A vendor without its own skin yet wears another's (Vendors.SKIN_ALIASES): that one must exist
             final String skin = Vendors.skin(id);
-            // The palace guard is drawn with its own Blockbench model (GardePalaisRenderer), not a player skin
-            final String texture = id.equals(GardesPalais.ROLE) ? "/assets/interregne/textures/entity/" + skin + ".png"
-                : "/assets/interregne/textures/entity/vendeur/" + skin + ".png";
+            // The palace guards wear their own Blockbench model (GardePalaisRenderer), not a vendor skin
+            final String texture = id.equals(GardesPalais.ROLE) ? "/assets/interregne/textures/entity/garde_palais.png"
+              : "/assets/interregne/textures/entity/vendeur/" + skin + ".png";
             if (CiteVieTest.class.getResource(texture) == null)
             {
                 problems.add("no skin for " + id + (skin.equals(id) ? "" : " (alias " + skin + ")"));

@@ -16,5 +16,6 @@ public abstract class PlayerModelMixin {
     private void grappin$ondulation(LivingEntity entite, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch,
             CallbackInfo ci) {
         CapeOndulation.appliquer((PlayerModel<?>) (Object) this, entite, ageInTicks);
+        fr.atelier.grappin.TrouvailleClient.bras((PlayerModel<?>) (Object) this, entite);        // les bras leves de la trouvaille
     }
 }

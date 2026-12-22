@@ -52,6 +52,7 @@
   "48,85,191": "donjon:banc[facing=north,joint_d=true,joint_g=true,waterlogged=false]",
   "49,85,178": "donjon:banc[facing=south,joint_d=true,joint_g=false,waterlogged=false]",
   "49,85,191": "donjon:banc[facing=north,joint_d=false,joint_g=true,waterlogged=false]",
+  "138,30,71": "minecraft:smooth_quartz",
   "151,84,37": "donjon:caillebotis[facing=east,waterlogged=false]",
   "151,84,38": "donjon:caillebotis[facing=south,waterlogged=false]",
   "151,84,39": "donjon:caillebotis[facing=south,waterlogged=false]",

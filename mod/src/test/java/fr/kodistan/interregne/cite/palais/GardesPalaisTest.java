@@ -32,9 +32,10 @@ class GardesPalaisTest
         assertNotNull(fontaine);
         assertArrayEquals(new double[] {3000, 0}, fontaine, 1e-9);
         assertFalse(CiteGenerator.musicZone(plan, ancienne.dimension(), 3000, 0).palace().isEmpty());
-        // Halfway up the stair (landing B, z -76) is the palace, its foot (z -30) is not
+        // The top terrace (z -125) is the palace, landing B (z -76) and the foot (z -30) are not
         final CityZone avecPalais = CiteGenerator.musicZone(plan, ancienne.dimension(), 3000, 0);
-        assertTrue(avecPalais.inPalace("minecraft:overworld", 2999.5, -79.5, false));
+        assertTrue(avecPalais.inPalace("minecraft:overworld", 2999.5, -125.5, false));
+        assertFalse(avecPalais.inPalace("minecraft:overworld", 2999.5, -79.5, false));
         assertFalse(avecPalais.inPalace("minecraft:overworld", 2999.5, -30, false));
     }
 
@@ -64,5 +65,36 @@ class GardesPalaisTest
         }
         assertEquals(24, cles.size());
         assertEquals(24, cases.size());
+    }
+
+    @Test
+    void laSalleDuTroneADeuxRangeesEtDeuxGardesAuTrone()
+    {
+        final Set<String> cases = new HashSet<>();
+        for (int i = 0; i < GardesPalais.POSTES_SALLE.size(); i++)
+        {
+            final GardesPalais.Poste p = GardesPalais.POSTES_SALLE.get(i);
+            cases.add(p.dx() + "," + p.dz());
+            // Inside the hall, between its pillar rows (plan x -10 and 9) and from the dais (z -246) to the doors (z -216)
+            assertTrue(p.dx() > -10 && p.dx() < 9 && p.dz() >= -246 && p.dz() <= -216, p.toString());
+            // Off the runner (plan x -3..2)
+            assertTrue(p.dx() < -3 || p.dx() > 2, p.toString());
+            assertFalse(GardesPalais.cleSalle(i).equals(GardesPalais.cle(i)));
+        }
+        assertEquals(GardesPalais.POSTES_SALLE.size(), cases.size());
+        final long ouest = GardesPalais.POSTES_SALLE.stream().filter(p -> p.dx() == -8).count();
+        final long est = GardesPalais.POSTES_SALLE.stream().filter(p -> p.dx() == 7).count();
+        assertEquals(5, ouest);
+        assertEquals(5, est);
+    }
+
+    @Test
+    void lesAnciensGardesDeLaSalleSeulsSontRenvoyes()
+    {
+        assertTrue(GardesPalais.ancienDeLaSalle("palais_imperial/palais_imperial/garde_imperial#trone-o"));
+        assertTrue(GardesPalais.ancienDeLaSalle("palais_imperial/palais_imperial/garde_imperial#porte-salle-b"));
+        assertFalse(GardesPalais.ancienDeLaSalle("palais_imperial/palais_imperial/garde_imperial#grille-o"), "the court's gate keeps its guards");
+        assertFalse(GardesPalais.ancienDeLaSalle("palais_imperial/palais_imperial/courtisan#salle-1"));
+        assertFalse(GardesPalais.ancienDeLaSalle("palais/salle-garde-0"));
     }
 }

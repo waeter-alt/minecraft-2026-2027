@@ -73,7 +73,8 @@ def scenes_secteurs(infos2):
 
 SCENES = _scenes()
 # l'ordre fixe l'identifiant d'attente (#attente station) ; les scenes qu'on rejoue a qui bloque, avec leur numero d'etape (#etape station)
-ORDRE = ("depart", "volant_1", "volant_2", "volant_3", "cape", "levier_sas", "bouche_a", "bouche_c", "bouche_b", "valves_c", "pompe_1", "pompe_2", "pompe_3",
+# « scaph_intro » : la presentation du Scaphandrier (station_logique.py), dans la file pour ne jamais etre sautee (Luca, 12/12)
+ORDRE = ("depart", "volant_1", "volant_2", "volant_3", "cape", "levier_sas", "bouche_a", "bouche_c", "bouche_b", "valves_c", "scaph_intro", "pompe_1", "pompe_2", "pompe_3",
          "poste", "leviathan")
 ETAPES = {"depart": 1, "cape": 2, "levier_sas": 3, "bouche_a": 4, "pompe_1": 5, "pompe_2": 6, "pompe_3": 7, "poste": 8}
 SUITES = {"bouche_a": "bouche_c", "bouche_c": "bouche_b"}       # une scene qui en appelle une autre a sa fin (elle attend la fin de celle-ci)

@@ -88,6 +88,14 @@ public final class ColonyBanner
     }
 
     /**
+     * Whether the sign is due: on screen now, or waiting for the tutorial's banners. The imperial zones' sign gives way to it.
+     */
+    public static boolean prevu()
+    {
+        return style != null && (attend || enCours());
+    }
+
+    /**
      * The server says the player just entered this colony.
      */
     public static void show(final String colonyName, final String crate)

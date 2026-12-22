@@ -125,7 +125,7 @@ public final class ArenaBatTests
         }
     }
 
-    private static void setSpawnInvulnerability(final ServerPlayer player, final int ticks)
+    static void setSpawnInvulnerability(final ServerPlayer player, final int ticks)
     {
         try
         {
@@ -499,6 +499,31 @@ public final class ArenaBatTests
             }
         }
 
+        /**
+         * Runs {@code then} once every chunk kept by {@link #keepTicking} ticks its entities, within 30 s of real time:
+         * the GameTest server catches up a stall by running its ticks back to back, so a wait counted in ticks proves nothing.
+         */
+        void whenTicking(final GameTestHelper helper, final long deadline, final Runnable then, final Runnable cleanup, final ServerPlayer... players)
+        {
+            boolean all = true;
+            for (final long chunk : forced)
+            {
+                all &= level.isPositionEntityTicking(new net.minecraft.world.level.ChunkPos(chunk).getMiddleBlockPosition(100));
+            }
+            if (all)
+            {
+                then.run();
+                return;
+            }
+            if (System.nanoTime() > deadline)
+            {
+                cleanup.run();
+                done(players);
+                throw new net.minecraft.gametest.framework.GameTestAssertException("les chunks de la scène ne tiquent pas après 30 s");
+            }
+            helper.runAfterDelay(1, () -> whenTicking(helper, deadline, then, cleanup, players));
+        }
+
         void restore()
         {
             before.forEach((pos, state) -> level.setBlock(pos, state, Block.UPDATE_CLIENTS));
@@ -700,24 +725,54 @@ public final class ArenaBatTests
             }
             scaffold.restore();
         };
-        helper.runAfterDelay(JOINED, () -> step(() -> {
+        // The scene's chunks forced ahead and awaited, then the dummy waited for until the level finds it: swung at a fixed
+        // 5 ticks after a spawn in a chunk forced the same tick, the bat now and then found no dummy (2026-12-22)
+        final BlockPos[] at = new BlockPos[1];
+        helper.runAfterDelay(JOINED - 10, () -> {
+            at[0] = new BlockPos(batter.getBlockX(), arena.box().maxY() - 6, batter.getBlockZ());
+            scaffold.keepTicking(at[0]);
+        });
+        helper.runAfterDelay(JOINED, () -> scaffold.whenTicking(helper, System.nanoTime() + 30_000_000_000L, () -> step(() -> {
             // High in the box, under nothing: the throw must meet no roof on its way out by the top
-            final BlockPos at = new BlockPos(batter.getBlockX(), arena.box().maxY() - 6, batter.getBlockZ());
-            scaffold.keepTicking(at);
-            scaffold.runway(at, 3);
-            scaffold.sky(at, arena.box().maxY() + 4);
-            standAt(batter, level, at);
+            scaffold.runway(at[0], 3);
+            scaffold.sky(at[0], arena.box().maxY() + 4);
+            standAt(batter, level, at[0]);
             aim(batter, -45);
-            dummy[0] = ArenaMannequins.spawn(level, new Vec3(at.getX() + 0.5, at.getY(), at.getZ() + 2.5), 180);
+            dummy[0] = ArenaMannequins.spawn(level, new Vec3(at[0].getX() + 0.5, at[0].getY(), at[0].getZ() + 2.5), 180);
             helper.assertTrue(dummy[0] != null && dummy[0].arena() != null, "mannequin refusé ou hors de l'arène");
             ArenaBat.give(batter);
-        }, cleanup, batter));
-        helper.runAfterDelay(JOINED + 5, () -> step(() -> {
+            helper.runAfterDelay(5, () -> whenSeen(helper, level, dummy[0], System.nanoTime() + 30_000_000_000L,
+              () -> swingUpAndWatch(helper, arena, batter, dummy, events, knockOuts, kills, cleanup), cleanup, batter));
+        }, cleanup, batter), cleanup, batter));
+    }
+
+    /** Runs {@code then} once the level's lookups find {@code entity}, the way the bat looks for what it hits. */
+    private static void whenSeen(final GameTestHelper helper, final ServerLevel level, final net.minecraft.world.entity.Entity entity, final long deadline,
+      final Runnable then, final Runnable cleanup, final ServerPlayer... players)
+    {
+        if (level.getEntities((net.minecraft.world.entity.Entity) null, entity.getBoundingBox().inflate(1), e -> e == entity).contains(entity))
+        {
+            then.run();
+            return;
+        }
+        if (System.nanoTime() > deadline)
+        {
+            cleanup.run();
+            done(players);
+            throw new net.minecraft.gametest.framework.GameTestAssertException("le niveau ne voit pas " + entity + " après 30 s");
+        }
+        helper.runAfterDelay(1, () -> whenSeen(helper, level, entity, deadline, then, cleanup, players));
+    }
+
+    private static void swingUpAndWatch(final GameTestHelper helper, final ArenaDefinition arena, final ServerPlayer batter, final ArenaMannequin[] dummy,
+      final List<ArenaEventPayload> events, final int[] knockOuts, final int[] kills, final Runnable cleanup)
+    {
+        step(() -> {
             knockOuts[0] = ArenaKO.playedForTest();
             kills[0] = fr.kodistan.interregne.arena.ArenaScoring.stats(batter).kills();
             helper.assertTrue(ArenaBat.swing(batter, 1), "le coup de batte ne touche pas le mannequin");
-        }, cleanup, batter));
-        helper.runAfterDelay(JOINED + 5 + BatKnockbackTicks.AFTER + 40, () -> step(() -> {
+        }, cleanup, batter);
+        helper.runAfterDelay(BatKnockbackTicks.AFTER + 40, () -> step(() -> {
             final Vec3 speed = ArenaBat.launched(dummy[0].getUUID());
             helper.assertTrue(speed != null && speed.y > 4, "mannequin pas éjecté vers le haut : " + speed);
             helper.assertTrue(dummy[0].isRemoved(), "le mannequin éjecté n'est pas mort, il est en " + dummy[0].position() + " (haut de l'arène : "

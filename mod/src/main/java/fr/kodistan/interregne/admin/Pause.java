@@ -29,8 +29,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /**
  * The game pause of the Intendance (mod/docs/admin.md). While it is on, the counting handlers of the mod skip their
  * tick ({@link #active()}), and once a second every deadline saved in game time (and the tithe, in real time) slides by
- * the time that passed, so what is left of it stays the same for anyone who reads it. Not frozen: the arena (real
- * calendar, dozens of timers on the server tick count) and MineColonies' own colony tick.
+ * the time that passed, so what is left of it stays the same for anyone who reads it. Not frozen: MineColonies' own
+ * colony tick. The arena is closed for the time of the pause (portal shut, players sent home, kits refunded).
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class Pause extends SavedData
@@ -104,6 +104,7 @@ public final class Pause extends SavedData
         p.setDirty();
         active = true;
         sync(server);
+        fr.kodistan.interregne.arena.ArenaRuntime.apply(server);
         InterregneMod.LOGGER.info("[admin] pause par {}", who);
         return null;
     }
@@ -128,6 +129,7 @@ public final class Pause extends SavedData
         p.setDirty();
         active = false;
         sync(server);
+        fr.kodistan.interregne.arena.ArenaRuntime.apply(server);
         InterregneMod.LOGGER.info("[admin] reprise par {}", who);
         return null;
     }
@@ -218,6 +220,7 @@ public final class Pause extends SavedData
             p.lastSlideGameTime = Math.min(p.lastSlideGameTime, server.overworld().getGameTime());
             p.slide(server);
             InterregneMod.LOGGER.info("[admin] le serveur démarre en pause (par {})", p.by);
+            fr.kodistan.interregne.arena.ArenaRuntime.apply(server);
         }
     }
 

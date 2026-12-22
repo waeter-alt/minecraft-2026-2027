@@ -3,6 +3,8 @@
 // lequel le squelette ne tire pas, et qui ne tombe jamais ; il ne brule pas au soleil et ne devient pas vagabond dans la neige poudreuse.
 package fr.atelier.grappin;
 
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.damagesource.DamageSource;
 import javax.annotation.Nullable;
 
 import net.minecraft.world.DifficultyInstance;
@@ -56,5 +58,26 @@ public class ArcherEcorce extends Skeleton {
     @Override
     public boolean isFreezeConverting() {
         return false;
+    }
+
+    // Ses propres bruitages (BruitagesRacines), plus ceux du squelette vanilla.
+    @Override
+    protected SoundEvent getAmbientSound() {
+        return BruitagesRacines.ARCHER_CLIQUETTE.get();
+    }
+
+    @Override
+    protected SoundEvent getHurtSound(DamageSource source) {
+        return BruitagesRacines.ARCHER_TOUCHE.get();
+    }
+
+    @Override
+    protected SoundEvent getDeathSound() {
+        return BruitagesRacines.ARCHER_MORT.get();
+    }
+
+    @Override
+    protected SoundEvent getStepSound() {
+        return BruitagesRacines.ARCHER_PAS.get();
     }
 }

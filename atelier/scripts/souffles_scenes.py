@@ -29,7 +29,7 @@ SCENES = {
     # la paravoile prise : de la grande fenetre, la plateforme eclairee de l'autre cote du vide
     "fenetre": ((16.0, 56.0, 1.0), (-15.8, 68.3, -10.6), (-39, 67, 0), 25),
     # le Grand Souffle leve : le ruban d'air du couloir
-    "ruban": ((13.0, 38.5, -53.0), (-6.9, 47.8, -51.6), (16, 55, 1), 20),
+    "ruban": ((13.0, 38.5, -53.0), (-6.9, 47.8, -51.6), (0, 30, 0), 40),        # apres l'envol, vu du fond du Puits comme du Balcon 2 (12/12)
     # la porte de cuivre ouverte : le sol manque, le perchoir est de l'autre cote
     "vide_cuivre": ((84.5, 31.0, -52.5), (66.9, 41.1, -39.7), (43, 40, -53), 20),
     # le Perchoir : le piedestal et sa penne
@@ -50,7 +50,7 @@ LANCEES = {
     "souffles_porte_cuivre": "vide_cuivre", "souffles_perchoir13_atteint": "perchoir", "souffles_roc_mort": "grand_saut",
     "souffles_corniche_roue_atteinte": "fosse_roue", "souffles_roue_lancee": "fosse_penne",
 }
-ENCHAINEES = {"souffles_rotors_reussi": ("cle_etain", 125), "souffles_carillon_reussi": ("porte_nid", 125), "souffles_envol_atteint": ("ruban", 165)}
+ENCHAINEES = {"souffles_rotors_reussi": ("cle_etain", 125), "souffles_carillon_reussi": ("porte_nid", 125), "souffles_envol_atteint": ("ruban", 215)}
 
 
 def scenes(scene, note, origine):

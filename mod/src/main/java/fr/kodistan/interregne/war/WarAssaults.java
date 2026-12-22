@@ -1770,6 +1770,10 @@ public final class WarAssaults
         }
         final LivingEntity victim = event.getEntity();
         final Entity source = event.getSource().getEntity();
+        if (source instanceof Player || victim instanceof Player)
+        {
+            markPlayerFight(victim, source);
+        }
         if (victim instanceof AssaultTroop troop)
         {
             final Assault assault = BY_DEFENDER.get(colonyOf(troop));
@@ -1803,6 +1807,42 @@ public final class WarAssaults
                 assault.guardFights.put(citizen.getId(), level.getGameTime());
             }
         }
+    }
+
+    /**
+     * A player of one side hitting a player or a citizen of the other, or hit by one, is combat too: an assault where
+     * only the players fought still earns its Influence when repelled.
+     */
+    private static void markPlayerFight(final LivingEntity victim, @Nullable final Entity source)
+    {
+        if (source == null)
+        {
+            return;
+        }
+        for (final Assault assault : BY_DEFENDER.values())
+        {
+            final int hitter = side(assault, source);
+            final int hit = side(assault, victim);
+            if (hitter != 0 && hit != 0 && hitter != hit)
+            {
+                assault.engaged = true;
+            }
+        }
+    }
+
+    /** 1 for the attacker's side, 2 for the defender's, 0 for anyone else. */
+    private static int side(final Assault assault, final Entity entity)
+    {
+        if (entity instanceof Player player)
+        {
+            return assault.attacker.getPermissions().isColonyMember(player) ? 1 : assault.defender.getPermissions().isColonyMember(player) ? 2 : 0;
+        }
+        if (entity instanceof AbstractEntityCitizen citizen)
+        {
+            final int colony = citizen.getCitizenColonyHandler().getColonyId();
+            return colony == assault.attacker.getID() ? 1 : colony == assault.defender.getID() ? 2 : 0;
+        }
+        return 0;
     }
 
     /** Troops stop at world close so they don't linger across a session without their assault. */
@@ -2106,6 +2146,34 @@ public final class WarAssaults
         }
     }
 
+    /** Dev and GameTests: runs the assault's chrono out, so it ends on the next server tick as if the time were up. */
+    public static void debugRunOutClock(final IColony defender)
+    {
+        final Assault assault = BY_DEFENDER.get(defender.getID());
+        if (assault != null && assault.defender.getWorld() instanceof ServerLevel level)
+        {
+            assault.deadline = level.getGameTime();
+        }
+    }
+
+    /** Dev and GameTests: the troops of the assault on {@code defender} standing on the field. */
+    public static List<AssaultTroop> troopsOf(final IColony defender)
+    {
+        final Assault assault = BY_DEFENDER.get(defender.getID());
+        final List<AssaultTroop> troops = new ArrayList<>();
+        if (assault != null && assault.defender.getWorld() instanceof ServerLevel level)
+        {
+            for (final int id : assault.troopIds)
+            {
+                if (level.getEntity(id) instanceof AssaultTroop troop)
+                {
+                    troops.add(troop);
+                }
+            }
+        }
+        return troops;
+    }
+
     public static boolean engaged(final IColony defender)
     {
         final Assault assault = BY_DEFENDER.get(defender.getID());
@@ -2370,7 +2438,9 @@ public final class WarAssaults
             Wars.get(level.getServer()).record(assault.attacker.getID(), assault.defender.getID(), assault.sent, lost + homeless,
               assault.destroyed, assault.loot, assault.fallen);
             Wars.get(level.getServer()).finishAssault(assault.attacker.getID(), assault.defender.getID(), level.getGameTime(), repelled);
-            if (repelled)
+            // No blow struck, no Influence (Duncan, 2026-12-22): two complicit towns could otherwise farm it by letting the
+            // chrono run out again and again (GUE-06)
+            if (repelled && assault.engaged)
             {
                 fr.kodistan.interregne.politics.InfluenceSources.repelled(level.getServer(), assault.attacker, assault.defender);
             }

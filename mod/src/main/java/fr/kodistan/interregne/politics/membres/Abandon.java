@@ -11,6 +11,7 @@ import com.minecolonies.api.colony.permissions.Rank;
 import com.minecolonies.api.eventbus.events.colony.ColonyCreatedModEvent;
 import com.minecolonies.api.eventbus.events.colony.ColonyDeletedModEvent;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.cite.CiteGarde;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.network.MembresAvisPayload;
 import fr.kodistan.interregne.politics.Alliances;
@@ -21,11 +22,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -315,6 +321,46 @@ public final class Abandon
         {
             Membres.envoyer(player, new AbandonPaquets.Liste(List.copyOf(AbandonData.get(player.server).ids())));
         }
+    }
+
+    /**
+     * Our own guard: nobody but an Intendant or an operator in creative breaks a block of an abandoned town, whatever
+     * MineColonies' flags say. Its « fully abandoned » mode comes back on the instant a player is removed from the town,
+     * and {@link #verifier} only turns it off a few seconds later: this closes that window (pré-test, 2026-12-22).
+     */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onCasse(final BlockEvent.BreakEvent event)
+    {
+        if (refuse(event.getPlayer(), event.getLevel(), event.getPos()))
+        {
+            event.setCanceled(true);
+            event.getPlayer().displayClientMessage(Component.literal(REFUS_ABANDONNEE), true);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onPose(final BlockEvent.EntityPlaceEvent event)
+    {
+        if (event.getEntity() instanceof final Player player && refuse(player, event.getLevel(), event.getPos()))
+        {
+            event.setCanceled(true);
+            player.displayClientMessage(Component.literal(REFUS_ABANDONNEE), true);
+        }
+    }
+
+    private static boolean refuse(@Nullable final Player player, final LevelAccessor level, final BlockPos pos)
+    {
+        if (player == null || player instanceof FakePlayer || !(level instanceof final Level monde) || monde.isClientSide() || CiteGarde.libre(player))
+        {
+            return false;
+        }
+        final IColony ville = IColonyManager.getInstance().getColonyByPosFromWorld(monde, pos);
+        if (ville == null || !abandonnee(ville))
+        {
+            return false;
+        }
+        pasEntierementAbandonnee(ville.getPermissions());
+        return true;
     }
 
     /** Every few seconds, MineColonies' « fully abandoned » mode stays off (a removed player turns it back on). */

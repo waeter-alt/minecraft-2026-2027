@@ -452,7 +452,7 @@ def construire():
             pompe_a.append((px + dx, y, pz + dz))
     vannes_cache = []                                                              # la fente de la chambre cachee est libre
     coffre_a = (52, 62, 50)
-    poser("station_a", coffre_a, S("chest", facing="north", type="single", waterlogged=True))
+    poser("station_a", coffre_a, S("donjon:coffre_station", facing="north", waterlogged=True))
     infos["a"] = {"vannes": vannes_a, "depart": (GAL_A[0], GAL_A[1], 64, 66, 88, 91), "relances": [(GAL_A[0], GAL_A[1], 64, 66, z0, z1) for (z0, z1) in ((75, 78), (63, 66), (51, 54))],
                   "a3": A3, "a4": A4, "gardiens_a3": [(40, 66, 10), (52, 66, 36)], "noyes_a3": [(26, 63, 20), (70, 63, 30)],
                   "anguilles_a3": [(38, 66, 16), (52, 66, 28), (66, 66, 12)],         # dans les allees : les lits montent au plafond, une anguille dedans y restait coincee (Luca, 11/12)
@@ -519,7 +519,7 @@ def construire():
         for (nom, x, y, zz) in ancrages_b:
             poser("station_b", (x, B3[5], z), S("iron_block"))
     coffre_b = ((ILOT[0] + ILOT[1]) // 2, Y_PASS + 1, ILOT[2])
-    poser("station_b", coffre_b, S("chest", facing="south", type="single", waterlogged=False))
+    poser("station_b", coffre_b, S("donjon:coffre_station", facing="south", waterlogged=False))
     levier_b = (PASSERELLES[-1][1] - 1, Y_PASS + 1, Z_PASS[0] + 1)
     poser("station_b", levier_b, S("lever", face="floor", facing="west", powered=False))
     pompe_b = []
@@ -605,7 +605,7 @@ def construire():
                 poser("station_c", (x, y, z), S("waxed_copper_block") if y % 2 else S("waxed_cut_copper"))
                 pompe_c.append((x, y, z))
     coffre_c = (126, s4, 3)
-    poser("station_c", coffre_c, S("chest", facing="west", type="single", waterlogged=False))
+    poser("station_c", coffre_c, S("donjon:coffre_station", facing="west", waterlogged=False))
     infos["c"] = {"puits": (cx, cz), "rayon": R_PUITS_C, "tartres": tartres, "pales": pales, "sable": sable_c, "centre_tartre": ((TARTRE_C[0] + TARTRE_C[1]) // 2, 0, (TARTRE_C[2] + TARTRE_C[3]) // 2),
                   "grilles": GRILLES_C, "eau": EAU_C, "salle": SALLE_C, "grille_salle": grille_salle, "levier": levier_c, "pompe": pompe_c, "coffre": coffre_c,
                   "coffres_boss": [(int(cx) + 3, GRILLES_C[0] + 1, int(cz) + d) for d in (-2, 0, 2)],     # apparaissent a la mort du Scaphandrier, a l'oppose de la trappe
@@ -718,7 +718,7 @@ def construire():
                 poser("station_reservoir", (x, 0, z), S("sea_lantern"))
                 sources.append((x, 0, z))
     coffre_r = (100, 1, 120)
-    poser("station_reservoir", coffre_r, S("chest", facing="north", type="single", waterlogged=True))
+    poser("station_reservoir", coffre_r, S("donjon:coffre_station", facing="north", waterlogged=True))
     exutoire = barreaux("station_reservoir", boite(EXU_SUD[0], EXU_SUD[1], 1, 4, 140, 140))
     x0, x1, z0, z1 = EXU_PUITS
     grille_puits = []                                                                       # plus de grille dans la colonne : on n'y entre que par le couloir de l'Exutoire
@@ -736,7 +736,7 @@ def construire():
         for y in range(sy0, sy1 + 1):
             poser("station_reservoir", (x, y, z), S("quartz_pillar", axis="y"))
     coffre_sortie = (120, sy0, sz1 - 3)
-    poser("station_reservoir", coffre_sortie, S("chest", facing="north", type="single", waterlogged=False))
+    poser("station_reservoir", coffre_sortie, S("donjon:coffre_station", facing="north", waterlogged=False))
     dalle_sortie = [(x, Y_SORTIE, z) for x in range(119, 122) for z in range(sz1 - 7, sz1 - 4)]
     for p in dalle_sortie:
         poser("station_reservoir", p, S("waxed_copper_grate", waterlogged=False))

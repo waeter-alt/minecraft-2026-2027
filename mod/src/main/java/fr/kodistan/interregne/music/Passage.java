@@ -24,6 +24,15 @@ public record Passage(int sortie, int entree, boolean croise)
      */
     public static final int SORTIE_DOMAINE_TICKS = 160;
 
+    /**
+     * Into the palace: the old track is gone in a quarter of a second…
+     */
+    public static final int COUPE_PALAIS_TICKS = 5;
+    /**
+     * …and the palace's theme is at full volume a tenth of a second after it starts.
+     */
+    public static final int ENTREE_PALAIS_TICKS = 2;
+
     public static Passage entre(final MusicSource de, final MusicSource vers)
     {
         if (vers == MusicSource.MINIGAME)
@@ -31,9 +40,15 @@ public record Passage(int sortie, int entree, boolean croise)
             // A mini-game's track starts with the game: what it replaces makes room fast, still with a fade
             return new Passage(Voice.YIELD_TICKS, Fade.IN_TICKS, false);
         }
-        // The palace is the city's heart: its theme and the city's cross over like the city's and the domain's
-        if ((de == MusicSource.CITY && vers == MusicSource.PALAIS) || (de == MusicSource.PALAIS && vers == MusicSource.CITY))
+        if (vers == MusicSource.PALAIS)
         {
+            // Duncan, 2026-12-22: the top of the stair is where the Empire's grandeur hits, so what played before is cut
+            // and the palace's theme comes in at once, no fade worth hearing
+            return new Passage(COUPE_PALAIS_TICKS, ENTREE_PALAIS_TICKS, false);
+        }
+        if (de == MusicSource.PALAIS && vers == MusicSource.CITY)
+        {
+            // Walking back down into the city: the two themes cross over like the city's and the domain's
             return new Passage(CROISE_TICKS, CROISE_TICKS, true);
         }
         if ((de == MusicSource.CITY && vers == MusicSource.DOMAINE) || (de == MusicSource.DOMAINE && vers == MusicSource.CITY))

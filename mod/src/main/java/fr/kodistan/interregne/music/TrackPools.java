@@ -26,7 +26,7 @@ public final class TrackPools
      */
     public static final String DOMAIN = "domaine";
     /**
-     * Pool of the imperial palace's theme (platform and great stair, from the middle of the stair up).
+     * Pool of the imperial palace's theme (platform and great stair, from the top of the steps).
      */
     public static final String PALACE = "palais";
     /**
