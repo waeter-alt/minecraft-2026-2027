@@ -455,7 +455,7 @@ public final class UiScenarios
                 case "maq-mur" -> {
                     // The planner as a first-time player meets it, one moment per capture (mock-ups, nothing is sent)
                     for (final String cas : new String[] {"vide", "vide-offerte", "trace", "trace-offerte", "sans-porte", "aucune-place", "diagonale", "obstacles", "offerte", "payant", "trop-cher", "refus",
-                      "porte-seule", "porte-seule-offerte", "offerte-portes", "limite"})
+                      "porte-seule", "porte-seule-offerte", "offerte-portes", "limite", "ouverture", "entourer", "dehors", "aide", "choisie"})
                     {
                         targets.add(new Target("maq-mur-" + cas, 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openMaquette(colony.getTownHall(), cas)));
                     }

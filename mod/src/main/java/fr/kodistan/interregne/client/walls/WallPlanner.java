@@ -63,6 +63,7 @@ public final class WallPlanner
     {
         active = true;
         AerialCamera.start(at, startYaw, anchor, range);
+        borderY = anchor.getY() + 1;
         PROBES.clear();
         ghost = null;
         cursor = null;
@@ -79,6 +80,11 @@ public final class WallPlanner
         PROBES.clear();
         PLANS.clear();
         boites = java.util.List.of();
+        noms = java.util.List.of();
+        huttes = java.util.List.of();
+        fautive = -1;
+        choisie = null;
+        boiteEssai = null;
         emprises = (x, z) -> false;
     }
 
@@ -127,6 +133,8 @@ public final class WallPlanner
         final Minecraft minecraft = Minecraft.getInstance();
         final java.util.List<net.minecraft.world.level.levelgen.structure.BoundingBox> found = new java.util.ArrayList<>();
         final java.util.List<net.minecraft.world.level.levelgen.structure.BoundingBox> standing = new java.util.ArrayList<>();
+        final java.util.List<String> names = new java.util.ArrayList<>();
+        final java.util.List<BlockPos> huts = new java.util.ArrayList<>();
         if (minecraft.level != null)
         {
             final net.minecraft.world.level.levelgen.structure.BoundingBox everywhere = new net.minecraft.world.level.levelgen.structure.BoundingBox(
@@ -145,12 +153,28 @@ public final class WallPlanner
                 final net.minecraft.world.level.levelgen.structure.BoundingBox current =
                   net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(building.getPosition().offset(corners.getA()), building.getPosition().offset(corners.getB()));
                 standing.add(current);
+                // A building its parent's plan put down is named by that parent: the player never placed it
+                final BlockPos parentPos = building.getParent();
+                final com.minecolonies.api.colony.buildings.views.IBuildingView parent = parentPos == null || BlockPos.ZERO.equals(parentPos) ? null : colony.getBuilding(parentPos);
+                final com.minecolonies.api.colony.buildings.views.IBuildingView named = parent != null && parent.getBuildingType() != null ? parent : building;
+                names.add(named.getBuildingType() == null ? "" : fr.kodistan.interregne.client.catalogue.CatalogueIndex.buildingName(named.getBuildingType().getRegistryName().getPath(),
+                  net.minecraft.network.chat.Component.translatable(named.getBuildingDisplayName()).getString()));
+                huts.add(building.getPosition());
                 found.add(building.getStructurePack() == null || building.getStructurePath() == null ? current
                             : fr.kodistan.interregne.colony.PlacementOverlap.existingBox(minecraft.level, current, building.getBuildingLevel(), building.getBuildingMaxLevel(),
                               building.getStructurePack(), building.getStructurePath(), building.getPosition(), building.getRotationMirror(), everywhere, WallPlanner::plan));
             }
         }
+        if (boiteEssai != null)
+        {
+            found.add(boiteEssai);
+            standing.add(boiteEssai);
+            names.add("Poulailler");
+            huts.add(BlockPos.ZERO);
+        }
         debout = standing;
+        noms = names;
+        huttes = huts;
         if (found.equals(boites))
         {
             return false;
@@ -159,6 +183,113 @@ public final class WallPlanner
         emprises = fr.kodistan.interregne.walls.WallGround.emprises(found);
         PROBES.clear();
         return true;
+    }
+
+    /** The buildings' names and hut blocks, in the order of {@link #boites}. */
+    private static java.util.List<String> noms = java.util.List.of();
+    private static java.util.List<BlockPos> huttes = java.util.List.of();
+
+    static java.util.List<String> noms()
+    {
+        return noms;
+    }
+
+    static java.util.List<BlockPos> huttes()
+    {
+        return huttes;
+    }
+
+    /** Dev captures only: a made-up building's room (« Poulailler »), added to the town's until the planner closes. */
+    @Nullable
+    private static net.minecraft.world.level.levelgen.structure.BoundingBox boiteEssai;
+
+    static void essai(@Nullable final net.minecraft.world.level.levelgen.structure.BoundingBox box)
+    {
+        boiteEssai = box;
+    }
+
+    /** The building whose room the wall crosses, shown in red on the ground; -1 for none. */
+    private static int fautive = -1;
+
+    static void fautive(final int index)
+    {
+        fautive = index;
+    }
+
+    /**
+     * The first building whose room (its box and a block around, as {@link fr.kodistan.interregne.walls.WallGround}
+     * takes it) holds a part of this wall that cannot stand; -1 when none does.
+     */
+    static int traversee(@Nullable final WallLayout layout)
+    {
+        if (layout == null || layout.causes()[WallLayout.BATIMENT] == 0)
+        {
+            return -1;
+        }
+        for (final WallLayout.Column column : layout.columns())
+        {
+            if (column.status() == WallLayout.Status.BLOCKED)
+            {
+                final int at = boiteSur(column.x(), column.z());
+                if (at >= 0)
+                {
+                    return at;
+                }
+            }
+        }
+        for (final WallLayout.Tower tower : layout.towers())
+        {
+            if (tower.status() == WallLayout.Status.BLOCKED)
+            {
+                // Only its four centre cells condemn a tower
+                final int c = tower.size() / 2 - 1;
+                for (int k = 0; k < 4; k++)
+                {
+                    final int at = boiteSur(tower.x() + c + (k & 1), tower.z() + c + (k >> 1));
+                    if (at >= 0)
+                    {
+                        return at;
+                    }
+                }
+            }
+        }
+        for (final WallLayout.Gate gate : layout.gates())
+        {
+            if (gate.status() == WallLayout.Status.BLOCKED)
+            {
+                for (int a = -WallLayout.GATE_HALF; a <= WallLayout.GATE_HALF; a++)
+                {
+                    final int at = boiteSur(gate.x() + a * gate.ux(), gate.z() + a * gate.uz());
+                    if (at >= 0)
+                    {
+                        return at;
+                    }
+                }
+            }
+        }
+        return -1;
+    }
+
+    private static int boiteSur(final int x, final int z)
+    {
+        for (int i = 0; i < boites.size(); i++)
+        {
+            final net.minecraft.world.level.levelgen.structure.BoundingBox b = boites.get(i);
+            if (x >= b.minX() - 1 && x <= b.maxX() + 1 && z >= b.minZ() - 1 && z <= b.maxZ() + 1)
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** The tower a click chose, waiting for its new place: drawn in gold. */
+    @Nullable
+    private static WallTrace.Point choisie;
+
+    static void choisie(@Nullable final WallTrace.Point tower)
+    {
+        choisie = tower;
     }
 
     @Nullable
@@ -267,13 +398,29 @@ public final class WallPlanner
         return null;
     }
 
-    @SubscribeEvent
+    /**
+     * Drawn last of all, after the level and after everyone else's turn at that stage. Seen from as high as a whole
+     * town asks, the terrain on screen is Distant Horizons' own picture (the game draws nothing that far from the
+     * camera), which that mod lays over the game's at the end of the level: a ghost drawn earlier, with the
+     * translucent blocks, was wiped with it (limit, kerbs and towers gone, or fading in turquoise on the way).
+     */
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
     public static void onRender(final RenderLevelStageEvent event)
     {
-        if (active && event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS)
+        if (active && event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL)
         {
             drawGhost(event);
         }
+    }
+
+    /**
+     * How far the camera may stand back and still show ground: with Distant Horizons, as far as one likes (it draws
+     * the far terrain); without it, the game draws nothing further from the camera than its render distance.
+     */
+    static double reculVisible()
+    {
+        return net.neoforged.fml.ModList.get().isLoaded("distanthorizons") ? Double.MAX_VALUE
+                 : Minecraft.getInstance().options.getEffectiveRenderDistance() * 16 * 0.7;
     }
 
     // --- Ghost ---
@@ -290,6 +437,7 @@ public final class WallPlanner
     private static final float[] OUTSIDE = {1.0f, 0.62f, 0.15f, 0.45f};
     private static final float[] CURSOR = {1.0f, 1.0f, 1.0f, 0.55f};
     private static final float[] CLOSING = {0.40f, 0.95f, 0.40f, 0.60f};
+    private static final float[] CHOISIE = {1.0f, 0.82f, 0.20f, 0.70f};
 
     private static void drawGhost(final RenderLevelStageEvent event)
     {
@@ -300,6 +448,8 @@ public final class WallPlanner
         final Vec3 camera = event.getCamera().getPosition();
         final PoseStack pose = event.getPoseStack();
         pose.pushPose();
+        // After the level the game has taken the camera's rotation off its own matrices: it is put back here
+        pose.mulPose(event.getModelViewMatrix());
         pose.translate(-camera.x, -camera.y, -camera.z);
         final Matrix4f matrix = pose.last().pose();
         final MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
@@ -321,7 +471,8 @@ public final class WallPlanner
             }
             for (final WallLayout.Tower tower : ghost.towers())
             {
-                tower(out, matrix, tower, color(tower.status(), true));
+                final boolean chosen = choisie != null && tower.x() + tower.size() / 2 - 1 == choisie.x() && tower.z() + tower.size() / 2 - 1 == choisie.z();
+                tower(out, matrix, tower, chosen ? CHOISIE : color(tower.status(), true));
             }
             for (final WallLayout.Gate gate : ghost.gates())
             {
@@ -345,8 +496,10 @@ public final class WallPlanner
         pose.popPose();
     }
 
-    private static final float[] BORDER = {0.44f, 0.88f, 0.72f, 0.85f};
+    private static final float[] BORDER = {0.44f, 0.95f, 0.78f, 0.95f};
     private static final float BORDER_HEIGHT = 5f;
+    /** The town hall's height: a stretch of the limit whose ground is not loaded here is drawn at it. */
+    private static float borderY = 64;
 
     /**
      * The colony's limits: a low glowing curtain standing on the ground, fading upward, unlike anything the wall uses.
@@ -360,11 +513,9 @@ public final class WallPlanner
             final boolean alongX = edge[2] == 0;
             final Terrain.Probe a = probe(x, z);
             final Terrain.Probe b = alongX ? probe(x, z - 1) : probe(x - 1, z);
-            if (!a.loaded() && !b.loaded())
-            {
-                continue;
-            }
-            final float y0 = Math.max(a.loaded() ? a.ground() : Integer.MIN_VALUE, b.loaded() ? b.ground() : Integer.MIN_VALUE) + 1.02f;
+            // The limit is drawn whole: it stops the towers, the player must see where it runs
+            final float y0 = !a.loaded() && !b.loaded() ? borderY
+                               : Math.max(a.loaded() ? a.ground() : Integer.MIN_VALUE, b.loaded() ? b.ground() : Integer.MIN_VALUE) + 1.02f;
             final float y1 = y0 + BORDER_HEIGHT;
             final float x1 = alongX ? x + 1 : x;
             final float z1 = alongX ? z : z + 1;
@@ -372,8 +523,8 @@ public final class WallPlanner
             out.addVertex(m, x1, y0, z1).setColor(BORDER[0], BORDER[1], BORDER[2], BORDER[3]);
             out.addVertex(m, x1, y1, z1).setColor(BORDER[0], BORDER[1], BORDER[2], 0f);
             out.addVertex(m, x, y1, z).setColor(BORDER[0], BORDER[1], BORDER[2], 0f);
-            // A bright line along the foot, readable from high up
-            final float w = 0.5f;
+            // A bright line along the foot, wider as the view stands back: a few pixels at any height
+            final float w = (float) Math.max(0.5, AerialCamera.distance() / 110);
             if (alongX)
             {
                 quad(out, m, BORDER, x, y0 + 0.01f, z - w, x, y0 + 0.01f, z + w, x1, y0 + 0.01f, z + w, x1, y0 + 0.01f, z - w);
@@ -393,46 +544,52 @@ public final class WallPlanner
      */
     private static void drawEmprises(final VertexConsumer out, final Matrix4f m)
     {
-        for (final net.minecraft.world.level.levelgen.structure.BoundingBox box : boites)
+        for (int i = 0; i < boites.size(); i++)
         {
+            final net.minecraft.world.level.levelgen.structure.BoundingBox box = boites.get(i);
+            // The room the wall crosses stands out in the ghost's own red, thicker and taller than the others
+            final float[] color = i == fautive ? BLOCKED : EMPRISE;
+            final float w = i == fautive ? (float) Math.max(0.6, AerialCamera.distance() / 130) : 0.3f;
+            final float h = i == fautive ? 4f : 1.2f;
             final int x0 = box.minX() - 1;
             final int z0 = box.minZ() - 1;
             final int x1 = box.maxX() + 2;
             final int z1 = box.maxZ() + 2;
             for (int x = x0; x < x1; x++)
             {
-                kerb(out, m, x, z0, x + 1, z0, probe(x, z0 - 1));
-                kerb(out, m, x, z1, x + 1, z1, probe(x, z1));
+                kerb(out, m, x, z0, x + 1, z0, probe(x, z0 - 1), color, w, h);
+                kerb(out, m, x, z1, x + 1, z1, probe(x, z1), color, w, h);
             }
             for (int z = z0; z < z1; z++)
             {
-                kerb(out, m, x0, z, x0, z + 1, probe(x0 - 1, z));
-                kerb(out, m, x1, z, x1, z + 1, probe(x1, z));
+                kerb(out, m, x0, z, x0, z + 1, probe(x0 - 1, z), color, w, h);
+                kerb(out, m, x1, z, x1, z + 1, probe(x1, z), color, w, h);
             }
         }
     }
 
-    private static void kerb(final VertexConsumer out, final Matrix4f m, final float ax, final float az, final float bx, final float bz, final Terrain.Probe outside)
+    private static void kerb(final VertexConsumer out, final Matrix4f m, final float ax, final float az, final float bx, final float bz, final Terrain.Probe outside,
+      final float[] color, final float w, final float h)
     {
         if (!outside.loaded())
         {
             return;
         }
         final float y = outside.ground() + 1.03f;
-        final float w = 0.3f;
         final boolean alongX = az == bz;
+        final float[] solid = {color[0], color[1], color[2], Math.max(color[3], 0.6f)};
         if (alongX)
         {
-            quad(out, m, EMPRISE, ax, y, az - w, ax, y, az + w, bx, y, az + w, bx, y, az - w);
+            quad(out, m, solid, ax, y, az - w, ax, y, az + w, bx, y, az + w, bx, y, az - w);
         }
         else
         {
-            quad(out, m, EMPRISE, ax - w, y, az, ax - w, y, bz, ax + w, y, bz, ax + w, y, az);
+            quad(out, m, solid, ax - w, y, az, ax - w, y, bz, ax + w, y, bz, ax + w, y, az);
         }
-        out.addVertex(m, ax, y, az).setColor(EMPRISE[0], EMPRISE[1], EMPRISE[2], 0.35f);
-        out.addVertex(m, bx, y, bz).setColor(EMPRISE[0], EMPRISE[1], EMPRISE[2], 0.35f);
-        out.addVertex(m, bx, y + 1.2f, bz).setColor(EMPRISE[0], EMPRISE[1], EMPRISE[2], 0f);
-        out.addVertex(m, ax, y + 1.2f, az).setColor(EMPRISE[0], EMPRISE[1], EMPRISE[2], 0f);
+        out.addVertex(m, ax, y, az).setColor(color[0], color[1], color[2], 0.35f);
+        out.addVertex(m, bx, y, bz).setColor(color[0], color[1], color[2], 0.35f);
+        out.addVertex(m, bx, y + h, bz).setColor(color[0], color[1], color[2], 0f);
+        out.addVertex(m, ax, y + h, az).setColor(color[0], color[1], color[2], 0f);
     }
 
     private static java.util.List<net.minecraft.world.level.levelgen.structure.BoundingBox> debout = java.util.List.of();
