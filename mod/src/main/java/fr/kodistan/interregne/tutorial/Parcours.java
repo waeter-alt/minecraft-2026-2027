@@ -454,12 +454,15 @@ public final class Parcours
         return suivi(etat, dernierAvance, false);
     }
 
-    /** What « niveau2 » waits for before it is followed (decision 9.6); it stays payable all along. */
-    static final List<String> AVANT_NIVEAU2 = List.of(BINOME, CHEMINS, OR);
+    /**
+     * What « niveau2 » waits for before it is followed (decision 9.6: binôme, path, gold, and the step that comes right
+     * after the path); it stays payable all along.
+     */
+    public static final List<String> AVANT_NIVEAU2 = List.of(BINOME, CHEMINS, TERRAFORMATION, OR);
 
     /**
      * The objective followed. « niveau2 » leads as soon as the town has what its level 2 costs (crates and Couronnes, read
-     * by the client) AND the binôme, the path and the gold are done (decision 9.6): followed earlier, the single line of
+     * by the client) AND the binôme, the path, the terraforming and the gold are done (decision 9.6): followed earlier, the single line of
      * the card hid them and the player never knew they existed (critique B2). The upgrade is never refused meanwhile.
      */
     @Nullable

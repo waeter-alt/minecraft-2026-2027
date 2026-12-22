@@ -184,10 +184,12 @@ class ParcoursTest
         assertEquals("chemins", Parcours.suivi(ville.etat(), null).id());
         assertEquals("chemins", Parcours.suivi(ville.etat(), null, true).id());
         ville.agir(Parcours.CHEMIN).payer();
-        // Binôme, path and gold done: level 2 leads as soon as it can be paid, before the terraforming step
+        // The step right after the path is not hidden by level 2 either
         assertEquals("terraformation", Parcours.suivi(ville.etat(), null).id());
-        assertEquals("niveau2", Parcours.suivi(ville.etat(), null, true).id());
+        assertEquals("terraformation", Parcours.suivi(ville.etat(), null, true).id());
         ville.agir(Parcours.TERRASSEMENT).payer();
+        // Binôme, path, terraforming and gold done: level 2 leads
+        assertEquals("niveau2", Parcours.suivi(ville.etat(), null, true).id());
         assertEquals("niveau2", Parcours.suivi(ville.etat(), null).id());
         ville.ameliorer("townhall", 2);
         assertEquals(List.of("niveau2"), ville.payer());
