@@ -1,0 +1,96 @@
+{
+  "sentinelle_racines.gemit": {
+    "subtitle": "subtitles.donjon.sentinelle_racines.gemit",
+    "sounds": [
+      "donjon:monstres/sentinelle_gemit1",
+      "donjon:monstres/sentinelle_gemit2",
+      "donjon:monstres/sentinelle_gemit3"
+    ]
+  },
+  "sentinelle_racines.touchee": {
+    "subtitle": "subtitles.donjon.sentinelle_racines.touchee",
+    "sounds": [
+      "donjon:monstres/sentinelle_touchee1",
+      "donjon:monstres/sentinelle_touchee2",
+      "donjon:monstres/sentinelle_touchee3"
+    ]
+  },
+  "sentinelle_racines.mort": {
+    "subtitle": "subtitles.donjon.sentinelle_racines.mort",
+    "sounds": [
+      "donjon:monstres/sentinelle_mort"
+    ]
+  },
+  "sentinelle_racines.pas": {
+    "subtitle": "subtitles.donjon.sentinelle_racines.pas",
+    "sounds": [
+      "donjon:monstres/sentinelle_pas1",
+      "donjon:monstres/sentinelle_pas2",
+      "donjon:monstres/sentinelle_pas3",
+      "donjon:monstres/sentinelle_pas4"
+    ]
+  },
+  "archer_ecorce.cliquette": {
+    "subtitle": "subtitles.donjon.archer_ecorce.cliquette",
+    "sounds": [
+      "donjon:monstres/archer_cliquette1",
+      "donjon:monstres/archer_cliquette2",
+      "donjon:monstres/archer_cliquette3"
+    ]
+  },
+  "archer_ecorce.touche": {
+    "subtitle": "subtitles.donjon.archer_ecorce.touche",
+    "sounds": [
+      "donjon:monstres/archer_touche1",
+      "donjon:monstres/archer_touche2",
+      "donjon:monstres/archer_touche3"
+    ]
+  },
+  "archer_ecorce.mort": {
+    "subtitle": "subtitles.donjon.archer_ecorce.mort",
+    "sounds": [
+      "donjon:monstres/archer_mort"
+    ]
+  },
+  "archer_ecorce.pas": {
+    "subtitle": "subtitles.donjon.archer_ecorce.pas",
+    "sounds": [
+      "donjon:monstres/archer_pas1",
+      "donjon:monstres/archer_pas2",
+      "donjon:monstres/archer_pas3",
+      "donjon:monstres/archer_pas4"
+    ]
+  },
+  "trouvaille.ouverture": {
+    "subtitle": "subtitles.donjon.trouvaille.ouverture",
+    "sounds": [
+      {
+        "name": "donjon:trouvaille/ouverture",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "trouvaille.fanfare": {
+    "subtitle": "subtitles.donjon.trouvaille.fanfare",
+    "sounds": [
+      {
+        "name": "donjon:trouvaille/fanfare",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "butin.clic": {
+    "sounds": [
+      {
+        "name": "donjon:butin/clic"
+      }
+    ]
+  },
+  "butin.revele": {
+    "sounds": [
+      {
+        "name": "donjon:butin/revele"
+      }
+    ]
+  }
+}

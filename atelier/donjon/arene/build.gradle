@@ -134,6 +134,9 @@ dependencies {
     compileOnly("io.wispforest:accessories-neoforge:${accessories_version}") { transitive = false }
     localRuntime("io.wispforest:accessories-neoforge:${accessories_version}") { transitive = false }
     localRuntime("maven.modrinth:owo-lib:${owo_version}") { transitive = false }
+    // Gacha Addiction : la roue du butin des coffres vides (Butin, ButinRoue) passe par son ecran de tirage. Version du modpack.
+    compileOnly("maven.modrinth:gachaaddiction:${gacha_version}") { transitive = false }
+    localRuntime("maven.modrinth:gachaaddiction:${gacha_version}") { transitive = false }
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'

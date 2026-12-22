@@ -92,6 +92,20 @@ public class Leviathan extends Monster {
         return this.entityData.get(PERLE_OUVERTE);
     }
 
+    /** Luca, 12/12 : la perle exposee s'illumine (contour dore, vu a travers les murs) pour qu'on comprenne que c'est le point faible. Seule la perle
+     *  est dessinee dans le contour (LeviathanRendu) ; isCurrentlyGlowing est calcule des deux cotes a partir de PERLE_OUVERTE, deja synchronise. */
+    public static final int COULEUR_PERLE = 0xFFC83C;
+
+    @Override
+    public boolean isCurrentlyGlowing() {
+        return perleOuverte() || super.isCurrentlyGlowing();
+    }
+
+    @Override
+    public int getTeamColor() {
+        return perleOuverte() ? COULEUR_PERLE : super.getTeamColor();
+    }
+
     public void ouvrirPerle() {
         this.entityData.set(PERLE_OUVERTE, true);
     }

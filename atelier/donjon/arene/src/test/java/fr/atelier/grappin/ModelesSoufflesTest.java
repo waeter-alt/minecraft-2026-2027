@@ -136,7 +136,8 @@ class ModelesSoufflesTest {
             Map.entry("cerisier_grappe", 1), Map.entry("lierre_rideau", 1), Map.entry("racines_pendantes", 1),
             Map.entry("manche_a_air", 12), Map.entry("levier_girouette", 24), Map.entry("roue_aubes", 12), Map.entry("soufflet", 8),
             Map.entry("tuyau_orgue", 8), Map.entry("bouton_carillon", 48), Map.entry("anneau_traction", 8), Map.entry("deflecteur", 4),
-            Map.entry("rotor_vent", 12));
+            Map.entry("rotor_vent", 8),                                         // 4.33.0 : la phase ne compte plus, l'helice tourne a part
+            Map.entry("coffre_souffles", 1));                                   // 4.37.0 : dessine par CoffreSoufflesRendu (modele de particules)
 
     /** Tous les modeles qu'un blockstate designe (variantes simples, tirees au sort, ou en plusieurs parties). */
     private static List<String> modelesDe(JsonObject etat) {
