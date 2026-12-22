@@ -69,6 +69,7 @@ public class InterregneMod
         Couronnes.register(modEventBus);
         RegionalBanks.register(modEventBus);
         fr.kodistan.interregne.economy.mine.MineCouronnes.register(modEventBus);
+        fr.kodistan.interregne.ecurie.hutte.EcurieHutte.register(modEventBus);
         Crates.register(modEventBus);
         fr.kodistan.interregne.war.WarEntities.register(modEventBus);
         fr.kodistan.interregne.war.WarItems.register(modEventBus);
@@ -76,6 +77,7 @@ public class InterregneMod
         fr.kodistan.interregne.routes.Routes.register(modEventBus);
         fr.kodistan.interregne.commerce.Commerce.register(modEventBus);
         fr.kodistan.interregne.arena.ArenaRegistries.register(modEventBus);
+        fr.kodistan.interregne.admin.tablette.Tablette.register(modEventBus);
         if (FMLEnvironment.dist.isClient())
         {
             fr.kodistan.interregne.client.arena.parts.ArenaClientParts.register(modEventBus);

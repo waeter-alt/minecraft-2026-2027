@@ -32,12 +32,54 @@ final class AdminServeurPage extends AdminPage
         y = pause(g, mx, my, x, y, width, header);
         y = announce(g, mx, my, x, y + 6, width, header);
         y = tester(g, mx, my, x, y + 6, width, header);
+        y = audience(g, mx, my, x, y + 6, width, header);
 
         y = s.section(g, x, y + 6, width, "Arrivée de la cité");
         s.button(g, mx, my, x, y, "Définir l'arrivée de la cité ici", Ui.ButtonStyle.SECONDARY, true,
           "L'endroit où tu te tiens devient l'arrivée du bouton « Cité » et des retours d'arène.", () -> ClientAdmin.act(AdminAction.ARRIVEE_CITE));
         y += AdminScreen.BH + 3;
-        return s.note(g, header.arriveeCite() ? "Une arrivée est réglée." : "Pas encore réglée : on arrive au point d'apparition du monde.", x, y, width) + 4;
+        y = s.note(g, header.arriveeCite() ? "Une arrivée est réglée." : "Pas encore réglée : on arrive au point d'apparition du monde.", x, y, width) + 4;
+
+        y = s.section(g, x, y + 6, width, "Tablette");
+        s.button(g, mx, my, x, y, "Ranger la tablette", Ui.ButtonStyle.SECONDARY, true,
+          "Elle quitte ton inventaire. /admin te la rend quand tu veux.", () -> ClientAdmin.act(AdminAction.RANGER_TABLETTE));
+        y += AdminScreen.BH + 3;
+        return s.note(g, "Elle ne se jette pas, ne se range dans aucun coffre et disparaît chez qui n'est pas opérateur.", x, y, width) + 4;
+    }
+
+    /** « Public assis »: the stands set by two corners, then everyone who is not an operator seated there until freed. */
+    private int audience(final GuiGraphics g, final int mx, final int my, final int x, int y, final int width, final AdminOpenPayload header)
+    {
+        y = s.section(g, x, y, width, "Public assis");
+        if (header.assis() >= 0)
+        {
+            y += Ui.banner(g, s.font(), x, y, width, Ui.State.WAIT, "Public assis",
+              header.assis() + (header.assis() > 1 ? " joueurs assis" : " joueur assis") + ", qui ne peuvent pas se lever.");
+            y += 14 + 5;
+            s.button(g, mx, my, x, y, "Libérer le public", Ui.ButtonStyle.PRIMARY, true, "Chacun peut se lever et repartir.",
+              () -> ClientAdmin.act(AdminAction.PUBLIC_LIBERER));
+            y += AdminScreen.BH + 3;
+        }
+        else
+        {
+            final int seats = header.estrade();
+            final String label = "Asseoir le public";
+            final String armed = "Confirmer · téléporter tout le monde";
+            s.confirm(g, mx, my, x, y, "public", label, armed, Ui.ButtonStyle.PRIMARY, seats > 0,
+              seats > 0 ? "Tous les joueurs non opérateurs sont téléportés sur les sièges de l'estrade, sans pouvoir se lever d'eux-mêmes."
+                        : "Règle d'abord les deux coins de l'estrade autour de ses sièges.",
+              () -> ClientAdmin.act(AdminAction.PUBLIC_ASSIS));
+            y += AdminScreen.BH + 3;
+        }
+        final AdminScreen.Flow flow = new AdminScreen.Flow(x, y, width);
+        s.button(g, mx, my, flow.place(s.buttonW("Coin 1 ici")), flow.y(), "Coin 1 ici", Ui.ButtonStyle.SECONDARY, true,
+          "Premier coin de l'estrade, là où tu te tiens. Recommence une estrade.", () -> ClientAdmin.act(AdminAction.ESTRADE_COIN, "", "", 0));
+        s.button(g, mx, my, flow.place(s.buttonW("Coin 2 ici")), flow.y(), "Coin 2 ici", Ui.ButtonStyle.SECONDARY, true,
+          "Coin opposé, en diagonale, en haut des gradins.", () -> ClientAdmin.act(AdminAction.ESTRADE_COIN, "", "", 1));
+        y = flow.bottom() + 3;
+        final int seats = header.estrade();
+        return s.note(g, seats < 0 ? "Pas d'estrade. Sièges : bancs de la cité et escaliers posés à l'endroit, compris entre les deux coins."
+                                   : "Estrade : " + seats + (seats > 1 ? " sièges" : " siège") + " (bancs et escaliers entre les deux coins).", x, y, width);
     }
 
     private int pause(final GuiGraphics g, final int mx, final int my, final int x, int y, final int width, final AdminOpenPayload header)

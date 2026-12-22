@@ -130,17 +130,10 @@ def construire(infos, txt, pos):
     for i, p in enumerate(r["deflecteurs"]):
         lecture += [f"execute if block {txt(p)} donjon:deflecteur[facing={rot.FACINGS[o]}] run scoreboard players add #h souffles {n * 4 ** i}"
                     for n, o in enumerate(ETATS)]
-    animation = []
-    for p in r["rotors"]:
-        animation += [f"execute if score #rt souffles matches 0 if block {txt(p)} donjon:rotor_vent[tourne=true,phase=0] run "
-                      f"setblock {txt(p)} donjon:rotor_vent[facing=north,tourne=true,phase=1]",
-                      f"execute if score #rt souffles matches 4 if block {txt(p)} donjon:rotor_vent[tourne=true,phase=1] run "
-                      f"setblock {txt(p)} donjon:rotor_vent[facing=north,tourne=true,phase=0]"]
     f["souffles_rotors_tick"] = _fichier(
-        "Quelqu'un est dans la chambre des rotors : on relit le reglage, on pose le souffle s'il a change, on fait tourner les rotors.",
+        "Quelqu'un est dans la chambre des rotors : on relit le reglage, on pose le souffle s'il a change (les moulinets tournent seuls).",
         *lecture, "execute unless score #h souffles = #hv souffles run function atelier:souffles_vent",
-        f"execute if {levier(r['levier'], 'true')} run function atelier:souffles_rotors_remise", *animation,
-        "scoreboard players add #rt souffles 1", "execute if score #rt souffles matches 8.. run scoreboard players set #rt souffles 0")
+        f"execute if {levier(r['levier'], 'true')} run function atelier:souffles_rotors_remise")
     remise = [f"setblock {txt(p)} donjon:deflecteur[facing={d}]" for p, d in zip(r["deflecteurs"], r["depart"])]
     f["souffles_rotors_remise"] = _fichier(
         "Le levier remet les cinq deflecteurs au reglage de depart.", *remise,
@@ -155,7 +148,7 @@ def construire(infos, txt, pos):
         "execute unless score #libre cine matches 0 run function atelier:souffles_coffre")
     f["souffles_coffre"] = _fichier(
         "Le coffre de la cle d'etain apparait.",
-        f'setblock {txt(r["coffre"])} minecraft:chest[facing=east]{{Items:[{{Slot:13b,id:"donjon:cle_etain",count:1,{LORE_ETAIN}}}]}} replace',
+        f'setblock {txt(r["coffre"])} donjon:coffre_souffles[facing=east]{{Items:[{{Slot:13b,id:"donjon:cle_etain",count:1,{LORE_ETAIN}}}]}} replace',
         f"playsound minecraft:ui.toast.challenge_complete master @a {xyz(r['coffre'])} 2 1",
         f"particle minecraft:happy_villager {xyz(r['coffre'], 0.6)} 0.4 0.4 0.4 0 24")
     tick.append(f"execute if entity @a[{zone(r['zone'])},gamemode=!spectator] run function atelier:souffles_rotors_tick")

@@ -5,6 +5,7 @@ import fr.kodistan.interregne.cite.build.CiteRegistry.Job;
 import fr.kodistan.interregne.cite.build.Marker;
 import fr.kodistan.interregne.cite.build.MemoryCanvas;
 import fr.kodistan.interregne.cite.foule.FouleMode;
+import fr.kodistan.interregne.cite.palais.GardesPalais;
 import fr.kodistan.interregne.cite.shop.Figurants;
 import fr.kodistan.interregne.cite.shop.Vendors;
 import org.junit.jupiter.api.Test;
@@ -51,7 +52,10 @@ class CiteVieTest
         {
             // A vendor without its own skin yet wears another's (Vendors.SKIN_ALIASES): that one must exist
             final String skin = Vendors.skin(id);
-            if (CiteVieTest.class.getResource("/assets/interregne/textures/entity/vendeur/" + skin + ".png") == null)
+            // The palace guards wear their own Blockbench model (GardePalaisRenderer), not a vendor skin
+            final String texture = id.equals(GardesPalais.ROLE) ? "/assets/interregne/textures/entity/garde_palais.png"
+              : "/assets/interregne/textures/entity/vendeur/" + skin + ".png";
+            if (CiteVieTest.class.getResource(texture) == null)
             {
                 problems.add("no skin for " + id + (skin.equals(id) ? "" : " (alias " + skin + ")"));
             }

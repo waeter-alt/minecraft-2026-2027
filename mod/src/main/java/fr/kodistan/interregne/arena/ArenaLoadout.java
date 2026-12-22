@@ -52,6 +52,8 @@ public final class ArenaLoadout
     {
         String current = ArenaKit.BASE;
         final Set<String> owned = new HashSet<>(Set.of(ArenaKit.BASE));
+        /** Influence paid for the kits bought this session, given back when the arena closes under the player. */
+        long paid;
         /** Server tick of the entry: appearing there counts as a respawn for the counter. */
         final int enteredAt;
         /** Server tick of the last change at the counter, null before the first. */
@@ -430,6 +432,7 @@ public final class ArenaLoadout
             return new Refusal("interregne.arena.kit.refused.influence", ArenaScoring.colonyInfluence(player), kit.price());
         }
         session.owned.add(kit.id());
+        session.paid += Math.max(0, kit.price());
         return null;
     }
 
@@ -520,6 +523,27 @@ public final class ArenaLoadout
             session.counter = null;
             dropUnpaid(session);
         }
+    }
+
+    /**
+     * The arena closes under the player (pause, midnight, an admin's change): the Influence spent on kits this session
+     * goes back to their colony. Not at a player's own exit.
+     *
+     * @return the amount given back
+     */
+    public static long refundKits(final ServerPlayer player)
+    {
+        final Session session = SESSIONS.get(player.getUUID());
+        final Integer colony = ArenaCamps.colonyOf(player);
+        if (session == null || session.paid <= 0 || colony == null)
+        {
+            return 0;
+        }
+        final long amount = session.paid;
+        session.paid = 0;
+        Influence.add(player.server, colony, amount, "kit d'arène remboursé (fermeture)");
+        player.sendSystemMessage(Component.literal("L'arène ferme : tes kits te sont remboursés (" + amount + " d'Influence).").withStyle(ChatFormatting.GREEN));
+        return amount;
     }
 
     /** At the exit: the kits bought and the counter are forgotten. */

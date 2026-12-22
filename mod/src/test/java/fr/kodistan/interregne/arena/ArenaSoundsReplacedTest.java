@@ -55,9 +55,9 @@ class ArenaSoundsReplacedTest
       bonus.effet frenesie.preavis
       """);
 
-    /** Nothing suited him: the sound heard before (the golden heart keeps its Minecraft one) until another is found. */
+    /** Nothing suited him: the sound heard before until another is found. */
     private static final Set<String> TO_FIND = keys("""
-      foule.kill foule.grand coeur_or largage.annonce roue.verrou
+      foule.kill foule.grand
       """);
 
     private static final Set<String> OURS = keys("""
@@ -65,6 +65,7 @@ class ArenaSoundsReplacedTest
       socle.legendaire coeur hate bond bouclier.absorbe bouclier.brise objet.totem
       coffre.fissure coffre.sortie roue.recompense objectif.conteste zone.repousse batte.charge batte.homerun
       jungle.benediction glace.feu glace.feu_souffle portes.brouillage portes.doree_gain feu.lame abysses.capture
+      coeur_or largage.annonce roue.verrou
       """);
 
     private static Set<String> keys(final String list)

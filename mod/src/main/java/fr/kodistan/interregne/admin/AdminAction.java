@@ -60,7 +60,14 @@ public enum AdminAction
     JOUEUR_TEST(27, 0, 0, false),
     REDEVENIR_INTENDANT(28, 0, 0, false),
     /** The city arrival point becomes where the admin stands. */
-    ARRIVEE_CITE(29, 0, 0, false);
+    ARRIVEE_CITE(29, 0, 0, false),
+    /** The admin gives his tablet back (/admin hands it again). */
+    RANGER_TABLETTE(30, 0, 0, false),
+    /** n = 0 first corner of the stands where the admin stands (a new box), 1 the opposite corner. */
+    ESTRADE_COIN(31, 0, 1, false),
+    /** Every player who is not an operator taken to a seat of the stands, unable to stand up. */
+    PUBLIC_ASSIS(32, 0, 0, false),
+    PUBLIC_LIBERER(33, 0, 0, false);
 
     private final int id;
     private final long min;

@@ -13,7 +13,7 @@ class PlacementCloseTest
     @Test
     void outsideTheTutorialEveryUniqueBuildingCloses()
     {
-        assertEquals(6, UniqueHuts.ids().size(), "la liste des bâtiments uniques a changé : relire ce test");
+        assertEquals(7, UniqueHuts.ids().size(), "la liste des bâtiments uniques a changé : relire ce test");
         for (final String id : UniqueHuts.ids())
         {
             final Outcome expected = PlacementClose.TOWN_HALL.equals(id) ? Outcome.FOUNDING : Outcome.CLOSE;

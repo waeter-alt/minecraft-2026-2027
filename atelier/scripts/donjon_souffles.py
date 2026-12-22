@@ -43,6 +43,7 @@ STRUCTURES = ("souffles_puits", "souffles_pied", "souffles_etage1", "souffles_et
 BASSIN = ((-17, -8, 17, 8), (-8, -17, 8, 17), (-12, -12, 12, 12), (-14, -10, 14, 10), (-10, -14, 10, 14), (-3, 15, 3, 35),
           (-51, -15, -40, -4), (-51, 4, -40, 15), *souffles_aile_b.EAUX)
 CHUTE = 17                                  # les pieds sous le haut de ce bloc, hors du bassin : on a manque son perchoir
+CHUTE_LIBRE = -36                           # mais en plein vol on ne revient que sous la mer de nuages (Luca, 12/12 : une chute plus longue)
 PLANTES = ("donjon:parterre", "donjon:cerisier_grappe", "donjon:lierre_rideau", "donjon:racines_pendantes", "minecraft:vine")
 
 
@@ -66,7 +67,7 @@ def construire():
     aile_c = souffles_aile_c.construire(blocs, tout({"p": blocs, "d": pied, "1": etage1, "2": etage2, "3": etage3, "a": aile_a, "b": aile_b,
                                                      "n": nuages}), infos)
     couronne = souffles_couronne.construire(blocs, infos)
-    infos.update(bassin=BASSIN, chute=CHUTE)
+    infos.update(bassin=BASSIN, chute=CHUTE, chute_libre=CHUTE_LIBRE)
     parts = {"souffles_puits": blocs, "souffles_pied": pied, "souffles_etage1": etage1, "souffles_etage2": etage2, "souffles_etage3": etage3,
              "souffles_aile_a": aile_a, "souffles_aile_b": aile_b,
              "souffles_aile_c": aile_c, "souffles_couronne": couronne, "souffles_nuages": nuages}

@@ -124,4 +124,13 @@ class ZonesDonjonsPalaisTest
             assertTrue(TrackPools.belongs(piste.substring(0), piste.split("\\.")[1]), piste);
         }
     }
+
+    @Test
+    void lEntreeDansLePalaisCoupeNet()
+    {
+        final Passage entree = Passage.entre(MusicSource.CITY, MusicSource.PALAIS);
+        assertFalse(entree.croise(), "pas de fondu croisé en entrant au palais");
+        assertTrue(entree.sortie() <= 5 && entree.entree() <= 2, entree.toString());
+        assertTrue(Passage.entre(MusicSource.PALAIS, MusicSource.CITY).croise(), "en redescendant, les thèmes se croisent encore");
+    }
 }

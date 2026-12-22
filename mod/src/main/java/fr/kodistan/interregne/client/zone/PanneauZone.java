@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.client.zone;
 
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.hud.ColonyBanner;
 import fr.kodistan.interregne.client.music.ClientMusic;
 import fr.kodistan.interregne.client.tutorial.Bandeaux;
 import fr.kodistan.interregne.client.tutorial.CarteHud;
@@ -24,6 +25,11 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
  * motion: slides down from above the screen with an overshoot, stays, slides back up; same durations and curve.
  * Each entry into a zone plays it once. It never covers the tutorial's quest card nor its central plate: it waits for a
  * change of task to end, and hangs beside or under the card, or the card steps aside for it ({@link #place}).
+ * <p>
+ * Never two signs at once (Duncan, 2026-12-22: a town's and « Vaste monde » over each other at login). A town's sign
+ * ({@link ColonyBanner}) wins: this one is dropped when the town's comes, and never starts while the town's plays. Just
+ * after joining a world it waits {@link #DELAI_CONNEXION} for the server to say whether the player stands in a town. The
+ * tutorial's banners and this sign wait for each other, like the town's.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class PanneauZone
@@ -35,6 +41,8 @@ public final class PanneauZone
     static final int TENUE = 4500;
     static final int SORTIE = 800;
     static final int PAUSE = 900;
+    /** After joining a world, how long the sign waits for a town's (the server checks every second). */
+    static final int DELAI_CONNEXION = 2500;
 
     /** The sign of where the player stood at the last tick, null outside every zone. */
     private static Panneau vue;
@@ -43,12 +51,16 @@ public final class PanneauZone
     private static long debut;
     /** Set by {@link #apercu}: the sign stands at rest, for the captures. */
     private static boolean figee;
-    /** A banner or a change of task held the screen when the zone was entered: the sign plays after it. */
+    /** Not started yet: just arrived in the world, or a banner or a change of task held the screen when the zone was entered. */
     private static boolean attend;
     /** Where this play hangs, {x, y}; kept for the whole play once moved, the sign never jumps back. */
     private static int[] accroche;
     /** No free place on this screen: the quest card steps aside until the sign has gone. */
     private static boolean carteCede;
+    /** The world the last tick saw: a new one is a login (or a change of dimension). */
+    private static Object monde;
+    /** When the player arrived in this world. */
+    private static long arrivee;
 
     private PanneauZone()
     {
@@ -57,18 +69,36 @@ public final class PanneauZone
     @SubscribeEvent
     public static void onTick(final ClientTickEvent.Post event)
     {
+        // Bandeaux asks enCours() itself before it starts a banner: nothing to register here
+        final Minecraft mc = Minecraft.getInstance();
+        final long maintenant = Util.getMillis();
+        if (mc.level != monde)
+        {
+            monde = mc.level;
+            arrivee = maintenant;
+        }
+        if (figee)
+        {
+            return;
+        }
+        if (ColonyBanner.prevu())
+        {
+            // The town's sign holds the top of the screen
+            joue = null;
+        }
         final Panneau ici = ClientMusic.dansLePalais() ? Panneau.PALAIS : Panneau.de(ClientMusic.zoneImperiale());
-        if (figee || ici == vue)
+        if (ici == vue)
         {
             return;
         }
         vue = ici;
         // The tutorial's captures move the player from zone to zone: no sign of its own over them
-        if (ici != null && !fr.kodistan.interregne.client.dev.TutoShots.enCours())
+        if (ici != null && !ColonyBanner.prevu() && !fr.kodistan.interregne.client.dev.TutoShots.enCours())
         {
             joue = ici;
-            debut = Util.getMillis();
-            attend = Bandeaux.occupe();
+            // Just after a login the server has yet to say whether the player stands in a town
+            debut = Math.max(maintenant, arrivee + DELAI_CONNEXION);
+            attend = debut > maintenant || Bandeaux.occupe();
             accroche = null;
             carteCede = false;
         }
@@ -130,7 +160,7 @@ public final class PanneauZone
         final Minecraft mc = Minecraft.getInstance();
         final Panneau panneau = joue;
         boite = null;
-        if (panneau == null || mc.options.hideGui || mc.level == null)
+        if (panneau == null || mc.options.hideGui || mc.level == null || (!figee && ColonyBanner.prevu()))
         {
             return;
         }
@@ -143,7 +173,7 @@ public final class PanneauZone
         {
             if (attend)
             {
-                if (Bandeaux.occupe())
+                if (Util.getMillis() < debut || Bandeaux.occupe())
                 {
                     return;
                 }

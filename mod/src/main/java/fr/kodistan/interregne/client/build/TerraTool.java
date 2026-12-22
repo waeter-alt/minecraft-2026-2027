@@ -6,14 +6,8 @@ import com.minecolonies.api.colony.IColonyView;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.kodistan.interregne.Config;
-import fr.kodistan.interregne.client.ClientTreasury;
 import fr.kodistan.interregne.client.colony.VilleJoueur;
-import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.client.ui.Ui;
-import fr.kodistan.interregne.colony.BuildCosts;
-import fr.kodistan.interregne.economy.RegionalTreasury;
-import fr.kodistan.interregne.economy.Wallet;
-import fr.kodistan.interregne.network.TutorialSyncPayload;
 import fr.kodistan.interregne.terrain.Pinceau;
 import fr.kodistan.interregne.terrain.RegleSol;
 import fr.kodistan.interregne.terrain.Sol;
@@ -32,7 +26,6 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -44,8 +37,8 @@ import java.util.Map;
 
 /**
  * The terraforming tool in the build mode (conception C), on the model of {@link PathTool}: each left click stamps a square
- * of the brush on the ground, the zones together are worked by one gesture of {@link Pinceau}, drawn at their future height,
- * priced by the blocks moved, and sent in one packet; the server works everything out again on its own world.
+ * of the brush on the ground, the zones together are worked by one gesture of {@link Pinceau}, drawn at their future height
+ * and sent in one packet (the tool costs nothing); the server works everything out again on its own world.
  * <p>
  * The map is read here as the server reads it (same {@link SondeSol}, same {@link RegleSol} untouchable rule with the town's
  * buildings the client sees); the origin of each column is its present ground, so the preview is exact on a ground never
@@ -399,45 +392,9 @@ public final class TerraTool
         return blocs;
     }
 
-    // --- Price ---
-
-    static boolean gratuit()
-    {
-        final Minecraft minecraft = Minecraft.getInstance();
-        return minecraft.player != null && minecraft.player.isCreative() || offertParLeTuto();
-    }
-
-    /** The town's first gesture while the tutorial asks for it: the server takes nothing, the button must not ask. */
-    static boolean offertParLeTuto()
-    {
-        final TutorialSyncPayload etat = ClientTutorial.state();
-        if (etat == null)
-        {
-            return false;
-        }
-        final boolean saVille = colony == null || etat.colonyKey().equals(RegionalTreasury.keyOf(colony.getDimension(), colony.getID()));
-        return TerraOffre.offert(etat.actif(), saVille, etat.etat());
-    }
-
-    public static long price()
-    {
-        return gratuit() ? 0 : BuildCosts.forTerra(blocs);
-    }
-
-    /** What the player and the town's treasury can pay together. */
-    public static long owned()
-    {
-        final Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null)
-        {
-            return 0;
-        }
-        return Wallet.value(new PlayerMainInvWrapper(minecraft.player.getInventory())) + ClientTreasury.of(colony);
-    }
-
     // --- Orders ---
 
-    /** Sends the gesture; the server works it out again, charges it and answers by chat. */
+    /** Sends the gesture; the server works it out again and answers by chat. */
     public static boolean send()
     {
         if (!valid() || colony == null)

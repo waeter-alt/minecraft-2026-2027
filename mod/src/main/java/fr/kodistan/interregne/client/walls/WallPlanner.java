@@ -71,6 +71,7 @@ public final class WallPlanner
     static void stop()
     {
         active = false;
+        FORGIVING = false;
         AerialCamera.stop();
         ghost = null;
         cursor = null;
@@ -97,8 +98,10 @@ public final class WallPlanner
         Terrain.Probe probe = PROBES.get(key);
         if (probe == null)
         {
-            probe = fr.kodistan.interregne.walls.WallGround.probe(minecraft.level, x, z, emprises, FRESH || OWN.contains(key),
-              cell -> ClientRoads.at((int) (cell >> 32), (int) cell) != null);
+            final java.util.function.LongPredicate roads = cell -> ClientRoads.at((int) (cell >> 32), (int) cell) != null;
+            // An upgrade or a repair reads as the server's forgiving reader; a new or retraced wall by the town's rules
+            probe = FORGIVING ? fr.kodistan.interregne.walls.WallLayout.overRoad(Terrain.probe(minecraft.level, x, z, WallPlanner::forgivable), x, z, roads)
+                      : fr.kodistan.interregne.walls.WallGround.probe(minecraft.level, x, z, emprises, FRESH || OWN.contains(key), roads);
             if (probe.loaded())
             {
                 PROBES.put(key, probe);
@@ -185,6 +188,25 @@ public final class WallPlanner
      */
     private static boolean FRESH;
 
+    /**
+     * An upgrade or a repair of the standing wall: every non-natural block is read through, as the server does.
+     */
+    private static boolean FORGIVING;
+
+    static void forgiving(final boolean on)
+    {
+        if (FORGIVING != on)
+        {
+            FORGIVING = on;
+            PROBES.clear();
+        }
+    }
+
+    private static boolean forgivable(final net.minecraft.world.level.block.state.BlockState state)
+    {
+        return fr.kodistan.interregne.walls.WallBlocks.isWallBlock(state) || !Terrain.natural(state);
+    }
+
     static void fresh(final boolean on)
     {
         FRESH = on;
@@ -255,6 +277,12 @@ public final class WallPlanner
     }
 
     // --- Ghost ---
+
+    /**
+     * The ghost stands this far off the block faces: drawn exactly on them, over a wall already built (an upgrade, a
+     * retouch), it fought the real blocks for the same depth and flickered.
+     */
+    private static final float LIFT = 0.03f;
 
     private static final float[] OK = {0.35f, 0.70f, 1.0f, 0.38f};
     private static final float[] OK_TOWER = {0.25f, 0.55f, 0.95f, 0.45f};
@@ -436,7 +464,7 @@ public final class WallPlanner
     private static void tower(final VertexConsumer out, final Matrix4f m, final WallLayout.Tower tower, final float[] color)
     {
         final float y0 = tower.bottom();
-        final float y1 = tower.top() + 1;
+        final float y1 = tower.top() + 1 + LIFT;
         for (int dx = 0; dx < tower.size(); dx++)
         {
             for (int dz = 0; dz < tower.size(); dz++)
@@ -447,30 +475,30 @@ public final class WallPlanner
                 {
                     continue;
                 }
-                quad(out, m, color, x, y1, z, x, y1, z + 1, x + 1, y1, z + 1, x + 1, y1, z);
+                quad(out, m, color, x - LIFT, y1, z - LIFT, x - LIFT, y1, z + 1 + LIFT, x + 1 + LIFT, y1, z + 1 + LIFT, x + 1 + LIFT, y1, z - LIFT);
                 final boolean north = !tower.covers(x, z - 1);
                 final boolean south = !tower.covers(x, z + 1);
                 final boolean west = !tower.covers(x - 1, z);
                 final boolean east = !tower.covers(x + 1, z);
                 if (north)
                 {
-                    wall(out, m, color, y0, y1, x, z, x + 1, z);
+                    wall(out, m, color, y0, y1, x, z - LIFT, x + 1, z - LIFT);
                 }
                 if (south)
                 {
-                    wall(out, m, color, y0, y1, x + 1, z + 1, x, z + 1);
+                    wall(out, m, color, y0, y1, x + 1, z + 1 + LIFT, x, z + 1 + LIFT);
                 }
                 if (west)
                 {
-                    wall(out, m, color, y0, y1, x, z + 1, x, z);
+                    wall(out, m, color, y0, y1, x - LIFT, z + 1, x - LIFT, z);
                 }
                 if (east)
                 {
-                    wall(out, m, color, y0, y1, x + 1, z, x + 1, z + 1);
+                    wall(out, m, color, y0, y1, x + 1 + LIFT, z, x + 1 + LIFT, z + 1);
                 }
                 if ((north || south || west || east) && ((x + z) & 1) == 0)
                 {
-                    box(out, m, x, y1, z, x + 1, y1 + 1, z + 1, color);
+                    box(out, m, x - LIFT, y1, z - LIFT, x + 1 + LIFT, y1 + 1, z + 1 + LIFT, color);
                 }
             }
         }
@@ -501,7 +529,7 @@ public final class WallPlanner
         final int az = gate.z() + along0 * gate.uz() + across0 * gate.ux();
         final int bx = gate.x() + along1 * gate.ux() - across1 * gate.uz();
         final int bz = gate.z() + along1 * gate.uz() + across1 * gate.ux();
-        box(out, m, Math.min(ax, bx), y0, Math.min(az, bz), Math.max(ax, bx) + 1, y1, Math.max(az, bz) + 1, color);
+        box(out, m, Math.min(ax, bx) - LIFT, y0, Math.min(az, bz) - LIFT, Math.max(ax, bx) + 1 + LIFT, y1 + LIFT, Math.max(az, bz) + 1 + LIFT, color);
     }
 
     private static float[] color(final WallLayout.Status status, final boolean tower)
@@ -521,12 +549,12 @@ public final class WallPlanner
     private static void column(final VertexConsumer out, final Matrix4f m, final WallLayout.Column c, final Map<Long, WallLayout.Column> byCell,
       final float[] color)
     {
-        final float x0 = c.x();
-        final float z0 = c.z();
-        final float x1 = x0 + 1;
-        final float z1 = z0 + 1;
+        final float x0 = c.x() - LIFT;
+        final float z0 = c.z() - LIFT;
+        final float x1 = c.x() + 1 + LIFT;
+        final float z1 = c.z() + 1 + LIFT;
         final float y0 = c.bottom();
-        final float y1 = c.top() + 1;
+        final float y1 = c.top() + 1 + LIFT;
         quad(out, m, color, x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0);
         // north (-z), south (+z), west (-x), east (+x)
         side(out, m, color, byCell.get(key(c.x(), c.z() - 1)), y0, y1, x0, z0, x1, z0);
@@ -543,7 +571,7 @@ public final class WallPlanner
             wall(out, m, color, y0, y1, ax, az, bx, bz);
             return;
         }
-        final float nTop = neighbour.top() + 1;
+        final float nTop = neighbour.top() + 1 + LIFT;
         final float nBottom = neighbour.bottom();
         if (y1 > nTop)
         {

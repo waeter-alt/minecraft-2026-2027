@@ -49,14 +49,18 @@ public class LeviathanRendu extends EntityRenderer<Leviathan> {
 
     @Override
     public void render(Leviathan serpent, float lacet, float partialTick, PoseStack pose, MultiBufferSource tampons, int lumiere) {
-        VertexConsumer tampon = tampons.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
+        // Perle exposee : le serpent « brille », donc `tampons` dessine aussi dans le contour. Seule la perle y va ; le reste passe par le tampon ordinaire.
+        VertexConsumer tamponPerle = tampons.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));
+        VertexConsumer tampon = serpent.perleOuverte()
+                ? net.minecraft.client.Minecraft.getInstance().renderBuffers().bufferSource().getBuffer(RenderType.entityCutoutNoCull(TEXTURE))
+                : tamponPerle;
         int couleur = serpent.deuxiemePhase() ? FastColor.ARGB32.multiply(0xFFFFFFFF, 0xFFFFB8A0) : 0xFFFFFFFF;
         Vec3 teteMonde = serpent.getPosition(partialTick);
         float hauteur = serpent.getBbHeight() / 2;
 
         float lacetTete = Mth.rotLerp(partialTick, serpent.yRotO, serpent.getYRot());
         float tangageTete = Mth.lerp(partialTick, serpent.xRotO, serpent.getXRot());
-        dessiner(pose, tampon, lumiere, couleur, tete, serpent, Vec3.ZERO.add(0, hauteur, 0), lacetTete, tangageTete, true);
+        dessiner(pose, tampon, tamponPerle, lumiere, couleur, tete, serpent, Vec3.ZERO.add(0, hauteur, 0), lacetTete, tangageTete, true);
 
         Vec3 precedente = teteMonde;
         for (int i = 0; i <= Leviathan.QUEUE; i++) {
@@ -64,13 +68,13 @@ public class LeviathanRendu extends EntityRenderer<Leviathan> {
             Vec3 avant = precedente.subtract(p);
             float l = avant.lengthSqr() < 1.0E-6 ? lacetTete : (float) Math.toDegrees(Math.atan2(-avant.x, avant.z));
             float t = avant.lengthSqr() < 1.0E-6 ? 0 : (float) -Math.toDegrees(Math.asin(Mth.clamp(avant.normalize().y, -1, 1)));
-            dessiner(pose, tampon, lumiere, couleur, i == Leviathan.QUEUE ? queue : anneau, serpent, p.subtract(teteMonde).add(0, hauteur, 0), l, t, false);
+            dessiner(pose, tampon, tamponPerle, lumiere, couleur, i == Leviathan.QUEUE ? queue : anneau, serpent, p.subtract(teteMonde).add(0, hauteur, 0), l, t, false);
             precedente = p;
         }
     }
 
     /** Dessine un modele centre en `centre` (relatif a la tete), tourne de `lacet` et `tangage`, a l'echelle x4 ; la tete a en plus ses parties lumineuses. */
-    private void dessiner(PoseStack pose, VertexConsumer tampon, int lumiere, int couleur, ModelPart modele, Leviathan serpent, Vec3 centre, float lacet, float tangage, boolean estTete) {
+    private void dessiner(PoseStack pose, VertexConsumer tampon, VertexConsumer tamponPerle, int lumiere, int couleur, ModelPart modele, Leviathan serpent, Vec3 centre, float lacet, float tangage, boolean estTete) {
         pose.pushPose();
         pose.translate(centre.x, centre.y, centre.z);
         pose.mulPose(Axis.YP.rotationDegrees(180.0F - lacet));
@@ -88,7 +92,7 @@ public class LeviathanRendu extends EntityRenderer<Leviathan> {
             perle.zScale = pulse;
             perle.visible = true;
             lueurs.render(pose, tampon, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
-            perle.render(pose, tampon, serpent.perleOuverte() ? LightTexture.FULL_BRIGHT : lumiere, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
+            perle.render(pose, tamponPerle, serpent.perleOuverte() ? LightTexture.FULL_BRIGHT : lumiere, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
         } else {
             modele.render(pose, tampon, lumiere, OverlayTexture.NO_OVERLAY, couleur);
         }

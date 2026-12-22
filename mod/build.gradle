@@ -279,6 +279,21 @@ tasks.matching { it.name == 'runGameTestServer' }.configureEach {
 // "optional", meaning it will not be pulled by dependents of this mod.
 configurations {
     runtimeClasspath.extendsFrom localRuntime
+    // Xaero's World Map alone, to pull out the xaerolib it nests (see the compileOnly below)
+    xaeroCarte
+}
+
+// Xaero's World Map 1.4x nests its xaerolib (jar-in-jar), and ElementReader.getTooltip returns one of its types
+// (xaero.lib.client.gui.widget.Tooltip): javac must see it to compile the Écurie marker. Taken from the very jar of the
+// pack, so the version always matches the world map's.
+def xaeroLibDossier = layout.buildDirectory.dir('xaerolib')
+def extraireXaeroLib = tasks.register('extraireXaeroLib', Sync) {
+    from({ zipTree(configurations.xaeroCarte.singleFile) }) {
+        include 'META-INF/jarjar/xaerolib-*.jar'
+        eachFile { path = name }
+    }
+    includeEmptyDirs = false
+    into xaeroLibDossier
 }
 
 dependencies {
@@ -319,6 +334,12 @@ dependencies {
     // Icy's Better Horses 2.1.8, the pack's version. Compile-only too: only the ecurie/ compat classes, reached when ModList
     // says the mod is there, may touch its types.
     compileOnly "maven.modrinth:icys-better-horses:hIDmOrOO"
+
+    // Xaero's World Map 1.47.0, the pack's version (Create 6.0.10 refuses anything before 1.40.2): compile-only, for the Écurie marker on the world map. Only
+    // client/carte/XaeroEcurie touches its types, and only XaeroCrochet calls it, once ModList says the mod is there.
+    compileOnly "maven.modrinth:xaeros-world-map:SnQ4SoDe"
+    xaeroCarte("maven.modrinth:xaeros-world-map:SnQ4SoDe") { transitive = false }
+    compileOnly files(xaeroLibDossier.map { it.asFileTree.matching { include '*.jar' } }).builtBy(extraireXaeroLib)
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

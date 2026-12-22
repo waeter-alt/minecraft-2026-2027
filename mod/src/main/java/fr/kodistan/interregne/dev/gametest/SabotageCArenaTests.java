@@ -347,14 +347,57 @@ public final class SabotageCArenaTests
         enter(helper, player);
         // What falls at its feet must be seen by the lookups: a test player keeps no chunk loaded (no client)
         final net.minecraft.server.level.ServerLevel level = player.serverLevel();
-        final net.minecraft.world.level.ChunkPos chunk = new net.minecraft.world.level.ChunkPos(player.blockPosition());
-        ArenaPickupTests.whenLoaded(helper, level, player.blockPosition(), 200, () -> bothSetAsides(helper, player, level, chunk));
+        ArenaPickupTests.whenAreaTicking(helper, level, player.blockPosition(), release -> bothSetAsides(helper, player, level, release));
+    }
+
+    /** What happened to the diamond swords of the level during {@link #bothSetAsides}, while it is not null. */
+    private static volatile List<String> swordTrail;
+    private static boolean trailing;
+
+    /** Each diamond sword that joins or leaves a level, with where and why, for the rare failure's message. */
+    private static synchronized void trailSwords()
+    {
+        if (trailing)
+        {
+            return;
+        }
+        trailing = true;
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, true,
+          net.neoforged.neoforge.event.entity.EntityJoinLevelEvent.class, event -> {
+              final List<String> trail = swordTrail;
+              if (trail != null && !event.getLevel().isClientSide() && event.getEntity() instanceof ItemEntity item && item.getItem().is(Items.DIAMOND_SWORD))
+              {
+                  trail.add("arrive " + item.position() + (event.isCanceled() ? " ANNULÉE" : ""));
+              }
+          });
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent.class, event -> {
+            final List<String> trail = swordTrail;
+            if (trail != null && !event.getLevel().isClientSide() && event.getEntity() instanceof ItemEntity item && item.getItem().is(Items.DIAMOND_SWORD))
+            {
+                final StringBuilder where = new StringBuilder();
+                for (final StackTraceElement frame : Thread.currentThread().getStackTrace())
+                {
+                    final String c = frame.getClassName();
+                    if (!c.startsWith("java.") && !c.startsWith("net.neoforged.bus") && !c.contains("SabotageCArenaTests") && where.length() < 600)
+                    {
+                        where.append(' ').append(c.substring(c.lastIndexOf('.') + 1)).append('.').append(frame.getMethodName());
+                    }
+                }
+                trail.add("part " + item.position() + " " + item.getRemovalReason() + " compte " + item.getItem().getCount() + " par" + where);
+            }
+        });
     }
 
     private static void bothSetAsides(final GameTestHelper helper, final ServerPlayer player, final net.minecraft.server.level.ServerLevel level,
-      final net.minecraft.world.level.ChunkPos chunk)
+      final Runnable release)
     {
-        final Runnable dropped = () -> around(player).forEach(ItemEntity::discard);
+        trailSwords();
+        swordTrail = new java.util.concurrent.CopyOnWriteArrayList<>();
+        final Runnable dropped = () -> {
+            swordTrail = null;
+            around(player).forEach(ItemEntity::discard);
+            release.run();
+        };
         stepClean(dropped, () -> {
             fullHotbar(player);
             for (int i = ARENA.size(); i < 36; i++)
@@ -375,13 +418,38 @@ public final class SabotageCArenaTests
         }, player);
         helper.runAfterDelay(3, () -> stepClean(dropped, () -> {
             check(!ArenaBat.carries(player), "batte pas cassée");
-            check(carriedOrAround(player, Items.DIAMOND_SWORD) == 1, "épée mise de côté perdue : " + carriedOrAround(player, Items.DIAMOND_SWORD));
+            check(carriedOrAround(player, Items.DIAMOND_SWORD) == 1, "épée mise de côté perdue : " + carriedOrAround(player, Items.DIAMOND_SWORD)
+              + swordReport(player, level) + " trajet : " + swordTrail);
             check(carriedOrAround(player, Items.GLOWSTONE_DUST) == 1, "objet de la case perdu");
+            swordTrail = null;
             around(player).forEach(ItemEntity::discard);
-            level.setChunkForced(chunk.x, chunk.z, false);
+            release.run();
             out(player);
             helper.succeed();
         }, player));
+    }
+
+    /** Where every diamond sword of the level is, and the player's state: the failure is rare, its message must say why. */
+    private static String swordReport(final ServerPlayer player, final net.minecraft.server.level.ServerLevel level)
+    {
+        final StringBuilder report = new StringBuilder(" (joueur ").append(player.position()).append(" en partie ").append(ArenaSessions.inGame(player))
+          .append(", tique ").append(level.isPositionEntityTicking(player.blockPosition())).append(", curseur ").append(player.containerMenu.getCarried())
+          .append(", mort ").append(fr.kodistan.interregne.arena.ArenaDeath.isDead(player)).append(", main gauche ").append(player.getOffhandItem()).append(", épées du niveau :");
+        for (final net.minecraft.world.entity.Entity entity : level.getAllEntities())
+        {
+            if (entity instanceof ItemEntity item && item.getItem().is(Items.DIAMOND_SWORD))
+            {
+                report.append(' ').append(item.position()).append(item.isAlive() ? "" : " morte");
+            }
+        }
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++)
+        {
+            if (player.getInventory().getItem(i).is(Items.GLOWSTONE_DUST) || player.getInventory().getItem(i).isEmpty())
+            {
+                report.append(", case ").append(i).append(' ').append(player.getInventory().getItem(i));
+            }
+        }
+        return report.append(')').toString();
     }
 
     /**

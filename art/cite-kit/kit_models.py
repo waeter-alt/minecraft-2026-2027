@@ -105,12 +105,15 @@ SIGN_NAMES = {"enclume": "forgeron", "fiole": "apothicaire", "gemme": "joaillier
 for s in SIGNS:
     tex = "enseigne_" + s
     add("enseigne_" + s, "Enseigne : " + SIGN_NAMES[s], "facing", "Enseigne suspendue du métier « " + SIGN_NAMES[s] + " » (dos contre le mur, tourne vers l'extérieur)", orient="facing", hardness=1.0, sound="wood")
+# Hutte Écurie (build8.js) : un fer à cheval en volume, à plat sur une plaque de bois sombre, collé au mur derrière lui.
+add("enseigne_ecurie", "Enseigne d'écurie", "facing", "Fer à cheval en volume, ouverture en haut, sur une plaque de bois sombre, pour le pignon de l'écurie (dos contre le mur, le devant regarde la direction du bloc)", orient="facing", hardness=1.0, sound="metal")
 
 # 6. Remparts et palais ---------------------------------------------------
 add("merlon_cite", "Merlon de la cité", "facing", "Créneau de rempart avec meurtrière, à alterner avec du vide ; la meurtrière regarde la direction du bloc", orient="facing", hardness=2.5)
 add("banniere_imperiale", "Bannière impériale", "facing", "Bannière murale à la couronne impériale (dos contre le mur)", orient="facing", sound="wool", hardness=0.8, cutout=True)
 add("banniere_imperiale_grande", "Grande bannière impériale", "facing", "Grande bannière murale à la rosace d'or (2 blocs de large, 3 de haut), ancrée sur sa cellule du milieu : la cellule au-dessus, celle en dessous et les côtés restent vides (dos contre le mur)", orient="facing", sound="wool", hardness=0.8, cutout=True)
 add("girouette", "Girouette", "deco", "Girouette dorée pour couronner un toit ou une tour", sound="metal", hardness=1.0, cutout=True)
+add("girouette_fer_a_cheval", "Girouette au fer à cheval", "deco", "Épi de girouette doré surmonté du fer à cheval de l'enseigne d'écurie, pour le lanternon de l'écurie", sound="metal", hardness=1.0, cutout=True)
 
 # 7. Ambiance -------------------------------------------------------------
 add("cible_tir", "Cible de tir", "facing", "Cible d'archerie sur chevalet (la cible regarde la direction du bloc)", orient="facing", hardness=1.0, sound="wood")

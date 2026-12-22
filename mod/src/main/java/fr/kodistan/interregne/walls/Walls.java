@@ -77,10 +77,17 @@ public final class Walls
 
     public static void onBuild(final WallBuildPayload payload, final IPayloadContext context)
     {
-        if (!(context.player() instanceof ServerPlayer player))
+        if (context.player() instanceof ServerPlayer player)
         {
-            return;
+            build(player, payload);
         }
+    }
+
+    /**
+     * The planner's « Bâtir / Modifier / Réparer / Améliorer », as the payload carries it (also driven by GameTests).
+     */
+    public static void build(final ServerPlayer player, final WallBuildPayload payload)
+    {
         final IColony colony = IColonyManager.getInstance().getColonyByWorld(payload.colony(), player.serverLevel());
         if (colony == null || !colony.getPermissions().isColonyMember(player))
         {
@@ -179,9 +186,8 @@ public final class Walls
      * the site: the old blocks the new wall no longer covers come down first, then the new wall rises.
      *
      * @param difference charge only the difference with the old wall at the same level (a retrace), not the full price
-     * @param upgrade    an upgrade of an already-built wall: a player who could already place it must never be
-     *                   blocked from improving it by an obstacle only an upgrade's bigger reach can reveal — an
-     *                   obstacle there is a warning, not a refusal (the section is simply left out, see WallBlocks)
+     * @param upgrade    an upgrade of an already-built wall: a wall once placed is improvable whatever happens, so
+     *                   the layout is forgiving (see {@link #forgivingReader}) and nothing is ever refused as an obstacle
      */
     private static void apply(final ServerPlayer player, final IColony colony, @Nullable final WallRegistry.Wall old, final List<WallTrace.Point> points,
       final List<WallTrace.Point> gates, final boolean closed, final int wallLevel, final boolean difference, final boolean upgrade)
@@ -190,31 +196,29 @@ public final class Walls
         final String key = RegionalTreasury.keyOf(colony);
         final Map<Long, Terrain.Probe> remembered = old == null ? Map.of() : old.ground();
         final Map<Long, Terrain.Probe> ground = new HashMap<>(remembered);
+        // A repair (the standing wall's own trace, unchanged) is as forgiving as an upgrade
+        final boolean forgiving = upgrade || old != null && old.points().equals(points) && old.closed() == closed;
         // A new wall reads the natural ground as it is: whatever is not natural is seen through anyway, and seeing
         // through "its own" blocks there took natural stone, gravel or andesite (all wall materials) for a wall, sinking
         // the ground on a stony shore. A retraced wall still sees through its own blocks on its old trace.
         final java.util.Set<Long> own = old == null ? Set.of() : WallLayout.ownCells(old.points(), old.closed());
         // The whole trace is read here, wherever the player stands: what his client had not loaded is no reason to refuse
         charger(level, WallLayout.ownCells(points, closed));
-        final WallLayout.Ground reader = reader(level, colony, ground, own);
         final WallLayout.Claim claim = (x, z) -> colony.isCoordInColony(level, new BlockPos(x, 64, z));
+        final WallLayout.Keep keep = forgiving ? huts(colony) : null;
+        final WallLayout.Ground reader = forgiving ? forgivingReader(level, ground) : reader(level, colony, ground, own);
         final WallLevels.Level look = WallLevels.of(wallLevel);
-        final WallLayout layout = WallLayout.of(points, closed, gates, look, reader, claim);
-        if (layout.blocked() > 0)
+        final WallLayout layout = WallLayout.of(points, closed, gates, look, reader, claim, keep);
+        if (layout.blocked() > 0 && !forgiving)
         {
-            if (!upgrade)
-            {
-                refuse(player, raison(layout.causes()));
-                return;
-            }
-            player.sendSystemMessage(Component.literal("Attention : " + layout.blocked() + " section(s) de la muraille n'ont pas pu être générées "
-                                                           + "proprement (obstacle, terrain trop accidenté) et resteront des brèches.").withStyle(ChatFormatting.YELLOW));
+            refuse(player, raison(layout.causes()));
+            return;
         }
         long cost = layout.cost(look);
         if (difference && old != null)
         {
             // Any retouch is paid: what the new trace adds, and never less than the retouch price
-            final WallLayout before = WallLayout.of(old.points(), old.closed(), old.gates(), look, reader, claim);
+            final WallLayout before = WallLayout.of(old.points(), old.closed(), old.gates(), look, reader, claim, keep);
             cost = WallLevels.editCost(cost, before.cost(look), look);
         }
         // The town's first wall is a gift, whatever its length: a player who cannot afford the wall he traced builds
@@ -245,6 +249,60 @@ public final class Walls
             player.sendSystemMessage(Component.literal("Payé : " + payment.describe() + ".").withStyle(ChatFormatting.GRAY));
         }
         buildSite(player, colony, level, old, points, gates, closed, wallLevel, ground, reader, claim, layout, cost);
+    }
+
+    /**
+     * The ground as a standing wall's upgrade or repair reads it: the chunk is loaded if it is not, and every block
+     * that is not natural ground (the wall's own, a player's crate, a fence) is read through, so the wall goes down to
+     * the real ground and builds over it. Water under the old wall's piles still reads as water (see Terrain).
+     */
+    public static WallLayout.Ground forgivingReader(final ServerLevel level, final Map<Long, Terrain.Probe> ground)
+    {
+        final java.util.function.LongPredicate roads = fr.kodistan.interregne.routes.RouteRegistry.get(level.getServer())::onRoad;
+        return (x, z) -> {
+            final long cell = WallRegistry.cell(x, z);
+            final Terrain.Probe known = ground.get(cell);
+            if (known != null)
+            {
+                return known;
+            }
+            level.getChunk(x >> 4, z >> 4);
+            final Terrain.Probe probe = WallLayout.overRoad(Terrain.probe(level, x, z, state -> WallBlocks.isWallBlock(state) || !Terrain.natural(state)), x, z, roads);
+            if (probe.loaded())
+            {
+                ground.put(cell, probe);
+            }
+            return probe;
+        };
+    }
+
+    /**
+     * The cells of the colony's huts: a forgiving wall leaves them open instead of building over a building.
+     */
+    public static WallLayout.Keep huts(final IColony colony)
+    {
+        final List<net.minecraft.world.level.levelgen.structure.BoundingBox> boxes = new ArrayList<>();
+        // A stand-in town (GameTests) has no building manager
+        if (colony.getBuildingManager() != null && colony.getBuildingManager().getBuildings() != null)
+        {
+            for (final com.minecolonies.api.colony.buildings.IBuilding building : colony.getBuildingManager().getBuildings().values())
+            {
+                if (building.getCorners() != null && building.getCorners().getA() != null && building.getCorners().getB() != null)
+                {
+                    boxes.add(net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(building.getCorners().getA(), building.getCorners().getB()));
+                }
+            }
+        }
+        return (x, z) -> {
+            for (final net.minecraft.world.level.levelgen.structure.BoundingBox box : boxes)
+            {
+                if (x >= box.minX() && x <= box.maxX() && z >= box.minZ() && z <= box.maxZ())
+                {
+                    return true;
+                }
+            }
+            return false;
+        };
     }
 
     /**
@@ -282,7 +340,10 @@ public final class Walls
                     removals.add(new WallBlocks.Step(pos, Blocks.AIR.defaultBlockState(), -1));
                 }
             }
-            removals.sort(Comparator.comparingInt((WallBlocks.Step step) -> step.pos().getY()).reversed());
+            // What hangs on the old wall (ladders, lanterns, banners) goes first: taken down after its support, it
+            // would pop off as a loose item on the ground
+            removals.sort(Comparator.comparingInt((WallBlocks.Step step) -> level.getBlockState(step.pos()).isCollisionShapeFullBlock(level, step.pos()) ? 1 : 0)
+                            .thenComparing(Comparator.comparingInt((WallBlocks.Step step) -> step.pos().getY()).reversed()));
             steps.addAll(0, removals);
         }
 
@@ -362,11 +423,10 @@ public final class Walls
         }
         final ServerLevel level = player.serverLevel();
         final Map<Long, Terrain.Probe> ground = new HashMap<>(wall.ground());
-        final java.util.Set<Long> own = WallLayout.ownCells(wall.points(), wall.closed());
-        final WallLayout.Ground reader = reader(level, colony, ground, own);
+        final WallLayout.Ground reader = forgivingReader(level, ground);
         final WallLayout.Claim claim = (x, z) -> colony.isCoordInColony(level, new BlockPos(x, 64, z));
         final WallLevels.Level look = WallLevels.of(wall.level());
-        final WallLayout layout = WallLayout.of(wall.points(), wall.closed(), wall.gates(), look, reader, claim);
+        final WallLayout layout = WallLayout.of(wall.points(), wall.closed(), wall.gates(), look, reader, claim, huts(colony));
         buildSite(player, colony, level, wall, wall.points(), wall.gates(), wall.closed(), wall.level(), ground, reader, claim, layout, spent);
     }
 

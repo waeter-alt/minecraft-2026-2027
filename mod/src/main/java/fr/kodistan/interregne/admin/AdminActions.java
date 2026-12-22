@@ -184,7 +184,7 @@ public final class AdminActions
             case ANNONCE -> announce(server, p.cible(), p.arg());
             case PAUSE -> {
                 final String refusal = Pause.pause(server, who);
-                yield refusal == null ? Result.ok("Jeu en pause. L'arène et MineColonies continuent.", AdminRequestPayload.SERVEUR) : Result.no(refusal);
+                yield refusal == null ? Result.ok("Jeu en pause. L'arène ferme (joueurs renvoyés, kits remboursés) ; MineColonies continue.", AdminRequestPayload.SERVEUR) : Result.no(refusal);
             }
             case REPRISE -> {
                 final String refusal = Pause.resume(server, who);
@@ -195,6 +195,20 @@ public final class AdminActions
             case ARRIVEE_CITE -> {
                 AdminData.get(server).setCiteArrivee(new AdminData.Arrivee(actor.level().dimension(), actor.blockPosition(), actor.getYRot()));
                 yield Result.ok("Arrivée de la cité réglée ici.", AdminRequestPayload.SERVEUR);
+            }
+            case RANGER_TABLETTE -> fr.kodistan.interregne.admin.tablette.Tablette.putAway(actor) > 0
+                                    ? Result.ok("Tablette rangée. /admin pour la reprendre.", (byte) -1)
+                                    : Result.no("Tu n'as pas de tablette sur toi.");
+            case ESTRADE_COIN -> estradeCorner(actor, (int) p.n());
+            case PUBLIC_ASSIS -> {
+                final String done = fr.kodistan.interregne.admin.tablette.PublicAssis.seatAudience(server);
+                yield done == null ? Result.no("Pas de sièges : règle d'abord les deux coins de l'estrade autour des bancs ou des escaliers.")
+                                   : Result.ok(done, AdminRequestPayload.SERVEUR);
+            }
+            case PUBLIC_LIBERER -> {
+                final int freed = fr.kodistan.interregne.admin.tablette.PublicAssis.release(server);
+                yield Result.ok(freed == 0 ? "Personne n'était assis ; le public est libre." : freed + (freed > 1 ? " joueurs libérés." : " joueur libéré."),
+                  AdminRequestPayload.SERVEUR);
             }
         };
     }
@@ -207,6 +221,23 @@ public final class AdminActions
     private static Result tp(@Nullable final String refusal, final String done)
     {
         return refusal == null ? Result.ok(done, (byte) -1) : Result.no(refusal);
+    }
+
+    private static Result estradeCorner(final ServerPlayer actor, final int corner)
+    {
+        final fr.kodistan.interregne.admin.tablette.Estrade estrade = fr.kodistan.interregne.admin.tablette.Estrade.get(actor.server);
+        final String refusal = estrade.setCorner(actor.serverLevel(), corner, actor.blockPosition());
+        if (refusal != null)
+        {
+            return Result.no(refusal);
+        }
+        if (!estrade.whole())
+        {
+            return Result.ok("Premier coin de l'estrade posé ici. Va au coin opposé et pose le second.", AdminRequestPayload.SERVEUR);
+        }
+        final int seats = estrade.seatCount();
+        return Result.ok(seats == 0 ? "Estrade réglée, mais aucun siège dedans (bancs ou escaliers posés à l'endroit)."
+                                    : "Estrade réglée : " + seats + (seats > 1 ? " sièges." : " siège."), AdminRequestPayload.SERVEUR);
     }
 
     private static Result mode(final ServerPlayer actor, final int id)

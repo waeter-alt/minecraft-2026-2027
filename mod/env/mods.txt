@@ -56,7 +56,7 @@ both spell-engine
 both spell-power
 both structure-pool-api
 both wizards
-both local:atelier/exports/donjon-4.32.0.jar
+both local:atelier/exports/donjon-4.43.0.jar
 client fancymenu
 client konkrete
 client melody
@@ -67,7 +67,7 @@ client sodium
 client iris
 # Distant Horizons des deux côtés : le serveur (ou le serveur intégré) fabrique les LOD et les envoie aux clients
 both distanthorizons
-# Create (pack) exige Xaero's World Map >= 1.40.2 : installé aussi en dev pour que le client de test ait la même pile
+# Create (pack) exige Xaero's World Map >= 1.40.2 : installé aussi en dev pour que le client de test ait la même pile (et le repère de l'écurie)
 client xaeros-world-map
 both small-ships
 client atmospherics

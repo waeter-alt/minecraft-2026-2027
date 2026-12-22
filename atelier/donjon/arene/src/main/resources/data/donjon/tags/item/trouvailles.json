@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "donjon:cle_bleue",
+    "donjon:cle_jaune",
+    "donjon:cle_rouge",
+    "donjon:cle_verte",
+    "donjon:cle_etain",
+    "donjon:cle_nid",
+    "donjon:grappin",
+    "donjon:cape_lestee",
+    "donjon:paravoile"
+  ]
+}

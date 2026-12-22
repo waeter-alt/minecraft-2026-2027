@@ -205,7 +205,7 @@ class LissageTest
     @Test
     void lisiere()
     {
-        int rase = 24, bois = 48;
+        int rase = 48, bois = 72;
         int gardesCentre = 0, total = 0;
         for (int x = -12; x <= 12; x++)
             for (int z = -12; z <= 12; z++)
@@ -224,21 +224,21 @@ class LissageTest
         for (int a = 0; a < 360; a += 5)
         {
             double t = Math.toRadians(a);
-            int x = (int) Math.round(60 * Math.cos(t)), z = (int) Math.round(60 * Math.sin(t));
-            assertTrue(Lissage.arbreGarde(1000 + x, -500 + z, 1000, -500, rase, bois), "forêt gardée à 60 blocs");
+            int x = (int) Math.round(85 * Math.cos(t)), z = (int) Math.round(85 * Math.sin(t));
+            assertTrue(Lissage.arbreGarde(1000 + x, -500 + z, 1000, -500, rase, bois), "forêt gardée à 85 blocs");
         }
 
-        // La lisière est progressive : plus d'arbres gardés à 42 qu'à 30.
-        int a30 = 0, a42 = 0;
+        // La lisière est progressive : plus d'arbres gardés à 66 qu'à 54.
+        int a54 = 0, a66 = 0;
         for (int a = 0; a < 360; a++)
         {
             double t = Math.toRadians(a);
-            if (Lissage.arbreGarde(1000 + (int) Math.round(30 * Math.cos(t)), -500 + (int) Math.round(30 * Math.sin(t)), 1000, -500, rase, bois))
-                a30++;
-            if (Lissage.arbreGarde(1000 + (int) Math.round(42 * Math.cos(t)), -500 + (int) Math.round(42 * Math.sin(t)), 1000, -500, rase, bois))
-                a42++;
+            if (Lissage.arbreGarde(1000 + (int) Math.round(54 * Math.cos(t)), -500 + (int) Math.round(54 * Math.sin(t)), 1000, -500, rase, bois))
+                a54++;
+            if (Lissage.arbreGarde(1000 + (int) Math.round(66 * Math.cos(t)), -500 + (int) Math.round(66 * Math.sin(t)), 1000, -500, rase, bois))
+                a66++;
         }
-        assertTrue(a42 > a30, "lisière progressive : " + a30 + " gardés à 30, " + a42 + " à 42");
+        assertTrue(a66 > a54, "lisière progressive : " + a54 + " gardés à 54, " + a66 + " à 66");
     }
 
     @Test

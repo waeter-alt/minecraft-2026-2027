@@ -893,7 +893,7 @@ public final class Config
 
     public static final ModConfigSpec.IntValue ARENA_SAFE_ZONE_SECONDS = BUILDER
       .comment("A player is thrown out of their safe zone (spawn balcony) this long after appearing there")
-      .defineInRange("safeZoneSeconds", 10, 3, 600);
+      .defineInRange("safeZoneSeconds", 60, 3, 600);
 
     public static final ModConfigSpec.IntValue ARENA_SAFE_ZONE_MENU_EXTRA_SECONDS = BUILDER
       .comment("The kit menu open in a safe zone delays the throw-out by this much at most, once")
@@ -1333,11 +1333,11 @@ public final class Config
 
     public static final ModConfigSpec.IntValue TERRA_RASE = BUILDER
       .comment("Territory smoothing: trees felled up to this distance from the town hall, in blocks (one in six kept)")
-      .defineInRange("rase", 24, 0, 256);
+      .defineInRange("rase", 48, 0, 256);
 
     public static final ModConfigSpec.IntValue TERRA_BOIS = BUILDER
       .comment("Territory smoothing: beyond this distance from the town hall every tree is kept; between rase and bois, a thinning edge")
-      .defineInRange("bois", 48, 0, 256);
+      .defineInRange("bois", 72, 0, 256);
 
     static
     {

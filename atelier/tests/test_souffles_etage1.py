@@ -448,7 +448,7 @@ class TestSouffleDesRotors(unittest.TestCase):
         reussite = lignes("souffles_rotors_reussi")
         self.assertIn("scoreboard players set #rotors souffles 1", reussite)
         coffre = lignes("souffles_coffre")[0]
-        self.assertIn(f"setblock {texte(e1.COFFRE_CLE)} minecraft:chest[facing=east]", coffre)
+        self.assertIn(f"setblock {texte(e1.COFFRE_CLE)} donjon:coffre_souffles[facing=east]", coffre)
         self.assertIn('id:"donjon:cle_etain",count:1', coffre)
         self.assertIn("execute unless score #libre cine matches 0 run function atelier:souffles_coffre", reussite)
         self.assertIn("execute if score #libre cine matches 0 run function atelier:souffles_cine_debut_rotors", reussite)
@@ -464,11 +464,12 @@ class TestSouffleDesRotors(unittest.TestCase):
             self.assertIn(f"setblock {texte(p)} donjon:deflecteur[facing={sens}]", remise)
         self.assertTrue(any("levier_girouette[face=floor,facing=north,powered=false]" in ligne for ligne in remise))
 
-    def test_les_rotors_alternent_leurs_deux_images_tant_qu_ils_tournent(self):
+    def test_les_moulinets_tournent_seuls_le_datapack_ne_fait_plus_que_les_mettre_au_vent(self):
+        # 4.33.0 : l'helice tourne par le mod (RotorVentRendu) ; plus d'images a alterner, ni de compteur pour le faire
         tick = lignes("souffles_rotors_tick")
-        self.assertEqual(len([ligne for ligne in tick if "tourne=true,phase=0] run setblock" in ligne]), 3)
-        self.assertEqual(len([ligne for ligne in tick if "tourne=true,phase=1] run setblock" in ligne]), 3)
-        self.assertIn("execute if score #rt souffles matches 8.. run scoreboard players set #rt souffles 0", tick)
+        self.assertFalse([ligne for ligne in tick if "rotor_vent" in ligne])
+        self.assertFalse([ligne for ligne in tick if "#rt " in ligne])
+        self.assertFalse([n for n, t in F.items() if "phase=1" in t and "rotor_vent" in t])
 
 
 class TestGalerieEtSalles(unittest.TestCase):

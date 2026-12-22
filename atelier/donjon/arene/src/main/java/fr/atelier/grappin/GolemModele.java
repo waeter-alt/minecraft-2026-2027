@@ -124,4 +124,33 @@ public class GolemModele extends HierarchicalModel<Golem> {
         racine.render(pose, tampon, LightTexture.FULL_BRIGHT, superposition, couleur);
         toutes.forEach(p -> p.skipDraw = false);
     }
+
+    /**
+     * Le halo des points faibles (demande de Luca : qu'ils brillent et se voient mieux) : leurs cœurs redessines plus gros dans une passe
+     * additive (RenderType.eyes, voir GolemRendu), qui deborde des masques et des petales. Le point ouvert brille fort et bat ; les autres
+     * luisent doucement, pour qu'on sache ou ils sont meme fermes.
+     */
+    public void renderHalo(PoseStack pose, VertexConsumer tampon, int superposition, int ouverte, float age) {
+        toutes.forEach(p -> p.skipDraw = true);
+        for (int i = 0; i < rouges.length; i++) {
+            ModelPart r = rouges[i];
+            boolean ouvert = i == ouverte;
+            float echelle = ouvert ? HALO_OUVERT : HALO_FERME;
+            float x = r.xScale, y = r.yScale, z = r.zScale;
+            r.xScale *= echelle;
+            r.yScale *= echelle;
+            r.zScale *= echelle;
+            r.skipDraw = false;
+            float force = ouvert ? 0.8F + 0.2F * (float) Math.sin(age * 0.4F) : 0.35F + 0.1F * (float) Math.sin(age * 0.1F + i);
+            int c = (int) (255 * force);
+            racine.render(pose, tampon, LightTexture.FULL_BRIGHT, superposition, net.minecraft.util.FastColor.ARGB32.color(255, c, c, c));
+            r.skipDraw = true;
+            r.xScale = x;
+            r.yScale = y;
+            r.zScale = z;
+        }
+        toutes.forEach(p -> p.skipDraw = false);
+    }
+
+    private static final float HALO_OUVERT = 1.9F, HALO_FERME = 1.4F;
 }

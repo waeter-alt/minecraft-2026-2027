@@ -68,21 +68,40 @@ public final class Terrain
         final int min = level.getMinBuildHeight();
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
         final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, y, z);
+        boolean seenThrough = false;
         while (y > min)
         {
             pos.setY(y);
             final BlockState state = level.getBlockState(pos);
             // Kelp or seagrass reaching the surface is the water's own top: reading through it would sink the cell onto
             // the seabed, a block under the water around it
-            if (submergedPlant(state) || !clearable(level, pos, state) && (ignore == null || !ignore.test(state)))
+            if (submergedPlant(state))
             {
                 break;
+            }
+            if (!clearable(level, pos, state))
+            {
+                if (ignore == null || !ignore.test(state))
+                {
+                    break;
+                }
+                seenThrough = true;
             }
             y--;
         }
         pos.setY(y);
         final BlockState ground = level.getBlockState(pos);
         final boolean water = ground.getBlock() instanceof LiquidBlock || submergedPlant(ground);
+        if (seenThrough && !water)
+        {
+            // A wall standing in water replaced the water under it with its piles: read through, the cell would sink to
+            // the seabed and the crest drop by the water's depth. The water still around it gives the surface back.
+            final int surface = waterAround(level, x, y, z);
+            if (surface > y)
+            {
+                return new Probe(surface, false, true, true);
+            }
+        }
         return new Probe(y, !water && !natural(ground), water, true);
     }
 
@@ -105,6 +124,7 @@ public final class Terrain
         final int min = level.getMinBuildHeight();
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
         final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, y, z);
+        boolean seenThrough = false;
         while (y > min)
         {
             pos.setY(y);
@@ -114,11 +134,59 @@ public final class Terrain
             {
                 break;
             }
+            seenThrough |= !clearable(level, pos, state);
             y--;
         }
         pos.setY(y);
         final BlockState ground = level.getBlockState(pos);
-        return new Probe(y, false, ground.getBlock() instanceof LiquidBlock || submergedPlant(ground), true);
+        final boolean water = ground.getBlock() instanceof LiquidBlock || submergedPlant(ground);
+        if (seenThrough && !water)
+        {
+            // As in probe: under a wall's piles (or a player's pillar) standing in water, the water around is the surface
+            final int surface = waterAround(level, x, y, z);
+            if (surface > y)
+            {
+                return new Probe(surface, false, true, true);
+            }
+        }
+        return new Probe(y, false, water, true);
+    }
+
+    /**
+     * How far around a column the water left beside a wall's piles is looked for: past the wall's half width.
+     */
+    private static final int PILE_REACH = 6;
+
+    /**
+     * The surface of the water standing right above {@code y} in the nearest column around (x, z), or
+     * {@link Integer#MIN_VALUE} when there is none.
+     */
+    private static int waterAround(final LevelReader level, final int x, final int y, final int z)
+    {
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int d = 1; d <= PILE_REACH; d++)
+        {
+            for (final int[] dir : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
+            {
+                final int nx = x + dir[0] * d;
+                final int nz = z + dir[1] * d;
+                if (!level.hasChunk(nx >> 4, nz >> 4))
+                {
+                    continue;
+                }
+                pos.set(nx, y + 1, nz);
+                if (!level.getFluidState(pos).is(FluidTags.WATER))
+                {
+                    continue;
+                }
+                while (pos.getY() < y + 64 && level.getFluidState(pos.above()).is(FluidTags.WATER))
+                {
+                    pos.move(0, 1, 0);
+                }
+                return pos.getY();
+            }
+        }
+        return Integer.MIN_VALUE;
     }
 
     /**

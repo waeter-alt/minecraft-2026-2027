@@ -1,6 +1,6 @@
 # /admin : l'Intendance du serveur
 
-`/admin` (opérateurs, niveau 2) ouvre l'écran de l'Intendance : tests, villes, joueurs, arène, guerres, donjons, journal, serveur.
+`/admin` (opérateurs, niveau 2) donne la **tablette d'administration** et ouvre l'écran de l'Intendance : tests, villes, joueurs, arène, guerres, donjons, journal, serveur. Ensuite, un clic droit avec la tablette ouvre l'écran ; la commande reste le secours.
 
 ## Règles communes
 
@@ -17,6 +17,23 @@
 - **Téléports** : refusés en partie d'arène (« Quitte d'abord la partie ») et sur l'écran de mort. Un admin monté descend de sa monture. Vers l'arène, il arrive en spectateur.
 - **Joueur de test** : l'admin quitte l'Intendance, passe en survie et peut fonder une seconde ville, qui devient sa ville de référence. « Redevenir Intendant » rend tout.
 
+## Tablette
+
+- Liée à l'UUID de l'opérateur qui l'a reçue (`/admin` n'en donne qu'une). Elle n'est qu'une clé : chaque action derrière reste revérifiée par le serveur.
+- Supprimée (et journalisée) dans l'inventaire de quiconque n'est pas son opérateur : non-opérateur, autre opérateur, opérateur déopé. Balayage toutes les secondes et à la connexion.
+- Ne se jette pas (elle revient dans l'inventaire), n'existe jamais au sol, ne reste dans aucun conteneur (coffre, ender, shulker, établi… : elle revient chez son opérateur, supprimée chez un autre ; contrôle à chaque tick, avant les entonnoirs). Ne se pose pas dans un cadre ni sur un support d'armure ; tablette en main, un bloc à inventaire (pot, pupitre…) ne s'ouvre pas.
+- Jamais lâchée à la mort : rendue au réapparaître.
+- « Ranger la tablette » (onglet Serveur) la retire de l'inventaire ; `/admin` la rend.
+- Modèle : `art/tablette_admin/tablette_admin.bbmodel` (Blockbench), export dans `assets/interregne/models/item/` et `textures/item/`.
+- Code : `admin/tablette/`.
+
+## Public assis
+
+- Onglet Serveur : « Coin 1 ici » puis « Coin 2 ici » (deux coins opposés de l'estrade, là où se tient l'admin ; 64 × 64 × 24 blocs au plus). Sont des sièges : les bancs du kit de la cité et les escaliers posés à l'endroit, avec de la place au-dessus. Remplis du rang le plus bas au plus haut.
+- « Asseoir le public » (confirmé) : tous les joueurs en ligne non opérateurs et non spectateurs sont téléportés sur un siège, tournés vers l'avant du siège, et ne peuvent plus se lever (Maj), ni monter ailleurs, ni utiliser perle ou chorus. Un joueur qui se connecte ou réapparaît pendant ce temps est assis à son tour. Trop peu de sièges : le reste reste debout, le message le dit.
+- « Libérer le public » rend la main à tous. Un redémarrage libère tout le monde (rien n'est sauvé, sauf l'estrade).
+- API pour l'inauguration : `PublicAssis.seat(level, joueurs, sièges)`, `release(server)`, `isSeated(joueur)`, `active()`, `audience(server)` ; `Estrade.get(server).seats(level)`.
+
 ## Pause
 
 - Les échéances persistées glissent de la durée de la pause, une fois par seconde : préavis de guerre, boucliers, verrous d'assaut, dîme (en temps réel), alliances, marchés et boutiques de la cité. Ce qui reste d'une échéance ne bouge pas pendant la pause et ne recule jamais, quel que soit le nombre de pauses. Une guerre s'ouvre donc toujours, juste plus tard.
@@ -28,6 +45,7 @@
 ## Tests
 
 - JUnit `mod/src/test/java/fr/kodistan/interregne/admin/` : journal (borne, sauvegarde, regroupement par heure, pages), glissement de la pause, ids figés des actions, paquets à leur taille maximale.
+- GameTests `dev/gametest/TabletteTests.java` : tablette retirée à un non-opérateur et au déop, `/admin` n'en donne qu'une, jamais dans un coffre, jamais jetée ni perdue à la mort ; public assis qui ne peut pas se lever, sièges lus, libération.
 - GameTests `dev/gametest/AdminTests.java` : chaque action refusée à un non-opérateur sans rien changer, chaque action acceptée pour un opérateur avec son effet, chantier fini une seule fois, fin de guerre en plein assaut, pause, joueur de test, journal, arène.
 
 ## Limites connues

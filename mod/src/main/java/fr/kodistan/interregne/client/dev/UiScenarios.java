@@ -162,6 +162,19 @@ public final class UiScenarios
             }
             return;
         }
+        if (arg.equals("ecurie"))
+        {
+            // The Écurie's card sits low in Fondamentaux: scrolled to the bottom so its icon is on screen
+            targets.add(new Target("catalogue-ecurie", 60, () -> {
+                DevOverrides.townHallLevel = 1;
+                CatalogueScreen.openForUiShot(Minecraft.getInstance().player.blockPosition(), fr.kodistan.interregne.client.catalogue.CatalogueIndex.Need.FUNDAMENTALS);
+                if (Minecraft.getInstance().screen instanceof CatalogueScreen screen)
+                {
+                    screen.mouseScrolled(0, 0, 0, -50);
+                }
+            }));
+            return;
+        }
         if (arg.equals("locks"))
         {
             for (final int level : new int[] {1, 2, 5})
@@ -501,6 +514,36 @@ public final class UiScenarios
                     targets.add(new Target("wallbuild-planner", 40, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.reopenDemo(colony.getTownHall())));
                     targets.add(new Target("wallbuild-demolish", 30, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.demolishDemo(colony.getTownHall())));
                     targets.add(new Target("wallbuild-gone", 160, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.reopenDemo(colony.getTownHall())));
+                }
+                case "wallupgrade" -> {
+                    // Screen04/05 of 2026-12-22: a wall half in a pond, cluttered by a player, then upgraded; the
+                    // planner over the standing wall shows no ghost (no flicker), the upgrade no obstacle
+                    targets.add(new Target("wallupgrade-vide", 120, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.clearDemo(colony.getTownHall())));
+                    // Each target opens once per capture size: the wall is built, cluttered and upgraded only once
+                    final java.util.Set<String> once = new java.util.HashSet<>();
+                    targets.add(new Target("wallupgrade-niv1", 1000, () -> {
+                        if (!once.add("niv1"))
+                        {
+                            fr.kodistan.interregne.client.walls.WallPlannerScreen.reopenDemo(colony.getTownHall());
+                        }
+                        else if (!fr.kodistan.interregne.client.walls.WallPlannerScreen.buildDemo(colony.getTownHall(), true))
+                        {
+                            fr.kodistan.interregne.InterregneMod.LOGGER.warn("UiShot: no free square for a demo wall");
+                        }
+                    }));
+                    targets.add(new Target("wallupgrade-batie", 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.reopenDemo(colony.getTownHall())));
+                    targets.add(new Target("wallupgrade-encombree", 100, () -> {
+                        if (once.add("clutter"))
+                        {
+                            fr.kodistan.interregne.client.walls.WallPlannerScreen.clutterDemo(colony.getTownHall());
+                        }
+                        fr.kodistan.interregne.client.walls.WallPlannerScreen.reopenDemo(colony.getTownHall());
+                    }));
+                    targets.add(new Target("wallupgrade-apercu", 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.upgradeDemo(colony.getTownHall(), false)));
+                    targets.add(new Target("wallupgrade-chantier", 300, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.upgradeDemo(colony.getTownHall(), once.add("upgrade"))));
+                    targets.add(new Target("wallupgrade-finie", 900, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.reopenDemo(colony.getTownHall())));
+                    targets.add(new Target("wallupgrade-pres", 60, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.closeUpDemo(colony.getTownHall(), 0)));
+                    targets.add(new Target("wallupgrade-pres2", 60, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.closeUpDemo(colony.getTownHall(), 135)));
                 }
                 case "walledit" -> {
                     // Over a built wall: the planner retracing it unchanged, then with its first tower moved
@@ -932,6 +975,27 @@ public final class UiScenarios
         }
     }
 
+    /**
+     * Opens the Écurie's hut window as if it stood at {@code level}: the building's view takes that level until the server
+     * syncs it again, so the right column (level, next level's gains) matches the body.
+     */
+    private static void ecurie(final IColonyView colony, final int level, final int horses, final boolean far)
+    {
+        ownBody(colony, "ecurie", null, b -> {
+            try
+            {
+                final java.lang.reflect.Field field = com.minecolonies.core.colony.buildings.views.AbstractBuildingView.class.getDeclaredField("buildingLevel");
+                field.setAccessible(true);
+                field.setInt(b, level);
+            }
+            catch (final ReflectiveOperationException e)
+            {
+                throw new IllegalStateException("Cannot set the Écurie's level for the capture", e);
+            }
+            HutBodies.previewEcurie(horses, far);
+        });
+    }
+
     /** The Dépôt régional's reserve at levels 1 to 5, as {@code comptoirReserve} ships. */
     private static final int[] DEPOT_RESERVE = {48, 60, 80, 120, 240};
 
@@ -1086,6 +1150,12 @@ public final class UiScenarios
             HutBodies.previewFilons(b, done, 1, 6, 10, false, false);
         }));
         blocks.put("mine-reglages", () -> ownBody(colony, "mine_couronnes", "reglages", b -> mine(b, 640, 2_000, 200, 1.0, true, true)));
+        // The town's Écurie (one in the colony: /playtest hutte <colonie> ecurie 5), shown at the level asked: horses owned / places
+        blocks.put("ecurie-hutte-1", () -> ecurie(colony, 1, 2, false));
+        blocks.put("ecurie-hutte-3", () -> ecurie(colony, 3, 4, false));
+        blocks.put("ecurie-hutte-5", () -> ecurie(colony, 5, 8, false));
+        blocks.put("ecurie-hutte-loin", () -> ecurie(colony, 3, 4, true));
+        blocks.put("ecurie-hutte-sans-cheval", () -> ecurie(colony, 1, 0, false));
         final int crates = Crate.values().length;
         blocks.put("market",() -> openMarket(5_600));
         blocks.put("market-poor", () -> MarketScreen.open(new OpenMarketPayload(NOWHERE, series(crates, 120, 35), series(crates, 80, 25),
@@ -1150,7 +1220,13 @@ public final class UiScenarios
           new fr.kodistan.interregne.garrison.GarrisonStatePayload(b.getColony().getID(), 1, 0, 0, 5_000, 0, 0, 4, ""))));
         blocks.put("relais-chantier", () -> relais(colony, null, 0, 0, 0, "", List.of(), cid -> List.of(), tiers, 0));
         blocks.put("carte", () -> Minecraft.getInstance().setScreen(KingdomMapScreen.preview(fakeMap(), fakeRoads())));
-        blocks.put("carte-vide", () -> Minecraft.getInstance().setScreen(KingdomMapScreen.preview(new MapStatePayload(List.of(), List.of()), List.of())));
+        blocks.put("carte-vide", () -> Minecraft.getInstance().setScreen(KingdomMapScreen.preview(new MapStatePayload(List.of(), List.of(), List.of()), List.of())));
+        // A lone town and the imperial city, no road yet: the first evening of a server
+        blocks.put("carte-seule", () -> Minecraft.getInstance().setScreen(KingdomMapScreen.preview(new MapStatePayload(
+          List.of(new MapStatePayload.Colony(1, "Ville de Duncan", 640, 410)),
+          List.of(new MapStatePayload.Place(MapStatePayload.CITE, "Cité impériale", -70, -70, 70, 70),
+            new MapStatePayload.Place(MapStatePayload.DOCK, "Entrepôts de la Couronne", 0, 80, 0, 80)),
+          List.of()), List.of())));
         final var perks = List.of("+10 % de vitesse", "+20 % de vitesse · chute de +0 bloc sans dégât", "+30 % de vitesse · +5 % de saut · chute de +1 bloc sans dégât",
           "+40 % de vitesse · +10 % de saut · chute de +2 blocs sans dégât · régénération",
           "+50 % de vitesse · +15 % de saut · monte les marches sans sauter · chute de +3 blocs sans dégât · régénération et résistance");
@@ -1274,6 +1350,8 @@ public final class UiScenarios
         return new MapStatePayload(List.of(
           new MapStatePayload.Colony(1, "Vielle Ville", 0, 0), new MapStatePayload.Colony(2, "Ville Neuve", 600, 120),
           new MapStatePayload.Colony(3, "Marches de l'Ouest", -420, 380), new MapStatePayload.Colony(4, "Val-de-Loire", 180, -520)),
+          List.of(new MapStatePayload.Place(MapStatePayload.CITE, "Cité impériale", -330, -170, -190, -60),
+            new MapStatePayload.Place(MapStatePayload.DOCK, "Entrepôts de la Couronne", -260, -50, -260, -50)),
           List.of(new MapStatePayload.Caravan(1, 1, 2, "Vielle Ville → Ville Neuve : 40 × caisse de bois", 270, 55, -75, 45, 2, false),
             new MapStatePayload.Caravan(2, 3, 1, "Marches de l'Ouest → Vielle Ville : 25 × caisse de pierre", -250, 230, 140, 40, 0, false),
             new MapStatePayload.Caravan(3, 4, 1, "Val-de-Loire → Vielle Ville : 8 × caisse de minerai", 90, -260, 10, 50, 3, true)));

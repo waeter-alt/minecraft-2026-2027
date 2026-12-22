@@ -3,6 +3,7 @@ package fr.kodistan.interregne.client.cite;
 import fr.kodistan.interregne.cite.jeux.ArcheryActionPayload;
 import fr.kodistan.interregne.cite.jeux.ArcheryGame;
 import fr.kodistan.interregne.cite.jeux.ArcheryRange;
+import fr.kodistan.interregne.cite.jeux.ArcheryScores;
 import fr.kodistan.interregne.cite.jeux.ArcheryStatePayload;
 import fr.kodistan.interregne.client.hud.InterregneHud;
 import fr.kodistan.interregne.client.ui.BankShare;
@@ -181,7 +182,9 @@ public final class ArcheryScreen extends GameScreen
     {
         final Component prime = Component.literal("Battre le record rapporte ")
           .append(Component.literal(Wallet.format(state.primePerPoint())).withStyle(ChatFormatting.BOLD))
-          .append(" couronnes par point d'avance.");
+          .append(" couronnes par point d'avance, ")
+          .append(Component.literal(Wallet.format(ArcheryScores.PRIME_MAX)).withStyle(ChatFormatting.BOLD))
+          .append(" au plus par partie.");
         final int primeH = font.split(prime, width - 22).size() * 10 + 6;
         Ui.plate(graphics, x, y, x + width, y + primeH, Palette.PAPER_LIGHT, Palette.RULE, Palette.PAPER_LIGHT);
         Ui.coinTight(graphics, x + 4, y + (primeH - 10) / 2, 10);

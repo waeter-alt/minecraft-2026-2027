@@ -54,6 +54,8 @@ public final class Empire extends SavedData
 
     private final Set<UUID> intendants = new HashSet<>();
     private TitheWeight titheWeight = TitheWeight.ORDINAIRE;
+    /** The weight the current tithe was demanded with: an edict passed during a tithe waits for the next one. */
+    private TitheWeight titheWeightInForce = TitheWeight.ORDINAIRE;
     private long treasury;
     private long titheDueAt;
     private boolean titheActive;
@@ -90,9 +92,16 @@ public final class Empire extends SavedData
         return intendants.contains(player);
     }
 
+    /** The weight decreed by the last edict: the one the next tithe will be demanded with. */
     public TitheWeight titheWeight()
     {
         return titheWeight;
+    }
+
+    /** The weight of the tithe running now (Duncan, 2026-12-22: an edict applies from the next tithe only). */
+    public TitheWeight titheWeightInForce()
+    {
+        return titheActive ? titheWeightInForce : titheWeight;
     }
 
     public void setTitheWeight(final TitheWeight weight)
@@ -126,6 +135,7 @@ public final class Empire extends SavedData
     {
         titheActive = true;
         titheDueAt = dueAt;
+        titheWeightInForce = titheWeight;
         delivered.clear();
         setDirty();
     }
@@ -210,6 +220,7 @@ public final class Empire extends SavedData
         intendants.forEach(uuid -> list.add(StringTag.valueOf(uuid.toString())));
         tag.put("intendants", list);
         tag.putString("titheWeight", titheWeight.name());
+        tag.putString("titheWeightInForce", titheWeightInForce.name());
         tag.putLong("treasury", treasury);
         tag.putLong("titheDueAt", titheDueAt);
         tag.putBoolean("titheActive", titheActive);
@@ -243,6 +254,14 @@ public final class Empire extends SavedData
         catch (final IllegalArgumentException e)
         {
             empire.titheWeight = TitheWeight.ORDINAIRE;
+        }
+        try
+        {
+            empire.titheWeightInForce = TitheWeight.valueOf(tag.getString("titheWeightInForce"));
+        }
+        catch (final IllegalArgumentException e)
+        {
+            empire.titheWeightInForce = empire.titheWeight;
         }
         empire.treasury = tag.getLong("treasury");
         empire.titheDueAt = tag.getLong("titheDueAt");

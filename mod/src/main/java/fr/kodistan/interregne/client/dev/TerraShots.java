@@ -52,8 +52,7 @@ import java.util.function.Predicate;
  * own click, in survival with a rich treasury;</li>
  * <li>{@code catalogue-unique} (town hall level 2 and one Mine à couronnes: the mine at its quota), {@code catalogue-unique-bas}
  * (the list scrolled to its end), {@code catalogue-unique-fiche} (then the warehouse's card clicked), {@code terra-carte} and {@code terra-carte-survol} (the Aménagements page);</li>
- * <li>{@code terra-vide}, {@code terra-dock} (survival, rich), {@code terra-dock-gratuit} (creative), {@code terra-dock-pauvre}
- * (survival, empty treasury), {@code terra-lisser}, {@code terra-elever}, {@code terra-creuser}, {@code terra-limite},
+ * <li>{@code terra-vide}, {@code terra-dock} (survival, the tool costs nothing), {@code terra-lisser}, {@code terra-elever}, {@code terra-creuser}, {@code terra-limite},
  * {@code terra-rien}: the tool on the slope with one zone stamped, the mouse over it;</li>
  * <li>{@code aerienne-jour}, {@code aerienne-nuit}, {@code aerienne-nuit-pluie}: the same framing over the town, at noon, at
  * midnight, at midnight under a thunderstorm; {@code temoin-nuit-pluie}: the same scene seen from the same place outside the
@@ -127,8 +126,6 @@ public final class TerraShots
 
         targets.add(new UiScenarios.Target("terra-vide", 70, () -> outil(Profil.PENTE, null, 7, 0, true, 0L), pose));
         targets.add(new UiScenarios.Target("terra-dock", 70, () -> outil(Profil.PENTE, Pinceau.Mode.APLANIR, 7, 1, true, 1_000_000L), pose));
-        targets.add(new UiScenarios.Target("terra-dock-gratuit", 70, () -> outil(Profil.PENTE, Pinceau.Mode.APLANIR, 7, 1, false, null), pose));
-        targets.add(new UiScenarios.Target("terra-dock-pauvre", 70, () -> outil(Profil.PENTE, Pinceau.Mode.APLANIR, 15, 1, true, 0L), pose));
         targets.add(new UiScenarios.Target("terra-lisser", 70, () -> outil(Profil.PENTE, Pinceau.Mode.LISSER, 15, 0, true, 1_000_000L), pose));
         targets.add(new UiScenarios.Target("terra-elever", 70, () -> outil(Profil.PENTE, Pinceau.Mode.ELEVER, 7, 1, true, 1_000_000L), pose));
         targets.add(new UiScenarios.Target("terra-creuser", 70, () -> outil(Profil.PENTE, Pinceau.Mode.ELEVER, 7, -2, true, 1_000_000L), pose));
@@ -300,7 +297,7 @@ public final class TerraShots
         });
     }
 
-    /** Survival (a price to pay) or creative (free), the player unhurt either way. */
+    /** Survival or creative, the player unhurt either way. */
     private static void mode(final boolean survie)
     {
         final Minecraft mc = Minecraft.getInstance();
@@ -533,8 +530,8 @@ public final class TerraShots
               }
           }),
           new Etape(SOURIS, () -> sourisSur(solClient(centre))),
-          new Etape(70, () -> InterregneMod.LOGGER.info("[TerraShots] outil {} {} : zones {}, blocs {}, prix {}, possédé {}, lignes {}", profil, mode,
-            TerraTool.zones(), TerraTool.blocs(), TerraTool.price(), TerraTool.owned(), TerraTool.checks()))));
+          new Etape(70, () -> InterregneMod.LOGGER.info("[TerraShots] outil {} {} : zones {}, blocs {}, lignes {}", profil, mode,
+            TerraTool.zones(), TerraTool.blocs(), TerraTool.checks()))));
     }
 
     /**

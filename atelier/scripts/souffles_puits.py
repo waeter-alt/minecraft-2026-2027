@@ -141,7 +141,7 @@ def _roche(b):
             if r >= rayon + 2.4 * (h01(x, y // 2, z, 3) - 0.5):
                 continue
             if y >= EAU_BAS - 1 and r < R_BASSIN + 1:
-                continue                                                    # le bassin et sa cuve
+                continue                                                    # le fond du Puits et son ancienne cuve
             h = h01(x, y, z, 5)
             if y < -6:
                 nom = "deepslate" if h < 0.6 else "tuff"
@@ -163,12 +163,22 @@ def _roche(b):
 
 
 def _bassin_et_chemin(b):
+    """Le fond du Puits : un sol au pied de l'arbre, une demi-marche sous le chemin de ronde (Luca, 12/12 : « enlever l'eau au pied de
+    l'arbre central », tout le bassin). La cuve d'autrefois est comblee ; seul le puisard du pertuis garde son eau (souffles_pied)."""
     for x, z in cercle(R_DEHORS):
         r = r_de(x, z)
         if r < R_BASSIN:
-            b[(x, EAU_BAS - 1, z)] = S("donjon:carreaux_bassin") if (x % 6 or z % 6) else S("sea_lantern")
-            for y in range(EAU_BAS, EAU_HAUT + 1):
-                b[(x, y, z)] = S("water", level=0)
+            for y in range(EAU_BAS - 1, EAU_HAUT):
+                b[(x, y, z)] = S("donjon:carreaux_bassin")
+            if r >= R_BASSIN - 1:
+                b[(x, EAU_HAUT, z)] = S("donjon:pierre_blonde")
+                b[(x, SOL, z)] = S("donjon:margelle_blanche", type="bottom", waterlogged=False)
+            elif x % 6 == 0 and z % 6 == 0:
+                b[(x, EAU_HAUT, z)] = S("donjon:dalle_lumineuse")
+            elif r < R_TRONC + 4.5:
+                b[(x, EAU_HAUT, z)] = S("moss_block") if h01(x, 2, z, 41) < 0.7 else S("grass_block", snowy=False)
+            else:
+                b[(x, EAU_HAUT, z)] = S("smooth_quartz") if (x + z) % 7 else S("donjon:pierre_blonde")
         else:
             if r < R_BASSIN + 1:
                 for y in range(EAU_BAS - 1, SOL):
@@ -181,9 +191,6 @@ def _bassin_et_chemin(b):
                 b[(x, SOL, z)] = S("grass_block", snowy=False)
                 if r < R_PAROI and h01(x, 0, z, 11) < 0.62:
                     b[(x, SOL + 1, z)] = parterre(x, z)
-    for x, z in cercle(R_BASSIN + 1):                                       # la margelle : une demi-marche blanche au bord de l'eau
-        if r_de(x, z) >= R_BASSIN:
-            b[(x, SOL + 1, z)] = S("donjon:margelle_blanche", type="bottom", waterlogged=False)
 
 
 def _angle_de_colonne(x, z):
@@ -220,10 +227,10 @@ def _tronc(b):
                     continue
                 h = h01(x, y // 3, z, 19)
                 b[(x, y, z)] = S("stripped_oak_log", axis="y") if h < 0.18 else S("oak_log", axis="y")
-    for sx, sz in ((1, 1), (1, -1), (-1, 1), (-1, -1)):                    # les racines dans l'eau, en biais
+    for sx, sz in ((1, 1), (1, -1), (-1, 1), (-1, -1)):                    # les racines, en biais, qui plongent dans le sol du Puits
         for k in range(1, 8):
             x, z = sx * (2 + k), sz * (2 + k)
-            for y in range(EAU_BAS - 1, EAU_BAS + max(1, 6 - k)):
+            for y in range(EAU_HAUT, EAU_HAUT + max(1, 4 - k)):
                 for dx in (0, -sx):
                     b[(x + dx, y, z)] = S("oak_wood", axis="y")
     for y in range(SOL + 1, 90):                                            # du lierre sur le tronc

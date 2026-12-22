@@ -83,7 +83,7 @@ public final class TerritoireLisse
     static final int GROTTE = 4;
     static final int ECART = 2;
     /** Bornes des anneaux du bilan des arbres (blocs depuis l'hôtel de ville). */
-    static final int[] ANNEAUX = {24, 48};
+    static final int[] ANNEAUX = {48, 72};
 
     private static boolean force;
     private static boolean abonne;
