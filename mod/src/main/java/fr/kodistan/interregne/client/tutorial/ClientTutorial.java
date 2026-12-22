@@ -148,9 +148,7 @@ public final class ClientTutorial
     @Nullable
     public static Parcours.Objectif suivi()
     {
-        // Decision 9.6: the upgrade is the task only once binôme, paths and gold are done (pure rule: Cartes.suiviEffectif)
-        return state == null ? null
-                 : fr.kodistan.interregne.client.tutorial.conseils.Cartes.suiviEffectif(Parcours.suivi(etat(), state.suivi(), niveau2Pret()), etat());
+        return state == null ? null : Parcours.suivi(etat(), state.suivi(), niveau2Pret());
     }
 
     private static long pretLu;

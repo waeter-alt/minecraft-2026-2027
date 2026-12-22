@@ -309,6 +309,15 @@ public final class CarteHud
             obstacles.add(barreBox(width, height));
             // Nor on the action bar line, where the city's games write their timer and score (j2-capitale, 102-115)
             obstacles.add(new int[] {width / 2 - 160, height - 82, width / 2 + 160, height - 54});
+            // Nor on the counters of the top right corner (UiShot: « Marchand de chevaux · 16 blocs » ran into the gold)
+            for (final InterregneHud.Compteur each : InterregneHud.Compteur.values())
+            {
+                final int[] zone = InterregneHud.zone(each);
+                if (zone != null && zone[2] > 0)
+                {
+                    obstacles.add(new int[] {zone[0], zone[1], zone[0] + zone[2], zone[1] + zone[3]});
+                }
+            }
             // Never under a banner (T10)
             for (final int[] each : new int[][] {Bandeaux.boitePetit(), Bandeaux.boiteGrand(), LimiteHud.boite(), GesteHud.boite()})
             {

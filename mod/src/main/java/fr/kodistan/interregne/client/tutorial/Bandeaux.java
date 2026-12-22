@@ -48,7 +48,10 @@ public final class Bandeaux
     static final long ENTREE_MS = 260;
     static final long SORTIE_MS = 450;
 
-    record Bandeau(String titre, String sousTitre, boolean grand)
+    /**
+     * @param coche the banner tells a thing done (« ✓ … », the tutorial finished): a green tick before its title
+     */
+    record Bandeau(String titre, String sousTitre, boolean grand, boolean coche)
     {
         boolean reseau()
         {
@@ -95,7 +98,7 @@ public final class Bandeaux
             CarteHud.reussite(paye == null ? "" : paye.id(), paye == null ? sansCoche : Cartes.reussite(paye), sousTitre == null ? "" : sousTitre);
             return;
         }
-        FILE.add(new Bandeau(sansCoche, sousTitre == null ? "" : sousTitre, grand));
+        FILE.add(new Bandeau(sansCoche, sousTitre == null ? "" : sousTitre, grand, titre.startsWith("✓") || titre.equals("Tutoriel terminé")));
     }
 
     /**
@@ -302,8 +305,8 @@ public final class Bandeaux
     {
         final int max = Math.min(260, width - 16);
         final Component title = Component.literal(b.titre()).withStyle(ChatFormatting.BOLD);
-        // A subtitle that names a place asks for something to be done: nothing to tick
-        final boolean fait = !b.sousTitre().contains(" › ");
+        // Only what is done is ticked: « ⟨X⟩ est malade » or « +5 Couronnes » say something else
+        final boolean fait = b.coche();
         final int tick = fait ? 12 : 0;
         final List<FormattedCharSequence> titleLines = font.split(title, max - 16 - tick);
         final boolean coin = b.sousTitre().contains("Couronne");

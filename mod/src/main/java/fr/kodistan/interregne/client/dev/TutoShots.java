@@ -362,6 +362,35 @@ public final class TutoShots
         // cannot be brought to the bottom left corner here
         carte(targets, "tuto-carte-fleche",
           () -> etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), Set.of("townhall"), debut, Parcours.STOCK));
+        // --- Lot D's new bubbles: the path launched, the terraforming, what comes next in a window that stays open ---
+        target(targets, "tuto-pose-chemin-lance", "pose.chemin.lance", List.of(new Clic(12, s -> {
+            etat(key, acte2, Set.of(Parcours.INVITATION, Parcours.CHEMIN), ouverts, Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.BINOME,
+              Parcours.LOGER, Parcours.CHEMINS), Parcours.CHEMINS);
+            force = ClientTutorial.state();
+        })), () -> {
+            chemins(key);
+            BuildMode.openPath();
+        });
+        if (Parcours.byId(TERRAFORMATION) != null)
+        {
+            final Set<String> avantTerra = Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.BINOME, Parcours.LOGER, Parcours.CHEMINS);
+            final Set<String> faitsAvant = Set.of(Parcours.INVITATION, Parcours.CHEMIN);
+            target(targets, "tuto-cat-terra", "cat.terra", List.of(new Clic(12, s -> clic(s, Anchors.category("GROUNDS")))), () -> {
+                etat(key, acte2, faitsAvant, ouverts, avantTerra, TERRAFORMATION);
+                CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
+            });
+            target(targets, "tuto-pose-terra", "pose.terra", List.of(), () -> {
+                etat(key, acte2, faitsAvant, ouverts, avantTerra, TERRAFORMATION);
+                BuildMode.openTerra();
+            });
+            target(targets, "tuto-pose-terra-fait", "pose.terra.fait", List.of(new Clic(12, s -> {
+                etat(key, acte2, Set.of(Parcours.INVITATION, Parcours.CHEMIN, "terrassement"), ouverts, avantTerra, TERRAFORMATION);
+                force = ClientTutorial.state();
+            })), () -> {
+                etat(key, acte2, faitsAvant, ouverts, avantTerra, TERRAFORMATION);
+                BuildMode.openTerra();
+            });
+        }
         target(targets, "tuto-cat-chemin", "cat.action.categorie", List.of(), () -> {
             chemins(key);
             CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
@@ -415,7 +444,8 @@ public final class TutoShots
                 apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE, Parcours.DECORE), Parcours.FIN);
                 ColonyHubScreen.open(hall);
             });
-            target(targets, "tuto-muraille-plan", "muraille.deux", List.of(), () -> {
+            // No bubble in the planner before « Bâtir » any more (lot D): its own thread of three steps speaks
+            target(targets, "tuto-muraille-plan", null, List.of(), () -> {
                 apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT), Parcours.MURAILLES);
                 mc.setScreen(new fr.kodistan.interregne.client.walls.WallPlannerScreen(hall));
             });
@@ -433,6 +463,32 @@ public final class TutoShots
                 final var p = warehouse.getPosition();
                 mc.player.connection.sendCommand("tp @s " + p.getX() + " " + (p.getY() + 1) + " " + p.getZ());
                 HutScreen.open(warehouse);
+            });
+        }
+        if (warehouse != null)
+        {
+            // Opened, its list already told: what comes next, in the window that stays open
+            target(targets, "tuto-entrepot-suite", "entrepot.suite", List.of(), () -> {
+                appliquer(new TutorialSyncPayload(key, "Bourg-Épine", true, false, false, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(),
+                  Set.of("townhall", "warehouse"), Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK),
+                  Set.of(fr.kodistan.interregne.client.tutorial.conseils.Batiments.ID_ENTREPOT), Parcours.BINOME, 0));
+                ClientTutorial.setSuspended(false);
+                Conseils.oublier();
+                HutScreen.open(warehouse);
+            });
+        }
+        if (hall != null)
+        {
+            // An invitation sent: the Membres page stays open on « Envoyée » and says what comes next
+            target(targets, "tuto-membres-suite", "membres.suite", List.of(), () -> {
+                binome(key, true);
+                final var moi = new fr.kodistan.interregne.network.MembresEtatPayload.Membre(mc.player.getUUID(), mc.player.getGameProfile().getName(), true, "", "");
+                final var invite = new fr.kodistan.interregne.network.MembresEtatPayload.Sortie(java.util.UUID.nameUUIDFromBytes("Lucas".getBytes(StandardCharsets.UTF_8)),
+                  "Lucas", 3_600_000L, "", "");
+                fr.kodistan.interregne.client.hut.membres.ClientMembres.forcer(new fr.kodistan.interregne.network.MembresEtatPayload(colony.getID(), colony.getName(),
+                  List.of(moi), List.of(invite), null, 0, false, 0, false), List.of(), List.of());
+                ColonyHubScreen.open(hall);
+                fr.kodistan.interregne.client.hut.membres.MembresScreen.open(hall, mc.screen);
             });
         }
         final IBuildingView mine = types.get("mine_couronnes");

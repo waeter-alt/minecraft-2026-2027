@@ -62,6 +62,7 @@ public final class Cartes
     /** The actions done from a catalogue category, and that category (label, {@code CatalogueIndex.Need} name). */
     public static final java.util.Map<String, Categorie> CATEGORIE_ACTION = java.util.Map.of(
       Parcours.CHEMIN, new Categorie("Aménagements", "GROUNDS"),
+      Parcours.TERRASSEMENT, new Categorie("Aménagements", "GROUNDS"),
       Parcours.MURAILLE, new Categorie("Murailles", "WALLS"),
       Parcours.DECORE, new Categorie("Décoration", "DECORATION"));
     // Short, he read it in passing (naif-4); from this card on the build mode draws the neighbours' maximum level again
@@ -401,9 +402,6 @@ public final class Cartes
     public static final String DECOUVRIR = "À découvrir";
     public static final String ET_MAINTENANT = "Et maintenant ?";
     public static final String AMELIORER = "Hôtel de ville › Améliorer";
-    static final String TERRAFORMATION = "terraformation";
-    /** What comes before « Améliore l'hôtel de ville » (decision 9.6), and the new step right after the paths. */
-    static final List<String> AVANT_NIVEAU2 = List.of(Parcours.BINOME, Parcours.CHEMINS, TERRAFORMATION, Parcours.OR);
     private static final String BAGUETTE = "Ouvre la baguette : clic droit.";
 
     private record Chapitre(String nom, int faites, int total, boolean pret)
@@ -411,9 +409,9 @@ public final class Cartes
     }
 
     /**
-     * The objective the HUD follows: the course's own (Parcours.suivi), except that the town hall's upgrade only becomes the
-     * task once the binôme, the paths, the terraforming and the gold are done (decision 9.6), so that being rich early does
-     * not make them vanish unseen.
+     * The objective the card writes: the one followed, except that the town hall's upgrade only becomes the task once the
+     * binôme, the paths, the terraforming and the gold are done (decision 9.6, {@code Parcours.AVANT_NIVEAU2}). Parcours.suivi
+     * already says so when the town can pay; this holds the same line whoever built the context.
      */
     @Nullable
     public static Parcours.Objectif suiviEffectif(@Nullable final Parcours.Objectif suivi, final Parcours.Etat etat)
@@ -423,7 +421,7 @@ public final class Cartes
             return suivi;
         }
         boolean reste = false;
-        for (final String id : AVANT_NIVEAU2)
+        for (final String id : Parcours.AVANT_NIVEAU2)
         {
             final Parcours.Objectif o = Parcours.byId(id);
             reste |= o != null && !Parcours.fait(o, etat) && !etat.payes().contains(id);
@@ -549,7 +547,7 @@ public final class Cartes
                         texte = "Trace un chemin";
                         relance = "Deux clics au sol suffisent.";
                     }
-                    case "terrassement" ->
+                    case Parcours.TERRASSEMENT ->
                     {
                         texte = "Aplanis une zone";
                         raison = "Sous tes bâtiments, le sol s'aplanit seul. Ici, à la main.";
