@@ -366,7 +366,9 @@ def cupola(g):
     g.fill(-1, 1, ridge + 3, ridge + 3, -3, -1, PLANK)
     g.lantern(0, ridge + 1, -2)   # the cupola glows at night (and no monster spawns in it)
     g.roof('x', -1, 1, -3, -1, ridge + 4, wall=PLANK)
-    g.put(0, ridge + 7, -2, VANE)
+    # At the front end of the ridge (z -4, the roof's overhang): in the middle of it, the ridge in front hid the whole
+    # vane (1.2 blocks) from the forecourt and the street.
+    g.put(0, ridge + 7, -4, VANE)
 
 
 # ---------------------------------------------------------------- outside
