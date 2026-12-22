@@ -129,16 +129,16 @@ public final class WallRoadScenario implements Scenario
         return (x, z) -> WallLayout.overRoad(Terrain.probe(level, x, z), x, z, roads::onRoad);
     }
 
-    private WallLayout layout(final ServerLevel level, final IColony colony, final List<WallTrace.Point> points, final List<WallTrace.Point> gates)
+    /** The trace as the server builds it: the player's, accommodated to the roads ({@link Walls#accommoder}). */
+    private WallLayout layout(final ServerLevel level, final IColony colony, final WallLayout.Accommodement accommodement)
     {
-        return WallLayout.of(points, false, gates, WallLevels.of(1), reader(level), (x, z) -> colony.isCoordInColony(level, new BlockPos(x, 64, z)));
+        return WallLayout.of(accommodement.points(), false, accommodement.gates(), WallLevels.of(1), reader(level),
+          (x, z) -> colony.isCoordInColony(level, new BlockPos(x, 64, z)));
     }
 
-    private List<WallTrace.Point> withCrossings(final ServerLevel level, final List<WallTrace.Point> points, final List<WallTrace.Point> userGates)
+    private WallLayout.Accommodement accommoder(final ServerLevel level, final List<WallTrace.Point> points, final List<WallTrace.Point> userGates)
     {
-        final List<WallTrace.Point> gates = new ArrayList<>(userGates);
-        gates.addAll(WallLayout.crossings(points, false, userGates, RouteRegistry.get(level.getServer())::onRoad));
-        return gates;
+        return Walls.accommoder(level.getServer(), points, false, userGates);
     }
 
     @Override
@@ -160,9 +160,9 @@ public final class WallRoadScenario implements Scenario
                     return line;
                 }
                 traceChecks(colony, level);
-                final List<WallTrace.Point> gates = withCrossings(level, trace, List.of());
-                built = layout(level, colony, trace, gates);
-                Walls.onBuild(new WallBuildPayload(colony.getID(), WallTrace.flat(trace), WallTrace.flat(gates), false, 1), context(player));
+                built = layout(level, colony, accommoder(level, trace, List.of()));
+                // The player's drawing and no gate of his own: the server lets the road through itself
+                Walls.onBuild(new WallBuildPayload(colony.getID(), WallTrace.flat(trace), WallTrace.flat(List.of()), false, 1), context(player));
                 final boolean started = Walls.building(colony);
                 checks.add(check("server accepts the wall across the road and starts its site", started));
                 step = started ? 1 : 9;
@@ -199,8 +199,9 @@ public final class WallRoadScenario implements Scenario
     /** The three ways a trace can meet the road, judged on the real ground before anything is built. */
     private void traceChecks(final IColony colony, final ServerLevel level)
     {
-        final List<WallTrace.Point> across = withCrossings(level, trace, List.of());
-        final WallLayout crossing = layout(level, colony, trace, across);
+        final WallLayout.Accommodement accommodement = accommoder(level, trace, List.of());
+        final List<WallTrace.Point> across = accommodement.gates();
+        final WallLayout crossing = layout(level, colony, accommodement);
         checks.add(check("wall across the road gets exactly one automatic gate (" + across + ")", across.size() == 1));
         checks.add(check("wall across the road has no red cell (blocked=" + crossing.blocked() + ")", crossing.blocked() == 0));
 
@@ -226,15 +227,15 @@ public final class WallRoadScenario implements Scenario
         else
         {
             final List<WallTrace.Point> lengthwise = List.of(new WallTrace.Point(along, rz + 8), new WallTrace.Point(along, rz + 24));
-            final WallLayout onTop = layout(level, colony, lengthwise, withCrossings(level, lengthwise, List.of()));
+            final WallLayout onTop = layout(level, colony, accommoder(level, lengthwise, List.of()));
             checks.add(check("wall laid along the road is refused (blocked=" + onTop.blocked() + ")", onTop.blocked() > 0));
             final List<WallTrace.Point> edge = List.of(new WallTrace.Point(along + 3, rz + 8), new WallTrace.Point(along + 3, rz + 24));
-            final WallLayout onEdge = layout(level, colony, edge, withCrossings(level, edge, List.of()));
+            final WallLayout onEdge = layout(level, colony, accommoder(level, edge, List.of()));
             checks.add(check("wall laid on the road's edge is refused (blocked=" + onEdge.blocked() + ")", onEdge.blocked() > 0));
         }
 
         final List<WallTrace.Point> playerGate = List.of(new WallTrace.Point(rx + 5, rz));
-        final WallLayout offset = layout(level, colony, trace, withCrossings(level, trace, playerGate));
+        final WallLayout offset = layout(level, colony, accommoder(level, trace, playerGate));
         checks.add(check("player's gate 5 blocks beside the road: road cells shown red (blocked=" + offset.blocked() + ")", offset.blocked() > 0));
     }
 

@@ -116,8 +116,7 @@ public final class WallPlannerScreen extends Screen
      * The gates placed so far, by their centre cell on the trace, in the order they were placed (the first is free).
      */
     private final List<WallTrace.Point> gates = new ArrayList<>();
-    /** The gates placed plus those the trace gets on its own where it crosses a road, for the trace they were worked out on. */
-    private List<WallTrace.Point> allGates = List.of();
+    /** The trace, gates and roads {@link #accommodement} was worked out for. */
     private String allGatesKey = "";
     private boolean gateMode;
     private boolean wasDone;
@@ -203,6 +202,26 @@ public final class WallPlannerScreen extends Screen
     }
 
     /**
+     * Each town's wall as its player drew it (key as RegionalTreasury.keyOf), as the server last told this client.
+     */
+    private static final java.util.Map<String, fr.kodistan.interregne.walls.WallsNetwork.DessinPayload> DESSINS = new java.util.HashMap<>();
+
+    /**
+     * The server's word on a wall's drawing; it comes just before the wall itself ({@link ClientWalls#put}).
+     */
+    public static void dessin(final fr.kodistan.interregne.walls.WallsNetwork.DessinPayload payload)
+    {
+        if (payload.trace().isEmpty())
+        {
+            DESSINS.remove(payload.colony());
+        }
+        else
+        {
+            DESSINS.put(payload.colony(), payload);
+        }
+    }
+
+    /**
      * Loads the colony's wall as the server last sent it (or nothing): its trace, gates and level.
      */
     private void adopt(@Nullable final fr.kodistan.interregne.network.WallSyncPayload wall)
@@ -221,7 +240,11 @@ public final class WallPlannerScreen extends Screen
         {
             return;
         }
-        for (final WallTrace.Point point : WallTrace.unflat(wall.points()))
+        // The player's own drawing, not the wall as it stands (towers moved, stretches added for the roads): what he
+        // retraces and what an upgrade sends again. Gone only for a wall the server has not described (then what stands)
+        final fr.kodistan.interregne.walls.WallsNetwork.DessinPayload dessin = DESSINS.get(wall.colony());
+        final boolean drawn = dessin != null && !dessin.trace().isEmpty();
+        for (final WallTrace.Point point : WallTrace.unflat(drawn ? dessin.trace() : wall.points()))
         {
             trace.add(point);
         }
@@ -233,7 +256,7 @@ public final class WallPlannerScreen extends Screen
         {
             trace.finish();
         }
-        gates.addAll(WallTrace.unflat(wall.gates()));
+        gates.addAll(WallTrace.unflat(drawn ? dessin.userGates() : wall.gates()));
         originalKey = shapeKey();
         originalTrace = trace.points() + "|" + trace.closed();
         wasDone = true;
@@ -446,6 +469,11 @@ public final class WallPlannerScreen extends Screen
                 {
                     screen.gates.add(new WallTrace.Point(nw.x() + side / 2, nw.z()));
                 }
+                else if (cas.equals("route-coin"))
+                {
+                    // The player's own gate on the west side, clear of the road's corner
+                    screen.gates.add(new WallTrace.Point(nw.x(), nw.z() + side / 2));
+                }
                 else if (!cas.equals("sans-porte") && !cas.equals("porte-seule"))
                 {
                     screen.gates.add(new WallTrace.Point(nw.x() + side / 2, nw.z()));
@@ -461,6 +489,24 @@ public final class WallPlannerScreen extends Screen
                         screen.gates.add(new WallTrace.Point(nw.x() + side, nw.z() + side / 2));
                     }
                     case "trop-cher" -> screen.maquetteBourse = 170L;
+                    case "route-coin" ->
+                    {
+                        // A made-up road at 45 degrees (a staircase, as the game lays them) onto the north-east corner,
+                        // on the open side of the mock-up's square: the preview moves the tower or adds a straight
+                        // stretch, and the gate it gets
+                        final java.util.Set<Long> route = new java.util.HashSet<>();
+                        final int cx = nw.x() + side;
+                        final int cz = nw.z();
+                        for (int k = -12; k <= 30; k++)
+                        {
+                            route.add(fr.kodistan.interregne.walls.WallRegistry.cell(cx + k, cz - k));
+                            route.add(fr.kodistan.interregne.walls.WallRegistry.cell(cx + k + 1, cz - k));
+                        }
+                        screen.maquetteRoute = route;
+                        final WallLayout.Accommodement a = screen.accommode(screen.trace.points(), true);
+                        fr.kodistan.interregne.InterregneMod.LOGGER.info("UiShot: a road onto the corner {},{}: trace {} -> {}, gates {}, notes {}", cx, cz,
+                          screen.trace.points(), a.points(), a.gates(), a.notes());
+                    }
                     case "refus" -> screen.refusServeur("La muraille s'éloigne trop de l'hôtel de ville.");
                     default ->
                     {
@@ -547,7 +593,8 @@ public final class WallPlannerScreen extends Screen
             screen.wasDone = true;
             screen.retouche = false;
             screen.gateMode = seule == null;
-            final WallLayout essai = WallLayout.of(screen.trace.points(), true, screen.withCrossings(screen.trace.points(), true), screen.level, WallPlanner::probe, screen::inColony);
+            final WallLayout.Accommodement accommode = screen.accommode(screen.trace.points(), true);
+            final WallLayout essai = WallLayout.of(accommode.points(), true, accommode.gates(), screen.level, WallPlanner::probe, screen::inColony);
             final int[] causes = essai.causes();
             fr.kodistan.interregne.InterregneMod.LOGGER.info("UiShot: enclosure round the whole town {}: {} ; length {}, cost {}, gate set alone {}, in a building {}, on a road {}, ravine {}, outside the town {}, gates {}; town hall at {},{} ; buildings' room:{}",
               screen.trace.points(), essai.blocked() == 0 && essai.gates().size() > 0 ? "ACCEPTEE" : "REFUSEE", essai.length(), essai.cost(screen.level), seule,
@@ -588,7 +635,8 @@ public final class WallPlannerScreen extends Screen
             screen.wasDone = true;
             screen.retouche = false;
             screen.gateMode = seule == null;
-            final WallLayout essai = WallLayout.of(screen.trace.points(), true, screen.withCrossings(screen.trace.points(), true), screen.level, WallPlanner::probe, screen::inColony);
+            final WallLayout.Accommodement accommode = screen.accommode(screen.trace.points(), true);
+            final WallLayout essai = WallLayout.of(accommode.points(), true, accommode.gates(), screen.level, WallPlanner::probe, screen::inColony);
             final int[] causes = essai.causes();
             int reach = 0;
             while (reach < 200 && screen.inColony(c.getX() + reach, c.getZ()))
@@ -599,8 +647,10 @@ public final class WallPlannerScreen extends Screen
             final WallLayout.Ground debout = WallPlanner.solBatimentsDebout();
             final WallTrace.Point seuleDebout = WallLayout.bestGate(screen.trace.points(), true, List.of(), screen.level, debout, screen::inColony);
             final List<WallTrace.Point> portesDebout = new ArrayList<>(seuleDebout == null ? List.<WallTrace.Point>of() : List.of(seuleDebout));
-            portesDebout.addAll(WallLayout.crossings(screen.trace.points(), true, portesDebout, cell -> ClientRoads.at((int) (cell >> 32), (int) cell) != null));
-            final WallLayout essaiDebout = WallLayout.of(screen.trace.points(), true, portesDebout, screen.level, debout, screen::inColony);
+            final WallLayout.Accommodement accommodeDebout = WallLayout.accommoder(screen.trace.points(), true, portesDebout, screen::onRoad);
+            portesDebout.clear();
+            portesDebout.addAll(accommodeDebout.gates());
+            final WallLayout essaiDebout = WallLayout.of(accommodeDebout.points(), true, portesDebout, screen.level, debout, screen::inColony);
             fr.kodistan.interregne.InterregneMod.LOGGER.info("UiShot: enclosure of half-side {} around the town hall: {} ; length {}, cost {}, gate set alone {}, in a building {}, on a road {}, ravine {}, outside the town {}, gates that do not hold {}; the town reaches {} blocks east ; with the buildings as they stand today: {} (in a building {}, other {})",
               r, essai.blocked() == 0 && (seule != null || essai.gates().size() > 0) ? "ACCEPTEE" : "REFUSEE", essai.length(), essai.cost(screen.level), seule,
               causes[WallLayout.BATIMENT], causes[WallLayout.ROUTE], causes[WallLayout.RAVIN], causes[WallLayout.HORS_VILLE], causes[WallLayout.PORTE] + causes[WallLayout.TROP_DE_PORTES], reach,
@@ -1367,7 +1417,7 @@ public final class WallPlannerScreen extends Screen
             if (!key.equals(layoutKey) && !trace.isEmpty())
             {
                 layoutKey = key;
-                layout = WallLayout.of(trace.points(), trace.closed(), withCrossings(trace.points(), trace.closed()), level, WallPlanner::probe, this::inColony, forgive());
+                layout = apercu(trace.points(), trace.closed());
             }
             WallPlanner.show(null, null, false, null);
             return;
@@ -1489,7 +1539,7 @@ public final class WallPlannerScreen extends Screen
             {
                 points.add(candidate);
             }
-            layout = points.isEmpty() ? null : WallLayout.of(points, closed, withCrossings(points, closed), level, WallPlanner::probe, this::inColony, forgive());
+            layout = points.isEmpty() ? null : apercu(points, closed);
         }
         WallPlanner.choisie(selected >= 0 && candidate == null ? trace.points().get(selected) : selected >= 0 ? candidate : null);
         WallPlanner.show(Double.isNaN(closeYaw) && !overBuiltWall() ? layout : null, candidate != null ? candidate : grab, closing || finishing || candidate == null && grab != null, null);
@@ -1797,7 +1847,7 @@ public final class WallPlannerScreen extends Screen
         if (committed == null || !committedKey.equals(this.committedKey))
         {
             this.committedKey = committedKey;
-            committed = WallLayout.of(trace.points(), trace.closed(), all, level, WallPlanner::probe, this::inColony, forgive());
+            committed = WallLayout.of(accommode(trace.points(), trace.closed()).points(), trace.closed(), all, level, WallPlanner::probe, this::inColony, forgive());
         }
         gateSpot = hover == null || committed.ownGates() >= WallLevels.MAX_GATES || committed.gateAt(hover) != null ? null : committed.gateSpot(hover, all);
         final String key = trace.version() + "|gate|" + gateSpot + "|" + all + "|" + target();
@@ -1812,7 +1862,7 @@ public final class WallPlannerScreen extends Screen
             {
                 final List<WallTrace.Point> preview = new ArrayList<>(all);
                 preview.add(gateSpot);
-                layout = WallLayout.of(trace.points(), trace.closed(), preview, level, WallPlanner::probe, this::inColony, forgive());
+                layout = WallLayout.of(accommode(trace.points(), trace.closed()).points(), trace.closed(), preview, level, WallPlanner::probe, this::inColony, forgive());
             }
         }
         WallPlanner.show(layout, null, false, gateSpot);
@@ -1824,18 +1874,51 @@ public final class WallPlannerScreen extends Screen
      */
     private List<WallTrace.Point> withCrossings(final List<WallTrace.Point> points, final boolean closed)
     {
-        final String key = points + "|" + closed + "|" + gates + "|" + ClientRoads.version();
+        return accommode(points, closed).gates();
+    }
+
+    /**
+     * The trace as the server will build it ({@link WallLayout#accommoder}, the same function): every road it meets
+     * let through by a gate, a tower moved off it or a straight stretch added where the gate needs one. The player's
+     * own towers stay where he put them in {@code trace}; the preview shows this one.
+     */
+    private WallLayout.Accommodement accommode(final List<WallTrace.Point> points, final boolean closed)
+    {
+        final String key = points + "|" + closed + "|" + gates + "|" + ClientRoads.version() + "|" + (maquetteRoute == null ? 0 : maquetteRoute.size());
         if (!key.equals(allGatesKey))
         {
             allGatesKey = key;
-            final List<WallTrace.Point> all = new ArrayList<>(gates);
-            if (ClientRoads.any() && !points.isEmpty())
-            {
-                all.addAll(WallLayout.crossings(points, closed, gates, cell -> ClientRoads.at((int) (cell >> 32), (int) cell) != null));
-            }
-            allGates = all;
+            accommodement = routes() && !points.isEmpty() ? WallLayout.accommoder(points, closed, List.copyOf(gates), this::onRoad)
+                              : new WallLayout.Accommodement(List.copyOf(points), List.copyOf(gates), List.of());
         }
-        return allGates;
+        return accommodement;
+    }
+
+    private WallLayout.Accommodement accommodement = new WallLayout.Accommodement(List.of(), List.of(), List.of());
+
+    /**
+     * Dev captures only: a made-up road's centre cells, in place of the server's (nothing is sent).
+     */
+    @Nullable
+    private java.util.Set<Long> maquetteRoute;
+
+    private boolean routes()
+    {
+        return maquetteRoute != null ? !maquetteRoute.isEmpty() : ClientRoads.any();
+    }
+
+    private boolean onRoad(final long cell)
+    {
+        return maquetteRoute != null ? maquetteRoute.contains(cell) : ClientRoads.at((int) (cell >> 32), (int) cell) != null;
+    }
+
+    /**
+     * The trace as it stands once laid out, for the preview.
+     */
+    private WallLayout apercu(final List<WallTrace.Point> points, final boolean closed)
+    {
+        final WallLayout.Accommodement a = accommode(points, closed);
+        return WallLayout.of(a.points(), closed, a.gates(), level, WallPlanner::probe, this::inColony, forgive());
     }
 
     private int gateCount()
@@ -1849,7 +1932,7 @@ public final class WallPlannerScreen extends Screen
     private List<String> roadLines()
     {
         final List<String> out = new ArrayList<>();
-        if (trace.isEmpty() || !ClientRoads.any())
+        if (trace.isEmpty() || !routes())
         {
             return out;
         }
@@ -2024,6 +2107,19 @@ public final class WallPlannerScreen extends Screen
           new String[] {"Maj + clic", "angle libre"});
         final int blocked = layout == null || forgiving() ? 0 : layout.blocked();
         final List<String> roads = roadLines();
+        // What the game changed in the trace to let the roads through, said before the player pays for it
+        // A note too long for the panel goes on two rows, never cut
+        final List<String> said = layout == null || trace.isEmpty() || building() ? List.of() : accommodement.notes();
+        final List<net.minecraft.util.FormattedCharSequence> notes = new ArrayList<>();
+        final List<Integer> noteColors = new ArrayList<>();
+        for (final String note : said)
+        {
+            for (final net.minecraft.util.FormattedCharSequence part : font.split(Component.literal(note), inner))
+            {
+                notes.add(part);
+                noteColors.add(note.equals(WallLayout.NOTE_ROUGE) ? 0xFFB03A2E : Palette.INK);
+            }
+        }
         final boolean showHelp = helpOpen != null && helpOpen;
         if (showHelp)
         {
@@ -2058,7 +2154,7 @@ public final class WallPlannerScreen extends Screen
             return;
         }
         final boolean batiment = layout != null && layout.causes()[WallLayout.BATIMENT] > 0;
-        final int height = pad + 10 + row + 8 + row * 3 + roads.size() * row + (blocked > 0 ? row * 2 : 0) + (batiment ? row : 0) + row + 5 + 1 + 7 + row + pad - 4;
+        final int height = pad + 10 + row + 8 + row * 3 + roads.size() * row + notes.size() * row + (blocked > 0 ? row * 2 : 0) + (batiment ? row : 0) + row + 5 + 1 + 7 + row + pad - 4;
         panelX1 = x + panelW;
         panelY1 = y + height;
         Ui.plate(graphics, x, y, x + panelW, y + height, translucent(Palette.PANEL), Palette.EDGE, translucent(Palette.PAPER_LIGHT));
@@ -2088,6 +2184,11 @@ public final class WallPlannerScreen extends Screen
         for (final String road : roads)
         {
             graphics.drawString(font, Ui.fit(font, "  ⇄ " + road, inner), x + pad, ty, Palette.MUTED, false);
+            ty += row;
+        }
+        for (int i = 0; i < notes.size(); i++)
+        {
+            graphics.drawString(font, notes.get(i), x + pad, ty, noteColors.get(i), false);
             ty += row;
         }
         if (blocked > 0)
@@ -2682,7 +2783,8 @@ public final class WallPlannerScreen extends Screen
      */
     private void build()
     {
-        PacketDistributor.sendToServer(new WallBuildPayload(colony.getID(), WallTrace.flat(trace.points()), WallTrace.flat(withCrossings(trace.points(), trace.closed())), trace.closed(), target()));
+        // The player's drawing and his own gates only: the server lets the roads through itself, as the preview did
+        PacketDistributor.sendToServer(new WallBuildPayload(colony.getID(), WallTrace.flat(trace.points()), WallTrace.flat(gates), trace.closed(), target()));
         // During the course's step the planner closes on the game once the site has started (a refusal keeps it open,
         // ClientWalls.refus); otherwise it stays open: the player watches the site from above, and leaves when they like
         fr.kodistan.interregne.client.ui.FermetureEtape.armer(fr.kodistan.interregne.tutorial.Parcours.MURAILLE);

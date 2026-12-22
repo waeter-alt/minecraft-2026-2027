@@ -455,11 +455,15 @@ public final class UiScenarios
                 case "maq-mur" -> {
                     // The planner as a first-time player meets it, one moment per capture (mock-ups, nothing is sent)
                     for (final String cas : new String[] {"vide", "vide-offerte", "trace", "trace-offerte", "sans-porte", "aucune-place", "diagonale", "obstacles", "offerte", "payant", "trop-cher", "refus",
-                      "porte-seule", "porte-seule-offerte", "offerte-portes", "limite", "ouverture", "entourer", "dehors", "aide", "choisie"})
+                      "porte-seule", "porte-seule-offerte", "offerte-portes", "limite", "ouverture", "entourer", "dehors", "aide", "choisie", "route-coin"})
                     {
                         targets.add(new Target("maq-mur-" + cas, 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openMaquette(colony.getTownHall(), cas)));
                     }
                 }
+                case "muraille" ->
+                    // The preview of a wall whose corner stands on a road: the gate the game adds there, the tower it
+                    // moves or the stretch it straightens, said in the panel before the player pays (mock-up, nothing sent)
+                    targets.add(new Target("muraille", 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openMaquette(colony.getTownHall(), "route-coin")));
                 case "essai-mur" -> {
                     // Trials of the wall rules as a player meets them; they change the world, run them on a copy of the save
                     targets.add(new Target("essai-mur-frole", 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openEssai(colony.getTownHall(), "frole")));

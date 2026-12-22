@@ -27,10 +27,19 @@ public final class WallRegistry extends SavedData
      * @param ground the terrain under its footprint before it was built, by cell (see {@link #cell})
      * @param placed every block position it set, as BlockPos longs
      * @param spent  Couronnes paid for it in all (building, retouches, upgrades); -1 for a wall saved before this was kept
+     * @param trace  the player's own drawing, before the roads were let through ({@link WallLayout#accommoder}): what
+     *               the planner loads back and an upgrade sends again; {@code points} and {@code gates} are what stands
+     * @param userGates the gates the player set himself, the roads' left out
      */
     public record Wall(List<WallTrace.Point> points, List<WallTrace.Point> gates, boolean closed, int level, Map<Long, Terrain.Probe> ground,
-                       long[] placed, long spent)
+                       long[] placed, long spent, List<WallTrace.Point> trace, List<WallTrace.Point> userGates)
     {
+        /** A wall whose drawing is what stands (tests, scenarios). */
+        public Wall(final List<WallTrace.Point> points, final List<WallTrace.Point> gates, final boolean closed, final int level,
+          final Map<Long, Terrain.Probe> ground, final long[] placed, final long spent)
+        {
+            this(points, gates, closed, level, ground, placed, spent, points, gates);
+        }
     }
 
     private final Map<String, Wall> walls = new HashMap<>();
@@ -162,9 +171,13 @@ public final class WallRegistry extends SavedData
                 final boolean water = (grounds[i] & (1 << 20)) != 0;
                 ground.put(cells[i], new Terrain.Probe((grounds[i] & 0xFFFFF) - 4096, false, water, true));
             }
-            registry.walls.put(key, new Wall(points(entry.getIntArray("x"), entry.getIntArray("z")), points(entry.getIntArray("gx"), entry.getIntArray("gz")),
-              entry.getBoolean("closed"), Math.max(1, entry.getInt("level")), ground, entry.getLongArray("placed"),
-              entry.contains("spent") ? entry.getLong("spent") : -1));
+            final List<WallTrace.Point> points = points(entry.getIntArray("x"), entry.getIntArray("z"));
+            final List<WallTrace.Point> gates = points(entry.getIntArray("gx"), entry.getIntArray("gz"));
+            // No compatibility kept: a wall saved without the drawing takes what stands, only so as not to break
+            registry.walls.put(key, new Wall(points, gates, entry.getBoolean("closed"), Math.max(1, entry.getInt("level")), ground, entry.getLongArray("placed"),
+              entry.contains("spent") ? entry.getLong("spent") : -1,
+              entry.contains("tx") ? points(entry.getIntArray("tx"), entry.getIntArray("tz")) : points,
+              entry.contains("ugx") ? points(entry.getIntArray("ugx"), entry.getIntArray("ugz")) : gates));
         }
         for (final net.minecraft.nbt.Tag key : tag.getList("unfinished", net.minecraft.nbt.Tag.TAG_STRING))
         {
@@ -191,6 +204,10 @@ public final class WallRegistry extends SavedData
             wall.putIntArray("z", value.points().stream().mapToInt(WallTrace.Point::z).toArray());
             wall.putIntArray("gx", value.gates().stream().mapToInt(WallTrace.Point::x).toArray());
             wall.putIntArray("gz", value.gates().stream().mapToInt(WallTrace.Point::z).toArray());
+            wall.putIntArray("tx", value.trace().stream().mapToInt(WallTrace.Point::x).toArray());
+            wall.putIntArray("tz", value.trace().stream().mapToInt(WallTrace.Point::z).toArray());
+            wall.putIntArray("ugx", value.userGates().stream().mapToInt(WallTrace.Point::x).toArray());
+            wall.putIntArray("ugz", value.userGates().stream().mapToInt(WallTrace.Point::z).toArray());
             wall.putBoolean("closed", value.closed());
             wall.putInt("level", value.level());
             final long[] cells = new long[value.ground().size()];
