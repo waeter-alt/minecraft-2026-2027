@@ -19,8 +19,8 @@ import java.util.List;
  * @param walls     the enclosure, world blocks, in order; empty for a zone made of boxes only
  * @param towers    towers standing on the walls (their own margin included)
  * @param boxes     boxes counted whole (their own margin included)
- * @param palace    the imperial palace as one polygon: its platform and the upper half of the great stair that climbs to it
- *                  (from the middle of the stair, Duncan's rule of 2026-12-21); empty when the city has no palace
+ * @param palace    the imperial palace as one polygon: its platform and the great stair's top terrace
+ *                  (from the top of the steps, Duncan's rule of 2026-12-22); empty when the city has no palace
  */
 public record CityZone(String dimension, List<Point> walls, List<Circle> towers, List<Box> boxes, List<Point> palace)
 {
@@ -29,9 +29,10 @@ public record CityZone(String dimension, List<Point> walls, List<Circle> towers,
      */
     public static final int PALACE_HYSTERESIS = 4;
     /**
-     * Share of the great stair, from its top, that already belongs to the palace.
+     * Rows of the great stair, from its top, that already belong to the palace: its top terrace, up to the last step of
+     * the first flight (GrandEscalier, z 0…9). Duncan, 2026-12-22: the palace starts at the top of the steps.
      */
-    public static final double STAIR_SHARE = 0.5;
+    public static final int STAIR_TOP = 10;
 
     /**
      * How far outside the walls the theme already plays, so it starts in the gate's passage rather than behind it.
@@ -128,7 +129,7 @@ public record CityZone(String dimension, List<Point> walls, List<Circle> towers,
     }
 
     /**
-     * Whether a position is in the palace (its platform, and the stair from its middle up), given whether the previous check
+     * Whether a position is in the palace (its platform, and the stair's top terrace), given whether the previous check
      * already was: {@link #PALACE_HYSTERESIS} blocks more to leave than to enter.
      */
     public boolean inPalace(final String dim, final double px, final double pz, final boolean wasInside)

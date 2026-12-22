@@ -1,6 +1,14 @@
 {
   "_doc": "Répliques des figurants de la cité impériale (clic droit) et des passants de la foule. Une astuce porte \"astuce\": true et \"feature\": le fichier du dépôt qui fait ce qu'elle dit ; chaque astuce y a été vérifiée (mod/docs/cite-imperiale-foule.md, tableau réplique → feature). Aucun lieu ni mécanique inventés, rien sur l'arène.",
   "roles": {
+    "garde_palais": [
+      {"texte": "Halte. Vous êtes au palais impérial."},
+      {"texte": "Circulez, je vous prie."},
+      {"texte": "Rien à signaler."},
+      {"texte": "Je suis en service."},
+      {"texte": "Gardez vos distances."},
+      {"texte": "L'Empire veille."}
+    ],
     "garde_imperial": [
       {"texte": "Circulez, citoyen, la cité est sous bonne garde."},
       {"texte": "La Banque est au sud de la place, le Palais au nord : ne vous perdez pas."},

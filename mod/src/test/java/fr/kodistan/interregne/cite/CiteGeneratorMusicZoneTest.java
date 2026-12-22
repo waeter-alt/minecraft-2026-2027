@@ -162,13 +162,13 @@ class CiteGeneratorMusicZoneTest
     }
 
     @Test
-    void thePalaceStartsInTheMiddleOfTheGreatStair()
+    void thePalaceStartsAtTheTopOfTheSteps()
     {
         assertTrue(zone.palace().size() >= 8, "the platform's outline with the stair grafted on");
-        // The stair: x -15..15, z -130 (top) to -24 (foot), middle at z -77
-        assertFalse(zone.inPalace(DIM, X, Z - 70, false), "at the foot of the stair's upper half, still outside");
-        assertFalse(zone.inPalace(DIM, X, Z - 76, false));
-        assertTrue(zone.inPalace(DIM, X, Z - 78, false), "past the middle of the stair");
+        // The stair: x -15..15, z -130 (top) to -24 (foot); its top terrace z -130..-121, flight A's last step at z -120
+        assertFalse(zone.inPalace(DIM, X, Z - 78, false), "the middle of the stair is no longer the palace");
+        assertFalse(zone.inPalace(DIM, X + 0.5, Z - 119.5, false), "on the last step, still outside");
+        assertTrue(zone.inPalace(DIM, X + 0.5, Z - 120.5, false), "on the top terrace");
         assertTrue(zone.inPalace(DIM, X, Z - 125, false), "top of the stair");
         assertTrue(zone.inPalace(DIM, X, Z - 190, false), "the palace's front, on the platform");
         assertTrue(zone.inPalace(DIM, X + 100, Z - 160, false), "the platform, away from the avenue");
