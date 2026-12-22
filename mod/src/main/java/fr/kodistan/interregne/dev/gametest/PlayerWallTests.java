@@ -149,6 +149,11 @@ public final class PlayerWallTests
                 noDrops(helper, item);
             }
             helper.assertTrue(count(helper, Items.DIAMOND) == 3, "le contenu du coffre doit tomber là où il était");
+            // Picked up at once: the tests next door count what lies on the ground
+            for (final ItemEntity drop : level.getEntitiesOfClass(ItemEntity.class, new AABB(chest).inflate(8)))
+            {
+                drop.discard();
+            }
             helper.assertTrue(PlayerWalls.piercedPrice(pierced) > 0, "la remise en place des murs n'a pas de prix");
             final int afterRestart = WarRuinsData.roundTrip(level.getServer()).brokenOf(RegionalTreasury.keyOf(town), WarRuinsData.PIERCED, 0L).size();
             helper.assertTrue(afterRestart == pierced, "après un redémarrage : " + afterRestart + " blocs sur " + pierced);
@@ -244,6 +249,26 @@ public final class PlayerWallTests
             helper.runAfterDelay(80, () -> fx.step(() -> WarAssaults.debugSetWallDelay(fx.defender, delayUsed)));
         }
         helper.runAfterDelay(81, () -> start.set(WarAssaults.deadline(fx.defender)));
+        // Just before the timeout: say where things stand rather than a bare "didn't succeed"
+        helper.runAfterDelay(2380, () -> fx.step(() -> {
+            final StringBuilder where = new StringBuilder();
+            for (final AssaultTroop troop : WarAssaults.troopsOf(fx.defender))
+            {
+                final var path = troop.getNavigation().getPath();
+                final BlockPos target = WarAssaults.assignedTarget(troop);
+                where.append(" [").append(troop.blockPosition().subtract(fx.hall).toShortString())
+                  .append(String.format(java.util.Locale.ROOT, " y=%.2f hall.y=%d", troop.getY(), fx.hall.getY()))
+                  .append(" pieds=").append(helper.getLevel().getBlockState(troop.blockPosition()).getBlock().getName().getString())
+                  .append(" dessous=").append(helper.getLevel().getBlockState(troop.blockPosition().below()).getBlock().getName().getString())
+                  .append(" nav=").append(troop.getNavigation().isDone() ? "finie" : "en cours")
+                  .append(" chemin=").append(path == null ? "aucun" : path.getNodeCount() + (path.canReach() ? " atteint" : " partiel"))
+                  .append(" cible=").append(target == null ? "aucune" : target.subtract(fx.hall).toShortString())
+                  .append(" ennemi=").append(troop.getTarget() == null ? "-" : troop.getTarget().getName().getString())
+                  .append(" ia=").append(troop.isNoAi() ? "coupée" : "oui").append(']');
+            }
+            helper.fail("aucune troupe dans l'enceinte : assaut=" + WarAssaults.hasAssault(fx.defender) + ", troupes (par rapport à l'hôtel de ville, rayon "
+                        + fx.radius + ") :" + where + ", blocs cassés=" + missing(helper.getLevel(), fx.ring, wall) + ", retard=" + WarAssaults.wallDelay(fx.defender));
+        }));
         helper.onEachTick(() -> {
             if (start.get() < 0 || !WarAssaults.hasAssault(fx.defender))
             {
@@ -283,6 +308,8 @@ public final class PlayerWallTests
         wars.declare(a.getID(), d.getID(), t0 - Diplomacy.noticeTicks() - 1);
         // The ring stands 3 blocks outside the town hall's footprint, whatever its blueprint's size
         final IBuilding building = d.getBuildingManager().getBuilding(fx.hall);
+        // A building never built is no target: the town hall stands at level 1 (its blocks need not be there)
+        building.setBuildingLevel(1);
         int half = 2;
         if (building != null)
         {
@@ -347,6 +374,11 @@ public final class PlayerWallTests
             final BlockPos rally = fx.hall.offset(RALLY, 0, 0);
             final String refused = WarAssaults.launch(level, a, d, null, List.of(0), List.of(), rally, false);
             helper.assertTrue(refused == null, "assaut refusé : " + refused);
+            // The rally looks for solid ground and may put the troop's feet in the floor: set it on top
+            for (final AssaultTroop troop : WarAssaults.troopsOf(d))
+            {
+                troop.teleportTo(rally.getX() + 0.5D, rally.getY(), rally.getZ() + 0.5D);
+            }
         }));
         return fx;
     }
@@ -373,7 +405,7 @@ public final class PlayerWallTests
     {
         final BlockPos o = helper.absolutePos(BlockPos.ZERO);
         int count = 0;
-        for (final ItemEntity drop : helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(120)))
+        for (final ItemEntity drop : helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(48)))
         {
             if (drop.getItem().is(item))
             {
@@ -383,9 +415,10 @@ public final class PlayerWallTests
         return count;
     }
 
+    /** Two blocks thick: no gap left under it for a troop to be spawned in (the rally looks for solid ground with air above). */
     private static void floor(final GameTestHelper helper, final int from, final int to)
     {
-        for (final BlockPos pos : BlockPos.betweenClosed(helper.absolutePos(new BlockPos(from, 1, from)), helper.absolutePos(new BlockPos(to, 1, to))))
+        for (final BlockPos pos : BlockPos.betweenClosed(helper.absolutePos(new BlockPos(from, 0, from)), helper.absolutePos(new BlockPos(to, 1, to))))
         {
             helper.getLevel().setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
         }
