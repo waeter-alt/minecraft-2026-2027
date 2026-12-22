@@ -466,19 +466,28 @@ public final class UiScenarios
                     // Screen04/05 of 2026-12-22: a wall half in a pond, cluttered by a player, then upgraded; the
                     // planner over the standing wall shows no ghost (no flicker), the upgrade no obstacle
                     targets.add(new Target("wallupgrade-vide", 120, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.clearDemo(colony.getTownHall())));
+                    // Each target opens once per capture size: the wall is built, cluttered and upgraded only once
+                    final java.util.Set<String> once = new java.util.HashSet<>();
                     targets.add(new Target("wallupgrade-niv1", 1000, () -> {
-                        if (!fr.kodistan.interregne.client.walls.WallPlannerScreen.buildDemo(colony.getTownHall(), true))
+                        if (!once.add("niv1"))
+                        {
+                            fr.kodistan.interregne.client.walls.WallPlannerScreen.reopenDemo(colony.getTownHall());
+                        }
+                        else if (!fr.kodistan.interregne.client.walls.WallPlannerScreen.buildDemo(colony.getTownHall(), true))
                         {
                             fr.kodistan.interregne.InterregneMod.LOGGER.warn("UiShot: no free square for a demo wall");
                         }
                     }));
                     targets.add(new Target("wallupgrade-batie", 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.reopenDemo(colony.getTownHall())));
                     targets.add(new Target("wallupgrade-encombree", 100, () -> {
-                        fr.kodistan.interregne.client.walls.WallPlannerScreen.clutterDemo(colony.getTownHall());
-                        fr.kodistan.interregne.client.walls.WallPlannerScreen.closeUpDemo(colony.getTownHall(), 0);
+                        if (once.add("clutter"))
+                        {
+                            fr.kodistan.interregne.client.walls.WallPlannerScreen.clutterDemo(colony.getTownHall());
+                        }
+                        fr.kodistan.interregne.client.walls.WallPlannerScreen.reopenDemo(colony.getTownHall());
                     }));
                     targets.add(new Target("wallupgrade-apercu", 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.upgradeDemo(colony.getTownHall(), false)));
-                    targets.add(new Target("wallupgrade-chantier", 300, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.upgradeDemo(colony.getTownHall(), true)));
+                    targets.add(new Target("wallupgrade-chantier", 300, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.upgradeDemo(colony.getTownHall(), once.add("upgrade"))));
                     targets.add(new Target("wallupgrade-finie", 900, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.reopenDemo(colony.getTownHall())));
                     targets.add(new Target("wallupgrade-pres", 60, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.closeUpDemo(colony.getTownHall(), 0)));
                     targets.add(new Target("wallupgrade-pres2", 60, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.closeUpDemo(colony.getTownHall(), 135)));
