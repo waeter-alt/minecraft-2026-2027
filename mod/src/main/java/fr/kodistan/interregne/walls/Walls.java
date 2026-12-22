@@ -81,12 +81,20 @@ public final class Walls
         {
             return;
         }
-        final ServerLevel level = player.serverLevel();
-        final IColony colony = IColonyManager.getInstance().getColonyByWorld(payload.colony(), level);
+        final IColony colony = IColonyManager.getInstance().getColonyByWorld(payload.colony(), player.serverLevel());
         if (colony == null || !colony.getPermissions().isColonyMember(player))
         {
             return;
         }
+        build(player, colony, payload);
+    }
+
+    /**
+     * What {@link #onBuild} does once the town is known and the player is one of its members: the entry point GameTests
+     * call with a stand-in town.
+     */
+    public static void build(final ServerPlayer player, final IColony colony, final WallBuildPayload payload)
+    {
         if (fr.kodistan.interregne.war.WarAssaults.hasAssault(colony))
         {
             refuse(player, FROZEN);
@@ -223,7 +231,10 @@ public final class Walls
             final WallLayout before = WallLayout.of(old.points(), old.closed(), old.gates(), look, reader, claim);
             cost = WallLevels.editCost(cost, before.cost(look), look);
         }
-        if (player.isCreative())
+        // The town's first wall is a gift, whatever its length and its gates: a player who cannot afford the wall he
+        // traced builds none and never finishes the course. Nothing is spent, so its demolition gives nothing back.
+        final boolean offered = old == null && WallRegistry.get(player.server).firstWallOffered(key);
+        if (player.isCreative() || offered)
         {
             cost = 0;
         }
@@ -236,6 +247,10 @@ public final class Walls
         if (cost > 0)
         {
             player.sendSystemMessage(Component.literal("Payé : " + payment.describe() + ".").withStyle(ChatFormatting.GRAY));
+        }
+        else if (offered && !player.isCreative())
+        {
+            player.sendSystemMessage(Component.literal("Première muraille : offerte.").withStyle(ChatFormatting.GRAY));
         }
         buildSite(player, colony, level, old, points, gates, closed, wallLevel, ground, reader, claim, layout, cost);
     }
@@ -299,6 +314,11 @@ public final class Walls
         registry.put(colony, new WallRegistry.Wall(wall.points(), wall.gates(), closed, wallLevel, ground, owned.stream().mapToLong(Long::longValue).toArray(),
           wall.spent()));
         registry.unfinished(colony, true);
+        // The gift is used up only here, once the first site is really under way: a refusal leaves it whole
+        if (old == null && registry.useOffer(key))
+        {
+            syncOffers(registry);
+        }
         BUILDING.add(key);
         sync(player.server, key, wall, true);
         WallSite.launch(level, steps, seconds, wallLevel, bannerOf(colony), colony.getCenter(), player, () -> {
@@ -451,6 +471,14 @@ public final class Walls
         {
             return;
         }
+        demolish(player, colony);
+    }
+
+    /**
+     * What {@link #onDemolish} does once the town is known and the player is one of its members (GameTests' entry point).
+     */
+    public static void demolish(final ServerPlayer player, final IColony colony)
+    {
         if (fr.kodistan.interregne.war.WarAssaults.hasAssault(colony))
         {
             refuse(player, FROZEN);
@@ -536,6 +564,23 @@ public final class Walls
     }
 
     /**
+     * Tells every client which towns have had their free first wall: all the others, founded or yet to be, still have
+     * it. Sent whole each time it changes (one short key per town).
+     */
+    static void syncOffers(final WallRegistry registry)
+    {
+        if (net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer() != null)
+        {
+            PacketDistributor.sendToAllPlayers(offersOf(registry));
+        }
+    }
+
+    private static fr.kodistan.interregne.network.WallOfferPayload offersOf(final WallRegistry registry)
+    {
+        return new fr.kodistan.interregne.network.WallOfferPayload(List.copyOf(registry.offersUsed()));
+    }
+
+    /**
      * Chunks claimed around a town hall: MineColonies' 4, 30 % further, so a wall has room inside the colony.
      */
     public static final int COLONY_RADIUS = 5;
@@ -588,6 +633,8 @@ public final class Walls
         {
             PacketDistributor.sendToPlayer(player, payloadOf(player.server, entry.getKey(), entry.getValue(), false));
         }
+        // Even with no wall anywhere: the planner of a town without a wall must know its first one is free
+        PacketDistributor.sendToPlayer(player, offersOf(WallRegistry.get(player.server)));
         fr.kodistan.interregne.routes.RouteRegistry.get(player.server).send(player);
     }
 }

@@ -10,6 +10,7 @@ public final class WallsNetwork
         r.playToServer(WallBuildPayload.TYPE, WallBuildPayload.STREAM_CODEC, Walls::onBuild);
         r.playToServer(WallDemolishPayload.TYPE, WallDemolishPayload.STREAM_CODEC, Walls::onDemolish);
         Net.toClient(r, WallSyncPayload.TYPE, WallSyncPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.walls.ClientWalls.put(p));
+        Net.toClient(r, WallOfferPayload.TYPE, WallOfferPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.walls.ClientWalls.offers(p));
     }
 
     private WallsNetwork()
