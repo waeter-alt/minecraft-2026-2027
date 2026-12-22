@@ -65,6 +65,8 @@ both sophisticated-core
 both sophisticated-backpacks
 client sodium
 client iris
+# Create (pack) exige Xaero's World Map >= 1.40.2 : installé aussi en dev pour que le client de test ait la même pile (et le repère de l'écurie)
+client xaeros-world-map
 both small-ships
 client atmospherics
 client asyncparticles
