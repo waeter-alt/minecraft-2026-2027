@@ -108,6 +108,10 @@ public final class TutoShots
     @Nullable
     private static String carteNom;
     private static int carteTicks;
+    private static int carteControle;
+    /** What happens a few ticks after the card settled (an objective paid for real), or null. */
+    @Nullable
+    private static Runnable carteApres;
     private static final String TERRAFORMATION = "terraformation";
 
     private TutoShots()
@@ -330,6 +334,23 @@ public final class TutoShots
             etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), Set.of("townhall"), debut, Parcours.STOCK);
             CarteHud.figer(new Changement.Sequence(null, null, CarteHud.consigneDuMoment()), 900);
         });
+        // The same change for real, as the server triggers it: the warehouse opened, its objective paid (the « ✓ » banner's
+        // packet), the state moved on. Shot during the success, then during the new task's entry
+        for (final boolean tard : new boolean[] {false, true})
+        {
+            carte(targets, tard ? "tuto-carte-vrai-2" : "tuto-carte-vrai-1", tard ? SETTLE : 24, () -> {
+                etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), Set.of("townhall"), debut, Parcours.STOCK);
+                carteApres = () -> {
+                    binome(key, false);
+                    Bandeaux.montrer("✓ " + Parcours.byId(Parcours.STOCK).titre(), fr.kodistan.interregne.tutorial.TutorialRewards.ligne(Parcours.STOCK), false);
+                };
+            });
+        }
+        // A banner the server still sends while the card shows: it goes under the card, never over it
+        carte(targets, "tuto-carte-bandeau", () -> {
+            apres(key, Set.of(), Parcours.DOLEANCES);
+            carteApres = () -> Bandeaux.montrer("Aldric est malade", "Hôtel de ville › Intendance", false);
+        });
         // The card with a site's bar at the top
         carte(targets, "tuto-carte-barre", () -> {
             etat(key, Map.of("townhall", List.of(1)), Set.of(), Set.of("townhall"), debut, Parcours.STOCK);
@@ -337,22 +358,10 @@ public final class TutoShots
             MaquetteCarte.barre(true);
             UiScenarios.apresCapture(() -> MaquetteCarte.barre(false));
         });
-        // The card with the edge arrow at the bottom left: the warehouse to open is behind the player's left shoulder, below
-        if (types.get("warehouse") != null)
-        {
-            carte(targets, "tuto-carte-fleche", () -> {
-                etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), Set.of("townhall"), debut, Parcours.STOCK);
-                final Vec3 d = Vec3.atCenterOf(types.get("warehouse").getPosition()).subtract(mc.player.getEyePosition());
-                final float yaw = mc.player.getYRot();
-                final float pitch = mc.player.getXRot();
-                mc.player.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)) + 78);
-                mc.player.setXRot(-55);
-                UiScenarios.apresCapture(() -> {
-                    mc.player.setYRot(yaw);
-                    mc.player.setXRot(pitch);
-                });
-            });
-        }
+        // The card with the edge arrow and its label (the warehouse to open is off screen). UiShot's camera is fixed: the arrow
+        // cannot be brought to the bottom left corner here
+        carte(targets, "tuto-carte-fleche",
+          () -> etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), Set.of("townhall"), debut, Parcours.STOCK));
         target(targets, "tuto-cat-chemin", "cat.action.categorie", List.of(), () -> {
             chemins(key);
             CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
@@ -487,18 +496,27 @@ public final class TutoShots
      */
     private static void carte(final List<UiScenarios.Target> targets, final String target, final Runnable etat)
     {
-        targets.add(new UiScenarios.Target(target, SETTLE, () -> {
+        carte(targets, target, SETTLE, etat);
+    }
+
+    private static void carte(final List<UiScenarios.Target> targets, final String target, final int attente, final Runnable etat)
+    {
+        targets.add(new UiScenarios.Target(target, attente, () -> {
             final Minecraft mc = Minecraft.getInstance();
             CarteHud.poser();
             CarteHud.forcerPret(null);
             // The test world's own boss bars would push every card down
             CarteHud.forcerBarres(0);
+            // Nor the nudge of a player stuck: the captures of a same state follow each other for more than 40 s
+            CarteHud.forcerRelance(false);
             Bandeaux.vider();
+            carteApres = null;
             mc.setScreen(null);
             etat.run();
             mc.setScreen(null);
             carteNom = target;
             carteTicks = 0;
+            carteControle = Math.min(attente - 4, CHECK_AT + 20);
         }, java.util.Objects::isNull));
     }
 
@@ -727,7 +745,12 @@ public final class TutoShots
             {
                 ClientTutorial.apply(force);
             }
-            if (++carteTicks == CHECK_AT + 20)
+            if (++carteTicks == 6 && carteApres != null)
+            {
+                carteApres.run();
+                carteApres = null;
+            }
+            if (carteTicks == carteControle)
             {
                 controlerCarte(Minecraft.getInstance());
                 carteNom = null;
