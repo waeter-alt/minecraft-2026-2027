@@ -243,7 +243,9 @@ public final class ImperialRoutes extends SavedData
         }
         final int id = colony.getID();
         final String key = key(id, market);
-        final boolean started = RoutePlanning.study(level, endA, endB, null, plan -> {
+        // Reach of the kingdom, not of a road between towns: a town founded at the edge must reach the south gate
+        final int portee = RoutePlanning.porteeImperiale(level);
+        final boolean started = RoutePlanning.study(level, endA, endB, null, portee, RoutePlanning.IMPERIAL_BUDGET_MILLIS, plan -> {
             if (STUDYING.remove(key) == null)
             {
                 // Already refunded (server stopping) or abandoned: no site for a road nobody pays for any more
@@ -276,7 +278,7 @@ public final class ImperialRoutes extends SavedData
             fail(level, id, market);
             final String nom = ImperialGate.nom(market);
             return Character.toUpperCase(nom.charAt(0)) + nom.substring(1) + (ImperialGate.estPorteSud(market) ? " est" : " sont") + " trop loin (plus de "
-                     + RoutePlanning.MAX_DISTANCE + " blocs) : aucune route possible.";
+                     + portee + " blocs) : aucune route possible.";
         }
         return null;
     }
