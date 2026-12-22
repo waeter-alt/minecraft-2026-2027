@@ -188,13 +188,29 @@ public final class BuildingNames
             final var b = corners.getB();
             final int top = Math.max(a.getY(), b.getY()) + 1;
             int roof = pos.getY() + 1;
+            int spire = Integer.MIN_VALUE;
+            int spireX = 0;
+            int spireZ = 0;
             for (int x = Math.min(a.getX(), b.getX()); x <= Math.max(a.getX(), b.getX()); x++)
             {
                 for (int z = Math.min(a.getZ(), b.getZ()); z <= Math.max(a.getZ(), b.getZ()); z++)
                 {
-                    // WORLD_SURFACE, not MOTION_BLOCKING: a weathervane or a spire has no collision, and the name sat on it
-                    roof = Math.max(roof, Math.min(top, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z)));
+                    final int solid = Math.min(top, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z));
+                    final int any = Math.min(top, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z));
+                    roof = Math.max(roof, solid);
+                    if (any > solid && any > spire)
+                    {
+                        spire = any;
+                        spireX = x;
+                        spireZ = z;
+                    }
                 }
+            }
+            // A weathervane or a finial (no collision) over the roof: the name went behind it, seen from the street, and hid
+            // it (the Écurie's horseshoe vane). Over the finial itself instead, clear of its tip.
+            if (spire >= roof)
+            {
+                return new Vec3(spireX + 0.5, spire + 1.2, spireZ + 0.5);
             }
             return new Vec3((a.getX() + b.getX() + 1) / 2.0, roof + 0.3, (a.getZ() + b.getZ() + 1) / 2.0);
         }
