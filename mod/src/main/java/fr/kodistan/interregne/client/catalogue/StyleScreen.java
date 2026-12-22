@@ -203,7 +203,9 @@ public final class StyleScreen extends ParchmentScreen
         {
             // More below: the last row fades out, as a page that goes on
             final int bottom = y0 + h - 6;
-            graphics.fillGradient(x0 + 6, bottom - 22, x0 + 6 + w - RIGHT_W - 14, bottom, Palette.PAPER & 0x00FFFFFF, Palette.PAPER);
+            // The fade, then a plain strip under the line: at scale 4 it was written across the names of the row below
+            graphics.fillGradient(x0 + 6, bottom - 26, x0 + 6 + w - RIGHT_W - 14, bottom - 12, Palette.PAPER & 0x00FFFFFF, Palette.PAPER);
+            graphics.fill(x0 + 6, bottom - 12, x0 + 6 + w - RIGHT_W - 14, bottom, Palette.PAPER);
             final String more = "▼ " + (packs.size() - grid.end(packs.size())) + " autres plus bas";
             graphics.drawString(font, more, x0 + 6 + (w - RIGHT_W - 14 - font.width(more)) / 2, bottom - 10, Palette.MUTED, false);
             plusBas = new int[] {x0 + 6 + (w - RIGHT_W - 14 - font.width(more)) / 2 - 2, bottom - 12, font.width(more) + 4, 12};
