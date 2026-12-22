@@ -73,10 +73,6 @@ public final class WallSite implements Site
      * Every column the wall stands on.
      */
     private final java.util.Set<Long> columns = new java.util.HashSet<>();
-    /**
-     * Every block this site puts up (not those it takes down).
-     */
-    private final java.util.Map<Long, BlockState> designed = new java.util.HashMap<>();
 
     /**
      * Tearing the wall down: every step is a block broken, with its own particles and sound.
@@ -95,7 +91,6 @@ public final class WallSite implements Site
             if (!step.state().isAir())
             {
                 columns.add(fr.kodistan.interregne.walls.WallRegistry.cell(step.pos().getX(), step.pos().getZ()));
-                designed.put(step.pos().asLong(), step.state());
             }
         }
         this.banner = banner;
@@ -260,28 +255,19 @@ public final class WallSite implements Site
 
     /**
      * Sets one block of the site. What hangs on the old wall there (a lantern on a turret the new gate's corridor goes
-     * through, a ladder on a face rebuilt) and loses its support goes with it, quietly: the neighbour update would
-     * otherwise pop it off as a loose item on the ground. Blocks this site has already put up are left to the usual
-     * updates.
+     * through, a ladder on a face rebuilt) and loses its support goes with it, quietly: Level.setBlock runs the
+     * neighbours' shape updates without the "no drops" flag, so it would pop off as a loose item on the ground. The
+     * shapes are updated here instead, with that flag.
      */
     private void set(final BlockPos pos, final BlockState state)
     {
         final BlockState old = level.getBlockState(pos);
-        level.setBlock(pos, state, Block.UPDATE_CLIENTS);
-        for (final net.minecraft.core.Direction side : net.minecraft.core.Direction.values())
-        {
-            final BlockPos near = pos.relative(side);
-            final BlockState there = level.getBlockState(near);
-            final BlockState mine = designed.get(near.asLong());
-            if (!there.isAir() && (mine == null || !there.is(mine.getBlock())) && !there.canSurvive(level, near))
-            {
-                level.setBlock(near, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-            }
-        }
+        level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        final int quiet = Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS;
+        old.updateIndirectNeighbourShapes(level, pos, quiet);
+        state.updateNeighbourShapes(level, pos, quiet);
+        state.updateIndirectNeighbourShapes(level, pos, quiet);
         level.updateNeighborsAt(pos, state.getBlock());
-        old.updateIndirectNeighbourShapes(level, pos, Block.UPDATE_CLIENTS);
-        state.updateNeighbourShapes(level, pos, Block.UPDATE_CLIENTS);
-        state.updateIndirectNeighbourShapes(level, pos, Block.UPDATE_CLIENTS);
     }
 
     /**

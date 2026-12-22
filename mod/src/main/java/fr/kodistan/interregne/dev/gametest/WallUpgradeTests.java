@@ -78,6 +78,7 @@ public final class WallUpgradeTests
             final WallRegistry.Wall first = registry.of(town);
             helper.assertTrue(first != null && first.level() == 1, "la muraille de niveau 1 n'a pas été bâtie : " + first);
             noBreach(helper, town, first, "niveau 1");
+            nothingDropped(helper, "niveau 1");
 
             // The player's clutter: a breach filled with planks and a chest, a crafting table right against the wall
             final BlockPos breach = helper.absolutePos(new BlockPos(-8, 1, 0));
@@ -96,6 +97,7 @@ public final class WallUpgradeTests
             level.setBlock(breach.offset(1, 0, 1), Blocks.CHEST.defaultBlockState(), Block.UPDATE_ALL);
             level.setBlock(helper.absolutePos(new BlockPos(4, 1, 4)), Blocks.CRAFTING_TABLE.defaultBlockState(), Block.UPDATE_ALL);
 
+            nothingDropped(helper, "encombrement");
             // What a new wall would see there (the planner before the fix): obstacles
             final java.util.Set<Long> own = WallLayout.ownCells(first.points(), first.closed());
             final WallLayout strict = WallLayout.of(first.points(), false, first.gates(), WallLevels.of(2),
@@ -114,10 +116,7 @@ public final class WallUpgradeTests
               "la brèche bouchée de planches doit être remaçonnée en pierre : " + plank);
             final BlockState pile = level.getBlockState(helper.absolutePos(new BlockPos(LAKE + 8, -2, 0)));
             helper.assertTrue(pile.getFluidState().isEmpty(), "la muraille dans le lac doit reposer sur des pilotis : " + pile);
-            final net.minecraft.world.phys.AABB area = new net.minecraft.world.phys.AABB(helper.absolutePos(new BlockPos(WEST - 8, -DEPTH - 2, -16)).getCenter(),
-              helper.absolutePos(new BlockPos(EAST + 6, 30, 10)).getCenter());
-            final List<net.minecraft.world.entity.item.ItemEntity> loose = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, area.inflate(2));
-            helper.assertTrue(loose.isEmpty(), "l'amélioration ne doit rien faire tomber au sol : " + loose);
+            nothingDropped(helper, "amélioration");
             helper.succeed();
         }
         finally
@@ -144,6 +143,19 @@ public final class WallUpgradeTests
             }
             ArenaSessionTests.leave(owner);
         }
+    }
+
+    private static void nothingDropped(final GameTestHelper helper, final String when)
+    {
+        final net.minecraft.world.phys.AABB area = new net.minecraft.world.phys.AABB(helper.absolutePos(new BlockPos(WEST - 8, -DEPTH - 2, -16)).getCenter(),
+          helper.absolutePos(new BlockPos(EAST + 6, 30, 10)).getCenter()).inflate(2);
+        final StringBuilder found = new StringBuilder();
+        for (final net.minecraft.world.entity.item.ItemEntity item : helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, area))
+        {
+            final BlockPos rel = helper.relativePos(item.blockPosition());
+            found.append(' ').append(item.getItem().getItem()).append('@').append(rel.getX()).append(',').append(rel.getY()).append(',').append(rel.getZ());
+        }
+        helper.assertTrue(found.isEmpty(), when + " : objets tombés au sol" + found);
     }
 
     private static WallTrace.Point point(final GameTestHelper helper, final int x, final int z)
