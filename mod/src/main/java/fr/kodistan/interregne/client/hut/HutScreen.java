@@ -531,7 +531,8 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             return;
         }
         graphics.enableScissor(x, top, x + width, bottom);
-        int y = top - scroll;
+        // 2 px under the scissor's edge: an accent above a capital or « ô » on the first line was cut (« Hötel »)
+        int y = top - scroll + 2;
         if (body != null)
         {
             final int end = body.render(kit, graphics, mouseX, my, tab, building, x, y, width);
