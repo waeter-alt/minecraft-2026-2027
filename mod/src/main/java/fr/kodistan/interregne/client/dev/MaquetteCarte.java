@@ -89,8 +89,8 @@ public final class MaquetteCarte
     private static final UUID BARRE = UUID.fromString("5f0e2a8e-6d0b-4c57-9d1b-0a7c61a9c001");
     private static final int VIE = 40;
     /** Times of the change of task photographed, with and without a reward. */
-    static final long[] SEQ = {120, 800, 2400, 5500, 5800};
-    static final long[] SEQ_SANS = {600, 2700, 3000};
+    static final long[] SEQ = {120, 800, 2400, 5400, 5800};
+    static final long[] SEQ_SANS = {600, 2600, 3000};
 
     @Nullable
     private static Scene scene;
@@ -216,6 +216,8 @@ public final class MaquetteCarte
 
     public static void add(final List<UiScenarios.Target> targets, @Nullable final IColonyView colony)
     {
+        // Today's card first: its long waits let the chat lines of the request's commands fade before the mock-ups
+        actuelles(targets, colony);
         final List<Cas> tous = cas(true);
         for (final Style style : Style.values())
         {
@@ -223,19 +225,19 @@ public final class MaquetteCarte
             for (final Cas each : tous)
             {
                 targets.add(new UiScenarios.Target(prefixe + each.id(), 6,
-                  () -> montrer(new Scene(prefixe + each.id(), style, each.consigne(), each.relance(), each.barre(), null, 0))));
+                  () -> montrer(new Scene(prefixe + each.id(), style, each.consigne(), each.relance(), each.barre(), null, 0)), java.util.Objects::isNull));
             }
             for (final long t : SEQ)
             {
-                targets.add(new UiScenarios.Target(prefixe + "seq-" + t, 6, () -> montrer(new Scene(prefixe + "seq-" + t, style, null, false, false, sequence(true), t))));
+                targets.add(new UiScenarios.Target(prefixe + "seq-" + t, 6, () -> montrer(new Scene(prefixe + "seq-" + t, style, null, false, false, sequence(true), t)),
+                  java.util.Objects::isNull));
             }
             for (final long t : SEQ_SANS)
             {
                 targets.add(new UiScenarios.Target(prefixe + "seqsans-" + t, 6,
-                  () -> montrer(new Scene(prefixe + "seqsans-" + t, style, null, false, false, sequenceSans(true), t))));
+                  () -> montrer(new Scene(prefixe + "seqsans-" + t, style, null, false, false, sequenceSans(true), t)), java.util.Objects::isNull));
             }
         }
-        actuelles(targets, colony);
     }
 
     private static void montrer(final Scene s)
@@ -276,8 +278,10 @@ public final class MaquetteCarte
 
     private static void actuelles(final List<UiScenarios.Target> targets, @Nullable final IColonyView colony)
     {
+        // The zone's sign drops over the card when the made-up city appears: shot once it has left
+        actuelle(targets, "cheval", 190, () -> sansVille(true));
         actuelle(targets, "explorer", () -> sansVille(false));
-        actuelle(targets, "cheval", () -> sansVille(true));
+        actuelle(targets, "relance-explorer", () -> sansVille(false));
         if (colony == null)
         {
             return;
@@ -292,6 +296,12 @@ public final class MaquetteCarte
         final Set<String> ouverts = Set.of("townhall", "warehouse");
         actuelle(targets, "binome", () -> etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), ouverts, stock, Parcours.BINOME));
         actuelle(targets, "relance", () -> etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), ouverts, stock, Parcours.BINOME));
+        // Today's answer to a paid objective: the small banner, shot while it stands
+        actuelle(targets, "seq-800", 16, () -> {
+            etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), ouverts, stock, Parcours.BINOME);
+            fr.kodistan.interregne.client.tutorial.Bandeaux.vider();
+            fr.kodistan.interregne.client.tutorial.Bandeaux.montrer("Construis un entrepôt", "+10 Couronnes, 16 pains, 3 outils", false);
+        });
         actuelle(targets, "barre", () -> {
             etat(key, Map.of("townhall", List.of(1)), Set.of(), Set.of("townhall"), debut, Parcours.STOCK);
             scene = new Scene("maq-actuelle-barre", null, null, false, true, null, 0);
@@ -319,16 +329,21 @@ public final class MaquetteCarte
 
     private static void actuelle(final List<UiScenarios.Target> targets, final String id, final Runnable etat)
     {
-        targets.add(new UiScenarios.Target("maq-actuelle-" + id, 70, () -> {
+        actuelle(targets, id, 70, etat);
+    }
+
+    private static void actuelle(final List<UiScenarios.Target> targets, final String id, final int attente, final Runnable etat)
+    {
+        targets.add(new UiScenarios.Target("maq-actuelle-" + id, attente, () -> {
             final Minecraft mc = Minecraft.getInstance();
             // No mock-up drawn, but the boss bars of the test world hidden as in the mock-ups' captures
             scene = new Scene("maq-actuelle-" + id, null, null, false, false, null, 0);
-            reste = 70 + VIE;
+            reste = attente + VIE;
             barre(false);
             mc.player.getInventory().selected = 4;
             mc.setScreen(null);
             etat.run();
-        }));
+        }, java.util.Objects::isNull));
     }
 
     private static void sansVille(final boolean cheval)
@@ -391,7 +406,9 @@ public final class MaquetteCarte
         PremierChevalClient.receive(null);
         ClientTutorial.setSuspended(false);
         Conseils.oublier();
-        ClientTutorial.apply(new TutorialSyncPayload(key, "Bourg-Épine", true, false, false, batiments, actions, ouverts, payes, Set.of(), suivi, 0));
+        // The visit of the counters seen: it would open by itself over the card once the gold objective is paid
+        ClientTutorial.apply(new TutorialSyncPayload(key, "Bourg-Épine", true, false, false, batiments, actions, ouverts, payes,
+          Set.of(fr.kodistan.interregne.client.tutorial.Visite.ID), suivi, 0));
     }
 
     // --- Drawing ---
@@ -407,7 +424,8 @@ public final class MaquetteCarte
         final Font font = mc.font;
         final int w = g.guiWidth();
         final int h = g.guiHeight();
-        final Place place = new Place(w, h, s.barre() ? sousBarres(mc, h) : 0, w - 44);
+        // The counters of the top right corner keep their size in real pixels: wider in GUI units at a small scale
+        final Place place = new Place(w, h, s.barre() ? sousBarres(mc, h) : 0, w - (int) Math.ceil(164 / mc.getWindow().getGuiScale()));
         final long now = net.minecraft.Util.getMillis();
         if (s.sequence() != null)
         {

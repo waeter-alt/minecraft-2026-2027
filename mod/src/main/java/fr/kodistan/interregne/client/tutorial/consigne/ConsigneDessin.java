@@ -232,7 +232,7 @@ public final class ConsigneDessin
             }
             else if (i == c.faites() || derniere)
             {
-                pastille(g, px, y, Dessin.alpha(cuir ? Dessin.GOLD_EDGE : Dessin.GOLD_DARK, alpha),
+                pastille(g, px, y, Dessin.alpha(cuir ? 0xFFE9B020 : Dessin.GOLD_DARK, alpha),
                   Dessin.alpha(Dessin.mix(cuir ? Dessin.GOLD : 0xFFE9B020, 0xFFFFE9A0, i == c.faites() ? souffle : 0), alpha));
             }
             else

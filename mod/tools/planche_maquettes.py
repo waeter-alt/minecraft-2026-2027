@@ -43,9 +43,9 @@ ETATS = [
 ]
 SYNTHESE = ["explorer", "stock1", "stock2", "or2", "longue"]
 SEQUENCE = [("seq-120", "Payé · 0,1 s : la plaque entre"), ("seq-800", "Payé · 0,8 s : réussite et récompense"),
-            ("seq-2400", "Payé · 2,4 s : la nouvelle consigne et sa raison"), ("seq-5500", "Payé · 5,5 s : la plaque glisse vers la carte"),
+            ("seq-2400", "Payé · 2,4 s : la nouvelle consigne et sa raison"), ("seq-5400", "Payé · 5,4 s : la plaque glisse vers la carte"),
             ("seq-5800", "Payé · 5,8 s : la carte en place"), ("seqsans-600", "Sans récompense · 0,6 s : la consigne au centre"),
-            ("seqsans-2700", "Sans récompense · 2,7 s : elle glisse"), ("seqsans-3000", "Sans récompense · 3 s : en place")]
+            ("seqsans-2600", "Sans récompense · 2,6 s : elle glisse"), ("seqsans-3000", "Sans récompense · 3 s : en place")]
 
 FOND = (34, 28, 22)
 ENCRE = (240, 228, 200)
@@ -131,12 +131,9 @@ def main():
             if not re.match(r"maq-(actuelle|a|b|c)-", f.name):
                 continue
             shutil.copy2(f, brut / f.name)
-        controle = a.source.parent / "maq-controle.txt"
-        if controle.exists():
-            shutil.copy2(controle, brut / controle.name)
-        # Today's answer to a paid objective is the small banner: it stands in the « Actuelle » column of the sequence
-        for f in a.source.glob("tuto-bandeau_*.png"):
-            shutil.copy2(f, brut / f.name.replace("tuto-bandeau_", "maq-actuelle-seq-800_"))
+        for controle in (a.source.parent / "maq-controle.txt", a.source / "maq-controle.txt"):
+            if controle.exists():
+                shutil.copy2(controle, brut / controle.name)
     liste = tailles(brut)
     if not liste:
         sys.exit(f"Aucune capture maq-* dans {a.source} ni dans {brut}")
@@ -144,7 +141,7 @@ def main():
     for taille in liste:
         for etat, libelle in ETATS:
             faites.append(planche(f"{libelle} · {lisible(taille)}", [(etat, libelle)], COLONNES, brut, taille, 1.0, a.sortie / f"etat_{etat}_{taille}.png"))
-        faites.append(planche(f"Synthèse · {lisible(taille)} · le haut de l'écran", [(e, dict(ETATS)[e]) for e in SYNTHESE], COLONNES, brut, taille, 0.5,
+        faites.append(planche(f"Synthèse · {lisible(taille)} · le haut de l'écran", [(e, dict(ETATS)[e]) for e in SYNTHESE], COLONNES, brut, taille, 0.62,
                               a.sortie / f"synthese_{taille}.png"))
     faites.append(planche(f"Le changement de consigne · {lisible(liste[0])} · le haut de l'écran", SEQUENCE, COLONNES, brut, liste[0], 0.5,
                           a.sortie / f"sequence_{liste[0]}.png"))

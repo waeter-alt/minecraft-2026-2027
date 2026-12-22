@@ -148,6 +148,8 @@ public final class ConsigneMise
         final int pw = pilule == null ? 0 : m.largeur(pilule, false) + 7;
         final int place1 = pilule == null ? 0 : pw + 5;
         final String second = relance && c.texteLong() != null ? c.texteLong() : c.raison();
+        // The long sentence of the nudge often says where: the line « où » is not written twice
+        final Consigne.Ou ou = c.ou() != null && second != null && second.contains(c.ou().texte()) ? null : c.ou();
         final int dots = c.total() * (PASTILLE + 2) - 2;
         final int pied = c.total() > 0 ? 2 * PAD + dots + 5 + m.largeur(c.chapitre(), false) : 0;
 
@@ -157,7 +159,7 @@ public final class ConsigneMise
         int voulu = m.largeur(c.texte(), !c.attente()) + place1;
         for (final String each : new String[] {second, c.note()})
         {
-            voulu = Math.max(voulu, each == null ? 0 : m.largeur(each, false) / 2 + 14);
+            voulu = Math.max(voulu, each == null ? 0 : surDeuxLignes(m, each));
         }
         for (final Pas each : idees)
         {
@@ -167,16 +169,16 @@ public final class ConsigneMise
         {
             voulu = Math.max(voulu, m.largeur(each.texte(), false));
         }
-        if (c.ou() != null)
+        if (ou != null)
         {
-            voulu = Math.max(voulu, m.largeur(c.ou().texte(), false) + (c.ou().categorie() != null ? 11 : 0));
+            voulu = Math.max(voulu, m.largeur(ou.texte(), false) + (ou.categorie() != null ? 11 : 0));
         }
         int w = Math.max(min, Math.min(max, 2 * PAD + col + voulu));
         // A word is never broken: the card widens for the longest one
         int mot = mot(m, c.texte(), !c.attente()) + place1;
         for (final String each : textes(c, second, faits, idees))
         {
-            mot = Math.max(mot, mot(m, each, false) + (each.equals(ou(c)) && c.ou().categorie() != null ? 11 : 0));
+            mot = Math.max(mot, mot(m, each, false) + (ou != null && each.equals(ou.texte()) && ou.categorie() != null ? 11 : 0));
         }
         w = Math.min(place.largeur() - 8, Math.max(w, 2 * PAD + col + mot));
         final int inner = w - 2 * PAD - col;
@@ -198,7 +200,7 @@ public final class ConsigneMise
         blocs.add(new Bloc(Genre.CONSIGNE, tx, ty, titre, inner - place1, !c.attente(), c.texte(), false));
         final int[] icone = c.icone() == null ? null : new int[] {x0 + PAD, y + (rang - ICONE) / 2};
         final int[] plaque = pilule == null ? null : new int[] {x0 + w - PAD - pw, ty - 2, x0 + w - PAD, ty - 2 + PILULE_H};
-        y += rang + 2;
+        y += rang + (idees.isEmpty() ? 2 : 3);
         if (second != null)
         {
             final boolean longue = relance && c.texteLong() != null;
@@ -212,11 +214,11 @@ public final class ConsigneMise
             blocs.add(new Bloc(Genre.IDEE, tx, y, lignes, inner, false, each.texte(), false));
             y += lignes.size() * LIGNE + 1;
         }
-        if (c.ou() != null)
+        if (ou != null)
         {
-            final int icon = c.ou().categorie() != null ? 11 : 0;
-            final List<String> lignes = envelopper(m, c.ou().texte(), inner - icon, false);
-            blocs.add(new Bloc(Genre.OU, tx + icon, y, lignes, inner - icon, false, c.ou().texte(), false));
+            final int icon = ou.categorie() != null ? 11 : 0;
+            final List<String> lignes = envelopper(m, ou.texte(), inner - icon, false);
+            blocs.add(new Bloc(Genre.OU, tx + icon, y, lignes, inner - icon, false, ou.texte(), false));
             y += lignes.size() * LIGNE + 2;
         }
         if (c.note() != null)
@@ -253,7 +255,8 @@ public final class ConsigneMise
         final int pw = pilule == null ? 0 : m.largeur(pilule, false) + 7;
         final int place1 = pilule == null ? 0 : pw + 5;
         final int pad = 6;
-        final String vers = c.cible() != null ? c.cible().texte() : ou(c);
+        final boolean dit = relance && c.texteLong() != null && c.ou() != null && c.texteLong().contains(c.ou().texte());
+        final String vers = c.cible() != null ? c.cible().texte() : dit ? null : ou(c);
         final int marque = c.cible() != null ? 10 : c.ou() != null && c.ou().categorie() != null ? 11 : 0;
         final int versW = vers == null ? 0 : marque + m.largeur(vers, false);
         final List<String> suite = new ArrayList<>();
@@ -385,6 +388,18 @@ public final class ConsigneMise
             out.add(c.note());
         }
         return out;
+    }
+
+    /** The narrowest room in which this text takes two lines at most. */
+    static int surDeuxLignes(final Mesure m, final String texte)
+    {
+        final int entier = m.largeur(texte, false);
+        int w = entier / 2;
+        while (w < entier && envelopper(m, texte, w, false).size() > 2)
+        {
+            w += 2;
+        }
+        return w;
     }
 
     /** The widest word of a text: what a line must at least hold. */

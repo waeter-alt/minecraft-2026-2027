@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ConsigneMiseTest
 {
     /** Screens in GUI units: 1553×1011 at scales 4, 3 and 2, 1280×720 at 3, 854×480 at 2. */
-    private static final int[][] ECRANS = {{388, 252}, {426, 240}, {427, 240}, {517, 337}, {776, 505}};
+    private static final int[][] ECRANS = {{388, 252, 4}, {426, 240, 3}, {427, 240, 2}, {517, 337, 3}, {776, 505, 2}};
 
     /** The game font's advances, close enough to the real ones; bold adds a pixel a character. */
     private static final Mesure POLICE = (texte, gras) -> {
@@ -40,7 +40,8 @@ class ConsigneMiseTest
 
     private static Place place(final int[] ecran, final boolean barre)
     {
-        return new Place(ecran[0], ecran[1], barre ? 27 : 0, ecran[0] - 44);
+        // The counters of the top right corner are 164 real pixels wide
+        return new Place(ecran[0], ecran[1], barre ? 27 : 0, ecran[0] - (164 + ecran[2] - 1) / ecran[2]);
     }
 
     @Test
