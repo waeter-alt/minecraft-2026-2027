@@ -88,6 +88,7 @@ public final class ArenaMannequinTests
         final fr.kodistan.interregne.arena.ArenaDefinition arena = ArenaSessionTests.open(helper);
         final ServerPlayer killer = ArenaSessionTests.player(helper);
         final net.minecraft.world.level.ChunkPos[] forced = new net.minecraft.world.level.ChunkPos[1];
+        final net.minecraft.server.level.ServerLevel[] forcedIn = new net.minecraft.server.level.ServerLevel[1];
         final List<ArenaEventPayload> events = new ArrayList<>();
         final List<ArenaFxPayload> gains = new ArrayList<>();
         ArenaScoring.eventSinkForTest((level, event) -> events.add(event));
@@ -101,7 +102,7 @@ public final class ArenaMannequinTests
             ArenaSessionTests.leave(killer);
             if (forced[0] != null)
             {
-                killer.serverLevel().setChunkForced(forced[0].x, forced[0].z, false);
+                forcedIn[0].setChunkForced(forced[0].x, forced[0].z, false);
             }
         };
         ArenaSessionTests.enter(helper, killer);
@@ -112,7 +113,10 @@ public final class ArenaMannequinTests
                   "seul dans l'arène, un objectif paie déjà : le test ne prouve rien");
             }
             final Vec3 at = killer.position().add(killer.getLookAngle().multiply(2, 0, 2));
-            forced[0] = new net.minecraft.world.level.ChunkPos(BlockPos.containing(at));
+            final net.minecraft.world.level.ChunkPos chunk = new net.minecraft.world.level.ChunkPos(BlockPos.containing(at));
+            // Let go at the end only if forced here
+            forcedIn[0] = killer.serverLevel();
+            forced[0] = forcedIn[0].getForcedChunks().contains(chunk.toLong()) ? null : chunk;
             // The level only finds an entity once its chunk shows its entities: asking a fixed number of ticks after the
             // spawn made the test fail now and then (2026-12-22, again after a wait of 20 ticks). The chunk is forced
             // and awaited first, then the dummy waited for until the arena's own lookup finds it.

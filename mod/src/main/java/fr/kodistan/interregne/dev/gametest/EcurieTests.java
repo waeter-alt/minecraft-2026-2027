@@ -192,6 +192,9 @@ public final class EcurieTests
         final ServerPlayer player = joueur(helper, 10_000);
         final BlockPos loin = player.blockPosition().offset(60, 0, 0);
         final net.minecraft.world.level.ChunkPos chunk = new net.minecraft.world.level.ChunkPos(loin);
+        // Let go after only if forced here: that chunk may hold another test's structure, forced by the framework, and a
+        // test whose chunks stop ticking before it starts never times out (2026-12-22, the whole run hung on it)
+        final boolean dejaForce = helper.getLevel().getForcedChunks().contains(chunk.toLong());
         ArenaPickupTests.whenLoaded(helper, helper.getLevel(), loin, 200, () -> {
             try
             {
@@ -199,7 +202,10 @@ public final class EcurieTests
             }
             finally
             {
-                helper.getLevel().setChunkForced(chunk.x, chunk.z, false);
+                if (!dejaForce)
+                {
+                    helper.getLevel().setChunkForced(chunk.x, chunk.z, false);
+                }
             }
         });
     }

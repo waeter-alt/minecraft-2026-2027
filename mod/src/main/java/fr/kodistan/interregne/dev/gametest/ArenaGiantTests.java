@@ -386,6 +386,8 @@ public final class ArenaGiantTests
         final ServerLevel level = player.serverLevel();
         final BlockPos feet = player.blockPosition();
         final ChunkPos chunk = new ChunkPos(feet);
+        // The chunk let go only if forced here: another test of the batch may be keeping it
+        final boolean already = level.getForcedChunks().contains(chunk.toLong());
         ArenaPickupTests.whenLoaded(helper, level, feet, 0, () -> {
             try
             {
@@ -393,7 +395,10 @@ public final class ArenaGiantTests
             }
             finally
             {
-                level.setChunkForced(chunk.x, chunk.z, false);
+                if (!already)
+                {
+                    level.setChunkForced(chunk.x, chunk.z, false);
+                }
             }
         });
     }

@@ -78,11 +78,13 @@ public final class ArenaPickupTests
      */
     static void whenLoaded(final GameTestHelper helper, final ServerLevel level, final BlockPos pos, final int ticks, final Runnable then)
     {
-        whenLoaded(helper, level, pos, ticks, System.nanoTime() + 30_000_000_000L, then);
+        // A chunk already forced (by the framework for a test's structure, or by another test) is never let go here
+        final boolean already = level.getForcedChunks().contains(new ChunkPos(pos).toLong());
+        whenLoaded(helper, level, pos, ticks, System.nanoTime() + 30_000_000_000L, already, then);
     }
 
     private static void whenLoaded(final GameTestHelper helper, final ServerLevel level, final BlockPos pos, final int ticksLeft, final long deadline,
-      final Runnable then)
+      final boolean already, final Runnable then)
     {
         final ChunkPos chunk = new ChunkPos(pos);
         level.setChunkForced(chunk.x, chunk.z, true);
@@ -99,11 +101,14 @@ public final class ArenaPickupTests
         }
         if (ticksLeft <= 0 && System.nanoTime() > deadline)
         {
-            level.setChunkForced(chunk.x, chunk.z, false);
+            if (!already)
+            {
+                level.setChunkForced(chunk.x, chunk.z, false);
+            }
             helper.fail("le chunk de test ne se charge pas (blocs " + blocks + ", entités " + entities + ")");
             return;
         }
-        helper.runAfterDelay(1, () -> whenLoaded(helper, level, pos, ticksLeft - 1, deadline, then));
+        helper.runAfterDelay(1, () -> whenLoaded(helper, level, pos, ticksLeft - 1, deadline, already, then));
     }
 
     static void floor(final ServerLevel level, final BlockPos from, final BlockPos to)
