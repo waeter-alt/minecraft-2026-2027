@@ -1333,11 +1333,11 @@ public final class Config
 
     public static final ModConfigSpec.IntValue TERRA_RASE = BUILDER
       .comment("Territory smoothing: trees felled up to this distance from the town hall, in blocks (one in six kept)")
-      .defineInRange("rase", 24, 0, 256);
+      .defineInRange("rase", 48, 0, 256);
 
     public static final ModConfigSpec.IntValue TERRA_BOIS = BUILDER
       .comment("Territory smoothing: beyond this distance from the town hall every tree is kept; between rase and bois, a thinning edge")
-      .defineInRange("bois", 48, 0, 256);
+      .defineInRange("bois", 72, 0, 256);
 
     static
     {
