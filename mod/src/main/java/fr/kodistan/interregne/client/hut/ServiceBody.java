@@ -2,6 +2,7 @@ package fr.kodistan.interregne.client.hut;
 
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import com.minecolonies.api.items.ModItems;
+import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.production.ServiceActionPayload;
@@ -157,11 +158,13 @@ public final class ServiceBody implements HutBody
           Palette.MUTED) + 4;
     }
 
-    /** One tile per farm and florist, its store of compost as a gauge, two or three to a row. */
+    /** One tile per farm and florist, its store of compost as a gauge, as many to a row as fit whole. */
     private static int users(final BodyKit kit, final GuiGraphics graphics, final int mouseX, final int mouseY, final List<CompoundTag> users, final int x, int y,
       final int width)
     {
-        final int perRow = width >= 300 ? 3 : width >= 150 ? 2 : 1;
+        final String widest = "Fleuriste";
+        final int need = 22 + kit.font().width(widest) + 6 + kit.font().width(ServiceRules.COMPOST_STORE + "/" + ServiceRules.COMPOST_STORE) + 4;
+        final int perRow = Math.max(1, Math.min(3, (width + 3) / (need + 3)));
         final float tile = (width - (perRow - 1) * 3) / (float) perRow;
         for (int i = 0; i < users.size(); i++)
         {
@@ -175,12 +178,12 @@ public final class ServiceBody implements HutBody
             final boolean full = stock >= ServiceRules.COMPOST_STORE;
             final int fill = stock > 0 ? Palette.GREEN_SOFT : Palette.PAPER_LIGHT;
             Ui.plate(graphics, px, py, px + pw, py + 20, fill, stock > 0 ? Palette.GREEN : Palette.RULE, fill);
-            kit.slot(px + 2, py + 2, 16, new ItemStack(farm ? Items.WHEAT : Items.POPPY));
+            Icon.of(farm ? Items.WHEAT : Items.POPPY).draw(graphics, px + 3, py + 2, 16);
             final String figure = stock + "/" + ServiceRules.COMPOST_STORE;
             final int fw = kit.font().width(figure);
-            graphics.drawString(kit.font(), kit.fit(farm ? "Ferme" : "Fleuriste", pw - 26 - fw - 4), px + 21, py + 3, Palette.INK, false);
+            graphics.drawString(kit.font(), kit.fit(farm ? "Ferme" : widest, pw - 22 - fw - 6), px + 22, py + 3, Palette.INK, false);
             graphics.drawString(kit.font(), figure, px + pw - fw - 4, py + 3, full ? Palette.GREEN : Palette.MUTED, false);
-            Ui.progressBar(graphics, px + 21, py + 14, pw - 25, 2, stock / (float) ServiceRules.COMPOST_STORE, Ui.State.OK);
+            Ui.progressBar(graphics, px + 22, py + 14, pw - 26, 2, stock / (float) ServiceRules.COMPOST_STORE, Ui.State.OK);
             if (Ui.inside(mouseX, mouseY, px, py, pw, 20))
             {
                 kit.hint((farm ? "Cette ferme" : "Ce fleuriste") + " a " + stock + " compost en réserve : sa prochaine récolte en utilise un, moitié plus grosse.");
@@ -201,7 +204,7 @@ public final class ServiceBody implements HutBody
         final String line = sick == 0 ? "Personne n'est malade en ville."
           : hut.getBoolean("staffed") ? "Un malade soigné toutes les " + minutes(ServiceRules.secondsPerCure(level, cycle)) + ", sans rien demander."
             : "Sans soignant, l'hôpital ne soigne personne.";
-        y = kit.hero(graphics, x, y, width, new ItemStack(Items.GLISTERING_MELON_SLICE), "MALADES EN VILLE", sick + (sick > 1 ? " malades" : " malade"), line);
+        y = kit.hero(graphics, x, y, width, new ItemStack(Items.GLISTERING_MELON_SLICE), "MALADES EN VILLE", sick == 0 ? "Aucun" : sick + (sick > 1 ? " malades" : " malade"), line);
 
         if (sick > 0)
         {
@@ -239,7 +242,7 @@ public final class ServiceBody implements HutBody
           "+" + (staffed ? base + (fed ? extra : 0) : 0) + " % d'XP", line);
 
         final String[] words = {"+" + base + " %", "+" + extra + " %", "+" + hut.getInt("town") + " %"};
-        final String[] labels = {"Seul", "Avec " + what, "Ville"};
+        final String[] labels = {"Seul", school ? "Papier" : "Livres", "Ville"};
         final ItemStack[] icons = {new ItemStack(Items.EXPERIENCE_BOTTLE), new ItemStack(school ? Items.PAPER : Items.BOOK), new ItemStack(Items.BELL)};
         final boolean[] on = {staffed, staffed && fed, hut.getInt("town") > 0};
         final String[] hints = {
@@ -254,7 +257,7 @@ public final class ServiceBody implements HutBody
             final int pw = Math.round(x + i * (tile + 3) + tile) - px;
             final int f = on[i] ? Palette.GREEN_SOFT : Palette.PAPER_DARK;
             Ui.plate(graphics, px, y, px + pw, y + 30, f, on[i] ? Palette.GREEN : Palette.RULE, f);
-            kit.slot(px + 3, y + 3, 12, icons[i]);
+            Icon.of(icons[i]).draw(graphics, px + 3, y + 3, 12);
             graphics.drawString(kit.font(), kit.fit(words[i], pw - 20), px + 17, y + 5, on[i] ? Palette.INK : Palette.MUTED, false);
             graphics.drawString(kit.font(), kit.fit(labels[i], pw - 6), px + 3, y + 18, Palette.MUTED, false);
             if (Ui.inside(mouseX, mouseY, px, y, pw, 30))
