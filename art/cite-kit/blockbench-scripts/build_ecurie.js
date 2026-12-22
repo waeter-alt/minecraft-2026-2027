@@ -1,5 +1,5 @@
-// Hutte Écurie (T1) : le fer à cheval en volume, dessiné une fois (R8.fer) et repris par deux blocs du kit.
-// Exécuté DANS Blockbench (risky_eval) après kb.js seul : KB.R8.all() construit et exporte les deux modèles (KB.saveOne),
+// Hutte Écurie (T1) : le fer à cheval en volume, dessiné une fois (RE.fer) et repris par deux blocs du kit.
+// Exécuté DANS Blockbench (risky_eval) après kb.js seul : KB.Ecurie.all() construit et exporte les deux modèles (KB.saveOne),
 // leurs sources .bbmodel et leurs hitbox (bb_hitboxes.json). Puis python art/cite-kit/gen_kit.py.
 //  - enseigne_ecurie (facing) : le fer à plat, ouverture en haut, sur une plaque de bois sombre, collé à la face sud de sa case
 //    (facing=north : le devant regarde le nord, le dos touche le mur au sud, comme les volets) ;
@@ -8,7 +8,7 @@
 // un segment plus proche de la verticale est un barreau vertical tourné de l'écart restant.
 (function(){
 var fs = require('fs');
-var R8 = {};
+var RE = {};
 
 function setHit(id, boxes){
   var file = KB.BBDIR + '/bb_hitboxes.json', h = {};
@@ -32,7 +32,7 @@ function cube(n, f, t, o){
 
 // Le fer, dans le plan XY, ouverture vers le haut. (cx, cy) = centre de l'arc du bas, s = échelle (1 = 10 px de large),
 // z1..z2 = épaisseur, tf = texture du fer, tc = texture des clous (en relief côté nord, z < z1).
-R8.fer = function(nom, cx, cy, s, z1, z2, tf, tc){
+RE.fer = function(nom, cx, cy, s, z1, z2, tf, tc){
   var R = 4 * s, B = 2 * s, L = 2.3 * s, n = 0;
   // arc du bas : centres à θ = -157,5° ... -22,5°, tous les 22,5°
   for(var k = 1; k <= 7; k++){
@@ -59,7 +59,7 @@ R8.fer = function(nom, cx, cy, s, z1, z2, tf, tc){
   return {bas: r3(cy - R - B/2), haut: r3(haut + 1.1 * s), large: r3(2 * (R + B/2 + 0.3 * s))};
 };
 
-R8.enseigne_ecurie = function(){
+RE.enseigne_ecurie = function(){
   var id = 'enseigne_ecurie';
   KB.fresh(id);
   var bois = KB.useTex('mat_bois_sombre'), fer = KB.useTex('mat_fer'), laiton = KB.useTex('mat_laiton');
@@ -70,13 +70,13 @@ R8.enseigne_ecurie = function(){
   // filet de laiton en haut et en bas de la plaque
   KB.cube('filet_haut', [3, 13.7, 14.7], [13, 14.2, 15], {tex: laiton});
   KB.cube('filet_bas', [3, 1.8, 14.7], [13, 2.3, 15], {tex: laiton});
-  var b = R8.fer('fer', 8, 7.2, 1, 13.8, 15, fer, laiton);
+  var b = RE.fer('fer', 8, 7.2, 1, 13.8, 15, fer, laiton);
   var out = KB.saveOne(id);
   setHit(id, [[2, 1, 13, 14, 15, 16]]);
   return {fer: b, export: out};
 };
 
-R8.girouette_fer_a_cheval = function(){
+RE.girouette_fer_a_cheval = function(){
   var id = 'girouette_fer_a_cheval';
   KB.fresh(id);
   var fe = KB.useTex('mat_fer'), or = KB.useTex('kit_or'), br = KB.useTex('mat_bronze');
@@ -93,14 +93,14 @@ R8.girouette_fer_a_cheval = function(){
   KB.cube('bague', [7.2, 10.2, 7.2], [8.8, 10.8, 8.8], {tex: br});
   // le même fer, redressé au bout de la tige, en or, clous de bronze (dans le plan nord-sud du bloc, épaisseur 1,2 px)
   var s = 0.72, bas = 10.6, cy = bas + 4 * s + s;
-  var b = R8.fer('fer', 8, r3(cy), s, 7.4, 8.6, or, br);
+  var b = RE.fer('fer', 8, r3(cy), s, 7.4, 8.6, or, br);
   var out = KB.saveOne(id);
   setHit(id, [[7, 0, 7, 9, 16, 9]]);
   return {fer: b, export: out};
 };
 
-R8.IDS = ['enseigne_ecurie', 'girouette_fer_a_cheval'];
-R8.all = function(){ var out = {}; R8.IDS.forEach(function(id){ out[id] = R8[id](); }); return out; };
-KB.R8 = R8;
-return 'build8 ok';
+RE.IDS = ['enseigne_ecurie', 'girouette_fer_a_cheval'];
+RE.all = function(){ var out = {}; RE.IDS.forEach(function(id){ out[id] = RE[id](); }); return out; };
+KB.Ecurie = RE;
+return 'build_ecurie ok';
 })()
