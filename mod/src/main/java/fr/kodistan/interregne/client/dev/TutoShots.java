@@ -24,6 +24,9 @@ import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.client.tutorial.Bandeaux;
 import fr.kodistan.interregne.client.tutorial.BubblePlacement.Box;
 import fr.kodistan.interregne.client.tutorial.Bulle;
+import fr.kodistan.interregne.client.tutorial.CarteHud;
+import fr.kodistan.interregne.client.tutorial.consigne.Changement;
+import fr.kodistan.interregne.client.tutorial.consigne.ConsigneMise;
 import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.client.tutorial.VisiteScreen;
 import fr.kodistan.interregne.client.tutorial.Conseil;
@@ -101,6 +104,12 @@ public final class TutoShots
     @Nullable
     private static TutorialSyncPayload force;
 
+    /** The card target being checked now, or null. */
+    @Nullable
+    private static String carteNom;
+    private static int carteTicks;
+    private static final String TERRAFORMATION = "terraformation";
+
     private TutoShots()
     {
     }
@@ -159,18 +168,18 @@ public final class TutoShots
             mc.setScreen(NomVilleScreen.pourUiShot("Bourg-Épine"));
         });
         // The card and the wand's gesture, in the world (request: commands=item replace entity @p hotbar.0 with structurize:sceptergold)
-        targets.add(new UiScenarios.Target("tuto-carte-fonder", SETTLE, () -> {
+        carte(targets, "tuto-carte-fonder", () -> {
             sansVille();
             mc.player.getInventory().selected = 0;
             mc.setScreen(null);
-        }));
+        });
 
         // Wand in the bar, not in hand: the card alone, no gesture
-        targets.add(new UiScenarios.Target("tuto-carte-explorer", SETTLE, () -> {
+        carte(targets, "tuto-carte-explorer", () -> {
             sansVille();
             mc.player.getInventory().selected = 4;
             mc.setScreen(null);
-        }));
+        });
         // Past the Empire's limit: the red message, then (long settled) its mark
         for (final boolean marque : new boolean[] {false, true})
         {
@@ -185,20 +194,20 @@ public final class TutoShots
         }
 
         // Founding too close to the imperial city: the card « sors de la cité », then the build mode's red line
-        targets.add(new UiScenarios.Target("tuto-carte-sortie", SETTLE, () -> {
+        carte(targets, "tuto-carte-sortie", () -> {
             sansVille();
             citeAutour();
             mc.player.getInventory().selected = 0;
             mc.setScreen(null);
-        }));
+        });
         // The free horse's card, at its first step: « Va chercher ton cheval »
-        targets.add(new UiScenarios.Target("tuto-carte-cheval", SETTLE, () -> {
+        carte(targets, "tuto-carte-cheval", () -> {
             sansVille();
             citeAutour();
             PremierChevalClient.receive(new PremierChevalPayload(PremierCheval.PARLER, mc.player.blockPosition().offset(20, 0, 0)));
             mc.player.getInventory().selected = 0;
             mc.setScreen(null);
-        }));
+        });
         target(targets, "tuto-pose-cite", "pose.fonder.choisir", List.of(), () -> {
             sansVille();
             citeAutour();
@@ -214,43 +223,136 @@ public final class TutoShots
             etat(key, Map.of("townhall", List.of(1)), Set.of(), Set.of("townhall"), Set.of(Parcours.FONDER, Parcours.DIRIGER), Parcours.STOCK);
             CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FUNDAMENTALS);
         });
-        targets.add(new UiScenarios.Target("tuto-carte-loger", SETTLE, () -> {
+        carte(targets, "tuto-carte-loger", () -> {
             loger(key, 2);
             mc.player.getInventory().selected = 4;
             mc.setScreen(null);
-        }));
+        });
         target(targets, "tuto-pose-maisons", "pose.maisons", List.of(), () -> {
             loger(key, 2);
             construction("residence");
         });
         // After level 2 (tour 1, T3; bloc B): « Fais grandir ta ville », grievance, garrison, wall, crates, decoration
-        targets.add(new UiScenarios.Target("tuto-carte-grandir", SETTLE, () -> {
+        carte(targets, "tuto-carte-grandir", () -> {
             apres(key, Set.of(), Parcours.DOLEANCES);
             mc.setScreen(null);
-        }));
-        targets.add(new UiScenarios.Target("tuto-carte-chemin", SETTLE, () -> {
+        });
+        carte(targets, "tuto-carte-chemin", () -> {
             chemins(key);
             mc.setScreen(null);
-        }));
+        });
         // --- Bloc B: the binôme (mock-up carteTuto), then the three new objectives after level 2 ---
-        targets.add(new UiScenarios.Target("tuto-carte-binome", SETTLE, () -> {
+        carte(targets, "tuto-carte-binome", () -> {
             binome(key, false);
             mc.setScreen(null);
-        }));
-        targets.add(new UiScenarios.Target("tuto-carte-binome-seul", SETTLE, () -> {
+        });
+        carte(targets, "tuto-carte-binome-seul", () -> {
             binome(key, true);
             seul(colony);
             mc.setScreen(null);
-        }));
-        targets.add(new UiScenarios.Target("tuto-carte-murailles", SETTLE, () -> {
+        });
+        carte(targets, "tuto-carte-murailles", () -> {
             apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT), Parcours.MURAILLES);
             mc.setScreen(null);
-        }));
-        targets.add(new UiScenarios.Target("tuto-carte-fin", SETTLE, () -> {
+        });
+        carte(targets, "tuto-carte-fin", () -> {
             apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE, Parcours.DECORE), Parcours.FIN);
             fr.kodistan.interregne.client.rpg.classes.ClientClasses.forcer(null, false);
             mc.setScreen(null);
-        }));
+        });
+        // --- The hard states of the card (tuto-interface, lot A) ---
+        final Set<String> debut = Set.of(Parcours.FONDER, Parcours.DIRIGER);
+        carte(targets, "tuto-carte-diriger", () -> etat(key, Map.of("townhall", List.of(1)), Set.of(), Set.of(), Set.of(Parcours.FONDER), Parcours.DIRIGER));
+        carte(targets, "tuto-carte-stock", () -> etat(key, Map.of("townhall", List.of(1)), Set.of(), Set.of("townhall"), debut, Parcours.STOCK));
+        carte(targets, "tuto-carte-stock-chantier",
+          () -> etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(0)), Set.of(), Set.of("townhall"), debut, Parcours.STOCK));
+        carte(targets, "tuto-carte-stock-ouvrir",
+          () -> etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), Set.of("townhall"), debut, Parcours.STOCK));
+        final Map<String, List<Integer>> acte2 = Map.of("townhall", List.of(1), "warehouse", List.of(1), "residence", List.of(1, 1, 1, 1, 1));
+        final Set<String> ouverts = Set.of("townhall", "warehouse");
+        final Set<String> chemins = new java.util.HashSet<>(Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.BINOME, Parcours.LOGER, Parcours.CHEMINS));
+        final Set<String> gestes = new java.util.HashSet<>(Set.of(Parcours.INVITATION, Parcours.CHEMIN));
+        if (Parcours.byId(TERRAFORMATION) != null)
+        {
+            final Set<String> avant = Set.copyOf(chemins);
+            carte(targets, "tuto-carte-terraformation", () -> etat(key, acte2, Set.of(Parcours.INVITATION, Parcours.CHEMIN), ouverts, avant, TERRAFORMATION));
+            chemins.add(TERRAFORMATION);
+            gestes.add("terrassement");
+        }
+        carte(targets, "tuto-carte-or2", () -> {
+            final Map<String, List<Integer>> b = new HashMap<>(acte2);
+            b.put("banque_regionale", List.of(1));
+            etat(key, b, Set.copyOf(gestes), ouverts, Set.copyOf(chemins), Parcours.OR);
+        });
+        carte(targets, "tuto-carte-tout", () -> {
+            final Map<String, List<Integer>> b = new HashMap<>(acte2);
+            b.putAll(Map.of("banque_regionale", List.of(1), "mine_couronnes", List.of(1), "chickenherder", List.of(1), "cook", List.of(1)));
+            final Set<String> payes = new java.util.HashSet<>(chemins);
+            payes.addAll(Set.of(Parcours.OR, Parcours.NOURRIR));
+            final Set<String> faits = new java.util.HashSet<>(gestes);
+            faits.add(Parcours.FILONS);
+            etat(key, b, faits, ouverts, payes, Parcours.NIVEAU2);
+            CarteHud.forcerPret(true);
+        });
+        // Rich early, the binôme still to do: the upgrade is not the task yet, its dot only turns gold (decision 9.6)
+        carte(targets, "tuto-carte-pret-binome", () -> {
+            binome(key, false);
+            CarteHud.forcerPret(true);
+        });
+        carte(targets, "tuto-carte-garnison", () -> {
+            apres(key, Set.of(Parcours.SOIN), Parcours.GARNISON);
+            final Map<String, List<Integer>> b = new HashMap<>(force.batiments());
+            b.put("barracks", List.of(1));
+            b.put("combatacademy", List.of(1));
+            etat(key, b, force.actions(), force.ouverts(), force.payes(), Parcours.GARNISON);
+        });
+        carte(targets, "tuto-carte-relance", () -> {
+            binome(key, false);
+            CarteHud.forcerRelance(true);
+        });
+        carte(targets, "tuto-carte-relance-explorer", () -> {
+            sansVille();
+            mc.player.getInventory().selected = 4;
+            CarteHud.forcerRelance(true);
+        });
+        // The change of task at three instants: success and reward, the new task at the centre, the plate reaching the card
+        for (int i = 0; i < 3; i++)
+        {
+            final int instant = i;
+            carte(targets, "tuto-carte-seq-" + (i + 1), () -> {
+                binome(key, false);
+                final Changement.Sequence s = new Changement.Sequence("Ouvre ton entrepôt", fr.kodistan.interregne.tutorial.TutorialRewards.ligne(Parcours.STOCK),
+                  CarteHud.consigneDuMoment());
+                CarteHud.figer(s, instant == 0 ? 800 : instant == 1 ? Changement.debutAnnonce(s) + 900 : Changement.duree(s) - 60);
+            });
+        }
+        carte(targets, "tuto-carte-seq-sans", () -> {
+            etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), Set.of("townhall"), debut, Parcours.STOCK);
+            CarteHud.figer(new Changement.Sequence(null, null, CarteHud.consigneDuMoment()), 900);
+        });
+        // The card with a site's bar at the top
+        carte(targets, "tuto-carte-barre", () -> {
+            etat(key, Map.of("townhall", List.of(1)), Set.of(), Set.of("townhall"), debut, Parcours.STOCK);
+            CarteHud.forcerBarres(null);
+            MaquetteCarte.barre(true);
+            UiScenarios.apresCapture(() -> MaquetteCarte.barre(false));
+        });
+        // The card with the edge arrow at the bottom left: the warehouse to open is behind the player's left shoulder, below
+        if (types.get("warehouse") != null)
+        {
+            carte(targets, "tuto-carte-fleche", () -> {
+                etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), Set.of("townhall"), debut, Parcours.STOCK);
+                final Vec3 d = Vec3.atCenterOf(types.get("warehouse").getPosition()).subtract(mc.player.getEyePosition());
+                final float yaw = mc.player.getYRot();
+                final float pitch = mc.player.getXRot();
+                mc.player.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)) + 78);
+                mc.player.setXRot(-55);
+                UiScenarios.apresCapture(() -> {
+                    mc.player.setYRot(yaw);
+                    mc.player.setXRot(pitch);
+                });
+            });
+        }
         target(targets, "tuto-cat-chemin", "cat.action.categorie", List.of(), () -> {
             chemins(key);
             CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
@@ -379,10 +481,97 @@ public final class TutoShots
         }));
     }
 
+    /**
+     * A target of the quest card, in the world: the made-up state, the card settled at once (no entry), then its automatic
+     * check under the target's name.
+     */
+    private static void carte(final List<UiScenarios.Target> targets, final String target, final Runnable etat)
+    {
+        targets.add(new UiScenarios.Target(target, SETTLE, () -> {
+            final Minecraft mc = Minecraft.getInstance();
+            CarteHud.poser();
+            CarteHud.forcerPret(null);
+            // The test world's own boss bars would push every card down
+            CarteHud.forcerBarres(0);
+            Bandeaux.vider();
+            mc.setScreen(null);
+            etat.run();
+            mc.setScreen(null);
+            carteNom = target;
+            carteTicks = 0;
+        }, java.util.Objects::isNull));
+    }
+
+    /**
+     * The card's check: every word written on lines that fit, the card on the screen, no taller than the mock-ups promise,
+     * and no other box of the HUD (edge arrow, its label, gesture, banner) over it.
+     */
+    private static void controlerCarte(final Minecraft mc)
+    {
+        final int w = mc.getWindow().getGuiScaledWidth();
+        final int h = mc.getWindow().getGuiScaledHeight();
+        final List<String> out = new ArrayList<>();
+        out.add(carteNom + "_" + mc.getWindow().getWidth() + "x" + mc.getWindow().getHeight() + "_s" + (int) mc.getWindow().getGuiScale());
+        final CarteHud.Rendu r = CarteHud.dernierRendu();
+        final List<int[]> boites = CarteHud.boites();
+        if (r == null)
+        {
+            // A change of task: the central plate
+            if (boites.isEmpty())
+            {
+                out.add("    ! ni carte ni plaque à l'écran");
+            }
+            for (final int[] b : boites)
+            {
+                out.add((b[0] >= 0 && b[1] >= 0 && b[2] <= w && b[3] <= h ? "    plaque dans-ecran " : "    ! plaque hors de l'écran ") + java.util.Arrays.toString(b));
+            }
+        }
+        else
+        {
+            final int max = MaquetteCarte.lignesMax(ConsigneMise.Style.A, r.consigne(), r.relance());
+            final int[] b = r.boite();
+            out.add("    consigne « " + CarteHud.consigneAffichee() + " » · boîte " + java.util.Arrays.toString(b) + " · " + r.mise().lignes() + " ligne(s), " + max
+                    + " au plus");
+            final List<String> ecarts = ConsigneMise.controler(fr.kodistan.interregne.client.tutorial.consigne.ConsigneDessin.mesure(mc.font), r.mise(), r.place(), max);
+            ecarts.forEach(each -> out.add("    ! " + each));
+            if (ecarts.isEmpty())
+            {
+                out.add("    texte-entier");
+                out.add("    hauteur");
+            }
+            out.add(b[0] >= 0 && b[1] >= 0 && b[2] <= w && b[3] <= h - 50 ? "    dans-ecran" : "    ! carte hors de l'écran ou sur la barre d'objets");
+            boolean dessus = false;
+            for (final int[] o : r.autres())
+            {
+                if (o[0] < b[2] && b[0] < o[2] && o[1] < b[3] && b[1] < o[3])
+                {
+                    dessus = true;
+                    out.add("    ! une boîte du HUD recouvre la carte : " + java.util.Arrays.toString(o));
+                }
+            }
+            if (!dessus)
+            {
+                out.add("    rien-dessus (" + r.autres().size() + " boîte(s) du HUD à côté)");
+            }
+        }
+        final Path file = mc.gameDirectory.toPath().resolve("uishot").resolve("tuto-controle.txt");
+        try
+        {
+            Files.write(file, out, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        }
+        catch (final IOException e)
+        {
+            InterregneMod.LOGGER.warn("TutoShots : rapport de la carte non écrit", e);
+        }
+    }
+
     private static void target(final List<UiScenarios.Target> targets, final String target, @Nullable final String tip, final List<Clic> steps,
       final Runnable open)
     {
         targets.add(new UiScenarios.Target(target, SETTLE, () -> {
+            CarteHud.poser();
+            CarteHud.forcerPret(null);
+            carteNom = null;
             open.run();
             name = target;
             force = ClientTutorial.state();
@@ -532,6 +721,18 @@ public final class TutoShots
     @SubscribeEvent
     public static void onTick(final ClientTickEvent.Post event)
     {
+        if (carteNom != null)
+        {
+            if (force != null && ClientTutorial.state() != force)
+            {
+                ClientTutorial.apply(force);
+            }
+            if (++carteTicks == CHECK_AT + 20)
+            {
+                controlerCarte(Minecraft.getInstance());
+                carteNom = null;
+            }
+        }
         if (name == null)
         {
             return;

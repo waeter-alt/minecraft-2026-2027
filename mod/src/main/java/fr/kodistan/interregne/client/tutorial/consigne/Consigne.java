@@ -40,11 +40,19 @@ public record Consigne(String texte, @Nullable String raison, @Nullable String t
     {
     }
 
-    public record Compteur(int fait, int total)
+    /**
+     * @param unite what is counted when there is no total (« 120 blocs »), or null for « 2/5 »
+     */
+    public record Compteur(int fait, int total, @Nullable String unite)
     {
+        public Compteur(final int fait, final int total)
+        {
+            this(fait, total, null);
+        }
+
         public String texte()
         {
-            return fait + "/" + total;
+            return unite != null ? fait + " " + unite : fait + "/" + total;
         }
     }
 

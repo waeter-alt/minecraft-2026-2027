@@ -192,14 +192,17 @@ public final class MaquetteCarte
         final boolean idees = c.pas().stream().anyMatch(p -> p.etat() == Etat.IDEE);
         if (idees)
         {
-            return 7;
+            // Title, three ideas (one on two lines), the note on two; one more for the class line while it shows
+            return 4 + (int) c.pas().stream().filter(p -> p.etat() == Etat.IDEE).count();
         }
         if (style == Style.C)
         {
             return relance ? 3 : 1;
         }
         // A task over 25 characters (section 8, point 9 forbids them) costs a line at the tightest scale
-        return (style == Style.A ? 5 : 6) + (relance ? 1 : 0) + (c.note() != null ? 2 : 0) + (c.texte().length() > 25 ? 1 : 0);
+        // So does a « où » that names the building after its category (« Fondamentaux › Banque régionale »): the card is 210 wide at most
+        return (style == Style.A ? 5 : 6) + (relance ? 1 : 0) + (c.note() != null ? 2 : 0) + (c.texte().length() > 25 ? 1 : 0)
+                 + (style != Style.C && c.ou() != null && c.ou().texte().length() > 26 ? 1 : 0);
     }
 
     private static Icone icone(final boolean icones, final String id)
@@ -252,7 +255,7 @@ public final class MaquetteCarte
     }
 
     /** A site's bar as the server shows one, known to this client only. */
-    private static void barre(final boolean voulue)
+    static void barre(final boolean voulue)
     {
         final Minecraft mc = Minecraft.getInstance();
         if (voulue == barrePosee)

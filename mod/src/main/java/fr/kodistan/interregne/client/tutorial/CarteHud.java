@@ -4,14 +4,22 @@ import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.CrateRows;
 import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
+import fr.kodistan.interregne.client.hud.InterregneHud;
 import fr.kodistan.interregne.client.hut.ColonyHubScreen;
 import fr.kodistan.interregne.client.tutorial.conseils.Cartes;
-import fr.kodistan.interregne.client.ui.Palette;
+import fr.kodistan.interregne.client.tutorial.consigne.Changement;
+import fr.kodistan.interregne.client.tutorial.consigne.Consigne;
+import fr.kodistan.interregne.client.tutorial.consigne.ConsigneDessin;
+import fr.kodistan.interregne.client.tutorial.consigne.ConsigneMise;
+import fr.kodistan.interregne.client.tutorial.consigne.ConsigneMise.Mise;
+import fr.kodistan.interregne.client.tutorial.consigne.ConsigneMise.Place;
+import fr.kodistan.interregne.client.tutorial.consigne.ConsigneMise.Style;
+import fr.kodistan.interregne.client.tutorial.consigne.ConsigneSuite;
 import fr.kodistan.interregne.colony.BuildCosts;
 import fr.kodistan.interregne.colony.BuildingUnlocks;
 import fr.kodistan.interregne.client.ClientTreasury;
 import fr.kodistan.interregne.economy.Wallet;
-import net.minecraft.ChatFormatting;
+import fr.kodistan.interregne.tutorial.Parcours;
 import net.minecraft.Util;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
@@ -19,11 +27,15 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -40,101 +52,270 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The card on the HUD (conception tuto-refonte 3.1): the big goal and the followed objective with its tasks, in the top
- * left corner, only when no screen is open. Its words come from {@link Cartes} (pure); here they are drawn, with small motions: the
- * card drops in when the followed objective changes, a tick lands on what was just done, a counter climbs.
+ * The quest card on the HUD (conception tuto-interface, sections 2, 8 and 9: shape A, « La consigne seule »): the one task
+ * to do now, at a fixed place in the top left corner, only when no screen is open. Its words come from
+ * {@link Cartes#consigne} (pure), its layout from {@link ConsigneMise}, its drawing from {@link ConsigneDessin}; when the
+ * task changes, {@link ConsigneSuite} plays {@link Changement} on a plate at the top centre, which then glides here.
  * <p>
  * Also the arrow on the screen's edge when the building to go into is out of sight (the gold arrow in the world shows it
- * once in sight). The end card « Et maintenant ? » stays until the player opens his town hall, or 3 min.
+ * once in sight): neither it nor its label is ever drawn over the card or the central plate. The end card « Et
+ * maintenant ? » stays until the player opens his town hall, or 3 min.
  */
 public final class CarteHud
 {
-    private static final int PAD   = 6;
-    private static final int LINE  = 10;
-    private static final int MAX_W = 150;
-    private static final int MIN_W = 96;
-    private static final long GLISSE_MS = 260;
-    private static final long COMPTE_MS = 450;
     private static final long FIN_MS = 3 * 60_000;
+    private static final long PULSE_MS = 1200;
     private static final int EDGE_ARROW = 22;
     private static final int EDGE_MARGIN = 22;
     private static final int HALO = 0xB0000000;
 
-    /** When each line turned done, for its tick's landing. */
-    private static final Map<String, Long> faitA = new HashMap<>();
-    private static final Map<String, Carte.Marque> marques = new HashMap<>();
-    /** Counters climbing: the value shown before and when it changed. */
-    private static final Map<String, int[]> comptes = new HashMap<>();
-    private static final Map<String, Long> compteA = new HashMap<>();
-    @Nullable
-    private static String suiviAffiche;
-    private static long suiviDepuis;
+    /**
+     * What was drawn at the last frame, for the captures' checks.
+     *
+     * @param autres the other boxes of the HUD drawn at that frame (edge arrow, its label, gesture, banners)
+     */
+    public record Rendu(Consigne consigne, Mise mise, Place place, boolean relance, int[] boite, List<int[]> autres)
+    {
+    }
+
+    private static final ConsigneSuite SUITE = new ConsigneSuite();
+    private static final Map<String, Consigne.Icone> ICONES = new HashMap<>();
     private static long finDepuis;
+    private static boolean relance;
+    private static long relanceDepuis;
+    @Nullable
+    private static String texteAffiche;
+    /** The central plate drawn at this frame, or null. */
+    @Nullable
+    private static int[] plaque;
+    /** The card drawn at this frame, or null. */
+    @Nullable
+    private static int[] carte;
+    @Nullable
+    private static Rendu rendu;
+    private static final List<int[]> fleches = new ArrayList<>();
+    // Captures: a sequence frozen at a time, the nudge held
+    @Nullable
+    private static Changement.Sequence figee;
+    private static long figeeA;
+    @Nullable
+    private static Boolean relanceForcee;
+    @Nullable
+    private static Boolean pretForce;
+    @Nullable
+    private static Integer barresForcees;
 
     private CarteHud()
     {
     }
 
-    /** The card's box last drawn, {x0, y0, x1, y1}. */
+    /** The card's box last drawn, {x0, y0, x1, y1}: read by name by the members' notices ({@code hut.membres.Avis}). */
     @Nullable
     private static int[] derniere;
+
+    // --- What the rest of the HUD may ask ---
+
+    /**
+     * The boxes the tutorial holds on the HUD at this frame, {x0, y0, x1, y1} each: the card and, during a change of task,
+     * the central plate. Nothing else is to be drawn over them.
+     */
+    public static List<int[]> boites()
+    {
+        final List<int[]> out = new ArrayList<>();
+        if (carte != null)
+        {
+            out.add(carte);
+        }
+        if (plaque != null)
+        {
+            out.add(plaque);
+        }
+        return out;
+    }
+
+    /** The task written on the HUD now, word for word (the referee's « que dois-tu faire maintenant ? »), or null. */
+    @Nullable
+    public static String consigneAffichee()
+    {
+        return texteAffiche;
+    }
+
+    /** An objective was paid: its success opens the next change of task (called by {@link Bandeaux} for the server's « ✓ »). */
+    static void reussite(final String id, final String texte, final String recompense)
+    {
+        SUITE.reussite(id, texte, recompense);
+    }
+
+    /** A change of task plays or waits its turn. */
+    static boolean annonce()
+    {
+        return SUITE.occupe();
+    }
+
+    static boolean enSequence()
+    {
+        return SUITE.enSequence();
+    }
+
+    static void oublier()
+    {
+        SUITE.oublier();
+        figee = null;
+        relanceForcee = null;
+        texteAffiche = null;
+    }
+
+    /** Captures: the next task sits on the card at once, no entry, nothing frozen. */
+    public static void poser()
+    {
+        SUITE.poser();
+        figee = null;
+        relanceForcee = null;
+        barresForcees = null;
+    }
+
+    /** Captures: this change of task, held at {@code t} ms. */
+    public static void figer(final Changement.Sequence sequence, final long t)
+    {
+        figee = sequence;
+        figeeA = t;
+    }
+
+    /** Captures: the task the card would write for the state of the moment. */
+    @Nullable
+    public static Consigne consigneDuMoment()
+    {
+        return Cartes.consigne(contexte(), CarteHud::categorie, CarteHud::icone);
+    }
+
+    /** Captures: « the town hall's level 2 can be bought » held (true, false), or read from the town (null). */
+    public static void forcerPret(@Nullable final Boolean value)
+    {
+        pretForce = value;
+    }
+
+    /** Captures: the first free row under the boss bars held (0 for no bar), or read from the game (null). */
+    public static void forcerBarres(@Nullable final Integer value)
+    {
+        barresForcees = value;
+    }
+
+    /** Captures: the nudge held on (true), or left to the clock (null). */
+    public static void forcerRelance(@Nullable final Boolean value)
+    {
+        relanceForcee = value;
+    }
+
+    @Nullable
+    public static Rendu dernierRendu()
+    {
+        return rendu;
+    }
 
     static void render(final GuiGraphics g, final DeltaTracker delta)
     {
         final Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.options.hideGui || minecraft.screen != null || !ClientTutorial.actif())
+        plaque = null;
+        carte = null;
+        rendu = null;
+        fleches.clear();
+        if (!ClientTutorial.actif())
         {
+            SUITE.oublier();
+            texteAffiche = null;
+            return;
+        }
+        if (minecraft.player == null || minecraft.options.hideGui)
+        {
+            return;
+        }
+        if (minecraft.screen != null)
+        {
+            // Never over a window (P6): the change of task waits for it to close
+            SUITE.ecran();
             return;
         }
         Secours.monde(ClientTutorial.etat());
         final Font font = minecraft.font;
         final int width = g.guiWidth();
         final int height = g.guiHeight();
+        final long now = Util.getMillis();
         final Contexte ctx = contexte();
-        // A banner announces the step done: the card steps down under it while they would overlap, instead of leaving the
-        // screen for seconds (tuto-refonte, hesitation 4); it only steps aside when there is no room left below
-        final int[] bandeau = Bandeaux.boitePetit();
         // The level-up's banner and its points plate run under the card's right edge (integ-2): no box known, the card waits
-        final boolean cache = Bandeaux.autreVisible();
-        final int sous = sous(width, bandeau, Bandeaux.boiteGrand(), LimiteHud.boite());
-        final Carte carte = cache ? null : Cartes.carte(ctx, CarteHud::categorie);
-        int[] box = null;
-        if (carte != null)
+        final Consigne consigne = Bandeaux.autreVisible() ? null : Cartes.consigne(ctx, CarteHud::categorie, CarteHud::icone);
+        final Place place = place(minecraft, width, height);
+        final ConsigneMise.Mesure mesure = ConsigneDessin.mesure(font);
+
+        // Stuck (P10): the card pulses once and says more
+        final boolean cale = relanceForcee != null ? relanceForcee : Secours.caleMonde(true, Secours.depuisMonde());
+        if (cale && !relance)
         {
-            box = dessiner(g, font, width, height, carte, ctx, sous);
-            if (box != null)
-            {
-                derniere = box;
-                fin(carte);
-            }
+            relanceDepuis = now;
         }
+        relance = cale;
+
+        final boolean libre = !Bandeaux.enCours() && !fr.kodistan.interregne.client.hud.ColonyBanner.enCours() && !LimiteHud.message();
+        final boolean visite = !ClientTutorial.vu(Visite.ID) && !fr.kodistan.interregne.client.dev.TutoShots.enCours()
+                                 && InterregneHud.zone(InterregneHud.Compteur.OR) != null;
+        final ConsigneSuite.Vue vue = figee != null ? new ConsigneSuite.Vue(null, figee, figeeA, List.of())
+                                        : SUITE.image(now, consigne, libre, visite, Parcours.OR);
+        vue.sons().forEach(CarteHud::son);
+        if (vue.sequence() != null)
+        {
+            final Changement.Sequence s = vue.sequence();
+            Changement.dessiner(g, font, Style.A, place, s, vue.t(), now);
+            plaque = Changement.plaque(mesure, place, s);
+            if (s.nouvelle() != null && vue.t() >= Changement.debutGlisse(s))
+            {
+                // Gliding: the place it leaves and the one it reaches are both held
+                carte = ConsigneMise.calculer(mesure, Style.A, s.nouvelle(), place, false).boite();
+            }
+            texteAffiche = s.nouvelle() != null && vue.t() >= Changement.debutAnnonce(s) ? ecrit(s.nouvelle()) : s.reussite();
+        }
+        else if (vue.carte() != null)
+        {
+            final Consigne c = vue.carte();
+            final boolean longue = relance && c.texteLong() != null;
+            final Mise mise = ConsigneMise.calculer(mesure, Style.A, c, place, longue);
+            // The red message of the Empire's limit stays where it is: the card steps under it
+            final int[] limite = LimiteHud.boite();
+            final int[] b = mise.boite();
+            final int dy = limite != null && hits(b, limite) ? limite[3] + 4 - b[1] : 0;
+            final float p = (now - relanceDepuis) / (float) PULSE_MS;
+            final float pulse = !longue ? 0 : relanceForcee != null ? 0.85f : p < 1 ? Mth.sin(p * Mth.PI) : 0;
+            g.pose().pushPose();
+            g.pose().translate(0, dy, 0);
+            ConsigneDessin.dessiner(g, font, mise, c, now, pulse);
+            g.pose().popPose();
+            carte = new int[] {b[0], b[1] + dy, b[2], b[3] + dy};
+            derniere = carte;
+            texteAffiche = ecrit(c);
+            fin(c);
+            rendu = new Rendu(c, mise, place, longue, carte, new ArrayList<>());
+        }
+        else
+        {
+            texteAffiche = null;
+        }
+
         final BlockPos cible = ClientTutorial.cibleMonde();
         // Against its wall, or its gesture on screen: no edge arrow either (verif-t3, 010: « 1 bloc » beside « Ouvrir l'hôtel de ville »)
         if (cible != null && !WorldArrows.cachee(cible))
         {
-            final List<int[]> obstacles = new ArrayList<>();
-            if (box != null)
-            {
-                obstacles.add(box);
-            }
+            // Never over the card nor the central plate (P9)
+            final List<int[]> obstacles = new ArrayList<>(boites());
             obstacles.add(keyHintsBox(minecraft, width, height));
             // Never on the hearts, the food or the hotbar (naif-5b, 033, 105, 114)
             obstacles.add(barreBox(width, height));
             // Nor on the action bar line, where the city's games write their timer and score (j2-capitale, 102-115)
             obstacles.add(new int[] {width / 2 - 160, height - 82, width / 2 + 160, height - 54});
             // Never under a banner (T10)
-            if (bandeau != null)
+            for (final int[] each : new int[][] {Bandeaux.boitePetit(), Bandeaux.boiteGrand(), LimiteHud.boite(), GesteHud.boite()})
             {
-                obstacles.add(bandeau);
-            }
-            final int[] grand = Bandeaux.boiteGrand();
-            if (grand != null)
-            {
-                obstacles.add(grand);
-            }
-            if (LimiteHud.boite() != null)
-            {
-                obstacles.add(LimiteHud.boite());
+                if (each != null)
+                {
+                    obstacles.add(each);
+                }
             }
             final String type = GesteHud.cibleType();
             final String sortie = libelleSortie(cible);
@@ -142,28 +323,55 @@ public final class CarteHud
               : (type == null ? "" : fr.kodistan.interregne.client.tutorial.conseils.Monde.titre(type) + " · ") + blocs(WorldArrows.distance(cible));
             edgeArrow(g, font, width, height, minecraft, WorldArrows.pointe(cible), libelle, !WorldArrows.cachee(cible), obstacles);
         }
+        if (rendu != null)
+        {
+            rendu.autres().addAll(fleches);
+            for (final int[] each : new int[][] {Bandeaux.boitePetit(), Bandeaux.boiteGrand(), GesteHud.boite()})
+            {
+                if (each != null)
+                {
+                    rendu.autres().add(each);
+                }
+            }
+        }
+    }
+
+    /** The task as the card writes it, its counter included. */
+    private static String ecrit(final Consigne c)
+    {
+        final Consigne.Compteur compteur = c.compteur() != null ? c.compteur() : c.compteurDePas();
+        return c.texte() + (compteur == null ? "" : " " + compteur.texte());
     }
 
     /**
-     * The lowest edge of a banner that would cover the card's column (+4), 0 when none does.
+     * The screen as the card needs it: the first free row under the boss bars, and where the counters of the top right
+     * corner really begin (their zones as drawn, not an estimate).
      */
-    private static int sous(final int width, final int[]... boites)
+    static Place place(final Minecraft minecraft, final int width, final int height)
     {
-        final int right = 4 + largeur(width) + 4;
-        int sous = 0;
-        for (final int[] b : boites)
+        int droite = width;
+        for (final InterregneHud.Compteur each : InterregneHud.Compteur.values())
         {
-            if (b != null && b[0] < right)
+            final int[] zone = InterregneHud.zone(each);
+            if (zone != null && zone[2] > 0)
             {
-                sous = Math.max(sous, b[3] + 4);
+                droite = Math.min(droite, zone[0]);
             }
         }
-        return sous;
+        final int haut = Bandeaux.haut(minecraft);
+        return new Place(width, height, barresForcees != null ? barresForcees : haut > 6 ? haut : 0, droite);
     }
 
-    private static int largeur(final int width)
+    private static void son(final ConsigneSuite.Son son)
     {
-        return Math.min(width - 8, Math.max(MIN_W, Math.min(MAX_W, width / 3)));
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.getSoundManager() == null)
+        {
+            return;
+        }
+        // Two short, low sounds: the success, then the new task
+        minecraft.getSoundManager().play(son == ConsigneSuite.Son.REUSSITE ? SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.5f, 0.35f)
+          : SimpleSoundInstance.forUI(SoundEvents.BOOK_PAGE_TURN, 1.1f, 0.45f));
     }
 
     /**
@@ -174,11 +382,26 @@ public final class CarteHud
     {
         final Contexte base = new Contexte(ClientTutorial.etat(), ClientTutorial.suivi(), ClientTutorial.tache(), java.util.Set.of(), Map.of(), false,
           ClientTutorial.villeFondee(), ClientTutorial.etat().vus());
+        final Minecraft minecraft = Minecraft.getInstance();
         final Map<String, String> plus = new HashMap<>();
         plus.put("peutAmeliorer", peutAmeliorer() ? "oui" : "non");
         // Stuck in the world (40 s without the wand nor progress) while a building is to go into: the wand is offered too
         plus.put("caleMonde", ClientTutorial.cibleMonde() != null && Secours.caleMonde(true, Secours.depuisMonde()) ? "oui" : "non");
         plus.put("seul", seul() ? "oui" : "non");
+        final IBuildingView hall = ClientTutorial.building("townhall");
+        plus.put("chantierNiveau2", hall != null && hall.getBuildingLevel() == 1 && hall.isBuilding() ? "oui" : "non");
+        if (!ClientTutorial.villeFondee() && minecraft.player != null && minecraft.level != null)
+        {
+            final String vise = GesteHud.vise(minecraft, null);
+            if (vise != null)
+            {
+                plus.put("vise", vise);
+            }
+            if (fr.kodistan.interregne.client.colony.ClientFondation.horsEmpire(minecraft.level, minecraft.player.getX(), minecraft.player.getZ()) > 0)
+            {
+                plus.put("horsEmpire", "oui");
+            }
+        }
         if (fr.kodistan.interregne.client.rpg.classes.ClientClasses.connu())
         {
             plus.put("classe", fr.kodistan.interregne.client.rpg.classes.ClientClasses.recue() != null ? "oui" : "non");
@@ -191,6 +414,10 @@ public final class CarteHud
         {
             final Map<String, String> faits = new HashMap<>(cheval);
             faits.put("fleche", cible != null && !WorldArrows.cachee(cible) ? "oui" : "non");
+            if (cible != null)
+            {
+                faits.put("distanceCible", Integer.toString(WorldArrows.distance(cible)));
+            }
             return ctx.avecFaits(faits);
         }
         final int sortie = ClientTutorial.sortieCite();
@@ -221,6 +448,10 @@ public final class CarteHud
      */
     public static boolean peutAmeliorer()
     {
+        if (pretForce != null)
+        {
+            return pretForce;
+        }
         final IBuildingView hall = ClientTutorial.building("townhall");
         final Minecraft minecraft = Minecraft.getInstance();
         if (hall == null || hall.getBuildingLevel() != 1 || hall.isBuilding() || minecraft.player == null)
@@ -256,9 +487,47 @@ public final class CarteHud
         }
     }
 
-    private static void fin(final Carte carte)
+    /**
+     * The icon before the task: the building's hut block, the wand, the saddle; its catalogue category's icon when the block
+     * has no item of that name.
+     */
+    @Nullable
+    static Consigne.Icone icone(final String quoi)
     {
-        if (!carte.fin())
+        if (ICONES.containsKey(quoi))
+        {
+            return ICONES.get(quoi);
+        }
+        final List<String> ids = switch (quoi)
+        {
+            case "baguette" -> List.of("structurize:sceptergold");
+            case "selle" -> List.of("minecraft:saddle");
+            case "residence" -> List.of("minecolonies:blockhutcitizen");
+            default -> List.of("minecolonies:blockhut" + quoi, InterregneMod.MODID + ":" + quoi, InterregneMod.MODID + ":blockhut" + quoi);
+        };
+        Consigne.Icone icone = null;
+        for (final String id : ids)
+        {
+            final Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(id));
+            if (item != Items.AIR)
+            {
+                icone = new Consigne.Icone(new ItemStack(item), null);
+                break;
+            }
+        }
+        if (icone == null)
+        {
+            final Cartes.Categorie categorie = categorie(quoi);
+            icone = categorie == null ? null : new Consigne.Icone(null, categorie.id());
+        }
+        ICONES.put(quoi, icone);
+        return icone;
+    }
+
+    /** The end card (its lines are ideas) is read after 3 min on screen. */
+    private static void fin(final Consigne c)
+    {
+        if (c.pas().stream().noneMatch(p -> p.etat() == Consigne.Etat.IDEE))
         {
             finDepuis = 0;
             return;
@@ -271,252 +540,6 @@ public final class CarteHud
         else if (now - finDepuis >= FIN_MS)
         {
             ClientTutorial.finLue();
-        }
-    }
-
-    // --- Drawing ---
-
-    private record Rang(List<FormattedCharSequence> lignes, int couleur, @Nullable Carte.Ligne ligne, int retrait, boolean icone)
-    {
-    }
-
-    /**
-     * Draws the card on the left edge and returns its box ({@code left, top, right, bottom}); null when, pushed under a
-     * banner ({@code sous}), it would run into the hotbar.
-     */
-    @Nullable
-    static int[] dessiner(final GuiGraphics g, final Font font, final int width, final int height, final Carte carte, final Contexte ctx, final int sous)
-    {
-        final long now = Util.getMillis();
-        final String id = ctx.suivi() == null ? "" : ctx.suivi().id();
-        if (!id.equals(suiviAffiche))
-        {
-            suiviAffiche = id;
-            suiviDepuis = now;
-        }
-        final int cw = largeur(width);
-        final int inner = cw - 2 * PAD;
-        final List<Rang> rangs = new ArrayList<>();
-        if (carte.but() != null)
-        {
-            // The objectives done fold into the header: « Passe ta ville au niveau 2  2 / 4 »
-            final int avanceW = carte.avance() == null ? 0 : font.width(carte.avance()) + 6;
-            rangs.add(new Rang(font.split(Component.literal(Dessin.insecables(carte.but())).withStyle(ChatFormatting.BOLD), inner - avanceW), Palette.AMBER_TEXT, null, 0, false));
-        }
-        for (final Carte.Ligne l : carte.lignes())
-        {
-            if (carte.fin())
-            {
-                rangs.add(new Rang(font.split(Component.literal(Dessin.insecables(l.texte())), inner - 9), Palette.INK, l, 9, false));
-                continue;
-            }
-            final String text = l.texte() + (l.compte() != null && l.marque() != Carte.Marque.SUIVI ? "  " + l.compte() : "");
-            final Component c = l.marque() == Carte.Marque.SUIVI ? Component.literal(text).withStyle(ChatFormatting.BOLD) : Component.literal(text);
-            rangs.add(new Rang(font.split(c, inner - 10), l.marque() == Carte.Marque.FAIT ? Palette.MUTED : Palette.INK, l, 10, false));
-            if (l.marque() == Carte.Marque.SUIVI && carte.detail() != null)
-            {
-                detail(rangs, font, inner, carte.detail(), ctx, false);
-            }
-        }
-        final boolean liste = !carte.lignes().isEmpty() && !carte.fin();
-        if (carte.detail() != null && (!liste || carte.lignes().stream().noneMatch(l -> l.marque() == Carte.Marque.SUIVI)))
-        {
-            // The goal followed itself (« Passe ta ville au niveau 2 ») already heads the card: once (naif-4, 083)
-            detail(rangs, font, inner, carte.detail(), ctx, !carte.detail().titre().equals(carte.but()));
-        }
-        if (carte.note() != null)
-        {
-            rangs.add(new Rang(font.split(Component.literal(Dessin.insecables(carte.note())), inner), Palette.MUTED, null, 0, false));
-        }
-        int ch = hauteur(rangs);
-        // Anchored top left, above the chat, never cut by the screen's edge: a change of objective rises it in from a few
-        // pixels lower instead of sliding it in from the left (tour 1, T4: caught half outside the screen)
-        final float glisse = Dessin.doux((now - suiviDepuis) / (float) GLISSE_MS);
-        final int x = 4;
-        // Never under a site's bar at the top centre (naif-3, 156): below the bars when its right edge would reach them
-        final boolean barres = x + cw >= width / 2 - 100 && Bandeaux.haut(Minecraft.getInstance()) > 6;
-        final int y = Math.max(sous, (barres ? Bandeaux.haut(Minecraft.getInstance()) + 2 : 4)) + Math.round((1 - glisse) * 6);
-        // Never over the hearts and the hotbar: the objectives to come leave first, from the last one
-        while (x + cw > width / 2 - 91 && y + ch > height - 40)
-        {
-            int dernier = rangs.size() - 1;
-            while (dernier >= 0 && !(rangs.get(dernier).retrait() == 10 && rangs.get(dernier).ligne() != null
-              && rangs.get(dernier).ligne().marque() != Carte.Marque.SUIVI))
-            {
-                dernier--;
-            }
-            if (dernier < 0)
-            {
-                break;
-            }
-            rangs.remove(dernier);
-            ch = hauteur(rangs);
-        }
-        if (sous > 0 && y + ch > height - 52)
-        {
-            return null;
-        }
-        Dessin.parchemin(g, x, y, x + cw, y + ch, false);
-        g.fill(x + 3, y + 2, x + cw - 3, y + 3, Dessin.alpha(Dessin.GOLD_DARK, 0.55f));
-        if (carte.but() != null && carte.avance() != null)
-        {
-            g.drawString(font, carte.avance(), x + cw - PAD - font.width(carte.avance()), y + PAD - 1, Palette.MUTED, false);
-        }
-        int ly = y + PAD - 1;
-        for (final Rang r : rangs)
-        {
-            if (r.ligne() != null)
-            {
-                marque(g, x + PAD, ly, r.ligne(), r.retrait() >= 20, carte.fin(), now);
-            }
-            int rx = x + PAD + r.retrait();
-            if (r.icone() && carte.detail() != null && carte.detail().icone() != null)
-            {
-                icone(g, carte.detail().icone(), rx, ly - 1);
-                rx += 11;
-            }
-            for (final FormattedCharSequence line : r.lignes())
-            {
-                g.drawString(font, line, rx, ly, r.couleur(), false);
-                ly += LINE;
-            }
-            ly += 2;
-        }
-        return new int[] {x, y, x + cw, y + ch};
-    }
-
-    private static int hauteur(final List<Rang> rangs)
-    {
-        return 2 * PAD - 4 + rangs.stream().mapToInt(r -> r.lignes().size() * LINE + 2).sum();
-    }
-
-    /**
-     * The followed objective unfolded: its title when there is no list, its reason, its tasks with a climbing counter,
-     * where to do it.
-     */
-    private static void detail(final List<Rang> rangs, final Font font, final int inner, final Carte.Detail d, final Contexte ctx, final boolean titre)
-    {
-        if (titre)
-        {
-            rangs.add(new Rang(font.split(Component.literal(Dessin.insecables(d.titre())).withStyle(ChatFormatting.BOLD), inner), Palette.INK, null, 0, false));
-        }
-        if (d.raison() != null)
-        {
-            rangs.add(new Rang(font.split(Component.literal(Dessin.insecables(d.raison())), inner - 10), Palette.MUTED, null, 10, false));
-        }
-        final boolean plusieurs = d.taches().size() > 1;
-        for (final Carte.Ligne t : d.taches())
-        {
-            if (!plusieurs && t.marque() == Carte.Marque.FAIT)
-            {
-                continue;
-            }
-            final String compte = t.compte() == null ? "" : "  " + compte(t);
-            final String text = t.texte() + compte;
-            rangs.add(new Rang(font.split(Component.literal(Dessin.insecables(text)), inner - 20), t.marque() == Carte.Marque.FAIT ? Palette.MUTED : Palette.INK, t, 20, false));
-        }
-        if (d.ou() != null)
-        {
-            final boolean icone = d.icone() != null;
-            rangs.add(new Rang(font.split(Component.literal(Dessin.insecables(d.ou())), inner - 10 - (icone ? 11 : 0)), Palette.AMBER_TEXT, null, 10, icone));
-        }
-    }
-
-    /**
-     * « 2/5 », climbing from the value shown before over {@link #COMPTE_MS}.
-     */
-    private static String compte(final Carte.Ligne t)
-    {
-        final String[] parts = t.compte().split("/");
-        try
-        {
-            final int value = Integer.parseInt(parts[0]);
-            final long now = Util.getMillis();
-            final int[] before = comptes.get(t.id());
-            if (before == null)
-            {
-                comptes.put(t.id(), new int[] {value, value});
-                compteA.put(t.id(), 0L);
-                return t.compte();
-            }
-            if (before[1] != value)
-            {
-                before[0] = before[1];
-                before[1] = value;
-                compteA.put(t.id(), now);
-            }
-            final float k = Dessin.doux((now - compteA.getOrDefault(t.id(), 0L)) / (float) COMPTE_MS);
-            return Math.round(before[0] + (before[1] - before[0]) * k) + "/" + parts[1];
-        }
-        catch (final RuntimeException e)
-        {
-            return t.compte();
-        }
-    }
-
-    private static void marque(final GuiGraphics g, final int x, final int y, final Carte.Ligne l, final boolean tache, final boolean fin, final long now)
-    {
-        // A task may share its objective's id (« binome »): told apart by the row's indent, not by the id
-        final String cle = tache ? "tache:" + l.id() : l.id();
-        final Carte.Marque before = marques.put(cle, l.marque());
-        if (l.marque() == Carte.Marque.FAIT && before != null && before != Carte.Marque.FAIT)
-        {
-            faitA.put(cle, now);
-        }
-        if (fin)
-        {
-            g.fill(x + 2, y + 3, x + 5, y + 6, Dessin.GOLD_DARK);
-            return;
-        }
-        // The detail's tasks are indented: their mark sits at 10
-        final int mx = x + (tache ? 10 : 0);
-        switch (l.marque())
-        {
-            case FAIT ->
-            {
-                final Long at = faitA.get(cle);
-                final float land = at == null ? 1 : Dessin.doux(Math.min(1f, (now - at) / 350f));
-                Dessin.coche(g, mx + 3.5f, y + 3.5f, 1.8f - 0.8f * land, Palette.GREEN);
-            }
-            case SUIVI ->
-            {
-                // A small gold triangle that breathes
-                final int color = Dessin.mix(Dessin.GOLD_DARK, Dessin.GOLD, 0.5f + 0.5f * Mth.sin(now / 300f));
-                for (int i = 0; i < 4; i++)
-                {
-                    g.fill(mx + 1 + i, y + i, mx + 2 + i, y + 7 - i, color);
-                }
-            }
-            case A_FAIRE ->
-            {
-                g.fill(mx + 1, y + 1, mx + 6, y + 2, Palette.RULE);
-                g.fill(mx + 1, y + 5, mx + 6, y + 6, Palette.RULE);
-                g.fill(mx + 1, y + 1, mx + 2, y + 6, Palette.RULE);
-                g.fill(mx + 5, y + 1, mx + 6, y + 6, Palette.RULE);
-            }
-        }
-    }
-
-    private static final java.util.Set<String> OBJECTIFS = java.util.Set.of(fr.kodistan.interregne.tutorial.Parcours.DIRIGER,
-      fr.kodistan.interregne.tutorial.Parcours.STOCK, fr.kodistan.interregne.tutorial.Parcours.BINOME, fr.kodistan.interregne.tutorial.Parcours.LOGER,
-      fr.kodistan.interregne.tutorial.Parcours.OR, fr.kodistan.interregne.tutorial.Parcours.NOURRIR, fr.kodistan.interregne.tutorial.Parcours.CAISSES,
-      fr.kodistan.interregne.tutorial.Parcours.DOLEANCES, fr.kodistan.interregne.tutorial.Parcours.GARNISON, fr.kodistan.interregne.tutorial.Parcours.CHEMINS, fr.kodistan.interregne.tutorial.Parcours.MURAILLES,
-      fr.kodistan.interregne.tutorial.Parcours.DECORATION);
-
-    private static void icone(final GuiGraphics g, final String need, final int x, final int y)
-    {
-        try
-        {
-            final CatalogueIndex.Need n = CatalogueIndex.Need.valueOf(need);
-            g.pose().pushPose();
-            g.pose().translate(x, y, 0);
-            g.pose().scale(10 / 16f, 10 / 16f, 1);
-            g.renderItem(n.icon(), 0, 0);
-            g.pose().popPose();
-        }
-        catch (final IllegalArgumentException e)
-        {
-            // Unknown category: no icon
         }
     }
 
@@ -619,6 +642,8 @@ public final class CarteHud
         Dessin.fleche(graphics, cx + (float) cos * bounce, cy + (float) sin * bounce, EDGE_ARROW, (float) angle, Dessin.GOLD, Dessin.GOLD_EDGE);
         graphics.fill(label[0], label[1], label[2], label[3], HALO);
         graphics.drawString(font, distance, label[0] + 2, label[1] + 2, Dessin.GOLD, false);
+        fleches.add(arrowBox(cx, cy));
+        fleches.add(label);
     }
 
     /**
@@ -673,6 +698,8 @@ public final class CarteHud
             Dessin.fleche(graphics, cx + (float) cos * bounce, cy + (float) sin * bounce, EDGE_ARROW, (float) best[3], Dessin.GOLD, Dessin.GOLD_EDGE);
             graphics.fill(label[0], label[1], label[2], label[3], HALO);
             graphics.drawString(font, distance, label[0] + 2, label[1] + 2, Dessin.GOLD, false);
+            fleches.add(arrowBox(cx, cy));
+            fleches.add(label);
             return true;
         }
         return false;
@@ -698,8 +725,17 @@ public final class CarteHud
         {
             ly = Math.min(ly, barre[1] - 15);
         }
+        // Nor over the card or the central plate: just under them
+        for (final int[] box : boites())
+        {
+            if (hits(new int[] {lx - 2, ly - 2, lx + dw + 2, ly + 9}, box))
+            {
+                ly = box[3] + 7;
+            }
+        }
         graphics.fill(lx - 2, ly - 2, lx + dw + 2, ly + 9, HALO);
         graphics.drawString(font, distance, lx, ly, Dessin.GOLD, false);
+        fleches.add(new int[] {lx - 2, ly - 2, lx + dw + 2, ly + 9});
     }
 
     private static int[] label(final float cx, final float cy, final double cos, final double sin, final int dw, final int width, final int height)

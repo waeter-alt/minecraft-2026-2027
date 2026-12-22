@@ -2,6 +2,7 @@ package fr.kodistan.interregne.client.tutorial.conseils;
 
 import fr.kodistan.interregne.client.tutorial.Carte;
 import fr.kodistan.interregne.client.tutorial.Contexte;
+import fr.kodistan.interregne.client.tutorial.consigne.Consigne;
 import fr.kodistan.interregne.tutorial.Parcours;
 import org.jetbrains.annotations.Nullable;
 
@@ -390,6 +391,407 @@ public final class Cartes
             };
             case BATIR -> t.cle().equals("banque_regionale") && ctx.etat().poses("mine_couronnes") > 0 && ctx.etat().poses("banque_regionale") == 0
                             ? "Construis d'abord la banque" : t.texte();
+        };
+    }
+
+    // --- The task of the moment (tuto-interface: one line a state, table consignes.md) ---
+
+    public static final String CHAPITRE1 = "Fonde ta ville";
+    public static final String CHAPITRE2 = "Vers le niveau 2";
+    public static final String DECOUVRIR = "À découvrir";
+    public static final String ET_MAINTENANT = "Et maintenant ?";
+    public static final String AMELIORER = "Hôtel de ville › Améliorer";
+    static final String TERRAFORMATION = "terraformation";
+    /** What comes before « Améliore l'hôtel de ville » (decision 9.6), and the new step right after the paths. */
+    static final List<String> AVANT_NIVEAU2 = List.of(Parcours.BINOME, Parcours.CHEMINS, TERRAFORMATION, Parcours.OR);
+    private static final String BAGUETTE = "Ouvre la baguette : clic droit.";
+
+    private record Chapitre(String nom, int faites, int total, boolean pret)
+    {
+    }
+
+    /**
+     * The objective the HUD follows: the course's own (Parcours.suivi), except that the town hall's upgrade only becomes the
+     * task once the binôme, the paths, the terraforming and the gold are done (decision 9.6), so that being rich early does
+     * not make them vanish unseen.
+     */
+    @Nullable
+    public static Parcours.Objectif suiviEffectif(@Nullable final Parcours.Objectif suivi, final Parcours.Etat etat)
+    {
+        if (suivi == null || !suivi.id().equals(Parcours.NIVEAU2))
+        {
+            return suivi;
+        }
+        boolean reste = false;
+        for (final String id : AVANT_NIVEAU2)
+        {
+            final Parcours.Objectif o = Parcours.byId(id);
+            reste |= o != null && !Parcours.fait(o, etat) && !etat.payes().contains(id);
+        }
+        if (!reste)
+        {
+            return suivi;
+        }
+        final List<Parcours.Objectif> ouverts = Parcours.ouverts(etat);
+        for (final Parcours.Objectif o : ouverts)
+        {
+            if (!o.facultatif() && o.acte() == Parcours.Acte.NIVEAU_2 && !o.id().equals(Parcours.NIVEAU2))
+            {
+                return o;
+            }
+        }
+        for (final Parcours.Objectif o : ouverts)
+        {
+            if (!o.facultatif() && !o.id().equals(Parcours.NIVEAU2))
+            {
+                return o;
+            }
+        }
+        return suivi;
+    }
+
+    /**
+     * The task the card writes for this state, or null when nothing is followed. Facts read: {@code cheval}, {@code sifflet},
+     * {@code sortieCite}, {@code dansLesMurs}, {@code horsEmpire}, {@code vise} (« nom » on the town hall's block not named
+     * yet), {@code peutAmeliorer}, {@code chantierNiveau2}, {@code cible}, {@code distanceCible}, {@code classe}.
+     *
+     * @param categorie the catalogue category of a building type, or null when unknown
+     * @param icone     the icon of a building type, of « baguette » or of « selle », or null
+     */
+    @Nullable
+    public static Consigne consigne(final Contexte ctx, final Function<String, Categorie> categorie, final Function<String, Consigne.Icone> icone)
+    {
+        final Parcours.Etat etat = ctx.etat();
+        final Parcours.Objectif suivi = suiviEffectif(ctx.suivi(), etat);
+        if (suivi == null)
+        {
+            return null;
+        }
+        if (ctx.fait(CHEVAL, null) != null)
+        {
+            return chevalConsigne(ctx, icone);
+        }
+        if (suivi.id().equals(Parcours.FIN))
+        {
+            final List<Consigne.Pas> idees = new ArrayList<>();
+            FIN.forEach(each -> idees.add(new Consigne.Pas(each, Consigne.Etat.IDEE)));
+            if ("non".equals(ctx.fait("classe", null)))
+            {
+                idees.add(new Consigne.Pas(CLASSE, Consigne.Etat.IDEE));
+            }
+            return new Consigne(ET_MAINTENANT, null, null, null, null, idees, null, null, FIN_NOTE, GRANDIR, 0, 0, false, false);
+        }
+        final Chapitre ch = chapitre(suivi, ctx);
+        if (!ctx.ville())
+        {
+            return sansVille(ctx, icone, ch);
+        }
+        final Parcours.Tache t = enCours(suivi, etat);
+        if (t == null)
+        {
+            return null;
+        }
+        final String cible = ctx.fait("cible", null);
+        final Consigne.Cible vers = cible == null ? null : new Consigne.Cible(Monde.titre(cible), ctx.nombre("distanceCible"));
+        final String loin = cible == null ? null : "À " + ctx.nombre("distanceCible") + " blocs : suis la flèche, ou ouvre-" + Monde.pronom(cible) + " depuis la baguette.";
+        final List<Consigne.Pas> pas = pas(suivi, t, etat);
+        if (chantier(t, etat))
+        {
+            // Nothing to do but wait: pale, no verb; the step counter only where a single site can be meant
+            final boolean unSeul = suivi.taches().stream().filter(x -> x.type() == Parcours.Tache.Type.BATIR).count() == 1;
+            return new Consigne(Monde.titre(t.cle()) + " en chantier…", suivi.id().equals(Parcours.FONDER) ? ATTENTE : null, null, icone.apply(t.cle()), null,
+              unSeul ? pas : List.of(), null, null, null, ch.nom(), ch.faites(), ch.total(), true, ch.pret());
+        }
+        String texte = t.texte();
+        String raison = suivi.raison();
+        String relance = null;
+        Consigne.Ou ou = null;
+        Consigne.Compteur compteur = null;
+        Consigne.Icone image = null;
+        switch (t.type())
+        {
+            case OUVRIR ->
+            {
+                image = icone.apply(t.cle());
+                if (t.cle().equals("townhall"))
+                {
+                    texte = "Ouvre ton hôtel de ville";
+                    relance = "Clic droit sur un de ses murs.";
+                }
+                else if (t.cle().equals("warehouse"))
+                {
+                    texte = "Ouvre ton entrepôt";
+                    raison = "Un cadeau t'attend.";
+                    relance = loin;
+                }
+                else
+                {
+                    relance = loin;
+                }
+            }
+            case ACTION ->
+            {
+                final Categorie c = CATEGORIE_ACTION.get(t.cle());
+                image = c == null ? null : new Consigne.Icone(null, c.id());
+                ou = c == null ? null : new Consigne.Ou("Catalogue › " + c.nom(), c.id());
+                switch (t.cle())
+                {
+                    case Parcours.INVITATION ->
+                    {
+                        texte = "Invite ton binôme";
+                        image = icone.apply("townhall");
+                        // Kept beside the arrow: the arrow leads to the building, not to its page
+                        ou = new Consigne.Ou(MEMBRES, null);
+                        relance = "Seul ? Dis-le sur la page Membres.";
+                    }
+                    case Parcours.CHEMIN ->
+                    {
+                        texte = "Trace un chemin";
+                        relance = "Deux clics au sol suffisent.";
+                    }
+                    case "terrassement" ->
+                    {
+                        texte = "Aplanis une zone";
+                        raison = "Sous tes bâtiments, le sol s'aplanit seul. Ici, à la main.";
+                        image = new Consigne.Icone(null, "GROUNDS");
+                        ou = new Consigne.Ou("Catalogue › Aménagements", "GROUNDS");
+                        relance = "Catalogue › Aménagements, carte « Terraformation ».";
+                    }
+                    case Parcours.FILONS ->
+                    {
+                        texte = "Ramasse l'or de la mine";
+                        image = icone.apply("mine_couronnes");
+                        relance = loin;
+                    }
+                    case Parcours.SOIN ->
+                    {
+                        texte = "Règle une doléance";
+                        raison = "Un habitant est malade : paie son soin à l'Intendance.";
+                        image = icone.apply("townhall");
+                        ou = new Consigne.Ou(INTENDANCE, null);
+                        relance = "Ouvre l'hôtel de ville, page Intendance.";
+                    }
+                    case Parcours.RECRUTEMENT ->
+                    {
+                        texte = "Recrute un légionnaire";
+                        raison = null;
+                        image = icone.apply("combatacademy");
+                        relance = loin;
+                    }
+                    case Parcours.MURAILLE ->
+                    {
+                        texte = "Trace une muraille";
+                        raison = "Offerte, quelle que soit sa taille : entoure toute ta ville.";
+                        relance = "Trace-la autour de tes bâtiments.";
+                    }
+                    case Parcours.RECOLTE ->
+                    {
+                        texte = "Récolte les caisses";
+                        raison = "Les autres s'échangent avec tes alliés.";
+                        image = icone.apply("depot_regional");
+                        relance = loin;
+                    }
+                    case Parcours.DECORE ->
+                    {
+                        texte = "Construis une décoration";
+                        relance = "N'importe laquelle fait l'affaire.";
+                    }
+                    default ->
+                    {
+                    }
+                }
+            }
+            case BATIR ->
+            {
+                image = icone.apply(t.cle());
+                if (t.nombre() == 1 && t.niveau() > 1)
+                {
+                    // The town hall's level 2
+                    final boolean tout = ctx.oui("peutAmeliorer");
+                    if (ctx.oui("chantierNiveau2"))
+                    {
+                        return new Consigne("Niveau 2 en chantier…", null, null, image, null, List.of(), null, null, null, ch.nom(), ch.faites(), ch.total(), true, false);
+                    }
+                    return new Consigne("Améliore l'hôtel de ville", tout ? "Tu as tout ! Débloque l'armée, le commerce, les murailles." : suivi.raison(),
+                      "Ouvre-le, puis clique « Améliorer ».", image, null, List.of(), vers, new Consigne.Ou(AMELIORER, null), null, ch.nom(), ch.faites(),
+                      ch.total(), false, false);
+                }
+                final Categorie c = categorie.apply(t.cle());
+                final String rayon = c == null ? null : c.nom();
+                String nomExact = null;
+                relance = suivi.facultatif() ? null : BAGUETTE;
+                switch (t.cle())
+                {
+                    case "warehouse" -> texte = "Construis un entrepôt";
+                    case "residence" ->
+                    {
+                        texte = "Construis " + t.nombre() + " habitations";
+                        final int n = Parcours.avancement(t, etat);
+                        compteur = new Consigne.Compteur(n, t.nombre());
+                        // The reason leaves at the task's first progress (8.5)
+                        raison = n > 0 ? null : raison;
+                        relance = "Pose-les où tu veux, l'une après l'autre.";
+                    }
+                    case "banque_regionale" ->
+                    {
+                        texte = "Construis la banque";
+                        final boolean mine = etat.poses("mine_couronnes") > 0;
+                        raison = mine ? "Sans elle, impossible de ramasser l'or de la mine." : "Elle garde l'or de ta ville.";
+                        relance = mine ? null : BAGUETTE;
+                        nomExact = "Banque régionale";
+                    }
+                    case "mine_couronnes" ->
+                    {
+                        texte = "Construis la mine";
+                        raison = "Elle produit de l'or.";
+                        nomExact = "Mine à couronnes";
+                    }
+                    case "chickenherder" -> texte = "Construis le poulailler";
+                    case "cook" ->
+                    {
+                        texte = "Construis le restaurant";
+                        raison = "Il cuisine la viande du poulailler.";
+                    }
+                    case "barracks" -> texte = "Construis la caserne";
+                    case "combatacademy" ->
+                    {
+                        texte = "Construis l'académie";
+                        raison = "Tu y recrutes tes soldats.";
+                        nomExact = "Académie de combat";
+                    }
+                    case "depot_regional" ->
+                    {
+                        texte = "Construis le dépôt";
+                        raison = "Il fabrique les caisses de ta région.";
+                        nomExact = "Dépôt Régional";
+                    }
+                    case "farmer" -> texte = "Construis une ferme";
+                    case "lumberjack" -> texte = "Construis un bûcheron";
+                    case "guardtower" ->
+                    {
+                        texte = "Construis une tour";
+                        nomExact = "Tour de garde";
+                    }
+                    case "tavern" -> texte = "Construis une taverne";
+                    case "relais_commercial" ->
+                    {
+                        texte = "Construis un relais";
+                        nomExact = "Relais commercial";
+                    }
+                    default ->
+                    {
+                    }
+                }
+                ou = rayon == null ? null : new Consigne.Ou(nomExact == null ? "Catalogue › " + rayon : rayon + " › " + nomExact, c.id());
+            }
+        }
+        return new Consigne(texte, raison, relance, image, compteur, pas, vers, ou, null, ch.nom(), ch.faites(), ch.total(), false, ch.pret());
+    }
+
+    /** The objective's tasks as steps, the one in progress marked: « 2/3 » on the card. */
+    private static List<Consigne.Pas> pas(final Parcours.Objectif o, final Parcours.Tache enCours, final Parcours.Etat etat)
+    {
+        if (o.taches().size() < 2)
+        {
+            return List.of();
+        }
+        final List<Consigne.Pas> pas = new ArrayList<>();
+        boolean avant = true;
+        for (final Parcours.Tache each : o.taches())
+        {
+            final boolean ici = each.equals(enCours);
+            pas.add(new Consigne.Pas(each.texte(), ici ? Consigne.Etat.EN_COURS : avant || Parcours.tacheFaite(each, etat) ? Consigne.Etat.FAIT : Consigne.Etat.A_VENIR));
+            avant &= !ici;
+        }
+        return pas;
+    }
+
+    /** The chapter's short name and its dots: the objectives of the followed one's act, the end card left out. */
+    private static Chapitre chapitre(final Parcours.Objectif suivi, final Contexte ctx)
+    {
+        if (suivi.facultatif())
+        {
+            return new Chapitre(DECOUVRIR, 0, 0, false);
+        }
+        int faites = 0;
+        int total = 0;
+        for (final Parcours.Objectif o : Parcours.objectifs())
+        {
+            if (o.acte() != suivi.acte() || o.facultatif() || o.id().equals(Parcours.FIN))
+            {
+                continue;
+            }
+            total++;
+            faites += Parcours.fait(o, ctx.etat()) || ctx.etat().payes().contains(o.id()) ? 1 : 0;
+        }
+        final Parcours.Objectif niveau2 = Parcours.byId(Parcours.NIVEAU2);
+        final boolean pret = suivi.acte() == Parcours.Acte.NIVEAU_2 && !suivi.id().equals(Parcours.NIVEAU2) && ctx.oui("peutAmeliorer") && niveau2 != null
+                               && Parcours.ouvert(niveau2, ctx.etat());
+        return new Chapitre(switch (suivi.acte())
+        {
+            case FONDER -> CHAPITRE1;
+            case NIVEAU_2 -> CHAPITRE2;
+            case DEFENDRE -> GRANDIR;
+            default -> DECOUVRIR;
+        }, faites, total, pret);
+    }
+
+    private static Consigne chevalConsigne(final Contexte ctx, final Function<String, Consigne.Icone> icone)
+    {
+        final int etape = Math.max(1, Math.min(3, ctx.nombre(CHEVAL)));
+        final String[] textes = {"Parle au marchand", "Choisis ton cheval", "Monte en selle"};
+        final String[] raisons = {CHEVAL_RAISON, "Choisis sa robe et son nom.", "Siffle-le : touche " + ctx.fait("sifflet", "P") + "."};
+        final String[] relances = {"Il t'attend aux écuries.", "Reparle au marchand de chevaux.", "Clic droit sur ton cheval."};
+        final Consigne.Cible vers = etape < 3 ? new Consigne.Cible("Marchand de chevaux", ctx.nombre("distanceCible")) : null;
+        return new Consigne(textes[etape - 1], raisons[etape - 1], relances[etape - 1], icone.apply("selle"), new Consigne.Compteur(etape, 3), List.of(), vers, null,
+          null, CHAPITRE1, 0, 2, false, false);
+    }
+
+    private static Consigne sansVille(final Contexte ctx, final Function<String, Consigne.Icone> icone, final Chapitre ch)
+    {
+        final Consigne.Icone baguette = icone.apply("baguette");
+        if (ctx.oui("horsEmpire"))
+        {
+            return new Consigne("Reviens dans l'Empire", "Tu ne peux pas fonder de ville ici.", null, baguette, null, List.of(), null, null, null, ch.nom(),
+              ch.faites(), ch.total(), false, false);
+        }
+        if (ctx.fait(SORTIE, null) != null)
+        {
+            final int reste = ctx.nombre(SORTIE);
+            final boolean murs = ctx.oui("dansLesMurs");
+            return new Consigne(murs ? "Sors de la cité" : "Éloigne-toi de la cité", SORTIE_RAISON,
+              murs ? "Sors par le pont-levis, au sud." : "Continue tout droit : encore " + reste + (reste > 1 ? " blocs." : " bloc."), baguette,
+              murs ? null : new Consigne.Compteur(reste, 0, reste > 1 ? "blocs" : "bloc"), List.of(), null, null, AMI, ch.nom(), ch.faites(), ch.total(), false, false);
+        }
+        if ("nom".equals(ctx.fait("vise", null)))
+        {
+            return new Consigne("Nomme ta ville", null, "Clic droit sur le bloc posé.", icone.apply("townhall"), null, List.of(), null, null, null, ch.nom(),
+              ch.faites(), ch.total(), false, false);
+        }
+        return new Consigne("Trouve où fonder ta ville", "Puis ouvre la baguette de ton inventaire.", "L'endroit te plaît ? Baguette en main, clic droit.", baguette,
+          null, List.of(), null, null, AMI, ch.nom(), ch.faites(), ch.total(), false, false);
+    }
+
+    /**
+     * The task an objective was paid for, as the card wrote it last: the success line of the change of task.
+     */
+    public static String reussite(final Parcours.Objectif o)
+    {
+        return switch (o.id())
+        {
+            case Parcours.STOCK -> "Ouvre ton entrepôt";
+            case Parcours.DIRIGER -> "Ouvre ton hôtel de ville";
+            case Parcours.BINOME -> "Invite ton binôme";
+            case Parcours.LOGER -> "Construis " + Parcours.HABITATIONS + " habitations";
+            case Parcours.OR -> "Ramasse l'or de la mine";
+            case Parcours.NOURRIR -> "Construis le restaurant";
+            case Parcours.NIVEAU2 -> "Améliore l'hôtel de ville";
+            case Parcours.GARNISON -> "Recrute un légionnaire";
+            case Parcours.CAISSES -> "Récolte les caisses";
+            case Parcours.DECORATION -> "Construis une décoration";
+            case Parcours.TOUR -> "Construis une tour";
+            case Parcours.RELAIS -> "Construis un relais";
+            default -> o.facultatif() || o.taches().size() != 1 ? o.titre() : o.taches().get(0).texte();
         };
     }
 }

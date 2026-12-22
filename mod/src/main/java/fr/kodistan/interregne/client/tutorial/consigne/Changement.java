@@ -36,9 +36,9 @@ public final class Changement
     /**
      * @param reussite   what was just done (« Construis un entrepôt »), or null when nothing was paid
      * @param recompense « +10 Couronnes, 16 pains, 3 outils », or null
-     * @param nouvelle   the task from now on
+     * @param nouvelle   the task from now on, or null when nothing follows (the success alone, then the plate fades)
      */
-    public record Sequence(@Nullable String reussite, @Nullable String recompense, Consigne nouvelle)
+    public record Sequence(@Nullable String reussite, @Nullable String recompense, @Nullable Consigne nouvelle)
     {
     }
 
@@ -62,6 +62,10 @@ public final class Changement
     /** When the plate starts gliding to the card's place. */
     public static long debutGlisse(final Sequence s)
     {
+        if (s.nouvelle() == null)
+        {
+            return REUSSITE_MS;
+        }
         return debutAnnonce(s) + (s.reussite() == null ? 0 : BASCULE_MS) + annonce(s.nouvelle());
     }
 
@@ -71,38 +75,80 @@ public final class Changement
     }
 
     /**
-     * The sequence at {@code t} ms; past {@link #duree}, the card alone.
+     * The central plate's box {x0, y0, x1, y1} for this sequence, wherever it is in time: what the rest of the HUD keeps off.
      */
-    public static void dessiner(final GuiGraphics g, final Font font, final Style style, final Place place, final Sequence s, final long t,
-      final long maintenant)
+    public static int[] plaque(final Mesure m, final Place place, final Sequence s)
     {
-        final Mesure m = ConsigneDessin.mesure(font);
-        final Mise finale = ConsigneMise.calculer(m, style, s.nouvelle(), place, false);
-        if (t >= duree(s))
-        {
-            ConsigneDessin.dessiner(g, font, finale, s.nouvelle(), maintenant, 0);
-            return;
-        }
         final int centre = place.largeur() / 2;
         final int max = 2 * Math.min(centre - 8, place.droiteLibre() - 4 - centre);
         final Consigne n = s.nouvelle();
-        final int col2 = n.icone() != null ? ConsigneMise.COLONNE : 0;
+        final int col2 = n != null && n.icone() != null ? ConsigneMise.COLONNE : 0;
         final int col1 = 12;
-        int texte = col2 + Math.max(m.largeur(n.texte(), true), n.raison() == null ? 0 : m.largeur(n.raison(), false));
+        int texte = n == null ? 0 : col2 + Math.max(m.largeur(n.texte(), true), n.raison() == null ? 0 : m.largeur(n.raison(), false));
         if (s.reussite() != null)
         {
             texte = Math.max(texte, col1 + Math.max(m.largeur(s.reussite(), true), s.recompense() == null ? 0 : 11 + m.largeur(s.recompense(), false)));
         }
         final int w = Math.max(Math.min(150, max), Math.min(max, texte + 2 * PAD_X));
         final int inner = w - 2 * PAD_X;
-        final List<String> titre2 = ConsigneMise.envelopper(m, n.texte(), inner - col2, true);
-        final List<String> sous2 = n.raison() == null ? List.of() : ConsigneMise.envelopper(m, n.raison(), inner - col2, false);
-        final List<String> titre1 = s.reussite() == null ? List.of() : ConsigneMise.envelopper(m, s.reussite(), inner - col1, true);
-        final List<String> sous1 = s.recompense() == null ? List.of() : ConsigneMise.envelopper(m, s.recompense(), inner - col1 - 11, false);
-        final int lignes = Math.max(titre1.size() + sous1.size(), titre2.size() + sous2.size());
+        final int lignes = Math.max(titre1(m, s, inner).size() + sous1(m, s, inner).size(), titre2(m, n, inner).size() + sous2(m, n, inner).size());
         final int h = 2 * PAD_Y + Math.max(ConsigneMise.ICONE, lignes * ConsigneMise.LIGNE + 2);
         final int y0 = place.sousBarres() > 0 ? place.sousBarres() : 6;
-        final int[] plaque = {centre - w / 2, y0, centre - w / 2 + w, y0 + h};
+        return new int[] {centre - w / 2, y0, centre - w / 2 + w, y0 + h};
+    }
+
+    private static List<String> titre1(final Mesure m, final Sequence s, final int inner)
+    {
+        return s.reussite() == null ? List.of() : ConsigneMise.envelopper(m, s.reussite(), inner - 12, true);
+    }
+
+    private static List<String> sous1(final Mesure m, final Sequence s, final int inner)
+    {
+        return s.recompense() == null ? List.of() : ConsigneMise.envelopper(m, s.recompense(), inner - 12 - 11, false);
+    }
+
+    private static List<String> titre2(final Mesure m, @Nullable final Consigne n, final int inner)
+    {
+        return n == null ? List.of() : ConsigneMise.envelopper(m, n.texte(), inner - (n.icone() != null ? ConsigneMise.COLONNE : 0), true);
+    }
+
+    private static List<String> sous2(final Mesure m, @Nullable final Consigne n, final int inner)
+    {
+        return n == null || n.raison() == null ? List.of() : ConsigneMise.envelopper(m, n.raison(), inner - (n.icone() != null ? ConsigneMise.COLONNE : 0), false);
+    }
+
+    /**
+     * The sequence at {@code t} ms; past {@link #duree}, the card alone.
+     */
+    public static void dessiner(final GuiGraphics g, final Font font, final Style style, final Place place, final Sequence s, final long t,
+      final long maintenant)
+    {
+        final Mesure m = ConsigneDessin.mesure(font);
+        final Consigne n = s.nouvelle();
+        final Mise finale = n == null ? null : ConsigneMise.calculer(m, style, n, place, false);
+        if (t >= duree(s))
+        {
+            if (finale != null)
+            {
+                ConsigneDessin.dessiner(g, font, finale, n, maintenant, 0);
+            }
+            return;
+        }
+        final int[] plaque = plaque(m, place, s);
+        final int inner = plaque[2] - plaque[0] - 2 * PAD_X;
+        final List<String> titre2 = titre2(m, n, inner);
+        final List<String> sous2 = sous2(m, n, inner);
+        final List<String> titre1 = titre1(m, s, inner);
+        final List<String> sous1 = sous1(m, s, inner);
+        if (n == null)
+        {
+            // Nothing follows: the success alone, which fades where it stands
+            final float fin = Math.min(1f, (duree(s) - t) / (float) GLISSE_MS);
+            final float a0 = Dessin.doux(t / (float) ENTREE_MS) * fin;
+            ConsigneDessin.plaque(g, plaque[0], plaque[1], plaque[2], plaque[3], Palette.LEATHER, Palette.EDGE, Dessin.GOLD_DARK, a0, true);
+            reussite(g, font, m, plaque, titre1, sous1, t, a0);
+            return;
+        }
 
         final long a = debutAnnonce(s);
         final long glisse = debutGlisse(s);

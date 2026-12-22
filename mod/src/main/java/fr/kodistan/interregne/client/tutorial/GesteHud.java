@@ -36,6 +36,9 @@ public final class GesteHud
     @Nullable
     private static Geste dernier;
     private static long depuis;
+    /** Where the gesture was drawn at this frame, {x0, y0, x1, y1}, or null. */
+    @Nullable
+    private static int[] boite;
 
     private GesteHud()
     {
@@ -51,9 +54,17 @@ public final class GesteHud
         return geste != null && cible != null && geste.souris() == Geste.Souris.DROIT && geste.texte().equals("Ouvrir " + Monde.nom(cible));
     }
 
+    /** The gesture on screen now, {x0, y0, x1, y1}, or null: the edge arrow keeps off it. */
+    @Nullable
+    static int[] boite()
+    {
+        return boite;
+    }
+
     static void render(final GuiGraphics g, final DeltaTracker delta)
     {
         final Minecraft minecraft = Minecraft.getInstance();
+        boite = null;
         if (minecraft.player == null || minecraft.options.hideGui || minecraft.screen != null || !ClientTutorial.actif())
         {
             dernier = null;
@@ -168,7 +179,7 @@ public final class GesteHud
      * town not named yet.
      */
     @Nullable
-    private static String vise(final Minecraft minecraft, @Nullable final String cible)
+    static String vise(final Minecraft minecraft, @Nullable final String cible)
     {
         if (minecraft.level == null)
         {
@@ -214,7 +225,16 @@ public final class GesteHud
         final int w = 6 + iconW + 6 + textW + 7;
         final int h = Math.max(iconH, 9) + 8;
         final int x = (width - w) / 2;
-        final int y = height / 2 + 14 + Math.round((1 - entree) * 6);
+        int y = height / 2 + 14 + Math.round((1 - entree) * 6);
+        // Never over the quest card nor the plate of a change of task (P9): just under them
+        for (final int[] each : CarteHud.boites())
+        {
+            if (x < each[2] + 4 && each[0] - 4 < x + w && y < each[3] + 4 && each[1] - 4 < y + h)
+            {
+                y = each[3] + 4;
+            }
+        }
+        boite = new int[] {x, y, x + w, y + h};
         g.pose().pushPose();
         // A dark pill: reads over the sky, the grass and the snow alike
         final int fill = Dessin.alpha(0xC0141008, entree);

@@ -1,0 +1,519 @@
+package fr.kodistan.interregne.client.tutorial.consigne;
+
+import fr.kodistan.interregne.client.dev.MaquetteCarte;
+import fr.kodistan.interregne.client.tutorial.Contexte;
+import fr.kodistan.interregne.client.tutorial.conseils.Cartes;
+import fr.kodistan.interregne.client.tutorial.consigne.ConsigneMise.Mesure;
+import fr.kodistan.interregne.client.tutorial.consigne.ConsigneMise.Mise;
+import fr.kodistan.interregne.client.tutorial.consigne.ConsigneMise.Place;
+import fr.kodistan.interregne.client.tutorial.consigne.ConsigneMise.Style;
+import fr.kodistan.interregne.tutorial.Parcours;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The task the HUD writes for each state of the course (tuto-interface, table {@code consignes.md}): one line of the table,
+ * one case here. Pure: no Minecraft. Also: every one of these tasks holds on the card at every screen.
+ */
+class CartesConsigneTest
+{
+    private static final class E
+    {
+        final Map<String, List<Integer>> batiments = new HashMap<>();
+        final Set<String> actions = new HashSet<>();
+        final Set<String> ouverts = new HashSet<>();
+        final Set<String> payes = new HashSet<>();
+        final Map<String, String> faits = new HashMap<>();
+        String dernier;
+
+        E bati(final String type, final Integer... levels)
+        {
+            batiments.put(type, List.of(levels));
+            return this;
+        }
+
+        E ouvert(final String type)
+        {
+            ouverts.add(type);
+            return this;
+        }
+
+        E action(final String id)
+        {
+            actions.add(id);
+            return this;
+        }
+
+        E paye(final String... ids)
+        {
+            payes.addAll(List.of(ids));
+            return this;
+        }
+
+        E fait(final String cle, final String valeur)
+        {
+            faits.put(cle, valeur);
+            return this;
+        }
+
+        E suit(final String id)
+        {
+            dernier = id;
+            return this;
+        }
+
+        Contexte ctx(final boolean ville)
+        {
+            return Contexte.de(new Parcours.Etat(batiments, actions, ouverts, payes, Set.of(), false, false), dernier, ville).avecFaits(faits);
+        }
+
+        Consigne consigne()
+        {
+            return consigne(true);
+        }
+
+        Consigne consigne(final boolean ville)
+        {
+            return Cartes.consigne(ctx(ville), CartesConsigneTest::categorie, t -> new Consigne.Icone(null, "FUNDAMENTALS"));
+        }
+    }
+
+    private static Cartes.Categorie categorie(final String type)
+    {
+        return switch (type)
+        {
+            case "chickenherder", "farmer" -> new Cartes.Categorie("Nourriture et cultures", "FOOD");
+            case "barracks", "combatacademy", "guardtower" -> new Cartes.Categorie("Armée", "ARMY");
+            case "lumberjack" -> new Cartes.Categorie("Bois et pierre", "WOOD");
+            case "tavern" -> new Cartes.Categorie("Citoyens et services", "CITIZENS");
+            default -> new Cartes.Categorie("Fondamentaux", "FUNDAMENTALS");
+        };
+    }
+
+    /** Hall opened, warehouse built and opened. */
+    private static E acte2()
+    {
+        return new E().bati("townhall", 1).ouvert("townhall").bati("warehouse", 1).ouvert("warehouse").paye(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK);
+    }
+
+    /** Everything before the gold done: binôme, houses, path, terraforming when the course has it. */
+    private static E avantOr()
+    {
+        return acte2().action(Parcours.INVITATION).bati("residence", 1, 1, 1, 1, 1).action(Parcours.CHEMIN).action("terrassement")
+          .paye(Parcours.BINOME, Parcours.LOGER, Parcours.CHEMINS, "terraformation");
+    }
+
+    private static E niveau2()
+    {
+        return avantOr().bati("townhall", 2).bati("banque_regionale", 1).bati("mine_couronnes", 1).action(Parcours.FILONS).bati("chickenherder", 1).bati("cook", 1)
+          .paye(Parcours.OR, Parcours.NOURRIR, Parcours.NIVEAU2);
+    }
+
+    private static String ou(final Consigne c)
+    {
+        return c.ou() == null ? null : c.ou().texte();
+    }
+
+    private static String compteur(final Consigne c)
+    {
+        final Consigne.Compteur compteur = c.compteur() != null ? c.compteur() : c.compteurDePas();
+        return compteur == null ? null : compteur.texte();
+    }
+
+    // --- Before the town ---
+
+    @Test
+    void sansVilleLaBaguetteEstDiteDansLaRaison()
+    {
+        final Consigne c = new E().consigne(false);
+        assertEquals("Trouve où fonder ta ville", c.texte());
+        assertEquals("Puis ouvre la baguette de ton inventaire.", c.raison());
+        assertEquals("L'endroit te plaît ? Baguette en main, clic droit.", c.texteLong());
+        assertEquals(Cartes.AMI, c.note());
+        assertEquals(Cartes.CHAPITRE1, c.chapitre());
+        assertEquals(2, c.total());
+        assertEquals(0, c.faites());
+        assertNull(c.ou());
+    }
+
+    @Test
+    void chevalEnTroisPas()
+    {
+        final Consigne parler = new E().fait(Cartes.CHEVAL, "1").consigne(false);
+        assertEquals("Parle au marchand", parler.texte());
+        assertEquals("1/3", compteur(parler));
+        assertEquals("Il te portera loin de la cité.", parler.raison());
+        final Consigne choisir = new E().fait(Cartes.CHEVAL, "2").consigne(false);
+        assertEquals("Choisis ton cheval", choisir.texte());
+        assertEquals("2/3", compteur(choisir));
+        final Consigne monter = new E().fait(Cartes.CHEVAL, "3").fait("sifflet", "P").consigne(false);
+        assertEquals("Monte en selle", monter.texte());
+        assertEquals("Siffle-le : touche P.", monter.raison());
+        assertEquals("Clic droit sur ton cheval.", monter.texteLong());
+    }
+
+    @Test
+    void sortieDeLaCiteDansLesMursPuisDansLAnneau()
+    {
+        final Consigne murs = new E().fait(Cartes.SORTIE, "480").fait("dansLesMurs", "oui").consigne(false);
+        assertEquals("Sors de la cité", murs.texte());
+        assertEquals(Cartes.SORTIE_RAISON, murs.raison());
+        assertEquals("Sors par le pont-levis, au sud.", murs.texteLong());
+        assertNull(murs.compteur());
+        final Consigne anneau = new E().fait(Cartes.SORTIE, "120").fait("dansLesMurs", "non").consigne(false);
+        assertEquals("Éloigne-toi de la cité", anneau.texte());
+        assertEquals("120 blocs", compteur(anneau));
+        assertEquals("Continue tout droit : encore 120 blocs.", anneau.texteLong());
+        assertEquals("1 bloc", compteur(new E().fait(Cartes.SORTIE, "1").consigne(false)));
+    }
+
+    @Test
+    void horsEmpireEtNomDeLaVille()
+    {
+        final Consigne hors = new E().fait("horsEmpire", "oui").consigne(false);
+        assertEquals("Reviens dans l'Empire", hors.texte());
+        assertEquals("Tu ne peux pas fonder de ville ici.", hors.raison());
+        final Consigne nom = new E().fait("vise", "nom").consigne(false);
+        assertEquals("Nomme ta ville", nom.texte());
+        assertEquals("Clic droit sur le bloc posé.", nom.texteLong());
+    }
+
+    // --- Act 1 ---
+
+    @Test
+    void hotelDeVilleEnChantierPuisAOuvrir()
+    {
+        final Consigne chantier = new E().bati("townhall", 0).consigne();
+        assertEquals("Hôtel de ville en chantier…", chantier.texte());
+        assertTrue(chantier.attente());
+        assertEquals(Cartes.ATTENTE, chantier.raison());
+        final Consigne ouvrir = new E().bati("townhall", 1).paye(Parcours.FONDER).suit(Parcours.DIRIGER).fait("cible", "townhall").fait("distanceCible", "12").consigne();
+        assertEquals("Ouvre ton hôtel de ville", ouvrir.texte());
+        assertEquals("C'est d'ici que tu diriges ta ville.", ouvrir.raison());
+        assertEquals("Clic droit sur un de ses murs.", ouvrir.texteLong());
+        assertNull(ouvrir.ou());
+        assertEquals("Hôtel de ville · 12 blocs", ouvrir.cible().texte());
+        assertEquals(1, ouvrir.faites());
+    }
+
+    // --- Act 2 ---
+
+    @Test
+    void entrepotPosePuisChantierPuisOuvrir()
+    {
+        final E debut = new E().bati("townhall", 1).ouvert("townhall").paye(Parcours.FONDER, Parcours.DIRIGER);
+        final Consigne poser = debut.consigne();
+        assertEquals("Construis un entrepôt", poser.texte());
+        assertEquals("1/2", compteur(poser));
+        assertEquals("Les ressources de ta ville y sont rangées.", poser.raison());
+        assertEquals("Catalogue › Fondamentaux", ou(poser));
+        assertEquals("Ouvre la baguette : clic droit.", poser.texteLong());
+        assertEquals(Cartes.CHAPITRE2, poser.chapitre());
+        assertFalse(poser.attente());
+
+        final Consigne chantier = debut.bati("warehouse", 0).consigne();
+        assertEquals("Entrepôt en chantier…", chantier.texte());
+        assertTrue(chantier.attente());
+        assertEquals("1/2", compteur(chantier));
+        assertNull(chantier.raison());
+        assertNull(chantier.ou());
+
+        final Consigne ouvrir = debut.bati("warehouse", 1).fait("cible", "warehouse").fait("distanceCible", "20").consigne();
+        assertEquals("Ouvre ton entrepôt", ouvrir.texte());
+        assertEquals("2/2", compteur(ouvrir));
+        assertEquals("Un cadeau t'attend.", ouvrir.raison());
+        assertNull(ouvrir.ou());
+        assertEquals("À 20 blocs : suis la flèche, ou ouvre-le depuis la baguette.", ouvrir.texteLong());
+    }
+
+    @Test
+    void binomeGardeSonOuMalgreLaFleche()
+    {
+        final Consigne c = acte2().fait("cible", "townhall").fait("distanceCible", "9").consigne();
+        assertEquals("Invite ton binôme", c.texte());
+        assertEquals("À deux, vous dirigez la même ville.", c.raison());
+        assertEquals(Cartes.MEMBRES, ou(c));
+        assertEquals("Seul ? Dis-le sur la page Membres.", c.texteLong());
+        assertNull(compteur(c));
+    }
+
+    @Test
+    void habitationsLaRaisonPartAuPremierProgres()
+    {
+        final E e = acte2().action(Parcours.INVITATION).paye(Parcours.BINOME);
+        final Consigne zero = e.consigne();
+        assertEquals("Construis 5 habitations", zero.texte());
+        assertEquals("0/5", compteur(zero));
+        assertEquals("Un lit libre attire un nouvel habitant.", zero.raison());
+        final Consigne deux = e.bati("residence", 0, 0).consigne();
+        assertEquals("2/5", compteur(deux));
+        assertNull(deux.raison());
+        assertEquals("Pose-les où tu veux, l'une après l'autre.", deux.texteLong());
+    }
+
+    @Test
+    void cheminPuisTerraformationSiElleExiste()
+    {
+        final E e = acte2().action(Parcours.INVITATION).bati("residence", 1, 1, 1, 1, 1).paye(Parcours.BINOME, Parcours.LOGER);
+        final Consigne chemin = e.consigne();
+        assertEquals("Trace un chemin", chemin.texte());
+        assertEquals("Un chemin relie tes bâtiments.", chemin.raison());
+        assertEquals("Catalogue › Aménagements", ou(chemin));
+        assertEquals("Deux clics au sol suffisent.", chemin.texteLong());
+        if (Parcours.byId("terraformation") == null)
+        {
+            return;
+        }
+        final Consigne terra = e.action(Parcours.CHEMIN).paye(Parcours.CHEMINS).consigne();
+        assertEquals("Aplanis une zone", terra.texte());
+        assertEquals("Sous tes bâtiments, le sol s'aplanit seul. Ici, à la main.", terra.raison());
+        assertEquals("Catalogue › Aménagements", ou(terra));
+        assertEquals("Catalogue › Aménagements, carte « Terraformation ».", terra.texteLong());
+    }
+
+    @Test
+    void orBanqueMineChantierPuisRamasser()
+    {
+        final Consigne banque = avantOr().consigne();
+        assertEquals("Construis la banque", banque.texte());
+        assertEquals("1/3", compteur(banque));
+        assertEquals("Elle garde l'or de ta ville.", banque.raison());
+        assertEquals("Fondamentaux › Banque régionale", ou(banque));
+
+        final Consigne dabord = avantOr().bati("mine_couronnes", 0).consigne();
+        assertEquals("Construis la banque", dabord.texte());
+        assertEquals("Sans elle, impossible de ramasser l'or de la mine.", dabord.raison());
+
+        final Consigne mine = avantOr().bati("banque_regionale", 1).consigne();
+        assertEquals("Construis la mine", mine.texte());
+        assertEquals("2/3", compteur(mine));
+        assertEquals("Elle produit de l'or.", mine.raison());
+        assertEquals("Fondamentaux › Mine à couronnes", ou(mine));
+
+        final Consigne chantier = avantOr().bati("banque_regionale", 1).bati("mine_couronnes", 0).consigne();
+        assertEquals("Mine en chantier…", chantier.texte());
+        assertTrue(chantier.attente());
+        assertNull(compteur(chantier));
+        assertEquals("Banque en chantier…", avantOr().bati("banque_regionale", 0).bati("mine_couronnes", 0).consigne().texte());
+
+        final Consigne ramasser = avantOr().bati("banque_regionale", 1).bati("mine_couronnes", 1).fait("cible", "mine_couronnes").fait("distanceCible", "30").consigne();
+        assertEquals("Ramasse l'or de la mine", ramasser.texte());
+        assertEquals("3/3", compteur(ramasser));
+        assertEquals("Tout se paie en Couronnes.", ramasser.raison());
+        assertEquals("À 30 blocs : suis la flèche, ou ouvre-la depuis la baguette.", ramasser.texteLong());
+        assertNull(ramasser.ou());
+    }
+
+    @Test
+    void nourrirPoulaillerPuisRestaurant()
+    {
+        final E e = avantOr().bati("banque_regionale", 1).bati("mine_couronnes", 1).action(Parcours.FILONS).paye(Parcours.OR);
+        final Consigne poulailler = e.consigne();
+        assertEquals("Construis le poulailler", poulailler.texte());
+        assertEquals("1/2", compteur(poulailler));
+        assertEquals("Affamés, ils travaillent moins vite.", poulailler.raison());
+        assertEquals("Catalogue › Nourriture et cultures", ou(poulailler));
+        // Another placement does not wait for the first site
+        final Consigne restaurant = e.bati("chickenherder", 0).consigne();
+        assertEquals("Construis le restaurant", restaurant.texte());
+        assertEquals("2/2", compteur(restaurant));
+        assertEquals("Il cuisine la viande du poulailler.", restaurant.raison());
+        assertEquals("Catalogue › Fondamentaux", ou(restaurant));
+        assertTrue(e.bati("cook", 0).consigne().texte().endsWith("en chantier…"));
+    }
+
+    @Test
+    void ameliorerSeulementQuandBinomeCheminsEtOrSontFaits()
+    {
+        // Rich early: the binôme is still the task, and the chapter's last dot turns gold
+        final Contexte riche = acte2().fait("peutAmeliorer", "oui").ctx(true);
+        final Contexte suitNiveau2 = new Contexte(riche.etat(), Parcours.byId(Parcours.NIVEAU2), null, Set.of(), riche.faits(), false, true, Set.of());
+        final Consigne c = Cartes.consigne(suitNiveau2, CartesConsigneTest::categorie, t -> null);
+        assertEquals("Invite ton binôme", c.texte());
+        assertTrue(c.pret());
+        assertEquals(Parcours.BINOME, Cartes.suiviEffectif(Parcours.byId(Parcours.NIVEAU2), riche.etat()).id());
+
+        // Binôme, paths and gold done: the upgrade, « Tu as tout ! » in its reason
+        final E fait = avantOr().bati("banque_regionale", 1).bati("mine_couronnes", 1).action(Parcours.FILONS).paye(Parcours.OR).fait("peutAmeliorer", "oui");
+        final Contexte pret = fait.ctx(true);
+        final Contexte suit = new Contexte(pret.etat(), Parcours.byId(Parcours.NIVEAU2), null, Set.of(), pret.faits(), false, true, Set.of());
+        final Consigne tout = Cartes.consigne(suit, CartesConsigneTest::categorie, t -> null);
+        assertEquals("Améliore l'hôtel de ville", tout.texte());
+        assertEquals("Tu as tout ! Débloque l'armée, le commerce, les murailles.", tout.raison());
+        assertEquals(Cartes.AMELIORER, ou(tout));
+        assertEquals("Ouvre-le, puis clique « Améliorer ».", tout.texteLong());
+        assertFalse(tout.pret());
+
+        final Consigne chantier = Cartes.consigne(suit.avecFait("chantierNiveau2", "oui"), CartesConsigneTest::categorie, t -> null);
+        assertEquals("Niveau 2 en chantier…", chantier.texte());
+        assertTrue(chantier.attente());
+    }
+
+    // --- Act 3 ---
+
+    @Test
+    void acte3DoleanceGarnisonMuraillesCaissesDecoration()
+    {
+        final Consigne doleance = niveau2().consigne();
+        assertEquals("Règle une doléance", doleance.texte());
+        assertEquals("Un habitant est malade : paie son soin à l'Intendance.", doleance.raison());
+        assertEquals(Cartes.INTENDANCE, ou(doleance));
+        assertEquals(Cartes.GRANDIR, doleance.chapitre());
+        assertEquals(5, doleance.total());
+
+        final E g = niveau2().action(Parcours.SOIN).paye(Parcours.DOLEANCES);
+        final Consigne caserne = g.consigne();
+        assertEquals("Construis la caserne", caserne.texte());
+        assertEquals("1/3", compteur(caserne));
+        assertEquals("Des soldats protègent tes habitants.", caserne.raison());
+        assertEquals("Catalogue › Armée", ou(caserne));
+        final Consigne academie = g.bati("barracks", 1).consigne();
+        assertEquals("Construis l'académie", academie.texte());
+        assertEquals("Tu y recrutes tes soldats.", academie.raison());
+        assertEquals("Armée › Académie de combat", ou(academie));
+        final Consigne recruter = g.bati("combatacademy", 1).fait("cible", "combatacademy").fait("distanceCible", "13").consigne();
+        assertEquals("Recrute un légionnaire", recruter.texte());
+        assertEquals("3/3", compteur(recruter));
+        assertNull(recruter.raison());
+        assertEquals("À 13 blocs : suis la flèche, ou ouvre-la depuis la baguette.", recruter.texteLong());
+
+        final E m = g.action(Parcours.RECRUTEMENT).paye(Parcours.GARNISON);
+        final Consigne muraille = m.consigne();
+        assertEquals("Trace une muraille", muraille.texte());
+        assertEquals("Offerte, quelle que soit sa taille : entoure toute ta ville.", muraille.raison());
+        assertEquals("Catalogue › Murailles", ou(muraille));
+        assertEquals(2, muraille.faites());
+
+        final E d = m.action(Parcours.MURAILLE).paye(Parcours.MURAILLES);
+        final Consigne depot = d.consigne();
+        assertEquals("Construis le dépôt", depot.texte());
+        assertEquals("Il fabrique les caisses de ta région.", depot.raison());
+        assertEquals("Fondamentaux › Dépôt Régional", ou(depot));
+        final Consigne enChantier = d.bati("depot_regional", 0).consigne();
+        assertEquals("Dépôt en chantier…", enChantier.texte());
+        assertEquals("1/2", compteur(enChantier));
+        final Consigne recolter = d.bati("depot_regional", 1).consigne();
+        assertEquals("Récolte les caisses", recolter.texte());
+        assertEquals("Les autres s'échangent avec tes alliés.", recolter.raison());
+
+        final Consigne decoration = d.action(Parcours.RECOLTE).paye(Parcours.CAISSES).consigne();
+        assertEquals("Construis une décoration", decoration.texte());
+        assertEquals("Choisis celle qui te plaît.", decoration.raison());
+        assertEquals("Catalogue › Décoration", ou(decoration));
+    }
+
+    private static E finAtteinte()
+    {
+        return niveau2().action(Parcours.SOIN).action(Parcours.RECRUTEMENT).action(Parcours.MURAILLE).action(Parcours.RECOLTE).action(Parcours.DECORE)
+          .bati("barracks", 1).bati("combatacademy", 1).bati("depot_regional", 1)
+          .paye(Parcours.DOLEANCES, Parcours.GARNISON, Parcours.MURAILLES, Parcours.CAISSES, Parcours.DECORATION);
+    }
+
+    @Test
+    void carteDeFinLeTitreAuDessusDesIdees()
+    {
+        final Consigne c = finAtteinte().consigne();
+        assertEquals("Et maintenant ?", c.texte());
+        assertEquals(3, c.pas().size());
+        assertTrue(c.pas().stream().allMatch(p -> p.etat() == Consigne.Etat.IDEE));
+        assertEquals(Cartes.FIN_NOTE, c.note());
+        assertEquals(4, finAtteinte().fait("classe", "non").consigne().pas().size());
+        // The title is the card's first block, the ideas come under it
+        final Mise mise = ConsigneMise.calculer(POLICE, Style.A, c, new Place(388, 252, 0, 340), false);
+        assertEquals(ConsigneMise.Genre.CONSIGNE, mise.blocs().get(0).genre());
+        assertTrue(mise.blocs().get(0).y() < mise.bloc(ConsigneMise.Genre.IDEE).y());
+    }
+
+    @Test
+    void facultatifs()
+    {
+        final E e = finAtteinte().action(Parcours.LUE).paye(Parcours.FIN);
+        final Consigne ferme = e.consigne();
+        assertEquals("Construis une ferme", ferme.texte());
+        assertEquals(Cartes.DECOUVRIR, ferme.chapitre());
+        assertEquals(0, ferme.total());
+        assertEquals("Catalogue › Nourriture et cultures", ou(ferme));
+        final Consigne tour = e.bati("farmer", 1).bati("lumberjack", 1).consigne();
+        assertEquals("Construis une tour", tour.texte());
+        assertEquals("Armée › Tour de garde", ou(tour));
+        final Consigne relais = e.bati("guardtower", 1).bati("tavern", 1).consigne();
+        assertEquals("Construis un relais", relais.texte());
+        assertEquals("Fondamentaux › Relais commercial", ou(relais));
+    }
+
+    // --- Every task of the table holds on the card ---
+
+    /** The game font's advances, close enough to the real ones; bold adds a pixel a character. */
+    private static final Mesure POLICE = (texte, gras) -> {
+        int w = 0;
+        for (final char ch : texte.toCharArray())
+        {
+            w += ("i!,.:;'|·".indexOf(ch) >= 0 ? 2 : "l`".indexOf(ch) >= 0 ? 3 : "It[] \u00A0îï".indexOf(ch) >= 0 ? 4 : "fk\"()*<>{}›".indexOf(ch) >= 0 ? 5
+                    : "@~…⚒".indexOf(ch) >= 0 ? 8 : 6) + (gras ? 1 : 0);
+        }
+        return w;
+    };
+
+    @Test
+    void chaqueConsigneTientSurLaCarteEtResteCourte()
+    {
+        final List<Consigne> toutes = new ArrayList<>();
+        toutes.add(new E().consigne(false));
+        for (final String etape : new String[] {"1", "2", "3"})
+        {
+            toutes.add(new E().fait(Cartes.CHEVAL, etape).consigne(false));
+        }
+        toutes.add(new E().fait(Cartes.SORTIE, "480").fait("dansLesMurs", "oui").consigne(false));
+        toutes.add(new E().fait(Cartes.SORTIE, "2480").fait("dansLesMurs", "non").consigne(false));
+        toutes.add(new E().fait("horsEmpire", "oui").consigne(false));
+        toutes.add(new E().bati("townhall", 0).consigne());
+        toutes.add(new E().bati("townhall", 1).paye(Parcours.FONDER).consigne());
+        toutes.add(acte2().consigne());
+        toutes.add(acte2().action(Parcours.INVITATION).paye(Parcours.BINOME).bati("residence", 0, 0).consigne());
+        toutes.add(acte2().action(Parcours.INVITATION).bati("residence", 1, 1, 1, 1, 1).action(Parcours.CHEMIN).paye(Parcours.BINOME, Parcours.LOGER, Parcours.CHEMINS)
+          .consigne());
+        toutes.add(avantOr().consigne());
+        toutes.add(avantOr().bati("mine_couronnes", 0).consigne());
+        toutes.add(avantOr().bati("banque_regionale", 1).consigne());
+        toutes.add(niveau2().consigne());
+        toutes.add(niveau2().action(Parcours.SOIN).paye(Parcours.DOLEANCES).bati("barracks", 1).consigne());
+        toutes.add(niveau2().action(Parcours.SOIN).action(Parcours.RECRUTEMENT).paye(Parcours.DOLEANCES, Parcours.GARNISON).consigne());
+        toutes.add(finAtteinte().fait("classe", "non").consigne());
+        final List<String> ecarts = new ArrayList<>();
+        for (final Consigne c : toutes)
+        {
+            assertNotNull(c);
+            // 25 characters, the table's ceiling; « … en chantier… » lines are not orders
+            if (!c.attente() && c.texte().length() > 25)
+            {
+                ecarts.add("consigne de plus de 25 caractères : " + c.texte());
+            }
+            for (final int[] ecran : new int[][] {{388, 252, 4}, {426, 240, 3}, {427, 240, 2}, {517, 337, 3}, {776, 505, 2}})
+            {
+                for (final boolean relance : new boolean[] {false, true})
+                {
+                    final Place place = new Place(ecran[0], ecran[1], 0, ecran[0] - (164 + ecran[2] - 1) / ecran[2]);
+                    final Mise mise = ConsigneMise.calculer(POLICE, Style.A, c, place, relance);
+                    for (final String each : ConsigneMise.controler(POLICE, mise, place, MaquetteCarte.lignesMax(Style.A, c, relance)))
+                    {
+                        ecarts.add(c.texte() + " à " + ecran[0] + "×" + ecran[1] + (relance ? " (relance)" : "") + " : " + each + " "
+                                   + mise.blocs().stream().map(ConsigneMise.Bloc::lignes).toList());
+                    }
+                }
+            }
+        }
+        assertEquals(List.of(), ecarts);
+    }
+}
