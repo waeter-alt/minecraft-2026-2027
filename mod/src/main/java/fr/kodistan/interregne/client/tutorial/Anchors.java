@@ -53,6 +53,8 @@ public final class Anchors
     public static final String BUILD_PATH_HINT    = "construction.chemin.consigne";
     /** The path dock's « Valider le chemin », once two points are set. */
     public static final String BUILD_PATH_CONFIRM = "construction.chemin.valider";
+    /** The terraforming dock's validation (« Aplanir », « Lisser », « Élever »), once a zone is set. */
+    public static final String BUILD_TERRA_CONFIRM = "construction.terra.valider";
     /** The walls planner's main button (« Bâtir » and its price, or the reason it waits). */
     public static final String WALL_PLAN_BUILD    = "muraille.construire";
     /** The key card on the left of the build mode. */
@@ -162,7 +164,7 @@ public final class Anchors
       GARRISON_PLACES, GARRISON_RECRUIT, HUB_TOOL_TUTORIAL, HUB_TREASURY, HUB_LEVEL, HUB_SETTLE, HUB_UPGRADE, HUB_UPGRADE_BUTTON, HUB_TILES,
       HUB_TOOLS, HDV_BUY, HDV_TAB_SELL, SHOP_BUY, SHOP_CATEGORY, SKILLS_TABS, SKILLS_POINTS, SKILLS_ZONE, STYLE_CARDS, STYLE_CHOOSE, TOWN_NAME_FIELD,
       TOWN_NAME_CONFIRM, PAIR_SECOND, HUB_TOOL_MEMBERS, HUB_GRIEVANCES_PAY, MEMBERS_INVITE, CATALOGUE_PATH, CATALOGUE_TERRA, CATALOGUE_WALL_TRACE, BUILD_PATH_HINT,
-      BUILD_PATH_CONFIRM, WALL_PLAN_BUILD);
+      BUILD_PATH_CONFIRM, BUILD_TERRA_CONFIRM, WALL_PLAN_BUILD);
     /** The counters top right, during their visit ({@code InterregneHud.Compteur} name follows). */
     public static final String PREFIX_COMPTEUR = "compteur.";
     private static final Set<String> PREFIXES = Set.of(PREFIX_COMPTEUR, CATALOGUE_CATEGORY, CATALOGUE_CARD, HUB_PAGE, PREFIX_BANQUE, PREFIX_RELAIS, PREFIX_CASERNE,

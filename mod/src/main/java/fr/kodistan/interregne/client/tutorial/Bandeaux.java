@@ -2,11 +2,13 @@ package fr.kodistan.interregne.client.tutorial;
 
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.hud.InterregneHud;
+import fr.kodistan.interregne.client.tutorial.conseils.Cartes;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.client.warehouse.CircleIcon;
 import fr.kodistan.interregne.mixin.client.BossHealthOverlayAccessor;
 import fr.kodistan.interregne.network.BandeauPayload;
+import fr.kodistan.interregne.tutorial.Parcours;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.DeltaTracker;
@@ -46,7 +48,10 @@ public final class Bandeaux
     static final long ENTREE_MS = 260;
     static final long SORTIE_MS = 450;
 
-    record Bandeau(String titre, String sousTitre, boolean grand)
+    /**
+     * @param coche the banner tells a thing done (« ✓ … », the tutorial finished): a green tick before its title
+     */
+    record Bandeau(String titre, String sousTitre, boolean grand, boolean coche)
     {
         boolean reseau()
         {
@@ -77,7 +82,23 @@ public final class Bandeaux
     {
         // The small banner draws its own tick: the server's « ✓ » would show twice
         final String sansCoche = titre.startsWith("✓") ? titre.substring(1).strip() : titre;
-        FILE.add(new Bandeau(sansCoche, sousTitre == null ? "" : sousTitre, grand));
+        if (!grand && titre.startsWith("✓") && ClientTutorial.actif())
+        {
+            // An objective paid: no banner of its own any more, its success and reward open the change of task on the
+            // central plate (tuto-interface P5); several at once make one sequence
+            Parcours.Objectif paye = null;
+            for (final Parcours.Objectif each : Parcours.objectifs())
+            {
+                if (each.titre().equals(sansCoche))
+                {
+                    paye = each;
+                    break;
+                }
+            }
+            CarteHud.reussite(paye == null ? "" : paye.id(), paye == null ? sansCoche : Cartes.reussite(paye), sousTitre == null ? "" : sousTitre);
+            return;
+        }
+        FILE.add(new Bandeau(sansCoche, sousTitre == null ? "" : sousTitre, grand, titre.startsWith("✓") || titre.equals("Tutoriel terminé")));
     }
 
     /**
@@ -92,6 +113,14 @@ public final class Bandeaux
      * Whether a banner is on screen or waiting its turn: the town's entry sign waits for them (one queue, naif-4, 013).
      */
     public static boolean occupe()
+    {
+        // A change of task, playing or waiting, holds the top of the screen as a banner does (the visit of the counters and
+        // the town's sign wait for it)
+        return courant != null || !FILE.isEmpty() || CarteHud.annonce();
+    }
+
+    /** A banner is on screen or waits its turn: the change of task plays after them. */
+    static boolean enCours()
     {
         return courant != null || !FILE.isEmpty();
     }
@@ -158,7 +187,8 @@ public final class Bandeaux
 
     private static boolean libre(final Minecraft minecraft)
     {
-        if (minecraft.screen != null || minecraft.player == null || LimiteHud.message() || fr.kodistan.interregne.client.hud.ColonyBanner.enCours())
+        if (minecraft.screen != null || minecraft.player == null || LimiteHud.message() || fr.kodistan.interregne.client.hud.ColonyBanner.enCours()
+              || fr.kodistan.interregne.client.zone.PanneauZone.enCours() || CarteHud.enSequence())
         {
             return false;
         }
@@ -206,7 +236,25 @@ public final class Bandeaux
         final float entree = Dessin.doux(t / (float) ENTREE_MS);
         final float sortie = t > duree - SORTIE_MS ? (duree - t) / (float) SORTIE_MS : 1f;
         final float alpha = Math.max(0.05f, Math.min(entree, sortie));
-        dessiner(g, minecraft.font, g.guiWidth(), haut(minecraft), courant, alpha, (1 - entree) * -10, t);
+        dessiner(g, minecraft.font, g.guiWidth(), sousLaCarte(g.guiWidth(), haut(minecraft), courant), courant, alpha, (1 - entree) * -10, t);
+    }
+
+    /**
+     * Nothing covers the quest card (P9): a banner whose column reaches it starts under it.
+     */
+    private static int sousLaCarte(final int width, final int top, final Bandeau b)
+    {
+        final int large = Math.min(b.grand() ? 340 : b.reseau() ? 310 : 260, width - 16);
+        final int gauche = (width - large) / 2;
+        int y = top;
+        for (final int[] each : CarteHud.boites())
+        {
+            if (gauche < each[2] + 4 && each[1] < y + 50)
+            {
+                y = Math.max(y, each[3] + 4);
+            }
+        }
+        return y;
     }
 
     /**
@@ -257,8 +305,8 @@ public final class Bandeaux
     {
         final int max = Math.min(260, width - 16);
         final Component title = Component.literal(b.titre()).withStyle(ChatFormatting.BOLD);
-        // A subtitle that names a place asks for something to be done: nothing to tick
-        final boolean fait = !b.sousTitre().contains(" › ");
+        // Only what is done is ticked: « ⟨X⟩ est malade » or « +5 Couronnes » say something else
+        final boolean fait = b.coche();
         final int tick = fait ? 12 : 0;
         final List<FormattedCharSequence> titleLines = font.split(title, max - 16 - tick);
         final boolean coin = b.sousTitre().contains("Couronne");
@@ -428,6 +476,7 @@ public final class Bandeaux
         {
             FILE.clear();
             courant = null;
+            CarteHud.oublier();
         }
     }
 }

@@ -73,6 +73,19 @@ class PlacementCloseTest
         assertEquals(Outcome.STAY, PlacementClose.after("", null, 1, 0));
     }
 
+    /** Tuto-interface: the first decoration of the tutorial closes the mode; outside that step they are placed in a row. */
+    @Test
+    void aPlanWithoutHutClosesOnlyWhileTheTutorialWaitsForTheDecoration()
+    {
+        assertEquals(Outcome.CLOSE, PlacementClose.after(null, null, 1, 0, true));
+        assertEquals(Outcome.CLOSE, PlacementClose.after("", null, 1, 0, true));
+        assertEquals(Outcome.STAY, PlacementClose.after(null, null, 1, 0, false));
+        // A hut placed meanwhile keeps its own rule
+        assertEquals(Outcome.STAY, PlacementClose.after("residence", null, 1, 0, true));
+        assertEquals(Outcome.STAY, PlacementClose.after("residence", "residence", 5, 1, true));
+        assertEquals(Outcome.FOUNDING, PlacementClose.after(PlacementClose.TOWN_HALL, null, 1, 0, true));
+    }
+
     @Test
     void theHousesSeriesIsCountedInTheBuildMode()
     {

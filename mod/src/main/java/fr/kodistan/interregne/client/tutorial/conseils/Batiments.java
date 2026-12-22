@@ -12,12 +12,22 @@ import org.jetbrains.annotations.Nullable;
  * <p>
  * Facts read: {@code hutte} (building type of the window), {@code loin} (opened from more than 24 blocks: the warehouse's
  * « Un » / « Un stack » are refused from afar), {@code niveau} (its level), {@code peutAmeliorer} (the town hall's level 2
- * can be bought now), {@code chantier} (a site is under way on it).
+ * can be bought now), {@code chantier} (a site is under way on it), {@code envoyee} (the town has an invitation waiting).
+ * <p>
+ * A window that stays open once its step is done says the NEXT thing to do ({@link #suite}): the HUD is not drawn under a
+ * screen, and the only words read there used to be the far goal (critique B3: 7 players out of 9 remembered « niveau 2 »
+ * while the warehouse was asked).
  */
 public final class Batiments
 {
-    public static final String BUT       = "Ton grand but : le niveau 2. Loge et nourris tes habitants : chacun te rapporte une caisse.";
+    /** The hub once « diriger » is done by opening it: « Ferme, puis construis un entrepôt. ». */
+    public static final String FERME_PUIS = "Ferme, puis ";
+    /** A window left open after its step: « Ensuite : construis 5 habitations. ». */
+    public static final String ENSUITE   = "Ensuite : ";
+    public static final String ENVOYEE   = "Invitation envoyée. ";
     public static final String ENTREPOT  = "Voici tout ce que ta ville possède. Prends ce qu'il te faut.";
+    /** The warehouse's search field (HutScreen « Rechercher… » filters the racks by name): Duncan's point 21 of 2026-12-12. */
+    public static final String RECHERCHE = "« Rechercher… » retrouve un objet par son nom.";
     public static final String BANQUE_DABORD = "Construis d'abord la banque.";
     /** Before the nuggets' game, on « Ramasser » (hesitation 5: « Clique les pépites » was read before any nugget showed). */
     public static final String JOUER     = "Joue : plus tu touches de pépites, plus tu gagnes.";
@@ -35,6 +45,8 @@ public final class Batiments
 
     public static final String ID_BUT = "hub.but";
     public static final String ID_ENTREPOT = "entrepot.liste";
+    public static final String ID_ENTREPOT_SUITE = "entrepot.suite";
+    public static final String ID_MEMBRES_SUITE = "membres.suite";
     /** The hub's page holding « Améliorer ». */
     static final String PAGE_AMELIORER = Anchors.hubPage("OVERVIEW");
     static final String PAGE_INTENDANCE = Anchors.hubPage("INTENDANCE");
@@ -80,12 +92,57 @@ public final class Batiments
             }
             return ctx.visible(PAGE_INTENDANCE) ? Conseil.cadre("hub.page.intendance", PAGE_INTENDANCE) : null;
         }
-        if (niveau1 && !ctx.fait(Parcours.NIVEAU2) && !ctx.vu(ID_BUT))
+        if (niveau1 && !ctx.fait(Parcours.NIVEAU2) && ctx.fait(Parcours.DIRIGER) && !ctx.vu(ID_BUT) && !dansLeHub(ctx.tache()))
         {
-            // Moment 9 (8.7): the big goal, once
-            return new Conseil(ID_BUT, Conseil.Zone.ancre(Anchors.HUB_UPGRADE), BUT, null, true, true);
+            // Opening the hub was the step, and it stays open: what comes next, once. It points at nothing: lit, « Passer
+            // au niveau 2 » was what the player kept in mind
+            final String suite = suite(ctx);
+            return suite == null ? null : new Conseil(ID_BUT, null, FERME_PUIS + minuscule(suite) + ".", null, true, false);
         }
         return null;
+    }
+
+    /** A task done in the hub itself: its own frame leads there, « Ferme » would send the player away. */
+    private static boolean dansLeHub(@Nullable final Parcours.Tache tache)
+    {
+        return action(tache, Parcours.INVITATION) || action(tache, Parcours.SOIN)
+          || tache != null && tache.type() == Parcours.Tache.Type.BATIR && tache.cle().equals("townhall");
+    }
+
+    /**
+     * What the player does next, in the course's own words (the HUD's line once the window closes): the first task of the
+     * followed objective that can be acted on now. Null when there is only a site to wait for, or the end card to read.
+     */
+    @Nullable
+    static String suite(final Contexte ctx)
+    {
+        final Parcours.Objectif objectif = ctx.suivi();
+        if (objectif == null || objectif.id().equals(Parcours.FIN))
+        {
+            return null;
+        }
+        boolean chantier = false;
+        for (final Parcours.Tache tache : objectif.taches())
+        {
+            if (Parcours.tacheFaite(tache, ctx.etat()))
+            {
+                continue;
+            }
+            if (tache.type() == Parcours.Tache.Type.BATIR && tache.niveau() <= 1 && ctx.etat().poses(tache.cle()) >= tache.nombre())
+            {
+                // Placed, its site rises: another placement may come meanwhile, opening or using it waits
+                chantier = true;
+                continue;
+            }
+            return chantier && tache.type() != Parcours.Tache.Type.BATIR ? null : tache.texte();
+        }
+        return null;
+    }
+
+    /** A task inside a sentence: « Construis un entrepôt » → « construis un entrepôt ». */
+    static String minuscule(final String texte)
+    {
+        return texte.isEmpty() ? texte : Character.toLowerCase(texte.charAt(0)) + texte.substring(1);
     }
 
     /**
@@ -102,7 +159,14 @@ public final class Batiments
             {
                 if (!ctx.oui("loin") && !ctx.vu(ID_ENTREPOT) && ctx.visible(Anchors.WAREHOUSE_LIST))
                 {
-                    return Conseil.premiere(ID_ENTREPOT, Anchors.WAREHOUSE_LIST, ENTREPOT);
+                    return Conseil.premiere(ID_ENTREPOT, Anchors.WAREHOUSE_LIST, ENTREPOT).avecPetit(RECHERCHE);
+                }
+                // Opened, the step is done and the window stays: what comes next, once, while the town heads for level 2
+                if (!ctx.vu(ID_ENTREPOT_SUITE) && ctx.etat().ouverts().contains("warehouse") && ctx.suivi() != null
+                      && ctx.suivi().acte() == Parcours.Acte.NIVEAU_2)
+                {
+                    final String suite = suite(ctx);
+                    return suite == null ? null : Conseil.lecture(ID_ENTREPOT_SUITE, ENSUITE + minuscule(suite) + ".");
                 }
                 return null;
             }
@@ -162,12 +226,22 @@ public final class Batiments
 
     /**
      * The town's Membres page: while the binôme is still to do, the bubble on « Inviter un joueur », with « Je joue seul »
-     * beside « Inviter » (mock-up {@code bulleTuto}). Followed or not: the page is where the choice is made.
+     * beside « Inviter » (mock-up {@code bulleTuto}). Followed or not: the page is where the choice is made. An invitation
+     * sent, the page stays open on « Envoyée » (the mock-up; « Je joue seul » closes it): the bubble says what comes next.
      */
     @Nullable
     public static Conseil membres(final Contexte ctx)
     {
-        if (!ctx.ouvert(Parcours.BINOME) || ctx.fait(Parcours.BINOME) || !ctx.visible(Anchors.MEMBERS_INVITE))
+        if (ctx.fait(Parcours.BINOME))
+        {
+            if (!ctx.oui("envoyee") || ctx.vu(ID_MEMBRES_SUITE))
+            {
+                return null;
+            }
+            final String suite = suite(ctx);
+            return suite == null ? null : Conseil.lecture(ID_MEMBRES_SUITE, ENVOYEE + ENSUITE + minuscule(suite) + ".");
+        }
+        if (!ctx.ouvert(Parcours.BINOME) || !ctx.visible(Anchors.MEMBERS_INVITE))
         {
             return null;
         }

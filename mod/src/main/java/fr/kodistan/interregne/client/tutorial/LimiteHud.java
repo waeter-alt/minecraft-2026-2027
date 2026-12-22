@@ -97,7 +97,9 @@ public final class LimiteHud
         final int top = bandeau != null ? bandeau[3] + 4 : Bandeaux.haut(minecraft);
         if (etat == LimiteEmpire.Etat.MARQUE)
         {
-            marque(g, minecraft.font, g.guiWidth(), top);
+            // Never over the plate of a change of task (« Reviens dans l'Empire » enters at the top centre): under it
+            final int[] plaque = CarteHud.boitePlaque();
+            marque(g, minecraft.font, g.guiWidth(), plaque != null && plaque[1] < top + 16 ? Math.max(top, plaque[3] + 4) : top);
             return;
         }
         message = true;

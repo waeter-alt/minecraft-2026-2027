@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The objectives' rewards against the default economy (conception tuto-refonte, section 2): one for each, 170 Couronnes at
+ * The objectives' rewards against the default economy (conception tuto-refonte, section 2): one for each, 175 Couronnes at
  * most, and the crates the town hall's level 2 asks whatever the order the three objectives are done in.
  */
 class TutorialRewardsTest
@@ -47,6 +47,8 @@ class TutorialRewardsTest
     void blockBRewards()
     {
         assertEquals(5, TutorialRewards.of(Parcours.CHEMINS).couronnes());
+        // « terraformation » (tuto-interface 9.6): as the path, on top of the 170; no crate, no item
+        assertEquals(TutorialRewards.of(Parcours.CHEMINS), TutorialRewards.of(Parcours.TERRAFORMATION));
         assertEquals(10, TutorialRewards.of(Parcours.MURAILLES).couronnes());
         assertEquals(5, TutorialRewards.of(Parcours.DECORATION).couronnes());
         assertEquals(15, TutorialRewards.of(Parcours.OR).couronnes());
@@ -57,11 +59,19 @@ class TutorialRewardsTest
         assertEquals("+10 Couronnes", TutorialRewards.ligne(Parcours.MURAILLES));
     }
 
+    /** « fonder » says the founding treasury with its own Couronnes: one figure, one announcement. */
     @Test
-    void totalIsAtMost170()
+    void foundingLineAddsTheTreasury()
     {
-        assertTrue(TutorialRewards.totalCouronnes() <= 170, TutorialRewards.totalCouronnes() + " Couronnes");
-        assertEquals(170, TutorialRewards.totalCouronnes());
+        assertEquals("+505 Couronnes", TutorialRewards.ligneFondation(500));
+        assertEquals(TutorialRewards.ligne(Parcours.FONDER), TutorialRewards.ligneFondation(0));
+    }
+
+    @Test
+    void totalIsAtMost175()
+    {
+        assertTrue(TutorialRewards.totalCouronnes() <= 175, TutorialRewards.totalCouronnes() + " Couronnes");
+        assertEquals(175, TutorialRewards.totalCouronnes());
         final long founding = Config.FOUNDING_TREASURY.get();
         assertTrue(TutorialRewards.totalCouronnes() * 100 <= founding * 35, TutorialRewards.totalCouronnes() + " Couronnes, plus de 35 % de " + founding);
         assertEquals(Map.of("bois", 3, "pierre", 3), TutorialRewards.totalCaisses());

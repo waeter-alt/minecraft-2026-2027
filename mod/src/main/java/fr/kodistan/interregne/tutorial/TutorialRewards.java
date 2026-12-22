@@ -52,13 +52,15 @@ public final class TutorialRewards
         // the Dépôt only makes the region's type
         REWARDS.put(Parcours.LOGER, new Reward(15, 0, Map.of("bois", 1), 0, Map.of()));
         // « binome », « chemins », « murailles » and « decoration » (block B) were taken from « or », « niveau2 », « garnison »
-        // and « fin »: the course still gives 170 Couronnes in all
+        // and « fin »: the course gave 170 Couronnes in all, 175 with « terraformation »
         REWARDS.put(Parcours.BINOME, coins(0));
         REWARDS.put(Parcours.OR, coins(15));
         REWARDS.put(Parcours.NOURRIR, new Reward(15, 0, Map.of("pierre", 1), 0, Map.of()));
         REWARDS.put(Parcours.CAISSES, coins(15));
         REWARDS.put(Parcours.NIVEAU2, new Reward(20, 0, Map.of("bois", 2, "pierre", 2), 0, Map.of()));
         REWARDS.put(Parcours.CHEMINS, coins(5));
+        // As the path (decision 9.6), on top of the 170
+        REWARDS.put(Parcours.TERRAFORMATION, coins(5));
         // Paid by the player on purpose: nothing given back (level 2 has just brought the 20 Couronnes the cure costs)
         REWARDS.put(Parcours.DOLEANCES, coins(0));
         REWARDS.put(Parcours.GARNISON, coins(20));
@@ -127,6 +129,15 @@ public final class TutorialRewards
             add(text, "pain et outils à l'entrepôt");
         }
         return text.toString();
+    }
+
+    /**
+     * The line of « fonder »: its Couronnes and the treasury the town was founded with, as one figure (the same treasury
+     * received both).
+     */
+    public static String ligneFondation(final long tresor)
+    {
+        return "+" + (of(Parcours.FONDER).couronnes() + Math.max(0, tresor)) + " Couronnes";
     }
 
     private static void add(final StringBuilder text, final String part)

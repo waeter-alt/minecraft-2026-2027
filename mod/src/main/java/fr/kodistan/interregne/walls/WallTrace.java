@@ -6,7 +6,8 @@ import java.util.List;
 
 /**
  * The points a player places to trace a wall, open or closed. Segments run straight between points; by default each
- * one snaps to a multiple of 45°, since free diagonals read as jagged stairs.
+ * one is pulled north-south or east-west (a diagonal only when clearly meant), since free angles read as jagged stairs
+ * and no gate fits on them.
  */
 public final class WallTrace
 {
@@ -146,7 +147,15 @@ public final class WallTrace
     }
 
     /**
-     * Where the next point goes when the mouse is over target: snapped to 0/45/90°… from the last point unless free.
+     * Past this many degrees from the nearest axis, a stretch is meant as a diagonal: before that it is pulled straight
+     * north-south or east-west, where a gate fits and the wall reads clean.
+     */
+    static final double DIAGONALE = 35;
+
+    /**
+     * Where the next point goes when the mouse is over target: pulled onto the north-south or east-west line through the
+     * last point, onto the 45° diagonal only when the mouse is far from both axes, and into line with the first point
+     * when near it; untouched when free.
      */
     public Point snap(final Point target, final boolean free)
     {
@@ -155,19 +164,98 @@ public final class WallTrace
             return target;
         }
         final Point from = points.getLast();
+        final Point snapped = snap(from, target);
+        // Along its axis the tower stops in line with the first one when it comes near that line: the side that will
+        // close the enclosure is then straight too, and takes a gate
+        final Point first = points.getFirst();
+        if (points.size() >= 2 && snapped.z == from.z && first.x != from.x && Math.abs(snapped.x - first.x) <= AIMANT)
+        {
+            return new Point(first.x, snapped.z);
+        }
+        if (points.size() >= 2 && snapped.x == from.x && first.z != from.z && Math.abs(snapped.z - first.z) <= AIMANT)
+        {
+            return new Point(snapped.x, first.z);
+        }
+        return snapped;
+    }
+
+    static Point snap(final Point from, final Point target)
+    {
         final int dx = target.x - from.x;
         final int dz = target.z - from.z;
         if (dx == 0 && dz == 0)
         {
             return target;
         }
-        final double angle = Math.round(Math.atan2(dz, dx) / (Math.PI / 4)) * (Math.PI / 4);
-        final int ux = (int) Math.round(Math.cos(angle));
-        final int uz = (int) Math.round(Math.sin(angle));
-        // Length along the snapped direction: the projection, in whole steps of (ux, uz)
-        final double along = (dx * ux + dz * uz) / (double) (ux * ux + uz * uz);
-        final int steps = (int) Math.max(0, Math.round(along));
-        return new Point(from.x + ux * steps, from.z + uz * steps);
+        final int ax = Math.abs(dx);
+        final int az = Math.abs(dz);
+        final double offAxis = Math.toDegrees(Math.atan2(Math.min(ax, az), Math.max(ax, az)));
+        if (offAxis < DIAGONALE)
+        {
+            return ax >= az ? new Point(target.x, from.z) : new Point(from.x, target.z);
+        }
+        final int steps = (int) Math.round((ax + az) / 2.0);
+        return new Point(from.x + Integer.signum(dx) * steps, from.z + Integer.signum(dz) * steps);
+    }
+
+    /**
+     * How near (in blocks) a dragged tower must come to the line of a neighbour to be pulled onto it.
+     */
+    static final int AIMANT = 3;
+
+    /**
+     * Where the tower at this index goes when dragged over target: pulled into line (same x, or same z) with the tower
+     * before or after it when within a few blocks of that line, so a straight stretch stays straight; untouched when free.
+     */
+    public Point snapMove(final int index, final Point target, final boolean free)
+    {
+        final int n = points.size();
+        if (free || index < 0 || index >= n || n < 2)
+        {
+            return target;
+        }
+        int x = target.x;
+        int z = target.z;
+        int bestX = AIMANT + 1;
+        int bestZ = AIMANT + 1;
+        for (final int step : new int[] {-1, 1})
+        {
+            final int other = index + step;
+            if (!closed && (other < 0 || other >= n))
+            {
+                continue;
+            }
+            final Point neighbour = points.get(Math.floorMod(other, n));
+            if (Math.abs(target.x - neighbour.x) < bestX)
+            {
+                bestX = Math.abs(target.x - neighbour.x);
+                x = neighbour.x;
+            }
+            if (Math.abs(target.z - neighbour.z) < bestZ)
+            {
+                bestZ = Math.abs(target.z - neighbour.z);
+                z = neighbour.z;
+            }
+        }
+        return new Point(x, z);
+    }
+
+    /**
+     * Brings a point back where a tower fits ({@code fits}: inside the town, with room for the tower): the nearest
+     * such cell on the straight line from target back to {@code towards} (the previous tower, or the town hall).
+     * Target itself when it fits; null when nothing on the way does.
+     */
+    @Nullable
+    public static Point ramener(final Point target, final Point towards, final java.util.function.Predicate<Point> fits)
+    {
+        for (final Point cell : line(target, towards))
+        {
+            if (fits.test(cell))
+            {
+                return cell;
+            }
+        }
+        return null;
     }
 
     /**

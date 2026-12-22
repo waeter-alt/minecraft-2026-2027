@@ -6,6 +6,7 @@ import fr.kodistan.interregne.client.hut.recolte.RecolteGame;
 import fr.kodistan.interregne.client.hut.recolte.RecolteScene;
 import fr.kodistan.interregne.client.hut.recolte.RecolteSkins;
 import fr.kodistan.interregne.client.hut.recolte.RecolteSounds;
+import fr.kodistan.interregne.client.ui.FermetureEtape;
 import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
@@ -16,6 +17,7 @@ import fr.kodistan.interregne.network.RegionActionPayload;
 import fr.kodistan.interregne.region.Crate;
 import fr.kodistan.interregne.region.DepotReserve;
 import fr.kodistan.interregne.region.DepotTuning;
+import fr.kodistan.interregne.tutorial.Parcours;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.gui.Font;
@@ -331,7 +333,11 @@ final class DepotBody implements HutBody
             kit.anchor(Anchors.DEPOT_CASH, x + width - cashW, y, cashW, 20);
             y = kit.buttonPair(graphics, mouseX, mouseY, x, y, width, List.of("Récolter"), playWhy == null, playWhy != null ? playWhy : HOW, play,
               "Encaisser " + n, "Envoie " + crates(plain.sent()) + " à l'entrepôt, sans bonus." + partly,
-              () -> PacketDistributor.sendToServer(new RegionActionPayload(depot.comptoir(), RegionActionPayload.COMPTOIR_CASH, 0, 0)), Anchors.DEPOT_HARVEST);
+              () -> {
+                  // The tutorial's first cash closes the window, once the reserve shows what left; « Prendre » never does
+                  FermetureEtape.armer(Parcours.RECOLTE);
+                  PacketDistributor.sendToServer(new RegionActionPayload(depot.comptoir(), RegionActionPayload.COMPTOIR_CASH, 0, 0));
+              }, Anchors.DEPOT_HARVEST);
         }
         else
         {
@@ -596,6 +602,7 @@ final class DepotBody implements HutBody
             detail.append("\n").append(partly(depot, total, cash));
         }
         y = kit.buttonPair(graphics, mouseX, mouseY, x, y, width, labels, why == null && !shown.locked(), why != null ? why : detail.toString(), () -> {
+            FermetureEtape.armer(Parcours.RECOLTE);
             PacketDistributor.sendToServer(new RegionActionPayload(depot.comptoir(), RegionActionPayload.COMPTOIR_CASH_BONUS, shown.missed(), shown.caught()));
             discard();
         }, "Rejouer", playWhy(depot, total) != null ? playWhy(depot, total) : HOW, () -> {

@@ -387,10 +387,6 @@ final class AchatScreen extends EcranEcurie
             texte(manque ? "Il te manque" : "Il te restera", x + 12, cy, encre);
             prix(reste, x + w - 12 - largPrix(reste), cy, encre, false);
         }
-        else
-        {
-            centre("Il est à toi pour toujours.", x + w / 2F, cy, Palette.MUTED);
-        }
         final int by = y + h - 24 - partBanque(cout);
         final int bw = (w - 24) / 2;
         boutonPrix(x + 10, by, bw, 18, cout > 0 ? "Payer" : "Je le prends", cout, () -> {

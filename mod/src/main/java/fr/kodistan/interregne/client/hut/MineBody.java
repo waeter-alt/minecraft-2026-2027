@@ -9,6 +9,7 @@ import fr.kodistan.interregne.client.hut.filons.FilonsMouse;
 import fr.kodistan.interregne.client.hut.filons.FilonsScene;
 import fr.kodistan.interregne.client.hut.filons.FilonsSettings;
 import fr.kodistan.interregne.client.hut.filons.FilonsSounds;
+import fr.kodistan.interregne.client.ui.FermetureEtape;
 import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.ParchmentField;
 import fr.kodistan.interregne.client.ui.Palette;
@@ -20,6 +21,7 @@ import fr.kodistan.interregne.economy.mine.MineCollect;
 import fr.kodistan.interregne.economy.mine.MineStock;
 import fr.kodistan.interregne.economy.mine.MineTuning;
 import fr.kodistan.interregne.network.MineActionPayload;
+import fr.kodistan.interregne.tutorial.Parcours;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -405,6 +407,8 @@ final class MineBody implements HutBody
         final String detail = collect.bonus() > 0 ? BodyKit.couronnes(collect.base()) + " de la mine, et " + BodyKit.couronnes(collect.bonus()) + " de bonus (+"
           + shown.bonusPercent() + " %) en plus." + (partly == null ? "" : "\n" + partly) : partly;
         y = kit.buttonPair(graphics, mouseX, mouseY, x, y, width, labels, why == null && !shown.locked(), why != null ? why : detail, () -> {
+            // The tutorial's first collect closes the window, once the mine shows its gold gone; then banner, then the counters' tour
+            FermetureEtape.armer(Parcours.FILONS);
             PacketDistributor.sendToServer(new MineActionPayload(mine.getPosition(), MineActionPayload.COLLECT_BONUS, shown.hits(), shown.shots()));
             stop();
         }, "Rejouer", HOW, () -> play(mine.getPosition()), Anchors.MINE_CASH);

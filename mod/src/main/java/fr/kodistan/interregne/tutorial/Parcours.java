@@ -135,6 +135,7 @@ public final class Parcours
     public static final String CAISSES   = "caisses";
     public static final String NIVEAU2   = "niveau2";
     public static final String CHEMINS   = "chemins";
+    public static final String TERRAFORMATION = "terraformation";
     public static final String DOLEANCES = "doleances";
     public static final String GARNISON  = "garnison";
     public static final String MURAILLES = "murailles";
@@ -153,6 +154,8 @@ public final class Parcours
     /** An invitation sent, « Je joue seul », or a town already of two (objective {@link #BINOME}). */
     public static final String INVITATION  = "binome";
     public static final String CHEMIN      = "chemin";
+    /** A first gesture of the terraforming tool (Aménagements), whatever its mode. */
+    public static final String TERRASSEMENT = "terrassement";
     /** A sick citizen cured at the Intendance, paid for. */
     public static final String SOIN        = "soin";
     public static final String MURAILLE    = "muraille";
@@ -170,42 +173,48 @@ public final class Parcours
     {
         add(new Objectif(FONDER, Acte.FONDER, "Fonde ta ville", "Choisis son style et son emplacement.",
           List.of(batir("townhall", 1, 1, "Pose ton hôtel de ville")), List.of(), false));
-        add(new Objectif(DIRIGER, Acte.FONDER, "Entre dans ton hôtel de ville", "C'est d'ici que tu diriges ta ville.",
+        add(new Objectif(DIRIGER, Acte.FONDER, "Ouvre ton hôtel de ville", "C'est d'ici que tu diriges ta ville.",
           List.of(ouvrir("townhall", "Ouvre ton hôtel de ville")), List.of(FONDER), false));
         // Opened with « diriger » (conception 8.6): the card follows whichever the player moves first
         add(new Objectif(STOCK, Acte.NIVEAU_2, "Construis un entrepôt", "Les ressources de ta ville y sont rangées.",
-          List.of(batir("warehouse", 1, 1, "Construis un entrepôt"), ouvrir("warehouse", "Ouvre-le : un cadeau t'attend")), List.of(FONDER), false));
+          List.of(batir("warehouse", 1, 1, "Construis un entrepôt"), ouvrir("warehouse", "Ouvre ton entrepôt")), List.of(FONDER), false));
         // Listed before « loger » so that, the warehouse done, the card follows it first (first of the six)
         add(new Objectif(BINOME, Acte.NIVEAU_2, "Invite ton binôme", "À deux, vous dirigez la même ville.",
           List.of(action(INVITATION, "Invite ton binôme")), List.of(DIRIGER), false));
         add(new Objectif(LOGER, Acte.NIVEAU_2, "Loge tes habitants", "Un lit libre attire un nouvel habitant.",
-          List.of(batir("residence", 1, HABITATIONS, "Place 5 habitations")), List.of(STOCK), false));
+          List.of(batir("residence", 1, HABITATIONS, "Construis 5 habitations")), List.of(STOCK), false));
         // Right after the houses, before level 2 (2026-12-20): a town lays its paths as it rises. The end never waits for it,
         // as for the rest of act 2, which the card does not come back to once level 2 is reached
         add(new Objectif(CHEMINS, Acte.NIVEAU_2, "Trace un chemin", "Un chemin relie tes bâtiments.",
-          List.of(action(CHEMIN, "Trace un chemin, même court")), List.of(LOGER), false));
+          List.of(action(CHEMIN, "Trace un chemin")), List.of(LOGER), false));
+        // Right after the path (decision 9.6): same page of the catalogue, and before most of the town is placed. Any of the
+        // tool's three modes does (the tool costs nothing)
+        add(new Objectif(TERRAFORMATION, Acte.NIVEAU_2, "Aplanis une zone", "Sous tes bâtiments, le sol s'aplanit seul. Ici, à la main.",
+          List.of(action(TERRASSEMENT, "Aplanis une zone")), List.of(CHEMINS), false));
         // The bank first: the Mine's Ramasser is greyed without one
         add(new Objectif(OR, Acte.NIVEAU_2, "Fais rentrer de l'or", "Tout se paie en Couronnes.",
-          List.of(batir("banque_regionale", 1, 1, "Construis la banque, qui garde ton or"), batir("mine_couronnes", 1, 1, "Construis la mine, qui produit de l'or"),
+          List.of(batir("banque_regionale", 1, 1, "Construis la banque"), batir("mine_couronnes", 1, 1, "Construis la mine"),
             action(FILONS, "Ramasse l'or de la mine")), List.of(STOCK), false));
         add(new Objectif(NOURRIR, Acte.NIVEAU_2, "Nourris tes habitants", "Affamés, ils travaillent moins vite.",
-          List.of(batir("chickenherder", 1, 1, "Construis le poulailler, pour la viande"), batir("cook", 1, 1, "Construis le restaurant, qui la cuisine")), List.of(STOCK), false));
+          List.of(batir("chickenherder", 1, 1, "Construis le poulailler"), batir("cook", 1, 1, "Construis le restaurant")), List.of(STOCK), false));
         // Doable as soon as the crates are there; listed after the three, so the card proposes it last
         add(new Objectif(NIVEAU2, Acte.NIVEAU_2, "Passe ta ville au niveau 2", "Débloque l'armée, le commerce et les murailles.",
-          List.of(batir("townhall", 2, 1, "Améliore ton hôtel de ville")), List.of(STOCK), false));
+          List.of(batir("townhall", 2, 1, "Améliore l'hôtel de ville")), List.of(STOCK), false));
         // Doleance keeps one citizen sick, and the cure payable, as long as it is open
-        add(new Objectif(DOLEANCES, Acte.DEFENDRE, "Règle une doléance", "Un de tes habitants est malade.",
-          List.of(action(SOIN, "Paie pour le soigner")), List.of(NIVEAU2), false));
+        add(new Objectif(DOLEANCES, Acte.DEFENDRE, "Règle une doléance", "Un habitant est malade : paie son soin à l'Intendance.",
+          List.of(action(SOIN, "Règle une doléance")), List.of(NIVEAU2), false));
         add(new Objectif(GARNISON, Acte.DEFENDRE, "Défends ta ville", "Des soldats protègent tes habitants.",
-          List.of(batir("barracks", 1, 1, "Construis la caserne, qui loge tes soldats"), batir("combatacademy", 1, 1, "Construis l'académie, qui les recrute"),
+          List.of(batir("barracks", 1, 1, "Construis la caserne"), batir("combatacademy", 1, 1, "Construis l'académie"),
             action(RECRUTEMENT, "Recrute un légionnaire")), List.of(NIVEAU2), false));
-        add(new Objectif(MURAILLES, Acte.DEFENDRE, "Dresse une muraille", "Elle protège ta ville.",
-          List.of(action(MURAILLE, "Trace une muraille, même courte")), List.of(NIVEAU2), false));
+        // The town's first trace is free (wall, towers and first gate, walls.WallRegistry): said before he traces, so that
+        // he surrounds his whole town instead of the shortest wall that passes (critique B8)
+        add(new Objectif(MURAILLES, Acte.DEFENDRE, "Dresse une muraille", "Offerte, quelle que soit sa taille : entoure toute ta ville.",
+          List.of(action(MURAILLE, "Trace une muraille")), List.of(NIVEAU2), false));
         // After level 2 (tour 1, T3): level 2's crates come from « loger » and « nourrir »; done earlier, it still counts
         add(new Objectif(CAISSES, Acte.DEFENDRE, "Produis des caisses", "Ton dépôt fabrique les caisses de ta région. Les autres s'échangent avec tes alliés.",
-          List.of(batir("depot_regional", 1, 1, "Construis le dépôt, qui fabrique des caisses"), action(RECOLTE, "Récolte les caisses")), List.of(NIVEAU2), false));
+          List.of(batir("depot_regional", 1, 1, "Construis le dépôt"), action(RECOLTE, "Récolte les caisses")), List.of(NIVEAU2), false));
         add(new Objectif(DECORATION, Acte.DEFENDRE, "Décore ta ville", "Choisis celle qui te plaît.",
-          List.of(action(DECORE, "Pose une décoration")), List.of(NIVEAU2), false));
+          List.of(action(DECORE, "Construis une décoration")), List.of(NIVEAU2), false));
         add(new Objectif(FIN, Acte.DEFENDRE, "Et maintenant ?", "Ta ville tient debout !",
           List.of(action(LUE, "Lis la suite")), List.of(DOLEANCES, GARNISON, MURAILLES, CAISSES, DECORATION), false));
         add(new Objectif(FERME, Acte.DECOUVRIR, "Construis une ferme", "Tes habitants y cultivent la terre.",
@@ -213,11 +222,11 @@ public final class Parcours
         add(new Objectif(BUCHERON, Acte.DECOUVRIR, "Construis un bûcheron", "Il coupe le bois de ta ville.",
           List.of(batir("lumberjack", 1, 1, "Construis un bûcheron")), List.of(STOCK), true));
         add(new Objectif(TOUR, Acte.DECOUVRIR, "Construis une tour de garde", "Elle ajoute des places de soldats.",
-          List.of(batir("guardtower", 1, 1, "Construis une tour de garde")), List.of(NIVEAU2), true));
+          List.of(batir("guardtower", 1, 1, "Construis une tour")), List.of(NIVEAU2), true));
         add(new Objectif(TAVERNE, Acte.DECOUVRIR, "Construis une taverne", "Des visiteurs s'y arrêtent.",
           List.of(batir("tavern", 1, 1, "Construis une taverne")), List.of(NIVEAU2), true));
         add(new Objectif(RELAIS, Acte.DECOUVRIR, "Construis un relais commercial", "Il ouvre le commerce avec tes alliés.",
-          List.of(batir("relais_commercial", 1, 1, "Construis un relais commercial")), List.of(NIVEAU2), true));
+          List.of(batir("relais_commercial", 1, 1, "Construis un relais")), List.of(NIVEAU2), true));
     }
 
     private Parcours()
@@ -446,15 +455,21 @@ public final class Parcours
     }
 
     /**
-     * The objective followed, and « niveau2 » as soon as the town has what its level 2 costs (crates and Couronnes, read by
-     * the client): the card says « Tu as tout ! », so the arrow, the gesture and the town hall's tips must lead there too
-     * (tour 1, T1: the card said upgrade while the right clicks still went to « caisses »).
+     * What « niveau2 » waits for before it is followed (decision 9.6: binôme, path, gold, and the step that comes right
+     * after the path); it stays payable all along.
+     */
+    public static final List<String> AVANT_NIVEAU2 = List.of(BINOME, CHEMINS, TERRAFORMATION, OR);
+
+    /**
+     * The objective followed. « niveau2 » leads as soon as the town has what its level 2 costs (crates and Couronnes, read
+     * by the client) AND the binôme, the path, the terraforming and the gold are done (decision 9.6): followed earlier, the single line of
+     * the card hid them and the player never knew they existed (critique B2). The upgrade is never refused meanwhile.
      */
     @Nullable
     public static Objectif suivi(final Etat etat, @Nullable final String dernierAvance, final boolean niveau2Pret)
     {
         final Objectif niveau2 = BY_ID.get(NIVEAU2);
-        if (niveau2Pret && ouvert(niveau2, etat))
+        if (niveau2Pret && ouvert(niveau2, etat) && AVANT_NIVEAU2.stream().allMatch(id -> fait(BY_ID.get(id), etat)))
         {
             return niveau2;
         }

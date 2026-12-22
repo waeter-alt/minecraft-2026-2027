@@ -987,6 +987,7 @@ public final class BuildModeScreen extends Screen
         final int confirmW = at[4];
         final boolean hover = enabled && Ui.inside(mouseX, mouseY, cx, y, confirmW, DOCK_H);
         fr.kodistan.interregne.client.dev.PlayDriver.seen(label, cx, y, confirmW, DOCK_H, enabled);
+        Anchors.mark(Anchors.BUILD_TERRA_CONFIRM, cx, y, confirmW, DOCK_H);
         if (enabled)
         {
             Ui.plate(graphics, cx, y, cx + confirmW, y + DOCK_H, hover ? Palette.GREEN_HOVER : Palette.GREEN, Palette.EDGE, Palette.GREEN_LIGHT);
@@ -1130,7 +1131,8 @@ public final class BuildModeScreen extends Screen
 
     /**
      * The player validated: the order goes out, and the ghost goes back to following the mouse for the next one. When
-     * {@link PlacementClose} says so, the mode then closes ({@link #tick}).
+     * {@link PlacementClose} says so, the mode then closes ({@link #tick}). The path and the terraforming tool never close,
+     * not even on the tutorial's first gesture: they are tools one keeps using.
      */
     private void confirm()
     {

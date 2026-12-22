@@ -9,6 +9,7 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.PlacementOverlap;
 import fr.kodistan.interregne.politics.Membership;
 import fr.kodistan.interregne.routes.RouteStep;
+import fr.kodistan.interregne.tutorial.Tutorial;
 import fr.kodistan.interregne.walls.Terrain;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -248,6 +249,8 @@ public final class Terraformation
           Config.TERRA_LIMITE.get(), (x, z, sol) -> journal.origine(ville, x, z, sol));
         if (cibles.isEmpty())
         {
+            // Sol déjà plat : le geste demandé par le tutoriel est fait quand même, l'étape ne retient jamais le joueur
+            Tutorial.onTerrassement(colony, player);
             return RIEN;
         }
         final int blocs = Pinceau.blocs(cibles);
@@ -283,6 +286,7 @@ public final class Terraformation
         }
         player.sendSystemMessage(Component.literal("Terrassement : " + blocs + " blocs.")
                                    .withStyle(ChatFormatting.GREEN));
+        Tutorial.onTerrassement(colony, player);
         return null;
     }
 

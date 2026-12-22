@@ -36,7 +36,7 @@ class WallLayoutTest
             final long k = key(x, z);
             if (unloaded.contains(k))
             {
-                return Terrain.Probe.UNKNOWN;
+                return Terrain.LIBRE;
             }
             return new Terrain.Probe(height.applyAsInt(x, z), blocked.contains(k), false, true);
         };
@@ -207,7 +207,7 @@ class WallLayoutTest
     }
 
     /**
-     * A ravine deeper than the crest is willing to bridge with a ramp (PLAFOND): the cells there are shown blocked
+     * A ravine deeper than the wall is willing to fill in under itself (PLAFOND): the cells there are shown blocked
      * ("trop profond") instead of a very tall pier, while the crest right beside it stays a normal ramp.
      */
     @Test

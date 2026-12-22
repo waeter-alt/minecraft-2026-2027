@@ -51,7 +51,9 @@ import java.util.Optional;
  * <ul>
  * <li>Outfit received, no point in a root yet: gold frame on the root of the player's path, and a bubble « Clique sur ce
  * livre… ». The bubble never covers that root, and lets its click through.</li>
- * <li>The root just taken on this screen: « Ta voie est ouverte… » and « Jouer », which closes the tree. Once.</li>
+ * <li>The root just taken on this screen: « Il te reste N points… » and « Compris »: the bubble goes, the tree stays (the
+ * player has some seven points to place; Duncan, tuto-interface retour 3). It covers no skill. Once; nothing when no
+ * point is left. The « K » reminder leaves when the tree is really closed.</li>
  * <li>No outfit: a pulsing green « Équipement offert » button at the top right, back to the gallery; after « Plus
  * tard », its bubble « Ton équipement de classe t'attend… » until « Compris ».</li>
  * <li>Outfit received: a quiet « Les classes » button at the same place, back to the gallery (not in the mock-up).</li>
@@ -69,12 +71,18 @@ public final class ArbreGuide
     public static final String OFFERT = "Équipement offert";
     public static final String CLASSES = "Les classes";
     public static final String CLIQUE = "Clique sur ce livre pour y placer ton premier point. Tu pourras aussi en placer dans les autres voies.";
-    public static final String OUVERTE = "Ta voie est ouverte. Tes prochains points vont où tu veux, même dans une autre voie. « Rembourser les points investis » les rend tous.";
     public static final String RECUPERER = "Rembourser les points investis";
     public static final String TARD_TITRE = "Arbre de compétences";
     public static final String TARD = "Ton équipement de classe t'attend. Prends-le quand tu veux, avec ce bouton.";
     public static final String RAPPEL = "pour ouvrir ton arbre";
-    private static final String JOUER = "Jouer";
+
+    /** The bubble once the path is open: what is left to place, read from Puffish ({@code getPointsLeft}). */
+    public static String ouverte(final int reste)
+    {
+        return (reste == 1 ? "Il te reste 1 point. Place-le où tu veux" : "Il te reste " + reste + " points. Place-les où tu veux")
+               + ", même dans une autre voie. « " + RECUPERER + " » les rend tous.";
+    }
+
     private static final String COMPRIS = "Compris";
 
     private static final int GOLD = Dessin.GOLD;
@@ -116,9 +124,9 @@ public final class ArbreGuide
 
     /** The « Clique » bubble was shown: the root taken next is the moment for « Ta voie est ouverte ». */
     private static boolean attenteOuverture;
-    /** « Ta voie est ouverte » was closed: never again. */
+    /** The bubble of the open path was closed: never again. */
     private static boolean ouverteVue;
-    /** « Ta voie est ouverte » drawn on the screen open now: closing it any way counts as seen. */
+    /** The path was opened on the screen open now: closing it any way counts as seen, and starts the « K » reminder. */
     private static boolean ouverteMontree;
     /** « Compris » on the « Plus tard » bubble: never again (this session; the server keeps it across logins, {@link #dejaCompris}). */
     private static boolean tardCompris;
@@ -162,8 +170,16 @@ public final class ArbreGuide
         NeoForge.EVENT_BUS.addListener(ScreenEvent.Closing.class, event -> {
             if (event.getScreen() instanceof SkillsScreen && ouverteMontree)
             {
-                marquerOuverteVue();
+                if (!dejaVue())
+                {
+                    marquerOuverteVue();
+                }
                 attenteOuverture = false;
+                if (fige == null)
+                {
+                    // Back in game for good: only now, « Compris » left the tree open
+                    rappelK();
+                }
             }
             ouverteMontree = false;
             confirmation = false;
@@ -179,8 +195,8 @@ public final class ArbreGuide
     // --- The K reminder ---
 
     /**
-     * Back in game after the outfit (« Jouer »): « [K] pour ouvrir ton arbre » over the hotbar, gone after a few seconds
-     * or at the first K.
+     * Back in game after the outfit (« Jouer » of the gallery, or the tree closed after the first point): « [K] pour ouvrir
+     * ton arbre » over the hotbar, gone after a few seconds or at the first K.
      */
     public static void rappelK()
     {
@@ -323,7 +339,7 @@ public final class ArbreGuide
                 {
                     // Under the points and the XP bar rather than on them (the mock-up hangs it at by + 26, over « Points »)
                     dessinerBulle(g, font, screen.width, TARD_TITRE, TARD, bx + bw / 2, petit(screen) ? 62 : 54, true, COMPRIS, mx, my, List.of(), null,
-                      ArbreGuide::marquerCompris);
+                      false, ArbreGuide::marquerCompris);
                 }
             }
             else
@@ -353,7 +369,7 @@ public final class ArbreGuide
                     final int r = Math.round(13 * z);
                     final Box rb = new Box(Math.round(px) - r, Math.round(py) - r, 2 * r, 2 * r);
                     racine = rb;
-                    // Every root: the bubble covers none of them, its own first of all
+                    // Every root: the « Clique » bubble covers none of them, its own first of all
                     final List<Box> racines = new ArrayList<>();
                     racines.add(rb);
                     for (final ClasseRpg c : ClasseRpg.values())
@@ -374,17 +390,35 @@ public final class ArbreGuide
                         if (prise == null)
                         {
                             attenteOuverture = true;
-                            dessinerBulle(g, font, screen.width, recue.voie, CLIQUE, cx, cy, false, null, mx, my, racines, zone, null);
+                            dessinerBulle(g, font, screen.width, recue.voie, CLIQUE, cx, cy, false, null, mx, my, racines, zone, false, null);
                         }
                         else
                         {
                             ouverteMontree = true;
-                            dessinerBulle(g, font, screen.width, voie.voie, OUVERTE, cx, cy, false, JOUER, mx, my, racines, zone, () -> {
+                            // UiShot: the capture shows the bubble even on a player without points
+                            final int reste = fige == Fige.OUVERTE && data.getPointsLeft() <= 0 ? 6 : data.getPointsLeft();
+                            if (reste <= 0)
+                            {
+                                // Nothing left to place: nothing to say
                                 marquerOuverteVue();
                                 attenteOuverture = false;
-                                screen.onClose();
-                                rappelK();
-                            });
+                            }
+                            else
+                            {
+                                // Every skill stays clickable: the bubble looks for a place that covers none
+                                final List<Box> noeuds = new ArrayList<>(racines);
+                                for (final ClientSkillConfig s : config.skills().values())
+                                {
+                                    final ClientSkillDefinitionConfig d = config.definitions().get(s.definitionId());
+                                    final int rs = Math.round(13 * data.getScale() * (d == null ? 1f : d.size()));
+                                    noeuds.add(new Box(Math.round(screen.width / 2f + data.getX() + s.x() * data.getScale()) - rs,
+                                      Math.round(screen.height / 2f + data.getY() + s.y() * data.getScale()) - rs, 2 * rs, 2 * rs));
+                                }
+                                dessinerBulle(g, font, screen.width, voie.voie, ouverte(reste), cx, cy, false, COMPRIS, mx, my, noeuds, zone, true, () -> {
+                                    marquerOuverteVue();
+                                    attenteOuverture = false;
+                                });
+                            }
                         }
                     }
                 }
@@ -432,12 +466,13 @@ public final class ArbreGuide
     /**
      * The mock-up's {@code bulle}: 172 wide at most, title in brown, then the text, then its button at the bottom
      * right. Hanging from py when {@code enHaut}; otherwise centred on (px, py), or the nearest place up or down inside
-     * {@code zone} that covers none of {@code eviter} (the roots), narrowing a little before going further. If none,
-     * only the first of {@code eviter} (the root pointed at) is avoided.
+     * {@code zone} that covers none of {@code eviter} (the roots), narrowing a little before going further; with
+     * {@code partout}, also left and right across the zone. If none, only the first of {@code eviter} (the root pointed
+     * at) is avoided.
      */
     private static void dessinerBulle(final GuiGraphics g, final Font font, final int gw, final String titre, final String texte, final int px, final int py,
       final boolean enHaut, @Nullable final String bouton, final int mx, final int my, final List<Box> eviter, @Nullable final Box zone,
-      @Nullable final Runnable action)
+      final boolean partout, @Nullable final Runnable action)
     {
         final int large = Math.min(172, gw - 20);
         int w = large;
@@ -448,26 +483,34 @@ public final class ArbreGuide
         if (!enHaut && !eviter.isEmpty() && zone != null)
         {
             boolean trouve = false;
+            final java.util.Map<Integer, List<FormattedCharSequence>> coupes = new java.util.HashMap<>();
             cherche:
-            for (int d = 0; d <= zone.h; d += 4)
+            for (int cote = 0; cote <= (partout ? zone.w / 2 : 0); cote += 16)
             {
-                for (int essai = large; essai >= Math.min(large, 124); essai -= 12)
+                for (final int sens : cote == 0 ? new int[] {1} : new int[] {1, -1})
                 {
-                    final List<FormattedCharSequence> l = lignes(font, texte, essai);
-                    final int he = hauteur(l, bouton);
-                    final int xe = Mth.clamp(px - essai / 2, 10, Math.max(10, gw - essai - 10));
-                    for (final int signe : new int[] {1, -1})
+                    for (int essai = large; essai >= Math.min(large, 124); essai -= 12)
                     {
-                        final int ye = py - he / 2 + signe * d;
-                        if (ye >= zone.y + 2 && ye + he <= zone.y + zone.h - 2 && libre(new Box(xe, ye, essai, he), eviter))
+                        final List<FormattedCharSequence> l = coupes.computeIfAbsent(essai, e -> lignes(font, texte, e));
+                        final int he = hauteur(l, bouton);
+                        final int xe = Mth.clamp(px - essai / 2 + sens * cote, Math.max(10, partout ? zone.x + 2 : 10),
+                          Math.max(10, Math.min(gw - 10, partout ? zone.x + zone.w - 2 : gw - 10) - essai));
+                        for (int d = 0; d <= zone.h; d += partout ? 8 : 4)
                         {
-                            w = essai;
-                            lignes = l;
-                            h = he;
-                            x = xe;
-                            y = ye;
-                            trouve = true;
-                            break cherche;
+                            for (final int signe : new int[] {1, -1})
+                            {
+                                final int ye = py - he / 2 + signe * d;
+                                if (ye >= zone.y + 2 && ye + he <= zone.y + zone.h - 2 && libre(new Box(xe, ye, essai, he), eviter))
+                                {
+                                    w = essai;
+                                    lignes = l;
+                                    h = he;
+                                    x = xe;
+                                    y = ye;
+                                    trouve = true;
+                                    break cherche;
+                                }
+                            }
                         }
                     }
                 }
@@ -516,7 +559,7 @@ public final class ArbreGuide
     {
         for (final Box e : eviter)
         {
-            if (b.touche(new Box(e.x - 3, e.y - 3, e.w + 6, e.h + 6)))
+            if (b.x < e.x + e.w + 3 && e.x - 3 < b.x + b.w && b.y < e.y + e.h + 3 && e.y - 3 < b.y + b.h)
             {
                 return false;
             }
@@ -693,7 +736,7 @@ public final class ArbreGuide
         return tardCompris || fige == null && ClientClasses.tardCompris();
     }
 
-    /** « Ta voie est ouverte » already seen, same sources as {@link #dejaCompris}. */
+    /** The bubble of the open path already seen, same sources as {@link #dejaCompris}. */
     private static boolean dejaVue()
     {
         return ouverteVue || fige == null && ClientClasses.ouverteVue();
@@ -742,7 +785,7 @@ public final class ArbreGuide
         }
     }
 
-    /** After {@link #figer}: the tree centred at that zoom, and « Ta voie est ouverte » out of the way. */
+    /** After {@link #figer}: the tree centred at that zoom, and the bubble of the open path out of the way. */
     static void cadrer(final float echelle)
     {
         figeEchelle = echelle;

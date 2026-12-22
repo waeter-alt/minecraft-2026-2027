@@ -648,8 +648,11 @@ public final class ClientTutorial
             return (state.passe() ? "passé, " : "") + "aucun objectif ouvert";
         }
         final Parcours.Tache tache = tache();
+        // The task exactly as the HUD writes it now: what the referee compares to the player's « que dois-tu faire ? »
+        final String consigne = CarteHud.consigneAffichee();
         return (state.passe() ? "passé, " : "") + "objectif " + objectif.id() + " (" + objectif.titre() + ")"
-               + (tache == null ? "" : " · tâche " + tache.texte() + " " + Parcours.avancement(tache, etat()) + "/" + tache.nombre());
+               + (tache == null ? "" : " · tâche " + tache.texte() + " " + Parcours.avancement(tache, etat()) + "/" + tache.nombre())
+               + " · consigne affichée : " + (consigne == null ? "aucune" : "« " + consigne + " »");
     }
 
     @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)

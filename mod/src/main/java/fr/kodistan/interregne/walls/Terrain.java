@@ -106,6 +106,53 @@ public final class Terrain
     }
 
     /**
+     * What is known of a column whose chunk is not loaded here and that no building claims: nothing, and nothing against it.
+     */
+    public static final Probe LIBRE = new Probe(0, false, false, false);
+
+    /**
+     * The natural ground under whatever stands there: read through trees and grass as {@link #probe}, and through
+     * anything that is not natural terrain as well (a player's lone block, a hand-laid path, placed leaves, a bare trunk),
+     * which the wall replaces. Never used inside a building's footprint: there the wall is refused instead.
+     */
+    public static Probe through(final LevelReader level, final int x, final int z, @Nullable final Predicate<BlockState> ignore)
+    {
+        if (!level.hasChunk(x >> 4, z >> 4))
+        {
+            return LIBRE;
+        }
+        final int min = level.getMinBuildHeight();
+        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, y, z);
+        boolean seenThrough = false;
+        while (y > min)
+        {
+            pos.setY(y);
+            final BlockState state = level.getBlockState(pos);
+            if (submergedPlant(state) || state.getBlock() instanceof LiquidBlock
+                  || natural(state) && !clearable(level, pos, state) && (ignore == null || !ignore.test(state)))
+            {
+                break;
+            }
+            seenThrough |= !clearable(level, pos, state);
+            y--;
+        }
+        pos.setY(y);
+        final BlockState ground = level.getBlockState(pos);
+        final boolean water = ground.getBlock() instanceof LiquidBlock || submergedPlant(ground);
+        if (seenThrough && !water)
+        {
+            // As in probe: under a wall's piles (or a player's pillar) standing in water, the water around is the surface
+            final int surface = waterAround(level, x, y, z);
+            if (surface > y)
+            {
+                return new Probe(surface, false, true, true);
+            }
+        }
+        return new Probe(y, false, water, true);
+    }
+
+    /**
      * How far around a column the water left beside a wall's piles is looked for: past the wall's half width.
      */
     private static final int PILE_REACH = 6;

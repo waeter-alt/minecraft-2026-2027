@@ -38,6 +38,12 @@ public final class WallRegistry extends SavedData
     /** Colonies whose wall site was launched but never finished (the server stopped mid-build). */
     private final java.util.Set<String> unfinished = new java.util.HashSet<>();
 
+    /**
+     * Towns whose first wall, the one given for free, has been launched. Kept apart from the walls: tearing the wall
+     * down must not bring the gift back, only the town's deletion does ({@link #forget}).
+     */
+    private final java.util.Set<String> offerUsed = new java.util.HashSet<>();
+
     public static WallRegistry get(final MinecraftServer server)
     {
         return server.overworld().getDataStorage().computeIfAbsent(new Factory<>(WallRegistry::new, WallRegistry::load, null), NAME);
@@ -75,10 +81,47 @@ public final class WallRegistry extends SavedData
     /** A deleted colony's wall is forgotten (by key): a town founded later under the same id must not demolish it for a refund. */
     public void forget(final String key)
     {
-        if (walls.remove(key) != null | unfinished.remove(key))
+        final boolean offer = offerUsed.remove(key);
+        if (walls.remove(key) != null | unfinished.remove(key) | offer)
         {
             setDirty();
         }
+        if (offer)
+        {
+            // The next town founded under this id gets its own free first wall, and its planner must say so
+            Walls.syncOffers(this);
+        }
+    }
+
+    /**
+     * Whether this town's first wall is still to come: it costs nothing, whatever its size and its gates.
+     */
+    public boolean firstWallOffered(final String key)
+    {
+        return !offerUsed.contains(key) && !walls.containsKey(key);
+    }
+
+    /**
+     * The town's first wall site has started: every later wall is paid.
+     *
+     * @return whether this changed anything
+     */
+    public boolean useOffer(final String key)
+    {
+        if (!offerUsed.add(key))
+        {
+            return false;
+        }
+        setDirty();
+        return true;
+    }
+
+    /** The towns (keys) that no longer have a free first wall, a standing wall counting as one. */
+    public java.util.Set<String> offersUsed()
+    {
+        final java.util.Set<String> used = new java.util.HashSet<>(offerUsed);
+        used.addAll(walls.keySet());
+        return used;
     }
 
     public boolean unfinished(final String key)
@@ -104,7 +147,7 @@ public final class WallRegistry extends SavedData
         return points;
     }
 
-    private static WallRegistry load(final CompoundTag tag, final HolderLookup.Provider registries)
+    static WallRegistry load(final CompoundTag tag, final HolderLookup.Provider registries)
     {
         final WallRegistry registry = new WallRegistry();
         final CompoundTag all = tag.getCompound("walls");
@@ -127,6 +170,12 @@ public final class WallRegistry extends SavedData
         {
             registry.unfinished.add(key.getAsString());
         }
+        for (final net.minecraft.nbt.Tag key : tag.getList("offerUsed", net.minecraft.nbt.Tag.TAG_STRING))
+        {
+            registry.offerUsed.add(key.getAsString());
+        }
+        // A town that already has a wall has had its first one
+        registry.offerUsed.addAll(registry.walls.keySet());
         return registry;
     }
 
@@ -166,6 +215,12 @@ public final class WallRegistry extends SavedData
             open.add(net.minecraft.nbt.StringTag.valueOf(key));
         }
         tag.put("unfinished", open);
+        final net.minecraft.nbt.ListTag used = new net.minecraft.nbt.ListTag();
+        for (final String key : offerUsed)
+        {
+            used.add(net.minecraft.nbt.StringTag.valueOf(key));
+        }
+        tag.put("offerUsed", used);
         return tag;
     }
 }

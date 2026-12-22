@@ -676,6 +676,32 @@ public final class TutorielTests
         expect(helper, before + reward(Parcours.CHEMINS), balance(helper, col), "récompense du chemin");
         Tutorial.onChemin(col.colony(), player);
         expect(helper, before + reward(Parcours.CHEMINS), balance(helper, col), "un deuxième chemin ne repaie pas");
+        expect(helper, Parcours.TERRAFORMATION, Parcours.suivi(etat(helper, col, player), Parcours.TERRAFORMATION).id(), "puis la terraformation");
+        cleanUp(helper, col);
+        helper.succeed();
+    }
+
+    /**
+     * « Aplanis une zone » opens with the path traced: the town's first gesture pays the objective (Terraformation's
+     * hook), once. The tool itself costs nothing to anyone.
+     */
+    @GameTest(template = "empty")
+    public static void terraformation(final GameTestHelper helper)
+    {
+        final Col col = town(helper, 9733);
+        final ServerPlayer player = player(helper, "tuto-9733");
+        fondee(col, player);
+        for (int i = 0; i < Parcours.HABITATIONS; i++)
+        {
+            built(col, "residence", 1);
+        }
+        Tutorial.onChemin(col.colony(), player);
+        final long before = balance(helper, col);
+        Tutorial.onTerrassement(col.colony(), player);
+        check(helper, paid(helper, col, Parcours.TERRAFORMATION), "terraformation payée");
+        expect(helper, before + reward(Parcours.TERRAFORMATION), balance(helper, col), "récompense de la terraformation");
+        Tutorial.onTerrassement(col.colony(), player);
+        expect(helper, before + reward(Parcours.TERRAFORMATION), balance(helper, col), "un deuxième geste ne repaie pas");
         expect(helper, Parcours.OR, Parcours.suivi(etat(helper, col, player), Parcours.OR).id(), "puis l'or");
         cleanUp(helper, col);
         helper.succeed();
@@ -789,6 +815,7 @@ public final class TutorielTests
         Tutorial.onSoin(col.colony(), player);
         Tutorial.onDecoration(col.colony(), player);
         Tutorial.onMuraille(col.colony(), player);
+        Tutorial.onTerrassement(col.colony(), player);
         Tutorial.onChemin(col.colony(), player);
         for (int i = 0; i < Parcours.HABITATIONS; i++)
         {
@@ -799,7 +826,7 @@ public final class TutorielTests
         ouvrir(player, col, "warehouse");
         ouvrir(player, col, "townhall");
         final List<String> main = List.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.LOGER, Parcours.OR, Parcours.NOURRIR,
-          Parcours.CAISSES, Parcours.NIVEAU2, Parcours.DOLEANCES, Parcours.GARNISON, Parcours.CHEMINS, Parcours.MURAILLES, Parcours.DECORATION);
+          Parcours.CAISSES, Parcours.NIVEAU2, Parcours.DOLEANCES, Parcours.GARNISON, Parcours.CHEMINS, Parcours.TERRAFORMATION, Parcours.MURAILLES, Parcours.DECORATION);
         long total = 0;
         for (final String id : main)
         {
