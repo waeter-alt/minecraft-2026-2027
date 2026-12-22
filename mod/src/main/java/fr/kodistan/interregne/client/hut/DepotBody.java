@@ -557,7 +557,7 @@ final class DepotBody implements HutBody
 
         if (shown.running())
         {
-            return kit.note(graphics, x + 2, y, width - 4, "La caisse suit la souris : attrape les ressources · Échap pour arrêter.", Palette.MUTED) + 4;
+            return kit.note(graphics, x + 2, y, width - 4, "Échap pour quitter.", Palette.MUTED) + 4;
         }
 
         // The result: cash the reserve with the bonus, or play again
