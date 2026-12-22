@@ -39,7 +39,8 @@ final class PathTool
     /** Same pace as the building's checks: the colony's data reaches the client after a while. */
     private static final long REFRESH_MS = 1200;
 
-    private static final List<BlockPos> POINTS = new ArrayList<>();
+    private static final PathClicks CLICKS = new PathClicks();
+    private static final List<BlockPos> POINTS = CLICKS.points();
     @Nullable
     private static BlockPos cursor;
 
@@ -63,7 +64,7 @@ final class PathTool
 
     static void reset()
     {
-        POINTS.clear();
+        CLICKS.clear();
         cursor = null;
         columns = List.of();
         pointHeights = new float[0];
@@ -83,6 +84,12 @@ final class PathTool
         return cursor != null;
     }
 
+    /** A run is started and its line follows the mouse. */
+    static boolean tracing()
+    {
+        return CLICKS.open();
+    }
+
     /** Blocks of path between the points set so far. */
     static int length()
     {
@@ -95,39 +102,30 @@ final class PathTool
         cursor = hit.getBlockPos();
     }
 
-    /** Sets a point on the ground block under the mouse. */
+    /** A click on the ground block under the mouse: starts a run, or sets its end ({@link PathClicks}). */
     static void add(final BlockHitResult hit)
     {
-        final BlockPos at = hit.getBlockPos();
-        if (POINTS.size() >= HandPath.MAX_POINTS || !POINTS.isEmpty() && same(POINTS.getLast(), at))
-        {
-            return;
-        }
-        POINTS.add(at);
+        CLICKS.click(hit.getBlockPos());
         stamp = "";
     }
 
-    /** Takes the last point back. */
+    /** Takes back the run being traced, or else the last run set down. */
     static boolean undo()
     {
-        if (POINTS.isEmpty())
-        {
-            return false;
-        }
-        POINTS.removeLast();
+        final boolean undone = CLICKS.undo();
         stamp = "";
-        return true;
+        return undone;
     }
 
     static void clear()
     {
-        POINTS.clear();
+        CLICKS.clear();
         stamp = "";
     }
 
     private static boolean same(final BlockPos a, final BlockPos b)
     {
-        return a.getX() == b.getX() && a.getZ() == b.getZ();
+        return PathClicks.same(a, b);
     }
 
     // --- Analysis ---
@@ -146,7 +144,7 @@ final class PathTool
             rows = List.of();
             return rows;
         }
-        final String now = POINTS + "|" + (cursor == null ? "" : cursor.getX() + "," + cursor.getZ());
+        final String now = POINTS + "|" + (cursor == null || !CLICKS.open() ? "" : cursor.getX() + "," + cursor.getZ());
         final long time = Util.getMillis();
         if (!now.equals(stamp) || time - stampAt > REFRESH_MS)
         {
@@ -167,7 +165,7 @@ final class PathTool
         }
         final int confirmed = HandPath.line(set).size();
         final List<int[]> preview = new ArrayList<>(set);
-        if (cursor != null && !same(POINTS.getLast(), cursor))
+        if (CLICKS.open() && cursor != null && !same(POINTS.getLast(), cursor))
         {
             preview.add(new int[] {cursor.getX(), cursor.getZ()});
         }
@@ -219,7 +217,7 @@ final class PathTool
         final String refusal = HandPath.refusal(new HandPath.Plan(done, bad));
         if (POINTS.size() < 2)
         {
-            out.add(new PlacementCheck.Row(Ui.State.WAIT, "Il faut au moins deux points"));
+            out.add(new PlacementCheck.Row(Ui.State.WAIT, "Clique la fin du segment"));
         }
         else if (refusal != null)
         {
@@ -309,7 +307,7 @@ final class PathTool
         for (int i = 0; i < POINTS.size() && i < pointHeights.length; i++)
         {
             final BlockPos point = POINTS.get(i);
-            post(out, matrix, point.getX(), pointHeights[i], point.getZ(), i == POINTS.size() - 1 ? LAST : POST);
+            post(out, matrix, point.getX(), pointHeights[i], point.getZ(), i == POINTS.size() - 1 && CLICKS.open() ? LAST : POST);
         }
         buffers.endBatch(RenderType.debugQuads());
         pose.popPose();

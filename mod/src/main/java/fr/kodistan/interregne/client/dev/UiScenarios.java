@@ -426,6 +426,7 @@ public final class UiScenarios
                 case "tuto" -> TutoShots.add(targets, colony);
                 case "maq" -> MaquetteCarte.add(targets, colony);
                 case "terra" -> TerraShots.add(targets, colony);
+                case "chemin" -> CheminShots.add(targets, colony);
                 case "pnj-editeur", "pnj-editeur-hud", "pnj-editeur-liste" -> {
                     // The NPC editor (F7): its overlay with a long-named NPC selected, a pending move, one aimed at and the
                     // server's answer; and its list of twelve made-up NPCs
@@ -1044,6 +1045,62 @@ public final class UiScenarios
     }
 
     /** A mine's state as {@code MinesDesk.state} writes it, made up for a capture. */
+    private static net.minecraft.nbt.CompoundTag serviceState(final IBuildingView b, final String hut)
+    {
+        final net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        tag.putLong("pos", b.getPosition().asLong());
+        tag.putString("hut", hut);
+        tag.putInt("level", Math.max(1, b.getBuildingLevel()));
+        tag.putString("notice", "");
+        tag.putBoolean("staffed", true);
+        tag.putInt("cycle", 30);
+        tag.putInt("intake", 16);
+        return tag;
+    }
+
+    /** {@code stocks}: one farm then florists; {@code farms}: whether the first is a farm. */
+    private static net.minecraft.nbt.CompoundTag compostState(final IBuildingView b, final int taken, final int made, final int[] stocks, final boolean farms)
+    {
+        final net.minecraft.nbt.CompoundTag tag = serviceState(b, "composter");
+        tag.putInt("taken", taken);
+        tag.putInt("made", made);
+        final net.minecraft.nbt.ListTag users = new net.minecraft.nbt.ListTag();
+        for (int i = 0; i < stocks.length; i++)
+        {
+            final net.minecraft.nbt.CompoundTag row = new net.minecraft.nbt.CompoundTag();
+            row.putBoolean("farm", farms && i != 1);
+            row.putInt("stock", stocks[i]);
+            users.add(row);
+        }
+        tag.put("users", users);
+        tag.putInt("warehouse", 7);
+        return tag;
+    }
+
+    private static net.minecraft.nbt.CompoundTag hospitalState(final IBuildingView b, final int sick, final int remedies, final long cost, final long money)
+    {
+        final net.minecraft.nbt.CompoundTag tag = serviceState(b, "hospital");
+        tag.putInt("sick", sick);
+        tag.putInt("remedies", remedies);
+        tag.putInt("byCare", sick > 0 ? 4 : 0);
+        tag.putInt("byRemedy", remedies);
+        tag.putLong("cost", cost);
+        tag.putLong("money", money);
+        return tag;
+    }
+
+    private static net.minecraft.nbt.CompoundTag studyState(final IBuildingView b, final String hut, final boolean staffed, final boolean fed, final int spare)
+    {
+        final net.minecraft.nbt.CompoundTag tag = serviceState(b, hut);
+        final int level = Math.max(1, b.getBuildingLevel());
+        tag.putBoolean("staffed", staffed);
+        tag.putBoolean("fed", fed);
+        tag.putInt("spare", spare);
+        tag.putInt("percent", staffed ? fr.kodistan.interregne.production.ServiceRules.xpPercent(level) + (fed ? fr.kodistan.interregne.production.ServiceRules.xpSurplusPercent(level) : 0) : 0);
+        tag.putInt("town", staffed ? 30 : 12);
+        return tag;
+    }
+
     private static net.minecraft.nbt.CompoundTag minesState(final IBuildingView b, final String hut, final int ore, final boolean keep, final int depth)
     {
         final net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
@@ -1269,6 +1326,17 @@ public final class UiScenarios
         blocks.put("mines-nether", () -> ownBody(colony, "netherworker", null, b -> HutBodies.previewMines(netherState(b, 1, 16, new int[] {1, 2, 2, 1}, false, true))));
         blocks.put("mines-nether-manque", () -> ownBody(colony, "netherworker", null, b -> HutBodies.previewMines(netherState(b, 1, 3, new int[] {0, 2, 1, 0}, false, false))));
         blocks.put("mines-nether-parti", () -> ownBody(colony, "netherworker", null, b -> HutBodies.previewMines(netherState(b, 0, 8, new int[] {1, 1, 1, 1}, true, true))));
+        // The service huts (/playtest hutte <colonie> composteur|hopital|ecole|bibliotheque <niveau>): fake state, never refreshed
+        blocks.put("service-composteur", () -> ownBody(colony, "composter", null, b -> HutBodies.previewService(compostState(b, 24, 3, new int[] {6, 16, 0}, true))));
+        blocks.put("service-composteur-vide", () -> ownBody(colony, "composter", null, b -> HutBodies.previewService(compostState(b, 0, 1, new int[] {0, 2}, true))));
+        blocks.put("service-composteur-seul", () -> ownBody(colony, "composter", null, b -> HutBodies.previewService(compostState(b, 0, 0, new int[0], false))));
+        blocks.put("service-hopital", () -> ownBody(colony, "hospital", null, b -> HutBodies.previewService(hospitalState(b, 3, 1, 30, 5_000))));
+        blocks.put("service-hopital-pauvre", () -> ownBody(colony, "hospital", null, b -> HutBodies.previewService(hospitalState(b, 12, 0, 120, 45))));
+        blocks.put("service-hopital-sain", () -> ownBody(colony, "hospital", null, b -> HutBodies.previewService(hospitalState(b, 0, 0, 0, 5_000))));
+        blocks.put("service-ecole", () -> ownBody(colony, "school", null, b -> HutBodies.previewService(studyState(b, "school", true, true, 40))));
+        blocks.put("service-ecole-sans-papier", () -> ownBody(colony, "school", null, b -> HutBodies.previewService(studyState(b, "school", true, false, 0))));
+        blocks.put("service-bibliotheque", () -> ownBody(colony, "library", null, b -> HutBodies.previewService(studyState(b, "library", true, true, 12))));
+        blocks.put("service-bibliotheque-vide", () -> ownBody(colony, "library", null, b -> HutBodies.previewService(studyState(b, "library", false, false, 0))));
         final int crates = Crate.values().length;
         blocks.put("market",() -> openMarket(5_600));
         blocks.put("market-poor", () -> MarketScreen.open(new OpenMarketPayload(NOWHERE, series(crates, 120, 35), series(crates, 80, 25),
@@ -1801,6 +1869,6 @@ public final class UiScenarios
 
     static String describe()
     {
-        return Arrays.toString(new String[] {"hub:<page|all>", "hubtool:<tool|all>", "building:<type|all>", "citizen:<n>", "artisans:<hut>[@niveau]", "hud", "hud-war", "hud-caisses", "block:<name|all> (dont relais, relais-escorte, carte)", "catalogue", "ecrans", "tuto", "terra", "creatif[:<onglet>]", "boutique[:<vendeur>] (-riche, -categorie, -revente, -fiche, -rachat)", "services (hdv-achat, hdv-vente, -riche, -fiche, -rachat)", "casino", "inventaire", "conteneur"});
+        return Arrays.toString(new String[] {"hub:<page|all>", "hubtool:<tool|all>", "building:<type|all>", "citizen:<n>", "artisans:<hut>[@niveau]", "hud", "hud-war", "hud-caisses", "block:<name|all> (dont relais, relais-escorte, carte)", "catalogue", "ecrans", "tuto", "terra", "chemin", "creatif[:<onglet>]", "boutique[:<vendeur>] (-riche, -categorie, -revente, -fiche, -rachat)", "services (hdv-achat, hdv-vente, -riche, -fiche, -rachat)", "casino", "inventaire", "conteneur"});
     }
 }

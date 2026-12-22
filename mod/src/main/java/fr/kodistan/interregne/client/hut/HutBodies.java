@@ -21,6 +21,7 @@ public final class HutBodies
     private static final HutBody MINE = new MineBody();
     private static final HutBody ECURIE = new EcurieBody();
     private static final HutBody MINES = new MinesBody();
+    private static final HutBody SERVICE = new ServiceBody();
 
     private HutBodies()
     {
@@ -38,6 +39,7 @@ public final class HutBodies
             case "mine_couronnes" -> MINE;
             case "ecurie" -> ECURIE;
             case "miner", "netherworker", "simplequarry", "mediumquarry" -> MINES;
+            case "composter", "hospital", "school", "library" -> SERVICE;
             default -> null;
         };
     }
@@ -58,6 +60,19 @@ public final class HutBodies
     public static void previewMines(final net.minecraft.nbt.CompoundTag state)
     {
         MinesBody.preview(state);
+    }
+
+    public static void receive(final fr.kodistan.interregne.production.ServiceStatePayload payload)
+    {
+        ServiceBody.receive(payload);
+    }
+
+    /**
+     * Fake state for the next composter, hospital, school or library window, never refreshed (UiShot): as {@code ServiceDesk.state} writes it.
+     */
+    public static void previewService(final net.minecraft.nbt.CompoundTag state)
+    {
+        ServiceBody.preview(state);
     }
 
     public static void receive(final OpenComptoirPayload payload)
