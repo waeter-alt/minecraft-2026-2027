@@ -1513,6 +1513,13 @@ public final class WallPlannerScreen extends Screen
         return "aeiouyhàâéèêîôûœ".indexOf(bas.charAt(0)) >= 0 && !bas.startsWith("hutte") ? "l'" + bas : FEMININS.contains(bas.split("[ '’-]")[0]) ? "la " + bas : "le " + bas;
     }
 
+    /** Whether the wall of this rectangle can stand as it is: no ravine under it, no building's room crossed, inside the town. */
+    private boolean batissable(final fr.kodistan.interregne.walls.WallEnclos.Enclos enclos)
+    {
+        final int[] causes = WallLayout.of(enclos.coins(), true, List.of(), level, WallPlanner::probe, this::inColony).causes();
+        return causes[WallLayout.RAVIN] == 0 && causes[WallLayout.BATIMENT] == 0 && causes[WallLayout.HORS_VILLE] == 0;
+    }
+
     private static String minuscule(final String nom)
     {
         return nom.isEmpty() ? "bâtiment" : nom.toLowerCase(java.util.Locale.FRENCH);
@@ -1541,7 +1548,7 @@ public final class WallPlannerScreen extends Screen
         final fr.kodistan.interregne.walls.WallEnclos.Enclos enclos = fr.kodistan.interregne.walls.WallEnclos.proposer(boites, WallPlanner.huttes().indexOf(townHall.getPosition()),
           (x, z) -> tourDansLaVille(new WallTrace.Point(x, z)),
           (x, z) -> ville.test(x - demi, z - demi) && ville.test(x + demi, z - demi) && ville.test(x - demi, z + demi) && ville.test(x + demi, z + demi),
-          level.towerSize() / 2 + 3, WallLevels.WIDTH / 2 + 2, ENTOURER_RETRAIT);
+          level.towerSize() / 2 + 3, WallLevels.WIDTH / 2 + 2, ENTOURER_RETRAIT, this::batissable);
         fr.kodistan.interregne.InterregneMod.LOGGER.info("Murailles, « Entourer ma ville » : {} bâtiment(s) {}, hôtel de ville n° {} -> {}", boites.size(), boites,
           WallPlanner.huttes().indexOf(townHall.getPosition()), enclos);
         if (enclos == null)

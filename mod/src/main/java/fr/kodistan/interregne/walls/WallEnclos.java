@@ -86,6 +86,40 @@ public final class WallEnclos
         return new Enclos(r[0], r[1], r[2], r[3], serre.dehors());
     }
 
+    /**
+     * The widest rectangle that can be built: the wide one when {@code batissable} takes it; else its sides come back
+     * towards the tight one, by quarters; else the tight one, as before. A wide rectangle meets more of the relief than a
+     * tight one (a ravine under the wall greyed « Bâtir » on the first try), and the beginner must not be left with a
+     * wall to mend.
+     *
+     * @param batissable whether the wall of this rectangle can stand (the planner's own checks)
+     */
+    @Nullable
+    public static Enclos proposer(final List<Boite> boites, final int coeur, final BiPredicate<Integer, Integer> tour,
+      final BiPredicate<Integer, Integer> mur, final int marge, final int ecart, final int retrait, final java.util.function.Predicate<Enclos> batissable)
+    {
+        final Enclos large = proposer(boites, coeur, tour, mur, marge, ecart, retrait);
+        if (large == null || retrait < 0 || batissable.test(large))
+        {
+            return large;
+        }
+        final Enclos serre = proposer(boites, coeur, tour, mur, marge, ecart, -1);
+        if (serre == null)
+        {
+            return large;
+        }
+        for (int quart = 3; quart >= 1; quart--)
+        {
+            final Enclos entre = new Enclos(serre.x0() + (large.x0() - serre.x0()) * quart / 4, serre.z0() + (large.z0() - serre.z0()) * quart / 4,
+              serre.x1() + (large.x1() - serre.x1()) * quart / 4, serre.z1() + (large.z1() - serre.z1()) * quart / 4, serre.dehors());
+            if (batissable.test(entre))
+            {
+                return entre;
+            }
+        }
+        return serre;
+    }
+
     private static boolean debout(final int[] r, final BiPredicate<Integer, Integer> tour, final BiPredicate<Integer, Integer> mur)
     {
         for (int side = 0; side < 4; side++)

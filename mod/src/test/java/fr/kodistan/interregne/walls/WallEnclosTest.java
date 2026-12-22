@@ -40,6 +40,23 @@ class WallEnclosTest
     }
 
     @Test
+    void unRavinRameneLeRectangleVersLeSerre()
+    {
+        final List<WallEnclos.Boite> boites = List.of(HOTEL, new WallEnclos.Boite(20, -30, 30, -20), new WallEnclos.Boite(-40, 10, -30, 25));
+        // A ravine east of x = 50: the wide wall (x1 = 64) cannot stand there
+        final WallEnclos.Enclos enclos = WallEnclos.proposer(boites, 0, ville(72), ville(68), MARGE, ECART, RETRAIT, e -> e.x1() <= 50);
+        assertNotNull(enclos);
+        assertEquals(50, enclos.x1(), "à mi-chemin du serré (37) et du large (64)");
+        assertTrue(enclos.x0() < -47 && enclos.z0() < -37 && enclos.z1() > 32, "toujours plus large que le serré");
+        // Nothing wide can stand: the tight rectangle, as before
+        final WallEnclos.Enclos serre = WallEnclos.proposer(boites, 0, ville(72), ville(68), MARGE, ECART, RETRAIT, e -> false);
+        assertEquals(37, serre.x1());
+        assertEquals(-47, serre.x0());
+        // Everything can: the wide one
+        assertEquals(64, WallEnclos.proposer(boites, 0, ville(72), ville(68), MARGE, ECART, RETRAIT, e -> true).x1());
+    }
+
+    @Test
     void sansRetraitLeRectangleSerreLesBatiments()
     {
         final List<WallEnclos.Boite> boites = List.of(HOTEL, new WallEnclos.Boite(20, -30, 30, -20), new WallEnclos.Boite(-40, 10, -30, 25));
