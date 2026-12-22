@@ -347,8 +347,7 @@ public final class SabotageCArenaTests
         enter(helper, player);
         // What falls at its feet must be seen by the lookups: a test player keeps no chunk loaded (no client)
         final net.minecraft.server.level.ServerLevel level = player.serverLevel();
-        final net.minecraft.world.level.ChunkPos chunk = new net.minecraft.world.level.ChunkPos(player.blockPosition());
-        ArenaPickupTests.whenLoaded(helper, level, player.blockPosition(), 200, () -> bothSetAsides(helper, player, level, chunk));
+        ArenaPickupTests.whenAreaTicking(helper, level, player.blockPosition(), release -> bothSetAsides(helper, player, level, release));
     }
 
     /** What happened to the diamond swords of the level during {@link #bothSetAsides}, while it is not null. */
@@ -390,13 +389,14 @@ public final class SabotageCArenaTests
     }
 
     private static void bothSetAsides(final GameTestHelper helper, final ServerPlayer player, final net.minecraft.server.level.ServerLevel level,
-      final net.minecraft.world.level.ChunkPos chunk)
+      final Runnable release)
     {
         trailSwords();
         swordTrail = new java.util.concurrent.CopyOnWriteArrayList<>();
         final Runnable dropped = () -> {
             swordTrail = null;
             around(player).forEach(ItemEntity::discard);
+            release.run();
         };
         stepClean(dropped, () -> {
             fullHotbar(player);
@@ -423,7 +423,7 @@ public final class SabotageCArenaTests
             check(carriedOrAround(player, Items.GLOWSTONE_DUST) == 1, "objet de la case perdu");
             swordTrail = null;
             around(player).forEach(ItemEntity::discard);
-            level.setChunkForced(chunk.x, chunk.z, false);
+            release.run();
             out(player);
             helper.succeed();
         }, player));

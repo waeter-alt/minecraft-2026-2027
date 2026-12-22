@@ -111,6 +111,61 @@ public final class ArenaPickupTests
         helper.runAfterDelay(1, () -> whenLoaded(helper, level, pos, ticksLeft - 1, deadline, already, then));
     }
 
+    /**
+     * Forces the chunk of {@code pos} and the eight around it, then runs {@code then} once all of them tick their
+     * entities (30 s of real time at most). {@code then} gets what lets go of the chunks forced here, to run once the test
+     * is done with them. One chunk is not enough for what is dropped at a player's feet: thrown forward, it crosses into a
+     * neighbour whose entities may not be shown yet, and leaves every lookup there (2026-12-22, the sword set aside by the
+     * bat, seen going at x 47.9 from a player at 48.5).
+     */
+    static void whenAreaTicking(final GameTestHelper helper, final ServerLevel level, final BlockPos pos, final java.util.function.Consumer<Runnable> then)
+    {
+        final ChunkPos centre = new ChunkPos(pos);
+        final List<ChunkPos> forced = new java.util.ArrayList<>();
+        for (int dx = -1; dx <= 1; dx++)
+        {
+            for (int dz = -1; dz <= 1; dz++)
+            {
+                // A chunk already forced (by the framework for a test's structure, or another test) is never let go here
+                if (level.setChunkForced(centre.x + dx, centre.z + dz, true))
+                {
+                    forced.add(new ChunkPos(centre.x + dx, centre.z + dz));
+                }
+            }
+        }
+        final Runnable release = () -> {
+            forced.forEach(chunk -> level.setChunkForced(chunk.x, chunk.z, false));
+            forced.clear();
+        };
+        whenAreaTicking(helper, level, centre, System.nanoTime() + 30_000_000_000L, release, then);
+    }
+
+    private static void whenAreaTicking(final GameTestHelper helper, final ServerLevel level, final ChunkPos centre, final long deadline, final Runnable release,
+      final java.util.function.Consumer<Runnable> then)
+    {
+        boolean all = true;
+        for (int dx = -1; dx <= 1 && all; dx++)
+        {
+            for (int dz = -1; dz <= 1 && all; dz++)
+            {
+                final ChunkPos chunk = new ChunkPos(centre.x + dx, centre.z + dz);
+                all = level.areEntitiesLoaded(chunk.toLong()) && level.isPositionEntityTicking(chunk.getMiddleBlockPosition(64));
+            }
+        }
+        if (all)
+        {
+            then.accept(release);
+            return;
+        }
+        if (System.nanoTime() > deadline)
+        {
+            release.run();
+            helper.fail("les chunks autour de " + centre + " ne tiquent pas après 30 s");
+            return;
+        }
+        helper.runAfterDelay(1, () -> whenAreaTicking(helper, level, centre, deadline, release, then));
+    }
+
     static void floor(final ServerLevel level, final BlockPos from, final BlockPos to)
     {
         for (final BlockPos pos : BlockPos.betweenClosed(from, to))

@@ -377,28 +377,20 @@ public final class ArenaGiantTests
     }
 
     /**
-     * Runs {@code then} once the player's chunk ticks its entities, the chunk forced meanwhile and let go after: an item
+     * Runs {@code then} once the player's chunk and the eight around it tick their entities, forced meanwhile and let go after: an item
      * dropped in a chunk not shown yet is in no lookup, and a test looking for it on the ground saw nothing, or saw it
      * later in another test.
      */
     private static void whenFeetTicking(final GameTestHelper helper, final ServerPlayer player, final Runnable then)
     {
-        final ServerLevel level = player.serverLevel();
-        final BlockPos feet = player.blockPosition();
-        final ChunkPos chunk = new ChunkPos(feet);
-        // The chunk let go only if forced here: another test of the batch may be keeping it
-        final boolean already = level.getForcedChunks().contains(chunk.toLong());
-        ArenaPickupTests.whenLoaded(helper, level, feet, 0, () -> {
+        ArenaPickupTests.whenAreaTicking(helper, player.serverLevel(), player.blockPosition(), release -> {
             try
             {
                 then.run();
             }
             finally
             {
-                if (!already)
-                {
-                    level.setChunkForced(chunk.x, chunk.z, false);
-                }
+                release.run();
             }
         });
     }
