@@ -184,7 +184,7 @@ public final class AdminActions
             case ANNONCE -> announce(server, p.cible(), p.arg());
             case PAUSE -> {
                 final String refusal = Pause.pause(server, who);
-                yield refusal == null ? Result.ok("Jeu en pause. L'arène et MineColonies continuent.", AdminRequestPayload.SERVEUR) : Result.no(refusal);
+                yield refusal == null ? Result.ok("Jeu en pause. L'arène ferme (joueurs renvoyés, kits remboursés) ; MineColonies continue.", AdminRequestPayload.SERVEUR) : Result.no(refusal);
             }
             case REPRISE -> {
                 final String refusal = Pause.resume(server, who);
