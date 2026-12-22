@@ -1,10 +1,12 @@
 package fr.kodistan.interregne.client.hud;
 
 import com.minecolonies.api.colony.IColony;
+import com.minecolonies.api.colony.IColonyView;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.dev.DevOverrides;
 import fr.kodistan.interregne.client.hut.ClientDiplomacy;
 import fr.kodistan.interregne.client.hut.DiplomacyKey;
+import fr.kodistan.interregne.client.zone.PanneauZone;
 import fr.kodistan.interregne.network.DiplomacySyncPayload;
 import fr.kodistan.interregne.politics.Alliances;
 import fr.kodistan.interregne.region.Crate;
@@ -26,7 +28,7 @@ import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The always-visible score in the top-right corner: Influence (a purple star, Humankind style)
+ * The always-visible score in the top-right corner: the Influence of the player's colony (a purple star, Humankind style)
  * and the Couronnes carried, each with a short floating "+5" / "-5" when it changes.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
@@ -74,9 +76,10 @@ public final class InterregneHud
     private static final String MIN_WIDTH_SAMPLE = "00 000";
 
     private static long influence;
+    private static int influenceColony = -1;
 
     /**
-     * The player's Influence as last heard from the server.
+     * The Influence of the player's colony as last heard from the server (0 without a colony).
      */
     public static long influence()
     {
@@ -88,6 +91,14 @@ public final class InterregneHud
     }
     private static long influenceDelta;
     private static long influenceChangedAt;
+
+    /**
+     * The colony whose Influence {@link #influence()} shows, -1 without a colony: a screen showing that colony reads the live value.
+     */
+    public static int influenceColony()
+    {
+        return influenceColony;
+    }
 
     private static long bank;
     private static long regional;
@@ -101,8 +112,30 @@ public final class InterregneHud
     private static KeyMapping skillTreeKey;
     private static boolean skillTreeKnown;
 
+    /** What the counters top right show, each with its own place on screen. */
+    public enum Compteur
+    {
+        INFLUENCE, OR, IMPERIALE, REGIONALE, BOURSE
+    }
+
+    /** Where each counter was drawn last, {x, y, width, height} on the interface's grid; empty while they are hidden. */
+    private static final java.util.Map<Compteur, int[]> ZONES = new java.util.EnumMap<>(Compteur.class);
+
     private InterregneHud()
     {
+    }
+
+    @Nullable
+    public static int[] zone(final Compteur compteur)
+    {
+        return ZONES.get(compteur);
+    }
+
+    private static void zone(final Compteur compteur, final float scale, final int x, final int y, final int width, final int height)
+    {
+        final int x0 = (int) Math.floor(x * scale);
+        final int y0 = (int) Math.floor(y * scale);
+        ZONES.put(compteur, new int[] {x0, y0, (int) Math.ceil((x + width) * scale) - x0, (int) Math.ceil((y + height) * scale) - y0});
     }
 
     @SubscribeEvent
@@ -111,6 +144,7 @@ public final class InterregneHud
         event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "score"), InterregneHud::render);
         event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "key_hints"), InterregneHud::renderKeyHints);
         event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "crates"), InterregneHud::renderCrates);
+        event.registerAbove(VanillaGuiLayers.HOTBAR, ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "panneau_zone"), PanneauZone::render);
     }
 
     /**
@@ -129,22 +163,39 @@ public final class InterregneHud
     }
 
     /**
-     * Called when the server sends the player's Influence.
+     * Called when the server sends the Influence of the player's colony.
      */
+    public static void setInfluence(final long value, final long delta, final int colony)
+    {
+        influenceColony = colony;
+        setInfluence(value, delta);
+    }
+
+    /**
+     * Same, keeping the colony already known. Only until {@code PoliticsNetwork} passes the colony.
+     */
+    @Deprecated(forRemoval = true)
     public static void setInfluence(final long value, final long delta)
     {
         influence = value;
         if (delta != 0)
         {
             influenceDelta = delta;
-            influenceChangedAt = System.currentTimeMillis();
+            influenceChangedAt = net.minecraft.Util.getMillis();
         }
     }
 
     private static void render(final GuiGraphics graphics, final DeltaTracker delta)
     {
+        ZONES.clear();
         final Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen())
+        if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen()
+            || fr.kodistan.interregne.client.arena.ClientArena.inArena())
+        {
+            return;
+        }
+        // Gold and Influence belong to a town: nothing to show before he founds or joins one (conception 4, moment 1)
+        if (DevOverrides.treasury == null && !fr.kodistan.interregne.client.colony.VilleJoueur.aUneVille())
         {
             return;
         }
@@ -154,7 +205,7 @@ public final class InterregneHud
         if (gold >= 0 && total != gold)
         {
             goldDelta = total - gold;
-            goldChangedAt = System.currentTimeMillis();
+            goldChangedAt = net.minecraft.Util.getMillis();
         }
         gold = total;
 
@@ -183,11 +234,16 @@ public final class InterregneHud
         final int left = right - (textWidth + 28);
         final int width = (right - left - 2 * TAB_GAP) / 3;
         final ResourceLocation[] icons = {BANK_ICON, REGION_ICON, PURSE_ICON};
+        final Compteur[] papers = {Compteur.IMPERIALE, Compteur.REGIONALE, Compteur.BOURSE};
+        zone(Compteur.INFLUENCE, scale, left, MARGIN, right - left, PILL);
+        zone(Compteur.OR, scale, left, goldY, right - left, PILL);
         for (int i = 0; i < 3; i++)
         {
             final int x = left + i * (width + TAB_GAP);
             final int top = goldY + PILL - 3;
             roundedPlate(graphics, x, top, x + width, top + TAB, PAPER, PAPER_EDGE, PAPER_LIGHT);
+            // Its top slides under the leather: only what shows
+            zone(papers[i], scale, x, goldY + PILL, width, TAB - 3);
             final int textW = font.width(tabs[i]);
             final int contentX = x + (width - (TAB_ICON + 2 + textW)) / 2;
             graphics.blit(icons[i], contentX, top + 3, TAB_ICON, TAB_ICON, 0, 0, 16, 16, 16, 16);
@@ -228,7 +284,7 @@ public final class InterregneHud
         final int textY = y + (PILL - font.lineHeight) / 2 + 1;
         graphics.drawString(font, value, textX, textY, color, true);
 
-        final long age = System.currentTimeMillis() - changedAt;
+        final long age = net.minecraft.Util.getMillis() - changedAt;
         if (change != 0 && age < FLOAT_MS)
         {
             final float fade = 1.0F - (float) age / FLOAT_MS;
@@ -256,7 +312,23 @@ public final class InterregneHud
     /** The player's Imperial Bank balance, as last heard from the server. */
     public static long bank()
     {
+        if (DevOverrides.bank != null || DevOverrides.purse != null)
+        {
+            return DevOverrides.bank == null ? 0 : DevOverrides.bank;
+        }
         return bank;
+    }
+
+    /** What pays for a purchase in the imperial city, by the server's own rule. */
+    public static fr.kodistan.interregne.economy.CitePurse citePurse()
+    {
+        return new fr.kodistan.interregne.economy.CitePurse(carried(), bank());
+    }
+
+    /** The Imperial Bank's icon, as on the counters. */
+    public static void bankIcon(final GuiGraphics graphics, final int x, final int y, final int size)
+    {
+        graphics.blit(BANK_ICON, x, y, size, size, 0, 0, 16, 16, 16, 16);
     }
 
     /** The player's colony's regional treasury, as last heard from the server. */
@@ -286,7 +358,8 @@ public final class InterregneHud
     private static void renderCrates(final GuiGraphics graphics, final DeltaTracker delta)
     {
         final Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen())
+        if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen()
+            || fr.kodistan.interregne.client.arena.ClientArena.inArena())
         {
             return;
         }
@@ -326,20 +399,32 @@ public final class InterregneHud
     private static void renderKeyHints(final GuiGraphics graphics, final DeltaTracker delta)
     {
         final Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen())
+        if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen()
+            || fr.kodistan.interregne.client.arena.ClientArena.inArena())
         {
             return;
         }
         final Font font = minecraft.font;
-        final KeyMapping skillTree = skillTreeKey(minecraft);
-        final String[] keys = new String[skillTree == null ? 1 : 2];
+        // While the level-up badge (points to spend) sits beside the hotbar, it carries the K key: no second tab
+        // K waits with the level-ups the tutorial holds back; G, for a town to talk for (naif-3, 003: G before founding)
+        final KeyMapping skillTree = fr.kodistan.interregne.client.rpg.niveau.MonteeNiveauHud.badgeVisible()
+                                     || fr.kodistan.interregne.client.rpg.niveau.MonteeNiveauHud.retenu() ? null : skillTreeKey(minecraft);
+        final boolean diplomacy = DiplomacyKey.playerColony(minecraft) instanceof IColonyView view && view.getTownHall() != null;
+        final String[] keys = new String[(diplomacy ? 1 : 0) + (skillTree == null ? 0 : 1)];
+        if (keys.length == 0)
+        {
+            return;
+        }
         final ResourceLocation[] icons = new ResourceLocation[keys.length];
-        keys[0] = keyLabel(font, DiplomacyKey.MAPPING);
-        icons[0] = atWar(minecraft) ? WAR_ICON : DIPLOMACY_ICON;
+        if (diplomacy)
+        {
+            keys[0] = keyLabel(font, DiplomacyKey.MAPPING);
+            icons[0] = atWar(minecraft) ? WAR_ICON : DIPLOMACY_ICON;
+        }
         if (skillTree != null)
         {
-            keys[1] = keyLabel(font, skillTree);
-            icons[1] = SKILL_TREE_ICON;
+            keys[keys.length - 1] = keyLabel(font, skillTree);
+            icons[keys.length - 1] = SKILL_TREE_ICON;
         }
 
         final double guiScale = minecraft.getWindow().getGuiScale();

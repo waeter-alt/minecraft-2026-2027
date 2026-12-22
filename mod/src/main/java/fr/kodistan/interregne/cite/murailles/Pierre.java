@@ -1,9 +1,13 @@
 package fr.kodistan.interregne.cite.murailles;
 
 import fr.kodistan.interregne.cite.build.Brush;
+import fr.kodistan.interregne.cite.build.Canvas;
 import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palettes;
+import fr.kodistan.interregne.cite.eglise.BanniereTissuBlock;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -13,7 +17,8 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class Pierre
 {
     public static final Mat MERLON = Mat.kit("merlon_cite", Blocks.STONE_BRICKS);
-    public static final Mat BANNIERE = Mat.kit("banniere_imperiale", Blocks.RED_WALL_BANNER);
+    /** The medium cloth banner of the ramparts (2 wide, 4 high): see {@link #banniere}. */
+    public static final Mat BANNIERE = Mat.kit(BanniereTissuBlock.ID, Blocks.RED_WALL_BANNER);
     public static final Mat GIROUETTE = Mat.kit("girouette", Blocks.LIGHTNING_ROD);
 
     /** Dark footing of a wall: a strong line between the earth and the masonry. */
@@ -24,6 +29,60 @@ public final class Pierre
 
     private Pierre()
     {
+    }
+
+    /** Rows of wall a rampart banner covers, its anchor's included. */
+    public static final int BANNIERE_RANGS = BanniereTissuBlock.Taille.MOYENNE.rangs;
+
+    /**
+     * The medium cloth banner hung from {@code (x, y, z)}, back to the wall, front toward {@code out}, when it has room: a
+     * full wall behind its {@link #BANNIERE_RANGS} rows, and nothing but air (or ivy, cleared for it) in the cells its cloth
+     * covers, a block to each side included. Returns false and draws nothing otherwise. The same rule is checked on the
+     * finished city by {@code RempartsBannieresTest}.
+     */
+    public static boolean banniere(final Canvas c, final int x, final int y, final int z, final Direction out)
+    {
+        if (!placePourBanniere(c, x, y, z, out))
+        {
+            return false;
+        }
+        final Direction side = out.getClockWise();
+        for (int dy = 0; dy < BANNIERE_RANGS; dy++)
+        {
+            for (int dl = -1; dl <= 1; dl++)
+            {
+                c.set(x + dl * side.getStepX(), y - dy, z + dl * side.getStepZ(), Blocks.AIR.defaultBlockState());
+            }
+        }
+        c.set(x, y, z, banniereMoyenne(out));
+        return true;
+    }
+
+    public static boolean placePourBanniere(final Canvas c, final int x, final int y, final int z, final Direction out)
+    {
+        final Direction side = out.getClockWise();
+        for (int dy = 0; dy < BANNIERE_RANGS; dy++)
+        {
+            if (!c.get(x - out.getStepX(), y - dy, z - out.getStepZ()).canOcclude())
+            {
+                return false;
+            }
+            for (int dl = -1; dl <= 1; dl++)
+            {
+                final BlockState s = c.get(x + dl * side.getStepX(), y - dy, z + dl * side.getStepZ());
+                if (!s.isAir() && !(s.getBlock() instanceof VineBlock))
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    public static BlockState banniereMoyenne(final Direction out)
+    {
+        final BlockState s = BANNIERE.facing(out);
+        return s.hasProperty(BanniereTissuBlock.TAILLE) ? s.setValue(BanniereTissuBlock.TAILLE, BanniereTissuBlock.Taille.MOYENNE) : s;
     }
 
     /** A dark footing block. */

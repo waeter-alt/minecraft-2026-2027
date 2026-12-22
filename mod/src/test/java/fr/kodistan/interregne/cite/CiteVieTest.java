@@ -4,6 +4,8 @@ import fr.kodistan.interregne.cite.build.CiteRegistry;
 import fr.kodistan.interregne.cite.build.CiteRegistry.Job;
 import fr.kodistan.interregne.cite.build.Marker;
 import fr.kodistan.interregne.cite.build.MemoryCanvas;
+import fr.kodistan.interregne.cite.foule.FouleMode;
+import fr.kodistan.interregne.cite.palais.GardesPalais;
 import fr.kodistan.interregne.cite.shop.Figurants;
 import fr.kodistan.interregne.cite.shop.Vendors;
 import org.junit.jupiter.api.Test;
@@ -48,14 +50,26 @@ class CiteVieTest
         final List<String> problems = new ArrayList<>();
         for (final String id : Vendors.IDS)
         {
-            if (CiteVieTest.class.getResource("/assets/interregne/textures/entity/vendeur/" + id + ".png") == null)
+            // A vendor without its own skin yet wears another's (Vendors.SKIN_ALIASES): that one must exist
+            final String skin = Vendors.skin(id);
+            // The palace guards wear their own Blockbench model (GardePalaisRenderer), not a vendor skin
+            final String texture = id.equals(GardesPalais.ROLE) ? "/assets/interregne/textures/entity/garde_palais.png"
+              : "/assets/interregne/textures/entity/vendeur/" + skin + ".png";
+            if (CiteVieTest.class.getResource(texture) == null)
             {
-                problems.add("no skin for " + id);
+                problems.add("no skin for " + id + (skin.equals(id) ? "" : " (alias " + skin + ")"));
             }
         }
-        for (final String id : Vendors.WALKERS)
+        for (final var alias : Vendors.SKIN_ALIASES.entrySet())
         {
-            assertTrue(Figurants.has(id), "walker " + id + " has nothing to say");
+            if (!Vendors.known(alias.getKey()) || !Vendors.known(alias.getValue()) || Vendors.SKIN_ALIASES.containsKey(alias.getValue()))
+            {
+                problems.add("skin alias " + alias.getKey() + " -> " + alias.getValue() + " names an unknown vendor or another alias");
+            }
+        }
+        for (final String id : Vendors.STROLLERS)
+        {
+            assertTrue(Figurants.has(id), "passer-by " + id + " has nothing to say");
         }
         assertTrue(problems.isEmpty(), String.join("\n", problems));
     }
@@ -96,12 +110,16 @@ class CiteVieTest
         assertTrue(pnj.getOrDefault("maitre_archer", 0) == 1, "one master archer, found " + pnj.get("maitre_archer"));
         assertTrue(pnj.getOrDefault("crieur_marche", 0) >= 1, "a town crier in the market");
         assertTrue(pnj.getOrDefault("garde_imperial", 0) >= 10, "guards: " + pnj.get("garde_imperial"));
-        int walkers = 0;
-        for (final String id : Vendors.WALKERS)
+        // The squares, terraces and buildings still put passers-by as entities, standing where they were put: the crowd
+        // that walks the streets is no entity any more (cite/foule, FouleVoiesTest counts it), the measuring switch
+        // (FouleMode) aside, which makes them stroll again
+        int strollers = 0;
+        for (final String id : Vendors.STROLLERS)
         {
-            walkers += pnj.getOrDefault(id, 0);
+            strollers += pnj.getOrDefault(id, 0);
         }
-        assertTrue(walkers >= 40, "passers-by: " + walkers);
+        assertTrue(strollers >= 40, "passers-by: " + strollers);
+        assertTrue(FouleMode.entites() == !Vendors.WALKERS.isEmpty(), "a passer-by entity strolls although the crowd walks on the clients: " + Vendors.WALKERS);
         assertTrue(problems.isEmpty(), String.join("\n", problems));
     }
 }

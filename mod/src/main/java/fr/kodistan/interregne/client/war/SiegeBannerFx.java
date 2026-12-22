@@ -94,7 +94,7 @@ public final class SiegeBannerFx
         {
             return;
         }
-        final long nowMs = System.currentTimeMillis();
+        final long nowMs = net.minecraft.Util.getMillis();
         ClientSiegeBanners.ease(lastFrame == 0 ? 0F : Math.min(0.25F, (nowMs - lastFrame) / 1000F));
         lastFrame = nowMs;
         final float t = (level.getGameTime() % 24000L + event.getPartialTick().getGameTimeDeltaPartialTick(false)) / 20F;
@@ -317,7 +317,7 @@ public final class SiegeBannerFx
         final int w = g.guiWidth();
         final int h = g.guiHeight();
         final int margin = 14;
-        final long nowMs = System.currentTimeMillis();
+        final long nowMs = net.minecraft.Util.getMillis();
         for (final ClientSiegeBanners.Shown shown : ClientSiegeBanners.all())
         {
             final float fade = fade(shown, nowMs);

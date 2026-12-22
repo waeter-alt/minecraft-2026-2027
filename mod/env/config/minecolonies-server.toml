@@ -81,7 +81,7 @@
 	#Les joueurs devraient-ils être autorisés à utiliser la commande /mc citizens modify ? [Default: false]
 	canplayerusemodifycitizenscommand = false
 	#Les joueurs doivent-ils être autorisés à utiliser la commande /mc colony addOfficer ? [Default: true]
-	canplayeruseaddofficercommand = true
+	canplayeruseaddofficercommand = false
 	#Les joueurs devraient-ils être autorisés à utiliser la commande /mc colony delete ? [Default: false]
 	canplayerusedeletecolonycommand = false
 	#Les joueurs doivent-ils être autorisés à utiliser la commande /mc colony requestsystem-reset ? [Default: false]

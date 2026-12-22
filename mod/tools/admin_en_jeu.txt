@@ -1,0 +1,572 @@
+# Déroulé de tools/admin_en_jeu.sh. Une ligne = un ordre PlayDriver (client/dev/PlayDriver.java), sauf :
+#   == titre                 section du compte rendu
+#   serveur-start | serveur-stop | client-start | dors <s>
+#   rcon <commande>          console du serveur (sa réponse devient « la dernière réponse rcon »)
+#   marque                   le journal du serveur est lu à partir d'ici par ok-log
+#   ok <regex> | ko <regex>  la réponse du dernier ordre PlayDriver contient (ou pas) ce motif
+#   ok-rcon | ko-rcon        idem, dernière réponse rcon
+#   ok-sortie | ko-sortie    idem, tout ce que le client a écrit depuis l'ordre d'avant (chat, écrans, réponses [admin])
+#   ok-log | ko-log          idem, journal du serveur depuis « marque »
+#   nbt <fichier> <a/b/c>    une valeur sauvée du monde du serveur (après rcon save-all flush), puis ok-nbt | ko-nbt
+#   rcon-fond <commande>     console en parallèle (fait ramer le serveur pendant les ordres qui suivent)
+#   … :: libellé             libellé du PASS / FAIL
+# $PORT = port du serveur.
+
+== Démarrage
+serveur-start
+client-start
+connect localhost:$PORT
+ok connecté :: le client rejoint le serveur dédié
+wait 100
+
+== Joueur non opérateur
+say /admin
+wait 40
+ok-sortie Commande inconnue|Unknown or incomplete command :: /admin non opérateur : commande inconnue
+screen
+ok ^aucun :: /admin non opérateur : aucun écran
+
+== Mise en place : Duncan opérateur, Intendant, propriétaire de Vielle Ville (1) ; Ville Neuve (2) reste à Dev
+rcon op Duncan
+rcon minecolonies colony setowner 1 Duncan
+ok-rcon owner of colony Vielle Ville
+rcon interregne intendant ajouter Duncan
+wait 40
+say /admin
+waitscreen 100 AdminScreen
+ok AdminScreen :: /admin opérateur : l'écran s'ouvre
+shot a-tests
+
+== Tests : mode de jeu (sur soi)
+click Créatif
+waitnote 100 [admin]
+ok \[admin\] ok : Mode : Créatif :: Créatif accepté
+rcon data get entity Duncan playerGameType
+ok-rcon : 1\s*$ :: Créatif réel
+click Spectateur
+waitnote 100 [admin]
+rcon data get entity Duncan playerGameType
+ok-rcon : 3\s*$ :: Spectateur réel
+click Aventure
+waitnote 100 [admin]
+rcon data get entity Duncan playerGameType
+ok-rcon : 2\s*$ :: Aventure réel
+click Survie
+waitnote 100 [admin]
+rcon data get entity Duncan playerGameType
+ok-rcon : 0\s*$ :: Survie réel
+
+== Tests : téléportations
+click Ville choisie
+waitnote 100 [admin]
+ok \[admin\] ok : Arrivé à Vielle Ville :: Ville choisie acceptée
+wait 20
+rcon data get entity Duncan Pos
+ok-rcon \[38\.5d, \d+\.0d, 424\.5d\] :: arrivé sur l'hôtel de ville de Vielle Ville (38, 424)
+click Cité
+waitnote 100 [admin]
+ok \[admin\] ok : Arrivé à la cité :: Cité acceptée
+wait 20
+rcon data get entity Duncan Pos
+ok-rcon \[0\.5d, \d+\.0d, 256\.5d\] :: arrivé au point d'apparition (pas d'arrivée réglée)
+
+== Tests : temps
+rcon time query daytime
+click Jour suivant
+waitnote 100 [admin]
+ok \[admin\] ok : Le jour se lève :: jour suivant accepté
+rcon time query daytime
+ok-rcon The time is 1000 :: le matin suivant est réel (1000)
+rcon time query day
+ok-rcon The time is 1\b :: un seul jour passé
+click Lancer une dîme
+waitnote 100 [admin]
+ok \[admin\] ok :: dîme lancée
+rcon interregne dime statut
+ok-rcon échéance dans :: une dîme court vraiment
+wait 30
+click Régler la dîme
+wait 12
+screen
+ok Confirmer · 2 villes pénalisées :: premier clic : le bouton s'arme et dit les 2 villes
+click Confirmer
+waitnote 100 [admin]
+ok \[admin\] ok : Dîme réglée :: dîme réglée au second clic
+ok-sortie n'a pas acquitté la dîme :: les villes en défaut l'apprennent (chat)
+
+== Tests : dons à Vielle Ville
+rcon commerce etat
+ok-rcon Vielle Ville : relais niv 0, trésor 0 :: trésor de départ 0
+click Montant
+key 259
+key 259
+key 259
+type 250
+click Donner
+wait 12
+click Confirmer
+waitnote 100 [admin]
+ok \[admin\] ok : 250 versées à Vielle Ville :: couronnes données
+rcon commerce etat
+ok-rcon Vielle Ville : relais niv 0, trésor 250 :: trésor réel 250
+clicknth 2 Donner
+wait 12
+click Confirmer
+waitnote 100 [admin]
+ok \[admin\] ok : \+250 :: Influence donnée
+say /influence
+wait 10
+ok-sortie Vielle Ville\) : 25\d :: /influence : Vielle Ville a bien ses 250 (+ présence)
+click caisse pierre
+wait 3
+clicknth 3 Donner
+wait 12
+click Confirmer
+waitnote 100 [admin]
+ok \[admin\] ok : 250 / 250 :: caisses rangées
+rcon commerce etat
+ok-rcon pierre=250 :: 250 caisses de pierre réelles à l'entrepôt
+
+== Casser : double clic rapide (ADM-02)
+double Donner
+wait 30
+rcon commerce etat
+ok-rcon trésor 250, :: double clic sur un don : rien versé (le second clic n'est pas une confirmation)
+screen
+ok Confirmer :: double clic : le bouton est seulement armé
+wait 12
+double Confirmer
+wait 40
+rcon commerce etat
+ok-rcon trésor 500, :: double clic sur Confirmer : un seul don
+double Jour suivant
+wait 40
+rcon time query day
+ok-rcon The time is 2\b :: double clic sur Jour suivant : un seul jour
+
+== Tests : finir un chantier
+rcon commerce chantier 1 5
+wait 110
+scroll 3
+wait 5
+screen
+shot b-chantier
+ko com\.interregne\.building :: le chantier a un nom lisible, pas une clé (ADM-01)
+click Finir
+wait 12
+click Confirmer
+waitnote 100 [admin]
+ok \[admin\] ok : Chantier fini :: chantier fini par l'écran
+rcon commerce etat
+ok-rcon relais niv 5 :: le Relais est vraiment au niveau 5
+wait 110
+screen
+ko Finir :: le chantier a quitté la liste
+scroll -10
+
+== Tests : tuto de la ville
+scroll 10
+wait 5
+click Passer
+wait 12
+click Confirmer
+waitnote 100 [admin]
+ok \[admin\] ok : Tuto passé pour Vielle Ville :: tuto passé
+rcon save-all flush
+nbt data/interregne_tuto.dat data/villes/minecraft:overworld|1/fini
+ok-nbt \(1\) :: tuto de Vielle Ville marqué fini (sauvegarde)
+click Rejouer
+wait 12
+click Confirmer
+waitnote 100 [admin]
+ok \[admin\] ok : Tuto de Vielle Ville relancé :: tuto rejoué
+rcon save-all flush
+nbt data/interregne_tuto.dat data/villes/minecraft:overworld|1/fini
+ok-nbt \(0\) :: tuto de Vielle Ville repris (sauvegarde)
+nbt data/interregne_tuto.dat data/villes/minecraft:overworld|1/payes
+ok-nbt fonder :: les objectifs déjà payés restent payés (sans nouvelle récompense)
+
+== Tests : mannequins (à la cité, terrain plat)
+scroll -10
+click Cité
+waitnote 100 [admin]
+wait 20
+look 90 10
+scroll 10
+wait 5
+click Mannequin
+waitnote 100 [admin]
+ok \[admin\] ok : Mannequin posé :: mannequin accepté
+rcon execute at Duncan run data get entity @e[type=interregne:arena_mannequin,distance=..8,limit=1] Pos
+ok-rcon has the following entity data :: un mannequin est vraiment devant l'admin
+click Mannequin hostile
+waitnote 100 [admin]
+ok \[admin\] ok : Mannequin hostile :: mannequin hostile accepté
+rcon execute at Duncan run data get entity @e[type=interregne:arena_mannequin_hostile,distance=..8,limit=1] Pos
+ok-rcon has the following entity data :: un mannequin hostile est vraiment là
+rcon kill @e[type=interregne:arena_mannequin_hostile]
+rcon kill @e[type=interregne:arena_mannequin]
+
+== Casser : admin à cheval qui se téléporte
+close
+rcon execute at Duncan run summon horse ~2 ~ ~ {Tame:1b,SaddleItem:{id:"minecraft:saddle",count:1}}
+rcon ride Duncan mount @e[type=horse,limit=1,sort=nearest]
+wait 20
+rcon data get entity Duncan RootVehicle
+ok-rcon RootVehicle|Attach|minecraft:horse :: l'admin est à cheval
+say /admin
+waitscreen 100 AdminScreen
+wait 10
+click Ville choisie
+waitnote 100 [admin]
+ok \[admin\] ok : Arrivé à Vielle Ville :: à cheval : téléport accepté
+wait 20
+rcon data get entity Duncan RootVehicle
+ko-rcon minecraft:horse :: descendu de cheval
+rcon data get entity Duncan Pos
+ok-rcon \[38\.5d :: arrivé à Vielle Ville, sans le cheval
+rcon kill @e[type=horse]
+
+== Serveur : arrivée de la cité
+click onglet Serveur
+wait 20
+click Définir l'arrivée de la cité ici
+waitnote 100 [admin]
+ok \[admin\] ok : Arrivée de la cité réglée ici :: arrivée réglée (à Vielle Ville)
+click onglet Tests
+wait 20
+click Cité
+waitnote 100 [admin]
+wait 20
+rcon data get entity Duncan Pos
+ok-rcon \[38\.5d :: le bouton Cité mène à l'arrivée réglée
+
+== Arène : ouvrir, événements, voir, fermer, calendrier
+click onglet Arène
+wait 30
+marque
+click ouvrir feu
+waitnote 100 [admin]
+ok \[admin\] ok : Le Feu ouverte :: Le Feu ouverte
+wait 60
+ok-log Arène ouverte : Le Feu :: Le Feu vraiment ouverte (journal du serveur)
+scroll 10
+wait 5
+screen
+click Actif
+waitnote 100 [admin]
+ok \[admin\] ok : .* : active :: événement forcé actif
+ok-log événement .* -> ACTIVE :: événement vraiment actif (journal du serveur)
+scroll -10
+wait 5
+click voir feu
+waitnote 100 [admin]
+ok \[admin\] ok : Arrivé dans l'arène, en spectateur :: voir l'arène
+wait 40
+state
+ok SPECTATOR, interregne:arene_feu :: dans l'arène, en spectateur
+
+== Casser : admin dans l'arène
+say /admin
+waitscreen 100 AdminScreen
+wait 10
+click Cité
+waitnote 100 [admin]
+ok \[admin\] ok :: hors partie (spectateur) : retour à la cité accepté
+wait 40
+say /admin
+waitscreen 100 AdminScreen
+wait 10
+click Survie
+waitnote 100 [admin]
+close
+say /arene rejoindre
+wait 200
+state
+ok interregne:arene_feu :: entré en partie par /arene rejoindre
+say /admin
+waitscreen 100 AdminScreen
+wait 10
+click Cité
+waitnote 100 [admin]
+ok \[admin\] refus : Quitte d'abord la partie :: en partie : téléport refusé
+click Créatif
+waitnote 100 [admin]
+ok \[admin\] refus : Quitte d'abord la partie :: en partie : mode refusé
+click onglet Serveur
+wait 20
+click Devenir joueur de test
+wait 12
+click Confirmer
+waitnote 100 [admin]
+ok \[admin\] refus : Quitte d'abord la partie :: en partie : joueur de test refusé
+rcon data get entity Duncan playerGameType
+ok-rcon : 2\s*$ :: mode de la partie intact (aventure)
+close
+say /arene quitter
+wait 100
+state
+ok minecraft:overworld :: sorti de l'arène
+
+== Arène : fermer, revenir au calendrier
+marque
+say /admin
+waitscreen 100 AdminScreen
+wait 10
+click onglet Arène
+wait 30
+click Fermer
+wait 12
+click Confirmer
+waitnote 100 [admin]
+ok \[admin\] ok : Arène fermée :: fermer l'arène
+ok-log Arène fermée :: arène vraiment fermée (journal du serveur)
+click Revenir au calendrier
+waitnote 100 [admin]
+ok \[admin\] ok : Retour au calendrier :: revenir au calendrier
+wait 60
+ok-log Arène ouverte :: l'arène du jour rouvre (journal du serveur)
+
+== Guerres : fin forcée en plein assaut, bouclier
+rcon diplomatie guerre 1 2 true
+rcon war assaut-de 1 2
+ok-rcon Assaut lancé :: assaut lancé (console)
+wait 60
+click onglet Guerres
+wait 40
+screen
+ok Sans vainqueur :: la guerre est listée
+shot g-guerres
+click Sans vainqueur
+wait 12
+click Confirmer
+waitnote 100 [admin]
+ok \[admin\] ok : Guerre close :: fin de guerre sans vainqueur
+rcon diplomatie etat 1 2
+ok-rcon aucun lien :: la guerre est vraiment finie
+rcon war etendard 2
+ok-rcon aucun étendard :: l'assaut est rappelé (plus d'étendard)
+click 2 h
+waitnote 100 [admin]
+ok \[admin\] ok : Bouclier posé sur Vielle Ville pour 2 h :: bouclier posé
+wait 30
+screen
+ok Retirer :: bouclier listé
+click Retirer
+wait 12
+click Confirmer
+waitnote 100 [admin]
+ok \[admin\] ok : Bouclier retiré :: bouclier retiré
+rcon diplomatie guerre 1 2 true
+rcon war assaut-de 1 2
+wait 40
+click Le défenseur gagne
+wait 12
+click Confirmer
+waitnote 100 [admin]
+ok \[admin\] ok : Guerre close :: fin de guerre, le défenseur gagne
+wait 30
+waitscreen 100 WarRecapScreen
+ok WarRecapScreen :: le perdant voit le récapitulatif de guerre
+click Fermer
+wait 10
+say /admin
+waitscreen 100 AdminScreen
+wait 10
+click onglet Guerres
+wait 30
+screen
+ok Retirer :: le perdant (Vielle Ville) reçoit un bouclier
+
+== Donjons (aucune destination réglée dans ce monde)
+click onglet Donjons
+wait 30
+screen
+ko \[Vider la file\]|\[Ramener à la cité\] :: sans file ni dimension, les boutons sont grisés
+
+== Villes et joueurs
+click onglet Villes
+wait 30
+click choisir Ville Neuve
+wait 10
+click onglet Tests
+wait 20
+click Ville choisie
+waitnote 100 [admin]
+ok \[admin\] ok : Arrivé à Ville Neuve :: choisir une ville dans l'onglet Villes puis y aller
+click onglet Villes
+wait 30
+click Y aller
+waitnote 100 [admin]
+ok \[admin\] ok : Arrivé à Vielle Ville :: Y aller depuis l'onglet Villes
+click onglet Joueurs
+wait 30
+click Y aller
+waitnote 100 [admin]
+ok \[admin\] refus : C'est toi :: Y aller sur soi-même refusé
+
+== Serveur : annonce
+click onglet Serveur
+wait 20
+click Titre
+type Grande foire ce soir
+click Texte
+type Rendez-vous sur la place
+wait 5
+click Envoyer
+wait 12
+click Confirmer
+waitnote 100 [admin]
+ok \[admin\] ok : Annonce envoyée à 1 joueur :: annonce envoyée
+close
+wait 25
+shot j-bandeau
+
+== Serveur : pause avec un assaut, plaque, déconnexion, redémarrage en pause, reprise
+rcon diplomatie guerre 1 2 true
+rcon war assaut-de 1 2
+wait 60
+say /admin
+waitscreen 100 AdminScreen
+wait 10
+click onglet Serveur
+wait 30
+screen
+ok Pause · 1 assaut :: le bouton annonce l'assaut rappelé
+click Pause
+wait 12
+click Confirmer
+waitnote 100 [admin]
+ok \[admin\] ok : Jeu en pause :: pause
+rcon war etendard 2
+ok-rcon aucun étendard :: assaut rappelé par la pause
+rcon diplomatie etat 1 2
+ok-rcon en guerre :: la guerre reste déclarée
+close
+wait 40
+shot h-pause-plaque
+disconnect
+ok ok :: déconnecté pendant la pause
+serveur-stop
+serveur-start
+marque
+connect localhost:$PORT
+ok connecté :: reconnecté après redémarrage
+wait 100
+shot h-pause-apres-redemarrage
+say /admin
+waitscreen 100 AdminScreen
+wait 10
+click onglet Serveur
+wait 30
+screen
+ok Reprendre le jeu :: le serveur a redémarré en pause
+click Reprendre le jeu
+waitnote 100 [admin]
+ok \[admin\] ok : Le jeu reprend :: reprise
+
+== Casser : fermer l'écran pendant que le serveur rame (ADM-03)
+rcon-fond locate biome minecraft:mushroom_fields
+dors 0.2
+click Jour suivant
+close
+wait 200
+screen
+ko ^AdminScreen :: l'écran fermé ne se rouvre pas tout seul
+say /admin
+waitscreen 100 AdminScreen
+ok AdminScreen :: /admin rouvre l'écran tout de suite après
+
+== Journal
+click onglet Journal
+wait 30
+shot i-journal
+click Admin
+wait 30
+screen
+shot i-journal-admin
+
+== Joueur de test : vraie fondation d'une seconde ville avec le tuto (NEU-01), puis retour
+click onglet Serveur
+wait 20
+click Devenir joueur de test
+wait 12
+click Confirmer
+waitnote 100 [admin]
+ok \[admin\] ok : Joueur de test, en survie : tu peux fonder une seconde ville :: joueur de test
+rcon interregne intendant liste
+ko-rcon Duncan :: plus Intendant
+rcon data get entity Duncan playerGameType
+ok-rcon : 0\s*$ :: en survie
+close
+rcon tp Duncan 1806.5 63 1809.5
+wait 40
+rcon give Duncan minecolonies:blockhuttownhall 1
+wait 20
+slot 1
+look -90 30
+state
+use 1809 62 1809 up
+wait 40
+screen
+click buildtool
+wait 40
+screen
+click Valider la construction
+wait 60
+screen
+ko Détruire la vieille colonie :: MineColonies ne propose plus de détruire la vraie ville (NEU-01)
+ok NomVilleScreen :: notre fenêtre « Fonde ta ville » s'ouvre
+shot d-fondation
+type Ville de test
+wait 5
+click Fonder la ville
+wait 100
+rcon mc colony list
+ok-rcon Ville de test Mayor: Duncan :: seconde ville fondée par Duncan
+ok-rcon Vielle Ville Mayor: Duncan :: la première ville est toujours à lui
+say /influence
+wait 10
+ok-sortie colonie \(Ville de test\) :: sa ville de référence est la nouvelle
+tuto on
+wait 60
+shot d-tuto
+rcon save-all flush
+nbt data/interregne_tuto.dat data/villes/minecraft:overworld|3/fini
+ok-nbt \(0\) :: le tuto de la nouvelle ville est en cours
+say /admin
+waitscreen 100 AdminScreen
+wait 10
+click onglet Serveur
+wait 20
+click Redevenir Intendant
+waitnote 100 [admin]
+ok \[admin\] ok : Tu redeviens Intendant ; ta ville est Vielle Ville :: redevenu Intendant, ville d'origine rendue
+rcon interregne intendant liste
+ok-rcon Duncan :: de nouveau Intendant
+rcon commerce etat
+ok-rcon Vielle Ville : relais niv 5 :: Vielle Ville intacte (Relais 5)
+rcon mc colony list
+ok-rcon Vielle Ville Mayor: Duncan :: Vielle Ville toujours à Duncan
+close
+tuto off
+
+== Joueur qui perd l'opérateur, écran ouvert
+say /admin
+waitscreen 100 AdminScreen
+wait 10
+rcon time query daytime
+rcon deop Duncan
+marque
+wait 20
+click Jour suivant
+waitnote 100 [admin]
+ok \[admin\] refus : Réservé aux opérateurs :: action refusée au non-opérateur, écran ouvert
+ok-log refusée à Duncan : pas opérateur :: refus écrit au journal du serveur
+close
+wait 20
+say /admin
+wait 40
+ok-sortie Commande inconnue|Unknown or incomplete command :: /admin refusé après deop
+screen
+ok ^aucun :: aucun écran pour le non-opérateur

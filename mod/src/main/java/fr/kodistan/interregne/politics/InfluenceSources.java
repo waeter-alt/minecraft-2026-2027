@@ -9,12 +9,11 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
-import java.util.UUID;
 import java.util.function.IntFunction;
 
 /**
  * Influence earned through dealings between players: an assault repelled, the clan aid that helped, an alliance signed
- * and an alliance that lasts. Like the victory, it goes to the colony's owner. Trade never gives any.
+ * and an alliance that lasts. Like the victory, it goes to the colony itself. Trade never gives any.
  * <p>
  * The rules take a colony lookup so they can be tested without a real colony manager.
  */
@@ -33,17 +32,16 @@ public final class InfluenceSources
         return id -> IColonyManager.getInstance().getColonyByWorld(id, server.overworld());
     }
 
-    /** Gives {@code amount} to the colony's owner; false when there is nobody to give it to. */
+    /** Gives {@code amount} to the colony itself; false only when there is no colony. */
     private static boolean give(final MinecraftServer server, final IColony colony, final long amount, final String reason)
     {
-        final UUID owner = colony == null ? null : colony.getPermissions().getOwner();
-        if (owner == null)
+        if (colony == null)
         {
             return false;
         }
         if (amount > 0)
         {
-            Influence.add(server, owner, amount, reason);
+            Influence.add(server, colony.getID(), amount, reason);
         }
         return true;
     }
@@ -68,7 +66,7 @@ public final class InfluenceSources
         }
     }
 
-    /** {@code a} and {@code b} are allied: both owners earn the signing, only the first time for the pair. */
+    /** {@code a} and {@code b} are allied: both colonies earn the signing, only the first time for the pair. */
     public static void allianceSigned(final MinecraftServer server, final Alliances alliances, final IColony a, final IColony b)
     {
         if (alliances.firstSigning(a.getID(), b.getID()))
@@ -101,7 +99,7 @@ public final class InfluenceSources
     public static void onServerTick(final ServerTickEvent.Post event)
     {
         final MinecraftServer server = event.getServer();
-        if (server.getTickCount() % CHECK_EVERY != 0 || server.overworld() == null)
+        if (server.getTickCount() % CHECK_EVERY != 0 || server.overworld() == null || fr.kodistan.interregne.admin.Pause.active())
         {
             return;
         }

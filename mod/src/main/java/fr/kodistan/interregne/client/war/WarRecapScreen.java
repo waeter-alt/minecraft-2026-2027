@@ -85,7 +85,7 @@ public final class WarRecapScreen extends ParchmentScreen
         tiles.add(new Tile(item(Items.CLOCK), "Durée", recap.durationTicks(), WarRecapScreen::duration, Tone.NEUTRAL));
         if (won && recap.influence() > 0)
         {
-            tiles.add(new Tile((g, x, y) -> Ui.influence(g, x, y, 16), "Influence", recap.influence(), v -> "+" + v, Tone.INFLUENCE));
+            tiles.add(new Tile((g, x, y) -> Ui.influence(g, x, y, 16), "Influence (ville)", recap.influence(), v -> "+" + v, Tone.INFLUENCE));
         }
     }
 
@@ -203,7 +203,7 @@ public final class WarRecapScreen extends ParchmentScreen
         {
             y += 4;
             Icon.of(Items.CHEST).draw(g, x0 + 8, y, 16);
-            Ui.wrapped(g, font, Component.literal("Plus de contrats commerciaux entre vos deux colonies."), x0 + 28, y + 4, w - 36, Palette.INK, 9);
+            Ui.wrapped(g, font, Component.literal("Plus de contrats commerciaux entre vos deux villes."), x0 + 28, y + 4, w - 36, Palette.INK, 9);
             y += 22;
             Icon.of(Items.IRON_SWORD).draw(g, x0 + 8, y, 16);
             Ui.wrapped(g, font, Component.literal("Une guerre entre vous redevient possible."), x0 + 28, y + 4, w - 36, Palette.INK, 9);
@@ -236,7 +236,7 @@ public final class WarRecapScreen extends ParchmentScreen
             // The shield is the defender's, except after a surrender demand: the attacker, who lost, gets it
             final boolean mineShielded = recap.attacking() == (recap.outcome() == WarRecapPayload.REDDITION);
             final String text = mineShielded
-              ? "Votre colonie est à l'abri de toute guerre pendant " + duration(recap.shieldTicks()) + "."
+              ? "Votre ville est à l'abri de toute guerre pendant " + duration(recap.shieldTicks()) + "."
               : theirs + " ne peut plus être attaquée pendant " + duration(recap.shieldTicks()) + ".";
             final int lines = font.split(Component.literal(text), w - 36).size();
             Ui.wrapped(g, font, Component.literal(text), x0 + 28, y + (lines > 1 ? 0 : 4), w - 36, Palette.INK, 9);

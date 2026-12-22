@@ -44,7 +44,7 @@ public final class TestRequests
               final IColony colony = IColonyManager.getInstance().getColonyByPosFromWorld(player.serverLevel(), player.blockPosition());
               if (colony == null)
               {
-                  context.getSource().sendFailure(Component.literal("Place-toi dans une colonie."));
+                  context.getSource().sendFailure(Component.literal("Place-toi dans une ville."));
                   return 0;
               }
               final List<ICitizenData> workers = colony.getCitizenManager().getCitizens().stream()
@@ -54,7 +54,7 @@ public final class TestRequests
                 .toList();
               if (workers.isEmpty())
               {
-                  context.getSource().sendFailure(Component.literal("Aucun ouvrier dans cette colonie : embauche-en un d'abord."));
+                  context.getSource().sendFailure(Component.literal("Aucun ouvrier dans cette ville : embauche-en un d'abord."));
                   return 0;
               }
               for (int i = 0; i < workers.size(); i++)

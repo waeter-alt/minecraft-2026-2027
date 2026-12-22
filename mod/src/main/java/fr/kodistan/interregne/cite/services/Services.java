@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.cite.services;
 
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.cite.shop.DoubleAchat;
 import fr.kodistan.interregne.cite.shop.ShopBehaviour;
 import fr.kodistan.interregne.cite.shop.ShopService;
 import fr.kodistan.interregne.cite.shop.ShopkeeperEntity;
@@ -92,6 +93,11 @@ public final class Services
         }
         final Service service = BY_VENDOR.get(vendor.vendor());
         if (service == null)
+        {
+            return;
+        }
+        // A double click: the first click's answer is on its way, the second is dropped without a word (CIT-03)
+        if (DoubleAchat.repete(player, "service " + vendor.getId() + " " + payload.action() + " " + payload.index() + " " + payload.quote()))
         {
             return;
         }

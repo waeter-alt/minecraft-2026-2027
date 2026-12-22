@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,pret=true": {
+      "model": "interregne:block/arena_console"
+    },
+    "facing=north,pret=false": {
+      "model": "interregne:block/arena_console"
+    },
+    "facing=east,pret=true": {
+      "model": "interregne:block/arena_console",
+      "y": 90
+    },
+    "facing=east,pret=false": {
+      "model": "interregne:block/arena_console",
+      "y": 90
+    },
+    "facing=south,pret=true": {
+      "model": "interregne:block/arena_console",
+      "y": 180
+    },
+    "facing=south,pret=false": {
+      "model": "interregne:block/arena_console",
+      "y": 180
+    },
+    "facing=west,pret=true": {
+      "model": "interregne:block/arena_console",
+      "y": 270
+    },
+    "facing=west,pret=false": {
+      "model": "interregne:block/arena_console",
+      "y": 270
+    }
+  }
+}

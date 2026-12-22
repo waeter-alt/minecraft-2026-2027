@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "interregne:block/dalle_couverture_dalle"
+    },
+    "type=top": {
+      "model": "interregne:block/dalle_couverture_dalle_haut"
+    },
+    "type=double": {
+      "model": "interregne:block/dalle_couverture"
+    }
+  }
+}

@@ -54,13 +54,13 @@ public final class FillCommands
     {
         if (!(source.getEntity() instanceof ServerPlayer player))
         {
-            source.sendFailure(Component.literal("À lancer par un joueur, dans sa colonie."));
+            source.sendFailure(Component.literal("À lancer par un joueur, dans sa ville."));
             return null;
         }
         final IColony colony = IColonyManager.getInstance().getColonyByPosFromWorld(player.serverLevel(), player.blockPosition());
         if (colony == null)
         {
-            source.sendFailure(Component.literal("Tu n'es dans aucune colonie."));
+            source.sendFailure(Component.literal("Tu n'es dans aucune ville."));
         }
         return colony;
     }

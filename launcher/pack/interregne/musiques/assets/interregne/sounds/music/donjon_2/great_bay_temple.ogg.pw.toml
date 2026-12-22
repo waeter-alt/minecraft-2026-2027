@@ -1,0 +1,8 @@
+name = "donjon_2/great_bay_temple"
+filename = "great_bay_temple.ogg"
+side = "client"
+
+[download]
+url = "https://github.com/waeter-alt/minecraft-2026-2027/releases/download/env-musiques/donjon_2-great_bay_temple-cb8dc95b.ogg"
+hash-format = "sha256"
+hash = "cb8dc95b927cb381f4520179ec35fc8b3f67d4b987cd1072dd00498528680843"

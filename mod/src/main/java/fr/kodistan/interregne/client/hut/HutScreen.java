@@ -26,6 +26,7 @@ import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.ParchmentScreen;
 import fr.kodistan.interregne.client.ui.Ui;
+import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.colony.BuildCosts;
 import fr.kodistan.interregne.colony.Yields;
 import net.minecraft.ChatFormatting;
@@ -152,6 +153,12 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
     public void hint(final String text)
     {
         hint = text;
+    }
+
+    @Override
+    public void anchor(final String id, final int x, final int y, final int width, final int height)
+    {
+        Anchors.mark(id, x, y, width, height, mainTop(), mainBottom());
     }
 
     @Override
@@ -458,7 +465,20 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
 
     private void renderNav(final GuiGraphics graphics, final int mouseX, final int mouseY)
     {
+        final int before = hits.size();
         HutNav.nav(graphics, font, x0, y0, w, h, building, this, tab.isEmpty() ? HutNav.OVERVIEW : HutNav.tabKey(tab), mouseX, mouseY, (x, y, w, h, a) -> hits.add(new Hit(x, y, w, h, a)));
+        // The tools are the last rows, one under the other at the column's foot; the pages end 4 or more above them
+        int first = hits.size() - 1;
+        while (first > before && hits.get(first - 1).y() + Ui.NAV_ROW + 1 == hits.get(first).y())
+        {
+            first--;
+        }
+        final int toolsTop = first >= before ? hits.get(first).y() : y0 + h - 6;
+        Anchors.mark(Anchors.HUT_NAV, x0 + 5, y0 + 23, navW() - 8, Math.max(1, toolsTop - 4 - (y0 + 23)));
+        if (first >= before)
+        {
+            Anchors.mark(Anchors.HUT_TOOLS, x0 + 5, toolsTop, navW() - 8, hits.get(hits.size() - 1).y() + Ui.NAV_ROW - toolsTop);
+        }
     }
 
     boolean fromHub()
@@ -469,7 +489,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
     @Override
     protected String crumb()
     {
-        return parent instanceof ColonyHubScreen ? "Colonie" : null;
+        return parent instanceof ColonyHubScreen ? "Ville" : null;
     }
 
     // --- Middle: state, workers, production, requests ---
@@ -503,6 +523,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         scroll = body != null && body.busy() ? 0 : Math.max(0, Math.min(scroll, contentHeight - (bottom - top)));
         final boolean overMain = Ui.inside(mouseX, mouseY, x, top, width, bottom - top);
         final int my = overMain ? mouseY : Integer.MIN_VALUE;
+        Anchors.mark(Anchors.HUT_BODY, x, top, width, bottom - top);
 
         if (isWarehouse(building))
         {
@@ -571,8 +592,23 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         }
     }
 
-    /** Blocks from the warehouse's hut block within which « Tout ranger » is offered (the server checks the real walls). */
-    private static final int DEPOSIT_RANGE = 24;
+    /**
+     * Whether the warehouse's register serves the player where he stands: the server's own rule ({@code Terminal.aPortee},
+     * 8 blocks around the walls). A radius from the hut block let him press « 1 » or « 64 » from afar and only got
+     * « Approche-toi » in the chat, behind this window (naif-5b, 042-043).
+     */
+    public static boolean registreAPortee(final IBuildingView view)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null
+              || !(mc.level.getBlockEntity(view.getPosition()) instanceof com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding hut))
+        {
+            return false;
+        }
+        final var corners = hut.getInWorldCorners();
+        return corners != null && corners.getA() != null && corners.getB() != null
+                 && fr.kodistan.interregne.warehouse.Terminal.aPortee(corners.getA(), corners.getB(), mc.player.position());
+    }
 
     /**
      * A warehouse's middle column: everything in its racks, searchable; with the magic network, storing all that is
@@ -581,6 +617,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
     private void renderStock(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int top, final int width, final int bottom)
     {
         final boolean magic = MagicNetwork.enabled();
+        final boolean near = magic && registreAPortee(building);
         int total = 0;
         for (final ItemStorage storage : stock)
         {
@@ -592,11 +629,8 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             final String deposit = "Tout ranger";
             final int bw = font.width(deposit) + 10;
             final boolean over = Ui.inside(mouseX, mouseY, x, top, bw, 14);
-            // The server only stores for a player standing in the warehouse; opened from afar (the hub), its refusal
-            // would land in the chat hidden behind this window. The view has no corners, so a generous radius.
-            final boolean near = Minecraft.getInstance().player != null
-                                   && Minecraft.getInstance().player.blockPosition().distSqr(building.getPosition()) <= DEPOSIT_RANGE * DEPOSIT_RANGE;
             Ui.button(graphics, font, x, top, bw, 14, deposit, Ui.ButtonStyle.PRIMARY, near, over);
+            Anchors.mark(Anchors.WAREHOUSE_STORE, x, top, bw, 14);
             if (near)
             {
                 hits.add(new Hit(x, top, bw, 14, () -> {
@@ -606,7 +640,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             }
             if (over)
             {
-                hint = near ? "Range tout ce que tu portes, sauf ta barre d'action." : "Entre dans l'entrepôt pour tout y ranger.";
+                hint = near ? "Range tout ce que tu portes, sauf ta barre d'action." : "Approche-toi pour prendre ou ranger.";
             }
             tx += bw + 6;
         }
@@ -621,13 +655,22 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             stockSearch.setX(x + width - 110);
             stockSearch.setY(top + 1);
             stockSearch.render(graphics, mouseX, mouseY, 0);
+            Anchors.mark(Anchors.WAREHOUSE_SEARCH, stockSearch.getX(), stockSearch.getY(), stockSearch.getWidth(), stockSearch.getHeight());
         }
 
-        final int listTop = top + 19;
+        int listTop = top + 19;
+        if (magic && !near)
+        {
+            // Why the buttons are grey, on top of the list
+            graphics.drawString(font, Ui.fit(font, "Approche-toi pour prendre ou ranger.", width), x + 2, listTop, Palette.AMBER_TEXT, false);
+            listTop += 12;
+        }
         scroll = Math.max(0, Math.min(scroll, contentHeight - (bottom - listTop)));
         final int my = Ui.inside(mouseX, mouseY, x, listTop, width, bottom - listTop) ? mouseY : Integer.MIN_VALUE;
         final String query = stockSearch == null ? "" : stockSearch.getValue().trim().toLowerCase(Locale.ROOT);
         graphics.enableScissor(x, listTop, x + width, bottom);
+        // Its core is the first line, whatever the list holds
+        Anchors.mark(Anchors.WAREHOUSE_LIST, x, listTop, width, bottom - listTop, x, listTop, width, Math.min(22, bottom - listTop));
         int y = listTop - scroll;
         int shown = 0;
         for (final ItemStorage storage : stock)
@@ -657,9 +700,9 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             if (magic)
             {
                 int bx = x + width - 4 - (font.width(pile) + 10);
-                stockButton(graphics, mouseX, my, bx, y + 3, pile, () -> take(storage, 64));
+                stockButton(graphics, mouseX, my, bx, y + 3, pile, near, () -> take(storage, 64));
                 bx -= font.width(one) + 10 + 3;
-                stockButton(graphics, mouseX, my, bx, y + 3, one, () -> take(storage, 1));
+                stockButton(graphics, mouseX, my, bx, y + 3, one, near, () -> take(storage, 1));
             }
             y += 22;
         }
@@ -680,11 +723,15 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         }
     }
 
-    private void stockButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, int y, final String label, final Runnable action)
+    private void stockButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, int y, final String label, final boolean active,
+      final Runnable action)
     {
         final int bw = font.width(label) + 10;
-        Ui.button(graphics, font, x, y, bw, 14, label, Ui.ButtonStyle.SECONDARY, true, Ui.inside(mouseX, mouseY, x, y, bw, 14));
-        addHit(x, y, bw, 14, action);
+        Ui.button(graphics, font, x, y, bw, 14, label, Ui.ButtonStyle.SECONDARY, active, Ui.inside(mouseX, mouseY, x, y, bw, 14));
+        if (active)
+        {
+            addHit(x, y, bw, 14, action);
+        }
     }
 
     private void take(final ItemStorage storage, final int amount)
@@ -817,7 +864,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         }
         if (Ui.inside(mouseX, mouseY, x, y, width, cy + 10 - y))
         {
-            hint = "La tour tire seule sur les monstres et sur les troupes d'un assaut contre la colonie, jamais sur vos citoyens ni vos joueurs. "
+            hint = "La tour tire seule sur les monstres et sur les troupes d'un assaut contre la ville, jamais sur vos citoyens ni vos joueurs. "
                      + fr.kodistan.interregne.garrison.Tourelle.degats(level) + " dégâts par flèche, "
                      + fr.kodistan.interregne.garrison.Tourelle.cadenceTexte(level) + ", portée " + fr.kodistan.interregne.garrison.Tourelle.portee(level)
                      + " blocs. " + (flame ? "Flèches enflammées : la cible prend feu." : "Flèches enflammées au niveau " + fr.kodistan.interregne.garrison.Tourelle.NIVEAU_FLAMME + ".")
@@ -1171,6 +1218,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
     private void renderSide(final GuiGraphics graphics, final int mouseX, final int mouseY)
     {
         final int left = detailPanel(graphics, sideW());
+        Anchors.mark(Anchors.HUT_LEVEL, left, y0 + 20, x0 + w - 3 - left, h - 23);
         final int x = left + 6;
         final int width = sideW() - 14;
         int y = y0 + 26;
@@ -1199,6 +1247,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             {
                 Ui.wrapped(graphics, font, Component.literal(desc), x, y, width, Palette.MUTED, 9);
             }
+            Anchors.mark(Anchors.HUT_REPAIR, x, secondaryY, width, Ui.BUTTON_H);
             sideButton(graphics, mouseX, mouseY, x, secondaryY, width, secondary, Ui.ButtonStyle.SECONDARY, true, this::openBuildWindow);
             return;
         }
@@ -1256,6 +1305,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             y = Ui.crateLine(graphics, font, x, y, width, row);
         }
 
+        Anchors.mark(Anchors.HUT_REPAIR, x, secondaryY, width, Ui.BUTTON_H);
         sideButton(graphics, mouseX, mouseY, x, secondaryY, width, secondary, Ui.ButtonStyle.SECONDARY, true, this::openBuildWindow);
         // Green when it can be done now, grey with the reason otherwise
         sideButton(graphics, mouseX, mouseY, x, buttonY, width, offer.action(font, width - 6), Ui.ButtonStyle.PRIMARY, offer.canBuy(), () ->
@@ -1283,7 +1333,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
     private void renderSite(final GuiGraphics graphics, final int x, int y, final int width)
     {
         final int level = building.getBuildingLevel();
-        final String heading;
+        String heading;
         final String sub;
         final int seconds;
         if (building.isDeconstructing())
@@ -1302,10 +1352,11 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         {
             heading = level == 0 ? "Construction en cours" : "Amélioration en cours";
             sub = level == 0 ? "Niveau 1" : "Niveau " + level + " → " + (level + 1);
-            seconds = BuildCosts.secondsForLevel(level + 1);
+            seconds = UpgradeOffer.siteSeconds(building, level + 1);
         }
         // Demolition is red like its site bar; repair keeps the current level's colour
         final int colourLevel = building.isRepairing() || building.isDeconstructing() ? level : level + 1;
+        heading = siteHeading(font, heading, width - 2);
         y = building.isDeconstructing() ? Ui.wrapped(graphics, font, Component.literal(heading).withStyle(ChatFormatting.BOLD), x, y, width, Palette.RED, 10)
                                         : levelHeading(graphics, x, y, width, heading, colourLevel);
         if (sub != null)
@@ -1332,7 +1383,37 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         }
         y += 10;
         final int left = Math.max(1, Math.round((1 - progress) * seconds));
-        graphics.drawString(font, Math.round(progress * 100) + " % · encore " + BuildCosts.formatSeconds(left) + " environ", x, y, Palette.INK, false);
+        graphics.drawString(font, progressLine(font, progress, left, width), x, y, Palette.INK, false);
+    }
+
+    /**
+     * A site's heading in bold within {@code width}: « Amélioration en cours » loses its « en cours » in the narrow
+     * column rather than being cut, the level line under it already saying what is built.
+     */
+    static String siteHeading(final Font font, final String heading, final int width)
+    {
+        if (font.width(Component.literal(heading).withStyle(ChatFormatting.BOLD)) <= width || !heading.endsWith(" en cours"))
+        {
+            return heading;
+        }
+        return heading.substring(0, heading.length() - " en cours".length());
+    }
+
+    /**
+     * « 17 % · encore 43 s environ », shortened by words to fit {@code width} instead of overflowing the panel.
+     */
+    static String progressLine(final Font font, final float progress, final int left, final int width)
+    {
+        final String percent = Math.round(progress * 100) + " %";
+        final String time = BuildCosts.formatSeconds(left);
+        for (final String line : List.of(percent + " · encore " + time + " environ", percent + " · encore " + time, percent + " · " + time))
+        {
+            if (font.width(line) <= width)
+            {
+                return line;
+            }
+        }
+        return Ui.fit(font, percent + " · " + time, width);
     }
 
     private static String format(final double value)

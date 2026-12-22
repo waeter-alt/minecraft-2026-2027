@@ -2,6 +2,7 @@ package fr.kodistan.interregne.cite.sud;
 
 import fr.kodistan.interregne.cite.build.Brush;
 import fr.kodistan.interregne.cite.build.Devanture;
+import fr.kodistan.interregne.cite.build.Geant;
 import fr.kodistan.interregne.cite.build.Brush.RoofKind;
 import fr.kodistan.interregne.cite.build.Brush.Timber;
 import fr.kodistan.interregne.cite.build.Canvas;
@@ -21,13 +22,16 @@ import java.util.List;
 import static fr.kodistan.interregne.cite.sud.Bati.st;
 
 /**
- * The stables (n° 13): a long timber hall with its door on the street. Inside, an entrance lobby where the stable-master
- * sells the horses, then a straw-floored aisle between ten boxes: five with a horse each (the ones on sale), the others a
- * tack room, a hay store, the farrier's corner, a foal's box and the feed store. Beside the hall, two fenced paddocks with
- * grazing horses, a tree, a trough and jumps; in front, a forecourt with hitching rails, a trough, a hay cart and a
- * horseshoe sign.
+ * The stables (n° 13, concept 6): a barn of light boarding under a thatched roof, its gable on the street. The only way
+ * in is the great cart door of 8 × 7 in the middle of the gable, a two-leaf wicket at its foot; the giant golden horseshoe
+ * over it, the giant horse's head on the gable's peak. In front, between the barn and the street, the paddocks with their
+ * hay, either side of the paved lane to the door: the horses are seen from the street. Inside, the stable-master's lobby,
+ * then a straw-floored aisle between ten boxes: five with a horse each (the ones on sale), the others a tack room, a hay
+ * store, the farrier's corner, a foal's box and the feed store. Beside the barn, two more fenced meadows. In the east
+ * paddock, behind its street fence, a wooden signboard on two posts reads « Écuries » (cite-retouches-2).
  * <p>
- * Plot frame: 24 × 36, the hall in the middle (x 6…18, z 1…27), the street at z = 35.
+ * Plot frame: 24 × 36, the barn in the middle (x 6…18, z 1…25), the paddocks z 26…34, the signboard x 15…19, z 33, the
+ * street at z = 35.
  */
 public final class Ecuries implements CiteStructure
 {
@@ -36,12 +40,23 @@ public final class Ecuries implements CiteStructure
     private static final int X0 = 6;
     private static final int X1 = 18;
     private static final int ZB = 1;
-    private static final int ZF = 27;
+    private static final int ZF = 25;
+    /** The cart door: 8 × 7, x GX0…GX0 + 7, the wicket's two leaves at x 11 and 12. */
+    private static final int GX0 = 8;
+    private static final int GATE_H = 7;
+    /** The paved lane through the paddocks, x LANE0…LANE0 + 3, in front of the wicket. */
+    private static final int LANE0 = 10;
 
     @Override
     public int clearHeight()
     {
-        return 24;
+        return 28;
+    }
+
+    @Override
+    public Baie baie()
+    {
+        return new Baie(8, GATE_H);
     }
 
     @Override
@@ -56,9 +71,9 @@ public final class Ecuries implements CiteStructure
         final Canvas c = site.canvas();
         final long seed = site.seed();
         final int yg = site.ground(12, 35);
-        final int f1 = yg + 6;
-        final Palette p = Palettes.COLOMBAGES.withRoof(Palettes.TUILE_ROUGE).withPlaster(Palettes.CREPI_OCRE).withTimber(Palettes.COLOMBAGE_BRUN)
-                            .withShutter(Palettes.VOLET_ROUGE);
+        final int f1 = yg + GATE_H + 1;
+        final Palette p = Palettes.COLOMBAGES.withRoof(Bati.CHAUME).withPlaster(Bati.BARDAGE_CLAIR).withTimber(Palettes.COLOMBAGE_BRUN)
+                            .withShutter(Palettes.VOLET).withDoor(Palettes.PORTE_SOMBRE);
 
         Bati.yard(c, 0, 0, 23, 35, yg, seed);
         grounds(c, yg, seed);
@@ -81,23 +96,29 @@ public final class Ecuries implements CiteStructure
         }
         c.clear(X0 + 1, yg + 1, ZB + 1, X1 - 1, f1 - 1, ZF - 1);
 
-        // Roof, the gable on the street with a hay-loft door and a hoist
-        Brush.roof(c, X0, ZB, X1, ZF, f1, RoofKind.PIGNON_Z, 1, 1, p.roof(), p.plaster());
-        loftDoor(c, f1, p);
+        // Thatched roof, the gable on the street
+        final int roofTop = Brush.roof(c, X0, ZB, X1, ZF, f1, RoofKind.PIGNON_Z, 1, 1, p.roof(), p.plaster());
 
-        // Door on the street, flanked by lanterns; the horseshoe sign over it
-        Brush.door(c, 12, yg + 1, ZF, Direction.SOUTH, p.door(), true);
-        Brush.door(c, 13, yg + 1, ZF, Direction.SOUTH, p.door(), false);
-        c.set(12, yg + 3, ZF, st(Blocks.SPRUCE_PLANKS));
-        c.set(13, yg + 3, ZF, st(Blocks.SPRUCE_PLANKS));
-        Brush.wallLantern(c, 10, yg + 3, ZF, Direction.SOUTH, p);
-        Brush.wallLantern(c, 15, yg + 3, ZF, Direction.SOUTH, p);
-        Devanture.put(c, 12, yg + 4, ZF + 1, Direction.SOUTH, "ecuries");
-        // Windows high on the flanks, for the boxes
-        for (final int z : new int[] {4, 8, 12, 16, 20, 25})
+        // The cart door, the only door: the great leaves in the wall's plane, the wicket opening at their foot
+        c.clear(GX0, yg + 1, ZF, GX0 + 7, yg + GATE_H, ZF);
+        Geant.put(c, "vantail_bois_8x7", 11, yg + 1, ZF, Direction.SOUTH);
+        Brush.doubleDoor(c, 11, yg + 1, ZF, Direction.SOUTH, p.door());
+        for (int x = GX0 - 1; x <= GX0 + 8; x++)
         {
-            Brush.window(c, X0, yg + 3, z, 1, 2, Direction.WEST, p, true, false);
-            Brush.window(c, X1, yg + 3, z, 1, 2, Direction.EAST, p, true, false);
+            c.set(x, f1, ZF, p.timber().axis(Direction.Axis.X));
+        }
+        // The golden horseshoe over the door, the horse's head on the gable's peak, the stable-master's sign beside the door
+        Geant.put(c, "fer_cheval_geant", 12, f1, ZF + 1, Direction.SOUTH);
+        // The head's neck (its four left columns) is centred on the ridge, so it stands on the roof instead of hanging beside it
+        Geant.put(c, "tete_cheval_geante", 10, roofTop + 1, ZF, Direction.SOUTH);
+        Devanture.put(c, GX0 + 8, yg + GATE_H, ZF + 1, Direction.SOUTH, "ecuries");
+        Brush.wallLantern(c, GX0 - 1, yg + 3, ZF, Direction.SOUTH, p);
+        Brush.wallLantern(c, GX0 + 9, yg + 3, ZF, Direction.SOUTH, p);
+        // Windows high on the flanks, for the boxes
+        for (final int z : new int[] {4, 8, 12, 16, 20, 23})
+        {
+            Brush.window(c, X0, yg + 4, z, 1, 2, Direction.WEST, p, true, false);
+            Brush.window(c, X1, yg + 4, z, 1, 2, Direction.EAST, p, true, false);
         }
         // Cupola on the ridge: a small louvred box with its own roof and a weathervane
         cupola(c, f1, p);
@@ -105,14 +126,9 @@ public final class Ecuries implements CiteStructure
         boxes(c, site, yg, f1, p, seed);
         lobby(c, site, yg, f1, p, seed);
         paddocks(c, site, yg, seed);
-        forecourt(c, yg, seed);
+        paddocksInFront(c, site, yg, seed);
         Bati.retain(c, site, yg, seed);
-        Bati.ramp(c, site, 11, 14, yg, seed);
-        // The plot's gate on its edge, where the logical plan declares the door (the building stands back behind its yard)
-        if (Portail.declared(site))
-        {
-            Portail.gate(site, c, Bati.near(12, Portail.declaredX(site)), 2, yg, p.door(), p.timber().axis(Direction.Axis.Y), Bati.PAVE_A.get(), st(Blocks.SPRUCE_FENCE));
-        }
+        Bati.ramp(c, site, LANE0, LANE0 + 3, yg, seed);
     }
 
     private static void grounds(final Canvas c, final int yg, final long seed)
@@ -122,7 +138,7 @@ public final class Ecuries implements CiteStructure
         {
             for (int z = 0; z < 36; z++)
             {
-                final boolean paddock = z <= ZF && (x < X0 || x > X1);
+                final boolean paddock = z <= ZF && (x < X0 || x > X1) || z > ZF && z < 34 && (x < LANE0 - 1 || x > LANE0 + 4) && x > 0 && x < 23;
                 final boolean back = z < ZB + 1 && (x < X0 || x > X1);
                 if (paddock || back)
                 {
@@ -139,34 +155,6 @@ public final class Ecuries implements CiteStructure
                 }
             }
         }
-    }
-
-    private static void loftDoor(final Canvas c, final int f1, final Palette p)
-    {
-        // A square opening in the gable plaster, shutters either side, a beam and a pulley, hay inside
-        for (int dx = 0; dx < 2; dx++)
-        {
-            for (int dy = 0; dy < 2; dy++)
-            {
-                c.set(12 + dx, f1 + 2 + dy, ZF, st(Blocks.AIR));
-            }
-        }
-        for (final int x : new int[] {11, 14})
-        {
-            c.set(x, f1 + 2, ZF + 1, Bati.trapdoor(Blocks.SPRUCE_TRAPDOOR, Direction.SOUTH, true, false));
-            c.set(x, f1 + 3, ZF + 1, Bati.trapdoor(Blocks.SPRUCE_TRAPDOOR, Direction.SOUTH, true, false));
-        }
-        for (int z = ZF; z <= ZF + 2; z++)
-        {
-            c.set(12, f1 + 5, z, st(Blocks.DARK_OAK_FENCE));
-        }
-        c.set(12, f1 + 4, ZF + 2, Bati.chain());
-        c.set(12, f1 + 3, ZF + 2, st(Blocks.HAY_BLOCK));
-        c.set(12, f1 + 1, ZF - 1, st(Blocks.HAY_BLOCK));
-        c.set(13, f1 + 1, ZF - 1, st(Blocks.HAY_BLOCK));
-        c.set(12, f1 + 1, ZF - 2, st(Blocks.HAY_BLOCK));
-        c.set(12, f1 + 2, ZF - 1, st(Blocks.HAY_BLOCK));
-        // The roof stairs next to the loft door must not be eaten: nothing else is cleared here
     }
 
     private static void cupola(final Canvas c, final int f1, final Palette p)
@@ -209,9 +197,9 @@ public final class Ecuries implements CiteStructure
     private static void boxes(final Canvas c, final Site site, final int yg, final int f1, final Palette p, final long seed)
     {
         final int y = yg + 1;
-        final int[] centres = {4, 8, 12, 16, 20};
+        final int[] centres = {3, 7, 11, 15, 19};
         // Partitions across each side, with a post at each, planks to waist height and a fence above
-        for (final int z : new int[] {2, 6, 10, 14, 18, 22})
+        for (final int z : new int[] {5, 9, 13, 17, 21})
         {
             for (int x = X0 + 1; x <= 9; x++)
             {
@@ -251,24 +239,22 @@ public final class Ecuries implements CiteStructure
             c.set(X0 + 1, y, zc + 1, st(Blocks.WATER_CAULDRON).setValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL, 3));
             c.set(X0 + 1, y, zc, Bati.trapdoor(Blocks.SPRUCE_TRAPDOOR, Direction.EAST, false, false));
             site.animal(8, y, zc, "minecraft:horse", "cheval-" + zc);
-            // The box's own back door onto the paddock
-            Brush.door(c, X0, y, zc, Direction.WEST, p.door(), false);
         }
         // East side: tack room, hay store, farrier, foal, feed store
         // Tack room
-        c.set(X1 - 1, y, 3, st(Blocks.LECTERN).setValue(net.minecraft.world.level.block.LecternBlock.FACING, Direction.WEST));
-        c.set(X1 - 1, y, 5, st(Blocks.CARTOGRAPHY_TABLE));
-        c.set(16, y, 3, st(Blocks.CHEST).setValue(net.minecraft.world.level.block.ChestBlock.FACING, Direction.SOUTH));
-        for (int z = 3; z <= 5; z++)
+        c.set(X1 - 1, y, 2, st(Blocks.LECTERN).setValue(net.minecraft.world.level.block.LecternBlock.FACING, Direction.WEST));
+        c.set(X1 - 1, y, 4, st(Blocks.CARTOGRAPHY_TABLE));
+        c.set(16, y, 2, st(Blocks.CHEST).setValue(net.minecraft.world.level.block.ChestBlock.FACING, Direction.SOUTH));
+        for (int z = 2; z <= 4; z++)
         {
             c.set(X1 - 1, y + 3, z, st(Blocks.CHAIN).setValue(net.minecraft.world.level.block.ChainBlock.AXIS, Direction.Axis.Y));
         }
-        c.set(X1 - 1, y + 1, 4, Bati.stairs(Blocks.DARK_OAK_STAIRS, Direction.EAST, false));
-        c.set(X1 - 1, y, 4, st(Blocks.SPRUCE_FENCE));
+        c.set(X1 - 1, y + 1, 3, Bati.stairs(Blocks.DARK_OAK_STAIRS, Direction.EAST, false));
+        c.set(X1 - 1, y, 3, st(Blocks.SPRUCE_FENCE));
         // Hay store
         for (int x = 15; x <= X1 - 1; x++)
         {
-            for (int z = 7; z <= 9; z++)
+            for (int z = 6; z <= 8; z++)
             {
                 for (int h = 0; h < (x + z) % 3 + 1; h++)
                 {
@@ -277,26 +263,26 @@ public final class Ecuries implements CiteStructure
             }
         }
         // Farrier's corner
-        c.set(X1 - 1, y, 11, st(Blocks.ANVIL).setValue(net.minecraft.world.level.block.AnvilBlock.FACING, Direction.SOUTH));
-        c.set(X1 - 1, y, 12, st(Blocks.GRINDSTONE).setValue(net.minecraft.world.level.block.GrindstoneBlock.FACE,
+        c.set(X1 - 1, y, 10, st(Blocks.ANVIL).setValue(net.minecraft.world.level.block.AnvilBlock.FACING, Direction.SOUTH));
+        c.set(X1 - 1, y, 11, st(Blocks.GRINDSTONE).setValue(net.minecraft.world.level.block.GrindstoneBlock.FACE,
           net.minecraft.world.level.block.state.properties.AttachFace.FLOOR));
-        c.set(X1 - 1, y, 13, st(Blocks.FURNACE).setValue(net.minecraft.world.level.block.FurnaceBlock.FACING, Direction.WEST));
-        c.set(16, y, 11, st(Blocks.WATER_CAULDRON).setValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL, 3));
+        c.set(X1 - 1, y, 12, st(Blocks.FURNACE).setValue(net.minecraft.world.level.block.FurnaceBlock.FACING, Direction.WEST));
+        c.set(16, y, 10, st(Blocks.WATER_CAULDRON).setValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL, 3));
         // Foal's box
-        site.animal(16, y, 16, "minecraft:donkey", "ane");
-        c.set(X1 - 1, y, 15, st(Blocks.HAY_BLOCK));
-        c.set(X1 - 1, y, 17, st(Blocks.WATER_CAULDRON).setValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL, 3));
+        site.animal(16, y, 15, "minecraft:donkey", "ane");
+        c.set(X1 - 1, y, 14, st(Blocks.HAY_BLOCK));
+        c.set(X1 - 1, y, 16, st(Blocks.WATER_CAULDRON).setValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL, 3));
         // Feed store: barrels, sacks, a composter
-        for (final int z : new int[] {19, 20, 21})
+        for (final int z : new int[] {18, 19, 20})
         {
             c.set(X1 - 1, y, z, st(Blocks.BARREL));
-            c.set(16, y, z, z == 20 ? st(Blocks.COMPOSTER) : st(Blocks.BROWN_WOOL));
+            c.set(16, y, z, z == 19 ? st(Blocks.COMPOSTER) : st(Blocks.BROWN_WOOL));
         }
-        c.set(X1 - 1, y + 1, 20, st(Blocks.BROWN_WOOL));
+        c.set(X1 - 1, y + 1, 19, st(Blocks.BROWN_WOOL));
         // A cat on the hay
-        site.animal(15, y + 1, 8, "minecraft:cat", "chat");
+        site.animal(15, y + 1, 7, "minecraft:cat", "chat");
         // Lighting the loft's underside
-        for (final int z : new int[] {4, 12, 20})
+        for (final int z : new int[] {3, 11, 19})
         {
             c.set(8, f1 - 1, z, Bati.lantern(Blocks.LANTERN, true));
             c.set(16, f1 - 1, z, Bati.lantern(Blocks.LANTERN, true));
@@ -315,48 +301,45 @@ public final class Ecuries implements CiteStructure
     private static void lobby(final Canvas c, final Site site, final int yg, final int f1, final Palette p, final long seed)
     {
         final int y = yg + 1;
-        // Counter across the lobby, the stable-master behind it, a ladder to the loft
-        for (int x = 10; x <= 14; x++)
+        // The lobby behind the cart door (z 22…24): the saddler behind a counter on the west side, clear of the
+        // wicket and of the aisle
+        for (int z = 22; z <= ZF - 1; z++)
         {
-            c.set(x, y, 24, st(Blocks.DARK_OAK_PLANKS));
-            c.set(x, y + 1, 24, Bati.slab(Blocks.DARK_OAK_SLAB, false));
+            c.set(9, y, z, st(Blocks.DARK_OAK_PLANKS));
+            c.set(9, y + 1, z, Bati.slab(Blocks.DARK_OAK_SLAB, false));
         }
-        c.set(10, y + 1, 24, Bati.candle(Blocks.CANDLE, 2));
-        c.set(14, y + 1, 24, st(Blocks.POTTED_RED_TULIP));
-        site.vendor(12, y, 23, Direction.SOUTH, "palefrenier");
-        Spots.figurant(site, 12, y, 26, Direction.NORTH, "ouvrier", "client-1");
-        Spots.figurant(site, 12 + 2, y, 27, Direction.NORTH, "passant", "client-2");
-        site.animal(11, y + 2, 24, "minecraft:cat", "chat-comptoir");
-        // Tack on the lobby walls: saddles (stairs), bridles (chains), rosettes (banners)
-        for (int z = 22; z <= 26; z += 2)
+        c.set(9, y + 1, 22, Bati.candle(Blocks.CANDLE, 2));
+        c.set(9, y + 1, 24, st(Blocks.POTTED_RED_TULIP));
+        site.vendor(8, y, 23, Direction.EAST, "palefrenier");
+        // The horse dealer faces him, and the stable-master stands outside, beside the wicket and off its lane; EcurieService
+        // puts both on the same cells in a city built before them
+        site.vendor(16, y, 23, Direction.WEST, "marchand_chevaux");
+        site.vendor(13, y, 27, Direction.SOUTH, "garde_ecuries");
+        Spots.figurant(site, 11, y, 23, Direction.WEST, "ouvrier", "client-1");
+        Spots.figurant(site, 13, y, 22, Direction.WEST, "passant", "client-2");
+        site.animal(9, y + 2, 23, "minecraft:cat", "chat-comptoir");
+        // Tack on the east wall: saddles (stairs), bridles (chains), rosettes (banners)
+        for (int z = 22; z <= 24; z += 2)
         {
-            c.set(X0 + 1, y + 1, z, Bati.stairs(Blocks.DARK_OAK_STAIRS, Direction.WEST, false));
-            c.set(X0 + 1, y, z, st(Blocks.SPRUCE_FENCE));
             c.set(X1 - 1, y + 1, z, Bati.stairs(Blocks.DARK_OAK_STAIRS, Direction.EAST, false));
             c.set(X1 - 1, y, z, st(Blocks.SPRUCE_FENCE));
             c.set(X1 - 1, y + 2, z, Bati.face(Blocks.RED_WALL_BANNER, Direction.WEST));
         }
-        for (int yy = y; yy <= f1; yy++)
+        // Ladder to the loft, in the north-west corner of the lobby, behind the counter
+        for (int yy = y; yy < f1; yy++)
         {
-            c.set(X0 + 1, yy, 25 + 0, yy == f1 ? p.floor().get() : st(Blocks.AIR));
+            c.set(X0 + 1, yy, 22, Bati.face(Blocks.LADDER, Direction.SOUTH));
         }
-        // Ladder to the loft, in the north-west corner of the lobby
-        for (int yy = y; yy <= f1; yy++)
-        {
-            c.set(X0 + 1, yy, 26, Bati.face(Blocks.LADDER, Direction.EAST));
-        }
-        // Hay and a barrel by the door, a bench
-        c.set(X1 - 1, y, 26, st(Blocks.BARREL));
-        c.set(X0 + 2, y, 26, Bati.BANC.stairs(Direction.WEST, false));
-        Bati.hangLamp(c, 12, f1 - 3, 25, 2, Blocks.LANTERN);
-        Bati.hangLamp(c, 9, f1 - 3, 23, 2, Blocks.LANTERN);
+        c.set(X0 + 1, f1, 22, st(Blocks.AIR));
+        c.set(X1 - 1, y, 23, st(Blocks.BARREL));
+        Bati.hangLamp(c, 12, f1 - 3, 23, 2, Blocks.LANTERN);
         Bati.hangLamp(c, 15, f1 - 3, 23, 2, Blocks.LANTERN);
-        // The loft: bales and a pile of hay for the horses, a hatch to the lobby
+        // The loft: bales and a pile of hay for the horses
         for (int x = X0 + 1; x <= X1 - 1; x++)
         {
             for (int z = ZB + 1; z <= ZF - 1; z++)
             {
-                if (Brush.noise(seed + 8, x, f1, z) < 0.2 && !(x == X0 + 1 && z == 26))
+                if (Brush.noise(seed + 8, x, f1, z) < 0.2 && !(x == X0 + 1 && z >= 21))
                 {
                     c.set(x, f1 + 1, z, st(Blocks.HAY_BLOCK));
                     if (Brush.noise(seed + 9, x, f1, z) < 0.4)
@@ -366,7 +349,6 @@ public final class Ecuries implements CiteStructure
                 }
             }
         }
-        c.set(X0 + 1, f1, 26, st(Blocks.AIR));
     }
 
     // ---------------------------------------------------------------- Paddocks
@@ -377,16 +359,16 @@ public final class Ecuries implements CiteStructure
         {
             final int xa = west ? 0 : X1 + 1;
             final int xb = west ? X0 - 1 : 23;
-            // Fence round the outside of the paddock, with a gate at the south end toward the forecourt
+            // Fence round the outside of the meadow, with a gate at the south end into the paddock in front
             for (int x = xa; x <= xb; x++)
             {
-                c.set(x, yg + 1, 0, st(Blocks.SPRUCE_FENCE));
-                c.set(x, yg + 1, ZF + 1, x == (xa + xb) / 2 ? st(Blocks.SPRUCE_FENCE_GATE).setValue(FenceGateBlock.FACING, Direction.NORTH) : st(Blocks.SPRUCE_FENCE));
+                c.set(x, yg + 1, 0, Palettes.RAMBARDE.get());
+                c.set(x, yg + 1, ZF + 1, x == (xa + xb) / 2 ? st(Blocks.SPRUCE_FENCE_GATE).setValue(FenceGateBlock.FACING, Direction.NORTH) : Palettes.RAMBARDE.get());
             }
             for (int z = 0; z <= ZF + 1; z++)
             {
                 final int edge = west ? 0 : 23;
-                c.set(edge, yg + 1, z, st(Blocks.SPRUCE_FENCE));
+                c.set(edge, yg + 1, z, Palettes.RAMBARDE.get());
             }
             // A tree in the middle of it, a trough, hay, a jump
             final int tx = west ? 2 : 21;
@@ -402,8 +384,8 @@ public final class Ecuries implements CiteStructure
             final int jx = west ? 2 : 22;
             for (int h = 1; h <= 2; h++)
             {
-                c.set(jx, yg + h, 22, st(Blocks.SPRUCE_FENCE));
-                c.set(jx + (west ? 2 : -2), yg + h, 22, st(Blocks.SPRUCE_FENCE));
+                c.set(jx, yg + h, 22, Palettes.RAMBARDE.get());
+                c.set(jx + (west ? 2 : -2), yg + h, 22, Palettes.RAMBARDE.get());
             }
             c.set(jx + (west ? 1 : -1), yg + 2, 22, Bati.trapdoor(Blocks.SPRUCE_TRAPDOOR, Direction.SOUTH, true, false));
             site.animal(west ? 3 : 21, yg + 1, 10, "minecraft:horse", west ? "pre-ouest-1" : "pre-est-1");
@@ -436,68 +418,45 @@ public final class Ecuries implements CiteStructure
         }
     }
 
-    // ---------------------------------------------------------------- Forecourt
+    // ---------------------------------------------------------------- Paddocks in front
 
-    private static void forecourt(final Canvas c, final int yg, final long seed)
+    /**
+     * Between the barn and the street: the paved lane to the cart door (x LANE0…LANE0 + 3), and either side of it a
+     * paddock with hay, a trough and two horses, fenced on its street side, so that the horses are seen from the street.
+     * The lane has no gate: the cart door is the only door. The east paddock carries the stables' signboard against its
+     * street fence, from the lane fence on; its second horse appears one row further back, so that its body (1.4 blocks
+     * wide) does not start inside the signboard's post.
+     */
+    private static void paddocksInFront(final Canvas c, final Site site, final int yg, final long seed)
     {
-        // Hitching rails either side of the path, with a horse trough and a hay cart
-        for (int x = 3; x <= 8; x++)
+        final int zFront = 34;
+        for (final boolean west : new boolean[] {true, false})
         {
-            c.set(x, yg + 1, 31, st(x % 2 == 0 ? Blocks.SPRUCE_FENCE : Blocks.SPRUCE_FENCE));
-            c.set(x, yg + 2, 31, x % 2 == 1 ? st(Blocks.SPRUCE_FENCE) : st(Blocks.AIR));
+            final int xa = west ? 0 : LANE0 + 4;
+            final int xb = west ? LANE0 - 1 : 23;
+            final int inner = west ? xb : xa;
+            for (int x = xa; x <= xb; x++)
+            {
+                c.set(x, yg + 1, zFront, Palettes.RAMBARDE.get());
+            }
+            for (int z = ZF + 1; z <= zFront; z++)
+            {
+                c.set(inner, yg + 1, z, Palettes.RAMBARDE.get());
+                c.set(west ? 0 : 23, yg + 1, z, Palettes.RAMBARDE.get());
+            }
+            final int mid = (xa + xb) / 2;
+            c.set(mid - 2, yg + 1, 30, st(Blocks.HAY_BLOCK));
+            c.set(mid - 2, yg + 1, 31, st(Blocks.HAY_BLOCK));
+            c.set(mid - 2, yg + 2, 30, st(Blocks.HAY_BLOCK));
+            c.set(mid + 2, yg + 1, 28, st(Blocks.WATER_CAULDRON).setValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL, 3));
+            site.animal(mid, yg + 1, 29, "minecraft:horse", west ? "enclos-ouest-1" : "enclos-est-1");
+            site.animal(mid + 1, yg + 1, west ? 32 : 31, "minecraft:horse", west ? "enclos-ouest-2" : "enclos-est-2");
         }
-        for (int x = 3; x <= 8; x++)
-        {
-            c.set(x, yg + 2, 31, st(Blocks.AIR));
-        }
-        for (final int x : new int[] {3, 8})
-        {
-            c.set(x, yg + 2, 31, st(Blocks.SPRUCE_FENCE));
-        }
-        for (int x = 4; x <= 7; x++)
-        {
-            c.set(x, yg + 2, 31, Bati.trapdoor(Blocks.SPRUCE_TRAPDOOR, Direction.SOUTH, true, false).setValue(net.minecraft.world.level.block.TrapDoorBlock.OPEN, false)
-                                  .setValue(net.minecraft.world.level.block.TrapDoorBlock.HALF, net.minecraft.world.level.block.state.properties.Half.BOTTOM));
-        }
-        for (int x = 16; x <= 21; x++)
-        {
-            c.set(x, yg + 1, 31, st(Blocks.SPRUCE_FENCE));
-        }
-        for (final int x : new int[] {16, 21})
-        {
-            c.set(x, yg + 2, 31, st(Blocks.SPRUCE_FENCE));
-        }
-        for (int x = 17; x <= 20; x++)
-        {
-            c.set(x, yg + 2, 31, Bati.trapdoor(Blocks.SPRUCE_TRAPDOOR, Direction.SOUTH, false, false));
-        }
-        // Trough
-        for (int x = 4; x <= 6; x++)
-        {
-            c.set(x, yg + 1, 33, st(Blocks.SPRUCE_PLANKS));
-            c.set(x, yg + 2, 33, st(Blocks.WATER_CAULDRON).setValue(net.minecraft.world.level.block.LayeredCauldronBlock.LEVEL, 3));
-        }
-        // Hay cart: a bed of stairs and planks, wheels of fences/trapdoors, a load of bales
-        c.set(18, yg + 1, 33, st(Blocks.SPRUCE_FENCE));
-        c.set(19, yg + 1, 33, st(Blocks.SPRUCE_FENCE));
-        c.set(18, yg + 2, 33, st(Blocks.SPRUCE_PLANKS));
-        c.set(19, yg + 2, 33, st(Blocks.SPRUCE_PLANKS));
-        c.set(18, yg + 2, 34, st(Blocks.SPRUCE_PLANKS));
-        c.set(19, yg + 2, 34, st(Blocks.SPRUCE_PLANKS));
-        c.set(18, yg + 1, 34, st(Blocks.SPRUCE_FENCE));
-        c.set(19, yg + 1, 34, st(Blocks.SPRUCE_FENCE));
-        c.set(18, yg + 3, 33, st(Blocks.HAY_BLOCK));
-        c.set(19, yg + 3, 33, st(Blocks.HAY_BLOCK));
-        c.set(18, yg + 3, 34, st(Blocks.HAY_BLOCK));
-        c.set(19, yg + 4, 33, st(Blocks.HAY_BLOCK));
-        // Lamps, a bench, flowers
-        Bati.streetLamp(c, 10, yg + 1, 30);
-        Bati.streetLamp(c, 15, yg + 1, 30);
-        c.set(9, yg + 1, 29, Bati.BANC.stairs(Direction.WEST, false));
-        c.set(15, yg + 1, 29, Bati.BANC.stairs(Direction.EAST, false));
-        for (final int[] f : new int[][] {{1, 29}, {22, 29}, {1, 34}, {22, 34}, {11, 29}, {14, 29}})
-        {
-            Bati.pot(c, f[0], yg + 1, f[1], seed);
-        }
+        // The signboard in the east paddock, facing the street just behind its fence: posts at x LANE0 + 5 and LANE0 + 9
+        Geant.put(c, "ecriteau_ecuries", LANE0 + 9, yg + 1, zFront - 1, Direction.SOUTH);
+        // The lane: paved to the door, two lamps where it meets the street
+        Bati.yard(c, LANE0, ZF + 1, LANE0 + 3, site.depth() - 1, yg, seed);
+        Bati.streetLamp(c, LANE0 - 1, yg + 1, site.depth() - 1);
+        Bati.streetLamp(c, LANE0 + 4, yg + 1, site.depth() - 1);
     }
 }

@@ -18,14 +18,16 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Server side of the warehouse register: withdraw and deposit from inside the warehouse, for colony members only.
- * The warehouse stays the place to go: the register only works for a player standing inside it.
+ * Server side of the warehouse register: withdraw and deposit at the warehouse, for colony members only. The warehouse
+ * stays the place to go: the register works for a player inside it or around it, up to {@link #PORTEE} blocks from its
+ * walls, which is where a right click on them opens it (naif-1: 5 clicks for nothing from just outside).
  */
 public final class Terminal
 {
@@ -34,6 +36,8 @@ public final class Terminal
      */
     private static final int FIRST_MAIN_SLOT = 9;
     private static final int LAST_MAIN_SLOT  = 35;
+    /** How far from the warehouse's walls the register still answers, in blocks. */
+    public static final int PORTEE = 8;
 
     private Terminal()
     {
@@ -123,22 +127,39 @@ public final class Terminal
     @Nullable
     private static BuildingWareHouse access(final ServerPlayer player, final BlockPos pos)
     {
-        final IColony colony = IColonyManager.getInstance().getColonyByPosFromWorld(player.level(), pos);
+        // Never the claim lookup, which reads the chunk at a position the client sent, a million blocks away if it likes (CIT-05)
+        IColony colony = null;
+        for (final IColony candidate : IColonyManager.getInstance().getColonies(player.level()))
+        {
+            if (candidate.getBuildingManager().getBuilding(pos) != null)
+            {
+                colony = candidate;
+                break;
+            }
+        }
         if (colony == null || !(colony.getBuildingManager().getBuilding(pos) instanceof BuildingWareHouse warehouse))
         {
             return null;
         }
         if (!colony.getPermissions().hasPermission(player, Action.ACCESS_HUTS))
         {
-            player.sendSystemMessage(Component.literal("Ce registre appartient à une autre colonie.").withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(Component.literal("Cet entrepôt appartient à une autre ville.").withStyle(ChatFormatting.RED));
             return null;
         }
-        final AABB inside = AABB.encapsulatingFullBlocks(warehouse.getCorners().getA(), warehouse.getCorners().getB()).inflate(1);
-        if (!inside.contains(player.position()))
+        if (!aPortee(warehouse.getCorners().getA(), warehouse.getCorners().getB(), player.position()))
         {
-            player.sendSystemMessage(Component.literal("Il faut être dans l'entrepôt pour utiliser son registre.").withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(Component.literal("Approche-toi de l'entrepôt.").withStyle(ChatFormatting.RED));
             return null;
         }
         return warehouse;
+    }
+
+    /**
+     * Whether a player standing at {@code at} may use the register of the warehouse with these corners: inside it or within
+     * {@link #PORTEE} blocks of it.
+     */
+    public static boolean aPortee(final BlockPos cornerA, final BlockPos cornerB, final Vec3 at)
+    {
+        return AABB.encapsulatingFullBlocks(cornerA, cornerB).inflate(PORTEE).contains(at);
     }
 }

@@ -9,6 +9,7 @@ import fr.kodistan.interregne.client.hut.recolte.RecolteSounds;
 import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
+import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.colony.BuildCosts;
 import fr.kodistan.interregne.network.OpenComptoirPayload;
 import fr.kodistan.interregne.network.RegionActionPayload;
@@ -118,7 +119,8 @@ final class DepotBody implements HutBody
     @Override
     public void tick(final IBuildingView building)
     {
-        if (++ticks % 20 == 0 && secondsLeft > 0)
+        // UiShot's fake data stays still: its layout check gathers several frames, a moving timer overlapped itself there
+        if (++ticks % 20 == 0 && secondsLeft > 0 && live)
         {
             secondsLeft--;
         }
@@ -303,6 +305,7 @@ final class DepotBody implements HutBody
         y = kit.hero(graphics, x, y, width, crate.stack(1), "RÉSERVE" + region, depot.stock() + " / " + depot.reserve() + (depot.reserve() > 1 ? " caisses" : " caisse"),
           full ? "Réserve pleine" : "Prochaine dans " + BuildCosts.formatSeconds(secondsLeft));
         kit.heroGauge(graphics, x, top, width, depot.stock(), depot.reserve());
+        kit.anchor(Anchors.DEPOT_RESERVE, x, top, width, y - 6 - top);
         if (full)
         {
             y = kit.note(graphics, x + 2, y, width - 4, "Production arrêtée : encaisse la réserve pour la relancer.", Palette.AMBER_TEXT) + 4;
@@ -323,9 +326,12 @@ final class DepotBody implements HutBody
         {
             final String n = String.valueOf(plain.sent());
             final String partly = plain.base() < total ? "\n" + partly(depot, total, plain) : "";
+            // Same geometry as BodyKit.buttonPair: « Encaisser » is its second button
+            final int cashW = kit.font().width("Encaisser " + n) + 16;
+            kit.anchor(Anchors.DEPOT_CASH, x + width - cashW, y, cashW, 20);
             y = kit.buttonPair(graphics, mouseX, mouseY, x, y, width, List.of("Récolter"), playWhy == null, playWhy != null ? playWhy : HOW, play,
               "Encaisser " + n, "Envoie " + crates(plain.sent()) + " à l'entrepôt, sans bonus." + partly,
-              () -> PacketDistributor.sendToServer(new RegionActionPayload(depot.comptoir(), RegionActionPayload.COMPTOIR_CASH, 0, 0)));
+              () -> PacketDistributor.sendToServer(new RegionActionPayload(depot.comptoir(), RegionActionPayload.COMPTOIR_CASH, 0, 0)), Anchors.DEPOT_HARVEST);
         }
         else
         {
@@ -334,8 +340,9 @@ final class DepotBody implements HutBody
             final Font font = kit.font();
             final int sw = font.width(motif) + 16;
             final int mw = width - sw - 4;
-            kit.bigButton(graphics, mouseX, mouseY, x, y, mw, "Récolter", playWhy == null, playWhy != null ? playWhy : HOW + "\n" + why, play);
+            kit.bigButton(graphics, mouseX, mouseY, x, y, mw, "Récolter", playWhy == null, playWhy != null ? playWhy : HOW + "\n" + why, play, Anchors.DEPOT_HARVEST);
             final int sx = x + mw + 4;
+            kit.anchor(Anchors.DEPOT_CASH, sx, y, sw, 20);
             final boolean over = Ui.inside(mouseX, mouseY, sx, y, sw, 20);
             Ui.button(graphics, font, sx, y, sw, 20, motif, Ui.ButtonStyle.SECONDARY, false, over);
             if (over)
@@ -448,7 +455,7 @@ final class DepotBody implements HutBody
         return depot.assault() && !DepotTuning.CASH_DURING_ASSAULT ? "Assaut en cours"
           : total <= 0 ? "Réserve vide"
             : depot.warehouse() == OpenComptoirPayload.WAREHOUSE_NONE ? "Pas d'entrepôt"
-              : depot.warehouse() == OpenComptoirPayload.WAREHOUSE_UNLOADED ? "Hors de la colonie"
+              : depot.warehouse() == OpenComptoirPayload.WAREHOUSE_UNLOADED ? "Hors de la ville"
                 : "Entrepôt plein";
     }
 
@@ -550,7 +557,7 @@ final class DepotBody implements HutBody
 
         if (shown.running())
         {
-            return kit.note(graphics, x + 2, y, width - 4, "La caisse suit la souris : attrape les ressources · Échap pour arrêter.", Palette.MUTED) + 4;
+            return kit.note(graphics, x + 2, y, width - 4, "Échap pour quitter.", Palette.MUTED) + 4;
         }
 
         // The result: cash the reserve with the bonus, or play again
@@ -596,7 +603,7 @@ final class DepotBody implements HutBody
             {
                 play(depot.comptoir(), crate);
             }
-        });
+        }, Anchors.DEPOT_BONUS);
         kit.button(graphics, mouseX, mouseY, x, y, "Retour", Ui.ButtonStyle.SECONDARY, true, "Revenir à la réserve sans encaisser : le bonus est perdu.", this::discard);
         return y + 20;
     }
@@ -617,7 +624,7 @@ final class DepotBody implements HutBody
 
     private static int crates(final BodyKit kit, final GuiGraphics graphics, final int x, int y, final int width)
     {
-        Ui.label(graphics, kit.font(), "CAISSES À L'ENTREPÔT DE LA COLONIE", x, y);
+        Ui.label(graphics, kit.font(), "CAISSES À L'ENTREPÔT DE LA VILLE", x, y);
         y += 11;
         final Crate[] all = Crate.values();
         // One column when two would cut the names

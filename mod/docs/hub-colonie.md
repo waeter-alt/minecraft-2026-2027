@@ -30,7 +30,7 @@ La clarté d'abord : la même page parchemin que les huttes (menu à gauche, car
 - **Intendance** (remplace « Demandes », 2026-11-04) :
   - Deux cartes : Doléances (soigner les malades, nourrir les affamés) et Fournitures des travailleurs (ce que personne dans la colonie ne fournit).
   - Chaque carte a un bouton « Tout régler » avec son prix en pièces et en Influence, et « Voir la liste » pour régler ligne par ligne.
-  - Le prix est payé par le trésor de la colonie puis la bourse du joueur, plus l'Influence du joueur. C'est volontairement plus cher que de construire le bon bâtiment (`colony/IntendanceDesk`).
+  - Le prix est payé par le trésor de la colonie puis la bourse du joueur, plus l'Influence de la colonie (tout membre peut régler). C'est volontairement plus cher que de construire le bon bâtiment (`colony/IntendanceDesk`).
   - Le serveur envoie exactement les lignes qu'il réglera. L'achat automatique d'origine est désactivé par défaut.
 - **Murailles** : onglet réservé, en préparation.
 - **Colonne de gauche** : les pages en haut, les outils (Carte, Statistiques, Réglages, Permissions, Alliances, Apparence) en bas. Les outils passent en grille d'icônes quand la hauteur manque, puis la colonne défile à la molette.

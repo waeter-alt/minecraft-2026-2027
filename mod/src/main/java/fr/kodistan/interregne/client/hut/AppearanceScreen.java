@@ -53,7 +53,7 @@ public final class AppearanceScreen extends ModuleScreen
 
     private boolean allowed()
     {
-        return building.getColony().getPermissions().hasPermission(minecraft.player, Action.EDIT_PERMISSIONS);
+        return fr.kodistan.interregne.politics.Membership.isMember(building.getColony(), minecraft.player);
     }
 
     private static String pretty(final String id)
@@ -96,10 +96,10 @@ public final class AppearanceScreen extends ModuleScreen
     {
         final IColonyView colony = building.getColony();
         final boolean allowed = allowed();
-        final String why = allowed ? null : "Réservé au chef de la colonie et à ses officiers.";
+        final String why = allowed ? null : "Réservé au chef de la ville et à ses officiers.";
 
         // The colour, as swatches
-        Ui.label(graphics, font, "COULEUR DE LA COLONIE", x, y);
+        Ui.label(graphics, font, "COULEUR DE LA VILLE", x, y);
         y += 11;
         final List<ChatFormatting> colors = java.util.Arrays.stream(ChatFormatting.values()).filter(ChatFormatting::isColor).toList();
         for (int i = 0; i < colors.size(); i++)

@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+# Refait de rien le monde du tutoriel « Tuto_premiere_connexion » : un monde plat neuf, en survie, paisible, où le
+# joueur Dev arrive pour la première fois (sans données de joueur) au centre d'un terrain libre de 64 x 64, pour faire
+# le parcours du tutoriel en entier (doc : docs/tutoriel.md). Rien n'est supposé déjà en place dans run/.
+#
+#   cd mod && bash tools/tuto_world.sh              (Git Bash, client Minecraft fermé)
+#
+# 1. sauvegarde run/server/server.properties, puis écrit le sien (monde plat, herbe en Y -40, level-name=Tuto_premiere_connexion,
+#    survie, paisible), run/server/eula.txt et run/server/scenario/request.properties (scenario=tuto-monde, stop=true) ;
+# 2. lance ./gradlew runServer : le scénario `tuto-monde` (dev/TutoMonde) vérifie le terrain libre et fixe le
+#    point d'apparition en son centre (rayon 0), écrit run/server/scenario/done.txt et arrête le serveur ;
+# 3. refuse le résultat si done.txt manque ou contient une ligne FAIL / ERROR ;
+# 4. range l'ancien run/client/saves/Tuto_premiere_connexion dans run/client/saves-old/Tuto_premiere_connexion_precedent,
+#    copie le nouveau sans playerdata/ (ni stats/, ni advancements/) et y active les commandes (level.dat : allowCommands) ;
+# 5. relit level.dat (survie, commandes, paisible, aucun joueur enregistré) et vérifie l'absence de playerdata/ ;
+# 6. rétablit server.properties, même en cas d'échec (trap).
+#
+# La preuve serveur des objectifs du tutoriel est dans les GameTests (dev/gametest/TutorielTests) : l'ancien scénario
+# `--scenario`, qui rejouait les 21 étapes linéaires, a disparu avec elles.
+#
+# Pourquoi l'herbe en Y -40 : la Mine à couronnes et certaines fermes creusent sous le sol ; le monde plat par défaut
+# (herbe en Y -61, trois couches de terre sur la bedrock) n'en laisse pas la place.
+set -euo pipefail
+
+if [ "${1:-}" = "--scenario" ]; then
+  echo "tuto_world : --scenario n'existe plus, la preuve serveur est dans les GameTests TutorielTests" >&2
+  exit 2
+fi
+MODE=monde
+NOM=Tuto_premiere_connexion
+SCENARIO=tuto-monde
+TICKS=200
+
+cd "$(dirname "$0")/.."
+
+SERVER=run/server
+PROPS="$SERVER/server.properties"
+mkdir -p "$SERVER/scenario"
+SAUVEGARDE=""
+if [ -f "$PROPS" ]; then
+  SAUVEGARDE="$(mktemp "$SERVER/server.properties.avant_tuto.XXXXXX")"
+  cp "$PROPS" "$SAUVEGARDE"
+fi
+retablir() {
+  rm -f "$SERVER/scenario/request.properties"
+  if [ -n "$SAUVEGARDE" ]; then
+    mv -f "$SAUVEGARDE" "$PROPS"
+  else
+    rm -f "$PROPS"
+  fi
+}
+trap retablir EXIT
+
+rm -rf "${SERVER:?}/$NOM" "$SERVER/scenario/done.txt"
+
+cat > "$PROPS" <<PROPS
+level-name=$NOM
+motd=$NOM
+level-type=minecraft\:flat
+generator-settings={"layers"\:[{"block"\:"minecraft\:bedrock","height"\:1},{"block"\:"minecraft\:stone","height"\:20},{"block"\:"minecraft\:dirt","height"\:3},{"block"\:"minecraft\:grass_block","height"\:1}],"biome"\:"minecraft\:plains","structure_overrides"\:[],"features"\:false,"lakes"\:false}
+generate-structures=false
+level-seed=
+gamemode=survival
+difficulty=peaceful
+spawn-monsters=false
+spawn-protection=0
+max-tick-time=-1
+online-mode=false
+PROPS
+echo "eula=true" > "$SERVER/eula.txt"
+printf 'scenario=%s\nticks=%s\nevery=20000\nstop=true\n' "$SCENARIO" "$TICKS" > "$SERVER/scenario/request.properties"
+
+LOG="$SERVER/tuto_world_$MODE.log"
+echo "tuto_world : $NOM par ./gradlew runServer, scénario $SCENARIO (journal : $LOG)"
+./gradlew runServer --console=plain > "$LOG" 2>&1 || true
+
+DONE="$SERVER/scenario/done.txt"
+if [ ! -f "$DONE" ]; then
+  echo "ÉCHEC : $DONE absent, voir $LOG" >&2
+  exit 1
+fi
+cat "$DONE"
+if grep -qE '^(FAIL|ERROR)' "$DONE"; then
+  echo "ÉCHEC : le scénario $SCENARIO n'est pas entièrement vert" >&2
+  exit 1
+fi
+
+grep -qE '^PASS terrain libre' "$DONE" && grep -qE "^PASS point d'apparition" "$DONE" \
+  || { echo "ÉCHEC : terrain libre ou point d'apparition non confirmé" >&2; exit 1; }
+[ -f "$SERVER/$NOM/level.dat" ] || { echo "ÉCHEC : $SERVER/$NOM/level.dat absent" >&2; exit 1; }
+
+SAVES=run/client/saves
+OLD=run/client/saves-old
+mkdir -p "$SAVES" "$OLD"
+if [ -d "$SAVES/$NOM" ]; then
+  rm -rf "${OLD:?}/${NOM}_precedent"
+  mv "$SAVES/$NOM" "$OLD/${NOM}_precedent"
+fi
+cp -r "$SERVER/$NOM" "$SAVES/$NOM"
+rm -f "$SAVES/$NOM/session.lock"
+# Un joueur neuf : aucune donnée de joueur, sinon Dev n'arriverait pas au point d'apparition ni sans la baguette
+rm -rf "${SAVES:?}/$NOM/playerdata" "$SAVES/$NOM/stats" "$SAVES/$NOM/advancements"
+
+# Un monde de serveur n'a pas allowCommands : sans lui, le monde solo ouvert par le client refuse /tp et /gamemode
+python -I -c "import nbtlib" 2>/dev/null || python -m pip install --quiet nbtlib
+python -I -X utf8 - "$SAVES/$NOM/level.dat" <<'PY'
+import sys
+import nbtlib
+from nbtlib.tag import Byte
+path = sys.argv[1]
+f = nbtlib.load(path, gzipped=True)
+f['Data']['allowCommands'] = Byte(1)
+f.save(path, gzipped=True)
+PY
+
+# Relecture : ce que le client ouvrira vraiment
+python -I -X utf8 - "$SAVES/$NOM" <<'PY'
+import os
+import sys
+import nbtlib
+save = sys.argv[1]
+data = nbtlib.load(os.path.join(save, 'level.dat'), gzipped=True)['Data']
+game_type = int(data['GameType'])
+commands = int(data['allowCommands'])
+difficulty = int(data.get('Difficulty', -1))
+hardcore = int(data.get('hardcore', 0))
+player = 'Player' in data
+playerdata = os.path.exists(os.path.join(save, 'playerdata'))
+print('level.dat relu : GameType=%d (0 = survie) allowCommands=%d Difficulty=%d (0 = paisible) hardcore=%d joueur enregistré=%s playerdata/=%s'
+      % (game_type, commands, difficulty, hardcore, 'oui' if player else 'non', 'présent' if playerdata else 'absent'))
+problems = []
+if game_type != 0:
+    problems.append('pas en survie')
+if commands != 1:
+    problems.append('commandes coupées')
+if difficulty != 0:
+    problems.append('pas paisible')
+if hardcore:
+    problems.append('hardcore')
+if player:
+    problems.append('un joueur est enregistré dans level.dat')
+if playerdata:
+    problems.append('playerdata/ présent')
+if problems:
+    print('ÉCHEC : ' + ', '.join(problems), file=sys.stderr)
+    sys.exit(1)
+PY
+echo "tuto_world : $SAVES/$NOM prêt (ancien monde éventuel dans $OLD/${NOM}_precedent)"

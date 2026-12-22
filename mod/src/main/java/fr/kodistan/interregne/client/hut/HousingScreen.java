@@ -89,7 +89,7 @@ public final class HousingScreen extends ParchmentScreen
     {
         if (parent == null)
         {
-            building.openGui(false);
+            backToBuilding(building);
             return;
         }
         super.onClose();
@@ -165,7 +165,7 @@ public final class HousingScreen extends ParchmentScreen
         }
         else
         {
-            top += Ui.banner(graphics, font, x, top, width, Ui.State.WAIT, places, manual ? "choisis qui emménage ci-dessous" : "la colonie la remplira d'elle-même");
+            top += Ui.banner(graphics, font, x, top, width, Ui.State.WAIT, places, manual ? "choisis qui emménage ci-dessous" : "la ville la remplira d'elle-même");
         }
         top += 19;
 
@@ -351,8 +351,8 @@ public final class HousingScreen extends ParchmentScreen
     {
         return switch (building.getHiringMode())
         {
-            case DEFAULT -> "Suit le réglage de la colonie (" + (colony().isManualHousing() ? "manuelle" : "automatique") + "). Clique pour changer.";
-            case AUTO -> "La colonie loge ici d'elle-même ses citoyens sans toit. Clique pour changer.";
+            case DEFAULT -> "Suit le réglage de la ville (" + (colony().isManualHousing() ? "manuelle" : "automatique") + "). Clique pour changer.";
+            case AUTO -> "La ville loge ici d'elle-même ses citoyens sans toit. Clique pour changer.";
             case MANUAL -> "Toi seul choisis qui habite ici. Clique pour changer.";
             case LOCKED -> "Plus personne n'emménage ; les habitants restent. Clique pour changer.";
         };

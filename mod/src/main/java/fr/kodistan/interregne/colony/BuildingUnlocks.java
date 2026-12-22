@@ -31,9 +31,10 @@ public final class BuildingUnlocks
     public static final int MAX_LEVEL = 5;
 
     /**
-     * Roads, bridges, walls (pieces) and canals, the catalogue's Aménagements.
+     * Roads, bridges, walls (pieces) and canals, the catalogue's Aménagements: from the start, so a town lays its paths as
+     * its first houses rise.
      */
-    public static final int GROUNDS_LEVEL = 2;
+    public static final int GROUNDS_LEVEL = 1;
     public static final int DECORATION_LEVEL = 2;
     /**
      * Tracing the colony's wall, from the catalogue or from the town hall.
@@ -84,6 +85,8 @@ public final class BuildingUnlocks
         // Not in Duncan's table of 2026-12-01: the Mine à couronnes (2026-12-02), from the start, beside the bank it fills
         add(Group.FUNDAMENTALS, 1, true, "mine_couronnes");
         add(Group.FUNDAMENTALS, 1, true, "residence", "cook");
+        // Not in Duncan's table of 2026-12-01: the Écurie (2026-12-21), from the start, one per town
+        add(Group.FUNDAMENTALS, 1, true, "ecurie");
         add(Group.FUNDAMENTALS, 2, true, "relais_commercial");
 
         add(Group.FOOD, 1, true, "chickenherder", "farmer");
@@ -105,7 +108,7 @@ public final class BuildingUnlocks
         add(Group.SERVICES, 3, true, "graveyard");
         add(Group.SERVICES, 4, true, "mysticalsite", "dyer");
 
-        add(Group.ARMY, 2, true, "guardtower", "barracks", "combatacademy");
+        add(Group.ARMY, 2, true, "barracks", "combatacademy", "guardtower");
         // Not in Duncan's table: a barracks' tower, placed by the barracks itself, unlocked with it and left out of the counters
         add(Group.ARMY, 2, false, "barrackstower");
         add(Group.ARMY, 3, true, "archery", "fletcher");

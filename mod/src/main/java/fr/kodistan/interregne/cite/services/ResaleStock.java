@@ -145,9 +145,10 @@ public final class ResaleStock extends SavedData
     }
 
     /**
-     * Shelves what the Empire just bought.
+     * Shelves what the Empire just bought; returns the id of the lot it went into (an existing lot of the same item, or a
+     * new one).
      */
-    public void add(final ItemStack sold)
+    public int add(final ItemStack sold)
     {
         final int count = sold.getCount();
         for (final Lot lot : lots)
@@ -156,16 +157,51 @@ public final class ResaleStock extends SavedData
             {
                 lot.count += count;
                 setDirty();
-                return;
+                return lot.id;
             }
         }
         final ItemStack one = sold.copyWithCount(1);
-        lots.add(new Lot(nextId++, one, count));
+        final Lot lot = new Lot(nextId++, one, count);
+        lots.add(lot);
         while (lots.size() > MAX_LOTS)
         {
             lots.removeFirst();
         }
         setDirty();
+        return lot.id;
+    }
+
+    /** Whether a lot of this item (same components) is on the shelves: selling more of it opens no new lot. */
+    public boolean has(final ItemStack item)
+    {
+        for (final Lot lot : lots)
+        {
+            if (ItemStack.isSameItemSameComponents(lot.item, item))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Takes {@code count} units off lot {@code id} when it still holds that item (same components) and enough of it; false,
+     * nothing taken, otherwise (bought by someone else, cleared out). An emptied lot goes away.
+     */
+    public boolean take(final int id, final ItemStack item, final int count)
+    {
+        final Lot lot = find(id);
+        if (lot == null || count <= 0 || lot.count < count || !ItemStack.isSameItemSameComponents(lot.item, item))
+        {
+            return false;
+        }
+        lot.count -= count;
+        if (lot.count <= 0)
+        {
+            lots.remove(lot);
+        }
+        setDirty();
+        return true;
     }
 
     /**

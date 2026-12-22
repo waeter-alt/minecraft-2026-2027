@@ -2,9 +2,10 @@ package fr.kodistan.interregne.cite.palais;
 
 import fr.kodistan.interregne.cite.build.Brush;
 import fr.kodistan.interregne.cite.build.Palettes;
-import fr.kodistan.interregne.cite.sud.Portail;
+import fr.kodistan.interregne.cite.build.Mat;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -109,9 +110,37 @@ final class Cour
      */
     private static void gate(final PalaisBuild b)
     {
-        if (Portail.declared(b.site))
+        if (!b.site.porteDeclaree())
         {
-            Portail.gate(b.site, b.c, Portail.declaredX(b.site) - 1, 4, b.g, Palettes.PORTE_SOMBRE, Pen.TRIM.get(), Pen.PAVE_PLACE.get(), null);
+            return;
+        }
+        // Drawn here since sud/Portail went with the plot gates of the shops (B2b): this one is the court's own gate
+        final int x = b.site.porteDeclareeX() - 1;
+        final int z = b.site.depth() - 1;
+        final int leaves = 4;
+        final Mat door = Palettes.PORTE_SOMBRE;
+        final BlockState post = Pen.TRIM.get();
+        for (int i = 0; i < leaves; i++)
+        {
+            if (b.c.get(x + i, b.g + 1, z - 1).getBlock() instanceof DoorBlock)
+            {
+                b.c.clear(x + i, b.g + 1, z - 1, x + i, b.g + 2, z - 1);
+            }
+            b.c.set(x + i, b.g, z, Pen.PAVE_PLACE.get());
+            b.c.clear(x + i, b.g + 1, z, x + i, b.g + 2, z);
+            b.c.set(x + i, b.g + 3, z, post);
+        }
+        // Two pairs, each hinged on its outer edges, as everywhere else in the city
+        for (int i = 0; i < leaves; i += 2)
+        {
+            Brush.doubleDoor(b.c, x + i, b.g + 1, z, Direction.SOUTH, door);
+        }
+        for (final int px : new int[] {x - 1, x + leaves})
+        {
+            for (int y = b.g + 1; y <= b.g + 3; y++)
+            {
+                b.c.set(px, y, z, post);
+            }
         }
     }
 
@@ -165,15 +194,14 @@ final class Cour
         b.p.chandelier(52, b.g + 9, 57, 1);
         b.c.set(47, b.g + 9, 57, Pen.TRIM.get());
         b.c.set(52, b.g + 9, 57, Pen.TRIM.get());
-        // The imperial banner over the arch, and gilded studs on its keystone
-        b.c.set(49, b.g + 11, 59, Pen.BANNIERE.facing(Direction.SOUTH));
-        b.c.set(50, b.g + 11, 59, Pen.BANNIERE.facing(Direction.SOUTH));
-        // The gate's guard, and visitors crossing the court
+        // The gate's guard, and visitors crossing the court, on cells the court's later passes and its neighbours leave
+        // free (CiteSpawnsClearTest): the east guard one block out of the pillar, the others off the basin and the steps
         Vie.figurant(b.site, 46, b.g + 1, 60, Direction.SOUTH, "garde_imperial", "grille-o");
-        Vie.figurant(b.site, 53, b.g + 1, 60, Direction.SOUTH, "garde_imperial", "grille-e");
+        Vie.figurant(b.site, 54, b.g + 1, 60, Direction.SOUTH, "garde_imperial", "grille-e");
         Vie.figurant(b.site, 38, b.g + 1, 47, Direction.EAST, "passante", "cour-1");
-        Vie.figurant(b.site, 62, b.g + 1, 50, Direction.WEST, "bourgeois", "cour-2");
-        Vie.figurant(b.site, 49, b.g + 1, 44, Direction.NORTH, "courtisan", "cour-3");
+        Vie.figurant(b.site, 60, b.g + 1, 51, Direction.WEST, "bourgeois", "cour-2");
+        Vie.figurant(b.site, 49, b.g + 1, 48, Direction.NORTH, "courtisan", "cour-3");
+        // Gilded studs on the keystone
         b.c.set(49, b.g + 9, 58, Pen.GOLD.get());
         b.c.set(50, b.g + 9, 58, Pen.GOLD.get());
     }
@@ -218,6 +246,15 @@ final class Cour
             b.p.lamp(x, y + 1, 58);
             b.p.lamp(x, y + 1, 56);
         }
+        // The imperial banner in cloth over the arch (Duncan's point 20). Its cloth hangs 8¼ blocks under its block and the
+        // wall over the arch is 4 rows high, so the banner rises on an attic as wide as the arch, on the deck's outer edge:
+        // hung at g+19, the cloth stops at g+10¾, clear of the opening (up to g+8) and of the studs on the keystone (g+9)
+        final int top = b.g + 19;
+        b.p.box(46, y, 58, 53, top, 58, Pen.STONE);
+        b.p.box(46, y, 58, 46, top, 58, Pen.TRIM);
+        b.p.box(53, y, 58, 53, top, 58, Pen.TRIM);
+        b.p.box(46, top + 1, 58, 53, top + 1, 58, Pen.TRIM);
+        b.c.set(49, top, 59, Pen.BANNIERE_TISSU.facing(Direction.SOUTH));
     }
 
     // ───────────────────────────────────────────────── portico
@@ -347,7 +384,7 @@ final class Cour
             b.c.set(cx, b.g + 3, cz, Pen.GEMME.get());
             for (final Direction d : Direction.Plane.HORIZONTAL)
             {
-                b.c.set(cx + d.getStepX(), b.g + 1, cz + d.getStepZ(), Pen.BEC.facing(d));
+                b.p.bec(cx + d.getStepX(), b.g + 1, cz + d.getStepZ(), d);
                 b.c.set(cx + d.getStepX() * 5, b.g + 1, cz + d.getStepZ() * 5, Pen.LAMPE.get());
             }
         }

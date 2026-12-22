@@ -34,12 +34,12 @@ public class IntendanceScenario implements Scenario
     public List<String> setup(final IColony colony, final ServerLevel level)
     {
         payer = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "intendant-test"));
-        Influence.add(level.getServer(), payer.getUUID(), 100_000, "test");
+        Influence.add(level.getServer(), colony.getID(), 100_000, "test");
         Wallet.give(new PlayerMainInvWrapper(payer.getInventory()), 1_000_000, stack -> {});
         final IntendanceQuotePayload quote = IntendanceDesk.quote(colony);
         suppliesBefore = quote.supplies().size();
         careBefore = quote.care().size();
-        return List.of("payer with 1 000 000 Couronnes and 100 000 Influence", "quote: " + describe(quote));
+        return List.of("payer with 1 000 000 Couronnes, colony with 100 000 Influence", "quote: " + describe(quote));
     }
 
     @Override

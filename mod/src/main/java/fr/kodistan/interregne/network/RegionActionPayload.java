@@ -9,7 +9,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * Client to server: an operation at a Dépôt Régional or a Marché impérial.
+ * Client to server: an operation at a Dépôt Régional or at the Entrepôts de la Couronne.
  * The crate (ordinal) and amount only matter at the market and for {@link #COMPTOIR_CASH_BONUS}.
  */
 public record RegionActionPayload(BlockPos block, int action, int crate, int amount) implements CustomPacketPayload

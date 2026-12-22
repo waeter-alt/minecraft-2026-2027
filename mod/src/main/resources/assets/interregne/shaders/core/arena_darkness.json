@@ -1,0 +1,26 @@
+{
+  "blend": {
+    "func": "add",
+    "srcrgb": "srcalpha",
+    "dstrgb": "1-srcalpha"
+  },
+  "vertex": "interregne:arena_darkness",
+  "fragment": "interregne:arena_darkness",
+  "attributes": [
+    "Position",
+    "UV0"
+  ],
+  "samplers": [
+    {
+      "name": "DepthSampler"
+    }
+  ],
+  "uniforms": [
+    { "name": "InvViewProj", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+    { "name": "Reach", "type": "float", "count": 2, "values": [ 2.0, 3.5 ] },
+    { "name": "Strength", "type": "float", "count": 1, "values": [ 0.97 ] },
+    { "name": "Glow", "type": "float", "count": 1, "values": [ 0.0 ] },
+    { "name": "Warm", "type": "float", "count": 4, "values": [ 1.0, 0.45, 0.1, 0.14 ] },
+    { "name": "Flame", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] }
+  ]
+}

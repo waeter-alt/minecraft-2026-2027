@@ -25,6 +25,13 @@ EN ATTENTE DE DUNCAN. Le traitement « enveloppe » des quartiers 26/27 (terrass
 fixes, et l'hexagone HEX_80 (448 × 450) n'est pas l'« environ 440 × 400, ×0,89 sur chaque côté » qu'il a décidé. Ce plan
 est donc une proposition (variante A), pas une décision : --variantes montre que ni B ni C n'atteignent 80 % sans
 redessiner une pièce fixe, et le choix entre A, B et C lui revient.
+
+Retouches faites après la réduction (reliquat R14 de cite-retouches-1). Les chantiers B2a (anneau d'étals autour de la
+fontaine, parvis de l'HdV et du casino, portes des bâtiments) et cite-retouches-1 (Entrepôts de la Couronne à l'avant du
+lot du stand de tir fermé, passage du stand) ont changé plan.json et plan-circulation.json à la main. Ces changements
+sont rejoués ici, dans l'ordre, par RETOUCHES, après le calcul du rapport (qui ne porte que sur la réduction) : --verifier
+compare donc le dépôt au plan 80 % plus ses retouches. Une nouvelle retouche du plan s'ajoute à la fin de RETOUCHES
+(remplace / insere / supprime, chemin = clés de dict ou {"id"|"name": …} pour un élément de liste).
 """
 import argparse
 import copy
@@ -1179,6 +1186,93 @@ def variantes(ref):
 # ---------------------------------------------------------------- programme
 
 
+# ---------------------------------------------------------------- retouches après la réduction (R14)
+
+# Chaque retouche : {"fichier", "op" : remplace | insere | supprime, "chemin" : liste de clés de dict ou de
+# {"id"|"name": …} pour un élément de liste, "valeur", et pour insere : "apres" (clé ou {"id"|"name": …} qui précède,
+# null = en tête) et "cle" (dans un dict)}. Ordre : celui où elles ont été faites (B2a, puis cite-retouches-1).
+RETOUCHES = json.loads(r"""[
+  {"fichier": "plan.json", "op": "insere", "chemin": ["elements"], "apres": {"name": "Étals du marché"}, "valeur": {"ref": 10, "name": "Étals de la fontaine", "kind": "marche", "y": 78, "ring": [0, 0, 18, 25]}},
+  {"fichier": "plan.json", "op": "insere", "chemin": ["elements"], "apres": {"name": "Stand de tir à l'arc"}, "valeur": {"ref": 10, "name": "Entrepôts de la Couronne", "kind": "batiment", "y": 76, "rect": [9, 61, 27, 77]}},
+  {"fichier": "plan.json", "op": "remplace", "chemin": ["elements", {"name": "Étals du marché"}], "valeur": {"ref": 10, "name": "Étals du marché", "kind": "place", "y": 78, "arc": [0, -140, 144, 149, 60, 120]}},
+  {"fichier": "plan-circulation.json", "op": "supprime", "chemin": ["chemins", {"id": "allee_stand_de_tir_a_l_arc"}]},
+  {"fichier": "plan-circulation.json", "op": "insere", "chemin": ["chemins"], "apres": {"id": "acces_quartier_est_bas"}, "valeur": {"id": "allee_entrepots_de_la_couronne", "rang": 3, "line": [[5, 69], [9, 69]], "largeur": 3, "fin": "entree:entrepots_de_la_couronne", "pourquoi": "de la chaussée à la porte charretière des Entrepôts, par-dessus la rigole"}},
+  {"fichier": "plan-circulation.json", "op": "insere", "chemin": ["chemins"], "apres": {"id": "allee_entrepots_de_la_couronne"}, "valeur": {"id": "passage_du_stand_de_tir", "rang": 3, "line": [[5, 58.5], [52.5, 58.5], [55.5, 55.5]], "largeur": 3, "pourquoi": "cite-retouches-1 : passage de 3 blocs le long du bord nord du lot partagé (z 57…59), de l'axe sud à la diagonale SE, devant la porte du stand de tir fermé ; une rangée (z 60) le sépare des Entrepôts, pour que ceux-ci regardent l'axe sud"}},
+  {"fichier": "plan-circulation.json", "op": "remplace", "chemin": ["chemins", {"id": "anneau_fontaine"}], "valeur": {"id": "anneau_fontaine", "rang": 2, "line": [[-82, -16], [-84, -2], [-63, -2], [-56, 5], [-34, 8.5], [-26, 9.5], [-24, 27], [24, 27], [26, 9.5], [34, 8.5], [56, 5], [63, -2], [84, -2], [82, -16]], "largeur": 4, "pourquoi": "fer à cheval au sud de la fontaine, entre les étals et les quatre grands bâtiments ; il ouvre devant la taverne et la banque et rejoint le croissant à ses deux pointes ; B2a : le bas du fer à cheval passe de z 19 à z 27, sur les anciens parvis de l'HdV et du casino, pour laisser la place aux étals de la fontaine"}},
+  {"fichier": "plan-circulation.json", "op": "insere", "chemin": ["places"], "apres": {"id": "parvis_casino"}, "valeur": {"id": "abords_sud_fontaine", "poly": [[-27.75, 14.0], [-19.97, 14.0], [-19.91, 14.44], [-19.81, 14.87], [-19.65, 15.28], [-19.44, 15.67], [-19.18, 16.03], [-18.88, 16.36], [-18.54, 16.64], [-18.17, 16.88], [-17.77, 17.07], [-17.35, 17.21], [-16.91, 17.29], [-16.47, 17.32], [-16.03, 17.29], [-15.59, 17.21], [-15.17, 17.07], [-14.77, 16.88], [-14.4, 16.64], [-14.06, 16.36], [-13.76, 16.03], [-13.5, 15.67], [-13.29, 15.28], [-13.13, 14.87], [-13.03, 14.44], [-12.97, 14.0], [-10.09, 14.0], [-10.09, 15.48], [-9.18, 15.6], [-8.34, 15.95], [-7.62, 16.51], [-7.06, 17.23], [-6.71, 18.07], [-6.59, 18.98], [-6.71, 19.89], [-7.06, 20.73], [-7.62, 21.45], [-8.34, 22.01], [-9.18, 22.36], [-10.09, 22.48], [-11.0, 22.36], [-11.84, 22.01], [-12.56, 21.45], [-13.12, 20.73], [-13.47, 19.89], [-13.59, 18.98], [-13.47, 18.07], [-13.12, 17.23], [-12.56, 16.51], [-11.84, 15.95], [-11.0, 15.6], [-10.09, 15.48], [-10.09, 14.0], [10.09, 14.0], [10.09, 15.48], [11.0, 15.6], [11.84, 15.95], [12.56, 16.51], [13.12, 17.23], [13.47, 18.07], [13.59, 18.98], [13.47, 19.89], [13.12, 20.73], [12.56, 21.45], [11.84, 22.01], [11.0, 22.36], [10.09, 22.48], [9.18, 22.36], [8.34, 22.01], [7.62, 21.45], [7.06, 20.73], [6.71, 19.89], [6.59, 18.98], [6.71, 18.07], [7.06, 17.23], [7.62, 16.51], [8.34, 15.95], [9.18, 15.6], [10.09, 15.48], [10.09, 14.0], [12.97, 14.0], [13.03, 14.44], [13.13, 14.87], [13.29, 15.28], [13.5, 15.67], [13.76, 16.03], [14.06, 16.36], [14.4, 16.64], [14.77, 16.88], [15.17, 17.07], [15.59, 17.21], [16.03, 17.29], [16.47, 17.32], [16.91, 17.29], [17.35, 17.21], [17.77, 17.07], [18.17, 16.88], [18.54, 16.64], [18.88, 16.36], [19.18, 16.03], [19.44, 15.67], [19.65, 15.28], [19.81, 14.87], [19.91, 14.44], [19.97, 14.0], [27.75, 14.0], [27.75, 30.0], [-13, 30.0], [-13, 29], [-26, 29], [-26, 30.0], [-27.75, 30.0]], "degagee": true, "pourquoi": "B2a : anciennes emprises des parvis de l'HdV et du casino, place pavée au sud de la fontaine (x -27,5…27,5, z 14…30), moins les étals du sud et un bloc autour, et le bord du puits ; le bas d'anneau_fontaine passe dessus"}},
+  {"fichier": "plan-circulation.json", "op": "remplace", "chemin": ["places", {"id": "parvis_hdv"}], "valeur": {"id": "parvis_hdv", "rect": [36, 8, 53, 12], "degagee": true, "pourquoi": "devant la façade nord de l'Hôtel des Ventes, entre anneau_fontaine et la porte (B2a)"}},
+  {"fichier": "plan-circulation.json", "op": "remplace", "chemin": ["places", {"id": "parvis_casino"}], "valeur": {"id": "parvis_casino", "rect": [-53, 8, -36, 12], "degagee": true, "pourquoi": "devant la façade nord du casino, entre anneau_fontaine et la porte (B2a)"}},
+  {"fichier": "plan-circulation.json", "op": "supprime", "chemin": ["ponts", {"id": "dalle_stand_de_tir_a_l_arc"}]},
+  {"fichier": "plan-circulation.json", "op": "insere", "chemin": ["ponts"], "apres": null, "valeur": {"id": "dalle_entrepots_de_la_couronne", "rect": [6, 67, 9, 71], "pourquoi": "pont-dalle sur la rigole (variante rigole)"}},
+  {"fichier": "plan-circulation.json", "op": "insere", "chemin": ["ponts"], "apres": {"id": "dalle_entrepots_de_la_couronne"}, "valeur": {"id": "dalle_passage_du_stand_de_tir", "rect": [6, 57, 9, 60], "pourquoi": "pont-dalle sur la rigole (variante rigole), à l'entrée du passage du stand de tir"}},
+  {"fichier": "plan-circulation.json", "op": "supprime", "chemin": ["degages", {"id": "parvis_stand_de_tir_a_l_arc"}]},
+  {"fichier": "plan-circulation.json", "op": "insere", "chemin": ["degages"], "apres": null, "valeur": {"id": "parvis_entrepots_de_la_couronne", "rect": [5, 67, 9, 71]}},
+  {"fichier": "plan-circulation.json", "op": "insere", "chemin": ["batiments"], "apres": "etals_du_marche", "cle": "etals_de_la_fontaine", "valeur": {"categorie": "service", "deplace": null, "pourquoi": "anneau d'étals autour de la fontaine (B2a, capture 10) : 8 étals de 5 blocs, trois par arc au sud (18°, 40°, 62° et symétriques), un par arc au nord (231°, 309°, rapprochés à r 20,6 pour que leur 5 × 5 tourné reste hors du Canal du Croissant), entre Rue du Croissant et canal, comptoir tourné vers la fontaine ; les allées N, S, E et O restent libres", "lots": [{"id": "etal_fruits", "circle": [20.45, 6.64, 2.5], "porte": [18.07, 5.87], "facade": "vers la fontaine", "regarde": "fontaine"}, {"id": "etal_legumes", "circle": [16.47, 13.82, 2.5], "porte": [14.55, 12.21], "facade": "vers la fontaine", "regarde": "fontaine"}, {"id": "etal_fromages", "circle": [10.09, 18.98, 2.5], "porte": [8.92, 16.78], "facade": "vers la fontaine", "regarde": "fontaine"}, {"id": "etal_viande", "circle": [-10.09, 18.98, 2.5], "porte": [-8.92, 16.78], "facade": "vers la fontaine", "regarde": "fontaine"}, {"id": "etal_volaille", "circle": [-16.47, 13.82, 2.5], "porte": [-14.55, 12.21], "facade": "vers la fontaine", "regarde": "fontaine"}, {"id": "etal_poissons", "circle": [-20.45, 6.64, 2.5], "porte": [-18.07, 5.87], "facade": "vers la fontaine", "regarde": "fontaine"}, {"id": "etal_epices", "circle": [-12.96, -16.01, 2.5], "porte": [-11.39, -14.07], "facade": "vers la fontaine", "regarde": "fontaine"}, {"id": "etal_pain", "circle": [12.96, -16.01, 2.5], "porte": [11.39, -14.07], "facade": "vers la fontaine", "regarde": "fontaine"}]}},
+  {"fichier": "plan-circulation.json", "op": "insere", "chemin": ["batiments"], "apres": "stand_de_tir_a_l_arc", "cle": "entrepots_de_la_couronne", "valeur": {"categorie": "service", "porte": [9, 69], "facade": "ouest", "regarde": "axe_sud", "porte_batiment": [11, 69], "pourquoi_porte_batiment": "porte charretière dans le mur de façade, deux blocs en retrait du bord : les caisses empilées et l'enseigne sont devant (cite-retouches-1, T6)", "deplace": null, "pourquoi": "cite-retouches-1 : bâtiment des caisses (ex-Marché impérial), à l'avant du lot du stand de tir, porte charretière sur l'axe sud"}},
+  {"fichier": "plan-circulation.json", "op": "remplace", "chemin": ["batiments", "palais_imperial"], "valeur": {"porte": [0, -190], "facade": "sud", "regarde": "avenue", "porte_batiment": [0, -211], "pourquoi_porte_batiment": "porte du palais au fond de la cour d'honneur ; le portail de la cour reste, zone réservée (relevée sur la ville générée)", "deplace": null, "pourquoi_porte": "porte d'honneur sur l'avenue, inchangée", "pourquoi_categorie": "sans catégorie : élément réservé (zone palais), hors du hub et sans fiche concept"}},
+  {"fichier": "plan-circulation.json", "op": "remplace", "chemin": ["batiments", "banque_imperiale"], "valeur": {"categorie": "service", "porte": [78.5, 0], "facade": "nord", "regarde": "anneau_fontaine", "porte_batiment": [78.5, 4], "pourquoi_porte_batiment": "au fond du portique, en haut des marches du podium (concept 1 : 4 blocs de retrait)", "deplace": null}},
+  {"fichier": "plan-circulation.json", "op": "remplace", "chemin": ["batiments", "hotel_des_ventes"], "valeur": {"categorie": "service", "porte": [44.5, 12], "facade": "nord", "regarde": "parvis_hdv", "entree_ouverte": true, "pourquoi_entree_ouverte": "l'arche de la halle ouverte, sans porte (concept 2)", "deplace": null}},
+  {"fichier": "plan-circulation.json", "op": "remplace", "chemin": ["batiments", "etals_du_marche"], "valeur": {"deplace": null, "pourquoi": "arc du croissant (place/Marche.java) : il ne porte plus d'étals (B2a), seulement le décor du croissant (promenade, bannières, îlots, lampadaires) ; les étals sont autour de la fontaine (etals_de_la_fontaine)", "lots": []}},
+  {"fichier": "plan-circulation.json", "op": "remplace", "chemin": ["batiments", "casino"], "valeur": {"categorie": "service", "porte": [-45.5, 12], "facade": "nord", "regarde": "parvis_casino", "porte_batiment": [-45.5, 16], "pourquoi_porte_batiment": "sous le dais, entre les deux dés (concept 3 : 4 blocs de retrait)", "deplace": null}},
+  {"fichier": "plan-circulation.json", "op": "remplace", "chemin": ["batiments", "taverne_auberge"], "valeur": {"categorie": "service", "porte": [-78.5, 0], "facade": "nord", "regarde": "anneau_fontaine", "porte_batiment": [-78.5, 4], "pourquoi_porte_batiment": "au fond du tonneau-porche, la porte de la salle (relevée sur la ville générée : 4 blocs de retrait)", "deplace": null}},
+  {"fichier": "plan-circulation.json", "op": "remplace", "chemin": ["batiments", "eglise_et_clocher_portails"], "valeur": {"categorie": "service", "porte": [-32, -56], "facade": "sud", "regarde": "parvis_eglise", "porte_batiment": [-31.5, -60], "pourquoi_porte_batiment": "le portail de la façade, en haut du perron (4 blocs de retrait) : le battant intérieur est du portail à quatre battants (x -32), dans l'axe de l'entrée de la parcelle et de la descente du perron", "deplace": null}},
+  {"fichier": "plan-circulation.json", "op": "remplace", "chemin": ["batiments", "enchanteur"], "valeur": {"categorie": "boutique", "porte": [94, 41], "facade": "ouest", "regarde": "rue_des_jardins", "porte_batiment": [98, 41], "pourquoi_porte_batiment": "porte centrée sous le livre (concept 9 : 4 blocs de retrait)", "deplace": null}},
+  {"fichier": "plan-circulation.json", "op": "remplace", "chemin": ["batiments", "tour_du_mage"], "valeur": {"categorie": "boutique", "porte": [104, 88], "facade": "ouest", "regarde": "diagonale_se", "porte_batiment": [106, 88], "pourquoi_porte_batiment": "porte en ogive au pied de la tour, face à l'allée (concept 8 : 2 blocs de retrait)", "deplace": {"circle": [114, 88, 10], "y": 74}}},
+  {"fichier": "plan-circulation.json", "op": "remplace", "chemin": ["batiments", "atelier_d_armes"], "valeur": {"categorie": "boutique", "porte": [96, 103.5], "facade": "est", "regarde": "diagonale_se", "porte_batiment": [91, 103.5], "pourquoi_porte_batiment": "porte centrée, vitrine des deux côtés (Q14, concept 7 : 5 blocs de retrait)", "deplace": {"rect": [66, 92, 96, 115], "y": 73}}},
+  {"fichier": "plan-circulation.json", "op": "remplace", "chemin": ["batiments", "maisons_a_colombages_sud_ouest"], "valeur": {"categorie": "maison", "deplace": {"poly": [[-98, 57], [-73, 57], [-73, 73], [-98, 73]], "y": 78}, "pourquoi": "quitte la porte sud (recouvrement avec la barbacane) pour l'ancienne place de la forge", "lots": [{"id": "m1", "rect": [-98, 59, -86, 73], "facade": "sud", "porte": [-92, 73], "regarde": "allee_puits_des_voeux", "porte_batiment": [-92.5, 72], "pourquoi_porte_batiment": "porte de la maison au fond de sa cour, derrière l'ouverture de la clôture (relevée sur la ville générée)"}, {"id": "m2", "rect": [-86, 59, -74, 73], "facade": "sud", "porte": [-80, 73], "regarde": "allee_puits_des_voeux", "porte_batiment": [-80.5, 71], "pourquoi_porte_batiment": "porte de la maison au fond de sa cour, derrière l'ouverture de la clôture (relevée sur la ville générée)"}]}},
+  {"fichier": "plan-circulation.json", "op": "remplace", "chemin": ["batiments", "maisons_a_colombages_sud_est"], "valeur": {"categorie": "maison", "deplace": {"poly": [[-105, 30], [-80, 30], [-80, 50], [-105, 50]], "y": 80}, "pourquoi": "quitte l'axe sud pour l'ancienne place du bazar", "lots": [{"id": "m1", "rect": [-105, 36, -93, 50], "facade": "sud", "porte": [-99, 50], "regarde": "ruelle_bazar", "porte_batiment": [-99.5, 49], "pourquoi_porte_batiment": "porte de la maison au fond de sa cour, derrière l'ouverture de la clôture (relevée sur la ville générée)"}, {"id": "m2", "rect": [-93, 36, -81, 50], "facade": "sud", "porte": [-87, 50], "regarde": "ruelle_bazar", "porte_batiment": [-87.5, 48], "pourquoi_porte_batiment": "porte de la maison au fond de sa cour, derrière l'ouverture de la clôture (relevée sur la ville générée)"}]}},
+  {"fichier": "plan-circulation.json", "op": "remplace", "chemin": ["batiments", "maisons_a_colombages_ouest"], "valeur": {"categorie": "maison", "deplace": null, "pourquoi": "reste en place ; une venelle et la boucle le traversent pour que chaque maison ait sa porte sur un chemin. Cité 80 % : m3, trop près de la tour SO, passe sur l'emprise de la rangée retirée (maisons_a_colombages_ancienne_rangee)", "lots": [{"id": "m1", "rect": [-111, 77, -98, 89], "facade": "est", "porte": [-98, 83], "regarde": "venelle_des_colombages", "porte_batiment": [-100, 83.5], "pourquoi_porte_batiment": "porte de la maison au fond de sa cour, derrière l'ouverture de la clôture (relevée sur la ville générée)"}, {"id": "m2", "rect": [-124, 77, -111, 89], "facade": "sud", "porte": [-117.5, 89], "regarde": "boucle_des_colombages", "porte_batiment": [-117.5, 87], "pourquoi_porte_batiment": "porte de la maison au fond de sa cour, derrière l'ouverture de la clôture (relevée sur la ville générée)"}]}},
+  {"fichier": "plan-circulation.json", "op": "remplace", "chemin": ["batiments", "maisons_a_colombages_ancienne_rangee"], "valeur": {"categorie": "maison", "deplace": null, "pourquoi": "cité 80 % : le lot m3 des maisons ouest, à 14,6 blocs du centre de la nouvelle tour SO, passe sur l'emprise de la rangée retirée ; même taille, porte à l'ouest sur diagonale_so (seule rue à cet endroit), y de la rangée", "lots": [{"id": "m3", "rect": [-59, 62, -47, 72], "facade": "ouest", "porte": [-59, 67], "regarde": "diagonale_so", "porte_batiment": [-57, 66.5], "pourquoi_porte_batiment": "porte de la maison au fond de sa cour, derrière l'ouverture de la clôture (relevée sur la ville générée)"}]}},
+  {"fichier": "plan-circulation.json", "op": "remplace", "chemin": ["batiments", "forge"], "valeur": {"categorie": "boutique", "porte": [-7, 66.5], "facade": "est", "regarde": "axe_sud", "entree_ouverte": true, "pourquoi_entree_ouverte": "la baie ouverte sur la forge, sans porte (concept 5)", "deplace": {"rect": [-32, 57, -7, 76], "y": 75}}},
+  {"fichier": "plan-circulation.json", "op": "remplace", "chemin": ["batiments", "apothicaire"], "valeur": {"categorie": "boutique", "porte": [-7, 87.0], "facade": "est", "regarde": "axe_sud", "porte_batiment": [-11, 87], "pourquoi_porte_batiment": "porte centrée, vitrine des deux côtés (Q14, concept 10 : 4 blocs de retrait)", "deplace": {"rect": [-25, 78, -7, 96], "y": 74}}},
+  {"fichier": "plan-circulation.json", "op": "remplace", "chemin": ["batiments", "ecuries"], "valeur": {"categorie": "service", "porte": [-7, 112.0], "facade": "est", "regarde": "axe_sud", "porte_batiment": [-17, 112], "pourquoi_porte_batiment": "la porte charretière, derrière l'enclos côté rue (concept 6 : 10 blocs de retrait)", "deplace": {"rect": [-43, 100, -7, 124], "y": 72}}},
+  {"fichier": "plan-circulation.json", "op": "remplace", "chemin": ["batiments", "stand_de_tir_a_l_arc"], "valeur": {"categorie": "service", "porte": [50.5, 60], "facade": "nord", "regarde": "passage_du_stand_de_tir", "porte_decentree": true, "pourquoi_porte": "le hall du stand fermé est au bout est, la piste de tir occupe le reste ; la porte donne sur le passage le long du bord nord", "porte_batiment": [50.5, 61], "pourquoi_porte_batiment": "porte du hall, un bloc en retrait du bord du lot (cite-retouches-1, T6)", "deplace": {"rect": [27, 60, 54, 77], "y": 76}, "pourquoi": "cite-retouches-1 : le stand devient un bâtiment fermé (plus de champ de 30 blocs en plein air) ; il garde l'arrière du lot [9,57,54,77], les Entrepôts de la Couronne prennent l'avant sur l'axe sud, un passage de 3 blocs longe le bord nord"}},
+  {"fichier": "plan-circulation.json", "op": "remplace", "chemin": ["batiments", "bijouterie"], "valeur": {"categorie": "boutique", "porte": [9, 90.5], "facade": "ouest", "regarde": "axe_sud", "porte_batiment": [11, 90.5], "pourquoi_porte_batiment": "porte centrée de la façade vitrée (concept 12 : 2 blocs de retrait)", "deplace": {"rect": [9, 83, 24, 98], "y": 74}}},
+  {"fichier": "plan-circulation.json", "op": "remplace", "chemin": ["batiments", "bazar"], "valeur": {"categorie": "boutique", "porte": [9, 109.0], "facade": "ouest", "regarde": "axe_sud", "porte_batiment": [16, 109], "pourquoi_porte_batiment": "sous la tente centrale, contre le bâtiment en retrait (concept 11 : tentes de 7 en saillie)", "deplace": {"rect": [9, 99, 34, 119], "y": 74}}}
+]""")
+
+
+def _trouve(lst, cle):
+    k, v = next(iter(cle.items()))
+    for n, o in enumerate(lst):
+        if isinstance(o, dict) and o.get(k) == v:
+            return n
+    raise KeyError(f"retouche : {k} = {v!r} absent")
+
+
+def _suivre(data, chemin):
+    for pas in chemin:
+        data = data[_trouve(data, pas)] if isinstance(pas, dict) else data[pas]
+    return data
+
+
+def retoucher(out):
+    """Rejoue RETOUCHES sur les JSON calculés (en place)."""
+    for r in RETOUCHES:
+        doc = out[r["fichier"]]
+        op, chemin = r["op"], r["chemin"]
+        if op == "insere":
+            cible = _suivre(doc, chemin)
+            apres = r.get("apres")
+            if isinstance(cible, list):
+                cible.insert(0 if apres is None else _trouve(cible, apres) + 1, copy.deepcopy(r["valeur"]))
+            else:
+                items = list(cible.items())
+                at = 0 if apres is None else [k for k, _ in items].index(apres) + 1
+                items.insert(at, (r["cle"], copy.deepcopy(r["valeur"])))
+                cible.clear()
+                cible.update(items)
+            continue
+        parent, last = _suivre(doc, chemin[:-1]), chemin[-1]
+        index = _trouve(parent, last) if isinstance(last, dict) else last
+        if op == "remplace":
+            parent[index] = copy.deepcopy(r["valeur"])
+        elif op == "supprime":
+            del parent[index]
+        else:
+            raise ValueError(f"retouche inconnue : {op}")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--verifier", action="store_true", help="recalcule et compare, n'écrit rien")
@@ -1196,6 +1290,7 @@ def main(argv=None):
     j = Journal()
     out, info = reduire(ref, j)
     rap, ratio = rapport(ref, out, info, j)
+    retoucher(out)
     for nom in ECRITS:
         texte(nom, out[nom])  # sérialisable
     if any(RANGEE in texte(n, out[n]) for n in ECRITS):

@@ -97,6 +97,11 @@ public final class Diplomacy
         final int me = colony.getID();
         final int you = other.getID();
         final int before = relation(server, alliances, me, you)[0];
+        // An abandoned town has no relation left to keep and no one to answer: no war, alliance nor treaty with it
+        if (fr.kodistan.interregne.politics.membres.Membres.abandonnee(other) || fr.kodistan.interregne.politics.membres.Membres.abandonnee(colony))
+        {
+            return other.getName() + " est abandonnée : personne ne la dirige.";
+        }
         switch (action)
         {
             case DiplomacyActionPayload.PROPOSE ->
@@ -156,6 +161,10 @@ public final class Diplomacy
             }
         }
         final int after = relation(server, alliances, me, you)[0];
+        if (after != before && (after == Alliances.ALLIED || before == Alliances.ALLIED))
+        {
+            fr.kodistan.interregne.admin.AdminJournal.alliance(colony, other, after == Alliances.ALLIED);
+        }
         if (after != before)
         {
             tell(server, colony, other, after);
@@ -169,38 +178,67 @@ public final class Diplomacy
     {
         final int me = colony.getID();
         final int you = other.getID();
+        if (fr.kodistan.interregne.admin.Pause.active())
+        {
+            return fr.kodistan.interregne.admin.Pause.REFUS;
+        }
         if (alliances.areAllied(me, you))
         {
             return "Vous êtes alliés : rompez l'alliance avant de déclarer la guerre.";
         }
         if (wars.between(me, you))
         {
-            return "Il y a déjà une guerre entre ces deux colonies.";
+            return "Il y a déjà une guerre entre ces deux villes.";
         }
         final long shield = wars.shieldLeft(you, player.server.overworld().getGameTime());
         if (shield > 0)
         {
             return other.getName() + " vient de perdre une guerre : elle est sous bouclier encore " + (int) Math.ceil(shield / 1200.0) + " min.";
         }
-        final long cost = Config.WAR_DECLARATION_COST.get();
-        if (Influence.get(player.server, player.getUUID()) < cost)
-        {
-            return "Déclarer la guerre coûte " + cost + " d'Influence : il vous en manque.";
-        }
         // Sans route entre les deux colonies, la déclaration en trace une (payée par le trésor du déclarant).
         final boolean needsRoad = RouteRegistry.get(player.server).roadBetween(me, you) < 0 && !WarRoad.building(me, you);
         final long roadCost = needsRoad ? Config.WAR_ROAD_COST.get() : 0L;
-        final RegionalTreasury treasury = RegionalTreasury.get(player.server);
-        if (roadCost > 0 && !treasury.spend(colony, roadCost))
+        final String refusal = payDeclaration(player.server, colony, Config.WAR_DECLARATION_COST.get(), roadCost);
+        if (refusal != null)
         {
-            return "Il faut " + roadCost + " couronnes au trésor de la colonie pour la route de guerre.";
+            return refusal;
         }
-        Influence.remove(player.server, player.getUUID(), cost, "déclaration de guerre");
         cutTies(player.server, me, you);
         wars.declare(me, you, player.server.overworld().getGameTime());
         if (needsRoad)
         {
             WarRoad.start(player.serverLevel(), colony, other, roadCost);
+        }
+        return null;
+    }
+
+    /**
+     * Pays a war declaration from the declaring colony: its Influence is checked before anything is taken, then the
+     * treasury pays the road ({@code roadCost}, 0 without one), then the Influence is spent. Nothing is ever taken
+     * without the rest: a failed Influence spend gives the road back to the treasury.
+     *
+     * @return the refusal, or null once everything is paid
+     */
+    @Nullable
+    public static String payDeclaration(final MinecraftServer server, final IColony colony, final long cost, final long roadCost)
+    {
+        final String lacking = "Déclarer la guerre coûte " + cost + " d'Influence de ta ville : il lui en manque.";
+        if (Influence.get(server, colony.getID()) < cost)
+        {
+            return lacking;
+        }
+        final RegionalTreasury treasury = RegionalTreasury.get(server);
+        if (roadCost > 0 && !treasury.spend(colony, roadCost))
+        {
+            return "Il faut " + roadCost + " couronnes au trésor de la ville pour la route de guerre.";
+        }
+        if (!Influence.trySpend(server, colony.getID(), cost, "déclaration de guerre"))
+        {
+            if (roadCost > 0)
+            {
+                treasury.credit(colony, roadCost);
+            }
+            return lacking;
         }
         return null;
     }
@@ -227,7 +265,7 @@ public final class Diplomacy
     {
         if (!wars.declaredBy(attacker.getID(), colony.getID()))
         {
-            return "Seule la colonie attaquée peut capituler.";
+            return "Seule la ville attaquée peut capituler.";
         }
         final long tribute = WarRules.takeTribute(RegionalTreasury.get(server), colony, attacker, Config.WAR_TRIBUTE_PERCENT.get(), 0L);
         if (WarMarches.marching(attacker.getID(), colony.getID()))
@@ -254,7 +292,7 @@ public final class Diplomacy
     {
         if (!wars.declaredBy(attacker.getID(), colony.getID()))
         {
-            return "Seule la colonie attaquée peut exiger la reddition.";
+            return "Seule la ville attaquée peut exiger la reddition.";
         }
         final long wait = WarRules.surrenderWait(server, attacker.getID(), colony.getID());
         if (wait != 0)
@@ -304,6 +342,70 @@ public final class Diplomacy
         }
     }
 
+    /** How the Intendance closes a war from /admin. */
+    public enum Issue
+    {
+        SANS_VAINQUEUR,
+        VICTOIRE_ATTAQUANT,
+        VICTOIRE_DEFENSEUR
+    }
+
+    /**
+     * The Intendance ends a war (/admin). The order matters: marches and the assault are called back first (an assault
+     * does not check its war again, it would go on with loot and ruins and no outcome), the assault respawns of both
+     * towns are forgotten, then the war ends. With a winner it ends as {@link #settle} does: shield to the loser,
+     * Influence to the winner, no tribute; without one, nobody gets anything. No crown is created or taken.
+     *
+     * @return null when done, or why not
+     */
+    @Nullable
+    public static String forceEnd(final MinecraftServer server, final IColony attacker, final IColony defender, final Issue issue)
+    {
+        final int a = attacker.getID();
+        final int d = defender.getID();
+        if (!Wars.get(server).declaredBy(a, d))
+        {
+            return "Aucune guerre de " + attacker.getName() + " contre " + defender.getName() + ".";
+        }
+        if (WarMarches.marching(a, d))
+        {
+            WarMarches.recall(server, attacker, d);
+        }
+        if (WarAssaults.assaulting(a, d))
+        {
+            WarAssaults.recall(attacker, d);
+        }
+        final java.util.Set<java.util.UUID> players = new java.util.HashSet<>(attacker.getPermissions().getPlayers().keySet());
+        players.addAll(defender.getPermissions().getPlayers().keySet());
+        // An ally who died helping would otherwise still come back at the defender's hall (NEU-06)
+        for (final int[] pair : Alliances.get(server).alliedPairs())
+        {
+            final int ally = pair[0] == a || pair[0] == d ? pair[1] : pair[1] == a || pair[1] == d ? pair[0] : -1;
+            final IColony allied = ally < 0 ? null : IColonyManager.getInstance().getColonyByWorld(ally, server.overworld());
+            if (allied != null)
+            {
+                players.addAll(allied.getPermissions().getPlayers().keySet());
+            }
+        }
+        fr.kodistan.interregne.war.AssaultRespawn.forget(players);
+        switch (issue)
+        {
+            case VICTOIRE_ATTAQUANT -> settle(server, attacker, defender, WarRecapPayload.CONQUEST,
+              "§c" + attacker.getName() + " l'emporte§r sur " + defender.getName() + " : la guerre est close par l'Intendance.", 0);
+            case VICTOIRE_DEFENSEUR -> settle(server, attacker, defender, WarRecapPayload.REDDITION,
+              "§a" + defender.getName() + " l'emporte§r sur " + attacker.getName() + " : la guerre est close par l'Intendance.", 0);
+            case SANS_VAINQUEUR ->
+            {
+                Wars.get(server).end(a, d);
+                Proclamations.announce(server, "La guerre entre " + attacker.getName() + " et " + defender.getName() + " est close par l'Intendance.");
+                notifyMembers(server, attacker, "La guerre contre " + defender.getName() + " est close par l'Intendance, sans vainqueur.");
+                notifyMembers(server, defender, "La guerre avec " + attacker.getName() + " est close par l'Intendance, sans vainqueur.");
+                Alliances.broadcast(server, attacker, defender);
+            }
+        }
+        return null;
+    }
+
     /**
      * The attacker won by force: called when the defender's town hall falls.
      */
@@ -315,7 +417,7 @@ public final class Diplomacy
     /**
      * Ends a war with a winner: the attacker after a conquest or a capitulation, the defender after an abandon or a
      * demanded surrender. The defender gets the shield (it is the one a new war would hit), except after a demanded
-     * surrender where the attacker, who lost, does ({@link WarRules#shielded}); the winner's owner gets the Influence.
+     * surrender where the attacker, who lost, does ({@link WarRules#shielded}); the winning colony gets the Influence.
      */
     private static void settle(final MinecraftServer server, final IColony attacker, final IColony defender, final int outcome, final String news,
                                final long tribute)
@@ -335,10 +437,9 @@ public final class Diplomacy
         final long shieldTicks = Config.WAR_SHIELD_SECONDS.get() * 20L;
         wars.shield(WarRules.shielded(outcome, attacker.getID(), defender.getID()), server.overworld().getGameTime() + shieldTicks);
         final long influence = Config.WAR_VICTORY_INFLUENCE.get();
-        final java.util.UUID owner = winner.getPermissions().getOwner();
-        if (influence > 0 && owner != null)
+        if (influence > 0)
         {
-            Influence.add(server, owner, influence, "victoire sur " + loser.getName());
+            Influence.add(server, winner.getID(), influence, "victoire sur " + loser.getName());
         }
         Proclamations.announce(server, news);
         final int minutes = (int) Math.ceil(shieldTicks / 1200.0);
@@ -363,7 +464,7 @@ public final class Diplomacy
         }
         Alliances.broadcast(server, attacker, defender);
         final long now = server.overworld().getGameTime();
-        sendRecap(server, winner, loser, outcome, tally, declaredAt < 0 ? 0 : now - declaredAt, tribute, owner != null ? influence : 0, shieldTicks, aid);
+        sendRecap(server, winner, loser, outcome, tally, declaredAt < 0 ? 0 : now - declaredAt, tribute, influence, shieldTicks, aid);
     }
 
     /**
@@ -444,7 +545,7 @@ public final class Diplomacy
     public static void onServerTick(final ServerTickEvent.Post event)
     {
         final MinecraftServer server = event.getServer();
-        if (server.getTickCount() % CHECK_EVERY != 0 || server.overworld() == null)
+        if (server.getTickCount() % CHECK_EVERY != 0 || server.overworld() == null || fr.kodistan.interregne.admin.Pause.active())
         {
             return;
         }
@@ -491,7 +592,7 @@ public final class Diplomacy
         final IColony b = IColonyManager.getInstance().getColonyByWorld(IntegerArgumentType.getInteger(ctx, "b"), level);
         if (a == null || b == null || a.getID() == b.getID())
         {
-            ctx.getSource().sendFailure(Component.literal("Deux colonies différentes de l'overworld sont attendues (numéros)."));
+            ctx.getSource().sendFailure(Component.literal("Deux villes différentes de l'overworld sont attendues (numéros)."));
             return 0;
         }
         final Alliances alliances = Alliances.get(server);

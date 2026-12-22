@@ -19,7 +19,7 @@ import java.util.List;
 
 /**
  * The Intendants' dashboard: the imperial treasury in the hero card, then three lists under tabs, the colonies ranked by their
- * owner's Influence, their regional banks, and (Intendants only) the Couronnes each online player carries. It asks the server
+ * own Influence, their regional banks, and (Intendants only) the Couronnes each online player carries. It asks the server
  * for a fresh picture every two seconds, so the figures move while it is open.
  */
 public final class BoardScreen extends CounterScreen
@@ -65,8 +65,8 @@ public final class BoardScreen extends CounterScreen
     protected int renderTop(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, int y, final int width)
     {
         y = hero(graphics, x, y, width, null, "TRÉSOR IMPÉRIAL", couronnes(state.empireTreasury()),
-          state.colonies().size() + (state.colonies().size() > 1 ? " colonies" : " colonie") + " · " + state.online() + " en ligne");
-        final List<String> tabs = state.intendant() ? List.of("Colonies", "Banques", "Or porté") : List.of("Colonies", "Banques");
+          state.colonies().size() + (state.colonies().size() > 1 ? " villes" : " ville") + " · " + state.online() + " en ligne");
+        final List<String> tabs = state.intendant() ? List.of("Villes", "Banques", "Or porté") : List.of("Villes", "Banques");
         segmented(graphics, mouseX, mouseY, x, y, tabs, Math.min(tab, tabs.size() - 1), index -> {
             tab = index;
             resetScroll();
@@ -111,12 +111,21 @@ public final class BoardScreen extends CounterScreen
         return w + 17;
     }
 
+    /**
+     * A name in bold when it fits, else in regular weight (narrower), cut only when even that is too wide.
+     */
+    private Component strong(final String text, final int room)
+    {
+        final Component bold = Component.literal(text).withStyle(ChatFormatting.BOLD);
+        return font.width(bold) <= room ? bold : Component.literal(fit(text, room));
+    }
+
     private int colonies(final GuiGraphics graphics, final int x, int y, final int width)
     {
         final List<ColonyRow> rows = state.colonies();
         if (rows.isEmpty())
         {
-            return empty(graphics, x, y, "Aucune colonie n'est encore fondée.");
+            return empty(graphics, x, y, "Aucune ville n'est encore fondée.");
         }
         int rank = 1;
         for (final ColonyRow row : rows)
@@ -126,7 +135,7 @@ public final class BoardScreen extends CounterScreen
             final int right = Math.max(figure(graphics, x, y + 5, width, true, Wallet.format(row.influence()), INFLUENCE_INK),
               figure(graphics, x, y + 15, width, false, Wallet.format(row.bank()), Palette.INK));
             final int room = width - 24 - right - 4;
-            graphics.drawString(font, Component.literal(fit(row.name(), room)).withStyle(ChatFormatting.BOLD), x + 20, y + 5, Palette.INK, false);
+            graphics.drawString(font, strong(row.name(), room), x + 20, y + 5, Palette.INK, false);
             final String detail = row.owner() + " · " + row.citizens() + " hab. · " + row.buildings() + " bât.";
             graphics.drawString(font, fit(detail, room), x + 20, y + 15, Palette.MUTED, false);
             y += ROW;
@@ -148,7 +157,7 @@ public final class BoardScreen extends CounterScreen
             Ui.plate(graphics, x, y, x + width, y + ROW - 2, Palette.PAPER_LIGHT, Palette.RULE, Palette.PAPER_LIGHT);
             final String figures = Wallet.format(row.bank()) + " / " + Wallet.format(row.capacity());
             final int right = figure(graphics, x, y + 5, width, false, figures, Palette.INK);
-            graphics.drawString(font, Component.literal(fit(row.name(), width - right - 14)).withStyle(ChatFormatting.BOLD), x + 6, y + 5, Palette.INK, false);
+            graphics.drawString(font, strong(row.name(), width - right - 14), x + 6, y + 5, Palette.INK, false);
             final int gx = x + 6;
             final int gw = width - 12;
             graphics.fill(gx, y + 17, gx + gw, y + 20, Palette.LEVEL_EMPTY);
@@ -172,8 +181,8 @@ public final class BoardScreen extends CounterScreen
             Ui.plate(graphics, x, y, x + width, y + ROW - 2, Palette.PAPER_LIGHT, Palette.RULE, Palette.PAPER_LIGHT);
             final int right = figure(graphics, x, y + 8, width, false, Wallet.format(row.carried()), row.carried() > 0 ? Palette.INK : Palette.MUTED);
             final int room = width - right - 14;
-            graphics.drawString(font, Component.literal(fit(row.player(), room)).withStyle(ChatFormatting.BOLD), x + 6, y + 5, Palette.INK, false);
-            graphics.drawString(font, fit(row.colony().isEmpty() ? "sans colonie" : row.colony(), room), x + 6, y + 15, Palette.MUTED, false);
+            graphics.drawString(font, strong(row.player(), room), x + 6, y + 5, Palette.INK, false);
+            graphics.drawString(font, fit(row.colony().isEmpty() ? "sans ville" : row.colony(), room), x + 6, y + 15, Palette.MUTED, false);
             y += ROW;
         }
         return y;

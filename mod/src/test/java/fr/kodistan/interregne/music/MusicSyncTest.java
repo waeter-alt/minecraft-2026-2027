@@ -16,7 +16,7 @@ class MusicSyncTest
     @Test
     void theCityZoneSurvivesTheTripToTheClient()
     {
-        final CityZone zone = new CityZone("minecraft:overworld", -120, 340, 61);
+        final CityZone zone = CityZone.square("minecraft:overworld", -120, 340, 61);
         final ByteBuf buf = Unpooled.buffer();
         CityZonePayload.STREAM_CODEC.encode(buf, CityZonePayload.of(zone));
         assertEquals(zone, CityZonePayload.STREAM_CODEC.decode(buf).zone());

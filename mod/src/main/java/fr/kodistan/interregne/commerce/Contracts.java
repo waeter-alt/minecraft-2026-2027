@@ -6,10 +6,14 @@ import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.api.colony.buildings.workerbuildings.IWareHouse;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.cite.services.Appraisal;
+import fr.kodistan.interregne.cite.services.HdvLedger;
+import fr.kodistan.interregne.cite.services.ResaleStock;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.economy.TreasuryPayment;
 import fr.kodistan.interregne.politics.Alliances;
 import fr.kodistan.interregne.politics.Diplomacy;
+import fr.kodistan.interregne.politics.Membership;
 import fr.kodistan.interregne.region.Crate;
 import fr.kodistan.interregne.region.CrateStores;
 import fr.kodistan.interregne.region.ImperialMarket;
@@ -58,6 +62,8 @@ public final class Contracts extends SavedData
 {
     public static final String PUPPET_TAG = "interregne_caravan";
     public static final int MAX_QUANTITY = 256;
+    /** Highest price per crate: far above any market price, and MAX_QUANTITY times it stays far from overflowing. */
+    public static final long MAX_UNIT_PRICE = 1_000_000L;
 
     private static final String NAME = "interregne_contracts";
     private static final TicketType<ChunkPos> TICKET = TicketType.create("interregne_commerce", Comparator.comparingLong(ChunkPos::toLong), 20 * 10);
@@ -156,13 +162,18 @@ public final class Contracts extends SavedData
     public String offer(@Nullable final ServerPlayer player, final MinecraftServer server, final IColony seller, final IColony buyer, final Crate crate, final int quantity,
       final long unitPrice, final int escort)
     {
-        if (player != null && !seller.getPermissions().isColonyMember(player))
+        if (player != null && !Membership.isMember(seller, player))
         {
-            return "Vous ne faites pas partie de cette colonie.";
+            return "Vous ne faites pas partie de cette ville.";
         }
         if (seller.getID() == buyer.getID())
         {
-            return "Choisissez une autre colonie.";
+            return "Choisissez une autre ville.";
+        }
+        // Before anything else: a forged price made quantity * price overflow, a negative total the buyer "paid" for free
+        if (quantity < 1 || quantity > MAX_QUANTITY || unitPrice < 1 || unitPrice > MAX_UNIT_PRICE)
+        {
+            return "Quantité ou prix invalide.";
         }
         if (relaisLevel(seller) < 1)
         {
@@ -170,16 +181,12 @@ public final class Contracts extends SavedData
         }
         if (!mayTrade(server, seller.getID(), buyer.getID()))
         {
-            return "Il faut une alliance et une route entre les deux colonies (onglet Diplomatie de l'hôtel de ville).";
+            return "Il faut une alliance et une route entre les deux villes (onglet Diplomatie de l'hôtel de ville).";
         }
         if (CrateStores.warehouse(buyer) == null)
         {
             // Without one the caravan would wait at the buyer's door forever
             return buyer.getName() + " n'a pas d'Entrepôt pour recevoir les caisses.";
-        }
-        if (quantity < 1 || quantity > MAX_QUANTITY || unitPrice < 1)
-        {
-            return "Quantité ou prix invalide.";
         }
         if (of(seller.getID()).size() >= capacity(seller))
         {
@@ -207,6 +214,7 @@ public final class Contracts extends SavedData
             contract.escort = escort;
             contract.escortFromTreasury = payment.fromTreasury();
             contract.escortFromPurse = payment.fromPurse();
+            contract.escortPayer = player == null ? null : player.getUUID();
         }
         contracts.add(contract);
         setDirty();
@@ -228,15 +236,15 @@ public final class Contracts extends SavedData
         {
             return "Cette offre n'existe plus.";
         }
-        if (player != null && !buyer.getPermissions().isColonyMember(player))
+        if (player != null && !Membership.isMember(buyer, player))
         {
-            return "Vous ne faites pas partie de cette colonie.";
+            return "Vous ne faites pas partie de cette ville.";
         }
         final IColony seller = IColonyManager.getInstance().getColonyByWorld(contract.seller, server.overworld());
         final Crate crate = Crate.byId(contract.crate);
         if (seller == null || crate == null)
         {
-            return "La colonie vendeuse n'existe plus.";
+            return "La ville vendeuse n'existe plus.";
         }
         if (relaisLevel(buyer) < 1)
         {
@@ -248,7 +256,7 @@ public final class Contracts extends SavedData
         }
         if (!mayTrade(server, contract.seller, contract.buyer))
         {
-            return "Il n'y a plus d'alliance ou de route entre vos colonies.";
+            return "Il n'y a plus d'alliance ou de route entre vos villes.";
         }
         if (stock(seller, crate) < contract.quantity)
         {
@@ -310,9 +318,9 @@ public final class Contracts extends SavedData
         {
             return "Cette offre n'existe plus.";
         }
-        if (player != null && !colony.getPermissions().isColonyMember(player))
+        if (player != null && !Membership.isMember(colony, player))
         {
-            return "Vous ne faites pas partie de cette colonie.";
+            return "Vous ne faites pas partie de cette ville.";
         }
         contracts.remove(contract);
         refundEscort(player, colony, contract, colony.getWorld() instanceof ServerLevel level ? level.getServer() : null);
@@ -321,12 +329,14 @@ public final class Contracts extends SavedData
     }
 
     /**
-     * An offer that never left gives its escort money back: to the seller's purse and treasury as they paid it when the
-     * seller himself withdraws, to the seller's treasury in every other case (the buyer declines, the alliance breaks).
+     * An offer that never left gives its escort money back: to the treasury and to the purse of the member who paid it
+     * when the seller withdraws and that member is online, to the seller's treasury in every other case (the buyer
+     * declines, the alliance breaks, the payer is away).
      */
     private static void refundEscort(@Nullable final ServerPlayer player, @Nullable final IColony answering, final Contract contract, @Nullable final MinecraftServer server)
     {
-        refundEscort(player, answering, contract, server, id -> server == null ? null : IColonyManager.getInstance().getColonyByWorld(id, server.overworld()));
+        refundEscort(player, answering, contract, server, id -> answering != null && answering.getID() == id ? answering
+          : server == null ? null : IColonyManager.getInstance().getColonyByWorld(id, server.overworld()));
     }
 
     private static void refundEscort(@Nullable final ServerPlayer player, @Nullable final IColony answering, final Contract contract, @Nullable final MinecraftServer server,
@@ -341,9 +351,12 @@ public final class Contracts extends SavedData
         {
             return;
         }
-        if (player != null && answering != null && answering.getID() == contract.seller)
+        // The purse part goes back to whoever paid it, when online; not to another member who withdraws the offer
+        final ServerPlayer payer = contract.escortPayer == null ? player : server.getPlayerList().getPlayer(contract.escortPayer);
+        if (player != null && answering != null && answering.getID() == contract.seller && payer != null)
         {
-            new TreasuryPayment(contract.escortFromTreasury, contract.escortFromPurse).refund(player, seller);
+            RegionalTreasury.get(server).credit(seller, contract.escortFromTreasury);
+            new TreasuryPayment(0, contract.escortFromPurse).refund(payer, seller);
         }
         else
         {
@@ -477,6 +490,8 @@ public final class Contracts extends SavedData
     // ------------------------------------------------------------------ the road
 
     private static final int CHECK_EVERY = 20;
+    /** Delivery checks (every 5 s) with no warehouse at the buyer's before the caravan turns back. */
+    private static final int NO_WAREHOUSE_CHECKS = 3;
 
     /** The soldiers of an escort; PUPPET_TAG marks the mule and its driver. */
     public static final String ESCORT_TAG = "interregne_escort";
@@ -484,6 +499,10 @@ public final class Contracts extends SavedData
     @SubscribeEvent
     public static void onServerTick(final ServerTickEvent.Post event)
     {
+        if (fr.kodistan.interregne.admin.Pause.active())
+        {
+            return;
+        }
         final MinecraftServer server = event.getServer();
         final ServerLevel level = server.overworld();
         if (level == null)
@@ -593,7 +612,7 @@ public final class Contracts extends SavedData
         }
         final IColony seller = IColonyManager.getInstance().getColonyByWorld(contract.seller, level);
         final IColony buyer = IColonyManager.getInstance().getColonyByWorld(contract.buyer, level);
-        final String name = "Caravane " + (seller == null ? "?" : seller.getName()) + " → " + (contract.imperial() ? "l'Empire" : buyer == null ? "?" : buyer.getName());
+        final String name = "Caravane " + (seller == null ? "?" : seller.getName()) + " → " + (contract.hotelVentes() ? "l'Hôtel des Ventes" : contract.imperial() ? "l'Empire" : buyer == null ? "?" : buyer.getName());
         boolean added = false;
 
         final Entity mule = contract.puppet == null ? null : level.getEntity(contract.puppet);
@@ -964,13 +983,33 @@ public final class Contracts extends SavedData
      */
     private boolean deliver(final MinecraftServer server, final ServerLevel level, final Contract contract)
     {
-        final IColony buyer = IColonyManager.getInstance().getColonyByWorld(contract.buyer, level);
-        final IColony seller = IColonyManager.getInstance().getColonyByWorld(contract.seller, level);
+        return deliver(server, level, contract, id -> IColonyManager.getInstance().getColonyByWorld(id, level));
+    }
+
+    /**
+     * {@link #deliver(MinecraftServer, ServerLevel, Contract)} with the colonies found by {@code colonies} (public for
+     * the GameTests, whose colonies MineColonies does not know of).
+     */
+    public boolean deliver(final MinecraftServer server, final ServerLevel level, final Contract contract, final java.util.function.IntFunction<IColony> colonies)
+    {
+        final IColony buyer = colonies.apply(contract.buyer);
+        final IColony seller = colonies.apply(contract.seller);
         final Crate crate = Crate.byId(contract.crate);
         if (buyer == null || crate == null)
         {
             return false;
         }
+        // A warehouse demolished after the caravan left: nothing will ever be filed, the caravan turns back
+        if (!CrateStores.hasWarehouse(buyer))
+        {
+            if (++contract.noWarehouseChecks < NO_WAREHOUSE_CHECKS)
+            {
+                return false;
+            }
+            abort(server, level, contract, colonies, buyer.getName() + " n'a plus d'entrepôt");
+            return true;
+        }
+        contract.noWarehouseChecks = 0;
         loadWarehouse(buyer);
         contract.left -= CrateStores.storeInWarehouse(buyer, crate, contract.left);
         setDirty();
@@ -997,29 +1036,48 @@ public final class Contracts extends SavedData
         abort(server, level, contract, id -> IColonyManager.getInstance().getColonyByWorld(id, level));
     }
 
-    private void abort(final MinecraftServer server, final ServerLevel level, final Contract contract, final java.util.function.IntFunction<IColony> colonies)
+    public void abort(final MinecraftServer server, final ServerLevel level, final Contract contract, final java.util.function.IntFunction<IColony> colonies)
+    {
+        abort(server, level, contract, colonies, "alliance ou route rompue");
+    }
+
+    private void abort(final MinecraftServer server, final ServerLevel level, final Contract contract, final java.util.function.IntFunction<IColony> colonies,
+      final String reason)
     {
         removePuppet(level, contract);
         final IColony seller = colonies.apply(contract.seller);
         final IColony buyer = colonies.apply(contract.buyer);
         final Crate crate = Crate.byId(contract.crate);
-        if (seller != null && crate != null)
+        // Crates already filed at the buyer's stay there and are paid for: only the rest turns back
+        final int back = contract.carried();
+        final long earned = contract.escrowDelivered();
+        if (contract.hotelVentes())
+        {
+            returnGoods(level, seller, contract);
+        }
+        else if (seller != null && crate != null && back > 0)
         {
             loadWarehouse(seller);
-            final int stored = CrateStores.storeInWarehouse(seller, crate, contract.quantity);
-            if (stored < contract.quantity)
+            final int stored = CrateStores.storeInWarehouse(seller, crate, back);
+            if (stored < back)
             {
-                dropCrates(level, contract.cell((int) contract.progress), crate, contract.quantity - stored);
+                dropCrates(level, contract.cell((int) contract.progress), crate, back - stored);
             }
         }
         if (buyer != null)
         {
-            RegionalTreasury.get(server).credit(buyer, contract.escrow);
-            Diplomacy.notifyMembers(server, buyer, "Le contrat est annulé (alliance ou route rompue) : " + contract.escrow + " sont rendus au trésor régional.");
+            RegionalTreasury.get(server).credit(buyer, contract.escrow - earned);
+            Diplomacy.notifyMembers(server, buyer, "Le contrat est annulé (" + reason + ") : " + (contract.escrow - earned) + " sont rendus au trésor régional.");
         }
         if (seller != null)
         {
-            Diplomacy.notifyMembers(server, seller, "La caravane a fait demi-tour : les caisses sont revenues à l'entrepôt.");
+            if (earned > 0)
+            {
+                RegionalTreasury.get(server).credit(seller, earned);
+            }
+            Diplomacy.notifyMembers(server, seller, "La caravane a fait demi-tour (" + reason + ") : " + (contract.hotelVentes() ? "les marchandises sont revenues" : "les caisses sont revenues")
+                                                      + " à l'entrepôt"
+                                                      + (earned > 0 ? ", " + earned + " versés pour celles déjà livrées." : "."));
         }
     }
 
@@ -1054,9 +1112,9 @@ public final class Contracts extends SavedData
     public String sellImperial(@Nullable final ServerPlayer player, final MinecraftServer server, final IColony seller, final BlockPos market, final Crate crate,
       final int quantity)
     {
-        if (player != null && !seller.getPermissions().isColonyMember(player))
+        if (player != null && !Membership.isMember(seller, player))
         {
-            return "Vous ne faites pas partie de cette colonie.";
+            return "Vous ne faites pas partie de cette ville.";
         }
         if (relaisLevel(seller) < 1)
         {
@@ -1065,7 +1123,7 @@ public final class Contracts extends SavedData
         final long[] path = ImperialRoutes.get(server).pathOf(seller.getID(), market);
         if (path == null || path.length < 2)
         {
-            return "Ouvrez d'abord la route impériale jusqu'au Marché.";
+            return "Ouvrez d'abord la route impériale jusqu'aux Entrepôts de la Couronne.";
         }
         if (quantity < 1 || quantity > maxImperial())
         {
@@ -1113,13 +1171,17 @@ public final class Contracts extends SavedData
     }
 
     /**
-     * The caravan is at the Marché: the crates join the Empire's stock at the price of that moment (each one lowering the
+     * The caravan is at the Entrepôts: the crates join the Empire's stock at the price of that moment (each one lowering the
      * next), and the colony's treasury is paid.
      *
      * @return what was paid.
      */
     public static long settle(final MinecraftServer server, @Nullable final IColony seller, final Contract contract)
     {
+        if (contract.hotelVentes())
+        {
+            return settleHotelVentes(server, seller, contract);
+        }
         final Crate crate = Crate.byId(contract.crate);
         if (crate == null)
         {
@@ -1151,7 +1213,11 @@ public final class Contracts extends SavedData
             removePuppet(level, contract);
             effects(level, contract, true);
             final long paid = settle(server, seller, contract);
-            if (seller != null && crate != null)
+            if (seller != null && contract.hotelVentes())
+            {
+                Diplomacy.notifyMembers(server, seller, "La caravane de " + count + " objets est arrivée à l'Hôtel des Ventes : " + paid + " ont été versés au trésor de la ville.");
+            }
+            else if (seller != null && crate != null)
             {
                 Diplomacy.notifyMembers(server, seller, "La caravane de " + count + " × " + crate.displayName().toLowerCase() + " est arrivée chez l'Empire : " + paid
                                                            + " ont été versés au trésor régional.");
@@ -1167,6 +1233,282 @@ public final class Contracts extends SavedData
             movePuppet(level, contract);
         }
         return false;
+    }
+
+    // ------------------------------------------------------------------ the Hôtel des Ventes
+
+    /**
+     * What a caravan of goods may carry: this many stacks at most (the crate caravan's own limit).
+     */
+    public static int maxGoodsStacks()
+    {
+        return maxImperial();
+    }
+
+    /**
+     * Whether the Hôtel des Ventes buys this warehouse stack by caravan: what the Empire buys at its counter, but no crate
+     * (crates go to the Entrepôts de la Couronne).
+     */
+    public static boolean shippable(final ItemStack stack)
+    {
+        return !stack.isEmpty() && Crate.of(stack) == null && Appraisal.refusal(stack) == null;
+    }
+
+    /**
+     * The goods of the colony's warehouse the Hôtel des Ventes buys, identical stacks merged (count may pass 64), richest
+     * first.
+     */
+    public static List<ItemStack> warehouseGoods(final IColony colony)
+    {
+        return goodsIn(racks(colony));
+    }
+
+    public static List<ItemStack> goodsIn(@Nullable final net.neoforged.neoforge.items.IItemHandler handler)
+    {
+        final List<ItemStack> goods = new ArrayList<>();
+        if (handler == null)
+        {
+            return goods;
+        }
+        for (int slot = 0; slot < handler.getSlots(); slot++)
+        {
+            final ItemStack stack = handler.getStackInSlot(slot);
+            if (!shippable(stack))
+            {
+                continue;
+            }
+            final ItemStack same = goods.stream().filter(g -> ItemStack.isSameItemSameComponents(g, stack)).findFirst().orElse(null);
+            if (same != null)
+            {
+                same.grow(stack.getCount());
+            }
+            else
+            {
+                goods.add(stack.copy());
+            }
+        }
+        goods.sort(Comparator.comparingLong(Appraisal::total).reversed());
+        return goods;
+    }
+
+    /**
+     * The stacks a load takes on the mule: each good split into stacks of its own size.
+     */
+    public static int stacksOf(final List<ItemStack> load)
+    {
+        int stacks = 0;
+        for (final ItemStack good : load)
+        {
+            stacks += (good.getCount() + good.getMaxStackSize() - 1) / Math.max(1, good.getMaxStackSize());
+        }
+        return stacks;
+    }
+
+    /**
+     * What the Empire pays for a load, at its fixed prices.
+     */
+    public static long priceOf(final List<ItemStack> load)
+    {
+        long total = 0;
+        for (final ItemStack good : load)
+        {
+            total += Appraisal.total(good);
+        }
+        return total;
+    }
+
+    /**
+     * A colony sends goods from its warehouse to the Hôtel des Ventes along its imperial road. The Empire buys them at its
+     * fixed price, quoted now and paid to the town's treasury on arrival; they then go on the Hôtel des Ventes' shelves.
+     *
+     * @param wanted each good wanted once, with its count
+     * @param quote  the total the player saw: refused if the price changed since
+     * @return a refusal for the player, or null once the caravan has left.
+     */
+    @Nullable
+    public String sellHotelVentes(@Nullable final ServerPlayer player, final MinecraftServer server, final IColony seller, final BlockPos market,
+      final List<ItemStack> wanted, final long quote)
+    {
+        if (player != null && !Membership.isMember(seller, player))
+        {
+            return "Tu ne fais pas partie de cette ville.";
+        }
+        if (relaisLevel(seller) < 1)
+        {
+            return "Il faut un Relais commercial construit.";
+        }
+        final long[] path = ImperialRoutes.get(server).pathOf(seller.getID(), market);
+        if (path == null || path.length < 2)
+        {
+            return "Ouvre d'abord la route impériale.";
+        }
+        if (of(seller.getID()).size() >= capacity(seller))
+        {
+            return "Trop de contrats en cours : améliore le Relais commercial ou attends.";
+        }
+        final List<ItemStack> load = new ArrayList<>();
+        for (final ItemStack good : wanted)
+        {
+            if (good.getCount() > 0 && shippable(good))
+            {
+                load.add(good.copy());
+            }
+        }
+        if (load.isEmpty())
+        {
+            return "Choisis ce que la caravane emporte.";
+        }
+        if (stacksOf(load) > maxGoodsStacks())
+        {
+            return "Une caravane porte " + maxGoodsStacks() + " piles au plus.";
+        }
+        if (priceOf(load) != quote)
+        {
+            return "Le prix vient de changer.";
+        }
+        final net.neoforged.neoforge.items.IItemHandler racks = racks(seller);
+        final List<ItemStack> stock = goodsIn(racks);
+        for (final ItemStack good : load)
+        {
+            final ItemStack have = stock.stream().filter(s -> ItemStack.isSameItemSameComponents(s, good)).findFirst().orElse(ItemStack.EMPTY);
+            if (have.getCount() < good.getCount())
+            {
+                return "L'entrepôt n'a plus assez de " + good.getHoverName().getString() + ".";
+            }
+        }
+        final List<ItemStack> taken = new ArrayList<>();
+        boolean short_ = false;
+        for (final ItemStack good : load)
+        {
+            final int got = extractGoods(racks, good, good.getCount());
+            if (got > 0)
+            {
+                taken.add(good.copyWithCount(got));
+            }
+            short_ |= got < good.getCount();
+        }
+        if (short_)
+        {
+            // Never lose anything: put back what came out
+            for (final ItemStack good : taken)
+            {
+                putBack(server.overworld(), seller, good);
+            }
+            return "L'entrepôt n'a pas pu fournir les marchandises.";
+        }
+        final IBuilding warehouse = CrateStores.warehouse(seller);
+        if (warehouse != null)
+        {
+            warehouse.markDirty();
+        }
+        dispatchHotelVentes(seller.getID(), taken, path);
+        int units = 0;
+        for (final ItemStack good : taken)
+        {
+            units += good.getCount();
+        }
+        Diplomacy.notifyMembers(server, seller, "La caravane de " + units + " objets part vendre à l'Hôtel des Ventes pour " + quote + ".");
+        return null;
+    }
+
+    /**
+     * Sends a caravan of goods already taken from the warehouse to the Hôtel des Ventes, at the Empire's price of now.
+     */
+    public Contract dispatchHotelVentes(final int seller, final List<ItemStack> goods, final long[] path)
+    {
+        int units = 0;
+        for (final ItemStack good : goods)
+        {
+            units += good.getCount();
+        }
+        final Contract contract = new Contract(nextId++, seller, Contract.IMPERIAL, Contract.HOTEL_VENTES, units, 0);
+        for (final ItemStack good : goods)
+        {
+            contract.goods.add(good.copy());
+        }
+        contract.fixedTotal = priceOf(goods);
+        contract.path = path.clone();
+        contract.left = units;
+        contract.state = Contract.TRANSIT;
+        contracts.add(contract);
+        setDirty();
+        return contract;
+    }
+
+    /**
+     * The caravan is at the Hôtel des Ventes: the goods go on its shelves and the town's treasury gets the quoted price.
+     */
+    private static long settleHotelVentes(final MinecraftServer server, @Nullable final IColony seller, final Contract contract)
+    {
+        final ResaleStock shelves = ResaleStock.get(server);
+        int units = 0;
+        for (final ItemStack good : contract.goods)
+        {
+            shelves.add(good.copy());
+            units += good.getCount();
+        }
+        contract.goods.clear();
+        contract.left = 0;
+        HdvLedger.get(server).bought(units, contract.fixedTotal);
+        if (seller != null)
+        {
+            RegionalTreasury.get(server).credit(seller, contract.fixedTotal);
+        }
+        return contract.fixedTotal;
+    }
+
+    private static int extractGoods(@Nullable final net.neoforged.neoforge.items.IItemHandler handler, final ItemStack good, final int amount)
+    {
+        if (handler == null)
+        {
+            return 0;
+        }
+        int taken = 0;
+        for (int slot = 0; slot < handler.getSlots() && taken < amount; slot++)
+        {
+            if (ItemStack.isSameItemSameComponents(handler.getStackInSlot(slot), good))
+            {
+                taken += handler.extractItem(slot, amount - taken, false).getCount();
+            }
+        }
+        return taken;
+    }
+
+    /** Files goods back in the warehouse; what finds no room drops at the warehouse (or at spawn without one). */
+    private static void putBack(final ServerLevel level, @Nullable final IColony colony, final ItemStack good)
+    {
+        int stored = 0;
+        if (colony != null)
+        {
+            loadWarehouse(colony);
+            stored = CrateStores.storeStack(colony, good);
+        }
+        if (stored < good.getCount())
+        {
+            final IBuilding warehouse = colony == null ? null : CrateStores.warehouse(colony);
+            dropStack(level, warehouse != null ? warehouse.getPosition() : level.getSharedSpawnPos(), good.copyWithCount(good.getCount() - stored));
+        }
+    }
+
+    private void returnGoods(final ServerLevel level, @Nullable final IColony seller, final Contract contract)
+    {
+        for (final ItemStack good : contract.goods)
+        {
+            putBack(level, seller, good);
+        }
+        contract.goods.clear();
+    }
+
+    private static void dropStack(final ServerLevel level, final BlockPos at, final ItemStack good)
+    {
+        int left = good.getCount();
+        final int size = Math.max(1, good.getMaxStackSize());
+        while (left > 0)
+        {
+            final ItemStack part = good.copyWithCount(Math.min(left, size));
+            left -= part.getCount();
+            level.addFreshEntity(new ItemEntity(level, at.getX() + 0.5, at.getY() + 1.0, at.getZ() + 0.5, part));
+        }
     }
 
     // ------------------------------------------------------------------ pillage
@@ -1279,23 +1621,7 @@ public final class Contracts extends SavedData
             contracts.setDirty();
             return;
         }
-        final Crate crate = Crate.byId(contract.crate);
-        if (crate != null)
-        {
-            dropCrates(level, target.blockPosition(), crate, contract.quantity);
-        }
-        final IColony buyer = IColonyManager.getInstance().getColonyByWorld(contract.buyer, level);
-        final IColony seller = IColonyManager.getInstance().getColonyByWorld(contract.seller, level);
-        if (buyer != null)
-        {
-            RegionalTreasury.get(level.getServer()).credit(buyer, contract.escrow);
-            Diplomacy.notifyMembers(level.getServer(), buyer, "§cLa caravane de " + (seller == null ? "?" : seller.getName()) + " a été pillée§r : " + contract.escrow + " rendus au trésor régional.");
-        }
-        if (seller != null)
-        {
-            Diplomacy.notifyMembers(level.getServer(), seller, "§cVotre caravane vers " + (contract.imperial() ? "l'Empire" : buyer == null ? "?" : buyer.getName()) + " a été pillée§r : les caisses sont perdues.");
-        }
-        contracts.contracts.remove(contract);
+        contracts.plunder(level, contract, target.blockPosition(), id -> IColonyManager.getInstance().getColonyByWorld(id, level));
         // The rest of the caravan (the other half of the pair, the soldiers) goes with it
         final UUID dead = target.getUUID();
         if (!dead.equals(contract.puppet))
@@ -1314,6 +1640,70 @@ public final class Contracts extends SavedData
         contract.driver = null;
         contract.escorts.clear();
         contracts.setDirty();
+    }
+
+    /**
+     * A caravan's entities only ever give back its crates ({@link #plunder}, outside the death loot): the mule's saddle and
+     * chest, its leather and experience were made out of nothing at each pillage, a saddle no recipe makes (SAB-B01).
+     */
+    @SubscribeEvent
+    public static void onDrops(final net.neoforged.neoforge.event.entity.living.LivingDropsEvent event)
+    {
+        if (isCaravanEntity(event.getEntity()))
+        {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onExperience(final net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent event)
+    {
+        if (isCaravanEntity(event.getEntity()))
+        {
+            event.setDroppedExperience(0);
+        }
+    }
+
+    /**
+     * The mule or its driver fell: the crates drop where it fell, the price goes back to the buyer, the contract ends.
+     * Public for the GameTests, whose colonies MineColonies does not know of.
+     */
+    public void plunder(final ServerLevel level, final Contract contract, final BlockPos at, final java.util.function.IntFunction<IColony> colonies)
+    {
+        final Crate crate = Crate.byId(contract.crate);
+        // A caravan waiting at the door has already filed part of its load: only what it still carries is lost
+        final int carried = contract.carried();
+        final long earned = contract.escrowDelivered();
+        if (contract.hotelVentes())
+        {
+            for (final ItemStack good : contract.goods)
+            {
+                dropStack(level, at, good);
+            }
+            contract.goods.clear();
+        }
+        else if (crate != null && carried > 0)
+        {
+            dropCrates(level, at, crate, carried);
+        }
+        final IColony buyer = colonies.apply(contract.buyer);
+        final IColony seller = colonies.apply(contract.seller);
+        if (buyer != null)
+        {
+            RegionalTreasury.get(level.getServer()).credit(buyer, contract.escrow - earned);
+            Diplomacy.notifyMembers(level.getServer(), buyer, "§cLa caravane de " + (seller == null ? "?" : seller.getName()) + " a été pillée§r : " + (contract.escrow - earned) + " rendus au trésor régional.");
+        }
+        if (seller != null)
+        {
+            if (earned > 0)
+            {
+                RegionalTreasury.get(level.getServer()).credit(seller, earned);
+            }
+            Diplomacy.notifyMembers(level.getServer(), seller, "§cVotre caravane vers " + (contract.imperial() ? "l'Empire" : buyer == null ? "?" : buyer.getName()) + " a été pillée§r : "
+                                                                 + (earned > 0 ? "les caisses restantes sont perdues, " + earned + " versés pour celles déjà livrées." : contract.hotelVentes() ? "les marchandises sont perdues." : "les caisses sont perdues."));
+        }
+        contracts.remove(contract);
+        setDirty();
     }
 
     /**
@@ -1362,11 +1752,27 @@ public final class Contracts extends SavedData
         final ListTag list = new ListTag();
         for (final Contract contract : contracts)
         {
-            list.add(contract.save());
+            final CompoundTag entry = contract.save();
+            if (!contract.goods.isEmpty())
+            {
+                final ListTag goods = new ListTag();
+                for (final ItemStack good : contract.goods)
+                {
+                    goods.add(good.save(registries));
+                }
+                entry.put("goods", goods);
+            }
+            list.add(entry);
         }
         tag.put("contracts", list);
         tag.putLong("next", nextId);
         return tag;
+    }
+
+    /** For the GameTests: a saved state read back. */
+    public static Contracts loadForTests(final CompoundTag tag, final HolderLookup.Provider registries)
+    {
+        return load(tag, registries);
     }
 
     private static Contracts load(final CompoundTag tag, final HolderLookup.Provider registries)
@@ -1374,7 +1780,12 @@ public final class Contracts extends SavedData
         final Contracts data = new Contracts();
         for (final Tag entry : tag.getList("contracts", Tag.TAG_COMPOUND))
         {
-            data.contracts.add(Contract.load((CompoundTag) entry));
+            final Contract contract = Contract.load((CompoundTag) entry);
+            for (final Tag good : ((CompoundTag) entry).getList("goods", Tag.TAG_COMPOUND))
+            {
+                ItemStack.parse(registries, good).ifPresent(contract.goods::add);
+            }
+            data.contracts.add(contract);
         }
         data.nextId = Math.max(1, tag.getLong("next"));
         return data;

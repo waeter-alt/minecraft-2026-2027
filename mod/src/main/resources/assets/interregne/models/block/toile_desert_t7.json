@@ -1,0 +1,40 @@
+{
+  "textures": {
+    "0": "interregne:block/mat_toile_desert",
+    "particle": "interregne:block/mat_toile_desert"
+  },
+  "elements": [
+    {
+      "from": [
+        -16,
+        -16,
+        10
+      ],
+      "to": [
+        16,
+        32,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            2,
+            2,
+            5
+          ],
+          "texture": "#0"
+        },
+        "east": {
+          "uv": [
+            0,
+            0.125,
+            0.5,
+            0.3125
+          ],
+          "texture": "#0"
+        }
+      }
+    }
+  ]
+}

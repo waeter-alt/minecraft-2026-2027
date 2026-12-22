@@ -215,6 +215,7 @@ Deux marqueurs d'une même structure doivent donc avoir des noms différents (`p
 | `marchand_bazar` | `joaillier` | `aubergiste` | `forgeron` |
 | `palefrenier` | `commissaire_priseur` | `croupier` | `maitre_archer` |
 | `portier_portails` | `banquier` | `crieur_marche` | `colporteur` |
+| `garde_ecuries` | `marchand_chevaux` | | |
 
 Un id de vendeur relie trois choses : le marqueur, le catalogue et l'apparence.
 - **Catalogue** : `data/interregne/cite_shops/<id>.json`, relu à chaque `/reload`. Exemple complet : `colporteur.json`.
@@ -251,7 +252,7 @@ Un id de vendeur relie trois choses : le marqueur, le catalogue et l'apparence.
 - **Paiement** (`ShopService`) : tout se vérifie côté serveur, dans cet ordre :
   1. le vendeur est là, à moins de 6 blocs ;
   2. l'offre existe et il en reste ;
-  3. le joueur paie avec le Wallet, et la monnaie lui est rendue ;
+  3. le joueur paie par `CitePayment` (or porté, puis Banque impériale et ses frais), et la monnaie lui est rendue ;
   4. l'objet va dans l'inventaire, ou à ses pieds s'il est plein, avec un message qui le dit.
 - **Écran** (`client.cite.ShopScreen`) :
   - le prix est dans le bouton : pièce et montant, vert quand on peut payer, gris avec « ce que j'ai / ce que ça coûte » en rouge sinon ;
@@ -288,9 +289,9 @@ Les quatre points d'entrée : `interact`, `price`, `refuse` et `deliver`. Tous t
 Paquet `cite.services`, écran `client.cite.ServiceScreen` pour l'Hôtel des Ventes ; la forge et les écuries sont des fenêtres de boutique dont `SudShops` (paquet `cite.sud`) règle le prix, le refus et la livraison. Trois vendeurs aux ids figés :
 - `commissaire_priseur` : l'Empire **rachète** tout objet de valeur au prix de `data/interregne/cite_services/rachat.json` (prix par objet ou par étiquette, 0 ou `refuses` = refusé, durabilité et enchantements comptés, boîtes pleines refusées) et le **revend** 1,6 fois plus cher (toujours au moins 1 de plus) depuis `ResaleStock`, étagères partagées et sauvegardées (80 lots, le plus ancien part en premier). Ce n'est pas un ordre de vente entre joueurs.
 - `forgeron` : réparation payante dans sa fenêtre de boutique (`SudShops.Smith`, deux premières lignes de `cite_shops/forgeron.json`) : l'objet en main, ou tout ce qui est porté et tenu, pour 3 Couronnes plus 1 par tranche de 8 points de dégâts, un quart de plus s'il est enchanté. Les objets du sac ne sont pas réparés.
-- `palefrenier` : cinq chevaux de `SudShops.HORSES`, vendus dans sa fenêtre de boutique (vitesse, saut, santé, robe vanilla et marques ; le cheval de parade est le plus fort et porte une armure d'or). Le cheval apparaît apprivoisé, sellé et nommé « <Cheval> de <joueur> ». Chaque cheval porte la robe des écuries (`textures/entity/cheval/<id>.png`, source `art/cite-ecuries/chevaux.bbmodel`) : c'est un cheval vanilla, avec une seule chaîne `interregne_robe` dans ses données NeoForge. Le client la reçoit quand il commence à voir le cheval, et `RobeLayer` la peint par-dessus la robe vanilla, sans toucher à la selle ni à l'armure. Les chevaux des box et des prés générés prennent la leur à partir de leur marqueur (`Robes.coatForMarker`). Tests : `RobesTest` (JUnit) et les GameTests des écuries.
+- `marchand_chevaux`, `garde_ecuries` (le palefrenier) et `palefrenier` (le sellier) : l'achat des chevaux, leurs box et leur équipement, voir `ecuries.md`. Les chevaux vanilla du décor (box et prés générés) prennent leur robe à partir de leur marqueur (`Robes.coatForMarker`).
 
-Chaque clic part avec le prix que le joueur a vu (`quote`) : si le prix a changé, le serveur ne facture pas et renvoie la fenêtre. Distance, ligne, stock et paiement (Wallet) sont revérifiés côté serveur. Tests : `ServicesTests` (GameTests : paiement exact, pas de duplication, refus, sauvegarde des étagères, chevaux), UiShot `screen=services` (`services-hdv-achat`, `-vente`). Forge et écuries : `SudShopTests`, `onlyOneSmith`, `onlyOneHorseVendor`.
+Chaque clic part avec le prix que le joueur a vu (`quote`) : si le prix a changé, le serveur ne facture pas et renvoie la fenêtre. Distance, ligne, stock et paiement (`CitePayment`) sont revérifiés côté serveur. Tests : `ServicesTests` (GameTests : paiement exact, pas de duplication, refus, sauvegarde des étagères, chevaux), UiShot `screen=services` (`services-hdv-achat`, `-vente`). Forge et écuries : `SudShopTests`, `onlyOneSmith`, `onlyOneHorseVendor`.
 
 ## Générer en jeu
 

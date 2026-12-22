@@ -28,7 +28,6 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * The Intendants' dashboard (n° 5), a lectern of the map room in the palace: a live ranking of the colonies, their banks and,
@@ -72,8 +71,8 @@ public class IntendantBoardBlock extends HorizontalDirectionalBlock
     public static void onRefresh(final BoardRefreshPayload payload, final IPayloadContext context)
     {
         if (context.player() instanceof ServerPlayer player
-              && player.level().getBlockState(payload.board()).getBlock() instanceof IntendantBoardBlock
-              && player.distanceToSqr(payload.board().getCenter()) <= REACH_SQ)
+              && player.distanceToSqr(payload.board().getCenter()) <= REACH_SQ
+              && player.level().getBlockState(payload.board()).getBlock() instanceof IntendantBoardBlock)
         {
             open(player, payload.board());
         }
@@ -93,9 +92,10 @@ public class IntendantBoardBlock extends HorizontalDirectionalBlock
         final List<ColonyRow> colonies = new ArrayList<>();
         for (final IColony colony : IColonyManager.getInstance().getAllColonies())
         {
-            final UUID owner = colony.getPermissions().getOwner();
+            // Influence is keyed by Overworld colony id: a colony elsewhere has none, and must not read the Overworld namesake's
+            final long influence = colony.getDimension() == Level.OVERWORLD ? Influence.get(server, colony.getID()) : 0;
             colonies.add(new ColonyRow(colony.getName(), colony.getPermissions().getOwnerName(), colony.getCitizenManager().getCurrentCitizenCount(),
-              colony.getBuildingManager().getBuildings().size(), owner == null ? 0 : Influence.get(server, owner), banks.balance(colony), banks.capacity(colony)));
+              colony.getBuildingManager().getBuildings().size(), influence, banks.balance(colony), banks.capacity(colony)));
         }
         colonies.sort(Comparator.comparingLong(ColonyRow::influence).reversed().thenComparing(Comparator.comparingLong(ColonyRow::bank).reversed()));
 

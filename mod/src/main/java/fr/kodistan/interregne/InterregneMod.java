@@ -56,7 +56,8 @@ public class InterregneMod
       "com.minecolonies.core.event.EventHandler",
       "com.minecolonies.core.network.messages.server.DecorationBuildRequestMessage",
       "com.minecolonies.core.network.messages.server.colony.building.BuildRequestMessage",
-      "com.minecolonies.core.placementhandlers.main.SurvivalHandler");
+      "com.minecolonies.core.placementhandlers.main.SurvivalHandler",
+      "com.minecolonies.core.network.messages.server.AbstractColonyServerMessage");
 
     public InterregneMod(final IEventBus modEventBus, final ModContainer modContainer)
     {
@@ -68,36 +69,57 @@ public class InterregneMod
         Couronnes.register(modEventBus);
         RegionalBanks.register(modEventBus);
         fr.kodistan.interregne.economy.mine.MineCouronnes.register(modEventBus);
+        fr.kodistan.interregne.ecurie.hutte.EcurieHutte.register(modEventBus);
         Crates.register(modEventBus);
         fr.kodistan.interregne.war.WarEntities.register(modEventBus);
         fr.kodistan.interregne.war.WarItems.register(modEventBus);
         fr.kodistan.interregne.war.WarSounds.register(modEventBus);
         fr.kodistan.interregne.routes.Routes.register(modEventBus);
         fr.kodistan.interregne.commerce.Commerce.register(modEventBus);
+        fr.kodistan.interregne.arena.ArenaRegistries.register(modEventBus);
+        if (FMLEnvironment.dist.isClient())
+        {
+            fr.kodistan.interregne.client.arena.parts.ArenaClientParts.register(modEventBus);
+            fr.kodistan.interregne.client.hut.membres.MembresClient.init(modEventBus);
+        }
         fr.kodistan.interregne.cite.shop.ShopEntities.register(modEventBus);
         fr.kodistan.interregne.cite.kit.KitBlocks.register(modEventBus);
         fr.kodistan.interregne.cite.eglise.Eglise.register(modEventBus);
+        // Spell Engine and Puffish Skills are optional: only wired when loaded
+        fr.kodistan.interregne.rpg.RpgCompat.register(modEventBus);
     }
 
     private void registerPayloads(final RegisterPayloadHandlersEvent event)
     {
         // One line per feature: each feature registers its own payloads, so features don't edit the same list
         final PayloadRegistrar registrar = event.registrar("1");
+        fr.kodistan.interregne.arena.ArenaNetwork.register(registrar);
         fr.kodistan.interregne.cite.shop.ShopService.register(registrar);
         fr.kodistan.interregne.cite.eglise.Eglise.registerPayloads(registrar);
         fr.kodistan.interregne.cite.services.Services.register(registrar);
         fr.kodistan.interregne.cite.jeux.Jeux.registerPayloads(registrar);
+        fr.kodistan.interregne.cite.editeur.PnjEditeur.register(registrar);
+        fr.kodistan.interregne.ecurie.EcurieService.registerPayloads(registrar);
         fr.kodistan.interregne.commerce.CommerceNetwork.register(registrar);
         fr.kodistan.interregne.garrison.GarrisonNetwork.register(registrar);
         fr.kodistan.interregne.music.MusicNetwork.register(registrar);
         ColonyNetwork.register(registrar);
         EconomyNetwork.register(registrar);
         PoliticsNetwork.register(registrar);
+        fr.kodistan.interregne.politics.membres.MembresNetwork.register(registrar);
+        fr.kodistan.interregne.politics.membres.AbandonPaquets.register(registrar);
         RegionNetwork.register(registrar);
         RoutesNetwork.register(registrar);
         WallsNetwork.register(registrar);
         WarNetwork.register(registrar);
         WarehouseNetwork.register(registrar);
+        registrar.playToServer(fr.kodistan.interregne.network.TutorialActionPayload.TYPE, fr.kodistan.interregne.network.TutorialActionPayload.STREAM_CODEC,
+          fr.kodistan.interregne.tutorial.Tutorial::onAction);
+        fr.kodistan.interregne.network.Net.toClient(registrar, fr.kodistan.interregne.network.TutorialSyncPayload.TYPE,
+          fr.kodistan.interregne.network.TutorialSyncPayload.STREAM_CODEC, p -> fr.kodistan.interregne.network.TutorialSyncPayload.deliver(p));
+        fr.kodistan.interregne.network.Net.toClient(registrar, fr.kodistan.interregne.network.BandeauPayload.TYPE,
+          fr.kodistan.interregne.network.BandeauPayload.STREAM_CODEC, p -> fr.kodistan.interregne.network.BandeauPayload.deliver(p));
+        fr.kodistan.interregne.rpg.RpgCompat.registerPayloads(registrar);
     }
 
     /**
@@ -133,5 +155,6 @@ public class InterregneMod
         }
         LOGGER.info("L'Interregne: {} MineColonies mixin targets loaded", targets.size());
         fr.kodistan.interregne.colony.ColonyColors.subscribe();
+        fr.kodistan.interregne.tutorial.Tutorial.subscribe();
     }
 }

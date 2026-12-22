@@ -10,8 +10,8 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
  * A farm yields its crop whatever the biome (Farms), so a field sown with that crop must hold it too: MineColonies'
- * vegetables no longer wither outside their biome (rice in plains broke as soon as a neighbour changed). Planting one by
- * hand still asks for the right biome, as MineColonies wrote it.
+ * vegetables no longer wither outside their biome (rice in plains broke as soon as a neighbour changed). The same goes for
+ * one planted by hand ({@link ItemCropMixin}): no vegetable asks for a biome any more.
  */
 @Mixin(value = MinecoloniesCropBlock.class, remap = false)
 public abstract class MinecoloniesCropBlockMixin

@@ -1,0 +1,9 @@
+{
+  "values": [],
+  "remove": [
+    "jewelry:citrine_necklace",
+    "jewelry:tanzanite_necklace",
+    "jewelry:netherite_citrine_necklace",
+    "jewelry:netherite_tanzanite_necklace"
+  ]
+}

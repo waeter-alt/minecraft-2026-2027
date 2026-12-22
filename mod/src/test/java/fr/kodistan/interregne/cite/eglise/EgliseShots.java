@@ -65,7 +65,8 @@ final class EgliseShots
         }
         if (path.equals("portail_surface"))
         {
-            return s.getValue(PortalBlock.PORTAIL) < PortalDefs.ARENAS ? 0xFF8A30 : 0x9A5CFF;
+            final PortalDefs.Def def = PortalDefs.byIndex(s.getValue(PortalBlock.PORTAIL));
+            return def == null || !def.dungeon() ? 0xFF8A30 : 0x9A5CFF;
         }
         if (path.equals("pierre_runique"))
         {

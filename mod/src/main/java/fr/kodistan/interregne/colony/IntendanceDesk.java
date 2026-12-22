@@ -12,11 +12,14 @@ import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.network.IntendanceActionPayload;
 import fr.kodistan.interregne.network.IntendanceQuotePayload;
 import fr.kodistan.interregne.politics.Influence;
+import fr.kodistan.interregne.politics.Membership;
+import fr.kodistan.interregne.tutorial.Tutorial;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
@@ -26,11 +29,12 @@ import java.util.List;
 /**
  * The Intendance's counter at the town hall: a colony member settles, in one click, either all the citizens it can
  * tend (cure the sick, feed the hungry) or all the supplies its workers wait on. Each costs Couronnes, from the colony
- * treasury then the player's purse, and the player's Influence. Dearer than building the right hut, on purpose.
+ * treasury then the player's purse, and the colony's Influence. Dearer than building the right hut, on purpose.
  */
 public final class IntendanceDesk
 {
     private static final double FULL_SATURATION = 20.0;
+    static final String NO_INFLUENCE_HERE = "Une ville hors de l'Overworld n'a pas d'Influence : l'intendance ne s'y règle pas.";
 
     private IntendanceDesk()
     {
@@ -43,8 +47,13 @@ public final class IntendanceDesk
             return;
         }
         final IColony colony = IColonyManager.getInstance().getColonyByWorld(payload.colony(), player.level());
-        if (colony == null || !colony.getPermissions().isColonyMember(player))
+        if (colony == null)
         {
+            return;
+        }
+        if (!Membership.isMember(colony, player))
+        {
+            player.sendSystemMessage(Component.literal(Membership.REFUSED_INTENDANCE).withStyle(ChatFormatting.RED));
             return;
         }
         switch (payload.action())
@@ -87,7 +96,8 @@ public final class IntendanceDesk
           key(purchase))));
         supplies.rare().forEach(purchase -> rows.add(new IntendanceQuotePayload.Supply(purchase.stack(), whoAsks(manager, purchase), -1, key(purchase))));
         final long supplyGold = supplyCost(supplies);
-        return new IntendanceQuotePayload(colony.getID(), care, careGold, influenceFor(careGold), rows, supplyGold, influenceFor(supplyGold));
+        return new IntendanceQuotePayload(colony.getID(), care, careGold, influenceFor(careGold), rows, supplyGold, influenceFor(supplyGold),
+          holdsInfluence(colony) ? Influence.get(colony.getWorld().getServer(), colony.getID()) : 0L);
     }
 
     private static Component whoAsks(final IRequestManager manager, final Intendance.Purchase purchase)
@@ -119,6 +129,7 @@ public final class IntendanceDesk
         if (cure)
         {
             citizen.getCitizenDiseaseHandler().cure();
+            Tutorial.onSoin(colony, player);
         }
         else
         {
@@ -162,6 +173,14 @@ public final class IntendanceDesk
         return gold <= 0 ? 0 : Math.max(1, (gold + per - 1) / per);
     }
 
+    /**
+     * What settling all the grievances costs now.
+     */
+    public static long careCost(final IColony colony)
+    {
+        return careCost(sick(colony), hungry(colony));
+    }
+
     private static long careCost(final List<ICitizenData> sick, final List<ICitizenData> hungry)
     {
         return (long) sick.size() * Config.INTENDANCE_CURE_COST.get() + (long) hungry.size() * Config.INTENDANCE_MEAL_COST.get();
@@ -197,6 +216,10 @@ public final class IntendanceDesk
             done.add(hungry.size() + (hungry.size() == 1 ? " citoyen nourri" : " citoyens nourris"));
         }
         report(colony, player, String.join(", ", done), gold);
+        if (!sick.isEmpty())
+        {
+            Tutorial.onSoin(colony, player);
+        }
     }
 
     /**
@@ -238,33 +261,60 @@ public final class IntendanceDesk
     }
 
     /**
-     * Take the Couronnes and the Influence, or nothing at all with the reason in the chat.
+     * Take the colony's Influence and the Couronnes, or nothing at all with the reason in the chat: when the gold
+     * fails after the Influence was taken, the Influence is given back before the refusal.
      */
-    private static boolean charge(final ServerPlayer player, final IColony colony, final long gold)
+    public static boolean charge(final ServerPlayer player, final IColony colony, final long gold)
     {
+        if (!holdsInfluence(colony))
+        {
+            player.sendSystemMessage(Component.literal(NO_INFLUENCE_HERE).withStyle(ChatFormatting.RED));
+            return false;
+        }
         if (!canPay(player, colony, gold))
         {
             return false;
         }
+        final long influence = influenceFor(gold);
+        if (!Influence.trySpend(player.server, colony.getID(), influence, "Intendance"))
+        {
+            player.sendSystemMessage(influenceMissing(influence));
+            return false;
+        }
         if (TreasuryPayment.pay(player, colony, gold) == null)
         {
+            Influence.add(player.server, colony.getID(), influence, "Intendance annulée");
             player.sendSystemMessage(Component.literal("Trésor et bourse réunis n'y suffisent pas : il faut " + Wallet.format(gold) + " Couronnes.")
                                        .withStyle(ChatFormatting.RED));
             return false;
         }
-        Influence.add(player.server, player.getUUID(), -influenceFor(gold), "Intendance");
         return true;
     }
 
     /**
-     * Whether the player could pay this now, with the reason in the chat when not.
+     * Influence is keyed by colony id in the Overworld only ({@link Membership}): a colony of another dimension with
+     * the same id would otherwise spend the reserve of an Overworld colony.
+     */
+    private static boolean holdsInfluence(final IColony colony)
+    {
+        return colony.getDimension() == Level.OVERWORLD;
+    }
+
+    private static Component influenceMissing(final long influence)
+    {
+        return Component.literal("Il faut " + influence + " d'Influence à ta ville pour régler cela.").withStyle(ChatFormatting.RED);
+    }
+
+    /**
+     * Whether the colony's Influence, then the treasury and the player's purse, could pay this now, without taking
+     * anything; the reason goes to the chat when not.
      */
     private static boolean canPay(final ServerPlayer player, final IColony colony, final long gold)
     {
         final long influence = influenceFor(gold);
-        if (Influence.get(player.server, player.getUUID()) < influence)
+        if (Influence.get(player.server, colony.getID()) < influence)
         {
-            player.sendSystemMessage(Component.literal("Il te faut " + influence + " Influence pour régler cela.").withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(influenceMissing(influence));
             return false;
         }
         if (TreasuryPayment.available(player, colony) < gold)

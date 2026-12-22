@@ -43,7 +43,7 @@
 	unbreakableTools = true
 	#Citizens' armor (guards) never loses durability
 	unbreakableArmor = true
-	#An adult settler moves into a colony with a free bed every this many seconds (0 disables; children are still born as usual)
+	#An adult settler moves into a town with a free bed every this many seconds (0 disables; children are still born as usual)
 	# Default: 180
 	# Range: 0 ~ 86400
 	immigrationSeconds = 180
@@ -129,7 +129,7 @@
 	craftReserve = 16
 
 [intendance]
-	#Requests nobody in the colony can fill are bought automatically from the town hall treasury after a grace period (off: players settle them from the town hall's Intendance page)
+	#Requests nobody in the town can fill are bought automatically from the town hall treasury after a grace period (off: players settle them from the town hall's Intendance page)
 	enabled = false
 	#Grace period before the Intendance buys a request, leaving players time to supply it themselves
 	# Default: 300
@@ -175,13 +175,17 @@
 	# Default: 16
 	# Range: 1 ~ 4096
 	sweepItemsPerLevel = 16
-	#How far away players see the warehouse comets, in blocks (vanilla particles stop at 32)
+	#How far away players are told of the magic network's transfers (circles above the roofs), in blocks
 	# Default: 384
 	# Range: 32 ~ 512
-	cometViewDistance = 384
+	circleViewDistance = 384
+	#Huts of one city whose circle is open at the same time, at most (the warehouse's comes on top); every busy hut gets its turn. Only what is shown: the goods never wait (0: no circle)
+	# Default: 3
+	# Range: 0 ~ 64
+	circlesAtOnce = 3
 
 [intendanceAlerts]
-	#A request the Intendance will not buy (strategic items) is reported to the colony's players after this long
+	#A request the Intendance will not buy (strategic items) is reported to the town's players after this long
 	# Default: 120
 	# Range: 0 ~ 86400
 	alertSeconds = 120
@@ -243,12 +247,8 @@
 [death]
 	#Players keep armor, hotbar and inventory on death, even with keepInventory off; items tagged interregne:drops_on_death (backpacks) always drop
 	enabled = true
-	#When killed by a player, every Couronne carried drops for the killer to loot
-	pvpDropsCoins = true
-	#Influence lost when killed by a player (never below zero)
-	# Default: 5
-	# Range: 0 ~ 9223372036854775807
-	pvpInfluenceLoss = 5
+	#Every Couronne carried is lost on death, whatever the cause: dropped where the player dies, destroyed in the void or in lava; never in the dimension types tagged interregne:sans_perte (arenas, dungeons)
+	coinsDrop = true
 
 [gear]
 	#Players' tools, weapons and armor never break: they stop at 1 durability and become damaged (abîmé) until repaired
@@ -341,7 +341,7 @@
 	# Default: 48
 	# Range: 1 ~ 720
 	titheHours = 48
-	#Crates of each type (except the colony's own) owed per tithe, before the tithe-weight edict
+	#Crates of each type (except the town's own) owed per tithe, before the tithe-weight edict
 	# Default: 2
 	# Range: 0 ~ 64
 	tithePerType = 2
@@ -349,7 +349,7 @@
 	# Default: 1
 	# Range: 0 ~ 100
 	titheInfluencePerCrate = 1
-	#Influence the colony owner loses when the tithe is not fully paid at the deadline
+	#Influence the town owner loses when the tithe is not fully paid at the deadline
 	# Default: 10
 	# Range: 0 ~ 10000
 	tithePenalty = 10

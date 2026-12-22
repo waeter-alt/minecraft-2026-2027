@@ -63,9 +63,13 @@ public abstract class BOWindowMixin
             if (building instanceof fr.kodistan.interregne.economy.BuildingBanqueRegionale.View)
             {
                 // The bank is a hut window with its own body: open it now, the server answers with the state it shows
+                // Too far, the window says so itself and asks once the player is within reach
                 HutScreen.open(building);
-                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new fr.kodistan.interregne.network.RegionalBankActionPayload(
-                  building.getPosition(), fr.kodistan.interregne.network.RegionalBankActionPayload.OPEN, 0));
+                if (!fr.kodistan.interregne.client.hut.HutBodies.bankTooFar(building))
+                {
+                    net.neoforged.neoforge.network.PacketDistributor.sendToServer(new fr.kodistan.interregne.network.RegionalBankActionPayload(
+                      building.getPosition(), fr.kodistan.interregne.network.RegionalBankActionPayload.OPEN, 0));
+                }
             }
             else if (building instanceof fr.kodistan.interregne.commerce.BuildingRelaisCommercial.View)
             {

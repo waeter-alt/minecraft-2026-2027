@@ -6,6 +6,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 public final class Net
@@ -27,6 +29,36 @@ public final class Net
                 onClient.accept(payload);
             }
         });
+    }
+
+    private static final Map<CustomPacketPayload.Type<?>, Consumer<?>> CLIENT_HANDLERS = new ConcurrentHashMap<>();
+
+    /**
+     * Same as {@link #toClient}, but the client side is handed over by a client class through {@link #onClient}, at its
+     * own registration. For a lot whose client half is written apart from its server half (rpg/niveau): the server
+     * class never names the client one. A payload that arrives before any handler is set is dropped.
+     */
+    public static <T extends CustomPacketPayload> void toClientDelegated(
+      final PayloadRegistrar registrar,
+      final CustomPacketPayload.Type<T> type,
+      final StreamCodec<? super RegistryFriendlyByteBuf, T> codec)
+    {
+        toClient(registrar, type, codec, payload -> {
+            @SuppressWarnings("unchecked")
+            final Consumer<T> handler = (Consumer<T>) CLIENT_HANDLERS.get(type);
+            if (handler != null)
+            {
+                handler.accept(payload);
+            }
+        });
+    }
+
+    /**
+     * Client side of {@link #toClientDelegated}: what to do with that payload on this client.
+     */
+    public static <T extends CustomPacketPayload> void onClient(final CustomPacketPayload.Type<T> type, final Consumer<T> handler)
+    {
+        CLIENT_HANDLERS.put(type, handler);
     }
 
     private Net()

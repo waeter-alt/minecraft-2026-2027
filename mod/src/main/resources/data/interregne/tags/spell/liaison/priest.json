@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#paladins:spell_book/priest",
+      "required": false
+    }
+  ]
+}

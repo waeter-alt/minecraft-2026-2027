@@ -1,0 +1,686 @@
+package fr.kodistan.interregne.client.tutorial;
+
+import fr.kodistan.interregne.client.colony.ClientFondation;
+import fr.kodistan.interregne.client.music.ClientMusic;
+import fr.kodistan.interregne.colony.FondationLimites;
+import fr.kodistan.interregne.music.CityZone;
+import net.minecraft.world.level.levelgen.Heightmap;
+
+import com.minecolonies.api.colony.IColonyManager;
+import com.minecolonies.api.colony.IColonyView;
+import com.minecolonies.api.colony.buildings.views.IBuildingView;
+import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.hut.ColonyHubScreen;
+import fr.kodistan.interregne.client.hut.HutScreen;
+import fr.kodistan.interregne.network.BandeauPayload;
+import fr.kodistan.interregne.network.TutorialActionPayload;
+import fr.kodistan.interregne.network.TutorialSyncPayload;
+import fr.kodistan.interregne.tutorial.Parcours;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.Level;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
+
+import java.lang.reflect.Field;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The client's copy of where the player and his town stand in the tutorial, as the server last said
+ * ({@link TutorialSyncPayload}). The server decides what is done; this derives what to show through the pure rules of
+ * {@link Parcours}, and sends what the player did (a window opened, a tip seen, skip, resume, replay, end read).
+ * <p>
+ * {@link #setSuspended} hides everything for the test tools (UiShot, RouteShot, PlayDriver, ShaderBench), whose captures and
+ * measures a tutorial bubble would spoil.
+ */
+public final class ClientTutorial
+{
+    /** An action not acknowledged by the server is sent again after this long, never every frame. */
+    private static final long RESEND_MS = 5000;
+
+    @Nullable
+    private static TutorialSyncPayload state;
+    private static boolean suspended;
+    /** Keys sent and not yet acknowledged, with when: "ouvrir:warehouse", "vu:catalogue", "fin". */
+    private static final Map<String, Long> sent = new HashMap<>();
+    /** Tips seen here and not yet in the server's state: they must not show again meanwhile. */
+    private static final Set<String> seenLocally = new HashSet<>();
+
+    private ClientTutorial()
+    {
+    }
+
+    // --- State ---
+
+    /**
+     * The server's state arrived (also called by test tools to force one).
+     */
+    public static void apply(@Nullable final TutorialSyncPayload payload)
+    {
+        state = payload;
+        if (payload != null)
+        {
+            sent.keySet().removeIf(key -> key.startsWith("ouvrir:") && payload.ouverts().contains(key.substring(7))
+              || key.startsWith("vu:") && payload.vus().contains(key.substring(3))
+              || key.equals("fin") && payload.actions().contains(Parcours.LUE));
+            seenLocally.removeAll(payload.vus());
+        }
+    }
+
+    @Nullable
+    public static TutorialSyncPayload state()
+    {
+        return state;
+    }
+
+    public static void setSuspended(final boolean value)
+    {
+        suspended = value;
+    }
+
+    public static boolean suspended()
+    {
+        return suspended;
+    }
+
+    /**
+     * Whether anything of the tutorial shows: a state from the server, the tutorial on, not skipped, not suspended.
+     */
+    public static boolean actif()
+    {
+        return state != null && state.actif() && !state.passe() && !suspended;
+    }
+
+    /**
+     * The tutorial shows and still guides: not finished, and its end card « Et maintenant ? » not reached yet. From that
+     * card on, the build mode is the usual one again (the neighbours' maximum-level ghosts come back, the card says so).
+     */
+    public static boolean guide()
+    {
+        if (!actif() || state.fini())
+        {
+            return false;
+        }
+        final Parcours.Objectif fin = Parcours.byId(Parcours.FIN);
+        final Parcours.Etat etat = etat();
+        return fin == null || !Parcours.ouvert(fin, etat) && !Parcours.fait(fin, etat);
+    }
+
+    /**
+     * Acts 1 and 2: the tutorial shows and the town is not at level 2 yet. Nothing else should pull the player off that
+     * goal (the level-up's chat line).
+     */
+    public static boolean versLeNiveau2()
+    {
+        if (!actif())
+        {
+            return false;
+        }
+        final Parcours.Objectif niveau2 = Parcours.byId(Parcours.NIVEAU2);
+        return niveau2 == null || !Parcours.fait(niveau2, etat());
+    }
+
+    /**
+     * The pure state the rules read; empty before the server's first word.
+     */
+    public static Parcours.Etat etat()
+    {
+        return state == null ? Parcours.Etat.VIDE : state.etat();
+    }
+
+    /**
+     * The objective the card details, or null (nothing open, or no state).
+     */
+    @Nullable
+    public static Parcours.Objectif suivi()
+    {
+        return state == null ? null : Parcours.suivi(etat(), state.suivi(), niveau2Pret());
+    }
+
+    private static long pretLu;
+    private static boolean pret;
+
+    /**
+     * Whether the town hall's level 2 can be bought now ({@link CarteHud#peutAmeliorer}), read at most every 250 ms: the
+     * followed objective is asked several times a frame.
+     */
+    private static boolean niveau2Pret()
+    {
+        final long now = net.minecraft.Util.getMillis();
+        if (now - pretLu >= 250 || now < pretLu)
+        {
+            pretLu = now;
+            pret = actif() && CarteHud.peutAmeliorer();
+        }
+        return pret;
+    }
+
+    /**
+     * The first task not done of the followed objective, or null.
+     */
+    @Nullable
+    public static Parcours.Tache tache()
+    {
+        return Parcours.tache(suivi(), etat());
+    }
+
+    public static List<Parcours.Objectif> ouverts()
+    {
+        return state == null ? List.of() : Parcours.ouverts(etat());
+    }
+
+    /**
+     * Building types the open objectives ask and the town has not placed in the number wanted: the catalogue's stars. Empty
+     * while the tutorial does not show.
+     */
+    public static Set<String> demandes()
+    {
+        return actif() ? Parcours.demandes(etat()) : Set.of();
+    }
+
+    /**
+     * Whether a site of this building to this level is sped up for the player's town: every duration the client shows goes
+     * through {@code TutorialSpeed.apply(base, this)}. Skipping the tutorial does not change the town's speed.
+     */
+    public static boolean isAccelerated(final String building, final int level)
+    {
+        return state != null && state.actif() && Parcours.isAccelerated(etat(), building, level);
+    }
+
+    /**
+     * How many buildings of this type the town has placed, sites not finished included.
+     */
+    public static int placed(@Nullable final String type)
+    {
+        if (type == null)
+        {
+            return 0;
+        }
+        final IColonyView colony = colony();
+        if (colony == null)
+        {
+            return etat().poses(type);
+        }
+        int count = 0;
+        for (final IBuildingView view : colony.getBuildings())
+        {
+            if (view.getBuildingType() != null && type.equals(view.getBuildingType().getRegistryName().getPath()))
+            {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * The building types the followed objective still asks: the catalogue's full stars, the others of {@link #demandes()}
+     * get a pale one.
+     */
+    /**
+     * The building the followed task opens, harvests, recruits in or upgrades: the catalogue stars its card and offers
+     * « Ouvrir ». Null while « diriger » teaches the right click on the town hall.
+     */
+    @Nullable
+    public static String aOuvrir()
+    {
+        final Parcours.Objectif objectif = suivi();
+        if (!actif() || objectif == null || objectif.id().equals(Parcours.DIRIGER))
+        {
+            return null;
+        }
+        return GesteHud.cibleType();
+    }
+
+    public static Set<String> demandesSuivies()
+    {
+        return actif() ? Parcours.demandes(etat(), suivi()) : Set.of();
+    }
+
+    /**
+     * Whether the catalogue opens with nothing selected: the tutorial shows and an open objective still asks a building.
+     * Read at each opening by {@code CatalogueScreen}.
+     */
+    public static boolean freshCatalogue()
+    {
+        return actif() && !demandes().isEmpty();
+    }
+
+    /**
+     * Whether this tip was already seen (by the server's state, or just now here).
+     */
+    public static boolean vu(final String idConseil)
+    {
+        return state != null && state.vus().contains(idConseil) || seenLocally.contains(idConseil);
+    }
+
+    /**
+     * This tip is done or closed: it never shows again for this player.
+     */
+    public static void marquerVu(final String idConseil)
+    {
+        if (!vu(idConseil))
+        {
+            seenLocally.add(idConseil);
+            sendOnce("vu:" + idConseil, TutorialActionPayload.seen(idConseil));
+        }
+    }
+
+    /**
+     * Where the crate missing for level 2 comes from during the course, for the town hall's price (three players clicked the
+     * red line to know); null once its objective is paid or without the tutorial.
+     */
+    @Nullable
+    public static String sourceDeCaisse(final String nom)
+    {
+        if (!actif())
+        {
+            return null;
+        }
+        final Set<String> payes = etat().payes();
+        if (nom.contains("bois") && !payes.contains(Parcours.LOGER))
+        {
+            return "→ loge tes habitants";
+        }
+        return nom.contains("pierre") && !payes.contains(Parcours.NOURRIR) ? "→ nourris tes habitants" : null;
+    }
+
+    /**
+     * The town was founded: the player has a reference town.
+     */
+    public static boolean villeFondee()
+    {
+        return state != null && !state.colonyKey().isEmpty();
+    }
+
+    public static String nomVille()
+    {
+        if (state != null && !state.nomVille().isEmpty())
+        {
+            return state.nomVille();
+        }
+        final IColonyView colony = colony();
+        return colony == null ? "" : colony.getName();
+    }
+
+    // --- The player's town, as the client sees it ---
+
+    /**
+     * The player's reference town (the server chose it), from its view, or null without one or before it loaded.
+     */
+    @Nullable
+    public static IColonyView colony()
+    {
+        if (state == null || state.colonyKey().isEmpty())
+        {
+            return null;
+        }
+        final int bar = state.colonyKey().lastIndexOf('|');
+        if (bar <= 0)
+        {
+            return null;
+        }
+        try
+        {
+            final ResourceKey<Level> dimension = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(state.colonyKey().substring(0, bar)));
+            final int id = Integer.parseInt(state.colonyKey().substring(bar + 1));
+            return IColonyManager.getInstance().getColonyView(id, dimension);
+        }
+        catch (final RuntimeException e)
+        {
+            return null;
+        }
+    }
+
+    /**
+     * The town's building of this type ({@code "warehouse"}), the most advanced one if there are several, or null.
+     */
+    @Nullable
+    public static IBuildingView building(final String type)
+    {
+        final IColonyView colony = colony();
+        if (colony == null)
+        {
+            return null;
+        }
+        IBuildingView best = null;
+        for (final IBuildingView view : colony.getBuildings())
+        {
+            if (view.getBuildingType() != null && type.equals(view.getBuildingType().getRegistryName().getPath())
+                  && (best == null || view.getBuildingLevel() > best.getBuildingLevel()))
+            {
+                best = view;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Where the player must go in now (the world arrow): the building whose window the followed task opens, the building of
+     * an action (Dépôt, Mine, Académie), the building to upgrade. Null for a task done from the catalogue, or nothing known.
+     */
+    @Nullable
+    public static BlockPos cibleMonde()
+    {
+        if (!actif())
+        {
+            return null;
+        }
+        final int cheval = PremierChevalClient.etape();
+        if (cheval != fr.kodistan.interregne.ecurie.PremierCheval.RIEN)
+        {
+            return PremierChevalClient.cible();
+        }
+        final BlockPos sortie = cibleSortie();
+        if (sortie != null)
+        {
+            return sortie;
+        }
+        final Parcours.Tache tache = tache();
+        if (tache == null)
+        {
+            return null;
+        }
+        final String type = switch (tache.type())
+        {
+            case OUVRIR -> tache.cle();
+            case ACTION -> switch (tache.cle())
+            {
+                case Parcours.RECOLTE -> "depot_regional";
+                case Parcours.FILONS -> "mine_couronnes";
+                case Parcours.RECRUTEMENT -> "combatacademy";
+                // The binôme is invited from the town hall's Membres page
+                case Parcours.INVITATION, Parcours.SOIN -> "townhall";
+                default -> null;
+            };
+            case BATIR -> tache.nombre() == 1 && tache.niveau() > 1 ? tache.cle() : null;
+        };
+        final IBuildingView view = type == null ? null : building(type);
+        return view == null ? null : view.getPosition();
+    }
+
+    // --- Out of the imperial city (pretest-complet C) ---
+
+    /**
+     * The blocks a player without a town still has to walk away from the imperial city before he may found, while « Fonde ta
+     * ville » is followed: 0 otherwise, and always in a world without a city (tutorial world, SandboxV2). Read each frame
+     * from where he stands, so it shrinks as he walks and nothing is remembered across a logout.
+     */
+    public static int sortieCite()
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        final Parcours.Objectif suivi = actif() && !villeFondee() ? suivi() : null;
+        if (suivi == null || !suivi.id().equals(Parcours.FONDER) || minecraft.player == null || minecraft.level == null)
+        {
+            return 0;
+        }
+        return ClientFondation.resteAvantCite(minecraft.level, minecraft.player.getX(), minecraft.player.getZ());
+    }
+
+    /**
+     * Whether the founder still stands in the city's own zone (walls, barbican, bridge): the card sends him to the drawbridge.
+     */
+    public static boolean dansLesMurs()
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        final CityZone zone = ClientMusic.cityZone();
+        return minecraft.player != null && minecraft.level != null && zone != null
+               && zone.contains(minecraft.level.dimension().location().toString(), minecraft.player.getX(), minecraft.player.getZ(), false);
+    }
+
+    /**
+     * Where the arrow sends the founder still too close to the city: the far end of the south gate's bridge, then straight
+     * away (FondationLimites.sortie), on the ground when it is loaded. Null when he may found where he stands.
+     */
+    @Nullable
+    static BlockPos cibleSortie()
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        final CityZone zone = ClientMusic.cityZone();
+        if (zone == null || sortieCite() <= 0)
+        {
+            return null;
+        }
+        final FondationLimites.Point p = FondationLimites.sortie(zone, minecraft.player.getX(), minecraft.player.getZ(),
+          ClientFondation.limites().citeExclusion());
+        final int y = minecraft.level.hasChunk(p.x() >> 4, p.z() >> 4)
+                      ? minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, p.x(), p.z()) : minecraft.player.getBlockY();
+        return new BlockPos(p.x(), y, p.z());
+    }
+
+    // --- What the player did ---
+
+    /**
+     * The player opened the window of a building of this type himself: sent once for a type the course asks.
+     */
+    public static void ouvrir(@Nullable final String type)
+    {
+        if (type == null || state == null || state.ouverts().contains(type) || !Parcours.fenetres().contains(type))
+        {
+            return;
+        }
+        sendOnce("ouvrir:" + type, TutorialActionPayload.ouvrir(type));
+    }
+
+    /**
+     * The end card « Et maintenant ? » was read.
+     */
+    public static void finLue()
+    {
+        if (state != null && !state.actions().contains(Parcours.LUE))
+        {
+            sendOnce("fin", TutorialActionPayload.of(TutorialActionPayload.Kind.FIN_LUE));
+        }
+    }
+
+    /**
+     * « Je joue seul » (the binôme's bubble on the Membres page): the town's « binome » is done without an invitation.
+     */
+    public static void seul()
+    {
+        sendOnce("seul", TutorialActionPayload.of(TutorialActionPayload.Kind.SEUL));
+    }
+
+    /**
+     * « Passer le tutoriel ». Hidden at once, before the server's answer, so the click feels instant.
+     */
+    public static void skip()
+    {
+        send(TutorialActionPayload.of(TutorialActionPayload.Kind.SKIP));
+        if (state != null)
+        {
+            state = state.withPasse(true);
+        }
+    }
+
+    public static void resume()
+    {
+        send(TutorialActionPayload.of(TutorialActionPayload.Kind.RESUME));
+        if (state != null)
+        {
+            state = state.withPasse(false);
+        }
+    }
+
+    /**
+     * « Revoir les conseils »: the tips seen are forgotten, the tutorial shows again.
+     */
+    public static void replay()
+    {
+        seenLocally.clear();
+        send(TutorialActionPayload.of(TutorialActionPayload.Kind.REPLAY));
+    }
+
+    private static void sendOnce(final String key, final TutorialActionPayload payload)
+    {
+        final long now = net.minecraft.Util.getMillis();
+        final Long at = sent.get(key);
+        if (at != null && now - at < RESEND_MS)
+        {
+            return;
+        }
+        sent.put(key, now);
+        send(payload);
+    }
+
+    private static void send(final TutorialActionPayload payload)
+    {
+        if (Minecraft.getInstance().getConnection() != null)
+        {
+            PacketDistributor.sendToServer(payload);
+        }
+    }
+
+    // --- Windows opened ---
+
+    private static boolean hutFieldLooked;
+    @Nullable
+    private static Field hutField;
+
+    /**
+     * The building type of a hut window ({@code ColonyHubScreen} is the town hall's), or a type a screen announced by
+     * {@link Signals#HUT_TYPE}; null for any other screen.
+     */
+    @Nullable
+    public static String hutType(@Nullable final Screen screen)
+    {
+        if (screen == null)
+        {
+            return null;
+        }
+        if (screen instanceof ColonyHubScreen)
+        {
+            return "townhall";
+        }
+        if (screen instanceof HutScreen)
+        {
+            final IBuildingView view = hutBuilding(screen);
+            return view == null || view.getBuildingType() == null ? null : view.getBuildingType().getRegistryName().getPath();
+        }
+        return Signals.current(Signals.HUT_TYPE);
+    }
+
+    @Nullable
+    private static IBuildingView hutBuilding(final Screen screen)
+    {
+        if (!hutFieldLooked)
+        {
+            hutFieldLooked = true;
+            try
+            {
+                final Field field = HutScreen.class.getDeclaredField("building");
+                field.setAccessible(true);
+                hutField = field;
+            }
+            catch (final ReflectiveOperationException | RuntimeException e)
+            {
+                InterregneMod.LOGGER.warn("Tutoriel : bâtiment de la fenêtre de hutte illisible, les ouvertures ne seront pas comptées", e);
+            }
+        }
+        if (hutField == null)
+        {
+            return null;
+        }
+        try
+        {
+            return (IBuildingView) hutField.get(screen);
+        }
+        catch (final ReflectiveOperationException | RuntimeException e)
+        {
+            return null;
+        }
+    }
+
+    // --- Wiring ---
+
+    @EventBusSubscriber(modid = InterregneMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+    public static final class Setup
+    {
+        private Setup()
+        {
+        }
+
+        @SubscribeEvent
+        public static void onClientSetup(final FMLClientSetupEvent event)
+        {
+            // The payloads arrive on the main thread; the registration only knows these fields, so a dedicated server never
+            // links a client class
+            TutorialSyncPayload.clientSink = ClientTutorial::apply;
+            BandeauPayload.clientSink = p -> Bandeaux.montrer(p.titre(), p.sousTitre(), p.grand());
+            // The referee journal of a live-played client (dev/JoueurDirect) names the objective followed and its task
+            fr.kodistan.interregne.client.dev.ArbitreTuto.brancher(ClientTutorial::describe);
+            if (TutorialSyncPayload.lastReceived != null)
+            {
+                apply(TutorialSyncPayload.lastReceived);
+            }
+        }
+    }
+
+    /**
+     * « objectif loger (Loge tes habitants) · tâche Place 5 habitations 2/5 », for the referee's journal.
+     */
+    static String describe()
+    {
+        if (state == null)
+        {
+            return "aucun état reçu";
+        }
+        if (!state.actif())
+        {
+            return "tuto inactif";
+        }
+        final Parcours.Objectif objectif = suivi();
+        if (objectif == null)
+        {
+            return (state.passe() ? "passé, " : "") + "aucun objectif ouvert";
+        }
+        final Parcours.Tache tache = tache();
+        return (state.passe() ? "passé, " : "") + "objectif " + objectif.id() + " (" + objectif.titre() + ")"
+               + (tache == null ? "" : " · tâche " + tache.texte() + " " + Parcours.avancement(tache, etat()) + "/" + tache.nombre());
+    }
+
+    @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
+    public static final class Session
+    {
+        private Session()
+        {
+        }
+
+        /**
+         * A window the player opened: the OUVRIR task of its building type, whoever drew the screen. Read after the screen's
+         * first frame, once it announced its type ({@link Signals#HUT_TYPE}); sent once.
+         */
+        @SubscribeEvent
+        public static void onRendered(final ScreenEvent.Render.Post event)
+        {
+            if (!suspended && state != null)
+            {
+                ouvrir(hutType(event.getScreen()));
+            }
+        }
+
+        @SubscribeEvent
+        public static void onLogout(final ClientPlayerNetworkEvent.LoggingOut event)
+        {
+            state = null;
+            TutorialSyncPayload.lastReceived = null;
+            PremierChevalClient.receive(null);
+            sent.clear();
+            seenLocally.clear();
+            Signals.clear();
+        }
+    }
+}

@@ -14,6 +14,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -24,7 +26,7 @@ import java.util.Locale;
 
 /**
  * The restaurant's menu: what is served, as chips to take off in one click, then every dish the restaurant's level
- * allows, best first, each added in one click. Every dish shows the level of house it suits.
+ * allows, best first, each added in one click. Every dish shows the level of house it suits, and on hover how it is made.
  * Replaces MineColonies' menu page.
  */
 public final class MenuScreen extends ModuleScreen
@@ -34,6 +36,14 @@ public final class MenuScreen extends ModuleScreen
     private final int moduleId;
     private RestaurantMenuModuleView module;
     private final List<ItemStorage> dishes;
+    private final DishRecipes recipes = new DishRecipes();
+    /** The dish under the pointer this frame, and what a click on it would do. */
+    @Nullable
+    private ItemStack pointed;
+    private String pointedFooter = "";
+    /** UiShot only: the dish whose panel to show without a pointer. */
+    @Nullable
+    public static ResourceLocation previewDish;
 
     private MenuScreen(final IBuildingView building, final RestaurantMenuModuleView module, @Nullable final Screen parent)
     {
@@ -56,6 +66,32 @@ public final class MenuScreen extends ModuleScreen
         super.init();
         addSearch(0);
         search.visible = false;
+    }
+
+    @Override
+    public void render(final GuiGraphics graphics, final int mouseX, final int mouseY, final float partialTick)
+    {
+        pointed = null;
+        super.render(graphics, mouseX, mouseY, partialTick);
+        int px = mouseX;
+        int py = mouseY;
+        if (previewDish != null)
+        {
+            pointed = new ItemStack(BuiltInRegistries.ITEM.get(previewDish));
+            pointedFooter = "Clique pour l'ajouter au menu.";
+            px = width / 2;
+            py = height / 3;
+        }
+        if (pointed != null)
+        {
+            DishPanel.draw(graphics, font, width, height, px, py, pointed, recipes.card(pointed), pointedFooter);
+        }
+    }
+
+    private void point(final ItemStack stack, final String footer)
+    {
+        pointed = stack;
+        pointedFooter = footer;
     }
 
     @Override
@@ -141,7 +177,7 @@ public final class MenuScreen extends ModuleScreen
             addHit(cx, cy, cw, 16, () -> remove(dish));
             if (over)
             {
-                hint = "Retirer « " + stack.getHoverName().getString() + " » du menu";
+                point(stack, "Clique pour le retirer du menu.");
             }
             cx += cw + 3;
         }
@@ -192,7 +228,6 @@ public final class MenuScreen extends ModuleScreen
             final int fill = served ? Palette.GREEN_SOFT : over && !full ? Palette.CARD_HOVER : Palette.PAPER_LIGHT;
             Ui.plate(graphics, cx, cy, cx + columnW, cy + CARD_H, fill, served ? Palette.GREEN : Palette.RULE, fill);
             Icon.of(stack).draw(graphics, cx + 3, cy + 2, 16);
-            addSlot(cx + 3, cy + 2, 16, stack, mouseY);
 
             int right = cx + columnW - 4;
             final String mark = served ? "✔" : "+";
@@ -207,18 +242,14 @@ public final class MenuScreen extends ModuleScreen
             if (served)
             {
                 addHit(cx, cy, columnW, CARD_H, () -> remove(dish));
-                if (over)
-                {
-                    hint = "Au menu. Clique pour le retirer.";
-                }
             }
             else if (!full)
             {
                 addHit(cx, cy, columnW, CARD_H, () -> add(dish));
             }
-            else if (over)
+            if (over)
             {
-                hint = "Le menu est complet : retire un plat ou améliore le restaurant.";
+                point(stack, served ? "Au menu. Clique pour le retirer." : full ? "Menu complet : retire un plat d'abord." : "Clique pour l'ajouter au menu.");
             }
         }
         return y + ((shown.size() + 1) / 2) * (CARD_H + 2);

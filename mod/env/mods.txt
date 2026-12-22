@@ -1,6 +1,6 @@
 # Mods installés dans run/client/mods et/ou run/server/mods par ./gradlew syncEnv
 # Format : <cible> <source>   (cible = client | server | both | gametest)
-#   gametest = run/gametest/mods, pour les GameTests qui ont besoin du mod (à ajouter en plus de both/server)
+#   gametest = run/gametest/mods, chargé par runGameTestServer : seulement ce qu'un GameTest exige
 #   source = slug d'une entrée de launcher/pack/mods/<slug>.pw.toml (URL + hash vérifié)
 #          ou local:<chemin depuis la racine du repo> pour un jar versionné dans le repo
 # Un mod utilisé pour tester DOIT être déclaré ici (voir CLAUDE.md, « Environnement partagé »).
@@ -15,14 +15,32 @@ both bundle-api
 both cloth-config
 both critical-strike
 both curios
-both elemental-wizards-rpg
 both forgified-fabric-api
 both gachaaddiction
 both gazebos
 both jewelry
 both kirris-casino
 gametest kirris-casino
-both more-rpg-library
+# Mods RPG pour les GameTests de liaison de sorts et d'XP de colonie (docs/rpg.md) : Spell Engine et ses dépendances,
+# Wizards (vraies baguettes) et les siennes, Pufferfish's Skills et Skill Tree. Ranged Weapon API n'est déclaré par
+# personne, mais Skill Tree charge ses classes à l'enregistrement : sans lui, le serveur de GameTest ne démarre pas
+gametest spell-engine
+gametest spell-power
+gametest cloth-config
+gametest playeranimator
+gametest wizards
+gametest armor-model-api
+gametest runes
+gametest structure-pool-api
+gametest puffish-skills
+gametest skill-tree
+gametest ranged-weapon-api
+# Liaison sur les armes de mêlée et port en Curios (LiaisonMeleeTests) : vraies dagues, haches, claymores, et Curios
+gametest rogues-and-warriors
+gametest paladins-and-priests
+# Écran des classes (ClassesTests) : l'arc composite du kit de l'archer
+gametest archers
+gametest curios
 both owo-lib
 both paladins-and-priests
 both playeranimator
@@ -47,20 +65,28 @@ both sophisticated-core
 both sophisticated-backpacks
 client sodium
 client iris
+# Distant Horizons des deux côtés : le serveur (ou le serveur intégré) fabrique les LOD et les envoie aux clients
+both distanthorizons
+# Create (pack) exige Xaero's World Map >= 1.40.2 : installé aussi en dev pour que le client de test ait la même pile (et le repère de l'écurie)
+client xaeros-world-map
+both small-ships
 client atmospherics
 client asyncparticles
 both simple-planes
 both azurelib-armor
 both architectury-api
+both icys-better-horses
+both modonomicon
 both local:mod/libs/multipiston-1.2.58-1.21.1.jar
 both local:launcher/pack/files/kodistan-packs-1.0.0.jar
 
-# Sorts : SpellCostTests (GameTest) lance un vrai sort des Wizards, sans rune
-gametest spell-engine
-gametest spell-power
-gametest cloth-config
-gametest playeranimator
-gametest runes
-gametest wizards
-gametest armor-model-api
-gametest structure-pool-api
+# Les tests d'arène sauvegardent et rendent les emplacements Accessories (ArenaSessionTests) : Accessories et sa bibliothèque owo
+gametest accessories
+gametest owo-lib
+# L'équipement d'arène (grappin, paravoile, cape lestée) et le crochet retiré des zones sûres : le mod donjon (exige Accessories),
+# même version que le jeu
+gametest local:atelier/exports/donjon-4.32.0.jar
+# Les sorts de zone entre camps (ArenaCombatTests) utilisent la pile Spell Engine déclarée plus haut (lignes gametest du RPG)
+# Les chevaux des écuries (EcurieTests) : le vrai mod, avec sa dépendance
+gametest icys-better-horses
+gametest modonomicon

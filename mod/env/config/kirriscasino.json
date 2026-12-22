@@ -7,10 +7,10 @@
   "allowAnyMaterial": false,
   "acceptAllIngots": false,
   "acceptedMaterials": [
-    "interregne:couronne"
+    "interregne:jeton"
   ],
-  "currency": "interregne:couronne",
-  "slotMaterial": "interregne:couronne",
+  "currency": "interregne:jeton",
+  "slotMaterial": "interregne:jeton",
   "slotBets": [
     5,
     10,

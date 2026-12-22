@@ -64,7 +64,7 @@ L'onglet Intendance de l'hôtel de ville règle en un clic, en Couronnes et en I
 - **Fournitures** : acheter et livrer ce que personne dans la colonie ne fournit, au double du prix (`markup`, 2.0). Les objets rares ne se vendent pas : il faut les apporter.
 - **Paiement** :
   - l'or vient du trésor de la colonie, complété par la bourse du joueur ;
-  - l'Influence vient du joueur qui clique, 1 point par 10 Couronnes (`crownsPerInfluence`) ;
+  - l'Influence est celle de la colonie (tout membre peut payer), 1 point par 10 Couronnes (`crownsPerInfluence`) ;
   - c'est toujours plus cher que de construire le bon bâtiment.
 - **Réglage d'une seule ligne** : chaque ligne de la liste a son propre bouton.
 - **Achat automatique d'origine** (délai de grâce et barre jaune) : désactivé par défaut (`[intendance] enabled = false`).

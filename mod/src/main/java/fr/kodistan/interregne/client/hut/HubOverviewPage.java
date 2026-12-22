@@ -6,6 +6,7 @@ import fr.kodistan.interregne.client.ClientIntendance;
 import net.minecraft.ChatFormatting;
 import fr.kodistan.interregne.client.ClientTreasury;
 import fr.kodistan.interregne.client.hud.Grievances;
+import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.client.war.ClientWarRuins;
 import fr.kodistan.interregne.network.IntendanceQuotePayload;
@@ -96,6 +97,7 @@ final class HubOverviewPage
             y += 4;
             y = renderRebuildButton(graphics, mouseX, mouseY, x, y, width, ruins) + 6;
         }
+        final int bannerY = y;
         if (blocked > 0 || unbuilt > 0)
         {
             final String blockedPart = blocked == 0 ? null : blocked + (blocked == 1 ? " bâtiment bloqué" : " bâtiments bloqués");
@@ -113,6 +115,8 @@ final class HubOverviewPage
         {
             y += Ui.banner(graphics, hub.font(), x, y, width, Ui.State.OK, "Tout va bien", "aucun bâtiment bloqué, aucune doléance");
         }
+        // Whichever the banner says: À régler, À surveiller or Tout va bien
+        Anchors.mark(Anchors.HUB_SETTLE, x, bannerY, width, 14 + y - bannerY, hub.viewTop, hub.viewBottom);
         y += 20;
         y = renderSeat(graphics, mouseX, mouseY, x, y, width) + 2;
 
@@ -121,6 +125,7 @@ final class HubOverviewPage
         final int columns = width >= 360 ? 4 : 2;
         final int tileW = (width - (columns - 1) * 4) / columns;
         final double happiness = hub.colony.getOverallHappiness();
+        final int tilesTop = y;
         y = tileRow(graphics, mouseX, mouseY, x, y, tileW, columns, List.of(
           new Tile("Citoyens", citizens.size() + " / " + hub.colony.getCitizenCountLimit(), Icon.module("workers"), Ui.State.OK, () -> hub.show(ColonyHubScreen.Page.CITIZENS)),
           new Tile("Bonheur", ColonyHubScreen.format(happiness) + " / 10", Icon.module("happiness"), happiness < 4 ? Ui.State.BAD : happiness < 7 ? Ui.State.WAIT : Ui.State.OK,
@@ -131,6 +136,7 @@ final class HubOverviewPage
           new Tile("Bâtiments", Integer.toString(buildings.size()), Icon.of(Items.BRICKS), blocked > 0 ? Ui.State.BAD : Ui.State.OK, () -> hub.show(ColonyHubScreen.Page.BUILDINGS)),
           new Tile("Chantiers", Integer.toString(sites), Icon.of(Items.IRON_PICKAXE), Ui.State.OK, () -> hub.show(ColonyHubScreen.Page.BUILDINGS)),
           mercenaries()));
+        Anchors.mark(Anchors.HUB_TILES, x, tilesTop, width, y - tilesTop, hub.viewTop, hub.viewBottom);
 
         return y;
     }
@@ -226,6 +232,8 @@ final class HubOverviewPage
         }
 
         graphics.fill(x, y, x + width, y + height, Palette.levelSoft(tint));
+        // Narrow, the buttons' row stays out: « Améliorer » has its own anchor, and the block keeps under the screen's 40 %
+        Anchors.mark(Anchors.HUB_UPGRADE, x, y, width, offer != null && !site && !wide ? height - pad - Ui.BUTTON_H - 3 : height, hub.viewTop, hub.viewBottom);
         graphics.renderOutline(x, y, width, height, Palette.levelEdge(tint));
         Ui.plate(graphics, x, y, x + width, y + band, Palette.levelFill(tint), Palette.levelEdge(tint), Palette.levelFill(tint));
         Icon.of(hub.townHall.getBuildingType().getBuildingBlock()).draw(graphics, x + 5, y + 1, 16);
@@ -235,7 +243,7 @@ final class HubOverviewPage
                                          : max ? "Niveau maximum" : "Passer au niveau " + (level + 1);
         final String open = width >= 300 ? "Voir l'hôtel de ville ›" : "Voir ›";
         final int openX = x + width - hub.font().width(open) - 8;
-        graphics.drawString(hub.font(), Component.literal(hub.fitText(heading, openX - x - 33)).withStyle(ChatFormatting.BOLD), x + 25, y + 5, Palette.levelText(tint), false);
+        graphics.drawString(hub.font(), Component.literal(Ui.fitBold(hub.font(), HutScreen.siteHeading(hub.font(), heading, openX - x - 33), openX - x - 33)).withStyle(ChatFormatting.BOLD), x + 25, y + 5, Palette.levelText(tint), false);
         final boolean overOpen = Ui.inside(mouseX, mouseY, openX - 2, y, hub.font().width(open) + 4, band);
         graphics.drawString(hub.font(), Component.literal(open).withStyle(overOpen ? ChatFormatting.UNDERLINE : ChatFormatting.RESET), openX, y + 5,
           Palette.levelText(tint), false);
@@ -265,9 +273,9 @@ final class HubOverviewPage
                 {
                     Ui.progressBar(graphics, c1, bodyY + 15, barW, 8, progress, Palette.levelFill(tint), Palette.levelEdge(tint));
                 }
-                final int seconds = hub.townHall.isBuilding() ? BuildCosts.secondsForLevel(level + 1) : BuildCosts.secondsForFlat();
+                final int seconds = hub.townHall.isBuilding() ? UpgradeOffer.siteSeconds(hub.townHall, level + 1) : BuildCosts.secondsForFlat();
                 final int left = Math.max(1, Math.round((1 - progress) * seconds));
-                graphics.drawString(hub.font(), hub.fitText(Math.round(progress * 100) + " % · encore " + BuildCosts.formatSeconds(left) + " environ", barW), c1, bodyY + 30,
+                graphics.drawString(hub.font(), HutScreen.progressLine(hub.font(), progress, left, barW), c1, bodyY + 30,
                   Palette.INK, false);
             }
             return y + height + 6;
@@ -290,7 +298,7 @@ final class HubOverviewPage
         int ly = Ui.wrapped(graphics, hub.font(), Component.literal(unlock), c1, bodyY + 13, textW, Palette.GREEN, 10);
         if (map)
         {
-            ly = Ui.wrapped(graphics, hub.font(), Component.literal("+ Carte de la colonie"), c1, ly, textW, Palette.GREEN, 10);
+            ly = Ui.wrapped(graphics, hub.font(), Component.literal("+ Carte de la ville"), c1, ly, textW, Palette.GREEN, 10);
         }
         final int priceY = wide ? bodyY : ly + 6;
         if (wide)
@@ -301,7 +309,14 @@ final class HubOverviewPage
         int py = Ui.priceLine(graphics, hub.font(), c2, priceY + 13, priceW, offer.price(), offer.affordable());
         for (final CrateRows.Row row : offer.crates())
         {
+            final int rowY = py;
             py = Ui.crateLine(graphics, hub.font(), c2, py, priceW, row);
+            final String source = row.available() ? null : fr.kodistan.interregne.client.tutorial.ClientTutorial.sourceDeCaisse(row.label().getString());
+            final int sourceX = c2 + 12 + hub.font().width(row.count() + " × " + row.label().getString()) + 4;
+            if (source != null && sourceX + hub.font().width(source) <= c2 + priceW)
+            {
+                graphics.drawString(hub.font(), source, sourceX, rowY + 1, Palette.MUTED, false);
+            }
         }
 
         final int c3 = x + width - pad - buttonW;
@@ -315,6 +330,7 @@ final class HubOverviewPage
             hub.seatButton(graphics, mouseX, mouseY, c1, buttonY, buttonW, "Réparer, démolir…", Ui.ButtonStyle.SECONDARY, true, this::openBuildWindow);
         }
         // Green when it can be done now, grey with the reason otherwise
+        Anchors.mark(Anchors.HUB_UPGRADE_BUTTON, c3, buttonY, buttonW, Ui.BUTTON_H, hub.viewTop, hub.viewBottom);
         hub.seatButton(graphics, mouseX, mouseY, c3, buttonY, buttonW, offer.action(hub.font(), buttonW - 6), Ui.ButtonStyle.PRIMARY, offer.canBuy(), () ->
         {
             offer.buy(hub.townHall);

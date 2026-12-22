@@ -86,7 +86,7 @@ public final class SettingsScreen extends ModuleScreen
      */
     private static final Map<String, String[]> UNTRANSLATED = Map.of(
       "minecolonies:kidspawn", new String[] {"Nouveaux citoyens", "Des citoyens naissent ou s'installent quand il y a des lits libres."},
-      "minecolonies:enterleave", new String[] {"Messages d'entrée et de sortie", "Un message quand un joueur entre dans la colonie ou en sort."},
+      "minecolonies:enterleave", new String[] {"Messages d'entrée et de sortie", "Un message quand un joueur entre dans la ville ou en sort."},
       "minecolonies:autohiring", new String[] {"Embauche automatique", "Les citoyens sans emploi sont embauchés là où il manque du monde."},
       "minecolonies:autohousing", new String[] {"Logement automatique", "Les citoyens sans lit sont logés là où il y a de la place."},
       "minecolonies:tape", new String[] {"Ruban de chantier", "Les chantiers sont entourés de ruban pendant la construction."});
@@ -230,7 +230,7 @@ public final class SettingsScreen extends ModuleScreen
             });
             return;
         }
-        final String text = GuardTaskSetting.FOLLOW.equals(value) ? "Les gardes te suivent partout." : "Ils patrouillent seuls autour de la colonie.";
+        final String text = GuardTaskSetting.FOLLOW.equals(value) ? "Les gardes te suivent partout." : "Ils patrouillent seuls autour de la ville.";
         graphics.drawString(font, text, x, y + 3, Palette.MUTED, false);
     }
 

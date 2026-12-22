@@ -1,0 +1,57 @@
+# [claude-build] poses RouteShot du Piege (arene_pvp_piege.py) : nom x y z yaw pitch [heure]
+# dimension=interregne:arene_piege, en premiere personne : atelier/scripts/controle-routeshot.sh
+# Poses zone-*-dedans : dans la zone, oeil a sol + 1,5 (pieds sous le sol de la zone, sinon la zone repousse le
+# spectateur qui a rejoint l'arene), face au guichetier.
+ensemble 0.5 132.0 60.5 180 35 6000
+ensemble-haut 0.5 158.0 0.5 0 90
+zone-est-dedans 37.5 100.5 -1.5 -11.3 7.8
+zone-sud-dedans -1.5 100.5 37.5 -78.7 7.8
+zone-ouest-dedans -37.5 100.5 -1.5 11.3 7.8
+zone-nord-dedans -1.5 100.5 -37.5 -101.3 7.8
+cabine-interieur 32.5 101.5 -3.5 -51 16
+cabine-vue-cour 42.5 88.6 9.5 155 -48
+noyau 0.5 95.6 -6.5 0 55
+couloir-nord 0.5 88.6 -14.5 180 5
+galerie-nord -4.5 95.6 -25.5 -90 50
+ressort-labo 25.5 96.6 4.5 180 65
+hauteur-joueur -30.5 88.6 0.5 -90 0
+# Pieges du toit (retours 2, point 5) : vue d'ensemble, puis chacun depuis une de ses consoles
+piege-toit-ensemble 0.5 125.0 0.5 0 90
+piege-toit-flechettes -30.5 95.6 21.5 180 15
+piege-toit-gaz 28.5 95.6 8.5 180 15
+piege-toit-trappe -16.5 95.6 -7.5 90 20
+piege-toit-trappe-chute -24.5 89.6 -4.5 90 -35
+# Presses des couloirs en cadence (retours 1, point 4)
+#! passe|presses|piege-presses|oui||||
+piege-presses-couloir-nord 0.0 88.6 -15.5 180 10
+piege-presses-galerie-sud 4.5 95.6 25.0 90 55
+# Surtension refaite tenue active (10 min) : presses a double cadence, dalles a arcs, lampes (retours 1, point 6) ;
+# rafales piege-surtension-arcs-* et -dalle* : un arc dure 1 s sur 2 dalles tirees parmi 10, une pose seule le rate
+#! passe|surtension-refaite|piege-surtension|oui|surgeDuration=600|arene dev evenement surtension actif||
+piege-surtension-couloir-sud 0.0 88.6 14.5 0 10
+piege-surtension-arcs-1 -10.5 88.6 -22.5 105 6
+piege-surtension-arcs-2 -10.5 88.6 -22.5 105 6
+piege-surtension-arcs-3 -10.5 88.6 -22.5 105 6
+piege-surtension-arcs-4 -10.5 88.6 -22.5 105 6
+piege-surtension-arcs-5 -10.5 88.6 -22.5 105 6
+piege-surtension-arcs-6 -10.5 88.6 -22.5 105 6
+piege-surtension-dalle -9.5 88.6 27.5 -11 12
+piege-surtension-dalle-2 -9.5 88.6 27.5 -11 12
+piege-surtension-dalle-3 -9.5 88.6 27.5 -11 12
+# Surtension tenue active (10 min), Surcharge du Noyau declenchee (trappe comprise)
+#! passe|surtension|gimmick-|oui|surgeDuration=600|arene dev evenement surtension actif;arene dev gimmick surcharge||
+gimmick-trappe 0.5 95.6 -6.5 0 55 6000
+gimmick-trappe-bord 7.5 91.6 7.5 135 38
+gimmick-surtension-lampes 7.5 88.6 -28.5 135 15
+# Surtension tenue active (10 min) sur le toit : les 3 pieges du toit partent seuls tour a tour avec ceux du labo ;
+# rafale ouest (flechettes et trappe) puis est (gaz), un tir toutes les 2 s
+#! passe|surtension-toit|piege-toit-surtension|oui|surgeDuration=600|arene dev evenement surtension actif||
+piege-toit-surtension-ouest-1 -12.5 99.6 0.5 90 25
+piege-toit-surtension-ouest-2 -12.5 99.6 0.5 90 25
+piege-toit-surtension-ouest-3 -12.5 99.6 0.5 90 25
+piege-toit-surtension-ouest-4 -12.5 99.6 0.5 90 25
+piege-toit-surtension-ouest-5 -12.5 99.6 0.5 90 25
+piege-toit-surtension-ouest-6 -12.5 99.6 0.5 90 25
+piege-toit-surtension-est-1 14.5 99.6 -7.5 -90 25
+piege-toit-surtension-est-2 14.5 99.6 -7.5 -90 25
+piege-toit-surtension-est-3 14.5 99.6 -7.5 -90 25

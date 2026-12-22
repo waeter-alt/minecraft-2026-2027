@@ -1,0 +1,122 @@
+{
+  "music.arene.blizzard_kalopsia": {
+    "sha256": "d67da0246bba571b2ec04dcc69550ae40c06477da4f942b19ca485813535bfe9",
+    "sampleRate": 44100,
+    "frames": 10028384,
+    "loopStart": 790478,
+    "loopEnd": 9257304,
+    "crossfade": 2205,
+    "bpm": 135.005,
+    "bars": 108
+  },
+  "music.arene.karacho": {
+    "sha256": "eb8aa47b986bc2f8e9a02b94de45b2aa49c72a25e04c48f366632e7ef577a5c9",
+    "sampleRate": 44100,
+    "frames": 6917068,
+    "loopStart": 1770712,
+    "loopEnd": 5184906,
+    "crossfade": 2205,
+    "bpm": 124.002,
+    "bars": 40
+  },
+  "music.arene.megalomaniac": {
+    "sha256": "efbab587e4f04c0b67923d960135292416083cb0cceeacd8eb1404524500f90c",
+    "sampleRate": 44100,
+    "frames": 11101953,
+    "loopStart": 3382389,
+    "loopEnd": 9333829,
+    "crossfade": 2205,
+    "bpm": 128.052,
+    "bars": 72
+  },
+  "music.arene.spider_eggs": {
+    "sha256": "d17f77dc143ae343c40a9c738cdb0abe9a01e1b823711847059ae1036e03e8fe",
+    "sampleRate": 44100,
+    "frames": 12900363,
+    "loopStart": 2066747,
+    "loopEnd": 8351409,
+    "crossfade": 2205,
+    "bpm": 127.993,
+    "bars": 76
+  },
+  "music.arene.starjunk_grimestar": {
+    "sha256": "0ac9f07df1ead3871cb1323a2769da28307b4e9cd70dcfe940f684614edb77f9",
+    "sampleRate": 44100,
+    "frames": 7037522,
+    "loopStart": 2362184,
+    "loopEnd": 6595784,
+    "crossfade": 2205,
+    "bpm": 139.999,
+    "bars": 56
+  },
+  "music.arene.starjunk_groove_district": {
+    "sha256": "8fa90b36dba1e3a68a53adaee1f8fd7f4cbe9becf69eafa5f82a594345283911",
+    "sampleRate": 44100,
+    "frames": 7906292,
+    "loopStart": 2915586,
+    "loopEnd": 6979842,
+    "crossfade": 2205,
+    "bpm": 124.998,
+    "bars": 48
+  },
+  "music.arene.starjunk_lx_777": {
+    "sha256": "f6a92ff840db031a46b806e0951e3d8c1c71199809c72ace06eee0e507c070c1",
+    "sampleRate": 44100,
+    "frames": 7001437,
+    "loopStart": 2225273,
+    "loopEnd": 5711768,
+    "crossfade": 2205,
+    "bpm": 170.003,
+    "bars": 56
+  },
+  "music.domaine.hogwarts_day": {
+    "sha256": "640e02f057964f5e5267f58eac0d3199511952ff7d7135c943927fe60fd0137f",
+    "sampleRate": 44100,
+    "frames": 2376990,
+    "loopStart": 2205,
+    "loopEnd": 2376990,
+    "crossfade": 2205,
+    "bpm": 120.0,
+    "bars": 24
+  },
+  "music.donjon_2.great_bay_temple": {
+    "sha256": "cb8dc95b927cb381f4520179ec35fc8b3f67d4b987cd1072dd00498528680843",
+    "sampleRate": 44100,
+    "frames": 8454919,
+    "loopStart": 1950929,
+    "loopEnd": 7723988,
+    "crossfade": 2205,
+    "bpm": 198.001,
+    "bars": 108
+  },
+  "music.donjon_3.city_in_the_sky": {
+    "sha256": "5b79baae68a10868c284d780c33dce0d519c1f0e9110bbf1fc514df511eeb864",
+    "sampleRate": 44100,
+    "frames": 7717041,
+    "loopStart": 2489258,
+    "loopEnd": 6623465,
+    "crossfade": 2205,
+    "bpm": 184.341,
+    "bars": 72
+  },
+  "music.palais.daggerfall_palace": {
+    "sha256": "25692ea0b9366b753600073070e966c5572f0e0290ae4dce70392906c4d4e9f3",
+    "sampleRate": 44100,
+    "frames": 4118459,
+    "loopStart": 66150,
+    "loopEnd": 4100819,
+    "crossfade": 66150,
+    "bpm": 0.0,
+    "bars": 0
+  },
+  "music.donjon_1.deku_tree": {
+    "sha256": "1141cf65b1d13387235820b3889d2f77a8012ca474580b6d680de592b7188c13",
+    "sampleRate": 44100,
+    "frames": 7173937,
+    "loopStart": 66150,
+    "loopEnd": 7083532,
+    "crossfade": 66150,
+    "bpm": 0.0,
+    "bars": 0
+  }
+}

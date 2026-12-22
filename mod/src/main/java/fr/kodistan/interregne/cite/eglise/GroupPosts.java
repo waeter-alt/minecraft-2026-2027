@@ -34,7 +34,7 @@ public final class GroupPosts
 
     public static int maxTarget(final boolean dungeon)
     {
-        return dungeon ? PortalDefs.DUNGEONS : PortalDefs.ARENAS;
+        return dungeon ? PortalDefs.DUNGEONS : PortalDefs.ARENA_DAYS;
     }
 
     /**

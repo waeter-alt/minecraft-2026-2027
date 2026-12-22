@@ -1,0 +1,16 @@
+{
+  "item.icys-better-horses.upgraded_saddle": "Selle améliorée",
+  "item.icys-better-horses.upgraded_saddle.tooltip": "Donne à un cheval ses emplacements d'équipement",
+  "item.icys-better-horses.horse_hooves_gear": "Fer à cheval",
+  "item.icys-better-horses.horse_hooves_gear.tooltip": "Monte ton cheval, ouvre ton inventaire et pose-le dans son emplacement",
+  "item.icys-better-horses.horse_medkit_gear": "Trousse de soin",
+  "item.icys-better-horses.horse_medkit_gear.tooltip": "Monte ton cheval, ouvre ton inventaire et pose-la dans son emplacement",
+  "item.icys-better-horses.horse_stabilizer_gear": "Harnais planeur",
+  "item.icys-better-horses.horse_stabilizer_gear.tooltip": "Clic droit sur ton cheval pour l'équiper",
+  "item.icys-better-horses.canister": "Cartouche de harnais",
+  "item.icys-better-horses.canister.tooltip": "À combiner avec un harnais planeur sur une enclume",
+  "item.icys-better-horses.horse_cart_gear": "Charrette",
+  "item.icys-better-horses.horse_cart_gear.tooltip": "Tirée par ton cheval : passagers, coffre ou charrue",
+  "item.icys-better-horses.wheel": "Roue",
+  "item.icys-better-horses.wheel.tooltip": "Il en faut deux pour une charrette"
+}

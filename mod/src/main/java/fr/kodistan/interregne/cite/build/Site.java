@@ -2,6 +2,7 @@ package fr.kodistan.interregne.cite.build;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
+import fr.kodistan.interregne.cite.CiteCirculation;
 import fr.kodistan.interregne.cite.CitePlan;
 import fr.kodistan.interregne.cite.CitePlan.Element;
 import fr.kodistan.interregne.cite.CitePlan.Line;
@@ -221,6 +222,109 @@ public final class Site
     public Element element()
     {
         return element;
+    }
+
+    /** Whether the logical plan declares this plot's entrance (plan-circulation.json › batiments › porte, or a lot's). */
+    public boolean porteDeclaree()
+    {
+        return declaredEntrance() != null;
+    }
+
+    /** The local x of the front-row column nearest the declared entrance of the plot, or -1 when the plan declares none. */
+    public int porteDeclareeX()
+    {
+        final CiteCirculation.Door door = declaredEntrance();
+        if (door == null)
+        {
+            return -1;
+        }
+        int best = -1;
+        double bestDistance = Double.MAX_VALUE;
+        final int z = depth - 1;
+        for (int x = 0; x < width; x++)
+        {
+            final double d = Math.hypot(planX(x, z) + 0.5 - door.x(), planZ(x, z) + 0.5 - door.z());
+            if (d < bestDistance - 1e-9)
+            {
+                bestDistance = d;
+                best = x;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * The local cell {x, z} of the building's own door as the plan declares it ("porte_batiment", else the plot's
+     * entrance), or null when it declares neither. The declared point lies on the door's outer face: the cell is the one
+     * just behind it.
+     */
+    @Nullable
+    public int[] porteBatiment()
+    {
+        final CiteCirculation c = circulation();
+        final double[] p = c == null ? null : c.buildingDoor(element.id());
+        if (p == null)
+        {
+            return null;
+        }
+        final Direction in = entrance().getOpposite();
+        final double px = p[0] + 0.5 * in.getStepX();
+        final double pz = p[1] + 0.5 * in.getStepZ();
+        int[] best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (int x = 0; x < width; x++)
+        {
+            for (int z = 0; z < depth; z++)
+            {
+                final double d = Math.hypot(planX(x, z) + 0.5 - px, planZ(x, z) + 0.5 - pz);
+                if (d < bestDistance - 1e-9)
+                {
+                    bestDistance = d;
+                    best = new int[] {x, z};
+                }
+            }
+        }
+        return best;
+    }
+
+    /** Whether the plan declares the building's door an open threshold with no door block ("entree_ouverte"). */
+    public boolean entreeOuverteDeclaree()
+    {
+        final CiteCirculation c = circulation();
+        return c != null && c.openEntries.contains(element.id());
+    }
+
+    @Nullable
+    private CiteCirculation circulation()
+    {
+        return plan == null || element == null ? null : plan.circulation;
+    }
+
+    @Nullable
+    private CiteCirculation.Door declaredEntrance()
+    {
+        final CiteCirculation c = circulation();
+        if (c == null)
+        {
+            return null;
+        }
+        final CiteCirculation.Door door = c.doors.get(element.id());
+        if (door != null)
+        {
+            return door;
+        }
+        final int dot = element.id().indexOf('.');
+        if (dot > 0)
+        {
+            for (final CiteCirculation.Lot lot : c.lotsOf(element.id().substring(0, dot)))
+            {
+                if (lot.id().equals(element.id().substring(dot + 1)))
+                {
+                    return lot.door();
+                }
+            }
+        }
+        return null;
     }
 
     /**

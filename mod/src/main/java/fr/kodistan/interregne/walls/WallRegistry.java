@@ -72,6 +72,15 @@ public final class WallRegistry extends SavedData
         setDirty();
     }
 
+    /** A deleted colony's wall is forgotten (by key): a town founded later under the same id must not demolish it for a refund. */
+    public void forget(final String key)
+    {
+        if (walls.remove(key) != null | unfinished.remove(key))
+        {
+            setDirty();
+        }
+    }
+
     public boolean unfinished(final String key)
     {
         return unfinished.contains(key);

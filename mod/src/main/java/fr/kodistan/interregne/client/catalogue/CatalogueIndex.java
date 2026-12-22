@@ -59,14 +59,14 @@ public final class CatalogueIndex
     public enum Need
     {
         FUNDAMENTALS("Fondamentaux", Items.BELL, BuildingUnlocks.Group.FUNDAMENTALS,
-          "Les piliers de la colonie : entrepôt, banque, mine à couronnes, logements, restaurant et commerce. À bâtir en premier."),
+          "Les piliers de la ville : entrepôt, banque, mine à couronnes, logements, restaurant, écurie et commerce. À bâtir en premier."),
         FOOD("Nourriture et cultures", Items.COOKED_CHICKEN, BuildingUnlocks.Group.FOOD,
           "Ce qui nourrit vos citoyens et remplit l'entrepôt : élevages, ferme, pêche, boulangerie. La Plantation cultive bambou, canne à sucre, cactus, cacao… dans ses champs, posés à côté."),
         WOOD_STONE("Bois et pierre", Items.IRON_AXE, BuildingUnlocks.Group.WOOD_STONE, "Les matières premières et leur première transformation : bûcheron, carrières, scierie, verrerie."),
         MINES("Mines et métal", Items.IRON_PICKAXE, BuildingUnlocks.Group.MINES, "Extraire le minerai, le fondre et le forger."),
         SERVICES("Citoyens et services", Items.RED_BED, BuildingUnlocks.Group.SERVICES, "Rassembler, soigner et servir vos citoyens : taverne, hôpital, courrier, teinturier."),
         ARMY("Armée", Items.IRON_SWORD, BuildingUnlocks.Group.ARMY, "Tours de garde, caserne, archers et entraînement des soldats."),
-        WALLS("Murailles", Items.STONE_BRICK_WALL, null, "L'enceinte de la colonie : tracez-la vue du ciel, en deux clics."),
+        WALLS("Murailles", Items.STONE_BRICK_WALL, null, "L'enceinte de ta ville : trace-la vue du ciel, point par point."),
         KNOWLEDGE("Savoir et magie", Items.BOOK, BuildingUnlocks.Group.KNOWLEDGE, "Éducation, recherche, enchantements et alchimie."),
         GROUNDS("Aménagements", Items.DIRT_PATH, null, "Routes, voies ferrées, ponts, pièces de mur et canaux, payés à la taille."),
         DECORATION("Décoration", Items.FLOWER_POT, null, "Pour embellir la ville, payé à la taille.");
@@ -366,7 +366,8 @@ public final class CatalogueIndex
             final String anchorId = anchor == null ? "" : BuiltInRegistries.BLOCK.getKey(anchor).getPath();
             final Need need = needOfPlan(folder, anchorId);
             final long blocks = blueprint.getBlockInfoAsList().stream().filter(info -> !info.getState().isAir()).count();
-            final Icon icon = piece != null ? decoIcon(pack, piece) : Icon.of(item.isEmpty() ? need.icon() : item);
+            final Item matter = need == Need.GROUNDS ? mainBlock(blueprint) : Items.AIR;
+            final Icon icon = matter != Items.AIR ? Icon.of(matter) : piece != null ? decoIcon(pack, piece) : Icon.of(item.isEmpty() ? need.icon() : item);
             entries.add(new Entry(need, null, "", name, icon, folder, List.of(ref), blocks, aboutDeco(need, anchorId, name)));
         }
         byBuilding.forEach((id, variants) -> {
@@ -385,6 +386,27 @@ public final class CatalogueIndex
         }
         return List.copyOf(entries);
     }
+
+    /**
+     * The block an amenity is mostly made of, its icon: the pictures of the plans seen from above were a thin line for a wall,
+     * a grey square for a road. The ground it stands in and its filling do not count; air when nothing else is left.
+     */
+    private static Item mainBlock(final Blueprint blueprint)
+    {
+        final Map<Item, Integer> counts = new LinkedHashMap<>();
+        blueprint.getBlockInfoAsList().forEach(info -> {
+            final Block block = info.getState().getBlock();
+            final Item item = block.asItem();
+            if (item != Items.AIR && !IGNORED.contains(block) && !"structurize".equals(BuiltInRegistries.BLOCK.getKey(block).getNamespace()))
+            {
+                counts.merge(item, 1, Integer::sum);
+            }
+        });
+        return counts.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(Items.AIR);
+    }
+
+    private static final Set<Block> IGNORED = Set.of(net.minecraft.world.level.block.Blocks.DIRT, net.minecraft.world.level.block.Blocks.GRASS_BLOCK,
+      net.minecraft.world.level.block.Blocks.COARSE_DIRT);
 
     @Nullable
     private static String aboutDeco(final Need need, final String anchorId, final String name)

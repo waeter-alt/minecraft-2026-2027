@@ -19,6 +19,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
@@ -73,9 +74,55 @@ public final class WarMarches
     {
     }
 
+    /**
+     * Whether this entity shows a march on the road: never saved with its chunk, never hurt, and only in the world while
+     * its march stands (see {@link #onJoin}).
+     */
+    public static boolean isPuppet(final Entity entity)
+    {
+        return entity instanceof AssaultTroop && entity.getTags().contains(NAME_TAG);
+    }
+
+    /**
+     * A march puppet joins the world only when its march puts it there. One read back from a chunk (saved before puppets
+     * were left out of the save, or by a crash) belongs to no march any more: it would stand on the road for good.
+     */
+    @SubscribeEvent
+    public static void onJoin(final EntityJoinLevelEvent event)
+    {
+        if (!event.getLevel().isClientSide() && isPuppet(event.getEntity())
+              && MARCHES.stream().noneMatch(march -> march.puppets.contains(event.getEntity().getUUID())))
+        {
+            event.setCanceled(true);
+        }
+    }
+
     public static boolean marching(final int attacker, final int defender)
     {
         return MARCHES.stream().anyMatch(m -> m.attacker == attacker && m.defender == defender);
+    }
+
+    /** Marches under way, for /admin. */
+    public static int count()
+    {
+        return MARCHES.size();
+    }
+
+    /** Calls every march back home (the admin pause): the soldiers go back to their garrisons. */
+    public static void recallAll(final MinecraftServer server)
+    {
+        for (final March march : new ArrayList<>(MARCHES))
+        {
+            final IColony attacker = com.minecolonies.api.colony.IColonyManager.getInstance().getColonyByWorld(march.attacker, server.overworld());
+            MARCHES.remove(march);
+            sendHome(server.overworld(), march, attacker, "⚔ Les troupes en marche sont rappelées : le jeu est en pause.");
+        }
+    }
+
+    /** Whether troops march from or against this colony. */
+    public static boolean involves(final int colony)
+    {
+        return MARCHES.stream().anyMatch(m -> m.attacker == colony || m.defender == colony);
     }
 
     /**
@@ -86,13 +133,17 @@ public final class WarMarches
     @Nullable
     public static String start(final MinecraftServer server, final IColony attacker, final IColony defender, final int legionnaires, final int archers)
     {
+        if (fr.kodistan.interregne.admin.Pause.active())
+        {
+            return fr.kodistan.interregne.admin.Pause.REFUS;
+        }
         if (legionnaires < 0 || archers < 0 || legionnaires + archers == 0)
         {
             return "Choisissez au moins un soldat.";
         }
         if (!Diplomacy.mayAssault(server, attacker.getID(), defender.getID()))
         {
-            return "Impossible : aucune guerre ouverte contre cette colonie (ou préavis en cours).";
+            return "Impossible : aucune guerre ouverte contre cette ville (ou préavis en cours).";
         }
         final String locked = fr.kodistan.interregne.politics.WarRules.lockRefusal(server, attacker.getID(), defender.getID());
         if (locked != null)
@@ -101,7 +152,7 @@ public final class WarMarches
         }
         if (marching(attacker.getID(), defender.getID()) || WarAssaults.assaulting(attacker.getID(), defender.getID()))
         {
-            return "Vos troupes sont déjà en campagne contre cette colonie.";
+            return "Vos troupes sont déjà en campagne contre cette ville.";
         }
         if (Garrison.available(server, attacker, Garrison.LEGIONNAIRE) < legionnaires
               || Garrison.available(server, attacker, Garrison.ARCHERE) < archers)
@@ -112,7 +163,7 @@ public final class WarMarches
         final List<Integer> bows = Garrison.depart(server, attacker, Garrison.ARCHERE, archers);
         MARCHES.add(new March(attacker.getID(), defender.getID(), legion, bows));
         Diplomacy.notifyMembers(server, attacker, "⚔ " + legion.size() + " légionnaire(s) et " + bows.size()
-          + " archère(s) quittent la colonie pour marcher sur " + defender.getName() + ".");
+          + " archère(s) quittent la ville pour marcher sur " + defender.getName() + ".");
         return null;
     }
 
@@ -207,7 +258,7 @@ public final class WarMarches
             return;
         }
         Diplomacy.notifyMembers(level.getServer(), attacker, "⚔ Vos troupes donnent l'assaut sur " + defender.getName() + " !");
-        Diplomacy.notifyMembers(level.getServer(), defender, "⚔ " + attacker.getName() + " donne l'assaut sur votre colonie !");
+        Diplomacy.notifyMembers(level.getServer(), defender, "⚔ " + attacker.getName() + " donne l'assaut sur votre ville !");
         Alliances.broadcast(level.getServer(), attacker, defender);
     }
 
@@ -301,8 +352,13 @@ public final class WarMarches
                 troop.setCustomNameVisible(true);
             }
             place(troop, march, slot);
-            level.addFreshEntity(troop);
+            // Listed before it joins: the join check lets in only the puppets of a march
             march.puppets.add(troop.getUUID());
+            if (!level.addFreshEntity(troop))
+            {
+                march.puppets.remove(troop.getUUID());
+                break;
+            }
         }
         movePuppets(level, march);
     }

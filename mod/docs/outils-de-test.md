@@ -10,6 +10,8 @@ Règle d'or : on ne dit pas « c'est fait » sur un changement de gameplay ou d'
 | de la logique serveur sans colonie (paiements, paquets) | GameTests | ~1 min |
 | un écran, un HUD, un menu | UiShot | 1–3 min |
 | un comportement de colonie (production, faim, guerre…) | Scénario | ~36 s par jour de jeu |
+| un parcours joué par une personne (tuto, enchaînement d'écrans) | Jouer en direct (4 ter) | quelques s par geste |
+| une arène : rendu, ou action d'un vrai combattant | RouteShot / PlayDriver (section 3 ter) | quelques minutes |
 
 Toutes les commandes se lancent depuis `mod/`, en **Git Bash** (pas PowerShell).
 
@@ -29,6 +31,8 @@ Toutes les commandes se lancent depuis `mod/`, en **Git Bash** (pas PowerShell).
 
 **Client de test en arrière-plan.** Un client lancé avec `INTERREGNE_ARRIERE_PLAN=1` (`INTERREGNE_ARRIERE_PLAN=1 ./gradlew runClient`) s'ouvre caché et ne prend jamais le premier plan ni la souris : il ne capture jamais le curseur, ne se met pas en pause, il est limité à 30 images/s, et il est **muet** : aucun son ni musique (`OptionsArrierePlanMixin` fait lire un volume nul au moteur son, sans toucher aux volumes enregistrés dans `options.txt`, que le prochain client visible retrouve tels quels ; le log du client le confirme par une ligne « Client caché : son coupé » avec le gain OpenAL à 0). Les captures (UiShot, RouteShot, PlayDriver) lisent l'image en mémoire, elles marchent pareil. Elles changent la taille de la fenêtre sans jamais la montrer (`ArrierePlan.redimensionner` : jamais de `glfwRestoreWindow` sur une fenêtre cachée, qui sous Windows la rendait visible et pouvait voler le focus) ; tout nouvel outil de capture qui redimensionne passe par là. La tâche Gradle coupe pour l'occasion l'écran de chargement de NeoForge (`earlyWindowControl` dans `run/client/config/fml.toml`), car il s'ouvre au premier plan avant que le mod ne soit chargé, et le remet au lancement normal suivant. Tout client lancé automatiquement par un agent pendant qu'on utilise le PC doit passer par ce mode : un client de test a déjà pris la souris de Duncan en pleine partie d'un autre jeu en plein écran.
 
+**Un client en arrière-plan est aussi muet.** La tâche Gradle (`runClient`, `runPilote1`, `runPilote2`) met `soundCategory_master:0.0` dans son `options.txt`, garde l'ancien volume dans `volume-avant-muet.txt` à côté, et le remet au lancement visible suivant. Rien à faire dans les scripts. Conséquence à connaître : à volume zéro, Minecraft ne lance aucun son (la lecture est sautée avant d'ouvrir le fichier), donc un client caché ne prouve pas qu'un son ou un flux audio se joue ; les clés de son restent interrogeables (`SoundManager`).
+
 **Lire les logs de Minecraft** : grep les prend pour du binaire, utilise toujours `grep -a`. Lis le log une seule fois à la fin, ne le suis pas en continu.
 
 ---
@@ -43,6 +47,7 @@ Toutes les commandes se lancent depuis `mod/`, en **Git Bash** (pas PowerShell).
 - Tests existants (`mod/src/test/`) :
   - `WalletTest` : aucune pièce n'est jamais créée ni perdue ;
   - `PricesTest` : le marché ne peut pas être exploité, une amélioration coûte toujours plus cher que la précédente, frais, Influence ;
+  - `InfluenceStoreTest` : stockage de l'Influence par colonie (gain, retrait plafonné, dépense atomique) ;
   - `MalusTest` : les malus des villageois malades ou affamés ;
   - `BuildingUnlocksTest` : la table de déblocage par niveau d'hôtel de ville (50 bâtiments, catégories, cohérence avec `TownHallCap`, aucun bâtiment décrit sans niveau).
   - `TerrainTest` et `WallObstaclesTest` (murailles) : ce que la muraille casse ou prend pour du sol, bloc par bloc, puis la muraille posée sur un terrain lu par le vrai `Terrain.probe` (citrouilles, algues, flaque, butée). Un bloc de décor naturel qui bloque la muraille se corrige en l'ajoutant à `Terrain.clearable` (ou à `Terrain.natural` si c'est du sol) **et** à la liste correspondante de `TerrainTest`. `FakeLevel` fournit un monde factice de vrais états de blocs, avec les tags vanilla chargés.
@@ -55,12 +60,18 @@ Toutes les commandes se lancent depuis `mod/`, en **Git Bash** (pas PowerShell).
 grep -a -E "required tests passed|tests failed|failed at" run/gametest.log
 ```
 
+**Pour affirmer « GameTests verts »** (rapport, passation, PR) : un seul passage ne suffit pas, certains tests sont instables. Lance `./tools/gametest_repete.sh 3` : trois passages, chacun avec son journal dans `run/gametest-repete/`, et un bilan (`bilan.txt`) qui donne le commit testé, les fichiers non commités, et chaque test tombé avec son nombre d'échecs. On ne cite que ce bilan, jamais un `run/gametest.log` qu'un autre lancement a pu réécrire. Il sort en erreur si un passage est rouge ou si l'arbre n'est pas propre.
+
 - Le serveur de GameTests tourne dans `run/gametest/` et **repart d'un monde neuf à chaque lancement** : `runGameTestServer` efface `run/gametest/world` avant de démarrer (des tests qui réutilisent les mêmes numéros de colonie, comme `ImperialTradeTests`, échouaient au second lancement sur un monde gardé). Il ne touche jamais `run/server` ni `run/client/saves`.
 - Tests dans `dev/gametest/EconomyTests`, structure vide `data/interregne/structure/empty.nbt`.
 - Il n'y a **aucune colonie** sur ce serveur : pour tout ce qui en demande une, utilise un scénario (section 4), ou une colonie de remplacement (un `Proxy` d'`IColony` qui ne connaît que son numéro, sa dimension, son nom et son centre, voir `ImperialTradeTests`).
 - Une vraie route se trace et se construit en GameTest : `RouteButtonTests` (« Tracer la route » entre deux alliés, et route impériale vers le Marché posé sur un monde neuf). Le monde de test est un vide où chaque test est enfermé dans des barrières : le test pose son propre sol de pierre et retire ses barrières, sinon l'étude ne trouve aucun tracé. Chacun a son `batch` pour tourner seul.
+- La règle de mort est couverte par `DeathRuleTests` (GameTests : l'or porté tombe, tué par un monstre, une chute ou un joueur, avec et sans `keepInventory` ; il est détruit dans le vide et la lave, joueur en cause ou non ; une arène et une dimension « sans perte » ne coûtent rien, accessoires et XP compris ; rien n'est dupliqué).
+- L'Influence de colonie est couverte par `InfluenceColonyTests` (GameTests : deux membres voient la même valeur, un joueur sans colonie ne gagne ni ne dépense, la déclaration de guerre et l'intendance débitent la colonie, le classement liste des colonies, la mort en PvP ne retire plus d'Influence) et `InfluenceSourcesTests`.
 - Champ des fermes : `FarmFieldTests`, `batch = "farmField"` (les 25 fermes servies portent leur champ et restent alignées sur la hutte, culture plantée mûre qui suit blé, riz puis maïs sur une pose tournée, résistance au piétinement et à la casse hors créatif, refus des plans à épouvantail même hors colonie).
-- Joueur de test : `FakePlayerFactory`, **pas** `makeMockServerPlayerInLevel` (nos paquets de synchronisation à la connexion le font planter).
+- Joueur de test : `FakePlayerFactory` suffit pour un simple porteur d'objets. Dès qu'il faut un vrai joueur (mort, dégâts, changement de dimension, déconnexion puis reconnexion, fichier du joueur), prendre le joueur des `ArenaSessionTests` : construit comme `makeMockServerPlayerInLevel`, mais avec `NetworkRegistry.configureMockConnection` sur sa connexion (sans ça, nos paquets de synchronisation à la connexion font planter le test) et un profil choisi (même UUID à la reconnexion). Le monde de test est en créatif par défaut : le repasser en survie.
+- Mods RPG (Spell Engine, Wizards, Pufferfish's Skills, Skill Tree et leurs dépendances) : `./gradlew syncEnv` les pose dans `run/gametest/mods` (lignes `gametest spell-engine`, `spell-power`, `cloth-config`, `playeranimator`, `wizards`, `armor-model-api`, `runes`, `structure-pool-api`, `puffish-skills`, `skill-tree`, `ranged-weapon-api` de `env/mods.txt` ; Ranged Weapon API n'est déclaré par aucun d'eux, mais Skill Tree charge ses classes au démarrage). Les GameTests de liaison de sorts et d'XP de colonie en ont besoin ; le JUnit, lui, tourne sans eux (ils sont facultatifs, voir `docs/rpg.md`). Après un `syncEnv` qui les ajoute, vérifier que `run/gametest.log` ne contient pas `Missing or unsupported mandatory dependencies`.
+- Mods chargés par le serveur de GameTests : seulement ceux de la cible `gametest` de `mod/env/mods.txt` (Accessories, owo et la pile Spell Engine pour les tests d'arène), installés dans `run/gametest/mods` par `runGameTestServer` lui-même.
 
 ## 3. UiShot : les écrans photographiés automatiquement
 
@@ -89,13 +100,18 @@ Le client ouvre le monde, affiche chaque écran demandé avec des données facti
 
    Valeurs possibles pour `screen=` (liste séparée par des virgules) :
    - `hub:<page|all>`
-   - `hubtool:<clipboard|permissions|alliances|appearance|mercenary|stats|all>`
+   - `hubtool:<clipboard|alliances|appearance|mercenary|stats|all>`
+   - `membres` : l'outil « Membres » de l'hôtel de ville, un état factice par moment de la maquette `docs/maquette-invitation.html` (`membres-membres`, `-liste`, `-envoye`, `-envoye-membres`, `-complet`, `-guerre`, `-renvoi-1`/`-2`, `-preavis`, `-preavis-parti`, `-quitter-1`/`-2`, `-dernier-1`/`-2`/`-3`) ; `membres-<moment>` pour un seul. Rien n'est demandé au serveur. Code : `client/hut/membres/MembresUiShots.java`
    - `building:<type|all>` : vue d'ensemble + chaque page de la colonne de gauche, nommées `<type>-<page>` (ex. `farmer-overview` pour la vue d'ensemble)
    - `citizen:<n>`, `hud`
    - `catalogue` : le catalogue de construction tel que la colonie l'a ; `catalogue:<niveau>[:<catégorie>]` fait croire à un hôtel de ville de ce niveau (cadenas, bannières, page Murailles), catégories `fundamentals`, `food`, `wood_stone`, `mines`, `services`, `army`, `walls`, `knowledge`, `grounds`, `decoration` ; `catalogue:locks` = niveaux 1, 2 et 5 ; `catalogue:plafond` = la carte de la Mine à couronnes sous son plafond (niveau 3, 1 mine), au plafond (niveau 2, 1 mine) et au maximum (niveau 5, 3 mines), sans poser de mine
    - `banner:<bois|pierre|ble|brique|minerai|all>` : le panneau de la colonie (celui qui descend en haut de l'écran à l'entrée d'une colonie), posé en position de repos avec le nom « Brumeval »
    - `block:<bank|regionalbank|comptoir|market|throne|all>` ; fenêtre du choix de culture d'une ferme : `block:crops-ferme` ; Mine à couronnes : `block:mine`, `mine-pleine`, `mine-ralentie`, `mine-sans-banque`, `mine-sans-mineur`, le mini-jeu Les filons figé `mine-filons` (curseur), `mine-filons-viseur` (viseur Valorant), `mine-filons-record`, `mine-filons-resultat`, et l'onglet `mine-reglages` (sensibilité, DPI, record) (il faut une mine dans la colonie : `/playtest hutte <colonie> mine <niveau>`). Une ferme avec son champ se pose par le même chemin qu'un joueur (choix de culture puis chantier, niveau après niveau) avec `/playtest hutte <colonie> ferme ["pack"] ["variante"] [niveau] [culture]` (par défaut Medieval Oak, `farmer`, niveau 1) : c'est ce qui a servi aux captures en jeu de `screenshots/fermes/jeu/`. La capture de souris et la visée réelle ne se testent qu'à la main, avec une vraie souris
    - Dépôt régional (il faut un Dépôt dans la colonie : `/playtest hutte <colonie> depot <niveau>`), données fausses jamais remplacées par le serveur, niveau 2 (réserve 60) : `block:comptoir` (réserve à moitié), `comptoir-pleine` (« production arrêtée »), `comptoir-nowarehouse` (boutons grisés « Pas d'entrepôt »), `comptoir-horsportee` (« Entrepôt hors de portée »), `comptoir-entrepot-plein`, `comptoir-assaut`, `comptoir-butin` (34 caisses pillées hors plafond), `comptoir-caisses` (onglet Caisses). Le mini-jeu La récolte figé : `depot-recolte-debut` (compte à rebours), `depot-recolte-milieu` (22 prises, bannière « Beau tas ! »), `depot-recolte-max` (45 prises : rayons dorés, jauge arc-en-ciel), `depot-recolte-recul` (tas forcé à 120 pour voir le recul de caméra), `depot-recolte-fin` (résultat : entrepôt trop petit, report) ; skins de caisse sur l'état « milieu » : `depot-recolte-ble`, `depot-recolte-brique`, `depot-recolte-pierre`, `depot-recolte-minerai` (une seule échelle suffit). La caisse qui suit la souris, le rythme et les sons ne se testent qu'à la main
+   - `ecurie` : l'achat d'un cheval et les box, état inventé, aucun monde particulier ; une seule page avec `ecurie:<page>` (liste dans `EcurieClient.CAPTURES`, règles dans `ecuries.md`).
+   - Fiche hutte de l'Écurie de la ville (il faut une écurie dans la colonie : `commands=playtest hutte {colony} ecurie 5`) : `block:ecurie-hutte-1`, `ecurie-hutte-3`, `ecurie-hutte-5` (la vue du bâtiment prend ce niveau pour la capture : tuiles places, repos, ferré grisé « niv. 3 » avant le niveau 3, gains du niveau suivant), `ecurie-hutte-loin` (bouton « Ouvrir les box » grisé, infobulle « Approche-toi de ton écurie »), `ecurie-hutte-sans-cheval` (« Tes chevaux : 0 / 3 »). Le nombre de chevaux est inventé, jamais demandé au serveur. Dans les box de la ville, `ecurie:ville-ranger` montre la fiche du cheval actif sorti avec le geste « Ranger ».
+   - `tuto` : chaque conseil du tutoriel dans son état (état du tuto inventé, écran ouvert comme un joueur, clics simulés si le conseil en a besoin) : galerie, catalogue, mode construction, fenêtre du nom, cartes du HUD, hub, entrepôt, première ouverture de chaque bâtiment de la ville (`tuto-premiere-<type>`), bandeaux. Monde avec la ville du joueur (SandboxV2) pour le hub et les bâtiments. Contrôles automatiques dans `run/client/uishot/tuto-controle.txt`, par cible et par taille : `conseil <id>` (le conseil attendu est celui dessiné), `hors-cible`, `dans-ecran`, `texte-entier`, `souris` (bulle identique pointeur dessus ou non), une ligne `!` à chaque écart. Code : `client/dev/TutoShots.java` ; règles : `tutoriel.md`. **Hors de ces cibles, le tuto est suspendu** dans UiShot (comme dans RouteShot, ShaderBench et PlayDriver)
+   - `terra` : la terraformation (monde avec la ville du joueur, SandboxV2). Chaque cible fabrique son terrain : des carrés libres de 37 × 37 dans la ville (sol naturel chargé, ni eau, ni route, loin des bâtiments ; les mêmes d'une fois sur l'autre) sont rasés puis remodelés par `fill` (plat, pente de 1 sur 3, de 2 sur 3, de 2 sur 1, mare). La maison du catalogue y est posée comme par un clic du joueur, en survie avec un trésor plein : `pose-pente`, `pose-mur` (soutènement), `pose-plat`, `pose-refus`, `pose-eau`. Catalogue : `catalogue-unique` (hôtel de ville niveau 2, une Mine à couronnes : mine au quota), `catalogue-unique-bas` (liste défilée jusqu’au bout), `catalogue-unique-fiche` (puis carte de l’entrepôt cliquée), `terra-carte`, `terra-carte-survol` (page Aménagements). Outil, une zone posée au milieu de la pente, souris dessus : `terra-vide`, `terra-dock` (survie ; l’outil ne coûte rien), `terra-lisser`, `terra-elever`, `terra-creuser`, `terra-limite` (pente raide), `terra-rien` (sol plat). Vue aérienne, même cadrage vers l'hôtel de ville : `aerienne-jour`, `aerienne-nuit`, `aerienne-nuit-pluie` (minuit sous l'orage), et `temoin-nuit-pluie`, la même scène hors vue aérienne (spectateur à la place de la caméra), qui remet ensuite midi, le beau temps, le cycle du jour et le joueur. Les cibles de nuit passent en dernier (la pluie met 5 s à monter ou retomber). Le journal du client dit, par cible, le plan de sol lu et les blocs déplacés par l’outil (`grep -a "\[TerraShots\]"`). Code : `client/dev/TerraShots.java`. Tailles conseillées : `1553x1011@2,1280x720@3,1553x1011@4`
    - `menu` : écran titre (`title`) et, si on est dans un monde, menu pause (`pause`) ; c'est ainsi qu'on vérifie un layout FancyMenu (voir `fancymenu.md`)
    - `list` : liste juste les types de bâtiments ; `none` : ouvre seulement le monde
 
@@ -122,6 +138,42 @@ Le client ouvre le monde, affiche chaque écran demandé avec des données facti
 ## 3 bis. ShaderBench : coût et rendu des réglages du shader
 
 Mesure le temps GPU de chaque jeu de réglages de Solas sur quelques vues de la cité, avec une capture par vue. Mode d'emploi et derniers résultats : `mod/docs/shader-solas.md`. Pour essayer le profil automatique avec une autre carte graphique : `INTERREGNE_SHADER_GPU="<nom de la carte>" ./gradlew runClient`.
+
+Chaque ligne de `results.csv` donne aussi `cpu_ms` (temps CPU d'une image, de `RenderFrameEvent.Pre` à `Post` de la même image : ni l'attente du GPU ni le plafond d'images n'y entrent), `mspt` (temps moyen d'un tick du serveur intégré pendant la mesure) et les passants à moins de 128 blocs de la caméra : `passants_entites` (marcheurs de l'ancienne foule, en entités), `passants_foule` (foule hors entités), `foule_modele` et `foule_imposteurs` (dessinés sur la dernière image). Clés de requête en plus : `repeat=3` (toute la liste des réglages refaite 3 fois, `off#1`, `off#2`…, pour lire le bruit), `final=<fichier>` (un réglage de plus, mesuré une fois à la fin, par exemple Solas pour juger la foule sur ses captures), `foule_budget` et `foule_proche` (réglages de la foule pour ce lancement).
+
+**Mesure avant/après de la foule de la cité** (mode d'emploi et chiffres : `mod/docs/cite-imperiale-foule.md`, section « Mesure ») :
+
+```bash
+bash tools/cite_test_world.sh Cite_perf_avant --foule-entites   # ancienne foule en entités, monde de mesure seulement
+bash tools/cite_test_world.sh Cite_perf_apres                   # foule hors entités
+# request.properties de ShaderBench (world=Cite_perf_avant, repeat=3, final=…solas.txt), puis :
+./gradlew runClient -Pinterregne.fouleEntites=true              # le client du monde « avant » doit avoir l'interrupteur
+# même requête avec world=Cite_perf_apres, puis ./gradlew runClient sans l'interrupteur
+```
+
+`--foule-entites` (script) et `-Pinterregne.fouleEntites=true` (Gradle, runs `server` et `client`) remettent l'ancienne foule en entités, marcheurs qui se promènent compris, et coupent l'envoi de la foule aux clients. Jamais pour un monde publié. Les deux mondes `Cite_perf_*` sont jetables : on les supprime de `run/server/` et `run/client/saves/` après la mesure.
+
+## 3 ter. Arènes : RouteShot et PlayDriver
+
+Les deux ouvrent le monde `Arene Hub` (installé par `./gradlew syncEnv`), depuis `mod/`, client caché et muet, toujours sous le verrou machine (`heavy.sh`) quand un agent les lance. `SOLAS=1` active le shader Solas le temps du client (`run/client/config/iris.properties`, remis ensuite) : sans lui les shaders sont coupés dans le client de test, et un effet visuel n'est pas prouvé pour les joueurs.
+
+**Décor et effets (caméra spectateur, poses fixes)** : `ARENES=feu SOLAS=1 bash ../atelier/scripts/controle-routeshot.sh`. Poses dans `tools/captures-arenes/<arène>.txt`, autres variables (`PASSES`, `POSES_FICHIER`, `OUT`, `SETTLE`) décrites en tête du script.
+
+**Vrai combattant** (capture en cours, jauge, nage, ramassage, tout ce qu'un spectateur ne déclenche pas) : `SOLAS=1 ORDRES=<fichier> bash ../atelier/scripts/pilote-arene.sh`. Le script recopie `Arene Hub` dans `run/client1/saves` (neuf à chaque fois), ouvre le monde, puis envoie les ordres du fichier à PlayDriver (`client/dev/PlayDriver.java`, liste des ordres en tête de classe). La vue est en première personne (`EPAULE=1` garde la vue à l'épaule de ShoulderSurfing, où `look` tourne le joueur mais pas la caméra). Les ordres ne partent qu'environ 2 minutes après l'ouverture : le monde n'a pas de colonie, et UiShot, qui l'ouvre, ferme l'écran affiché quand il renonce à l'attendre. Exemple :
+
+```
+wait 100
+say /execute in minecraft:overworld run tp @s 0.5 200 0.5
+say /gamemode creative
+say /essai arene feu
+waitchat 7000 à l'abri
+wait 300
+state
+shot arene-feu
+quit
+```
+
+Les trois premières lignes après l'attente sont nécessaires : un monde sauvé en spectateur ou dans une dimension d'arène refuse l'entrée. On peut aussi lancer le script sans `ORDRES` et écrire au fur et à mesure dans `run/client1/playdriver/inbox.txt`, une fois `run/client1/uishot/done.txt` écrit (son « ERROR timed out » est normal). Réponses dans `playdriver/outbox.txt`, images dans `playdriver/out/`, journal dans `run/pilote-arene.log`. Finir par `quit`, sinon le client reste ouvert jusqu'au délai du verrou.
 
 ## 4. Scénarios : une colonie qui tourne en accéléré
 
@@ -190,12 +242,14 @@ Pour tester contrats et caravanes sans client, sur un serveur de test (`./gradle
 /commerce retirer 1 2           # la colonie 1 retire son offre n° 2 (l'escorte payée est rendue)
 /commerce etat                  # stocks, trésors et contrats (progression sur la route)
 /commerce chantier 1 [niveau]   # pose un Relais non construit et construit le niveau voulu (1 par défaut, hôtel de ville relevé si besoin)
-/commerce empire marches        # les Marchés impériaux connus, du plus proche de toi au plus loin
-/commerce empire 1 route        # la colonie 1 ouvre sa route impériale vers le Marché le plus proche (payée par son trésor)
+/commerce empire marches        # les comptoirs des Entrepôts de la Couronne connus, du plus proche de toi au plus loin
+/commerce empire 1 route        # la colonie 1 ouvre sa route impériale vers les Entrepôts les plus proches (payée par son trésor)
 /commerce empire 1 vendre bois 20   # une caravane de 20 caisses part vendre à l'Empire (route ouverte et Relais exigés)
 ```
 
-Vente à l'Empire : les `ImperialTradeTests` (GameTests) couvrent la route payée par le trésor (et refusée sans fonds, remboursée si elle échoue), la caravane payée au prix du stock à l'arrivée et non au départ, son arrivée par le tick, son pillage, et la Lenteur selon le nombre de caisses (plafonnée). Le tracé et la construction d'une vraie route sont couverts par `RouteButtonTests` (section 2) ; en jeu : `/commerce relais 1 1`, `/commerce tresor 1 1000` (le Marché impérial est posé tout seul au premier démarrage du monde), puis `/commerce empire 1 route` ; la route se construit seule et une caravane peut ensuite partir. UiShot : `screen=block:relais-empire-ferme` (et `-pauvre`, `-ouvert`, `-chantier`, `-echec`, `-loin`, `-aucun`) et `screen=hud-caisses`.
+Vente à l'Empire : les `ImperialTradeTests` (GameTests) couvrent la route payée par le trésor (et refusée sans fonds, remboursée si elle échoue), la caravane payée au prix du stock à l'arrivée et non au départ, son arrivée par le tick, son pillage, et la Lenteur selon le nombre de caisses (plafonnée). Le tracé et la construction d'une vraie route sont couverts par `RouteButtonTests` (section 2) ; en jeu : `/commerce relais 1 1`, `/commerce tresor 1 1000` (le comptoir des Entrepôts de la Couronne est posé tout seul au premier démarrage du monde), puis `/commerce empire 1 route` ; la route se construit seule et une caravane peut ensuite partir. UiShot : `screen=block:relais-empire-ferme` (et `-pauvre`, `-ouvert`, `-chantier`, `-echec`, `-loin`, `-aucun`) et `screen=hud-caisses`.
+
+Vente à l'Hôtel des Ventes par la route : les `HdvCaravaneTests` (GameTests) couvrent la caravane de marchandises payée au prix fixe annoncé au départ, ses objets posés sur les étagères, la revente d'un objet plus cher avec la marge versée au Trésor impérial, l'arrivée par le tick, le pillage (les objets tombent) et la sauvegarde ; `ContractHdvTest` (JUnit) le prix fixe du contrat. UiShot : `screen=block:relais-hdv` (grille de l'entrepôt, deux objets chargés) et `relais-hdv-ferme` ; l'onglet Économie de `/admin` : `screen=admin:economie`.
 
 Route entre alliés (onglet Diplomatie) : UiShot `screen=hub:diplomacy` avec `only=hub-diplomacy-road-todo,hub-diplomacy-road-todo-short,hub-diplomacy-road-done` (« Tracer la route » payable puis trop cher, étude, chantier ; route de niveau 3, « Réessayer » après un échec, allié trop loin). Prix : `allianceRoadCost` (200), la route posée à la signature de l'alliance reste gratuite.
 
@@ -206,6 +260,51 @@ Le Relais commercial se construit depuis un pack de blueprints à nous, `Couronn
 Caravane : une mule avec coffre et son conducteur (citoyen MineColonies générique) à un bloc d'elle, plus les soldats de l'escorte quand le contrat en a. `GameTests` : mule + conducteur, mort du conducteur, soldats qui suivent et ne reviennent pas une fois morts, entités orphelines retirées, et un duel palier 1 contre un joueur en fer (le palier 1 doit le laisser à moins de 8 PV ou le tuer). `EscortTest` (JUnit) couvre les paliers et la sauvegarde. Touche `M` en jeu : carte du royaume.
 
 ---
+
+## 4 ter. Jouer en direct : un agent joue comme une personne
+
+Pour faire jouer un agent (un « joueur naïf » qui ne voit que des captures) à notre vrai client : chaque geste passe par **le même chemin qu'une vraie souris et un vrai clavier** (les rappels GLFW de `MouseHandler.onMove/onPress/onScroll` et `KeyboardHandler.keyPress/charTyped`), donc par les événements NeoForge, le tuto et les écrans eux-mêmes. Aucun raccourci par libellé de bouton ni par coordonnée de bloc. Code : `client/dev/JoueurDirect.java` et `Geste.java`, actifs seulement avec `-Dinterregne.joueur=true` (tâche Gradle `runPiloteJoueur`).
+
+**Arbitre** (celui qui organise la partie), en Git Bash :
+
+```
+bash mod/tools/joueur_arbitre.sh demarrer <partie> [échelle GUI]   # 0 = auto (3 en 1280×720), sinon 1 à 4
+bash mod/tools/joueur_arbitre.sh reconnecter <partie>              # quitte le monde (enregistré) et y revient
+bash mod/tools/joueur_arbitre.sh arreter <partie>                  # enregistre, ferme le jeu, range le monde
+bash mod/tools/joueur_arbitre.sh etat
+```
+
+`demarrer` part d'une **copie neuve** du monde `Tuto_premiere_connexion` (modèle gardé dans `run/joueur/modeles/`, pris dans `run/client/saves/` s'il y est encore neuf, sinon fabriqué par `tools/tuto_world.sh`), prépare le dossier de jeu `run/joueur` (mods et configs copiés de `run/client` par `prepareJoueur`, options d'un joueur qui découvre le jeu : français, échelle GUI auto, distance 10, souris et champ de vision par défaut, aucun shader, son coupé), lève `.claude/testing.flag` à la racine du dépôt, lance le client **caché et muet** par `heavy.sh` (`ONESHOT_TIMEOUT` 4 h par défaut, à rallonger si besoin), puis attend que le joueur soit en jeu (6 s de jeu pour charger le monde, puis le jeu se fige). Le tuto est visible, comme chez un joueur. `arreter` passe par « Sauvegarder et quitter », attend la fin du processus, range le monde dans `run/joueur/archives/<partie>_<date>/` et baisse le drapeau. Un seul client joueur à la fois (verrou client de `heavy.sh`) ; pendant une partie, le worktree est occupé (pas de compilation).
+
+**Joueur** : une seule commande, `bash mod/tools/joueur.sh <geste>` (liste complète et expliquée pour quelqu'un qui ne connaît pas le projet : `joueur.sh aide`). Elle envoie le geste, attend la fin, prend une capture et n'affiche **que** le chemin de l'image et « fait ». Plusieurs gestes en un appel s'enchaînent sans pause (`joueur.sh "clic 300 200" "attendre 0.2" "clic 340 200"`), utile pour un mini-jeu rapide. Gestes : `voir`, `clic [X Y] [maj|ctrl|alt]`, `clicdroit [X Y]`, `double X Y`, `survol X Y`, `molette [X Y] haut|bas [n]`, `glisser X1 Y1 X2 Y2 [droit]`, `maintenir [gauche|droit] S`, `viser X Y`, `regarder DX DY` (degrés, ou `10%` du champ de vision), `touche NOM… [pendant S]`, `ecrire texte`, `attendre S`.
+
+- **Repère** : X Y sont des pixels de la capture (1280 × 720, la taille de la fenêtre). La capture est l'image du jeu, avec le pointeur de la souris dessiné par-dessus quand un menu est ouvert (une personne le voit ; il n'existe que dans le fichier).
+- **Sans menu**, la souris tourne la tête, comme en jeu : `clic X Y` vise d'abord ce point de l'image puis clique ; `clic` seul clique sur ce que vise la croix. Le regard est calculé par la formule du jeu (sensibilité, `Entity.turn`) et passe par de vrais mouvements de souris.
+- **Clavier** : les lettres sont prises par leur nom sur le clavier de ce PC (AZERTY : `touche Z` = avancer), les chiffres par la rangée du haut. F11 est refusé (plein écran = fenêtre visible).
+- **Temps** : le jeu est **figé entre deux ordres**, client et serveur intégré (`JoueurHorloge` remplace `Util.timeSource` : ni tick, ni minuteur), il tourne pendant le geste et 1 s après, puis la capture est prise sur l'image figée. Tout ce qui compte avec `Util.getMillis()` s'arrête aussi (infobulles, double-clic, minuteurs du HUD et du tuto : les `System.currentTimeMillis()` du code client ont été remplacés par `Util.getMillis()` pour ça). **Nouveau code client : toujours `Util.getMillis()`, jamais `System.currentTimeMillis()`**, sinon un bandeau ou un minuteur file pendant que l'agent réfléchit. Restent en temps réel : ce qui lit `glfwGetTime` (`Blaze3D.getTime`, quelques animations vanilla) et le code des autres mods qui lirait l'horloge système.
+- **Fenêtre cachée** : la fenêtre n'a jamais le focus et la souris n'est jamais capturée ; `JoueurDirect` répond à la place de GLFW : fenêtre active (`isWindowActive`), souris capturée simulée (`grabMouse`/`releaseMouse` sans mode curseur GLFW, d'où la tête qui tourne et le clic maintenu qui casse un bloc), touches tenues (`InputConstants.isKeyDown`, donc Maj-clic et Ctrl). Rien n'atteint le vrai curseur ni le clavier du PC. Échap ouvre le menu pause, comme chez un joueur.
+
+**Journal d'arbitre**, jamais montré au joueur : `.claude/oneshot/tuto-refonte/parties/<partie>/journal.txt` (autre dossier : `JOUEUR_JOURNAUX`). Pour chaque appel : numéro de capture, heure, temps de jeu en ticks, gestes, écran et étape du tuto avant et après, position et regard ; pour chaque clic sur un menu, l'élément sous le curseur (bouton du mod par son libellé, panneau BlockUI, widget vanilla, case d'inventaire) et un verdict :
+
+| Verdict | Méthode |
+|---|---|
+| `REFUSÉ` | l'événement `ScreenEvent.MouseButtonPressed.Pre` a été annulé (par un mod ; le tuto, lui, n'annule que les clics sur sa propre bulle) **et** l'image autour du clic (carré de 81 px) est identique avant et 0,45 s après |
+| `ANNULÉ … mais l'écran a changé` | annulé mais quelque chose a bougé : typiquement le ✕, « Compris » ou le corps de la bulle du tuto, qui prennent le clic |
+| `SANS EFFET` | ni annulé ni consommé par l'écran (`MouseButtonPressed.Post`), même écran, image identique autour du clic et partout |
+| `SANS EFFET VISIBLE` | consommé par l'écran, mais aucune image ne change |
+| `effet visible` | le reste (le pourcentage de pixels changés suit) |
+
+Dans le monde : le bloc ou l'entité visé à chaque action (`InputEvent.InteractionKeyMappingTriggered`, annulée ou non), sinon « dans le vide ». Aussi : écrans ouverts et fermés, chat et barre d'action reçus, touches refusées. L'étape du tuto vient de `ArbitreTuto` : le tuto y branche sa description (`ArbitreTuto.brancher(() -> …)`), sans que l'outil dépende de ses classes ; un tuto réécrit n'a qu'à rappeler `brancher`.
+
+Fichiers d'échange (`run/joueur/pilote/`) : `partie.txt` (écrit par l'arbitre), `ordre.txt` (écrit par `joueur.sh`, renommé d'un bloc), `reponse.txt`, `etat.txt`, `client.log`. Captures : `run/joueur/parties/<partie>/000.png` (entrée en jeu), `001.png`…
+
+**Mesures et limites** (parties `preuve1` et `preuve2`, 2026-12-15) :
+
+- Durée : `demarrer` ≈ 45 s (monde modèle déjà fait), un appel `joueur.sh` 2 à 5 s (geste + 1 s de jeu + capture), `reconnecter` ≈ 11 s, `arreter` ≈ 5 s. Un clic de menu dure environ 1,2 s de jeu : la main se pose 0,35 s sur la cible avant d'appuyer (l'infobulle et le survol sont déjà dessinés dans l'image « avant »), puis 0,45 s pour juger l'effet.
+- Une touche tenue plus de 0,5 s se répète comme chez l'OS (`touche RETOUR pendant 2` efface un mot) ; avec Ctrl ou Alt tenu, aucune lettre n'est tapée (`touche CTRL+A` est un raccourci).
+- **Caméra à l'épaule** (mod Shoulder Surfing, dans le pack) : `viser` calcule depuis la caméra, mais le jeu vise depuis les yeux du personnage. De près (moins de 5 blocs), le bloc visé peut être le voisin. Le joueur peut passer en première personne (`touche F5` deux fois : épaule → face → première personne) ; le journal donne toujours le bloc réellement visé.
+- Le tuto ne refuse aucun clic destiné au jeu : un `REFUSÉ` ou un « ANNULÉ » hors de la bulle du tuto est un défaut à signaler. Un clic sur la bulle sort en « ANNULÉ … mais l'écran a changé » (elle change de côté ou se ferme) : l'événement n'a pas atteint l'écran, c'est voulu.
+- Les notifications (progrès, recettes) et le chat sont figés en plein mouvement s'ils arrivent juste avant la capture ; un `attendre 2` les laisse finir.
 
 ## 5. Outils de routes (à venir)
 
@@ -235,4 +334,45 @@ Détail dans `cite-imperiale-eglise.md`. Pour tester :
 - `./gradlew test --tests "fr.kodistan.interregne.cite.eglise.*"` : logique (config des portails, files, tableau), blocs et fichiers, **marcheur** (tout l'intérieur se parcourt à pied) et images dans `build/cite-shots/cathedrale/` (`apercu-*` vues d'ensemble, `coupe-*` et `crypte-*` coupes pour voir dedans) ;
 - `./gradlew runGameTestServer` : `EgliseTests` (files d'attente, tableau, portée du portier) ;
 - UiShot : `screen=portails` (fenêtre du portier) et `screen=tableau` (tableau des groupes). Le changeur du casino est une boutique ordinaire : `screen=boutique:croupier`. Les GameTests des jeux du casino (`JeuxTests`) ont besoin du jar de Kirri's Casino dans `run/gametest/mods` : `./gradlew syncEnv` l'y met (ligne `gametest kirris-casino` de `env/mods.txt`).
-- Etat payable des interfaces à prix : chaque cible a une jumelle `-riche` (bourse factice de 500 000 Couronnes : boutons verts, prix en pièces) en plus de la cible à bourse vide : `boutique-achat-riche`, `boutique-<vendeur>-riche`, `services-<fenêtre>-riche`, `tir-libre-riche`. Une capture de boutique ou de service n'est « vérifiée » qu'avec les deux états.
+- Etat payable des interfaces à prix : chaque cible a une jumelle `-riche` (bourse factice de 500 000 Couronnes : boutons verts, prix en pièces) en plus de la cible à bourse vide : `boutique-achat-riche`, `boutique-<vendeur>-riche`, `services-<fenêtre>-riche`, `tir-libre-riche`. Une capture de boutique ou de service n'est « vérifiée » qu'avec les deux états. `screen=paiement-cite` photographie chaque fenêtre de paiement de la cité complétée par la Banque impériale (`-banque`), puis hors de portée (`-impossible`, et `ecurie-banque-frais` où seuls les frais manquent) ; y ajouter `liaison-banque`. Règle testée par `CitePurseTest` (JUnit) et `CitePaiementTests` (GameTests).
+
+## RPG : sorts sur les armes, XP de colonie, montée de niveau
+
+Index et règles : `docs/rpg.md`. Détail par lot : `docs/rpg-liaison.md`, `docs/rpg-xp.md`, `docs/rpg-niveau.md`.
+
+- GameTests : ont besoin des lignes `gametest` des mods RPG (section 2) ; `./gradlew syncEnv` puis `./gradlew runGameTestServer`.
+- UiShot de la Table de Liaison : `screen=liaison,liaison-riche,liaison-pleine,liaison-conflit,liaison-choix,liaison-vide,liaison-livre,liaison-hotbar` ; l'écran d'origine de Spell Engine, pour comparer : `liaison-origine,liaison-origine-vide`.
+- UiShot de l'écran de montée de niveau : `screen=niveau,niveau-plus3,niveau-double,niveau-badge,niveau-gaucher` (plus les instants de l'animation, `niveau-<secondes>`, listés dans `docs/rpg-niveau.md`).
+- Ces cibles exigent un client où Spell Engine (`liaison*`) ou Pufferfish's Skills (`niveau*`) est chargé, ce qui est le cas du client de `syncEnv`. Toutes les échelles : `sizes=1553x1011@4,1553x1011@3,1553x1011@2,854x480@1`.
+
+## Boutiques, raretés et jetons (cité impériale, B2c)
+
+**Raretés.** La rareté de chaque objet vient de la data map `data/interregne/data_maps/item/rarete.json` (non communs seulement : un objet absent est commun). Elle est **générée**, jamais écrite à la main :
+
+1. Corrections à la main, si besoin, dans `mod/tools/raretes/corrections.json` (elles gagnent toujours sur les règles de `RareteRegles`).
+2. Build, puis UiShot avec `world=SandboxV2`, `screen=none` et `commands=interregne raretes generer` : le client de dev voit tous les objets du pack. La commande écrit la data map, `mod/docs/raretes/table.tsv` (une ligne par objet du registre : rareté, règle appliquée, prix, « douteux », « à classer ») et `mod/docs/raretes/resume.txt` (comptes par mod, liste des douteux et des objets à classer avec Duncan).
+3. UiShot ne ferme pas le client après `done.txt` : arrête-le toi-même (seulement le client de ton dossier, jamais le démon Gradle).
+4. Rebuild, puis `./gradlew test` : `RareteTableTest` vérifie que la table et la data map disent la même chose, `RareteDataMapTest` que la data map se lit (condition `neoforge:item_exists` sur chaque objet d'un autre mod que `minecraft` et `interregne`), `RareteReglesTest` les règles.
+5. Les mods du pack absents du client de dev sont listés en tête de la table. Avant d'affirmer qu'ils n'ont pas d'objet, vérifie leur jar : `unzip -l <jar> | grep models/item` (0 ligne attendue).
+
+Tests liés : `BoutiquesSansLegendaireTest` (aucune offre légendaire dans `cite_shops/`), `TraductionsBoutiquesTest` (aucun objet vendu sans nom `fr_fr` ; il lit les jars de `run/client/mods` et de `libs/`, donc `syncEnv` d'abord), `KirriJetonsConfigTest` (les trois `kirriscasino.json` du dépôt en jetons). GameTests : `JeuxTests` (10 Couronnes → 10 jetons → 10 Couronnes, l'HdV refuse les jetons), `ShopTests`, `ServicesTests` (lots, Tout vendre, rachat, une seule clé par vendeur).
+
+**Cibles UiShot.**
+
+- `boutique:<vendeur>` donne six captures : la boutique, `-riche`, `-categorie`, `-revente`, `-fiche` (un article sélectionné, sa fiche) et `-rachat` (bande de rachat remplie). Vendeurs à couvrir après un changement des écrans : `armurier`, `mage`, `enchanteur` (liste de livres), `apothicaire` (potions), `marchand_bazar` (sacs 3D), `forgeron` (services), `aubergiste`, `palefrenier` (le sellier), `croupier`, `maitre_archer`.
+- `services` : l'HdV, `services-hdv-achat` et `services-hdv-vente`, chacun avec `-riche`, `-fiche` et `-rachat`.
+- `casino` : le changeur en jetons (`casino-acheter`, `casino-encaisser`).
+- `inventaire` (écran d'inventaire vanilla, objets de chaque rareté, survol du grappin : nom coloré et ligne « Rareté » dans l'infobulle) et `conteneur` (sac Sophisticated Backpacks, écran d'un autre mod : objets de chaque rareté rangés dans les cases du sac lui-même, souris hors des cases) : cadres de rareté dans les cases.
+- Ces deux cibles passent le joueur en survie (sinon l'inventaire s'ouvre en créatif). Dès que le monde est chargé, UiShot rend le joueur **invulnérable** (et le fait réapparaître si la save l'a laissé mort), puis lui rend à la fin de la série son mode de jeu et son invulnérabilité d'origine : rien à préparer ni à réparer dans la save, même dans SandboxV2 et ses slimes. `creatif` fait de même pour le mode créatif.
+- `done.txt` compte comme problème (ligne `!`) une capture où le joueur est mort (`DeathScreen`), et une capture de `hud`, `inventaire` ou `conteneur` qui ne montre pas l'écran attendu (`unexpected screen …`). Un « Layout problems: 0 » sur ces cibles veut donc dire que l'écran voulu est bien celui de l'image.
+- `block:bank`, `block:market`, `tir` (`tir-libre`, `-occupe`, `-refus`, `-lance`, `tir-libre-riche`).
+
+**Tailles.** `sizes=1553x1011@4,1553x1011@3,1553x1011@2,1024x768@3`. La dernière montre la disposition étroite (cadre de moins de 360 px, barre d'achat sous la grille) : `854x480@3` ne sert à rien, Minecraft y plafonne l'échelle à 2 et la capture retombe sur la disposition moyenne (ligne « (asked … ) » dans `done.txt`).
+
+**Le jeton en main, au sol et dans l'inventaire.** `screen=hud,inventaire` avec ces commandes (le joueur regarde vers le bas, un tas de jetons à 2 blocs, une machine à sous de Kirri à côté) :
+
+```properties
+commands=item replace entity @p weapon.mainhand with interregne:jeton 32;execute as @p at @s run tp @s ~ ~ ~ ~ 25;execute as @p at @s rotated ~ 0 run summon item ^ ^ ^2 {Item:{id:"interregne:jeton",count:8},PickupDelay:32767};execute as @p at @s rotated ~ 0 run setblock ^1 ^ ^3 kirriscasino:slot_machine_gold
+```
+
+Le jeu réel (miser des jetons à une table de Kirri) reste un test à la main.

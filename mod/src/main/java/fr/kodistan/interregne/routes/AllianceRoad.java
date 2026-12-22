@@ -8,6 +8,7 @@ import fr.kodistan.interregne.colony.RouteSite;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.politics.Alliances;
 import fr.kodistan.interregne.politics.Diplomacy;
+import fr.kodistan.interregne.rpg.xp.XpColonie;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -123,7 +124,7 @@ public final class AllianceRoad
                 peace(server, registry, road, a, b);
                 return null;
             }
-            return "Une route relie déjà vos deux colonies.";
+            return "Une route relie déjà vos deux villes.";
         }
         if (building(a, b) || WarRoad.building(a, b))
         {
@@ -182,6 +183,7 @@ public final class AllianceRoad
                 tell(server, a, "⚒ La route de l'alliance est achevée : vos contrats peuvent partir.");
                 tell(server, b, "⚒ La route de l'alliance est achevée : vos contrats peuvent partir.");
                 sync(server, a, b);
+                XpColonie.gagner(server, XpColonie.Source.ROUTE, 0, first, second);
             });
             tell(server, a, "⚒ Chantier de la route commerciale : " + plan.length() + " blocs, " + seconds + " s.");
             tell(server, b, "⚒ Chantier de la route commerciale : " + plan.length() + " blocs, " + seconds + " s.");
@@ -216,7 +218,8 @@ public final class AllianceRoad
         BUILDING.remove(pair);
         IMPOSSIBLE.put(pair, why);
         refund(server, payer, paid);
-        final String text = (why == WHY_TOO_FAR ? "Les deux colonies alliées sont trop loin l'une de l'autre" : "Aucun tracé de route trouvé entre les deux colonies alliées")
+        final String text = (why == WHY_TOO_FAR ? "Les deux villes alliées sont trop loin l'une de l'autre"
+                                                  : "Aucun tracé de route trouvé entre les deux villes alliées (relief, eau, autres villes, ou terres de la cité impériale, qu'aucune route ne traverse)")
                               + " : pas de contrats commerciaux tant qu'une route ne les relie pas."
                               + (paid > 0 ? " " + paid + " couronnes rendues au trésor." : "");
         tell(server, a, text);

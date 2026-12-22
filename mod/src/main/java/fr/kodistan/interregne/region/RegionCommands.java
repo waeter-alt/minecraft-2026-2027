@@ -17,7 +17,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import java.util.Arrays;
 
 /**
- * /regions : who produces what, and the imperial market's stock. Operators may reassign a colony or set a stock.
+ * /regions : who produces what, and the stock of the Entrepôts de la Couronne. Operators may reassign a colony or set a stock.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class RegionCommands
@@ -60,7 +60,7 @@ public final class RegionCommands
         final IColony colony = IColonyManager.getInstance().getColonyByWorld(colonyId, level);
         if (colony == null)
         {
-            source.sendFailure(Component.literal("Colonie inconnue."));
+            source.sendFailure(Component.literal("Ville inconnue."));
             return 0;
         }
         final net.minecraft.core.BlockPos centre = colony.getCenter();
@@ -80,7 +80,7 @@ public final class RegionCommands
         final var building = colony.getBuildingManager().getBuilding(pos);
         if (building == null)
         {
-            source.sendFailure(Component.literal("Le Dépôt n'a pas été reconnu par la colonie (hors de son territoire ?) en " + pos.toShortString()));
+            source.sendFailure(Component.literal("Le Dépôt n'a pas été reconnu par la ville (hors de son territoire ?) en " + pos.toShortString()));
             return 0;
         }
         // the work order builds the blueprint of the level after the current one
@@ -110,10 +110,10 @@ public final class RegionCommands
         }
         if (shown == 0)
         {
-            source.sendSuccess(() -> Component.literal("Aucune colonie pour l'instant."), false);
+            source.sendSuccess(() -> Component.literal("Aucune ville pour l'instant."), false);
         }
         final ImperialMarket market = ImperialMarket.get(source.getServer());
-        final StringBuilder stock = new StringBuilder("Marché impérial :");
+        final StringBuilder stock = new StringBuilder("Entrepôts de la Couronne :");
         for (final Crate crate : Crate.values())
         {
             stock.append(' ').append(crate.id()).append(' ').append(market.stock(crate))
@@ -129,7 +129,7 @@ public final class RegionCommands
         final IColony colony = IColonyManager.getInstance().getColonyByWorld(colonyId, source.getLevel());
         if (crate == null || colony == null)
         {
-            source.sendFailure(Component.literal(crate == null ? "Caisse inconnue : bois, brique, ble, pierre ou minerai." : "Pas de colonie #" + colonyId + " dans cette dimension."));
+            source.sendFailure(Component.literal(crate == null ? "Caisse inconnue : bois, brique, ble, pierre ou minerai." : "Pas de ville #" + colonyId + " dans cette dimension."));
             return 0;
         }
         Regions.assign(source.getServer(), colony, crate);

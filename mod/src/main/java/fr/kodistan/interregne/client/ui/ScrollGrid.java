@@ -17,6 +17,8 @@ public final class ScrollGrid
     private int bottom;
     private int cardHeight;
     private int scroll;
+    /** Height of what heads the list and scrolls away with it, as if it were a first row; 0 for none. */
+    private int head;
 
     public ScrollGrid(final int columns, final int gap)
     {
@@ -34,6 +36,34 @@ public final class ScrollGrid
         this.width = width;
         this.bottom = bottom;
         this.cardHeight = cardHeight;
+    }
+
+    /**
+     * Something of this height (gap included) above the first row, gone at the first notch of the wheel: the rows then take
+     * its place. 0 for none.
+     */
+    public void setHead(final int height)
+    {
+        head = height;
+    }
+
+    /**
+     * Whether what heads the list is in view.
+     */
+    public boolean headShown()
+    {
+        return head > 0 && scroll == 0;
+    }
+
+    private int rowsTop()
+    {
+        return headShown() ? top + head : top;
+    }
+
+    /** The first visible row. */
+    private int firstRow()
+    {
+        return head > 0 ? Math.max(0, scroll - 1) : scroll;
     }
 
     /**
@@ -56,7 +86,12 @@ public final class ScrollGrid
 
     public int visibleRows()
     {
-        return Math.max(1, (bottom - top + gap) / (cardHeight + gap));
+        return visibleRows(rowsTop());
+    }
+
+    private int visibleRows(final int from)
+    {
+        return Math.max(1, (bottom - from + gap) / (cardHeight + gap));
     }
 
     public int rows(final int count)
@@ -69,7 +104,16 @@ public final class ScrollGrid
      */
     public void clamp(final int count)
     {
-        scroll = Math.max(0, Math.min(scroll, rows(count) - visibleRows()));
+        scroll = Math.max(0, Math.min(scroll, maxScroll(count)));
+    }
+
+    private int maxScroll(final int count)
+    {
+        if (head == 0)
+        {
+            return rows(count) - visibleRows();
+        }
+        return rows(count) <= visibleRows(top + head) ? 0 : 1 + Math.max(0, rows(count) - visibleRows(top));
     }
 
     public void scroll(final double wheel)
@@ -83,11 +127,40 @@ public final class ScrollGrid
     }
 
     /**
+     * Scrolls just enough for this card to be in view (the grid laid out this frame).
+     */
+    public void reveal(final int index, final int count)
+    {
+        final int row = index / columns;
+        if (row < firstRow() || row >= firstRow() + visibleRows())
+        {
+            scroll = scrollToShow(firstRow(), row, visibleRows(top)) + (head > 0 ? 1 : 0);
+        }
+        clamp(count);
+    }
+
+    /**
+     * The scroll (in rows) that shows {@code row}, moving as little as possible from {@code scroll}. Pure.
+     */
+    public static int scrollToShow(final int scroll, final int row, final int visibleRows)
+    {
+        if (row < scroll)
+        {
+            return row;
+        }
+        if (row >= scroll + visibleRows)
+        {
+            return row - visibleRows + 1;
+        }
+        return scroll;
+    }
+
+    /**
      * The first visible card's index.
      */
     public int first()
     {
-        return scroll * columns;
+        return firstRow() * columns;
     }
 
     /**
@@ -95,7 +168,7 @@ public final class ScrollGrid
      */
     public int end(final int count)
     {
-        return Math.min(count, (scroll + visibleRows()) * columns);
+        return Math.min(count, (firstRow() + visibleRows()) * columns);
     }
 
     public int x(final int index)
@@ -105,7 +178,7 @@ public final class ScrollGrid
 
     public int y(final int index)
     {
-        return top + (index / columns - scroll) * (cardHeight + gap);
+        return rowsTop() + (index / columns - firstRow()) * (cardHeight + gap);
     }
 
     /**
@@ -128,14 +201,14 @@ public final class ScrollGrid
      */
     public void renderScrollbar(final GuiGraphics graphics, final int count, final int offset)
     {
-        final int rows = rows(count);
-        if (rows <= visibleRows())
+        final int max = maxScroll(count);
+        if (max <= 0)
         {
             return;
         }
-        final int trackH = visibleRows() * (cardHeight + gap) - gap;
-        final int thumbH = Math.max(10, trackH * visibleRows() / rows);
-        final int thumbY = top + (trackH - thumbH) * scroll / Math.max(1, rows - visibleRows());
+        final int trackH = visibleRows(top) * (cardHeight + gap) - gap;
+        final int thumbH = Math.max(10, trackH * visibleRows(top) / (visibleRows(top) + max));
+        final int thumbY = top + (trackH - thumbH) * scroll / max;
         final int sx = left + width + offset;
         graphics.fill(sx, top, sx + 2, top + trackH, Palette.PAPER_DARK);
         graphics.fill(sx, thumbY, sx + 2, thumbY + thumbH, Palette.LEATHER);

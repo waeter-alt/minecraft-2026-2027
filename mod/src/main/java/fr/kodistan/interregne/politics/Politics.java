@@ -1,11 +1,17 @@
 package fr.kodistan.interregne.politics;
 
 import com.minecolonies.api.colony.IColony;
+import com.minecolonies.api.colony.IColonyManager;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.network.InfluenceSyncPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -17,7 +23,10 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.List;
@@ -39,6 +48,16 @@ public final class Politics
      */
     private static final Map<UUID, Integer> MINUTES = new HashMap<>();
 
+    /**
+     * What each online player's HUD last received from the minute check: a player can change colony without any
+     * Influence moving (rank changed, colony left), so the minute check resends only what changed.
+     */
+    private record Sent(long influence, int colony)
+    {
+    }
+
+    private static final Map<UUID, Sent> LAST_SENT = new HashMap<>();
+
     private static int ticks;
 
     private Politics()
@@ -56,10 +75,48 @@ public final class Politics
     {
         if (event.getEntity() instanceof ServerPlayer player)
         {
-            Influence.sync(player);
+            syncInfluence(player, true);
             Alliances.syncTo(player);
             player.refreshDisplayName();
             player.refreshTabListName();
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLogout(final PlayerEvent.PlayerLoggedOutEvent event)
+    {
+        LAST_SENT.remove(event.getEntity().getUUID());
+        MINUTES.remove(event.getEntity().getUUID());
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(final ServerStoppedEvent event)
+    {
+        LAST_SENT.clear();
+        MINUTES.clear();
+    }
+
+    /**
+     * What this player's HUD was last told, as {Influence, town id}; null before any send. For GameTests.
+     */
+    public static long[] lastSentInfluence(final UUID player)
+    {
+        final Sent sent = LAST_SENT.get(player);
+        return sent == null ? null : new long[] {sent.influence(), sent.colony()};
+    }
+
+    /**
+     * Send the player their colony's Influence (0 and colony -1 without one), unless it is what they already have.
+     * Also called when the members of a town change, so the HUD does not wait for the minute tick.
+     */
+    public static void syncInfluence(final ServerPlayer player, final boolean force)
+    {
+        final IColony colony = Membership.colonyOf(player.server, player.getUUID());
+        final Sent now = new Sent(colony == null ? 0 : Influence.get(player.server, colony.getID()), colony == null ? -1 : colony.getID());
+        if (force || !now.equals(LAST_SENT.get(player.getUUID())))
+        {
+            LAST_SENT.put(player.getUUID(), now);
+            PacketDistributor.sendToPlayer(player, new InfluenceSyncPayload(now.influence(), 0, now.colony()));
         }
     }
 
@@ -84,13 +141,17 @@ public final class Politics
     @SubscribeEvent
     public static void onServerTick(final ServerTickEvent.Post event)
     {
-        if (++ticks % MINUTE != 0)
+        if (++ticks % MINUTE != 0 || fr.kodistan.interregne.admin.Pause.active())
         {
             return;
         }
         final MinecraftServer server = event.getServer();
         rewardPresence(server);
         Tithe.tick(server);
+        for (final ServerPlayer player : server.getPlayerList().getPlayers())
+        {
+            syncInfluence(player, false);
+        }
     }
 
     /**
@@ -108,10 +169,11 @@ public final class Politics
                 continue;
             }
             MINUTES.put(player.getUUID(), 0);
-            if (empire.presenceToday(player.getUUID(), day) < Config.PRESENCE_CAP.get())
+            // Without a colony nothing is earned, and the day's cap is left untouched
+            if (empire.presenceToday(player.getUUID(), day) < Config.PRESENCE_CAP.get()
+                  && Influence.giveToColonyOf(server, player.getUUID(), 1, "présence") > 0)
             {
                 empire.addPresence(player.getUUID());
-                Influence.add(server, player.getUUID(), 1, "présence");
             }
         }
     }
@@ -124,13 +186,13 @@ public final class Politics
         dispatcher.register(Commands.literal("influence")
           .executes(context -> showInfluence(context.getSource()))
           .then(Commands.literal("donner").requires(Politics::canRule)
-                  .then(Commands.argument("joueur", EntityArgument.player())
+                  .then(colonyArgument()
                           .then(Commands.argument("montant", IntegerArgumentType.integer(1))
-                                  .executes(context -> adjust(context.getSource(), EntityArgument.getPlayer(context, "joueur"), IntegerArgumentType.getInteger(context, "montant"))))))
+                                  .executes(context -> adjust(context.getSource(), colonyFrom(context), IntegerArgumentType.getInteger(context, "montant"))))))
           .then(Commands.literal("retirer").requires(Politics::canRule)
-                  .then(Commands.argument("joueur", EntityArgument.player())
+                  .then(colonyArgument()
                           .then(Commands.argument("montant", IntegerArgumentType.integer(1))
-                                  .executes(context -> adjust(context.getSource(), EntityArgument.getPlayer(context, "joueur"), -IntegerArgumentType.getInteger(context, "montant")))))));
+                                  .executes(context -> adjust(context.getSource(), colonyFrom(context), -IntegerArgumentType.getInteger(context, "montant")))))));
 
         dispatcher.register(Commands.literal("interregne")
           .then(Commands.literal("intendant").requires(source -> source.hasPermission(2))
@@ -168,48 +230,119 @@ public final class Politics
                                 Empire.TitheWeight.valueOf(StringArgumentType.getString(context, "niveau").toUpperCase(Locale.ROOT)));
                               return 1;
                           })))
-                  .then(Commands.literal("faveur").then(Commands.argument("joueur", EntityArgument.player())
+                  .then(Commands.literal("faveur").then(colonyArgument()
                           .then(Commands.argument("montant", IntegerArgumentType.integer(1)).executes(context -> {
-                              Edicts.favor(context.getSource().getServer(), EntityArgument.getPlayer(context, "joueur"), IntegerArgumentType.getInteger(context, "montant"));
+                              Edicts.favor(context.getSource().getServer(), colonyFrom(context), IntegerArgumentType.getInteger(context, "montant"));
                               return 1;
                           }))))
-                  .then(Commands.literal("disgrace").then(Commands.argument("joueur", EntityArgument.player())
+                  .then(Commands.literal("disgrace").then(colonyArgument()
                           .then(Commands.argument("montant", IntegerArgumentType.integer(1)).executes(context -> {
-                              Edicts.disgrace(context.getSource().getServer(), EntityArgument.getPlayer(context, "joueur"), IntegerArgumentType.getInteger(context, "montant"));
+                              Edicts.disgrace(context.getSource().getServer(), colonyFrom(context), IntegerArgumentType.getInteger(context, "montant"));
                               return 1;
                           }))))));
+    }
+
+    /**
+     * A colony id typed by an Intendant (command or throne), checked against the Overworld's colonies.
+     *
+     * @return the colony, or null for anything that is not the id of an existing colony.
+     */
+    @Nullable
+    public static IColony resolveColony(final MinecraftServer server, final String text)
+    {
+        final int id;
+        try
+        {
+            id = Integer.parseInt(text.trim());
+        }
+        catch (final NumberFormatException notANumber)
+        {
+            return null;
+        }
+        return IColonyManager.getInstance().getColonyByWorld(id, server.overworld());
+    }
+
+    /**
+     * The colony id, suggested as "id" with the colony's name beside it.
+     */
+    private static RequiredArgumentBuilder<CommandSourceStack, String> colonyArgument()
+    {
+        return Commands.argument("colonie", StringArgumentType.word())
+                 .suggests((context, builder) -> {
+                     for (final IColony colony : Membership.overworldColonies(context.getSource().getServer()))
+                     {
+                         builder.suggest(Integer.toString(colony.getID()), Component.literal(colony.getID() + " (" + colony.getName() + ")"));
+                     }
+                     return builder.buildFuture();
+                 });
+    }
+
+    private static IColony colonyFrom(final CommandContext<CommandSourceStack> context) throws CommandSyntaxException
+    {
+        final String text = StringArgumentType.getString(context, "colonie");
+        final IColony colony = resolveColony(context.getSource().getServer(), text);
+        if (colony == null)
+        {
+            throw new SimpleCommandExceptionType(Component.literal("Aucune ville n°" + text + ".")).create();
+        }
+        return colony;
+    }
+
+    /**
+     * The /influence text: the player's colony (or why they have none), then the top 10 colonies.
+     *
+     * @param player       whether a player asked (the console gets the ranking only).
+     * @param colonyName   the player's colony, null without one.
+     * @param colonyPoints that colony's Influence.
+     */
+    public static String rankingText(final boolean player, @Nullable final String colonyName, final long colonyPoints, final List<Influence.Standing> ranking)
+    {
+        final StringBuilder text = new StringBuilder("✦ Influence");
+        if (player)
+        {
+            text.append(colonyName == null ? "\nVous n'appartenez à aucune ville : pas d'Influence."
+                          : "\nInfluence de ta ville (" + colonyName + ") : " + colonyPoints);
+        }
+        if (!ranking.isEmpty())
+        {
+            text.append("\nClassement des villes :");
+        }
+        for (int i = 0; i < Math.min(10, ranking.size()); i++)
+        {
+            final Influence.Standing standing = ranking.get(i);
+            text.append("\n ").append(i + 1).append(". ").append(standing.name()).append(" : ").append(standing.influence());
+        }
+        return text.toString();
     }
 
     private static int showInfluence(final CommandSourceStack source)
     {
         final MinecraftServer server = source.getServer();
-        final StringBuilder text = new StringBuilder("✦ Influence");
-        if (source.getPlayer() != null)
-        {
-            text.append(" — la tienne : ").append(Influence.get(server, source.getPlayer().getUUID()));
-        }
-        final List<Map.Entry<UUID, Long>> ranking = Influence.ranking(server);
-        for (int i = 0; i < Math.min(10, ranking.size()); i++)
-        {
-            final Map.Entry<UUID, Long> entry = ranking.get(i);
-            final String name = server.getProfileCache() == null ? entry.getKey().toString()
-                                  : server.getProfileCache().get(entry.getKey()).map(profile -> profile.getName()).orElse("?");
-            text.append("\n ").append(i + 1).append(". ").append(name).append(" : ").append(entry.getValue());
-        }
-        source.sendSuccess(() -> Component.literal(text.toString()).withStyle(ChatFormatting.LIGHT_PURPLE), false);
+        final IColony colony = source.getPlayer() == null ? null : Membership.colonyOf(server, source.getPlayer().getUUID());
+        final String text = rankingText(source.getPlayer() != null, colony == null ? null : colony.getName(),
+          colony == null ? 0 : Influence.get(server, colony.getID()), Influence.ranking(server, Membership.overworldColonies(server)));
+        source.sendSuccess(() -> Component.literal(text).withStyle(ChatFormatting.LIGHT_PURPLE), false);
         return 1;
     }
 
-    private static int adjust(final CommandSourceStack source, final ServerPlayer target, final int amount)
+    private static int adjust(final CommandSourceStack source, final IColony colony, final int amount)
     {
-        final long now = Influence.add(source.getServer(), target.getUUID(), amount, "ajusté par " + source.getTextName());
-        source.sendSuccess(() -> Component.literal(target.getGameProfile().getName() + " a maintenant " + now + " d'Influence."), true);
+        final long now = Influence.add(source.getServer(), colony.getID(), amount, "ajusté par " + source.getTextName());
+        source.sendSuccess(() -> Component.literal("La ville " + colony.getName() + " a maintenant " + now + " d'Influence."), true);
         return 1;
     }
 
     private static int setIntendant(final CommandSourceStack source, final ServerPlayer target, final boolean add)
     {
-        final Empire empire = Empire.get(source.getServer());
+        setIntendant(target, add);
+        source.sendSuccess(() -> Component.literal(target.getGameProfile().getName() + (add ? " devient Intendant." : " n'est plus Intendant.")), true);
+        return 1;
+    }
+
+    /** Makes the player an Intendant or not, and refreshes his name everywhere (/admin's test player mode too). */
+    public static void setIntendant(final ServerPlayer target, final boolean add)
+    {
+        final Empire empire = Empire.get(target.server);
         if (add)
         {
             empire.intendants().add(target.getUUID());
@@ -221,8 +354,6 @@ public final class Politics
         empire.markDirty();
         target.refreshDisplayName();
         target.refreshTabListName();
-        source.sendSuccess(() -> Component.literal(target.getGameProfile().getName() + (add ? " devient Intendant." : " n'est plus Intendant.")), true);
-        return 1;
     }
 
     private static int listIntendants(final CommandSourceStack source)

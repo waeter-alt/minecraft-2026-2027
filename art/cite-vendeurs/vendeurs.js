@@ -64,6 +64,33 @@
     pantalon: r('#1d1b34'), bottes: r('#15131f'), robe: r('#35306b'), ourlet: r('#a77be8'), ceinture: r('#a77be8'), boucle: r('#d9c4ff'),
     poignets: r('#a77be8'), col: r('#6d5fc4'), embleme: 'portail', coiffe: ['capuche', r('#35306b'), r('#a77be8')] };
 
+  // Marchands de la place du marché (chantier B2a) : un métier de bouche chacun, reconnaissable de loin à sa couleur.
+  V.fruitier = { peau: HALEE, joues: r('#e08a7a'), cheveux: r('#5a3a1e'), coiffure: 'court', barbe: [r('#5a3a1e'), 'moustache'],
+    yeux: r('#4f7a3a'), tunique: r('#efe3c4'), pantalon: r('#5a4a30'), bottes: r('#3a2414'), tablier: r('#4f8a3a'), poches: true,
+    ceinture: r('#5b3b22'), manches_roulees: true, col: r('#d8463a'), coiffe: ['large', r('#7a9a3a'), r('#4f7a2a')] };
+  V.poissonnier = { peau: CLAIRE, joues: r('#e69a8a'), cheveux: r('#8a8a8a'), coiffure: 'court', barbe: [r('#8a8a8a'), 'pleine'],
+    yeux: r('#3b5b8c'), tunique: r('#2c5a8a'), pantalon: r('#2a3446'), bottes: r('#1a1e26'), ceinture: r('#2a1d14'),
+    embleme: 'rayures', col: r('#f6efe0'), poignets: r('#f6efe0'), coiffe: ['bonnet', r('#2c3a5a'), r('#1e2a44')] };
+  V.boucher = { peau: BRUNE, cheveux: r('#1f1712'), coiffure: 'court', barbe: [r('#1f1712'), 'moustache'], yeux: r('#4a2a1a'),
+    tunique: r('#7a2a2a'), pantalon: r('#3a2e26'), bottes: r('#1f1a14'), tablier: r('#f2eee6'), poches: true, ceinture: r('#5b3b22'),
+    manches_roulees: true, col: r('#a03a3a'), coiffe: ['bonnet', r('#f2eee6'), r('#d8d0c0')] };
+  V.fromager = { peau: CLAIRE, joues: r('#e69a8a'), cheveux: r('#b5622a'), coiffure: 'mi_long', barbe: [r('#b5622a'), 'bouc'],
+    yeux: r('#4a6a3a'), tunique: r('#e8d9a8'), pantalon: r('#4a3a2a'), bottes: r('#2a1d14'), gilet: r('#3a5a7a'), boutons_gilet: r('#e8c35a'),
+    ceinture: r('#2a1d14'), col: r('#f6efe0'), poignets: r('#e8d9a8'), coiffe: ['melon', r('#5a4a2a'), r('#e8b53a')] };
+  V.boulanger = { peau: PALE, joues: r('#eaa090'), cheveux: r('#d8b46a'), coiffure: 'court', yeux: r('#5a7aa8'),
+    tunique: r('#f4f0e6'), pantalon: r('#8a7a62'), bottes: r('#4a3626'), tablier: r('#e6d6b0'), poches: true, ceinture: r('#8a6a42'),
+    manches_roulees: true, col: r('#f4f0e6'), coiffe: ['calotte', r('#fbf8f0'), r('#e6d6b0')] };
+  V.maraicher = { peau: BRUNE, cheveux: r('#3a2a1a'), coiffure: 'ebouriffe', barbe: [r('#3a2a1a'), 'bouc'], yeux: r('#4a3a2a'),
+    tunique: r('#6a7a3a'), pantalon: r('#5a4630'), bottes: r('#3a2412'), tablier: r('#8a6a3a'), poches: true, ceinture: r('#3a2a1a'),
+    manches_roulees: true, col: r('#8a9a52'), coiffe: ['paille', r('#e0c878'), r('#4f7a2a')] };
+  V.volailler = { peau: HALEE, joues: r('#e08a7a'), cheveux: r('#7a4a22'), coiffure: 'queue', barbe: [r('#7a4a22'), 'moustache_fine'],
+    yeux: r('#6b4a2b'), tunique: r('#c8823a'), pantalon: r('#4a3a2a'), bottes: r('#2a1d14'), gilet: r('#5a3a22'), boutons_gilet: r('#e3c05a'),
+    ceinture: r('#2a1d14'), col: r('#f0e4d0'), poignets: r('#f0e4d0'), coiffe: ['plume', r('#6a4a2a'), r('#4a321a')] };
+  V.epicier = { peau: BRUNE, cheveux: r('#15110e'), coiffure: 'gomina', barbe: [r('#15110e'), 'pleine'], yeux: r('#3a2a1a'),
+    tunique: r('#7a2a4a'), pantalon: r('#3a1a2a'), bottes: r('#1c1214'), ceinture: r('#e3c05a'), boucle: OR, poignets: r('#e3c05a'),
+    col: r('#e3c05a'), bandouliere: [r('#5b3b22'), [r('#d8462a'), r('#e8a02a'), r('#7a4a2a')]],
+    coiffe: ['large', r('#4a1a32'), r('#e3c05a')] };
+
   V.garde_imperial = { peau: HALEE, cheveux: r('#2a1c12'), coiffure: 'court', barbe: [r('#2a1c12'), 'moustache'], yeux: r('#3a3a3a'),
     tunique: r('#a01c1c'), pantalon: r('#3a3a44'), bottes: r('#25252a'), ceinture: r('#25252a'), boucle: OR, gants: r('#5a5f68'),
     poignets: r('#8c929c'), col: r('#c9a43f'), plastron_acier: r('#aeb4be'), plastron_embleme: r('#e3c05a'),

@@ -1,0 +1,71 @@
+# Poses RouteShot du geant de la Rage (chantier arenes-geant, conception 4.8 et 9) : nom x y z yaw pitch [heure]
+# dimension=interregne:arene_piege, arene piege. Se lance avec atelier/scripts/controle-routeshot.sh :
+#   ARENES=piege POSES_FICHIER=tools/captures-arenes/piege-geant.txt [PASSES="geant-face geant-dos"]
+#
+# Le geant filme est un pantin client (client/arena/giant/GiantPuppet, commande /arene dev geant <pos> <lacet> <etat>),
+# dessine par le vrai chemin (PlayerRenderer -> RenderPlayerEvent.Pre -> GiantRenderer), au skin de controle
+# textures/entity/geant/skin_controle.png : chaque face d'une couleur unie, D/G = droite/gauche du personnage, A/R =
+# avant/arriere, carre noir sur le haut du cote droit du personnage (tete et torse). De face, la droite du personnage
+# (rouge/orange, D) est a GAUCHE de l'image ; de dos, a DROITE.
+# Place : la cour sud-est, au sol (bloc Y86, pieds Y87), en (22.5, 30.5) ; la cour y est une bande en diagonale, libre sur
+# 8 blocs de haut. Le geant regarde vers le nord-est (lacet -135). Camera de face en (26.5, 26.5) (lacet 45), de dos en
+# (18.5, 34.5) (lacet -135), a 5,7 blocs. Le pantin est repose toutes les ~200 ticks (meme bloc : il remplace l'ancien),
+# au cas ou la zone n'etait pas encore chargee chez le client a la premiere commande.
+#
+# Apparence : face, dos, et le meme pantin sans la Rage (rendu vanilla du joueur, pour comparer au skin de controle)
+#! passe|geant-face|geant-face-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 repos|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 repos|200
+#! passe|geant-dos|geant-dos-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 repos|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 repos|200
+#! passe|geant-normal|geant-normal-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 normal|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 normal|200
+geant-face-1 26.5 89.0 26.5 45 5 6000
+geant-face-2 25.5 90.5 25.5 45 22 6000
+geant-dos-1 18.5 89.0 34.5 -135 5 6000
+geant-dos-2 19.5 90.5 33.5 -135 22 6000
+geant-normal-1 26.5 89.0 26.5 45 10 6000
+#
+# Animations : marche (jambes), balayage (un bras puis l'autre toutes les 16 ticks : rafale de poses), souffle (posture
+# penchee, nuages haletants a la bouche et gouttes de sueur, dessines par le client)
+#! passe|geant-marche|geant-marche-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 marche|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 marche|200
+#! passe|geant-balayage|geant-balayage-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 balayage|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 balayage|192
+#! passe|geant-souffle|geant-souffle-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 souffle|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 souffle|200
+geant-marche-1 26.5 89.0 26.5 45 5 6000
+geant-marche-2 26.5 89.0 26.5 45 5 6000
+geant-balayage-1 26.5 89.0 26.5 45 5 6000
+geant-balayage-2 26.5 89.0 26.5 45 5 6000
+geant-balayage-3 26.5 89.0 26.5 45 5 6000
+geant-balayage-4 26.5 89.0 26.5 45 5 6000
+geant-balayage-5 26.5 89.0 26.5 45 5 6000
+geant-balayage-6 26.5 89.0 26.5 45 5 6000
+geant-souffle-1 26.5 89.0 26.5 45 5 6000
+geant-souffle-2 26.5 89.0 26.5 45 5 6000
+#
+# Marteau-pilon : charge tenue a ~0,32 (poings blancs), ~0,75 (jaunes), pleine (rouges, qui pulsent)
+#! passe|geant-charge-blanc|geant-charge-blanc-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 charge-blanc|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 charge-blanc|200
+#! passe|geant-charge-jaune|geant-charge-jaune-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 charge-jaune|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 charge-jaune|200
+#! passe|geant-charge-rouge|geant-charge-rouge-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 charge-rouge|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 charge-rouge|200
+geant-charge-blanc-1 26.5 89.0 26.5 45 5 6000
+geant-charge-blanc-2 25.5 90.5 25.5 45 22 6000
+geant-charge-jaune-1 26.5 89.0 26.5 45 5 6000
+geant-charge-jaune-2 25.5 90.5 25.5 45 22 6000
+geant-charge-rouge-1 26.5 89.0 26.5 45 5 6000
+geant-charge-rouge-2 25.5 90.5 25.5 45 22 6000
+#
+# Onde : frappe rouge et souffle en boucle toutes les 20 ticks, sans charge (une onde dure ~22 ticks : quelle que soit
+# la pose, des blocs sont en l'air). Le cone part vers le nord-est (+x, -z), le long de la cour. Camera AU-DESSUS du
+# cone, regard plongeant : 1-3 derriere et au-dessus du geant (on voit le cone s'ouvrir devant lui), 4-6 au-dessus du
+# bout du cone (le geant de face, l'onde qui vient vers la camera).
+#! passe|geant-onde|geant-onde-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 onde|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 onde|200
+geant-onde-1 19.5 93.5 33.5 -135 45 6000
+geant-onde-2 19.5 93.5 33.5 -135 45 6000
+geant-onde-3 19.5 93.5 33.5 -135 45 6000
+geant-onde-4 27.5 93.5 25.5 45 50 6000
+geant-onde-5 27.5 93.5 25.5 45 50 6000
+geant-onde-6 27.5 93.5 25.5 45 50 6000
+#
+# Combo : un mannequin couche par un marteau rouge (/arene dev etourdir) a 2,8 blocs devant le geant, qui balaie : la
+# seconde moitie du combo, le bras qui descend jusqu'au mannequin au sol. Le pantin ne frappe pas pour de vrai (client
+# seul) : le coup qui touche un couche est prouve par le GameTest du combo.
+#! passe|geant-combo|geant-combo-|non||kill @e[type=interregne:arena_mannequin];execute in interregne:arene_piege run arene dev mannequin 24.5 87.0 28.5;execute in interregne:arene_piege run arene dev etourdir 24.5 87.0 28.5 rouge 1200;execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 balayage|execute in interregne:arene_piege run arene dev etourdir 24.5 87.0 28.5 rouge 1200;execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 balayage|192
+geant-combo-1 27.5 91.0 25.5 45 25 6000
+geant-combo-2 27.5 91.0 25.5 45 25 6000
+geant-combo-3 27.5 91.0 25.5 45 25 6000
+geant-combo-4 27.5 91.0 25.5 45 25 6000

@@ -2,6 +2,7 @@ package fr.kodistan.interregne.pvp;
 
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.arena.ArenaDimensions;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -39,7 +40,7 @@ public final class SafeZoneGuard
     public static void onIncomingDamage(final LivingIncomingDamageEvent event)
     {
         if (!(event.getEntity() instanceof ServerPlayer victim) || !(event.getSource().getEntity() instanceof Player attacker)
-              || attacker == victim || !Config.SAFE_ZONES.get())
+              || attacker == victim || !Config.SAFE_ZONES.get() || ArenaDimensions.isArena(victim.level()))
         {
             return;
         }

@@ -11,6 +11,9 @@ import fr.kodistan.interregne.client.build.BuildMode;
 import fr.kodistan.interregne.client.build.BuildModeScreen;
 import fr.kodistan.interregne.client.dev.DevOverrides;
 import fr.kodistan.interregne.client.hut.ColonyHubScreen;
+import fr.kodistan.interregne.client.tutorial.Anchors;
+import fr.kodistan.interregne.client.tutorial.ClientTutorial;
+import fr.kodistan.interregne.client.tutorial.Signals;
 import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.ParchmentScreen;
@@ -27,6 +30,7 @@ import fr.kodistan.interregne.client.build.BuildMode;
 import fr.kodistan.interregne.client.build.BuildModeScreen;
 import fr.kodistan.interregne.client.build.PathCard;
 import fr.kodistan.interregne.network.WallSyncPayload;
+import fr.kodistan.interregne.tutorial.TutorialSpeed;
 import fr.kodistan.interregne.region.Crate;
 import fr.kodistan.interregne.region.CrateRequirements;
 import fr.kodistan.interregne.walls.WallLevels;
@@ -63,6 +67,11 @@ public final class CatalogueScreen extends ParchmentScreen
     private static final int CARD_H = 32;
     private static final int CARD_MIN_W = 100;
     private static final int GAP = 4;
+    /** Between the amenities' two big cards and their list: plainly more than between two cards. */
+    private static final int HEAD_GAP = 16;
+    /** What the two big cards leave under them: the gap, then two whole rows of the list; one on a screen too low for two. */
+    private static final int HEAD_ROOM = HEAD_GAP + 2 * CARD_H + GAP;
+    private static final int HEAD_ROOM_LOW = HEAD_GAP + CARD_H;
     private static final int ROW = 17;
     private static final int STYLE_H = 28;
     private static final int STYLE_RAIL_H = 22;
@@ -94,11 +103,24 @@ public final class CatalogueScreen extends ParchmentScreen
     private int[] wallPlanButton;
     @Nullable
     private int[] wallHubButton;
+    /** « Ouvrir » under the selected card, {x, y, width, height}, and the building it opens; null when the town has none built. */
+    @Nullable
+    private int[] openButton;
+    @Nullable
+    private IBuildingView openTarget;
+    /**
+     * Opened with nothing chosen (Duncan's points 1 and 12): no category, no card, « Placer » greyed, until the player
+     * clicks a category himself. Set at each opening while {@link ClientTutorial#freshCatalogue()} says so.
+     */
+    private boolean fresh;
+    /** The category's starred card was brought into view since it was chosen (or the plans loaded): the player scrolls freely after. */
+    private boolean starShown;
 
     private CatalogueScreen(final BlockPos anchor, @Nullable final Screen parent)
     {
-        super(Component.literal("Que voulez-vous construire ?"), parent);
+        super(Component.literal("Que veux-tu construire ?"), parent);
         this.anchor = anchor;
+        this.fresh = ClientTutorial.freshCatalogue();
     }
 
     /**
@@ -119,6 +141,18 @@ public final class CatalogueScreen extends ParchmentScreen
     }
 
     /**
+     * For UiShot: this category shown as if the player had clicked it (past the tutorial's « choose a category » opening).
+     */
+    public void categoryForUiShot(final CatalogueIndex.Need each)
+    {
+        fresh = false;
+        need = each;
+        lastNeed = each;
+        starShown = false;
+        grid().reset();
+    }
+
+    /**
      * Opens the style gallery directly, skipping the catalogue click, for the UiShot dev capture tool.
      */
     public static void openStyleGalleryForUiShot(final BlockPos anchor)
@@ -134,6 +168,24 @@ public final class CatalogueScreen extends ParchmentScreen
         {
             reload();
         }
+        if (!fresh)
+        {
+            Signals.fire(Signals.CATALOGUE_CATEGORY, need.name());
+        }
+    }
+
+    /**
+     * Whether a card is chosen for the player (a category opened, the catalogue loaded): never during the tutorial's
+     * course, where he clicks the card himself (Duncan's point 12). Outside it (course done, skipped), as before.
+     */
+    private static boolean autoSelect()
+    {
+        return !inCourse();
+    }
+
+    private static boolean inCourse()
+    {
+        return ClientTutorial.actif() && ClientTutorial.suivi() != null;
     }
 
     void reload()
@@ -162,11 +214,12 @@ public final class CatalogueScreen extends ParchmentScreen
             loaded = true;
             final String previous = selected == null ? null : selected.key();
             entries = loading.getNow(List.of());
+            starShown = false;
             requirements.clear();
             selected = null;
             variant = 0;
             visible().stream().filter(e -> e.key().equals(previous)).findFirst()
-              .or(() -> visible().stream().findFirst()).ifPresent(this::select);
+              .or(() -> autoSelect() ? visible().stream().findFirst() : java.util.Optional.empty()).ifPresent(this::select);
         }
     }
 
@@ -246,13 +299,40 @@ public final class CatalogueScreen extends ParchmentScreen
      */
     private List<CatalogueIndex.Entry> visible()
     {
-        if (need == CatalogueIndex.Need.WALLS || categoryLocked(need))
+        if (fresh || need == CatalogueIndex.Need.WALLS || categoryLocked(need))
         {
             return List.of();
         }
-        final Comparator<CatalogueIndex.Entry> order = Comparator.comparingInt((CatalogueIndex.Entry e) -> unavailable(e) ? 1 : 0)
-          .thenComparingInt(e -> unavailable(e) ? e.unlockLevel() : 0).thenComparingInt(CatalogueIndex::rank);
+        // The building the followed task asks (to place or to open) first: the Mine sat last, greyed, unfound (naif-5b, 065)
+        final java.util.Set<String> stars = stars();
+        final Comparator<CatalogueIndex.Entry> order = Comparator.comparingInt((CatalogueIndex.Entry e) -> starred(e, stars) ? 0 : 1)
+          .thenComparingInt(e -> etat(e).ordinal())
+          .thenComparingInt(e -> etat(e) == CarteEtat.VERROUILLE ? e.unlockLevel() : 0).thenComparingInt(CatalogueIndex::rank);
         return entries.stream().filter(e -> e.need() == need).sorted(order).toList();
+    }
+
+    /**
+     * What the card says: placeable (no mark), waiting for a level, or no longer placeable (unique built, quota reached).
+     */
+    private CarteEtat etat(final CatalogueIndex.Entry entry)
+    {
+        final boolean unique = entry.hut() != null && UniqueHuts.isUnique(entry.buildingId());
+        return CarteEtat.de(unique, unique && existing(entry) != null ? 1 : 0, atQuota(entry), levelLocked(entry) || locked(entry));
+    }
+
+    /**
+     * The building a card shows as its status: the unique one (built or a site), or, for a type that can no longer be placed,
+     * the nearest one built. A Mine built and at its maximum wore the padlock and the grey veil (naif-5b, 070-072).
+     */
+    @Nullable
+    private com.minecolonies.api.colony.buildings.views.IBuildingView bati(final CatalogueIndex.Entry entry)
+    {
+        final var unique = existing(entry);
+        if (unique != null || entry.hut() == null || !unavailable(entry))
+        {
+            return unique;
+        }
+        return nearestBuilt(entry.buildingId());
     }
 
     /**
@@ -280,34 +360,97 @@ public final class CatalogueScreen extends ParchmentScreen
         return null;
     }
 
+    /**
+     * The buildings an open objective of the tutorial asks and the town has not placed yet: their cards and categories wear a
+     * golden star (conception 3, « Repères permanents »).
+     */
+    private static java.util.Set<String> stars()
+    {
+        return avecOuvrir(ClientTutorial.demandes());
+    }
+
+    private static java.util.Set<String> suivies()
+    {
+        return avecOuvrir(ClientTutorial.demandesSuivies());
+    }
+
+    /**
+     * The building the followed task opens (to harvest, recruit, upgrade…) is starred too: its card offers « Ouvrir ».
+     */
+    private static java.util.Set<String> avecOuvrir(final java.util.Set<String> types)
+    {
+        final String ouvrir = ClientTutorial.aOuvrir();
+        if (ouvrir == null)
+        {
+            return types;
+        }
+        final java.util.Set<String> all = new java.util.LinkedHashSet<>(types);
+        all.add(ouvrir);
+        return all;
+    }
+
+    private static boolean starred(final CatalogueIndex.Entry entry, final java.util.Set<String> stars)
+    {
+        return entry.hut() != null && stars.contains(entry.buildingId());
+    }
+
+    private boolean starred(final CatalogueIndex.Need each, final java.util.Set<String> stars)
+    {
+        return !stars.isEmpty() && entries.stream().anyMatch(e -> e.need() == each && starred(e, stars));
+    }
+
+    /**
+     * A small golden star with a dark edge, its top-left corner here (9 × 9 GUI pixels).
+     */
+    static void star(final GuiGraphics graphics, final net.minecraft.client.gui.Font font, final int x, final int y)
+    {
+        star(graphics, font, x, y, false);
+    }
+
+    /**
+     * The star, or for {@code pale} only its pale outline: an open objective the card does not follow (tour 1, T5).
+     */
+    static void star(final GuiGraphics graphics, final net.minecraft.client.gui.Font font, final int x, final int y, final boolean pale)
+    {
+        if (pale)
+        {
+            final int line = 0xFFB89A5E;
+            graphics.drawString(font, "☆", x, y, line, false);
+            return;
+        }
+        final int edge = 0xFF4A2E0C;
+        graphics.drawString(font, "★", x - 1, y, edge, false);
+        graphics.drawString(font, "★", x + 1, y, edge, false);
+        graphics.drawString(font, "★", x, y - 1, edge, false);
+        graphics.drawString(font, "★", x, y + 1, edge, false);
+        graphics.drawString(font, "★", x, y, 0xFFF2C230, false);
+    }
+
     private void select(final CatalogueIndex.Entry entry)
     {
         selected = entry;
         variant = 0;
+        Signals.fire(Signals.CATALOGUE_SELECT, selectionId(entry));
     }
 
     /**
-     * A full card's status on one line, or on two (the name moves up) when the card is too narrow for it: never cut.
+     * How the tutorial names a card: its building id, or the plan's name for a plan without hut.
+     */
+    private static String selectionId(final CatalogueIndex.Entry entry)
+    {
+        return entry.hut() != null ? entry.buildingId() : entry.name();
+    }
+
+    /**
+     * A full card's status on one line under the name, the short form (« Hôtel niv. 3 ») when the sentence does not fit: a third
+     * line would touch the card's bottom, and the right panel keeps the whole sentence.
      */
     private List<String> quotaLines(final CatalogueIndex.Entry entry, final int cardW)
     {
         final String text = HutQuotas.cardText(entry.buildingId(), countBuilt(entry), townHallLevel);
         final boolean more = HutQuotas.nextLevel(entry.buildingId(), townHallLevel) > 0;
         final int width = cardW - 25 - (more ? Ui.LOCK_W + 3 : 0) - 4;
-        if (font.width(text) <= width)
-        {
-            return List.of(text);
-        }
-        final String first = font.plainSubstrByWidth(text, width);
-        final int cut = first.lastIndexOf(' ');
-        final String head = cut > 0 && first.length() < text.length() ? first.substring(0, cut) : first;
-        final String tail = text.substring(head.length()).strip();
-        if (font.width(tail) <= width)
-        {
-            return List.of(head, tail);
-        }
-        // Too narrow even on two lines: the short form (« Hôtel niv. 3 »), the right panel keeps the whole sentence
-        return List.of(fit(HutQuotas.cardShort(entry.buildingId(), countBuilt(entry), townHallLevel), width));
+        return List.of(font.width(text) <= width ? text : HutQuotas.cardShort(entry.buildingId(), countBuilt(entry), townHallLevel));
     }
 
     private List<MutableComponent> requirementsOf(final CatalogueIndex.Entry entry)
@@ -485,17 +628,38 @@ public final class CatalogueScreen extends ParchmentScreen
         return new int[] {x0 + 6 + (index % columns) * RAIL_CELL, top + (index / columns) * (ROW + 1), RAIL_CELL};
     }
 
+    /**
+     * The i-th category's clickable cell, {x, y, width, height}: drawn, clicked and pointed at by the tutorial from this one place.
+     */
+    private int[] categoryRect(final int index)
+    {
+        final int[] cell = navCell(index);
+        return new int[] {cell[0], cell[1], cell[2], ROW};
+    }
+
     private void renderLeft(final GuiGraphics graphics, final int mouseX, final int mouseY)
     {
         renderStyleButton(graphics, mouseX, mouseY);
+        final int[] style = styleRect();
+        Anchors.mark(Anchors.CATALOGUE_STYLE, style[0], style[1], style[2], style[3]);
+        int[] nav = null;
+        final java.util.Set<String> stars = stars();
         final CatalogueIndex.Need[] needs = CatalogueIndex.Need.values();
         for (int i = 0; i < needs.length; i++)
         {
             final CatalogueIndex.Need each = needs[i];
-            final int[] cell = navCell(i);
-            final boolean on = each == need;
+            final int[] cell = categoryRect(i);
+            final boolean on = each == need && !fresh;
             Ui.navItem(graphics, font, cell[0], cell[1], cell[2], Icon.of(each.icon()), rail() ? railLabel(each) : each.label(), on,
-              inside(mouseX, mouseY, cell[0], cell[1], cell[2], ROW));
+              inside(mouseX, mouseY, cell[0], cell[1], cell[2], cell[3]));
+            Anchors.mark(Anchors.category(each.name()), cell[0], cell[1], cell[2], cell[3]);
+            nav = nav == null ? cell.clone() : union(nav, cell);
+            if (starred(each, stars))
+            {
+                // In a row, where a padlock would sit (left of it when there is one); in a rail, the icon's top-right corner
+                final int sx = rail() ? cell[0] + cell[2] - 9 : cell[0] + cell[2] - Ui.LOCK_W - 3 - (categoryLocked(each) ? 11 : 0);
+                star(graphics, font, sx, rail() ? cell[1] - 1 : cell[1] + 5, !starred(each, suivies()));
+            }
             if (categoryLocked(each))
             {
                 if (rail())
@@ -511,7 +675,22 @@ public final class CatalogueScreen extends ParchmentScreen
                 }
             }
         }
+        if (nav != null)
+        {
+            // The whole column (large zone): its core is the first tabs, down to Fondamentaux at least
+            Anchors.mark(Anchors.CATALOGUE_CATEGORIES, nav[0], nav[1], nav[2], nav[3], nav[0], nav[1], nav[2], Math.min(nav[3], 2 * (ROW + 1)));
+        }
         verticalRule(graphics, x0 + leftW());
+    }
+
+    /**
+     * The rectangle {x, y, width, height} holding both.
+     */
+    private static int[] union(final int[] a, final int[] b)
+    {
+        final int x = Math.min(a[0], b[0]);
+        final int y = Math.min(a[1], b[1]);
+        return new int[] {x, y, Math.max(a[0] + a[2], b[0] + b[2]) - x, Math.max(a[1] + a[3], b[1] + b[3]) - y};
     }
 
     /**
@@ -519,7 +698,7 @@ public final class CatalogueScreen extends ParchmentScreen
      */
     private String railLabel(final CatalogueIndex.Need each)
     {
-        if (each.group() != null)
+        if (each.group() != null && hasTown())
         {
             return each.label() + " · " + BuildingUnlocks.unlocked(each.group(), townHallLevel) + " / " + BuildingUnlocks.total(each.group());
         }
@@ -578,7 +757,7 @@ public final class CatalogueScreen extends ParchmentScreen
 
     private List<FormattedCharSequence> needDesc()
     {
-        return font.split(Component.literal(need.desc()), centerWidth());
+        return font.split(Component.literal(fresh ? "Choisis une catégorie à gauche." : need.desc()), centerWidth());
     }
 
     /**
@@ -586,6 +765,15 @@ public final class CatalogueScreen extends ParchmentScreen
      */
     private List<FormattedCharSequence> statusLines()
     {
+        if (fresh)
+        {
+            return List.of();
+        }
+        if (need.group() != null && !hasTown())
+        {
+            // « 0 / 7 débloqués » before the town hall even stands reads as « nothing to build »
+            return List.of();
+        }
         if (need.group() != null)
         {
             final String text = BuildingUnlocks.unlocked(need.group(), townHallLevel) + " / " + BuildingUnlocks.total(need.group()) + " débloqués · "
@@ -600,29 +788,108 @@ public final class CatalogueScreen extends ParchmentScreen
         return List.of();
     }
 
-    private int cardsTop()
+    @Override
+    protected boolean showWallet()
     {
-        // The amenities start with the path traced by hand, which has no plan to choose
-        return y0 + 25 + (needDesc().size() + statusLines().size()) * 9 + 5 + (pathCardShown() ? PathCard.HEIGHT + GAP : 0);
+        // Gold and Influence belong to a town: the town hall, the only thing to build before, is free
+        return hasTown();
     }
 
-    /** The hand-traced path card heads the amenities, once that category is unlocked. */
+    private static boolean hasTown()
+    {
+        return fr.kodistan.interregne.client.colony.VilleJoueur.aUneVille();
+    }
+
+    private int cardsTop()
+    {
+        // The amenities start with two big cards, the path traced by hand and the terraforming, which have no plan to choose
+        return headTop() + (pathCardShown() && !headScrolled() ? headHeight() + HEAD_GAP : 0);
+    }
+
+    private boolean headScrolled()
+    {
+        return pathCardShown() && !grid.headShown();
+    }
+
+    private int headTop()
+    {
+        return y0 + 25 + (needDesc().size() + statusLines().size()) * 9 + 5;
+    }
+
+    /**
+     * The big cards stay the biggest thing on the page, but never so tall that fewer than two rows of plans show under them, or one
+     * when two would squeeze them.
+     */
+    private int headHeight()
+    {
+        final int under = y0 + h - 6 - headTop();
+        final int room = under - HEAD_ROOM >= PathCard.MIN_HEIGHT ? under - HEAD_ROOM : under - HEAD_ROOM_LOW;
+        return Math.max(PathCard.MIN_HEIGHT, Math.min(room, Math.min(PathCard.MAX_HEIGHT, headWidth())));
+    }
+
+    private int headWidth()
+    {
+        return (centerWidth() - GAP) / 2;
+    }
+
+    /** The two big cards head the amenities, once that category is unlocked. */
     private boolean pathCardShown()
     {
-        return need == CatalogueIndex.Need.GROUNDS && !categoryLocked(need);
+        return !fresh && need == CatalogueIndex.Need.GROUNDS && !categoryLocked(need);
     }
 
     private boolean overPathCard(final double mouseX, final double mouseY)
     {
-        return pathCardShown() && inside(mouseX, mouseY, centerLeft(), cardsTop() - PathCard.HEIGHT - GAP, centerWidth(), PathCard.HEIGHT);
+        return pathCardShown() && !headScrolled() && inside(mouseX, mouseY, centerLeft(), headTop(), headWidth(), headHeight());
+    }
+
+    private boolean overTerraCard(final double mouseX, final double mouseY)
+    {
+        return pathCardShown() && !headScrolled() && inside(mouseX, mouseY, centerLeft() + centerWidth() - headWidth(), headTop(), headWidth(), headHeight());
     }
 
     private ScrollGrid grid()
     {
         // Two columns only when each card still has room for a building's name
         grid.setColumns(centerWidth() >= 2 * CARD_MIN_W + GAP ? 2 : 1);
-        grid.layout(centerLeft(), cardsTop(), centerWidth(), y0 + h - 6, CARD_H);
+        grid.setHead(pathCardShown() ? headHeight() + HEAD_GAP : 0);
+        grid.layout(centerLeft(), headTop(), centerWidth(), y0 + h - 6, CARD_H);
         return grid;
+    }
+
+    /**
+     * The i-th card of the category, {x, y, width, height}, scrolled: drawn, clicked and pointed at by the tutorial from this one
+     * place. The grid must be laid out ({@link #grid()}) this frame.
+     */
+    private int[] cardRect(final int index)
+    {
+        return new int[] {grid.x(index), grid.y(index), grid.cardWidth(), CARD_H};
+    }
+
+    /**
+     * The visible card under the mouse, or -1.
+     */
+    private int cardAt(final double mouseX, final double mouseY, final int count)
+    {
+        final ScrollGrid laid = grid();
+        laid.clamp(count);
+        for (int i = laid.first(); i < laid.end(count); i++)
+        {
+            final int[] r = cardRect(i);
+            if (inside(mouseX, mouseY, r[0], r[1], r[2], r[3]))
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * The « Placer » button under the selected card's detail, {x, y, width, height}.
+     */
+    private int[] placeRect()
+    {
+        return new int[] {x0 + w - RIGHT_W + 6, actionY(), RIGHT_W - 14, Ui.BUTTON_H};
     }
 
     private void renderCards(final GuiGraphics graphics, final int mouseX, final int mouseY)
@@ -633,7 +900,7 @@ public final class CatalogueScreen extends ParchmentScreen
         int descY = y0 + 25;
         for (final FormattedCharSequence line : needDesc())
         {
-            graphics.drawString(font, line, left, descY, Palette.MUTED, false);
+            graphics.drawString(font, line, left, descY, fresh ? Palette.INK : Palette.MUTED, false);
             descY += 9;
         }
         for (final FormattedCharSequence line : statusLines())
@@ -641,7 +908,15 @@ public final class CatalogueScreen extends ParchmentScreen
             graphics.drawString(font, line, left, descY, Palette.AMBER_TEXT, false);
             descY += 9;
         }
+        grid();
         final int top = cardsTop();
+        // The grid of cards (large zone): its core is the first row
+        Anchors.mark(Anchors.CATALOGUE_LIST, left, top, centerWidth(), Math.max(CARD_H, y0 + h - 6 - top), left, top, centerWidth(),
+          Math.min(CARD_H + GAP, Math.max(CARD_H, y0 + h - 6 - top)));
+        if (fresh)
+        {
+            return;
+        }
         if (need == CatalogueIndex.Need.WALLS)
         {
             renderWalls(graphics, mouseX, mouseY, left, top);
@@ -654,7 +929,19 @@ public final class CatalogueScreen extends ParchmentScreen
         }
         if (pathCardShown())
         {
-            PathCard.render(graphics, font, left, top - PathCard.HEIGHT - GAP, centerWidth(), overPathCard(mouseX, mouseY));
+            final int headW = headWidth();
+            final int headH = headHeight();
+            // Scrolled away, the path's card is above the list: the tutorial says « Fais défiler »
+            Anchors.mark(Anchors.CATALOGUE_PATH, left, headScrolled() ? headTop() - headH - HEAD_GAP : headTop(), headW, headH, headTop(), y0 + h - 6);
+            Anchors.mark(Anchors.CATALOGUE_TERRA, left + centerWidth() - headW, headScrolled() ? headTop() - headH - HEAD_GAP : headTop(), headW, headH,
+              headTop(), y0 + h - 6);
+        }
+        if (pathCardShown() && !headScrolled())
+        {
+            final int headW = headWidth();
+            final int headH = headHeight();
+            PathCard.path(graphics, font, left, headTop(), headW, headH, overPathCard(mouseX, mouseY));
+            PathCard.terraforming(graphics, font, left + centerWidth() - headW, headTop(), headW, headH, overTerraCard(mouseX, mouseY));
         }
         if (entries.isEmpty() && !loaded)
         {
@@ -676,23 +963,43 @@ public final class CatalogueScreen extends ParchmentScreen
         }
         final ScrollGrid grid = grid();
         grid.clamp(list.size());
+        final java.util.Set<String> stars = stars();
+        if (!starShown)
+        {
+            starShown = true;
+            for (int i = 0; i < list.size(); i++)
+            {
+                if (starred(list.get(i), stars))
+                {
+                    grid.reveal(i, list.size());
+                    break;
+                }
+            }
+        }
         final int cardW = grid.cardWidth();
         final long owned = owned();
         final boolean free = minecraft.player != null && minecraft.player.isCreative();
+        // Every card, even scrolled away: the tutorial then says « Fais défiler » instead of losing its target
+        for (int i = 0; i < list.size(); i++)
+        {
+            final int[] r = cardRect(i);
+            Anchors.mark(Anchors.card(selectionId(list.get(i))), r[0], r[1], r[2], r[3], cardsTop(), y0 + h - 6);
+        }
+        String cutName = null;
         for (int i = grid.first(); i < grid.end(list.size()); i++)
         {
             final CatalogueIndex.Entry entry = list.get(i);
-            final int cx = grid.x(i);
-            final int cy = grid.y(i);
-            final var built = existing(entry);
-            final boolean byLevel = built == null && levelLocked(entry);
-            final boolean capped = built == null && atQuota(entry);
-            final boolean locked = built == null && (byLevel || capped || locked(entry));
+            final int[] rect = cardRect(i);
+            final int cx = rect[0];
+            final int cy = rect[1];
+            final CarteEtat state = etat(entry);
+            final boolean done = state == CarteEtat.PLUS_POSABLE;
+            // The status of a card no longer placeable; null when none is found (then the quota or lock text says why)
+            final var built = done ? bati(entry) : null;
+            final boolean byLevel = state == CarteEtat.VERROUILLE && levelLocked(entry);
+            final boolean capped = done && built == null && atQuota(entry);
+            final boolean locked = state != CarteEtat.POSABLE;
             Ui.card(graphics, cx, cy, cardW, CARD_H, entry == selected, inside(mouseX, mouseY, cx, cy, cardW, CARD_H), locked);
-            if (UniqueHuts.isUnique(entry.buildingId()) && entry != selected)
-            {
-                graphics.renderOutline(cx + 1, cy + 1, cardW - 2, CARD_H - 2, Palette.AMBER);
-            }
             if (entry.icon().isItem())
             {
                 entry.icon().draw(graphics, cx + 5, cy + 8, 16);
@@ -701,18 +1008,33 @@ public final class CatalogueScreen extends ParchmentScreen
             {
                 entry.icon().draw(graphics, cx + 3, cy + 6, 20);
             }
-            if (byLevel || capped)
+            if (byLevel || done)
             {
                 // Greyed: a veil of the card's own paper over the picture
                 graphics.fill(cx + 2, cy + 4, cx + 25, cy + 28, 0xA0DCC48E);
             }
             final int nameY = capped && quotaLines(entry, cardW).size() > 1 ? cy + 3 : cy + 6;
-            graphics.drawString(font, fit(entry.name(), cardW - 30), cx + 25, nameY, locked ? Palette.MUTED : Palette.INK, false);
+            final boolean starredCard = starred(entry, stars);
+            final int nameW = cardW - 30 - (starredCard ? 10 : 0);
+            if (font.width(entry.name()) > nameW && inside(mouseX, mouseY, cx, cy, cardW, CARD_H))
+            {
+                cutName = entry.name();
+            }
+            graphics.drawString(font, fit(entry.name(), nameW), cx + 25, nameY, locked ? Palette.MUTED : Palette.INK, false);
+            if (starredCard)
+            {
+                star(graphics, font, cx + cardW - 12, cy + 4, !starred(entry, suivies()));
+            }
             if (built != null)
             {
                 final int level = built.getBuildingLevel();
-                graphics.drawString(font, level > 0 ? "✔ Bâti · niv. " + level : "⚒ En chantier", cx + 25, cy + 18,
-                  level > 0 ? Palette.GREEN_LIGHT : Palette.AMBER_TEXT, false);
+                String status = level > 0 ? "✔ Bâti · niv. " + level : "⚒ En chantier";
+                if (HutQuotas.has(entry.buildingId()))
+                {
+                    final String full = status + " · " + HutQuotas.cardShort(entry.buildingId(), countBuilt(entry), townHallLevel);
+                    status = font.width(full) <= cardW - 25 - 4 ? full : status;
+                }
+                graphics.drawString(font, status, cx + 25, cy + 18, level > 0 ? Palette.GREEN_LIGHT : Palette.AMBER_TEXT, false);
             }
             else if (byLevel)
             {
@@ -752,6 +1074,10 @@ public final class CatalogueScreen extends ParchmentScreen
             }
         }
         grid.renderScrollbar(graphics, list.size(), 1);
+        if (cutName != null)
+        {
+            graphics.renderTooltip(font, Component.literal(cutName), mouseX, mouseY);
+        }
     }
 
     /**
@@ -792,6 +1118,7 @@ public final class CatalogueScreen extends ParchmentScreen
         else if (canTrace)
         {
             wallPlanButton = new int[] {x, y, width, WALL_BUTTON_H};
+            Anchors.mark(Anchors.CATALOGUE_WALL_TRACE, x, y, width, WALL_BUTTON_H);
         }
         y += WALL_BUTTON_H + 6;
         if (wall != null && townHall != null)
@@ -815,7 +1142,7 @@ public final class CatalogueScreen extends ParchmentScreen
         {
             y += 14 + Ui.banner(graphics, font, x, y, width, Ui.State.WAIT, "Murailles", "aucune muraille") + 6;
         }
-        final String about = "Posez des points au sol, vue du ciel : la muraille suit le relief entre eux. Elle peut rester ouverte, une tour se dresse "
+        final String about = "Pose des points au sol, vue du ciel : la muraille suit le relief entre eux. Elle peut rester ouverte, une tour se dresse "
           + "sur chaque point et il lui faut au moins une porte (la première est offerte). Le prix dépend de sa longueur : "
           + "il s'affiche dans la vue aérienne avant de valider.";
         for (final FormattedCharSequence line : font.split(Component.literal(about), width - 4))
@@ -844,6 +1171,7 @@ public final class CatalogueScreen extends ParchmentScreen
         final int x = left + 6;
         final int width = RIGHT_W - 14;
         int y = y0 + 26;
+        final int descTop = y - 2;
         for (final FormattedCharSequence line : font.split(Component.literal(selected.name()).withStyle(ChatFormatting.BOLD), width))
         {
             graphics.drawString(font, line, x, y, Palette.INK, false);
@@ -870,6 +1198,26 @@ public final class CatalogueScreen extends ParchmentScreen
             y = Ui.wrapped(graphics, font, Component.literal(about), x, y, width, Palette.MUTED, 9);
         }
 
+        final List<MutableComponent> missing = requirementsOf(selected);
+        final int[] place = placeRect();
+        // A type the town already built opens from here too, wherever the player stands (naif-4: 15 steps lost walking to it)
+        openTarget = selected.hut() == null ? null : nearestBuilt(selected.buildingId());
+        openButton = null;
+        if (openTarget != null && !missing.isEmpty())
+        {
+            // It can only be opened: no price, time, variants nor red reasons, which read as a refusal (naif-5b, 073, 094)
+            y = Ui.separator(graphics, x, y, width);
+            Anchors.mark(Anchors.CATALOGUE_DESCRIPTION, x - 2, descTop, width + 4, Math.max(10, y - 4 - descTop));
+            if (etat(selected) == CarteEtat.PLUS_POSABLE)
+            {
+                graphics.drawString(font, "✔ Bâti · niv. " + openTarget.getBuildingLevel(), x, y + 1, Palette.GREEN_LIGHT, false);
+            }
+            openButton = place.clone();
+            Ui.button(graphics, font, place[0], place[1], place[2], place[3], "Ouvrir", Ui.ButtonStyle.PRIMARY, true, inside(mouseX, mouseY, place[0], place[1], place[2], place[3]));
+            Anchors.mark(Anchors.CATALOGUE_OPEN, place[0], place[1], place[2], place[3]);
+            return;
+        }
+
         // What goes in and what comes out, drawn: icons and arrows, read at a glance
         final List<List<ItemStack>> flow = selected.hut() == null ? List.of() : CatalogueIndex.flow(selected.buildingId());
         final Component rate = selected.hut() == null ? null : CatalogueIndex.production(selected.buildingId());
@@ -887,6 +1235,8 @@ public final class CatalogueScreen extends ParchmentScreen
         }
 
         y = Ui.separator(graphics, x, y, width);
+        Anchors.mark(Anchors.CATALOGUE_DESCRIPTION, x - 2, descTop, width + 4, Math.max(10, y - 4 - descTop));
+        final int priceTop = y - 2;
         Ui.label(graphics, font, "PRIX", x, y);
         y += 11;
         final boolean free = minecraft.player != null && minecraft.player.isCreative();
@@ -896,9 +1246,13 @@ public final class CatalogueScreen extends ParchmentScreen
         {
             y = Ui.crateLine(graphics, font, x, y, width, row);
         }
-        final int seconds = selected.hut() != null ? BuildCosts.secondsForLevel(1) : BuildCosts.secondsForFlat();
+        // The course's first constructions go faster: the card says so, as the site will
+        final int seconds = selected.hut() != null
+          ? TutorialSpeed.apply(BuildCosts.secondsForLevel(1), ClientTutorial.isAccelerated(selected.buildingId(), 1))
+          : BuildCosts.secondsForFlat();
         graphics.drawString(font, "⌛ " + BuildCosts.formatSeconds(seconds), x, y + 1, Palette.INK, false);
         y += 11;
+        Anchors.mark(Anchors.CATALOGUE_PRICE, x - 2, priceTop, width + 4, y - priceTop);
 
         if (selected.variants().size() > 1)
         {
@@ -916,8 +1270,7 @@ public final class CatalogueScreen extends ParchmentScreen
             y += 18;
         }
 
-        final List<MutableComponent> missing = requirementsOf(selected);
-        final int buttonY = actionY();
+        final int buttonY = place[1];
         if (!missing.isEmpty())
         {
             y += 4;
@@ -935,11 +1288,31 @@ public final class CatalogueScreen extends ParchmentScreen
         }
 
         final boolean canPlace = missing.isEmpty();
-        final boolean hover = canPlace && inside(mouseX, mouseY, x, buttonY, width, 18);
-        final int quotaLevel = atQuota(selected) ? HutQuotas.nextLevel(selected.buildingId(), townHallLevel) : 0;
-        final String action = canPlace ? "Placer" : levelLocked(selected) ? "Niveau " + selected.unlockLevel() + " requis"
-          : quotaLevel > 0 ? "Niveau " + quotaLevel + " requis" : quotaLevel < 0 ? "Maximum atteint" : "Verrouillé";
-        Ui.button(graphics, font, x, buttonY, width, Ui.BUTTON_H, fit(action, width - 6), Ui.ButtonStyle.PRIMARY, canPlace, hover);
+        if (openTarget != null)
+        {
+            // Placer stays beside it while another can be placed; when it cannot (unique, cap), Ouvrir takes its place
+            final int half = (place[2] - 4) / 2;
+            openButton = canPlace ? new int[] {place[0] + half + 4, place[1], place[2] - half - 4, place[3]} : place.clone();
+            if (canPlace)
+            {
+                place[2] = half;
+            }
+        }
+        if (openButton == null || canPlace)
+        {
+            final boolean hover = canPlace && inside(mouseX, mouseY, place[0], place[1], place[2], place[3]);
+            final int quotaLevel = atQuota(selected) ? HutQuotas.nextLevel(selected.buildingId(), townHallLevel) : 0;
+            final String action = canPlace ? "Placer" : levelLocked(selected) ? "Niveau " + selected.unlockLevel() + " requis"
+              : quotaLevel > 0 ? "Niveau " + quotaLevel + " requis" : quotaLevel < 0 ? "Maximum atteint" : "Verrouillé";
+            Ui.button(graphics, font, place[0], place[1], place[2], place[3], fit(action, place[2] - 6), Ui.ButtonStyle.PRIMARY, canPlace, hover);
+            Anchors.mark(Anchors.CATALOGUE_PLACE, place[0], place[1], place[2], place[3]);
+        }
+        if (openButton != null)
+        {
+            final int[] o = openButton;
+            Ui.button(graphics, font, o[0], o[1], o[2], o[3], "Ouvrir", Ui.ButtonStyle.PRIMARY, true, inside(mouseX, mouseY, o[0], o[1], o[2], o[3]));
+            Anchors.mark(Anchors.CATALOGUE_OPEN, o[0], o[1], o[2], o[3]);
+        }
 
         for (final Ui.Slot slot : flowSlots)
         {
@@ -978,6 +1351,11 @@ public final class CatalogueScreen extends ParchmentScreen
             Ui.wrapped(graphics, font, Component.literal("Chaque niveau demande un hôtel de ville du même niveau."), x, y + 2, width, Palette.MUTED, 9);
             return;
         }
+        if (fresh || inCourse() && !categoryLocked(need))
+        {
+            renderNothingChosen(graphics, x, y, width);
+            return;
+        }
         if (categoryLocked(need))
         {
             Ui.lock(graphics, x, y, Palette.AMBER_TEXT);
@@ -986,6 +1364,42 @@ public final class CatalogueScreen extends ParchmentScreen
             Ui.wrapped(graphics, font, Component.literal("Améliorez l'hôtel de ville au niveau " + need.unlockLevel() + " pour débloquer " + need.label().toLowerCase() + "."),
               x, y, width, Palette.MUTED, 9);
         }
+    }
+
+    /**
+     * The right panel with no card chosen, in the tutorial: where the description and the price will show, and « Placer »
+     * greyed, so its walkthrough can light each of them.
+     */
+    private void renderNothingChosen(final GuiGraphics graphics, final int x, final int top, final int width)
+    {
+        int y = Ui.wrapped(graphics, font, Component.literal("Choisis un bâtiment pour voir sa description et son prix."), x, top, width, Palette.MUTED, 9);
+        Anchors.mark(Anchors.CATALOGUE_DESCRIPTION, x - 2, top - 2, width + 4, Math.max(10, y - top + 2));
+        y = Ui.separator(graphics, x, y, width);
+        final int priceTop = y - 2;
+        Ui.label(graphics, font, "PRIX", x, y);
+        y += 11;
+        graphics.drawString(font, "—", x, y + 1, Palette.MUTED, false);
+        y += 11;
+        Anchors.mark(Anchors.CATALOGUE_PRICE, x - 2, priceTop, width + 4, y - priceTop);
+        final int[] place = placeRect();
+        Ui.button(graphics, font, place[0], place[1], place[2], place[3], "Placer", Ui.ButtonStyle.PRIMARY, false, false);
+        Anchors.mark(Anchors.CATALOGUE_PLACE, place[0], place[1], place[2], place[3]);
+    }
+
+    /**
+     * The card chosen, for the UiShot tool's report: its building id (or plan name), or {@code "aucune"}.
+     */
+    public String selectionForUiShot()
+    {
+        return selected == null ? "aucune" : selectionId(selected);
+    }
+
+    /**
+     * Whether the catalogue still waits for a category to be chosen (the tutorial's opening without preselection).
+     */
+    public boolean freshForUiShot()
+    {
+        return fresh;
     }
 
     // --- Clicks ---
@@ -1003,13 +1417,24 @@ public final class CatalogueScreen extends ParchmentScreen
         for (int i = 0; i < needs.length; i++)
         {
             final CatalogueIndex.Need each = needs[i];
-            final int[] cell = navCell(i);
-            if (inside(mouseX, mouseY, cell[0], cell[1], cell[2], ROW))
+            final int[] cell = categoryRect(i);
+            if (inside(mouseX, mouseY, cell[0], cell[1], cell[2], cell[3]))
             {
+                fresh = false;
                 need = each;
                 lastNeed = each;
+                starShown = false;
+                Signals.fire(Signals.CATALOGUE_CATEGORY, each.name());
                 grid.reset();
-                visible().stream().findFirst().ifPresentOrElse(this::select, () -> selected = null);
+                if (autoSelect())
+                {
+                    visible().stream().findFirst().ifPresentOrElse(this::select, () -> selected = null);
+                }
+                else
+                {
+                    selected = null;
+                    Signals.fire(Signals.CATALOGUE_SELECT, "");
+                }
                 return true;
             }
         }
@@ -1037,8 +1462,13 @@ public final class CatalogueScreen extends ParchmentScreen
             BuildMode.openPath();
             return true;
         }
+        if (overTerraCard(mouseX, mouseY))
+        {
+            BuildMode.openTerra();
+            return true;
+        }
         final List<CatalogueIndex.Entry> list = visible();
-        final int hit = grid().hit(mouseX, mouseY, list.size());
+        final int hit = cardAt(mouseX, mouseY, list.size());
         if (hit >= 0)
         {
             select(list.get(hit));
@@ -1047,10 +1477,19 @@ public final class CatalogueScreen extends ParchmentScreen
 
         if (selected != null)
         {
-            final int x = x0 + w - RIGHT_W + 6;
-            final int width = RIGHT_W - 14;
-            final int buttonY = actionY();
-            if (inside(mouseX, mouseY, x, buttonY, width, 18) && requirementsOf(selected).isEmpty())
+            final int[] open = openButton;
+            if (open != null && openTarget != null && inside(mouseX, mouseY, open[0], open[1], open[2], open[3]))
+            {
+                // The same window as a right click on the building: the town hall's dashboard, not its sheet (naif-5b, 095)
+                openTarget.openGui(false);
+                return true;
+            }
+            final int[] place = placeRect();
+            if (open != null && requirementsOf(selected).isEmpty())
+            {
+                place[2] = (place[2] - 4) / 2;
+            }
+            if (inside(mouseX, mouseY, place[0], place[1], place[2], place[3]) && requirementsOf(selected).isEmpty())
             {
                 place();
                 return true;
@@ -1071,14 +1510,44 @@ public final class CatalogueScreen extends ParchmentScreen
     public boolean mouseScrolled(final double mouseX, final double mouseY, final double scrollX, final double scrollY)
     {
         grid.scroll(scrollY);
+        grid().clamp(visible().size());
         return true;
+    }
+
+    /**
+     * The town's finished building of this type nearest to the player, or null.
+     */
+    @Nullable
+    private IBuildingView nearestBuilt(final String type)
+    {
+        final IColonyView colony = colonyView();
+        if (colony == null || minecraft == null || minecraft.player == null)
+        {
+            return null;
+        }
+        IBuildingView best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (final IBuildingView view : colony.getBuildings())
+        {
+            if (view.getBuildingType() == null || !type.equals(view.getBuildingType().getRegistryName().getPath()) || view.getBuildingLevel() < 1)
+            {
+                continue;
+            }
+            final double d = view.getPosition().distToCenterSqr(minecraft.player.position());
+            if (d < bestDist)
+            {
+                best = view;
+                bestDist = d;
+            }
+        }
+        return best;
     }
 
     private void place()
     {
         if (BuildMode.begin(selected, variant))
         {
-            minecraft.setScreen(new BuildModeScreen());
+            minecraft.setScreen(new BuildModeScreen(selected.hut() != null ? selected.buildingId() : null));
         }
     }
 

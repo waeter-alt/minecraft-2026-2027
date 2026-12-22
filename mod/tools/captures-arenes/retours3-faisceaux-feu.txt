@@ -1,0 +1,11 @@
+# Faisceaux des socles coupes au premier plafond (arenes-retours-3, critere 8) : nom x y z yaw pitch [heure]
+# dimension=interregne:arene_feu. Depuis mod/, sous heavy.sh :
+#   ARENES=feu SOLAS=1 POSES_FICHIER=tools/captures-arenes/retours3-faisceaux-feu.txt OUT=<dossier> bash ../atelier/scripts/controle-routeshot.sh
+# Attendu : en surface, faisceaux des socles de surface seuls (surface_aplomb_pont en montre un a droite), aucun
+# au-dessus des socles enterres (3,75,19) et (-1,75,-21) ; dans le sous-sol, chaque faisceau s'arrete sous la roche.
+surface_aplomb_pont 0.5 90.5 25.5 207 31
+surface_aplomb_est 10.5 90.5 19.5 90 30
+surface_aplomb_nord 0.5 91.5 -14.5 185 34
+sous_sol_socle_3_75_19 3.5 77.2 13.5 0 7
+sous_sol_socle_-1_75_-21 4.5 77.2 -20.5 90 8
+sous_sol_socle_2_68_-3 8.5 70.2 -2.5 90 7

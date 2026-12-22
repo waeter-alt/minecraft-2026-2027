@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.music;
 
+import fr.kodistan.interregne.zone.DetecteurZone;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -14,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ZoneTrackerTest
 {
     private static final String OVERWORLD = "minecraft:overworld";
-    private static final CityZone CITY = new CityZone(OVERWORLD, 0, 0, 100);
+    private static final CityZone CITY = CityZone.square(OVERWORLD, 0, 0, 100);
 
     private ZoneTracker tracker;
 
@@ -54,7 +55,11 @@ class ZoneTrackerTest
         assertEquals(MusicSource.CITY, at(99, 0, false));
         assertEquals(MusicSource.CITY, at(105, 0, false), "just past the edge: still the city, no fade out and in");
         assertEquals(MusicSource.CITY, at(100 + CityZone.HYSTERESIS, 0, false));
-        assertEquals(MusicSource.SURVIVAL, at(100 + CityZone.HYSTERESIS + 1, 0, false), "far enough: outside");
+        for (int i = 1; i < DetecteurZone.DELAI_CITE; i++)
+        {
+            assertEquals(MusicSource.CITY, at(100 + CityZone.HYSTERESIS + 1, 0, false), "far enough, but not for long enough");
+        }
+        assertEquals(MusicSource.SURVIVAL, at(100 + CityZone.HYSTERESIS + 1, 0, false), "far enough for a second: outside");
         assertEquals(MusicSource.SURVIVAL, at(105, 0, false), "and coming back needs the real edge, not the margin");
         assertEquals(MusicSource.CITY, at(100, 0, false));
     }
@@ -65,6 +70,22 @@ class ZoneTrackerTest
         assertEquals(MusicSource.COLONY, tracker.update(CITY, OVERWORLD, 0, 0, true, false, true), "no city theme yet: the colony pool plays");
         assertEquals(MusicSource.SURVIVAL, tracker.update(CITY, OVERWORLD, 0, 0, true, false, false), "nothing at all: survival music");
         assertEquals(MusicSource.SURVIVAL, tracker.update(null, OVERWORLD, 0, 0, false, true, true), "a world without a city zone has no city music");
+    }
+
+    @Test
+    void theArenaBeatsTheCityAndTheColony()
+    {
+        assertEquals(MusicSource.ARENE, tracker.update(CITY, OVERWORLD, 0, 0, true, true, true, false, true, true), "in an arena: its pool, whatever the zone");
+        assertEquals(MusicSource.ARENE, tracker.update(null, "interregne:arene_portes", 0, 0, false, false, false, false, true, true));
+        assertTrue(tracker.silencesVanilla(), "the arena's music holds Minecraft's back");
+        assertEquals(MusicSource.CITY, tracker.update(CITY, OVERWORLD, 0, 0, true, true, true, false, false, true), "out of the arena: the usual order");
+    }
+
+    @Test
+    void anEmptyArenaPoolNeverWins()
+    {
+        assertEquals(MusicSource.CITY, tracker.update(CITY, OVERWORLD, 0, 0, true, true, true, false, true, false), "no arena track yet: the next source plays");
+        assertEquals(MusicSource.SURVIVAL, tracker.update(null, "interregne:arene_portes", 0, 0, false, false, false, false, true, false), "nothing at all: Minecraft's music");
     }
 
     @Test

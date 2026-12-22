@@ -58,7 +58,7 @@ Une colonie prospère grâce à son économie et à ses routes. Elle peut s'alli
 **D. Où l'on gagne de l'or** ✅ Validé par Duncan. Deux monnaies séparées : l'**Influence** récompense les interactions entre joueurs (arène, diplomatie, victoires de guerre) et décide du couronnement ; l'**or** récompense ce que fait la colonie. Le commerce rapporte donc de l'or, pas de l'Influence.
 
 Sources d'or :
-1. **Vente des surplus à la citadelle impériale** (marché impérial, prix qui baisse quand le stock monte). Deux façons d'y livrer :
+1. **Vente des surplus à la citadelle impériale** (Entrepôts de la Couronne, prix qui baisse quand le stock monte). Deux façons d'y livrer :
    - des **allers-retours à pied**, alourdis par le poids des caisses ;
    - une **route commerciale vers la citadelle**, avec la même logique que les routes entre joueurs, mais **automatique** : aucune confirmation, l'Empire accepte toujours.
 2. Les routes et contrats entre joueurs (plus rentables, plus exposés).
@@ -66,7 +66,12 @@ Sources d'or :
 4. Le butin de guerre (pris au perdant, point B).
 5. Les primes et les paris de l'arène (l'or circule sans être créé).
 
-Puits d'or : constructions, Intendance, caisses de matériaux, frais de guerre, frais de retrait de la banque, or porté perdu à la mort. Tous les montants dans une config réglable par les admins, pour corriger l'inflation en cours de partie.
+Puits d'or : constructions, Intendance, caisses de matériaux, frais de guerre, frais de retrait de la banque, or porté qui tombe au sol à la mort, quelle qu'en soit la cause, ou détruit dans la lave et le vide (réglage `coinsDrop` ; jamais en arène ni en donjon). Tous les montants dans une config réglable par les admins, pour corriger l'inflation en cours de partie.
+
+**Ce qui paie quoi** (Duncan, 2026-12-20) :
+- **À la cité impériale** (boutiques, hôtel des ventes, stand de tir, écuries, Table de Liaison, comptoir des Entrepôts) : l'or porté d'abord, puis la Banque impériale pour ce qui manque. Les frais de retrait (`withdrawalFee`) s'ajoutent sur la part prise à la banque, et seulement sur elle. Le trésor régional n'est jamais accepté. Tout ou rien, au serveur : `economy/CitePayment`, sur le calcul `economy/CitePurse` que les écrans utilisent aussi. Tout nouveau paiement de la cité passe par là, jamais par `Wallet.pay`.
+- **Ailleurs** (chantiers, soldats, murailles, routes, Intendance, contrats, quai `marche_imperial`) : le trésor régional d'abord, puis l'or porté (`economy/TreasuryPayment`).
+- Une écurie suit la règle de la cité même dans la ville d'un joueur : tout y passe par `ecurie/Montures`.
 
 **E. Aider un allié attaqué** ✅ Validé par Duncan, sur le modèle de l'aide de clan de Clash of Clans :
 - Un allié envoie un **contingent** qui ne sert **qu'en défense**.
@@ -80,7 +85,7 @@ Puits d'or : constructions, Intendance, caisses de matériaux, frais de guerre, 
 2. **Route de guerre automatique** et marche sur route.
 3. **Fin de guerre** : capitulation, chute de l'hôtel de ville, bouclier, butin pris au perdant.
 4. **Influence branchée** : victoire de guerre, arène, diplomatie (le commerce, lui, rapporte de l'or).
-5. **Or de la citadelle** : vente au marché impérial, route commerciale automatique vers la citadelle. *(Fait, voir « Or de la citadelle » ci-dessous.)*
+5. **Or de la citadelle** : vente aux Entrepôts de la Couronne, route commerciale automatique vers la citadelle. *(Fait, voir « Or de la citadelle » ci-dessous.)*
 6. **Aide de clan** : contingent allié téléporté en défense.
 7. **Test de bout en bout** : un scénario multi-colonies qui joue toute la boucle (alliance, commerce, rupture, guerre, aide, victoire, reconstruction).
 
@@ -88,7 +93,7 @@ La diplomatie et la fin de guerre touchent à une architecture durable : j'atten
 
 ## Sources d'Influence (PR 4, 26/11)
 
-L'Influence est par joueur et va au **propriétaire de la colonie**, comme la victoire. Le commerce n'en donne jamais, et l'or ne se convertit pas en Influence. Montants réglables dans la config :
+L'Influence appartient à la **colonie** : toutes les sources ci-dessous lui sont créditées, tous ses membres voient la même valeur, et un joueur sans colonie n'en gagne ni n'en dépense. Mourir en PvP ne fait plus perdre d'Influence (l'or porté, lui, tombe à chaque mort). Le commerce n'en donne jamais, et l'or ne se convertit pas en Influence. Montants réglables dans la config :
 
 | Source | Défaut | Règle |
 |---|---|---|
@@ -105,11 +110,11 @@ Repères : la déclaration de guerre coûte 20. Un assaut repoussé vaut environ
 Le commerce rapporte de l'or, jamais d'Influence. Une colonie vend ses surplus (des caisses) à l'Empire de deux façons.
 
 **Route impériale et caravane.** Onglet « Empire » du Relais commercial :
-- « Ouvrir la route impériale » (prix `imperialRoadCost`, pris au trésor régional) trace et construit une route jusqu'à un bloc Marché impérial avec le même mécanisme que la route de guerre (`RoutePlanning` puis `RouteSite`, `RouteBuilder`). Si aucun tracé n'est possible, le trésor est remboursé. Une route ouverte est réutilisée et ne disparaît jamais.
+- « Ouvrir la route impériale » (prix `imperialRoadCost`, pris au trésor régional) trace et construit une route jusqu'à un bloc des Entrepôts de la Couronne (`marche_imperial`) avec le même mécanisme que la route de guerre (`RoutePlanning` puis `RouteSite`, `RouteBuilder`). Si aucun tracé n'est possible, le trésor est remboursé. Une route ouverte est réutilisée et ne disparaît jamais.
 - « Envoyer la caravane » prend jusqu'à `imperialMaxCrates` caisses de l'entrepôt. L'Empire accepte toujours, sans confirmation. À l'arrivée, les caisses vont au stock de l'Empire (`ImperialMarket`) au **prix de vente du Marché à cet instant** (chaque caisse baisse le prix de la suivante) et l'or est versé au trésor de la colonie. Le joueur voit une estimation au départ, avec l'avertissement que le prix final peut baisser.
 - La caravane suit les règles des autres : mule, conducteur, visible près d'un joueur, pillable par une colonie en guerre contre le vendeur (les caisses tombent au sol, rien n'est versé). Pas d'escorte pour l'instant. Un contrat impérial est un `Contract` dont l'acheteur vaut `Contract.IMPERIAL` (-1) ; il compte dans la capacité du Relais.
 
-**Point d'arrivée.** Tout ce qui sait où arrive la route est dans `commerce/ImperialGate` : aujourd'hui le bloc Marché impérial le plus proche (ou celui que le joueur choisit quand il y en a plusieurs), connu par `region/MarketSites` (inscrit à la pose ou au premier usage du bloc). Le premier Marché d'un monde est posé par le serveur à son premier démarrage (`commerce/ImperialMarketSeed`, une fois par monde), juste après la protection du spawn : aucune commande d'op n'est nécessaire. Quand la route est impossible, le Relais dit pourquoi : trésor insuffisant (bouton gris, possédé/coût en rouge), Marché à plus de 2600 blocs, dernière étude sans tracé (prix rendu, « Réessayer »), aucun Marché dans le monde. Quand la cité aura sa propre colonie admin, c'est cette seule classe qui change. Les routes ouvertes sont gardées par `commerce/ImperialRoutes` (colonie, Marché, cellules du chemin).
+**Point d'arrivée.** Tout ce qui sait où arrive la route est dans `commerce/ImperialGate` : aujourd'hui le bloc `marche_imperial` (Entrepôts de la Couronne) le plus proche (ou celui que le joueur choisit quand il y en a plusieurs), connu par `region/MarketSites` (inscrit à la pose ou au premier usage du bloc ; le comptoir `comptoir_entrepots` de la cité ouvre la même fenêtre mais n'est jamais un quai, pour qu'aucune route ne traverse les remparts). Le premier de ces blocs est posé par le serveur à son premier démarrage (`commerce/ImperialMarketSeed`, une fois par monde), juste après la protection du spawn : aucune commande d'op n'est nécessaire. Quand la route est impossible, le Relais dit pourquoi : trésor insuffisant (bouton gris, possédé/coût en rouge), Entrepôts à plus de 2600 blocs, dernière étude sans tracé (prix rendu, « Réessayer »), aucuns Entrepôts dans le monde. Quand la cité aura sa propre colonie admin, c'est cette seule classe qui change. Les routes ouvertes sont gardées par `commerce/ImperialRoutes` (colonie, Entrepôts, cellules du chemin).
 
 **Vente à pied alourdie.** La vente directe au bloc Marché reste telle quelle, mais chaque caisse portée ralentit : rien jusqu'à `cratesSlowness1` caisses, puis un niveau de Lenteur de plus toutes les `cratesPerSlowLevel` caisses, plafonné à `cratesSlowMax` (`CrateEncumbrance.slowLevel`). Le HUD affiche, sous le portefeuille, une petite étiquette avec une caisse et leur nombre, en rouge quand la Lenteur agit. Ce réglage remplace l'ancien `cratesSlowness2`.
 

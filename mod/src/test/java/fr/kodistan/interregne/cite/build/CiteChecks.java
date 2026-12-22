@@ -363,15 +363,38 @@ public final class CiteChecks
     }
 
     /**
-     * No block floats: each touches, through other blocks, one standing on the ground.
+     * Blocks that may float by design, each with its reason (conception B2b §7): nothing else is exempted.
+     * <ul>
+     *   <li>{@code cristal_flottant}: the mage's tower crystals float on purpose (concept 8);</li>
+     *   <li>{@code foyer_effets}: an invisible particle source with no collision, counted as air everywhere.</li>
+     * </ul>
+     */
+    private static final java.util.Set<String> MAY_FLOAT = java.util.Set.of("cristal_flottant", "foyer_effets");
+
+    /** Whether the checks take this block for air: an invisible particle source ({@code foyer_effets}). */
+    public static boolean countsAsAir(final BlockState s)
+    {
+        return s.isAir() || "foyer_effets".equals(blockId(s));
+    }
+
+    static String blockId(final BlockState s)
+    {
+        return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath();
+    }
+
+    /**
+     * No block floats: each touches, through other blocks, one standing on the ground. The blocks of {@link #MAY_FLOAT}
+     * are left out: they neither float nor hold anything up. The cells of one giant piece ({@link Geant}) hold together
+     * as a single block: a tile anchored in an empty corner of its piece touches none of the others, yet is part of it.
      */
     public static List<String> nothingFloats(final MemoryCanvas c, final IntBinaryOperator ground)
     {
         final LongOpenHashSet solid = new LongOpenHashSet();
         final LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
         final LongOpenHashSet reached = new LongOpenHashSet();
+        final Long2ObjectOpenHashMap<long[]> pieces = new Long2ObjectOpenHashMap<>();
         c.forEach((x, y, z, s) -> {
-            if (!s.isAir())
+            if (!s.isAir() && !MAY_FLOAT.contains(blockId(s)))
             {
                 final long p = BlockPos.asLong(x, y, z);
                 solid.add(p);
@@ -380,11 +403,32 @@ public final class CiteChecks
                     reached.add(p);
                     queue.enqueue(p);
                 }
+                if (s.getBlock() instanceof fr.kodistan.interregne.cite.kit.GeantBlock g)
+                {
+                    final Geant.Pose pose = Geant.poseOf(Geant.piece(g.piece()), new BlockPos(x, y, z), s.getValue(fr.kodistan.interregne.cite.kit.GeantBlock.PART),
+                      s.getValue(fr.kodistan.interregne.cite.kit.GeantBlock.FACING));
+                    final long[] cells = pose.cellules().stream().mapToLong(m -> pose.monde(m).asLong()).toArray();
+                    for (final long w : cells)
+                    {
+                        pieces.put(w, cells);
+                    }
+                }
             }
         });
         while (!queue.isEmpty())
         {
             final long p = queue.dequeueLong();
+            final long[] piece = pieces.get(p);
+            if (piece != null)
+            {
+                for (final long w : piece)
+                {
+                    if (solid.contains(w) && reached.add(w))
+                    {
+                        queue.enqueue(w);
+                    }
+                }
+            }
             for (final Direction d : Direction.values())
             {
                 final long n = BlockPos.offset(p, d);
@@ -439,6 +483,74 @@ public final class CiteChecks
         }
         return List.of(doors.size() + " door(s), none with a free way out toward " + entrance + " (first at " + doors.get(0)[0] + " " + doors.get(0)[1] + " "
                          + doors.get(0)[2] + ")");
+    }
+
+    /**
+     * The way in of a building: a door opening toward {@code entrance} ({@link #doorOnEntrance}), or, for a building whose
+     * way in is an open threshold ({@link CiteStructure#entreeOuverte()}), {@link #openEntrance}.
+     */
+    public static List<String> entrance(final MemoryCanvas c, final CiteStructure structure, final Direction entrance, final Site.Area area,
+      final IntBinaryOperator ground)
+    {
+        return structure.entreeOuverte() ? openEntrance(c, entrance, area, ground) : doorOnEntrance(c, entrance, area, ground);
+    }
+
+    /**
+     * An open threshold toward {@code entrance}: a cell with two free blocks above its floor, covered (something drawn
+     * within six blocks over the head), room to stand behind it, and a walkable way out in front until past the plot, as
+     * for a door. No door block needed.
+     */
+    public static List<String> openEntrance(final MemoryCanvas c, final Direction entrance, final Site.Area area, final IntBinaryOperator ground)
+    {
+        final List<long[]> sills = new ArrayList<>();
+        c.forEach((x, y, z, s) -> {
+            final int feet = y + 1;
+            if (!standing(c, x, y, z, ground) || !area.contains(x, z) || !passable(c, x, feet, z, ground) || !passable(c, x, feet + 1, z, ground))
+            {
+                return;
+            }
+            for (int h = 2; h <= 7; h++)
+            {
+                if (c.drawn(x, feet + h, z) && !c.get(x, feet + h, z).isAir())
+                {
+                    sills.add(new long[] {x, feet, z});
+                    return;
+                }
+            }
+        });
+        for (final long[] sill : sills)
+        {
+            if (walkOut(c, (int) sill[0], (int) sill[1], (int) sill[2], entrance, area, ground))
+            {
+                return List.of();
+            }
+        }
+        return List.of("open entrance: no covered threshold two blocks high with a free way out toward " + entrance + " (" + sills.size() + " covered cells)");
+    }
+
+    /**
+     * The side of its cell a door's closed leaf lies on, read on the game's own shape for the closed door (the lesson of
+     * the roofs: calibrate on the game, never on one's own convention). A door opens away from this side.
+     */
+    public static Direction closedSide(final BlockState door)
+    {
+        return thinSide(door.setValue(DoorBlock.OPEN, false));
+    }
+
+    /** The side of its cell the hinge of a door is on: where the open leaf lies, read on the game's shape for the open door. */
+    public static Direction hingeSide(final BlockState door)
+    {
+        return thinSide(door.setValue(DoorBlock.OPEN, true));
+    }
+
+    private static Direction thinSide(final BlockState s)
+    {
+        final net.minecraft.world.phys.AABB b = s.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).bounds();
+        if (b.maxZ - b.minZ < 0.5)
+        {
+            return b.minZ > 0.5 ? Direction.SOUTH : Direction.NORTH;
+        }
+        return b.minX > 0.5 ? Direction.EAST : Direction.WEST;
     }
 
     private static boolean walkOut(final MemoryCanvas c, final int x, final int y, final int z, final Direction out, final Site.Area area, final IntBinaryOperator ground)

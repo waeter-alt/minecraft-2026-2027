@@ -23,9 +23,13 @@ import java.util.function.Consumer;
  * Where each portal of the hall leads, read from data/interregne/cite_portails.json at start and on /reload:
  *
  * <pre>
- * { "portails": { "arene_1": { "nom": "Arène du Croissant",
- *                              "destination": { "dimension": "minecraft:overworld", "x": 120.5, "y": 70, "z": -40.5, "orientation": 90 } } } }
+ * { "portails": { "donjon_1": { "nom": "Donjon 1",
+ *                               "destination": { "dimension": "minecraft:overworld", "x": 120.5, "y": 70, "z": -40.5, "orientation": 90 } },
+ *                 "arene":    { "nom": "Arène du jour" } } }
  * </pre>
+ *
+ * The arena portal has only a name here: it leads to the arena open at that moment ({@code ArenaRuntime}, the rotation
+ * of the week or what an admin forced with /arene), whose name it adds.
  *
  * A portal whose destination is empty (no dimension, or a missing coordinate) is inactive: stepping into it puts the
  * player in its queue instead. Whatever is wrong with an entry is reported in the log and makes that portal inactive,
@@ -45,7 +49,7 @@ public final class PortalConfig extends SimplePreparableReloadListener<Map<Strin
 
     /**
      * @param name        the display name, or null for the default one;
-     * @param destination where it leads, or null while the portal is inactive.
+     * @param destination where a dungeon leads, or null while it is inactive; always null for the arena.
      */
     public record Entry(@Nullable String name, @Nullable Destination destination)
     {
@@ -77,7 +81,8 @@ public final class PortalConfig extends SimplePreparableReloadListener<Map<Strin
     protected void apply(final Map<String, Entry> loaded, final ResourceManager manager, final ProfilerFiller profiler)
     {
         entries = Map.copyOf(loaded);
-        InterregneMod.LOGGER.info("Cité : {} portails configurés, {} actifs", loaded.size(), loaded.values().stream().filter(e -> e.destination() != null).count());
+        InterregneMod.LOGGER.info("Cité : {} portails configurés, {} donjons ouverts", loaded.size(), loaded.values().stream()
+          .filter(e -> e.destination() != null).count());
     }
 
     /**
@@ -96,7 +101,7 @@ public final class PortalConfig extends SimplePreparableReloadListener<Map<Strin
             final String id = e.getKey();
             if (PortalDefs.byId(id) == null)
             {
-                warn.accept(id + " n'est pas un portail de la salle (arene_1…arene_7, donjon_1…donjon_3), ignoré");
+                warn.accept(id + " n'est pas un portail de la salle (arene, donjon_1…donjon_3), ignoré");
                 continue;
             }
             if (!e.getValue().isJsonObject())
@@ -105,10 +110,30 @@ public final class PortalConfig extends SimplePreparableReloadListener<Map<Strin
                 continue;
             }
             final JsonObject o = e.getValue().getAsJsonObject();
-            final String name = o.has("nom") && o.get("nom").isJsonPrimitive() && !o.get("nom").getAsString().isBlank() ? o.get("nom").getAsString().trim() : null;
-            out.put(id, new Entry(name, destination(id, o.get("destination"), warn)));
+            if (o.has("jours"))
+            {
+                warn.accept(id + " : \"jours\" n'existe plus (l'arène du jour se règle par /arene), ignoré");
+            }
+            if (PortalDefs.ARENA.equals(id))
+            {
+                if (destination(id, o.get("destination"), warn) != null)
+                {
+                    warn.accept(id + " : le portail de l'arène mène à l'arène ouverte, sa destination est ignorée");
+                }
+                out.put(id, new Entry(name(o), null));
+            }
+            else
+            {
+                out.put(id, new Entry(name(o), destination(id, o.get("destination"), warn)));
+            }
         }
         return out;
+    }
+
+    @Nullable
+    private static String name(final JsonObject o)
+    {
+        return o.has("nom") && o.get("nom").isJsonPrimitive() && !o.get("nom").getAsString().isBlank() ? o.get("nom").getAsString().trim() : null;
     }
 
     @Nullable
@@ -149,13 +174,20 @@ public final class PortalConfig extends SimplePreparableReloadListener<Map<Strin
         return Double.isFinite(v) ? v : null;
     }
 
+    /**
+     * Where a dungeon leads, null while it is inactive; null for the arena, which leads to the arena open (see
+     * {@link PortalService}).
+     */
     @Nullable
-    public static Destination destination(final String id)
+    public static Destination destination(final PortalDefs.Def def)
     {
-        final Entry entry = entries.get(id);
-        return entry == null ? null : entry.destination();
+        final Entry entry = entries.get(def.id());
+        return entry == null || !def.dungeon() ? null : entry.destination();
     }
 
+    /**
+     * The portal's name in the file, or its default one; for the arena the base name the open arena's is added to.
+     */
     public static String name(final PortalDefs.Def def)
     {
         final Entry entry = entries.get(def.id());

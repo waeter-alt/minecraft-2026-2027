@@ -266,6 +266,20 @@ public final class Brush
     }
 
     /**
+     * Two door leaves side by side in a wall facing {@code out}, the first at (x, y, z), the second one block further
+     * along the wall ({@link #alongOf}): their hinges on the outer edges of the pair, as a player's double door, so the
+     * pair opens from the middle. A hinge is on the right of the door's facing (out's opposite) when RIGHT.
+     */
+    public static void doubleDoor(final Canvas c, final int x, final int y, final int z, final Direction out, final Mat door)
+    {
+        final int[] a = alongOf(out);
+        final Direction plus = Direction.fromDelta(a[0], 0, a[1]);
+        final boolean secondRight = out.getOpposite().getClockWise() == plus;
+        door(c, x, y, z, out, door, !secondRight);
+        door(c, x + a[0], y, z + a[1], out, door, secondRight);
+    }
+
+    /**
      * A lantern hanging from a short beam that sticks out of the wall at (x, y + 1, z), outside a wall facing
      * {@code out}.
      */

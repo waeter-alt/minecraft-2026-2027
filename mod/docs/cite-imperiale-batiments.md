@@ -40,7 +40,7 @@ Toutes les tailles ci-dessous ont été revues à la hausse par rapport à la ve
 | 7 | **Parcelle de l'hôtel de ville (MineColonies)** | Tu y poses la hutte de la colonie impériale (niveau 3 à l'ouverture) | parcelle de 45 × 45 | D | existe (MineColonies) | — |
 | 8 | **Banque impériale** | Guichets pour déposer / retirer des Couronnes | 30 × 25 | D / M (`guichet_imperial`) | existe | coffre-fort visible, guichets |
 | 9 | **Hôtel des Ventes** | L'Empire rachète n'importe quel objet à prix fixe et le revend plus cher | 35 × 30 | D | à coder | comptoir, étals |
-| 10 | **Marché impérial** | Achat / vente de caisses, prix selon le stock | étals sur le bord extérieur du croissant | M (`marche_imperial`) | existe | étals, auvents rayés, caisses |
+| 10 | **Entrepôts de la Couronne** (nom choisi par Duncan le 2026-12-10) | Achat / vente de caisses, prix selon le stock ; le commis ouvre le comptoir | 18 × 18, bâtiment sur l'axe sud, à l'avant du lot du stand de tir (les étals du croissant restent les étals du marché) | D / M (`comptoir_entrepots`, qui n'est pas un quai des caravanes ; `marche_imperial`, posé au spawn, reste leur quai) | existe | enseigne énorme, caisses empilées en façade, palan, comptoir |
 | 11 | **Église / cathédrale avec clocher — salle des portails** | Un seul bâtiment : un petit portail par arène (7) et par donjon (3). Le clocher est le repère le plus haut de la ville après le palais | 50 × 30, clocher de 60 à 70 de haut | D | à coder (téléportation + file d'attente) | cadres de portail, cloches, vitraux, horloge |
 | 13 | **Écuries** | 5 chevaux à acheter en Couronnes, chacun avec ses stats et son skin ; le cheval de parade est le plus fort | 45 × 30, enclos compris | D | à coder | 5 skins de cheval, mangeoires |
 | 14 | **Forge** | Réparation payante en Couronnes **et** forges en libre-service | 25 × 20 | D | à coder (réparation payante) | enclume, soufflet, grosse enseigne |
@@ -53,7 +53,7 @@ Toutes les tailles ci-dessous ont été revues à la hausse par rapport à la ve
 |---|---|---|---|---|---|---|
 | 17 | **Atelier d'armes (le « tangible »)** | Vend le stuff des classes physiques : guerrier, assassin, paladin, archer… Atelier d'artisan : mannequins, cuir, métal, forge, armures exposées | 30 × 25 | D | à coder (boutique) | mannequins d'armure, peaux tendues, râteliers |
 | 18 | **Tour du mage (l'« intangible »)** | Vend le stuff des différentes classes de magie. Ambiance tailleur fantastique : tissus, bois, dominante violette | tour ∅ 20, 45 de haut | D | à coder (boutique) | rouleaux de tissu, mannequins de robe, lumières violettes, livres flottants |
-| 19 | Orbe d'Oblivion | Réinitialiser son arbre de compétences | vendu par le mage : l'objet `skill_tree_rpgs:orb_of_oblivion` existe déjà dans le mod Skill Tree (2 500 Couronnes) | D (16/11) | **fait** (catalogue du mage) | — |
+| 19 | Orbe d'Oblivion | Réinitialiser son arbre de compétences | abandonné le 2026-12-20 : bouton gratuit « Rembourser les points investis » dans l'arbre | — | **remplacé** | — |
 
 ## Boutiques spécialisées (autour de la place et dans les rues qui en partent)
 

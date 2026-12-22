@@ -89,11 +89,12 @@ public final class DepotRegional
         if (colony == null)
         {
             // A colony has one depot, the highest: another one standing here is a duplicate, not an unbuilt depot
-            final IColony here = com.minecolonies.api.colony.IColonyManager.getInstance().getIColony(level, pos);
+            // The window opens from anywhere: the claim lookup reads the chunk, so only where it is loaded (CIT-05)
+            final IColony here = level.isLoaded(pos) ? IColonyManager.getInstance().getIColony(level, pos) : null;
             final BuildingDepotRegional active = here == null ? null : of(here);
             player.sendSystemMessage(Component.literal(active == null
               ? "Ce dépôt n'est pas encore construit : il produira dès que le bâtisseur aura fini."
-              : "Une colonie n'a qu'un dépôt : celui de " + here.getName() + " est en " + active.getPosition().toShortString() + ". Celui-ci est en trop, tu peux le démolir.")
+              : "Une ville n'a qu'un dépôt : celui de " + here.getName() + " est en " + active.getPosition().toShortString() + ". Celui-ci est en trop, tu peux le démolir.")
                                        .withStyle(ChatFormatting.GRAY));
         }
         else if (!colony.getPermissions().hasPermission(player, Action.ACCESS_HUTS))

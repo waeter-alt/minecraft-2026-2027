@@ -45,6 +45,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 import org.jetbrains.annotations.Nullable;
@@ -59,10 +62,46 @@ import static com.minecolonies.api.util.constant.NbtTagConstants.TAG_NAME;
  * Replaces the builder workflow: a build, upgrade, repair or decoration order is paid by the requesting player
  * and placed directly, without ever entering the colony's work manager.
  */
+@EventBusSubscriber(modid = InterregneMod.MODID)
 public final class InstantBuilder
 {
+    /**
+     * Building orders paid and waiting for their blueprint, by dimension and position, with the game time they were
+     * paid at. The site only exists once the blueprint is loaded: without this, a second "Améliorer" in that moment
+     * (two members, or a window reopened at once) was paid again and laid the same plan twice.
+     */
+    private static final java.util.Map<String, Long> PREPARING = new java.util.HashMap<>();
+
+    /** A blueprint that never answers does not lock its building for good: one minute at most. */
+    private static final long PREPARING_TICKS = 20L * 60;
+
     private InstantBuilder()
     {
+    }
+
+    /**
+     * Orders still waiting for their plan die with the server; their time, read in the next world (younger in single
+     * player), would hold their spot for as long as the gap.
+     */
+    @SubscribeEvent
+    public static void onServerStopped(final ServerStoppedEvent event)
+    {
+        PREPARING.clear();
+    }
+
+    private static String preparingKey(final ServerLevel level, final BlockPos pos)
+    {
+        return level.dimension().location() + "|" + pos.asLong();
+    }
+
+    /**
+     * Whether an order at this position would be turned away right now: a site runs there, or one is paid and waiting
+     * for its blueprint. What pays for several orders at once ("Tout reconstruire") leaves those out of its bill.
+     */
+    public static boolean busy(final ServerLevel level, final BlockPos pos)
+    {
+        final Long since = PREPARING.get(preparingKey(level, pos));
+        return ConstructionManager.siteAt(pos) || since != null && level.getGameTime() - since < PREPARING_TICKS;
     }
 
     /**
@@ -119,10 +158,20 @@ public final class InstantBuilder
     public static boolean proceed(final IColony colony, final IServerWorkOrder order, @Nullable final ServerPlayer player)
     {
         final ServerLevel level = (ServerLevel) colony.getWorld();
+        final String preparing = preparingKey(level, order.getLocation());
+        if (busy(level, order.getLocation()))
+        {
+            if (player != null)
+            {
+                player.sendSystemMessage(Component.literal("Un chantier est déjà en cours ici : attends qu'il soit fini.").withStyle(ChatFormatting.RED));
+            }
+            return true;
+        }
         if (order instanceof WorkOrderDecoration)
         {
-            // A decoration's price depends on its size, known once its blueprint is loaded
-            takeOverDecoration(colony, level, order, player);
+            // A decoration's price depends on its size, known once its blueprint is loaded: its spot is held meanwhile
+            PREPARING.put(preparing, level.getGameTime());
+            takeOverDecoration(colony, level, order, player, preparing);
             return true;
         }
         // Regional crates (from level 2): checked before any Couronne is charged
@@ -131,7 +180,9 @@ public final class InstantBuilder
         {
             return true;
         }
-        final int cost = player == null || player.isCreative() || BuildContext.prepaid() ? 0 : costOf(colony, order);
+        // Free because nobody pays (creative, or no player), not because "Tout reconstruire" already paid: no colony XP then
+        final boolean free = !BuildContext.prepaid() && (player == null || player.isCreative());
+        final int cost = free || BuildContext.prepaid() ? 0 : costOf(colony, order);
         // Regional treasury: the colony's treasury pays first, the coins carried make up the rest
         final TreasuryPayment payment = TreasuryPayment.pay(player, colony, cost);
         if (payment == null)
@@ -143,6 +194,7 @@ public final class InstantBuilder
             return true;
         }
         crates.take();
+        PREPARING.put(preparing, level.getGameTime());
         if (player != null && payment.fromTreasury() > 0)
         {
             player.sendSystemMessage(Component.literal("Payé : " + payment.describe() + ".").withStyle(ChatFormatting.GRAY));
@@ -150,6 +202,7 @@ public final class InstantBuilder
 
         final IBuilding building = order instanceof WorkOrderBuilding ? colony.getBuildingManager().getBuilding(order.getLocation()) : null;
         order.loadBlueprint(level, blueprint -> level.getServer().execute(() -> {
+            PREPARING.remove(preparing);
             if (blueprint == null)
             {
                 InterregneMod.LOGGER.warn("Instant build: no blueprint for {} at {}", order.getStructurePath(), order.getLocation());
@@ -188,14 +241,19 @@ public final class InstantBuilder
                 return;
             }
 
+            if (free && (order.getWorkOrderType() == WorkOrderType.BUILD || order.getWorkOrderType() == WorkOrderType.UPGRADE))
+            {
+                fr.kodistan.interregne.rpg.xp.ChantiersGratuits.marquer(colony, order.getLocation());
+            }
             ConstructionManager.start(new ConstructionSite(level, colony, order, building, blueprint, player));
             if (player != null)
             {
                 player.sendSystemMessage(Component.literal("Chantier lancé : ")
                                            .append(DecoNames.of(order))
-                                           .append(" (durée " + BuildCosts.formatSeconds(ConstructionSite.durationSeconds(order)) + ")")
+                                           .append(" (durée " + BuildCosts.formatSeconds(ConstructionSite.durationSeconds(colony, order)) + ")")
                                            .withStyle(ChatFormatting.GOLD));
             }
+            fr.kodistan.interregne.tutorial.Tutorial.onChantier(colony, player);
         }));
         return true;
     }
@@ -223,7 +281,8 @@ public final class InstantBuilder
         {
             abstractOrder.onCompleted(colony, null);
         }
-        if (building != null && order.getWorkOrderType() == WorkOrderType.REPAIR)
+        // A build or an upgrade lays the whole plan as a repair does: the building stands again, whichever the player chose
+        if (building != null && order instanceof WorkOrderBuilding && order.getWorkOrderType() != WorkOrderType.REMOVE)
         {
             fr.kodistan.interregne.war.WarAssaults.onRepairCompleted(level, colony, building.getID());
         }
@@ -286,9 +345,11 @@ public final class InstantBuilder
      * Decorations pay by size: one Couronne per so many blocks (at least the flat decoration cost), and regional
      * crates (wood and stone in turn) for the big ones.
      */
-    private static void takeOverDecoration(final IColony colony, final ServerLevel level, final IServerWorkOrder order, @Nullable final ServerPlayer player)
+    private static void takeOverDecoration(final IColony colony, final ServerLevel level, final IServerWorkOrder order, @Nullable final ServerPlayer player,
+      final String preparing)
     {
         order.loadBlueprint(level, blueprint -> level.getServer().execute(() -> {
+            PREPARING.remove(preparing);
             if (blueprint == null)
             {
                 InterregneMod.LOGGER.warn("Instant build: no blueprint for {} at {}", order.getStructurePath(), order.getLocation());
@@ -325,9 +386,10 @@ public final class InstantBuilder
             {
                 player.sendSystemMessage(Component.literal("Chantier lancé : ")
                                            .append(DecoNames.of(order))
-                                           .append(" (durée " + BuildCosts.formatSeconds(ConstructionSite.durationSeconds(order)) + ")")
+                                           .append(" (durée " + BuildCosts.formatSeconds(ConstructionSite.durationSeconds(colony, order)) + ")")
                                            .withStyle(ChatFormatting.GOLD));
             }
+            fr.kodistan.interregne.tutorial.Tutorial.onDecoration(colony, player);
         }));
     }
 

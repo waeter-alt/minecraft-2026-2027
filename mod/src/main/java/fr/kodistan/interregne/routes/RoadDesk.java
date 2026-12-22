@@ -5,6 +5,7 @@ import com.minecolonies.api.colony.IColonyManager;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.economy.TreasuryPayment;
 import fr.kodistan.interregne.economy.Wallet;
+import fr.kodistan.interregne.politics.Membership;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -120,11 +121,16 @@ public final class RoadDesk
     @Nullable
     public static String raise(final ServerLevel level, final ServerPlayer player, final IColony colony, final int road)
     {
+        // The post stands for the nearest town, whoever placed it: only its members spend its treasury
+        if (!player.isCreative() && !Membership.isMember(colony, player))
+        {
+            return "Seuls les membres de " + colony.getName() + " peuvent payer l'amélioration de cette route.";
+        }
         final RouteRegistry registry = RouteRegistry.get(level.getServer());
         final int from = registry.level(road);
         if (registry.war(road))
         {
-            return "Route de guerre : elle ne s'améliore pas. Une fois les deux colonies alliées, elle devient leur route commerciale et s'améliore ici.";
+            return "Route de guerre : elle ne s'améliore pas. Une fois les deux villes alliées, elle devient leur route commerciale et s'améliore ici.";
         }
         if (from >= RoadLevels.MAX)
         {

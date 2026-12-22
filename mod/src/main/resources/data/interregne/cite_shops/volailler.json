@@ -1,0 +1,12 @@
+{
+  "nom": "Volailler",
+  "offres": [
+    {"objet": "minecraft:chicken", "quantite": 8, "prix": 20, "categorie": "Volailles"},
+    {"objet": "minecraft:egg", "quantite": 16, "prix": 20, "categorie": "Volailles"},
+    {"objet": "minecraft:feather", "quantite": 16, "prix": 20, "categorie": "Volailles"}
+  ],
+  "rachat": [
+    {"objet": "minecraft:chicken", "quantite": 8, "prix": 16},
+    {"objet": "minecraft:egg", "quantite": 16, "prix": 12}
+  ]
+}

@@ -4,7 +4,7 @@ Le cadre :
 
 - 7 jours, de décembre 2026 à janvier 2027 ;
 - 5 à 10 joueurs ;
-- NeoForge 21.1.216 et environ 54 mods côté serveur, dont MineColonies (une colonie par faction, des dizaines de citoyens), Create, la série RPG et Distant Horizons avec génération des LOD côté serveur ;
+- NeoForge 21.1.216 et environ 54 mods côté serveur, dont MineColonies (une ville par faction, des dizaines de citoyens), Create, la série RPG et Distant Horizons avec génération des LOD côté serveur ;
 - notre mod `interregne`.
 
 > Prix indicatifs relevés fin 2026, TTC, à **revérifier au moment de commander**. Les gammes et tarifs changent souvent.
@@ -40,6 +40,7 @@ Le cadre :
 - **Coût :** **gratuit**, ou **environ 3 $/mois** pour playit Premium (domaine personnalisé, meilleur routage, plus de tunnels).
 - **Pour :** contourne le CGNAT et la box sans rien ouvrir, et masque l'IP perso. Il fournit un tunnel TCP pour le jeu **et** un tunnel UDP pour le vocal.
 - **Contre :** quelques millisecondes de plus via le relais européen, et les mêmes limites qu'en A (PC allumé, upload).
+- **Arène PvP :** derrière le tunnel tous les joueurs arrivent de 127.0.0.1 ; le mod ignore alors le contrôle « même adresse IP » (sinon aucun kill ne rapporterait), et le journal le signale par un avertissement.
 - **Vocal :** le tunnel UDP a un port public différent. Renseigner `voice_host=<adresse playit>:<port>` dans `config/voicechat/voicechat-server.properties`.
 
 ### C. Hébergeur de jeu dédié
@@ -75,7 +76,7 @@ Exemples : location-minecraft.fr (utilisé en 2025), Minestrator, Nitroserv, Peb
 2. **Pendant l'événement :** un **VPS OVHcloud 8 vCores et 24 Go** (environ 15 à 20 € pour le mois).
    - Il est en France, il a une large marge de RAM pour 12 Go de heap plus Distant Horizons, et l'UDP du vocal est libre.
    - Le pack s'installe avec la même commande packwiz que les clients.
-   - **Faire un test de charge 2 semaines avant**, avec 5 joueurs et des colonies actives, en surveillant le TPS via `/neoforge tps`.
+   - **Faire un test de charge 2 semaines avant**, avec 5 joueurs et des villes actives, en surveillant le TPS via `/neoforge tps`.
    - Si le TPS chute à cause des vCPU partagés, basculer sur **Hetzner CCX33** (vCPU dédiés, facturé à l'heure, environ 15 à 20 € pour 10 jours).
 3. **Plan B sans administration :** un hébergeur de jeu « Ryzen » de 12 Go (environ 30 à 45 €), à condition qu'il fournisse le port UDP du vocal.
 
@@ -105,7 +106,7 @@ Ce sont les 61 mods du pack, moins les 7 mods client (Sodium, Iris Shaders, Ench
 |---|---|
 | Mod maison | L'Interrègne (`interregne`) |
 | MineColonies (CurseForge) | MineColonies 1.1.1041, Structurize 1.0.793, BlockUI 1.0.205, Domum Ornamentum 1.0.223, TownTalk 1.2.0 |
-| Série RPG et combat | Wizards, Paladins & Priests, Rogues & Warriors, Archers, Arsenal, Jewelry, Runes, Elemental Wizards, Gazebos (serveur seul), Spell Engine, Spell Power Attributes, More RPG Library, Critical Strike, Better Combat, Ranged Weapon API, Shield API, Bundle API, Structure Pool API, playerAnimator, Accessories, oωo (owo-lib) |
+| Série RPG et combat | Wizards, Paladins & Priests, Rogues & Warriors, Archers, Arsenal, Jewelry, Runes, Gazebos (serveur seul), Spell Engine, Spell Power Attributes, Critical Strike, Better Combat, Ranged Weapon API, Shield API, Bundle API, Structure Pool API, playerAnimator, Accessories, oωo (owo-lib) |
 | Contenu | Create 6.0.8, Sophisticated Backpacks, Sophisticated Core, Small Ships, What Are They Up To (Watut), CoroUtil, Tree Harvester (serveur seul), Collective |
 | Monde et carte | Distant Horizons 2.4.5, Xaero's World Map (partage du world-ID) |
 | Outils et techniques | WorldEdit, Simple Voice Chat, JEI, AppleSkin (synchro de la saturation), Lithium, Forgified Fabric API, Cloth Config API, Bookshelf, Prickle |

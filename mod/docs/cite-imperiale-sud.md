@@ -15,8 +15,8 @@ Toutes ces structures s'enregistrent en couche `batiments` sur leur élément de
 | 20 | `enchanteur` | `sud_enchanteur` | 14 × 18, flèche ~35 | Maison gothique de pierre sombre, contreforts, toit d'ardoise très raide, tour d'entrée à flèche, œil de verre. **Deux tables d'enchantement utilisables à pleine puissance** (une par étage, 26 bibliothèques chacune ; un test le vérifie). Livres flottants, lutrins. |
 | 22 | `bazar` | `sud_bazar` | 20 × 25 | Haute maison à toit orange et tour d'angle carrée (échelle intérieure), auvents rayés du kit, quatre étals encombrés dans la cour, caisses, tonneaux, sacs. |
 | 23 | `bijouterie` | `sud_bijouterie` | 15 × 15 | Façade de quartz à vitrines (gemmes sur velours), gemme géante en enseigne et sur piédestaux, sol en damier, comptoir vitré, coffre-fort, atelier d'orfèvre à l'étage. |
-| 13 | `ecuries` | `sud_ecuries` | 24 × 36 | Longue halle à toit rouge et lanterneau, vestibule du palefrenier puis allée entre dix box : cinq chevaux à vendre (marqueurs `minecraft:horse`), sellerie, grenier à foin, coin du maréchal-ferrant, box du poulain (âne), réserve ; deux enclos avec arbre, abreuvoir, saut ; cour avec barres d'attache, abreuvoir, charrette de foin. |
-| 25 | `stand_de_tir_a_l_arc` | `sud_stand_de_tir` | 45 × 20 | Club-house (maître archer, trophées), pas de tir couvert, **trois couloirs** de 20 blocs avec bandes de distance, cibles fixes, rail réservé pour les cibles mobiles, botte de paille, **panneau des scores** réservé. Voir `cite-imperiale-stand-de-tir.md`. |
+| 13 | `ecuries` | `sud_ecuries` | 24 × 36 | Longue halle à toit rouge et lanterneau, vestibule du sellier et du marchand de chevaux, palefrenier dehors près de la porte, puis allée entre dix box : cinq chevaux à vendre (marqueurs `minecraft:horse`), sellerie, grenier à foin, coin du maréchal-ferrant, box du poulain (âne), réserve ; deux enclos avec arbre, abreuvoir, saut ; cour avec barres d'attache, abreuvoir, charrette de foin. |
+| 25 | `stand_de_tir_a_l_arc` | `stand_de_tir` (chantier des jeux) | | Le stand fermé du mini-jeu, posé par `cite/jeux/StandDeTir.java` : voir `cite-imperiale-stand-de-tir.md`. |
 | 29 | `maisons_*` | (socle) | | Les quartiers de maisons à colombages sont ceux du socle (`quartier_maisons`) ; ce chantier n'y a rien ajouté. |
 | 30 | `parcelle_maisons_colonie_a/b` | | | **Laissées vides et plates** : le terrain du plan les aplanit, aucun bloc n'est posé (ce sont les parcelles des logements MineColonies). |
 | — | `arbre_du_mage` | `sud_arbre_violet` | 13 × 13 | Coin juste joli, couche `decor` : vieux chêne noir à couronne d'azalée fleurie d'où pendent des chaînes d'obsidienne pleureuse et de lanternes d'âme, bancs et améthystes. |
@@ -32,9 +32,8 @@ Les catalogues sont dans `data/interregne/cite_shops/<id>.json`. Chacun vend de 
 
 - **`"facultatif": true`** (ajout à `ShopCatalog`) : une ligne dont l'objet n'existe pas est écartée **sans avertissement**. C'est ce qui permet de lister les objets des mods RPG (paladins, archers, magiciens, bijoux, sacs à dos Sophisticated) dans les catalogues : ils apparaissent quand le mod est là et disparaissent sinon, sans faire échouer `ShopCatalogTest`. Les identifiants ont été relevés dans les configs de `mod/env/config/` (armes, boucliers, bijoux) ; ceux des sacs à dos sont les identifiants habituels du mod. **Ils n'ont pas pu être vérifiés dans le jeu pendant ce chantier** (voir plus bas).
 - **Forgeron** (`SudShops`) : ses deux premières lignes sont des services, pas des objets. « Réparer l'objet en main » et « Réparer tout ce que je porte » (mains et armure). Le prix est calculé par le forgeron à chaque ouverture : 3 Couronnes plus 1 par 8 points de durabilité manquants, un quart de plus pour un objet enchanté ; il refuse quand il n'y a rien à réparer. Le paiement passe par le Wallet du socle (monnaie rendue).
-- **Palefrenier** : ses cinq premières lignes sont les chevaux (Bai 480, Alezan 900, Pie 1 500, Noir de jais 2 400, Étalon de parade 4 000, du plus lent au plus fort, `SudShops.HORSES`). L'achat fait sortir un vrai cheval apprivoisé au nom du joueur, sellé, nommé, avec la vitesse, le saut et la vie de sa ligne ; au-delà de trois chevaux à moins de 96 blocs, il refuse.
+- **Palefrenier** et **marchand de chevaux** : les box et l'achat d'une monture, voir `ecuries.md`. Le **sellier** (identifiant `palefrenier`) tient la boutique d'équipement.
 - Les tables d'enchantement et les alambics sont de vrais blocs du jeu : rien à coder.
-- Pas encore branchée : l'Orbe d'Oblivion (n° 19, « à confirmer »), que la liste place dans la tour du mage.
 
 Les apparences des neuf vendeurs sont des skins 64 × 64 propres à chacun (`assets/interregne/textures/entity/vendeur/<id>.png`), générés par `art/cite-vendeurs-sud/gen_skins.py` (planche de contrôle : `art/cite-vendeurs-sud/apercu.png`). Ils sont peints par code faute de Blockbench (le serveur MCP n'était pas joignable) : à reprendre à la main dans Blockbench quand il le sera.
 
@@ -49,8 +48,8 @@ Depuis `mod/`, en Git Bash :
 ```
 
 - `SudBuildTest` : chaque bâtiment sur sa vraie parcelle (hors parcelle, toits qui montent, rien ne flotte, porte avec chemin de sortie), un vendeur de l'identifiant prévu par boutique, **les tables d'enchantement atteignent 15 bibliothèques**, enclumes et alambics présents, zone du stand de tir conforme à sa doc.
-- `SudShopsTest` : les catalogues se lisent sans avertissement, les objets facultatifs disparaissent en silence, les lignes de service du forgeron et les cinq chevaux du palefrenier sont à leur place, le devis de réparation suit la durabilité.
-- `SudShopTests` (GameTests) : le forgeron répare pour le bon prix sans toucher au reste, ne demande rien s'il n'y a rien à réparer ; le palefrenier remet un cheval apprivoisé, sellé, nommé, aux bonnes caractéristiques, prend exactement son prix et s'arrête à trois chevaux.
+- `SudShopsTest` : les catalogues se lisent sans avertissement, les objets facultatifs disparaissent en silence, les lignes de service du forgeron sont à leur place, le devis de réparation suit la durabilité.
+- `SudShopTests` (GameTests) : le forgeron répare pour le bon prix sans toucher au reste, ne demande rien s'il n'y a rien à réparer.
 
 ## Ce qui reste à faire en jeu
 

@@ -1,6 +1,8 @@
 package fr.kodistan.interregne.mixin.client;
 
 import fr.kodistan.interregne.client.dev.ArrierePlan;
+import fr.kodistan.interregne.client.dev.JoueurDirect;
+import fr.kodistan.interregne.client.dev.JoueurHorloge;
 import fr.kodistan.interregne.client.dev.ShaderBench;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
@@ -19,9 +21,20 @@ public abstract class MinecraftArrierePlanMixin
     @Inject(method = "pauseGame", at = @At("HEAD"), cancellable = true)
     private void interregne$pasDePause(final boolean pauseOnly, final CallbackInfo ci)
     {
-        if (ArrierePlan.ACTIF)
+        // Escape pressed by JoueurDirect's player opens the pause menu, as in a game; never a lost focus
+        if (ArrierePlan.ACTIF && !JoueurDirect.toucheEnCours())
         {
             ci.cancel();
+        }
+    }
+
+    /** JoueurDirect: a hidden window never has the focus, and the screens, the head turn and the held click all ask for it. */
+    @Inject(method = "isWindowActive", at = @At("HEAD"), cancellable = true)
+    private void interregne$fenetreActive(final CallbackInfoReturnable<Boolean> cir)
+    {
+        if (JoueurDirect.ACTIF)
+        {
+            cir.setReturnValue(true);
         }
     }
 
@@ -34,7 +47,8 @@ public abstract class MinecraftArrierePlanMixin
         }
         else if (ArrierePlan.ACTIF)
         {
-            cir.setReturnValue(Math.min(cir.getReturnValue(), ArrierePlan.FPS_MAX));
+            // A game frozen between two orders of JoueurDirect only needs a few frames to stay alive
+            cir.setReturnValue(Math.min(cir.getReturnValue(), JoueurHorloge.figee() ? 10 : ArrierePlan.FPS_MAX));
         }
     }
 }

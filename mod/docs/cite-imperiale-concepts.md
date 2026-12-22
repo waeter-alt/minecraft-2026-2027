@@ -22,7 +22,7 @@ Conventions des pages :
 
 Rappel commun à toutes les pages pour B : **les devantures `devanture_armurier`, `devanture_casino`, `devanture_enchanteur`, `devanture_forgeron`, `devanture_hotel_des_ventes` et `devanture_joaillier` font partie des 15 blocs sans modèle en jeu** (cubes violet et noir, fiche §B). Leur cause est à trouver avant de modéliser quoi que ce soit de neuf.
 
-Sommaire : [Banque](#1-banque-impériale--banque_imperiale) · [Hôtel des Ventes](#2-hôtel-des-ventes--hotel_des_ventes) · [Casino](#3-casino--casino) · [Taverne](#4-taverne-auberge--taverne_auberge) · [Forge](#5-forge--forge) · [Écuries](#6-écuries--ecuries) · [Atelier d'armes](#7-atelier-darmes--atelier_d_armes) · [Tour du mage](#8-tour-du-mage--tour_du_mage) · [Enchanteur](#9-enchanteur--enchanteur) · [Apothicaire](#10-apothicaire--apothicaire) · [Bazar](#11-bazar--bazar) · [Bijouterie](#12-bijouterie--bijouterie) · [Stand de tir](#13-stand-de-tir-à-larc--stand_de_tir_a_l_arc) · [Marché](#14-étals-du-marché--etals_du_marche) · [Église](#15-église-et-clocher-portails--eglise_et_clocher_portails)
+Sommaire : [Banque](#1-banque-impériale--banque_imperiale) · [Hôtel des Ventes](#2-hôtel-des-ventes--hotel_des_ventes) · [Casino](#3-casino--casino) · [Taverne](#4-taverne-auberge--taverne_auberge) · [Forge](#5-forge--forge) · [Écuries](#6-écuries--ecuries) · [Atelier d'armes](#7-atelier-darmes--atelier_d_armes) · [Tour du mage](#8-tour-du-mage--tour_du_mage) · [Enchanteur](#9-enchanteur--enchanteur) · [Apothicaire](#10-apothicaire--apothicaire) · [Bazar](#11-bazar--bazar) · [Bijouterie](#12-bijouterie--bijouterie) · [Stand de tir](#13-stand-de-tir-à-larc--stand_de_tir_a_l_arc) · [Marché](#14-étals-de-la-fontaine--etals_de_la_fontaine) · [Église](#15-église-et-clocher-portails--eglise_et_clocher_portails)
 
 ---
 
@@ -61,6 +61,7 @@ Particules de repère prévues par l'idée « bâtiments repères » (mémoire `
 ### 9. Ce qui existe déjà
 - Structure `centre/Banque.java` (ailes et `Toiture`), palette `PIERRE_NOBLE` avec un toit `ARDOISE`.
 - Devanture `devanture_banque`, vendeur `banquier`, coffre `data/interregne/bank_vault.json`.
+- **Depuis B2b (2026-12-09)** : Temple sur podium (`centre/Banque.java`, sans `Toiture`) : marches, portique à colonnes (`colonne_fut`, `colonne_chapiteau`, `marbre`), fronton, `piece_or_geante` au fronton, double porte `porte_sombre` au fond du portique (`porte_batiment` [78.5, 4]). Pas de particules (Q9). Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
 
 ### 10. Ce qu'il faut en B
 - Refaire la structure en temple : podium, portique, cella, fronton. Elle quitte `Toiture` : un fronton n'a pas d'ailes, ce qui supprime aussi ses défauts de pignon.
@@ -104,6 +105,7 @@ Pas de particules. Le soir, des lanternes (`lanterne_suspendue`) éclairent le c
 - Structure `centre/HotelDesVentes.java` (ailes et `Toiture`), palette `COLOMBAGES` : son toit actuel est en tuile rouge, comme celui des maisons.
 - Devanture `devanture_hotel_des_ventes`, qui fait partie des blocs sans modèle en jeu.
 - Vendeur `commissaire_priseur`, catalogue `cite_shops/commissaire_priseur.json`, service de rachat `cite_services/rachat.json` (`AuctionHouse`, `ResaleStock`).
+- **Depuis B2b (2026-12-09)** : Halle ouverte (`centre/HotelDesVentes.java`) : arche sans porte (`entree_ouverte`), `bourse_geante` tenue par des chaînes sous le pignon, toit bleu. Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
 
 ### 10. Ce qu'il faut en B
 - Refaire la structure en halle ouverte : la toiture à ailes disparaît.
@@ -150,6 +152,7 @@ Les ampoules du cadre clignotent en alternance : c'est l'effet demandé par Dunc
 - Devanture `devanture_casino`, qui fait partie des blocs sans modèle en jeu.
 - Vendeur « Changeur du casino » (`croupier`, `ChangeurBehaviour`), catalogue `cite_shops/croupier.json`.
 - Les jeux sont les blocs du mod Kirri's Casino (`cite-imperiale-jeux.md`). `machine_a_sous`, `table_jeu` et `roue_roulette` ne sont plus posés.
+- **Depuis B2b (2026-12-09)** : `jeux/CasinoImperial.java` : panneau `nom_casino` violet cadré d'or sur dais doré à deux poteaux, `ampoule_casino` en deux phases (clignotement en code, `Ampoules`), dés géants, double porte de 5 à guichet (`vantail_*`). Le dais a 3 rangs de profondeur, et non 4 : avec 4, depuis l'entrée de la parcelle, il cachait entièrement le nom géant (correctif du 2026-12-09). Le `neon_cyan` éclaire enfin (lumière 15). Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
 
 ### 10. Ce qu'il faut en B
 - Refaire l'enveloppe en cube à toit plat avec le panneau en façade ; l'intérieur (jeux du mod) ne change pas.
@@ -193,6 +196,7 @@ Fumée de cheminée (particules de feu de camp vanilla). Deux lanternes (`lanter
 ### 9. Ce qui existe déjà
 - Structure `centre/Taverne.java` (ailes et `Toiture`), palette `COLOMBAGES` avec crépi ocre : toit actuel en tuile rouge.
 - Devanture `devanture_taverne`, vendeur `aubergiste` (`boutiques/Aubergiste.java`), catalogue `cite_shops/aubergiste.json`.
+- **Depuis B2b (2026-12-09)** : `centre/Taverne.java` : entrée en tonneau (`tonneau_geant`), `chope_geante` en potence, double porte cloutée du kit (`Palettes.PORTE`) au fond du tonneau (`porte_batiment` [-78.5, 4]). Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
 
 ### 10. Ce qu'il faut en B
 - Garder la structure à ailes, passer la couverture en `tuile_brune` et ajouter le tonneau-porche. Les défauts de pignon de `Toiture` se corrigent dans la passe des toits.
@@ -236,6 +240,7 @@ Fumée en haut de la cheminée, étincelles de lave vanilla autour du sommet et 
 - Structure `sud/Forge.java` : toit actuel en tuile rouge et en tuile brune.
 - Devanture `devanture_forgeron`, qui fait partie des blocs sans modèle en jeu.
 - Vendeur `forgeron`, catalogue `cite_shops/forgeron.json`, réparation par `SudShops.Smith` (le service `services/Forge.java` et `cite_services/forge.json` sont retirés depuis la réduction 80 %).
+- **Depuis B2b (2026-12-09)** : `sud/Forge.java` : baie ouverte sans porte (`entree_ouverte`), `enclume_geante` et `marteau_geant` au-dessus, cheminée carrée de 22 blocs qui fume. Correctif du 2026-12-09 : la console de brique passe de 4 à 2 rangs et monte d'un bloc, au niveau de l'égout du toit. L'enclume y est posée et dépasse d'un rang vers la rue, et le marteau dépasse de l'enclume d'un rang. Avant, depuis l'entrée, on ne voyait que le dessous de la console. Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
 
 ### 10. Ce qu'il faut en B
 - Refaire la structure : bâtiment bas, baie ouverte, cheminée géante.
@@ -278,6 +283,7 @@ Aucun. Ce sont les chevaux de l'enclos qui animent la façade.
 ### 9. Ce qui existe déjà
 - Structure `sud/Ecuries.java` : toit actuel en tuile rouge.
 - Devanture `devanture_ecuries`, vendeur `palefrenier`, catalogue `cite_shops/palefrenier.json`, vente par `SudShops` (`services/Stables.java` et `cite_services/chevaux.json` sont retirés depuis la réduction 80 %).
+- **Depuis B2b (2026-12-09)** : `sud/Ecuries.java` : porte charretière seule (porte latérale supprimée), `tete_cheval_geante` et `fer_cheval_geant`, toit de `chaume`. Correctif du 2026-12-09 : la tête est décalée de 2 blocs, pour que son encolure repose sur le faîtage. Avant, elle flottait à côté du pignon. Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
 
 ### 10. Ce qu'il faut en B
 - Changer la couverture et ajouter l'enclos en façade. Si la rotation de façade change la largeur (contrôle 10 du plan logique), refaire la structure.
@@ -321,6 +327,7 @@ Aucun.
 - Structure `sud/AtelierArmes.java` : toit actuel en tuile rouge et en tuile brune.
 - Devanture `devanture_armurier`, qui fait partie des blocs sans modèle en jeu.
 - Vendeur `armurier`, catalogue `cite_shops/armurier.json`, mannequins `mannequin_armure` (lui aussi sans modèle en jeu).
+- **Depuis B2b (2026-12-09)** : `sud/AtelierArmes.java` : `trophee_armes` (bouclier et épées croisées) en façade, porte centrée (Q14), vitrine des deux côtés. Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
 
 ### 10. Ce qu'il faut en B
 - Changer la couverture, monter le pignon, ajouter la vitrine et les mannequins extérieurs.
@@ -360,7 +367,8 @@ Particules d'enchantement vanilla qui montent autour des cristaux ; la rune et l
 
 ### 9. Ce qui existe déjà
 - Structure `sud/TourDuMage.java`, déjà en `tuile_violette`.
-- Devanture `devanture_mage`, vendeur `mage`, catalogue `cite_shops/mage.json` (avec l'Orbe d'Oblivion), `livre_flottant` (sans modèle en jeu), `arbre_du_mage` dans `plan-boutiques.json`.
+- Devanture `devanture_mage`, vendeur `mage`, catalogue `cite_shops/mage.json`, `livre_flottant` (sans modèle en jeu), `arbre_du_mage` dans `plan-boutiques.json`.
+- **Depuis B2b (2026-12-09)** : `sud/TourDuMage.java` : chapeau pointu, `etoile_geante` à 8 branches, `cristal_flottant` autour de la tour. Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
 
 ### 10. Ce qu'il faut en B
 - Reprendre la structure : tambours décalés, bord de chapeau, cristaux, porte face à l'allée.
@@ -402,6 +410,7 @@ Particules d'enchantement vanilla qui s'envolent des pages ; les pages émettent
 - Structure `sud/Enchanteur.java`, déjà en ardoise.
 - Devanture `devanture_enchanteur`, qui fait partie des blocs sans modèle en jeu.
 - Vendeur `enchanteur`, catalogue `cite_shops/enchanteur.json`, `ruelle_enchanteur` dans `plan-boutiques.json`.
+- **Depuis B2b (2026-12-09)** : `sud/Enchanteur.java` : `crepi_bleu_nuit`, corniche dorée, `livre_geant` (pages lumineuses) sur le haut de la façade, devanture au-dessus de la porte dans la variante de la ville (capture 05). Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
 
 ### 10. Ce qu'il faut en B
 - Ajouter le livre en façade et passer les murs en bleu nuit.
@@ -443,6 +452,7 @@ Bulles qui montent du col de la fiole (particules vanilla d'effet de potion).
 ### 9. Ce qui existe déjà
 - Structure `sud/Apothicaire.java`, palette `COLOMBAGES` : toit actuel en tuile rouge.
 - Devanture `devanture_apothicaire`, vendeur `apothicaire`, catalogue `cite_shops/apothicaire.json`, `pot_geant`.
+- **Depuis B2b (2026-12-09)** : `sud/Apothicaire.java` : `fiole_geante` sur le toit, `herbes_sechees`, porte centrée (Q14). Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
 
 ### 10. Ce qu'il faut en B
 - Passer au toit-terrasse, poser la fiole, ajouter l'auvent et les herbes.
@@ -486,6 +496,7 @@ Aucun.
 ### 9. Ce qui existe déjà
 - Structure `sud/Bazar.java`, palette `COLOMBAGES` avec crépi ocre : toit actuel en tuile rouge.
 - Devanture `devanture_bazar`, vendeur `marchand_bazar`, catalogue `cite_shops/marchand_bazar.json`, `ruelle_bazar` dans `plan-boutiques.json`, caisses `caisse_marchandises_*` (sans modèle en jeu).
+- **Depuis B2b (2026-12-09)** : `sud/Bazar.java` : trois tentes rayées (`Bati.toilePente`), `sac_dos_geant`, `ballot`, toit `tuile_turquoise`. Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
 
 ### 10. Ce qu'il faut en B
 - Ajouter les tentes en façade et le sac géant, changer la couverture.
@@ -529,6 +540,7 @@ Scintillement autour de la gemme (particules vanilla de type « étincelle »).
 - Structure `sud/Bijouterie.java`, toit en ardoise.
 - Devanture `devanture_joaillier`, qui fait partie des blocs sans modèle en jeu.
 - Vendeur `joaillier`, catalogue `cite_shops/joaillier.json`, `ruelle_bijouterie` dans `plan-boutiques.json`.
+- **Depuis B2b (2026-12-09)** : `sud/Bijouterie.java` : `gemme_taillee_geante` au-dessus du toit, `cadre_dore`, vitrine. Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
 
 ### 10. Ce qu'il faut en B
 - Refaire la façade en verre et or, passer au toit plat, poser la gemme.
@@ -573,6 +585,7 @@ Aucun.
 ### 9. Ce qui existe déjà
 - Structure `jeux/StandDeTir.java` (celle qui est enregistrée ; `sud/StandDeTir.java` existe aussi) : toit actuel en tuile rouge.
 - Devanture `devanture_stand_de_tir`, vendeur `maitre_archer`, catalogue `cite_shops/maitre_archer.json`, jeu `ArcheryGame`, `pas_de_tir`, `tableau_scores`, `cible_tir` (sans modèle en jeu).
+- **Depuis B2b (2026-12-09)** : `jeux/StandDeTir.java` : `arc_geant` au-dessus de la porte, toit `tuile_verte`, `fanion`, plus de porche devant la porte. Correctif du 2026-12-09 : les deux poteaux montent jusqu'à la flèche de l'arc, qui repose sur eux par la pointe et l'empennage. Le second poteau est avancé d'un bloc, sous l'empennage. Avant, l'arc flottait. Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
 
 ### 10. Ce qu'il faut en B
 - Ajouter le portique et changer la couverture.
@@ -580,17 +593,17 @@ Aucun.
 
 ---
 
-## 14. Étals du marché — `etals_du_marche`
+## 14. Étals de la fontaine — `etals_de_la_fontaine`
 
 ### 1. Rôle
 Achat / vente de caisses, prix selon le stock
 
 ### 2. Ce qui le fait reconnaître de loin
-Une arche d'entrée de marché à chacune des deux pointes du croissant, avec un grand panneau, et derrière, les auvents rayés des étals.
+Une arche d'entrée de marché à chacune des deux pointes du croissant, avec un grand panneau, et au centre de la place, autour de la fontaine, les auvents rayés des étals.
 
 ### 3. Silhouette
 - Une arche de pierre et de bois à chaque pointe du croissant : deux piles de 10 blocs, un linteau, un panneau au-dessus.
-- Derrière, les étals existants sous leurs auvents rayés, et des caisses empilées.
+- Autour de la fontaine, les 8 étals existants sous leurs auvents rayés, comptoir tourné vers la fontaine, et leurs caisses de marchandises en façade.
 
 ### 4. Couleurs et matériaux
 - Pierre claire pour les piles (`pierre_chainage`), bois pour le linteau.
@@ -607,13 +620,14 @@ Sous chaque arche, 10 blocs de passage, dans l'axe de la rue qui part de la poin
 Aucun.
 
 ### 8. Croquis
-![Croquis des étals du marché](img/concepts/etals_du_marche.png)
+![Croquis des étals de la fontaine](img/concepts/etals_de_la_fontaine.png)
 
 Le croquis montre une seule pointe : l'arche et deux étals.
 
 ### 9. Ce qui existe déjà
-- Structure `place/Marche.java`, étals sur l'arc du croissant.
+- Structure `place/Marche.java`, en deux passes : le décor du croissant (promenade, bannières, îlots, lampadaires) sur l'arc `etals_du_marche`, qui ne porte plus d'étal depuis B2a, puis 8 étals de 5 blocs en anneau autour de la fontaine (`etals_de_la_fontaine`, lots `etal_*` de `plan-circulation.json`), les allées nord, sud, est et ouest laissées libres.
 - Vendeur `crieur_marche` (`boutiques/CrieurMarche.java`), `etal_marche`, `auvent_raye_*`, `caisse_marchandises_*`. L'étal et les 3 caisses font partie des blocs sans modèle en jeu.
+- **Depuis B2b (2026-12-09)** : Arches du marché (concept 14), auvents incliné et droit combinés (`Auvent.etal`), becs sans vasque `fontaine_bec_seul` dans la fontaine. Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
 
 ### 10. Ce qu'il faut en B
 - Ajouter les deux arches aux pointes du croissant.
@@ -653,6 +667,7 @@ Particules de portail vanilla qui flottent sur le parvis, pour annoncer la salle
 ### 9. Ce qui existe déjà
 - Structure `eglise/Cathedrale.java` (avec `CathedraleTour`, `Gothique`) et salle `eglise/SalleDesPortails.java` : toit et flèche actuels en tuile rouge.
 - Vendeurs `portier_portails` et `colporteur` (catalogue `cite_shops/colporteur.json`), portails `PortalBlock`, définitions `data/interregne/cite_portails.json`, parvis `parvis_de_l_eglise` dans `plan-decor.json`.
+- **Depuis B2b (2026-12-09)** : `eglise/Cathedrale.java`, `CathedraleTour.java` et `EgliseMats` : couverture en ardoise (`EgliseMats.TOIT`, Q13), `rosace` lumineuse, `cadran_clocher` (pièce géante) et `horloge_clocher` (aiguilles qui suivent l'heure) (blocs d'aiguilles relevés dans la save sur les faces est, sud et ouest ; la face nord n'en a pas), grandes bannières dans les bas-côtés. Correctif du 2026-12-09 : derrière l'autel, plus de grande bannière devant le vitrail de l'abside. Il n'en reste que là où le mur est plein. Captures : `img/cite-b2b/vues/` et `img/cite-b2b/coupes/`.
 
 ### 10. Ce qu'il faut en B
 - Changer la couverture si Duncan valide l'ardoise, percer la rosace, ajouter les particules du parvis.

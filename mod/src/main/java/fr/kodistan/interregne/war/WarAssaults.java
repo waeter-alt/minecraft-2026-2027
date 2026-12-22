@@ -22,6 +22,7 @@ import fr.kodistan.interregne.pvp.SafeZones;
 import fr.kodistan.interregne.region.BuildingDepotRegional;
 import fr.kodistan.interregne.region.DepotPillage;
 import fr.kodistan.interregne.region.RegionData;
+import fr.kodistan.interregne.rpg.xp.XpColonie;
 import fr.kodistan.interregne.walls.Terrain;
 import fr.kodistan.interregne.walls.WallLevels;
 import fr.kodistan.interregne.walls.WallRegistry;
@@ -193,6 +194,9 @@ public final class WarAssaults
         /** Game time at which the assault is pushed back if it hasn't won. */
         long deadline;
         ServerBossEvent clock;
+        /** Players sampled near the defender's town hall while the assault ran, per side: the siege XP goes to the winners'. */
+        final Set<UUID> presentsAttaque = new HashSet<>();
+        final Set<UUID> presentsDefense = new HashSet<>();
 
         Assault(final IColony defender, final IColony attacker, final UUID commander)
         {
@@ -248,15 +252,19 @@ public final class WarAssaults
     {
         final int legionnaires = legionLevels.size();
         final int archers = archerLevels.size();
+        if (fr.kodistan.interregne.admin.Pause.active())
+        {
+            return fr.kodistan.interregne.admin.Pause.REFUS;
+        }
         if (BY_DEFENDER.containsKey(defender.getID()))
         {
-            return "Cette colonie subit déjà un assaut.";
+            return "Cette ville subit déjà un assaut.";
         }
         // The dev slice attacks as the defender itself; a real attacker needs a war it declared, its notice over
         if (attacker.getID() != defender.getID()
               && !fr.kodistan.interregne.politics.Diplomacy.mayAssault(level.getServer(), attacker.getID(), defender.getID()))
         {
-            return "Impossible : aucune guerre ouverte contre cette colonie.";
+            return "Impossible : aucune guerre ouverte contre cette ville.";
         }
         if (attacker.getID() != defender.getID())
         {
@@ -268,17 +276,17 @@ public final class WarAssaults
         }
         if (SafeZones.get(level.getServer()).at(level.dimension(), defender.getCenter()) != null)
         {
-            return "Impossible : cette colonie est en zone sûre.";
+            return "Impossible : cette ville est en zone sûre.";
         }
         if (defender.getBuildingManager().getBuildings().isEmpty())
         {
-            return "Impossible : cette colonie n'a aucun bâtiment.";
+            return "Impossible : cette ville n'a aucun bâtiment.";
         }
 
         final BlockPos spawnPos = rally != null ? rally : pickSpawn(level, defender);
         if (spawnPos == null)
         {
-            return "Impossible de trouver un point de ralliement autour de la colonie.";
+            return "Impossible de trouver un point de ralliement autour de la ville.";
         }
 
         final AssautEvent event = new AssautEvent(defender);
@@ -1562,6 +1570,7 @@ public final class WarAssaults
         {
             if (assault.townHallTaken && !assault.over)
             {
+                recompenserSiege(event.getServer(), assault, true);
                 // end first: it adds this assault to the war's tally, which the victory then reads for the recap
                 end(assault, "§cL'hôtel de ville de " + assault.defender.getName() + " est tombé§r : " + assault.attacker.getName() + " gagne la guerre.");
                 Diplomacy.victory(event.getServer(), assault.attacker, assault.defender);
@@ -1572,6 +1581,7 @@ public final class WarAssaults
                 final long left = assault.deadline - level.getGameTime();
                 if (left <= 0)
                 {
+                    recompenserSiege(event.getServer(), assault, false);
                     end(assault, "§aTemps écoulé§r : l'assaut sur " + assault.defender.getName() + " est repoussé.", true);
                 }
                 else
@@ -1583,6 +1593,10 @@ public final class WarAssaults
                     if (level.getGameTime() % 20 == 0)
                     {
                         updateClock(assault, level, left);
+                    }
+                    if (level.getGameTime() % PRESENCE_STEP == 0)
+                    {
+                        echantillonnerPresents(assault, level);
                     }
                 }
             }
@@ -1608,6 +1622,9 @@ public final class WarAssaults
 
     /** How often the taking of a ruined town hall looks at who stands around it, in ticks. */
     private static final int CAPTURE_STEP = 10;
+
+    /** How often the players standing in an assault are sampled for the siege XP, in ticks. */
+    private static final int PRESENCE_STEP = 100;
 
     /** Whether the ruined town hall is the target the troops are on now: the last one left. */
     private static boolean capturing(final Assault assault)
@@ -1726,10 +1743,15 @@ public final class WarAssaults
         }
         assault.troopIds.remove(Integer.valueOf(troop.getId()));
         assault.standByTroop.remove(troop.getId());
-        assault.marched.remove(troop.getId());
+        final Marched marched = assault.marched.remove(troop.getId());
+        if (marched != null && troop.level().getServer() != null)
+        {
+            Garrison.fallen(troop.level().getServer(), assault.attacker, marched.kind(), marched.level());
+        }
         if (assault.troopIds.isEmpty() && !assault.over)
         {
             GARRISON_WINS.put(assault.defender.getID(), assault.guardKills == assault.troopsDead);
+            recompenserSiege(troop.level().getServer(), assault, false);
             end(assault, "§aAssaut repoussé§r : " + assault.defender.getName() + " tient toujours.", true);
         }
     }
@@ -1808,10 +1830,10 @@ public final class WarAssaults
      * Readings for scenarios and dev tooling.
      */
     /**
-     * Clears a hut's war-ruin status once its repair work order actually finishes (not when it's merely
-     * requested — {@link fr.kodistan.interregne.colony.InstantBuilder#complete} calls this). Applies to any way the
-     * building gets repaired, not just the "Tout reconstruire" button; a no-op if it wasn't ruined in the first
-     * place (an ordinary repair, unrelated to the war system).
+     * Clears a hut's war-ruin status once a site that lays its whole plan again actually finishes (not when it's merely
+     * requested — {@link fr.kodistan.interregne.colony.InstantBuilder#complete} calls this): a repair, the "Tout
+     * reconstruire" button's or any other, but also an upgrade or a new build, which a player may pick instead. A no-op if
+     * it wasn't ruined in the first place.
      */
     public static void onRepairCompleted(final ServerLevel level, final IColony colony, final BlockPos hut)
     {
@@ -1876,18 +1898,46 @@ public final class WarAssaults
         {
             return;
         }
+        // The town stands as the assault found it (as its garrison, see Garrison#buy): a breach rebuilt in 30 s would
+        // leave the troops pushing on a wall the assault thinks open
+        if (hasAssault(colony))
+        {
+            player.sendSystemMessage(Component.literal("Impossible pendant un assaut : la ville se reconstruira une fois le combat fini.")
+              .withStyle(net.minecraft.ChatFormatting.RED));
+            return;
+        }
         final WarRuinsData ruins = WarRuinsData.get(level);
         final List<IBuilding> targets = new ArrayList<>();
+        boolean underway = false;
         for (final IBuilding b : colony.getBuildingManager().getBuildings().values())
         {
-            if (ruins.isRuined(b.getID()))
+            if (!ruins.isRuined(b.getID()))
             {
-                targets.add(b);
+                continue;
             }
+            // Still a ruin until its site ends: a second click while it runs must neither pay again nor start a second site
+            if (fr.kodistan.interregne.colony.InstantBuilder.busy(level, b.getID()))
+            {
+                underway = true;
+                continue;
+            }
+            // Paid for in one go below: a building whose repair would be refused must not be in the bill
+            final String refused = fr.kodistan.interregne.garrison.CaserneRules.refusal(colony, b);
+            if (refused != null)
+            {
+                player.sendSystemMessage(Component.literal(refused).withStyle(net.minecraft.ChatFormatting.RED));
+                continue;
+            }
+            targets.add(b);
         }
-        final boolean wallDamaged = ruins.isWallDamaged(RegionalTreasury.keyOf(colony));
+        final boolean wallBroken = ruins.isWallDamaged(RegionalTreasury.keyOf(colony));
+        final boolean wallDamaged = wallBroken && !Walls.building(colony);
         if (targets.isEmpty() && !wallDamaged)
         {
+            if (underway || wallBroken)
+            {
+                player.sendSystemMessage(Component.literal("La reconstruction est déjà en cours."));
+            }
             return;
         }
         final long wallPrice = wallDamaged ? Walls.repairPrice(level, colony) : 0;
@@ -2110,7 +2160,7 @@ public final class WarAssaults
         final Assault assault = BY_DEFENDER.get(defenderId);
         if (assault == null || assault.over || assault.attacker.getID() != attacker.getID())
         {
-            return "Aucun assaut de votre colonie en cours contre elle.";
+            return "Aucun assaut de votre ville en cours contre elle.";
         }
         end(assault, "Les troupes sont rappelées.");
         return null;
@@ -2135,6 +2185,70 @@ public final class WarAssaults
     {
         final Assault assault = BY_DEFENDER.get(defenderId);
         return assault != null && !assault.over && assault.attacker.getID() == attackerId;
+    }
+
+    /**
+     * Adds the players standing in the assault right now to their side's presents: same dimension as the defender's
+     * town hall and within {@link AssaultRespawn#ZONE} of it, real members of the attacker, or of the defender or one of
+     * its engaged allies. The commander always counts.
+     */
+    private static void echantillonnerPresents(final Assault assault, final ServerLevel level)
+    {
+        final MinecraftServer server = level.getServer();
+        final BlockPos hall = assault.defender.getCenter();
+        final net.minecraft.resources.ResourceLocation dimHdv = assault.defender.getDimension().location();
+        final List<IColony> defense = new ArrayList<>();
+        defense.add(assault.defender);
+        for (final int helperId : fr.kodistan.interregne.politics.AllyAid.get(server).engagedHelpers(assault.defender.getID()))
+        {
+            final IColony helper = IColonyManager.getInstance().getColonyByWorld(helperId, level);
+            if (helper != null)
+            {
+                defense.add(helper);
+            }
+        }
+        for (final ServerPlayer player : server.getPlayerList().getPlayers())
+        {
+            final UUID uuid = player.getUUID();
+            final net.minecraft.resources.ResourceLocation dimJoueur = player.level().dimension().location();
+            final XpColonie.Camp attaque = XpColonie.camp(uuid.equals(assault.commander), XpColonie.membreReel(assault.attacker, uuid));
+            if (XpColonie.present(dimJoueur, player.blockPosition(), dimHdv, hall, AssaultRespawn.ZONE, attaque))
+            {
+                assault.presentsAttaque.add(uuid);
+            }
+            boolean membreDefense = false;
+            for (final IColony colonie : defense)
+            {
+                if (XpColonie.membreReel(colonie, uuid))
+                {
+                    membreDefense = true;
+                    break;
+                }
+            }
+            if (XpColonie.present(dimJoueur, player.blockPosition(), dimHdv, hall, AssaultRespawn.ZONE, XpColonie.camp(false, membreDefense)))
+            {
+                assault.presentsDefense.add(uuid);
+            }
+        }
+    }
+
+    /**
+     * The assault has a winner: its side's presents earn the siege XP. Called only where a victory is decided (town
+     * hall taken, time out, troops all fallen), never from {@link #end}, which a server stop, an intendant or a recall
+     * also go through.
+     */
+    private static void recompenserSiege(@Nullable final MinecraftServer server, final Assault assault, final boolean attaquantGagne)
+    {
+        if (server == null)
+        {
+            return;
+        }
+        final Set<UUID> vainqueurs = new HashSet<>(attaquantGagne ? assault.presentsAttaque : assault.presentsDefense);
+        if (attaquantGagne && assault.commander != null)
+        {
+            vainqueurs.add(assault.commander);
+        }
+        XpColonie.siegeGagne(server, vainqueurs);
     }
 
     /**
@@ -2166,6 +2280,8 @@ public final class WarAssaults
                 end(assault, "", false, server, colony);
             }
         }
+        // Its soldiers at war (marching or fighting) have no garrison to come back to
+        fr.kodistan.interregne.garrison.GarrisonRoster.get(server).forgetCampaigns(colony);
     }
 
     /**

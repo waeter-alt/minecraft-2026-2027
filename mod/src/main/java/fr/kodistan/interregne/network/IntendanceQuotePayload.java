@@ -15,10 +15,11 @@ import java.util.List;
 /**
  * Exactly what the Intendance would settle for a colony, row by row, as the server counts it: the citizens it would
  * tend and the supplies it would deliver, each with its price, then each card's total in Couronnes and Influence.
- * What the colony already handles itself is not in it, so the page never shows it.
+ * What the colony already handles itself is not in it, so the page never shows it. {@code influence}: what that colony
+ * holds, for a page showing a colony other than the player's own (the HUD has the live value of his own).
  */
 public record IntendanceQuotePayload(int colony, List<Care> care, long careGold, long careInfluence, List<Supply> supplies, long supplyGold,
-                                     long supplyInfluence) implements CustomPacketPayload
+                                     long supplyInfluence, long influence) implements CustomPacketPayload
 {
     /**
      * A citizen the Intendance would cure (sick) or feed.
@@ -66,9 +67,11 @@ public record IntendanceQuotePayload(int colony, List<Care> care, long careGold,
           SUPPLY_LIST.encode(buf, quote.supplies());
           ByteBufCodecs.VAR_LONG.encode(buf, quote.supplyGold());
           ByteBufCodecs.VAR_LONG.encode(buf, quote.supplyInfluence());
+          ByteBufCodecs.VAR_LONG.encode(buf, quote.influence());
       },
       buf -> new IntendanceQuotePayload(ByteBufCodecs.VAR_INT.decode(buf), CARE_LIST.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf),
-        ByteBufCodecs.VAR_LONG.decode(buf), SUPPLY_LIST.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf)));
+        ByteBufCodecs.VAR_LONG.decode(buf), SUPPLY_LIST.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf),
+        ByteBufCodecs.VAR_LONG.decode(buf)));
 
     @Override
     public Type<? extends CustomPacketPayload> type()

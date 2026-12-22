@@ -1,6 +1,6 @@
 {
   "_comment": "Names (only when MineColonies' is unclear or wrong) and plain-French descriptions of every building, for the catalogue and our hut screens. Each description says what the building is FOR in La Couronne Vacante and how it differs from its look-alikes. Keep each under about 110 characters: the catalogue's detail panel is narrow.",
-  "townhall": {"name": "Hôtel de ville", "desc": "Le cœur de la colonie : il la fonde, garde son trésor et règle qui peut y construire."},
+  "townhall": {"name": "Hôtel de ville", "desc": "Le cœur de la ville : il la fonde, garde son trésor et règle qui peut y construire."},
   "residence": {"desc": "Loge vos citoyens : chaque lit libre attire un nouvel arrivant. Plus de lits à chaque niveau."},
   "tavern": {"desc": "Loge quelques citoyens et accueille des visiteurs, que vous pouvez recruter contre paiement."},
   "hospital": {"desc": "Soigne les citoyens malades ou blessés."},
@@ -38,12 +38,13 @@
   "florist": {"name": "Fleuriste", "desc": "Cultive les fleurs de votre choix, avec du compost.", "flow": [["minecolonies:compost"], ["poppy", "dandelion", "cornflower"]]},
   "alchemist": {"name": "Alchimiste", "desc": "Prépare des potions et cultive ce qu'il faut pour : verrues du Nether, gui.", "flow": [["nether_wart", "glass_bottle"], ["potion"]]},
   "enchanter": {"name": "Enchanteur", "desc": "Enchante des livres avec l'expérience des autres ouvriers.", "flow": [["experience_bottle", "book"], ["enchanted_book"]]},
-  "warehouse": {"name": "Entrepôt", "desc": "Ce que vos huttes produisent y arrive seul toutes les 10 s, puis repart où il faut. Un seul par colonie."},
+  "warehouse": {"name": "Entrepôt", "desc": "Ce que vos huttes produisent y arrive seul toutes les 10 s, puis repart où il faut. Un seul par ville."},
   "postbox": {"name": "Boîte aux lettres", "desc": "Commandez des objets de l'entrepôt : ils arrivent dans la boîte."},
   "relais_commercial": {"name": "Relais commercial", "desc": "Concluez des contrats avec vos alliés : une caravane livre les caisses par la route, sans rien porter."},
-  "banque_regionale": {"name": "Banque régionale", "desc": "Garde le trésor de la colonie : son niveau fixe ce que le coffre peut contenir, et la salle des coffres se remplit à mesure. Une seule par colonie."},
-  "mine_couronnes": {"name": "Mine à couronnes", "desc": "Un mineur y extrait des Couronnes tout seul. L'or s'entasse dans la mine jusqu'à un plafond fixé par son niveau : ramassez-le pour le verser au trésor de la colonie."},
-  "depot_regional": {"name": "Dépôt Régional", "desc": "Fabrique les caisses de la région de la colonie : plus il monte en niveau, plus elles sortent vite. Un seul par colonie."},
+  "banque_regionale": {"name": "Banque régionale", "desc": "Garde le trésor de la ville : son niveau fixe ce que le coffre peut contenir, et la salle des coffres se remplit à mesure. Une seule par ville."},
+  "mine_couronnes": {"name": "Mine à couronnes", "desc": "Un mineur y extrait des Couronnes tout seul. L'or s'entasse dans la mine jusqu'à un plafond fixé par son niveau : ramassez-le pour le verser au trésor de la ville."},
+  "ecurie": {"name": "Écurie", "desc": "Tes chevaux y ont chacun leur box. Plus de places et un repos plus court à chaque niveau. Une seule par ville."},
+  "depot_regional": {"name": "Dépôt Régional", "desc": "Fabrique les caisses de la région de la ville : plus il monte en niveau, plus elles sortent vite. Un seul par ville."},
   "stash": {"name": "Cachette", "desc": "Déposez-y des objets : ils partent à l'entrepôt."},
   "guardtower": {"name": "Tour de garde", "desc": "Loge UN garde et agrandit le territoire. La défense la plus simple."},
   "barracks": {"name": "Caserne", "desc": "Le quartier général de la défense : les Tours de caserne se posent autour d'elle."},
@@ -52,6 +53,6 @@
   "combatacademy": {"name": "Académie de combat", "desc": "Entraîne les gardes chevaliers à l'épée."},
   "school": {"name": "École", "desc": "Instruit les ENFANTS : ils deviennent des adultes plus intelligents."},
   "library": {"name": "Bibliothèque", "desc": "Les ADULTES y étudient pour gagner en intelligence et mieux travailler."},
-  "university": {"name": "Université", "desc": "Mène les recherches de la colonie, qui débloquent bâtiments et améliorations."},
-  "mysticalsite": {"name": "Site mystique", "desc": "Ne produit rien : il rend toute la colonie plus heureuse."}
+  "university": {"name": "Université", "desc": "Mène les recherches de la ville, qui débloquent bâtiments et améliorations."},
+  "mysticalsite": {"name": "Site mystique", "desc": "Ne produit rien : il rend toute la ville plus heureuse."}
 }
