@@ -254,7 +254,7 @@ public final class MusicProbe
         private static final int ZONE_TICKS = 300;
 
     /**
-     * City, the stair's lower half (still the city), the stair past its middle, the platform, then the three dungeons one after
+     * City, the stair up to its last flight (still the city), its top terrace, the platform, then the three dungeons one after
      * the other and out of them again: each time the source and the track the music plays are written down, and compared to
      * what the zone must play. Positions are the real ones (the palace's polygon is the plan's, set in the zone as the
      * generation sets it); the dungeons are told by the client's own entry point, as the server's payload does.
@@ -266,8 +266,8 @@ public final class MusicProbe
         etapeTicks++;
         final Object[][] visites = {
           {"cité, devant l'escalier", fr.kodistan.interregne.music.MusicSource.CITY, "music.cite."},
-          {"escalier, avant le milieu (z -70)", fr.kodistan.interregne.music.MusicSource.CITY, "music.cite."},
-          {"escalier, après le milieu (z -80)", fr.kodistan.interregne.music.MusicSource.PALAIS, "music.palais.daggerfall_palace"},
+          {"escalier, palier A sous la dernière volée (z -105)", fr.kodistan.interregne.music.MusicSource.CITY, "music.cite."},
+          {"haut des marches, terrasse (z -125)", fr.kodistan.interregne.music.MusicSource.PALAIS, "music.palais.daggerfall_palace"},
           {"plateforme du palais (z -200)", fr.kodistan.interregne.music.MusicSource.PALAIS, "music.palais.daggerfall_palace"},
           {"donjon 1", fr.kodistan.interregne.music.MusicSource.DONJON_1, "music.donjon_1.deku_tree"},
           {"donjon 2", fr.kodistan.interregne.music.MusicSource.DONJON_2, "music.donjon_2.great_bay_temple"},
@@ -289,8 +289,8 @@ public final class MusicProbe
                     ClientMusic.setCityZone(fr.kodistan.interregne.cite.CiteGenerator.musicZone(CitePlan.load(), old.dimension(), (int) Math.round(fountainX), (int) Math.round(fountainZ)));
                     saute(mc, 100);
                 }
-                case 1 -> saute(mc, -70);
-                case 2 -> saute(mc, -80);
+                case 1 -> saute(mc, -105);
+                case 2 -> saute(mc, -125);
                 case 3 -> saute(mc, -200);
                 case 4 -> ClientMusic.setDungeon(1);
                 case 5 -> ClientMusic.setDungeon(2);

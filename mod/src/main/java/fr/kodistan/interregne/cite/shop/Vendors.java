@@ -48,7 +48,7 @@ public final class Vendors
         NAMES.put("epicier", "Épicier");
         // Figurants: no shop, they only give the city its crowd (see Figurants)
         NAMES.put("garde_imperial", "Garde impérial");
-        // The palace stairs' guards: silent, nothing written above them (ShopkeeperEntity.anonyme)
+        // The palace guards: a few short lines (dialogues.json), nothing written above them (ShopkeeperEntity.anonyme)
         NAMES.put("garde_palais", "Garde du palais");
         NAMES.put("passant", "Passant");
         NAMES.put("passante", "Passante");
@@ -62,7 +62,7 @@ public final class Vendors
     }
 
     /**
-     * Figurants with no line to say and no name drawn above them.
+     * NPCs with no name drawn above them, whether or not they have lines (the palace guards do, since 2026-12-22).
      */
     public static final java.util.Set<String> MUETS = java.util.Set.of("garde_palais");
 
