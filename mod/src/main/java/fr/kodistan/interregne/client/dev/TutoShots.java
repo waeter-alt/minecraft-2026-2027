@@ -278,6 +278,11 @@ public final class TutoShots
             apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT), Parcours.MURAILLES);
             mc.setScreen(null);
         });
+        // Right after « Ta ville tient debout ! »: the « À découvrir » chapter, its dots, never the end card yet (naif-2)
+        carte(targets, "tuto-carte-decouvrir", () -> {
+            apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE, Parcours.DECORE), "");
+            mc.setScreen(null);
+        });
         carte(targets, "tuto-carte-fin", () -> {
             apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE, Parcours.DECORE), Parcours.FIN);
             fr.kodistan.interregne.client.rpg.classes.ClientClasses.forcer(null, false);
@@ -773,6 +778,20 @@ public final class TutoShots
         if (actions.contains(Parcours.DECORE))
         {
             payes.add(Parcours.DECORATION);
+        }
+        if (Parcours.FIN.equals(suivi))
+        {
+            // The end card comes once nothing else is open, the « À découvrir » ones and act 2's leftovers included
+            for (final Parcours.Objectif each : Parcours.objectifs())
+            {
+                if (each.facultatif())
+                {
+                    each.taches().forEach(t -> batiments.put(t.cle(), List.of(1)));
+                    payes.add(each.id());
+                }
+            }
+            faites.add(Parcours.TERRASSEMENT);
+            payes.add(Parcours.TERRAFORMATION);
         }
         etat(key, batiments, faites, Set.of("townhall", "warehouse"), payes, suivi);
     }

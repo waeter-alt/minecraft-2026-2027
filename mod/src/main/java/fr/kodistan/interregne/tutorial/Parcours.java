@@ -446,7 +446,8 @@ public final class Parcours
 
     /**
      * The objective the card details: the last one the player (or his town) moved, while it is still open; else the first
-     * open one of the main course in the table's order; else the first open optional one. Null once nothing is open.
+     * open one of the main course in the table's order; else the first open optional one; the end card only once nothing
+     * else is open. Null once nothing is open.
      */
     @Nullable
     public static Objectif suivi(final Etat etat, @Nullable final String dernierAvance)
@@ -476,11 +477,13 @@ public final class Parcours
         // Level 2 reached: what was left of act 2 still counts, but the card never goes back to it (T3)
         final boolean apresNiveau2 = niveau2 != null && fait(niveau2, etat);
         final Objectif dernier = byId(dernierAvance);
-        if (dernier != null && ouvert(dernier, etat) && !(apresNiveau2 && dernier.acte() == Acte.NIVEAU_2))
+        if (dernier != null && !dernier.id().equals(FIN) && ouvert(dernier, etat) && !(apresNiveau2 && dernier.acte() == Acte.NIVEAU_2))
         {
             return dernier;
         }
-        final List<Objectif> ouverts = ouverts(etat);
+        // The end card comes last of all, the « À découvrir » ones included: shown before them, it said « Et maintenant ? »
+        // while five tasks waited behind it, and the panel then vanished without a word (naif-2, 139-151, 185)
+        final List<Objectif> ouverts = ouverts(etat).stream().filter(o -> !o.id().equals(FIN)).toList();
         for (final Objectif objectif : ouverts)
         {
             if (!objectif.facultatif() && !(apresNiveau2 && objectif.acte() == Acte.NIVEAU_2))
@@ -495,6 +498,12 @@ public final class Parcours
             {
                 return objectif;
             }
+        }
+        // Act 2's leftovers (a path never traced) do not hold the end card back: they come after it, as before
+        final Objectif fin = BY_ID.get(FIN);
+        if (fin != null && ouvert(fin, etat))
+        {
+            return fin;
         }
         return ouverts.isEmpty() ? null : ouverts.get(0);
     }
