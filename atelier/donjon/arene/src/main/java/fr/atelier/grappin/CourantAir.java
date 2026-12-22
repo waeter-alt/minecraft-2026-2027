@@ -67,9 +67,7 @@ public class CourantAir extends Block {
         Direction sens = etat.getValue(SENS);
         int force = etat.getValue(FORCE);
         double v = FiletVentCalcul.vitesse(force);
-        int travers1 = sens.getAxis() == Direction.Axis.X ? pos.getZ() : pos.getX();        // les deux coordonnees en travers du courant
-        int travers2 = sens.getAxis() == Direction.Axis.Y ? pos.getZ() : pos.getY();
-        if (Math.floorMod(travers1 + travers2, 2) == 0 && alea.nextDouble() < FiletVentCalcul.chance(force)) {
+        if (alea.nextDouble() < FiletVentCalcul.chance(force)) {                    // chaque case du courant (12/12 : une sur deux ne se voyait pas)
             niveau.addAlwaysVisibleParticle(Grappin.FILET_VENT.get(), true, pos.getX() + alea.nextDouble(), pos.getY() + alea.nextDouble(),
                     pos.getZ() + alea.nextDouble(), sens.getStepX() * v, sens.getStepY() * v, sens.getStepZ() * v);
         }

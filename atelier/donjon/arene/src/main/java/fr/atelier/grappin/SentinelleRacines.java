@@ -3,6 +3,8 @@
 // pas au soleil et ne se noie pas en noye.
 package fr.atelier.grappin;
 
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.damagesource.DamageSource;
 import javax.annotation.Nullable;
 
 import net.minecraft.world.DifficultyInstance;
@@ -64,5 +66,26 @@ public class SentinelleRacines extends Zombie {
     @Override
     protected boolean convertsInWater() {
         return false;
+    }
+
+    // Ses propres bruitages (BruitagesRacines), plus ceux du zombie vanilla.
+    @Override
+    protected SoundEvent getAmbientSound() {
+        return BruitagesRacines.SENTINELLE_GEMIT.get();
+    }
+
+    @Override
+    protected SoundEvent getHurtSound(DamageSource source) {
+        return BruitagesRacines.SENTINELLE_TOUCHEE.get();
+    }
+
+    @Override
+    protected SoundEvent getDeathSound() {
+        return BruitagesRacines.SENTINELLE_MORT.get();
+    }
+
+    @Override
+    protected SoundEvent getStepSound() {
+        return BruitagesRacines.SENTINELLE_PAS.get();
     }
 }

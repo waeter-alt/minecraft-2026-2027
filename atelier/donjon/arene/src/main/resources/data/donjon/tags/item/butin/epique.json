@@ -1,0 +1,741 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "archers:aeternium_spear",
+      "required": false
+    },
+    {
+      "id": "archers:aether_heavy_crossbow",
+      "required": false
+    },
+    {
+      "id": "archers:aether_longbow",
+      "required": false
+    },
+    {
+      "id": "archers:aether_rapid_crossbow",
+      "required": false
+    },
+    {
+      "id": "archers:aether_spear",
+      "required": false
+    },
+    {
+      "id": "archers:auto_fire_hook",
+      "required": false
+    },
+    {
+      "id": "archers:large_quiver",
+      "required": false
+    },
+    {
+      "id": "archers:netherite_heavy_crossbow",
+      "required": false
+    },
+    {
+      "id": "archers:netherite_longbow",
+      "required": false
+    },
+    {
+      "id": "archers:netherite_ranger_armor_chest",
+      "required": false
+    },
+    {
+      "id": "archers:netherite_ranger_armor_feet",
+      "required": false
+    },
+    {
+      "id": "archers:netherite_ranger_armor_head",
+      "required": false
+    },
+    {
+      "id": "archers:netherite_ranger_armor_legs",
+      "required": false
+    },
+    {
+      "id": "archers:netherite_rapid_crossbow",
+      "required": false
+    },
+    {
+      "id": "archers:netherite_shortbow",
+      "required": false
+    },
+    {
+      "id": "archers:netherite_spear",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:absolution_robe_chest",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:absolution_robe_feet",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:absolution_robe_head",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:absolution_robe_legs",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:astral_robe_chest",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:astral_robe_feet",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:astral_robe_head",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:astral_robe_legs",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:avatar_robe_chest",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:avatar_robe_feet",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:avatar_robe_head",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:avatar_robe_legs",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:deathmantle_armor_chest",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:deathmantle_armor_feet",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:deathmantle_armor_head",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:deathmantle_armor_legs",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:destroyer_armor_chest",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:destroyer_armor_feet",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:destroyer_armor_head",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:destroyer_armor_legs",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:glacier_robe_chest",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:glacier_robe_feet",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:glacier_robe_head",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:glacier_robe_legs",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:justicar_armor_chest",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:justicar_armor_feet",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:justicar_armor_head",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:justicar_armor_legs",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:lightbringer_armor_chest",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:lightbringer_armor_feet",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:lightbringer_armor_head",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:lightbringer_armor_legs",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:onslaught_armor_chest",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:onslaught_armor_feet",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:onslaught_armor_head",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:onslaught_armor_legs",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:riftstalker_armor_chest",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:riftstalker_armor_feet",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:riftstalker_armor_head",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:riftstalker_armor_legs",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:rimeweave_robe_chest",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:rimeweave_robe_feet",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:rimeweave_robe_head",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:rimeweave_robe_legs",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:scarlet_robe_chest",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:scarlet_robe_feet",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:scarlet_robe_head",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:scarlet_robe_legs",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:slayer_armor_chest",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:slayer_armor_feet",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:slayer_armor_head",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:slayer_armor_legs",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:smouldering_robe_chest",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:smouldering_robe_feet",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:smouldering_robe_head",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:smouldering_robe_legs",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:strider_armor_chest",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:strider_armor_feet",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:strider_armor_head",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:strider_armor_legs",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:tempest_robe_chest",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:tempest_robe_feet",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:tempest_robe_head",
+      "required": false
+    },
+    {
+      "id": "armory_rpgs:tempest_robe_legs",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:elemental_chest",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:elemental_feet",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:elemental_head",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:elemental_legs",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:netherite_dripstone_chest",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:netherite_dripstone_feet",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:netherite_dripstone_head",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:netherite_dripstone_legs",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:netherite_kelp_chest",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:netherite_kelp_feet",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:netherite_kelp_head",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:netherite_kelp_legs",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:netherite_wind_chest",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:netherite_wind_feet",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:netherite_wind_head",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:netherite_wind_legs",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:staff_crystal_aqua",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:staff_elemental",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:staff_netherite_aqua",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:staff_netherite_terra",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:staff_netherite_wind",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:staff_ruby_terra",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:wand_netherite_aqua",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:wand_netherite_terra",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:wand_netherite_wind",
+      "required": false
+    },
+    {
+      "id": "jewelry:netherite_citrine_necklace",
+      "required": false
+    },
+    {
+      "id": "jewelry:netherite_citrine_ring",
+      "required": false
+    },
+    {
+      "id": "jewelry:netherite_jade_necklace",
+      "required": false
+    },
+    {
+      "id": "jewelry:netherite_jade_ring",
+      "required": false
+    },
+    {
+      "id": "jewelry:netherite_ruby_necklace",
+      "required": false
+    },
+    {
+      "id": "jewelry:netherite_ruby_ring",
+      "required": false
+    },
+    {
+      "id": "jewelry:netherite_sapphire_necklace",
+      "required": false
+    },
+    {
+      "id": "jewelry:netherite_sapphire_ring",
+      "required": false
+    },
+    {
+      "id": "jewelry:netherite_tanzanite_necklace",
+      "required": false
+    },
+    {
+      "id": "jewelry:netherite_tanzanite_ring",
+      "required": false
+    },
+    {
+      "id": "jewelry:netherite_topaz_necklace",
+      "required": false
+    },
+    {
+      "id": "jewelry:netherite_topaz_ring",
+      "required": false
+    },
+    {
+      "id": "paladins:aeternium_claymore",
+      "required": false
+    },
+    {
+      "id": "paladins:aeternium_great_hammer",
+      "required": false
+    },
+    {
+      "id": "paladins:aeternium_kite_shield",
+      "required": false
+    },
+    {
+      "id": "paladins:aeternium_mace",
+      "required": false
+    },
+    {
+      "id": "paladins:aether_claymore",
+      "required": false
+    },
+    {
+      "id": "paladins:aether_great_hammer",
+      "required": false
+    },
+    {
+      "id": "paladins:aether_holy_staff",
+      "required": false
+    },
+    {
+      "id": "paladins:aether_kite_shield",
+      "required": false
+    },
+    {
+      "id": "paladins:aether_mace",
+      "required": false
+    },
+    {
+      "id": "paladins:netherite_claymore",
+      "required": false
+    },
+    {
+      "id": "paladins:netherite_crusader_armor_chest",
+      "required": false
+    },
+    {
+      "id": "paladins:netherite_crusader_armor_feet",
+      "required": false
+    },
+    {
+      "id": "paladins:netherite_crusader_armor_head",
+      "required": false
+    },
+    {
+      "id": "paladins:netherite_crusader_armor_legs",
+      "required": false
+    },
+    {
+      "id": "paladins:netherite_great_hammer",
+      "required": false
+    },
+    {
+      "id": "paladins:netherite_holy_staff",
+      "required": false
+    },
+    {
+      "id": "paladins:netherite_holy_wand",
+      "required": false
+    },
+    {
+      "id": "paladins:netherite_kite_shield",
+      "required": false
+    },
+    {
+      "id": "paladins:netherite_mace",
+      "required": false
+    },
+    {
+      "id": "paladins:netherite_prior_robe_chest",
+      "required": false
+    },
+    {
+      "id": "paladins:netherite_prior_robe_feet",
+      "required": false
+    },
+    {
+      "id": "paladins:netherite_prior_robe_head",
+      "required": false
+    },
+    {
+      "id": "paladins:netherite_prior_robe_legs",
+      "required": false
+    },
+    {
+      "id": "paladins:ruby_holy_staff",
+      "required": false
+    },
+    {
+      "id": "rogues:aeternium_dagger",
+      "required": false
+    },
+    {
+      "id": "rogues:aeternium_double_axe",
+      "required": false
+    },
+    {
+      "id": "rogues:aeternium_glaive",
+      "required": false
+    },
+    {
+      "id": "rogues:aeternium_sickle",
+      "required": false
+    },
+    {
+      "id": "rogues:aether_dagger",
+      "required": false
+    },
+    {
+      "id": "rogues:aether_double_axe",
+      "required": false
+    },
+    {
+      "id": "rogues:aether_glaive",
+      "required": false
+    },
+    {
+      "id": "rogues:aether_sickle",
+      "required": false
+    },
+    {
+      "id": "rogues:netherite_assassin_armor_chest",
+      "required": false
+    },
+    {
+      "id": "rogues:netherite_assassin_armor_feet",
+      "required": false
+    },
+    {
+      "id": "rogues:netherite_assassin_armor_head",
+      "required": false
+    },
+    {
+      "id": "rogues:netherite_assassin_armor_legs",
+      "required": false
+    },
+    {
+      "id": "rogues:netherite_berserker_armor_chest",
+      "required": false
+    },
+    {
+      "id": "rogues:netherite_berserker_armor_feet",
+      "required": false
+    },
+    {
+      "id": "rogues:netherite_berserker_armor_head",
+      "required": false
+    },
+    {
+      "id": "rogues:netherite_berserker_armor_legs",
+      "required": false
+    },
+    {
+      "id": "rogues:netherite_dagger",
+      "required": false
+    },
+    {
+      "id": "rogues:netherite_double_axe",
+      "required": false
+    },
+    {
+      "id": "rogues:netherite_glaive",
+      "required": false
+    },
+    {
+      "id": "rogues:netherite_sickle",
+      "required": false
+    },
+    {
+      "id": "runes:large_rune_pouch",
+      "required": false
+    },
+    {
+      "id": "wizards:aether_wizard_staff",
+      "required": false
+    },
+    {
+      "id": "wizards:netherite_arcane_robe_chest",
+      "required": false
+    },
+    {
+      "id": "wizards:netherite_arcane_robe_feet",
+      "required": false
+    },
+    {
+      "id": "wizards:netherite_arcane_robe_head",
+      "required": false
+    },
+    {
+      "id": "wizards:netherite_arcane_robe_legs",
+      "required": false
+    },
+    {
+      "id": "wizards:netherite_fire_robe_chest",
+      "required": false
+    },
+    {
+      "id": "wizards:netherite_fire_robe_feet",
+      "required": false
+    },
+    {
+      "id": "wizards:netherite_fire_robe_head",
+      "required": false
+    },
+    {
+      "id": "wizards:netherite_fire_robe_legs",
+      "required": false
+    },
+    {
+      "id": "wizards:netherite_frost_robe_chest",
+      "required": false
+    },
+    {
+      "id": "wizards:netherite_frost_robe_feet",
+      "required": false
+    },
+    {
+      "id": "wizards:netherite_frost_robe_head",
+      "required": false
+    },
+    {
+      "id": "wizards:netherite_frost_robe_legs",
+      "required": false
+    },
+    {
+      "id": "wizards:staff_crystal_arcane",
+      "required": false
+    },
+    {
+      "id": "wizards:staff_netherite_arcane",
+      "required": false
+    },
+    {
+      "id": "wizards:staff_netherite_fire",
+      "required": false
+    },
+    {
+      "id": "wizards:staff_netherite_frost",
+      "required": false
+    },
+    {
+      "id": "wizards:staff_ruby_fire",
+      "required": false
+    },
+    {
+      "id": "wizards:staff_smaragdant_frost",
+      "required": false
+    },
+    {
+      "id": "wizards:wand_netherite_arcane",
+      "required": false
+    },
+    {
+      "id": "wizards:wand_netherite_fire",
+      "required": false
+    },
+    {
+      "id": "wizards:wand_netherite_frost",
+      "required": false
+    }
+  ]
+}

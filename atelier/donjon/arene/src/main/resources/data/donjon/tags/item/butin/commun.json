@@ -1,0 +1,305 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "archers:archer_armor_chest",
+      "required": false
+    },
+    {
+      "id": "archers:archer_armor_feet",
+      "required": false
+    },
+    {
+      "id": "archers:archer_armor_head",
+      "required": false
+    },
+    {
+      "id": "archers:archer_armor_legs",
+      "required": false
+    },
+    {
+      "id": "archers:composite_longbow",
+      "required": false
+    },
+    {
+      "id": "archers:crystal_shortbow",
+      "required": false
+    },
+    {
+      "id": "archers:flint_spear",
+      "required": false
+    },
+    {
+      "id": "archers:golden_spear",
+      "required": false
+    },
+    {
+      "id": "archers:iron_spear",
+      "required": false
+    },
+    {
+      "id": "archers:small_quiver",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:dripstone_chest",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:dripstone_feet",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:dripstone_head",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:dripstone_legs",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:kelp_chest",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:kelp_feet",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:kelp_head",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:kelp_legs",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:wand_clay",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:wand_feather",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:wand_kelp",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:wind_chest",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:wind_feet",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:wind_head",
+      "required": false
+    },
+    {
+      "id": "elemental_wizards_rpg:wind_legs",
+      "required": false
+    },
+    {
+      "id": "jewelry:copper_ring",
+      "required": false
+    },
+    {
+      "id": "jewelry:gold_ring",
+      "required": false
+    },
+    {
+      "id": "jewelry:iron_ring",
+      "required": false
+    },
+    {
+      "id": "paladins:acolyte_wand",
+      "required": false
+    },
+    {
+      "id": "paladins:golden_claymore",
+      "required": false
+    },
+    {
+      "id": "paladins:golden_great_hammer",
+      "required": false
+    },
+    {
+      "id": "paladins:golden_kite_shield",
+      "required": false
+    },
+    {
+      "id": "paladins:golden_mace",
+      "required": false
+    },
+    {
+      "id": "paladins:holy_wand",
+      "required": false
+    },
+    {
+      "id": "paladins:iron_claymore",
+      "required": false
+    },
+    {
+      "id": "paladins:iron_great_hammer",
+      "required": false
+    },
+    {
+      "id": "paladins:iron_kite_shield",
+      "required": false
+    },
+    {
+      "id": "paladins:iron_mace",
+      "required": false
+    },
+    {
+      "id": "paladins:paladin_armor_chest",
+      "required": false
+    },
+    {
+      "id": "paladins:paladin_armor_feet",
+      "required": false
+    },
+    {
+      "id": "paladins:paladin_armor_head",
+      "required": false
+    },
+    {
+      "id": "paladins:paladin_armor_legs",
+      "required": false
+    },
+    {
+      "id": "paladins:priest_robe_chest",
+      "required": false
+    },
+    {
+      "id": "paladins:priest_robe_feet",
+      "required": false
+    },
+    {
+      "id": "paladins:priest_robe_head",
+      "required": false
+    },
+    {
+      "id": "paladins:priest_robe_legs",
+      "required": false
+    },
+    {
+      "id": "paladins:stone_claymore",
+      "required": false
+    },
+    {
+      "id": "paladins:stone_great_hammer",
+      "required": false
+    },
+    {
+      "id": "paladins:stone_mace",
+      "required": false
+    },
+    {
+      "id": "paladins:wooden_great_hammer",
+      "required": false
+    },
+    {
+      "id": "rogues:flint_dagger",
+      "required": false
+    },
+    {
+      "id": "rogues:golden_dagger",
+      "required": false
+    },
+    {
+      "id": "rogues:golden_double_axe",
+      "required": false
+    },
+    {
+      "id": "rogues:golden_glaive",
+      "required": false
+    },
+    {
+      "id": "rogues:golden_sickle",
+      "required": false
+    },
+    {
+      "id": "rogues:iron_dagger",
+      "required": false
+    },
+    {
+      "id": "rogues:iron_double_axe",
+      "required": false
+    },
+    {
+      "id": "rogues:iron_glaive",
+      "required": false
+    },
+    {
+      "id": "rogues:iron_sickle",
+      "required": false
+    },
+    {
+      "id": "rogues:rogue_armor_chest",
+      "required": false
+    },
+    {
+      "id": "rogues:rogue_armor_feet",
+      "required": false
+    },
+    {
+      "id": "rogues:rogue_armor_head",
+      "required": false
+    },
+    {
+      "id": "rogues:rogue_armor_legs",
+      "required": false
+    },
+    {
+      "id": "rogues:stone_double_axe",
+      "required": false
+    },
+    {
+      "id": "rogues:warrior_armor_chest",
+      "required": false
+    },
+    {
+      "id": "rogues:warrior_armor_feet",
+      "required": false
+    },
+    {
+      "id": "rogues:warrior_armor_head",
+      "required": false
+    },
+    {
+      "id": "rogues:warrior_armor_legs",
+      "required": false
+    },
+    {
+      "id": "runes:small_rune_pouch",
+      "required": false
+    },
+    {
+      "id": "wizards:staff_wizard",
+      "required": false
+    },
+    {
+      "id": "wizards:wand_novice",
+      "required": false
+    },
+    {
+      "id": "wizards:wizard_robe_chest",
+      "required": false
+    },
+    {
+      "id": "wizards:wizard_robe_feet",
+      "required": false
+    },
+    {
+      "id": "wizards:wizard_robe_head",
+      "required": false
+    },
+    {
+      "id": "wizards:wizard_robe_legs",
+      "required": false
+    }
+  ]
+}

@@ -51,6 +51,9 @@ public final class GrappinClient {
         /** Le grappin en main perd sa tete tant que son porteur a un crochet lance (modele grappin_tire, voir grappin.json). */
         @SubscribeEvent
         static void proprietes(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
+            // la roue du butin : Gacha Addiction ouvre cet ecran quand le serveur demande le type donjon:roue (Butin)
+            xiaojin.gachaaddiction.init.client.GachaTypeClients.register(ButinRoue.TYPE,
+                    type -> new xiaojin.gachaaddiction.api.client.GachaTypeClient<>(type, ButinRoueEcran::new));
             event.enqueueWork(() -> net.minecraft.client.renderer.item.ItemProperties.register(Grappin.GRAPPIN.get(),
                     ResourceLocation.fromNamespaceAndPath(Grappin.MODID, "tire"),
                     (objet, niveau, porteur, graine) -> porteur instanceof net.minecraft.world.entity.player.Player joueur
@@ -67,6 +70,7 @@ public final class GrappinClient {
         static void modeles(ModelEvent.RegisterAdditional event) {
             event.register(MODELE_TIGE);          // le crochet en vol n'est pas un objet : ses modeles doivent etre charges a part
             event.register(MODELE_GRIFFE);
+            event.register(RotorVentRendu.HELICE);  // l'helice du moulinet tourne : modele a part, dessine par RotorVentRendu
             event.register(PompeRendu.VOLANT);    // le volant de la pompe tourne : modele a part, dessine par PompeRendu
         }
 
@@ -85,6 +89,9 @@ public final class GrappinClient {
             event.registerLayerDefinition(LevierRendu.COUCHE, LevierGeometrie::creerCouche);
             event.registerLayerDefinition(ClocheRendu.COUCHE, ClocheGeometrie::creerCouche);
             event.registerLayerDefinition(CasierRendu.COUCHE, CasierGeometrie::creerCouche);
+            event.registerLayerDefinition(CoffreRacinesRendu.COUCHE, CoffreRacinesGeometrie::creerCouche);
+            event.registerLayerDefinition(CoffreStationRendu.COUCHE, CoffreStationGeometrie::creerCouche);
+            event.registerLayerDefinition(CoffreSoufflesRendu.COUCHE, CoffreSoufflesGeometrie::creerCouche);
             event.registerLayerDefinition(LevierStationRendu.COUCHE, LevierStationGeometrie::creerCouche);
             event.registerLayerDefinition(ValveStationRendu.COUCHE, ValveStationGeometrie::creerCouche);
             event.registerLayerDefinition(PorteStationRendu.COUCHE, PorteStationGeometrie::creerCouche);
@@ -112,7 +119,11 @@ public final class GrappinClient {
             event.registerBlockEntityRenderer(DonjonBlocs.LEVIER_ENTITE.get(), LevierRendu::new);
             event.registerBlockEntityRenderer(DonjonBlocs.CLOCHE_ENTITE.get(), ClocheRendu::new);
             event.registerBlockEntityRenderer(DonjonBlocs.CASIER_ENTITE.get(), CasierRendu::new);
+            event.registerBlockEntityRenderer(DonjonBlocs.COFFRE_RACINES_ENTITE.get(), CoffreRacinesRendu::new);
+            event.registerBlockEntityRenderer(DonjonBlocs.COFFRE_STATION_ENTITE.get(), CoffreStationRendu::new);
+            event.registerBlockEntityRenderer(IlesBlocs.COFFRE_SOUFFLES_ENTITE.get(), CoffreSoufflesRendu::new);
             event.registerBlockEntityRenderer(StationBlocs.POMPE_ENTITE.get(), PompeRendu::new);
+            event.registerBlockEntityRenderer(IlesBlocs.ROTOR_VENT_ENTITE.get(), RotorVentRendu::new);
             event.registerBlockEntityRenderer(StationBlocs.LEVIER_ENTITE.get(), LevierStationRendu::new);
             event.registerBlockEntityRenderer(StationBlocs.VALVE_ENTITE.get(), ValveStationRendu::new);
             event.registerEntityRenderer(Grappin.CRISTAL.get(), CristalMarinRendu::new);
