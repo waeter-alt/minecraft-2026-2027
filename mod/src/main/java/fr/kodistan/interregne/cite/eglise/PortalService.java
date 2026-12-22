@@ -154,7 +154,13 @@ public final class PortalService
         {
             return PortalStatePayload.SOON;
         }
-        return levelOf(server, d) == null ? PortalStatePayload.UNAVAILABLE : PortalStatePayload.ACTIVE;
+        if (levelOf(server, d) == null)
+        {
+            return PortalStatePayload.UNAVAILABLE;
+        }
+        // One of Luca's dungeons, still being posed in this world
+        final DonjonInstances.Instance instance = DonjonInstances.byDimension(d.dimension());
+        return instance != null && !DonjonInstances.posed(server, instance) ? PortalStatePayload.PREPARING : PortalStatePayload.ACTIVE;
     }
 
     /**
@@ -181,6 +187,11 @@ public final class PortalService
     public static Result use(final ServerPlayer player, final PortalDefs.Def def, final boolean toggle, @Nullable final BlockPos portal,
       final Mover mover)
     {
+        if (DonjonInstances.isDungeon(player.level()))
+        {
+            // Every portal inside a dungeon is its way back
+            return DonjonInstances.back(player);
+        }
         if (!def.dungeon())
         {
             return enterArena(player, def, portal);
@@ -189,14 +200,19 @@ public final class PortalService
         final String name = name(def);
         final String line = PortalQueues.key(def);
         final PortalConfig.Destination d = PortalConfig.destination(def);
-        if (d != null)
+        if (d != null && status(server, def) != PortalStatePayload.PREPARING)
         {
             final ServerLevel level = levelOf(server, d);
             if (level == null)
             {
                 return new Result(missingDimension(name, d), false);
             }
+            if (portal != null && DonjonInstances.ticksSinceReturn(player) < DonjonInstances.RETURN_GRACE)
+            {
+                return new Result(DonjonInstances.JUST_BACK, false);
+            }
             QUEUES.leave(player.getUUID());
+            enterDungeon(player, d, portal);
             return mover.move(player, level, d) ? new Result("Tu franchis le portail : " + name + ".", true)
                      : new Result("Le portail " + name + " n'a pas pu t'emmener.", false);
         }
@@ -215,7 +231,21 @@ public final class PortalService
         {
             return new Result("La file de " + name + " est pleine (" + PortalQueues.MAX_LENGTH + "). Réessaie plus tard.", false);
         }
-        return new Result(name + " n'est pas encore ouvert. Tu es inscrit : place " + place + ". Tu y seras envoyé dès son ouverture.", true);
+        return new Result(name + (d != null ? " se prépare." : " n'est pas encore ouvert.") + " Tu es inscrit : place " + place + ". Tu y seras envoyé dès son ouverture.", true);
+    }
+
+    /**
+     * Before going into one of Luca's dungeons: the way back, in front of the portal used (where the player stands when
+     * they came by the keeper's window or a line).
+     */
+    private static void enterDungeon(final ServerPlayer player, final PortalConfig.Destination d, @Nullable final BlockPos portal)
+    {
+        final DonjonInstances.Instance instance = DonjonInstances.byDimension(d.dimension());
+        if (instance != null)
+        {
+            final CompoundTag departure = portal == null ? PortalExit.standing(player) : PortalExit.inFront(player.serverLevel(), portal, player.position());
+            DonjonInstances.enter(player, instance, departure != null ? departure : PortalExit.standing(player));
+        }
     }
 
     public static Result use(final ServerPlayer player, final PortalDefs.Def def, final boolean toggle, @Nullable final BlockPos portal)
@@ -446,6 +476,7 @@ public final class PortalService
                 {
                     continue;
                 }
+                enterDungeon(player, d, null);
                 if (mover.move(player, level, d))
                 {
                     player.displayClientMessage(Component.literal(name(def) + " s'ouvre : tu y es envoyé."), false);

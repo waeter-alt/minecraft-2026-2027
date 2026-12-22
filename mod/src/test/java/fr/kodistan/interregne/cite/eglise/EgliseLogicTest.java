@@ -36,7 +36,7 @@ class EgliseLogicTest
     // --- the config ------------------------------------------------------------------------------------------
 
     @Test
-    void shippedConfigNamesFourPortalsAllInactive() throws IOException
+    void shippedConfigNamesFourPortalsLucasDungeonsOpen() throws IOException
     {
         try (InputStream in = EgliseLogicTest.class.getResourceAsStream("/data/interregne/cite_portails.json"))
         {
@@ -49,7 +49,16 @@ class EgliseLogicTest
             for (final PortalDefs.Def def : PortalDefs.all())
             {
                 assertTrue(config.containsKey(def.id()), def.id() + " is not in the file");
-                assertNull(config.get(def.id()).destination(), def.id() + " has a destination before anybody chose one");
+                // Luca's dungeons 1 and 2 lead to their own dimension, at the arrival DonjonInstances knows; the 3rd is not built yet
+                final DonjonInstances.Instance instance = DonjonInstances.all().stream().filter(i -> i.id().equals(def.id())).findFirst().orElse(null);
+                if (instance == null)
+                {
+                    assertNull(config.get(def.id()).destination(), def.id() + " has a destination before anybody chose one");
+                }
+                else
+                {
+                    assertEquals(instance.arrival(), config.get(def.id()).destination(), def.id() + " must lead to its dungeon's arrival");
+                }
             }
             assertEquals("Arène du jour", config.get(PortalDefs.ARENA).name(), "the arena portal keeps only its name");
         }

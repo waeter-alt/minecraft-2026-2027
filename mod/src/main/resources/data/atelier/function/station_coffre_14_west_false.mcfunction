@@ -1,0 +1,10 @@
+# [claude-build] Le vieux coffre 83 2 -152 devient un coffre de la Station (meme sens, meme eau, meme contenu).
+execute in interregne:donjon_2 run data remove storage atelier:station coffre
+execute in interregne:donjon_2 run data modify storage atelier:station coffre set from block 83 2 -152
+execute in interregne:donjon_2 run data remove storage atelier:station coffre.id
+execute in interregne:donjon_2 run data remove storage atelier:station coffre.x
+execute in interregne:donjon_2 run data remove storage atelier:station coffre.y
+execute in interregne:donjon_2 run data remove storage atelier:station coffre.z
+execute in interregne:donjon_2 run setblock 83 2 -152 donjon:coffre_station[facing=west,waterlogged=false]
+execute in interregne:donjon_2 run data modify block 83 2 -152 {} merge from storage atelier:station coffre
+# (le contenu copie : Items, ou LootTable et LootTableSeed)
