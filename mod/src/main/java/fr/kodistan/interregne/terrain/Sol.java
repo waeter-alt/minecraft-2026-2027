@@ -14,8 +14,10 @@ import java.util.List;
  *   <li><b>Plateforme</b> : l'emprise, la colonne qui la touche, et un tablier irrégulier d'une à trois colonnes, mis à P.</li>
  *   <li><b>Talus</b> : autour, une colonne n'est touchée que si son sol sort de {@code [P − e, P + e]}, où l'écart {@code e}
  *   croît avec la distance (comptée sur un rectangle aux coins arrondis, plus un bruit) à raison de {@code pente} blocs
- *   par colonne. Deux colonnes voisines n'ont jamais plus d'un bloc d'écart permis de différence : le talus ne fait que
- *   des marches d'un bloc.</li>
+ *   par colonne. Deux colonnes voisines n'ont jamais plus d'un bloc d'écart permis de différence. Une marche que ce
+ *   rapprochement laisse entre deux colonnes du talus (replat au pied d'une falaise à portée, ou au bord d'une chute) est
+ *   raccordée en rampe ({@code rampe}) : le replat monte à la rencontre de la falaise rabotée, ou descend vers la chute
+ *   remblayée. Le talus ne fait que des marches d'un bloc.</li>
  *   <li><b>Marge et pente</b> : tirées du relief de la marge, pas de l'emprise. La marge grandit par paliers de
  *   {@link #PALIER} jusqu'à {@code margeMax} : on garde le premier palier dont l'anneau extérieur (ses deux dernières
  *   colonnes) est au repos à 95 % avec la pente douce ; si aucun ne suffit, la plus grande marge et la plus petite pente
@@ -631,41 +633,58 @@ public final class Sol
                 // Un creux trop profond n'est pas comblé ; ce qui dépasse encore au bord extérieur est hors d'atteinte
                 laisse[i] = cible[i] - c.sol() > reglages.ravinProfondeur() || cible[i] != c.sol() && f.dist[i] > marge - 2 - f.bord[i];
             }
-            boolean change = true;
-            for (int tour = 0; change && tour < 16; tour++)
+            // Une face que la rampe ne peut pas raccorder (trop près de l'anneau extérieur) est hors d'atteinte : laissée, et
+            // tout est refait sans elle
+            final int[] serre = cible.clone();
+            for (int essai = 0; essai < 8; essai++)
             {
-                change = false;
-                // L'ombre : du plus près au plus loin de l'emprise, une colonne derrière une laissée est laissée
-                for (final int i : f.ordre)
+                boolean change = true;
+                for (int tour = 0; change && tour < 16; tour++)
                 {
-                    if (talus[i] && !laisse[i] && parentLaisse(carte, emprise, laisse, i))
+                    change = false;
+                    // L'ombre : du plus près au plus loin de l'emprise, une colonne derrière une laissée est laissée
+                    for (final int i : f.ordre)
                     {
-                        laisse[i] = true;
-                        change = true;
-                    }
-                }
-                // Les îlots : une colonne que trois laissées entourent ne reste pas seule debout
-                for (final int i : f.ordre)
-                {
-                    if (!talus[i] || laisse[i])
-                    {
-                        continue;
-                    }
-                    int autour = 0;
-                    for (final int[] d : COTES)
-                    {
-                        final int nx = i % w + d[0];
-                        final int nz = i / w + d[1];
-                        if (nx >= 0 && nz >= 0 && nx < w && nz < h && laisse[nx + w * nz])
+                        if (talus[i] && !laisse[i] && parentLaisse(carte, emprise, laisse, i))
                         {
-                            autour++;
+                            laisse[i] = true;
+                            change = true;
                         }
                     }
-                    if (autour >= 3)
+                    // Les îlots : une colonne que trois laissées entourent ne reste pas seule debout
+                    for (final int i : f.ordre)
                     {
-                        laisse[i] = true;
-                        change = true;
+                        if (!talus[i] || laisse[i])
+                        {
+                            continue;
+                        }
+                        int autour = 0;
+                        for (final int[] d : COTES)
+                        {
+                            final int nx = i % w + d[0];
+                            final int nz = i / w + d[1];
+                            if (nx >= 0 && nz >= 0 && nx < w && nz < h && laisse[nx + w * nz])
+                            {
+                                autour++;
+                            }
+                        }
+                        if (autour >= 3)
+                        {
+                            laisse[i] = true;
+                            change = true;
+                        }
                     }
+                }
+                for (int i = 0; i < n; i++)
+                {
+                    if (talus[i])
+                    {
+                        cible[i] = laisse[i] ? cols[i].sol() : serre[i];
+                    }
+                }
+                if (!rampe(cols, f, pas, cible, talus, laisse, marge, p, pente, reglages.ravinProfondeur(), w, h))
+                {
+                    break;
                 }
             }
             for (int i = 0; i < n; i++)
@@ -713,6 +732,168 @@ public final class Sol
             modifie[i] = true;
         }
         return new Passe(cible, modifie, talus, marge, pente, aLire);
+    }
+
+    /**
+     * Raccorde en rampe les marches que le seul rapprochement vers P laisse dans le talus. Au pied d'une falaise rabotée,
+     * le replat qui la précède monte à sa rencontre ; au bord d'une chute remblayée, il descend. La rampe part de la face
+     * créée et s'en éloigne à la pente retenue ({@code pente} centièmes par colonne), jamais au-delà de l'écart permis ni
+     * d'un remblai de {@code ravin} blocs, et elle s'efface à la même pente devant l'anneau extérieur gardé : elle n'y crée
+     * aucune marche (près de la plateforme, l'écart permis suffit à l'effacer). Les colonnes laissées, l'anneau extérieur et les obstacles ne bougent
+     * jamais ; une falaise naturelle que le plan ne touche pas ne fait pas de rampe.
+     *
+     * @return vrai si une face (une colonne déjà rabotée ou remblayée avant la rampe) reste à 2 ou plus de sa voisine du
+     *         talus : elle est alors marquée laissée, à l'appelant de refaire l'ombre et la rampe sans elle
+     */
+    private static boolean rampe(final Colonne[] cols, final Forme f, final int[] pas, final int[] cible, final boolean[] talus, final boolean[] laisse, final int marge, final int p, final int pente, final int ravin, final int w, final int h)
+    {
+        final int n = w * h;
+        final boolean[] mobile = new boolean[n];
+        final double[] plafond = new double[n];
+        final double[] plancher = new double[n];
+        final double[] monte = new double[n];
+        final double[] descend = new double[n];
+        Arrays.fill(plafond, Double.POSITIVE_INFINITY);
+        Arrays.fill(plancher, Double.NEGATIVE_INFINITY);
+        Arrays.fill(monte, Double.NEGATIVE_INFINITY);
+        Arrays.fill(descend, Double.POSITIVE_INFINITY);
+        boolean face = false;
+        for (int i = 0; i < n; i++)
+        {
+            if (talus[i] && !laisse[i])
+            {
+                // L'anneau extérieur ne bouge pas : c'est lui qui décide de la marge et de la pente au tour suivant
+                mobile[i] = f.dist[i] <= marge - 2 - f.bord[i];
+            }
+            if (talus[i] && !laisse[i] && !mobile[i])
+            {
+                plafond[i] = cible[i];
+                plancher[i] = cible[i];
+            }
+        }
+        for (int i = 0; i < n; i++)
+        {
+            if (!mobile[i] || cible[i] == cols[i].sol())
+            {
+                continue;
+            }
+            for (final int[] d : COTES)
+            {
+                final int nx = i % w + d[0];
+                final int nz = i / w + d[1];
+                if (nx < 0 || nz < 0 || nx >= w || nz >= h || !mobile[nx + w * nz])
+                {
+                    continue;
+                }
+                final int j = nx + w * nz;
+                if (cible[i] < cols[i].sol() && cible[i] - cible[j] >= 2)
+                {
+                    monte[i] = cible[i];
+                    face = true;
+                }
+                if (cible[i] > cols[i].sol() && cible[j] - cible[i] >= 2)
+                {
+                    descend[i] = cible[i];
+                    face = true;
+                }
+            }
+        }
+        if (!face)
+        {
+            return false;
+        }
+        final int[] serre = cible.clone();
+        final double k = pente / 100.0;
+        final double kd = k * Math.sqrt(2);
+        boolean change = true;
+        for (int tour = 0; change && tour < 4 * MARGE_MAX; tour++)
+        {
+            change = false;
+            for (int s = 0; s < n; s++)
+            {
+                final int i = tour % 2 == 0 ? f.ordre[s] : f.ordre[n - 1 - s];
+                if (!mobile[i])
+                {
+                    continue;
+                }
+                for (int dz = -1; dz <= 1; dz++)
+                {
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        final int nx = i % w + dx;
+                        final int nz = i / w + dz;
+                        if (dx == 0 && dz == 0 || nx < 0 || nz < 0 || nx >= w || nz >= h)
+                        {
+                            continue;
+                        }
+                        final int j = nx + w * nz;
+                        final double pas1 = dx != 0 && dz != 0 ? kd : k;
+                        if (plafond[j] + pas1 < plafond[i])
+                        {
+                            plafond[i] = plafond[j] + pas1;
+                            change = true;
+                        }
+                        if (plancher[j] - pas1 > plancher[i])
+                        {
+                            plancher[i] = plancher[j] - pas1;
+                            change = true;
+                        }
+                        if (mobile[j] && monte[j] - pas1 > monte[i])
+                        {
+                            monte[i] = monte[j] - pas1;
+                            change = true;
+                        }
+                        if (mobile[j] && descend[j] + pas1 < descend[i])
+                        {
+                            descend[i] = descend[j] + pas1;
+                            change = true;
+                        }
+                    }
+                }
+            }
+        }
+        for (int i = 0; i < n; i++)
+        {
+            if (!mobile[i])
+            {
+                continue;
+            }
+            final int e = f.ecart(pas, i, pente);
+            final int haut = (int) Math.min(Math.min(p + e, cols[i].sol() + ravin), Math.floor(Math.min(plafond[i], monte[i]) + 1e-9));
+            if (haut > cible[i])
+            {
+                cible[i] = haut;
+                continue;
+            }
+            final int bas = (int) Math.max(p - e, Math.ceil(Math.max(plancher[i], descend[i]) - 1e-9));
+            if (bas < cible[i])
+            {
+                cible[i] = bas;
+            }
+        }
+        boolean reste = false;
+        for (int i = 0; i < n; i++)
+        {
+            if (!mobile[i] || serre[i] == cols[i].sol())
+            {
+                continue;
+            }
+            for (final int[] d : COTES)
+            {
+                final int nx = i % w + d[0];
+                final int nz = i / w + d[1];
+                if (nx >= 0 && nz >= 0 && nx < w && nz < h && mobile[nx + w * nz])
+                {
+                    final int ecart = cible[i] - cible[nx + w * nz];
+                    if (serre[i] < cols[i].sol() ? ecart >= 2 : ecart <= -2)
+                    {
+                        laisse[i] = true;
+                        reste = true;
+                    }
+                }
+            }
+        }
+        return reste;
     }
 
     /** Nombre de pas (quatre côtés) de chaque colonne jusqu'à la plateforme. */

@@ -430,21 +430,79 @@ class SolTest
         final Cible pied = cibleEn(plan, 15, 5);
         assertNotNull(pied, "le pied de la falaise est raboté");
         assertTrue(pied.cible() - 70 <= 5, "pied " + pied);
-        // La falaise est à portée : elle devient un talus. Il ne reste d'escarpement que sur sa propre ligne, là où elle
-        // était déjà (rabotée, jamais créée ailleurs), et bien plus bas qu'elle
-        for (final Cible c : plan.cibles())
-        {
-            if (c.nature() == Nature.SOUTENEMENT)
-            {
-                assertEquals(15, c.x(), "escarpement hors de la falaise d'origine : " + c);
-            }
-            if (c.x() == 15 && c.z() >= 0 && c.z() <= 9)
-            {
-                assertTrue(c.cible() - 70 <= 4, "falaise de 12 ramenée à 4 au plus devant le bâtiment : " + c);
-            }
-        }
+        // La falaise est à portée : elle devient une rampe, le replat qui la précède monte à sa rencontre. Aucune marche de
+        // plus d'un bloc entre le bâtiment et le haut de la falaise
+        rampeDevantLeBatiment(m, plan, 1);
+        escarpementsHorsDAtteinte(m, plan);
         m.sansMarche(plan);
         rejoueSansRien(m, 70);
+    }
+
+    @Test
+    void replatAuBordDUneChute()
+    {
+        // Le cas symétrique : une chute de 12 à 5 colonnes, comblée en talus ; le replat descend à sa rencontre
+        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> x >= 15 ? 58 : 70);
+        final Plan plan = m.plan(70);
+        assertEquals(0, plan.denivele());
+        assertEquals(Verdict.APLANIR, plan.verdict());
+        rampeDevantLeBatiment(m, plan, -1);
+        escarpementsHorsDAtteinte(m, plan);
+        m.sansMarche(plan);
+        rejoueSansRien(m, 70);
+    }
+
+    /**
+     * Devant le bâtiment (z de −3 à 12), aucun escarpement. Plus loin, là où la marche devient hors d'atteinte (près du
+     * bord extérieur du talus), chaque escarpement borde une colonne laissée telle quelle (l'escarpement lui-même, ou la
+     * colonne en contrebas) : jamais une marche entre deux colonnes que le plan a toutes deux bougées.
+     */
+    private static void escarpementsHorsDAtteinte(final Monde m, final Plan plan)
+    {
+        final Map<Long, Cible> f = m.parColonne(plan);
+        for (final Cible c : plan.cibles())
+        {
+            if (c.nature() != Nature.SOUTENEMENT)
+            {
+                continue;
+            }
+            assertTrue(c.z() < -3 || c.z() > 12, "escarpement devant le bâtiment : " + c);
+            boolean contreLaissee = false;
+            for (final int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
+            {
+                final Cible v = f.get(cle(c.x() + d[0], c.z() + d[1]));
+                final int sol = m.en(c.x() + d[0], c.z() + d[1]).sol();
+                final int apres = v != null ? v.cible() : sol;
+                contreLaissee |= c.cible() - apres >= 2 && (c.cible() == c.sol() || apres == sol);
+            }
+            assertTrue(contreLaissee, "escarpement entre deux colonnes bougées : " + c);
+        }
+    }
+
+    /**
+     * Sur chaque rangée devant le bâtiment (z de 0 à 9), de l'emprise au bord de la carte : le sol final va dans un seul
+     * sens, une marche d'un bloc au plus, et le replat entre l'emprise et l'ancienne marche (x de 11 à 14) a bougé.
+     */
+    private static void rampeDevantLeBatiment(final Monde m, final Plan plan, final int sens)
+    {
+        final Map<Long, Cible> f = m.parColonne(plan);
+        for (int z = 0; z <= 9; z++)
+        {
+            int avant = 70;
+            int replat = 0;
+            for (int x = 10; x < m.minX + m.w; x++)
+            {
+                final Cible c = f.get(cle(x, z));
+                final int y = c != null ? c.cible() : m.en(x, z).sol();
+                assertTrue((y - avant) * sens >= 0 && Math.abs(y - avant) <= 1, "marche de " + avant + " à " + y + " en " + x + "," + z);
+                if (x >= 11 && x <= 14 && y != 70)
+                {
+                    replat++;
+                }
+                avant = y;
+            }
+            assertTrue(replat >= 1, "le replat ne rejoint pas le relief sur la rangée " + z);
+        }
     }
 
     @Test
