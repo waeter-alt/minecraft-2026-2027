@@ -78,8 +78,8 @@ import java.util.stream.Stream;
  * quit=true                      (close the game once done)
  * </pre>
  * With {@code visite=true} the Écurie goes up one level at a time and, at each, the camera takes the pictures of the
- * finished-hut check ({@code n<niveau>-<vue>.png}): front, back (outside, behind the back wall), back three-quarters, front
- * gable and its sign, aisle, the rank 0 box, loft (level 2+, from over the aisle and on the west loft), tack room, forge
+ * finished-hut check ({@code n<niveau>-<vue>.png}): front, back (outside, behind the back wall, a little to the east), back three-quarters, front
+ * gable and its sign, aisle, the rank 0 box, loft (level 2+, on the east and west lofts), tack room, forge
  * (level 3+), cupola (level 5). The spots are written in the generator's plan coordinates ({@code gen_ecurie_blueprints.py})
  * and placed through the boxes the server sends (ranks 0, 1 and 2 give the hut's origin, axes and floor), so a hut turned or
  * mirrored is shot the same. At level 1 a second plan is previewed beside it, build tool in hand, for MineColonies' ghost of
@@ -380,7 +380,8 @@ public final class EcurieBench
         {
             report.add("Écurie niveau " + fait + " en " + ticks / 20 + " s");
             ticks = 0;
-            phase = chevauxDonnes ? Phase.EXPO : Phase.DONNER;
+            // Given again at each level: the command stops at the places of the level, the new boxes are filled now
+            phase = Phase.DONNER;
         }
         else if (ticks > BUILD_TIMEOUT_TICKS)
         {
@@ -410,7 +411,7 @@ public final class EcurieBench
             }
             final EcurieData.Ecurie ecurie = EcurieData.get(server).trouver(id);
             donnes = ecurie == null ? 0 : ecurie.montures().size();
-            if (equiper && ecurie != null && !ecurie.montures().isEmpty())
+            if (equiper && !chevauxDonnes && ecurie != null && !ecurie.montures().isEmpty())
             {
                 ferrer(ecurie.montures().get(0).apparence(), server);
                 EcurieData.get(server).setDirty();
@@ -551,15 +552,16 @@ public final class EcurieBench
         final String p = "n" + n + "-";
         final double fond = n >= 3 ? 16 : 5;
         final List<Vue> vues = new ArrayList<>();
-        vues.add(vue(r, p + "face", new double[] {0.5, 9, -30}, new double[] {0.5, 8, fond / 2 - 4}));
-        vues.add(vue(r, p + "dos", new double[] {0.5, 9, fond + 21}, new double[] {0.5, 8, fond / 2 - 4}));
+        vues.add(vue(r, p + "face", new double[] {0.5, 9, -23}, new double[] {0.5, 8.5, fond / 2 - 4}));
+        // Not straight behind: the town hall of the test town stands there, a few blocks past the back wall
+        vues.add(vue(r, p + "dos", new double[] {7, 11, fond + 10}, new double[] {0.5, 6, fond / 2 - 3}));
         vues.add(vue(r, p + "dos-trois-quarts", new double[] {21, 14, fond + 15}, new double[] {0.5, 6, fond / 2 - 3}));
         vues.add(vue(r, p + "pignon", new double[] {0.5, 6.5, -19}, new double[] {0.5, 9.5, -8}));
         vues.add(vue(r, p + "allee", new double[] {0.5, 2.6, -7.3}, new double[] {0.5, 2.0, 4}));
         vues.add(new Vue(devant(zero, DEVANT, HAUT), p + "box"));
         if (n >= 2)
         {
-            vues.add(vue(r, p + "grenier", new double[] {0.5, 8.2, -7.2}, new double[] {0.5, 5.8, 3}));
+            vues.add(vue(r, p + "grenier", new double[] {4.0, 7.6, -7.2}, new double[] {4.0, 6.4, 3}));
             vues.add(vue(r, p + "grenier-ouest", new double[] {-4.0, 7.6, -7.2}, new double[] {-4.0, 6.4, 1}));
         }
         vues.add(vue(r, p + "sellerie", new double[] {-5.3, 2.6, 2.5}, new double[] {6, 1.8, 2.5}));
@@ -920,12 +922,13 @@ public final class EcurieBench
           avec.isEmpty() ? 0 : (int) avec.get(0)[7], cpuAvec, cpuSans, cpuAvec - cpuSans, gpuAvec, gpuSans, gpuAvec - gpuSans);
         InterregneMod.LOGGER.info(bilan);
         report.add(bilan);
-        // A gap smaller than what two windows of the same kind already differ by says nothing: written as such
-        final double bruitCpu = Math.max(ecart(avec, 0), ecart(sans, 0));
-        final double bruitGpu = Math.max(ecart(avec, 2), ecart(sans, 2));
-        report.add(String.format(Locale.ROOT, "[EcurieBench] %d images par fenêtre, %d fenêtres | CPU : écart %+.3f ms, bruit entre fenêtres de même sorte %.3f ms -> %s"
-                                                + " | GPU : écart %+.3f ms, bruit %.3f ms -> %s",
-          frames, window, cpuAvec - cpuSans, bruitCpu, verdict(cpuAvec - cpuSans, bruitCpu), gpuAvec - gpuSans, bruitGpu, verdict(gpuAvec - gpuSans, bruitGpu)));
+        // Each window with the horses against the window without that follows it: the drift of the world (mobs leaving,
+        // chunks settling) moves both alike. A gap is a cost only when every pair says the same; the spread between
+        // windows of the same kind is written beside it
+        report.add(String.format(Locale.ROOT, "[EcurieBench] %d images par fenêtre, %d paires | CPU : écarts par paire %s ms, bruit entre fenêtres de même sorte %.3f ms -> %s"
+                                                + " | GPU : écarts par paire %s ms, bruit %.3f ms -> %s",
+          frames, Math.min(avec.size(), sans.size()), paires(0), Math.max(ecart(avec, 0), ecart(sans, 0)), verdict(0), paires(2),
+          Math.max(ecart(avec, 2), ecart(sans, 2)), verdict(2)));
         phase = Phase.SORTIE;
     }
 
@@ -937,9 +940,33 @@ public final class EcurieBench
         return max - min;
     }
 
-    private static String verdict(final double ecart, final double bruit)
+    private static double[] diffs(final int col)
     {
-        return Math.abs(ecart) <= bruit ? "dans le bruit (pas de coût mesurable)" : "au-dessus du bruit (coût de " + String.format(Locale.ROOT, "%.3f", ecart) + " ms par image)";
+        final int n = Math.min(avec.size(), sans.size());
+        final double[] d = new double[n];
+        for (int i = 0; i < n; i++)
+        {
+            d[i] = avec.get(i)[col] - sans.get(i)[col];
+        }
+        return d;
+    }
+
+    private static String paires(final int col)
+    {
+        return Arrays.stream(diffs(col)).mapToObj(d -> String.format(Locale.ROOT, "%+.3f", d)).toList().toString();
+    }
+
+    private static String verdict(final int col)
+    {
+        final double[] d = diffs(col);
+        final double min = Arrays.stream(d).min().orElse(0);
+        final double max = Arrays.stream(d).max().orElse(0);
+        final double moy = Arrays.stream(d).average().orElse(0);
+        if (d.length > 0 && (min > 0 || max < 0))
+        {
+            return String.format(Locale.ROOT, "coût mesuré, %+.3f ms par image en moyenne (de %+.3f à %+.3f)", moy, min, max);
+        }
+        return String.format(Locale.ROOT, "pas de coût mesurable (paires de signes contraires, moyenne %+.3f ms)", moy);
     }
 
     private static double moyenne(final double[] v)
