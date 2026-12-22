@@ -296,7 +296,8 @@ public final class BuildModeScreen extends Screen
         {
             final int points = PathTool.points();
             final int runs = Math.max(0, points - 1);
-            graphics.drawString(font, Ui.fit(font, runs + (runs > 1 ? " segments" : " segment") + " · " + PathTool.length() + " blocs", inner), PAD + 6, cy + 1,
+            final int length = runs == 0 ? 0 : PathTool.length();
+            graphics.drawString(font, Ui.fit(font, runs + (runs > 1 ? " segments" : " segment") + " · " + length + (length > 1 ? " blocs" : " bloc"), inner), PAD + 6, cy + 1,
               Palette.MUTED, false);
             final long price = PathTool.price();
             final boolean affordable = price <= PathTool.owned();
