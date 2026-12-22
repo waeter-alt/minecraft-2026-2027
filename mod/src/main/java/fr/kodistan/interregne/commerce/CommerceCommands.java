@@ -28,7 +28,7 @@ import static net.minecraft.commands.Commands.literal;
 
 /**
  * Admin and test shortcuts for trade, bypassing membership and the player's purse:
- * {@code /commerce relais|caisses|tresor|offre|accepter|etat|empire}; the offer takes an escort tier (0 to 5) as a last argument, colonies given by number.
+ * {@code /commerce relais|caisses|tresor|offre|accepter|etat|empire} ({@code empire <ville> route|vendre|acheter}); the offer takes an escort tier (0 to 5) as a last argument, colonies given by number.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class CommerceCommands
@@ -64,7 +64,9 @@ public final class CommerceCommands
               .executes(ctx -> placeMarket(ctx, net.minecraft.commands.arguments.coordinates.BlockPosArgument.getBlockPos(ctx, "pos")))))
           .then(argument("colonie", IntegerArgumentType.integer(1)).then(literal("route").executes(CommerceCommands::imperialRoute))
             .then(literal("vendre").then(argument("type", StringArgumentType.word()).then(argument("nombre", IntegerArgumentType.integer(1, Contracts.MAX_QUANTITY))
-              .executes(CommerceCommands::sellImperial))))));
+              .executes(CommerceCommands::sellImperial))))
+            .then(literal("acheter").then(argument("type", StringArgumentType.word()).then(argument("nombre", IntegerArgumentType.integer(1, Contracts.MAX_QUANTITY))
+              .executes(CommerceCommands::buyImperial))))));
         root.then(literal("etat").executes(CommerceCommands::state));
         event.getDispatcher().register(root);
     }
@@ -278,6 +280,29 @@ public final class CommerceCommands
         }
         final String refusal = Contracts.get(server).sellImperial(null, server, colony, market, crate, IntegerArgumentType.getInteger(ctx, "nombre"));
         return refusal == null ? say(ctx, "Caravane impériale partie.") : fail(ctx, refusal);
+    }
+
+    /**
+     * Buys crates from the Empire by the colony's imperial road, paid by its treasury like in the Relais.
+     */
+    private static int buyImperial(final CommandContext<CommandSourceStack> ctx)
+    {
+        final IColony colony = colony(ctx, "colonie");
+        final Crate crate = Crate.byId(StringArgumentType.getString(ctx, "type"));
+        if (colony == null || crate == null)
+        {
+            return fail(ctx, "Ville ou type de caisse inconnu.");
+        }
+        final var server = ctx.getSource().getServer();
+        final BlockPos market = ImperialGate.find(server, colony, 0);
+        if (market == null)
+        {
+            return fail(ctx, "Aucune destination impériale connue.");
+        }
+        final int count = IntegerArgumentType.getInteger(ctx, "nombre");
+        final long prix = Contracts.prixAchatImperial(server, crate, count);
+        final String refusal = Contracts.get(server).buyImperial(null, server, colony, market, crate, count);
+        return refusal == null ? say(ctx, "Caravane d'achat partie vers " + ImperialGate.nom(market) + " : " + count + " × " + crate.id() + " pour " + prix + ".") : fail(ctx, refusal);
     }
 
     private static int treasury(final CommandContext<CommandSourceStack> ctx)

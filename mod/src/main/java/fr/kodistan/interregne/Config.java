@@ -469,6 +469,10 @@ public final class Config
       .comment("Share of imperialRoadCost given back to a town whose road to the Empire ends on one already built (only its branch is built)")
       .defineInRange("imperialRoadJoinShare", 0.5, 0.0, 1.0);
 
+    public static final ModConfigSpec.DoubleValue IMPERIAL_BUY_MARKUP = BUILDER
+      .comment("Crates bought from the Empire by a town's imperial road (Relais commercial) cost the Entrepôts' price times this: dearer than the counter, but brought home by caravan")
+      .defineInRange("imperialBuyMarkup", 1.5, 1.0, 10.0);
+
     public static final ModConfigSpec.IntValue IMPERIAL_MAX_CRATES = BUILDER
       .comment("Most crates one caravan to the Entrepôts de la Couronne may carry")
       .defineInRange("imperialMaxCrates", 64, 1, 256);
