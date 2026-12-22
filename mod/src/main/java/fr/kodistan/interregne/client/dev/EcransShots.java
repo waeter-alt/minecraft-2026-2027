@@ -87,6 +87,22 @@ public final class EcransShots
                   }
               }), mc);
         }));
+        // La ligne verte que le serveur envoie quand le chemin est lancé : cadre vert, pas la plaque rouge des refus
+        targets.add(new UiScenarios.Target("construction-chemin", 100, () -> {
+            loger();
+            StructurePacks.ensureSelectedPack();
+            StylePacks.ensureOfferedSelection();
+            final StructurePackMeta pack = StructurePacks.getSelectedPack();
+            CatalogueIndex.of(pack.getName(), mc.level.registryAccess()).thenAcceptAsync(entries -> entries.stream()
+              .filter(e -> "residence".equals(e.buildingId())).findFirst().ifPresent(entry -> {
+                  if (BuildMode.begin(entry, 0))
+                  {
+                      mc.setScreen(new BuildModeScreen("residence"));
+                      BuildMode.onChat(new net.neoforged.neoforge.client.event.ClientChatReceivedEvent.System(
+                        net.minecraft.network.chat.Component.literal("Chantier du chemin : 24 blocs, 18 s.").withStyle(net.minecraft.ChatFormatting.GREEN), false));
+                  }
+              }), mc);
+        }));
         targets.add(new UiScenarios.Target("construction-refus", 100, () -> {
             loger();
             surLHotelDeVille();
