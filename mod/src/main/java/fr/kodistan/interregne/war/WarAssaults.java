@@ -197,6 +197,10 @@ public final class WarAssaults
         /** Players sampled near the defender's town hall while the assault ran, per side: the siege XP goes to the winners'. */
         final Set<UUID> presentsAttaque = new HashSet<>();
         final Set<UUID> presentsDefense = new HashSet<>();
+        /** Last game tick a troop hit a player's wall: the clock stands still on that tick (see {@link WallPierce}). */
+        long wallWorkTick = -1;
+        /** How long the clock has stood still for players' walls so far, in ticks, capped at {@link WallPierce#DELAY_CAP}. */
+        long wallDelay;
 
         Assault(final IColony defender, final IColony attacker, final UUID commander)
         {
@@ -985,6 +989,10 @@ public final class WarAssaults
         final ServerLevel level = (ServerLevel) assault.defender.getWorld();
         clearWallCracks(assault, level, breach);
         final List<BlockPos> toSweep = cachedWallFootprint(assault, level, breach);
+        for (final BlockPos pos : toSweep)
+        {
+            PlayerWalls.recordSwept(level, assault.defender, pos, WarRuinsData.WALL, BlockPos.ZERO, 0);
+        }
         if (!toSweep.isEmpty())
         {
             PENDING_SWEEPS.add(new SweepJob(level, new ArrayList<>(toSweep)));
@@ -1120,6 +1128,8 @@ public final class WarAssaults
                 if (pos.getY() != minY && level.random.nextFloat() >= RUIN_SURVIVAL_CHANCE)
                 {
                     toSweep.add(pos);
+                    // What the blueprint does not hold (the players' own additions) comes back after the rebuild
+                    PlayerWalls.recordSwept(level, assault.defender, pos, WarRuinsData.BUILDING, hut, building.getBuildingLevel());
                 }
             }
             if (!toSweep.isEmpty())
@@ -1578,6 +1588,12 @@ public final class WarAssaults
             }
             if (!assault.over && assault.defender.getWorld() instanceof ServerLevel level)
             {
+                // Rule 3: the clock stands still while the troops break a player's wall, a minute at most per assault
+                if (assault.wallWorkTick == level.getGameTime() && !WallPierce.charged(assault.wallDelay))
+                {
+                    assault.deadline++;
+                    assault.wallDelay++;
+                }
                 final long left = assault.deadline - level.getGameTime();
                 if (left <= 0)
                 {
@@ -1676,6 +1692,46 @@ public final class WarAssaults
         return assault == null || assault.capture == null ? -1F : assault.capture.progress();
     }
 
+    /** Whether the clock stood still for a player's wall in the last second. */
+    private static boolean wallPaused(final Assault assault, final long now)
+    {
+        return assault.wallWorkTick >= now - 20 && !WallPierce.charged(assault.wallDelay);
+    }
+
+    /** A troop hit a player's wall on this tick: the defender's assault clock stands still for it (see {@link #onServerTick}). */
+    static void wallWork(final IColony defender, final long now)
+    {
+        final Assault assault = BY_DEFENDER.get(defender.getID());
+        if (assault != null)
+        {
+            assault.wallWorkTick = now;
+        }
+    }
+
+    /** How long the clock has stood still for players' walls in the assault on this colony, in ticks (0 without one). */
+    public static long wallDelay(final IColony defender)
+    {
+        final Assault assault = BY_DEFENDER.get(defender.getID());
+        return assault == null ? 0 : assault.wallDelay;
+    }
+
+    /** Dev and tests: sets how much of the wall delay the running assault has already used. */
+    public static void debugSetWallDelay(final IColony defender, final long ticks)
+    {
+        final Assault assault = BY_DEFENDER.get(defender.getID());
+        if (assault != null)
+        {
+            assault.wallDelay = ticks;
+        }
+    }
+
+    /** Game time at which the running assault on this colony is pushed back, or -1 (for tests). */
+    public static long deadline(final IColony defender)
+    {
+        final Assault assault = BY_DEFENDER.get(defender.getID());
+        return assault == null ? -1 : assault.deadline;
+    }
+
     /** The assault's clock bar, shown to the online members of both colonies wherever they are. */
     private static void updateClock(final Assault assault, final ServerLevel level, final long left)
     {
@@ -1688,7 +1744,8 @@ public final class WarAssaults
         assault.clock.setColor(taking ? BossEvent.BossBarColor.RED : BossEvent.BossBarColor.YELLOW);
         assault.clock.setName(Component.literal("⚔ Assaut sur " + assault.defender.getName() + " — "
           + seconds / 60 + ":" + String.format(java.util.Locale.ROOT, "%02d", seconds % 60)
-          + (taking ? " · prise des ruines " + Math.round(assault.capture.progress() * 100) + " %" : "")));
+          + (taking ? " · prise des ruines " + Math.round(assault.capture.progress() * 100) + " %" : "")
+          + (wallPaused(assault, level.getGameTime()) ? " · chrono arrêté : mur en cours de percée" : "")));
         assault.clock.setProgress(Mth.clamp((float) left / CLOCK_CAP, 0.0F, 1.0F));
         for (final ServerPlayer player : level.getServer().getPlayerList().getPlayers())
         {
@@ -1863,6 +1920,7 @@ public final class WarAssaults
         BY_DEFENDER.clear();
         TARGET_CURSOR.clear();
         PENDING_SWEEPS.clear();
+        PlayerWalls.forgetAll();
         archersIgnoreThreats = false;
     }
 
@@ -1883,6 +1941,8 @@ public final class WarAssaults
             return;
         }
         ruins.clearRuined(hut);
+        final IBuilding building = colony.getBuildingManager().getBuilding(hut);
+        PlayerWalls.restore(level, colony, WarRuinsData.BUILDING, hut, building == null ? -1 : building.getBuildingLevel());
         syncRuins(level, colony);
     }
 
@@ -1899,6 +1959,7 @@ public final class WarAssaults
             return;
         }
         ruins.clearWallDamaged(key);
+        PlayerWalls.restore(level, colony, WarRuinsData.WALL, BlockPos.ZERO, 0);
         syncRuins(level, colony);
     }
 
@@ -1918,7 +1979,15 @@ public final class WarAssaults
         final String key = RegionalTreasury.keyOf(colony);
         final boolean wallDamaged = ruins.isWallDamaged(key);
         final long wallPrice = wallDamaged ? Walls.repairPrice(level, colony) : 0;
-        PacketDistributor.sendToAllPlayers(new WarRuinsSyncPayload(key, count, (long) count * BuildCosts.forRepair(), wallDamaged, wallPrice));
+        final int pierced = PlayerWalls.pierced(level, colony);
+        PacketDistributor.sendToAllPlayers(new WarRuinsSyncPayload(key, count, (long) count * BuildCosts.forRepair(), wallDamaged, wallPrice,
+          pierced, PlayerWalls.piercedPrice(pierced)));
+    }
+
+    /** Sends this colony's ruins, breach and pierced walls to every client again (after a corridor broke something). */
+    static void resyncRuins(final ServerLevel level, final IColony colony)
+    {
+        syncRuins(level, colony);
     }
 
     /** "Tout reconstruire" clicked on the town hall screen: pays once for every ruined building and the colony's
@@ -1932,12 +2001,23 @@ public final class WarAssaults
         {
             return;
         }
-        final ServerLevel level = player.serverLevel();
-        final IColony colony = IColonyManager.getInstance().getColonyByWorld(payload.colony(), level);
+        final IColony colony = IColonyManager.getInstance().getColonyByWorld(payload.colony(), player.serverLevel());
         if (colony == null || !colony.getPermissions().isColonyMember(player))
         {
             return;
         }
+        rebuildAll(player, colony);
+    }
+
+    /**
+     * The "Tout reconstruire" click itself, for a member of {@code colony}: also puts back at once the players' walls
+     * the troops pierced, their price added to the bill (rules of 2026-12-19); the blocks lost with a fallen building
+     * or on the breach come back when that building or the wall is rebuilt ({@link #onRepairCompleted},
+     * {@link #onWallRepaired}).
+     */
+    public static void rebuildAll(final ServerPlayer player, final IColony colony)
+    {
+        final ServerLevel level = player.serverLevel();
         // The town stands as the assault found it (as its garrison, see Garrison#buy): a breach rebuilt in 30 s would
         // leave the troops pushing on a wall the assault thinks open
         if (hasAssault(colony))
@@ -1972,7 +2052,8 @@ public final class WarAssaults
         }
         final boolean wallBroken = ruins.isWallDamaged(RegionalTreasury.keyOf(colony));
         final boolean wallDamaged = wallBroken && !Walls.building(colony);
-        if (targets.isEmpty() && !wallDamaged)
+        final int pierced = PlayerWalls.pierced(level, colony);
+        if (targets.isEmpty() && !wallDamaged && pierced == 0)
         {
             if (underway || wallBroken)
             {
@@ -1981,7 +2062,7 @@ public final class WarAssaults
             return;
         }
         final long wallPrice = wallDamaged ? Walls.repairPrice(level, colony) : 0;
-        final long cost = player.isCreative() ? 0 : (long) targets.size() * BuildCosts.forRepair() + wallPrice;
+        final long cost = player.isCreative() ? 0 : (long) targets.size() * BuildCosts.forRepair() + wallPrice + PlayerWalls.piercedPrice(pierced);
         final TreasuryPayment payment = TreasuryPayment.pay(player, colony, cost);
         if (payment == null)
         {
@@ -2010,14 +2091,37 @@ public final class WarAssaults
         {
             Walls.repair(player, colony);
         }
-        final String wallNote = wallDamaged ? " et la muraille" : "";
-        player.sendSystemMessage(Component.literal("§6Reconstruction lancée§r : " + targets.size() + " bâtiment(s)" + wallNote + "."));
+        final int restored = pierced > 0 ? PlayerWalls.restore(level, colony, WarRuinsData.PIERCED, BlockPos.ZERO, 0) : 0;
+        if (pierced > 0)
+        {
+            syncRuins(level, colony);
+        }
+        final List<String> parts = new ArrayList<>();
+        if (!targets.isEmpty())
+        {
+            parts.add(targets.size() + " bâtiment(s)");
+        }
+        if (wallDamaged)
+        {
+            parts.add("la muraille");
+        }
+        if (pierced > 0)
+        {
+            parts.add(restored + (restored == 1 ? " bloc de mur remis" : " blocs de murs remis"));
+        }
+        player.sendSystemMessage(Component.literal("§6Reconstruction lancée§r : " + String.join(", ", parts) + "."));
     }
 
     /** Whether the building with this hut was brought down by an assault and not rebuilt yet (it keeps its level). */
     public static boolean isRuined(final ServerLevel level, final BlockPos hut)
     {
         return WarRuinsData.get(level).isRuined(hut);
+    }
+
+    /** Tests: records a block as a falling building records it before its sweep (see {@link PlayerWalls#recordSwept}). */
+    public static void debugRecordSwept(final ServerLevel level, final IColony colony, final BlockPos pos, final BlockPos hut, final int buildingLevel)
+    {
+        PlayerWalls.recordSwept(level, colony, pos, WarRuinsData.BUILDING, hut, buildingLevel);
     }
 
     /** Dev only: marks a building a ruin as an assault leaves it (its level kept), without sweeping its blocks. */
@@ -2361,6 +2465,7 @@ public final class WarAssaults
     {
         assault.over = true;
         BY_DEFENDER.remove(assault.defender.getID());
+        PlayerWalls.forget(assault.defender.getID());
         if (assault.clock != null)
         {
             assault.clock.removeAllPlayers();

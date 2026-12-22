@@ -85,12 +85,22 @@ final class HubOverviewPage
         final int requests = intendance == null ? -1 : intendance.care().size() + intendance.supplies().size();
 
         final WarRuinsSyncPayload ruins = ClientWarRuins.of(hub.colony);
-        if (ruins != null && (ruins.count() > 0 || ruins.wallDamaged()))
+        if (ruins != null && (ruins.count() > 0 || ruins.wallDamaged() || ruins.pierced() > 0))
         {
-            final String ruinPart = ruins.count() <= 0 ? null
-              : ruins.count() + (ruins.count() == 1 ? " bâtiment en ruines" : " bâtiments en ruines");
-            final String wallPart = ruins.wallDamaged() ? "muraille percée" : null;
-            final String text = ruinPart == null ? wallPart : wallPart == null ? ruinPart : ruinPart + ", " + wallPart;
+            final List<String> parts = new ArrayList<>();
+            if (ruins.count() > 0)
+            {
+                parts.add(ruins.count() + (ruins.count() == 1 ? " bâtiment en ruines" : " bâtiments en ruines"));
+            }
+            if (ruins.wallDamaged())
+            {
+                parts.add("muraille percée");
+            }
+            if (ruins.pierced() > 0)
+            {
+                parts.add(ruins.pierced() + (ruins.pierced() == 1 ? " bloc de mur cassé" : " blocs de murs cassés"));
+            }
+            final String text = String.join(", ", parts);
             // banner() returns only the height ADDED past its base 14px (0 on a one-line banner) — the base row
             // itself is never reflected in the return value, so it has to be added here too.
             y += 14 + Ui.banner(graphics, hub.font(), x, y, width, Ui.State.BAD, "Guerre", text);
@@ -143,13 +153,13 @@ final class HubOverviewPage
 
     /**
      * "Tout reconstruire" : pays une fois pour chaque bâtiment en ruines et, s'il y en a une, pour la brèche de
-     * la muraille — un seul prix combiné (price inside the button, the same convention as the wall's upgrade
+     * la muraille, et pour les murs de joueurs percés par un assaut — un seul prix combiné (price inside the button, the same convention as the wall's upgrade
      * button — green and payable, or grey with the shortfall in red).
      */
     int renderRebuildButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width,
       final WarRuinsSyncPayload ruins)
     {
-        final long totalPrice = ruins.price() + ruins.wallPrice();
+        final long totalPrice = ruins.price() + ruins.wallPrice() + ruins.piercedPrice();
         final boolean creative = hub.minecraft().player != null && hub.minecraft().player.isCreative();
         final long money = ClientTreasury.of(hub.colony) + (hub.minecraft().player == null ? 0 : Wallet.value(new PlayerMainInvWrapper(hub.minecraft().player.getInventory())));
         final boolean payable = creative || money >= totalPrice;
@@ -167,7 +177,7 @@ final class HubOverviewPage
         graphics.drawString(hub.font(), verbText, cx, textY, payable ? Palette.GREEN_TEXT : Palette.MUTED, false);
         cx += hub.font().width(verbText) + 12;
         Ui.coinTight(graphics, cx, y + (h - ColonyHubScreen.PRICE_ICON) / 2, ColonyHubScreen.PRICE_ICON);
-        graphics.drawString(hub.font(), price, cx + ColonyHubScreen.PRICE_ICON + 3, textY, money >= totalPrice ? (payable ? Palette.GREEN_TEXT : Palette.INK) : Palette.RED, false);
+        graphics.drawString(hub.font(), price, cx + ColonyHubScreen.PRICE_ICON + 3, textY, creative || money >= totalPrice ? (payable ? Palette.GREEN_TEXT : Palette.INK) : Palette.RED, false);
 
         if (payable)
         {
