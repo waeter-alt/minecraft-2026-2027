@@ -125,6 +125,15 @@ public final class TerraTool
         return ZONES.size();
     }
 
+    /**
+     * Whether Escape has zones worth wiping before it leaves the tool. Zones that change nothing (« Rien à modifier ici »,
+     * a ground already flat) are not: the bubble then says « Échap pour sortir », and it took two (naif-2, 056-057).
+     */
+    public static boolean aEffacer()
+    {
+        return !ZONES.isEmpty() && rows.stream().noneMatch(row -> Terraformation.RIEN.equals(row.text()));
+    }
+
     static boolean hasCursor()
     {
         return cursor != null;

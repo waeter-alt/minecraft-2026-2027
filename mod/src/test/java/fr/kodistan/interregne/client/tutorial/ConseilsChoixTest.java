@@ -173,12 +173,13 @@ class ConseilsChoixTest
     void secondJoueurPremiereOuvertureDuCatalogueUneFois()
     {
         // His town did everything to the warehouse; he never opened the catalogue: one bubble, once
-        final Contexte ctx = finAtteinte().ctx(true);
+        // (the end card followed: a type never placed has its frames, whatever the act)
+        final Contexte ctx = toutBati().ctx(true);
         final Conseil c = Acte1.catalogue(avec(ctx, "categorie", "", "selection", ""));
         assertNotNull(c);
         assertEquals(Premieres.CATALOGUE, c.id());
         assertTrue(c.unique());
-        final Contexte vu = finAtteinte().vu(Premieres.CATALOGUE).ctx(true);
+        final Contexte vu = toutBati().vu(Premieres.CATALOGUE).ctx(true);
         assertNull(Acte1.catalogue(avec(vu, "categorie", "", "selection", "")));
     }
 
@@ -392,6 +393,11 @@ class ConseilsChoixTest
     {
         return acte2().bati("residence", 1, 1, 1, 1, 1).bati("banque_regionale", 1).bati("mine_couronnes", 1).action(Parcours.FILONS)
           .bati("chickenherder", 1).bati("cook", 1).bati("townhall", 2);
+    }
+
+    private static E toutBati()
+    {
+        return finAtteinte().bati("farmer", 1).bati("lumberjack", 1).bati("guardtower", 1).bati("tavern", 1).bati("relais_commercial", 1);
     }
 
     private static E finAtteinte()

@@ -128,9 +128,9 @@ public final class Acte1
             }
             return Conseil.guide("cat.fonder.placer", Anchors.CATALOGUE_PLACE, PLACER);
         }
-        // The frames category → card come back for each type of act 2 the town never placed (tour 1, T5)
-        final boolean accompagne = ctx.suit(Parcours.STOCK)
-          || ctx.suivi() != null && ctx.suivi().acte() == Parcours.Acte.NIVEAU_2 && ctx.etat().poses(type) == 0;
+        // The frames category, then card, come back for each type the town never placed (tour 1, T5), whatever the act: the
+        // barracks had none while the wall and the decoration right after had theirs (naif-2, 100)
+        final boolean accompagne = ctx.suit(Parcours.STOCK) || ctx.suivi() != null && ctx.etat().poses(type) == 0;
         if (ctx.cale())
         {
             // Secours: a frame and a sentence, whatever the step

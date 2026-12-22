@@ -515,7 +515,7 @@ public final class BuildModeScreen extends Screen
         }
         else if (terra)
         {
-            rows.add(new String[] {"Échap", TerraTool.zones() > 0 ? "Tout effacer" : "Quitter"});
+            rows.add(new String[] {"Échap", TerraTool.aEffacer() ? "Tout effacer" : "Quitter"});
         }
         else if (!BuildMode.placed())
         {
@@ -1377,7 +1377,7 @@ public final class BuildModeScreen extends Screen
                 {
                     PathTool.clear();
                 }
-                else if (BuildMode.forTerra() && TerraTool.zones() > 0)
+                else if (BuildMode.forTerra() && TerraTool.aEffacer())
                 {
                     TerraTool.clear();
                 }

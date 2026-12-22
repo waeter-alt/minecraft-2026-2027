@@ -166,11 +166,25 @@ public final class StyleScreen extends ParchmentScreen
         return grid;
     }
 
+    /** The line that says more styles wait below, {x, y, width, height}, while it is drawn. */
+    @Nullable
+    private int[] plusBas;
+
+    /**
+     * What the tutorial's bubble must keep off: the line saying that more styles wait below. Covered by the bubble of the
+     * button, a player chose among the nine she saw and never scrolled (naif-2, 003).
+     */
+    public java.util.List<int[]> occupied()
+    {
+        return plusBas == null ? java.util.List.of() : java.util.List.of(plusBas);
+    }
+
     @Override
     protected void renderContent(final GuiGraphics graphics, final int mouseX, final int mouseY)
     {
         final ScrollGrid grid = grid();
         grid.clamp(packs.size());
+        plusBas = null;
         // Nothing ticked before his first choice: the style Structurize drew is not his
         final StructurePackMeta current = premier() ? null : StructurePacks.getSelectedPack();
         final int cardW = grid.cardWidth();
@@ -192,6 +206,7 @@ public final class StyleScreen extends ParchmentScreen
             graphics.fillGradient(x0 + 6, bottom - 22, x0 + 6 + w - RIGHT_W - 14, bottom, Palette.PAPER & 0x00FFFFFF, Palette.PAPER);
             final String more = "▼ " + (packs.size() - grid.end(packs.size())) + " autres plus bas";
             graphics.drawString(font, more, x0 + 6 + (w - RIGHT_W - 14 - font.width(more)) / 2, bottom - 10, Palette.MUTED, false);
+            plusBas = new int[] {x0 + 6 + (w - RIGHT_W - 14 - font.width(more)) / 2 - 2, bottom - 12, font.width(more) + 4, 12};
         }
         grid.renderScrollbar(graphics, packs.size(), 2);
         renderDetail(graphics, mouseX, mouseY, current);
