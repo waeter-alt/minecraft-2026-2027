@@ -281,7 +281,7 @@ public final class CarteHud
         relance = cale;
 
         // One after the other: the change of task never plays over the town's sign nor the zone's
-        final boolean libre = !Bandeaux.enCours() && !fr.kodistan.interregne.client.hud.ColonyBanner.enCours() && !LimiteHud.message()
+        final boolean libre = !Bandeaux.retient() && !fr.kodistan.interregne.client.hud.ColonyBanner.enCours() && !LimiteHud.message()
                                 && !fr.kodistan.interregne.client.zone.PanneauZone.enCours();
         final boolean visite = !ClientTutorial.vu(Visite.ID) && !fr.kodistan.interregne.client.dev.TutoShots.enCours()
                                  && InterregneHud.zone(InterregneHud.Compteur.OR) != null;
@@ -299,6 +299,10 @@ public final class CarteHud
                 carte = ConsigneMise.calculer(mesure, Style.A, s.nouvelle(), place, false).boite();
             }
             texteAffiche = s.nouvelle() != null && vue.t() >= Changement.debutAnnonce(s) ? ecrit(s.nouvelle()) : s.reussite();
+            if (s.nouvelle() != null && vue.t() >= Changement.debutAnnonce(s))
+            {
+                ClientTutorial.oublierRepere();
+            }
         }
         else if (vue.carte() != null && (fr.kodistan.interregne.client.zone.PanneauZone.carteCede()
                                            || fr.kodistan.interregne.client.hud.ColonyBanner.carteCede()))
@@ -331,7 +335,8 @@ public final class CarteHud
             texteAffiche = null;
         }
 
-        final BlockPos cible = ClientTutorial.cibleMonde();
+        final BlockPos repere = ClientTutorial.repere();
+        final BlockPos cible = repere != null ? repere : ClientTutorial.cibleMonde();
         // Against its wall, or its gesture on screen: no edge arrow either (verif-t3, 010: « 1 bloc » beside « Ouvrir l'hôtel de ville »)
         if (cible != null && !WorldArrows.cachee(cible))
         {
@@ -361,7 +366,7 @@ public final class CarteHud
             }
             final String type = GesteHud.cibleType();
             final String sortie = libelleSortie(cible);
-            final String libelle = sortie != null ? sortie
+            final String libelle = repere != null ? ClientTutorial.repereNom() + " · " + blocs(WorldArrows.distance(cible)) : sortie != null ? sortie
               : (type == null ? "" : fr.kodistan.interregne.client.tutorial.conseils.Monde.titre(type) + " · ") + blocs(WorldArrows.distance(cible));
             edgeArrow(g, font, width, height, minecraft, WorldArrows.pointe(cible), libelle, !WorldArrows.cachee(cible), obstacles);
         }

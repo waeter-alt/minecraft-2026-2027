@@ -637,6 +637,12 @@ public final class Tutorial
                 changed = true;
                 pay(server, colony, entry, objectif.id());
                 announce(server, colony, objectif);
+                if (Parcours.NIVEAU2.equals(objectif.id()))
+                {
+                    // The grievance to settle is there as soon as it is asked, not at the next round (naif-1b, 094-099: up
+                    // to 5 s with « Règle une doléance » on screen and nobody sick)
+                    doleance(server, colony, entry);
+                }
             }
         }
         if (Parcours.termine(entry.payes()))
@@ -916,6 +922,17 @@ public final class Tutorial
         }
     }
 
+    /** Keeps « Règle une doléance » doable ({@link Doleance}) and tells who just fell sick. */
+    private static void doleance(final MinecraftServer server, final IColony colony, final TutorialData.Colony entry)
+    {
+        final List<ServerPlayer> presents = members(server, colony).stream().filter(player -> follows(server, player)).toList();
+        final com.minecolonies.api.colony.ICitizenData malade = Doleance.tenir(server, colony, entry, presents);
+        if (malade != null)
+        {
+            presents.forEach(player -> banner(player, malade.getName() + " est malade", "", false));
+        }
+    }
+
     private static void banner(final ServerPlayer player, final String titre, final String sousTitre, final boolean grand)
     {
         PacketDistributor.sendToPlayer(player, new BandeauPayload(titre, sousTitre, grand));
@@ -1095,12 +1112,7 @@ public final class Tutorial
                 if (!entry.horsTuto())
                 {
                     flushCrates(server, colony, entry);
-                    final List<ServerPlayer> presents = members(server, colony).stream().filter(player -> follows(server, player)).toList();
-                    final com.minecolonies.api.colony.ICitizenData malade = Doleance.tenir(server, colony, entry, presents);
-                    if (malade != null)
-                    {
-                        presents.forEach(player -> banner(player, malade.getName() + " est malade", "", false));
-                    }
+                    doleance(server, colony, entry);
                     advance(server, colony, null);
                 }
             });

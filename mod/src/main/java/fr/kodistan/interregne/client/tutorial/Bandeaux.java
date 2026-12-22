@@ -41,10 +41,16 @@ import java.util.function.BooleanSupplier;
  */
 public final class Bandeaux
 {
-    static final long PETIT_MS = 4000;
-    static final long GRAND_MS = 5200;
-    /** A banner with three sentences to read. */
-    static final long RESEAU_MS = 13000;
+    /** The shortest a small banner stays; the time to read it otherwise ({@link #LECTURE_MS} a word). */
+    static final long PETIT_MS = 2500;
+    static final long GRAND_MS = 4000;
+    /** The shortest the network's panel stays (naif-1b, 101-102: 13 s with no way to close it). */
+    static final long RESEAU_MS = 4000;
+    static final long LECTURE_MS = 350;
+    /** A small banner seen this long leaves at once when a change of task waits for the top of the screen. */
+    static final long VU_MS = 1500;
+    /** On the network's panel: the key that closes it, the one that validates everywhere else in the mod. */
+    static final String FERMER = "Entrée : fermer";
     static final long ENTREE_MS = 260;
     static final long SORTIE_MS = 450;
 
@@ -60,8 +66,15 @@ public final class Bandeaux
 
         long duree()
         {
-            return grand ? GRAND_MS : reseau() ? RESEAU_MS : PETIT_MS;
+            return grand ? GRAND_MS : Math.max(reseau() ? RESEAU_MS : PETIT_MS, lecture(titre + " " + sousTitre)) + ENTREE_MS + SORTIE_MS;
         }
+    }
+
+    /** The time to read these words, {@link #LECTURE_MS} each. */
+    static long lecture(final String texte)
+    {
+        final String t = texte.strip();
+        return t.isEmpty() ? 0 : LECTURE_MS * t.split("\\s+").length;
     }
 
     private static final Deque<Bandeau> FILE = new ArrayDeque<>();
@@ -119,10 +132,43 @@ public final class Bandeaux
         return courant != null || !FILE.isEmpty() || CarteHud.annonce();
     }
 
-    /** A banner is on screen or waits its turn: the change of task plays after them. */
-    static boolean enCours()
+    /**
+     * What the change of task waits for: the banner on screen and the big titles (founding, level 2, the end). The small
+     * banners and the network's panel wait for it instead: the new task is written first (naif-1b, 094-104: « Luella est
+     * malade », then the network's panel for 13 s, then the success, and only then what to do).
+     */
+    static boolean retient()
     {
-        return courant != null || !FILE.isEmpty();
+        return courant != null || prochainGrand() != null;
+    }
+
+    @Nullable
+    private static Bandeau prochainGrand()
+    {
+        for (final Bandeau each : FILE)
+        {
+            if (each.grand())
+            {
+                return each;
+            }
+        }
+        return null;
+    }
+
+    /** The network's panel on screen is closed by the player (its key): it leaves now. */
+    static boolean fermerReseau()
+    {
+        if (courant == null || !courant.reseau())
+        {
+            return false;
+        }
+        sortir(Util.getMillis());
+        return true;
+    }
+
+    private static void sortir(final long now)
+    {
+        debut = Math.min(debut, now - (courant.duree() - SORTIE_MS));
     }
 
     /**
@@ -185,10 +231,11 @@ public final class Bandeaux
         courant = null;
     }
 
-    private static boolean libre(final Minecraft minecraft)
+    private static boolean libre(final Minecraft minecraft, final boolean grand)
     {
+        // A big title before the change of task; the rest after it, the new task once written
         if (minecraft.screen != null || minecraft.player == null || LimiteHud.message() || fr.kodistan.interregne.client.hud.ColonyBanner.enCours()
-              || fr.kodistan.interregne.client.zone.PanneauZone.enCours() || CarteHud.enSequence())
+              || fr.kodistan.interregne.client.zone.PanneauZone.enCours() || (grand ? CarteHud.enSequence() : CarteHud.annonce()))
         {
             return false;
         }
@@ -212,15 +259,27 @@ public final class Bandeaux
         final long now = Util.getMillis();
         if (courant == null)
         {
-            if (FILE.isEmpty() || !libre(minecraft))
+            if (FILE.isEmpty())
             {
                 return;
             }
-            courant = FILE.poll();
+            final Bandeau grand = prochainGrand();
+            final Bandeau prochain = grand != null ? grand : FILE.peek();
+            if (!libre(minecraft, prochain.grand()))
+            {
+                return;
+            }
+            FILE.remove(prochain);
+            courant = prochain;
             debut = now;
             son(courant.grand());
         }
         final long duree = courant.duree();
+        if (!courant.grand() && !courant.reseau() && CarteHud.annonce() && now - debut >= VU_MS)
+        {
+            // An objective was paid meanwhile: this one was seen, the success and the new task do not wait for its end
+            sortir(now);
+        }
         final long t = now - debut;
         if (t >= duree)
         {
@@ -367,15 +426,17 @@ public final class Bandeaux
         final List<FormattedCharSequence> titre = font.split(Component.literal(b.titre()).withStyle(ChatFormatting.BOLD), w - tx - 8);
         final List<FormattedCharSequence> texte = font.split(Component.literal(b.sousTitre()), w - tx - 8);
         final int hTexte = (titre.size() + texte.size()) * 10 + 3;
-        final int h = Math.max(cote + 12, hTexte + 14);
+        final int h = Math.max(cote + 12, hTexte + 14) + 11;
         final int x = (width - w) / 2;
         boite = new int[] {x, top, x + w, top + h};
         g.fill(x + 2, top + h, x + w + 1, top + h + 2, Dessin.alpha(0x40000000, alpha));
         InterregneHud.roundedPlate(g, x, top, x + w, top + h, Dessin.alpha(Palette.PAPER, alpha), Dessin.alpha(Palette.EDGE, alpha),
           Dessin.alpha(Palette.PAPER_LIGHT, alpha));
         g.fill(x + 3, top + 2, x + w - 3, top + 3, Dessin.alpha(Dessin.GOLD_DARK, alpha * 0.6f));
-        CircleIcon.draw(g, x + 10 + cote / 2f, top + h / 2f, cote, t / 1000f, alpha);
-        int ly = top + (h - hTexte) / 2 + 1;
+        CircleIcon.draw(g, x + 10 + cote / 2f, top + (h - 11) / 2f, cote, t / 1000f, alpha);
+        // How to close it, bottom right, pale
+        g.drawString(font, FERMER, x + w - 8 - font.width(FERMER), top + h - 13, Dessin.alpha(Palette.MUTED, alpha), false);
+        int ly = top + (h - 11 - hTexte) / 2 + 1;
         for (final FormattedCharSequence line : titre)
         {
             g.drawString(font, line, x + tx, ly, Dessin.alpha(Palette.INK, alpha), false);
@@ -469,6 +530,17 @@ public final class Bandeaux
     {
         private Session()
         {
+        }
+
+        /** Entrée, in the world: closes the network's panel. No key of its own: nothing to bind, nothing taken from the game. */
+        @SubscribeEvent
+        public static void onKey(final net.neoforged.neoforge.client.event.InputEvent.Key event)
+        {
+            if (event.getAction() == org.lwjgl.glfw.GLFW.GLFW_PRESS && Minecraft.getInstance().screen == null
+                  && (event.getKey() == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || event.getKey() == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER))
+            {
+                fermerReseau();
+            }
         }
 
         @SubscribeEvent

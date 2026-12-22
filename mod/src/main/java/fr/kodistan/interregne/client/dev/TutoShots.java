@@ -278,6 +278,11 @@ public final class TutoShots
             apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT), Parcours.MURAILLES);
             mc.setScreen(null);
         });
+        // Right after « Ta ville tient debout ! »: the « À découvrir » chapter, its dots, never the end card yet (naif-2)
+        carte(targets, "tuto-carte-decouvrir", () -> {
+            apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE, Parcours.DECORE), "");
+            mc.setScreen(null);
+        });
         carte(targets, "tuto-carte-fin", () -> {
             apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE, Parcours.DECORE), Parcours.FIN);
             fr.kodistan.interregne.client.rpg.classes.ClientClasses.forcer(null, false);
@@ -339,14 +344,16 @@ public final class TutoShots
             CarteHud.forcerRelance(true);
         });
         // The change of task at three instants: success and reward, the new task at the centre, the plate reaching the card
-        for (int i = 0; i < 3; i++)
+        // and, fourth, the middle of the switch from one to the other: never both texts at once (naif-1b, 089)
+        for (int i = 0; i < 4; i++)
         {
             final int instant = i;
             carte(targets, "tuto-carte-seq-" + (i + 1), () -> {
                 binome(key, false);
                 final Changement.Sequence s = new Changement.Sequence("Ouvre ton entrepôt", fr.kodistan.interregne.tutorial.TutorialRewards.ligne(Parcours.STOCK),
                   CarteHud.consigneDuMoment());
-                CarteHud.figer(s, instant == 0 ? 800 : instant == 1 ? Changement.debutAnnonce(s) + 900 : Changement.duree(s) - 60);
+                CarteHud.figer(s, instant == 0 ? 800 : instant == 1 ? Changement.debutAnnonce(s) + 900
+                                    : instant == 2 ? Changement.duree(s) - 60 : Changement.debutAnnonce(s) + Changement.BASCULE_MS * 3 / 4);
             });
         }
         carte(targets, "tuto-carte-seq-sans", () -> {
@@ -357,7 +364,7 @@ public final class TutoShots
         // packet), the state moved on. Shot during the success, then during the new task's entry
         for (final boolean tard : new boolean[] {false, true})
         {
-            carte(targets, tard ? "tuto-carte-vrai-2" : "tuto-carte-vrai-1", tard ? SETTLE : 24, () -> {
+            carte(targets, tard ? "tuto-carte-vrai-2" : "tuto-carte-vrai-1", tard ? SETTLE : 16, () -> {
                 etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), Set.of("townhall"), debut, Parcours.STOCK);
                 carteApres = () -> {
                     binome(key, false);
@@ -771,6 +778,20 @@ public final class TutoShots
         if (actions.contains(Parcours.DECORE))
         {
             payes.add(Parcours.DECORATION);
+        }
+        if (Parcours.FIN.equals(suivi))
+        {
+            // The end card comes once nothing else is open, the « À découvrir » ones and act 2's leftovers included
+            for (final Parcours.Objectif each : Parcours.objectifs())
+            {
+                if (each.facultatif())
+                {
+                    each.taches().forEach(t -> batiments.put(t.cle(), List.of(1)));
+                    payes.add(each.id());
+                }
+            }
+            faites.add(Parcours.TERRASSEMENT);
+            payes.add(Parcours.TERRAFORMATION);
         }
         etat(key, batiments, faites, Set.of("townhall", "warehouse"), payes, suivi);
     }

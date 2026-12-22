@@ -45,6 +45,8 @@ public final class Acte1
     /** The zone changes nothing (« Rien à modifier ici », terrain.Terraformation): the three modes are the tool's own. */
     public static final String TERRA_RIEN    = "Rien à modifier ici : essaie une autre zone, ou « Élever ».";
     public static final String TERRA_FAIT    = "Terrain aplani. Continue, ou Échap pour sortir.";
+    /** The step ticked on ground that needed nothing (the server counts the gesture all the same). */
+    public static final String TERRA_PLAT    = "Terrain déjà plat : c'est bon. Échap pour sortir.";
     /** Where the path and the terraforming tool are: the catalogue's Aménagements ({@code CatalogueIndex.Need.GROUNDS}). */
     private static final Cartes.Categorie AMENAGEMENTS = new Cartes.Categorie("Aménagements", "GROUNDS");
 
@@ -92,7 +94,9 @@ public final class Acte1
             // A building to open (harvest, recruit, upgrade…): its category, its starred card, then « Ouvrir » (hesitation 3:
             // « ouvre-la depuis la baguette » had no frame before the card was chosen)
             final String ouvrir = ctx.fait("ouvrirCible", null);
-            if (ouvrir == null)
+            // Only once stuck, with its sentence: a bare frame on « Fondamentaux » during « Ramasse l'or » read as another
+            // order than the card's (naif-3, 078). The card keeps its star and its « Ouvrir »
+            if (ouvrir == null || !ctx.cale())
             {
                 return premiereCatalogue(ctx);
             }
@@ -126,9 +130,9 @@ public final class Acte1
             }
             return Conseil.guide("cat.fonder.placer", Anchors.CATALOGUE_PLACE, PLACER);
         }
-        // The frames category → card come back for each type of act 2 the town never placed (tour 1, T5)
-        final boolean accompagne = ctx.suit(Parcours.STOCK)
-          || ctx.suivi() != null && ctx.suivi().acte() == Parcours.Acte.NIVEAU_2 && ctx.etat().poses(type) == 0;
+        // The frames category, then card, come back for each type the town never placed (tour 1, T5), whatever the act: the
+        // barracks had none while the wall and the decoration right after had theirs (naif-2, 100)
+        final boolean accompagne = ctx.suit(Parcours.STOCK) || ctx.suivi() != null && ctx.etat().poses(type) == 0;
         if (ctx.cale())
         {
             // Secours: a frame and a sentence, whatever the step
@@ -287,7 +291,7 @@ public final class Acte1
     {
         if (ici(ctx, Parcours.TERRASSEMENT))
         {
-            return new Conseil("pose.terra.fait", null, TERRA_FAIT, null, true, false);
+            return new Conseil("pose.terra.fait", null, ctx.oui("rien") ? TERRA_PLAT : TERRA_FAIT, null, true, false);
         }
         if (!ctx.ouvert(Parcours.TERRAFORMATION))
         {

@@ -173,12 +173,13 @@ class ConseilsChoixTest
     void secondJoueurPremiereOuvertureDuCatalogueUneFois()
     {
         // His town did everything to the warehouse; he never opened the catalogue: one bubble, once
-        final Contexte ctx = finAtteinte().ctx(true);
+        // (the end card followed: a type never placed has its frames, whatever the act)
+        final Contexte ctx = toutBati().ctx(true);
         final Conseil c = Acte1.catalogue(avec(ctx, "categorie", "", "selection", ""));
         assertNotNull(c);
         assertEquals(Premieres.CATALOGUE, c.id());
         assertTrue(c.unique());
-        final Contexte vu = finAtteinte().vu(Premieres.CATALOGUE).ctx(true);
+        final Contexte vu = toutBati().vu(Premieres.CATALOGUE).ctx(true);
         assertNull(Acte1.catalogue(avec(vu, "categorie", "", "selection", "")));
     }
 
@@ -371,16 +372,17 @@ class ConseilsChoixTest
     void catalogueCadreOuvrirSurLaCarteDuBatiment()
     {
         final Contexte ctx = acte2().bati("residence", 1, 1, 1, 1, 1).bati("banque_regionale", 1).bati("mine_couronnes", 1).vu(Premieres.CATALOGUE).ctx(Parcours.OR);
-        final Conseil c = Acte1.catalogue(avec(ctx, "categorie", "", "selection", "mine_couronnes", "ouvrirCible", "mine_couronnes"));
+        // The task is not a building to place: no frame in the catalogue (naif-3, 078), the star and « Ouvrir » are enough
+        assertNull(Acte1.catalogue(avec(ctx, "categorie", "", "selection", "mine_couronnes", "ouvrirCible", "mine_couronnes")));
+        assertNull(Acte1.catalogue(avec(ctx, "categorie", "FOOD", "selection", "", "ouvrirCible", "mine_couronnes", "categorieOuvrir", "ECONOMY")));
+        // Stuck: « Ouvrir », or before the card is chosen its category, then the card itself
+        final Contexte cale = ctx.cale(true);
+        final Conseil c = Acte1.catalogue(avec(cale, "categorie", "", "selection", "mine_couronnes", "ouvrirCible", "mine_couronnes"));
         assertEquals(Anchors.CATALOGUE_OPEN, c.ancre());
         assertNull(c.texte());
-        // Hesitation 3: before the card is chosen, its category, then the card itself
-        assertEquals(Anchors.card("mine_couronnes"), Acte1.catalogue(avec(ctx, "categorie", "", "selection", "cook", "ouvrirCible", "mine_couronnes")).ancre());
-        final Conseil categorie = Acte1.catalogue(avec(ctx, "categorie", "FOOD", "selection", "", "ouvrirCible", "mine_couronnes", "categorieOuvrir", "ECONOMY"));
-        assertEquals(Anchors.category("ECONOMY"), categorie.ancre());
-        assertNull(categorie.texte());
+        assertEquals(Anchors.card("mine_couronnes"), Acte1.catalogue(avec(cale, "categorie", "", "selection", "cook", "ouvrirCible", "mine_couronnes")).ancre());
         assertEquals(Anchors.card("mine_couronnes"),
-          Acte1.catalogue(avec(ctx, "categorie", "ECONOMY", "selection", "", "ouvrirCible", "mine_couronnes", "categorieOuvrir", "ECONOMY")).ancre());
+          Acte1.catalogue(avec(cale, "categorie", "ECONOMY", "selection", "", "ouvrirCible", "mine_couronnes", "categorieOuvrir", "ECONOMY")).ancre());
         // Stuck: the category's frame says where
         assertEquals("La mine : dans « Économie ».", Acte1.catalogue(avec(ctx, "categorie", "FOOD", "selection", "", "ouvrirCible", "mine_couronnes",
           "categorieOuvrir", "ECONOMY", "nomCible", "La mine", "nomCategorie", "Économie").cale(true)).texte());
@@ -392,6 +394,11 @@ class ConseilsChoixTest
     {
         return acte2().bati("residence", 1, 1, 1, 1, 1).bati("banque_regionale", 1).bati("mine_couronnes", 1).action(Parcours.FILONS)
           .bati("chickenherder", 1).bati("cook", 1).bati("townhall", 2);
+    }
+
+    private static E toutBati()
+    {
+        return finAtteinte().bati("farmer", 1).bati("lumberjack", 1).bati("guardtower", 1).bati("tavern", 1).bati("relais_commercial", 1);
     }
 
     private static E finAtteinte()
@@ -504,6 +511,9 @@ class ConseilsChoixTest
         final Conseil fin = Acte1.construction(avec(fait, "pose", "non", "batiment", "", "terra", "oui", "zones", "0", "rien", "non", "ici", Parcours.TERRASSEMENT));
         assertEquals(Acte1.TERRA_FAIT, fin.texte());
         assertTrue(fin.compris());
+        // Done on ground already flat (the zone is still there and changes nothing): said, the player did nothing wrong
+        assertEquals(Acte1.TERRA_PLAT,
+          Acte1.construction(avec(fait, "pose", "non", "batiment", "", "terra", "oui", "zones", "1", "rien", "oui", "ici", Parcours.TERRASSEMENT)).texte());
         // Later, or before the step is open: the tool is left alone
         assertNull(Acte1.construction(avec(fait, "pose", "non", "batiment", "", "terra", "oui", "zones", "0", "rien", "non", "ici", "")));
         assertNull(Acte1.construction(avec(acte2().ctx(true), "pose", "non", "batiment", "", "terra", "oui", "zones", "0", "rien", "non", "ici", "")));

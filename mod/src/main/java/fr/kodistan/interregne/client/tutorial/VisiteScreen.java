@@ -122,7 +122,16 @@ public final class VisiteScreen extends Screen
         // Always at the same place, left of the counters: the eye goes from the arrow to the text and back, and no counter is covered
         final int gauche = compteurs.stream().mapToInt(Box::x).min().orElse(width);
         final int w = Math.min(BubblePlacement.WIDTHS[0], gauche - PLACE_FLECHE - BubblePlacement.MARGIN);
-        final int h = Bulle.hauteur(Bulle.mesure(font, etape.texte(), null, true, conseil.choix(), w));
+        // As tall as the longest of the six: « Suivant » stays under the pointer from the first bubble to the last (naif-1b,
+        // 077: the bubble shrank with its text, the second click fell beside the button)
+        int h = 0;
+        for (int i = 0; i < etapes.size(); i++)
+        {
+            final boolean fin = i == etapes.size() - 1;
+            final Conseil.Choix choix = new Conseil.Choix(etapes.get(i).titre() + " · " + (i + 1) + "/" + etapes.size(), fin ? "" : PASSER, "",
+              fin ? Bulle.COMPRIS : SUIVANT, "");
+            h = Math.max(h, Bulle.hauteur(Bulle.mesure(font, etapes.get(i).texte(), null, true, choix, w)));
+        }
         // The papers side by side are pointed at from below, the first one and the plates from the left
         final boolean dessous = etape.compteur() == InterregneHud.Compteur.REGIONALE || etape.compteur() == InterregneHud.Compteur.BOURSE;
         rendu = Bulle.dessiner(g, font, width, height, conseil, null, compteurs, null, false, false, now - depuis, now,
