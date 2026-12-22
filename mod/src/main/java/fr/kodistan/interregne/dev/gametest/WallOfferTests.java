@@ -100,6 +100,8 @@ public final class WallOfferTests
               case "getCorners" -> new net.minecraft.util.Tuple<>(from, to);
               case "getPosition", "getID" -> from;
               case "getBuildingLevel", "getMaxBuildingLevel" -> 1;
+              // The course counts the town's buildings by kind once the site starts
+              case "getBuildingType" -> com.minecolonies.api.colony.buildings.ModBuildings.home.get();
               case "hashCode" -> System.identityHashCode(proxy);
               case "equals" -> proxy == args[0];
               case "toString" -> "batiment-" + from.toShortString();

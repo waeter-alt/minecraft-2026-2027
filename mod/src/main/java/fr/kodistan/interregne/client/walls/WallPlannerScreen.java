@@ -379,10 +379,25 @@ public final class WallPlannerScreen extends Screen
                 {
                     reach++;
                 }
-                final WallTrace.Point first = new WallTrace.Point(c.getX() + reach - 40, c.getZ() + 20);
-                final WallTrace.Point clic = new WallTrace.Point(c.getX() + reach + 40, c.getZ() + 23);
-                screen.trace.add(first);
-                final WallTrace.Point pose = screen.aimant(clic, false);
+                WallTrace.Point clic = null;
+                WallTrace.Point pose = null;
+                // Along the eastern limit, the first place where no building stands in the way of the showing
+                for (int dz = -60; dz <= 60 && pose == null; dz += 10)
+                {
+                    final WallTrace.Point first = new WallTrace.Point(c.getX() + reach - 40, c.getZ() + dz);
+                    screen.trace.clear();
+                    screen.trace.add(first);
+                    clic = new WallTrace.Point(c.getX() + reach + 40, c.getZ() + dz + 3);
+                    final WallTrace.Point at = screen.aimant(clic, false);
+                    if (WallLayout.of(List.of(first, at), false, List.of(), screen.level, WallPlanner::probe, screen::inColony).blocked() == 0)
+                    {
+                        pose = at;
+                    }
+                }
+                if (pose == null)
+                {
+                    pose = screen.aimant(clic, false);
+                }
                 screen.trace.add(pose);
                 screen.focus = new BlockPos(pose.x() - 12, c.getY(), pose.z());
                 fr.kodistan.interregne.InterregneMod.LOGGER.info("UiShot: the town ends {} blocks east; a click at {} past it puts the tower at {} (in the town: {})",
@@ -440,17 +455,73 @@ public final class WallPlannerScreen extends Screen
     {
         final WallPlannerScreen probe = new WallPlannerScreen(townHall);
         final BlockPos c = townHall.getPosition();
+        if (cas.equals("ville") || cas.equals("ville-vrai") || cas.equals("ville-bati"))
+        {
+            // What a beginner means by « entoure ta ville »: a rectangle round all his buildings, a few blocks clear of
+            // their room, each corner put where the planner's magnet puts a click there
+            final boolean bati = cas.equals("ville-bati");
+            final boolean vrai = bati || cas.equals("ville-vrai");
+            final WallPlannerScreen screen = new WallPlannerScreen(townHall);
+            screen.maquette = !vrai;
+            screen.adopt(null);
+            screen.maquetteOfferte = vrai ? null : Boolean.TRUE;
+            screen.maquetteBourse = vrai ? null : Long.valueOf(1200L);
+            WallPlanner.batiments(screen.colony);
+            int x0 = c.getX();
+            int z0 = c.getZ();
+            int x1 = c.getX();
+            int z1 = c.getZ();
+            final StringBuilder boxes = new StringBuilder();
+            for (final net.minecraft.world.level.levelgen.structure.BoundingBox box : WallPlanner.boites())
+            {
+                x0 = Math.min(x0, box.minX());
+                z0 = Math.min(z0, box.minZ());
+                x1 = Math.max(x1, box.maxX());
+                z1 = Math.max(z1, box.maxZ());
+                boxes.append(" [").append(box.minX()).append(',').append(box.minZ()).append(" → ").append(box.maxX()).append(',').append(box.maxZ()).append(']');
+            }
+            final int m = 8;
+            for (final WallTrace.Point clic : List.of(new WallTrace.Point(x0 - m, z0 - m), new WallTrace.Point(x1 + m, z0 - m), new WallTrace.Point(x1 + m, z1 + m),
+              new WallTrace.Point(x0 - m, z1 + m)))
+            {
+                screen.trace.add(screen.aimant(clic, false));
+            }
+            screen.trace.close();
+            final WallTrace.Point seule = WallLayout.bestGate(screen.trace.points(), true, List.of(), screen.level, WallPlanner::probe, screen::inColony);
+            if (seule != null)
+            {
+                screen.gates.add(seule);
+            }
+            screen.wasDone = true;
+            screen.retouche = false;
+            screen.gateMode = seule == null;
+            final WallLayout essai = WallLayout.of(screen.trace.points(), true, screen.withCrossings(screen.trace.points(), true), screen.level, WallPlanner::probe, screen::inColony);
+            final int[] causes = essai.causes();
+            fr.kodistan.interregne.InterregneMod.LOGGER.info("UiShot: enclosure round the whole town {}: {} ; length {}, cost {}, gate set alone {}, in a building {}, on a road {}, ravine {}, outside the town {}, gates {}; town hall at {},{} ; buildings' room:{}",
+              screen.trace.points(), essai.blocked() == 0 && essai.gates().size() > 0 ? "ACCEPTEE" : "REFUSEE", essai.length(), essai.cost(screen.level), seule,
+              causes[WallLayout.BATIMENT], causes[WallLayout.ROUTE], causes[WallLayout.RAVIN], causes[WallLayout.HORS_VILLE], causes[WallLayout.PORTE] + causes[WallLayout.TROP_DE_PORTES],
+              c.getX(), c.getZ(), boxes);
+            screen.focus = new BlockPos((x0 + x1) / 2, c.getY(), (z0 + z1) / 2);
+            net.minecraft.client.Minecraft.getInstance().setScreen(screen);
+            if (bati)
+            {
+                screen.build();
+            }
+            return;
+        }
         if (cas.startsWith("tour-"))
         {
             // A beginner's enclosure: a square around the town hall, its gate set by the planner as for a player.
-            // « tour-bati-N » then sends it: the server's own verdict shows on the screen (a site, or its refusal)
+            // « tour-vrai-N » is the real planner (the server's offer, the player's own purse); « tour-bati-N » then
+            // sends it: the server's own verdict shows on the screen (a site, or its refusal)
             final boolean bati = cas.startsWith("tour-bati-");
-            final int r = Integer.parseInt(cas.substring(bati ? 10 : 5));
+            final boolean vrai = bati || cas.startsWith("tour-vrai-");
+            final int r = Integer.parseInt(cas.substring(vrai ? 10 : 5));
             final WallPlannerScreen screen = new WallPlannerScreen(townHall);
-            screen.maquette = !bati;
+            screen.maquette = !vrai;
             screen.adopt(null);
-            screen.maquetteOfferte = bati ? null : Boolean.FALSE;
-            screen.maquetteBourse = bati ? null : Long.valueOf(100000L);
+            screen.maquetteOfferte = vrai ? null : Boolean.FALSE;
+            screen.maquetteBourse = vrai ? null : Long.valueOf(100000L);
             WallPlanner.batiments(screen.colony);
             screen.trace.add(new WallTrace.Point(c.getX() - r, c.getZ() - r));
             screen.trace.add(new WallTrace.Point(c.getX() + r, c.getZ() - r));
@@ -767,7 +838,8 @@ public final class WallPlannerScreen extends Screen
     private void seeThrough()
     {
         WallPlanner.own(List.of());
-        WallPlanner.fresh(existing == null);
+        // A first wall reads the natural ground as it is, as the server does (see Walls.apply)
+        WallPlanner.fresh(false);
         if (existing != null)
         {
             final List<WallTrace.Point> old = WallTrace.unflat(existing.points());
@@ -1049,13 +1121,16 @@ public final class WallPlannerScreen extends Screen
     }
 
     /**
-     * Whether a tower centred here, and the wall that leaves it, stand wholly inside the town.
+     * Whether a tower centred here, and the wall that leaves it, stand wholly inside the town, off every building.
      */
     private boolean tourDansLaVille(final WallTrace.Point at)
     {
         final int r = level.towerSize() / 2 + 1;
+        // Nor may its centre fall in a building's footprint: the click is brought back to the footprint's edge
         return inColony(at.x(), at.z()) && inColony(at.x() - r, at.z() - r) && inColony(at.x() + r, at.z() - r)
-                 && inColony(at.x() - r, at.z() + r) && inColony(at.x() + r, at.z() + r);
+                 && inColony(at.x() - r, at.z() + r) && inColony(at.x() + r, at.z() + r)
+                 && !WallPlanner.probe(at.x(), at.z()).blocked() && !WallPlanner.probe(at.x() + 1, at.z()).blocked()
+                 && !WallPlanner.probe(at.x(), at.z() + 1).blocked() && !WallPlanner.probe(at.x() + 1, at.z() + 1).blocked();
     }
 
     /**
@@ -1435,7 +1510,8 @@ public final class WallPlannerScreen extends Screen
         final List<String> roads = roadLines();
         final boolean showHelp = helpOpen != null && helpOpen;
         final int helpLines = showHelp ? help.size() : 1;
-        final int height = pad + 10 + row + 8 + row * 3 + roads.size() * row + (blocked > 0 ? row * 2 : 0) + row + 5 + 1 + 7 + helpLines * row + pad - 4;
+        final boolean batiment = layout != null && layout.causes()[WallLayout.BATIMENT] > 0;
+        final int height = pad + 10 + row + 8 + row * 3 + roads.size() * row + (blocked > 0 ? row * 2 : 0) + (batiment ? row : 0) + row + 5 + 1 + 7 + helpLines * row + pad - 4;
         panelX1 = x + panelW;
         panelY1 = y + height;
         Ui.plate(graphics, x, y, x + panelW, y + height, translucent(Palette.PANEL), Palette.EDGE, translucent(Palette.PAPER_LIGHT));
@@ -1478,6 +1554,12 @@ public final class WallPlannerScreen extends Screen
             lx += font.width("obstacle") + 10;
             graphics.fill(lx, ty, lx + 7, ty + 7, 0xFFF0A030);
             graphics.drawString(font, Ui.fit(font, "hors zone", x + pad + inner - lx - 10), lx + 10, ty, Palette.MUTED, false);
+            ty += row;
+        }
+        if (batiment)
+        {
+            graphics.fill(x + pad, ty + 3, x + pad + 7, ty + 5, 0xFFFFEDB8);
+            graphics.drawString(font, Ui.fit(font, "place d'un bâtiment", inner - 10), x + pad + 10, ty, Palette.MUTED, false);
             ty += row;
         }
         graphics.fill(x + pad, ty + 3, x + pad + 7, ty + 5, 0xFF6FE0B8);
@@ -1631,7 +1713,7 @@ public final class WallPlannerScreen extends Screen
                                 : !trace.done() ? PAS_FINI
                                 : upgrade && townHall.getBuildingLevel() < target() ? "Hôtel de ville niveau " + target() + " requis : améliore-le d'abord, la muraille ne dépasse pas son niveau."
                                 : causes[WallLayout.TROP_DE_PORTES] > 0 ? "Trop de portes : " + WallLevels.MAX_GATES + " au plus (celles des routes ne comptent pas). Au pas 2, clic droit sur une porte pour la retirer."
-                                : causes[WallLayout.BATIMENT] > 0 ? "Le tracé traverse un bâtiment de ta ville, en rouge. Au pas 1, glisse une tour pour l'écarter."
+                                : causes[WallLayout.BATIMENT] > 0 ? "Le tracé traverse la place d'un bâtiment (liseré clair au sol), en rouge. Au pas 1, glisse une tour pour la contourner."
                                 : causes[WallLayout.ROUTE] > 0 ? "Un mur ou une tour coupe une route, en rouge : une route se franchit par une porte. Au pas 1, glisse la tour le long du mur."
                                 : causes[WallLayout.RAVIN] > 0 ? "Ravin trop profond sous le mur, en rouge (plus de " + WallLayout.PLAFOND + " blocs). Au pas 1, glisse une tour pour le contourner."
                                 : causes[WallLayout.HORS_VILLE] > 0 ? "Le tracé sort du territoire de ta ville, en orange. Au pas 1, ramène les tours à l'intérieur."
@@ -1935,9 +2017,10 @@ public final class WallPlannerScreen extends Screen
             final int count = gateCount();
             return count >= WallLevels.MAX_GATES ? "Glisse une porte pour la déplacer, clic droit pour la retirer."
                      // The reason above the button says why and what to do: no second telling here
-                     : count == 0 && !placePourPorte() ? "Aucune porte ne tient sur ce tracé."
+                     : count == 0 && !placePourPorte() ? trace.closed() ? "Aucune porte ne tient sur ce tracé."
+                                                             : "Aucun pan droit assez long pour une porte : un mur ouvert s'en passe, passe au pas 3."
                          : count == 0 ? "Clique un pan droit (nord-sud ou est-ouest), loin des tours, pour poser la porte."
-                             : "Autre porte : clique un pan droit. Glisse une porte pour la déplacer.";
+                             : "Autre porte : clique un pan droit, à " + (2 * WallLayout.GATE_HALF + 1) + " blocs d'une autre. Glisse une porte pour la déplacer.";
         }
         if (retouche)
         {

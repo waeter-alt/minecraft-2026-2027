@@ -154,7 +154,8 @@ public final class WallTrace
 
     /**
      * Where the next point goes when the mouse is over target: pulled onto the north-south or east-west line through the
-     * last point, onto the 45° diagonal only when the mouse is far from both axes; untouched when free.
+     * last point, onto the 45° diagonal only when the mouse is far from both axes, and into line with the first point
+     * when near it; untouched when free.
      */
     public Point snap(final Point target, final boolean free)
     {
@@ -162,7 +163,20 @@ public final class WallTrace
         {
             return target;
         }
-        return snap(points.getLast(), target);
+        final Point from = points.getLast();
+        final Point snapped = snap(from, target);
+        // Along its axis the tower stops in line with the first one when it comes near that line: the side that will
+        // close the enclosure is then straight too, and takes a gate
+        final Point first = points.getFirst();
+        if (points.size() >= 2 && snapped.z == from.z && first.x != from.x && Math.abs(snapped.x - first.x) <= AIMANT)
+        {
+            return new Point(first.x, snapped.z);
+        }
+        if (points.size() >= 2 && snapped.x == from.x && first.z != from.z && Math.abs(snapped.z - first.z) <= AIMANT)
+        {
+            return new Point(snapped.x, first.z);
+        }
+        return snapped;
     }
 
     static Point snap(final Point from, final Point target)

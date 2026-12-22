@@ -190,9 +190,10 @@ public final class Walls
         final String key = RegionalTreasury.keyOf(colony);
         final Map<Long, Terrain.Probe> remembered = old == null ? Map.of() : old.ground();
         final Map<Long, Terrain.Probe> ground = new HashMap<>(remembered);
-        // A new wall looks through wall blocks on its own trace too: those of a site cut short by a server stop
-        // before this was saved would otherwise block the very wall that resumes them
-        final java.util.Set<Long> own = old == null ? WallLayout.ownCells(points, closed) : WallLayout.ownCells(old.points(), old.closed());
+        // A new wall reads the natural ground as it is: whatever is not natural is seen through anyway, and seeing
+        // through "its own" blocks there took natural stone, gravel or andesite (all wall materials) for a wall, sinking
+        // the ground on a stony shore. A retraced wall still sees through its own blocks on its old trace.
+        final java.util.Set<Long> own = old == null ? Set.of() : WallLayout.ownCells(old.points(), old.closed());
         // The whole trace is read here, wherever the player stands: what his client had not loaded is no reason to refuse
         charger(level, WallLayout.ownCells(points, closed));
         final WallLayout.Ground reader = reader(level, colony, ground, own);

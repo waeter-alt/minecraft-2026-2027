@@ -241,6 +241,13 @@ class WallReglesTest
         assertEquals(p(0, -20), trace.snap(p(-12, -20), false), "31° off north: north");
         assertEquals(p(19, 19), trace.snap(p(20, 17), false), "40°: a diagonal is meant");
         assertEquals(p(20, 10), trace.snap(p(20, 10), true), "free angle");
+        // The fourth tower of an enclosure stops in line with the first: the closing side is straight and takes a gate
+        trace.add(p(40, 0));
+        trace.add(p(40, 40));
+        assertEquals(p(0, 40), trace.snap(p(2, 43), false));
+        assertEquals(p(10, 40), trace.snap(p(10, 43), false), "far from the first tower's line: where the mouse is, on the axis");
+        final List<WallTrace.Point> closed = List.of(p(0, 0), p(40, 0), p(40, 40), p(0, 40));
+        assertEquals(0, WallLayout.of(closed, true, List.of(p(0, 20)), LEVEL, flat(), ALWAYS).blocked(), "a gate holds on the closing side");
     }
 
     @Test

@@ -458,8 +458,17 @@ public final class UiScenarios
                     targets.add(new Target("essai-mur-bloc", 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openEssai(colony.getTownHall(), "bloc")));
                     targets.add(new Target("essai-mur-bloc-bati", 700, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openEssai(colony.getTownHall(), "bloc-bati")));
                 }
+                case "essai-ville" -> {
+                    // The enclosure a beginner means: round all the town's buildings. In a mock-up, then in the real planner
+                    // (the server's offer in the button), then sent: the server's verdict on the screen
+                    targets.add(new Target("essai-ville", 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openEssai(colony.getTownHall(), "ville")));
+                    targets.add(new Target("essai-ville-vrai", 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openEssai(colony.getTownHall(), "ville-vrai")));
+                    targets.add(new Target("essai-ville-bati", 240, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openEssai(colony.getTownHall(), "ville-bati")));
+                }
                 case "essai-bati" -> {
-                    // One enclosure really sent to the server (« essai-bati:48 »): its site, or its refusal, on the screen
+                    // One enclosure in the real planner (« essai-bati:48 »: the server's offer in the button), then really sent
+                    // to the server: its site, or its refusal, on the screen
+                    targets.add(new Target("essai-offre-" + arg, 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openEssai(colony.getTownHall(), "tour-vrai-" + arg)));
                     targets.add(new Target("essai-bati-" + arg, 200, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.openEssai(colony.getTownHall(), "tour-bati-" + arg)));
                 }
                 case "essai-tour" -> {

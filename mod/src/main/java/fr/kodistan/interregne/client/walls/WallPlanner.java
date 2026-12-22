@@ -262,7 +262,7 @@ public final class WallPlanner
 
     private static void drawGhost(final RenderLevelStageEvent event)
     {
-        if (ghost == null && cursor == null && border.isEmpty())
+        if (ghost == null && cursor == null && border.isEmpty() && boites.isEmpty())
         {
             return;
         }
@@ -275,6 +275,7 @@ public final class WallPlanner
         final VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
 
         drawBorder(out, matrix);
+        drawEmprises(out, matrix);
         if (ghost != null)
         {
             final Map<Long, WallLayout.Column> byCell = new HashMap<>();
@@ -351,6 +352,64 @@ public final class WallPlanner
                 quad(out, m, BORDER, x - w, y0 + 0.01f, z, x - w, y0 + 0.01f, z1, x + w, y0 + 0.01f, z1, x + w, y0 + 0.01f, z);
             }
         }
+    }
+
+    private static final float[] EMPRISE = {1.0f, 0.93f, 0.72f, 0.60f};
+
+    /**
+     * The footprints a wall may not enter, each as a low pale kerb on the ground: a building's room is wider than what
+     * stands today (it grows with its levels), and a wall refused "for nothing one can see" is the worst refusal.
+     */
+    private static void drawEmprises(final VertexConsumer out, final Matrix4f m)
+    {
+        for (final net.minecraft.world.level.levelgen.structure.BoundingBox box : boites)
+        {
+            final int x0 = box.minX() - 1;
+            final int z0 = box.minZ() - 1;
+            final int x1 = box.maxX() + 2;
+            final int z1 = box.maxZ() + 2;
+            for (int x = x0; x < x1; x++)
+            {
+                kerb(out, m, x, z0, x + 1, z0, probe(x, z0 - 1));
+                kerb(out, m, x, z1, x + 1, z1, probe(x, z1));
+            }
+            for (int z = z0; z < z1; z++)
+            {
+                kerb(out, m, x0, z, x0, z + 1, probe(x0 - 1, z));
+                kerb(out, m, x1, z, x1, z + 1, probe(x1, z));
+            }
+        }
+    }
+
+    private static void kerb(final VertexConsumer out, final Matrix4f m, final float ax, final float az, final float bx, final float bz, final Terrain.Probe outside)
+    {
+        if (!outside.loaded())
+        {
+            return;
+        }
+        final float y = outside.ground() + 1.03f;
+        final float w = 0.3f;
+        final boolean alongX = az == bz;
+        if (alongX)
+        {
+            quad(out, m, EMPRISE, ax, y, az - w, ax, y, az + w, bx, y, az + w, bx, y, az - w);
+        }
+        else
+        {
+            quad(out, m, EMPRISE, ax - w, y, az, ax - w, y, bz, ax + w, y, bz, ax + w, y, az);
+        }
+        out.addVertex(m, ax, y, az).setColor(EMPRISE[0], EMPRISE[1], EMPRISE[2], 0.35f);
+        out.addVertex(m, bx, y, bz).setColor(EMPRISE[0], EMPRISE[1], EMPRISE[2], 0.35f);
+        out.addVertex(m, bx, y + 1.2f, bz).setColor(EMPRISE[0], EMPRISE[1], EMPRISE[2], 0f);
+        out.addVertex(m, ax, y + 1.2f, az).setColor(EMPRISE[0], EMPRISE[1], EMPRISE[2], 0f);
+    }
+
+    /**
+     * The town's buildings' boxes as last read (see {@link #batiments}).
+     */
+    static java.util.List<net.minecraft.world.level.levelgen.structure.BoundingBox> boites()
+    {
+        return boites;
     }
 
     /**
