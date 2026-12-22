@@ -38,9 +38,6 @@ public final class Sud
         r.structure(Ecuries.ID, CiteRegistry.BATIMENTS, new Ecuries());
         r.element("ecuries", Ecuries.ID);
 
-        r.structure(StandDeTir.ID, CiteRegistry.BATIMENTS, new StandDeTir());
-        // Not tied to the range's plot: the games site's stand (jeux/StandDeTir) is the one built there, with its playable range
-
         // The lanes between the shops: what turns isolated buildings into streets
         r.structure(Ruelle.ID, CiteRegistry.BATIMENTS, new Ruelle());
 

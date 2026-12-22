@@ -15,7 +15,6 @@ both bundle-api
 both cloth-config
 both critical-strike
 both curios
-both elemental-wizards-rpg
 both forgified-fabric-api
 both gachaaddiction
 both gazebos
@@ -42,7 +41,6 @@ gametest paladins-and-priests
 # Écran des classes (ClassesTests) : l'arc composite du kit de l'archer
 gametest archers
 gametest curios
-both more-rpg-library
 both owo-lib
 both paladins-and-priests
 both playeranimator
@@ -67,6 +65,10 @@ both sophisticated-core
 both sophisticated-backpacks
 client sodium
 client iris
+# Distant Horizons des deux côtés : le serveur (ou le serveur intégré) fabrique les LOD et les envoie aux clients
+both distanthorizons
+# Create (pack) exige Xaero's World Map >= 1.40.2 : installé aussi en dev pour que le client de test ait la même pile
+client xaeros-world-map
 both small-ships
 client atmospherics
 client asyncparticles

@@ -69,12 +69,15 @@ public final class ShopRenderers
         private final Map<String, Skin> skins = new HashMap<>();
         private final PlayerModel<ShopkeeperEntity> wide;
         private final PlayerModel<ShopkeeperEntity> slim;
+        /** The palace guards wear their own model, not a skin. */
+        private final GardePalaisRenderer gardePalais;
 
         private Vendor(final EntityRendererProvider.Context context)
         {
             super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.5F);
             this.wide = this.model;
             this.slim = new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER_SLIM), true);
+            this.gardePalais = new GardePalaisRenderer(context);
         }
 
         private Skin skin(final String vendor)
@@ -93,6 +96,11 @@ public final class ShopRenderers
         @Override
         public void render(final ShopkeeperEntity entity, final float yaw, final float partialTick, final PoseStack pose, final MultiBufferSource buffers, final int light)
         {
+            if (GardePalaisRenderer.ROLE.equals(entity.vendor()))
+            {
+                gardePalais.render(entity, yaw, partialTick, pose, buffers, light);
+                return;
+            }
             this.model = skin(entity.vendor()).slim() ? slim : wide;
             super.render(entity, yaw, partialTick, pose, buffers, light);
         }

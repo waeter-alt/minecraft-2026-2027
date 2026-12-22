@@ -986,68 +986,6 @@ donjon:scaphandrier_spawn_egg	donjon	commun	non vendu		à classer
 donjon:seraphin_spawn_egg	donjon	commun	non vendu		à classer
 donjon:valve_station	donjon	commun	non vendu		à classer
 donjon:vanne_station	donjon	commun	non vendu		à classer
-elemental_wizards_rpg:dripstone_chest	elemental_wizards_rpg	commun	non vendu		
-elemental_wizards_rpg:dripstone_feet	elemental_wizards_rpg	commun	non vendu		
-elemental_wizards_rpg:dripstone_head	elemental_wizards_rpg	commun	non vendu		
-elemental_wizards_rpg:dripstone_legs	elemental_wizards_rpg	commun	non vendu		
-elemental_wizards_rpg:elemental_chest	elemental_wizards_rpg	commun	non vendu		
-elemental_wizards_rpg:elemental_essence	elemental_wizards_rpg	commun	non vendu		
-elemental_wizards_rpg:elemental_feet	elemental_wizards_rpg	commun	non vendu		
-elemental_wizards_rpg:elemental_head	elemental_wizards_rpg	commun	non vendu		
-elemental_wizards_rpg:elemental_legs	elemental_wizards_rpg	commun	non vendu		
-elemental_wizards_rpg:hurricane_robe_chest	elemental_wizards_rpg	peu_commun	prix 1180 ≥ 400 (rareté du jeu : rare)	1180	douteux
-elemental_wizards_rpg:hurricane_robe_feet	elemental_wizards_rpg	peu_commun	prix 580 ≥ 400 (rareté du jeu : rare)	580	douteux
-elemental_wizards_rpg:hurricane_robe_head	elemental_wizards_rpg	peu_commun	prix 720 ≥ 400 (rareté du jeu : rare)	720	douteux
-elemental_wizards_rpg:hurricane_robe_legs	elemental_wizards_rpg	peu_commun	prix 950 ≥ 400 (rareté du jeu : rare)	950	douteux
-elemental_wizards_rpg:kelp_chest	elemental_wizards_rpg	commun	prix 220 < 400	220	
-elemental_wizards_rpg:kelp_feet	elemental_wizards_rpg	commun	prix 110 < 400	110	
-elemental_wizards_rpg:kelp_head	elemental_wizards_rpg	commun	prix 130 < 400	130	
-elemental_wizards_rpg:kelp_legs	elemental_wizards_rpg	commun	prix 180 < 400	180	
-elemental_wizards_rpg:mountain_robe_chest	elemental_wizards_rpg	peu_commun	prix 1180 ≥ 400 (rareté du jeu : rare)	1180	douteux
-elemental_wizards_rpg:mountain_robe_feet	elemental_wizards_rpg	peu_commun	prix 580 ≥ 400 (rareté du jeu : rare)	580	douteux
-elemental_wizards_rpg:mountain_robe_head	elemental_wizards_rpg	peu_commun	prix 720 ≥ 400 (rareté du jeu : rare)	720	douteux
-elemental_wizards_rpg:mountain_robe_legs	elemental_wizards_rpg	peu_commun	prix 950 ≥ 400 (rareté du jeu : rare)	950	douteux
-elemental_wizards_rpg:netherite_dripstone_chest	elemental_wizards_rpg	epique	mot-clé netherite (équipement)	4600	
-elemental_wizards_rpg:netherite_dripstone_feet	elemental_wizards_rpg	epique	mot-clé netherite (équipement)	2300	
-elemental_wizards_rpg:netherite_dripstone_head	elemental_wizards_rpg	epique	mot-clé netherite (équipement)	2900	
-elemental_wizards_rpg:netherite_dripstone_legs	elemental_wizards_rpg	epique	mot-clé netherite (équipement)	3700	
-elemental_wizards_rpg:netherite_kelp_chest	elemental_wizards_rpg	epique	mot-clé netherite (équipement)	4600	
-elemental_wizards_rpg:netherite_kelp_feet	elemental_wizards_rpg	epique	mot-clé netherite (équipement)	2300	
-elemental_wizards_rpg:netherite_kelp_head	elemental_wizards_rpg	epique	mot-clé netherite (équipement)	2900	
-elemental_wizards_rpg:netherite_kelp_legs	elemental_wizards_rpg	epique	mot-clé netherite (équipement)	3700	
-elemental_wizards_rpg:netherite_wind_chest	elemental_wizards_rpg	epique	mot-clé netherite (équipement)	4600	
-elemental_wizards_rpg:netherite_wind_feet	elemental_wizards_rpg	epique	mot-clé netherite (équipement)	2300	
-elemental_wizards_rpg:netherite_wind_head	elemental_wizards_rpg	epique	mot-clé netherite (équipement)	2900	
-elemental_wizards_rpg:netherite_wind_legs	elemental_wizards_rpg	epique	mot-clé netherite (équipement)	3700	
-elemental_wizards_rpg:ocean_robe_chest	elemental_wizards_rpg	peu_commun	prix 1180 ≥ 400 (rareté du jeu : rare)	1180	douteux
-elemental_wizards_rpg:ocean_robe_feet	elemental_wizards_rpg	peu_commun	prix 580 ≥ 400 (rareté du jeu : rare)	580	douteux
-elemental_wizards_rpg:ocean_robe_head	elemental_wizards_rpg	peu_commun	prix 720 ≥ 400 (rareté du jeu : rare)	720	douteux
-elemental_wizards_rpg:ocean_robe_legs	elemental_wizards_rpg	peu_commun	prix 950 ≥ 400 (rareté du jeu : rare)	950	douteux
-elemental_wizards_rpg:staff_aeternium_wind	elemental_wizards_rpg	legendaire	mot-clé aeternium (équipement)		
-elemental_wizards_rpg:staff_aether	elemental_wizards_rpg	legendaire	mot-clé aether (équipement)		
-elemental_wizards_rpg:staff_aqua	elemental_wizards_rpg	peu_commun	prix 680 ≥ 400	680	
-elemental_wizards_rpg:staff_crystal_aqua	elemental_wizards_rpg	rare	prix 1550 ≥ 1500	1550	
-elemental_wizards_rpg:staff_elemental	elemental_wizards_rpg	peu_commun	prix 1100 ≥ 400	1100	
-elemental_wizards_rpg:staff_netherite_aqua	elemental_wizards_rpg	epique	mot-clé netherite (équipement)	4300	
-elemental_wizards_rpg:staff_netherite_terra	elemental_wizards_rpg	epique	mot-clé netherite (équipement)	4300	
-elemental_wizards_rpg:staff_netherite_wind	elemental_wizards_rpg	epique	mot-clé netherite (équipement)	4300	
-elemental_wizards_rpg:staff_ruby_terra	elemental_wizards_rpg	rare	mot-clé ruby (équipement)	1750	
-elemental_wizards_rpg:staff_terra	elemental_wizards_rpg	peu_commun	prix 680 ≥ 400	680	
-elemental_wizards_rpg:staff_wind	elemental_wizards_rpg	peu_commun	prix 680 ≥ 400	680	
-elemental_wizards_rpg:unique_staff_1	elemental_wizards_rpg	commun	non vendu (rareté du jeu : rare)		douteux
-elemental_wizards_rpg:wand_aqua	elemental_wizards_rpg	peu_commun	prix 430 ≥ 400	430	
-elemental_wizards_rpg:wand_clay	elemental_wizards_rpg	commun	prix 80 < 400	80	
-elemental_wizards_rpg:wand_feather	elemental_wizards_rpg	commun	prix 120 < 400	120	
-elemental_wizards_rpg:wand_kelp	elemental_wizards_rpg	commun	prix 140 < 400	140	
-elemental_wizards_rpg:wand_netherite_aqua	elemental_wizards_rpg	epique	mot-clé netherite (équipement)	3400	
-elemental_wizards_rpg:wand_netherite_terra	elemental_wizards_rpg	epique	mot-clé netherite (équipement)	3400	
-elemental_wizards_rpg:wand_netherite_wind	elemental_wizards_rpg	epique	mot-clé netherite (équipement)	3400	
-elemental_wizards_rpg:wand_terra	elemental_wizards_rpg	peu_commun	prix 430 ≥ 400	430	
-elemental_wizards_rpg:wand_wind	elemental_wizards_rpg	peu_commun	prix 430 ≥ 400	430	
-elemental_wizards_rpg:wind_chest	elemental_wizards_rpg	commun	non vendu		
-elemental_wizards_rpg:wind_feet	elemental_wizards_rpg	commun	non vendu		
-elemental_wizards_rpg:wind_head	elemental_wizards_rpg	commun	non vendu		
-elemental_wizards_rpg:wind_legs	elemental_wizards_rpg	commun	non vendu		
 interregne:ampoule_casino	interregne	commun	non vendu		à classer
 interregne:arc_geant	interregne	commun	non vendu		à classer
 interregne:archer_spawn_egg	interregne	commun	non vendu		à classer

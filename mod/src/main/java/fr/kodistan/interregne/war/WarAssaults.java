@@ -258,13 +258,13 @@ public final class WarAssaults
         }
         if (BY_DEFENDER.containsKey(defender.getID()))
         {
-            return "Cette colonie subit déjà un assaut.";
+            return "Cette ville subit déjà un assaut.";
         }
         // The dev slice attacks as the defender itself; a real attacker needs a war it declared, its notice over
         if (attacker.getID() != defender.getID()
               && !fr.kodistan.interregne.politics.Diplomacy.mayAssault(level.getServer(), attacker.getID(), defender.getID()))
         {
-            return "Impossible : aucune guerre ouverte contre cette colonie.";
+            return "Impossible : aucune guerre ouverte contre cette ville.";
         }
         if (attacker.getID() != defender.getID())
         {
@@ -276,17 +276,17 @@ public final class WarAssaults
         }
         if (SafeZones.get(level.getServer()).at(level.dimension(), defender.getCenter()) != null)
         {
-            return "Impossible : cette colonie est en zone sûre.";
+            return "Impossible : cette ville est en zone sûre.";
         }
         if (defender.getBuildingManager().getBuildings().isEmpty())
         {
-            return "Impossible : cette colonie n'a aucun bâtiment.";
+            return "Impossible : cette ville n'a aucun bâtiment.";
         }
 
         final BlockPos spawnPos = rally != null ? rally : pickSpawn(level, defender);
         if (spawnPos == null)
         {
-            return "Impossible de trouver un point de ralliement autour de la colonie.";
+            return "Impossible de trouver un point de ralliement autour de la ville.";
         }
 
         final AssautEvent event = new AssautEvent(defender);
@@ -2160,7 +2160,7 @@ public final class WarAssaults
         final Assault assault = BY_DEFENDER.get(defenderId);
         if (assault == null || assault.over || assault.attacker.getID() != attacker.getID())
         {
-            return "Aucun assaut de votre colonie en cours contre elle.";
+            return "Aucun assaut de votre ville en cours contre elle.";
         }
         end(assault, "Les troupes sont rappelées.");
         return null;

@@ -1,0 +1,8 @@
+name = "donjon_1/deku_tree"
+filename = "deku_tree.ogg"
+side = "client"
+
+[download]
+url = "https://github.com/waeter-alt/minecraft-2026-2027/releases/download/env-musiques/donjon_1-deku_tree-1141cf65.ogg"
+hash-format = "sha256"
+hash = "1141cf65b1d13387235820b3889d2f77a8012ca474580b6d680de592b7188c13"

@@ -94,7 +94,7 @@ public final class DepotRegional
             final BuildingDepotRegional active = here == null ? null : of(here);
             player.sendSystemMessage(Component.literal(active == null
               ? "Ce dépôt n'est pas encore construit : il produira dès que le bâtisseur aura fini."
-              : "Une colonie n'a qu'un dépôt : celui de " + here.getName() + " est en " + active.getPosition().toShortString() + ". Celui-ci est en trop, tu peux le démolir.")
+              : "Une ville n'a qu'un dépôt : celui de " + here.getName() + " est en " + active.getPosition().toShortString() + ". Celui-ci est en trop, tu peux le démolir.")
                                        .withStyle(ChatFormatting.GRAY));
         }
         else if (!colony.getPermissions().hasPermission(player, Action.ACCESS_HUTS))

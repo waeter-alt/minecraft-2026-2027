@@ -43,6 +43,7 @@ public final class AdminScreen extends ParchmentScreen
         DONJONS("Donjons", Icon.of(Items.END_PORTAL_FRAME), AdminRequestPayload.DONJONS),
         VILLES("Villes", Icon.of(ModBlocks.blockHutTownHall), AdminRequestPayload.VILLES),
         JOUEURS("Joueurs", Icon.of(Items.PLAYER_HEAD), AdminRequestPayload.JOUEURS),
+        ECONOMIE("Économie", Icon.of(Items.GOLD_INGOT), AdminRequestPayload.ECONOMIE),
         JOURNAL("Journal", Icon.of(Items.WRITABLE_BOOK), AdminRequestPayload.JOURNAL),
         SERVEUR("Serveur", Icon.of(Items.BELL), AdminRequestPayload.SERVEUR);
 
@@ -99,6 +100,7 @@ public final class AdminScreen extends ParchmentScreen
     final AdminDonjonsPage donjons = new AdminDonjonsPage(this);
     final AdminVillesPage villes = new AdminVillesPage(this);
     final AdminJoueursPage joueurs = new AdminJoueursPage(this);
+    final AdminEconomiePage economie = new AdminEconomiePage(this);
     final AdminJournalPage journal = new AdminJournalPage(this);
     final AdminServeurPage serveur = new AdminServeurPage(this);
 
@@ -174,6 +176,7 @@ public final class AdminScreen extends ParchmentScreen
             case DONJONS -> ClientAdmin.request(AdminRequestPayload.DONJONS, "", 0, (byte) 0);
             case VILLES -> ClientAdmin.request(AdminRequestPayload.VILLES, "", 0, (byte) 0);
             case JOUEURS -> ClientAdmin.request(AdminRequestPayload.JOUEURS, "", 0, (byte) 0);
+            case ECONOMIE -> ClientAdmin.request(AdminRequestPayload.ECONOMIE, "", 0, (byte) 0);
             case JOURNAL -> journal.request();
             case SERVEUR ->
             {
@@ -272,6 +275,7 @@ public final class AdminScreen extends ParchmentScreen
             case DONJONS -> donjons.render(graphics, mouseX, my, x, y, width);
             case VILLES -> villes.render(graphics, mouseX, my, x, y, width);
             case JOUEURS -> joueurs.render(graphics, mouseX, my, x, y, width);
+            case ECONOMIE -> economie.render(graphics, mouseX, my, x, y, width);
             case JOURNAL -> journal.render(graphics, mouseX, my, x, y, width);
             case SERVEUR -> serveur.render(graphics, mouseX, my, x, y, width);
         };

@@ -19,9 +19,20 @@ import java.util.List;
  * @param walls     the enclosure, world blocks, in order; empty for a zone made of boxes only
  * @param towers    towers standing on the walls (their own margin included)
  * @param boxes     boxes counted whole (their own margin included)
+ * @param palace    the imperial palace as one polygon: its platform and the upper half of the great stair that climbs to it
+ *                  (from the middle of the stair, Duncan's rule of 2026-12-21); empty when the city has no palace
  */
-public record CityZone(String dimension, List<Point> walls, List<Circle> towers, List<Box> boxes)
+public record CityZone(String dimension, List<Point> walls, List<Circle> towers, List<Box> boxes, List<Point> palace)
 {
+    /**
+     * How far past the palace's edge a player who was in it still counts as in it.
+     */
+    public static final int PALACE_HYSTERESIS = 4;
+    /**
+     * Share of the great stair, from its top, that already belongs to the palace.
+     */
+    public static final double STAIR_SHARE = 0.5;
+
     /**
      * How far outside the walls the theme already plays, so it starts in the gate's passage rather than behind it.
      */
@@ -40,6 +51,7 @@ public record CityZone(String dimension, List<Point> walls, List<Circle> towers,
     private static final String TAG_WALLS = "walls";
     private static final String TAG_TOWERS = "towers";
     private static final String TAG_BOXES = "boxes";
+    private static final String TAG_PALACE = "palace";
 
     public record Point(double x, double z)
     {
@@ -69,6 +81,15 @@ public record CityZone(String dimension, List<Point> walls, List<Circle> towers,
         walls = List.copyOf(walls);
         towers = List.copyOf(towers);
         boxes = List.copyOf(boxes);
+        palace = List.copyOf(palace);
+    }
+
+    /**
+     * A zone without a palace.
+     */
+    public CityZone(final String dimension, final List<Point> walls, final List<Circle> towers, final List<Box> boxes)
+    {
+        this(dimension, walls, towers, boxes, List.of());
     }
 
     /**
@@ -104,6 +125,19 @@ public record CityZone(String dimension, List<Point> walls, List<Circle> towers,
             }
         }
         return walls.size() >= 3 && (insideWalls(px, pz) || distanceToWalls(px, pz) <= MARGIN + grow);
+    }
+
+    /**
+     * Whether a position is in the palace (its platform, and the stair from its middle up), given whether the previous check
+     * already was: {@link #PALACE_HYSTERESIS} blocks more to leave than to enter.
+     */
+    public boolean inPalace(final String dim, final double px, final double pz, final boolean wasInside)
+    {
+        if (!dimension.equals(dim) || palace.size() < 3)
+        {
+            return false;
+        }
+        return insidePolygon(palace, px, pz) || (wasInside && distanceToPolygon(palace, px, pz) <= PALACE_HYSTERESIS);
     }
 
     /**
@@ -162,11 +196,16 @@ public record CityZone(String dimension, List<Point> walls, List<Circle> towers,
 
     private boolean insideWalls(final double px, final double pz)
     {
+        return insidePolygon(walls, px, pz);
+    }
+
+    private static boolean insidePolygon(final List<Point> polygon, final double px, final double pz)
+    {
         boolean in = false;
-        for (int i = 0, j = walls.size() - 1; i < walls.size(); j = i++)
+        for (int i = 0, j = polygon.size() - 1; i < polygon.size(); j = i++)
         {
-            final Point a = walls.get(i);
-            final Point b = walls.get(j);
+            final Point a = polygon.get(i);
+            final Point b = polygon.get(j);
             if ((a.z() > pz) != (b.z() > pz) && px < (b.x() - a.x()) * (pz - a.z()) / (b.z() - a.z()) + a.x())
             {
                 in = !in;
@@ -177,11 +216,16 @@ public record CityZone(String dimension, List<Point> walls, List<Circle> towers,
 
     private double distanceToWalls(final double px, final double pz)
     {
+        return distanceToPolygon(walls, px, pz);
+    }
+
+    private static double distanceToPolygon(final List<Point> polygon, final double px, final double pz)
+    {
         double best = Double.MAX_VALUE;
-        for (int i = 0; i < walls.size(); i++)
+        for (int i = 0; i < polygon.size(); i++)
         {
-            final Point a = walls.get(i);
-            final Point b = walls.get((i + 1) % walls.size());
+            final Point a = polygon.get(i);
+            final Point b = polygon.get((i + 1) % polygon.size());
             final double dx = b.x() - a.x();
             final double dz = b.z() - a.z();
             final double len2 = dx * dx + dz * dz;
@@ -216,6 +260,12 @@ public record CityZone(String dimension, List<Point> walls, List<Circle> towers,
             b.add(numbers(x.minX(), x.minZ(), x.maxX(), x.maxZ()));
         }
         tag.put(TAG_BOXES, b);
+        final ListTag pal = new ListTag();
+        for (final Point p : palace)
+        {
+            pal.add(numbers(p.x(), p.z()));
+        }
+        tag.put(TAG_PALACE, pal);
         return tag;
     }
 
@@ -258,10 +308,17 @@ public record CityZone(String dimension, List<Point> walls, List<Circle> towers,
             final CompoundTag c = (CompoundTag) e;
             boxes.add(new Box(c.getDouble("v0"), c.getDouble("v1"), c.getDouble("v2"), c.getDouble("v3")));
         }
+        // A zone saved before the palace had one has no such list: the palace comes back when the city is generated again
+        final List<Point> palace = new ArrayList<>();
+        for (final Tag e : tag.getList(TAG_PALACE, Tag.TAG_COMPOUND))
+        {
+            final CompoundTag c = (CompoundTag) e;
+            palace.add(new Point(c.getDouble("v0"), c.getDouble("v1")));
+        }
         if (walls.size() < 3 && towers.isEmpty() && boxes.isEmpty())
         {
             return null;
         }
-        return new CityZone(tag.getString(TAG_DIMENSION), walls, towers, boxes);
+        return new CityZone(tag.getString(TAG_DIMENSION), walls, towers, boxes, palace);
     }
 }

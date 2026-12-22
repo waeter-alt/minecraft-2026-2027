@@ -58,7 +58,7 @@ class CiteSignsTest
       Map.entry("nom_casino", "casino"), Map.entry("de_geant", "casino"), Map.entry("tonneau_geant", "taverne"), Map.entry("chope_geante", "taverne"),
       Map.entry("enclume_geante", "forge"), Map.entry("marteau_geant", "forge"), Map.entry("tete_cheval_geante", "écuries"),
       Map.entry("fer_cheval_geant", "écuries"), Map.entry("trophee_armes", "atelier d'armes"), Map.entry("etoile_geante", "tour du mage"),
-      Map.entry("livre_geant", "enchanteur"), Map.entry("fiole_geante", "apothicaire"), Map.entry("sac_dos_geant", "bazar"),
+      Map.entry("enseigne_enchanteur", "enchanteur"), Map.entry("fiole_geante", "apothicaire"), Map.entry("sac_dos_geant", "bazar"),
       Map.entry("gemme_taillee_geante", "bijouterie"), Map.entry("enseigne_cible_geante", "stand de tir"), Map.entry("panneau_arche", "marché"),
       Map.entry("rosace", "église"));
 

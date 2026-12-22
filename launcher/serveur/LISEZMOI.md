@@ -1,6 +1,6 @@
 # Serveur de playtest : à installer chez Luca
 
-Dossier prêt à envoyer en FTP à la racine du serveur. Cadre : alpha 0.1.0, 2 joueurs (Duncan et Luca), monde créé de zéro, les colonies sont posées par les joueurs. Pour l'hébergement durable de l'événement, voir `../HOSTING.md`.
+Dossier prêt à envoyer en FTP à la racine du serveur. Cadre : alpha 0.1.0, 2 joueurs (Duncan et Luca), monde créé de zéro, les villes sont posées par les joueurs. Pour l'hébergement durable de l'événement, voir `../HOSTING.md`.
 
 ## Ce que contient le dossier
 

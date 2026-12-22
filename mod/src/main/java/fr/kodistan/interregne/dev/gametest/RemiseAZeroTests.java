@@ -18,7 +18,7 @@ import net.puffish.skillsmod.api.SkillsAPI;
 import java.util.UUID;
 
 /**
- * « Récupérer mes points » on the skill tree: every spent point of both trees comes back, nothing is given when nothing
+ * « Rembourser les points investis » on the skill tree: every spent point of both trees comes back, nothing is given when nothing
  * is spent, and a second click gains nothing. The Orb of Oblivion it replaces has no recipe left.
  */
 @GameTestHolder(InterregneMod.MODID)

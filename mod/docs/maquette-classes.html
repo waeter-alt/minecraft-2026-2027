@@ -441,7 +441,7 @@ function arbre() {
   } else if (r && cible) {
     cadre(cible[0] - cible[2] - 2, cible[1] - cible[2] - 2, cible[0] + cible[2] + 2, cible[1] + cible[2] + 2);
     if (!voieOuverte) bulle(r.voie, 'Clique sur ce livre pour y placer ton premier point. Tu pourras aussi en placer dans les autres voies.', mx, my, false);
-    else bulle(r.voie, "Ta voie est ouverte. Tes prochains points vont où tu veux, même dans une autre voie. « Récupérer mes points » les rend tous.", mx, my, false, 'Jouer', () => va('jeu'));
+    else bulle(r.voie, "Ta voie est ouverte. Tes prochains points vont où tu veux, même dans une autre voie. « Rembourser les points investis » les rend tous.", mx, my, false, 'Jouer', () => va('jeu'));
   }
 }
 function bulle(t, s, px, py, enHaut, b, f) { const w = Math.min(172, gw - 20), L = coupe(s, w - 14), h = 6 + 10 + L.length * 10 + (b ? 18 : 2) + 4, x = Math.round(borne(px - w / 2, 10, gw - w - 10)), y = Math.round(enHaut ? py : py - h / 2); couche++; zone(x, y, w, h, null); parchemin(x, y, x + w, y + h); texte(t, x + 7, y + 6, P.MUTED); L.forEach((l, i) => texte(l, x + 7, y + 16 + i * 10, P.INK)); if (b) bouton(x + w - 7 - larg(b) - 12, y + h - 19, larg(b) + 12, 14, b, 'P', true, () => { SON.clic(); f(); }); }

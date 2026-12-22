@@ -120,6 +120,12 @@ public final class UiScenarios
     {
     }
 
+    /** What to undo once the current target is captured (TerraShots: its timed steps, the weather): replaces any earlier one. */
+    static void apresCapture(@org.jetbrains.annotations.Nullable final Runnable undo)
+    {
+        cleanup = undo;
+    }
+
     static void endTarget()
     {
         final Runnable undo = cleanup;
@@ -256,7 +262,7 @@ public final class UiScenarios
                     }
                 }
                 case "zone" -> {
-                    // The sign at the top of the screen, one capture per zone: zone:cite, zone:domaine, zone:vaste or all
+                    // The sign at the top of the screen, one capture per zone: zone:cite, zone:domaine, zone:vaste, zone:palais or all
                     for (final fr.kodistan.interregne.zone.ZoneImperiale zone : new fr.kodistan.interregne.zone.ZoneImperiale[] {
                       fr.kodistan.interregne.zone.ZoneImperiale.CITE, fr.kodistan.interregne.zone.ZoneImperiale.DOMAINE,
                       fr.kodistan.interregne.zone.ZoneImperiale.VASTE_MONDE})
@@ -269,6 +275,13 @@ public final class UiScenarios
                                 fr.kodistan.interregne.client.zone.PanneauZone.apercu(zone);
                             }, java.util.Objects::isNull));
                         }
+                    }
+                    if (arg.isEmpty() || arg.equals("all") || arg.equals("palais"))
+                    {
+                        targets.add(new Target("zone-palais", 0, () -> {
+                            Minecraft.getInstance().setScreen(null);
+                            fr.kodistan.interregne.client.zone.PanneauZone.apercuPalais();
+                        }, java.util.Objects::isNull));
                     }
                 }
                 case "hud-caisses" -> targets.add(new Target("hud-caisses", 0, () -> {
@@ -397,6 +410,7 @@ public final class UiScenarios
                 case "ecrans" -> EcransShots.add(targets);
                 case "admin" -> AdminShots.add(targets, arg);
                 case "tuto" -> TutoShots.add(targets, colony);
+                case "terra" -> TerraShots.add(targets, colony);
                 case "pnj-editeur", "pnj-editeur-hud", "pnj-editeur-liste" -> {
                     // The NPC editor (F7): its overlay with a long-named NPC selected, a pending move, one aimed at and the
                     // server's answer; and its list of twelve made-up NPCs
@@ -949,7 +963,23 @@ public final class UiScenarios
     private static RelaisStatePayload.Imperial imperial(final int state, final long treasury)
     {
         return new RelaisStatePayload.Imperial(400, treasury, 64, new int[] {140, 100, 60, 100, 100}, new double[] {100, 10, 1, 0.5, 2},
-          List.of(new RelaisStatePayload.Dock(1L, 840, state), new RelaisStatePayload.Dock(2L, 1_920, RelaisStatePayload.Dock.CLOSED)));
+          List.of(new RelaisStatePayload.Dock(1L, 840, state), new RelaisStatePayload.Dock(2L, 1_920, RelaisStatePayload.Dock.CLOSED)), entrepotHdv());
+    }
+
+    /** A warehouse's goods the Hôtel des Ventes buys, richest first, at the Empire's fixed price of one. */
+    private static List<RelaisStatePayload.Good> entrepotHdv()
+    {
+        final var diamondSword = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD);
+        return List.of(new RelaisStatePayload.Good(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND), 23, 20),
+          new RelaisStatePayload.Good(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.EMERALD), 41, 8),
+          new RelaisStatePayload.Good(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT), 150, 2),
+          new RelaisStatePayload.Good(diamondSword, 2, 47),
+          new RelaisStatePayload.Good(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLD_INGOT), 30, 4),
+          new RelaisStatePayload.Good(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_PLANKS), 1_280, 1),
+          new RelaisStatePayload.Good(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD), 96, 1),
+          new RelaisStatePayload.Good(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ENDER_PEARL), 6, 5),
+          new RelaisStatePayload.Good(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SADDLE), 1, 15),
+          new RelaisStatePayload.Good(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WHEAT), 320, 1));
     }
 
     private static void blocks(final List<Target> targets, final String arg, final IColonyView colony)
@@ -961,10 +991,20 @@ public final class UiScenarios
             DevOverrides.purse = 3_275L;
             BankScreen.open(new OpenBankPayload(NOWHERE, 7_400, 0.02));
         });
-        blocks.put("regionalbank", () -> ownBody(colony, "banque_regionale", null, b -> HutBodies.receive(
-          new OpenRegionalBankPayload(b.getPosition(), "dev", "Val-de-Loire", 8_400, 10_000, 2, 2_500, 25_000, true, true))));
-        blocks.put("regionalbank-visitor", () -> ownBody(colony, "banque_regionale", null, b -> HutBodies.receive(
-          new OpenRegionalBankPayload(b.getPosition(), "dev", "Val-de-Loire", 8_400, 10_000, 2, 2_500, 25_000, false, false))));
+        blocks.put("regionalbank-loin", () -> {
+            DevOverrides.bankFar = true;
+            ownBody(colony, "banque_regionale", null, b -> HutBodies.receive(
+              new OpenRegionalBankPayload(b.getPosition(), "dev", "Val-de-Loire", 8_400, 10_000, 2, 2_500, 25_000, true, true, -1)));
+        });
+        blocks.put("regionalbank-agrandissement", () -> {
+            DevOverrides.bankFar = false;
+            ownBody(colony, "banque_regionale", null, b -> HutBodies.receive(
+              new OpenRegionalBankPayload(b.getPosition(), "dev", "Val-de-Loire", 10_000, 10_000, b.getBuildingLevel(), -2, 25_000, true, true, 760)));
+        });
+        blocks.put("regionalbank", () -> { DevOverrides.bankFar = false; ownBody(colony, "banque_regionale", null, b -> HutBodies.receive(
+          new OpenRegionalBankPayload(b.getPosition(), "dev", "Val-de-Loire", 8_400, 10_000, b.getBuildingLevel(), 2_500, 25_000, true, true, -1))); });
+        blocks.put("regionalbank-visitor", () -> { DevOverrides.bankFar = false; ownBody(colony, "banque_regionale", null, b -> HutBodies.receive(
+          new OpenRegionalBankPayload(b.getPosition(), "dev", "Val-de-Loire", 8_400, 10_000, b.getBuildingLevel(), 2_500, 25_000, false, false, -1))); });
         // Dépôt régional: reserve 60 at level 2 (80 at level 3); the warehouse racks ready, unloaded, missing or full
         final int[] noSpoils = new int[Crate.values().length];
         final int[] spoils = new int[Crate.values().length];
@@ -1047,9 +1087,11 @@ public final class UiScenarios
         final var tiers = List.of(new RelaisStatePayload.Tier(150, 2, 1), new RelaisStatePayload.Tier(400, 3, 1), new RelaisStatePayload.Tier(900, 4, 2),
           new RelaisStatePayload.Tier(2_000, 5, 3), new RelaisStatePayload.Tier(4_500, 6, 4));
         final java.util.function.IntFunction<List<RelaisStatePayload.Row>> relaisRows = cid -> List.of(
-          new RelaisStatePayload.Row(1, cid, "Vielle Ville", 2, "Ville Neuve", 0, 40, 5, Contract.TRANSIT, 62, 2, 4),
-          new RelaisStatePayload.Row(2, 3, "Marches de l'Ouest", cid, "Vielle Ville", 2, 25, 12, Contract.OFFER, 0, 0, 0),
-          new RelaisStatePayload.Row(3, cid, "Vielle Ville", 3, "Marches de l'Ouest", 4, 8, 30, Contract.OFFER, 0, 3, 6));
+          new RelaisStatePayload.Row(1, cid, "Vielle Ville", 2, "Ville Neuve", 0, 40, 5, Contract.TRANSIT, 62, 2, 4, net.minecraft.world.item.ItemStack.EMPTY, 200),
+          new RelaisStatePayload.Row(2, 3, "Marches de l'Ouest", cid, "Vielle Ville", 2, 25, 12, Contract.OFFER, 0, 0, 0, net.minecraft.world.item.ItemStack.EMPTY, 300),
+          new RelaisStatePayload.Row(3, cid, "Vielle Ville", 3, "Marches de l'Ouest", 4, 8, 30, Contract.OFFER, 0, 3, 6, net.minecraft.world.item.ItemStack.EMPTY, 240),
+          new RelaisStatePayload.Row(4, cid, "Vielle Ville", Contract.IMPERIAL, "l'Empire", 0, 214, 0, Contract.TRANSIT, 35, 0, 0,
+            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND), 1_076));
         blocks.put("relais", () -> relais(colony, null, 2, 4, 5_000, "", partners, relaisRows, tiers, 0));
         blocks.put("relais-offre", () -> relais(colony, "offre", 2, 4, 5_000, "", partners, relaisRows, tiers, 0));
         blocks.put("relais-escorte", () -> relais(colony, "offre", 3, 6, 5_000, "", partners, relaisRows, tiers, 2));
@@ -1060,6 +1102,15 @@ public final class UiScenarios
         blocks.put("relais-empire-chantier", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.BUILDING, 5_000)));
         blocks.put("relais-empire-echec", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.FAILED, 5_000)));
         blocks.put("relais-empire-loin", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.TOO_FAR, 5_000)));
+        blocks.put("relais-hdv", () -> {
+            HutBodies.previewRelaisChosen(List.of(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND),
+              new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT)));
+            relais(colony, "hdv", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.OPEN, 5_000));
+        });
+        blocks.put("relais-hdv-ferme", () -> {
+            HutBodies.previewRelaisChosen(List.of());
+            relais(colony, "hdv", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.CLOSED, 5_000));
+        });
         blocks.put("relais-empire-aucun",() -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, RelaisStatePayload.Imperial.NONE));
         blocks.put("relais-refus", () -> relais(colony, null, 1, 2, 20, "L'entrepôt n'a pas assez de caisses de bois.", List.of(), cid -> List.of(), tiers, 0));
         blocks.put("garnison", () -> ownBody(colony, "combatacademy", null, b -> HutBodies.preview(
@@ -1359,7 +1410,7 @@ public final class UiScenarios
      * that ends on a death screen proves nothing (slimes of the superflat SandboxV2 killed him once). The game mode and
      * the invulnerability are put back by {@link #restorePlayer()} at the end of the session.
      */
-    private static void survival(final Minecraft mc)
+    static void survival(final Minecraft mc)
     {
         final var server = mc.getSingleplayerServer();
         if (server != null)
@@ -1417,7 +1468,7 @@ public final class UiScenarios
     private static boolean savedInvulnerable;
 
     /** On the server thread: the player's own game mode and invulnerability, kept the first time a target changes them. */
-    private static void remember(final net.minecraft.server.level.ServerPlayer player)
+    static void remember(final net.minecraft.server.level.ServerPlayer player)
     {
         if (savedMode == null)
         {
@@ -1533,6 +1584,6 @@ public final class UiScenarios
 
     static String describe()
     {
-        return Arrays.toString(new String[] {"hub:<page|all>", "hubtool:<tool|all>", "building:<type|all>", "citizen:<n>", "hud", "hud-war", "hud-caisses", "block:<name|all> (dont relais, relais-escorte, carte)", "catalogue", "ecrans", "tuto", "creatif[:<onglet>]", "boutique[:<vendeur>] (-riche, -categorie, -revente, -fiche, -rachat)", "services (hdv-achat, hdv-vente, -riche, -fiche, -rachat)", "casino", "inventaire", "conteneur"});
+        return Arrays.toString(new String[] {"hub:<page|all>", "hubtool:<tool|all>", "building:<type|all>", "citizen:<n>", "hud", "hud-war", "hud-caisses", "block:<name|all> (dont relais, relais-escorte, carte)", "catalogue", "ecrans", "tuto", "terra", "creatif[:<onglet>]", "boutique[:<vendeur>] (-riche, -categorie, -revente, -fiche, -rachat)", "services (hdv-achat, hdv-vente, -riche, -fiche, -rachat)", "casino", "inventaire", "conteneur"});
     }
 }

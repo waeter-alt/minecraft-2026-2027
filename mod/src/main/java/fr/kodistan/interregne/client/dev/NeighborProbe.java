@@ -45,7 +45,7 @@ public final class NeighborProbe
             say("main en main : " + mc.player.getMainHandItem().getItem() + " (outil de construction MineColonies : " + (mc.player.getMainHandItem().getItem() == ModItems.buildTool.get()) + ")");
             if (colony == null)
             {
-                say("aucune colonie proche");
+                say("aucune ville proche");
                 return 0;
             }
             for (final IBuildingView view : colony.getBuildings())

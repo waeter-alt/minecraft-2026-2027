@@ -62,6 +62,10 @@ public final class ScenarioRunner
       Map.entry("ferme-champ", FarmFieldScenario::new),
       Map.entry("fermes-galerie", FarmGalleryScenario::new),
       Map.entry("tuto-monde", TutoMonde::new),
+      Map.entry("terrain-accidente", TerrainAccidente::new),
+      Map.entry("terrain-avant", TerrainAvant::new),
+      Map.entry("terrain-j1", TerrainJ1::new),
+      Map.entry("territoire-mesure", TerritoireMesure::new),
       Map.entry("reseau", ReseauScenario::new),
       Map.entry("rpg", RpgScenario::new));
 
@@ -113,6 +117,12 @@ public final class ScenarioRunner
     static Properties request()
     {
         return requestKeys;
+    }
+
+    /** Vrai pendant un scénario (mise en route comprise) : un décor de test ne doit pas bouger tout seul (terrain.TerritoireLisse). */
+    public static boolean actif()
+    {
+        return phase != Phase.IDLE;
     }
 
     private static Path dir(final MinecraftServer server)

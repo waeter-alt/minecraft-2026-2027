@@ -101,7 +101,7 @@ public final class Confirmation
           new Etape("Ce que tu perds", List.of(
             new Ligne(Icon.texture(COIN, 16), "Tout le monde pourra piller la ville, trésor compris."),
             new Ligne(Icon.of(Items.IRON_SWORD), "Les habitants restent, mais les gardes ne défendent plus."),
-            new Ligne(Icon.texture(INFLUENCE, 16), "Ton Influence est perdue. Guerres, alliances et contrats prennent fin."),
+            new Ligne(Icon.texture(INFLUENCE, 16), "L'Influence de la ville est perdue. Guerres, alliances et contrats prennent fin."),
             new Ligne(Icon.texture(REGION, 16), "Un joueur sans ville pourra la revendiquer.")), null),
           new Etape("Abandonner " + ville + " ?", List.of(
             new Ligne(ban, "Tu ne pourras pas revenir en arrière.")),

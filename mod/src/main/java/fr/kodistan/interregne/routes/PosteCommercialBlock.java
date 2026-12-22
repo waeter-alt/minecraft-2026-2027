@@ -84,7 +84,7 @@ public final class PosteCommercialBlock extends Block
         final IColony colonyA = RouteEnds.nearest(level, pos);
         if (colonyA == null)
         {
-            say(player, "Aucune colonie détectée : fonde-en une d'abord.", ChatFormatting.GRAY);
+            say(player, "Aucune ville détectée : fonde-en une d'abord.", ChatFormatting.GRAY);
             return;
         }
         // In survival the post only raises roads: a road to an ally is traced from the Diplomatie tab, paid; tracing one
@@ -125,7 +125,7 @@ public final class PosteCommercialBlock extends Block
             }
             if (others && !allies)
             {
-                say(player, "Aucune colonie alliée à relier : concluez une alliance depuis l'onglet Diplomatie de l'hôtel de ville.", ChatFormatting.RED);
+                say(player, "Aucune ville alliée à relier : concluez une alliance depuis l'onglet Diplomatie de l'hôtel de ville.", ChatFormatting.RED);
                 return;
             }
         }

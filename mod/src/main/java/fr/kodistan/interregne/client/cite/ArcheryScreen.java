@@ -22,8 +22,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.List;
 
 /**
- * The window of the shooting master (and of the master archer, who also sells the equipment). The paid game (the fee inside
- * its button) and the equipment shop stay fixed at the top, so the main action is never below the fold; under them, in two
+ * The window of the shooting master (the master archer beside him sells the equipment on his own shop window). The paid
+ * game (the fee inside its button) stays fixed at the top, so the main action is never below the fold; under it, in two
  * columns when there is room (one below): on the left what the game is, the record and the player's best; on the right the
  * board of the best shooters, the player's own line on blue, and the record's bonus.
  */
@@ -68,9 +68,7 @@ public final class ArcheryScreen extends GameScreen
           new ArcheryStatePayload.Row("Thorn", 199), new ArcheryStatePayload.Row("Wren", 151));
         final boolean busy = variant.equals("occupe");
         final String notice = variant.equals("refus") ? "Libère deux cases de ton inventaire : le stand y prête un arc et des flèches." : variant.equals("lance") ? "Partie lancée : 25 couronnes payées." : "";
-        // The shooting master starts the games and sells nothing; the master archer (range busy) also has his shop
-        mc.setScreen(new ArcheryScreen(new ArcheryStatePayload(-1, busy ? "Maître archer" : "Maître du tir", top, 276, 412, ArcheryGame.FEE, 20, busy, notice,
-          !variant.equals("refus"), busy ? 18 : 0)));
+        mc.setScreen(new ArcheryScreen(new ArcheryStatePayload(-1, "Maître du tir", top, 276, 412, ArcheryGame.FEE, 20, busy, notice, !variant.equals("refus"))));
     }
 
     @Override
@@ -88,17 +86,12 @@ public final class ArcheryScreen extends GameScreen
             ty += Ui.notice(graphics, font, x, ty, width, state.notice(), state.ok() ? Ui.State.OK : Ui.State.BAD) + 4;
         }
 
-        // The game, its fee inside the button, then the equipment beside it when the vendor sells some
-        final int shopW = state.shopCount() > 0 ? Math.min((width - 4) * 45 / 100, font.width(shopLabel(true)) + 26) : 0;
-        final int playW = shopW > 0 ? width - 4 - shopW : width;
+        // The game, its fee inside the button
+        final int playW = width;
         final CitePurse purse = InterregneHud.citePurse();
         final String why = state.busy() ? "Un tireur est déjà en piste : patiente." : null;
         priced(graphics, mouseX, mouseY, x, ty, playW, 22, state.busy() ? "En piste" : "Jouer", state.fee(), purse, !state.busy(), why,
           () -> PacketDistributor.sendToServer(new ArcheryActionPayload(state.entity(), ArcheryActionPayload.START)));
-        if (shopW > 0)
-        {
-            shop(graphics, mouseX, mouseY, x + playW + 4, ty, shopW);
-        }
         ty += 24;
         if (!state.busy() && BankShare.shown(purse, state.fee()))
         {
@@ -111,31 +104,6 @@ public final class ArcheryScreen extends GameScreen
             ty = Ui.wrapped(graphics, font, Component.literal(why), x + 1, ty, width - 2, Palette.MUTED, 10) + 2;
         }
         return ty + 2;
-    }
-
-    private String shopLabel(final boolean full)
-    {
-        return full ? "Équipement de tir (" + state.shopCount() + ")" : "Équipement (" + state.shopCount() + ")";
-    }
-
-    /**
-     * The master archer's shop, as tall as the game's button.
-     */
-    private void shop(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width)
-    {
-        final String label = shopLabel(true);
-        final String shown = font.width(label) + 22 <= width ? label : font.width(shopLabel(false)) + 22 <= width ? shopLabel(false) : Integer.toString(state.shopCount());
-        final boolean over = Ui.inside(mouseX, mouseY, x, y, width, 22);
-        Ui.button(graphics, font, x, y, width, 22, "", Ui.ButtonStyle.SECONDARY, true, over);
-        final int contentW = 14 + font.width(shown);
-        final int cx = x + (width - contentW) / 2;
-        Icon.of(Items.BOW).draw(graphics, cx, y + 5, 12);
-        graphics.drawString(font, shown, cx + 14, y + 7, Palette.INK, false);
-        addHit(x, y, width, 22, () -> PacketDistributor.sendToServer(new ArcheryActionPayload(state.entity(), ArcheryActionPayload.SHOP)));
-        if (over)
-        {
-            hint = "Arcs, flèches et matériel de tir à acheter.";
-        }
     }
 
     @Override

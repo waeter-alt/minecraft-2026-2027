@@ -73,6 +73,8 @@ public final class Touches
                 }
             }
         }
+        changees |= parLettre(minecraft, faites);
+        nouvelles |= changees;
         KeyMapping.resetMapping();
         if (changees)
         {
@@ -88,6 +90,60 @@ public final class Touches
         {
             minecraft.stop();
         }
+    }
+
+    /**
+     * Puts the actions named by their letter on the key printing it on this keyboard ({@link ReglesTouches#PAR_LETTRE}),
+     * once per layout, and only if the player has not chosen a key of their own. Whatever sat on that key at its default
+     * and may not share it is left without a key.
+     *
+     * @return whether a key changed
+     */
+    private static boolean parLettre(final Minecraft minecraft, final Set<String> faites)
+    {
+        boolean changees = false;
+        for (final KeyMapping mapping : minecraft.options.keyMappings)
+        {
+            final Character lettre = ReglesTouches.PAR_LETTRE.get(mapping.getName());
+            if (lettre == null)
+            {
+                continue;
+            }
+            final String nom = ReglesTouches.toucheDeLettre(lettre, Touches::imprime);
+            final InputConstants.Key voulue = InputConstants.getKey(nom);
+            final InputConstants.Key avant = mapping.getDefaultKey();
+            if (voulue.equals(avant))
+            {
+                continue;
+            }
+            final boolean intacte = mapping.getKey().equals(avant) && mapping.getKeyModifier() == mapping.getDefaultKeyModifier();
+            ((KeyMappingAccessor) mapping).interregne$setDefaultKey(voulue);
+            if (!faites.add("lettre " + mapping.getName() + " " + nom) || !intacte)
+            {
+                continue;
+            }
+            mapping.setKeyModifierAndCode(KeyModifier.NONE, voulue);
+            changees = true;
+            InterregneMod.LOGGER.info("[Touches] {} → {} (la lettre {} de ce clavier)", mapping.getName(), nom, lettre);
+            for (final KeyMapping autre : minecraft.options.keyMappings)
+            {
+                if (autre != mapping && autre.getKey().equals(voulue) && autre.getKey().equals(autre.getDefaultKey())
+                      && !ReglesTouches.partagent(autre.getName(), mapping.getName()))
+                {
+                    ((KeyMappingAccessor) autre).interregne$setDefaultKey(InputConstants.UNKNOWN);
+                    autre.setKeyModifierAndCode(KeyModifier.NONE, InputConstants.UNKNOWN);
+                    InterregneMod.LOGGER.info("[Touches] {} déliée : {} prend sa touche", autre.getName(), mapping.getName());
+                }
+            }
+        }
+        return changees;
+    }
+
+    /** What a key prints on this keyboard, as the controls screen shows it; null when GLFW cannot tell. */
+    private static String imprime(final String nom)
+    {
+        final InputConstants.Key key = InputConstants.getKey(nom);
+        return org.lwjgl.glfw.GLFW.glfwGetKeyName(key.getValue(), 0);
     }
 
     private static ReglesTouches.Touche touche(final KeyMapping mapping)

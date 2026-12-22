@@ -301,7 +301,7 @@ public final class ColonyHubScreen extends ParchmentScreen
         hits.add(new Hit(penX - 2, y0 + 8, 12, 12, () -> new WindowTownHallNameEntry(colony).open()));
         if (overPen)
         {
-            hint = "Renommer la colonie";
+            hint = "Renommer la ville";
         }
         // Short of room, the motto goes and the building's name stays whole
         graphics.drawString(font, fit(font.width(subtitle) <= textW ? subtitle : "Hôtel de ville", textW), x0 + 44, y0 + 22, 0xFFC9A877, false);
