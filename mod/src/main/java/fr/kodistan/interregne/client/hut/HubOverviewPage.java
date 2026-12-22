@@ -177,7 +177,7 @@ final class HubOverviewPage
         graphics.drawString(hub.font(), verbText, cx, textY, payable ? Palette.GREEN_TEXT : Palette.MUTED, false);
         cx += hub.font().width(verbText) + 12;
         Ui.coinTight(graphics, cx, y + (h - ColonyHubScreen.PRICE_ICON) / 2, ColonyHubScreen.PRICE_ICON);
-        graphics.drawString(hub.font(), price, cx + ColonyHubScreen.PRICE_ICON + 3, textY, money >= totalPrice ? (payable ? Palette.GREEN_TEXT : Palette.INK) : Palette.RED, false);
+        graphics.drawString(hub.font(), price, cx + ColonyHubScreen.PRICE_ICON + 3, textY, creative || money >= totalPrice ? (payable ? Palette.GREEN_TEXT : Palette.INK) : Palette.RED, false);
 
         if (payable)
         {
