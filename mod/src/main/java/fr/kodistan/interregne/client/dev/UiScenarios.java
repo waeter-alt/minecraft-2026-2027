@@ -20,6 +20,7 @@ import fr.kodistan.interregne.client.hut.HutNav;
 import fr.kodistan.interregne.client.hut.HutBodies;
 import fr.kodistan.interregne.client.hut.HutScreen;
 import fr.kodistan.interregne.client.hut.MercenaryScreen;
+import fr.kodistan.interregne.client.hut.RelaisBody;
 import fr.kodistan.interregne.client.hut.StatsScreen;
 import fr.kodistan.interregne.network.IntendanceQuotePayload;
 import fr.kodistan.interregne.network.OpenBankPayload;
@@ -1122,11 +1123,26 @@ public final class UiScenarios
           new RelaisStatePayload(b.getColony().getID(), "Vielle Ville", level, capacity, available, notice, partners, rows.apply(b.getColony().getID()), tiers, imperial), escort));
     }
 
-    /** The Empire's price curve as the server sends it: base stock 100, base sell price 10, elasticity 1, factor between 0.5 and 2. */
+    /**
+     * The Empire's price curves as the server sends them: base stock 100, base sell price 10, base buy price 60, elasticity 1,
+     * factor between 0.5 and 2, the road 1.5 times dearer than the counter. Two Entrepôts de la Couronne (world without a city).
+     */
     private static RelaisStatePayload.Imperial imperial(final int state, final long treasury)
     {
-        return new RelaisStatePayload.Imperial(400, treasury, 64, new int[] {140, 100, 60, 100, 100}, new double[] {100, 10, 1, 0.5, 2},
-          List.of(new RelaisStatePayload.Dock(1L, 840, state), new RelaisStatePayload.Dock(2L, 1_920, RelaisStatePayload.Dock.CLOSED)), entrepotHdv());
+        return imperial(treasury, new int[] {140, 100, 60, 100, 100}, List.of(new RelaisStatePayload.Dock(1L, 840, state, 2_600, false, 0),
+          new RelaisStatePayload.Dock(2L, 1_920, RelaisStatePayload.Dock.CLOSED, 2_600, false, 0)));
+    }
+
+    /** The south gate of the imperial city, the one destination of a world with a city, 3 100 blocks away. */
+    private static RelaisStatePayload.Imperial porteSud(final int state, final long treasury, final int brique, final int roads)
+    {
+        return imperial(treasury, new int[] {140, brique, 60, 100, 100}, List.of(new RelaisStatePayload.Dock(3L, 3_100, state, 3_840, true, roads)));
+    }
+
+    private static RelaisStatePayload.Imperial imperial(final long treasury, final int[] stock, final List<RelaisStatePayload.Dock> docks)
+    {
+        return new RelaisStatePayload.Imperial(400, treasury, 64, stock, new double[] {100, 10, 1, 0.5, 2}, new double[] {100, 60, 1, 0.5, 2, 1.5}, 200, docks,
+          entrepotHdv());
     }
 
     /** A warehouse's goods the Hôtel des Ventes buys, richest first, at the Empire's fixed price of one. */
@@ -1271,18 +1287,48 @@ public final class UiScenarios
         final var tiers = List.of(new RelaisStatePayload.Tier(150, 2, 1), new RelaisStatePayload.Tier(400, 3, 1), new RelaisStatePayload.Tier(900, 4, 2),
           new RelaisStatePayload.Tier(2_000, 5, 3), new RelaisStatePayload.Tier(4_500, 6, 4));
         final java.util.function.IntFunction<List<RelaisStatePayload.Row>> relaisRows = cid -> List.of(
-          new RelaisStatePayload.Row(1, cid, "Vielle Ville", 2, "Ville Neuve", 0, 40, 5, Contract.TRANSIT, 62, 2, 4, net.minecraft.world.item.ItemStack.EMPTY, 200),
-          new RelaisStatePayload.Row(2, 3, "Marches de l'Ouest", cid, "Vielle Ville", 2, 25, 12, Contract.OFFER, 0, 0, 0, net.minecraft.world.item.ItemStack.EMPTY, 300),
-          new RelaisStatePayload.Row(3, cid, "Vielle Ville", 3, "Marches de l'Ouest", 4, 8, 30, Contract.OFFER, 0, 3, 6, net.minecraft.world.item.ItemStack.EMPTY, 240),
+          new RelaisStatePayload.Row(1, cid, "Vielle Ville", 2, "Ville Neuve", 0, 40, 5, Contract.TRANSIT, 62, 2, 4, net.minecraft.world.item.ItemStack.EMPTY, 200, 0),
+          new RelaisStatePayload.Row(2, 3, "Marches de l'Ouest", cid, "Vielle Ville", 2, 25, 12, Contract.OFFER, 0, 0, 0, net.minecraft.world.item.ItemStack.EMPTY, 300, 0),
+          new RelaisStatePayload.Row(3, cid, "Vielle Ville", 3, "Marches de l'Ouest", 4, 8, 30, Contract.OFFER, 0, 3, 6, net.minecraft.world.item.ItemStack.EMPTY, 240, 0),
           new RelaisStatePayload.Row(4, cid, "Vielle Ville", Contract.IMPERIAL, "l'Empire", 0, 214, 0, Contract.TRANSIT, 35, 0, 0,
-            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND), 1_076));
+            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND), 1_076, 0));
+        // Purchases from the Empire on their way: out empty, back loaded, waiting at the warehouse door
+        final java.util.function.IntFunction<List<RelaisStatePayload.Row>> achatRows = cid -> List.of(
+          new RelaisStatePayload.Row(5, Contract.IMPERIAL, "l'Empire", cid, "Vielle Ville", 1, 3, 90, Contract.TRANSIT, 40, 0, 0,
+            net.minecraft.world.item.ItemStack.EMPTY, 270, Contract.ALLER),
+          new RelaisStatePayload.Row(6, Contract.IMPERIAL, "l'Empire", cid, "Vielle Ville", 3, 12, 81, Contract.TRANSIT, 75, 0, 0,
+            net.minecraft.world.item.ItemStack.EMPTY, 972, Contract.RETOUR),
+          new RelaisStatePayload.Row(7, Contract.IMPERIAL, "l'Empire", cid, "Vielle Ville", 0, 20, 70, Contract.WAITING, 100, 0, 0,
+            net.minecraft.world.item.ItemStack.EMPTY, 1_400, Contract.RETOUR));
         blocks.put("relais", () -> relais(colony, null, 2, 4, 5_000, "", partners, relaisRows, tiers, 0));
         blocks.put("relais-offre", () -> relais(colony, "offre", 2, 4, 5_000, "", partners, relaisRows, tiers, 0));
         blocks.put("relais-escorte", () -> relais(colony, "offre", 3, 6, 5_000, "", partners, relaisRows, tiers, 2));
         blocks.put("relais-escorte-chere", () -> relais(colony, "offre", 5, 10, 300, "", partners, relaisRows, tiers, 5));
         blocks.put("relais-empire-ferme", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.CLOSED, 5_000)));
         blocks.put("relais-empire-pauvre", () -> relais(colony, "empire", 2, 4, 120, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.CLOSED, 120)));
-        blocks.put("relais-empire-ouvert", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.OPEN, 5_000)));
+        blocks.put("relais-empire-ouvert", () -> {
+            RelaisBody.previewEmpire(false, 1, 5);
+            relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.OPEN, 5_000));
+        });
+        // Buying crates by the road (routes-citadelle): the price in the button, green, grey with « have / cost » in red, no stock.
+        // A level 3 Relais (6 contracts), so the 4 sample contracts leave room for one more
+        blocks.put("relais-empire-achat", () -> {
+            RelaisBody.previewEmpire(true, 1, 5);
+            relais(colony, "empire", 3, 6, 5_000, "", partners, relaisRows, tiers, 0, porteSud(RelaisStatePayload.Dock.OPEN, 5_000, 100, 0));
+        });
+        blocks.put("relais-empire-achat-pauvre", () -> {
+            RelaisBody.previewEmpire(true, 1, 12);
+            relais(colony, "empire", 3, 6, 5_000, "", partners, relaisRows, tiers, 0, porteSud(RelaisStatePayload.Dock.OPEN, 120, 100, 0));
+        });
+        blocks.put("relais-empire-achat-vide", () -> {
+            RelaisBody.previewEmpire(true, 1, 5);
+            relais(colony, "empire", 3, 6, 5_000, "", partners, relaisRows, tiers, 0, porteSud(RelaisStatePayload.Dock.OPEN, 5_000, 0, 0));
+        });
+        blocks.put("relais-empire-achats", () -> relais(colony, null, 2, 4, 5_000, "", partners, achatRows, tiers, 0));
+        blocks.put("relais-empire-porte-sud", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0,
+          porteSud(RelaisStatePayload.Dock.CLOSED, 5_000, 100, 0)));
+        blocks.put("relais-empire-jonction", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0,
+          porteSud(RelaisStatePayload.Dock.CLOSED, 5_000, 100, 2)));
         blocks.put("relais-empire-chantier", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.BUILDING, 5_000)));
         blocks.put("relais-empire-echec", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.FAILED, 5_000)));
         blocks.put("relais-empire-loin", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.TOO_FAR, 5_000)));

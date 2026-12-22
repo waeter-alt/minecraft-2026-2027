@@ -32,8 +32,10 @@ import java.util.List;
  * The Relais commercial's body in its hut window: the contracts of the colony (to answer, to withdraw, caravans on their
  * way) and, on its own page, the form for a new offer. The level and its upgrade are the hut window's.
  */
-final class RelaisBody implements HutBody
+public final class RelaisBody implements HutBody
 {
+    /** Tutorial target: the « Ouvrir la route impériale » button of the Empire tab. */
+    public static final String ANCHOR_ROUTE = Anchors.PREFIX_RELAIS + "route";
     private static final String OFFER = "offre";
     private static final String IMPERIAL = "empire";
     private static final String HDV = "hdv";
@@ -53,6 +55,10 @@ final class RelaisBody implements HutBody
     private static int dock;
     private static int empireCrate;
     private static int empireQuantity = 10;
+    /** The Empire tab once the road is open: selling (false) or buying (true) crates. */
+    private static boolean empireBuy;
+    private static int buyCrate = 1;
+    private static int buyQuantity = 5;
     /** The goods chosen for the next caravan to the Hôtel des Ventes, one of each (the whole warehouse stock of it goes). */
     private static final List<ItemStack> chosen = new ArrayList<>();
 
@@ -69,6 +75,16 @@ final class RelaisBody implements HutBody
         state = payload;
         live = false;
         escort = escortTier;
+    }
+
+    /**
+     * UiShot: the Empire tab on its « Vendre » or « Acheter » side, with this crate and quantity to buy.
+     */
+    public static void previewEmpire(final boolean buy, final int crate, final int quantity)
+    {
+        empireBuy = buy;
+        buyCrate = crate;
+        buyQuantity = quantity;
     }
 
     /**
@@ -147,8 +163,9 @@ final class RelaisBody implements HutBody
     }
 
     /**
-     * Selling to the Empire: open the road to the Entrepôts de la Couronne (paid by the treasury), then send caravans of crates along it.
-     * The Empire always accepts; the price is the Entrepôts' on arrival, so it can only be estimated here.
+     * Trading with the Empire: open the road to its destination (the south gate of the imperial city, or an Entrepôts de la
+     * Couronne in a world without one), paid by the treasury; then send caravans of crates along it, to sell them or to
+     * fetch crates bought from the Empire.
      */
     private static int empire(final BodyKit kit, final GuiGraphics graphics, final int mouseX, final int mouseY, final RelaisStatePayload relais, final int x, int y,
       final int width)
@@ -163,7 +180,8 @@ final class RelaisBody implements HutBody
         }
         dock = Math.clamp(dock, 0, docks.size() - 1);
         final RelaisStatePayload.Dock target = docks.get(dock);
-        Ui.label(graphics, font, kit.fit("ENTREPÔTS DE LA COURONNE", width), x, y);
+        final boolean porte = target.porteSud();
+        Ui.label(graphics, font, kit.fit(porte ? "PORTE SUD DE LA CITÉ IMPÉRIALE" : "ENTREPÔTS DE LA COURONNE", width), x, y);
         y += 12;
         final int count = docks.size();
         final String where = (count > 1 ? (dock + 1) + "/" + count + " · " : "") + "à " + target.distance() + " blocs";
@@ -179,6 +197,7 @@ final class RelaisBody implements HutBody
             kit.button(graphics, mouseX, mouseY, px, y, ">", Ui.ButtonStyle.SECONDARY, true, null, () -> dock = (dock + 1) % count);
         }
         y += 20;
+        final String there = porte ? "la porte sud" : "ces Entrepôts";
         if (target.state() != RelaisStatePayload.Dock.OPEN)
         {
             if (target.state() == RelaisStatePayload.Dock.BUILDING)
@@ -187,18 +206,36 @@ final class RelaisBody implements HutBody
             }
             if (target.state() == RelaisStatePayload.Dock.TOO_FAR)
             {
-                return kit.note(graphics, x + 2, y, width - 4, "Ces Entrepôts sont trop loin : une route ne dépasse pas " + fr.kodistan.interregne.routes.RoutePlanning.MAX_DISTANCE
-                                                                 + " blocs à vol d'oiseau. Aucune route possible jusqu'à eux.", Palette.RED) + 4;
+                return kit.note(graphics, x + 2, y, width - 4, (porte ? "La porte sud est trop loin" : "Ces Entrepôts sont trop loin") + " : une route impériale ne dépasse pas "
+                                                                 + target.reach() + " blocs à vol d'oiseau. Aucune route possible jusque-là.", Palette.RED) + 4;
             }
             final boolean failed = target.state() == RelaisStatePayload.Dock.FAILED;
             y = kit.note(graphics, x + 2, y, width - 4, failed
-              ? "La dernière étude n'a trouvé aucun tracé jusqu'à ces Entrepôts (relief, eau, villes sur le chemin) : le prix a été rendu au trésor. Vous pouvez réessayer."
-              : "Aucune route jusqu'à ces Entrepôts : il en faut une pour envoyer des caravanes. Elle reste ouverte pour toujours.", failed ? Palette.RED : Palette.MUTED) + 4;
+              ? "La dernière étude n'a trouvé aucun tracé jusqu'à " + there + " (relief, eau, villes sur le chemin) : le prix a été rendu au trésor. Vous pouvez réessayer."
+              : "Aucune route jusqu'à " + there + " : il en faut une pour que vos caravanes vendent et achètent des caisses à l'Empire. Elle reste ouverte pour toujours.",
+              failed ? Palette.RED : Palette.MUTED) + 4;
+            if (target.roads() > 0 && imperial.joinRefund() > 0)
+            {
+                y = kit.note(graphics, x + 2, y, width - 4, (target.roads() == 1 ? "Une autre ville a déjà sa route impériale" : target.roads() + " villes ont déjà leur route impériale")
+                                                              + " : si la vôtre passe près, elle s'y greffe, seul l'embranchement est bâti et "
+                                                              + BodyKit.couronnes(imperial.joinRefund()) + " reviennent au trésor.", Palette.GREEN) + 4;
+            }
             final long missing = imperial.routeCost() - imperial.treasury();
+            kit.anchor(ANCHOR_ROUTE, x, y, width, 20);
             return kit.priceButton(graphics, mouseX, mouseY, x, y, width, failed ? "Réessayer la route impériale" : "Ouvrir la route impériale", imperial.routeCost(),
               imperial.treasury(), missing > 0 ? "Il manque " + BodyKit.couronnes(missing) + " au trésor régional pour ouvrir la route impériale." : null,
               () -> send(relais.colony(), RelaisActionPayload.OPEN_ROUTE, 0, target.pos(), 0, 0, 0, 0));
         }
+        y = kit.segmented(graphics, mouseX, mouseY, x, x + width, y, List.of("Vendre", "Acheter"), empireBuy ? 1 : 0, i -> empireBuy = i == 1) + 3;
+        return empireBuy ? empireBuy(kit, graphics, mouseX, mouseY, relais, target, x, y, width) : empireSell(kit, graphics, mouseX, mouseY, relais, target, x, y, width);
+    }
+
+    /** Selling crates to the Empire: it always accepts; the price is the Entrepôts' on arrival, so it can only be estimated here. */
+    private static int empireSell(final BodyKit kit, final GuiGraphics graphics, final int mouseX, final int mouseY, final RelaisStatePayload relais,
+      final RelaisStatePayload.Dock target, final int x, int y, final int width)
+    {
+        final var font = kit.font();
+        final RelaisStatePayload.Imperial imperial = relais.imperial();
         y = kit.note(graphics, x + 2, y, width - 4, "Route ouverte : l'Empire achète tout, sans négocier.", Palette.GREEN) + 4;
         final int labelW = Math.max(font.width("Caisses"), font.width("Quantité")) + 8;
         final int cx = x + labelW;
@@ -222,6 +259,45 @@ final class RelaisBody implements HutBody
         final int sellQuantity = empireQuantity;
         y = kit.bigButton(graphics, mouseX, mouseY, x, y, width, "Envoyer la caravane", ok, why,
           () -> send(relais.colony(), RelaisActionPayload.SELL_IMPERIAL, 0, target.pos(), sellCrate, sellQuantity, 0, 0));
+        return y + 4;
+    }
+
+    /**
+     * Buying crates from the Empire: dearer than the counter of the city, paid now from the regional treasury at the price
+     * shown in the button, fetched by a caravan that goes out empty and comes back loaded to the warehouse.
+     */
+    private static int empireBuy(final BodyKit kit, final GuiGraphics graphics, final int mouseX, final int mouseY, final RelaisStatePayload relais,
+      final RelaisStatePayload.Dock target, final int x, int y, final int width)
+    {
+        final var font = kit.font();
+        final RelaisStatePayload.Imperial imperial = relais.imperial();
+        final int labelW = Math.max(font.width("Caisses"), font.width("Quantité")) + 8;
+        final int cx = x + labelW;
+        graphics.drawString(font, "Caisses", x + 2, y + 3, Palette.INK, false);
+        buyCrate = Math.clamp(buyCrate, 0, Crate.values().length - 1);
+        y = kit.segmented(graphics, mouseX, mouseY, cx, x + width, y, List.of(CRATES), buyCrate, i -> buyCrate = i) + 1;
+        final Crate chosen = Crate.values()[buyCrate];
+        final int maxQuantity = Math.max(1, imperial.maxCrates());
+        buyQuantity = Math.clamp(buyQuantity, 1, maxQuantity);
+        graphics.drawString(font, "Quantité", x + 2, y + 3, Palette.INK, false);
+        stepper(kit, graphics, mouseX, mouseY, cx, y, String.valueOf(buyQuantity), buyQuantity > 1, buyQuantity < maxQuantity,
+          d -> buyQuantity = Math.clamp((long) buyQuantity + d, 1, maxQuantity));
+        y += 14;
+        final int empireStock = chosen.ordinal() < imperial.stock().length ? imperial.stock()[chosen.ordinal()] : 0;
+        final long comptoir = imperial.prixComptoir(chosen.ordinal(), buyQuantity);
+        y = kit.note(graphics, x + 2, y + 1, width - 4, "stock de l'Empire : " + empireStock + " · au comptoir : " + Wallet.format(comptoir),
+          empireStock >= buyQuantity ? Palette.MUTED : Palette.RED) + 5;
+        y = kit.note(graphics, x + 2, y, width - 4, "Payé par le trésor régional, livré à l'entrepôt par caravane. Pillée à l'aller : prix rendu ; au retour : caisses perdues.",
+          Palette.MUTED) + 6;
+        final long cost = imperial.prixAchat(chosen.ordinal(), buyQuantity);
+        final long missing = cost - imperial.treasury();
+        final String why = empireStock < buyQuantity ? "L'Empire n'a que " + empireStock + " caisses de ce type en réserve."
+          : relais.contracts().size() >= relais.capacity() ? "Trop de contrats : améliorez le Relais."
+          : missing > 0 ? "Il manque " + BodyKit.couronnes(missing) + " au trésor régional." : null;
+        final int crateId = buyCrate;
+        final int quantity = buyQuantity;
+        y = kit.priceButton(graphics, mouseX, mouseY, x, y, width, "Acheter et faire venir", cost, imperial.treasury(), why,
+          () -> send(relais.colony(), RelaisActionPayload.BUY_IMPERIAL, 0, target.pos(), crateId, quantity, cost, 0));
         return y + 4;
     }
 
@@ -483,7 +559,8 @@ final class RelaisBody implements HutBody
                                             : () -> send(relais.colony(), RelaisActionPayload.ACCEPT, 0, row.id(), 0, 0, 0, 0);
             return kit.actionCard(graphics, mouseX, mouseY, x, y, width, Icon.of(what.stack(1)), title, status, selling ? "Retirer" : "Accepter", true, null, action);
         }
-        final String status = row.state() == Contract.WAITING ? "arrivée : en attente de place à l'entrepôt" : "caravane en route : " + row.percent() + " %"
+        final String leg = !row.achatImperial() ? "caravane en route : " : row.phase() == Contract.RETOUR ? "retour, chargée : " : "aller, à vide : ";
+        final String status = row.state() == Contract.WAITING ? "arrivée : en attente de place à l'entrepôt" : leg + row.percent() + " %"
                                                                                                            + (row.escort() > 0 ? " · escorte " + row.soldiers() + " soldat"
                                                                                                                                  + (row.soldiers() > 1 ? "s" : "") : "");
         // The title and the status wrap in the room the icon leaves; the card grows to hold them and the progress bar
