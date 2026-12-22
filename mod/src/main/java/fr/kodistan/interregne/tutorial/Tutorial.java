@@ -407,6 +407,31 @@ public final class Tutorial
     }
 
     /**
+     * Hook of {@code terrain.Terraformation}: a gesture of the terraforming tool was accepted (launched, or nothing to
+     * change on ground already flat: the player did what was asked, the step must never hold him).
+     */
+    public static void onTerrassement(final IColony colony, @Nullable final ServerPlayer player)
+    {
+        action(colony, player, Parcours.TERRASSEMENT);
+    }
+
+    /**
+     * Whether the town's next terraforming gesture is free: its first one, while the tutorial asks for it (decision 9.6),
+     * that is while « terraformation » is open (path traced) and not done. A gesture made before the step is paid for as
+     * any other, and still counts for it. Read by {@code terrain.Terraformation} before it charges.
+     */
+    public static boolean terrassementOffert(final IColony colony)
+    {
+        final MinecraftServer server = serverOf(colony);
+        if (server == null || !enabled() || entry(server, colony).horsTuto())
+        {
+            return false;
+        }
+        final Parcours.Objectif objectif = Parcours.byId(Parcours.TERRAFORMATION);
+        return objectif != null && Parcours.ouvert(objectif, etat(server, colony, null));
+    }
+
+    /**
      * Hook of {@code IntendanceDesk}: a sick citizen was cured, and paid for.
      */
     public static void onSoin(final IColony colony, @Nullable final ServerPlayer player)
@@ -483,19 +508,9 @@ public final class Tutorial
         {
             return;
         }
-        final boolean premier = Parcours.RECRUTEMENT.equals(actionId) && !entry.actions().contains(actionId);
+        // No banner of its own for the first recruit any more (tuto-interface, consignes §2): the Académie closes by itself
+        // and « garnison » is paid at the same instant, one announcement says it
         data.act(entry, actionId);
-        if (premier)
-        {
-            // Tour 1, T12: the recruit happened inside the Académie's window, the player never saw him join
-            for (final ServerPlayer member : members(server, colony))
-            {
-                if (follows(server, member))
-                {
-                    banner(member, "Ton premier légionnaire !", "Il sort de l'académie.", false);
-                }
-            }
-        }
         advance(server, colony, player);
     }
 

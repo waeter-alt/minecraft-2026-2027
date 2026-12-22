@@ -12,6 +12,7 @@ import fr.kodistan.interregne.economy.TreasuryPayment;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.politics.Membership;
 import fr.kodistan.interregne.routes.RouteStep;
+import fr.kodistan.interregne.tutorial.Tutorial;
 import fr.kodistan.interregne.walls.Terrain;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -257,10 +258,14 @@ public final class Terraformation
           Config.TERRA_LIMITE.get(), (x, z, sol) -> journal.origine(ville, x, z, sol));
         if (cibles.isEmpty())
         {
+            // Sol déjà plat : le geste demandé par le tutoriel est fait quand même, l'étape ne retient jamais le joueur
+            Tutorial.onTerrassement(colony, player);
             return RIEN;
         }
         final int blocs = Pinceau.blocs(cibles);
-        final long cout = player.isCreative() ? 0 : BuildCosts.forTerra(blocs);
+        // Le premier geste de la ville est offert tant que le tutoriel le demande (décision 9.6)
+        final boolean offert = Tutorial.terrassementOffert(colony);
+        final long cout = player.isCreative() || offert ? 0 : BuildCosts.forTerra(blocs);
         final TreasuryPayment paiement = TreasuryPayment.pay(player, colony, cout);
         if (paiement == null)
         {
@@ -296,8 +301,9 @@ public final class Terraformation
         {
             etat(level.getServer(), colony, false);
         }
-        player.sendSystemMessage(Component.literal("Terrassement : " + blocs + " blocs" + (cout > 0 ? ", payé " + paiement.describe() : "") + ".")
+        player.sendSystemMessage(Component.literal("Terrassement : " + blocs + " blocs" + (cout > 0 ? ", payé " + paiement.describe() : offert ? ", offert" : "") + ".")
                                    .withStyle(ChatFormatting.GREEN));
+        Tutorial.onTerrassement(colony, player);
         return null;
     }
 
