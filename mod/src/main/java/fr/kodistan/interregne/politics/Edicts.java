@@ -26,7 +26,8 @@ public final class Edicts
             return;
         }
         empire.setTitheWeight(weight);
-        Proclamations.announce(server, "le poids de la dîme est désormais " + weight.label().toLowerCase() + ".");
+        Proclamations.announce(server, "le poids de la dîme sera " + weight.label().toLowerCase()
+                                         + (empire.titheActive() ? " à partir de la prochaine dîme." : "."));
     }
 
     public static void favor(final MinecraftServer server, final IColony colony, final int amount)

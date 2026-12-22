@@ -16,8 +16,7 @@ import java.util.UUID;
 
 /**
  * The archery range's board of the best shooters: each player's best score, kept with the world. A game that beats the
- * best score of the whole board is a record and pays a bonus per point gained over the old record, so the sum a record
- * can ever pay out is capped by the highest score possible.
+ * best score of the whole board is a record and pays a bonus per point gained over the old record, capped at {@link #PRIME_MAX} per game.
  */
 public final class ArcheryScores extends SavedData
 {
@@ -25,6 +24,9 @@ public final class ArcheryScores extends SavedData
 
     /** Couronnes paid for each point a new record is above the old one. */
     public static final long PRIME_PER_POINT = 20;
+
+    /** The most one game's record can pay (Duncan, 2026-12-22): a first record on an empty board would pay its whole score. */
+    public static final long PRIME_MAX = 100;
 
     /** How many shooters the board shows. */
     public static final int BOARD = 10;
@@ -73,13 +75,21 @@ public final class ArcheryScores extends SavedData
     }
 
     /**
+     * The bonus of a score over the old record: so much per point above it, capped per game.
+     */
+    public static long prime(final int score, final int previousRecord)
+    {
+        return Math.min(PRIME_MAX, PRIME_PER_POINT * Math.max(0, score - previousRecord));
+    }
+
+    /**
      * Enters a finished game's score.
      */
     public Result submit(final UUID player, final String name, final int score)
     {
         final int previousBest = record();
         final boolean record = score > previousBest;
-        final long prime = record ? PRIME_PER_POINT * (score - previousBest) : 0;
+        final long prime = record ? prime(score, previousBest) : 0;
         final Entry own = best.get(player);
         int rank = 0;
         if (own == null || score > own.score)

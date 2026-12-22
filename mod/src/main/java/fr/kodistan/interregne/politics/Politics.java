@@ -379,7 +379,7 @@ public final class Politics
         }
         else
         {
-            text.append(empire.titheWeight().label()).append(", échéance dans ")
+            text.append(empire.titheWeightInForce().label()).append(", échéance dans ")
               .append(Proclamations.formatDelay(empire.titheDueAt() - System.currentTimeMillis()));
             if (source.getPlayer() != null)
             {
