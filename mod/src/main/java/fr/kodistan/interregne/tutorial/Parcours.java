@@ -188,7 +188,7 @@ public final class Parcours
         add(new Objectif(CHEMINS, Acte.NIVEAU_2, "Trace un chemin", "Un chemin relie tes bâtiments.",
           List.of(action(CHEMIN, "Trace un chemin")), List.of(LOGER), false));
         // Right after the path (decision 9.6): same page of the catalogue, and before most of the town is placed. Any of the
-        // tool's three modes does; the first gesture is free while this is not paid (Tutorial.terrassementOffert)
+        // tool's three modes does (the tool costs nothing)
         add(new Objectif(TERRAFORMATION, Acte.NIVEAU_2, "Aplanis une zone", "Sous tes bâtiments, le sol s'aplanit seul. Ici, à la main.",
           List.of(action(TERRASSEMENT, "Aplanis une zone")), List.of(CHEMINS), false));
         // The bank first: the Mine's Ramasser is greyed without one

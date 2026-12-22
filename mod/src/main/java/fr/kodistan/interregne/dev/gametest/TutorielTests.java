@@ -682,8 +682,8 @@ public final class TutorielTests
     }
 
     /**
-     * « Aplanis une zone » opens with the path traced: from then on the town's first gesture is free, and it pays the
-     * objective (Terraformation's hook); the next one is charged again.
+     * « Aplanis une zone » opens with the path traced: the town's first gesture pays the objective (Terraformation's
+     * hook), once. The tool itself costs nothing to anyone.
      */
     @GameTest(template = "empty")
     public static void terraformation(final GameTestHelper helper)
@@ -695,22 +695,15 @@ public final class TutorielTests
         {
             built(col, "residence", 1);
         }
-        check(helper, !Tutorial.terrassementOffert(col.colony()), "pas offert avant que l'étape soit ouverte");
         Tutorial.onChemin(col.colony(), player);
-        check(helper, Tutorial.terrassementOffert(col.colony()), "premier geste offert une fois le chemin tracé");
         final long before = balance(helper, col);
         Tutorial.onTerrassement(col.colony(), player);
         check(helper, paid(helper, col, Parcours.TERRAFORMATION), "terraformation payée");
         expect(helper, before + reward(Parcours.TERRAFORMATION), balance(helper, col), "récompense de la terraformation");
-        check(helper, !Tutorial.terrassementOffert(col.colony()), "le geste suivant est payant");
         Tutorial.onTerrassement(col.colony(), player);
         expect(helper, before + reward(Parcours.TERRAFORMATION), balance(helper, col), "un deuxième geste ne repaie pas");
         expect(helper, Parcours.OR, Parcours.suivi(etat(helper, col, player), Parcours.OR).id(), "puis l'or");
-        final Col exempt = colony(helper, 9734);
-        Tutorial.exempt(exempt.colony());
-        check(helper, !Tutorial.terrassementOffert(exempt.colony()), "ville hors tuto : rien d'offert");
         cleanUp(helper, col);
-        cleanUp(helper, exempt);
         helper.succeed();
     }
 

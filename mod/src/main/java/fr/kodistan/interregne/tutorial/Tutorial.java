@@ -404,22 +404,6 @@ public final class Tutorial
     }
 
     /**
-     * Whether the town's next terraforming gesture is free: its first one, while the tutorial asks for it (decision 9.6),
-     * that is while « terraformation » is open (path traced) and not done. A gesture made before the step is paid for as
-     * any other, and still counts for it. Read by {@code terrain.Terraformation} before it charges.
-     */
-    public static boolean terrassementOffert(final IColony colony)
-    {
-        final MinecraftServer server = serverOf(colony);
-        if (server == null || !enabled() || entry(server, colony).horsTuto())
-        {
-            return false;
-        }
-        final Parcours.Objectif objectif = Parcours.byId(Parcours.TERRAFORMATION);
-        return objectif != null && Parcours.ouvert(objectif, etat(server, colony, null));
-    }
-
-    /**
      * Hook of {@code IntendanceDesk}: a sick citizen was cured, and paid for.
      */
     public static void onSoin(final IColony colony, @Nullable final ServerPlayer player)
