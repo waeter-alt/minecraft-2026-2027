@@ -11,6 +11,10 @@
     {
       "id": "interregne:porte_sombre",
       "required": false
+    },
+    {
+      "id": "interregne:ecurie",
+      "required": false
     }
   ]
 }

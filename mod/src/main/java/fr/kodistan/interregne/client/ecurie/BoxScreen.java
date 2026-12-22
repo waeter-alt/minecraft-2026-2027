@@ -41,6 +41,9 @@ final class BoxScreen extends EcranEcurie
     private long    recu  = Util.getMillis();
     private boolean arrete;
     private float   soin  = -99;
+    /** UiShot: the active horse is out, whatever the exhibition says. */
+    @Nullable
+    private Boolean dehorsFige;
 
     BoxScreen(final EcurieStatePayload etat)
     {
@@ -55,6 +58,13 @@ final class BoxScreen extends EcranEcurie
         this.arrete = true;
         sel = etat.montures().get(rang).id();
         brouillon = etat.montures().get(rang).style();
+        return this;
+    }
+
+    /** For UiShot: the active horse is out of its box. */
+    BoxScreen dehors()
+    {
+        dehorsFige = true;
         return this;
     }
 
@@ -147,6 +157,29 @@ final class BoxScreen extends EcranEcurie
     private boolean active(final Vue vue)
     {
         return etat.active().filter(vue.id()::equals).isPresent();
+    }
+
+    /**
+     * Whether this active horse is out of its box, at the town's Écurie: its box shows no horse in the exhibition. A horse
+     * beyond the places has no box to tell: the server answers.
+     */
+    private boolean dehors(final Vue vue)
+    {
+        if (dehorsFige != null)
+        {
+            return dehorsFige && active(vue);
+        }
+        if (!etat.contexte().ville() || !active(vue))
+        {
+            return false;
+        }
+        final var expo = ExpositionClient.ecurie();
+        if (expo == null)
+        {
+            return false;
+        }
+        final var box = expo.box(etat.montures().indexOf(vue));
+        return box == null || box.cheval().isEmpty();
     }
 
     private void envoyer(final Action action, final Vue vue, final int cout)
@@ -445,7 +478,18 @@ final class BoxScreen extends EcranEcurie
         final java.util.List<Geste> gestes = new java.util.ArrayList<>();
         gestes.add(new Geste("armure", "Apparence", 0, null, () -> style(vue, Onglet.ROBE)));
         gestes.add(new Geste("etiquette", "Renommer", 0, null, () -> style(vue, Onglet.NOM)));
-        if (!etat.contexte().ville())
+        if (etat.contexte().ville())
+        {
+            if (!repos && dehors(vue))
+            {
+                gestes.add(new Geste("selle", "Ranger", 0, null, () -> {
+                    clic();
+                    son("horse_snort", 0.4F);
+                    envoyer(Action.RANGER, vue, 0);
+                }));
+            }
+        }
+        else
         {
             gestes.add(new Geste(null, "Revendre", vue.offert() ? 0 : Ecuries.revente(r), vue.offert() ? "Ton premier cheval ne se revend pas." : null, () -> {
                 clic();

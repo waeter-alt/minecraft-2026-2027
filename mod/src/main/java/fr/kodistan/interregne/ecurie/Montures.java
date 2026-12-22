@@ -1,21 +1,27 @@
 package fr.kodistan.interregne.ecurie;
 
 import com.minecolonies.api.colony.IColony;
+import com.minecolonies.api.colony.buildings.IBuilding;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaDimensions;
 import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.economy.CitePayment;
 import fr.kodistan.interregne.economy.CitePurse;
 import fr.kodistan.interregne.economy.Wallet;
+import fr.kodistan.interregne.ecurie.hutte.EcurieHutte;
 import fr.kodistan.interregne.politics.Membership;
 import fr.kodistan.interregne.war.WarAssaults;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -27,10 +33,13 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -67,10 +76,37 @@ public final class Montures
         return server.overworld().getGameTime();
     }
 
-    /** The level of the stables of the player's city. The hut does not exist yet: nobody has any. */
+    /** The level of the stables of the player's city, 0 without a city or without stables. */
     public static int niveauEcurie(final ServerPlayer player)
     {
-        return 0;
+        return niveauEcurie(player.server, player.getUUID());
+    }
+
+    /** The same for a player who may be offline: a horse wounded while its owner is away rests as long as their stables say. */
+    public static int niveauEcurie(final MinecraftServer server, final UUID joueur)
+    {
+        return niveau(Membership.colonyOf(server, joueur));
+    }
+
+    /**
+     * The highest built level among the city's Écuries: there is only one, but an old world or a test command may have left two,
+     * and the best one counts.
+     */
+    public static int niveau(@Nullable final IColony ville)
+    {
+        if (ville == null)
+        {
+            return 0;
+        }
+        int niveau = 0;
+        for (final IBuilding building : ville.getBuildingManager().getBuildings().values())
+        {
+            if (building.getBuildingType() == EcurieHutte.ENTRY.get())
+            {
+                niveau = Math.max(niveau, building.getBuildingLevel());
+            }
+        }
+        return Math.min(niveau, Ecuries.NIVEAU_MAX);
     }
 
     // ------------------------------------------------------------------------------------------------ The first horse
@@ -110,7 +146,7 @@ public final class Montures
         final Style style = demande.propre(race, ville != null);
         final boolean cadeau = ecurie.cadeau && race == Race.ISLANDAIS;
         final int cout = Ecuries.total(race, style, cadeau);
-        if (ecurie.montures.size() >= Ecuries.places(niveauEcurie(player)))
+        if (ecurie.montures.size() >= Ecuries.places(niveau(ville)))
         {
             return new Achat(null, "Tes box sont pleins.");
         }
@@ -127,6 +163,36 @@ public final class Montures
         {
             return new Achat(null, CitePurse.of(player).refusal(cout));
         }
+        final Monture monture = mettreAuBox(player, data, ecurie, horse, race, style, cadeau, ville);
+        if (cadeau)
+        {
+            ecurie.cadeau = false;
+            ecurie.cadeauPris = true;
+        }
+        return new Achat(monture, null);
+    }
+
+    /** A horse of this breed, free, in the player's boxes as far as their places go: the test command's. */
+    public static Achat donner(final ServerPlayer player, final Race race)
+    {
+        final EcurieData data = EcurieData.get(player.server);
+        final EcurieData.Ecurie ecurie = data.de(player.getUUID());
+        final IColony ville = Membership.colonyOf(player.server, player.getUUID());
+        if (ecurie.montures.size() >= Ecuries.places(niveau(ville)))
+        {
+            return new Achat(null, "Tes box sont pleins.");
+        }
+        final AbstractHorse horse = disponible() ? MontureEntites.creer(player.serverLevel(), race) : null;
+        if (horse == null)
+        {
+            return new Achat(null, SANS_MOD);
+        }
+        return new Achat(mettreAuBox(player, data, ecurie, horse, race, Style.neuf(race).propre(race, ville != null), false, ville), null);
+    }
+
+    private static Monture mettreAuBox(final ServerPlayer player, final EcurieData data, final EcurieData.Ecurie ecurie, final AbstractHorse horse, final Race race,
+      final Style style, final boolean cadeau, @Nullable final IColony ville)
+    {
         final Monture monture = new Monture(UUID.randomUUID(), race, style, cadeau);
         horse.setUUID(monture.id);
         MontureEntites.seller(horse, player.getUUID());
@@ -134,17 +200,12 @@ public final class Montures
         photographier(monture, horse);
         MontureEntites.oublier(horse);
         ecurie.montures.add(monture);
-        if (cadeau)
-        {
-            ecurie.cadeau = false;
-            ecurie.cadeauPris = true;
-        }
         if (ecurie.active() == null)
         {
             ecurie.active = monture.id;
         }
         data.setDirty();
-        return new Achat(monture, null);
+        return monture;
     }
 
     /** A stable follows the city's rule wherever it stands, a player's town included: never the regional treasury. */
@@ -215,6 +276,8 @@ public final class Montures
         {
             return "Ton cheval ne peut pas sortir ici.";
         }
+        monture.dehors = true;
+        EcurieData.get(player.server).setDirty();
         player.teleportTo(player.serverLevel(), pieds.x, pieds.y, pieds.z, lacet, 0);
         if (player.startRiding(horse, true))
         {
@@ -337,6 +400,117 @@ public final class Montures
         return null;
     }
 
+    /**
+     * Puts the active horse, which is out, back in its box at the city's stables; it stays the player's mount. When its body
+     * cannot be found (an unloaded chunk, or removed by something else than this class), the box takes its last picture back:
+     * that body is already stale by its generation, but a cart still harnessed to it is not brought back.
+     */
+    @Nullable
+    public static String ranger(final ServerPlayer player)
+    {
+        if (!disponible())
+        {
+            return SANS_MOD;
+        }
+        final EcurieData.Ecurie ecurie = EcurieData.get(player.server).trouver(player.getUUID());
+        final Monture monture = ecurie == null ? null : ecurie.active();
+        if (monture == null)
+        {
+            return "Tu n'as pas encore de monture.";
+        }
+        if (!monture.dehors)
+        {
+            return monture.nom() + " est déjà dans son box.";
+        }
+        final AbstractHorse dehors = trouver(player.server, monture);
+        if (dehors != null && MontureEntites.attele(dehors))
+        {
+            return monture.nom() + " est attelé : détache d'abord sa charrette.";
+        }
+        rentrer(player.server, monture);
+        return null;
+    }
+
+    // ------------------------------------------------------------------------------------------------ Freshly shod
+
+    /** The speed bonus of a horse leaving the city's stables from level {@link Ecuries#NIVEAU_FERRE}: one id, easy to take out. */
+    private static final ResourceLocation FERRE = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "ferre_de_frais");
+    private static final double FERRE_BONUS = 0.10;
+    /** Overworld game time the bonus ends at, in the horse's persistent data: a body brought back by its chunk gets it again. */
+    private static final String FERRE_FIN = "interregne_ferre_fin";
+    private static final int FERRE_VERIFICATION = 20;
+
+    /** Shod horses in the world and when their bonus ends; a body not loaded any more is dropped and checked again as it joins. */
+    private static final Map<UUID, Long> FERRES = new HashMap<>();
+
+    /** Freshly shod: +10 % speed for {@link Ecuries#FERRE_MINUTES} minutes. For the city's stables to call as a horse leaves them. */
+    public static void ferrer(final AbstractHorse horse)
+    {
+        final MinecraftServer server = horse.getServer();
+        if (server == null)
+        {
+            return;
+        }
+        final long fin = maintenant(server) + Ecuries.FERRE_MINUTES * 60 * 20L;
+        horse.getPersistentData().putLong(FERRE_FIN, fin);
+        appliquerFerre(horse, fin);
+    }
+
+    public static boolean ferre(final AbstractHorse horse)
+    {
+        final AttributeInstance vitesse = horse.getAttribute(Attributes.MOVEMENT_SPEED);
+        return vitesse != null && vitesse.hasModifier(FERRE);
+    }
+
+    private static void appliquerFerre(final AbstractHorse horse, final long fin)
+    {
+        final AttributeInstance vitesse = horse.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (vitesse != null)
+        {
+            // Transient: never in a saved body, so a picture or a chunk never keeps it past its end
+            vitesse.addOrUpdateTransientModifier(new AttributeModifier(FERRE, FERRE_BONUS, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+            FERRES.put(horse.getUUID(), fin);
+        }
+    }
+
+    private static void deferrer(final AbstractHorse horse)
+    {
+        horse.getPersistentData().remove(FERRE_FIN);
+        final AttributeInstance vitesse = horse.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (vitesse != null)
+        {
+            vitesse.removeModifier(FERRE);
+        }
+    }
+
+    /** Takes the bonus off every horse whose time is up at {@code t}. */
+    public static void finirFerres(final MinecraftServer server, final long t)
+    {
+        FERRES.entrySet().removeIf(e -> {
+            if (e.getValue() > t)
+            {
+                return false;
+            }
+            for (final ServerLevel level : server.getAllLevels())
+            {
+                if (level.getEntity(e.getKey()) instanceof AbstractHorse horse)
+                {
+                    deferrer(horse);
+                }
+            }
+            return true;
+        });
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(final ServerTickEvent.Post event)
+    {
+        if (!FERRES.isEmpty() && event.getServer().getTickCount() % FERRE_VERIFICATION == 0)
+        {
+            finirFerres(event.getServer(), maintenant(event.getServer()));
+        }
+    }
+
     // ------------------------------------------------------------------------------------------------ The whistle
 
     /** Why no horse can come to this player here (arena, assault, dungeon), or null. */
@@ -393,8 +567,20 @@ public final class Montures
         }
     }
 
+    /** The whistle; the horses shown in the town's boxes follow when the horse comes. */
     @Nullable
     public static String appeler(final ServerPlayer player)
+    {
+        final String refus = venir(player);
+        if (refus == null)
+        {
+            EcurieVille.envoyer(player);
+        }
+        return refus;
+    }
+
+    @Nullable
+    private static String venir(final ServerPlayer player)
     {
         if (!disponible())
         {
@@ -466,6 +652,8 @@ public final class Montures
         {
             return monture.nom() + " n'a pas la place de te rejoindre ici.";
         }
+        monture.dehors = true;
+        EcurieData.get(player.server).setDirty();
         MontureEntites.suivre(horse);
         return null;
     }
@@ -517,6 +705,7 @@ public final class Montures
         }
         // Loaded or not, the body that is out there is no longer the right one
         monture.generation++;
+        monture.dehors = false;
         EcurieData.get(server).setDirty();
         if (horse != null)
         {
@@ -532,6 +721,7 @@ public final class Montures
         corps.remove("Passengers");
         corps.remove("leash");
         monture.corps = corps;
+        monture.apparence = MontureEntites.apparence(horse);
     }
 
     /** The horse as its last picture shows it, not in the world. */
@@ -581,7 +771,8 @@ public final class Montures
             return null;
         }
         final CompoundTag tag = entity.getPersistentData().getCompound(TAG);
-        final Monture monture = EcurieData.get(server).de(tag.getUUID(PROPRIO)).monture(entity.getUUID());
+        final EcurieData.Ecurie ecurie = EcurieData.get(server).trouver(tag.getUUID(PROPRIO));
+        final Monture monture = ecurie == null ? null : ecurie.monture(entity.getUUID());
         return monture != null && monture.generation == tag.getInt(GENERATION) ? monture : null;
     }
 
@@ -595,10 +786,25 @@ public final class Montures
             {
                 event.setCanceled(true);
             }
-            else if (monture.blesse)
+            else
             {
-                monture.blesse = false;
-                EcurieData.get(horse.getServer()).setDirty();
+                if (monture.blesse)
+                {
+                    monture.blesse = false;
+                    EcurieData.get(horse.getServer()).setDirty();
+                }
+                if (horse.getPersistentData().contains(FERRE_FIN))
+                {
+                    final long fin = horse.getPersistentData().getLong(FERRE_FIN);
+                    if (fin > maintenant(horse.getServer()))
+                    {
+                        appliquerFerre(horse, fin);
+                    }
+                    else
+                    {
+                        deferrer(horse);
+                    }
+                }
             }
         }
     }
@@ -633,11 +839,12 @@ public final class Montures
         event.getEntity().setHealth(1);
         monture.blesse = true;
         final ServerPlayer player = server.getPlayerList().getPlayer(proprietaire);
-        monture.reposDuree = Ecuries.repos(player == null ? 0 : niveauEcurie(player)) * 20L;
+        monture.reposDuree = Ecuries.repos(niveauEcurie(server, proprietaire)) * 20L;
         monture.reposFin = maintenant(server) + monture.reposDuree;
         rentrer(server, monture);
         if (player != null)
         {
+            EcurieVille.envoyer(player);
             player.displayClientMessage(Component.literal(monture.nom() + " est blessé : il se repose " + Ecuries.duree(monture.reposDuree / 20) + " à l'écurie."), true);
         }
     }

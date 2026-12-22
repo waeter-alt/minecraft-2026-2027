@@ -17,6 +17,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -69,6 +70,12 @@ final class Chevaux
         APERCUS.clear();
     }
 
+    /** A fake horse that will not be drawn again: Better Horses keeps its stride by entity id. */
+    static void oublier(final AbstractHorse horse)
+    {
+        BhEquineGait.remove(horse.getId());
+    }
+
     static ItemStack armure(final String id)
     {
         return MontureEntites.armure(id);
@@ -118,13 +125,15 @@ final class Chevaux
         Apercu a = APERCUS.get(cle);
         if (a == null || a.race != race || a.horse.level() != mc.level)
         {
-            final AbstractHorse horse = mc.level == null ? null : MontureEntites.creer(mc.level, race);
+            final AbstractHorse horse = nouveau(race);
             if (horse == null)
             {
                 return null;
             }
-            horse.setId(prochain--);
-            horse.setOnGround(true);
+            if (a != null)
+            {
+                BhEquineGait.remove(a.horse.getId());
+            }
             a = new Apercu(horse, race);
             APERCUS.put(cle, a);
         }
@@ -137,8 +146,37 @@ final class Chevaux
         return a;
     }
 
+    /**
+     * A horse of this breed for the client's eyes only, never put in the level, with a negative id (the game never gives
+     * one) from the same count as every other: the windows' and the boxes' (ExpositionRendu) never share one.
+     */
+    @Nullable
+    static AbstractHorse nouveau(final Race race)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        final AbstractHorse horse = mc.level == null ? null : MontureEntites.creer(mc.level, race);
+        if (horse != null)
+        {
+            horse.setId(prochain--);
+            horse.setOnGround(true);
+        }
+        return horse;
+    }
+
+    /**
+     * Dresses a horse that is not in the world as the server photographed the real one ({@link MontureEntites#apparence}):
+     * blood attachments, every gear slot, the whole {@code GEAR_FLAGS}, the ender chest, armour, banner, name. On a client
+     * the saddle's flag is only set by the server for a real horse, so it is set here.
+     */
+    static void habiller(final AbstractHorse horse, final CompoundTag apparence)
+    {
+        MontureEntites.appliquer(horse, apparence);
+        ((ChevalApercuAccessor) horse).interregne$drapeau(4, apparence.getBoolean("selle"));
+        horse.setCustomNameVisible(false);
+    }
+
     /** On a client the mod reads a horse's gear from what the server told, not from its bags. */
-    private static void habiller(final AbstractHorse horse, final Style style, final boolean selle, @Nullable final BannerPatternLayers armes)
+    static void habiller(final AbstractHorse horse, final Style style, final boolean selle, @Nullable final BannerPatternLayers armes)
     {
         MontureEntites.robe(horse, style.robe());
         horse.setCustomName(style.nom().isBlank() ? null : Component.literal(style.nom()));

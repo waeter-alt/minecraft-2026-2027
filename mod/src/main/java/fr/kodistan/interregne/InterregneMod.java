@@ -69,6 +69,7 @@ public class InterregneMod
         Couronnes.register(modEventBus);
         RegionalBanks.register(modEventBus);
         fr.kodistan.interregne.economy.mine.MineCouronnes.register(modEventBus);
+        fr.kodistan.interregne.ecurie.hutte.EcurieHutte.register(modEventBus);
         Crates.register(modEventBus);
         fr.kodistan.interregne.war.WarEntities.register(modEventBus);
         fr.kodistan.interregne.war.WarItems.register(modEventBus);

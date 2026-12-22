@@ -1333,7 +1333,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
     private void renderSite(final GuiGraphics graphics, final int x, int y, final int width)
     {
         final int level = building.getBuildingLevel();
-        final String heading;
+        String heading;
         final String sub;
         final int seconds;
         if (building.isDeconstructing())
@@ -1356,6 +1356,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         }
         // Demolition is red like its site bar; repair keeps the current level's colour
         final int colourLevel = building.isRepairing() || building.isDeconstructing() ? level : level + 1;
+        heading = siteHeading(font, heading, width - 2);
         y = building.isDeconstructing() ? Ui.wrapped(graphics, font, Component.literal(heading).withStyle(ChatFormatting.BOLD), x, y, width, Palette.RED, 10)
                                         : levelHeading(graphics, x, y, width, heading, colourLevel);
         if (sub != null)
@@ -1382,7 +1383,37 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         }
         y += 10;
         final int left = Math.max(1, Math.round((1 - progress) * seconds));
-        graphics.drawString(font, Math.round(progress * 100) + " % · encore " + BuildCosts.formatSeconds(left) + " environ", x, y, Palette.INK, false);
+        graphics.drawString(font, progressLine(font, progress, left, width), x, y, Palette.INK, false);
+    }
+
+    /**
+     * A site's heading in bold within {@code width}: « Amélioration en cours » loses its « en cours » in the narrow
+     * column rather than being cut, the level line under it already saying what is built.
+     */
+    static String siteHeading(final Font font, final String heading, final int width)
+    {
+        if (font.width(Component.literal(heading).withStyle(ChatFormatting.BOLD)) <= width || !heading.endsWith(" en cours"))
+        {
+            return heading;
+        }
+        return heading.substring(0, heading.length() - " en cours".length());
+    }
+
+    /**
+     * « 17 % · encore 43 s environ », shortened by words to fit {@code width} instead of overflowing the panel.
+     */
+    static String progressLine(final Font font, final float progress, final int left, final int width)
+    {
+        final String percent = Math.round(progress * 100) + " %";
+        final String time = BuildCosts.formatSeconds(left);
+        for (final String line : List.of(percent + " · encore " + time + " environ", percent + " · encore " + time, percent + " · " + time))
+        {
+            if (font.width(line) <= width)
+            {
+                return line;
+            }
+        }
+        return Ui.fit(font, percent + " · " + time, width);
     }
 
     private static String format(final double value)

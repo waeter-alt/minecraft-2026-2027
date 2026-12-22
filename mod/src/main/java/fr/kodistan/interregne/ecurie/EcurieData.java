@@ -71,6 +71,13 @@ public final class EcurieData extends SavedData
         return joueurs.computeIfAbsent(joueur, j -> new Ecurie());
     }
 
+    /** This player's boxes, or null when they never had any: reading never creates an entry to save. */
+    @Nullable
+    public Ecurie trouver(final UUID joueur)
+    {
+        return joueurs.get(joueur);
+    }
+
     private static EcurieData load(final CompoundTag tag, final HolderLookup.Provider registries)
     {
         final EcurieData data = new EcurieData();

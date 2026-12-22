@@ -243,7 +243,7 @@ final class HubOverviewPage
                                          : max ? "Niveau maximum" : "Passer au niveau " + (level + 1);
         final String open = width >= 300 ? "Voir l'hôtel de ville ›" : "Voir ›";
         final int openX = x + width - hub.font().width(open) - 8;
-        graphics.drawString(hub.font(), Component.literal(hub.fitText(heading, openX - x - 33)).withStyle(ChatFormatting.BOLD), x + 25, y + 5, Palette.levelText(tint), false);
+        graphics.drawString(hub.font(), Component.literal(Ui.fitBold(hub.font(), HutScreen.siteHeading(hub.font(), heading, openX - x - 33), openX - x - 33)).withStyle(ChatFormatting.BOLD), x + 25, y + 5, Palette.levelText(tint), false);
         final boolean overOpen = Ui.inside(mouseX, mouseY, openX - 2, y, hub.font().width(open) + 4, band);
         graphics.drawString(hub.font(), Component.literal(open).withStyle(overOpen ? ChatFormatting.UNDERLINE : ChatFormatting.RESET), openX, y + 5,
           Palette.levelText(tint), false);
@@ -275,7 +275,7 @@ final class HubOverviewPage
                 }
                 final int seconds = hub.townHall.isBuilding() ? UpgradeOffer.siteSeconds(hub.townHall, level + 1) : BuildCosts.secondsForFlat();
                 final int left = Math.max(1, Math.round((1 - progress) * seconds));
-                graphics.drawString(hub.font(), hub.fitText(Math.round(progress * 100) + " % · encore " + BuildCosts.formatSeconds(left) + " environ", barW), c1, bodyY + 30,
+                graphics.drawString(hub.font(), HutScreen.progressLine(hub.font(), progress, left, barW), c1, bodyY + 30,
                   Palette.INK, false);
             }
             return y + height + 6;

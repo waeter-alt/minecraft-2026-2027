@@ -43,6 +43,7 @@
   "relais_commercial": {"name": "Relais commercial", "desc": "Concluez des contrats avec vos alliés : une caravane livre les caisses par la route, sans rien porter."},
   "banque_regionale": {"name": "Banque régionale", "desc": "Garde le trésor de la ville : son niveau fixe ce que le coffre peut contenir, et la salle des coffres se remplit à mesure. Une seule par ville."},
   "mine_couronnes": {"name": "Mine à couronnes", "desc": "Un mineur y extrait des Couronnes tout seul. L'or s'entasse dans la mine jusqu'à un plafond fixé par son niveau : ramassez-le pour le verser au trésor de la ville."},
+  "ecurie": {"name": "Écurie", "desc": "Tes chevaux y ont chacun leur box. Plus de places et un repos plus court à chaque niveau. Une seule par ville."},
   "depot_regional": {"name": "Dépôt Régional", "desc": "Fabrique les caisses de la région de la ville : plus il monte en niveau, plus elles sortent vite. Un seul par ville."},
   "stash": {"name": "Cachette", "desc": "Déposez-y des objets : ils partent à l'entrepôt."},
   "guardtower": {"name": "Tour de garde", "desc": "Loge UN garde et agrandit le territoire. La défense la plus simple."},

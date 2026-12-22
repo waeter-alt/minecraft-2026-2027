@@ -85,6 +85,8 @@ public final class BuildingUnlocks
         // Not in Duncan's table of 2026-12-01: the Mine à couronnes (2026-12-02), from the start, beside the bank it fills
         add(Group.FUNDAMENTALS, 1, true, "mine_couronnes");
         add(Group.FUNDAMENTALS, 1, true, "residence", "cook");
+        // Not in Duncan's table of 2026-12-01: the Écurie (2026-12-21), from the start, one per town
+        add(Group.FUNDAMENTALS, 1, true, "ecurie");
         add(Group.FUNDAMENTALS, 2, true, "relais_commercial");
 
         add(Group.FOOD, 1, true, "chickenherder", "farmer");
