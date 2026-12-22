@@ -842,7 +842,7 @@ public final class BuildModeScreen extends Screen
         final boolean beside = icons && 3 * 18 + 2 * TOGGLE_GAP + 6 + 3 * brushWidth() + 2 * TOGGLE_GAP <= inner;
         final String state = switch (TerraTool.mode())
         {
-            case APLANIR -> "Hauteur : " + signed(TerraTool.ecart());
+            case APLANIR -> TerraTool.ecart() == 0 ? null : "Hauteur : " + signed(TerraTool.ecart());
             case ELEVER -> TerraTool.pas() > 0 ? "Élever de " + TerraTool.pas() : "Creuser de " + -TerraTool.pas();
             case LISSER -> null;
         };

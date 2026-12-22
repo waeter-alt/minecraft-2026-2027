@@ -378,7 +378,7 @@ public final class TerraTool
             }
             if (bornees > 0)
             {
-                out.add(new PlacementCheck.Row(Ui.State.WAIT, "Limite de " + limite + " blocs atteinte sur " + bornees + (bornees > 1 ? " cases" : " case")));
+                out.add(new PlacementCheck.Row(Ui.State.WAIT, "Relief trop fort : " + bornees + (bornees > 1 ? " cases ne bougeront" : " case ne bougera") + " que de " + limite + (limite > 1 ? " blocs" : " bloc")));
             }
         }
         rows = out;
