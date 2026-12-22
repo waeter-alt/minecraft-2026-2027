@@ -375,13 +375,37 @@ public final class SabotageCArenaTests
         }, player);
         helper.runAfterDelay(3, () -> stepClean(dropped, () -> {
             check(!ArenaBat.carries(player), "batte pas cassée");
-            check(carriedOrAround(player, Items.DIAMOND_SWORD) == 1, "épée mise de côté perdue : " + carriedOrAround(player, Items.DIAMOND_SWORD));
+            check(carriedOrAround(player, Items.DIAMOND_SWORD) == 1, "épée mise de côté perdue : " + carriedOrAround(player, Items.DIAMOND_SWORD)
+              + swordReport(player, level));
             check(carriedOrAround(player, Items.GLOWSTONE_DUST) == 1, "objet de la case perdu");
             around(player).forEach(ItemEntity::discard);
             level.setChunkForced(chunk.x, chunk.z, false);
             out(player);
             helper.succeed();
         }, player));
+    }
+
+    /** Where every diamond sword of the level is, and the player's state: the failure is rare, its message must say why. */
+    private static String swordReport(final ServerPlayer player, final net.minecraft.server.level.ServerLevel level)
+    {
+        final StringBuilder report = new StringBuilder(" (joueur ").append(player.position()).append(" en partie ").append(ArenaSessions.inGame(player))
+          .append(", tique ").append(level.isPositionEntityTicking(player.blockPosition())).append(", curseur ").append(player.containerMenu.getCarried())
+          .append(", mort ").append(fr.kodistan.interregne.arena.ArenaDeath.isDead(player)).append(", main gauche ").append(player.getOffhandItem()).append(", épées du niveau :");
+        for (final net.minecraft.world.entity.Entity entity : level.getAllEntities())
+        {
+            if (entity instanceof ItemEntity item && item.getItem().is(Items.DIAMOND_SWORD))
+            {
+                report.append(' ').append(item.position()).append(item.isAlive() ? "" : " morte");
+            }
+        }
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++)
+        {
+            if (player.getInventory().getItem(i).is(Items.GLOWSTONE_DUST) || player.getInventory().getItem(i).isEmpty())
+            {
+                report.append(", case ").append(i).append(' ').append(player.getInventory().getItem(i));
+            }
+        }
+        return report.append(')').toString();
     }
 
     /**

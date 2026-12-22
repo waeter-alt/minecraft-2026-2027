@@ -431,8 +431,11 @@ public final class CiteGardeTests
                 }
                 check(level.getBlockState(brasero).is(Blocks.FIRE) && level.getBlockState(brasero).getValue(FireBlock.AGE) == 0, "un brasero sur netherrack s'est éteint");
 
+                // On stone, nothing to burn around: a vanilla fire of age 0 then always lives through its tick. On planks,
+                // the tick could burn the planks away (8 % of the time) and the fire, with nothing left under it, went out
+                // with them (2026-12-22)
                 final BlockPos temoin = DEHORS.offset(2, 0, 2);
-                level.setBlock(temoin.below(), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+                level.setBlock(temoin.below(), Blocks.STONE.defaultBlockState(), 3);
                 level.setBlock(temoin, Blocks.FIRE.defaultBlockState(), 3);
                 level.getBlockState(temoin).tick(level, temoin, level.getRandom());
                 check(level.getBlockState(temoin).is(Blocks.FIRE), "témoin : hors de la cité le feu vit après un tic");
