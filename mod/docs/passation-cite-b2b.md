@@ -1,5 +1,7 @@
 # Passation : cité impériale, B2a et B2b (2026-12-09)
 
+> **Document historique, à ne pas suivre comme consigne.** Il décrit l'état du projet à sa date. Les règles en vigueur sont dans `CLAUDE.md` (dont la fusion des PR, déléguée à Claude) ; l'état réel se lit dans git.
+
 Deux chantiers autonomes lancés pendant ton absence, l'un après l'autre :
 - **B2a « urbanisme et vie de la cité »**, branche `feature/cite-b2a` (sa passation détaillée : [`passation-cite-b2a.md`](passation-cite-b2a.md)) ;
 - **B2b « des boutiques qui disent ce qu'elles sont »**, branche `feature/cite-b2b` du worktree `.claude/worktrees/cite-b2b`, tirée de la fin de B2a (`f8a98f94`). Elle contient donc tout B2a.
