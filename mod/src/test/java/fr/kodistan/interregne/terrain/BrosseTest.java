@@ -451,6 +451,56 @@ class BrosseTest
     }
 
     @Test
+    void bergeDeLacProfondDeLaveEtBordInconnuSansMarche()
+    {
+        // Une berge à 64 contre un lac profond (surface 63, fond 56), une mare de lave à 64, et le bord de la carte.
+        final Monde m = new Monde((x, z) -> 64);
+        for (int z = 0; z < L; z++)
+        {
+            for (int x = 50; x < L; x++)
+            {
+                m.drapeaux[x + L * z] = Sol.EAU;
+                m.sol[x + L * z] = 63;
+                m.lit[x + L * z] = 56;
+            }
+        }
+        for (int z = 30; z <= 34; z++)
+        {
+            for (int x = 40; x <= 44; x++)
+            {
+                m.drapeaux[x + L * z] = Sol.LAVE;
+            }
+        }
+        final int[] debut = m.sol.clone();
+        for (final int[] centre : new int[][]{{49, 48}, {45, 32}, {1, 48}})
+        {
+            final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.ELEVER, 1, Brosse.LIMITE, SOL);
+            final Brosse.Lecture lecture = m.carte()::en;
+            for (int k = 0; k < 120; k++)
+            {
+                final Brosse.Passe p = g.passe(lecture, centre[0], centre[1], 5);
+                for (final Sol.Cible c : p.cibles())
+                {
+                    assertEquals(0, m.drapeaux[c.x() + L * c.z()] & (Sol.EAU | Sol.LAVE), "eau profonde ou lave rendue");
+                }
+                m.ecrire(p.cibles());
+                sansMarche(m, 0);
+            }
+        }
+        assertEquals(64, m.sol(49, 48), "la berge reste à un bloc de l'eau");
+        assertEquals(65, m.sol(45, 32), "contre la lave (à 64), un bloc au plus");
+        assertEquals(64, m.sol(0, 48), "rien ne bouge à côté d'une colonne inconnue");
+        assertTrue(m.sol(46, 48) > 64, "le pinceau monte quand même en s'éloignant de l'eau");
+        for (int i = 0; i < L * L; i++)
+        {
+            if ((m.drapeaux[i] & (Sol.EAU | Sol.LAVE)) != 0)
+            {
+                assertEquals(debut[i], m.sol[i], "eau profonde et lave intactes");
+            }
+        }
+    }
+
+    @Test
     void eauPeuProfondeCombleeJamaisCreusee()
     {
         final Monde m = new Monde((x, z) -> 64);
@@ -806,11 +856,8 @@ class BrosseTest
                         {
                             continue;
                         }
+                        // Eau et lave comptent à leur surface : une berge ne monte pas en mur au-dessus d'un lac.
                         final int i = c.x() + L * c.z(), j = vx + L * vz;
-                        if ((m.drapeaux[j] & (Sol.EAU | Sol.LAVE)) != 0)
-                        {
-                            continue;
-                        }
                         final int ecartAvant = Math.abs(avant[i] - avant[j]);
                         final int ecart = Math.abs(m.sol[i] - m.sol[j]);
                         assertTrue(ecart <= Math.max(1, ecartAvant), ou + "marche de " + ecart + " (avant : " + ecartAvant + ") entre "

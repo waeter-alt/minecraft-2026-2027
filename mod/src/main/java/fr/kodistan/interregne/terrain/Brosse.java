@@ -19,7 +19,7 @@ import java.util.Map;
  *   est lue une seule fois, quand le geste en a besoin, puis tenue à jour par ses propres passes.</li>
  *   <li><b>Passe</b> ({@link Geste#passe}) : les colonnes à changer maintenant. Le geste suppose qu'elles sont toutes
  *   écrites ; sinon l'appelant le corrige par {@link Geste#poser}.</li>
- *   <li><b>Aucune marche créée</b> : entre deux colonnes voisines (4 côtés), l'écart après une passe ne dépasse jamais
+ *   <li><b>Aucune marche créée</b> : entre deux colonnes voisines (4 côtés, eau et lave comprises à leur surface), l'écart après une passe ne dépasse jamais
  *   {@code max(1, écart d'avant la passe)}. Le talus du geste y ramène les voisines de proche en proche, jusqu'à
  *   {@link #TALUS} colonnes hors du masque ; ce qu'il n'a pas pu faire est retiré par le filet, qui rend à la colonne
  *   sa valeur d'avant la passe (jamais plus ancienne : une colonne ne recule pas pendant un geste).</li>
@@ -214,6 +214,8 @@ public final class Brosse
         /** Sol au début du geste, sol d'origine (avant tout façonnage), fond sous l'eau. */
         final int s0, origine, lit;
         final boolean ignoree, modifiable;
+        /** Hauteur inconnue (chunk non chargé, hors de la carte) : aucune voisine ne bouge à côté d'elle. */
+        final boolean inconnue;
         /** Sol actuel, tenu à jour par les passes. */
         int h;
         /** Encore de l'eau (pas comblée par le geste). */
@@ -239,7 +241,8 @@ public final class Brosse
             this.lit = lue.lit();
             this.eau = lue.a(Sol.EAU);
             this.arbre = lue.a(Sol.ARBRE);
-            this.ignoree = lue.a(Sol.INCONNU) || lue.a(Sol.LAVE);
+            this.inconnue = lue.a(Sol.INCONNU);
+            this.ignoree = inconnue || lue.a(Sol.LAVE);
             this.modifiable = (lue.drapeaux() & (Sol.INTOUCHABLE | Sol.INCONNU | Sol.BATI | Sol.LAVE)) == 0
               && (!eau || lue.sol() - lue.lit() <= EAU_MAX);
             this.origine = ignoree ? lue.sol() : origine.de(x, z, lue.sol());
@@ -253,6 +256,7 @@ public final class Brosse
             this.origine = c.origine;
             this.lit = c.lit;
             this.ignoree = c.ignoree;
+            this.inconnue = c.inconnue;
             this.modifiable = c.modifiable;
             this.h = c.h;
             this.eau = c.eau;
@@ -260,12 +264,6 @@ public final class Brosse
             this.wMax = c.wMax;
             this.acc = c.acc;
             this.dir = c.dir;
-        }
-
-        /** Hors des règles de marche : inconnue, lave, ou eau que la passe n'a pas comblée. */
-        boolean horsRegle()
-        {
-            return ignoree || eau && h == avant;
         }
     }
 
@@ -596,7 +594,8 @@ public final class Brosse
                     final int refus = refus(v, besoin);
                     if (refus != OK)
                     {
-                        if (refus == BLOQUE && cote)
+                        // Une eau profonde ne se remonte pas : le talus s'y arrête, c'est le filet qui retire la passe.
+                        if (cote && (refus == BLOQUE || v.eau && !v.modifiable))
                         {
                             bloquer(v);
                         }
@@ -636,15 +635,19 @@ public final class Brosse
             }
         }
 
-        /** La colonne à cette hauteur ne fait avec aucune voisine une marche plus grande que {@code max(1, avant)}. */
+        /**
+         * La colonne à cette hauteur ne fait avec aucune voisine une marche plus grande que {@code max(1, avant)}. Une eau
+         * ou une lave compte à sa surface : sans cela, une berge contre un lac profond montait jusqu'à la limite en mur
+         * vertical. À côté d'une colonne inconnue, rien ne bouge.
+         */
         private boolean tenable(final Col c, final int hauteur)
         {
             for (final int[] d : COTES)
             {
                 final Col v = col(c.x + d[0], c.z + d[1]);
-                if (v.horsRegle())
+                if (v.inconnue)
                 {
-                    continue;
+                    return false;
                 }
                 if (Math.abs(hauteur - v.h) > Math.max(1, Math.abs(c.avant - v.avant)))
                 {
