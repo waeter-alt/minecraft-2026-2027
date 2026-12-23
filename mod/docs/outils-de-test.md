@@ -326,6 +326,7 @@ Le sol automatique, le lissage du territoire et l'aperçu de pose se jugent sur 
 |---|---|---|
 | `bash tools/monde_accidente.sh` | monde `Terrain_accidente` (graine 20261221, `GRAINE=<n>` pour une autre), emplacements choisis par mesure du relief (`dev/TerrainAccidente`) | `run/client/saves/Terrain_accidente/interregne_terrain_accidente.txt` |
 | `… avant` | ville fondée sur le plat, 7 poses sans préparer le sol, par le chemin serveur de la baguette, une à la fois (`dev/TerrainAvant`) | `Terrain_accidente_avant/terrain-avant-done.txt` et `terrain-avant-shots.txt` |
+| `… essai` | monde `Essai_creatif` pour essayer en créatif : ville « Essai » de Dev, hôtel de ville niveau 2, entrepôt, deux résidences, bûcheron, ferme, restaurant, caserne et Relais finis, stock à l'entrepôt et 20 000 au trésor ; emplacements accidentés laissés nus (`dev/VilleEssai`). Publié par `publishSave` | `run/client/saves/Essai_creatif` |
 | `… territoire` | ville fondée, lissage du territoire forcé et mesuré (`dev/TerritoireMesure`) | `Terrain_accidente_territoire/territoire-done.txt` |
 | `… captures <dossier>` | RouteShot sur le monde « avant » : par emplacement 3 vues à hauteur d'yeux et 1 vue aérienne, 2 vues de la ville, 1 coupe de profil par bâtiment | `sol-<emplacement>-<vue>.png` |
 | `… captures-territoire <dossier>` | RouteShot : 3 vues aériennes avant puis après le lissage (`/territoire_mesure` entre les deux) | `t8-avant-*.png`, `t8-apres-*.png` |
