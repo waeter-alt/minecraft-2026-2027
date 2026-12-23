@@ -181,13 +181,14 @@ public final class ItemSheet
             return List.of();
         }
         final ItemStack worn = player.getItemBySlot(slot);
-        if (!worn.isEmpty())
+        // Nothing worn: the differences would only copy the dark plate above
+        if (worn.isEmpty())
         {
-            worn.forEachModifier(slot, (attribute, modifier) -> add(sums, attribute, modifier, -1));
+            return List.of();
         }
+        worn.forEachModifier(slot, (attribute, modifier) -> add(sums, attribute, modifier, -1));
         final List<Component> lines = new ArrayList<>();
-        lines.add(worn.isEmpty() ? Component.literal("Par rapport à : rien de porté").withColor(Palette.MUTED)
-          : Component.literal("Par rapport à : ").append(worn.getHoverName()).withColor(Palette.MUTED));
+        lines.add(Component.literal("Par rapport à : ").append(worn.getHoverName()).withColor(Palette.MUTED));
         for (final Sum sum : sums.values())
         {
             if (Math.abs(sum.value) < 1e-6)

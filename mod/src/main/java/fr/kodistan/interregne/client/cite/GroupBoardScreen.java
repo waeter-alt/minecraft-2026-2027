@@ -58,7 +58,7 @@ public final class GroupBoardScreen extends PageScreen
           new BoardStatePayload.Row("Borik_le_Rouge", true, 1, "", 11_000, false),
           new BoardStatePayload.Row("Nym", false, 0, "Duo pour s'entraîner, sans pression", 4_800, false),
           new BoardStatePayload.Row("Tharn", true, 2, "Tank cherche groupe", 900, false));
-        Minecraft.getInstance().setScreen(new GroupBoardScreen(new BoardStatePayload(BlockPos.ZERO, rows, "Votre annonce est affichée pour vingt minutes.", true)));
+        Minecraft.getInstance().setScreen(new GroupBoardScreen(new BoardStatePayload(BlockPos.ZERO, rows, "Annonce affichée.", true)));
     }
 
     @Override
@@ -97,11 +97,11 @@ public final class GroupBoardScreen extends PageScreen
         segmented(graphics, mouseX, mouseY, x, y + 18, choices, target, i -> target = i);
         final int by = y + 52;
         final String label = mine() ? "Remplacer mon annonce" : "Afficher mon annonce";
-        final int bw = button(graphics, mouseX, mouseY, x, by, label, Ui.ButtonStyle.PRIMARY, true, "Visible par tous pendant vingt minutes.", this::post);
+        final int bw = button(graphics, mouseX, mouseY, x, by, label, Ui.ButtonStyle.PRIMARY, true, null, this::post);
         int bx = x + bw + 4;
         if (mine())
         {
-            bx += button(graphics, mouseX, mouseY, bx, by, "Retirer", Ui.ButtonStyle.DANGER, true, "Enlever mon annonce du tableau.",
+            bx += button(graphics, mouseX, mouseY, bx, by, "Retirer", Ui.ButtonStyle.DANGER, true, null,
               () -> PacketDistributor.sendToServer(new BoardActionPayload(state.pos(), BoardActionPayload.WITHDRAW, false, 0, ""))) + 4;
         }
         int ty = by + 18;
@@ -122,7 +122,7 @@ public final class GroupBoardScreen extends PageScreen
     {
         if (state.posts().isEmpty())
         {
-            graphics.drawString(font, Ui.fit(font, "Aucune annonce pour l'instant : soyez le premier.", width - 4), x + 2, y + 2, Palette.MUTED, false);
+            graphics.drawString(font, Ui.fit(font, "Aucune annonce pour l'instant.", width - 4), x + 2, y + 2, Palette.MUTED, false);
             return y + 14;
         }
         int ry = y;

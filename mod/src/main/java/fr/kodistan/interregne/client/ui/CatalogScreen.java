@@ -141,7 +141,7 @@ public abstract class CatalogScreen extends ParchmentScreen
     /** The most lots of that slot one click may sell (0 when the player has too few). */
     protected abstract int sellMax(SellSlot slot);
 
-    /** The sheet's lines for a bag slot (« Rachète par lots de 4 »…). */
+    /** The sheet's lines for a bag slot (« 8 la pièce »…). */
     protected abstract List<String> sellLines(SellSlot slot);
 
     /** The title above the bag. */
@@ -649,7 +649,7 @@ public abstract class CatalogScreen extends ParchmentScreen
                 }
                 if (over)
                 {
-                    hint = t.label() + " (" + t.count() + ")";
+                    hint = t.label();
                 }
             }
             else
@@ -768,8 +768,7 @@ public abstract class CatalogScreen extends ParchmentScreen
             search.setX(bx);
             search.setY(by);
             search.setWidth(sw);
-            final String full = "Chercher dans " + inTab.size() + " articles…";
-            search.setHint(Component.literal(font.width(full) <= sw - 10 ? full : "Chercher…"));
+            search.setHint(Component.literal("Chercher…"));
             search.render(graphics, mouseX, mouseY, 0);
             bx += sw + 3;
         }
@@ -830,7 +829,7 @@ public abstract class CatalogScreen extends ParchmentScreen
                 graphics.drawString(font, label, bx + 12, by + 2, rarity != null && !on ? Palette.MUTED : Palette.INK, false);
                 if (over)
                 {
-                    hint = r.libelle() + " : " + n + (on ? " (cliquer pour tout montrer)" : " (cliquer pour filtrer)");
+                    hint = r.libelle();
                 }
                 addHit(bx, by, pw, 11, () -> {
                     rarity = rarity == r ? null : r;
@@ -882,8 +881,7 @@ public abstract class CatalogScreen extends ParchmentScreen
             }
             if (group != null)
             {
-                final int tw = line(graphics, group, x + 1, ry + 2, width - 30, Palette.INK);
-                graphics.drawString(font, String.valueOf(in.size()), x + 1 + tw + 4, ry + 2, Palette.MUTED, false);
+                line(graphics, group, x + 1, ry + 2, width - 2, Palette.INK);
                 ry += 12;
             }
             final int cols = Math.max(1, width / CELL_W);
@@ -984,7 +982,10 @@ public abstract class CatalogScreen extends ParchmentScreen
     private int renderBag(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width)
     {
         int ry = y;
-        ry = ItemSheet.wrapped(graphics, font, Component.literal(bagTitle()), x + 1, ry + 1, width - 2, Palette.INK) + 2;
+        if (bagTitle() != null)
+        {
+            ry = ItemSheet.wrapped(graphics, font, Component.literal(bagTitle()), x + 1, ry + 1, width - 2, Palette.INK) + 2;
+        }
         // Nine columns like the game's own inventory, slots narrowed down to 22 if the width asks for it
         final int cellW = Math.max(22, Math.min(CELL_W, width / 9));
         final int cols = Math.max(1, Math.min(9, width / cellW));
@@ -1008,10 +1009,6 @@ public abstract class CatalogScreen extends ParchmentScreen
         {
             final boolean confirming = sellAllConfirm() && System.currentTimeMillis() < confirmUntil;
             PriceButton.draw(graphics, font, x, ry, bw, PriceButton.H, confirming ? "Confirmer" : "Tout vendre", total, 0, true, true, over);
-            if (over && sellAllConfirm() && !confirming)
-            {
-                hint = "Deux clics : le second confirme.";
-            }
             addHit(x, ry, bw, PriceButton.H, () -> {
                 if (sellAllConfirm() && System.currentTimeMillis() >= confirmUntil)
                 {
@@ -1038,7 +1035,7 @@ public abstract class CatalogScreen extends ParchmentScreen
         if (!lines.isEmpty())
         {
             ry += 3;
-            ry = ItemSheet.wrapped(graphics, font, Component.literal("Ce qu'il rachète (" + lines.size() + ")"), x + 1, ry, width - 2, Palette.INK) + 2;
+            ry = ItemSheet.wrapped(graphics, font, Component.literal("Ce qu'il rachète"), x + 1, ry, width - 2, Palette.INK) + 2;
             final int lineCols = Math.max(1, width / CELL_W);
             for (int i = 0; i < lines.size(); i++)
             {
@@ -1054,7 +1051,7 @@ public abstract class CatalogScreen extends ParchmentScreen
                 smallPrice(graphics, line.price(), true, cx + CELL_W / 2, cy + 24, CELL_W - 2, have ? Palette.GREEN : Palette.MUTED, -1);
                 if (overLine)
                 {
-                    hint = "Rachète " + line.stack().getCount() + " × " + line.title() + " pour " + Wallet.format(line.price()) + " · tu en as " + held(line.stack());
+                    hint = line.title();
                 }
             }
             ry += (lines.size() + lineCols - 1) / lineCols * CELL_H;
@@ -1132,9 +1129,9 @@ public abstract class CatalogScreen extends ParchmentScreen
             smallPrice(graphics, sale.price(), false, cx + CELL_W / 2, cy + 23, CELL_W - 2, poor ? Palette.RED : Palette.INK, -1);
             if (over)
             {
-                hint = "Racheter " + sale.units() + " × " + sale.item().getHoverName().getString() + " pour " + Wallet.format(sale.price()) + ", le prix reçu"
-                  + (poor ? ". " + purse.refusal(sale.price()) : BankShare.shown(purse, sale.price()) ? ", dont " + Wallet.format(purse.fromBank(sale.price())) + " de la banque, "
-                  + Wallet.format(purse.fee(sale.price())) + " de frais en plus." : ".");
+                // The tile shows the item, its count and its price: only a refusal or a hidden bank fee needs words
+                hint = poor ? purse.refusal(sale.price()) : BankShare.shown(purse, sale.price()) ? "Dont " + Wallet.format(purse.fromBank(sale.price())) + " de la banque, +"
+                  + Wallet.format(purse.fee(sale.price())) + " de frais" : null;
             }
             if (!poor)
             {
@@ -1153,9 +1150,7 @@ public abstract class CatalogScreen extends ParchmentScreen
         final SellSlot sell = selectedSell();
         if (entry == null && sell == null)
         {
-            int ty = top + 30;
-            ty = centred(graphics, selling() ? "Choisis un objet de ton sac" : "Choisis un article", ix, ty, iw, Palette.MUTED);
-            centred(graphics, selling() ? "Maj+clic : vente directe" : "Maj+clic : achat direct", ix, ty + 6, iw, Palette.MUTED);
+            centred(graphics, selling() ? "Maj+clic : vente directe" : "Maj+clic : achat direct", ix, top + 30, iw, Palette.MUTED);
             return;
         }
         final int footH = footHeight(entry, sell);
@@ -1210,7 +1205,10 @@ public abstract class CatalogScreen extends ParchmentScreen
         final boolean tooltip = sheetTooltip(entry);
         if (tooltip)
         {
-            ty = ItemSheet.tooltipBlock(graphics, font, x, ty, width, ItemSheet.realTooltip(entry.stack(), entry.rarete()));
+            // An enchanted book's only line is often the article's own name, already written above
+            final List<Component> lines = new java.util.ArrayList<>(ItemSheet.realTooltip(entry.stack(), entry.rarete()));
+            lines.removeIf(line -> line.getString().equals(entry.title()));
+            ty = ItemSheet.tooltipBlock(graphics, font, x, ty, width, lines);
         }
         final List<Component> delta = tooltip ? ItemSheet.delta(entry.stack()) : List.of();
         for (final Component line : delta)
@@ -1220,10 +1218,6 @@ public abstract class CatalogScreen extends ParchmentScreen
         if (!delta.isEmpty())
         {
             ty += 3;
-        }
-        if (entry.restockMinutes() > 0)
-        {
-            ty = small(graphics, "Réassort : " + entry.restockMinutes() + " min après la dernière vente", x, ty, width, Palette.MUTED) + 2;
         }
         return ty;
     }
@@ -1294,20 +1288,19 @@ public abstract class CatalogScreen extends ParchmentScreen
         final long total = entry.price() * lots;
         if (entry.soldOut())
         {
-            small(graphics, entry.restockMinutes() > 0 ? "Revient sous " + entry.restockMinutes() + " min" : "Épuisé : reviens plus tard.", x, ty, width, Palette.RED);
+            if (entry.restockMinutes() > 0)
+            {
+                small(graphics, "Revient sous " + entry.restockMinutes() + " min", x, ty, width, Palette.RED);
+            }
         }
         else if (!entry.enabled() && !entry.why().isEmpty())
         {
             small(graphics, entry.why(), x, ty, width, Palette.RED);
         }
-        else if (!purse.canPay(total))
-        {
-            small(graphics, "Il te manque " + Wallet.format(purse.missing(total)), x, ty, width, Palette.RED);
-        }
-        else
+        // What is missing is the red figure inside the button; what is left, the purse at the top
+        else if (purse.canPay(total))
         {
             BankShare.draw(graphics, font, x, ty, width, purse, total, Palette.MUTED);
-            small(graphics, "Il te restera " + Wallet.format(purse.left(total)), x, ty + BankShare.height(purse, total), width, Palette.MUTED);
         }
     }
 
@@ -1414,7 +1407,7 @@ public abstract class CatalogScreen extends ParchmentScreen
             {
                 final CitePurse purse = purse();
                 final long total = entry.price() * lots;
-                hint = purse.canPay(total) ? "Il te restera " + Wallet.format(purse.left(total)) : purse.refusal(total);
+                hint = purse.canPay(total) ? null : purse.refusal(total);
             }
         }
         else
