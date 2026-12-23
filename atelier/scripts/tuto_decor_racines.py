@@ -63,7 +63,8 @@ def murs(d):
     # les sols : terre, mousse et paves par plaques ; les planchers en deux bois
     for x0, x1, z in ((-21, -15, 2), (-30, -22, 6), (-36, -33, 5), (-51, -45, 5), (-62, -53, 5)):
         for p in d.boite(x0, 0, -z, x1, 0, z):
-            d.changer(p, degrade(p, SOL, 0.45, 625, e=3.0, flou=0.75), {PAVE_MOUSSU, MOUSSE, TERRE, S("stone_bricks")})
+            bord = min(1.0, max(0.0, (abs(p[2]) - 1.2) / (z - 1.2)))          # un chemin de pierre au milieu, la mousse et la terre au pied des murs
+            d.changer(p, degrade(p, SOL, 0.78 - 0.66 * bord, 625, e=2.6, flou=0.42), {PAVE_MOUSSU, MOUSSE, TERRE, S("stone_bricks")})
     noir = {S("dark_oak_planks")}
     for p in d.boite(-76, 10, -4, -65, 10, 4) + d.boite(-62, 10, -5, -59, 10, 5) + d.boite(-20, 6, -2, -16, 6, 2):
         d.changer(p, rondin("z") if p[0] % 5 == 3 else degrade(p, PLANCHER, 0.5, 626, e=2.5, flou=0.8), noir)
@@ -126,6 +127,50 @@ def breches(d):
         breche(d, c, r, 640 + 3 * i)
 
 
+def veine(d, depart, dedans, g, longueur=4):
+    """Une racine qui descend a plat dans un mur, jette une radicelle de temps en temps, puis court sur le sol vers le milieu de la salle, un
+    peu de mousse autour. Elle prend la place de la pierre : rien ne depasse, ni appui ni obstacle."""
+    x, y, z = depart
+    a, b = dedans
+    pierre, sols = {*MUR, *ROCHE, MOUSSE, S("cobblestone")}, {*SOL}
+
+    def grave(p, etat, parmi):
+        return d.lire(p) in parmi and d.changer(p, etat)
+
+    s, droit, coudes = (-1 if h01(x, y, z, g) < 0.5 else 1), 0, 0
+    while y >= 1:
+        grave((x, y, z), ECORCE, pierre)
+        droit += 1
+        if droit >= 2 and h01(x, y, z, g + 1) < 0.5:                       # elle descend toujours du meme cote, par longs pas : une racine, pas un labyrinthe
+            if not coudes or h01(x, y, z, g + 2) < 0.45:                   # une radicelle part de l'autre cote et s'arrete vite : le jour passe au travers
+                for n in range(1, 2 + int(h01(x, y, z, g + 3) * 2)):
+                    grave((x - s * n * abs(b), y - n // 2, z - s * n * abs(a)), RACINE, pierre)
+            coudes += 1
+            x, z, droit = x + s * abs(b), z + s * abs(a), 0
+            grave((x, y, z), ECORCE, pierre)
+        y -= 1
+    for n in range(1, longueur + int(h01(x, 0, z, g + 4) * 3)):
+        x, z = x + a, z + b
+        k = h01(x, 0, z, g + 5)
+        if k < 0.3 or k > 0.75:
+            s = -1 if k < 0.3 else 1
+            grave((x, 0, z), ECORCE, sols)
+            x, z = x + s * abs(b), z + s * abs(a)
+        grave((x, 0, z), ECORCE if n < longueur else RACINE, sols)
+        for u, v in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            if h01(x + u, 0, z + v, g + 6) < 0.6:
+                grave((x + u, 0, z + v), MOUSSE if h01(x + u, 1, z + v, g + 7) < 0.75 else TERRE, sols)
+
+
+def veines(d):
+    for i, (p, dedans, n) in enumerate((((-17, 5, -3), (0, 1), 0), ((-20, 5, 3), (0, -1), 1),
+                                        ((-27, 6, -7), (0, 1), 5), ((-24, 7, -7), (0, 1), 3), ((-29, 6, 7), (0, -1), 4), ((-26, 7, 7), (0, -1), 3), ((-22, 7, 7), (0, -1), 4),
+                                        ((-43, 9, -6), (0, 1), 0), ((-36, 9, 6), (0, -1), 3), ((-35, 7, -6), (0, 1), 4), ((-47, 8, 6), (0, -1), 3),
+                                        ((-49, 9, 6), (0, -1), 3), ((-50, 8, -6), (0, 1), 4), ((-59, 11, -6), (0, 1), 0), ((-57, 16, -6), (0, 1), 4), ((-53, 13, 1), (-1, 0), 3),
+                                        ((-53, 15, -3), (-1, 0), 3), ((-58, 16, 6), (0, -1), 0))):
+        veine(d, p, dedans, 680 + 9 * i, n)
+
+
 def niches(d):
     """Des niches eclairees, dans un mur epaissi vers le dehors."""
     for x, y, z in ((-25, 3, 7), (-34, 6, -6), (-48, 6, -6), (-42, 6, 6)):
@@ -167,11 +212,11 @@ def dedans(d):
     for x0, x1, m in ((-30, -22, 6), (-35, -33, 5), (-51, -47, 5), (-58, -54, 5)):
         for x in range(x0, x1 + 1):
             for z in range(-m, m + 1):
-                if abs(z) >= 3 and d.lire((x, 0, z)) in (MOUSSE, TERRE) and h01(x, 1, z, 671) < 0.45:
+                if abs(z) >= 3 and d.lire((x, 0, z)) in (MOUSSE, TERRE) and h01(x, 1, z, 671) < 0.32:
                     d.poser((x, 1, z), HERBES[int(h01(x, 2, z, 672) * 3)])
     # un fond de lumiere : la salle reste sombre, mais on lit les murs
-    for x, y, z, n in ((-18, 5, 0, 13), (-26, 5, 4, 13), (-26, 5, -3, 13), (-34, 7, 3, 13), (-41, 6, -3, 13), (-41, 6, 3, 13), (-47, 7, 0, 13), (-56, 9, 0, 13),
-                       (-60, 14, 0, 13), (-56, 3, -3, 12), (-67, 16, 0, 14), (-74, 14, 2, 13)):
+    for x, y, z, n in ((-17, 4, 0, 14), (-28, 4, 4, 14), (-24, 4, 3, 14), (-28, 4, -3, 14), (-24, 5, -4, 14), (-34, 7, 3, 13), (-41, 6, -3, 13), (-41, 6, 3, 13), (-47, 7, 0, 13), (-56, 9, 0, 13),
+                       (-60, 14, 0, 13), (-56, 3, -3, 12), (-67, 16, 0, 14), (-67, 13, -2, 13), (-74, 14, 2, 14)):
         d.poser((x, y, z), lumiere(n))
 
 
@@ -288,6 +333,7 @@ def decorer(d):
     nervures(d)
     niches(d)
     breches(d)
+    veines(d)
     dedans(d)
     dessous(d)
     dehors(d)

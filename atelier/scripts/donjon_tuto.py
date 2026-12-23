@@ -29,6 +29,7 @@ NOM_MONDE = "donjon TUTO"
 ORIGINE = (0, 200, 0)                     # monde = gabarit + ORIGINE : la mer de nuages du jeu (y 192) passe sous le Preau
 MARGE = 2
 TRANCHE = 2500                            # blocs retouches d'un coup : plus, le jeu se fige a l'ouverture du monde
+ATTENTE = 200                             # ticks avant la retouche : un joueur qui recoit le terrain pendant qu'elle change garde l'ancienne lumiere (salles sombres)
 STRUCTURES = ("tuto_parvis", "tuto_racines", "tuto_station", "tuto_armes", "tuto_souffles", "tuto_belvedere")
 
 
@@ -141,7 +142,7 @@ def retouches(ancienne, parts, infos, numero, reset_suite=""):
     textes = {
         "tuto_retouche": tuto_logique._fichier(
             f"Le monde avait la pose {vieille} : on passe a {numero} sans tout reposer (la partie en cours reste).",
-            f"scoreboard players set #version tuto {numero}", f"forceload add {coins}", "schedule function atelier:tuto_retouche_2 40t")}
+            f"scoreboard players set #version tuto {numero}", f"forceload add {coins}", f"schedule function atelier:tuto_retouche_2 {ATTENTE}t")}
     for i, tranche in enumerate(tranches):
         suite = [f"schedule function atelier:tuto_retouche_{i + 3} 2t"] if i + 1 < len(tranches) else [*deplaces, f"forceload remove {coins}"]
         textes[f"tuto_retouche_{i + 2}"] = tuto_logique._fichier(

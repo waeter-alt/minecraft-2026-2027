@@ -291,6 +291,8 @@ class TestMiseAJourSansPerdreLaPartie(unittest.TestCase):
             self.assertEqual(len(poses), 12)
             self.assertIn(f"execute if block -52 {OY + 1} 0 minecraft:mossy_stone_bricks run setblock -52 {OY + 1} 0 minecraft:air", poses)
             self.assertNotIn("tuto_reset", neufs["tuto_retouche"] + neufs["tuto_retouche_2"])
+            # le terrain arrive d'abord chez le joueur : change trop tot, il garderait l'ancienne lumiere jusqu'a la prochaine ouverture
+            self.assertGreaterEqual(int(re.search(r"schedule function atelier:tuto_retouche_2 (\d+)t", neufs["tuto_retouche"])[1]), 200)
             fichiers = Path(save, "datapacks/atelier/data/atelier/function")
             self.assertTrue((fichiers / "tuto_retouche_2.mcfunction").exists())
             again = donjon_tuto.ecrire(save, PARTS, INFOS, exports=exports)  # rien n'a change depuis : pas de retouche
