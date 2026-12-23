@@ -26,6 +26,13 @@
             "size": 49731701
         },
         {
+            "name": "Couronne_vacante",
+            "url": "https://github.com/waeter-alt/minecraft-2026-2027/releases/download/env-saves/Couronne_vacante-cb304a85.zip",
+            "sha256": "cb304a85a99bc323e61354083ade89ba057bac5e86566cb0ccc6725e0c0821b6",
+            "size": 1534942728,
+            "verrouille": true
+        },
+        {
             "name": "Fermes_galerie",
             "url": "https://github.com/waeter-alt/minecraft-2026-2027/releases/download/env-saves/Fermes_galerie-0b7692bb.zip",
             "sha256": "0b7692bbbef433b68f39a6517b51937e1e54a1befb5b519250d97414ab65f00d",
