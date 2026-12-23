@@ -219,8 +219,12 @@ public final class PortalService
         final UUID id = player.getUUID();
         if (d == null)
         {
-            // No destination yet (the Tour des Souffles): a line here would never move, so nobody is put in one
-            QUEUES.leave(id);
+            // No destination yet (the Tour des Souffles): a line here would never move, so nobody is put in one; a place in
+            // another dungeon's line is kept
+            if (QUEUES.position(line, id) > 0)
+            {
+                QUEUES.leave(id);
+            }
             return new Result(notOpen(name), false);
         }
         if (QUEUES.position(line, id) > 0)

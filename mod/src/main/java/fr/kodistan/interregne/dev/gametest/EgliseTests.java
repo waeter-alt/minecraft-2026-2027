@@ -8,6 +8,7 @@ import fr.kodistan.interregne.cite.eglise.GroupBoardData;
 import fr.kodistan.interregne.cite.eglise.GroupBoardService;
 import fr.kodistan.interregne.cite.eglise.GroupPosts;
 import fr.kodistan.interregne.cite.eglise.PortalActionPayload;
+import fr.kodistan.interregne.cite.eglise.DonjonInstances;
 import fr.kodistan.interregne.cite.eglise.PortalConfig;
 import fr.kodistan.interregne.cite.eglise.PortalDefs;
 import fr.kodistan.interregne.cite.eglise.PortalService;
@@ -19,6 +20,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
@@ -73,6 +75,14 @@ public final class EgliseTests
     {
         config(Map.of());
         PortalService.QUEUES.clear();
+    }
+
+    /** Donjon 1 « en préparation » (sa dimension, pas encore posé) : le seul cas où un portail inscrit dans une file. */
+    static void donjon1EnPreparation(final MinecraftServer server)
+    {
+        final DonjonInstances.Instance instance = DonjonInstances.all().get(0);
+        PortalConfig.put(Map.of(instance.id(), new PortalConfig.Entry("Donjon test", instance.arrival())));
+        DonjonInstances.markPosed(server, instance, false);
     }
 
     private static IPayloadContext from(final ServerPlayer player)
@@ -217,7 +227,7 @@ public final class EgliseTests
     {
         try
         {
-            config(Map.of());
+            donjon1EnPreparation(helper.getLevel().getServer());
             final ShopkeeperEntity keeper = ShopEntities.VENDEUR.get().create(helper.getLevel());
             keeper.setVendor(PortalService.KEEPER);
             final BlockPos at = helper.absolutePos(KEEPER);
@@ -236,7 +246,7 @@ public final class EgliseTests
             PortalService.onAction(new PortalActionPayload(keeper.getId(), PortalActionPayload.JOIN, 99), from(near));
             expect(helper, 1, PortalService.QUEUES.position(D1, near.getUUID()), "an unknown portal changes nothing");
             PortalService.onAction(new PortalActionPayload(keeper.getId(), PortalActionPayload.ENTER, 8), from(near));
-            expect(helper, 0, PortalService.QUEUES.size(D2), "entering a closed portal does not queue: the window says to sign up");
+            expect(helper, 0, PortalService.QUEUES.size(D2), "entering a portal not open yet does not queue");
             PortalService.onAction(new PortalActionPayload(keeper.getId(), PortalActionPayload.JOIN, 3), from(near));
             expect(helper, 1, PortalService.QUEUES.position(D1, near.getUUID()), "a withdrawn arena index (3) changes nothing");
             PortalService.onAction(new PortalActionPayload(keeper.getId(), PortalActionPayload.LEAVE, 0), from(near));

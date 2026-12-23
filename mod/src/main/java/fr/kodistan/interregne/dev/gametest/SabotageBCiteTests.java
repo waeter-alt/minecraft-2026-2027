@@ -72,7 +72,7 @@ public final class SabotageBCiteTests
             leaveIfOnline(back[0]);
             leaveIfOnline(back[1]);
         };
-        PortalConfig.put(Map.of());
+        EgliseTests.donjon1EnPreparation(server);
         PortalService.QUEUES.clear();
         ArenaPickupTests.step(cleanup, () -> {
             PortalService.use(first, DONJON_1, false, null, mover);
