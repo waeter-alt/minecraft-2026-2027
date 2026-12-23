@@ -281,7 +281,7 @@ public final class WarAssaults
         if (attacker.getID() != defender.getID()
               && !fr.kodistan.interregne.politics.Diplomacy.mayAssault(level.getServer(), attacker.getID(), defender.getID()))
         {
-            return "Impossible : aucune guerre ouverte contre cette ville.";
+            return "Aucune guerre ouverte contre cette ville.";
         }
         if (attacker.getID() != defender.getID())
         {
@@ -293,17 +293,17 @@ public final class WarAssaults
         }
         if (SafeZones.get(level.getServer()).at(level.dimension(), defender.getCenter()) != null)
         {
-            return "Impossible : cette ville est en zone sûre.";
+            return "Cette ville est en zone sûre.";
         }
         if (defender.getBuildingManager().getBuildings().isEmpty())
         {
-            return "Impossible : cette ville n'a aucun bâtiment.";
+            return "Cette ville n'a aucun bâtiment.";
         }
 
         final BlockPos spawnPos = rally != null ? rally : pickSpawn(level, defender);
         if (spawnPos == null)
         {
-            return "Impossible de trouver un point de ralliement autour de la ville.";
+            return "Aucun point de ralliement autour de la ville.";
         }
 
         final AssautEvent event = new AssautEvent(defender);
@@ -329,7 +329,7 @@ public final class WarAssaults
         {
             BY_DEFENDER.remove(defender.getID());
             event.setStatus(com.minecolonies.api.colony.colonyEvents.EventStatus.CANCELED);
-            return "Le spawn des troupes a échoué.";
+            return "Les troupes n'ont pas pu apparaître.";
         }
 
         assault.rallyPoint = spawnPos;
@@ -349,12 +349,12 @@ public final class WarAssaults
         if (commander != null)
         {
             commander.sendSystemMessage(Component.literal(
-              "§6Assaut lancé§r : " + legionnaires + " légionnaire(s), " + archers + " archer(s) en route vers " + defender.getName() + "."));
+              "§6Assaut lancé§r : " + legionnaires + (legionnaires > 1 ? " légionnaires, " : " légionnaire, ") + archers + (archers > 1 ? " archères" : " archère") + " en route vers " + defender.getName() + "."));
         }
         if (attacker.getID() != defender.getID())
         {
             Diplomacy.notifyMembers(level.getServer(), defender, "§c⚔ " + attacker.getName() + " lance un assaut sur " + defender.getName()
-              + "§r : " + (legionnaires + archers) + " soldat(s) en approche.");
+              + "§r : " + (legionnaires + archers) + (legionnaires + archers > 1 ? " soldats en approche." : " soldat en approche."));
         }
         return null;
     }
@@ -2042,7 +2042,7 @@ public final class WarAssaults
         // leave the troops pushing on a wall the assault thinks open
         if (hasAssault(colony))
         {
-            player.sendSystemMessage(Component.literal("Impossible pendant un assaut : la ville se reconstruira une fois le combat fini.")
+            player.sendSystemMessage(Component.literal("Impossible pendant un assaut : reconstruis une fois le combat fini.")
               .withStyle(net.minecraft.ChatFormatting.RED));
             return;
         }
@@ -2119,7 +2119,7 @@ public final class WarAssaults
         final List<String> parts = new ArrayList<>();
         if (!targets.isEmpty())
         {
-            parts.add(targets.size() + " bâtiment(s)");
+            parts.add(targets.size() + (targets.size() > 1 ? " bâtiments" : " bâtiment"));
         }
         if (wallDamaged)
         {
@@ -2352,7 +2352,7 @@ public final class WarAssaults
         final Assault assault = BY_DEFENDER.get(defenderId);
         if (assault == null || assault.over || assault.attacker.getID() != attacker.getID())
         {
-            return "Aucun assaut de votre ville en cours contre elle.";
+            return "Aucun assaut de ta ville en cours contre elle.";
         }
         end(assault, "Les troupes sont rappelées.");
         return null;
@@ -2554,7 +2554,7 @@ public final class WarAssaults
         if (assault.sent > 0 && assault.attacker.getID() != gone && world != null)
         {
             Diplomacy.notifyMembers(world.getServer(), assault.attacker, "⚔ Retour de " + assault.defender.getName() + " : "
-              + back + " soldat(s) rentrent à la garnison, " + lost + " tombé(s)"
+              + back + (back > 1 ? " soldats rentrent" : " soldat rentre") + " à la garnison, " + lost + (lost > 1 ? " tombés" : " tombé")
               + (homeless > 0 ? ", " + homeless + " sans place libre dans la garnison (perdus)" : "") + ".");
         }
         // No war record nor sync for a colony that is gone: its war is closed by the caller

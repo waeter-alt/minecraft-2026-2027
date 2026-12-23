@@ -76,10 +76,10 @@ public final class WarRoad
                 registry.record(plan, endA, endB, true);
                 registry.broadcast();
                 tell(level, a, "⚔ La route de guerre est achevée : les troupes peuvent marcher.");
-                tell(level, b, "⚔ La route de guerre de l'ennemi atteint vos terres.");
+                tell(level, b, "⚔ La route de guerre de l'ennemi atteint tes terres.");
             });
             tell(level, a, "⚒ Chantier de la route de guerre : " + seconds + " s.");
-            tell(level, b, "⚒ L'ennemi trace une route de guerre jusqu'à vous.");
+            tell(level, b, "⚒ L'ennemi trace une route de guerre jusqu'à toi.");
         });
         if (!started)
         {
@@ -96,7 +96,7 @@ public final class WarRoad
         {
             RegionalTreasury.get(level.getServer()).credit(declarer, paid);
         }
-        tell(level, a, "Aucune route de guerre possible jusqu'à l'ennemi" + (paid > 0 ? " : " + paid + " couronnes rendues au trésor." : ".")
+        tell(level, a, "Aucune route de guerre possible jusqu'à l'ennemi" + (paid > 0 ? " : " + paid + " couronnes rendues au Trésor." : ".")
           + " Les troupes partiront sans route.");
     }
 

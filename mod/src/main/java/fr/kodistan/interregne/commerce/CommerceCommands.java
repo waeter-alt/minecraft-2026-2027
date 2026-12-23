@@ -351,7 +351,7 @@ public final class CommerceCommands
             return fail(ctx, "Ville inconnue.");
         }
         final String refusal = Contracts.get(ctx.getSource().getServer()).cancel(null, colony, LongArgumentType.getLong(ctx, "contrat"));
-        return refusal == null ? say(ctx, "Offre retirée (l'escorte payée est rendue au trésor du vendeur).") : fail(ctx, refusal);
+        return refusal == null ? say(ctx, "Offre retirée (l'escorte payée est rendue au Trésor du vendeur).") : fail(ctx, refusal);
     }
 
     private static int accept(final CommandContext<CommandSourceStack> ctx)

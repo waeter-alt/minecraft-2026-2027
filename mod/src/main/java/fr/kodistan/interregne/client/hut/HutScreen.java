@@ -1156,8 +1156,8 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             final ICitizenDataView citizen = slowest.citizen();
             final String why = citizen.isSick() ? (Malus.hungry(citizen.getSaturation()) ? "malade et affamé" : "malade")
               : Malus.starving(citizen.getSaturation()) ? "mourant de faim" : "affamé";
-            return new Banner(Ui.State.BAD, "Ralenti", citizen.getName() + " est " + why + " : " + Malus.times(worst) + " moins vite. L'Intendance "
-              + (citizen.isSick() ? "le soigne" : "le nourrit") + " contre de l'or.", null, null);
+            return new Banner(Ui.State.BAD, "Ralenti", citizen.getName() + " est " + why + " : " + Malus.times(worst) + " moins vite. "
+              + (citizen.isSick() ? "L'hôpital le soigne, ou l'Intendance contre de l'or." : "L'Intendance le nourrit contre de l'or."), null, null);
         }
         if (!requests.isEmpty())
         {

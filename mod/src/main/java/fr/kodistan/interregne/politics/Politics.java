@@ -300,7 +300,7 @@ public final class Politics
         final StringBuilder text = new StringBuilder("✦ Influence");
         if (player)
         {
-            text.append(colonyName == null ? "\nVous n'appartenez à aucune ville : pas d'Influence."
+            text.append(colonyName == null ? "\nTu n'appartiens à aucune ville : pas d'Influence."
                           : "\nInfluence de ta ville (" + colonyName + ") : " + colonyPoints);
         }
         if (!ranking.isEmpty())

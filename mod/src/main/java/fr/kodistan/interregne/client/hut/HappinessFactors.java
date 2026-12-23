@@ -32,24 +32,24 @@ public final class HappinessFactors
         {
             case "security" -> good
               ? new Reading("Sécurité", null, null)
-              : new Reading("Sécurité", "Aucun garde ne protège la ville.", "Achetez des gardes à l'académie ou au champ de tir.");
+              : new Reading("Sécurité", "Aucun garde ne protège la ville.", "Achète des gardes à l'Académie de combat ou à l'Archerie.");
             case "social" -> good
               ? new Reading("Ambiance", null, null)
               : new Reading("Ambiance", "Des voisins sont sans maison, malades ou affamés.", null);
-            case "health" -> new Reading("Santé", null, "Cliquez sur la pastille « Malade » de sa fiche.");
+            case "health" -> new Reading("Santé", null, "Fais-le soigner à l'hôpital ou à l'Intendance.");
             case "idleatjob" -> new Reading("Désœuvrement", "Il est à son poste mais ne peut pas travailler.",
-              "Voyez ce qui manque dans les demandes de sa hutte.");
+              "Vois ce qui manque dans les demandes de sa hutte.");
             case "slepttonight" -> good
               ? new Reading("Sommeil", null, null)
               : new Reading("Sommeil", "Il n'a pas dormi depuis deux nuits ou plus.", "Il lui faut une maison avec un lit.");
             case "food" -> good
               ? new Reading("Repas", null, null)
               : new Reading("Repas", "Ses repas manquent de variété ou de qualité. Plus sa maison est grande, plus il est exigeant.",
-                "Proposez plus de plats différents au restaurant.");
+                "Propose plus de plats différents au restaurant.");
             case "greatfood" -> new Reading("Bon repas", null, null);
             case "school" -> good
               ? new Reading("École", null, null)
-              : new Reading("École", "Cet enfant ne va pas à l'école.", "Construisez une école.");
+              : new Reading("École", "Cet enfant ne va pas à l'école.", "Construis une école.");
             case "mysticalsite" -> new Reading("Site mystique", null, null);
             case "damage" -> new Reading("Blessure", null, null);
             case "death" -> new Reading("Deuil", null, null);

@@ -102,7 +102,7 @@ final class GarrisonBody implements HutBody
         y = kit.note(graphics, x, y, width, "Recrues de niveau " + garrison.level(), Palette.MUTED);
         y += 4;
         final String why = garrison.total() >= garrison.cap()
-          ? "Plus de place : construisez une tour de garde ou agrandissez la caserne."
+          ? "Plus de place : construis une tour de garde ou agrandis la caserne."
           : null;
         kit.anchor(Anchors.GARRISON_RECRUIT, x, y, width, 20);
         return kit.priceButton(graphics, mouseX, mouseY, x, y, width, archers ? "Recruter une archère" : "Recruter un légionnaire", garrison.price(),

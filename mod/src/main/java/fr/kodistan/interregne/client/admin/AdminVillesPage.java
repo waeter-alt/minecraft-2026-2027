@@ -65,11 +65,11 @@ final class AdminVillesPage extends AdminPage
         g.drawString(s.font(), label, x, y + 3, Palette.MUTED, false);
         int bx = x + width - controlsW;
         final String id = String.valueOf(row.id());
-        bx += s.button(g, mx, my, bx, y, "−", Ui.ButtonStyle.SECONDARY, row.places() > Regles.PLACES_MIN, "Minimum atteint",
+        bx += s.button(g, mx, my, bx, y, "−", Ui.ButtonStyle.SECONDARY, row.places() > Regles.PLACES_MIN, row.places() > Regles.PLACES_MIN ? null : "Minimum atteint",
           () -> ClientAdmin.act(AdminAction.PLACES, id, "", -1)) + 6;
         g.drawString(s.font(), figure, bx, y + 3, row.membres() > row.places() ? Palette.RED : Palette.INK, false);
         bx += figureW + 6;
-        s.button(g, mx, my, bx, y, "+", Ui.ButtonStyle.SECONDARY, row.places() < Regles.PLACES_MAX, "Maximum atteint",
+        s.button(g, mx, my, bx, y, "+", Ui.ButtonStyle.SECONDARY, row.places() < Regles.PLACES_MAX, row.places() < Regles.PLACES_MAX ? null : "Maximum atteint",
           () -> ClientAdmin.act(AdminAction.PLACES, id, "", 1));
         y += AdminScreen.BH + 3;
 
