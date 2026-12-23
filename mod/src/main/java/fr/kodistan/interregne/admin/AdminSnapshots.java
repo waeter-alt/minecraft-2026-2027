@@ -168,7 +168,7 @@ public final class AdminSnapshots
             rows.add(new AdminVillesPayload.VilleRow(colony.getID(), colony.getName(), colony.getPermissions().getOwnerName(),
               hall == null ? 0 : hall.getBuildingLevel(), Influence.get(server, colony.getID()), banks.balance(colony), banks.capacity(colony), members,
               colony.getCitizenManager().getCurrentCitizenCount(), atWar, seconds(wars.shieldLeft(colony.getID(), now)),
-              ConstructionManager.sitesOf(colony).size()));
+              ConstructionManager.sitesOf(colony).size(), fr.kodistan.interregne.politics.membres.MembresData.get(server).places(colony.getID())));
         }
         return new AdminVillesPayload(rows);
     }

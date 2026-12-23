@@ -30,7 +30,7 @@ public final class Membership
     {
     }
 
-    /** A town has at most this many members, all of them leaders. */
+    /** A town has this many player places, all of them leaders, unless the admins gave it more or fewer ({@code MembresData.places}). */
     public static final int MAX = 2;
 
     /** Name MineColonies gives the stand-in owner of an abandoned colony ({@code Permissions.setOwnerAbandoned}). */

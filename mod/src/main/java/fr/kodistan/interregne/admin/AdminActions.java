@@ -58,6 +58,23 @@ public final class AdminActions
      *
      * @param page the page to send again afterwards ({@link AdminRequestPayload} constant), -1 for none
      */
+    private static Result places(final MinecraftServer server, final IColony town, final int delta)
+    {
+        if (delta == 0)
+        {
+            return Result.no("Valeur hors bornes (-1 à 1).");
+        }
+        final fr.kodistan.interregne.politics.membres.MembresData data = fr.kodistan.interregne.politics.membres.MembresData.get(server);
+        final int avant = data.places(town.getID());
+        final int apres = data.changerPlaces(town.getID(), delta);
+        if (apres == avant)
+        {
+            return Result.no(town.getName() + " a déjà " + apres + (apres > 1 ? " places." : " place."));
+        }
+        fr.kodistan.interregne.politics.membres.Membres.synchroniser(server, town);
+        return Result.ok(town.getName() + " : " + apres + (apres > 1 ? " places de joueurs." : " place de joueur."), AdminRequestPayload.VILLES);
+    }
+
     public record Result(boolean ok, String message, byte page)
     {
         static Result ok(final String message, final byte page)
@@ -205,6 +222,7 @@ public final class AdminActions
                 yield done == null ? Result.no("Pas de sièges : règle d'abord les deux coins de l'estrade autour des bancs ou des escaliers.")
                                    : Result.ok(done, AdminRequestPayload.SERVEUR);
             }
+            case PLACES -> places(server, town, (int) p.n());
             case PUBLIC_LIBERER -> {
                 final int freed = fr.kodistan.interregne.admin.tablette.PublicAssis.release(server);
                 yield Result.ok(freed == 0 ? "Personne n'était assis ; le public est libre." : freed + (freed > 1 ? " joueurs libérés." : " joueur libéré."),

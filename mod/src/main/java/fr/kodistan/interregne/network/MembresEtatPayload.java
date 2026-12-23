@@ -25,7 +25,7 @@ import java.util.UUID;
  * @param abandonActif     the last member may leave by abandoning the town (lot 4); false in this lot
  */
 public record MembresEtatPayload(int villeId, String villeNom, List<Membre> membres, List<Sortie> sorties, @Nullable UUID preavis,
-                                 long preavisResteMs, boolean guerre, long attenteResteMs, boolean abandonActif) implements CustomPacketPayload
+                                 long preavisResteMs, boolean guerre, long attenteResteMs, boolean abandonActif, int places) implements CustomPacketPayload
 {
     public record Membre(UUID uuid, String nom, boolean enLigne, String texValeur, String texSignature)
     {
@@ -35,7 +35,7 @@ public record MembresEtatPayload(int villeId, String villeNom, List<Membre> memb
     {
     }
 
-    public static final MembresEtatPayload AUCUNE = new MembresEtatPayload(-1, "", List.of(), List.of(), null, 0, false, 0, false);
+    public static final MembresEtatPayload AUCUNE = new MembresEtatPayload(-1, "", List.of(), List.of(), null, 0, false, 0, false, 0);
 
     public static final Type<MembresEtatPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "membres_etat"));
 
@@ -66,6 +66,7 @@ public record MembresEtatPayload(int villeId, String villeNom, List<Membre> memb
           buf.writeBoolean(p.guerre());
           buf.writeVarLong(p.attenteResteMs());
           buf.writeBoolean(p.abandonActif());
+          buf.writeVarInt(p.places());
       },
       buf -> {
           final int id = buf.readVarInt();
@@ -85,7 +86,7 @@ public record MembresEtatPayload(int villeId, String villeNom, List<Membre> memb
                 buf.readUtf(MembresCodec.TEXTURES), buf.readUtf(MembresCodec.TEXTURES)));
           }
           return new MembresEtatPayload(id, nom, List.copyOf(membres), List.copyOf(sorties), MembresCodec.readUuid(buf), buf.readVarLong(),
-            buf.readBoolean(), buf.readVarLong(), buf.readBoolean());
+            buf.readBoolean(), buf.readVarLong(), buf.readBoolean(), buf.readVarInt());
       });
 
     public MembresEtatPayload
