@@ -12,6 +12,8 @@ execute in interregne:donjon_1 run execute if score #s3 suspendu matches 0 posit
 execute in interregne:donjon_1 run execute if score #s3a suspendu matches 1.. run function atelier:suspendu_ss1_musicale_apparition
 execute in interregne:donjon_1 run execute if score #s4 suspendu matches 0 positioned -30 -26 -30 if entity @a[gamemode=!spectator,distance=..22] run function atelier:suspendu_ss1_boss_debut
 execute in interregne:donjon_1 run execute if score #s4 suspendu matches 1 unless entity @e[distance=0..,tag=suspendu_ss1m] run function atelier:suspendu_ss1_boss_fin
+# [claude-build] pas de coffre du grappin tant que le Rodeur n'est pas vaincu, meme si la remise a zero a ete lancee de loin
+execute in interregne:donjon_1 run execute unless score #s4 suspendu matches 2 if loaded -19 -5 14 if block -19 -5 14 donjon:coffre_racines run setblock -19 -5 14 minecraft:air
 execute in interregne:donjon_1 run execute if score #mt suspendu matches 1.. run function atelier:suspendu_mus_cadre
 execute in interregne:donjon_1 run execute if score #mt suspendu matches 0 if score #mok suspendu matches 0 if block 3 14 -40 minecraft:stone_button[powered=true] run function atelier:suspendu_mus_start
 execute in interregne:donjon_1 run execute if block 3 14 -37 minecraft:note_block[note=6] run function atelier:suspendu_mus_pad1
@@ -32,7 +34,10 @@ execute in interregne:donjon_1 run execute if score #e_PONT suspendu matches 0 p
 execute in interregne:donjon_1 run execute if score #e_G suspendu matches 0 positioned 127 -17 44 if entity @a[gamemode=!spectator,distance=..36] run function atelier:suspendu_ss2_ennemis_g
 execute in interregne:donjon_1 run execute if score #e_H suspendu matches 0 positioned 32 -17 101 if entity @a[gamemode=!spectator,distance=..36] run function atelier:suspendu_ss2_ennemis_h
 execute in interregne:donjon_1 run execute if score #e_I suspendu matches 0 positioned 143 -17 98 if entity @a[gamemode=!spectator,distance=..36] run function atelier:suspendu_ss2_ennemis_i
-execute in interregne:donjon_1 run execute if score #boss suspendu matches 0 positioned 203 -24 -37 if entity @a[gamemode=!spectator,dx=4,dy=5,dz=4] run function atelier:suspendu_ss3_annonce
+# [claude-build] salle du boss rangee des qu'on s'en approche, meme si la remise a zero a ete lancee de loin
+execute in interregne:donjon_1 run execute if score #boss suspendu matches 0 positioned 205 -58 -20 run kill @e[type=donjon:golem,distance=..150]
+execute in interregne:donjon_1 run execute unless score #boss suspendu matches 3 if loaded 233 4 -29 if block 233 4 -29 minecraft:air run function atelier:suspendu_ss3_fermer_sortie
+execute in interregne:donjon_1 run execute if score #boss suspendu matches 0 if loaded 205 -58 -20 positioned 203 -24 -37 if entity @a[gamemode=!spectator,dx=4,dy=5,dz=4] run function atelier:suspendu_ss3_annonce
 execute in interregne:donjon_1 run execute positioned 177 -62 -69 as @a[dx=56,dy=12,dz=77] run function atelier:suspendu_ss3_chute
 execute in interregne:donjon_1 run execute positioned 177 -62 -69 run kill @e[type=item,dx=56,dy=12,dz=77]
 execute in interregne:donjon_1 run execute positioned 85 -34 -84 as @a[dx=8,dy=3,dz=17] run function atelier:suspendu_ss3_fosse_1

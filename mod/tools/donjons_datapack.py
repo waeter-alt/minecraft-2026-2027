@@ -39,7 +39,7 @@ DONJONS = [
     {"id": "donjon_1", "nom": "Donjon Suspendu", "prefixe": "suspendu", "generateur": "donjon_suspendu.py",
      "retouches": ["retours", "monstres_musique", "salle_verte", "portes_sans_cine", "cine_sortie", "barre_rodeur", "cloche_message",
                    "cine_coffre_sans_texte", "cine_coffre_verte", "cine_piliers", "salle_musicale", "cine_gardien", "rodeur_presentation",
-                   "points_reapparition", "coffres_racines", "butin"]},
+                   "points_reapparition", "coffres_racines", "butin", "coffre_par_joueur", "boss_relance"]},
     {"id": "donjon_2", "nom": "Donjon de la Station", "prefixe": "station", "generateur": "donjon_station.py", "retouches": []},
 ]
 
