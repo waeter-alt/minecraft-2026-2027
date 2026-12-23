@@ -21,9 +21,10 @@ public record AdminVillesPayload(List<VilleRow> villes) implements CustomPacketP
      * @param enGuerre   in a war (as attacker or defender, notice included)
      * @param bouclierS  seconds of shield left, 0 without one
      * @param chantiers  building sites running
+     * @param places     player places (members allowed), admins' bonus included
      */
     public record VilleRow(int id, String nom, String owner, int thLevel, long influence, long tresor, long capacite, int membres,
-                           int citoyens, boolean enGuerre, long bouclierS, int chantiers)
+                           int citoyens, boolean enGuerre, long bouclierS, int chantiers, int places)
     {
         public VilleRow
         {
@@ -45,12 +46,13 @@ public record AdminVillesPayload(List<VilleRow> villes) implements CustomPacketP
             buf.writeBoolean(r.enGuerre());
             buf.writeVarLong(r.bouclierS());
             buf.writeVarInt(r.chantiers());
+            buf.writeVarInt(r.places());
         }
 
         static VilleRow read(final FriendlyByteBuf buf)
         {
             return new VilleRow(buf.readVarInt(), buf.readUtf(40), buf.readUtf(16), buf.readVarInt(), buf.readVarLong(), buf.readVarLong(),
-              buf.readVarLong(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean(), buf.readVarLong(), buf.readVarInt());
+              buf.readVarLong(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean(), buf.readVarLong(), buf.readVarInt(), buf.readVarInt());
         }
     }
 

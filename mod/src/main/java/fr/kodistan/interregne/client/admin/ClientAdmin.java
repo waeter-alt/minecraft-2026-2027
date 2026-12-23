@@ -303,7 +303,7 @@ public final class ClientAdmin
         {
             final String name = i < names.length ? names[i] : names[i % names.length] + " " + (i / names.length + 1);
             towns.add(new AdminVillesPayload.VilleRow(i + 1, name, i == 0 ? "Bartholomew_1987" : "Joueur" + i, 1 + i % 5, 1240L * (i % 7) + 35,
-              125_000L / (i + 1), 150_000L / (1 + i % 3), 1 + i % 4, 8 + i * 3 % 40, i < 4, i == 5 ? 7200 : 0, i % 3));
+              125_000L / (i + 1), 150_000L / (1 + i % 3), 1 + i % 4, 8 + i * 3 % 40, i < 4, i == 5 ? 7200 : 0, i % 3, i == 0 ? 3 : 2));
         }
         villes = new AdminVillesPayload(towns);
         ville = 1;

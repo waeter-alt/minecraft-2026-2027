@@ -16,7 +16,7 @@ public final class Regles
     public static final long ATTENTE = 24 * HEURE;
 
     public static final String SANS_VILLE = "Tu n'as pas de ville.";
-    public static final String COMPLETE = "Ta ville est complète : deux membres au maximum.";
+    public static final String COMPLETE = "Ta ville est complète.";
     public static final String GUERRE = "Impossible pendant une guerre.";
     public static final String DEPART_PREVU = "Ton départ est déjà prévu.";
     public static final String DERNIER = "Tu es le dernier membre : ta ville ne peut pas rester sans personne.";
@@ -57,12 +57,28 @@ public final class Regles
 
     public static String villeComplete(final String ville)
     {
-        return ville + " est complète : deux membres au maximum.";
+        return ville + " est complète.";
     }
 
     public static String dejaDansUneVille(final String nom)
     {
         return nom + " fait déjà partie d'une ville.";
+    }
+
+    /** Fewest and most player places a town can be given from the admin tablet. */
+    public static final int PLACES_MIN = 1;
+    public static final int PLACES_MAX = 8;
+
+    /** Player places of a town: the common number plus what the admins added or took away. */
+    public static int places(final int bonus)
+    {
+        return Math.max(PLACES_MIN, Math.min(PLACES_MAX, fr.kodistan.interregne.politics.Membership.MAX + bonus));
+    }
+
+    /** The bonus after one press of − or + (delta -1 or 1), kept inside the bounds. */
+    public static int bonusApres(final int bonus, final int delta)
+    {
+        return places(bonus + delta) - fr.kodistan.interregne.politics.Membership.MAX;
     }
 
     /**
@@ -82,13 +98,14 @@ public final class Regles
      * A member invites a player.
      *
      * @param membres         members of the inviter's town now (-1: the inviter has no town)
+     * @param places          player places of that town ({@link #places})
      * @param cibleConnue     the server has seen this player
      * @param cibleNom        their name, for the sentence
      * @param cibleAUneVille  they already belong to a town
      * @param dejaInvitee     this town already has a pending invitation for them
      */
     @Nullable
-    public static String refusInviter(final int membres, final boolean soiMeme, final boolean cibleConnue, final String cibleNom, final boolean cibleAUneVille,
+    public static String refusInviter(final int membres, final int places, final boolean soiMeme, final boolean cibleConnue, final String cibleNom, final boolean cibleAUneVille,
       final boolean dejaInvitee)
     {
         if (membres < 0)
@@ -103,7 +120,7 @@ public final class Regles
         {
             return INCONNU;
         }
-        if (membres >= fr.kodistan.interregne.politics.Membership.MAX)
+        if (membres >= places)
         {
             return COMPLETE;
         }
@@ -119,11 +136,12 @@ public final class Regles
      *
      * @param villeExiste  the town still stands
      * @param membres      its members now
+     * @param places       its player places
      * @param aUneVille    the invited player joined a town in the meantime
      * @param attenteFin   end of the invited player's waiting time, 0 if none
      */
     @Nullable
-    public static String refusAccepter(final long expireA, final boolean villeExiste, final String ville, final int membres, final boolean aUneVille,
+    public static String refusAccepter(final long expireA, final boolean villeExiste, final String ville, final int membres, final int places, final boolean aUneVille,
       final long attenteFin, final long now)
     {
         if (expiree(expireA, now))
@@ -142,7 +160,8 @@ public final class Regles
         {
             return attente(attenteFin - now);
         }
-        return membres >= fr.kodistan.interregne.politics.Membership.MAX ? villeComplete(ville) : null;
+        // Places taken away below the members already there send nobody off: they only close the door (à confirmer)
+        return membres >= places ? villeComplete(ville) : null;
     }
 
     /**
