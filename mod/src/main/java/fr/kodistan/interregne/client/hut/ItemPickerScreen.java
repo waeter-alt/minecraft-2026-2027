@@ -107,11 +107,7 @@ public final class ItemPickerScreen extends ModuleScreen
     {
         // The choice, its quantity and the confirm button
         Ui.card(graphics, x, y, width, 22, chosen != null, false, false);
-        if (chosen == null)
-        {
-            graphics.drawString(font, fit("Choisis un objet ci-dessous.", width - (6)), x + 6, y + 7, Palette.MUTED, false);
-        }
-        else
+        if (chosen != null)
         {
             Icon.of(chosen).draw(graphics, x + 3, y + 3, 16);
             addSlot(x + 3, y + 3, 16, chosen, mouseY);
@@ -130,9 +126,7 @@ public final class ItemPickerScreen extends ModuleScreen
         graphics.drawString(font, Component.literal(text).withStyle(ChatFormatting.BOLD), sx + 35 - font.width(text) / 2, y + 7, Palette.INK, false);
         button(graphics, mouseX, mouseY, sx + 54, y + 4, "+", Ui.ButtonStyle.SECONDARY, true, "Maj : par 10", () -> quantity += step());
         graphics.drawString(font, unit, sx + 74, y + 7, Palette.MUTED, false);
-        y += 26;
-        Ui.label(graphics, font, "TOUS LES OBJETS · TON INVENTAIRE D'ABORD", x, y + 3);
-        return y + 18;
+        return y + 26;
     }
 
     private static int step()

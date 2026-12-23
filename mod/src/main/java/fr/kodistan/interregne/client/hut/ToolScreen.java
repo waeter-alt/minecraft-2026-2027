@@ -56,7 +56,7 @@ public final class ToolScreen extends ModuleScreen
         y = Ui.wrapped(graphics, font, description, x + 42, y + 16, width - 44, Palette.MUTED, 10);
         y = Math.max(y, y0 + HEADER + 46) + 6;
         final String give = "Recevoir l'outil";
-        button(graphics, mouseX, mouseY, x + width - buttonWidth(give), y, give, Ui.ButtonStyle.PRIMARY, true, "L'outil arrive dans ton inventaire.",
+        button(graphics, mouseX, mouseY, x + width - buttonWidth(give), y, give, Ui.ButtonStyle.PRIMARY, true, null,
           () -> new GiveToolMessage(building, module.getTool()).sendToServer());
         return y + 18;
     }

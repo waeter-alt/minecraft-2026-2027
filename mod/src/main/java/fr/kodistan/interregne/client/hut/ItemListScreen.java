@@ -143,8 +143,7 @@ public final class ItemListScreen extends ModuleScreen
             }
         }
         final String title = count + " sur " + all.size() + (count > 1 ? " cochés" : " coché");
-        y += Ui.banner(graphics, font, x, y, width, count == 0 ? Ui.State.WAIT : Ui.State.OK, title,
-          count == 0 ? "rien n'est autorisé pour l'instant" : "seuls les objets cochés sont pris en compte");
+        y += Ui.banner(graphics, font, x, y, width, count == 0 ? Ui.State.WAIT : Ui.State.OK, title, "");
         y += 18;
         // The search box follows the row, which moves down when the banner takes two lines
         if (search != null)
@@ -162,12 +161,12 @@ public final class ItemListScreen extends ModuleScreen
         final List<ItemStorage> visible = visible(module);
         int bx = x;
         bx += button(graphics, mouseX, mouseY, bx, y, "Tout cocher", Ui.ButtonStyle.SECONDARY, !visible.isEmpty(),
-          query().isEmpty() ? "Coche tous les objets affichés." : "Coche les objets trouvés par la recherche.", () -> visible.forEach(item -> set(module, item, true))) + 3;
+          null, () -> visible.forEach(item -> set(module, item, true))) + 3;
         bx += button(graphics, mouseX, mouseY, bx, y, "Tout décocher", Ui.ButtonStyle.SECONDARY, !visible.isEmpty(),
-          query().isEmpty() ? "Décoche tous les objets affichés." : "Décoche les objets trouvés par la recherche.", () -> visible.forEach(item -> set(module, item, false))) + 3;
+          null, () -> visible.forEach(item -> set(module, item, false))) + 3;
         final String reset = "Par défaut";
         button(graphics, mouseX, mouseY, x + width - buttonWidth(reset), y, reset, Ui.ButtonStyle.SECONDARY, true,
-          "Remet la liste comme au départ : " + (module.isInverted() ? "tout coché." : "rien de coché."), module::clearItems);
+          module.isInverted() ? "Tout coché." : "Rien de coché.", module::clearItems);
         if (food)
         {
             final String legend = "Niv. = maison requise";

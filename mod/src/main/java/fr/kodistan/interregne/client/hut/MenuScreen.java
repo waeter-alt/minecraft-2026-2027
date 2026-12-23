@@ -78,7 +78,7 @@ public final class MenuScreen extends ModuleScreen
         if (previewDish != null)
         {
             pointed = new ItemStack(BuiltInRegistries.ITEM.get(previewDish));
-            pointedFooter = "Clique pour l'ajouter au menu.";
+            pointedFooter = "";
             px = width / 2;
             py = height / 3;
         }
@@ -142,7 +142,7 @@ public final class MenuScreen extends ModuleScreen
         final boolean fine = menu.stream().anyMatch(s -> s.getItem() instanceof IMinecoloniesFoodItem food && food.getTier() >= 2);
         if (menu.isEmpty())
         {
-            y += Ui.banner(graphics, font, x, y, width, Ui.State.BAD, "Menu vide", "personne ne peut manger ici : ajoute des plats ci-dessous");
+            y += Ui.banner(graphics, font, x, y, width, Ui.State.BAD, "Menu vide", "personne ne peut manger ici");
         }
         else if (!fine)
         {
@@ -152,7 +152,7 @@ public final class MenuScreen extends ModuleScreen
         else
         {
             y += Ui.banner(graphics, font, x, y, width, Ui.State.OK, menu.size() + (menu.size() > 1 ? " plats" : " plat"),
-              module.hasReachedLimit() ? "le menu est complet" : "on peut encore en ajouter");
+              module.hasReachedLimit() ? "le menu est complet" : "");
         }
         y += 18;
 
@@ -177,13 +177,9 @@ public final class MenuScreen extends ModuleScreen
             addHit(cx, cy, cw, 16, () -> remove(dish));
             if (over)
             {
-                point(stack, "Clique pour le retirer du menu.");
+                point(stack, "");
             }
             cx += cw + 3;
-        }
-        if (menu.isEmpty())
-        {
-            graphics.drawString(font, "rien pour l'instant", cx, y + 4, Palette.MUTED, false);
         }
         y = cy + 22;
 
@@ -249,7 +245,7 @@ public final class MenuScreen extends ModuleScreen
             }
             if (over)
             {
-                point(stack, served ? "Au menu. Clique pour le retirer." : full ? "Menu complet : retire un plat d'abord." : "Clique pour l'ajouter au menu.");
+                point(stack, !served && full ? "Menu complet : retire un plat d'abord." : "");
             }
         }
         return y + ((shown.size() + 1) / 2) * (CARD_H + 2);

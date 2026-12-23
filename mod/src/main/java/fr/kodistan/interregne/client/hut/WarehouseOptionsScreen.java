@@ -79,7 +79,7 @@ public final class WarehouseOptionsScreen extends ModuleScreen
         final boolean hasEmerald = minecraft.player.isCreative() || minecraft.player.getInventory().countItem(Items.EMERALD_BLOCK) > 0;
         final String why = !topLevel ? "Possible quand l'entrepôt est au niveau " + building.getBuildingMaxLevel() + "."
                              : !room ? "Le stockage est déjà au maximum."
-                                 : !hasEmerald ? "Il te faut un bloc d'émeraude dans ton inventaire." : "Prend un bloc d'émeraude de ton inventaire.";
+                                 : !hasEmerald ? "Il te faut un bloc d'émeraude dans ton inventaire." : null;
         return actionCard(graphics, mouseX, mouseY, x, y, width, Icon.of(Items.EMERALD_BLOCK), "Agrandir le stockage",
           level + " / " + max + " agrandissements · 1 bloc d'émeraude chacun", "Agrandir", topLevel && room && hasEmerald, why, () -> {
               new UpgradeWarehouseMessage(building).sendToServer();

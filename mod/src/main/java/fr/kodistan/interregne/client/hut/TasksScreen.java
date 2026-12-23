@@ -75,12 +75,12 @@ public final class TasksScreen extends ModuleScreen
         final long running = tasks.stream().filter(t -> t.getState() == RequestState.IN_PROGRESS).count();
         if (tasks.isEmpty())
         {
-            y += Ui.banner(graphics, font, x, y, width, Ui.State.OK, "Rien en attente", "aucune tâche pour ce bâtiment");
+            y += Ui.banner(graphics, font, x, y, width, Ui.State.OK, "Rien en attente", "");
         }
         else
         {
             y += Ui.banner(graphics, font, x, y, width, Ui.State.WAIT, tasks.size() + (tasks.size() > 1 ? " tâches" : " tâche"),
-              running > 0 ? running + " en cours, la première en haut" : "la première en haut");
+              running > 0 ? running + " en cours" : "");
         }
         return y + 19;
     }
@@ -130,10 +130,6 @@ public final class TasksScreen extends ModuleScreen
             graphics.drawString(font, Component.literal(fit(what, textW)).withStyle(ChatFormatting.BOLD), x + 23, y + 3, Palette.INK, false);
             graphics.drawString(font, fit(route(manager, request), textW), x + 23, y + 12, Palette.MUTED, false);
             addHit(x, y, width, ROW_H - 2, () -> RequestScreen.open(request, colony, null, this));
-            if (over && hint == null)
-            {
-                hint = "Voir la demande en entier";
-            }
             y += ROW_H;
         }
         return y;

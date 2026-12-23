@@ -112,9 +112,6 @@ public final class StockScreen extends ModuleScreen
     @Override
     protected int renderTop(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, int y, final int width)
     {
-        final int total = stock.stream().mapToInt(ItemStorage::getAmount).sum();
-        graphics.drawString(font, stock.size() + " sortes d'objets · " + total + " en tout", x + 2, y + 3, Palette.MUTED, false);
-        y += 17;
         segmented(graphics, mouseX, mouseY, x, y, List.of("Les plus nombreux", "Par nom"), sort, index -> {
             sort = index;
             resetScroll();

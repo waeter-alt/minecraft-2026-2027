@@ -288,10 +288,6 @@ public final class RequestScreen extends ParchmentScreen
             {
                 hits.add(new Hit(buttonX, buttonY, giveW, Ui.BUTTON_H, this::give));
             }
-            else if (over)
-            {
-                hint = "Tu n'as pas cet objet sur toi.";
-            }
             buttonX -= 6;
         }
         if (canCancel())
@@ -304,7 +300,7 @@ public final class RequestScreen extends ParchmentScreen
             hits.add(new Hit(buttonX, buttonY, cancelW, Ui.BUTTON_H, this::cancel));
             if (over)
             {
-                hint = "Le bâtiment ne l'attendra plus. Il la redemandera s'il en a encore besoin.";
+                hint = "Le bâtiment la redemandera s'il en a encore besoin.";
             }
         }
 
