@@ -94,6 +94,10 @@ Au début de toute tâche de plusieurs étapes (même seuil que la liste de tâc
 - Pas de commentaires qui répètent ce que le code dit déjà ; un commentaire seulement si le POURQUOI n'est pas évident (contrainte cachée, contournement d'un bug précis, invariant subtil).
 - Si tu introduis une incohérence ou un truc à moitié fini, dis-le explicitement plutôt que de livrer en silence.
 
+## Textes dans les interfaces
+
+Tout écran, HUD, carte de tuto ou infobulle, neuf ou retouché, suit `mod/docs/ui-textes.md`. Le joueur a déjà vu des centaines d'interfaces : on n'écrit pas ce qu'il sait ou découvre en jouant. Chaque texte passe deux questions : **sert-il la décision prise sur cet écran, maintenant ?** et **peut-on l'apprendre en le faisant, sans que ça coûte ?** On garde seulement si c'est oui puis non. Les repères (« PRIX »), les blocages avec leur remède, les touches cachées et les outils admin font exception : la doc les liste.
+
 ## Menus du jeu (FancyMenu)
 
 L'écran titre et les menus s'habillent avec FancyMenu, pas avec un écran Java. Mode d'emploi complet : `mod/docs/fancymenu.md`. L'essentiel :
