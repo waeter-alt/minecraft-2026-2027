@@ -1349,4 +1349,32 @@ class SolTest
             assertTrue(m.emprise.distance(c.x(), c.z()) <= 12, "au-delà de la marge : " + c);
         }
     }
+
+    // --- Bord d'un ravin (raide16, partie talus-fosse) ---
+
+    /**
+     * raide16 : à l'est de l'Habitation, une pente qui descend vers une corniche, puis un ravin de 30. Le remblai du talus
+     * rehaussait la lèvre du ravin (paroi de 30 à 48 blocs), et le ravin, jamais au repos, étirait la marge à 36.
+     */
+    @Test
+    void levreDUnRavinJamaisRehaussee()
+    {
+        final Emprise e = new Emprise(0, 0, 13, 13);
+        final IntBinaryOperator corniche = (x, z) -> x <= 13 ? 70 : x <= 16 ? 70 - 3 * (x - 13) : x <= 21 ? 62 - (x - 17) : 70;
+        final IntBinaryOperator ravin = (x, z) -> x >= 22 && x <= 27 ? 19 : corniche.applyAsInt(x, z);
+        final Monde sans = new Monde(e, corniche);
+        final Monde avec = new Monde(e, ravin);
+        final Plan planSans = sans.plan(70);
+        final Plan planAvec = avec.plan(70);
+        System.out.println("ravin : marge " + planSans.marge() + " -> " + planAvec.marge() + ", pente " + planSans.pente() + " -> " + planAvec.pente());
+        assertTrue(planAvec.marge() <= planSans.marge(), "le ravin étire la marge : " + planSans.marge() + " -> " + planAvec.marge());
+        final Map<Long, Cible> f = avec.parColonne(planAvec);
+        for (int z = -6; z <= 19; z++)
+        {
+            final Cible levre = f.get(cle(21, z));
+            assertTrue(levre == null || levre.cible() <= avec.en(21, z).sol(), "lèvre du ravin rehaussée en 21," + z + " : " + levre);
+        }
+        avec.sansMarche(planAvec);
+        rejoueSansRien(avec, 70);
+    }
 }

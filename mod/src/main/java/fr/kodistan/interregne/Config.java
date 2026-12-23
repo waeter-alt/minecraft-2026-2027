@@ -1320,7 +1320,8 @@ public final class Config
       .defineInRange("ravinProfondeur", 12, 0, 64);
 
     public static final ModConfigSpec.IntValue TERRA_MARGE_MAX = BUILDER
-      .comment("Ground under a building: widest banks around the footprint, in columns (they grow by steps of 6 as the relief asks)")
+      .comment("Ground under a building: widest banks around the footprint, in columns, 36 at most. They grow by steps of 6 until the relief"
+                 + " at their outer edge is at rest; a hollow too deep to fill (ravinProfondeur) never makes them grow")
       // Renommé de « margeMax » (borne 24) quand la borne est passée à 36 : une config déjà écrite aurait gardé 24
       .defineInRange("margeTalusMax", 36, 0, 36);
 

@@ -793,12 +793,12 @@ public final class Sol
             for (int m = PALIER; !repos && m < max; m += PALIER)
             {
                 marge = m;
-                repos = repos(cols, f, pas, base, m, pente);
+                repos = repos(cols, f, pas, base, m, pente, reglages.ravinProfondeur());
             }
             if (!repos)
             {
                 marge = max;
-                repos = repos(cols, f, pas, base, max, pente);
+                repos = repos(cols, f, pas, base, max, pente, reglages.ravinProfondeur());
                 if (!repos && max < Math.min(reglages.margeMax(), MARGE_MAX))
                 {
                     aLire = Math.min(Math.min(reglages.margeMax(), MARGE_MAX), (max / PALIER + 1) * PALIER);
@@ -806,7 +806,7 @@ public final class Sol
                 while (!repos && pente < 100)
                 {
                     pente = Math.min(100, pente + 5);
-                    repos = repos(cols, f, pas, base, max, pente);
+                    repos = repos(cols, f, pas, base, max, pente, reglages.ravinProfondeur());
                 }
             }
             marge = Math.max(0, marge);
@@ -826,6 +826,7 @@ public final class Sol
                 laisse[i] = cible[i] - c.sol() > reglages.ravinProfondeur() || cible[i] != c.sol() && f.dist[i] > marge - 2 - f.bord[i];
             }
             comblePuits(cols, plate, talus, laisse, cible, base, reglages.ravinProfondeur(), remblaiTablier(reglages), w, h);
+            levresGardees(cols, plate, talus, laisse, cible, reglages.ravinProfondeur(), w, h);
             // Une face que la rampe ne peut pas raccorder (trop près de l'anneau extérieur) est hors d'atteinte : laissée, et
             // tout est refait sans elle
             final int[] serre = cible.clone();
@@ -1003,6 +1004,47 @@ public final class Sol
                     // cible[k] vaut ici P − e (le creux est sous l'écart permis) : on monte au pourtour, sans passer P + e
                     cible[k] = Math.max(cible[k], Math.min(pourtour, 2 * base[k] - cible[k]));
                 }
+            }
+        }
+    }
+
+    /**
+     * La lèvre d'une chute n'est jamais remblayée : une colonne du talus à remonter qui borde un creux laissé pour sa
+     * profondeur, déjà plus bas qu'elle de 2 ou plus, garde son sol. Sinon chaque remblai (jusqu'à {@code ravin} blocs, et
+     * ceux de plusieurs bâtiments s'additionnent) grandit la paroi du ravin (raide16 : de 30 à 48 blocs). La marche que le
+     * talus garde alors contre la lèvre est dans nos colonnes, un escarpement habillé.
+     */
+    private static void levresGardees(final Colonne[] cols, final boolean[] plate, final boolean[] talus, final boolean[] laisse, final int[] cible,
+      final int ravin, final int w, final int h)
+    {
+        final boolean[] levre = new boolean[w * h];
+        for (int i = 0; i < w * h; i++)
+        {
+            if (!talus[i] || laisse[i] || cible[i] <= cols[i].sol())
+            {
+                continue;
+            }
+            for (final int[] d : COTES)
+            {
+                final int nx = i % w + d[0];
+                final int nz = i / w + d[1];
+                if (nx < 0 || nz < 0 || nx >= w || nz >= h)
+                {
+                    continue;
+                }
+                final int j = nx + w * nz;
+                if (!plate[j] && talus[j] && laisse[j] && cible[j] - cols[j].sol() > ravin && cols[j].sol() <= cols[i].sol() - 2)
+                {
+                    levre[i] = true;
+                    break;
+                }
+            }
+        }
+        for (int i = 0; i < w * h; i++)
+        {
+            if (levre[i])
+            {
+                laisse[i] = true;
             }
         }
     }
@@ -1296,7 +1338,8 @@ public final class Sol
      * L'anneau extérieur d'une marge (ses deux dernières colonnes) est-il au repos : au plus {@link #HORS_REPOS} % de ses
      * colonnes libres sortent de l'écart permis. Sans colonne libre, il l'est.
      */
-    private static boolean repos(final Colonne[] cols, final Forme f, final int[] pas, final int[] base, final int marge, final int pente)
+    private static boolean repos(final Colonne[] cols, final Forme f, final int[] pas, final int[] base, final int marge, final int pente,
+      final int ravin)
     {
         int total = 0;
         int hors = 0;
@@ -1306,8 +1349,15 @@ public final class Sol
             {
                 continue;
             }
+            final int e = f.ecart(pas, i, pente);
+            // Un ravin trop profond pour être comblé reste tel quel à toute marge : il ne doit ni étirer la marge jusqu'à son
+            // bord ni raidir la pente (raide16, partie talus-fosse : le talus finissait par rehausser la lèvre du ravin)
+            if (base[i] - e - cols[i].sol() > ravin)
+            {
+                continue;
+            }
             total++;
-            if (Math.abs(cols[i].sol() - base[i]) > f.ecart(pas, i, pente))
+            if (Math.abs(cols[i].sol() - base[i]) > e)
             {
                 hors++;
             }
