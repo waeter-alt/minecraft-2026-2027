@@ -69,8 +69,6 @@ import java.util.UUID;
 public final class ArcheryGame
 {
     public static final long FEE = 25;
-    /** Short on purpose: vanilla draws subtitles at scale 2, so it must stay under 320 px (the duration is in the action bar). */
-    public static final String SUBTITLE = "Rouge 5 \u00b7 Bleue 7 \u00b7 Or 10";
 
     /** Ticks the player has to get ready before the clock starts (3 s). */
     public static final int WARMUP = 60;
@@ -206,7 +204,7 @@ public final class ArcheryGame
         if (player.connection != null)
         {
             player.connection.send(new ClientboundSetTitleTextPacket(Component.literal("Prêt ?")));
-            player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(SUBTITLE)));
+            player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal("")));
         }
         return new Start(true, "Partie lancée : " + Wallet.couronnes(FEE, "payée") + payment.note() + ".");
     }
