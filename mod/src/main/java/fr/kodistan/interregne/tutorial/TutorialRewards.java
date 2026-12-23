@@ -66,6 +66,9 @@ public final class TutorialRewards
         REWARDS.put(Parcours.GARNISON, coins(20));
         REWARDS.put(Parcours.MURAILLES, coins(10));
         REWARDS.put(Parcours.DECORATION, coins(5));
+        // Tuto n°2: the war act, on top of the 175
+        REWARDS.put(Parcours.DEFENSE, coins(20));
+        REWARDS.put(Parcours.VENGEANCE, coins(30));
         REWARDS.put(Parcours.FIN, coins(5));
         REWARDS.put(Parcours.FERME, coins(5));
         REWARDS.put(Parcours.BUCHERON, coins(5));

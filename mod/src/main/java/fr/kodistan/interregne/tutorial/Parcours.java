@@ -27,7 +27,7 @@ public final class Parcours
 {
     public enum Acte
     {
-        FONDER, NIVEAU_2, DEFENDRE, DECOUVRIR
+        FONDER, NIVEAU_2, DEFENDRE, GUERRE, DECOUVRIR
     }
 
     /**
@@ -140,6 +140,8 @@ public final class Parcours
     public static final String GARNISON  = "garnison";
     public static final String MURAILLES = "murailles";
     public static final String DECORATION = "decoration";
+    public static final String DEFENSE   = "defense";
+    public static final String VENGEANCE = "vengeance";
     public static final String FIN       = "fin";
     public static final String FERME     = "ferme";
     public static final String BUCHERON  = "bucheron";
@@ -160,6 +162,14 @@ public final class Parcours
     public static final String SOIN        = "soin";
     public static final String MURAILLE    = "muraille";
     public static final String DECORE      = "decoration";
+    /** The rival town's assault repelled (objective {@link #DEFENSE}). */
+    public static final String REPOUSSE    = "repousse";
+    /** War declared on the rival town from the diplomacy page. */
+    public static final String GUERRE      = "guerre";
+    /** Troops sent against the rival town. */
+    public static final String ASSAUT      = "assaut";
+    /** The rival town's town hall taken. */
+    public static final String CONQUETE    = "conquete";
     /** The end card was read (also the action of {@link #FIN}). */
     public static final String LUE         = "fin";
 
@@ -215,8 +225,14 @@ public final class Parcours
           List.of(batir("depot_regional", 1, 1, "Construis le dépôt"), action(RECOLTE, "Récolte les caisses")), List.of(NIVEAU2), false));
         add(new Objectif(DECORATION, Acte.DEFENDRE, "Décore ta ville", "Choisis celle qui te plaît.",
           List.of(action(DECORE, "Construis une décoration")), List.of(NIVEAU2), false));
+        // Tuto n°2 (tutoriel-2): a rival town attacks once the town can defend itself, then the player takes revenge
+        add(new Objectif(DEFENSE, Acte.GUERRE, "Repousse l'assaut", "Une ville rivale attaque la tienne.",
+          List.of(action(REPOUSSE, "Repousse l'assaut")), List.of(DOLEANCES, GARNISON, MURAILLES, CAISSES, DECORATION), false));
+        add(new Objectif(VENGEANCE, Acte.GUERRE, "Venge-toi", "Des renforts t'attendent.",
+          List.of(action(GUERRE, "Déclare-lui la guerre"), action(ASSAUT, "Lance l'assaut"), action(CONQUETE, "Prends son hôtel de ville")),
+          List.of(DEFENSE), false));
         add(new Objectif(FIN, Acte.DEFENDRE, "Et maintenant ?", "Ta ville tient debout !",
-          List.of(action(LUE, "Lis la suite")), List.of(DOLEANCES, GARNISON, MURAILLES, CAISSES, DECORATION), false));
+          List.of(action(LUE, "Lis la suite")), List.of(VENGEANCE), false));
         add(new Objectif(FERME, Acte.DECOUVRIR, "Construis une ferme", "Tes habitants y cultivent la terre.",
           List.of(batir("farmer", 1, 1, "Construis une ferme")), List.of(STOCK), true));
         add(new Objectif(BUCHERON, Acte.DECOUVRIR, "Construis un bûcheron", "Il coupe le bois de ta ville.",

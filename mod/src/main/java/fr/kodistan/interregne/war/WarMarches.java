@@ -137,7 +137,9 @@ public final class WarMarches
         {
             return fr.kodistan.interregne.admin.Pause.REFUS;
         }
-        if (legionnaires < 0 || archers < 0 || legionnaires + archers == 0)
+        // Against the tutorial's rival, offered troops join: the player may send none of his own (tutorial.Rivale)
+        final boolean tuto = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, attacker.getID(), defender.getID());
+        if (legionnaires < 0 || archers < 0 || legionnaires + archers == 0 && !tuto)
         {
             return "Choisissez au moins un soldat.";
         }
@@ -162,8 +164,19 @@ public final class WarMarches
         final List<Integer> legion = Garrison.depart(server, attacker, Garrison.LEGIONNAIRE, legionnaires);
         final List<Integer> bows = Garrison.depart(server, attacker, Garrison.ARCHERE, archers);
         MARCHES.add(new March(attacker.getID(), defender.getID(), legion, bows));
-        Diplomacy.notifyMembers(server, attacker, "⚔ " + legion.size() + " légionnaire(s) et " + bows.size()
-          + " archère(s) quittent la ville pour marcher sur " + defender.getName() + ".");
+        if (tuto)
+        {
+            fr.kodistan.interregne.tutorial.Rivale.onDepart(server, attacker, defender);
+        }
+        if (legion.isEmpty() && bows.isEmpty())
+        {
+            Diplomacy.notifyMembers(server, attacker, "⚔ Les renforts marchent sur " + defender.getName() + ".");
+        }
+        else
+        {
+            Diplomacy.notifyMembers(server, attacker, "⚔ " + legion.size() + " légionnaire(s) et " + bows.size()
+              + " archère(s) quittent la ville pour marcher sur " + defender.getName() + ".");
+        }
         return null;
     }
 
@@ -249,8 +262,15 @@ public final class WarMarches
     private static void arrive(final ServerLevel level, final March march, final IColony attacker, final IColony defender)
     {
         clearPuppets(level, march);
-        final BlockPos rally = march.path.length > 1 ? march.path[march.path.length - 1] : null;
-        final String refusal = WarAssaults.launch(level, attacker, defender, null, march.legion, march.archers, rally, true);
+        final boolean tuto = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(level.getServer(), attacker.getID(), defender.getID());
+        BlockPos rally = march.path.length > 1 ? march.path[march.path.length - 1] : null;
+        if (tuto)
+        {
+            final BlockPos near = fr.kodistan.interregne.tutorial.Rivale.ralliementAttaque(level, attacker, defender);
+            rally = near != null ? near : rally;
+        }
+        final String refusal = WarAssaults.launch(level, attacker, defender, null, march.legion, march.archers, rally, true,
+          tuto ? fr.kodistan.interregne.tutorial.Rivale.RENFORTS_LEGION : List.of(), tuto ? fr.kodistan.interregne.tutorial.Rivale.RENFORTS_ARCHERES : List.of());
         if (refusal != null)
         {
             sendHome(level, march, attacker, "⚔ Arrivées devant " + defender.getName() + ", les troupes ne peuvent pas attaquer : "

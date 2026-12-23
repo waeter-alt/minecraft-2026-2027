@@ -195,19 +195,25 @@ public final class Diplomacy
         {
             return other.getName() + " vient de perdre une guerre : elle est sous bouclier encore " + (int) Math.ceil(shield / 1200.0) + " min.";
         }
+        // The tutorial's rival (tutorial.Rivale): free, no notice; the war road is still built and stays
+        final boolean tuto = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(player.server, me, you);
         // Sans route entre les deux colonies, la déclaration en trace une (payée par le trésor du déclarant).
         final boolean needsRoad = RouteRegistry.get(player.server).roadBetween(me, you) < 0 && !WarRoad.building(me, you);
-        final long roadCost = needsRoad ? Config.WAR_ROAD_COST.get() : 0L;
-        final String refusal = payDeclaration(player.server, colony, Config.WAR_DECLARATION_COST.get(), roadCost);
+        final long roadCost = needsRoad && !tuto ? Config.WAR_ROAD_COST.get() : 0L;
+        final String refusal = tuto ? null : payDeclaration(player.server, colony, Config.WAR_DECLARATION_COST.get(), roadCost);
         if (refusal != null)
         {
             return refusal;
         }
         cutTies(player.server, me, you);
-        wars.declare(me, you, player.server.overworld().getGameTime());
+        wars.declare(me, you, player.server.overworld().getGameTime() - (tuto ? noticeTicks() + 1 : 0));
         if (needsRoad)
         {
             WarRoad.start(player.serverLevel(), colony, other, roadCost);
+        }
+        if (tuto)
+        {
+            fr.kodistan.interregne.tutorial.Rivale.onDeclaration(player.server, colony, other, player);
         }
         return null;
     }
@@ -412,6 +418,7 @@ public final class Diplomacy
     public static void victory(final MinecraftServer server, final IColony winner, final IColony loser)
     {
         settle(server, winner, loser, WarRecapPayload.CONQUEST, "§c" + loser.getName() + " est tombée§r : " + winner.getName() + " a pris son hôtel de ville.", 0);
+        fr.kodistan.interregne.tutorial.Rivale.onVictoire(server, winner, loser);
     }
 
     /**
