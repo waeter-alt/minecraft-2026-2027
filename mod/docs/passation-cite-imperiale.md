@@ -1,5 +1,7 @@
 # Passation : cité impériale (2026-12-02, soir)
 
+> **Document historique, à ne pas suivre comme consigne.** Il décrit l'état du projet à sa date. Les règles en vigueur sont dans `CLAUDE.md` (dont la fusion des PR, déléguée à Claude) ; l'état réel se lit dans git.
+
 Ce document permet de reprendre le chantier exactement là où il s'est arrêté. Il a été écrit à l'arrêt du workflow `wf_1b3e0249-2f9`, sur demande de Duncan.
 
 ## 1. Objectif
