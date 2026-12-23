@@ -13,9 +13,9 @@ import org.jetbrains.annotations.Nullable;
 public final class HappinessFactors
 {
     /**
-     * A factor for this citizen: its name, why it is up or down, and what to do (null when nothing is to be done).
+     * A factor for this citizen: its name, why it is up or down (null when the name says it), and what to do (null when nothing is to be done).
      */
-    public record Reading(String name, String why, @Nullable String fix)
+    public record Reading(String name, @Nullable String why, @Nullable String fix)
     {
     }
 
@@ -31,31 +31,30 @@ public final class HappinessFactors
         return switch (id)
         {
             case "security" -> good
-              ? new Reading("Sécurité", "La ville a sa garnison.", null)
+              ? new Reading("Sécurité", null, null)
               : new Reading("Sécurité", "Aucun garde ne protège la ville.", "Achetez des gardes à l'académie ou au champ de tir.");
             case "social" -> good
-              ? new Reading("Ambiance", "Ses voisins vont bien.", null)
-              : new Reading("Ambiance", "Des voisins sont sans maison, malades ou affamés, et ça le touche.",
-                "Réglez les problèmes des autres citoyens.");
-            case "health" -> new Reading("Santé", "Il est malade.", "Cliquez sur la pastille « Malade » de sa fiche.");
+              ? new Reading("Ambiance", null, null)
+              : new Reading("Ambiance", "Des voisins sont sans maison, malades ou affamés.", null);
+            case "health" -> new Reading("Santé", null, "Cliquez sur la pastille « Malade » de sa fiche.");
             case "idleatjob" -> new Reading("Désœuvrement", "Il est à son poste mais ne peut pas travailler.",
               "Voyez ce qui manque dans les demandes de sa hutte.");
             case "slepttonight" -> good
-              ? new Reading("Sommeil", "Il dort bien.", null)
+              ? new Reading("Sommeil", null, null)
               : new Reading("Sommeil", "Il n'a pas dormi depuis deux nuits ou plus.", "Il lui faut une maison avec un lit.");
             case "food" -> good
-              ? new Reading("Repas", "Il mange varié et de bonne qualité.", null)
+              ? new Reading("Repas", null, null)
               : new Reading("Repas", "Ses repas manquent de variété ou de qualité. Plus sa maison est grande, plus il est exigeant.",
                 "Proposez plus de plats différents au restaurant.");
-            case "greatfood" -> new Reading("Bon repas", "Il a mangé un plat de grande qualité il y a peu.", null);
+            case "greatfood" -> new Reading("Bon repas", null, null);
             case "school" -> good
-              ? new Reading("École", "Il va à l'école.", null)
+              ? new Reading("École", null, null)
               : new Reading("École", "Cet enfant ne va pas à l'école.", "Construisez une école.");
-            case "mysticalsite" -> new Reading("Site mystique", "La ville possède un site mystique.", null);
-            case "damage" -> new Reading("Blessure", "Il a été blessé aujourd'hui.", null);
-            case "death" -> new Reading("Deuil", "Un habitant est mort ces derniers jours.", null);
-            case "raidwithoutdeath" -> new Reading("Raid repoussé", "La ville a repoussé un raid sans perdre personne.", null);
-            case "quest" -> new Reading("Quête", good ? "Une quête lui a fait plaisir." : "Une quête l'a contrarié.", null);
+            case "mysticalsite" -> new Reading("Site mystique", null, null);
+            case "damage" -> new Reading("Blessure", null, null);
+            case "death" -> new Reading("Deuil", null, null);
+            case "raidwithoutdeath" -> new Reading("Raid repoussé", null, null);
+            case "quest" -> new Reading("Quête", null, null);
             default -> new Reading(Component.translatable(NAME_KEY + id).getString(), Component.translatable(DESC_KEY + id).getString(), null);
         };
     }

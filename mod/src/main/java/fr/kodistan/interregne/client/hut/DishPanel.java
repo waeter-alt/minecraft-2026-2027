@@ -33,7 +33,8 @@ final class DishPanel
         final boolean bring = steps.size() > 1;
         final Component title = dish.getHoverName().copy().withStyle(net.minecraft.ChatFormatting.BOLD);
         final List<String> places = new ArrayList<>();
-        int inner = Math.max(font.width(title), font.width(footer));
+        final boolean hasFooter = footer != null && !footer.isEmpty();
+        int inner = hasFooter ? Math.max(font.width(title), font.width(footer)) : font.width(title);
         for (final DishRecipes.Step step : steps)
         {
             final String place = place(step);
@@ -54,7 +55,7 @@ final class DishPanel
         final int rawRows = bring ? (card.raw().size() + perRow - 1) / perRow : 0;
 
         final int width = inner + PAD * 2;
-        final int height = PAD * 2 + 12 + (steps.isEmpty() ? 11 : steps.size() * STEP_H) + (bring ? 4 + rawRows * 18 : 0) + 11;
+        final int height = PAD * 2 + 12 + (steps.isEmpty() ? 11 : steps.size() * STEP_H) + (bring ? 4 + rawRows * 18 : 0) + (hasFooter ? 11 : 0);
         // Beside the pointer, on whichever side has room
         int x = mouseX + 12;
         if (x + width > screenW - 4)
@@ -103,7 +104,10 @@ final class DishPanel
             }
             cy += rawRows * 18;
         }
-        graphics.drawString(font, Ui.fit(font, footer, inner), left, cy + 2, Palette.MUTED, false);
+        if (hasFooter)
+        {
+            graphics.drawString(font, Ui.fit(font, footer, inner), left, cy + 2, Palette.MUTED, false);
+        }
         graphics.pose().popPose();
     }
 

@@ -17,8 +17,6 @@ import org.jetbrains.annotations.Nullable;
  */
 final class BankBody implements HutBody
 {
-    private static final String MANAGERS = "Réservé au propriétaire et aux officiers de la ville.";
-
     @Nullable
     private static OpenRegionalBankPayload state;
     /** When {@link #state} arrived, in game ticks: the upgrade countdown runs from there. */
@@ -127,14 +125,16 @@ final class BankBody implements HutBody
 
         final long purse = kit.purse();
         final String depositWhy = !bank.member() ? "Réservé aux membres de la ville." : full ? "Le trésor est plein : améliore la banque."
-          : purse <= 0 ? "Tu ne portes aucune couronne." : null;
+          : purse <= 0 ? "" : null;
         y = kit.bigButton(graphics, mouseX, mouseY, x, y, width, purse > 0 ? "Verser mes " + BodyKit.couronnes(Math.min(purse, room)) + " au trésor" : "Rien à verser",
-          depositWhy == null, depositWhy == null ? (purse > room ? "Le trésor ne prend que " + BodyKit.couronnes(room) + " de plus." : null) : depositWhy,
+          depositWhy == null, depositWhy == null ? (purse > room ? "Le trésor ne prend que " + BodyKit.couronnes(room) + " de plus." : null)
+            : depositWhy.isEmpty() ? null : depositWhy,
           () -> send(bank, RegionalBankActionPayload.DEPOSIT, 0), Anchors.BANQUE_VERSER);
 
         y = kit.panel(graphics, mouseX, mouseY, x, y, width, "Retirer", bank.manager() ? null : "officiers seulement", BodyKit.AMOUNTS,
-          amount -> !bank.manager() ? MANAGERS : BodyKit.notMore(amount, bank.balance(), "dans le trésor"),
-          amount -> send(bank, RegionalBankActionPayload.WITHDRAW, amount), true, amount -> "il restera " + BodyKit.couronnes(bank.balance() - amount));
+          // Not a manager: greyed by a reason that shows nothing, « officiers seulement » already says why
+          amount -> !bank.manager() ? "" : BodyKit.notMore(amount, bank.balance(), "dans le trésor"),
+          amount -> send(bank, RegionalBankActionPayload.WITHDRAW, amount), true, null);
 
         final int upgrading = upgradeTicksLeft(bank);
         if (upgrading >= 0)
@@ -144,7 +144,7 @@ final class BankBody implements HutBody
         }
         else if (bank.upgradeCost() >= 0)
         {
-            y = kit.note(graphics, x + 2, y + 2, width - 4, "Niveau " + (bank.level() + 1) + " : contient jusqu'à " + BodyKit.couronnes(bank.nextCapacity()), Palette.MUTED) + 4;
+            y = kit.note(graphics, x + 2, y + 2, width - 4, "Niveau " + (bank.level() + 1) + " : " + BodyKit.couronnes(bank.nextCapacity()), Palette.MUTED) + 4;
         }
         return y;
     }

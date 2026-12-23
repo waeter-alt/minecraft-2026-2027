@@ -244,7 +244,7 @@ public final class BodyKit
         {
             host.anchor(anchor, x, y, width, 20);
         }
-        if (over && why != null)
+        if (over && why != null && !why.isEmpty())
         {
             host.hint(why);
         }
@@ -289,7 +289,7 @@ public final class BodyKit
         {
             host.anchor(anchor, x, y, mw, 20);
         }
-        if (over && why != null)
+        if (over && why != null && !why.isEmpty())
         {
             host.hint(why);
         }
@@ -361,7 +361,7 @@ public final class BodyKit
         Ui.coinTight(graphics, cx, y + (height - ColonyHubScreen.PRICE_ICON) / 2, ColonyHubScreen.PRICE_ICON);
         cx += ColonyHubScreen.PRICE_ICON + 3;
         graphics.drawString(font(), figure, cx, textY, payable ? (enabled ? Palette.GREEN_TEXT : Palette.INK) : Palette.RED, false);
-        if (over && why != null)
+        if (over && why != null && !why.isEmpty())
         {
             host.hint(why);
         }
@@ -381,7 +381,7 @@ public final class BodyKit
         {
             host.hit(x, y, width, 14, action);
         }
-        if (over && why != null)
+        if (over && why != null && !why.isEmpty())
         {
             host.hint(why);
         }
@@ -495,7 +495,7 @@ public final class BodyKit
             box.setY(fy + 1);
             host.fieldShown();
             final long typed = typed();
-            final String reason = typed == 0 ? "Tape un montant." : why.apply(typed);
+            final String reason = typed == 0 ? "" : why.apply(typed);
             final int bw = button(graphics, mouseX, mouseY, x + 86, fy, verb, Ui.ButtonStyle.PRIMARY, reason == null, reason, () -> {
                 action.accept(typed);
                 box.setValue("");

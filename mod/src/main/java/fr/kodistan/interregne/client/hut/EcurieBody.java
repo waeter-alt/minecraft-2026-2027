@@ -100,9 +100,7 @@ final class EcurieBody implements HutBody
         }
         final int places = Ecuries.places(niveau);
         final int total = totalFige != null ? totalFige : ExpositionClient.total();
-        final String ligne = total == 0 ? "Le marchand de chevaux de la cité en vend."
-          : total < places ? (places - total > 1 ? "Encore " + (places - total) + " places libres." : "Encore une place libre.")
-            : "Toutes tes places sont prises.";
+        final String ligne = total == 0 ? "Le marchand de chevaux de la cité en vend." : "";
         final int top = y;
         y = kit.hero(graphics, x, y, width, new ItemStack(Items.SADDLE), "TES CHEVAUX", total + " / " + places, ligne);
         kit.heroGauge(graphics, x, top, width, total, places);
@@ -112,7 +110,7 @@ final class EcurieBody implements HutBody
         final boolean loin = loin(building);
         y = kit.bigButton(graphics, mouseX, mouseY, x, y, width, "Ouvrir les box", !loin, loin ? LOIN : null,
           () -> PacketDistributor.sendToServer(new EcurieOuvrirPayload(building.getPosition())));
-        return kit.note(graphics, x, y, width, "Tu retrouves les mêmes chevaux dans toutes les écuries.", Palette.MUTED) + 4;
+        return y + 4;
     }
 
     /** Places, rest, freshly shod: the boxes' window's tiles, greyed with the level that opens them. */
@@ -122,7 +120,7 @@ final class EcurieBody implements HutBody
         final int repos = Ecuries.repos(niveau) / 60;
         final String[] mots = {Ecuries.places(niveau) + " places", repos + " min", "+10 %"};
         final int[] niveaux = {1, 1, Ecuries.NIVEAU_FERRE};
-        final String[] aides = {"Autant de chevaux à toi, dans toutes les écuries.",
+        final String[] aides = {null,
           "Un cheval blessé revient en " + repos + " min, au lieu de " + Ecuries.repos(0) / 60 + " à la cité.",
           "Ferré de frais : il va plus vite pendant " + Ecuries.FERRE_MINUTES + " min en sortant de l'écurie."};
         final float l = (width - 6) / 3F;
@@ -140,9 +138,9 @@ final class EcurieBody implements HutBody
             icone(graphics, i, tx, y + 3);
             graphics.setColor(1, 1, 1, 1);
             graphics.drawString(kit.font(), s, tx + 15, y + 5, ok ? Palette.INK : Palette.MUTED, false);
-            if (Ui.inside(mouseX, mouseY, px, y, pw, 18))
+            if (aides[i] != null && Ui.inside(mouseX, mouseY, px, y, pw, 18))
             {
-                kit.hint(ok ? aides[i] : aides[i] + " Écurie niveau " + niveaux[i] + ".");
+                kit.hint(aides[i]);
             }
         }
         return y + 23;

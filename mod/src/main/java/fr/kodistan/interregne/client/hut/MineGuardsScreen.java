@@ -82,7 +82,7 @@ public final class MineGuardsScreen extends ModuleScreen
     {
         final long assigned = guards().stream().filter(g -> here(g.post())).count();
         y += Ui.banner(graphics, font, x, y, width, assigned == 0 ? Ui.State.WAIT : Ui.State.OK, assigned + " / " + maxGuards() + (maxGuards() > 1 ? " gardes" : " garde"),
-          assigned == 0 ? "personne ne protège la mine" : "ils patrouillent dans la mine");
+          "");
         return y + 19;
     }
 
@@ -106,7 +106,7 @@ public final class MineGuardsScreen extends ModuleScreen
             final String why;
             if (mine)
             {
-                why = guard.citizen().getName() + " retourne à sa tour.";
+                why = null;
             }
             else if (guard.post().getMinePos() != null)
             {
@@ -116,7 +116,7 @@ public final class MineGuardsScreen extends ModuleScreen
             else
             {
                 enabled = assigned < maxGuards();
-                why = enabled ? guard.citizen().getName() + " vient patrouiller dans la mine." : "Assez de gardes : améliore la mine pour en avoir plus.";
+                why = enabled ? null : "Assez de gardes : améliore la mine pour en avoir plus.";
             }
             final int bx = x + width - 4 - buttonWidth(action);
             button(graphics, mouseX, mouseY, bx, y + 4, action, mine ? Ui.ButtonStyle.SECONDARY : Ui.ButtonStyle.PRIMARY, enabled, why, () -> {

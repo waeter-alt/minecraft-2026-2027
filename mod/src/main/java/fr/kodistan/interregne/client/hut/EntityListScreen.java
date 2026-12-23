@@ -110,7 +110,7 @@ public final class EntityListScreen extends ModuleScreen
         }
         final long count = all.stream().filter(id -> on(module, id)).count();
         y += Ui.banner(graphics, font, x, y, width, count == 0 ? Ui.State.WAIT : Ui.State.OK, count + " sur " + all.size() + (count > 1 ? " cochés" : " coché"),
-          count == 0 ? "les gardes ne visent aucun monstre" : "les gardes s'en prennent aux monstres cochés");
+          count == 0 ? "les gardes ne visent aucun monstre" : "");
         y += 18;
         // The search box follows the row, which moves down when the banner takes two lines
         if (search != null)
