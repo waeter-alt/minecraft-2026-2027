@@ -1,5 +1,6 @@
-// [claude-build] Le crochet (grappin 2 puis 3) : vole tout droit (sans gravite) jusqu'a la portee, et ne s'accroche qu'a un point d'ancrage
-// (tag donjon:ancrages) ; sur tout autre bloc il rebondit et disparait. Accroche, il ne tire plus le joueur : le balancier est
+// [claude-build] Le crochet (grappin 2 puis 3) : touche instantanement le point vise, dans la portee (Luca, 2026-12-21 : « fait que ce soit
+// hitscan (trajet instant) » ; lancer), et ne s'accroche qu'a un point d'ancrage (tag donjon:ancrages) ; sur tout autre bloc il ne tient pas.
+// Le vol pas a pas (tick) reste pour un crochet cree autrement. Accroche, il ne tire plus le joueur : le balancier est
 // calcule chez le joueur (GrappinClient), comme tout mouvement de joueur dans Minecraft. Ici, cote serveur : decrocher quand le
 // joueur s'accroupit ou s'eloigne, et pas de degats de chute tant qu'il est tenu par la corde (ils reviennent apres le lacher).
 package fr.atelier.grappin;
@@ -119,14 +120,75 @@ public class Crochet extends ThrowableItemProjectile {
         joueur.fallDistance = 0;                        // tenu par la corde : la chute ne compte qu'a partir du lacher
     }
 
-    /** Aide a la visee : si le trajet de ce tick passe pres d'un point d'ancrage visible, le crochet s'y accroche. */
-    private boolean aimanter(Vec3 de, Vec3 a) {
-        double r = Reglages.AIMANT.get();
-        if (r <= 0) {
+    /**
+     * Le tir instantane : le trajet du regard jusqu'a la portee est parcouru d'un coup, avec les memes regles que le vol (un monstre sur le
+     * trajet arrete le crochet, un point d'ancrage touche ou frole l'accroche, tout autre bloc le fait tomber). Le crochet n'apparait que
+     * s'il tient, deja accroche : la traction commence au tick suivant, comme avant. Rend true s'il s'est accroche.
+     */
+    public static boolean lancer(Level level, Player joueur) {
+        Vec3 oeil = joueur.getEyePosition();
+        Vec3 fin = oeil.add(joueur.getLookAngle().scale(Reglages.PORTEE.get()));
+        Crochet crochet = new Crochet(level, joueur);
+        crochet.setPos(oeil.x, oeil.y, oeil.z);
+        BlockHitResult bloc = level.clip(new ClipContext(oeil, fin, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, crochet));
+        Vec3 arret = bloc.getType() == HitResult.Type.MISS ? fin : bloc.getLocation();
+        EntityHitResult cible = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(level, crochet, oeil, arret,
+                crochet.getBoundingBox().expandTowards(arret.subtract(oeil)).inflate(1.0), crochet::canHitEntity);
+        if (cible != null) {
+            arret = cible.getLocation();                                    // un monstre sur le trajet : le crochet ne passe pas
+        }
+        // Le premier ancrage le long du trajet gagne, touche en plein ou frole : le vol pas a pas d'avant prenait aussi le premier rencontre.
+        Prise frolee = crochet.chercher(oeil, arret);
+        boolean pleine = cible == null && bloc.getType() == HitResult.Type.BLOCK && level.getBlockState(bloc.getBlockPos()).is(Grappin.ANCRAGES);
+        boolean tient = true;
+        if (pleine && (frolee == null || oeil.distanceTo(bloc.getLocation()) <= frolee.t)) {
+            crochet.accrocher(bloc.getLocation(), bloc.getBlockPos());
+        } else if (frolee != null) {
+            crochet.accrocher(frolee.point, frolee.pos);
+        } else {
+            tient = false;
+        }
+        if (!tient) {
+            level.playSound(null, arret.x, arret.y, arret.z, SoundEvents.CHAIN_HIT, SoundSource.PLAYERS, 0.8F, 1.6F);
+            if (level instanceof net.minecraft.server.level.ServerLevel serveur) {
+                serveur.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT, arret.x, arret.y, arret.z, 6, 0.1, 0.1, 0.1, 0.05);
+            }
             return false;
         }
+        level.addFreshEntity(crochet);
+        return true;
+    }
+
+    private void accrocher(Vec3 point, BlockPos ancrage) {
+        setPos(point.x, point.y, point.z);
+        setDeltaMovement(Vec3.ZERO);
+        this.entityData.set(ACCROCHE, true);
+        AnneauTraction.accroche(level(), ancrage);                          // un anneau de traction se tire quand on s'y accroche
+        level().playSound(null, getX(), getY(), getZ(), SoundEvents.CHAIN_PLACE, SoundSource.PLAYERS, 1.0F, 0.8F);
+    }
+
+    /** Un point d'ancrage frole : sa position, sa distance le long du trajet (t, en blocs), et le point de sa face ou poser le crochet. */
+    private record Prise(BlockPos pos, double t, Vec3 point) {
+    }
+
+    /** Aide a la visee : si le trajet de ce tick passe pres d'un point d'ancrage visible, le crochet s'y accroche. */
+    private boolean aimanter(Vec3 de, Vec3 a) {
+        Prise p = chercher(de, a);
+        if (p == null) {
+            return false;
+        }
+        accrocher(p.point, p.pos);
+        return true;
+    }
+
+    /** Le premier point d'ancrage visible que le trajet de..a frole (a moins de AIMANT blocs), ou null. */
+    private Prise chercher(Vec3 de, Vec3 a) {
+        double r = Reglages.AIMANT.get();
+        if (r <= 0) {
+            return null;
+        }
         BlockPos meilleur = null;
-        double dmin = r;
+        double tmin = Double.MAX_VALUE;
         Vec3 dir = a.subtract(de);
         double lg = dir.length();
         int n = (int) Math.ceil(r);
@@ -138,27 +200,24 @@ public class Crochet extends ThrowableItemProjectile {
             Vec3 c = Vec3.atCenterOf(p);
             double t = lg < 1.0E-6 ? 0 : Math.max(0, Math.min(1, c.subtract(de).dot(dir) / (lg * lg)));
             double d = c.distanceTo(de.add(dir.scale(t))) - 0.5;            // distance du trajet a la surface du bloc (a peu pres)
-            if (d < dmin) {
+            if (d < r && t * lg < tmin) {
                 ClipContext vue = new ClipContext(de.add(dir.scale(t)), c, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this);
                 BlockHitResult h = level().clip(vue);
                 if (h.getType() == HitResult.Type.MISS || h.getBlockPos().equals(p)) {     // pas de bloc entre les deux
-                    dmin = d;
+                    tmin = t * lg;
                     meilleur = p.immutable();
                 }
             }
         }
         if (meilleur == null) {
-            return false;
+            return null;
         }
         Vec3 c = Vec3.atCenterOf(meilleur);
-        Vec3 depuis = position().subtract(c);
-        Vec3 point = c.add(depuis.normalize().scale(0.55));                 // sur la face tournee vers le crochet
-        setPos(point.x, point.y, point.z);
-        setDeltaMovement(Vec3.ZERO);
-        this.entityData.set(ACCROCHE, true);
-        AnneauTraction.accroche(level(), meilleur);                         // un anneau de traction se tire quand on s'y accroche
-        level().playSound(null, getX(), getY(), getZ(), SoundEvents.CHAIN_PLACE, SoundSource.PLAYERS, 1.0F, 0.8F);
-        return true;
+        Vec3 depuis = de.add(a.subtract(de).scale(lg < 1.0E-6 ? 0 : tmin / lg)).subtract(c);
+        if (depuis.lengthSqr() < 1.0E-6) {
+            depuis = de.subtract(c);
+        }
+        return new Prise(meilleur, tmin, c.add(depuis.normalize().scale(0.55)));     // sur la face tournee vers le trajet
     }
 
     @Override
