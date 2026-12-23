@@ -131,13 +131,12 @@ public final class HutProduction
             }
             case Huts.FARMER -> Farms.produce(colony, building);
             case Huts.PLANTATION -> Plantations.produce(colony, building);
-            case Huts.FLORIST -> Florists.produce(building, amount);
+            case Huts.FLORIST -> Florists.produce(building, ServiceHuts.useCompost(building) ? ServiceRules.withCompost(amount) : amount);
             case Huts.BEEKEEPER -> {
                 produce(building, Items.HONEYCOMB, amount, Items.HONEY_BOTTLE, 0.3, null, 0, random);
                 Apiary.placeHives(level, building);
             }
-            default -> {
-            }
+            default -> ServiceHuts.cycle(colony, level, building, id);
         }
         // Crafters (the plantation's paper too) turn the warehouse's surplus into what it lacks
         Workshops.craftSurplus(colony, building);
