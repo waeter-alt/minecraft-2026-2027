@@ -22,14 +22,20 @@ public record AdminVillesPayload(List<VilleRow> villes) implements CustomPacketP
      * @param bouclierS  seconds of shield left, 0 without one
      * @param chantiers  building sites running
      * @param places     player places (members allowed), admins' bonus included
+     * @param malades    citizens sick now
+     * @param affames    citizens hungry now (saturation under MineColonies' low mark)
+     * @param gens       the members, owner first
      */
     public record VilleRow(int id, String nom, String owner, int thLevel, long influence, long tresor, long capacite, int membres,
-                           int citoyens, boolean enGuerre, long bouclierS, int chantiers, int places)
+                           int citoyens, boolean enGuerre, long bouclierS, int chantiers, int places, int malades, int affames, List<Membre> gens)
     {
+        public static final int MAX_GENS = 16;
+
         public VilleRow
         {
             nom = Wire.clip(nom, 40);
             owner = Wire.clip(owner, 16);
+            gens = Wire.clip(gens, MAX_GENS);
         }
 
         static void write(final FriendlyByteBuf buf, final VilleRow r)
@@ -47,12 +53,36 @@ public record AdminVillesPayload(List<VilleRow> villes) implements CustomPacketP
             buf.writeVarLong(r.bouclierS());
             buf.writeVarInt(r.chantiers());
             buf.writeVarInt(r.places());
+            buf.writeVarInt(r.malades());
+            buf.writeVarInt(r.affames());
+            Wire.writeList(buf, r.gens(), Membre::write);
         }
 
         static VilleRow read(final FriendlyByteBuf buf)
         {
             return new VilleRow(buf.readVarInt(), buf.readUtf(40), buf.readUtf(16), buf.readVarInt(), buf.readVarLong(), buf.readVarLong(),
-              buf.readVarLong(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean(), buf.readVarLong(), buf.readVarInt(), buf.readVarInt());
+              buf.readVarLong(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean(), buf.readVarLong(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
+              buf.readVarInt(), Wire.readList(buf, MAX_GENS, Membre::read));
+        }
+    }
+
+    /** A member of a town. */
+    public record Membre(java.util.UUID uuid, String nom)
+    {
+        public Membre
+        {
+            nom = Wire.clip(nom, 16);
+        }
+
+        static void write(final FriendlyByteBuf buf, final Membre m)
+        {
+            net.minecraft.core.UUIDUtil.STREAM_CODEC.encode(buf, m.uuid());
+            buf.writeUtf(m.nom(), 16);
+        }
+
+        static Membre read(final FriendlyByteBuf buf)
+        {
+            return new Membre(net.minecraft.core.UUIDUtil.STREAM_CODEC.decode(buf), buf.readUtf(16));
         }
     }
 

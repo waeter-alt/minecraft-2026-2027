@@ -69,7 +69,35 @@ public enum AdminAction
     PUBLIC_ASSIS(32, 0, 0, false),
     PUBLIC_LIBERER(33, 0, 0, false),
     /** cible = town id, n = -1 one player place fewer, 1 one more. Fewer than its members sends nobody off. */
-    PLACES(34, -1, 1, true);
+    PLACES(34, -1, 1, true),
+    /** cible = attacker town id, arg = defender town id, n = 0 with its notice, 1 open at once. Free. */
+    GUERRE_DECLARER(35, 0, 1, true),
+    /** cible = attacker town id, arg = defender town id: the notice is over now. */
+    GUERRE_OUVRIR(36, 0, 0, true),
+    /** cible = attacker town id, arg = defender town id: fresh troops at the defender's gates (war open). */
+    ASSAUT_LANCER(37, 0, 0, true),
+    /** cible = attacker town id, arg = defender town id: the assault's chrono runs out now. */
+    ASSAUT_FINIR(38, 0, 0, true),
+    /** cible = town id, arg = the other town id: allied at once, as a real signing. */
+    ALLIANCE_POSER(39, 0, 0, true),
+    /** cible = town id, arg = the other town id. */
+    ALLIANCE_ROMPRE(40, 0, 0, true),
+    /** cible = town id, n = Influence taken away (never below 0). */
+    RETRAIT_INFLUENCE(41, 1, 10_000, true),
+    /** cible = UUID of a player online, brought next to the admin. */
+    JOUEUR_FAIRE_VENIR(42, 0, 0, false),
+    /** cible = UUID of a player online: the starter kit again. */
+    JOUEUR_KIT(43, 0, 0, false),
+    /** cible = UUID: out of his town at once, with no notice and no wait. */
+    JOUEUR_RETIRER(44, 0, 0, false),
+    /** cible = UUID: the 24 h wait after leaving a town is over. */
+    JOUEUR_ATTENTE(45, 0, 0, false),
+    /** cible = town id, arg = UUID of a player without a town, who joins it. */
+    JOUEUR_AJOUTER(46, 0, 0, true),
+    /** cible = town id, n = the town hall's level. */
+    NIVEAU_HDV(47, 1, 5, true),
+    /** n = how many times faster the server runs, 1 for the normal speed. */
+    VITESSE(48, 1, 10, false);
 
     private final int id;
     private final long min;

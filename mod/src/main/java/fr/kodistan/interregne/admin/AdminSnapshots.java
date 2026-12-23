@@ -168,9 +168,29 @@ public final class AdminSnapshots
             rows.add(new AdminVillesPayload.VilleRow(colony.getID(), colony.getName(), colony.getPermissions().getOwnerName(),
               hall == null ? 0 : hall.getBuildingLevel(), Influence.get(server, colony.getID()), banks.balance(colony), banks.capacity(colony), members,
               colony.getCitizenManager().getCurrentCitizenCount(), atWar, seconds(wars.shieldLeft(colony.getID(), now)),
-              ConstructionManager.sitesOf(colony).size(), fr.kodistan.interregne.politics.membres.MembresData.get(server).places(colony.getID())));
+              ConstructionManager.sitesOf(colony).size(), fr.kodistan.interregne.politics.membres.MembresData.get(server).places(colony.getID()),
+              (int) colony.getCitizenManager().getCitizens().stream().filter(c -> c.getCitizenDiseaseHandler().isSick()).count(),
+              (int) colony.getCitizenManager().getCitizens().stream()
+                .filter(c -> c.getSaturation() < com.minecolonies.api.util.constant.CitizenConstants.LOW_SATURATION).count(),
+              gens(colony)));
         }
         return new AdminVillesPayload(rows);
+    }
+
+    /** The members of a town, its owner first. */
+    private static List<AdminVillesPayload.Membre> gens(final IColony colony)
+    {
+        final UUID owner = colony.getPermissions().getOwner();
+        return Membership.members(colony).stream()
+          .sorted(Comparator.comparing((com.minecolonies.api.colony.permissions.ColonyPlayer m) -> !m.getID().equals(owner)))
+          .map(m -> new AdminVillesPayload.Membre(m.getID(), m.getName()))
+          .toList();
+    }
+
+    private static long attente(final MinecraftServer server, final UUID id)
+    {
+        final long left = fr.kodistan.interregne.politics.membres.MembresData.get(server).attenteFin(id) - fr.kodistan.interregne.politics.membres.Membres.now();
+        return left > 0 ? (left + 999) / 1000 : 0;
     }
 
     public static AdminJoueursPayload joueurs(final MinecraftServer server)
@@ -185,7 +205,7 @@ public final class AdminSnapshots
             final IColony colony = Membership.colonyOf(server, online.getUUID());
             rows.add(new AdminJoueursPayload.JoueurRow(online.getUUID(), online.getGameProfile().getName(), colony == null ? "" : colony.getName(), true,
               Wallet.value(new PlayerMainInvWrapper(online.getInventory())), bank.balance(online.getUUID()), empire.isIntendant(online.getUUID()),
-              place(server, online)));
+              place(server, online), attente(server, online.getUUID())));
         }
         final Map<UUID, String> offline = new LinkedHashMap<>();
         for (final IColony colony : Membership.overworldColonies(server))
@@ -196,7 +216,7 @@ public final class AdminSnapshots
         offline.forEach((id, name) -> {
             final IColony colony = Membership.colonyOf(server, id);
             rows.add(new AdminJoueursPayload.JoueurRow(id, name, colony == null ? "" : colony.getName(), false, -1, bank.balance(id),
-              empire.isIntendant(id), ""));
+              empire.isIntendant(id), "", attente(server, id)));
         });
         return new AdminJoueursPayload(rows);
     }
@@ -259,7 +279,12 @@ public final class AdminSnapshots
                 shields.add(new AdminGuerresPayload.BouclierRow(id, AdminJournal.townName(server, id), seconds(left)));
             }
         });
-        return new AdminGuerresPayload(rows, shields);
+        final List<AdminGuerresPayload.AllianceRow> alliances = new ArrayList<>();
+        for (final int[] pair : fr.kodistan.interregne.politics.Alliances.get(server).alliedPairs())
+        {
+            alliances.add(new AdminGuerresPayload.AllianceRow(pair[0], pair[1], AdminJournal.townName(server, pair[0]), AdminJournal.townName(server, pair[1])));
+        }
+        return new AdminGuerresPayload(rows, shields, alliances);
     }
 
     public static AdminArenePayload arene(final MinecraftServer server)

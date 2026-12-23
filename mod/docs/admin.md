@@ -17,6 +17,17 @@
 - **Téléports** : refusés en partie d'arène (« Quitte d'abord la partie ») et sur l'écran de mort. Un admin monté descend de sa monture. Vers l'arène, il arrive en spectateur.
 - **Joueur de test** : l'admin quitte l'Intendance, passe en survie et peut fonder une seconde ville, qui devient sa ville de référence. « Redevenir Intendant » rend tout.
 
+## Pilotage d'une partie à plusieurs villes
+
+Ajouté pour le test multijoueur V1 (26/12). Tout est gratuit et passe outre les règles des joueurs (coûts, rangs), sauf ce qui casserait l'état du jeu.
+
+- **Guerres** (onglet Guerres, « Entre deux villes ») : deux villes choisies (attaquant, défenseur). « Déclarer » (préavis normal) ou « Sans préavis » : ni Influence ni couronnes, une route de guerre gratuite si les villes n'en ont pas, une alliance entre elles rompue ; un bouclier ne l'empêche pas. Sur chaque guerre, le bouton d'étape suit son état : « Lever le préavis », puis « Lancer un assaut » (4 légionnaires et 2 archers neufs aux portes du défenseur, sans marche), puis « Finir l'assaut » (le chrono tombe à zéro : l'assaut se termine comme à la fin du temps, la guerre continue). Le reste ne change pas : fin de guerre avec ou sans vainqueur.
+- **Alliances** : « Allier » signe tout de suite, avec l'Influence d'une première signature et la route d'alliance, comme en jeu (la commande `/diplomatie allier` ne donne pas l'Influence). Refusé entre deux villes en guerre. « Rompre » agit comme une rupture par l'une d'elles : la route reste.
+- **Influence** (onglet Tests) : « Retirer ★ », jamais sous zéro. Il en faut 20 pour qu'un joueur déclare une guerre.
+- **Un joueur** (onglet Joueurs, menu déroulant ou clic sur sa ligne) : Y aller, Faire venir (refusé en partie d'arène ou s'il est mort), Équipement de départ (le kit de première connexion, en plus de ce qu'il porte), Retirer de sa ville (sans préavis ni attente ; refusé s'il en est le seul membre ou si la ville est en guerre), Ajouter à la ville choisie (comme une invitation acceptée ; refusé si elle est pleine), Lever l'attente de 24 h après un départ.
+- **Une ville** (onglet Villes) : niveau de l'hôtel de ville de 1 à 5 en un clic (chaque niveau franchi est validé comme par un bâtisseur, donc ses déblocages suivent ; le bâtiment garde son apparence), habitants avec malades et affamés, membres avec « Retirer ».
+- **Vitesse** (onglet Tests) : le serveur tourne ×1, ×2, ×5 ou ×10. Tout accélère (villes, chantiers, préavis, assauts) ; un serveur chargé ne suit pas. Revient à ×1 au redémarrage.
+
 ## Tablette
 
 - Liée à l'UUID de l'opérateur qui l'a reçue (`/admin` n'en donne qu'une). Elle n'est qu'une clé : chaque action derrière reste revérifiée par le serveur.
@@ -46,7 +57,7 @@
 
 - JUnit `mod/src/test/java/fr/kodistan/interregne/admin/` : journal (borne, sauvegarde, regroupement par heure, pages), glissement de la pause, ids figés des actions, paquets à leur taille maximale.
 - GameTests `dev/gametest/TabletteTests.java` : tablette retirée à un non-opérateur et au déop, `/admin` n'en donne qu'une, jamais dans un coffre, jamais jetée ni perdue à la mort ; public assis qui ne peut pas se lever, sièges lus, libération.
-- GameTests `dev/gametest/AdminTests.java` : chaque action refusée à un non-opérateur sans rien changer, chaque action acceptée pour un opérateur avec son effet, chantier fini une seule fois, fin de guerre en plein assaut, pause, joueur de test, journal, arène.
+- GameTests `dev/gametest/AdminTests.java` : chaque action refusée à un non-opérateur sans rien changer, chaque action acceptée pour un opérateur avec son effet (pilotage compris : guerre, alliance, Influence, hôtel de ville, vitesse, joueur), assaut lancé puis fini depuis la tablette, chantier fini une seule fois, fin de guerre en plein assaut, pause, joueur de test, journal, arène.
 
 ## Limites connues
 

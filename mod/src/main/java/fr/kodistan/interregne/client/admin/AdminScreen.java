@@ -93,6 +93,8 @@ public final class AdminScreen extends ParchmentScreen
     private long lastHitAt;
     /** The town list of the shared picker is unfolded. */
     boolean pickerOpen;
+    /** The key of the other picker unfolded ({@link #picker}), "" for none. */
+    String openPicker = "";
 
     final AdminTestsPage tests = new AdminTestsPage(this);
     final AdminArenePage arene = new AdminArenePage(this);
@@ -175,7 +177,11 @@ public final class AdminScreen extends ParchmentScreen
             }
             case DONJONS -> ClientAdmin.request(AdminRequestPayload.DONJONS, "", 0, (byte) 0);
             case VILLES -> ClientAdmin.request(AdminRequestPayload.VILLES, "", 0, (byte) 0);
-            case JOUEURS -> ClientAdmin.request(AdminRequestPayload.JOUEURS, "", 0, (byte) 0);
+            case JOUEURS ->
+            {
+                ClientAdmin.request(AdminRequestPayload.JOUEURS, "", 0, (byte) 0);
+                ClientAdmin.request(AdminRequestPayload.VILLES, "", 0, (byte) 0);
+            }
             case ECONOMIE -> ClientAdmin.request(AdminRequestPayload.ECONOMIE, "", 0, (byte) 0);
             case JOURNAL -> journal.request();
             case SERVEUR ->
@@ -191,6 +197,7 @@ public final class AdminScreen extends ParchmentScreen
         page = target;
         scroll = 0;
         pickerOpen = false;
+        openPicker = "";
         confirm.disarm();
         setFocused(null);
         requestPage();
@@ -634,7 +641,10 @@ public final class AdminScreen extends ParchmentScreen
         Ui.plate(graphics, cx, y, cx + cw, y + BH, over ? Palette.CARD_HOVER : Palette.PAPER_LIGHT, Palette.SELECTED, Palette.PAPER_LIGHT);
         graphics.drawString(font, name, cx + 5, y + 3, Palette.INK, false);
         PlayDriver.seen("ville ▾", cx, y, cw, BH, true);
-        addHit(cx, y, cw, BH, () -> pickerOpen = !pickerOpen);
+        addHit(cx, y, cw, BH, () -> {
+            pickerOpen = !pickerOpen;
+            openPicker = "";
+        });
         if (over)
         {
             hint = pickerOpen ? "Replier la liste" : "Choisir une autre ville (aussi par un clic dans l'onglet Villes)";
@@ -673,6 +683,69 @@ public final class AdminScreen extends ParchmentScreen
             });
         }
         return ny + (rows.size() + columns - 1) / columns * 13 + GAP;
+    }
+
+    /**
+     * « lead [name ▾] » over a list of {@code labels}; unfolded, the list follows, two columns when wide. Only one such
+     * picker is open at a time, named by {@code key}. Returns the y below.
+     */
+    int picker(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width, final String lead, final String key,
+      final List<String> labels, final int current, final java.util.function.IntConsumer choose)
+    {
+        graphics.drawString(font, lead, x, y + 3, Palette.MUTED, false);
+        final int cx = x + font.width(lead);
+        if (labels.isEmpty() || current < 0)
+        {
+            graphics.drawString(font, fit("aucun", width - font.width(lead)), cx, y + 3, Palette.INK, false);
+            return y + BH + GAP;
+        }
+        final boolean open = key.equals(openPicker);
+        final String name = fit(labels.get(current), width - font.width(lead) - 22) + (open ? "  ▴" : "  ▾");
+        final int cw = font.width(name) + 10;
+        final boolean over = over(mouseX, mouseY, cx, y, cw, BH);
+        Ui.plate(graphics, cx, y, cx + cw, y + BH, over ? Palette.CARD_HOVER : Palette.PAPER_LIGHT, Palette.SELECTED, Palette.PAPER_LIGHT);
+        graphics.drawString(font, name, cx + 5, y + 3, Palette.INK, false);
+        PlayDriver.seen(key + " ▾", cx, y, cw, BH, true);
+        addHit(cx, y, cw, BH, () -> {
+            openPicker = open ? "" : key;
+            pickerOpen = false;
+        });
+        if (over && open)
+        {
+            hint = "Replier la liste";
+        }
+        final int ny = y + BH + GAP;
+        if (!open)
+        {
+            return ny;
+        }
+        final int columns = width >= 300 ? 2 : 1;
+        final int cellW = (width - (columns - 1) * GAP) / columns;
+        for (int i = 0; i < labels.size(); i++)
+        {
+            final int rx = x + (i % columns) * (cellW + GAP);
+            final int ry = ny + (i / columns) * 13;
+            final boolean on = i == current;
+            final boolean rowOver = over(mouseX, mouseY, rx, ry, cellW, 12);
+            if (on || rowOver)
+            {
+                Ui.plate(graphics, rx, ry, rx + cellW, ry + 12, on ? Palette.LEATHER : Palette.CARD_HOVER, on ? Palette.EDGE : Palette.RULE,
+                  on ? Palette.LEATHER_LIGHT : Palette.CARD_HOVER);
+            }
+            final String shown = fit(labels.get(i), cellW - 8);
+            graphics.drawString(font, shown, rx + 4, ry + 2, on ? Palette.GOLD_TEXT : Palette.INK, false);
+            PlayDriver.seen(key + " : " + labels.get(i), rx, ry, cellW, 12, true);
+            if (rowOver && !shown.equals(labels.get(i)))
+            {
+                hint = labels.get(i);
+            }
+            final int index = i;
+            addHit(rx, ry, cellW, 12, () -> {
+                openPicker = "";
+                choose.accept(index);
+            });
+        }
+        return ny + (labels.size() + columns - 1) / columns * 13 + GAP;
     }
 
     // --- Input ---
@@ -757,8 +830,16 @@ public final class AdminScreen extends ParchmentScreen
             }
             case "liste" ->
             {
-                screen.pickerOpen = true;
-                screen.scroll = screen.page == Page.VILLES ? 0 : 175;
+                switch (screen.page)
+                {
+                    case GUERRES -> screen.openPicker = "defenseur";
+                    case JOUEURS -> screen.openPicker = "joueur";
+                    default ->
+                    {
+                        screen.pickerOpen = true;
+                        screen.scroll = screen.page == Page.VILLES ? 0 : 175;
+                    }
+                }
             }
             case "annonce" ->
             {

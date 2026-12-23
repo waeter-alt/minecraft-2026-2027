@@ -59,6 +59,11 @@ public final class ClientAdmin
 
     /** The town the Tests page acts on; -1 before one is chosen. */
     static int ville = -1;
+    /** The second town of the Guerres page (the defender, the other ally); -1 before one is chosen. */
+    static int villeB = -1;
+    /** The player the Joueurs page acts on; null before one is chosen. */
+    @Nullable
+    static UUID joueur;
 
     /** Made-up data for a capture: nothing is sent, nothing received replaces it. */
     static boolean fake;
@@ -193,6 +198,8 @@ public final class ClientAdmin
         result = null;
         paused = false;
         ville = -1;
+        villeB = -1;
+        joueur = null;
         fake = false;
     }
 
@@ -259,6 +266,56 @@ public final class ClientAdmin
         return villes.villes().get(0);
     }
 
+    /** The second town of the Guerres page: never the first one. */
+    @Nullable
+    static AdminVillesPayload.VilleRow villeAutre()
+    {
+        final AdminVillesPayload.VilleRow first = villeChoisie();
+        if (first == null)
+        {
+            return null;
+        }
+        AdminVillesPayload.VilleRow fallback = null;
+        for (final AdminVillesPayload.VilleRow row : villes.villes())
+        {
+            if (row.id() == first.id())
+            {
+                continue;
+            }
+            if (row.id() == villeB)
+            {
+                return row;
+            }
+            if (fallback == null)
+            {
+                fallback = row;
+            }
+        }
+        villeB = fallback == null ? -1 : fallback.id();
+        return fallback;
+    }
+
+    /** The player of the Joueurs page: the one chosen, otherwise the first online. */
+    @Nullable
+    static AdminJoueursPayload.JoueurRow joueurChoisi()
+    {
+        if (joueurs == null || joueurs.joueurs().isEmpty())
+        {
+            return null;
+        }
+        for (final AdminJoueursPayload.JoueurRow row : joueurs.joueurs())
+        {
+            if (row.uuid().equals(joueur))
+            {
+                return row;
+            }
+        }
+        final AdminJoueursPayload.JoueurRow first = joueurs.joueurs().stream().filter(AdminJoueursPayload.JoueurRow::enLigne).findFirst()
+          .orElse(joueurs.joueurs().get(0));
+        joueur = first.uuid();
+        return first;
+    }
+
     /** Seconds left of a countdown the server gave at {@code since}, never below zero. */
     static long left(final long seconds, final long since)
     {
@@ -284,7 +341,7 @@ public final class ClientAdmin
             villes = new AdminVillesPayload(List.of());
             economie = new fr.kodistan.interregne.admin.net.AdminEconomiePayload(0, "2026-12-21", 0, 0, 0, 0, 0, List.of(), 0, 80, List.of());
             joueurs = new AdminJoueursPayload(List.of());
-            guerres = new AdminGuerresPayload(List.of(), List.of());
+            guerres = new AdminGuerresPayload(List.of(), List.of(), List.of());
             arene = new AdminArenePayload(AdminArenePayload.MODE_FERMEE, "", "", AdminArenePayload.STATUT_FERMEE, false, List.of(), List.of());
             donjons = new AdminDonjonsPayload(List.of(
               new AdminDonjonsPayload.DonjonRow("donjon_1", "Donjon 1", "", false, List.of(), List.of()),
@@ -303,10 +360,13 @@ public final class ClientAdmin
         {
             final String name = i < names.length ? names[i] : names[i % names.length] + " " + (i / names.length + 1);
             towns.add(new AdminVillesPayload.VilleRow(i + 1, name, i == 0 ? "Bartholomew_1987" : "Joueur" + i, 1 + i % 5, 1240L * (i % 7) + 35,
-              125_000L / (i + 1), 150_000L / (1 + i % 3), 1 + i % 4, 8 + i * 3 % 40, i < 4, i == 5 ? 7200 : 0, i % 3, i == 0 ? 3 : 2));
+              125_000L / (i + 1), 150_000L / (1 + i % 3), 1 + i % 4, 8 + i * 3 % 40, i < 4, i == 5 ? 7200 : 0, i % 3, i == 0 ? 3 : 2, i % 3,
+              i % 4 == 1 ? 2 : 0, i == 0 ? List.of(new AdminVillesPayload.Membre(new UUID(0, 0), "Bartholomew_1987"),
+                new AdminVillesPayload.Membre(new UUID(0, 40), "Joueur_40")) : List.of(new AdminVillesPayload.Membre(new UUID(0, 100 + i), "Joueur" + i))));
         }
         villes = new AdminVillesPayload(towns);
         ville = 1;
+        villeB = 2;
         economie = new fr.kodistan.interregne.admin.net.AdminEconomiePayload(48_620, "2026-12-21", 1_284, 6_930, 312, 9_870, 3_640,
           List.of(new fr.kodistan.interregne.admin.net.AdminEconomiePayload.CaravaneRow(names[0], 214, 1_076, 35, 412),
             new fr.kodistan.interregne.admin.net.AdminEconomiePayload.CaravaneRow("Bourg-Épine", 64, 128, 88, 37)),
@@ -323,15 +383,18 @@ public final class ClientAdmin
             final boolean online = i < 12;
             players.add(new AdminJoueursPayload.JoueurRow(new UUID(0, i), i == 0 ? "Bartholomew_1987" : "Joueur_" + i,
               i % 9 == 8 ? "" : towns.get(i % towns.size()).nom(), online, online ? 1_388L * (i + 1) : -1, 25_000L * (i % 5), i < 2,
-              online ? places[i % places.length] : ""));
+              online ? places[i % places.length] : "", i == 8 ? 51_300 : 0));
         }
         joueurs = new AdminJoueursPayload(players);
+        joueur = new UUID(0, 8);
 
         guerres = new AdminGuerresPayload(List.of(
           new AdminGuerresPayload.GuerreRow(1, 2, towns.get(0).nom(), towns.get(1).nom(), true, 0, true, 252, 35, false),
           new AdminGuerresPayload.GuerreRow(3, 4, towns.get(2).nom(), towns.get(3).nom(), true, 0, false, 0, 0, true),
           new AdminGuerresPayload.GuerreRow(7, 2, towns.get(6).nom(), towns.get(1).nom(), false, 1500, false, 0, 0, false)),
-          List.of(new AdminGuerresPayload.BouclierRow(6, towns.get(5).nom(), 7200), new AdminGuerresPayload.BouclierRow(9, towns.get(8).nom(), 86_000)));
+          List.of(new AdminGuerresPayload.BouclierRow(6, towns.get(5).nom(), 7200), new AdminGuerresPayload.BouclierRow(9, towns.get(8).nom(), 86_000)),
+          List.of(new AdminGuerresPayload.AllianceRow(1, 5, towns.get(0).nom(), towns.get(4).nom()),
+            new AdminGuerresPayload.AllianceRow(9, 10, towns.get(8).nom(), towns.get(9).nom())));
 
         arene = new AdminArenePayload(AdminArenePayload.MODE_FORCEE, "jungle", "jungle", AdminArenePayload.STATUT_OUVERTE, true, List.of(
           new AdminArenePayload.ArenaRow("jungle", "Jungle", true, 3),

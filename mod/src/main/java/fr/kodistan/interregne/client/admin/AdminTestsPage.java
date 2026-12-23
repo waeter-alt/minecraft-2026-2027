@@ -27,7 +27,25 @@ final class AdminTestsPage extends AdminPage
     private static final List<String> MODES = List.of("Survie", "Créatif", "Aventure", "Spectateur");
     private static final GameType[] TYPES = {GameType.SURVIVAL, GameType.CREATIVE, GameType.ADVENTURE, GameType.SPECTATOR};
 
+    private static final List<String> SPEEDS = List.of("×1", "×2", "×5", "×10");
+    private static final int[] SPEED_N = {1, 2, 5, 10};
+
     private Crate crate = Crate.BOIS;
+
+    /** The speed shown: the closest of {@link #SPEEDS} to the tick rate the server sent. */
+    private static int speedIndex(final Minecraft mc)
+    {
+        final float rate = mc.level == null ? 20F : mc.level.tickRateManager().tickrate();
+        int best = 0;
+        for (int i = 1; i < SPEED_N.length; i++)
+        {
+            if (Math.abs(SPEED_N[i] * 20F - rate) < Math.abs(SPEED_N[best] * 20F - rate))
+            {
+                best = i;
+            }
+        }
+        return best;
+    }
 
     AdminTestsPage(final AdminScreen screen)
     {
@@ -121,6 +139,14 @@ final class AdminTestsPage extends AdminPage
         }
         y = time.bottom() + 3;
         y = s.note(g, "Le jour suivant n'avance que le soleil : guerres, boucliers et dîme gardent leurs échéances, l'arène suit le calendrier réel.",
+          x, y, width) + 4;
+        final String lead = "Vitesse du serveur";
+        final int speedW = s.segmentedW(SPEEDS);
+        final int speed = speedIndex(mc);
+        g.drawString(s.font(), s.fitText(lead, width - speedW - 6), x, y + 3, Palette.MUTED, false);
+        s.segmented(g, mx, my, x + width - speedW, y, SPEEDS, speed, i -> ClientAdmin.act(AdminAction.VITESSE, "", "", SPEED_N[i]));
+        y += AdminScreen.BH + 3;
+        y = s.note(g, "Tout accélère : villes, chantiers, préavis, assauts. Un serveur chargé ne suit pas toujours. Retour à ×1 à chaque redémarrage.",
           x, y, width) + 6;
 
         // One town
@@ -187,6 +213,10 @@ final class AdminTestsPage extends AdminPage
         s.priced(g, mx, my, flow.place(s.pricedW("Donner", figure)), flow.y(), "don-influence", "Donner", AdminScreen.STAR, figure,
           ok(AdminAction.DON_INFLUENCE, amount), why(AdminAction.DON_INFLUENCE, amount, "Influence de la ville, notée au journal."),
           () -> ClientAdmin.act(AdminAction.DON_INFLUENCE, target, "", amount));
+        s.priced(g, mx, my, flow.place(s.pricedW("Retirer", figure)), flow.y(), "retrait-influence", "Retirer", AdminScreen.STAR, figure,
+          ok(AdminAction.RETRAIT_INFLUENCE, amount) && ville.influence() > 0, ville.influence() <= 0 ? "La ville n'a pas d'Influence."
+            : why(AdminAction.RETRAIT_INFLUENCE, amount, "Jamais sous zéro. Noté au journal."),
+          () -> ClientAdmin.act(AdminAction.RETRAIT_INFLUENCE, target, "", amount));
         y = flow.bottom() + AdminScreen.GAP;
 
         // The kind of crate: its item, the chosen one framed in gold, then its button
