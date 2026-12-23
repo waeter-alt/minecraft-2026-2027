@@ -366,6 +366,38 @@ class BrosseTest
         assertEquals(64, m.sol(48, 40));
     }
 
+    @Test
+    void aplanirComblesLeCreuxDUnBlocEffleureParLeBord()
+    {
+        // Partie j2 : sur une place déjà à la hauteur visée, une colonne d'un bloc plus bas que ses voisines, que seul le
+        // bord dégradé du pinceau touche (poids sous 0,5), restait un creux carré de terre au milieu de l'herbe.
+        int px = -1;
+        int pz = -1;
+        for (int z = 34; z <= 46 && px < 0; z++)
+        {
+            for (int x = 34; x <= 46 && px < 0; x++)
+            {
+                final double w = Brosse.poids(40, 40, x, z, 11);
+                if (w > 0 && w < 0.5)
+                {
+                    px = x;
+                    pz = z;
+                }
+            }
+        }
+        assertTrue(px > 0, "une colonne du bord pèse moins d'un demi");
+        final int cx = px;
+        final int cz = pz;
+        final Monde m = new Monde((x, z) -> x == cx && z == cz ? 63 : 64);
+        final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.APLANIR, 1, Brosse.LIMITE, SOL);
+        for (int k = 0; k < 4; k++)
+        {
+            m.ecrire(g.passe(m.uneFois(), 40, 40, 11).cibles());
+        }
+        assertEquals(64, g.visee());
+        assertEquals(64, m.sol(cx, cz), "le creux entouré de la place est comblé");
+    }
+
     // ---- Lisser ----
 
     @Test

@@ -471,7 +471,13 @@ public final class Brosse
                 }
                 c.wMax = Math.max(c.wMax, c.w);
                 final int vers = Integer.signum(visee - c.s0);
-                final int but = c.s0 + (int) Math.round((visee - c.s0) * c.wMax);
+                int but = c.s0 + (int) Math.round((visee - c.s0) * c.wMax);
+                // Partie j2 : entre deux traits, une colonne effleurée par le bord dégradé restait un creux d'un bloc
+                // (ou une bosse) au milieu de la place aplanie. Tenue par trois côtés déjà passés devant elle, elle suit.
+                if (vers != 0 && but == c.h && c.h != visee && Integer.signum(visee - c.h) == vers && entouree(c, vers))
+                {
+                    but = c.h + vers;
+                }
                 // Le talus d'une voisine a pu l'emmener plus loin que son propre but : elle n'en revient pas.
                 if (vers == 0 || Integer.signum(but - c.h) != vers)
                 {
@@ -479,6 +485,21 @@ public final class Brosse
                 }
                 direct(c, c.h + vers * Math.min(APLANIR_PAR_PASSE, Math.abs(but - c.h)));
             }
+        }
+
+        /** Trois de ses quatre voisines au moins sont déjà plus loin qu'elle dans le sens {@code vers}. */
+        private boolean entouree(final Col c, final int vers)
+        {
+            int n = 0;
+            for (final int[] d : COTES)
+            {
+                final Col v = col(c.x + d[0], c.z + d[1]);
+                if (!v.ignoree && (v.h - c.h) * vers >= 1)
+                {
+                    n++;
+                }
+            }
+            return n >= 3;
         }
 
         /**

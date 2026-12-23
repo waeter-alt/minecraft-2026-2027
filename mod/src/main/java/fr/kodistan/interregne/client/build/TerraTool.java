@@ -116,6 +116,24 @@ public final class TerraTool
     /** Aucune colonne sous le pinceau ne peut changer : le trait du bord est rouge avant même le clic. */
     private static boolean toutInterdit;
 
+    // Ce que le geste a changé (partie j2 : un Aplanir ou un Lisser d'un bloc ne se voyait pas, le joueur doutait que ça marche).
+    // Le sol de chaque colonne avant la première passe qui l'approche, puis les colonnes dont le sol a bougé, surlignées
+    // pendant le geste et quelques secondes après, avec le compte des blocs déplacés pour la carte.
+    private static final long TRACE_MS = 4000;
+    private static final long TRACE_CALCUL_MS = 300;
+    /** Au-delà, les colonnes de plus sont ignorées : un très long geste garde un surlignage partiel plutôt que de ralentir. */
+    private static final int TRACE_MAX = 8000;
+    /** Le talus d'une passe déborde du pinceau : la trace prend ces colonnes de plus autour. */
+    private static final int TRACE_MARGE = 4;
+    private static final Map<Long, Integer> AVANT = new HashMap<>();
+    /** {x, y, z} : une colonne dont le sol a bougé depuis le début du geste. */
+    private static List<float[]> changees = List.of();
+    private static int deplaces;
+    private static long traceA;
+    private static long debutA;
+    /** Fin du dernier geste (0 pendant un geste) : la trace s'efface {@link #TRACE_MS} après. */
+    private static long finA;
+
     private TerraTool()
     {
     }
@@ -125,8 +143,9 @@ public final class TerraTool
         relacher();
         cursor = null;
         mode = Brosse.Mode.APLANIR;
-        // La taille choisie reste d'une ouverture de l'outil à l'autre, comme l'historique (partie j1)
-        diametre = Brosse.diametre(Mth.clamp(diametre, Config.TERRA_BROSSE_MIN.get(), Config.TERRA_BROSSE_MAX.get()));
+        // La taille choisie reste d'une ouverture de l'outil à l'autre, comme l'historique (partie j1). Pas de Config ici :
+        // reset() tourne aussi en quittant le monde, config serveur déjà déchargée (plantage du client en fin de j1 et j2) ;
+        // setDiametre la borne déjà et le serveur revérifie chaque passe.
         oublier();
     }
 
@@ -140,6 +159,28 @@ public final class TerraTool
         bord = List.of();
         hachures = List.of();
         toutInterdit = false;
+        effacerTrace();
+    }
+
+    private static void effacerTrace()
+    {
+        AVANT.clear();
+        changees = List.of();
+        deplaces = 0;
+        finA = 0;
+    }
+
+    /**
+     * Les blocs que le geste en cours (ou fini depuis moins de quelques secondes) a déplacés, en somme des écarts de sol ;
+     * -1 hors geste et sans trace, ou au tout début d'un geste quand le serveur n'a pas encore pu répondre.
+     */
+    public static int deplaces()
+    {
+        if (AVANT.isEmpty() || (tenu && deplaces == 0 && Util.getMillis() - debutA < 700))
+        {
+            return -1;
+        }
+        return deplaces;
     }
 
     static boolean hasCursor()
@@ -240,6 +281,11 @@ public final class TerraTool
         final Sol.Colonne lue = lire(cursor.getX(), cursor.getZ());
         visee = lue.a(Sol.INCONNU) ? cursor.getY() : lue.sol();
         apercuCle = "";
+        effacerTrace();
+        debutA = Util.getMillis();
+        // L'« avant » de la trace se lit frais : le cache peut tenir le sol d'avant une annulation
+        LUES.clear();
+        luesA = debutA;
         passe(true, cursor.getX(), cursor.getZ());
     }
 
@@ -285,6 +331,7 @@ public final class TerraTool
         tenu = false;
         visee = Brosse.SANS_VISEE;
         apercuCle = "";
+        finA = Util.getMillis();
         if (Minecraft.getInstance().getConnection() != null)
         {
             PacketDistributor.sendToServer(new TerraFinPayload(gesteId));
@@ -305,8 +352,71 @@ public final class TerraTool
         envoyeX = x;
         envoyeZ = z;
         depuisPasse = 0;
+        noterAvant(x, z);
         PacketDistributor.sendToServer(new TerraPassePayload(villeGeste, gesteId, debut, mode.ordinal(), diametre, bouton, lisser, x, z));
         jus(x, z);
+    }
+
+    /** Le sol des colonnes que cette passe peut toucher, si on ne l'a pas encore : c'est l'« avant » de la trace. */
+    private static void noterAvant(final int cx, final int cz)
+    {
+        final int r = diametre / 2 + TRACE_MARGE;
+        for (int dx = -r; dx <= r; dx++)
+        {
+            for (int dz = -r; dz <= r; dz++)
+            {
+                if (dx * dx + dz * dz > r * r || AVANT.size() >= TRACE_MAX)
+                {
+                    continue;
+                }
+                final int x = cx + dx;
+                final int z = cz + dz;
+                final long cle = ((long) x << 32) | (z & 0xFFFFFFFFL);
+                if (!AVANT.containsKey(cle))
+                {
+                    final Sol.Colonne lue = lire(x, z);
+                    if (!lue.a(Sol.INCONNU))
+                    {
+                        AVANT.put(cle, lue.sol());
+                    }
+                }
+            }
+        }
+    }
+
+    /** Relit le sol des colonnes notées (toutes les {@value #TRACE_CALCUL_MS} ms) ; efface la trace quand elle a fait son temps. */
+    private static void trace(final long now)
+    {
+        if (AVANT.isEmpty())
+        {
+            return;
+        }
+        if (!tenu && finA > 0 && now - finA > TRACE_MS)
+        {
+            effacerTrace();
+            return;
+        }
+        if (now - traceA < TRACE_CALCUL_MS)
+        {
+            return;
+        }
+        traceA = now;
+        final List<float[]> c = new ArrayList<>();
+        int total = 0;
+        for (final Map.Entry<Long, Integer> e : AVANT.entrySet())
+        {
+            final int x = (int) (e.getKey() >> 32);
+            final int z = (int) (long) e.getKey();
+            final Sol.Colonne lue = lire(x, z);
+            if (lue.a(Sol.INCONNU) || lue.sol() == e.getValue())
+            {
+                continue;
+            }
+            total += Math.abs(lue.sol() - e.getValue());
+            c.add(new float[] {x, lue.sol() + 1.035f, z});
+        }
+        changees = c;
+        deplaces = total;
     }
 
     /** Un son de pelle dont la hauteur suit l'altitude du sol, et un peu de poussière : côté client seulement. */
@@ -392,6 +502,7 @@ public final class TerraTool
             return;
         }
         relacher();
+        effacerTrace();
         PacketDistributor.sendToServer(new TerraHistoirePayload(ville, retablir));
     }
 
@@ -582,6 +693,7 @@ public final class TerraTool
     private static final float[] ROUGE = {0.95f, 0.25f, 0.20f};
     private static final float[] SOMBRE = {0.05f, 0.05f, 0.08f};
     private static final float[] ANNEAU = {1.00f, 0.90f, 0.35f};
+    private static final float[] TRACE = {1.00f, 0.82f, 0.20f};
 
     /** Aplanir : brun là où le sol est au-dessus de la hauteur visée (il descendra), vert au-dessous ; Élever vert, Creuser brun. */
     private static float[] teinte(final Brosse.Mode m, final int sens, final int visee, final int sol)
@@ -604,7 +716,10 @@ public final class TerraTool
             return;
         }
         refaire(minecraft.level);
-        if (cursor == null || teintes.isEmpty() && bord.isEmpty())
+        final long now = Util.getMillis();
+        trace(now);
+        final boolean brosse = cursor != null && !(teintes.isEmpty() && bord.isEmpty());
+        if (!brosse && changees.isEmpty())
         {
             return;
         }
@@ -615,6 +730,22 @@ public final class TerraTool
         final Matrix4f m = pose.last().pose();
         final MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         final VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
+        if (!changees.isEmpty())
+        {
+            // Les colonnes qui ont bougé : un voile doré qui bat pendant le geste, puis s'efface
+            final float fondu = tenu || finA == 0 ? 1f : Mth.clamp(1f - (now - finA) / (float) TRACE_MS, 0f, 1f);
+            final float bat = 0.8f + 0.2f * Mth.sin((now % 100_000L) / 160f);
+            for (final float[] c : changees)
+            {
+                plat(out, m, c[0], c[1], c[2], c[0] + 1, c[2] + 1, TRACE[0], TRACE[1], TRACE[2], 0.42f * fondu * bat);
+            }
+        }
+        if (!brosse)
+        {
+            buffers.endBatch(RenderType.debugQuads());
+            pose.popPose();
+            return;
+        }
         for (final float[] c : teintes)
         {
             plat(out, m, c[0], c[1], c[2], c[0] + 1, c[2] + 1, c[3], c[4], c[5], c[6]);

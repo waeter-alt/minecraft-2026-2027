@@ -874,10 +874,17 @@ public final class BuildModeScreen extends Screen
         {
             return gardees + (gardees > 1 ? " colonnes gardées" : " colonne gardée") + " : on a construit dessus";
         }
+        // Partie j2 : « Hauteur visée » n'était pas compris, et un geste d'un bloc ne se voyait pas
         final int visee = TerraTool.visee();
+        final int deplaces = TerraTool.deplaces();
+        if (deplaces >= 0)
+        {
+            final String bouge = deplaces == 0 ? "Rien n'a bougé" : deplaces + (deplaces > 1 ? " blocs déplacés" : " bloc déplacé");
+            return visee != Brosse.SANS_VISEE ? "Sol mis à " + visee + " · " + bouge : bouge;
+        }
         if (visee != Brosse.SANS_VISEE)
         {
-            return "Hauteur visée : " + visee;
+            return "Le sol sera mis à la hauteur " + visee;
         }
         return MODE_AIDES[modeIndex(TerraTool.mode())];
     }
