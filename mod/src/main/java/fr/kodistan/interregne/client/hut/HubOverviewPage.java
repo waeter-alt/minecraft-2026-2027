@@ -205,6 +205,7 @@ final class HubOverviewPage
         {
             hub.hint = "Il manque " + Wallet.format(totalPrice - money) + " Couronnes (trésor régional et bourse comptés).";
         }
+        Anchors.mark(Anchors.HUB_REBUILD, x, y, width, h, hub.viewTop, hub.viewBottom);
         return y + h;
     }
 

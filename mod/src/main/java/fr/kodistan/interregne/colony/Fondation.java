@@ -65,6 +65,12 @@ public final class Fondation
             {
                 continue;
             }
+            // A tutorial rival never keeps anyone from founding (tutorial.Rivale)
+            if (colony.getWorld() != null && colony.getWorld().getServer() != null
+                  && fr.kodistan.interregne.tutorial.Rivale.estRivale(colony.getWorld().getServer(), colony.getID()))
+            {
+                continue;
+            }
             out.add(new FondationLimites.Centre(colony.getDimension().location().toString(), colony.getCenter().getX(), colony.getCenter().getZ()));
         }
         return out;

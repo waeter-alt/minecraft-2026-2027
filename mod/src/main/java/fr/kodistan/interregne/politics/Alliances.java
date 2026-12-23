@@ -243,6 +243,12 @@ public final class Alliances extends SavedData
             {
                 continue;
             }
+            // A tutorial rival exists for its own town only (tutorial.Rivale)
+            if (fr.kodistan.interregne.tutorial.Rivale.estRivale(server, other.getID())
+                  && fr.kodistan.interregne.tutorial.Rivale.villeDe(server, other.getID()) != colony.getID())
+            {
+                continue;
+            }
             final int me = colony.getID();
             final int you = other.getID();
             final int[] relation = Diplomacy.relation(server, alliances, me, you);

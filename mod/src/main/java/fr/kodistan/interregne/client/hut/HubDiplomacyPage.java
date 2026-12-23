@@ -149,6 +149,8 @@ final class HubDiplomacyPage
 
         final int id = entry.id();
         final int mine = hub.colony.getID();
+        // The tutorial's rival (tutorial.Rivale): its war is free and without notice, its assault launches with no soldier
+        final boolean rivale = fr.kodistan.interregne.client.tutorial.ClientTutorial.estRivale(entry);
         String primary = null;
         int primaryAction = 0;
         String secondary = null;
@@ -185,6 +187,14 @@ final class HubDiplomacyPage
             }
             case A_NONE ->
             {
+                if (rivale)
+                {
+                    secondary = confirmWar == id ? "Confirmer" : "Guerre";
+                    secondaryAction = DiplomacyActionPayload.DECLARE_WAR;
+                    secondaryStyle = Ui.ButtonStyle.DANGER;
+                    secondaryEnabled = mayDeclare;
+                    break;
+                }
                 primary = "Proposer";
                 primaryAction = DiplomacyActionPayload.PROPOSE;
                 secondary = confirmWar == id ? "Confirmer · " + sync.warCost() + " ★" : "Guerre · " + sync.warCost() + " ★";
@@ -239,13 +249,18 @@ final class HubDiplomacyPage
                 confirmWar = -1;
                 ClientDiplomacy.act(mine, action, id);
             });
+            if (rivale && declaring)
+            {
+                fr.kodistan.interregne.client.tutorial.Anchors.mark(fr.kodistan.interregne.client.tutorial.Anchors.DIPLO_WAR, bx, by, bw, Ui.BUTTON_H, hub.viewTop,
+                  hub.viewBottom);
+            }
         }
 
         final int textRoom = width - reserved - 18;
         graphics.drawString(hub.font(), Component.literal(Ui.fit(hub.font(), entry.name(), textRoom)).withStyle(ChatFormatting.BOLD), x + 9, y + 5, Palette.INK, false);
         final double dx = entry.x() - hub.colony.getCenter().getX();
         final double dz = entry.z() - hub.colony.getCenter().getZ();
-        String detail = entry.owner() + " · " + entry.citizens() + " hab. · à " + Math.round(Math.sqrt(dx * dx + dz * dz)) + " blocs";
+        String detail = (rivale ? "Ville rivale" : entry.owner() + " · " + entry.citizens() + " hab.") + " · à " + Math.round(Math.sqrt(dx * dx + dz * dz)) + " blocs";
         int detailColor = Palette.MUTED;
         if (war)
         {
@@ -271,11 +286,20 @@ final class HubDiplomacyPage
                                 : "Ouverte · " + road;
             }
             detailColor = Palette.RED;
+            if (rivale && launcher)
+            {
+                // What the player weighs before « Lancer l'assaut » at 0/0: who joins him anyway
+                final int legion = fr.kodistan.interregne.tutorial.Rivale.RENFORTS_LEGION.size();
+                final int archeres = fr.kodistan.interregne.tutorial.Rivale.RENFORTS_ARCHERES.size();
+                detail = longest(textRoom, "Renforts offerts : " + legion + " légionnaires, " + archeres + " archères", "Renforts : +" + legion + " lég. · +" + archeres + " arc.",
+                  "+" + legion + " lég. · +" + archeres + " arc.");
+                detailColor = Palette.GREEN;
+            }
         }
         graphics.drawString(hub.font(), Ui.fit(hub.font(), detail, textRoom), x + 9, y + 15, detailColor, false);
         if (launcher)
         {
-            assaultLine(graphics, mouseX, mouseY, x + 9, y + 26, width - 13, sync, entry, mayAct);
+            assaultLine(graphics, mouseX, mouseY, x + 9, y + 26, width - 13, sync, entry, mayAct, rivale);
         }
         else if (recall)
         {
@@ -626,6 +650,19 @@ final class HubDiplomacyPage
         }
     }
 
+    /** The first wording that fits {@code room}, else the last one. */
+    private String longest(final int room, final String... wordings)
+    {
+        for (final String wording : wordings)
+        {
+            if (hub.font().width(wording) <= room)
+            {
+                return wording;
+            }
+        }
+        return wordings[wordings.length - 1];
+    }
+
     /**
      * « 5 h 12 min », « 12 min », « 45 s ».
      */
@@ -645,7 +682,8 @@ final class HubDiplomacyPage
      * them. Names shrink to abbreviations when the row is narrow, so the button always fits.
      */
     private void assaultLine(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width,
-      final fr.kodistan.interregne.network.DiplomacySyncPayload sync, final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry, final boolean mayAct)
+      final fr.kodistan.interregne.network.DiplomacySyncPayload sync, final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry, final boolean mayAct,
+      final boolean rivale)
     {
         final int id = entry.id();
         final int[] max = { sync.legionAvailable(), sync.archersAvailable() };
@@ -679,10 +717,15 @@ final class HubDiplomacyPage
         // Another colony has this one reserved for its assaults: the button stays grey and the hover says until when
         final int lockLeft = entry.lockSeconds() > 0 ? Math.max(0, entry.lockSeconds() - ClientDiplomacy.secondsSince(mine)) : 0;
         final boolean locked = !entry.lockHolder().isEmpty() && lockLeft > 0;
-        hub.seatButton(graphics, mouseX, mouseY, x + width - lw - 4, y, lw, launch, Ui.ButtonStyle.DANGER, mayAct && pick[0] + pick[1] > 0 && !locked, () -> {
+        hub.seatButton(graphics, mouseX, mouseY, x + width - lw - 4, y, lw, launch, Ui.ButtonStyle.DANGER, mayAct && (pick[0] + pick[1] > 0 || rivale) && !locked, () -> {
             ClientDiplomacy.act(mine, DiplomacyActionPayload.LAUNCH_ASSAULT, id, DiplomacyActionPayload.troops(pick[0], pick[1]));
             chosen.remove(id);
         });
+        if (rivale)
+        {
+            fr.kodistan.interregne.client.tutorial.Anchors.mark(fr.kodistan.interregne.client.tutorial.Anchors.DIPLO_ASSAULT, x + width - lw - 4, y, lw, Ui.BUTTON_H,
+              hub.viewTop, hub.viewBottom);
+        }
         if (locked && Ui.inside(mouseX, mouseY, x + width - lw - 4, y, lw, Ui.BUTTON_H))
         {
             hub.hint = entry.name() + " est aux prises avec " + entry.lockHolder() + " : encore " + Math.max(1, (lockLeft + 59) / 60) + " min avant de pouvoir l'attaquer.";

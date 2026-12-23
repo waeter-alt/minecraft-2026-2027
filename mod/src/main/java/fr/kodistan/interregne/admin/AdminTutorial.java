@@ -57,6 +57,7 @@ public final class AdminTutorial
     {
         final TutorialData data = TutorialData.get(server);
         Tutorial.exempt(colony);
+        fr.kodistan.interregne.tutorial.Rivale.abandonner(server, colony);
         data.setFini(Tutorial.entry(server, colony), true);
         Tutorial.syncColony(server, colony);
         return AdminActions.Result.ok("Tuto passé pour " + colony.getName() + ".", AdminRequestPayload.VILLES);

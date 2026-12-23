@@ -123,6 +123,8 @@ public class InterregneMod
           fr.kodistan.interregne.network.TutorialSyncPayload.STREAM_CODEC, p -> fr.kodistan.interregne.network.TutorialSyncPayload.deliver(p));
         fr.kodistan.interregne.network.Net.toClient(registrar, fr.kodistan.interregne.network.BandeauPayload.TYPE,
           fr.kodistan.interregne.network.BandeauPayload.STREAM_CODEC, p -> fr.kodistan.interregne.network.BandeauPayload.deliver(p));
+        fr.kodistan.interregne.network.Net.toClient(registrar, fr.kodistan.interregne.network.RivaleSyncPayload.TYPE,
+          fr.kodistan.interregne.network.RivaleSyncPayload.STREAM_CODEC, p -> fr.kodistan.interregne.network.RivaleSyncPayload.deliver(p));
         fr.kodistan.interregne.rpg.RpgCompat.registerPayloads(registrar);
     }
 

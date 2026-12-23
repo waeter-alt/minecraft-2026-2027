@@ -254,8 +254,21 @@ public final class WarAssaults
     public static String launch(final ServerLevel level, final IColony attacker, final IColony defender, @Nullable final Player commander,
       final List<Integer> legionLevels, final List<Integer> archerLevels, @Nullable final BlockPos rally, final boolean fromGarrison)
     {
-        final int legionnaires = legionLevels.size();
-        final int archers = archerLevels.size();
+        return launch(level, attacker, defender, commander, legionLevels, archerLevels, rally, fromGarrison, List.of(), List.of());
+    }
+
+    /**
+     * Same, with troops that join from elsewhere ({@code extraLegion}, {@code extraArchers}: the tutorial's offered troops,
+     * tutorial.Rivale): they fight like the others and never go to the attacker's garrison.
+     */
+    public static String launch(final ServerLevel level, final IColony attacker, final IColony defender, @Nullable final Player commander,
+      final List<Integer> ownLegion, final List<Integer> ownArchers, @Nullable final BlockPos rally, final boolean fromGarrison,
+      final List<Integer> extraLegion, final List<Integer> extraArchers)
+    {
+        final List<Integer> legionLevels = ownLegion;
+        final List<Integer> archerLevels = ownArchers;
+        final int legionnaires = legionLevels.size() + extraLegion.size();
+        final int archers = archerLevels.size() + extraArchers.size();
         if (fr.kodistan.interregne.admin.Pause.active())
         {
             return fr.kodistan.interregne.admin.Pause.REFUS;
@@ -307,7 +320,11 @@ public final class WarAssaults
         GARRISON_WINS.remove(defender.getID());
 
         spawnTroops(level, WarEntities.LEGIONNAIRE.get(), legionLevels, Garrison.LEGIONNAIRE, 0, spawnPos, defender, event, assault, fromGarrison);
-        spawnTroops(level, WarEntities.ARCHER.get(), archerLevels, Garrison.ARCHERE, legionnaires, spawnPos, defender, event, assault, fromGarrison);
+        spawnTroops(level, WarEntities.ARCHER.get(), archerLevels, Garrison.ARCHERE, legionLevels.size(), spawnPos, defender, event, assault, fromGarrison);
+        spawnTroops(level, WarEntities.LEGIONNAIRE.get(), extraLegion, Garrison.LEGIONNAIRE, legionLevels.size() + archerLevels.size(), spawnPos, defender, event,
+          assault, false);
+        spawnTroops(level, WarEntities.ARCHER.get(), extraArchers, Garrison.ARCHERE, legionLevels.size() + archerLevels.size() + extraLegion.size(), spawnPos,
+          defender, event, assault, false);
         if (assault.troopIds.isEmpty())
         {
             BY_DEFENDER.remove(defender.getID());
@@ -667,6 +684,11 @@ public final class WarAssaults
     {
         if (assault.defender.getWorld() instanceof ServerLevel level)
         {
+            if (fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(level.getServer(), assault.defender.getID(), assault.attacker.getID()))
+            {
+                // Tutorial n°2: the rival's attack keeps a clock that only goes down, « hold to the end » stays true
+                return;
+            }
             assault.deadline = Math.min(level.getGameTime() + CLOCK_CAP, assault.deadline + ticks);
         }
     }
@@ -2550,6 +2572,7 @@ public final class WarAssaults
                 fr.kodistan.interregne.politics.InfluenceSources.repelled(level.getServer(), assault.attacker, assault.defender);
             }
             Alliances.broadcast(level.getServer(), assault.attacker, assault.defender);
+            fr.kodistan.interregne.tutorial.Rivale.onAssautFini(level.getServer(), assault.attacker, assault.defender, repelled);
         }
     }
 

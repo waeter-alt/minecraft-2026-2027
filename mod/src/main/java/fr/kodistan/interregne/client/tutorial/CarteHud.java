@@ -367,7 +367,8 @@ public final class CarteHud
             final String type = GesteHud.cibleType();
             final String sortie = libelleSortie(cible);
             final String libelle = repere != null ? ClientTutorial.repereNom() + " · " + blocs(WorldArrows.distance(cible)) : sortie != null ? sortie
-              : (type == null ? "" : fr.kodistan.interregne.client.tutorial.conseils.Monde.titre(type) + " · ") + blocs(WorldArrows.distance(cible));
+              : (type == null ? "" : (Cartes.RIVALE.equals(type) ? ClientTutorial.nomRivale() : fr.kodistan.interregne.client.tutorial.conseils.Monde.titre(type)) + " · ")
+                + blocs(WorldArrows.distance(cible));
             edgeArrow(g, font, width, height, minecraft, WorldArrows.pointe(cible), libelle, !WorldArrows.cachee(cible), obstacles);
         }
         if (rendu != null)
@@ -453,6 +454,10 @@ public final class CarteHud
         if (fr.kodistan.interregne.client.rpg.classes.ClientClasses.connu())
         {
             plus.put("classe", fr.kodistan.interregne.client.rpg.classes.ClientClasses.recue() != null ? "oui" : "non");
+        }
+        if (ClientTutorial.phaseRivale() != fr.kodistan.interregne.network.RivaleSyncPayload.AUCUNE)
+        {
+            plus.putAll(ClientTutorial.faitsRivale());
         }
         final Contexte ctx = base.avecFaits(plus);
         final String type = GesteHud.cibleType();
@@ -550,6 +555,8 @@ public final class CarteHud
         {
             case "baguette" -> List.of("structurize:sceptergold");
             case "selle" -> List.of("minecraft:saddle");
+            case "epee" -> List.of("minecraft:iron_sword");
+            case "bouclier" -> List.of("minecraft:shield");
             case "residence" -> List.of("minecolonies:blockhutcitizen");
             default -> List.of("minecolonies:blockhut" + quoi, InterregneMod.MODID + ":" + quoi, InterregneMod.MODID + ":blockhut" + quoi);
         };
