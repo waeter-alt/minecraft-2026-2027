@@ -297,6 +297,15 @@ public final class PlayerWallTests
         final ServerLevel level = helper.getLevel();
         final MinecraftServer server = level.getServer();
         floor(helper, -24, 90);
+        // The test world boxes each test in barriers, and a barrier is no natural block: a troop meeting the box on its
+        // way stopped the clock with no wall of the player's in sight (naturalTerrainIsNeverPierced, 2026-12-23)
+        for (final BlockPos pos : BlockPos.betweenClosed(helper.absolutePos(new BlockPos(-24, 2, -24)), helper.absolutePos(new BlockPos(90, 10, 90))))
+        {
+            if (level.getBlockState(pos).is(Blocks.BARRIER))
+            {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+        }
         final ServerPlayer pa = player(helper, "mur_a_" + tag, new BlockPos(-20, 2, -20));
         final ServerPlayer pd = player(helper, "mur_d_" + tag, new BlockPos(30, 2, 20));
         final IColony a = AdminTests.town(helper, pa, "Assaillant " + tag + NEXT.incrementAndGet(), new BlockPos(-20, 2, -20));
