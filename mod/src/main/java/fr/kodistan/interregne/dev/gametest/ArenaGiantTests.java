@@ -1030,7 +1030,7 @@ public final class ArenaGiantTests
     // ---------------------------------------------------------------------------------------------------------------
     // The combo (criterion 7) and the breath (criterion 8)
 
-    @GameTest(template = "empty", batch = BATCH + "_combo", timeoutTicks = 300)
+    @GameTest(template = "empty", batch = BATCH + "_combo", timeoutTicks = 600)
     public static void redSlamLaysTheDummyDownThenASweepHitsItOnTheGround(final GameTestHelper helper)
     {
         final MinecraftServer server = helper.getLevel().getServer();
@@ -1050,15 +1050,23 @@ public final class ArenaGiantTests
             scaffold.restore();
         };
         helper.runAfterDelay(JOINED - STAGE_TICKS, () -> scaffold.stage(giant.blockPosition()));
-        helper.runAfterDelay(JOINED, () -> step(() -> {
+        // As for the sweep on a lying dummy: every chunk around the scene ticking, then the dummy seen by the level (2 blocks
+        // off, it may stand in a neighbouring chunk, and the hammer missed it now and then after a fixed wait)
+        helper.runAfterDelay(JOINED, () -> scaffold.whenTicking(helper, System.nanoTime() + 30_000_000_000L, () -> step(() -> {
             final BlockPos at = scaffold.staged();
-            scaffold.keepTicking(at);
             scaffold.pad(at);
             standAt(giant, level, at, 0);
             dummy[0] = ArenaMannequins.spawn(level, new Vec3(at.getX() + 0.5, at.getY(), at.getZ() + 2.5), 180);
             helper.assertTrue(dummy[0] != null && dummy[0].arena() != null, "mannequin refusé ou hors de l'arène");
-        }, cleanup, giant));
-        helper.runAfterDelay(JOINED + 5, () -> step(() -> {
+            helper.runAfterDelay(5, () -> whenSeen(helper, level, dummy[0], System.nanoTime() + 30_000_000_000L,
+              () -> slamThenSweep(helper, giant, dummy, afterSlam, cleanup), cleanup, giant));
+        }, cleanup, giant), giant));
+    }
+
+    private static void slamThenSweep(final GameTestHelper helper, final ServerPlayer giant, final ArenaMannequin[] dummy, final float[] afterSlam,
+      final Runnable cleanup)
+    {
+        step(() -> {
             rage(helper, giant);
             final float health = dummy[0].getHealth();
             helper.assertTrue(ArenaGiant.chargeForTest(giant, ArenaGiant.chargeTicks()) && ArenaGiant.release(giant), "le marteau rouge ne frappe pas");
@@ -1070,8 +1078,8 @@ public final class ArenaGiantTests
             helper.assertTrue(dummy[0].getBbHeight() < 1, "mannequin couché encore haut de " + fmt(dummy[0].getBbHeight()));
             helper.assertFalse(ArenaGiant.sweep(giant), "balayage accepté pendant le souffle");
             afterSlam[0] = dummy[0].getHealth();
-        }, cleanup, giant));
-        helper.runAfterDelay(JOINED + 5 + GiantNumbers.BREATH_TICKS + 2, () -> step(() -> {
+        }, cleanup, giant);
+        helper.runAfterDelay(GiantNumbers.BREATH_TICKS + 2, () -> step(() -> {
             helper.assertTrue(ArenaStun.lying(dummy[0]) && dummy[0].isLying(), "mannequin relevé avant la fin de l'étourdissement rouge");
             helper.assertTrue(ArenaGiant.sweep(giant), "balayage refusé après le souffle");
             helper.assertTrue(ArenaGiant.lastSweepHits(giant).contains(dummy[0].getUUID()), "le balayage ne touche pas le mannequin couché");
