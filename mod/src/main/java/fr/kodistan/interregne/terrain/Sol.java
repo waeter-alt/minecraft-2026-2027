@@ -59,8 +59,6 @@ public final class Sol
     public static final int INCONNU = 16;
     public static final int BATI = 32;
 
-    /** Ancienne largeur du talus (v1). Ne sert plus qu'aux appelants qui lisent encore l'emprise + MARGE + 1. */
-    public static final int MARGE = 9;
     /** Plus grande largeur du talus, en colonnes (borne haute du réglage {@code margeMax}). */
     public static final int MARGE_MAX = 24;
     /** La marge grandit par paliers de cette largeur ; la carte lue couvre l'emprise + le palier + 1. */
@@ -175,8 +173,6 @@ public final class Sol
     }
 
     /**
-     * Les quatre premiers réglages sont ceux de la v1 : le plan ne les lit plus, ils restent pour leurs derniers appelants.
-     *
      * @param penteCentiemes      pente douce du talus, en centièmes de bloc par colonne
      * @param ravinProfondeur     une colonne de la marge à remonter de plus que cela est laissée
      * @param margeMax            plus grande largeur du talus ({@link #MARGE_MAX} au plus)
@@ -184,23 +180,14 @@ public final class Sol
      * @param failleProfondeur    une colonne de l'emprise à plus que cela sous P est « profonde »
      * @param faillePourCent      part de colonnes profondes au-delà de laquelle le bâtiment est refusé
      */
-    public record Reglages(int talusMax, int murMax, int eauPourCent, int remblaiMax, int penteCentiemes, int ravinProfondeur, int margeMax,
-                           int eauProfondePourCent, int failleProfondeur, int faillePourCent)
+    public record Reglages(int penteCentiemes, int ravinProfondeur, int margeMax, int eauProfondePourCent, int failleProfondeur, int faillePourCent)
     {
-        public static final Reglages DEFAUT = new Reglages(6, 10, 33, 16);
-
-        /** Les réglages de la v1 seuls : ceux de la v2 prennent leur valeur par défaut. */
-        public Reglages(final int talusMax, final int murMax, final int eauPourCent, final int remblaiMax)
-        {
-            this(talusMax, murMax, eauPourCent, remblaiMax, 40, 12, MARGE_MAX, 50, 32, 25);
-        }
+        public static final Reglages DEFAUT = new Reglages(40, 12, MARGE_MAX, 50, 32, 25);
 
         /** Les valeurs de {@code Config} (type SERVER, synchronisées : les mêmes chez le client). */
         public static Reglages config()
         {
-            return new Reglages(fr.kodistan.interregne.Config.TERRA_TALUS_MAX.get(), fr.kodistan.interregne.Config.TERRA_MUR_MAX.get(),
-              fr.kodistan.interregne.Config.TERRA_EAU_POURCENT.get(), fr.kodistan.interregne.Config.TERRA_REMBLAI_MAX.get(),
-              fr.kodistan.interregne.Config.TERRA_PENTE_CENTIEMES.get(), fr.kodistan.interregne.Config.TERRA_RAVIN_PROFONDEUR.get(),
+            return new Reglages(fr.kodistan.interregne.Config.TERRA_PENTE_CENTIEMES.get(), fr.kodistan.interregne.Config.TERRA_RAVIN_PROFONDEUR.get(),
               fr.kodistan.interregne.Config.TERRA_MARGE_MAX.get(), fr.kodistan.interregne.Config.TERRA_EAU_PROFONDE_POURCENT.get(),
               fr.kodistan.interregne.Config.TERRA_FAILLE_PROFONDEUR.get(), fr.kodistan.interregne.Config.TERRA_FAILLE_POURCENT.get());
         }

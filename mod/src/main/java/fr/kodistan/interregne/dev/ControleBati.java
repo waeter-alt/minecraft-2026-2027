@@ -45,10 +45,11 @@ import java.util.Locale;
  *   bâtiment (le bloc de terrain sur lequel le plan est posé) : nombre et dépassement max ;</li>
  *   <li>(d) la plus haute marche créée au bord de l'emprise et dans la marge : entre deux colonnes voisines (au moins une hors
  *   de l'emprise au niveau max), dont l'une a changé et dont l'écart a grandi, l'écart final (une eau compte par sa surface) ;</li>
- *   <li>(e) les colonnes de la marge (au-delà de la marge plate) montées ou descendues de plus de {@code talusMax} ;</li>
+ *   <li>(e) les colonnes de la marge (au-delà de la marge plate) montées de plus de {@code ravinProfondeur} : le sol laisse
+ *   un ravin plus profond plutôt que de le combler (un déblai, lui, peut descendre autant que le relief le demande) ;</li>
  *   <li>(f) les blocs de terre nue en surface ({@link #terreNue}) dans la boîte du plan, sauf là où le plan nomme lui-même de
  *   la terre, et sur le sol des {@value #TERRE_MARGE} colonnes autour (la plus large marge qu'un talus puisse prendre, pour
- *   que la mesure compte les mêmes colonnes d'une version du sol à l'autre). Compté, pas encore exigé par {@link Mesure#sain}.</li>
+ *   que la mesure compte les mêmes colonnes d'une version du sol à l'autre).</li>
  * </ul>
  * (d) et (e) demandent le terrain d'avant la pose ({@link Avant}, lu par {@link #avant}) : sans lui, ils ne sont pas mesurés.
  * Une seule fonction pour tout le monde : {@link #mesurer(ServerLevel, String, Blueprint, BlockPos, int)} (plan déjà tourné,
@@ -63,6 +64,8 @@ public final class ControleBati
     /** Bandeau autour de la boîte du plan où la terre nue est comptée, et le terrain d'avant lu pour (d) quand on le demande large. */
     public static final int TERRE_MARGE = 25;
     private static final int VIDE_MAX = 64;
+    /** Plus haute marche créée admise par {@link Mesure#sain} : un escarpement contre un obstacle (voisin, bord de ville, chemin). */
+    public static final int MARCHE_MAX = 10;
     private static final int EXEMPLES = 6;
 
     private ControleBati()
@@ -90,7 +93,7 @@ public final class ControleBati
         public boolean sain()
         {
             return absents == 0 && differents == 0 && terreDansPlan == 0 && colonnesVide == 0 && pourtourEnterre == 0
-                     && marges.marcheMax() <= Config.TERRA_MUR_MAX.get() && marges.margeTrop() <= 0;
+                     && marges.marcheMax() <= MARCHE_MAX && marges.margeTrop() <= 0 && terreNue == 0;
         }
 
         public String ligne()
@@ -102,8 +105,8 @@ public final class ControleBati
               nom, ancre.toShortString(), solY, planBlocs, absents, differents, terreDansPlan, emprise, colonnesVide, videMax, videTotal, videSurEau,
               POURTOUR, pourtour, pourtourEnterre, enterreMax, exemples.isEmpty() ? "" : " ; exemples : " + String.join(", ", exemples))
                      + (marges.marcheMax() < 0 ? " ; (d)(e) non mesurés (pas de terrain d'avant)"
-                          : String.format(Locale.ROOT, " ; (d) marche créée la plus haute %d%s ; (e) marge : %d colonnes bougées de plus de %d (max %d)",
-                            marges.marcheMax(), marges.marcheOu(), marges.margeTrop(), Config.TERRA_TALUS_MAX.get(), marges.margeTropMax()))
+                          : String.format(Locale.ROOT, " ; (d) marche créée la plus haute %d%s ; (e) marge : %d colonnes montées de plus de %d (max %d)",
+                            marges.marcheMax(), marges.marcheOu(), marges.margeTrop(), Config.TERRA_RAVIN_PROFONDEUR.get(), marges.margeTropMax()))
                      + String.format(Locale.ROOT, " ; (f) terre nue en surface : %d blocs, dont %d dans la boîte du plan", terreNue, terreNueEmprise);
         }
     }
@@ -189,7 +192,7 @@ public final class ControleBati
     /** Le terrain avant la pose : l'emprise au niveau max de ce plan à cette ancre, sa marge et une colonne de plus. */
     public static Avant avant(final ServerLevel level, final Sol.Emprise emprise, final int hauteur)
     {
-        return avant(level, emprise, hauteur, Sol.MARGE + 1);
+        return avant(level, emprise, hauteur, TERRE_MARGE);
     }
 
     /** Pareil, lu sur {@code bord} colonnes autour de l'emprise ({@link #TERRE_MARGE} : assez pour le plus large talus). */
@@ -205,7 +208,7 @@ public final class ControleBati
         final Sol.Carte a = avant.carte();
         final Sol.Carte n = SondeSol.lire(level, a.minX(), a.minZ(), a.minX() + a.largeur() - 1, a.minZ() + a.profondeur() - 1, (x, z) -> false, null);
         final Sol.Emprise e = avant.emprise();
-        final int talusMax = Config.TERRA_TALUS_MAX.get();
+        final int ravin = Config.TERRA_RAVIN_PROFONDEUR.get();
         int marche = 0;
         String ou = "";
         int trop = 0;
@@ -220,10 +223,10 @@ public final class ControleBati
                 {
                     continue;
                 }
-                if (e.distance(x, z) > 1 && Math.abs(ap - av) > talusMax)
+                if (e.distance(x, z) > 1 && ap - av > ravin)
                 {
                     trop++;
-                    tropMax = Math.max(tropMax, Math.abs(ap - av));
+                    tropMax = Math.max(tropMax, ap - av);
                 }
                 for (final int[] d : new int[][] {{1, 0}, {0, 1}})
                 {

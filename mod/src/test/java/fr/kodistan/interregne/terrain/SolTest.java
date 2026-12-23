@@ -521,17 +521,18 @@ class SolTest
     }
 
     @Test
-    void carteDeLAncienneTailleSansRefus()
+    void carteCourteSansRefus()
     {
-        // Les appelants de la v1 lisent encore l'emprise + MARGE + 1 : le talus tient dans ce qu'ils ont lu
-        final Monde m = new Monde(new Emprise(0, 0, 15, 11), MARGE + 1, (x, z) -> 70 + x);
+        // Une carte lue sur l'emprise + 10 seulement (l'ancienne largeur de la v1) : le talus tient dans ce qui est lu
+        final int lu = 9;
+        final Monde m = new Monde(new Emprise(0, 0, 15, 11), lu + 1, (x, z) -> 70 + x);
         final int p = hauteurConseillee(m.carte(), m.emprise, null);
         final Plan plan = m.plan(p);
         assertEquals(Verdict.APLANIR, plan.verdict(), plan.raison());
-        assertEquals(MARGE, plan.marge());
+        assertEquals(lu, plan.marge());
         for (final Cible c : plan.cibles())
         {
-            assertTrue(m.emprise.distance(c.x(), c.z()) <= MARGE, "hors de la carte lue : " + c);
+            assertTrue(m.emprise.distance(c.x(), c.z()) <= lu, "hors de la carte lue : " + c);
         }
         m.sansMarche(plan);
     }
@@ -1025,23 +1026,22 @@ class SolTest
     // --- Réglages ---
 
     @Test
-    void reglagesDeLaV1GardentLesNouveauxParDefaut()
+    void reglagesParDefaut()
     {
-        final Reglages v1 = new Reglages(6, 10, 33, 16);
-        assertEquals(Reglages.DEFAUT, v1);
-        assertEquals(40, v1.penteCentiemes());
-        assertEquals(12, v1.ravinProfondeur());
-        assertEquals(MARGE_MAX, v1.margeMax());
-        assertEquals(50, v1.eauProfondePourCent());
-        assertEquals(32, v1.failleProfondeur());
-        assertEquals(25, v1.faillePourCent());
+        final Reglages d = Reglages.DEFAUT;
+        assertEquals(40, d.penteCentiemes());
+        assertEquals(12, d.ravinProfondeur());
+        assertEquals(MARGE_MAX, d.margeMax());
+        assertEquals(50, d.eauProfondePourCent());
+        assertEquals(32, d.failleProfondeur());
+        assertEquals(25, d.faillePourCent());
     }
 
     @Test
     void margeMaxReglable()
     {
         final Monde m = versant(1.0);
-        final Reglages court = new Reglages(6, 10, 33, 16, 40, 12, 12, 50, 32, 25);
+        final Reglages court = new Reglages(40, 12, 12, 50, 32, 25);
         final Plan plan = Sol.plan(m.carte(), m.emprise, 78, court);
         assertEquals(12, plan.marge());
         assertEquals(0, plan.aLire());
