@@ -918,11 +918,16 @@ public final class Rivale
             Wars.get(server).end(e.rivale, e.ville);
             Wars.get(server).end(e.ville, e.rivale);
             IColonyManager.getInstance().deleteColonyByWorld(rival.getID(), false, level);
+            // MineColonies takes its hut blocks with the town: a block of rubble stands in each one's place
             for (final BlockPos pos : huttes)
             {
                 if (level.getBlockEntity(pos) instanceof AbstractTileEntityColonyBuilding)
                 {
                     level.removeBlockEntity(pos);
+                }
+                if (level.getBlockEntity(pos) == null && (level.getBlockState(pos).isAir() || level.getBlockState(pos).getBlock()
+                  instanceof com.minecolonies.api.blocks.AbstractBlockHut<?>))
+                {
                     level.setBlock(pos, Blocks.MOSSY_COBBLESTONE.defaultBlockState(), Block.UPDATE_ALL);
                 }
             }
