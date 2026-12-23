@@ -36,8 +36,9 @@ DUREE_EAU = 300                                              # la mise en eau : 
 DUREE_SAS = 110
 CAPE = "donjon:cape_lestee"
 # Une cape par joueur (Luca, 23/12 ; donjon 4.47.0). Le mod donne le contenu d'un casier marque CHACUN a chaque joueur, une fois par tour du donjon
-# (le compteur du butin), sans le vider ; a la fin de la scene du joueur, il l'ajoute a la liste SERVIS du casier. EN_SCENE : son etiquette pendant la scene.
-CHACUN, SERVIS, EN_SCENE = "par_joueur", "par_joueur_pris", "donjon_trouvaille"
+# (le compteur du butin), sans le vider ; a la fin de la scene du joueur, il l'ajoute a la liste SERVIS du casier, celle du TOUR note a cote.
+# EN_SCENE : l'etiquette du joueur pendant cette scene.
+CHACUN, SERVIS, TOUR, EN_SCENE = "par_joueur", "par_joueur_pris", "par_joueur_tour", "donjon_trouvaille"
 
 
 
@@ -163,6 +164,7 @@ def fonctions(infos, decalages):
     vx0, vx1, vz0, vz1 = a1.VESTIAIRE
     cv, bv = boite(vx0, a1.SOL + 1, vz0, vx1, a1.SOL + 3, vz1)
     casier, marque_chacun = txt(infos["casier"]), f'NeoForgeData:{{{CHACUN}:"station"}}'
+    servi = f"execute if score #vest station matches 1 if score #cape station matches 0 if data block {casier} NeoForgeData.{SERVIS}[0]"
     tick = ["# [claude-build] Chaque tick : les cinematiques, les valves et leurs traits de lumiere, l'embuscade, le Vestiaire, le levier du Sas, la mise en eau, le bruit du Drain.",
             "execute if score #t cine matches 1.. run function atelier:station_cine_cadre",
             "execute unless score #t cine matches 1.. as @a[tag=cine] run function atelier:station_cine_retour_joueur",
@@ -172,11 +174,13 @@ def fonctions(infos, decalages):
             f"execute if score #emb station matches 0 positioned {coin50} if entity @a[gamemode=!spectator,{boite50}] run function atelier:station_embuscade",
             "execute if score #emb station matches 1 unless entity @e[tag=station_emb] run function atelier:station_embuscade_fin",
             f"execute if score #vest station matches 0 if score #temoins station matches 3 positioned {cv} if entity @a[gamemode=!spectator,{bv}] run function atelier:station_vestiaire_entree",
-            # un casier deja pose (un monde deja joue) recoit la marque sans remise a zero
+            # la marque du casier : celui de la remise a zero, et celui d'un monde deja joue. Jamais dans le setblock : NeoForge ne recopie pas NeoForgeData, ce
+            # que le mod y ecrit (les servis) resterait dans la commande et reviendrait avec le casier neuf (vu sur un serveur d'essai, 23/12)
             f"execute if score #cape station matches 0 if loaded {casier} if block {casier} donjon:casier unless data block {casier} NeoForgeData.{CHACUN} run data merge block {casier} {{{marque_chacun}}}",
-            # une remise a zero lancee de loin ne repose pas le casier : tant que le Vestiaire est ferme, sa liste est celle du tour d'avant
-            f"execute if score #vest station matches 0 if data block {casier} NeoForgeData.{SERVIS} run data remove block {casier} NeoForgeData.{SERVIS}",
-            f"execute if score #vest station matches 1 if score #cape station matches 0 if data block {casier} NeoForgeData.{SERVIS}[0] run function atelier:station_cape_prise",
+            # une remise a zero lancee de loin ne repose pas le casier : sa liste est alors celle d'un tour passe, que le mod oublie au clic suivant ; elle
+            # ne compte pas. « unless ... < » et non « if ... = » : avant la premiere remise a zero, le compteur du butin n'existe pas
+            f"{servi} store result score #tour station run data get block {casier} NeoForgeData.{TOUR}",
+            f"{servi} unless score #tour station < station butin run function atelier:station_cape_prise",
             # le filet : la cape a quitte le casier (un mod d'avant la 4.47.0 l'y prend) ; sans lui, le Sas ne s'ouvrirait plus jamais
             f"execute if score #vest station matches 1 if score #cape station matches 0 unless data block {casier} Items[{{id:\"{CAPE}\"}}] run function atelier:station_cape_prise",
             f"execute if score #cape station matches 1 if score #sasp station matches 0 if block {txt(infos['levier_sas'])} donjon:levier_station[powered=true] run function atelier:station_levier_sas",
@@ -321,7 +325,7 @@ def fonctions(infos, decalages):
         *[f"setblock {txt(p)} donjon:valve_station[couleur={station_create.COULEURS_VALVES[k]},tournee=false]" for k, p in infos["leviers"].items()],
         f"setblock {txt(infos['levier_sas'])} minecraft:air", f"setblock {txt(infos['coffre_piscine'])} minecraft:air",
         f"setblock {txt((infos['casier'][0], infos['casier'][1] + 1, infos['casier'][2]))} minecraft:air", f"setblock {casier} minecraft:air",
-        f"setblock {casier} donjon:casier[facing=north,couleur=orange]{{Items:[{{Slot:13b,id:\"{CAPE}\",count:1}}],{marque_chacun}}}",      # un casier neuf : la liste des servis part avec l'ancien
+        f"setblock {casier} donjon:casier[facing=north,couleur=orange]{{Items:[{{Slot:13b,id:\"{CAPE}\",count:1}}]}}",      # sans la marque : le tick la met (voir la-bas)
         "function atelier:station_vider", *reset_suite,
         *[f"scoreboard players set {v} station 0" for v in ("#v1", "#v2", "#v3", "#cv1", "#cv2", "#cv3", "#temoins", "#emb", "#eau", "#tic", "#obj", "#vest", "#cape", "#sasp",
                                                                 "#dep", "#attente", "#etape", "#calme") + station_scenes.FILE],

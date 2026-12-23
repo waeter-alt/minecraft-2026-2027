@@ -1,5 +1,6 @@
 # [claude-build]
 """Les fonctions et la geometrie des actes I et II du Donjon de la Station (donjon_station.py, station_acte1.py, station_cine.py). Le parcours (a pied, au grappin, la lumiere) : verif_station.py."""
+import copy
 import math
 import re
 import sys
@@ -1163,13 +1164,14 @@ class TestUneCapeParJoueur(unittest.TestCase):
     liste : la cape ne quitte plus le casier."""
     CASIER = ds.txt(INFOS["casier"])
 
-    def test_le_casier_est_pose_avec_la_marque(self):
+    def test_le_casier_est_pose_sans_la_marque(self):
+        """Dans un setblock, la marque garderait les servis d'une remise à zéro à l'autre (voir PetitMonde) : c'est le tick qui la met."""
         poses = [l for t in F.values() for l in t.splitlines() if l.startswith(f"setblock {self.CASIER} donjon:casier[")]
         self.assertEqual(len(poses), 1)
-        self.assertTrue(poses[0].endswith('{Items:[{Slot:13b,id:"donjon:cape_lestee",count:1}],NeoForgeData:{par_joueur:"station"}}'), poses[0])
+        self.assertTrue(poses[0].endswith('{Items:[{Slot:13b,id:"donjon:cape_lestee",count:1}]}'), poses[0])
 
-    def test_un_casier_deja_pose_recoit_la_marque(self):
-        """Le monde de Luca : le casier est déjà là, plein et sans marque ; réinstaller le datapack ne le repose pas."""
+    def test_le_tick_marque_le_casier(self):
+        """Celui de la remise à zéro, et celui d'un monde déjà joué (chez Luca : plein et sans marque ; réinstaller le datapack ne le repose pas)."""
         c = self.CASIER
         self.assertEqual([l for l in lignes("station_tick") if "par_joueur:" in l],
                          [f"execute if score #cape station matches 0 if loaded {c} if block {c} donjon:casier unless data block {c} NeoForgeData.par_joueur "
@@ -1182,8 +1184,18 @@ class TestUneCapeParJoueur(unittest.TestCase):
             self.assertIn(self.CASIER, l)
 
     def test_le_levier_du_sas_apparait_des_le_premier_servi(self):
-        self.assertIn(f"execute if score #vest station matches 1 if score #cape station matches 0 if data block {self.CASIER} NeoForgeData.par_joueur_pris[0] "
-                      "run function atelier:station_cape_prise", lignes("station_tick"))
+        """À ce tour du donjon : la liste d'un tour passé, qu'une remise à zéro lancée de loin a laissée dans le casier, ne compte pas."""
+        si = f"execute if score #vest station matches 1 if score #cape station matches 0 if data block {self.CASIER} NeoForgeData.par_joueur_pris[0] "
+        tick = lignes("station_tick")
+        self.assertLess(tick.index(si + f"store result score #tour station run data get block {self.CASIER} NeoForgeData.par_joueur_tour"),
+                        tick.index(si + "unless score #tour station < station butin run function atelier:station_cape_prise"))
+
+    def test_le_datapack_n_ecrit_jamais_dans_la_liste_du_mod(self):
+        for n, texte in F.items():
+            for l in texte.splitlines():
+                if "par_joueur_pris" in l or "par_joueur_tour" in l:
+                    self.assertNotIn(" run data remove ", l, n)
+                    self.assertNotIn(" run data merge ", l, n)
 
     def test_le_levier_du_sas_n_apparait_qu_une_fois(self):
         """Deux déclencheurs : un joueur servi, ou la cape sortie du casier (un mod plus ancien). Le premier ferme la porte à l'autre."""
@@ -1222,11 +1234,12 @@ class PetitMonde:
     """Juste assez de Minecraft pour exécuter les vraies lignes du datapack autour du casier et du levier du Sas : scores, blocs, NBT, fonctions
     programmées. Une ligne qu'il ne sait pas lire est une erreur. Le mod, lui, est imité (`servis`) : ce qu'il fait à la fin de la scène."""
     CASIER, LEVIER = ds.txt(INFOS["casier"]), ds.txt(INFOS["levier_sas"])
-    SUJET = (CASIER, LEVIER, "#cape ", "#vest ", "#sasp ", "station_scene_levier_sas", " station butin ")
+    SUJET = (CASIER, LEVIER, "#cape ", "#vest ", "#sasp ", "station_scene_levier_sas", "station butin")
 
     def __init__(self):
         self.scores, self.blocs, self.nbt, self.prevues, self.appels, self.capes = {}, {}, {}, {}, [], {}
         self.loin = set()                                                # les cases trop loin des joueurs, donc pas chargées
+        self.commandes = {}                                              # les données de chaque setblock, lues une seule fois comme dans une vraie fonction
 
     def fonction(self, nom):
         self.appels.append(nom)
@@ -1250,8 +1263,18 @@ class PetitMonde:
                 if mots[0] == "positioned":
                     mots = mots[4:]
                     continue
+                if mots[:3] == ["store", "result", "score"]:
+                    self.assert_(mots[5:9] == ["run", "data", "get", "block"], ligne)
+                    p, trouve = " ".join(mots[9:12]), []
+                    if p in self.nbt and p not in self.loin:
+                        trouve = self.nbt[p].get_all(nbtlib.Path(mots[12]))
+                    self.scores[mots[3], mots[4]] = int(trouve[0]) if trouve else 0
+                    return
                 self.assert_(mots[0] in ("if", "unless"), ligne)
-                if mots[1] == "score":
+                if mots[1] == "score" and mots[4] == "<":
+                    a, b, n = self.scores.get((mots[2], mots[3])), self.scores.get((mots[5], mots[6])), 7
+                    vrai = a is not None and b is not None and a < b         # un score jamais écrit : la comparaison est fausse
+                elif mots[1] == "score":
                     bas, points, haut = mots[5].partition("..")
                     v, n = self.scores.get((mots[2], mots[3]), 0), 6
                     vrai = int(bas or -2 ** 31) <= v <= int((haut if points else bas) or 2 ** 31)
@@ -1288,11 +1311,12 @@ class PetitMonde:
             self.blocs[p] = bloc
             self.nbt.pop(p, None)                                        # un bloc neuf : l'ancien contenu et ses marques disparaissent
             if bloc.startswith("donjon:casier"):
-                self.nbt[p] = nbtlib.parse_nbt(accolade + reste or "{}")
+                # NeoForge ne recopie pas NeoForgeData : le bloc et la commande partagent le même objet, donc ce que le mod y écrit revient à la
+                # remise à zéro suivante (vu sur le serveur d'essai le 23/12)
+                lu = self.commandes.setdefault(ligne, nbtlib.parse_nbt(accolade + reste or "{}"))
+                self.nbt[p] = nbtlib.Compound({k: v if k == "NeoForgeData" else copy.deepcopy(v) for k, v in lu.items()})
         elif mots[:3] == ["data", "merge", "block"]:
             self.nbt[" ".join(mots[3:6])].merge(nbtlib.parse_nbt(" ".join(mots[6:])))
-        elif mots[:3] == ["data", "remove", "block"]:
-            del self.nbt[" ".join(mots[3:6])][nbtlib.Path(mots[6])]
         else:
             self.assert_(mots[0] in ("particle", "playsound"), ligne)
 
@@ -1316,7 +1340,7 @@ class PetitMonde:
             if chacun and "par_joueur" in donnees:
                 donnees["par_joueur_pris"] = nbtlib.List[nbtlib.String]([*donnees.get("par_joueur_pris", []), j])
             else:
-                casier["Items"] = nbtlib.List[nbtlib.Compound]()
+                casier["Items"], donnees["trouvee"] = nbtlib.List[nbtlib.Compound](), nbtlib.Byte(1)
             self.capes[j] = self.capes.get(j, 0) + 1
 
 
@@ -1370,6 +1394,27 @@ class TestTroisJoueursAuCasier(unittest.TestCase):
         m.tick(30)
         self.verifie(m)
 
+    def test_un_deuxieme_clic_ne_donne_rien_meme_avant_l_ouverture_du_vestiaire(self):
+        """Vu sur le serveur d'essai : effacer la liste du mod tant que le Vestiaire est fermé redonnait une cape à chaque clic. Elle est au mod."""
+        m = self.monde()
+        m.scores["#vest", "station"] = 0
+        for j in "abcabc":
+            m.servis(j)
+            m.tick(5)
+        self.assertEqual(m.capes, {"a": 1, "b": 1, "c": 1})
+        self.assertNotIn("station_cape_prise", m.appels)
+        m.scores["#vest", "station"] = 1
+        m.tick(30)
+        self.verifie(m)
+
+    def test_le_levier_apparait_dans_un_monde_jamais_remis_a_zero(self):
+        """Le compteur de tours n'existe pas avant la première remise à zéro : le mod compte alors 0."""
+        m = self.monde(deja_joue=True)
+        self.assertNotIn(("station", "butin"), m.scores)
+        m.servis("a")
+        m.tick(30)
+        self.assertEqual(m.appels.count("station_cape_prise"), 1)
+
     def test_le_levier_tire_ne_revient_pas_pour_les_suivants(self):
         m = self.monde()
         m.servis("a")
@@ -1396,6 +1441,19 @@ class TestTroisJoueursAuCasier(unittest.TestCase):
         m.servis("b")
         m.tick(30)
         self.verifie(m, tours=2)
+
+    def test_le_casier_remis_a_zero_ne_garde_rien_du_tour_d_avant(self):
+        """Ni la liste des servis, ni la marque « déjà trouvé » d'un mod plus ancien (le casier s'ouvrirait sans sa scène)."""
+        neuf = nbtlib.parse_nbt(f'{{Items:[{{Slot:13b,id:"{ds.CAPE}",count:1}}],NeoForgeData:{{par_joueur:"station"}}}}')
+        for chacun in (True, False):
+            m = self.monde()
+            for _ in range(2):
+                m.servis("a", "b", chacun=chacun)
+                m.tick(30)
+                m.fonction("station_reset")
+                m.tick()
+                self.assertEqual(m.nbt[m.CASIER], neuf)
+                m.scores["#vest", "station"] = 1
 
     def test_une_remise_a_zero_lancee_de_loin_redonne_aussi_une_cape(self):
         """Trop loin, la remise à zéro ne peut pas reposer le casier : il garde la liste du tour d'avant. Elle ne doit pas faire apparaître le levier."""
@@ -1454,7 +1512,8 @@ class TestButinDesCoffresVides(unittest.TestCase):
     def test_ni_table_de_butin_ni_casier(self):
         for nom, texte in F.items():
             self.assertNotIn("LootTable:", texte.replace("LootTable et LootTableSeed", ""), nom)
-        self.assertFalse(any(ds.txt(INFOS["casier"]) in l and "butin" in l for t in F.values() for l in t.splitlines()))
+        for l in (l for t in F.values() for l in t.splitlines() if ds.txt(INFOS["casier"]) in l):       # jamais la marque du butin (le compteur de tours, lui, sert à la cape)
+            self.assertNotRegex(l, r"butin(_\w+)?:|NeoForgeData\.butin")
 
 
 class TestAnguillesHorsDesLits(unittest.TestCase):
