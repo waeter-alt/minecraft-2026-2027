@@ -192,7 +192,7 @@ public final class ImperialRoutes extends SavedData
         final long cost = Config.IMPERIAL_ROAD_COST.get();
         if (!RegionalTreasury.get(server).spend(colony, cost))
         {
-            return "Il faut " + cost + " couronnes au trésor régional pour ouvrir la route impériale (il y en a "
+            return "Il faut " + cost + " couronnes au Trésor pour ouvrir la route impériale (il y en a "
                      + RegionalTreasury.get(server).balance(colony) + ").";
         }
         BUILDING.add(key(colony.getID(), market));
@@ -316,7 +316,7 @@ public final class ImperialRoutes extends SavedData
         RegionalTreasury.get(level.getServer()).credit(colony, back);
         InterregneMod.LOGGER.info("[route impériale] #{} : se greffe sur une route impériale déjà bâtie, {} couronnes rendues au trésor", colony.getID(), back);
         tell(level, colony.getID(), "⚒ La route impériale rejoint une route impériale déjà bâtie : seul l'embranchement est construit, " + back
-                                      + " couronnes rendues au trésor régional.");
+                                      + " couronnes rendues au Trésor.");
     }
 
     /** What a road that ends on another gets back of its price. */

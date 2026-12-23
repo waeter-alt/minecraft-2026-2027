@@ -746,7 +746,7 @@ public final class UiScenarios
                         fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(22, "Fort-Écarlate avec un nom très long", "Eloïse", 40, 900, 900, 1, 0, 2, 0, 0, 0, -1, -1));
                         fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(23, "Port-Sombrebois", "Alix", 14, 410, -120, 1, 0, 2, 0, 3, 0, 7, -1));
                         fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(24, "Mont-Cuivre", "Gaël", 19, -500, 400, 1, 0, 2, 0, 10, 0, -1, 6));
-                        fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, treasury, 150L, 10, fake, 200L, HUB_INFLUENCE));
+                        fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, treasury, 150L, 10, fake, 200L, HUB_INFLUENCE, 300L));
                         ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
                     }));
                 }
@@ -778,7 +778,7 @@ public final class UiScenarios
                               fr.kodistan.interregne.routes.AllianceRoad.WHY_TOO_FAR));
                         }
                         fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L,
-                          state.equals("todo-short") ? 120L : 1240L, 150L, 10, fake, 200L, HUB_INFLUENCE));
+                          state.equals("todo-short") ? 120L : 1240L, 150L, 10, fake, 200L, HUB_INFLUENCE, 300L));
                         ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
                     }));
                 }

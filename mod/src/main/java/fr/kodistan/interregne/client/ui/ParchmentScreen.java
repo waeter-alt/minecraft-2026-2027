@@ -102,7 +102,7 @@ public abstract class ParchmentScreen extends Screen
     {
         final CitePurse purse = InterregneHud.citePurse();
         return "Pour payer ici : " + Wallet.format(purse.carried()) + " sur toi, puis " + Wallet.format(purse.bank())
-          + " à la Banque impériale, frais de retrait en plus.\nLe trésor régional n'est pas accepté.";
+          + " à la Banque impériale, frais de retrait en plus.\nLe Trésor n'est pas accepté.";
     }
 
     private long shownGold()
@@ -116,7 +116,7 @@ public abstract class ParchmentScreen extends Screen
                                  : "Influence de ta ville : " + Wallet.format(InterregneHud.influence()) + ".";
         return influence + "\nOr : " + Wallet.format(walletGold()) + " couronnes, dont "
           + Wallet.format(InterregneHud.carried()) + " sur toi, " + Wallet.format(InterregneHud.bank()) + " à la Banque impériale et "
-          + Wallet.format(InterregneHud.regional()) + " au trésor régional.";
+          + Wallet.format(InterregneHud.regional()) + " au Trésor.";
     }
 
     private static long walletGold()

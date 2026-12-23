@@ -633,7 +633,7 @@ public final class ColonyHubScreen extends ParchmentScreen
         }
         if (townHall.getMapDataList().isEmpty())
         {
-            return "la carte se dessine encore, revenez dans un instant.";
+            return "la carte se dessine encore, reviens dans un instant.";
         }
         final WindowColonyMap map = new WindowColonyMap(true, townHall);
         map.findPaneByID("inventory").hide();
@@ -731,7 +731,7 @@ public final class ColonyHubScreen extends ParchmentScreen
             final int membres = MembresScreen.TITRE.equals(tool.label()) ? MembresScreen.compte(colony.getID()) : -1;
             if (membres >= 0 && tw >= 40)
             {
-                final String compte = membres + "/2";
+                final String compte = membres + "/" + MembresScreen.places();
                 graphics.drawString(font, compte, tx + tw - 3 - font.width(compte), ty + 5, lit ? 0xFFC9A877 : Palette.MUTED, false);
             }
             if (tool.locked())

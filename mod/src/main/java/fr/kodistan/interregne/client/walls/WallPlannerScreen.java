@@ -2345,7 +2345,7 @@ public final class WallPlannerScreen extends Screen
         }));
         if (over)
         {
-            final String refunded = refund > 0 ? " Ses " + refund + " Couronnes reviennent au trésor régional." : "";
+            final String refunded = refund > 0 ? " Ses " + refund + " Couronnes reviennent au Trésor." : "";
             graphics.renderTooltip(font, font.split(Component.literal(armed ? "Clique encore : toute la muraille et ses portes tombent en quelques secondes." + refunded
               : "Abat toute la muraille et ses portes d'un coup." + refunded + " Un second clic confirme."), 200), mouseX, mouseY);
         }
@@ -2418,7 +2418,7 @@ public final class WallPlannerScreen extends Screen
                                                        : gateMode ? SANS_PORTE_ICI
                                                        : SANS_PORTE
                                 : !affordable ? offerte ? "Il te manque " + (cost - money) + " Couronnes pour les portes en plus (le mur est offert) : au pas 2, clic droit sur une porte pour la retirer."
-                                                  : "Il te manque " + (cost - money) + " Couronnes (trésor régional et bourse comptés) : raccourcis le tracé, ou reviens plus riche."
+                                                  : "Il te manque " + (cost - money) + " Couronnes (Trésor et bourse comptés) : raccourcis le tracé, ou reviens plus riche."
                                 : null;
         // An unchanged trace is not useless: it is the repair of a wall whose ladders were knocked off or whose
         // blocks (the gravel of the early levels) fell away. The server rebuilds only what is missing.
@@ -2568,7 +2568,7 @@ public final class WallPlannerScreen extends Screen
                                  : repair ? "Rebouche ce qui manque (échelles décrochées, blocs tombés) : seuls les blocs absents sont reposés, au prix plancher d'une retouche (" + level.retouchPrice() + " Couronnes)."
                                  : upgrade ? "Rebâtit toute la muraille au niveau " + target() + " (" + level.name() + ", " + level.height() + " blocs de haut) sur ce tracé. Chantier : " + seconds() + " s."
                                  : editing ? "Retouche la muraille : ce que le tracé ajoute, au moins " + level.retouchPrice() + " Couronnes. Seuls les pans touchés sont rebâtis, les pans retirés démontés."
-                                 : "Paie la muraille (trésor régional d'abord) et lance le chantier : " + seconds() + " s.";
+                                 : "Paie la muraille (Trésor d'abord) et lance le chantier : " + seconds() + " s.";
             graphics.renderTooltip(font, font.split(Component.literal(tip), 200), mouseX, mouseY);
         }
         return raison;

@@ -179,7 +179,7 @@ public final class AllyAid extends SavedData
         }
         if (isEngaged(helper, helped))
         {
-            return "Votre contingent se bat déjà chez eux : il revient à la fin de la guerre.";
+            return "Ton contingent se bat déjà chez eux : il revient à la fin de la guerre.";
         }
         final int missing = max() - reserve(helper, helped);
         if (missing <= 0)
@@ -189,7 +189,7 @@ public final class AllyAid extends SavedData
         final long cost = missing * price();
         if (!pay.test(cost))
         {
-            return "Il faut " + Wallet.format(cost) + " couronnes au trésor de la ville pour remplir le contingent.";
+            return "Il faut " + Wallet.format(cost) + " couronnes au Trésor pour remplir le contingent.";
         }
         reserves.put(pair(helper, helped), max());
         setDirty();
@@ -440,7 +440,7 @@ public final class AllyAid extends SavedData
                 continue;
             }
             Diplomacy.notifyMembers(server, defender, "§a" + helper.getName() + " envoie " + one.spawned() + " soldat(s) en renfort.");
-            Diplomacy.notifyMembers(server, helper, "Votre contingent est engagé chez " + defender.getName() + " (" + one.spawned() + " soldat(s)).");
+            Diplomacy.notifyMembers(server, helper, "Ton contingent est engagé chez " + defender.getName() + " (" + one.spawned() + " soldat(s)).");
             Alliances.broadcast(server, helper, defender);
         }
     }

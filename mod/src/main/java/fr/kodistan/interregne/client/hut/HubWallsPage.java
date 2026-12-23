@@ -46,7 +46,7 @@ final class HubWallsPage
           unlocked ? "aucune muraille" : "hôtel de ville niveau " + BuildingUnlocks.WALLS_LEVEL + " requis");
         // The town's first wall is a gift (wall, towers and first gate; gates 2 to 5 are paid): said before the trace
         final boolean offerte = fr.kodistan.interregne.client.walls.ClientWalls.premiereOfferte(hub.colony);
-        y = Ui.wrapped(graphics, hub.font(), Component.literal("Tracez l'enceinte de la ville vue du ciel : posez des points au sol, la muraille "
+        y = Ui.wrapped(graphics, hub.font(), Component.literal("Trace l'enceinte de la ville vue du ciel : pose des points au sol, la muraille "
           + "suit le relief entre eux. Elle peut rester ouverte, une tour se dresse sur chaque point, et il lui faut au moins une porte"
           + (offerte ? ". La première muraille de la ville est offerte, quelle que soit sa taille : mur, tours et première porte." : " (la première est offerte).")),
           x + 2, y + 20, width - 4, Palette.MUTED, 10) + 6;
@@ -124,9 +124,9 @@ final class HubWallsPage
         }
         if (overUp)
         {
-            hub.hint = refusal != null && refusal.startsWith("Hôtel") ? "Une muraille ne dépasse pas le niveau de l'hôtel de ville : améliorez-le d'abord."
-                     : refusal == null && money < cost ? "Il manque " + Wallet.format(cost - money) + " Couronnes (trésor régional et bourse comptés)."
-                         : refusal == null ? "Ouvre la vue aérienne sur la muraille au niveau " + next + " : vérifiez-la, puis améliorez-la de là-haut. Trésor régional d'abord, puis la bourse." : null;
+            hub.hint = refusal != null && refusal.startsWith("Hôtel") ? "Une muraille ne dépasse pas le niveau de l'hôtel de ville : améliore-le d'abord."
+                     : refusal == null && money < cost ? "Il manque " + Wallet.format(cost - money) + " Couronnes (Trésor et bourse comptés)."
+                         : refusal == null ? "Ouvre la vue aérienne sur la muraille au niveau " + next + " : vérifie-la, puis améliore-la de là-haut. Trésor d'abord, puis la bourse." : null;
         }
 
         final int rx = side ? x + upW + 6 : x;

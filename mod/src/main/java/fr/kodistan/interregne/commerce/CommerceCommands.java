@@ -314,7 +314,7 @@ public final class CommerceCommands
         }
         final long amount = LongArgumentType.getLong(ctx, "montant");
         RegionalTreasury.get(ctx.getSource().getServer()).credit(colony, amount);
-        return say(ctx, amount + " versés au trésor régional de " + colony.getName() + ".");
+        return say(ctx, amount + " versés au Trésor de " + colony.getName() + ".");
     }
 
     private static int offer(final CommandContext<CommandSourceStack> ctx)
