@@ -2,6 +2,7 @@ package fr.kodistan.interregne.dev;
 
 import com.minecolonies.api.colony.IColony;
 import com.mojang.authlib.GameProfile;
+import fr.kodistan.interregne.colony.BuildingUnlocks;
 import fr.kodistan.interregne.network.WallBuildPayload;
 import fr.kodistan.interregne.routes.RouteEnds;
 import fr.kodistan.interregne.routes.RoutePlanning;
@@ -60,6 +61,14 @@ public final class WallRoadScenario implements Scenario
             // The scenario's wall must be a new one, not a retrace of whatever the save holds
             WallRegistry.get(level.getServer()).remove(colony);
             lines.add("existing wall unregistered (its blocks stay as obstacles)");
+        }
+        // The server refuses a town's first wall below this town hall level (SandboxV2's stands at 1): the scenario
+        // tests the wall meeting the road, not the unlock
+        final var townHall = colony.getBuildingManager().getTownHall();
+        if (townHall != null && townHall.getBuildingLevel() < BuildingUnlocks.WALLS_LEVEL)
+        {
+            lines.add("town hall raised from level " + townHall.getBuildingLevel() + " to " + BuildingUnlocks.WALLS_LEVEL + " (walls unlock)");
+            townHall.setBuildingLevel(BuildingUnlocks.WALLS_LEVEL);
         }
         final BlockPos c = colony.getCenter();
         // No player on a test server: keep the whole area loaded for the probes, the road and the wall site
@@ -164,9 +173,10 @@ public final class WallRoadScenario implements Scenario
                 // The player's drawing and no gate of his own: the server lets the road through itself
                 Walls.onBuild(new WallBuildPayload(colony.getID(), WallTrace.flat(trace), WallTrace.flat(List.of()), false, 1), context(player));
                 final boolean started = Walls.building(colony);
-                checks.add(check("server accepts the wall across the road and starts its site", started));
+                // The refusal goes to the player's screen: a fake player has none, the log gets it instead
+                checks.add(check("server accepts the wall across the road and starts its site" + (started ? "" : " (refused: " + Walls.dernierRefus() + ")"), started));
                 step = started ? 1 : 9;
-                return "wall site " + (started ? "started" : "REFUSED");
+                return "wall site " + (started ? "started" : "REFUSED: " + Walls.dernierRefus());
             }
             case 1 ->
             {

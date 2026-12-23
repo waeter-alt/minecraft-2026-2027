@@ -489,24 +489,7 @@ public final class WallPlannerScreen extends Screen
                         screen.gates.add(new WallTrace.Point(nw.x() + side, nw.z() + side / 2));
                     }
                     case "trop-cher" -> screen.maquetteBourse = 170L;
-                    case "route-coin" ->
-                    {
-                        // A made-up road at 45 degrees (a staircase, as the game lays them) onto the north-east corner,
-                        // on the open side of the mock-up's square: the preview moves the tower or adds a straight
-                        // stretch, and the gate it gets
-                        final java.util.Set<Long> route = new java.util.HashSet<>();
-                        final int cx = nw.x() + side;
-                        final int cz = nw.z();
-                        for (int k = -12; k <= 30; k++)
-                        {
-                            route.add(fr.kodistan.interregne.walls.WallRegistry.cell(cx + k, cz - k));
-                            route.add(fr.kodistan.interregne.walls.WallRegistry.cell(cx + k + 1, cz - k));
-                        }
-                        screen.maquetteRoute = route;
-                        final WallLayout.Accommodement a = screen.accommode(screen.trace.points(), true);
-                        fr.kodistan.interregne.InterregneMod.LOGGER.info("UiShot: a road onto the corner {},{}: trace {} -> {}, gates {}, notes {}", cx, cz,
-                          screen.trace.points(), a.points(), a.gates(), a.notes());
-                    }
+                    case "route-coin" -> screen.routeCoin(nw, side);
                     case "refus" -> screen.refusServeur("La muraille s'éloigne trop de l'hôtel de ville.");
                     default ->
                     {
@@ -527,6 +510,11 @@ public final class WallPlannerScreen extends Screen
             screen.selected = 1;
         }
         net.minecraft.client.Minecraft.getInstance().setScreen(screen);
+        if (screen.maquetteRoute != null)
+        {
+            // The made-up road is drawn on the ground, or the gate it gets would stand on bare grass
+            WallPlanner.routeMaquette(screen.maquetteRoute);
+        }
         if (cas.equals("dehors"))
         {
             // A made-up hen house right against the town's north limit: no wall fits behind it
@@ -748,6 +736,71 @@ public final class WallPlannerScreen extends Screen
             {
             }
         }
+    }
+
+    /**
+     * Dev captures only (« route-coin »): the mock-up's square with the player's gate on its west side and a made-up
+     * road at 45 degrees (a staircase, as the game lays them) onto its north-east corner. The square shared by the other
+     * mock-ups is tried first, then the free ground round the town hall, until the preview (road accommodated, tower
+     * moved or straight stretch added, its gate) shows nothing red and the road crosses no building's room.
+     */
+    private void routeCoin(final WallTrace.Point first, final int side)
+    {
+        final BlockPos c = townHall.getPosition();
+        final List<WallTrace.Point> candidates = new ArrayList<>();
+        candidates.add(first);
+        for (int ring = 1; ring <= 12; ring++)
+        {
+            for (int k = 0; k < 16; k++)
+            {
+                final double angle = k * Math.PI / 8;
+                candidates.add(new WallTrace.Point(c.getX() + (int) Math.round(Math.cos(angle) * ring * 8), c.getZ() + (int) Math.round(Math.sin(angle) * ring * 8)));
+            }
+        }
+        for (final WallTrace.Point nw : candidates)
+        {
+            placeRouteCoin(nw, side);
+            boolean roadClear = true;
+            for (final long cell : maquetteRoute)
+            {
+                final fr.kodistan.interregne.walls.Terrain.Probe probe = WallPlanner.probe((int) (cell >> 32), (int) cell);
+                roadClear &= probe.loaded() && !probe.blocked() && !probe.water();
+            }
+            final WallLayout shown = apercu(trace.points(), true);
+            if (roadClear && shown.blocked() == 0 && shown.gates().size() >= 2)
+            {
+                final WallLayout.Accommodement a = accommode(trace.points(), true);
+                fr.kodistan.interregne.InterregneMod.LOGGER.info("UiShot: a road onto the corner {},{}: trace {} -> {}, gates {}, notes {}", nw.x() + side, nw.z(),
+                  trace.points(), a.points(), a.gates(), a.notes());
+                return;
+            }
+        }
+        placeRouteCoin(first, side);
+        fr.kodistan.interregne.InterregneMod.LOGGER.warn("UiShot: no free ground for the road-on-a-corner mock-up, shown on the shared square");
+    }
+
+    private void placeRouteCoin(final WallTrace.Point nw, final int side)
+    {
+        trace.clear();
+        trace.add(nw);
+        trace.add(new WallTrace.Point(nw.x() + side, nw.z()));
+        trace.add(new WallTrace.Point(nw.x() + side, nw.z() + side));
+        trace.add(new WallTrace.Point(nw.x(), nw.z() + side));
+        trace.close();
+        gates.clear();
+        // The player's own gate on the west side, clear of the road's corner
+        gates.add(new WallTrace.Point(nw.x(), nw.z() + side / 2));
+        final java.util.Set<Long> route = new java.util.HashSet<>();
+        final int cx = nw.x() + side;
+        final int cz = nw.z();
+        for (int k = -12; k <= 30; k++)
+        {
+            route.add(fr.kodistan.interregne.walls.WallRegistry.cell(cx + k, cz - k));
+            route.add(fr.kodistan.interregne.walls.WallRegistry.cell(cx + k + 1, cz - k));
+        }
+        maquetteRoute = route;
+        // The corner and the road leaving it, both in the picture
+        focus = new BlockPos(nw.x() + side * 3 / 4, townHall.getPosition().getY(), nw.z() + side / 4);
     }
 
     @Nullable
