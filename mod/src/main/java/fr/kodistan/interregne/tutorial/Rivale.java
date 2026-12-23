@@ -775,10 +775,7 @@ public final class Rivale
         final List<WallTrace.Point> points = List.of(new WallTrace.Point(c.getX() - r, c.getZ() - r), new WallTrace.Point(c.getX() + r, c.getZ() - r),
           new WallTrace.Point(c.getX() + r, c.getZ() + r), new WallTrace.Point(c.getX() - r, c.getZ() + r));
         final WallLayout layout = WallLayout.of(points, true, List.of(), WallLevels.of(1), (x, z) -> Terrain.probe(level, x, z), (x, z) -> true);
-        // The side facing the player: the square's edge point along the front direction
-        final double k = r / Math.max(Math.abs(f[0]), Math.abs(f[1]));
-        final WallTrace.Point vers = new WallTrace.Point(c.getX() + (int) Math.round(f[0] * k), c.getZ() + (int) Math.round(f[1] * k));
-        final WallTrace.Point porte = layout.gateSpot(vers, List.of());
+        final WallTrace.Point porte = porte(layout, c.getX(), c.getZ(), r, f);
         if (porte == null)
         {
             InterregneMod.LOGGER.warn("Rivale du tuto : pas de porte possible pour la muraille de {}", rival.getName());
@@ -789,6 +786,30 @@ public final class Rivale
         {
             InterregneMod.LOGGER.warn("Rivale du tuto : muraille refusée pour {}", rival.getName());
         }
+    }
+
+    /**
+     * The gate on the side of the square wall (centre cx, cz, half side r) facing f. A diagonal front lands on a corner,
+     * where no gate fits: slide along that edge toward its middle. Null if no cell of that edge takes one.
+     */
+    static WallTrace.Point porte(final WallLayout layout, final int cx, final int cz, final int r, final double[] f)
+    {
+        final double k = r / Math.max(Math.abs(f[0]), Math.abs(f[1]));
+        final int vx = cx + (int) Math.round(f[0] * k);
+        final int vz = cz + (int) Math.round(f[1] * k);
+        final boolean bordX = Math.abs(f[0]) >= Math.abs(f[1]);
+        for (int pas = 0; pas <= r; pas += 2)
+        {
+            final WallTrace.Point essai = bordX
+              ? new WallTrace.Point(vx, vz + Integer.signum(cz - vz) * Math.min(pas, Math.abs(cz - vz)))
+              : new WallTrace.Point(vx + Integer.signum(cx - vx) * Math.min(pas, Math.abs(cx - vx)), vz);
+            final WallTrace.Point porte = layout.gateSpot(essai, List.of());
+            if (porte != null)
+            {
+                return porte;
+            }
+        }
+        return null;
     }
 
     // --- War ---
