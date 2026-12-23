@@ -378,10 +378,6 @@ public final class SolAutoTests
             }
             refuse(level, joueur, recus, o, "Trop d'eau : plus du tiers du bâtiment", 0);
 
-            // Trop haut
-            vider(level, o);
-            terrain(level, o, (dx, dz) -> h);
-            refuse(level, joueur, recus, o, SolAuto.TROP_HAUT_BAS, 4);
             helper.succeed();
         }
         finally

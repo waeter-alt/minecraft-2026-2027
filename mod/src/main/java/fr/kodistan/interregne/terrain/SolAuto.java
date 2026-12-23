@@ -6,7 +6,6 @@ import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.buildings.IBuilding;
-import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.colony.PlacementOverlap;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -29,14 +28,13 @@ import java.util.function.Predicate;
  *   intouchables.</li>
  *   <li>Plan fait pour l'eau ({@link RegleSol#pourLEau} : une part significative de ses colonnes a de l'eau à P ou dessous) :
  *   ni terrassement, ni refus pour l'eau.</li>
- *   <li>Refus : la raison de {@link Sol#plan}, ou {@link #TROP_HAUT_BAS} quand P s'écarte de plus de
- *   {@code TERRA_DECALAGE} de la hauteur conseillée (calée sur les mêmes plateaux voisins que le client).</li>
+ *   <li>Refus : seulement la raison de {@link Sol#plan}. La hauteur P choisie à la baguette n'est jamais refusée : le client
+ *   la borne déjà autour de SA hauteur conseillée, et sur un serveur dédié celle du serveur peut en différer (chunks lus,
+ *   Distant Horizons), ce qui refusait la fondation que le client montrait en vert (audit V1, B0).</li>
  * </ul>
  */
 public final class SolAuto
 {
-    public static final String TROP_HAUT_BAS = "Trop haut ou trop bas par rapport au sol";
-
     private SolAuto()
     {
     }
@@ -85,11 +83,6 @@ public final class SolAuto
         if (etude.pourLEau())
         {
             return null;
-        }
-        final int conseillee = etude.conseillee();
-        if (conseillee != Sol.SANS_HAUTEUR && Math.abs(etude.hauteur() - conseillee) > Config.TERRA_DECALAGE.get())
-        {
-            return Component.literal(TROP_HAUT_BAS).withStyle(ChatFormatting.RED);
         }
         final Sol.Plan plan = etude.plan();
         return plan.refus() ? Component.literal(plan.raison()).withStyle(ChatFormatting.RED) : null;
