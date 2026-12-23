@@ -2252,7 +2252,7 @@ public final class WallPlannerScreen extends Screen
             graphics.drawString(font, "obstacle", lx, ty, Palette.MUTED, false);
             lx += font.width("obstacle") + 10;
             graphics.fill(lx, ty, lx + 7, ty + 7, 0xFFF0A030);
-            graphics.drawString(font, Ui.fit(font, "hors de ta ville", x + pad + inner - lx - 10), lx + 10, ty, Palette.MUTED, false);
+            graphics.drawString(font, Ui.fit(font, "hors zone", x + pad + inner - lx - 10), lx + 10, ty, Palette.MUTED, false);
             ty += row;
         }
         if (batiment)
