@@ -758,7 +758,7 @@ public final class AdminScreen extends ParchmentScreen
             case "liste" ->
             {
                 screen.pickerOpen = true;
-                screen.scroll = 175;
+                screen.scroll = screen.page == Page.VILLES ? 0 : 175;
             }
             case "annonce" ->
             {

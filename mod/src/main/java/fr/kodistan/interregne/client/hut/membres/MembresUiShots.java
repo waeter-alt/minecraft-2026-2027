@@ -103,7 +103,7 @@ public final class MembresUiShots
     private static MembresEtatPayload etat(final int id, final List<MembresEtatPayload.Membre> membres, final List<MembresEtatPayload.Sortie> sorties,
       @Nullable final UUID preavis, final boolean guerre)
     {
-        return new MembresEtatPayload(id, VILLE, membres, sorties, preavis, preavis == null ? 0 : JOUR, guerre, 0, false);
+        return new MembresEtatPayload(id, VILLE, membres, sorties, preavis, preavis == null ? 0 : JOUR, guerre, 0, false, 2);
     }
 
     private static List<MembresJoueursPayload.Joueur> joueurs(final UUID luca, final boolean lucaInvite)

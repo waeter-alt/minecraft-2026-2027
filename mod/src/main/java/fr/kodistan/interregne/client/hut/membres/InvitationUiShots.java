@@ -46,12 +46,12 @@ public final class InvitationUiShots
         lettre(targets, arg, "recoit-0.8", List.of(bourg), 0.8, null, lettre);
         lettre(targets, arg, "recoit", List.of(bourg), 2.0, null, lettre);
         lettre(targets, arg, "deux", List.of(bourg, fort), 2.0, null, lettre);
-        lettre(targets, arg, "refuse", List.of(bourg), 2.0, "Bourg-Épine est déjà complète : deux membres au maximum.", lettre);
+        lettre(targets, arg, "refuse", List.of(bourg), 2.0, "Bourg-Épine est complète.", lettre);
         if (veut(arg, "accepte"))
         {
             targets.add(new UiScenarios.Target("invitation-accepte", 0, () -> {
                 ClientMembres.forcer(new MembresEtatPayload(1, "Bourg-Épine", List.of(new MembresEtatPayload.Membre(duncan, "Duncan", true, "", ""),
-                  new MembresEtatPayload.Membre(Minecraft.getInstance().player.getUUID(), "Luca", true, "", "")), List.of(), null, 0, false, 0, false), List.of(), List.of());
+                  new MembresEtatPayload.Membre(Minecraft.getInstance().player.getUUID(), "Luca", true, "", "")), List.of(), null, 0, false, 0, false, 2), List.of(), List.of());
                 Minecraft.getInstance().setScreen(Fete.figee("Bourg-Épine", "Duncan", duncan, Banniere.de(BOURG, 0xFFA32D2D), 2.5));
             }, s -> s instanceof Fete));
         }

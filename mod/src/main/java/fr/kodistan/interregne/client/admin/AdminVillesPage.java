@@ -5,13 +5,15 @@ import fr.kodistan.interregne.admin.net.AdminVillesPayload;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.economy.Wallet;
+import fr.kodistan.interregne.politics.membres.Regles;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
 /**
  * « Villes »: every town at a glance, three lines each: town hall level and name, Influence and treasury, then
- * members, inhabitants, war or shield and building sites. A click chooses the town for the other pages.
+ * members, inhabitants, war or shield and building sites. A click chooses the town for the other pages. Above them, the
+ * chosen town's player places, one more or one fewer per press.
  */
 final class AdminVillesPage extends AdminPage
 {
@@ -35,6 +37,7 @@ final class AdminVillesPage extends AdminPage
             y += Ui.banner(g, s.font(), x, y, width, Ui.State.WAIT, "Aucune ville", "personne n'a encore fondé de ville sur ce serveur.");
             return y + 14 + 4;
         }
+        y = places(g, mx, my, x, y, width) + 6;
         y = s.note(g, p.villes().size() + (p.villes().size() > 1 ? " villes" : " ville")
           + ". Clique une ville pour la choisir dans les onglets Tests et Guerres.", x, y, width) + 4;
         for (final AdminVillesPayload.VilleRow row : p.villes())
@@ -43,6 +46,32 @@ final class AdminVillesPage extends AdminPage
             y += ROW_H + 3;
         }
         return y + 2;
+    }
+
+    /** The town picker, then « Places de joueurs   [−] 2 / 3 [+] » for the town chosen. */
+    private int places(final GuiGraphics g, final int mx, final int my, final int x, int y, final int width)
+    {
+        y = s.villePicker(g, mx, my, x, y, width, () -> {
+        });
+        final AdminVillesPayload.VilleRow row = ClientAdmin.villeChoisie();
+        if (row == null)
+        {
+            return y;
+        }
+        final String figure = row.membres() + " / " + row.places();
+        final int figureW = s.font().width(figure);
+        final int controlsW = s.buttonW("−") + 6 + figureW + 6 + s.buttonW("+");
+        final String label = s.fitText("Places de joueurs", width - controlsW - 8);
+        g.drawString(s.font(), label, x, y + 3, Palette.MUTED, false);
+        int bx = x + width - controlsW;
+        final String id = String.valueOf(row.id());
+        bx += s.button(g, mx, my, bx, y, "−", Ui.ButtonStyle.SECONDARY, row.places() > Regles.PLACES_MIN, "Minimum atteint",
+          () -> ClientAdmin.act(AdminAction.PLACES, id, "", -1)) + 6;
+        g.drawString(s.font(), figure, bx, y + 3, row.membres() > row.places() ? Palette.RED : Palette.INK, false);
+        bx += figureW + 6;
+        s.button(g, mx, my, bx, y, "+", Ui.ButtonStyle.SECONDARY, row.places() < Regles.PLACES_MAX, "Maximum atteint",
+          () -> ClientAdmin.act(AdminAction.PLACES, id, "", 1));
+        return y + AdminScreen.BH;
     }
 
     private void row(final GuiGraphics g, final int mx, final int my, final int x, final int y, final int width, final AdminVillesPayload.VilleRow row)

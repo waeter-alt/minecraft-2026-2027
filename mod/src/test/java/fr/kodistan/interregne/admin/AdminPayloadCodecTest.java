@@ -67,7 +67,7 @@ class AdminPayloadCodecTest
         final AdminResultPayload res = new AdminResultPayload(3, false, s(200));
         assertEquals(res, roundTrip(AdminResultPayload.STREAM_CODEC, res));
         final AdminVillesPayload villes = new AdminVillesPayload(times(AdminVillesPayload.MAX,
-          i -> new AdminVillesPayload.VilleRow(i, s(40), s(16), 5, Long.MAX_VALUE, 1_000_000_000L, 2_000_000_000L, 40, 300, true, 604800, 64)));
+          i -> new AdminVillesPayload.VilleRow(i, s(40), s(16), 5, Long.MAX_VALUE, 1_000_000_000L, 2_000_000_000L, 40, 300, true, 604800, 64, 8)));
         assertEquals(villes, roundTrip(AdminVillesPayload.STREAM_CODEC, villes));
         final AdminJoueursPayload joueurs = new AdminJoueursPayload(times(AdminJoueursPayload.MAX,
           i -> new AdminJoueursPayload.JoueurRow(UUID.randomUUID(), s(16), s(40), i % 2 == 0, -1, 99_999_999L, true, s(24))));
@@ -98,7 +98,7 @@ class AdminPayloadCodecTest
     {
         assertEquals(AdminActionPayload.ARG_MAX, new AdminActionPayload(0, "", "x".repeat(1000), 0).arg().length());
         assertEquals(AdminVillesPayload.MAX, new AdminVillesPayload(times(AdminVillesPayload.MAX + 10,
-          i -> new AdminVillesPayload.VilleRow(i, "v", "o", 0, 0, 0, 0, 0, 0, false, 0, 0))).villes().size());
+          i -> new AdminVillesPayload.VilleRow(i, "v", "o", 0, 0, 0, 0, 0, 0, false, 0, 0, 2))).villes().size());
     }
 
     @Test

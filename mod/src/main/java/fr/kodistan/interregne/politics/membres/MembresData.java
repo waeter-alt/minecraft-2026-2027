@@ -68,6 +68,8 @@ public final class MembresData extends SavedData
     private final Map<Integer, Invitation> invitations = new LinkedHashMap<>();
     private final Map<Integer, Preavis> preavis = new HashMap<>();
     private final Map<UUID, Long> attentes = new HashMap<>();
+    /** Player places added (or taken away, negative) by the admins, per town id. */
+    private final Map<Integer, Integer> bonusPlaces = new HashMap<>();
     private final Map<UUID, List<MembresAvisPayload>> avis = new HashMap<>();
     private final Set<Integer> villesAyantInvite = new HashSet<>();
     private int prochainId = 1;
@@ -242,6 +244,34 @@ public final class MembresData extends SavedData
         setDirty();
     }
 
+    // ---- player places set from the admin tablet ----
+
+    public int bonusPlaces(final int ville)
+    {
+        return bonusPlaces.getOrDefault(ville, 0);
+    }
+
+    public int places(final int ville)
+    {
+        return Regles.places(bonusPlaces(ville));
+    }
+
+    /** One press of − or +; returns the town's places after it. */
+    public int changerPlaces(final int ville, final int delta)
+    {
+        final int bonus = Regles.bonusApres(bonusPlaces(ville), delta);
+        if (bonus == 0)
+        {
+            bonusPlaces.remove(ville);
+        }
+        else
+        {
+            bonusPlaces.put(ville, bonus);
+        }
+        setDirty();
+        return Regles.places(bonus);
+    }
+
     // ---- waiting after leaving ----
 
     /** End of this player's waiting time, 0 if none. */
@@ -359,6 +389,9 @@ public final class MembresData extends SavedData
             av.add(t);
         }));
         tag.put("avis", av);
+        final CompoundTag pl = new CompoundTag();
+        bonusPlaces.forEach((ville, bonus) -> pl.putInt(String.valueOf(ville), bonus));
+        tag.put("bonusPlaces", pl);
         tag.putIntArray("villesAyantInvite", villesAyantInvite.stream().mapToInt(Integer::intValue).toArray());
         return tag;
     }
@@ -397,6 +430,11 @@ public final class MembresData extends SavedData
             d.avis.computeIfAbsent(t.getUUID("joueur"), k -> new ArrayList<>()).add(new MembresAvisPayload(t.getString("genre"),
               t.hasUUID("sujet") ? t.getUUID("sujet") : null, t.getString("sujetNom"), t.getString("titre"), t.getString("detail"), t.getBoolean("bon"),
               t.getString("texValeur"), t.getString("texSignature")));
+        }
+        final CompoundTag pl = tag.getCompound("bonusPlaces");
+        for (final String ville : pl.getAllKeys())
+        {
+            d.bonusPlaces.put(Integer.parseInt(ville), pl.getInt(ville));
         }
         for (final int v : tag.getIntArray("villesAyantInvite"))
         {

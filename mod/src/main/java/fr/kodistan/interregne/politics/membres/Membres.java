@@ -52,7 +52,7 @@ import java.util.function.LongSupplier;
 
 /**
  * Server side of the town members (lot 2 of tuto-suite): invite, accept, decline, answer later, leave, send away with
- * 24 h notice, waiting time after leaving. A town has at most {@link Membership#MAX} members, MineColonies' Owner and
+ * 24 h notice, waiting time after leaving. A town has at most its player places of members ({@link MembresData#places}, {@link Membership#MAX} unless an admin changed it), MineColonies' Owner and
  * Officer, all leaders; the technical owner passes to the other member when he goes, unseen.
  * <p>
  * Nothing here writes in the chat: every answer is a {@link MembresReponsePayload}, every news a
@@ -165,7 +165,7 @@ public final class Membres
         final IColony ville = Membership.colonyOf(server, par.getUUID());
         final JoueursVus.Vu vu = JoueursVus.get(server).de(cible);
         final String cibleNom = vu != null ? vu.nom() : "";
-        final String refus = Regles.refusInviter(ville == null ? -1 : Membership.members(ville).size(), par.getUUID().equals(cible), vu != null, cibleNom,
+        final String refus = Regles.refusInviter(ville == null ? -1 : Membership.members(ville).size(), ville == null ? 0 : data.places(ville.getID()), par.getUUID().equals(cible), vu != null, cibleNom,
           Membership.colonyOf(server, cible) != null, ville != null && data.dejaInvitee(ville.getID(), cible, now));
         if (refus != null)
         {
@@ -203,6 +203,7 @@ public final class Membres
         // An abandoned town is claimed from its town hall, never joined by an old invitation
         final IColony ville = trouvee != null && Abandon.abandonnee(trouvee) ? null : trouvee;
         final String refus = Regles.refusAccepter(invitation.expireA, ville != null, invitation.villeNom, ville == null ? 0 : Membership.members(ville).size(),
+          ville == null ? 0 : data.places(ville.getID()),
           Membership.colonyOf(server, joueur.getUUID()) != null, data.attenteFin(joueur.getUUID()), now);
         if (refus != null)
         {
@@ -436,7 +437,7 @@ public final class Membres
         final IColony ville = Membership.colonyOf(server, joueur);
         if (ville == null)
         {
-            return new MembresEtatPayload(-1, "", List.of(), List.of(), null, 0, false, attente, ABANDON_ACTIF);
+            return new MembresEtatPayload(-1, "", List.of(), List.of(), null, 0, false, attente, ABANDON_ACTIF, 0);
         }
         final JoueursVus vus = JoueursVus.get(server);
         final List<MembresEtatPayload.Membre> membres = new ArrayList<>();
@@ -453,7 +454,7 @@ public final class Membres
         }
         final MembresData.Preavis preavis = data.preavis(ville.getID());
         return new MembresEtatPayload(ville.getID(), ville.getName(), membres, sorties, preavis == null ? null : preavis.cible(),
-          preavis == null ? 0 : Regles.reste(preavis.fin(), now), guerre(server, ville.getID()), attente, ABANDON_ACTIF);
+          preavis == null ? 0 : Regles.reste(preavis.fin(), now), guerre(server, ville.getID()), attente, ABANDON_ACTIF, data.places(ville.getID()));
     }
 
     /** Every player seen by the server except the asker, for the « choose a player » list. */

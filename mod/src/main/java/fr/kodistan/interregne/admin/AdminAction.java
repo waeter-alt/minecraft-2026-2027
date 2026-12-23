@@ -67,7 +67,9 @@ public enum AdminAction
     ESTRADE_COIN(31, 0, 1, false),
     /** Every player who is not an operator taken to a seat of the stands, unable to stand up. */
     PUBLIC_ASSIS(32, 0, 0, false),
-    PUBLIC_LIBERER(33, 0, 0, false);
+    PUBLIC_LIBERER(33, 0, 0, false),
+    /** cible = town id, n = -1 one player place fewer, 1 one more. Fewer than its members sends nobody off. */
+    PLACES(34, -1, 1, true);
 
     private final int id;
     private final long min;
