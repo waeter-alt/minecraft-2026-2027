@@ -430,6 +430,25 @@ public final class JeuxTests
         return arrow(helper, shooter, weapon, range.point(depth - 0.4, across, ArcheryRange.CENTRE_HEIGHT), range.point(depth + 0.4, across, ArcheryRange.CENTRE_HEIGHT));
     }
 
+    /**
+     * Runs {@code body} once the range's lane (out to the last plane, 17 blocks east of the test) ticks its entities: an arrow
+     * spawned in a neighbouring chunk not shown yet escapes the judge's lookup, and its hit was lost now and then
+     * (2026-12-23: « score before the end: expected 18, got 7 »). In play the shooter stands there and keeps it loaded.
+     */
+    private static void onTickingLane(final GameTestHelper helper, final Runnable body)
+    {
+        ArenaPickupTests.whenAreaTicking(helper, helper.getLevel(), helper.absolutePos(new BlockPos(2 + ArcheryRange.LAST_PLANE / 2 + 1, 1, 2)), release -> {
+            try
+            {
+                body.run();
+            }
+            finally
+            {
+                release.run();
+            }
+        });
+    }
+
     /** The first clock at which all these targets stand for {@code ticks} ticks in a row. */
     private static long standing(final ArcheryGame game, final int ticks, final int... targets)
     {
@@ -653,41 +672,43 @@ public final class JeuxTests
     @GameTest(template = "empty", batch = "tir")
     public static void tirScoreSelonLaCouleur(final GameTestHelper helper)
     {
-        final ServerPlayer p = shooter(helper, 100, ItemStack.EMPTY);
-        try
-        {
-            final ArcheryGame game = started(helper, p, range(helper));
-            final ItemStack bow = TirKit.bow();
-            // A red target lying down on its own
-            long down = 0;
-            while (game.state(1, down).up())
+        onTickingLane(helper, () -> {
+            final ServerPlayer p = shooter(helper, 100, ItemStack.EMPTY);
+            try
             {
-                down++;
-            }
-            through(helper, p, game, 1, down, bow);
-            game.judge(helper.getLevel(), p, down);
-            expect(helper, 0, game.score(), "score of an arrow through a target lying down");
-            expect(helper, 0, game.hits(), "hits on a target lying down");
+                final ArcheryGame game = started(helper, p, range(helper));
+                final ItemStack bow = TirKit.bow();
+                // A red target lying down on its own
+                long down = 0;
+                while (game.state(1, down).up())
+                {
+                    down++;
+                }
+                through(helper, p, game, 1, down, bow);
+                game.judge(helper.getLevel(), p, down);
+                expect(helper, 0, game.score(), "score of an arrow through a target lying down");
+                expect(helper, 0, game.hits(), "hits on a target lying down");
 
-            final long c = standing(game, 3, 0, 2, 4);
-            through(helper, p, game, 0, c, bow);
-            game.judge(helper.getLevel(), p, c);
-            expect(helper, 5, game.score(), "score after a red");
-            through(helper, p, game, 2, c + 1, bow);
-            game.judge(helper.getLevel(), p, c + 1);
-            expect(helper, 5 + 7 + 1, game.score(), "score after a red and a blue");
-            through(helper, p, game, 4, c + 2, bow);
-            game.judge(helper.getLevel(), p, c + 2);
-            expect(helper, 5 + 8 + 12, game.score(), "score after a red, a blue and the gold");
-            expect(helper, 3, game.hits(), "hits");
-            // The red one hit lies down for 1.5 s
-            check(!game.state(0, c + 1).up() && game.state(0, c + 1).tilt() > 0, "the red target did not fall when hit");
-            helper.succeed();
-        }
-        finally
-        {
-            tidy(helper, p);
-        }
+                final long c = standing(game, 3, 0, 2, 4);
+                through(helper, p, game, 0, c, bow);
+                game.judge(helper.getLevel(), p, c);
+                expect(helper, 5, game.score(), "score after a red");
+                through(helper, p, game, 2, c + 1, bow);
+                game.judge(helper.getLevel(), p, c + 1);
+                expect(helper, 5 + 7 + 1, game.score(), "score after a red and a blue");
+                through(helper, p, game, 4, c + 2, bow);
+                game.judge(helper.getLevel(), p, c + 2);
+                expect(helper, 5 + 8 + 12, game.score(), "score after a red, a blue and the gold");
+                expect(helper, 3, game.hits(), "hits");
+                // The red one hit lies down for 1.5 s
+                check(!game.state(0, c + 1).up() && game.state(0, c + 1).tilt() > 0, "the red target did not fall when hit");
+                helper.succeed();
+            }
+            finally
+            {
+                tidy(helper, p);
+            }
+        });
     }
 
     /**
@@ -698,147 +719,153 @@ public final class JeuxTests
     @GameTest(template = "empty", batch = "tir")
     public static void tirJugementMultiPlans(final GameTestHelper helper)
     {
-        final ServerPlayer p = shooter(helper, 100, ItemStack.EMPTY);
-        try
-        {
-            final ArcheryGame game = started(helper, p, range(helper));
-            final ArcheryRange range = game.range();
-            final Vec3 start = range.point(0.5, 0, 1.6);
-            // A moment where the gold target stands through the flight, near the axis, and both blue ones are well off the line
-            long c = -1;
-            for (long t = 0; t < ArcheryGame.duree() - 10 && c < 0; t++)
+        onTickingLane(helper, () -> {
+            final ServerPlayer p = shooter(helper, 100, ItemStack.EMPTY);
+            try
             {
-                final double a = game.state(4, t + 6).across();
-                boolean ok = Math.abs(a) <= 2.0;
-                for (int k = 0; k <= 8 && ok; k++)
+                final ArcheryGame game = started(helper, p, range(helper));
+                final ArcheryRange range = game.range();
+                final Vec3 start = range.point(0.5, 0, 1.6);
+                // A moment where the gold target stands through the flight, near the axis, and both blue ones are well off the line
+                long c = -1;
+                for (long t = 0; t < ArcheryGame.duree() - 10 && c < 0; t++)
                 {
-                    ok = game.state(4, t + k).up();
-                    for (final int blue : new int[] {2, 3})
+                    final double a = game.state(4, t + 6).across();
+                    boolean ok = Math.abs(a) <= 2.0;
+                    for (int k = 0; k <= 8 && ok; k++)
                     {
-                        final double line = a * (ArcheryRange.TARGETS[blue].depth() - 0.5) / 14.5;
-                        ok &= Math.abs(game.state(blue, t + k).across() - line) > ArcheryRange.TARGETS[blue].radius() + 0.3;
+                        ok = game.state(4, t + k).up();
+                        for (final int blue : new int[] {2, 3})
+                        {
+                            final double line = a * (ArcheryRange.TARGETS[blue].depth() - 0.5) / 14.5;
+                            ok &= Math.abs(game.state(blue, t + k).across() - line) > ArcheryRange.TARGETS[blue].radius() + 0.3;
+                        }
+                    }
+                    if (ok)
+                    {
+                        c = t;
                     }
                 }
-                if (ok)
+                check(c >= 0, "no clock to aim at the gold target");
+                final Vec3 aim = range.point(15, game.state(4, c + 6).across(), ArcheryRange.CENTRE_HEIGHT);
+                // Six steps through the gold target's centre, the last one a little past its plane
+                final Vec3 v = aim.subtract(start).scale(14.8 / 14.5 / 6.0);
+                final Arrow arrow = new Arrow(helper.getLevel(), p, TirKit.arrows().copyWithCount(1), TirKit.bow());
+                arrow.moveTo(start.x, start.y, start.z);
+                arrow.shoot(v.x, v.y, v.z, (float) v.length(), 0f);
+                helper.getLevel().addFreshEntity(arrow);
+                check(arrow.pickup == AbstractArrow.Pickup.DISALLOWED, "an arrow of the lent bow can be picked up");
+                Vec3 at = start;
+                for (int k = 1; k <= 6; k++)
                 {
-                    c = t;
+                    final Vec3 next = at.add(arrow.getDeltaMovement());
+                    step(arrow, at, next);
+                    at = next;
+                    game.judge(helper.getLevel(), p, c + k);
+                    if (k < 6)
+                    {
+                        check(!arrow.isRemoved(), "the arrow was taken out in flight at step " + k + " (" + range.alongOf(at) + " blocks)");
+                        expect(helper, 0, game.shots(), "arrows counted before the gold plane (step " + k + ")");
+                    }
                 }
-            }
-            check(c >= 0, "no clock to aim at the gold target");
-            final Vec3 aim = range.point(15, game.state(4, c + 6).across(), ArcheryRange.CENTRE_HEIGHT);
-            // Six steps through the gold target's centre, the last one a little past its plane
-            final Vec3 v = aim.subtract(start).scale(14.8 / 14.5 / 6.0);
-            final Arrow arrow = new Arrow(helper.getLevel(), p, TirKit.arrows().copyWithCount(1), TirKit.bow());
-            arrow.moveTo(start.x, start.y, start.z);
-            arrow.shoot(v.x, v.y, v.z, (float) v.length(), 0f);
-            helper.getLevel().addFreshEntity(arrow);
-            check(arrow.pickup == AbstractArrow.Pickup.DISALLOWED, "an arrow of the lent bow can be picked up");
-            Vec3 at = start;
-            for (int k = 1; k <= 6; k++)
-            {
-                final Vec3 next = at.add(arrow.getDeltaMovement());
-                step(arrow, at, next);
-                at = next;
-                game.judge(helper.getLevel(), p, c + k);
-                if (k < 6)
-                {
-                    check(!arrow.isRemoved(), "the arrow was taken out in flight at step " + k + " (" + range.alongOf(at) + " blocks)");
-                    expect(helper, 0, game.shots(), "arrows counted before the gold plane (step " + k + ")");
-                }
-            }
-            expect(helper, 10, game.score(), "score of the gold hit");
-            expect(helper, 1, game.hits(), "hits");
-            expect(helper, 1, game.shots(), "arrows counted");
-            expect(helper, 1, game.streak(), "streak after the gold hit");
-            check(arrow.isRemoved(), "the scoring arrow stayed");
+                expect(helper, 10, game.score(), "score of the gold hit");
+                expect(helper, 1, game.hits(), "hits");
+                expect(helper, 1, game.shots(), "arrows counted");
+                expect(helper, 1, game.streak(), "streak after the gold hit");
+                check(arrow.isRemoved(), "the scoring arrow stayed");
 
-            // An arrow over every target: one miss, once
-            final Vec3 high = range.point(17, 0, 4.0);
-            final Vec3 w = high.subtract(start).scale(1 / 7.0);
-            final AbstractArrow wide = arrow(helper, p, TirKit.bow(), start, start);
-            Vec3 pos = start;
-            for (int k = 1; k <= 7; k++)
-            {
-                final Vec3 next = pos.add(w);
-                step(wide, pos, next);
-                pos = next;
-                game.judge(helper.getLevel(), p, c + 10 + k);
+                // An arrow over every target: one miss, once
+                final Vec3 high = range.point(17, 0, 4.0);
+                final Vec3 w = high.subtract(start).scale(1 / 7.0);
+                final AbstractArrow wide = arrow(helper, p, TirKit.bow(), start, start);
+                Vec3 pos = start;
+                for (int k = 1; k <= 7; k++)
+                {
+                    final Vec3 next = pos.add(w);
+                    step(wide, pos, next);
+                    pos = next;
+                    game.judge(helper.getLevel(), p, c + 10 + k);
+                }
+                expect(helper, 2, game.shots(), "arrows counted after a miss");
+                expect(helper, 0, game.streak(), "streak after a miss");
+                game.judge(helper.getLevel(), p, c + 20);
+                game.judge(helper.getLevel(), p, c + 21);
+                expect(helper, 2, game.shots(), "arrows counted after judging the miss again");
+                expect(helper, 10, game.score(), "score after the miss");
+                helper.succeed();
             }
-            expect(helper, 2, game.shots(), "arrows counted after a miss");
-            expect(helper, 0, game.streak(), "streak after a miss");
-            game.judge(helper.getLevel(), p, c + 20);
-            game.judge(helper.getLevel(), p, c + 21);
-            expect(helper, 2, game.shots(), "arrows counted after judging the miss again");
-            expect(helper, 10, game.score(), "score after the miss");
-            helper.succeed();
-        }
-        finally
-        {
-            tidy(helper, p);
-        }
+            finally
+            {
+                tidy(helper, p);
+            }
+        });
     }
 
     /** An arrow from a bow that is not the range's goes through a standing target: no point, no miss, the streak holds. */
     @GameTest(template = "empty", batch = "tir")
     public static void tirArmeEtrangereIgnoree(final GameTestHelper helper)
     {
-        final ServerPlayer p = shooter(helper, 100, ItemStack.EMPTY);
-        try
-        {
-            final ArcheryGame game = started(helper, p, range(helper));
-            final long c = standing(game, 2, 0, 2);
-            through(helper, p, game, 2, c, TirKit.bow());
-            game.judge(helper.getLevel(), p, c);
-            expect(helper, 7, game.score(), "score after a blue");
-            final AbstractArrow foreign = through(helper, p, game, 0, c + 1, new ItemStack(Items.BOW));
-            game.judge(helper.getLevel(), p, c + 1);
-            expect(helper, 7, game.score(), "score after an arrow of another bow");
-            expect(helper, 1, game.shots(), "arrows counted");
-            expect(helper, 1, game.streak(), "streak after an arrow of another bow");
-            check(!foreign.isRemoved(), "the game took an arrow it does not judge");
-            check(foreign.pickup != AbstractArrow.Pickup.DISALLOWED, "an arrow of another bow was made impossible to pick up");
-            helper.succeed();
-        }
-        finally
-        {
-            tidy(helper, p);
-        }
+        onTickingLane(helper, () -> {
+            final ServerPlayer p = shooter(helper, 100, ItemStack.EMPTY);
+            try
+            {
+                final ArcheryGame game = started(helper, p, range(helper));
+                final long c = standing(game, 2, 0, 2);
+                through(helper, p, game, 2, c, TirKit.bow());
+                game.judge(helper.getLevel(), p, c);
+                expect(helper, 7, game.score(), "score after a blue");
+                final AbstractArrow foreign = through(helper, p, game, 0, c + 1, new ItemStack(Items.BOW));
+                game.judge(helper.getLevel(), p, c + 1);
+                expect(helper, 7, game.score(), "score after an arrow of another bow");
+                expect(helper, 1, game.shots(), "arrows counted");
+                expect(helper, 1, game.streak(), "streak after an arrow of another bow");
+                check(!foreign.isRemoved(), "the game took an arrow it does not judge");
+                check(foreign.pickup != AbstractArrow.Pickup.DISALLOWED, "an arrow of another bow was made impossible to pick up");
+                helper.succeed();
+            }
+            finally
+            {
+                tidy(helper, p);
+            }
+        });
     }
 
     /** A counted end enters the score, flags a record and pays its bonus once, as the board says. */
     @GameTest(template = "empty", batch = "tir")
     public static void tirRecordEnregistre(final GameTestHelper helper)
     {
-        final ServerPlayer p = shooter(helper, 100, ItemStack.EMPTY);
-        try
-        {
-            final ArcheryScores scores = ArcheryScores.get(helper.getLevel().getServer());
-            final int record = scores.record();
-            final ArcheryGame game = started(helper, p, range(helper));
-            final long c = standing(game, 2, 2, 4);
-            through(helper, p, game, 4, c, TirKit.bow());
-            game.judge(helper.getLevel(), p, c);
-            through(helper, p, game, 2, c + 1, TirKit.bow());
-            game.judge(helper.getLevel(), p, c + 1);
-            final int score = game.score();
-            expect(helper, 10 + 8, score, "score before the end");
-            final long before = everything(helper, p);
-            final ArcheryGame.Report report = game.end(helper.getLevel(), p, true);
-            expect(helper, score, report.score(), "reported score");
-            expect(helper, 1, report.golds(), "gold hits");
-            final boolean beats = score > record;
-            expect(helper, beats ? 1 : 0, report.board().record() ? 1 : 0, "record flag");
-            final long prime = beats ? ArcheryScores.prime(score, record) : 0;
-            expect(helper, prime, report.board().prime(), "bonus");
-            expect(helper, before + prime, everything(helper, p), "purse after the end");
-            expect(helper, score, scores.bestOf(p.getUUID()), "score on the board");
-            expect(helper, Math.max(record, score), scores.record(), "record of the board");
-            helper.succeed();
-        }
-        finally
-        {
-            tidy(helper, p);
-        }
+        onTickingLane(helper, () -> {
+            final ServerPlayer p = shooter(helper, 100, ItemStack.EMPTY);
+            try
+            {
+                final ArcheryScores scores = ArcheryScores.get(helper.getLevel().getServer());
+                final int record = scores.record();
+                final ArcheryGame game = started(helper, p, range(helper));
+                final long c = standing(game, 2, 2, 4);
+                through(helper, p, game, 4, c, TirKit.bow());
+                game.judge(helper.getLevel(), p, c);
+                through(helper, p, game, 2, c + 1, TirKit.bow());
+                game.judge(helper.getLevel(), p, c + 1);
+                final int score = game.score();
+                expect(helper, 10 + 8, score, "score before the end");
+                final long before = everything(helper, p);
+                final ArcheryGame.Report report = game.end(helper.getLevel(), p, true);
+                expect(helper, score, report.score(), "reported score");
+                expect(helper, 1, report.golds(), "gold hits");
+                final boolean beats = score > record;
+                expect(helper, beats ? 1 : 0, report.board().record() ? 1 : 0, "record flag");
+                final long prime = beats ? ArcheryScores.prime(score, record) : 0;
+                expect(helper, prime, report.board().prime(), "bonus");
+                expect(helper, before + prime, everything(helper, p), "purse after the end");
+                expect(helper, score, scores.bestOf(p.getUUID()), "score on the board");
+                expect(helper, Math.max(record, score), scores.record(), "record of the board");
+                helper.succeed();
+            }
+            finally
+            {
+                tidy(helper, p);
+            }
+        });
     }
 
     /**
@@ -993,35 +1020,55 @@ public final class JeuxTests
         final int ox = origin.getX();
         final int oz = origin.getZ();
         canvas.forEach((x, y, z, state) -> helper.getLevel().setBlock(new BlockPos(ox + x, y, oz + z), state, 2));
-        helper.runAfterDelay(40, () -> {
-            try
-            {
-                final List<String> dark = new java.util.ArrayList<>();
-                for (final int row : StandDeTir.TARGET_ROWS)
+        final java.util.concurrent.atomic.AtomicReference<List<String>> dark = new java.util.concurrent.atomic.AtomicReference<>();
+        // The light engine runs behind the GameTest server's back-to-back ticks: a fixed 40 ticks fell short now and then
+        // (2026-12-23, lanes at 4-6), so the light is read again every 10 ticks until it holds, the last reading judging
+        final Runnable clear = () -> canvas.forEach((x, y, z, state) -> helper.getLevel().setBlock(new BlockPos(ox + x, y, oz + z), Blocks.AIR.defaultBlockState(), 2));
+        for (int t = 40; t <= 180; t += 10)
+        {
+            final boolean last = t == 180;
+            helper.runAfterDelay(t, () -> {
+                if (dark.get() != null && dark.get().isEmpty())
                 {
-                    final int x = StandDeTir.ANCHOR_X + row;
-                    lit(helper, ox + x, g + 1, oz + StandDeTir.ANCHOR_Z, 10, "target plane x " + x + " at the floor + 1", dark);
-                    lit(helper, ox + x, g + 2, oz + StandDeTir.ANCHOR_Z, 11, "target plane x " + x + " at the floor + 2", dark);
+                    return;
                 }
-                for (int x = StandDeTir.ANCHOR_X + 1; x <= StandDeTir.LANE_FREE_END; x += 2)
+                dark.set(darkSpots(helper, ox, oz, g));
+                if (dark.get().isEmpty())
                 {
-                    for (int z = StandDeTir.ANCHOR_Z - StandDeTir.LANE_HALF; z <= StandDeTir.ANCHOR_Z + StandDeTir.LANE_HALF; z += 2)
-                    {
-                        lit(helper, ox + x, g + 1, oz + z, 7, "lane " + x + "/" + z, dark);
-                    }
+                    clear.run();
+                    helper.succeed();
                 }
-                // The customer's place in front of the shooting master's counter (x 2…5, z 6), and the pas de tir
-                lit(helper, ox + 3, g + 1, oz + 7, 9, "in front of the counter", dark);
-                lit(helper, ox + 4, g + 1, oz + 7, 9, "in front of the counter", dark);
-                lit(helper, ox + StandDeTir.ANCHOR_X, g + 1, oz + StandDeTir.ANCHOR_Z, 9, "the pas de tir", dark);
-                check(dark.isEmpty(), "too dark: " + String.join("; ", dark));
-                helper.succeed();
-            }
-            finally
+                else if (last)
+                {
+                    clear.run();
+                    check(false, "too dark: " + String.join("; ", dark.get()));
+                }
+            });
+        }
+    }
+
+    /** The places of the stand under their light threshold (see {@link #tirSalleEclairee}). */
+    private static List<String> darkSpots(final GameTestHelper helper, final int ox, final int oz, final int g)
+    {
+        final List<String> dark = new java.util.ArrayList<>();
+        for (final int row : StandDeTir.TARGET_ROWS)
+        {
+            final int x = StandDeTir.ANCHOR_X + row;
+            lit(helper, ox + x, g + 1, oz + StandDeTir.ANCHOR_Z, 10, "target plane x " + x + " at the floor + 1", dark);
+            lit(helper, ox + x, g + 2, oz + StandDeTir.ANCHOR_Z, 11, "target plane x " + x + " at the floor + 2", dark);
+        }
+        for (int x = StandDeTir.ANCHOR_X + 1; x <= StandDeTir.LANE_FREE_END; x += 2)
+        {
+            for (int z = StandDeTir.ANCHOR_Z - StandDeTir.LANE_HALF; z <= StandDeTir.ANCHOR_Z + StandDeTir.LANE_HALF; z += 2)
             {
-                canvas.forEach((x, y, z, state) -> helper.getLevel().setBlock(new BlockPos(ox + x, y, oz + z), Blocks.AIR.defaultBlockState(), 2));
+                lit(helper, ox + x, g + 1, oz + z, 7, "lane " + x + "/" + z, dark);
             }
-        });
+        }
+        // The customer's place in front of the shooting master's counter (x 2…5, z 6), and the pas de tir
+        lit(helper, ox + 3, g + 1, oz + 7, 9, "in front of the counter", dark);
+        lit(helper, ox + 4, g + 1, oz + 7, 9, "in front of the counter", dark);
+        lit(helper, ox + StandDeTir.ANCHOR_X, g + 1, oz + StandDeTir.ANCHOR_Z, 9, "the pas de tir", dark);
+        return dark;
     }
 
     private static void lit(final GameTestHelper helper, final int x, final int y, final int z, final int least, final String where, final List<String> dark)
