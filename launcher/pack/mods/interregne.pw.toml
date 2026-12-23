@@ -1,9 +1,9 @@
 name = "L'Interrègne (mod maison)"
-filename = "interregne-0.1.0-alpha.jar"
+filename = "interregne-1.0.0.jar"
 side = "both"
 pin = true
 
 [download]
-url = "https://raw.githubusercontent.com/waeter-alt/minecraft-2026-2027/main/launcher/pack/files/interregne-0.1.0-alpha.jar"
+url = "https://raw.githubusercontent.com/waeter-alt/minecraft-2026-2027/main/launcher/pack/files/interregne-1.0.0.jar"
 hash-format = "sha512"
-hash = "686cec96153f6920dcedeaa407c095215f5bbeb4c4862da6648ced5dcad14c9b1ccab5ab1e71eadf0b6d8b6bee994d7d8f71e494ee4d402faf413dd1c5e0c188"
+hash = "e75d21de327c51eba423ecc6a0ca4718574d6c649f84614b87b3c903154a70c6f82331dcfddcd6cbf8bc899325090b53c8baa21049a46bd76febdf3a119ff26e"
