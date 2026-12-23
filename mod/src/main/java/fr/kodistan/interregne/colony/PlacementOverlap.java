@@ -67,7 +67,7 @@ public final class PlacementOverlap
             {
                 return Component.literal("Impossible de construire ici : l'emprise touche ")
                   .append(Component.translatable(building.getBuildingDisplayName()))
-                  .append(" (" + building.getPosition().toShortString() + ").")
+                  .append(".")
                   .withStyle(ChatFormatting.RED);
             }
         }

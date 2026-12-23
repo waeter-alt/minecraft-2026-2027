@@ -100,10 +100,13 @@ public final class BuildingNames
         final Minecraft mc = Minecraft.getInstance();
         refresh(mc);
         final var font = mc.font;
-        // Where each name went, to write one « Habitation » where two touching houses would overlap theirs (naif-4, 068)
-        final List<Object[]> drawn = new ArrayList<>();
-        for (final Label label : LABELS)
+        // Nearest first: a name that would land on one already placed is left out, so two touching houses show one
+        // « Habitation » (naif-4, 068) and, seen from the sky, a cluster of roofs shows its nearest names whole instead of
+        // a pile of overlapping ones
+        final List<Object[]> kept = new ArrayList<>();
+        for (int i = LABELS.size() - 1; i >= 0; i--)
         {
+            final Label label = LABELS.get(i);
             final double[] f = project.apply(label.at());
             if (f == null || f[0] < 0 || f[0] > 1 || f[1] < 0 || f[1] > 1)
             {
@@ -111,22 +114,28 @@ public final class BuildingNames
             }
             final double cx = f[0] * graphics.guiWidth();
             final double cy = f[1] * graphics.guiHeight();
-            final int w = label.width();
-            final double half = (w / 2.0 + 3) * SCALE;
-            boolean twin = false;
-            for (final Object[] other : drawn)
+            final double half = (label.width() / 2.0 + 3) * SCALE;
+            boolean covered = false;
+            for (final Object[] other : kept)
             {
-                if (label.name().equals(other[0]) && Math.abs(cx - (double) other[1]) < half + (double) other[3] && Math.abs(cy - (double) other[2]) < 11 * SCALE)
+                if (Math.abs(cx - (double) other[1]) < half + (double) other[3] && Math.abs(cy - (double) other[2]) < 11 * SCALE)
                 {
-                    twin = true;
+                    covered = true;
                     break;
                 }
             }
-            if (twin)
+            if (!covered)
             {
-                continue;
+                kept.add(new Object[] {label, cx, cy, half});
             }
-            drawn.add(new Object[] {label.name(), cx, cy, half});
+        }
+        // Far ones first, so that the shadow of a near name is never under a far one
+        for (int i = kept.size() - 1; i >= 0; i--)
+        {
+            final Label label = (Label) kept.get(i)[0];
+            final double cx = (double) kept.get(i)[1];
+            final double cy = (double) kept.get(i)[2];
+            final int w = label.width();
             graphics.pose().pushPose();
             graphics.pose().translate(cx, cy, 0);
             graphics.pose().scale(SCALE, SCALE, 1);

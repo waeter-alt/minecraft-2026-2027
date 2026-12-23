@@ -34,8 +34,7 @@ public final class PathCard
     {
         Ui.card(graphics, x, y, width, height, false, hover, false);
         final int under = head(graphics, font, Items.DIRT_PATH, PATH_TITLE, x, y, width, height, Palette.INK);
-        final String full = BuildCosts.forPath(1) + " par bloc, 3 de large";
-        final String text = font.width(full) + 10 <= width - 2 * PAD ? full : BuildCosts.forPath(1) + " par bloc";
+        final String text = BuildCosts.forPath(1) + " par bloc";
         final int left = x + (width - font.width(text) - 10) / 2;
         Ui.coin(graphics, left, under, 8);
         graphics.drawString(font, text, left + 10, under, Palette.MUTED, false);

@@ -63,7 +63,7 @@ public final class BuildingUnlocks
     }
 
     public static final String FARM_FIELD_REFUSAL =
-      "Les champs de ferme n'existent plus : chaque ferme a désormais son propre champ, qui grandit avec elle.";
+      "Chaque ferme a déjà son propre champ, qui grandit avec elle.";
 
     /**
      * One hut: where it sits in the catalogue and the town hall level that unlocks it (0: always, the town hall itself).

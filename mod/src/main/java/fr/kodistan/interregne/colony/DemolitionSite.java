@@ -84,14 +84,6 @@ public final class DemolitionSite implements Site
         this.bossBar = new ServerBossEvent(title, BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
     }
 
-    /**
-     * Seconds a demolition lasts, for messages.
-     */
-    public static int durationSeconds()
-    {
-        return Config.DEMOLITION_SECONDS.get();
-    }
-
     @Override
     public BlockPos anchor()
     {

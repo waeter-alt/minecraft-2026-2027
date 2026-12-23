@@ -92,9 +92,9 @@ class PlacementCloseTest
         assertEquals("Habitations : 0 / 5", PlacementClose.serie("residence", "Maison", "residence", 5, 0));
         assertEquals("Habitations : 1 / 5", PlacementClose.serie("residence", "Maison", "residence", 5, 1));
         assertEquals("Habitations : 5 / 5", PlacementClose.serie("residence", "Maison", "residence", 5, 7), "jamais plus que demandé");
-        assertNull(PlacementClose.dock("residence", "residence", 5, 0), "la première : « Clique pour poser »");
-        assertEquals("Encore 4 : clique pour poser", PlacementClose.dock("residence", "residence", 5, 1));
-        assertEquals("Encore une : clique pour poser", PlacementClose.dock("residence", "residence", 5, 4));
+        assertNull(PlacementClose.dock("residence", "residence", 5, 0), "la première : aucune consigne");
+        assertEquals("Encore 4", PlacementClose.dock("residence", "residence", 5, 1));
+        assertEquals("Encore une", PlacementClose.dock("residence", "residence", 5, 4));
         assertNull(PlacementClose.dock("residence", "residence", 5, 5));
         assertNull(PlacementClose.dock("farmer", "residence", 5, 2));
         assertEquals(null, PlacementClose.serie("residence", "Maison", "warehouse", 1, 0), "une autre tâche : pas de compteur");
@@ -108,9 +108,9 @@ class PlacementCloseTest
         final int[] ghost = {100, 0, 110, 10};
         // Beside the warehouse, 90 blocks from the town hall: no warning (naif-5b, 050)
         assertNull(PlacementClose.loin(ghost, java.util.List.of(new int[] {0, 0}, new int[] {115, 5})));
-        // 40 blocks from everything: still fine; 45: the warning, rounded to 5
+        // 40 blocks from everything: still fine; 45: the warning
         assertNull(PlacementClose.loin(ghost, java.util.List.of(new int[] {60, 5})));
-        assertEquals("Loin de ta ville : 45 blocs", PlacementClose.loin(ghost, java.util.List.of(new int[] {55, 5})));
+        assertEquals("Loin de ta ville", PlacementClose.loin(ghost, java.util.List.of(new int[] {55, 5})));
         assertNull(PlacementClose.loin(ghost, java.util.List.of()));
     }
 }

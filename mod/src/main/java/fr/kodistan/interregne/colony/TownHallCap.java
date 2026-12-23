@@ -27,6 +27,6 @@ public final class TownHallCap
         {
             return null;
         }
-        return "L'Hôtel de ville est au niveau " + townHallLevel + " : améliorez-le d'abord pour passer ce bâtiment au niveau " + targetLevel + ".";
+        return "L'Hôtel de ville est au niveau " + townHallLevel + " : améliorez-le d'abord.";
     }
 }

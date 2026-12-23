@@ -90,7 +90,7 @@ public final class PlacementClose
     }
 
     /**
-     * The dock's line while the ghost follows the mouse in a series already begun: « Encore 4 : clique pour poser », or null.
+     * The dock's line while the ghost follows the mouse in a series already begun: « Encore 4 », or null.
      */
     @Nullable
     public static String dock(@Nullable final String buildingId, @Nullable final String tutoStepBuilding, final int tutoCount, final int placedOfType)
@@ -100,15 +100,15 @@ public final class PlacementClose
             return null;
         }
         final int reste = tutoCount - placedOfType;
-        return (reste == 1 ? "Encore une" : "Encore " + reste) + " : clique pour poser";
+        return reste == 1 ? "Encore une" : "Encore " + reste;
     }
 
     /** Past this many blocks from the nearest finished building of the town, the sheet warns of the walk. */
     public static final int LOIN = 40;
 
     /**
-     * « Loin de ta ville : 45 blocs » when the ghost's footprint stands more than {@link #LOIN} blocks from the nearest
-     * finished building (flat distance from the footprint's edge, rounded to 5), or null: advice only, the spot is not
+     * « Loin de ta ville » when the ghost's footprint stands more than {@link #LOIN} blocks from the nearest
+     * finished building (flat distance from the footprint's edge), or null: advice only, the spot is not
      * refused (naif-3, 142). Measured from the town hall alone, it warned beside the warehouse (naif-5b, 050, 084, 113).
      *
      * @param box   the footprint, {@code minX, minZ, maxX, maxZ}
@@ -128,6 +128,6 @@ public final class PlacementClose
             final double dz = Math.max(0, Math.max(box[1] - hut[1], hut[1] - box[3]));
             best = Math.min(best, Math.sqrt(dx * dx + dz * dz));
         }
-        return best <= LOIN ? null : "Loin de ta ville : " + Math.round(best / 5) * 5 + " blocs";
+        return best <= LOIN ? null : "Loin de ta ville";
     }
 }

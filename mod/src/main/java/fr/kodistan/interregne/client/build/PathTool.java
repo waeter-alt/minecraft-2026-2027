@@ -90,12 +90,6 @@ final class PathTool
         return CLICKS.open();
     }
 
-    /** Blocks of path between the points set so far. */
-    static int length()
-    {
-        return length;
-    }
-
     /** The mouse points at this block of ground. */
     static void aim(final BlockHitResult hit)
     {
@@ -217,7 +211,8 @@ final class PathTool
         final String refusal = HandPath.refusal(new HandPath.Plan(done, bad));
         if (POINTS.size() < 2)
         {
-            out.add(new PlacementCheck.Row(Ui.State.WAIT, "Clique la fin du segment"));
+            // No text: the bottom plate says which click is awaited; the row only keeps the tool not valid
+            out.add(new PlacementCheck.Row(Ui.State.WAIT, ""));
         }
         else if (refusal != null)
         {

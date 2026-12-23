@@ -252,9 +252,9 @@ final class PlacementCheck
                 rows.add(new Row(Ui.State.BAD, switch (type)
                 {
                     case INSIDE_COLONY -> "Sur les terres d'une ville";
-                    case NOT_SOLID -> "Pas de sol solide : " + count + " blocs";
-                    case NEEDS_AIR_ABOVE -> "Des blocs gênent au-dessus : " + count;
-                    case NOT_WATER -> "Pas assez d'eau : " + count + " blocs";
+                    case NOT_SOLID -> "Pas de sol solide";
+                    case NEEDS_AIR_ABOVE -> "Des blocs gênent au-dessus";
+                    case NOT_WATER -> "Pas assez d'eau";
                 }));
             }
         }

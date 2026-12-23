@@ -89,7 +89,6 @@ class StylePacksTest
     {
         final StructurePackMeta pagoda = pack(STYLE_JSON, "Pagoda", "minecolonies", true);
         assertEquals("Japon médiéval", StyleNames.name(pagoda));
-        assertTrue(StyleNames.desc(pagoda).contains("Japon médiéval"));
-        assertFalse(StyleNames.desc(pagoda).toLowerCase().contains("empire"));
+        assertEquals("", StyleNames.desc(pagoda));
     }
 }

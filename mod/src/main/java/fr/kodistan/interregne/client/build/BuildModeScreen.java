@@ -43,7 +43,6 @@ public final class BuildModeScreen extends Screen
     private static final int DOCK_H = 24;
     /** Two orders closer than this are one click too many: the server answers only by chat. */
     private static final long SEND_COOLDOWN_MS = 700;
-    private static final long STATUS_MS = 3000;
     /** Under this height the shortcuts start folded: the other cards come first. */
     private static final int HELP_MIN_HEIGHT = 330;
     /** After « Valider », the mode closes once the building shows in the colony, or after this without a refusal. */
@@ -65,9 +64,6 @@ public final class BuildModeScreen extends Screen
     private final List<int[]> panels = new ArrayList<>();
     private long lastFrame;
     private long lastSent;
-    @Nullable
-    private String status;
-    private long statusAt;
     private boolean orbiting;
     /** The catalogue's building being placed ({@code "lumberjack"}), or null when not known (a path, the camp, a hut set by hand). */
     @Nullable
@@ -279,7 +275,7 @@ public final class BuildModeScreen extends Screen
         final String loin = supplies || path || terra ? null : loin();
         final TerraLayout terraLayout = terra ? terraLayout(inner) : null;
         terraIcones = terraLayout != null && terraLayout.icons();
-        final int headH = 6 + 12 + (variants > 1 ? 16 : 0) + (serie != null ? 12 : 0) + (loin != null ? 12 : 0) + (supplies ? 18 : 0) + (path ? 24 : 0)
+        final int headH = 6 + 12 + (variants > 1 ? 16 : 0) + (serie != null ? 12 : 0) + (loin != null ? 12 : 0) + (supplies ? 18 : 0)
                             + (terraLayout != null ? terraLayout.height() : 0) + (supplies ? 0 : 18) + 4;
         card(graphics, PAD, y, w, headH);
         int cy = y + 6;
@@ -308,19 +304,7 @@ public final class BuildModeScreen extends Screen
             // The camp and the ship have one plan per style
             button(graphics, mouseX, mouseY, PAD + 6, cy + 1, inner, 14, "Changer de style", Ui.ButtonStyle.SECONDARY, true, BuildMode::chooseStyle);
         }
-        if (path)
-        {
-            final int points = PathTool.points();
-            final int runs = Math.max(0, points - 1);
-            final int length = runs == 0 ? 0 : PathTool.length();
-            graphics.drawString(font, Ui.fit(font, runs + (runs > 1 ? " segments" : " segment") + " · " + length + (length > 1 ? " blocs" : " bloc"), inner), PAD + 6, cy + 1,
-              Palette.MUTED, false);
-            final long price = PathTool.price();
-            final boolean affordable = price <= PathTool.owned();
-            Ui.priceLine(graphics, font, PAD + 6, cy + 13, inner, points < 2 ? "—" : price == 0 ? "gratuit" : price + " Couronnes", affordable);
-            cy += 24;
-        }
-        else if (terraLayout != null)
+        if (terraLayout != null)
         {
             cy = renderTerraCard(graphics, mouseX, mouseY, PAD + 6, cy, inner, terraLayout);
         }
@@ -333,7 +317,7 @@ public final class BuildModeScreen extends Screen
         y += headH + GAP;
 
         // Only what is wrong with the spot: when all is well the ghost's green ground says so
-        final List<PlacementCheck.Row> problems = hideChecks ? List.of() : BuildMode.checks().stream().filter(row -> row.state() != Ui.State.OK).toList();
+        final List<PlacementCheck.Row> problems = hideChecks ? List.of() : BuildMode.checks().stream().filter(row -> row.state() != Ui.State.OK && !row.text().isEmpty()).toList();
         if (!problems.isEmpty())
         {
             // Each reason whole, on as many lines as it needs: « La caserne doit tenir d… » hid the end (naif-2, 100)
@@ -394,7 +378,7 @@ public final class BuildModeScreen extends Screen
     }
 
     /**
-     * « Loin de ta ville : 45 blocs » during the tutorial, the ghost far from every finished building (advice only).
+     * « Loin de ta ville » during the tutorial, the ghost far from every finished building (advice only).
      */
     @Nullable
     private String loin()
@@ -607,21 +591,25 @@ public final class BuildModeScreen extends Screen
             // Before the click already: why the spot is refused, in red where the hint stands, or the ground that will be levelled
             // over it (naif j1, 024 and 020)
             final String refus = survol && !BuildMode.forSupplies() && BuildMode.worst() == Ui.State.BAD ? PlacementCheck.refus(BuildMode.checks()) : null;
-            final String text = refus != null ? refus : !BuildMode.hasBuilding() ? "Chargement du plan…" : survol ? (encore != null ? encore : "Clique pour poser")
-              : "Place ta souris sur le sol";
-            final int[] plaque = renderHintPlate(graphics, left, centre, y, text, refus != null ? Palette.RED : Palette.INK);
-            int dockY = plaque[1];
-            int dockX = plaque[0];
-            int dockRight = plaque[0] + plaque[2];
+            final String text = refus != null ? refus : !BuildMode.hasBuilding() ? "Chargement du plan…" : survol ? encore : null;
+            final int[] plaque = text != null ? renderHintPlate(graphics, left, centre, y, text, refus != null ? Palette.RED : Palette.INK) : null;
             final int blocs = refus == null && survol && !BuildMode.forSupplies() ? BuildMode.blocsAAplanir() : 0;
+            if (plaque == null && blocs == 0)
+            {
+                return;
+            }
+            final int bas = plaque != null ? plaque[1] + plaque[3] : y + DOCK_H - 3;
+            int dockY = plaque != null ? plaque[1] : bas + GAP;
+            int dockX = plaque != null ? plaque[0] : Integer.MAX_VALUE;
+            int dockRight = plaque != null ? plaque[0] + plaque[2] : Integer.MIN_VALUE;
             if (blocs > 0)
             {
-                final int[] sol = renderLevelPlate(graphics, left, centre, dockY, PlacementCheck.aplani(blocs));
+                final int[] sol = renderLevelPlate(graphics, left, centre, dockY);
                 dockX = Math.min(dockX, sol[0]);
                 dockRight = Math.max(dockRight, sol[0] + sol[2]);
                 dockY = sol[1];
             }
-            Anchors.mark(Anchors.BUILD_DOCK, dockX, dockY, dockRight - dockX, plaque[1] + plaque[3] - dockY);
+            Anchors.mark(Anchors.BUILD_DOCK, dockX, dockY, dockRight - dockX, bas - dockY);
             return;
         }
         final Ui.State state = BuildMode.worst();
@@ -650,7 +638,7 @@ public final class BuildModeScreen extends Screen
         int dockRight = Math.max(at[0] + at[2], cx + confirmW);
         if (blocs > 0)
         {
-            final int[] plaque = renderLevelPlate(graphics, left, cx + confirmW / 2, dockY, PlacementCheck.aplani(blocs));
+            final int[] plaque = renderLevelPlate(graphics, left, cx + confirmW / 2, dockY);
             dockX = Math.min(dockX, plaque[0]);
             dockRight = Math.max(dockRight, plaque[0] + plaque[2]);
             dockY = plaque[1];
@@ -684,30 +672,20 @@ public final class BuildModeScreen extends Screen
     }
 
     /**
-     * The light plate « Le sol sera aplani : N blocs », centred over {@code centreX} and just above {@code above}, kept inside
-     * the free area (on two lines if it must). Returns {x, y, w, h}.
+     * The light plate with the legend of the levelled ground (« ■ comblé ■ creusé »), centred over {@code centreX} and just
+     * above {@code above}, kept inside the free area. Returns {x, y, w, h}.
      */
-    private int[] renderLevelPlate(final GuiGraphics graphics, final int left, final int centreX, final int above, final String text)
+    private int[] renderLevelPlate(final GuiGraphics graphics, final int left, final int centreX, final int above)
     {
         final int room = width - PAD - left;
-        final List<FormattedCharSequence> lines = font.split(Component.literal(text), Math.max(40, room - 16));
-        int textW = 0;
-        for (final FormattedCharSequence line : lines)
-        {
-            textW = Math.max(textW, font.width(line));
-        }
         // Partie j3 (009, 024) : « le vert et le marron n'avaient pas de légende », le joueur ne savait pas ce qui serait creusé
         final int legendeW = 2 * (8 + 3 + 6) + font.width(LEGENDE_COMBLE) + font.width(LEGENDE_CREUSE);
-        final int w = Math.min(room, Math.max(textW, legendeW) + 16);
-        final int h = 8 + (lines.size() + 1) * 10;
+        final int w = Math.min(room, legendeW + 16);
+        final int h = 8 + 10;
         final int x = Mth.clamp(centreX - w / 2, left, width - PAD - w);
         final int top = above - GAP - h;
         Ui.plate(graphics, x, top, x + w, top + h, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
-        for (int i = 0; i < lines.size(); i++)
-        {
-            graphics.drawString(font, lines.get(i), x + (w - font.width(lines.get(i))) / 2, top + 5 + i * 10, Palette.INK, false);
-        }
-        final int ly = top + 5 + lines.size() * 10;
+        final int ly = top + 5;
         int lx = x + (w - legendeW) / 2;
         final float[] vert = BuildMode.couleur();
         lx = pastille(graphics, lx, ly, 0xFF000000 | (int) (vert[0] * 255) << 16 | (int) (vert[1] * 255) << 8 | (int) (vert[2] * 255), LEGENDE_COMBLE);
@@ -800,7 +778,7 @@ public final class BuildModeScreen extends Screen
         final int points = PathTool.points();
         if (points < 2)
         {
-            final String text = points == 1 ? "Clic gauche pour poser la fin du segment" : BuildMode.hasPosition() ? "Clic gauche pour poser le début du chemin" : "Place ta souris sur le sol";
+            final String text = points == 1 ? "Clique la fin du segment" : "Clique le début du chemin";
             final int w = font.width(text) + 16;
             Ui.plate(graphics, centre - w / 2, y + 3, centre + w / 2, y + DOCK_H - 3, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
             graphics.drawString(font, text, centre - w / 2 + 8, y + (DOCK_H - 8) / 2, Palette.INK, false);
@@ -846,6 +824,28 @@ public final class BuildModeScreen extends Screen
             add(cx, y, confirmW, DOCK_H, this::confirm);
         }
         Anchors.mark(Anchors.BUILD_PATH_CONFIRM, cx, y, confirmW, DOCK_H);
+        // The card may be folded away: the grey button keeps its reason in sight, in red over it
+        final String refus = PathTool.valid() ? null : PlacementCheck.refus(BuildMode.checks());
+        if (refus != null)
+        {
+            final int room = width - PAD - left;
+            final List<FormattedCharSequence> lines = font.split(Component.literal(refus), Math.max(40, room - 16));
+            int textW = 0;
+            for (final FormattedCharSequence line : lines)
+            {
+                textW = Math.max(textW, font.width(line));
+            }
+            final int w = Math.min(room, textW + 16);
+            final int h = 8 + lines.size() * 10;
+            final int x = Mth.clamp(cx + confirmW / 2 - w / 2, left, width - PAD - w);
+            final int top = Math.min(at[1], y) - GAP - h;
+            Ui.plate(graphics, x, top, x + w, top + h, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
+            for (int i = 0; i < lines.size(); i++)
+            {
+                graphics.drawString(font, lines.get(i), x + (w - font.width(lines.get(i))) / 2, top + 5 + i * 10, Palette.RED, false);
+            }
+            panels.add(new int[] {x, top, w, h});
+        }
     }
 
     // --- Terraforming tool (conception v2, 2.6) ---
@@ -855,8 +855,6 @@ public final class BuildModeScreen extends Screen
     private static final String[] MODE_NAMES = {"Aplanir", "Lisser", "Élever"};
     private static final net.minecraft.world.item.Item[] MODE_ICONS = {net.minecraft.world.item.Items.IRON_SHOVEL, net.minecraft.world.item.Items.IRON_HOE,
       net.minecraft.world.item.Items.IRON_PICKAXE};
-    /** What each mode does, in a few words: the card's state line when nothing else is to say, and over its button. */
-    private static final String[] MODE_AIDES = {"Met le sol à la hauteur du premier clic", "Adoucit les bosses et les creux", "Monte ou creuse le sol"};
     private static final int TOGGLE_H = 14;
     private static final int TOGGLE_GAP = 2;
 
@@ -879,13 +877,15 @@ public final class BuildModeScreen extends Screen
             widest = Math.max(widest, font.width(name));
         }
         final boolean icons = minecraft.getWindow().getGuiScale() >= 4 || widest + 6 > (inner - 2 * TOGGLE_GAP) / 3;
-        final List<FormattedCharSequence> etat = font.split(Component.literal(terraEtat()), inner);
+        final String phrase = terraEtat();
+        // An empty state line takes no room: font.split would still give one blank line
+        final List<FormattedCharSequence> etat = phrase.isEmpty() ? List.of() : font.split(Component.literal(phrase), inner);
         // Modes, size, undo / redo, then the state line
         final int height = 3 * (TOGGLE_H + TOGGLE_GAP) + etat.size() * 10 + 2;
         return new TerraLayout(icons, etat, height);
     }
 
-    /** The card's one sentence: what the server is doing, what it kept, the height aimed at, else what the mode does. */
+    /** The card's one sentence: what the server is doing, what it kept, what the last gesture moved, else nothing. */
     private static String terraEtat()
     {
         if (TerraTool.occupe())
@@ -897,19 +897,13 @@ public final class BuildModeScreen extends Screen
         {
             return gardees + (gardees > 1 ? " colonnes gardées" : " colonne gardée") + " : on a construit dessus";
         }
-        // Partie j2 : « Hauteur visée » n'était pas compris, et un geste d'un bloc ne se voyait pas
-        final int visee = TerraTool.visee();
+        // Partie j2 : un geste d'un bloc ne se voyait pas
         final int deplaces = TerraTool.deplaces();
         if (deplaces >= 0)
         {
-            final String bouge = deplaces == 0 ? "Rien n'a bougé" : deplaces + (deplaces > 1 ? " blocs déplacés" : " bloc déplacé");
-            return visee != Brosse.SANS_VISEE ? "Sol mis à " + visee + " · " + bouge : bouge;
+            return deplaces == 0 ? "Rien n'a bougé" : deplaces + (deplaces > 1 ? " blocs déplacés" : " bloc déplacé");
         }
-        if (visee != Brosse.SANS_VISEE)
-        {
-            return "Le sol sera mis à la hauteur " + visee;
-        }
-        return MODE_AIDES[modeIndex(TerraTool.mode())];
+        return "";
     }
 
     private static int modeIndex(final Brosse.Mode mode)
@@ -925,8 +919,8 @@ public final class BuildModeScreen extends Screen
     }
 
     /**
-     * The tool's part of the left card: the modes, the size with − and +, Annuler and Rétablir with what the server holds for
-     * each (grey at 0 or while an undo runs), and the state line. Returns the y under it.
+     * The tool's part of the left card: the modes, the size with − and +, Annuler and Rétablir (grey when the server
+     * holds nothing to undo or redo, or while an undo runs), and the state line. Returns the y under it.
      */
     private int renderTerraCard(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int top, final int inner,
       final TerraLayout layout)
@@ -952,9 +946,9 @@ public final class BuildModeScreen extends Screen
             {
                 graphics.drawString(font, MODE_NAMES[i], bx + (modeW - font.width(MODE_NAMES[i])) / 2, cy + 3, Palette.INK, false);
             }
-            if (hover)
+            if (hover && layout.icons())
             {
-                tooltip = MODE_NAMES[i] + " (" + (i + 1) + ")\n" + MODE_AIDES[i];
+                tooltip = MODE_NAMES[i];
             }
             add(bx, cy, modeW, TOGGLE_H, () -> TerraTool.setMode(mode));
         }
@@ -974,14 +968,14 @@ public final class BuildModeScreen extends Screen
         fr.kodistan.interregne.client.dev.PlayDriver.seen("Plus grand", plusX, cy + 1, 14, 12, true);
         cy += TOGGLE_H + TOGGLE_GAP;
 
-        // Annuler (n)   Rétablir (n)
+        // Annuler   Rétablir
         final boolean libre = !TerraTool.occupe();
         final int half = (inner - TOGGLE_GAP) / 2;
         final int annulables = TerraTool.annulables();
         final int retablissables = TerraTool.retablissables();
-        button(graphics, mouseX, mouseY, x, cy, half, TOGGLE_H, compteur("Annuler", annulables, half), Ui.ButtonStyle.SECONDARY,
+        button(graphics, mouseX, mouseY, x, cy, half, TOGGLE_H, "Annuler", Ui.ButtonStyle.SECONDARY,
           libre && annulables > 0, TerraTool::annuler);
-        button(graphics, mouseX, mouseY, x + half + TOGGLE_GAP, cy, inner - half - TOGGLE_GAP, TOGGLE_H, compteur("Rétablir", retablissables, half),
+        button(graphics, mouseX, mouseY, x + half + TOGGLE_GAP, cy, inner - half - TOGGLE_GAP, TOGGLE_H, "Rétablir",
           Ui.ButtonStyle.SECONDARY, libre && retablissables > 0, TerraTool::retablir);
         cy += TOGGLE_H + TOGGLE_GAP;
 
@@ -991,22 +985,6 @@ public final class BuildModeScreen extends Screen
             cy += 10;
         }
         return cy + 1;
-    }
-
-    /** « Annuler (3) », or « Annuler 3 », or « Annuler » alone: whichever fits the button. */
-    private String compteur(final String label, final int n, final int w)
-    {
-        if (n == 0)
-        {
-            return label;
-        }
-        final String complet = label + " (" + n + ")";
-        if (font.width(complet) + 8 <= w)
-        {
-            return complet;
-        }
-        final String court = label + " " + n;
-        return font.width(court) + 8 <= w ? court : label;
     }
 
     /**
@@ -1020,12 +998,17 @@ public final class BuildModeScreen extends Screen
             return;
         }
         // Partie j3 : le hachuré rouge n'était expliqué nulle part (046, 052), et à l'échelle 4 les outils n'avaient pas de nom (045)
-        final String nom = terraIcones ? MODE_NAMES[modeIndex(TerraTool.mode())] + " : " : "";
-        final String text = !BuildMode.hasPosition() ? "Place ta souris sur le sol"
-          : TerraTool.hachuree() ? "Hachuré rouge : la brosse n'y touche pas (bâtiment, eau, hors de ta ville)"
-            : TerraTool.mode() == Brosse.Mode.ELEVER ? nom + "maintiens le clic gauche pour élever, le droit pour creuser"
-              : nom + "maintiens le clic et glisse sur le sol";
-        renderHintPlate(graphics, left, centre, y, Character.toUpperCase(text.charAt(0)) + text.substring(1), Palette.INK);
+        if (!BuildMode.hasPosition())
+        {
+            return;
+        }
+        final String text = TerraTool.hachuree() ? "Hachuré rouge : la brosse n'y touche pas (bâtiment, eau, hors de ta ville)"
+          : TerraTool.mode() == Brosse.Mode.ELEVER ? "Élever : clic gauche · Creuser : clic droit"
+            : terraIcones ? MODE_NAMES[modeIndex(TerraTool.mode())] : null;
+        if (text != null)
+        {
+            renderHintPlate(graphics, left, centre, y, text, Palette.INK);
+        }
     }
 
     /** Ctrl Z on the key that reads Z, whatever the keyboard (W on AZERTY's physical place). */
@@ -1041,23 +1024,18 @@ public final class BuildModeScreen extends Screen
     }
 
     /**
-     * The server's last word (a refusal, mostly) and the order just sent, at the top of the free area.
+     * The server's last word (a refusal, mostly), at the top of the free area.
      */
     private void renderMessages(final GuiGraphics graphics, final int left)
     {
         final int room = Math.min(width - PAD - left - 16, 420);
-        int y = PAD;
         final Component refusal = BuildMode.recentMessage();
         if (refusal != null)
         {
             // The server's good news (site started, done, paid) is not a refusal: green, not the red plate
             final boolean bon = bonneNouvelle(refusal);
-            y = bubble(graphics, font.split(bon ? Component.literal(refusal.getString()) : refusal, room), left, y,
-              bon ? Palette.GREEN_SOFT : Palette.RED_SOFT, bon ? Palette.GREEN : Palette.RED) + GAP;
-        }
-        if (status != null && Util.getMillis() - statusAt < STATUS_MS)
-        {
-            bubble(graphics, font.split(Component.literal(status), room), left, y, Palette.GREEN_SOFT, Palette.GREEN);
+            bubble(graphics, font.split(bon ? Component.literal(refusal.getString()) : refusal, room), left, PAD,
+              bon ? Palette.GREEN_SOFT : Palette.RED_SOFT, bon ? Palette.GREEN : Palette.RED);
         }
     }
 
@@ -1189,8 +1167,6 @@ public final class BuildModeScreen extends Screen
                 return;
             }
             lastSent = now;
-            status = "Ordre de construction envoyé";
-            statusAt = now;
             BuildMode.clearMessage();
             BuildMode.pickUp();
             if (outcome == PlacementClose.Outcome.CLOSE)

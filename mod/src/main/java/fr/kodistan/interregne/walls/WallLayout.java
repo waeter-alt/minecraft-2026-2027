@@ -517,7 +517,7 @@ public final class WallLayout
     public static final String NOTE_PORTE = "Porte ajoutée sur la route";
     public static final String NOTE_TOUR = "Tour déplacée hors de la route";
     public static final String NOTE_TRONCON = "Tronçon droit ajouté pour la porte";
-    public static final String NOTE_ROUGE = "Route coupée : retouche le tracé ici";
+    public static final String NOTE_ROUGE = "Route coupée, en rouge : retouche le tracé.";
 
     /**
      * Passes over the trace that move or add towers; what is still in the way after them stays red.

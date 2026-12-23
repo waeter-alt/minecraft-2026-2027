@@ -70,7 +70,7 @@ import java.util.UUID;
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class TerritoireLisse
 {
-    public static final String MESSAGE = "Le terrain de ta ville est préparé : bosses rabotées, trous comblés.";
+    public static final String MESSAGE = "Le terrain de ta ville est préparé.";
     public static final String NOM = "interregne_territoires_lisses";
 
     /** Chunks lus par tick : 16 coûtaient jusqu'à 107 ms d'un tick sur le monde accidenté, 4 jusqu'à 89 ms (mesures T8). */
