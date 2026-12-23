@@ -46,6 +46,8 @@ public final class Contenu
         Conseils.enregistrer(BuildModeScreen.class, (screen, ctx) -> Acte1.construction(ctx.avecFaits(construction(screen))));
         Conseils.enregistrer(NomVilleScreen.class, (screen, ctx) -> Acte1.nom(ctx.avecFaits(nom(screen))));
         Conseils.enregistrer(ColonyHubScreen.class, (screen, ctx) -> Batiments.hub(ctx.avecFaits(hub(screen))));
+        // Before the building's own tips: it only speaks on the Relais' Empire tab, while the road is followed
+        Conseils.enregistrer(HutScreen.class, (screen, ctx) -> Acte1.route(ctx));
         Conseils.enregistrer(HutScreen.class, (screen, ctx) -> Batiments.hutte(ctx.avecFaits(hutte(screen))));
         Conseils.enregistrer(MembresScreen.class, (screen, ctx) -> Batiments.membres(ctx.avecFait("envoyee", invitationPartie() ? "oui" : "non")));
         Conseils.enregistrer(WallPlannerScreen.class, (screen, ctx) -> Acte1.muraille(ctx.avecFait("etape", ((WallPlannerScreen) screen).etapeTuto())));

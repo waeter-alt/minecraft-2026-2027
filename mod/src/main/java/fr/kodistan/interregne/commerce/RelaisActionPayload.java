@@ -25,6 +25,11 @@ public record RelaisActionPayload(int action, int colony, int other, long contra
     public static final int OPEN_ROUTE = 4;
     /** Send a caravan of {@code quantity} crates of {@code crate} to the Empire, along the road to the Entrepôts at {@code contract}. */
     public static final int SELL_IMPERIAL = 5;
+    /**
+     * Buy {@code quantity} crates of {@code crate} from the Empire, fetched by a caravan along the road to the destination at
+     * {@code contract}; {@code price} is the price the player saw (0 for none), refused if the Empire's is now higher.
+     */
+    public static final int BUY_IMPERIAL = 6;
 
     public static final Type<RelaisActionPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "relais_action"));
 

@@ -31,6 +31,15 @@ public final class RouteRegistry extends SavedData
     /** Columns this close to a cell of a road's centre line are road (seven wide on a straight run). */
     private static final int ROAD_D2 = 12;
     private static final int ROAD_REACH = 3;
+    /**
+     * The B end of every imperial road (same value as {@code Contract.IMPERIAL}): a named end, so a new road to the
+     * Empire may end on one already built. Not a colony: audited for -1 on 2026-12-22, {@link #colonyIds} keeps ids
+     * above 0, {@link #forgetColony} and {@code Road.without} only touch the id given (always a colony), {@link #hooks}
+     * and {@link #rehook} only see gate ends (an imperial road records its B end hooked to no colony, see
+     * {@link #record}), {@link #colonies} is named « Empire » by {@code RoadDesk}, and MineColonies answers null for
+     * {@code getColonyByWorld(-1)} (AllianceRoad, WarRoad, RouteEnds only ask for positive ids anyway).
+     */
+    public static final int EMPIRE = -1;
 
     /**
      * Two posts, whichever way round.
@@ -357,8 +366,9 @@ public final class RouteRegistry extends SavedData
             }
         }
         final boolean hooked = joinRoad < 0;
+        // The Empire has no gate to hook to: its end stays unhooked, only its pair names it
         final Road road = new Road(new int[count], new int[count], new int[count], colA, endA == null ? -1 : endA.gate(),
-          hooked ? colB : 0, hooked && endB != null ? endB.gate() : -1, colA, colB, null, 1, joinRoad, joinAt, Shape.of(plan), war);
+          hooked && colB > 0 ? colB : 0, hooked && endB != null ? endB.gate() : -1, colA, colB, null, 1, joinRoad, joinAt, Shape.of(plan), war);
         int at = 0;
         for (int i = 0; i < plan.length(); i++)
         {
@@ -378,12 +388,13 @@ public final class RouteRegistry extends SavedData
     }
 
     /**
-     * Whether a new road from colony {@code from} (0 for a post) to colony {@code to} may end on this one: it is
-     * standing and already leads to {@code to}, and not from {@code from} (that pair would then have two roads).
+     * Whether a new road from colony {@code from} (0 for a post) to colony {@code to} ({@link #EMPIRE} for the Empire)
+     * may end on this one: it is standing and already leads to {@code to}, and not from {@code from} (that pair would
+     * then have two roads). A post (0) is no destination to share.
      */
     private static boolean joinable(final Road road, final int from, final int to)
     {
-        if (road.decay() != null || road.x().length == 0 || to <= 0 || (road.pairA() != to && road.pairB() != to))
+        if (road.decay() != null || road.x().length == 0 || to == 0 || (road.pairA() != to && road.pairB() != to))
         {
             return false;
         }
@@ -539,6 +550,43 @@ public final class RouteRegistry extends SavedData
             return cells.toArray(new BlockPos[0]);
         }
         return null;
+    }
+
+    /**
+     * Forgets a road's cells, its index kept (other roads name it by index, as after a decay): GameTests that record
+     * roads around their small template take them out again, or a test run next to it would find a road across its
+     * ground. The blocks stay.
+     */
+    public void erase(final int index)
+    {
+        final Road road = roads.get(index);
+        roads.set(index, new Road(new int[0], new int[0], new int[0], 0, -1, 0, -1, road.pairA(), road.pairB(), null, 1, -1, -1, null, false));
+        centres = null;
+        band = null;
+        exceptBand = null;
+        levels = null;
+        setDirty();
+    }
+
+    /**
+     * A road's cells from its A end to where it really leads: its own, then, for a branch, the road it ends on as far
+     * as their common B end; null when that road is gone or vanishing. An imperial road is frozen with this once built.
+     */
+    @Nullable
+    public BlockPos[] pathThrough(final int index)
+    {
+        final Road road = roads.get(index);
+        if (road.decay() != null || road.x().length == 0)
+        {
+            return null;
+        }
+        if (road.joinRoad() < 0)
+        {
+            return path(road, true);
+        }
+        final List<BlockPos> cells = new ArrayList<>();
+        append(cells, road, 0, road.x().length - 1);
+        return extend(cells, road, 0) ? cells.toArray(new BlockPos[0]) : null;
     }
 
     /**

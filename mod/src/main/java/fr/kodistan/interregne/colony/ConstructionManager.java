@@ -161,22 +161,36 @@ public final class ConstructionManager
         }
         for (final Site site : new ArrayList<>(SITES))
         {
-            boolean done;
-            try
-            {
-                done = site.tick();
-            }
-            catch (final RuntimeException e)
-            {
-                InterregneMod.LOGGER.error("Construction site failed, finishing it at once", e);
-                site.finishNow();
-                done = true;
-            }
-            if (done)
+            if (tickSite(site))
             {
                 SITES.remove(site);
                 resync(site);
             }
+        }
+    }
+
+    /**
+     * One tick of a site, true once it can leave the list. A site that throws is finished at once; if finishing throws
+     * too (its completion callback failing again), the site is dropped anyway rather than taking the server down.
+     */
+    static boolean tickSite(final Site site)
+    {
+        try
+        {
+            return site.tick();
+        }
+        catch (final RuntimeException e)
+        {
+            InterregneMod.LOGGER.error("Construction site failed, finishing it at once", e);
+            try
+            {
+                site.finishNow();
+            }
+            catch (final RuntimeException again)
+            {
+                InterregneMod.LOGGER.error("Construction site failed again while finished at once, dropped", again);
+            }
+            return true;
         }
     }
 
@@ -185,7 +199,14 @@ public final class ConstructionManager
     {
         for (final Site site : SITES)
         {
-            site.finishNow();
+            try
+            {
+                site.finishNow();
+            }
+            catch (final RuntimeException e)
+            {
+                InterregneMod.LOGGER.error("Construction site failed while finished at server stop", e);
+            }
         }
         SITES.clear();
     }

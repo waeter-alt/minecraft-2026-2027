@@ -109,6 +109,10 @@ public final class WallLayout
      */
     public static final int GATE_HALF = 3;
     public static final int PASSAGE_HALF = 1;
+    /**
+     * Blocks of wall past each side of a road's gatehouse where the road's core is left open (a 45-degree road).
+     */
+    private static final int FLANK = 3;
 
     /**
      * How much taller than the wall's nominal height the crest may climb above its own local ground to bridge a
@@ -492,6 +496,434 @@ public final class WallLayout
     }
 
     /**
+     * The trace that is built once the roads are let through ({@link #accommoder}): its points (the player's, with the
+     * towers moved off a road and the straight stretches added for a gate), every gate (the player's first, then the
+     * roads'), and what was changed, in words for the planner.
+     */
+    public record Accommodement(List<WallTrace.Point> points, List<WallTrace.Point> gates, List<String> notes)
+    {
+    }
+
+    /**
+     * Points a player may trace. The points the game adds to let a road through never count against it.
+     */
+    public static final int MAX_POINTS = 64;
+
+    /**
+     * The farthest from a road the game moves or adds a tower to let it through.
+     */
+    public static final int MAX_DEPLACEMENT = 2 * ROAD_CLEAR + 4;
+
+    public static final String NOTE_PORTE = "Porte ajoutée sur la route";
+    public static final String NOTE_TOUR = "Tour déplacée hors de la route";
+    public static final String NOTE_TRONCON = "Tronçon droit ajouté pour la porte";
+    public static final String NOTE_ROUGE = "Route coupée : retouche le tracé ici";
+
+    /**
+     * Passes over the trace that move or add towers; what is still in the way after them stays red.
+     */
+    private static final int TOURS = 3;
+
+    private static final Terrain.Probe FLAT = new Terrain.Probe(0, false, false, true);
+
+    /**
+     * Why the server refuses a trace of this size outright (the player's own points and gates), or null.
+     */
+    @Nullable
+    public static String tailleRefusee(final int points, final boolean closed, final int userGates)
+    {
+        if (points < 2 || closed && points < 3)
+        {
+            return "Tracé trop court.";
+        }
+        if (points > MAX_POINTS)
+        {
+            return "Tracé trop long : " + MAX_POINTS + " points au plus.";
+        }
+        if (userGates > WallLevels.MAX_GATES + MAX_POINTS)
+        {
+            return "Trop de portes sur ce tracé.";
+        }
+        return null;
+    }
+
+    /**
+     * Lets every road the trace meets through a gate instead of refusing the trace: a crossing whose middle takes a
+     * gatehouse keeps it; otherwise a tower standing on the road is moved off it ({@link #offRoad}), or two points
+     * are added on either side of the road for a straight stretch that takes a gate. Checked with the biggest towers
+     * of every level, so an upgrade never makes a gate invalid. At most {@link #TOURS} passes: what is still in the
+     * way stays red, never cut silently. Pure and idempotent: the planner's preview and the server call it alike.
+     */
+    public static Accommodement accommoder(final List<WallTrace.Point> points, final boolean closed, final List<WallTrace.Point> userGates,
+      final java.util.function.LongPredicate onRoad)
+    {
+        final Set<String> notes = new java.util.LinkedHashSet<>();
+        List<WallTrace.Point> trace = List.copyOf(points);
+        if (trace.size() < 2 || closed && trace.size() < 3)
+        {
+            return new Accommodement(trace, List.copyOf(userGates), List.of());
+        }
+        final Map<Long, Terrain.Probe> memo = new HashMap<>();
+        final Ground ground = (x, z) -> memo.computeIfAbsent(key(x, z), k -> overRoad(FLAT, x, z, onRoad));
+        WallLayout layout = laid(trace, closed, userGates, onRoad, ground);
+        int left = cuts(layout, userGates.size());
+        for (int tour = 0; tour < TOURS && left > 0; tour++)
+        {
+            boolean changed = false;
+            for (final WallTrace.Point site : sites(layout, trace, userGates.size()))
+            {
+                List<WallTrace.Point> best = null;
+                String note = null;
+                for (final Map.Entry<List<WallTrace.Point>, String> essai : essais(trace, closed, site, onRoad).entrySet())
+                {
+                    final int after = cuts(laid(essai.getKey(), closed, userGates, onRoad, ground), userGates.size());
+                    if (after < left)
+                    {
+                        best = essai.getKey();
+                        note = essai.getValue();
+                        left = after;
+                        if (left == 0)
+                        {
+                            break;
+                        }
+                    }
+                }
+                if (best != null)
+                {
+                    trace = best;
+                    notes.add(note);
+                    changed = true;
+                }
+                if (left == 0)
+                {
+                    break;
+                }
+            }
+            if (!changed)
+            {
+                break;
+            }
+            layout = laid(trace, closed, userGates, onRoad, ground);
+        }
+        final List<WallTrace.Point> roads = crossings(trace, closed, userGates, onRoad);
+        final List<WallTrace.Point> gates = new ArrayList<>(userGates);
+        gates.addAll(roads);
+        if (!roads.isEmpty())
+        {
+            notes.add(NOTE_PORTE);
+        }
+        if (left > 0)
+        {
+            notes.add(NOTE_ROUGE);
+        }
+        return new Accommodement(List.copyOf(trace), List.copyOf(gates), List.copyOf(notes));
+    }
+
+    private static WallLayout laid(final List<WallTrace.Point> trace, final boolean closed, final List<WallTrace.Point> userGates,
+      final java.util.function.LongPredicate onRoad, final Ground ground)
+    {
+        final List<WallTrace.Point> gates = new ArrayList<>(userGates);
+        gates.addAll(crossings(trace, closed, userGates, onRoad));
+        return of(trace, closed, gates, WallLevels.of(WallLevels.MAX), ground, (x, z) -> true);
+    }
+
+    /**
+     * What still stands on a road in a layout read on bare ground (only the roads in it): towers, columns and the
+     * roads' own gates that do not hold. A misplaced gate of the player's is the player's to move, not counted.
+     */
+    private static int cuts(final WallLayout layout, final int userGates)
+    {
+        int count = 0;
+        for (final Tower tower : layout.towers)
+        {
+            count += tower.status() == Status.OK ? 0 : 1;
+        }
+        for (final Column column : layout.columns)
+        {
+            count += column.status() == Status.OK ? 0 : 1;
+        }
+        for (int g = userGates; g < layout.gates.size(); g++)
+        {
+            count += layout.gates.get(g).status() == Status.OK ? 0 : 1;
+        }
+        return count;
+    }
+
+    /**
+     * Where the road is in the way, one cell per spot: blocked towers first, then the roads' gates, then the columns.
+     */
+    private static List<WallTrace.Point> sites(final WallLayout layout, final List<WallTrace.Point> trace, final int userGates)
+    {
+        final List<WallTrace.Point> found = new ArrayList<>();
+        for (int t = 0; t < layout.towers.size() && t < trace.size(); t++)
+        {
+            if (layout.towers.get(t).status() != Status.OK)
+            {
+                found.add(trace.get(t));
+            }
+        }
+        for (int g = userGates; g < layout.gates.size(); g++)
+        {
+            final Gate gate = layout.gates.get(g);
+            if (gate.status() != Status.OK)
+            {
+                found.add(new WallTrace.Point(gate.x(), gate.z()));
+            }
+        }
+        for (final Column column : layout.columns)
+        {
+            if (column.status() != Status.OK)
+            {
+                found.add(new WallTrace.Point(column.x(), column.z()));
+            }
+        }
+        // Only where the trace crosses a road: a wall laid along a road is the player's to move, not reshaped
+        final List<WallTrace.Point> crossings = new ArrayList<>();
+        for (int g = userGates; g < layout.gates.size(); g++)
+        {
+            crossings.add(new WallTrace.Point(layout.gates.get(g).x(), layout.gates.get(g).z()));
+        }
+        final List<WallTrace.Point> sites = new ArrayList<>();
+        for (final WallTrace.Point cell : found)
+        {
+            boolean crossing = false;
+            for (final WallTrace.Point gate : crossings)
+            {
+                crossing |= chebyshev(gate, cell) <= MAX_DEPLACEMENT;
+            }
+            if (!crossing)
+            {
+                continue;
+            }
+            boolean near = false;
+            for (final WallTrace.Point site : sites)
+            {
+                near |= chebyshev(site, cell) <= ROAD_CLEAR;
+            }
+            if (!near)
+            {
+                sites.add(cell);
+            }
+        }
+        return sites;
+    }
+
+    /**
+     * The traces to try for one spot, in order of preference: a tower moved off the road along either of its stretches,
+     * then a straight stretch across the road (the axis most square to it first, the shortest first).
+     */
+    private static Map<List<WallTrace.Point>, String> essais(final List<WallTrace.Point> trace, final boolean closed, final WallTrace.Point site,
+      final java.util.function.LongPredicate onRoad)
+    {
+        final Map<List<WallTrace.Point>, String> out = new LinkedHashMap<>();
+        final int n = trace.size();
+        for (int i = 0; i < n; i++)
+        {
+            final WallTrace.Point at = trace.get(i);
+            if (chebyshev(at, site) > MAX_DEPLACEMENT || roadFree(at, onRoad))
+            {
+                continue;
+            }
+            for (final WallTrace.Point neighbour : neighbours(trace, closed, i))
+            {
+                final WallTrace.Point moved = offRoad(at, neighbour, onRoad);
+                if (!moved.equals(at))
+                {
+                    final List<WallTrace.Point> candidate = new ArrayList<>(trace);
+                    candidate.set(i, moved);
+                    keep(out, candidate, closed, NOTE_TOUR);
+                }
+            }
+        }
+        final List<WallTrace.Point> center = centerline(trace, closed);
+        final int[] segmentOf = segments(trace, closed, center.size());
+        for (final WallTrace.Point c : roadCentres(site, onRoad))
+        {
+            int row = 0;
+            int column = 0;
+            for (int d = -6; d <= 6; d++)
+            {
+                row += onRoad.test(WallRegistry.cell(c.x() + d, c.z())) ? 1 : 0;
+                column += onRoad.test(WallRegistry.cell(c.x(), c.z() + d)) ? 1 : 0;
+            }
+            // The road runs along the axis it fills most: the gate's stretch goes square to it
+            final int[][] axes = column >= row ? new int[][] {{1, 0}, {0, 1}} : new int[][] {{0, 1}, {1, 0}};
+            for (final int[] u : axes)
+            {
+                for (int h = ROAD_CLEAR; h <= MAX_DEPLACEMENT; h += 3)
+                {
+                    final WallTrace.Point a = new WallTrace.Point(c.x() - h * u[0], c.z() - h * u[1]);
+                    final WallTrace.Point b = new WallTrace.Point(c.x() + h * u[0], c.z() + h * u[1]);
+                    // A tower near the crossing gives way to the stretch; otherwise the stretch goes into the nearest one
+                    int corner = -1;
+                    for (int i = 0; i < n; i++)
+                    {
+                        if (chebyshev(trace.get(i), c) <= h && (corner < 0 || trace.get(i).distanceSq(c) < trace.get(corner).distanceSq(c)))
+                        {
+                            corner = i;
+                        }
+                    }
+                    final List<WallTrace.Point> candidate = new ArrayList<>(trace);
+                    if (corner >= 0)
+                    {
+                        final List<WallTrace.Point> around = neighbours(trace, closed, corner);
+                        final boolean before = !around.isEmpty() && (corner > 0 || closed);
+                        final WallTrace.Point ref = around.isEmpty() ? c : around.getFirst();
+                        final boolean aFirst = before == (a.distanceSq(ref) <= b.distanceSq(ref));
+                        candidate.set(corner, aFirst ? a : b);
+                        candidate.add(corner + 1, aFirst ? b : a);
+                    }
+                    else
+                    {
+                        int nearest = -1;
+                        for (int k = 0; k < center.size(); k++)
+                        {
+                            if (nearest < 0 || center.get(k).distanceSq(c) < center.get(nearest).distanceSq(c))
+                            {
+                                nearest = k;
+                            }
+                        }
+                        if (nearest < 0)
+                        {
+                            continue;
+                        }
+                        final int s = segmentOf[nearest];
+                        final WallTrace.Point from = trace.get(s);
+                        final WallTrace.Point to = trace.get((s + 1) % n);
+                        if (!within(a, from, to) || !within(b, from, to))
+                        {
+                            continue;
+                        }
+                        final boolean aFirst = a.distanceSq(from) <= b.distanceSq(from);
+                        candidate.add(s + 1, aFirst ? a : b);
+                        candidate.add(s + 2, aFirst ? b : a);
+                    }
+                    keep(out, candidate, closed, NOTE_TRONCON);
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * The road's centre cells nearest the spot, a few blocks apart: where a straight stretch may cross it.
+     */
+    private static List<WallTrace.Point> roadCentres(final WallTrace.Point site, final java.util.function.LongPredicate onRoad)
+    {
+        final List<WallTrace.Point> cells = new ArrayList<>();
+        for (int dz = -ROAD_CLEAR; dz <= ROAD_CLEAR; dz++)
+        {
+            for (int dx = -ROAD_CLEAR; dx <= ROAD_CLEAR; dx++)
+            {
+                if (onRoad.test(WallRegistry.cell(site.x() + dx, site.z() + dz)))
+                {
+                    cells.add(new WallTrace.Point(site.x() + dx, site.z() + dz));
+                }
+            }
+        }
+        cells.sort((p, q) -> p.distanceSq(site) != q.distanceSq(site) ? Integer.compare(p.distanceSq(site), q.distanceSq(site))
+          : p.x() != q.x() ? Integer.compare(p.x(), q.x()) : Integer.compare(p.z(), q.z()));
+        final List<WallTrace.Point> picked = new ArrayList<>();
+        for (final WallTrace.Point cell : cells)
+        {
+            boolean near = false;
+            for (final WallTrace.Point other : picked)
+            {
+                near |= chebyshev(other, cell) <= 2;
+            }
+            if (!near)
+            {
+                picked.add(cell);
+            }
+            if (picked.size() == 5)
+            {
+                break;
+            }
+        }
+        return picked;
+    }
+
+    /**
+     * Whether p falls strictly between from and to along their stretch.
+     */
+    private static boolean within(final WallTrace.Point p, final WallTrace.Point from, final WallTrace.Point to)
+    {
+        final long dx = to.x() - from.x();
+        final long dz = to.z() - from.z();
+        final long dot = (p.x() - from.x()) * dx + (p.z() - from.z()) * dz;
+        return dot > 0 && dot < dx * dx + dz * dz;
+    }
+
+    private static List<WallTrace.Point> neighbours(final List<WallTrace.Point> trace, final boolean closed, final int i)
+    {
+        final int n = trace.size();
+        final List<WallTrace.Point> out = new ArrayList<>(2);
+        if (i > 0 || closed)
+        {
+            out.add(trace.get(Math.floorMod(i - 1, n)));
+        }
+        if (i < n - 1 || closed)
+        {
+            out.add(trace.get((i + 1) % n));
+        }
+        return out;
+    }
+
+    /**
+     * Adds a candidate trace once it is cleaned of repeated points and holds no hairpin turn.
+     */
+    private static void keep(final Map<List<WallTrace.Point>, String> out, final List<WallTrace.Point> candidate, final boolean closed, final String note)
+    {
+        final List<WallTrace.Point> clean = new ArrayList<>();
+        for (final WallTrace.Point point : candidate)
+        {
+            if (clean.isEmpty() || !clean.getLast().equals(point))
+            {
+                clean.add(point);
+            }
+        }
+        if (closed && clean.size() > 1 && clean.getFirst().equals(clean.getLast()))
+        {
+            clean.removeLast();
+        }
+        final int n = clean.size();
+        if (n < 2 || closed && n < 3)
+        {
+            return;
+        }
+        for (int i = 0; i < n; i++)
+        {
+            if (!closed && (i == 0 || i == n - 1))
+            {
+                continue;
+            }
+            if (hairpin(clean.get(Math.floorMod(i - 1, n)), clean.get(i), clean.get((i + 1) % n)))
+            {
+                return;
+            }
+        }
+        out.putIfAbsent(List.copyOf(clean), note);
+    }
+
+    /**
+     * A turn sharper than 120 degrees: the wall would fold back on itself.
+     */
+    private static boolean hairpin(final WallTrace.Point prev, final WallTrace.Point at, final WallTrace.Point next)
+    {
+        final double ax = at.x() - prev.x();
+        final double az = at.z() - prev.z();
+        final double bx = next.x() - at.x();
+        final double bz = next.z() - at.z();
+        final double norm = Math.sqrt((ax * ax + az * az) * (bx * bx + bz * bz));
+        return norm > 0 && (ax * bx + az * bz) / norm < -0.5;
+    }
+
+    private static int chebyshev(final WallTrace.Point a, final WallTrace.Point b)
+    {
+        return Math.max(Math.abs(a.x() - b.x()), Math.abs(a.z() - b.z()));
+    }
+
+    /**
      * A road's paving (cobblestone, bricks, planks...) is not natural ground, so the probe reads it as a building in
      * the way; where a road's centre line passes within its paving's reach the cell is let through, so a gatehouse's
      * turrets may stand on the paving's edges. The road's walkable core (as wide as a gate's passage, dirt roads
@@ -726,6 +1158,9 @@ public final class WallLayout
         final List<Gate> gates = new ArrayList<>();
         final Set<Long> gateCells = new HashSet<>();
         final Set<Integer> gateIndexes = new HashSet<>();
+        // Beside a road's gate: a slanted road (up to 45 degrees) runs past the gatehouse's 7 blocks on the wall's
+        // faces, so its walkable core there is left open instead of refusing the crossing
+        final List<Gate> roadGates = new ArrayList<>();
         int ownGates = 0;
         for (final WallTrace.Point point : gatePoints)
         {
@@ -790,6 +1225,10 @@ public final class WallLayout
                 causes[TROP_DE_PORTES]++;
             }
             gates.add(new Gate(point.x(), point.z(), u[0], u[1], depth, floor, Math.max(floor + level.height(), w[index]), status, index));
+            if (!own)
+            {
+                roadGates.add(gates.getLast());
+            }
         }
 
         // Columns: one uniform top per index (the crest), built from the cells assigned earlier, minus whatever a
@@ -825,6 +1264,10 @@ public final class WallLayout
                 }
                 continue;
             }
+            if (forgiving == null && probe.road() && roadFlank(roadGates, x, z, ground))
+            {
+                continue;
+            }
             // Not loaded here is no reason against a cell, forgiving or not: the server reads it
             final Status status = forgiving != null ? Status.OK : onRoad(probe, statusOf(probe, claim, x, z));
             if (status != Status.OK)
@@ -846,6 +1289,28 @@ public final class WallLayout
         }
         return new WallLayout(markRises(new ArrayList<>(columns.values()), w, center, closed), towers, gates, length, center, closed, towerCells, spared,
           ownGates, causes);
+    }
+
+    /**
+     * Whether this cell lies just past a road gate's turrets, on the wall's width, while the wall's own axis there is
+     * clear of the road: a slanted road's core passing the gatehouse on the faces. A road running along the wall at the
+     * gate's side covers the axis too, and stays red.
+     */
+    private static boolean roadFlank(final List<Gate> roadGates, final int x, final int z, final Ground ground)
+    {
+        for (final Gate gate : roadGates)
+        {
+            final int dx = x - gate.x();
+            final int dz = z - gate.z();
+            final int along = dx * gate.ux() + dz * gate.uz();
+            final int across = -dx * gate.uz() + dz * gate.ux();
+            if (Math.abs(along) > GATE_HALF && Math.abs(along) <= GATE_HALF + FLANK && Math.abs(across) <= gate.depth()
+                  && !ground.at(gate.x() + along * gate.ux(), gate.z() + along * gate.uz()).road())
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

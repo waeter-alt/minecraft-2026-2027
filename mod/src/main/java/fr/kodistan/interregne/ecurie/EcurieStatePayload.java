@@ -3,12 +3,18 @@ package fr.kodistan.interregne.ecurie;
 import fr.kodistan.interregne.InterregneMod;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.entity.BannerPatternLayers;
+import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -40,16 +46,88 @@ public record EcurieStatePayload(Ecran ecran, int entity, Contexte contexte, Opt
           ByteBufCodecs.BOOL, Contexte::ville, ByteBufCodecs.optional(BannerPatternLayers.STREAM_CODEC), Contexte::armes, ByteBufCodecs.STRING_UTF8, Contexte::refus, Contexte::new);
     }
 
-    /** One horse: {@code repos} seconds of rest left out of {@code duree}. */
-    public record Vue(UUID id, Race race, Style style, int lien, Repos repos, boolean offert)
+    /**
+     * One horse: {@code repos} seconds of rest left out of {@code duree}; {@code trait}: a draft horse for Icy's Better Horses,
+     * the only kind that pulls the {@link Charrette#CHARIOT}.
+     */
+    public record Vue(UUID id, Race race, Style style, int lien, Repos repos, boolean offert, boolean trait)
     {
-        public static final StreamCodec<ByteBuf, Vue> STREAM_CODEC = StreamCodec.composite(UUIDUtil.STREAM_CODEC, Vue::id,
+        // Seven fields: one more than vanilla's composite takes
+        public static final StreamCodec<ByteBuf, Vue> STREAM_CODEC = NeoForgeStreamCodecs.composite(UUIDUtil.STREAM_CODEC, Vue::id,
           ByteBufCodecs.idMapper(i -> Race.values()[Math.floorMod(i, Race.values().length)], Race::ordinal), Vue::race,
-          Style.STREAM_CODEC, Vue::style, ByteBufCodecs.VAR_INT, Vue::lien, Repos.STREAM_CODEC, Vue::repos, ByteBufCodecs.BOOL, Vue::offert, Vue::new);
+          Style.STREAM_CODEC, Vue::style, ByteBufCodecs.VAR_INT, Vue::lien, Repos.STREAM_CODEC, Vue::repos, ByteBufCodecs.BOOL, Vue::offert,
+          ByteBufCodecs.BOOL, Vue::trait, Vue::new);
 
         public String nom()
         {
             return style.appele(race);
+        }
+    }
+
+    /**
+     * The carts of Icy's Better Horses as the stables sell and hitch them: one item, {@link #OBJET}, whose type is in its
+     * custom data ({@code {Cart:{Type:"buggy"|"wagon"}}}, what {@code HorseCartItem.storedType} reads). Read here without the
+     * mod's classes, so the screens and the saddler's notes work on either side. Prices: the saddler's
+     * ({@code cite_shops/palefrenier.json}), keep both the same.
+     */
+    public enum Charrette
+    {
+        AUCUNE("", "Aucune", 0),
+        CHARRETTE("buggy", "Charrette", 250),
+        /** Draft horses only. */
+        CHARIOT("wagon", "Grand chariot", 600);
+
+        public static final String OBJET = "icys-better-horses:horse_cart_gear";
+
+        /** The mod's {@code CartType} id. */
+        public final String id;
+        public final String nom;
+        public final int    prix;
+
+        Charrette(final String id, final String nom, final int prix)
+        {
+            this.id = id;
+            this.nom = nom;
+            this.prix = prix;
+        }
+
+        @Nullable
+        public static Charrette de(final String id)
+        {
+            for (final Charrette c : values())
+            {
+                if (c.id.equals(id))
+                {
+                    return c;
+                }
+            }
+            return null;
+        }
+
+        /**
+         * The cart this item is; AUCUNE for any other item, and for a cart item without a type (the mod would give it the
+         * horse's default: a wagon to a draft horse).
+         */
+        public static Charrette de(final ItemStack stack)
+        {
+            if (stack.isEmpty() || !OBJET.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()))
+            {
+                return AUCUNE;
+            }
+            final CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+            final Charrette c = data == null ? null : de(data.copyTag().getCompound("Cart").getString("Type"));
+            return c == null ? AUCUNE : c;
+        }
+
+        /** How many of this cart the inventory holds. */
+        public int dans(final Inventory inventaire)
+        {
+            int n = 0;
+            for (int i = 0; i < inventaire.getContainerSize(); i++)
+            {
+                n += this != AUCUNE && de(inventaire.getItem(i)) == this ? inventaire.getItem(i).getCount() : 0;
+            }
+            return n;
         }
     }
 

@@ -3,11 +3,13 @@ package fr.kodistan.interregne.commerce;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import fr.kodistan.interregne.Config;
+import fr.kodistan.interregne.cite.shop.DoubleAchat;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.economy.TreasuryPayment;
 import fr.kodistan.interregne.region.Crate;
 import fr.kodistan.interregne.region.ImperialMarket;
 import fr.kodistan.interregne.politics.Membership;
+import fr.kodistan.interregne.routes.RoutePlanning;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -61,11 +63,38 @@ public final class RelaisDesk
                 final Crate crate = payload.crate() >= 0 && payload.crate() < Crate.values().length ? Crate.values()[payload.crate()] : null;
                 notice = market == null || crate == null ? "Vente invalide." : contracts.sellImperial(player, player.server, colony, market, crate, payload.quantity());
             }
+            case RelaisActionPayload.BUY_IMPERIAL ->
+            {
+                // Both packets of a double click leave before the window is refreshed: the second would pay a second caravan
+                if (DoubleAchat.repete(player, "relais " + colony.getID() + " achat " + payload.contract() + " " + payload.crate() + " " + payload.quantity()))
+                {
+                    return;
+                }
+                notice = buyImperial(player, colony, payload);
+            }
             default ->
             {
             }
         }
         send(player, colony, notice);
+    }
+
+    @Nullable
+    private static String buyImperial(final ServerPlayer player, final IColony colony, final RelaisActionPayload payload)
+    {
+        final BlockPos porte = ImperialGate.find(player.server, colony, payload.contract());
+        final Crate crate = payload.crate() >= 0 && payload.crate() < Crate.values().length ? Crate.values()[payload.crate()] : null;
+        if (porte == null || crate == null || payload.quantity() < 1)
+        {
+            return "Achat invalide.";
+        }
+        // The stock moved since the window was drawn (another town bought): never charge more than the price shown
+        final long prix = Contracts.prixAchatImperial(player.server, crate, payload.quantity());
+        if (payload.price() > 0 && prix > payload.price())
+        {
+            return "Le prix a changé : " + prix + " au lieu de " + payload.price() + ". Vérifiez puis recommencez.";
+        }
+        return Contracts.get(player.server).buyImperial(player, player.server, colony, porte, crate, payload.quantity());
     }
 
     /**
@@ -101,15 +130,16 @@ public final class RelaisDesk
         final List<RelaisStatePayload.Row> rows = new ArrayList<>();
         for (final Contract contract : contracts.of(colony.getID()))
         {
-            final IColony seller = IColonyManager.getInstance().getColonyByWorld(contract.seller, player.server.overworld());
+            final IColony seller = contract.achatImperial() ? null : IColonyManager.getInstance().getColonyByWorld(contract.seller, player.server.overworld());
             final IColony buyer = IColonyManager.getInstance().getColonyByWorld(contract.buyer, player.server.overworld());
             final Crate crate = Crate.byId(contract.crate);
             final int percent = contract.state == Contract.OFFER || contract.path.length < 2 ? 0 : (int) Math.round(100.0 * contract.progress / (contract.path.length - 1));
-            rows.add(new RelaisStatePayload.Row(contract.id, contract.seller, seller == null ? "?" : seller.getName(), contract.buyer,
+            rows.add(new RelaisStatePayload.Row(contract.id, contract.seller, contract.achatImperial() ? "l'Empire" : seller == null ? "?" : seller.getName(), contract.buyer,
               contract.imperial() ? "l'Empire" : buyer == null ? "?" : buyer.getName(),
               crate == null ? 0 : crate.ordinal(), contract.quantity, contract.unitPrice, contract.state, percent, contract.escort,
               contract.state == Contract.OFFER ? Escort.headcount(contract.escort) : contract.swordsmenLeft + contract.archersLeft,
-              contract.hotelVentes() && !contract.goods.isEmpty() ? contract.goods.getFirst().copyWithCount(1) : net.minecraft.world.item.ItemStack.EMPTY, contract.total()));
+              contract.hotelVentes() && !contract.goods.isEmpty() ? contract.goods.getFirst().copyWithCount(1) : net.minecraft.world.item.ItemStack.EMPTY, contract.total(),
+              contract.phase));
         }
         final List<RelaisStatePayload.Tier> tiers = new ArrayList<>();
         for (int tier = 1; tier <= Escort.MAX_TIER; tier++)
@@ -124,13 +154,23 @@ public final class RelaisDesk
     {
         final ImperialRoutes routes = ImperialRoutes.get(server);
         final List<RelaisStatePayload.Dock> docks = new ArrayList<>();
+        // The reach ImperialRoutes.open studies with: the kingdom's for the south gate, an ordinary road's in a world without a city
+        final int reach = RoutePlanning.porteeImperiale(server.overworld());
         for (final ImperialGate.Dock dock : ImperialGate.docks(server, colony.getCenter()))
         {
             final int state = routes.isOpen(colony.getID(), dock.pos()) ? RelaisStatePayload.Dock.OPEN
                                 : ImperialRoutes.isBuilding(colony.getID(), dock.pos()) ? RelaisStatePayload.Dock.BUILDING
-                                : dock.distance() > fr.kodistan.interregne.routes.RoutePlanning.MAX_DISTANCE ? RelaisStatePayload.Dock.TOO_FAR
+                                : dock.distance() > reach ? RelaisStatePayload.Dock.TOO_FAR
                                 : ImperialRoutes.failed(colony.getID(), dock.pos()) ? RelaisStatePayload.Dock.FAILED : RelaisStatePayload.Dock.CLOSED;
-            docks.add(new RelaisStatePayload.Dock(dock.pos().asLong(), dock.distance(), state));
+            int roads = 0;
+            for (final int other : routes.colonyIds())
+            {
+                if (other != colony.getID() && routes.isOpen(other, dock.pos()))
+                {
+                    roads++;
+                }
+            }
+            docks.add(new RelaisStatePayload.Dock(dock.pos().asLong(), dock.distance(), state, reach, dock.porteSud(), roads));
         }
         final ImperialMarket market = ImperialMarket.get(server);
         final int[] stock = new int[Crate.values().length];
@@ -148,6 +188,16 @@ public final class RelaisDesk
             goods.add(new RelaisStatePayload.Good(good.copyWithCount(1), good.getCount(), fr.kodistan.interregne.cite.services.Appraisal.unit(good)));
         }
         return new RelaisStatePayload.Imperial(Config.IMPERIAL_ROAD_COST.get(), RegionalTreasury.get(server).balance(colony), Contracts.maxImperial(), stock,
-          ImperialMarket.sellCurve(), docks, goods);
+          ImperialMarket.sellCurve(), buyCurve(), ImperialRoutes.joinRefund(Config.IMPERIAL_ROAD_COST.get(), Config.IMPERIAL_ROAD_JOIN_SHARE.get()), docks, goods);
+    }
+
+    /**
+     * {baseStock, baseBuy, elasticity, minFactor, maxFactor, markup}: what the client needs to price a purchase by the road
+     * exactly as {@link Contracts#prixAchatImperial} will ({@code RelaisStatePayload.Imperial.prixAchat}).
+     */
+    public static double[] buyCurve()
+    {
+        return new double[] {Config.MARKET_BASE_STOCK.get(), Config.MARKET_BUY_PRICE.get(), Config.MARKET_ELASTICITY.get(), Config.MARKET_MIN_FACTOR.get(),
+          Config.MARKET_MAX_FACTOR.get(), Contracts.imperialBuyMarkup()};
     }
 }

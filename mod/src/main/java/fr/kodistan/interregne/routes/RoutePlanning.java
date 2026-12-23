@@ -1,7 +1,11 @@
 package fr.kodistan.interregne.routes;
 
+import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.cite.CiteGarde;
+import fr.kodistan.interregne.colony.FondationLimites;
+import fr.kodistan.interregne.commerce.ImperialGate;
+import fr.kodistan.interregne.music.CityZone;
 import fr.kodistan.interregne.routes.plan.HeightField;
 import fr.kodistan.interregne.routes.plan.Lead;
 import fr.kodistan.interregne.routes.plan.RoutePlan;
@@ -33,12 +37,27 @@ import java.util.function.Consumer;
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class RoutePlanning
 {
-    /** As the crow flies. Neighbouring colonies stand about a thousand blocks apart. */
+    /** As the crow flies, between two towns. Neighbouring colonies stand about a thousand blocks apart. */
     public static final int MAX_DISTANCE = 2600;
     private static final long PLAN_BUDGET_MILLIS = 6000;
+    /** Planning time of a route to the imperial city: longer, and it goes round the city's lands. */
+    public static final long IMPERIAL_BUDGET_MILLIS = 12000;
+    /**
+     * How far a wall gate may stand from its town's centre on each axis: {@code Walls.MAX_REACH}, private there
+     * ({@code PorteeRouteImperialeTest} checks the two agree).
+     */
+    public static final int WALL_REACH = 160;
+    /** Room left over in the imperial reach, for a town hall a little off its colony's centre and rounding. */
+    public static final int IMPERIAL_SLACK = 200;
     private static final float SURVEY_SHARE = 0.85F;
 
     private static final List<Study> STUDIES = new ArrayList<>();
+    /**
+     * Studies beyond {@link #MAX_DISTANCE} waiting for their turn, in order of arrival. Their survey field covers the whole box
+     * around both ends (a few hundred MB for a town at the kingdom's edge), so only one runs at a time; nothing is allocated
+     * while they wait.
+     */
+    private static final List<Study> PENDING_IMPERIAL = new ArrayList<>();
 
     private static final class Study
     {
@@ -51,6 +70,9 @@ public final class RoutePlanning
         private final RouteEnds.End endB;
         private final Consumer<RoutePlan> done;
         private final ServerBossEvent bar;
+        /** Farthest the two ends may stand apart, also for the fallback study. */
+        private final int maxDistance;
+        private final long budgetMillis;
         @Nullable
         private RouteSurvey survey;
         @Nullable
@@ -60,7 +82,8 @@ public final class RoutePlanning
         private boolean fallback;
 
         private Study(final ServerLevel level, final BlockPos a, final BlockPos b, @Nullable final RouteEnds.End endA,
-          @Nullable final RouteEnds.End endB, @Nullable final ServerPlayer watcher, final Consumer<RoutePlan> done)
+          @Nullable final RouteEnds.End endB, @Nullable final ServerPlayer watcher, final int maxDistance, final long budgetMillis,
+          final Consumer<RoutePlan> done)
         {
             this.a = a;
             this.b = b;
@@ -68,8 +91,8 @@ public final class RoutePlanning
             this.endA = endA;
             this.endB = endB;
             this.done = done;
-            this.survey = new RouteSurvey(level, a, b, RouteCite.detour(RouteCite.zone(level), CiteGarde.marge(), a.getX(), a.getZ(), b.getX(), b.getZ(),
-              RouteSurvey.halfWidth(Math.sqrt(a.distSqr(b)))));
+            this.maxDistance = maxDistance;
+            this.budgetMillis = budgetMillis;
             this.bar = new ServerBossEvent(Component.literal("Étude de la route : arpentage du terrain"), BossEvent.BossBarColor.BLUE,
               BossEvent.BossBarOverlay.PROGRESS);
             this.bar.setProgress(0);
@@ -78,10 +101,78 @@ public final class RoutePlanning
                 this.bar.addPlayer(watcher);
             }
         }
+
+        /** A study that may need the survey of a whole kingdom's quarter: one at a time. */
+        private boolean imperial()
+        {
+            return maxDistance > MAX_DISTANCE;
+        }
+
+        /** Starts the survey (allocates its field). */
+        private Study start()
+        {
+            this.survey = new RouteSurvey(level, a, b, RouteCite.detour(RouteCite.zone(level), CiteGarde.marge(), a.getX(), a.getZ(), b.getX(), b.getZ(),
+              RouteSurvey.halfWidth(Math.sqrt(a.distSqr(b)))));
+            this.bar.setName(Component.literal("Étude de la route : arpentage du terrain"));
+            return this;
+        }
     }
 
     private RoutePlanning()
     {
+    }
+
+    /**
+     * The reach of a route bound for the imperial city, as the crow flies: a town hall may stand {@code rayonRoyaume} from the
+     * city's centre, its wall gate (where the route starts) up to {@link #WALL_REACH} further on each axis, and the route ends
+     * {@code distCentreArrivee} from the centre on the other side (the end of the south bridge, out of the lands). Never less
+     * than {@code marge} plus the lands' buffer for that last leg: the arrival always lies beyond the lands.
+     * Pure; {@code PorteeRouteImperialeTest}.
+     *
+     * @param rayonRoyaume      {@code fondation.rayonRoyaume}, 0 when the rule is off
+     * @param marge             {@code cite.marge}, the width of the city's lands around its zone
+     * @param distCentreArrivee from the city's centre to where imperial routes end
+     */
+    public static int porteeImperiale(final int rayonRoyaume, final int marge, final int distCentreArrivee)
+    {
+        final int arrivee = Math.max(distCentreArrivee, marge + RouteCite.BUFFER);
+        return Math.max(0, rayonRoyaume) + (int) Math.ceil(WALL_REACH * Math.sqrt(2)) + arrivee + IMPERIAL_SLACK;
+    }
+
+    /**
+     * The same for this level, from the config and the city's real zone; {@link #MAX_DISTANCE} in a world without a city (its
+     * imperial docks are trading posts set like any other, no kingdom's radius applies).
+     */
+    public static int porteeImperiale(final ServerLevel level)
+    {
+        final CityZone zone = RouteCite.zone(level);
+        if (zone == null)
+        {
+            return MAX_DISTANCE;
+        }
+        final int marge = CiteGarde.marge();
+        final BlockPos arrivee = ImperialGate.porteSud(level);
+        final double[] centre = FondationLimites.centre(zone);
+        final int dist = (int) Math.ceil(Math.hypot(arrivee.getX() - centre[0], arrivee.getZ() - centre[1]));
+        int rayon;
+        try
+        {
+            rayon = Config.FONDATION_RAYON_ROYAUME.get();
+        }
+        catch (final IllegalStateException e)
+        {
+            rayon = FondationLimites.RAYON_ROYAUME_DEFAUT;
+        }
+        // The rule off (0): towns may stand anywhere, the reach of an ordinary route at least
+        return rayon <= 0 ? Math.max(MAX_DISTANCE, porteeImperiale(0, marge, dist)) : porteeImperiale(rayon, marge, dist);
+    }
+
+    /**
+     * Whether two ends stand too far apart for a route of this reach (straight distance, height included).
+     */
+    public static boolean depasse(final BlockPos a, final BlockPos b, final int portee)
+    {
+        return a.distSqr(b) > (double) portee * portee;
     }
 
     /**
@@ -95,7 +186,7 @@ public final class RoutePlanning
     public static boolean study(final ServerLevel level, final BlockPos a, final BlockPos b, @Nullable final ServerPlayer watcher,
       final Consumer<RoutePlan> done)
     {
-        return study(level, a, b, null, null, watcher, done);
+        return study(level, a, b, null, null, watcher, MAX_DISTANCE, PLAN_BUDGET_MILLIS, done);
     }
 
     /**
@@ -105,11 +196,23 @@ public final class RoutePlanning
     public static boolean study(final ServerLevel level, final RouteEnds.End endA, final RouteEnds.End endB, @Nullable final ServerPlayer watcher,
       final Consumer<RoutePlan> done)
     {
-        return study(level, endA.at(), endB.at(), endA, endB, watcher, done);
+        return study(level, endA.at(), endB.at(), endA, endB, watcher, MAX_DISTANCE, PLAN_BUDGET_MILLIS, done);
+    }
+
+    /**
+     * Same, with a reach and a planning time of its own: a route to the imperial city ({@link #porteeImperiale},
+     * {@link #IMPERIAL_BUDGET_MILLIS}). A study allowed beyond {@link #MAX_DISTANCE} waits for any other such study to end
+     * (one at a time, for memory); its bar says how many stand before it.
+     */
+    public static boolean study(final ServerLevel level, final RouteEnds.End endA, final RouteEnds.End endB, @Nullable final ServerPlayer watcher,
+      final int maxDistance, final long budgetMillis, final Consumer<RoutePlan> done)
+    {
+        return study(level, endA.at(), endB.at(), endA, endB, watcher, maxDistance, budgetMillis, done);
     }
 
     private static boolean study(final ServerLevel level, BlockPos a, BlockPos b, @Nullable RouteEnds.End endA,
-      @Nullable RouteEnds.End endB, @Nullable final ServerPlayer watcher, final Consumer<RoutePlan> done)
+      @Nullable RouteEnds.End endB, @Nullable final ServerPlayer watcher, final int maxDistance, final long budgetMillis,
+      final Consumer<RoutePlan> done)
     {
         // An end in the imperial city's lands (a dock or post set there) stops at their edge, by the south bridge
         if (endA != null)
@@ -130,12 +233,42 @@ public final class RoutePlanning
         {
             b = RouteCite.horsDesTerres(level, b);
         }
-        if (a.distSqr(b) > (double) MAX_DISTANCE * MAX_DISTANCE)
+        if (depasse(a, b, maxDistance))
         {
             return false;
         }
-        STUDIES.add(new Study(level, a, b, endA, endB, watcher, done));
+        final Study study = new Study(level, a, b, endA, endB, watcher, maxDistance, budgetMillis, done);
+        if (study.imperial() && (imperialRunning() || !PENDING_IMPERIAL.isEmpty()))
+        {
+            PENDING_IMPERIAL.add(study);
+            nameWaiting();
+        }
+        else
+        {
+            STUDIES.add(study.start());
+        }
         return true;
+    }
+
+    private static boolean imperialRunning()
+    {
+        for (final Study study : STUDIES)
+        {
+            if (study.imperial())
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** « en attente (N avant toi) » on each waiting study's bar: the running one and those ahead in the queue. */
+    private static void nameWaiting()
+    {
+        for (int i = 0; i < PENDING_IMPERIAL.size(); i++)
+        {
+            PENDING_IMPERIAL.get(i).bar.setName(Component.literal("Étude de la route : en attente (" + (i + 1) + " avant toi)"));
+        }
     }
 
     @SubscribeEvent
@@ -178,8 +311,9 @@ public final class RoutePlanning
                     study.bar.setName(Component.literal("Étude de la route : calcul du tracé"));
                     final BlockPos a = study.a;
                     final BlockPos b = study.b;
+                    final long budget = study.budgetMillis;
                     study.planning = CompletableFuture.supplyAsync(
-                      () -> RoutePlanner.plan(field, a.getX(), a.getZ(), b.getX(), b.getZ(), PLAN_BUDGET_MILLIS, leadA, leadB, join), Util.backgroundExecutor());
+                      () -> RoutePlanner.plan(field, a.getX(), a.getZ(), b.getX(), b.getZ(), budget, leadA, leadB, join), Util.backgroundExecutor());
                 }
             }
             else if (study.planning != null && study.planning.isDone())
@@ -218,6 +352,11 @@ public final class RoutePlanning
             }
         }
         STUDIES.addAll(retries);
+        if (!PENDING_IMPERIAL.isEmpty() && !imperialRunning())
+        {
+            STUDIES.add(PENDING_IMPERIAL.remove(0).start());
+            nameWaiting();
+        }
         callbacks.forEach(Runnable::run);
     }
 
@@ -240,11 +379,11 @@ public final class RoutePlanning
         }
         final RouteEnds.End endA = movedA == null ? study.endA : movedA;
         final RouteEnds.End endB = movedB == null ? study.endB : movedB;
-        if (endA.at().distSqr(endB.at()) > (double) MAX_DISTANCE * MAX_DISTANCE || endA.at().equals(endB.at()))
+        if (depasse(endA.at(), endB.at(), study.maxDistance) || endA.at().equals(endB.at()))
         {
             return null;
         }
-        final Study retry = new Study(study.level, endA.at(), endB.at(), endA, endB, null, study.done);
+        final Study retry = new Study(study.level, endA.at(), endB.at(), endA, endB, null, study.maxDistance, study.budgetMillis, study.done).start();
         retry.fallback = true;
         retry.ticks = study.ticks;
         return retry;
@@ -262,5 +401,7 @@ public final class RoutePlanning
             study.bar.removeAllPlayers();
         }
         STUDIES.clear();
+        PENDING_IMPERIAL.forEach(study -> study.bar.removeAllPlayers());
+        PENDING_IMPERIAL.clear();
     }
 }

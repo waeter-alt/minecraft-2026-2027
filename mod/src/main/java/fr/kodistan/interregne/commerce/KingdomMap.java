@@ -71,7 +71,8 @@ public final class KingdomMap
         for (final ImperialGate.Dock dock : ImperialGate.docks(server, BlockPos.ZERO))
         {
             final BlockPos pos = dock.pos();
-            places.add(new MapStatePayload.Place(MapStatePayload.DOCK, "Entrepôts de la Couronne", pos.getX(), pos.getZ(), pos.getX(), pos.getZ()));
+            places.add(new MapStatePayload.Place(MapStatePayload.DOCK, dock.porteSud() ? ImperialGate.NOM_PORTE_SUD : "Entrepôts de la Couronne", pos.getX(), pos.getZ(),
+              pos.getX(), pos.getZ()));
         }
         final List<MapStatePayload.Caravan> caravans = new ArrayList<>();
         for (final Contract contract : Contracts.get(server).all())
@@ -82,10 +83,12 @@ public final class KingdomMap
             }
             final double[] where = Contracts.where(contract);
             final Crate crate = Crate.byId(contract.crate);
-            final String label = contract.hotelVentes()
+            final String what = contract.quantity + " × " + (crate == null ? "?" : crate.displayName().toLowerCase());
+            final String label = contract.achatImperial()
+              ? contract.phase == Contract.ALLER ? names.getOrDefault(contract.buyer, "?") + " → l'Empire : achat de " + what : "l'Empire → " + names.getOrDefault(contract.buyer, "?") + " : " + what
+              : contract.hotelVentes()
               ? names.getOrDefault(contract.seller, "?") + " → l'Hôtel des Ventes : " + contract.quantity + " objets"
-              : names.getOrDefault(contract.seller, "?") + " → " + (contract.imperial() ? "l'Empire" : names.getOrDefault(contract.buyer, "?")) + " : " + contract.quantity + " × "
-                + (crate == null ? "?" : crate.displayName().toLowerCase());
+              : names.getOrDefault(contract.seller, "?") + " → " + (contract.imperial() ? "l'Empire" : names.getOrDefault(contract.buyer, "?")) + " : " + what;
             final int percent = (int) Math.round(100.0 * contract.progress / (contract.path.length - 1));
             caravans.add(new MapStatePayload.Caravan(contract.id, contract.seller, contract.buyer, label, (int) Math.round(where[0]), (int) Math.round(where[1]),
               (int) Math.round(where[2]), percent, contract.escort, contract.engaged));

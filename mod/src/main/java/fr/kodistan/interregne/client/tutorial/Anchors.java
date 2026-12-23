@@ -144,6 +144,8 @@ public final class Anchors
     public static final String BANQUE_VERSER      = PREFIX_BANQUE + "verser";
     /** The Relais' hero card: the contracts under way against its capacity. */
     public static final String RELAIS_CONTRATS    = PREFIX_RELAIS + "contrats";
+    /** « Ouvrir la route impériale » on the Relais' Empire tab ({@code RelaisBody.ANCHOR_ROUTE}). */
+    public static final String RELAIS_ROUTE       = PREFIX_RELAIS + "route";
     /** The Relais' « Carte du royaume » button. */
     public static final String RELAIS_CARTE       = PREFIX_RELAIS + "carte";
     // --- Style gallery and the town's name (founding) ---

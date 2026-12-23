@@ -83,6 +83,7 @@ import java.util.Locale;
  * useent text                  (right-click the nearest entity within 6 blocks whose type id or shown name contains text: shops, NPCs)
  * mine x y z                   (left-click and hold on that block until it breaks or the server refuses, 10 s at most)
  * waitbar 200 text             (like waitnote, for the action bar: the city's « pas touche » and the portal's answer)
+ * waitent 3000 text            (until an entity whose type id or shown name contains text is in the client's world: a caravan coming into view)
  * </pre>
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
@@ -539,6 +540,22 @@ public final class PlayDriver
                     }
                 }
                 return waited >= Integer.parseInt(a[0]) ? "ERREUR rien en barre contenant « " + needle + " »" : null;
+            }
+            case "waitent":
+            {
+                final String needle = arg.substring(arg.indexOf(' ') + 1).toLowerCase(Locale.ROOT);
+                if (mc.level != null)
+                {
+                    for (final Entity e : mc.level.entitiesForRendering())
+                    {
+                        if (e.isAlive() && (BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().contains(needle)
+                                              || e.getDisplayName().getString().toLowerCase(Locale.ROOT).contains(needle)))
+                        {
+                            return String.format(Locale.ROOT, "ok : %s en %.0f %.0f %.0f", e.getDisplayName().getString(), e.getX(), e.getY(), e.getZ());
+                        }
+                    }
+                }
+                return waited >= Integer.parseInt(a[0]) ? "ERREUR aucune entité « " + needle + " »" : null;
             }
             case "useent":
             {

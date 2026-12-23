@@ -9,6 +9,7 @@ import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.colony.BuildCosts;
 import fr.kodistan.interregne.colony.TownHallCap;
 import fr.kodistan.interregne.economy.Wallet;
+import fr.kodistan.interregne.region.CrateRequirements;
 import fr.kodistan.interregne.mixin.client.BossHealthOverlayAccessor;
 import fr.kodistan.interregne.tutorial.TutorialSpeed;
 import net.minecraft.client.Minecraft;
@@ -26,7 +27,8 @@ import java.util.Map;
  * colony hub, so both say the same thing.
  */
 record UpgradeOffer(int level, int target, @Nullable String refusal, boolean free, int cost, boolean affordable, List<CrateRows.Row> crates,
-                    boolean cratesReady, int seconds)
+                    boolean cratesReady, int seconds, String caissesManquantes,
+                    String caissesCourt)
 {
     static UpgradeOffer of(final IBuildingView building)
     {
@@ -41,8 +43,27 @@ record UpgradeOffer(int level, int target, @Nullable String refusal, boolean fre
         final long owned = Wallet.value(new PlayerMainInvWrapper(minecraft.player.getInventory())) + ClientTreasury.of(building.getColony());
         final int cost = BuildCosts.forLevel(building.getBuildingType().getRegistryName().getPath(), target);
         final List<CrateRows.Row> crates = CrateRows.forBuilding(building, true);
+        final String renvoi = renvoiCaisses(building, townHall);
         return new UpgradeOffer(level, target, refusal, free, cost, free || owned >= cost, crates, crates.stream().allMatch(CrateRows.Row::available),
-          siteSeconds(building, target));
+          siteSeconds(building, target),
+          renvoi == null ? "Il manque des caisses" : "Caisses : " + Character.toLowerCase(renvoi.charAt(0)) + renvoi.substring(1),
+          renvoi == null ? "Caisses manquantes" : renvoi);
+    }
+
+    /**
+     * Where the button sends when crates are missing, once the town can have a Relais ({@link CrateRequirements#renvoi});
+     * null before. Short enough for the narrowest button, where « Caisses manquantes » would lose the way there.
+     */
+    @Nullable
+    private static String renvoiCaisses(final IBuildingView building, @Nullable final ITownHallView townHall)
+    {
+        final boolean relais = building.getColony().getBuildings().stream().anyMatch(
+          b -> b.getBuildingLevel() >= 1 && b.getBuildingType().getRegistryName().getPath().equals("relais_commercial"));
+        if (CrateRequirements.renvoi(townHall == null ? 0 : townHall.getBuildingLevel(), relais) == null)
+        {
+            return null;
+        }
+        return relais ? "Voir le Relais" : "Bâtis un Relais";
     }
 
     /**
@@ -73,7 +94,7 @@ record UpgradeOffer(int level, int target, @Nullable String refusal, boolean fre
         return TownHallCap.OUTSIDE.equals(refusal) ? "Hors de la ville"
                  : refusal != null ? "Hôtel de ville niv. " + target + " requis"
                  : !affordable ? "Pas assez de Couronnes"
-                     : !cratesReady ? "Il manque des caisses"
+                     : !cratesReady ? caissesManquantes
                          : (level == 0 ? "Construire" : "Améliorer") + " (" + BuildCosts.formatSeconds(seconds) + ")";
     }
 
@@ -90,7 +111,7 @@ record UpgradeOffer(int level, int target, @Nullable String refusal, boolean fre
         return TownHallCap.OUTSIDE.equals(refusal) ? "Hors ville"
                  : refusal != null ? "Hôtel niv. " + target + " requis"
                  : !affordable ? "Pas assez d'or"
-                     : !cratesReady ? "Caisses manquantes"
+                     : !cratesReady ? caissesCourt
                          : level == 0 ? "Construire" : "Améliorer";
     }
 

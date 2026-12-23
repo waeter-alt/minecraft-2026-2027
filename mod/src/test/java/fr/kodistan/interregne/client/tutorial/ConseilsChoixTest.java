@@ -537,6 +537,16 @@ class ConseilsChoixTest
     }
 
     @Test
+    void routeImperialeCadreSurSonBouton()
+    {
+        final Contexte ctx = finAtteinte().bati("farmer", 1).bati("lumberjack", 1).bati("guardtower", 1).bati("tavern", 1).bati("relais_commercial", 1).ctx(true);
+        assertEquals(Parcours.ROUTE_IMPERIALE, ctx.suivi().id());
+        assertEquals(Anchors.RELAIS_ROUTE, Acte1.route(visibles(ctx, Anchors.RELAIS_ROUTE)).ancre());
+        assertNull(Acte1.route(ctx));
+        assertNull(Acte1.route(visibles(niveau2().ctx(true), Anchors.RELAIS_ROUTE)));
+    }
+
+    @Test
     void decorationCategorieGrillePuisPlacer()
     {
         final Contexte ctx = niveau2().action(Parcours.SOIN).bati("barracks", 1).bati("combatacademy", 1).action(Parcours.RECRUTEMENT)

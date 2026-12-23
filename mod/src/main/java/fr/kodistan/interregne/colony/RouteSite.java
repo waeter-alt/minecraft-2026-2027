@@ -64,6 +64,8 @@ public final class RouteSite implements Site
     private int age;
     private int solid;
     private int placed;
+    /** Set before onDone runs: a callback that throws makes the manager call finishNow, which must not run it again. */
+    private boolean finished;
     @Nullable
     private RouteStep last;
 
@@ -139,6 +141,10 @@ public final class RouteSite implements Site
     @Override
     public void finishNow()
     {
+        if (finished)
+        {
+            return;
+        }
         while (built < cells)
         {
             buildNext(false);
@@ -282,6 +288,11 @@ public final class RouteSite implements Site
 
     private void finish()
     {
+        if (finished)
+        {
+            return;
+        }
+        finished = true;
         bossBar.setProgress(1);
         bossBar.removeAllPlayers();
         InterregneMod.LOGGER.info("Route done: {} cells, {} blocks, {} ticks for {} planned", cells, placed, age, durationTicks);

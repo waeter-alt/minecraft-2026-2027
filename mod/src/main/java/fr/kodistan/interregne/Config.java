@@ -465,6 +465,14 @@ public final class Config
       .comment("Seconds the road to the Entrepôts de la Couronne takes to build")
       .defineInRange("imperialRoadSeconds", 60, 5, 3600);
 
+    public static final ModConfigSpec.DoubleValue IMPERIAL_ROAD_JOIN_SHARE = BUILDER
+      .comment("Share of imperialRoadCost given back to a town whose road to the Empire ends on one already built (only its branch is built)")
+      .defineInRange("imperialRoadJoinShare", 0.5, 0.0, 1.0);
+
+    public static final ModConfigSpec.DoubleValue IMPERIAL_BUY_MARKUP = BUILDER
+      .comment("Crates bought from the Empire by a town's imperial road (Relais commercial) cost the Entrepôts' price times this: dearer than the counter, but brought home by caravan")
+      .defineInRange("imperialBuyMarkup", 1.5, 1.0, 10.0);
+
     public static final ModConfigSpec.IntValue IMPERIAL_MAX_CRATES = BUILDER
       .comment("Most crates one caravan to the Entrepôts de la Couronne may carry")
       .defineInRange("imperialMaxCrates", 64, 1, 256);
@@ -1274,7 +1282,7 @@ public final class Config
 
     public static final ModConfigSpec.IntValue FONDATION_RAYON_ROYAUME = BUILDER
       .comment("Greatest distance from the imperial city's centre to a new town hall, in blocks (0 = no rule). Only in a world that has a city")
-      .defineInRange("rayonRoyaume", 3000, 0, 100_000);
+      .defineInRange("rayonRoyaume", fr.kodistan.interregne.colony.FondationLimites.RAYON_ROYAUME_DEFAUT, 0, 100_000);
 
     static
     {

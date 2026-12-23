@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -88,7 +90,7 @@ class WallRoadCrossingTest
         }
     }
 
-    private record Result(WallLayout layout, List<WallTrace.Point> gates, int cut)
+    private record Result(WallLayout layout, List<WallTrace.Point> gates, int cut, WallLayout.Accommodement accommodement)
     {
         boolean refused()
         {
@@ -98,17 +100,22 @@ class WallRoadCrossingTest
         @Override
         public String toString()
         {
-            return "gates=" + gates + " statuses=" + layout.gates().stream().map(WallLayout.Gate::status).toList() + " blocked=" + layout.blocked() + " roadCellsUnderMasonry=" + cut;
+            return "points=" + accommodement.points() + " gates=" + gates + " statuses=" + layout.gates().stream().map(WallLayout.Gate::status).toList() + " blocked=" + layout.blocked() + " roadCellsUnderMasonry=" + cut;
         }
     }
 
-    /** Plans the wall the way the planner and the server do: user gates, then automatic gates at the crossings. */
+    /** Plans the wall the way the planner and the server do: the player's trace and gates, accommodated to the roads. */
     private static Result plan(final List<WallTrace.Point> points, final boolean closed, final List<WallTrace.Point> userGates, final Road road)
     {
-        final List<WallTrace.Point> gates = new ArrayList<>(userGates);
-        gates.addAll(WallLayout.crossings(points, closed, userGates, road.centre::contains));
-        final WallLayout layout = WallLayout.of(points, closed, gates, LEVEL, road.ground(), ALWAYS);
-        return new Result(layout, gates, cut(layout, road));
+        return plan(points, closed, userGates, road, LEVEL);
+    }
+
+    private static Result plan(final List<WallTrace.Point> points, final boolean closed, final List<WallTrace.Point> userGates, final Road road,
+      final WallLevels.Level level)
+    {
+        final WallLayout.Accommodement a = WallLayout.accommoder(points, closed, userGates, road.centre::contains);
+        final WallLayout layout = WallLayout.of(a.points(), closed, a.gates(), level, road.ground(), ALWAYS);
+        return new Result(layout, a.gates(), cut(layout, road), a);
     }
 
     /** Road centre cells the wall would stand on: under a column, a tower or a gate that does not hold. */
@@ -210,8 +217,9 @@ class WallRoadCrossingTest
     }
 
     @Test
-    void roadThroughACornerIsRefused()
+    void roadAlongASideFromACorner()
     {
+        // The road runs on the wall's east side for 30 blocks: no gate lets that through, it stays red
         final Result r = plan(RING, true, List.of(), new Road().line(30, -60, 30, 0));
         neverSilentlyCut(r);
     }
@@ -220,14 +228,15 @@ class WallRoadCrossingTest
     void roadAcrossADiagonalStretch()
     {
         final Result r = plan(List.of(p(-30, -30), p(30, 30)), false, List.of(), new Road().line(0, -40, 0, 40));
-        neverSilentlyCut(r);
+        accepted(r);
+        assertTrue(r.accommodement().notes().contains(WallLayout.NOTE_TRONCON), r.toString());
     }
 
     @Test
     void roadNearTheOpenEnd()
     {
         final Result r = plan(List.of(p(0, 0), p(40, 0)), false, List.of(), new Road().line(2, -30, 2, 30));
-        neverSilentlyCut(r);
+        accepted(r);
     }
 
     @Test
@@ -250,6 +259,7 @@ class WallRoadCrossingTest
     {
         final Result r = plan(List.of(p(-40, 0), p(40, 0)), false, List.of(), new Road().line(-60, 0, 60, 0));
         neverSilentlyCut(r);
+        assertEquals(List.of(p(-40, 0), p(40, 0)), r.accommodement().points());
     }
 
     @Test
@@ -264,6 +274,8 @@ class WallRoadCrossingTest
     {
         final Result r = plan(List.of(p(-40, 0), p(40, 0)), false, List.of(), new Road().line(-60, 1, 60, 1).dirt());
         assertTrue(r.refused(), "a dirt road is a road too: " + r);
+        // Laid along a road, not across it: the trace is the player's to move, never reshaped
+        assertEquals(List.of(p(-40, 0), p(40, 0)), r.accommodement().points());
     }
 
     @Test
@@ -277,9 +289,11 @@ class WallRoadCrossingTest
     @Test
     void roadAtFortyFiveDegrees()
     {
-        // Too slanted to go through a straight gatehouse: red, the player bends the wall square to the road there
+        // The road's core passes the gatehouse's turrets on the wall's faces: left open there, the wall's axis still built
         final Result r = plan(List.of(p(-40, 0), p(40, 0)), false, List.of(), new Road().line(-30, -30, 30, 30));
-        neverSilentlyCut(r);
+        accepted(r);
+        assertEquals(1, r.gates().size(), r.toString());
+        sealedBesideTheGates(r);
     }
 
     @Test
@@ -301,5 +315,241 @@ class WallRoadCrossingTest
         final Result r = plan(RING, true, List.of(), new Road().line(-10, 0, 10, 0));
         assertEquals(0, r.gates().size(), r.toString());
         assertTrue(!r.refused() && r.cut() == 0, r.toString());
+    }
+
+
+    // --- The game moves or adds towers so a road always gets its gate (accommodation) ---
+
+    /** Accepted as it stands: nothing red, no road cell under the masonry. */
+    private static void accepted(final Result result)
+    {
+        assertTrue(!result.refused() && result.cut() == 0, "the road should have been let through: " + result);
+    }
+
+    /** Beside each gate the wall's axis is still masonry: the road's core left open on the faces never opens a way round the gate. */
+    private static void sealedBesideTheGates(final Result result)
+    {
+        final Set<Long> built = new HashSet<>();
+        for (final WallLayout.Column column : result.layout().columns())
+        {
+            built.add(key(column.x(), column.z()));
+        }
+        for (final WallLayout.Gate gate : result.layout().gates())
+        {
+            for (int along = WallLayout.GATE_HALF + 1; along <= WallLayout.GATE_HALF + 3; along++)
+            {
+                for (final int side : new int[] {-1, 1})
+                {
+                    final int x = gate.x() + side * along * gate.ux();
+                    final int z = gate.z() + side * along * gate.uz();
+                    assertTrue(built.contains(key(x, z)), "no masonry on the wall's axis at " + x + "," + z + " beside the gate: " + result);
+                }
+            }
+        }
+    }
+
+    /** Every point the game added or moved stays near a road: it never reshapes the wall away from one. */
+    private static void bounded(final List<WallTrace.Point> before, final Result result, final Road road)
+    {
+        for (final WallTrace.Point point : result.accommodement().points())
+        {
+            if (before.contains(point))
+            {
+                continue;
+            }
+            int nearest = Integer.MAX_VALUE;
+            for (final long cell : road.centre)
+            {
+                nearest = Math.min(nearest, Math.max(Math.abs((int) (cell >> 32) - point.x()), Math.abs((int) cell - point.z())));
+            }
+            assertTrue(nearest <= WallLayout.MAX_DEPLACEMENT, point + " moved " + nearest + " blocks from any road: " + result);
+        }
+    }
+
+    /** Accommodating the accommodated trace again changes nothing. */
+    private static void idempotent(final boolean closed, final List<WallTrace.Point> userGates, final Road road, final Result result)
+    {
+        final WallLayout.Accommodement again = WallLayout.accommoder(result.accommodement().points(), closed, userGates, road.centre::contains);
+        assertEquals(result.accommodement().points(), again.points(), "a second pass moved the trace again");
+        assertEquals(result.accommodement().gates(), again.gates(), "a second pass moved the gates again");
+    }
+
+    /** A ring of 64 points, 20 blocks apart, around (0, 0): the most a player may trace. */
+    private static List<WallTrace.Point> ring64()
+    {
+        final List<WallTrace.Point> ring = new ArrayList<>();
+        for (int k = 0; k < 16; k++)
+        {
+            ring.add(p(-160 + 20 * k, -160));
+        }
+        for (int k = 0; k < 16; k++)
+        {
+            ring.add(p(160, -160 + 20 * k));
+        }
+        for (int k = 0; k < 16; k++)
+        {
+            ring.add(p(160 - 20 * k, 160));
+        }
+        for (int k = 0; k < 16; k++)
+        {
+            ring.add(p(-160, 160 - 20 * k));
+        }
+        return ring;
+    }
+
+    private static final Road THROUGH_THE_CORNER = new Road().line(50, -70, 10, 10);
+
+    @Test
+    void roadThroughACornerGetsAGate()
+    {
+        final Result r = plan(RING, true, List.of(), THROUGH_THE_CORNER);
+        accepted(r);
+        assertTrue(r.gates().size() >= 1, r.toString());
+        assertTrue(r.accommodement().notes().contains(WallLayout.NOTE_PORTE), r.toString());
+        bounded(RING, r, THROUGH_THE_CORNER);
+    }
+
+    @Test
+    void roadOnATowerMidStretch()
+    {
+        final List<WallTrace.Point> trace = List.of(p(-40, 0), p(0, 0), p(40, 0));
+        final Road road = new Road().line(0, -40, 0, 40);
+        final Result r = plan(trace, false, List.of(), road);
+        accepted(r);
+        assertEquals(1, r.gates().size(), r.toString());
+        bounded(trace, r, road);
+    }
+
+    @Test
+    void roadAtFortyFiveDegreesThroughACorner()
+    {
+        // A staircase road at 45 degrees (the game's roads only go in 4 directions) onto the ring's corner
+        final Road road = new Road().line(60, -60, 0, 0);
+        final Result r = plan(RING, true, List.of(), road);
+        accepted(r);
+        assertEquals(1, r.gates().size(), r.toString());
+        sealedBesideTheGates(r);
+        bounded(RING, r, road);
+        idempotent(true, List.of(), road, r);
+    }
+
+    @Test
+    void twoRoadsNineApartOnACorner()
+    {
+        final Road road = new Road().line(50, -70, 10, 10).line(59, -70, 19, 10);
+        final Result r = plan(RING, true, List.of(), road);
+        neverSilentlyCut(r);
+        accepted(r);
+        bounded(RING, r, road);
+    }
+
+    @Test
+    void twoRoadsAroundOneTower()
+    {
+        final List<WallTrace.Point> trace = List.of(p(-40, 0), p(0, 0), p(40, 0));
+        final Road road = new Road().line(-7, -40, -7, 40).line(7, -40, 7, 40);
+        final Result r = plan(trace, false, List.of(), road);
+        accepted(r);
+        assertEquals(2, r.gates().size(), r.toString());
+        bounded(trace, r, road);
+    }
+
+    @Test
+    void openWallEndingOnTheRoad()
+    {
+        final List<WallTrace.Point> trace = List.of(p(0, 0), p(0, 40), p(40, 40));
+        final Road road = new Road().line(-30, 0, 30, 0);
+        final Result r = plan(trace, false, List.of(), road);
+        accepted(r);
+        bounded(trace, r, road);
+    }
+
+    @Test
+    void closedSeamOnTheRoad()
+    {
+        // The ring's first point, where it closes, stands on the road
+        final List<WallTrace.Point> seam = List.of(p(0, -30), p(30, -30), p(30, 30), p(-30, 30), p(-30, -30));
+        final Road road = new Road().line(0, -50, 0, 50);
+        final Result r = plan(seam, true, List.of(), road);
+        accepted(r);
+        assertEquals(2, r.gates().size(), r.toString());
+        bounded(seam, r, road);
+    }
+
+    @Test
+    void playerGateOnTheRoadIsNotDoubled()
+    {
+        final Result r = plan(List.of(p(-40, 0), p(40, 0)), false, List.of(p(1, 0)), new Road().line(0, -40, 0, 40));
+        accepted(r);
+        assertEquals(List.of(p(1, 0)), r.gates(), r.toString());
+    }
+
+    @Test
+    void sixtyFourPointsWithACornerOnTheRoad()
+    {
+        final List<WallTrace.Point> trace = ring64();
+        assertEquals(WallLayout.MAX_POINTS, trace.size());
+        assertNull(WallLayout.tailleRefusee(trace.size(), true, 0), "a 64-point trace is the player's right");
+        final Road road = new Road().line(180, -200, 120, -80);
+        final Result r = plan(trace, true, List.of(), road);
+        accepted(r);
+        assertTrue(r.accommodement().points().size() > WallLayout.MAX_POINTS, "the points added are on top of the player's 64: " + r);
+        bounded(trace, r, road);
+        // The upgrade sends the player's trace again: accommodated the same way, accepted at level 2
+        accepted(plan(trace, true, List.of(), road, WallLevels.of(2)));
+    }
+
+    @Test
+    void traceSizeChecksTheDrawingOnly()
+    {
+        assertNull(WallLayout.tailleRefusee(2, false, 0));
+        assertNotNull(WallLayout.tailleRefusee(1, false, 0));
+        assertNotNull(WallLayout.tailleRefusee(2, true, 0));
+        assertNotNull(WallLayout.tailleRefusee(WallLayout.MAX_POINTS + 1, true, 0));
+        assertEquals("Tracé trop long : 64 points au plus.", WallLayout.tailleRefusee(WallLayout.MAX_POINTS + 1, false, 0));
+    }
+
+    @Test
+    void accommodatedTraceHoldsAtEveryLevel()
+    {
+        final List<WallTrace.Point> tower = List.of(p(-40, 0), p(0, 0), p(40, 0));
+        final Road straight = new Road().line(0, -40, 0, 40);
+        for (int level = 1; level <= WallLevels.MAX; level++)
+        {
+            accepted(plan(RING, true, List.of(), THROUGH_THE_CORNER, WallLevels.of(level)));
+            accepted(plan(tower, false, List.of(), straight, WallLevels.of(level)));
+            accepted(plan(List.of(p(-30, -30), p(30, 30)), false, List.of(), straight, WallLevels.of(level)));
+        }
+    }
+
+    @Test
+    void accommodationIsIdempotent()
+    {
+        idempotent(true, List.of(), THROUGH_THE_CORNER, plan(RING, true, List.of(), THROUGH_THE_CORNER));
+        final Road straight = new Road().line(0, -40, 0, 40);
+        idempotent(false, List.of(), straight, plan(List.of(p(-40, 0), p(0, 0), p(40, 0)), false, List.of(), straight));
+        idempotent(false, List.of(), straight, plan(List.of(p(-30, -30), p(30, 30)), false, List.of(), straight));
+        final Road edge = new Road().line(-60, 3, 60, 3);
+        idempotent(false, List.of(), edge, plan(List.of(p(-40, 0), p(40, 0)), false, List.of(), edge));
+        final Road far = new Road().line(180, -200, 120, -80);
+        idempotent(true, List.of(), far, plan(ring64(), true, List.of(), far));
+    }
+
+    @Test
+    void noRoadLeavesTheTraceAlone()
+    {
+        final WallLayout.Accommodement a = WallLayout.accommoder(RING, true, List.of(p(0, -30)), cell -> false);
+        assertEquals(RING, a.points());
+        assertEquals(List.of(p(0, -30)), a.gates());
+        assertTrue(a.notes().isEmpty(), a.notes().toString());
+    }
+
+    @Test
+    void aStraightCrossingIsKeptAsItIs()
+    {
+        final List<WallTrace.Point> trace = List.of(p(-30, 0), p(30, 0));
+        final Result r = plan(trace, false, List.of(), new Road().line(0, -40, 0, 40));
+        assertEquals(trace, r.accommodement().points());
+        assertEquals(List.of(WallLayout.NOTE_PORTE), r.accommodement().notes());
     }
 }

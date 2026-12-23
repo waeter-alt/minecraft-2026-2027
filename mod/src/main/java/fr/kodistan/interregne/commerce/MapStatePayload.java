@@ -11,16 +11,17 @@ import java.util.List;
 
 /**
  * Server to client: what the kingdom map shows to every player, the colonies, the Empire's places (the imperial city and
- * the Entrepôts de la Couronne the caravans sell to) and the caravans on the road right now. The roads themselves already
+ * where the caravans sell to: its south gate, or the Entrepôts de la Couronne in a world without a city) and the caravans on the road right now. The roads themselves already
  * reach every client with the road lines packet.
  */
 public record MapStatePayload(List<Colony> colonies, List<Place> places, List<Caravan> caravans) implements CustomPacketPayload
 {
     public static final int CITE = 0;
+    /** Where the caravans to the Empire arrive (the city's south gate or an Entrepôts de la Couronne), named by the place. */
     public static final int DOCK = 1;
 
     /**
-     * A place of the Empire: the imperial city (an area) or an Entrepôts de la Couronne (a point, min = max).
+     * A place of the Empire: the imperial city (an area), its south gate or an Entrepôts de la Couronne (a point, min = max).
      */
     public record Place(int kind, String name, int minX, int minZ, int maxX, int maxZ)
     {

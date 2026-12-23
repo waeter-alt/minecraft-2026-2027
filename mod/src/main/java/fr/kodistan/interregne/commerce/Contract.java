@@ -29,6 +29,11 @@ public final class Contract
      */
     public static final String HOTEL_VENTES = "hotel_des_ventes";
 
+    /** {@link #phase} of a purchase from the Empire: the caravan walks to the south gate empty. */
+    public static final int ALLER = 0;
+    /** {@link #phase} of a purchase from the Empire: loaded at the gate, the caravan walks back to the town. */
+    public static final int RETOUR = 1;
+
     public final long id;
     public final int seller;
     public final int buyer;
@@ -44,9 +49,12 @@ public final class Contract
     public double progress;
     /** Crates not yet stored at the buyer's, once the caravan has arrived. */
     public int left;
-    /** The mule. */
+    /** The animal: a draft horse when Icy's Better Horses is there, a mule otherwise. */
     @Nullable
     public UUID puppet;
+    /** The large cart the draft horse pulls (not saved: it only exists while a player is near, like the driver). */
+    @Nullable
+    public UUID cart;
     /** The man walking beside it. */
     @Nullable
     public UUID driver;
@@ -71,6 +79,13 @@ public final class Contract
     public final java.util.List<net.minecraft.world.item.ItemStack> goods = new java.util.ArrayList<>();
     /** What the Empire pays for {@link #goods} on arrival, fixed at departure. */
     public long fixedTotal;
+    /** A purchase from the Empire: {@link #ALLER} or {@link #RETOUR}. */
+    public int phase = ALLER;
+    /**
+     * What the town paid the Empire for a purchase, at the order. Not an escrow: the money is the Empire's already, it only
+     * comes back if the caravan is lost on the way out or turned back.
+     */
+    public long prix;
 
     public Contract(final long id, final int seller, final int buyer, final String crate, final int quantity, final long unitPrice)
     {
@@ -85,6 +100,32 @@ public final class Contract
     public boolean imperial()
     {
         return buyer == IMPERIAL;
+    }
+
+    /**
+     * A town buys crates from the Empire: an empty caravan goes to the south gate along the town's imperial road and
+     * comes back loaded.
+     */
+    public boolean achatImperial()
+    {
+        return seller == IMPERIAL;
+    }
+
+    /**
+     * What a purchase by the imperial road costs: the Entrepôts' price for these crates, raised by the markup.
+     */
+    public static long prixAchat(final long buyTotal, final double markup)
+    {
+        return Math.max(1, Math.round(buyTotal * markup));
+    }
+
+    /**
+     * The part of a purchase's price given back for crates never delivered.
+     */
+    public long prixNonLivre()
+    {
+        final int undelivered = phase == RETOUR && state == WAITING ? Math.clamp(left, 0, quantity) : quantity;
+        return quantity <= 0 ? 0 : Math.round((double) prix * undelivered / quantity);
     }
 
     /** A caravan of goods to the Hôtel des Ventes, not of crates. */
@@ -113,9 +154,16 @@ public final class Contract
         return quantity <= 0 ? 0 : Math.round((double) escrow * delivered / quantity);
     }
 
-    /** The crates still with the caravan: all of them until it waits at the buyer's door and starts filing them. */
+    /**
+     * The crates still with the caravan: all of them until it waits at the buyer's door and starts filing them. A purchase
+     * from the Empire carries none on its way out.
+     */
     public int carried()
     {
+        if (achatImperial() && phase == ALLER)
+        {
+            return 0;
+        }
         return state == WAITING ? Math.clamp(left, 0, quantity) : quantity;
     }
 
@@ -148,6 +196,8 @@ public final class Contract
         tag.putInt("swordsmen", swordsmenLeft);
         tag.putInt("archers", archersLeft);
         tag.putLong("fixedTotal", fixedTotal);
+        tag.putInt("phase", phase);
+        tag.putLong("prix", prix);
         return tag;
     }
 
@@ -167,6 +217,8 @@ public final class Contract
         contract.swordsmenLeft = tag.getInt("swordsmen");
         contract.archersLeft = tag.getInt("archers");
         contract.fixedTotal = tag.getLong("fixedTotal");
+        contract.phase = tag.getInt("phase");
+        contract.prix = tag.getLong("prix");
         return contract;
     }
 }

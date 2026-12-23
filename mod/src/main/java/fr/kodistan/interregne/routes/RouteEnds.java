@@ -106,6 +106,15 @@ public final class RouteEnds
     }
 
     /**
+     * The end at the imperial city's south gate: {@code point} is already the ground block (no block stands there to
+     * step down from, unlike a Poste commercial or an Entrepôts de la Couronne).
+     */
+    public static End empire(final BlockPos point)
+    {
+        return new End(point, null, 0, -1, false);
+    }
+
+    /**
      * @return the colony of this dimension whose centre lies nearest the position, null when there is none
      */
     @Nullable

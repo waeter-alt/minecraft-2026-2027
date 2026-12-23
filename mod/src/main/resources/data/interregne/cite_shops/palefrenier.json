@@ -17,7 +17,19 @@
     { "objet": "minecraft:hay_block", "quantite": 4, "prix": 24, "categorie": "Nourriture" },
     { "objet": "minecraft:carrot", "quantite": 8, "prix": 16, "categorie": "Nourriture" },
     { "objet": "minecraft:apple", "quantite": 8, "prix": 24, "categorie": "Nourriture" },
-    { "objet": "interregne:enseigne_fer_a_cheval", "prix": 60, "categorie": "Divers" }
+    { "objet": "interregne:enseigne_fer_a_cheval", "prix": 60, "categorie": "Divers" },
+    {
+      "objet": "icys-better-horses:horse_cart_gear",
+      "composants": { "minecraft:item_name": "\"Charrette\"", "minecraft:custom_data": { "Cart": { "Type": "buggy" } } },
+      "prix": 250,
+      "categorie": "Attelage"
+    },
+    {
+      "objet": "icys-better-horses:horse_cart_gear",
+      "composants": { "minecraft:item_name": "\"Grand chariot\"", "minecraft:custom_data": { "Cart": { "Type": "wagon" } } },
+      "prix": 600,
+      "categorie": "Attelage"
+    }
   ],
   "rachat": [
     { "objet": "minecraft:wheat", "quantite": 16, "prix": 10 },

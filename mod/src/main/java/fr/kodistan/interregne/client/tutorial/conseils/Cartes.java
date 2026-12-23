@@ -31,6 +31,8 @@ public final class Cartes
     public static final String ATTENTE = "Elle commence petite et grandit à chaque niveau.";
     /** Where the binôme is invited (mock-up {@code carteTuto}). */
     public static final String MEMBRES = "Hôtel de ville › Membres";
+    /** Where the road to the Empire is opened. */
+    public static final String ONGLET_EMPIRE = "Relais commercial › Empire";
     /** Where the grievances are settled. */
     public static final String INTENDANCE = "Hôtel de ville › Intendance";
     /** The end card's line while the player has no class yet (fact {@code classe} « non »): the K key, nothing opens by itself. */
@@ -284,9 +286,16 @@ public final class Cartes
                     case Parcours.RECOLTE ->
                     {
                         texte = "Récolte les caisses";
-                        raison = "Les autres s'échangent avec tes alliés.";
+                        raison = "Les autres s'échangent ou s'achètent au Relais commercial.";
                         image = icone.apply("depot_regional");
                         relance = loin;
+                    }
+                    case Parcours.ROUTE ->
+                    {
+                        raison = "Tes caravanes y vendront et achèteront des caisses.";
+                        image = icone.apply("relais_commercial");
+                        ou = new Consigne.Ou(ONGLET_EMPIRE, null);
+                        relance = "Ouvre ton relais, page Empire.";
                     }
                     case Parcours.DECORE ->
                     {

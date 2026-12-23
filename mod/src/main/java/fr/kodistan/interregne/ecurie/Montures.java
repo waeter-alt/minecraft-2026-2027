@@ -208,6 +208,31 @@ public final class Montures
         return monture;
     }
 
+    /** One cart of this kind out of the player's inventory. */
+    private static ItemStack prendre(final ServerPlayer player, final EcurieStatePayload.Charrette charrette)
+    {
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++)
+        {
+            if (EcurieStatePayload.Charrette.de(player.getInventory().getItem(i)) == charrette)
+            {
+                return player.getInventory().removeItem(i, 1);
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /** Into the player's inventory, at their feet what does not fit. */
+    private static void rendre(final ServerPlayer player, final List<ItemStack> objets)
+    {
+        for (final ItemStack stack : objets)
+        {
+            if (!stack.isEmpty() && !player.getInventory().add(stack))
+            {
+                player.drop(stack, false);
+            }
+        }
+    }
+
     /** A stable follows the city's rule wherever it stands, a player's town included: never the regional treasury. */
     private static boolean payer(final ServerPlayer player, final long cout)
     {
@@ -248,6 +273,19 @@ public final class Montures
     @Nullable
     public static String partir(final ServerPlayer player, final UUID id, final java.util.function.Function<AbstractHorse, Vec3> ou, final float lacet)
     {
+        return partir(player, id, ou, lacet, EcurieStatePayload.Charrette.AUCUNE, 0);
+    }
+
+    /**
+     * Leaves in the saddle as above, the horse hitched to {@code charrette}: one the player carries, or else one bought at
+     * {@code vu} (the price they saw), paid as the stables are. Everything that can refuse is checked before the cart is taken
+     * or paid for; once it is, a departure that fails after all gives the cart's item back. A cart still in the horse's harness
+     * (it was wounded while hitched) goes back to the player: the departure says what the horse pulls.
+     */
+    @Nullable
+    public static String partir(final ServerPlayer player, final UUID id, final java.util.function.Function<AbstractHorse, Vec3> ou, final float lacet,
+      final EcurieStatePayload.Charrette charrette, final int vu)
+    {
         final String refus = choisir(player, id);
         if (refus != null)
         {
@@ -259,11 +297,46 @@ public final class Montures
         {
             return monture.nom() + " est attelé : détache d'abord sa charrette.";
         }
+        final boolean attelage = charrette != EcurieStatePayload.Charrette.AUCUNE;
+        final boolean porte = attelage && charrette.dans(player.getInventory()) > 0;
+        if (attelage)
+        {
+            // A horse of its breed for its kind only: never put in the world
+            final AbstractHorse gabarit = disponible() ? MontureEntites.creer(player.serverLevel(), monture.race) : null;
+            if (gabarit == null)
+            {
+                return SANS_MOD;
+            }
+            final String non = MontureEntites.refusAttelage(gabarit, charrette);
+            MontureEntites.oublier(gabarit);
+            if (non != null)
+            {
+                return non;
+            }
+            if (!porte && vu != charrette.prix)
+            {
+                return "Le prix a changé.";
+            }
+            if (!porte && !payer(player, charrette.prix))
+            {
+                return CitePurse.of(player).refusal(charrette.prix);
+            }
+        }
+        final ItemStack objet = !attelage ? ItemStack.EMPTY : porte ? prendre(player, charrette) : MontureEntites.objet(charrette);
         rentrer(player.server, monture);
         final AbstractHorse horse = preparer(player, monture);
         if (horse == null)
         {
+            rendre(player, List.of(objet));
             return SANS_MOD;
+        }
+        if (MontureEntites.attele(horse))
+        {
+            rendre(player, MontureEntites.deteler(horse));
+        }
+        if (attelage)
+        {
+            MontureEntites.harnacher(horse, objet);
         }
         player.stopRiding();
         final Vec3 rue = ou.apply(horse);
@@ -274,7 +347,15 @@ public final class Montures
         horse.setYBodyRot(lacet);
         if (!player.serverLevel().addFreshEntity(horse))
         {
+            if (attelage)
+            {
+                rendre(player, MontureEntites.deteler(horse));
+            }
             return "Ton cheval ne peut pas sortir ici.";
+        }
+        if (attelage)
+        {
+            MontureEntites.atteler(horse);
         }
         monture.dehors = true;
         EcurieData.get(player.server).setDirty();
@@ -401,7 +482,8 @@ public final class Montures
     }
 
     /**
-     * Puts the active horse, which is out, back in its box at the city's stables; it stays the player's mount. When its body
+     * Puts the active horse, which is out, back in its box at the city's stables; it stays the player's mount. Hitched, its
+     * cart is unhitched and given to the player, unless its chest holds something. When its body
      * cannot be found (an unloaded chunk, or removed by something else than this class), the box takes its last picture back:
      * that body is already stale by its generation, but a cart still harnessed to it is not brought back.
      */
@@ -425,7 +507,13 @@ public final class Montures
         final AbstractHorse dehors = trouver(player.server, monture);
         if (dehors != null && MontureEntites.attele(dehors))
         {
-            return monture.nom() + " est attelé : détache d'abord sa charrette.";
+            // At the stable-master's the cart is unhitched for the player, as long as nothing would be lost with it
+            if (!MontureEntites.coffreCharretteVide(dehors))
+            {
+                return monture.nom() + " est attelé et le coffre de sa charrette n'est pas vide : vide-le d'abord.";
+            }
+            rendre(player, MontureEntites.deteler(dehors));
+            player.displayClientMessage(Component.literal("Sa charrette est dans ton inventaire."), true);
         }
         rentrer(player.server, monture);
         return null;
@@ -624,6 +712,11 @@ public final class Montures
         {
             return SANS_MOD;
         }
+        if (MontureEntites.attele(venu))
+        {
+            // Still harnessed in its box (wounded while hitched): it comes without its cart, which goes back to its owner
+            rendre(player, MontureEntites.deteler(venu));
+        }
         final Vec3 place = MontureEntites.place(venu, player.blockPosition());
         if (place == null)
         {
@@ -701,6 +794,8 @@ public final class Montures
         {
             horse.ejectPassengers();
             horse.dropLeash(true, true);
+            // Its cart leaves the world with it, or it would stay behind for good; the harness keeps it for the next way out
+            MontureEntites.retirerCharrette(horse);
             photographier(monture, horse);
         }
         // Loaded or not, the body that is out there is no longer the right one
