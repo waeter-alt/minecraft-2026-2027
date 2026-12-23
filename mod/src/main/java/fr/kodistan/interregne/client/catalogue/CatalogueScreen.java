@@ -503,7 +503,7 @@ public final class CatalogueScreen extends ParchmentScreen
     {
         final var building = existing(entry);
         return building == null ? null
-          : UniqueHuts.message(entry.buildingId(), building.getColony().getName(), building.getPosition());
+          : UniqueHuts.message(entry.buildingId());
     }
 
     private List<MutableComponent> requirementsOfMineColonies(final CatalogueIndex.Entry entry)
@@ -706,14 +706,10 @@ public final class CatalogueScreen extends ParchmentScreen
     }
 
     /**
-     * A category's tooltip in a rail, where its name is not drawn: the name, and what the town hall has opened of it.
+     * A category's tooltip in a rail, where its name is not drawn: the name, and the level that opens it while locked.
      */
     private String railLabel(final CatalogueIndex.Need each)
     {
-        if (each.group() != null && hasTown())
-        {
-            return each.label() + " · " + BuildingUnlocks.unlocked(each.group(), townHallLevel) + " / " + BuildingUnlocks.total(each.group());
-        }
         return categoryLocked(each) ? each.label() + " · niveau " + each.unlockLevel() : each.label();
     }
 
@@ -748,10 +744,9 @@ public final class CatalogueScreen extends ParchmentScreen
             graphics.fill(dx - 1, r[1] + 1, dx + 6, r[1] + 8, Palette.EDGE);
             graphics.fill(dx, r[1] + 2, dx + 5, r[1] + 7, Palette.AMBER);
         }
-        if (over)
+        if (over && rail())
         {
-            graphics.renderTooltip(font, rail() ? Component.literal("Style : " + name + " (changer)") : Component.literal(styleSeen ? "Voir tous les styles" : "Nouveau : voir tous les styles"),
-              mouseX, mouseY);
+            graphics.renderTooltip(font, Component.literal("Style : " + name), mouseX, mouseY);
         }
     }
 
@@ -765,39 +760,6 @@ public final class CatalogueScreen extends ParchmentScreen
     private int centerWidth()
     {
         return w - leftW() - RIGHT_W - 12;
-    }
-
-    private List<FormattedCharSequence> needDesc()
-    {
-        return font.split(Component.literal(fresh ? "Choisis une catégorie à gauche." : need.desc()), centerWidth());
-    }
-
-    /**
-     * What the town hall has opened of the category and of the whole catalogue, or what the category holds.
-     */
-    private List<FormattedCharSequence> statusLines()
-    {
-        if (fresh)
-        {
-            return List.of();
-        }
-        if (need.group() != null && !hasTown())
-        {
-            // « 0 / 7 débloqués » before the town hall even stands reads as « nothing to build »
-            return List.of();
-        }
-        if (need.group() != null)
-        {
-            final String text = BuildingUnlocks.unlocked(need.group(), townHallLevel) + " / " + BuildingUnlocks.total(need.group()) + " débloqués · "
-              + BuildingUnlocks.unlocked(townHallLevel) + " / " + BuildingUnlocks.total() + " en tout";
-            return font.split(Component.literal(text), centerWidth());
-        }
-        if ((need == CatalogueIndex.Need.GROUNDS || need == CatalogueIndex.Need.DECORATION) && !categoryLocked(need) && loaded)
-        {
-            final long plans = entries.stream().filter(e -> e.need() == need).count();
-            return font.split(Component.literal(plans + (plans > 1 ? " plans" : " plan")), centerWidth());
-        }
-        return List.of();
     }
 
     @Override
@@ -825,7 +787,7 @@ public final class CatalogueScreen extends ParchmentScreen
 
     private int headTop()
     {
-        return y0 + 25 + (needDesc().size() + statusLines().size()) * 9 + 5;
+        return y0 + 30;
     }
 
     /**
@@ -909,17 +871,6 @@ public final class CatalogueScreen extends ParchmentScreen
         wallPlanButton = null;
         wallHubButton = null;
         final int left = centerLeft();
-        int descY = y0 + 25;
-        for (final FormattedCharSequence line : needDesc())
-        {
-            graphics.drawString(font, line, left, descY, fresh ? Palette.INK : Palette.MUTED, false);
-            descY += 9;
-        }
-        for (final FormattedCharSequence line : statusLines())
-        {
-            graphics.drawString(font, line, left, descY, Palette.AMBER_TEXT, false);
-            descY += 9;
-        }
         grid();
         final int top = cardsTop();
         // The grid of cards (large zone): its core is the first row
@@ -1115,18 +1066,12 @@ public final class CatalogueScreen extends ParchmentScreen
     }
 
     /**
-     * Aménagements and Décoration before the town hall opens them: a banner and how many plans wait, instead of a wall of grey cards.
+     * Aménagements and Décoration before the town hall opens them: a banner instead of a wall of grey cards.
      */
     private void renderLockedCategory(final GuiGraphics graphics, final int left, final int top)
     {
         final int width = centerWidth();
-        int y = top;
-        y += 14 + Ui.banner(graphics, font, left, y, width, Ui.State.WAIT, "Verrouillé", "débloqué au niveau " + need.unlockLevel() + " de l'hôtel de ville") + 8;
-        final long plans = entries.stream().filter(e -> e.need() == need).count();
-        final String teaser = need == CatalogueIndex.Need.GROUNDS ? "routes, voies ferrées, ponts, pièces de mur et canaux" : "de quoi embellir toute la ville";
-        final String text = !loaded ? "Chargement des plans…" : plans == 0 ? "Aucun plan dans ce style." : plans + (plans > 1 ? " plans vous attendent : " : " plan vous attend : ") + teaser + ".";
-        y = Ui.wrapped(graphics, font, Component.literal(text), left + 2, y, width - 4, Palette.INK, 10) + 4;
-        Ui.wrapped(graphics, font, Component.literal("Votre hôtel de ville est au niveau " + townHallLevel + "."), left + 2, y, width - 4, Palette.MUTED, 10);
+        Ui.banner(graphics, font, left, top, width, Ui.State.WAIT, "Verrouillé", "débloqué au niveau " + need.unlockLevel() + " de l'hôtel de ville");
     }
 
     /**
@@ -1165,24 +1110,19 @@ public final class CatalogueScreen extends ParchmentScreen
         if (!unlocked)
         {
             y += 14 + Ui.banner(graphics, font, x, y, width, Ui.State.WAIT, "Murailles verrouillées",
-              "hôtel de ville niveau " + BuildingUnlocks.WALLS_LEVEL + " requis (il est au niveau " + townHallLevel + ")") + 6;
+              "hôtel de ville niveau " + BuildingUnlocks.WALLS_LEVEL + " requis") + 6;
         }
-        else if (wall != null)
+        else if (wall != null && !busy)
         {
-            y += 14 + Ui.banner(graphics, font, x, y, width, busy ? Ui.State.WAIT : Ui.State.OK, "Muraille",
-              busy ? "en construction" : "niveau " + wall.level() + " · " + WallLevels.of(wall.level()).name()) + 6;
-        }
-        else
-        {
-            y += 14 + Ui.banner(graphics, font, x, y, width, Ui.State.WAIT, "Murailles", "aucune muraille") + 6;
+            y += 14 + Ui.banner(graphics, font, x, y, width, Ui.State.OK, "Muraille", "niveau " + wall.level() + " · " + WallLevels.of(wall.level()).name()) + 6;
         }
         // The town's first wall is a gift (wall, towers and first gate; gates 2 to 5 are paid): said before the trace
         final boolean offerte = wall == null && colony != null && ClientWalls.premiereOfferte(colony);
-        final String about = "Pose des points au sol, vue du ciel : la muraille suit le relief entre eux. Elle peut rester ouverte, une tour se dresse "
-          + "sur chaque point et il lui faut au moins une porte" + (offerte
-          ? ". Ta première muraille est offerte, quelle que soit sa taille : mur, tours et première porte."
-          : " (la première est offerte). Le prix dépend de sa longueur : il s'affiche dans la vue aérienne avant de valider.");
-        for (final FormattedCharSequence line : font.split(Component.literal(about), width - 4))
+        if (!offerte || !unlocked)
+        {
+            return;
+        }
+        for (final FormattedCharSequence line : font.split(Component.literal("Ta première muraille est offerte, quelle que soit sa taille."), width - 4))
         {
             if (y + 9 > y0 + h - 6)
             {
@@ -1231,8 +1171,10 @@ public final class CatalogueScreen extends ParchmentScreen
         }
         else
         {
-            final String about = (selected.about() == null ? "" : selected.about() + " ") + selected.blocks() + " blocs.";
-            y = Ui.wrapped(graphics, font, Component.literal(about), x, y, width, Palette.MUTED, 9);
+            if (selected.about() != null)
+            {
+                y = Ui.wrapped(graphics, font, Component.literal(selected.about()), x, y, width, Palette.MUTED, 9);
+            }
         }
 
         final List<MutableComponent> missing = requirementsOf(selected);
@@ -1361,7 +1303,7 @@ public final class CatalogueScreen extends ParchmentScreen
     }
 
     /**
-     * The right panel when no card is picked: the wall's five levels on the Murailles page, or what a locked category will hold.
+     * The right panel when no card is picked: the wall's five levels on the Murailles page, or the tutorial's empty detail.
      */
     private void renderCategoryDetail(final GuiGraphics graphics, final int left)
     {
@@ -1385,21 +1327,11 @@ public final class CatalogueScreen extends ParchmentScreen
                 graphics.drawString(font, fit(look.height() + " blocs de haut", width), x, y + 13, Palette.MUTED, false);
                 y += 25;
             }
-            Ui.wrapped(graphics, font, Component.literal("Chaque niveau demande un hôtel de ville du même niveau."), x, y + 2, width, Palette.MUTED, 9);
             return;
         }
         if (fresh || inCourse() && !categoryLocked(need))
         {
             renderNothingChosen(graphics, x, y, width);
-            return;
-        }
-        if (categoryLocked(need))
-        {
-            Ui.lock(graphics, x, y, Palette.AMBER_TEXT);
-            graphics.drawString(font, fit("Niveau " + need.unlockLevel(), width - Ui.LOCK_W - 4), x + Ui.LOCK_W + 4, y + 1, Palette.AMBER_TEXT, false);
-            y += 14;
-            Ui.wrapped(graphics, font, Component.literal("Améliorez l'hôtel de ville au niveau " + need.unlockLevel() + " pour débloquer " + need.label().toLowerCase() + "."),
-              x, y, width, Palette.MUTED, 9);
         }
     }
 

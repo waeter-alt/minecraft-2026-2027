@@ -3,7 +3,6 @@ package fr.kodistan.interregne.colony;
 import com.minecolonies.api.blocks.AbstractBlockHut;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.buildings.IBuilding;
-import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Block;
 import org.jetbrains.annotations.Nullable;
 
@@ -51,13 +50,13 @@ public final class UniqueHuts
     }
 
     /**
-     * The sentence for a second one of this building, saying where the first stands.
+     * The sentence for a second one of this building.
      */
-    public static String message(final String buildingId, final String colonyName, final BlockPos existing)
+    public static String message(final String buildingId)
     {
         final String label = LABELS.get(buildingId);
         final boolean feminine = label.startsWith("banque") || label.equals("caserne") || label.equals("écurie");
-        return "Une ville n'a qu'" + (feminine ? "une " : "un ") + label + " : " + (feminine ? "celle" : "celui") + " de " + colonyName + " est déjà en " + existing.toShortString() + ".";
+        return "Une ville n'a qu'" + (feminine ? "une " : "un ") + label + ".";
     }
 
     /**
@@ -80,7 +79,7 @@ public final class UniqueHuts
         {
             if (existing.getBuildingType() == hut.getBuildingEntry())
             {
-                return message(id, colony.getName(), existing.getPosition());
+                return message(id);
             }
         }
         return null;

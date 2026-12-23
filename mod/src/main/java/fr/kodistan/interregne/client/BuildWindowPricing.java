@@ -121,7 +121,10 @@ public final class BuildWindowPricing
             {
                 build.setText(Component.literal(outside ? "Hors de la ville" : "Hôtel de ville niv. " + (level + 1) + " requis"));
                 build.setEnabled(false);
-                rows.add(0, new PriceRow(Component.literal(refusal), INFO, false));
+                if (!outside)
+                {
+                    rows.add(0, new PriceRow(Component.literal(refusal), INFO, false));
+                }
             }
         }
 
@@ -176,7 +179,7 @@ public final class BuildWindowPricing
         {
             priceButton(build, "Construire", cost, free, owned);
         }
-        rows.add(new PriceRow(Component.literal("Décoration · " + blocks + " blocs · " + BuildCosts.formatSeconds(BuildCosts.secondsForFlat())), cost, free || owned >= cost));
+        rows.add(new PriceRow(Component.literal("Décoration · " + BuildCosts.formatSeconds(BuildCosts.secondsForFlat())), cost, free || owned >= cost));
         CrateRows.forCrates(CrateRequirements.forDecoration(blocks)).forEach(c -> rows.add(new PriceRow(c.label(), c.count(), c.available(), c.icon())));
         rows.add(new PriceRow(Component.literal("Trésor régional"), (int) Math.min(Integer.MAX_VALUE, treasury), true));
         rows.add(new PriceRow(free ? Component.literal("Mode créatif : gratuit") : Component.literal("Couronnes sur toi"), (int) Math.min(Integer.MAX_VALUE, carried), true));
