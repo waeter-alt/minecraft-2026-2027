@@ -90,9 +90,9 @@ public final class HutQuotas
         final int next = nextLevel(buildingId, townHallLevel);
         if (next < 0)
         {
-            return "Une ville a au plus " + max + " " + name(buildingId, max) + " : la vôtre les a toutes.";
+            return "Une ville a au plus " + max + " " + name(buildingId, max) + " : la tienne les a toutes.";
         }
-        return "Votre hôtel de ville (niveau " + townHallLevel + ") permet " + max + " " + name(buildingId, max) + " : améliorez-le au niveau "
+        return "Ton hôtel de ville (niveau " + townHallLevel + ") permet " + max + " " + name(buildingId, max) + " : améliore-le au niveau "
           + next + " pour en rajouter.";
     }
 

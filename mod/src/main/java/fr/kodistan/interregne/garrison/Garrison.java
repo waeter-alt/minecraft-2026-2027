@@ -242,12 +242,12 @@ public final class Garrison
         final int level = troopLevel(colony, kind);
         if (level <= 0)
         {
-            return kind == ARCHERE ? "Construisez d'abord le champ de tir." : "Construisez d'abord l'académie de combat.";
+            return kind == ARCHERE ? "Construis d'abord l'Archerie." : "Construis d'abord l'Académie de combat.";
         }
         final GuardBuildingModule module = freePlace(colony, kind);
         if (module == null)
         {
-            return "Plus de place dans la garnison : construisez une tour de garde ou agrandissez la caserne.";
+            return "Plus de place dans la garnison : construis une tour de garde ou agrandis la caserne.";
         }
         final TreasuryPayment payment = TreasuryPayment.pay(player, colony, price(level));
         if (payment == null)

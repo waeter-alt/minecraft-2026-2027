@@ -175,7 +175,7 @@ class CartesConsigneTest
         final Consigne anneau = new E().fait(Cartes.SORTIE, "120").fait("dansLesMurs", "non").consigne(false);
         assertEquals("Éloigne-toi de la cité", anneau.texte());
         assertEquals("120 blocs", compteur(anneau));
-        assertEquals("Continue tout droit : encore 120 blocs.", anneau.texteLong());
+        assertEquals("Continue tout droit.", anneau.texteLong());
         assertEquals("1 bloc", compteur(new E().fait(Cartes.SORTIE, "1").consigne(false)));
     }
 
@@ -198,10 +198,10 @@ class CartesConsigneTest
         final Consigne chantier = new E().bati("townhall", 0).consigne();
         assertEquals("Hôtel de ville en chantier…", chantier.texte());
         assertTrue(chantier.attente());
-        assertEquals(Cartes.ATTENTE, chantier.raison());
+        assertNull(chantier.raison());
         final Consigne ouvrir = new E().bati("townhall", 1).paye(Parcours.FONDER).suit(Parcours.DIRIGER).fait("cible", "townhall").fait("distanceCible", "12").consigne();
         assertEquals("Ouvre ton hôtel de ville", ouvrir.texte());
-        assertEquals("C'est d'ici que tu diriges ta ville.", ouvrir.raison());
+        assertNull(ouvrir.raison());
         assertEquals("Clic droit sur un de ses murs.", ouvrir.texteLong());
         assertNull(ouvrir.ou());
         assertEquals("Hôtel de ville · 12 blocs", ouvrir.cible().texte());
@@ -217,7 +217,7 @@ class CartesConsigneTest
         final Consigne poser = debut.consigne();
         assertEquals("Construis un entrepôt", poser.texte());
         assertEquals("1/2", compteur(poser));
-        assertEquals("Les ressources de ta ville y sont rangées.", poser.raison());
+        assertNull(poser.raison());
         assertEquals("Catalogue › Fondamentaux", ou(poser));
         assertEquals("Ouvre la baguette : clic droit.", poser.texteLong());
         assertEquals(Cartes.CHAPITRE2, poser.chapitre());
@@ -235,7 +235,7 @@ class CartesConsigneTest
         assertEquals("2/2", compteur(ouvrir));
         assertEquals("Un cadeau t'attend.", ouvrir.raison());
         assertNull(ouvrir.ou());
-        assertEquals("À 20 blocs : suis la flèche, ou ouvre-le depuis la baguette.", ouvrir.texteLong());
+        assertEquals("Suis la flèche, ou ouvre-le depuis la baguette.", ouvrir.texteLong());
     }
 
     @Test
@@ -256,7 +256,7 @@ class CartesConsigneTest
         final Consigne zero = e.consigne();
         assertEquals("Construis 5 habitations", zero.texte());
         assertEquals("0/5", compteur(zero));
-        assertEquals("Un lit libre attire un nouvel habitant.", zero.raison());
+        assertNull(zero.raison());
         final Consigne deux = e.bati("residence", 0, 0).consigne();
         assertEquals("2/5", compteur(deux));
         assertNull(deux.raison());
@@ -269,12 +269,12 @@ class CartesConsigneTest
         final E e = acte2().action(Parcours.INVITATION).bati("residence", 1, 1, 1, 1, 1).paye(Parcours.BINOME, Parcours.LOGER);
         final Consigne terra = e.consigne();
         assertEquals("Aplanis une zone", terra.texte());
-        assertEquals("Sous tes bâtiments, le sol s'aplanit seul. Ici, à la main.", terra.raison());
+        assertNull(terra.raison());
         assertEquals("Catalogue › Aménagements", ou(terra));
-        assertEquals("Catalogue › Aménagements, carte « Terraformation ».", terra.texteLong());
+        assertEquals("Carte « Terraformation ».", terra.texteLong());
         final Consigne chemin = e.action(Parcours.TERRASSEMENT).paye(Parcours.TERRAFORMATION).consigne();
         assertEquals("Trace un chemin", chemin.texte());
-        assertEquals("Un chemin relie tes bâtiments. Même court, il compte.", chemin.raison());
+        assertEquals("Même court, il compte.", chemin.raison());
         assertEquals("Catalogue › Aménagements", ou(chemin));
         assertEquals("Deux clics au sol suffisent.", chemin.texteLong());
     }
@@ -285,7 +285,7 @@ class CartesConsigneTest
         final Consigne banque = avantOr().consigne();
         assertEquals("Construis la banque", banque.texte());
         assertEquals("1/3", compteur(banque));
-        assertEquals("Elle garde l'or de ta ville.", banque.raison());
+        assertNull(banque.raison());
         assertEquals("Catalogue › Fondamentaux", ou(banque));
 
         final Consigne dabord = avantOr().bati("mine_couronnes", 0).consigne();
@@ -295,7 +295,7 @@ class CartesConsigneTest
         final Consigne mine = avantOr().bati("banque_regionale", 1).consigne();
         assertEquals("Construis la mine", mine.texte());
         assertEquals("2/3", compteur(mine));
-        assertEquals("Elle produit de l'or.", mine.raison());
+        assertNull(mine.raison());
         assertEquals("Catalogue › Fondamentaux", ou(mine));
 
         final Consigne chantier = avantOr().bati("banque_regionale", 1).bati("mine_couronnes", 0).consigne();
@@ -307,8 +307,8 @@ class CartesConsigneTest
         final Consigne ramasser = avantOr().bati("banque_regionale", 1).bati("mine_couronnes", 1).fait("cible", "mine_couronnes").fait("distanceCible", "30").consigne();
         assertEquals("Ramasse l'or de la mine", ramasser.texte());
         assertEquals("3/3", compteur(ramasser));
-        assertEquals("Tout se paie en Couronnes.", ramasser.raison());
-        assertEquals("À 30 blocs : suis la flèche, ou ouvre-la depuis la baguette.", ramasser.texteLong());
+        assertNull(ramasser.raison());
+        assertEquals("Suis la flèche, ou ouvre-la depuis la baguette.", ramasser.texteLong());
         assertNull(ramasser.ou());
     }
 
@@ -319,13 +319,13 @@ class CartesConsigneTest
         final Consigne poulailler = e.consigne();
         assertEquals("Construis le poulailler", poulailler.texte());
         assertEquals("1/2", compteur(poulailler));
-        assertEquals("Affamés, ils travaillent moins vite.", poulailler.raison());
+        assertNull(poulailler.raison());
         assertEquals("Catalogue › Nourriture et cultures", ou(poulailler));
         // Another placement does not wait for the first site
         final Consigne restaurant = e.bati("chickenherder", 0).consigne();
         assertEquals("Construis le restaurant", restaurant.texte());
         assertEquals("2/2", compteur(restaurant));
-        assertEquals("Il cuisine la viande du poulailler.", restaurant.raison());
+        assertNull(restaurant.raison());
         assertEquals("Catalogue › Fondamentaux", ou(restaurant));
         assertTrue(e.bati("cook", 0).consigne().texte().endsWith("en chantier…"));
     }
@@ -349,7 +349,7 @@ class CartesConsigneTest
         assertEquals("Améliore l'hôtel de ville", tout.texte());
         assertEquals("Tu as tout ! Débloque l'armée, le commerce, les murailles.", tout.raison());
         assertEquals(Cartes.AMELIORER, ou(tout));
-        assertEquals("Ouvre-le, puis clique « Améliorer ».", tout.texteLong());
+        assertNull(tout.texteLong());
         assertFalse(tout.pret());
 
         final Consigne chantier = Cartes.consigne(suit.avecFait("chantierNiveau2", "oui"), CartesConsigneTest::categorie, t -> null);
@@ -364,7 +364,7 @@ class CartesConsigneTest
     {
         final Consigne doleance = niveau2().consigne();
         assertEquals("Règle une doléance", doleance.texte());
-        assertEquals("Un habitant est malade : paie son soin à l'Intendance.", doleance.raison());
+        assertEquals("Un habitant est malade.", doleance.raison());
         assertEquals(Cartes.INTENDANCE, ou(doleance));
         assertEquals(Cartes.GRANDIR, doleance.chapitre());
         assertEquals(5, doleance.total());
@@ -373,17 +373,17 @@ class CartesConsigneTest
         final Consigne caserne = g.consigne();
         assertEquals("Construis la caserne", caserne.texte());
         assertEquals("1/3", compteur(caserne));
-        assertEquals("Des soldats protègent tes habitants.", caserne.raison());
+        assertNull(caserne.raison());
         assertEquals("Catalogue › Armée", ou(caserne));
         final Consigne academie = g.bati("barracks", 1).consigne();
         assertEquals("Construis l'académie", academie.texte());
-        assertEquals("Tu y recrutes tes soldats.", academie.raison());
+        assertNull(academie.raison());
         assertEquals("Catalogue › Armée", ou(academie));
         final Consigne recruter = g.bati("combatacademy", 1).fait("cible", "combatacademy").fait("distanceCible", "13").consigne();
         assertEquals("Recrute un légionnaire", recruter.texte());
         assertEquals("3/3", compteur(recruter));
         assertNull(recruter.raison());
-        assertEquals("À 13 blocs : suis la flèche, ou ouvre-la depuis la baguette.", recruter.texteLong());
+        assertEquals("Suis la flèche, ou ouvre-la depuis la baguette.", recruter.texteLong());
 
         final E m = g.action(Parcours.RECRUTEMENT).paye(Parcours.GARNISON);
         final Consigne muraille = m.consigne();
@@ -395,14 +395,14 @@ class CartesConsigneTest
         final E d = m.action(Parcours.MURAILLE).paye(Parcours.MURAILLES);
         final Consigne depot = d.consigne();
         assertEquals("Construis le dépôt", depot.texte());
-        assertEquals("Il fabrique les caisses de ta région.", depot.raison());
+        assertNull(depot.raison());
         assertEquals("Catalogue › Fondamentaux", ou(depot));
         final Consigne enChantier = d.bati("depot_regional", 0).consigne();
         assertEquals("Dépôt en chantier…", enChantier.texte());
         assertEquals("1/2", compteur(enChantier));
         final Consigne recolter = d.bati("depot_regional", 1).consigne();
         assertEquals("Récolte les caisses", recolter.texte());
-        assertEquals("Les autres s'échangent ou s'achètent au Relais commercial.", recolter.raison());
+        assertNull(recolter.raison());
 
         final Consigne decoration = d.action(Parcours.RECOLTE).paye(Parcours.CAISSES).consigne();
         assertEquals("Construis une décoration", decoration.texte());

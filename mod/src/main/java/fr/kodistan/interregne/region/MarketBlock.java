@@ -142,7 +142,7 @@ public class MarketBlock extends Block
         {
             final long treasury = colony == null ? 0 : fr.kodistan.interregne.economy.RegionalTreasury.get(player.server).balance(colony);
             player.sendSystemMessage(Component.literal("Il te faut " + Wallet.couronnes(price, null) + " pour " + crate.count(amount) + " (tu en as "
-                                                         + Wallet.format(Wallet.value(inventory) + treasury) + ", trésor compris).").withStyle(ChatFormatting.RED));
+                                                         + Wallet.format(Wallet.value(inventory) + treasury) + ", Trésor compris).").withStyle(ChatFormatting.RED));
             return;
         }
         market.setStock(crate, market.stock(crate) - amount);

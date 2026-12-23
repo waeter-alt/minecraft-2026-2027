@@ -57,7 +57,7 @@ final class Aubergiste implements ShopBehaviour
         player.getFoodData().setSaturation(10.0F);
         player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 20 * 20, 1));
         player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 10 * 60 * 20, 1));
-        player.sendSystemMessage(Component.literal("L'aubergiste : « Bonne nuit ! Votre chambre vous attend, et vous vous réveillerez ici si le sort vous est contraire. »")
+        player.sendSystemMessage(Component.literal("L'aubergiste : « Bonne nuit ! Ta chambre t'attend, et tu te réveilleras ici si le sort t'est contraire. »")
                                    .withStyle(ChatFormatting.GOLD));
     }
 }

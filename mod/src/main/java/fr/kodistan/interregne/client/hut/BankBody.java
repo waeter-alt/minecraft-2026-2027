@@ -124,16 +124,16 @@ final class BankBody implements HutBody
         kit.anchor(Anchors.BANQUE_TRESOR, x, top, width, y - 6 - top);
 
         final long purse = kit.purse();
-        final String depositWhy = !bank.member() ? "Réservé aux membres de la ville." : full ? "Le trésor est plein : améliore la banque."
+        final String depositWhy = !bank.member() ? "Réservé aux membres de la ville." : full ? "Le Trésor est plein : améliore la banque."
           : purse <= 0 ? "" : null;
-        y = kit.bigButton(graphics, mouseX, mouseY, x, y, width, purse > 0 ? "Verser mes " + BodyKit.couronnes(Math.min(purse, room)) + " au trésor" : "Rien à verser",
-          depositWhy == null, depositWhy == null ? (purse > room ? "Le trésor ne prend que " + BodyKit.couronnes(room) + " de plus." : null)
+        y = kit.bigButton(graphics, mouseX, mouseY, x, y, width, purse > 0 ? "Verser mes " + BodyKit.couronnes(Math.min(purse, room)) + " au Trésor" : "Rien à verser",
+          depositWhy == null, depositWhy == null ? (purse > room ? "Le Trésor ne prend que " + BodyKit.couronnes(room) + " de plus." : null)
             : depositWhy.isEmpty() ? null : depositWhy,
           () -> send(bank, RegionalBankActionPayload.DEPOSIT, 0), Anchors.BANQUE_VERSER);
 
         y = kit.panel(graphics, mouseX, mouseY, x, y, width, "Retirer", bank.manager() ? null : "officiers seulement", BodyKit.AMOUNTS,
           // Not a manager: greyed by a reason that shows nothing, « officiers seulement » already says why
-          amount -> !bank.manager() ? "" : BodyKit.notMore(amount, bank.balance(), "dans le trésor"),
+          amount -> !bank.manager() ? "" : BodyKit.notMore(amount, bank.balance(), "dans le Trésor"),
           amount -> send(bank, RegionalBankActionPayload.WITHDRAW, amount), true, null);
 
         final int upgrading = upgradeTicksLeft(bank);

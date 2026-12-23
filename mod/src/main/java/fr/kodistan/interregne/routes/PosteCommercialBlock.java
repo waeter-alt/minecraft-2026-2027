@@ -97,8 +97,8 @@ public final class PosteCommercialBlock extends Block
                 upgrade(level, player, colonyA, pos, road, build);
                 return;
             }
-            say(player, "Aucune route de " + colonyA.getName() + " à moins de " + UPGRADE_REACH + " blocs : posez le poste au bord de la route à améliorer. "
-                          + "Pour relier un allié, utilisez « Tracer la route » dans l'onglet Diplomatie de l'hôtel de ville.", ChatFormatting.RED);
+            say(player, "Aucune route de " + colonyA.getName() + " à moins de " + UPGRADE_REACH + " blocs : pose le poste au bord de la route à améliorer. "
+                          + "Pour relier un allié, utilise « Tracer la route » dans l'onglet Diplomatie de l'hôtel de ville.", ChatFormatting.RED);
             return;
         }
         final IColony colonyB = RouteEnds.nearestUnlinked(level, colonyA, registry);
@@ -125,7 +125,7 @@ public final class PosteCommercialBlock extends Block
             }
             if (others && !allies)
             {
-                say(player, "Aucune ville alliée à relier : concluez une alliance depuis l'onglet Diplomatie de l'hôtel de ville.", ChatFormatting.RED);
+                say(player, "Aucune ville alliée à relier : conclus une alliance depuis l'onglet Diplomatie de l'hôtel de ville.", ChatFormatting.RED);
                 return;
             }
         }
