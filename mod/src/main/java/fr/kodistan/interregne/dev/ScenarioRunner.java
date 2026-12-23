@@ -3,8 +3,10 @@ package fr.kodistan.interregne.dev;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.colony.BuildingUnlocks;
 import fr.kodistan.interregne.production.Huts;
 import fr.kodistan.interregne.tutorial.Tutorial;
+import fr.kodistan.interregne.walls.Walls;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -70,6 +72,13 @@ public final class ScenarioRunner
       Map.entry("rpg", RpgScenario::new));
 
     /**
+     * The town hall level a scenario's orders need, raised before its setup: the test worlds' town halls are often at
+     * level 1, and the server would refuse the order itself (the wall of {@code mur-route} needs the walls' level).
+     * {@code hdv=N} in the request asks for another level.
+     */
+    private static final Map<String, Integer> TOWN_HALL_AT_LEAST = Map.of("mur-route", BuildingUnlocks.WALLS_LEVEL);
+
+    /**
      * A scenario that runs on any world, a fresh one included: no colony is looked for (the colony passed to it is
      * null), and it may end before {@code ticks=}, which then only caps it.
      */
@@ -106,6 +115,8 @@ public final class ScenarioRunner
     private static boolean stopAfter;
     private static final List<String> report = new ArrayList<>();
     private static Properties requestKeys = new Properties();
+    /** The wall refusal last sent before the run, to tell whether the scenario got one of its own. */
+    private static String refusBefore = "";
 
     private ScenarioRunner()
     {
@@ -228,6 +239,8 @@ public final class ScenarioRunner
             report.add("Scenario " + name + " on colony " + colony.getName() + ", " + duration + " ticks (" + duration / 24000.0 + " day)");
         }
         report.add("-- setup");
+        raiseTownHall();
+        refusBefore = Walls.dernierRefus();
         report.addAll(scenario.setup(colony, level));
         report.add("-- measures (tick: ...)");
         report.add("0: " + scenario.snapshot(colony, level));
@@ -253,7 +266,36 @@ public final class ScenarioRunner
         server.tickRateManager().stopSprinting();
         report.add("-- verdict (ran in " + (System.currentTimeMillis() - started) / 1000 + " s real time)");
         report.addAll(scenario.verdict(colony, level));
+        // The refusal goes to the scenario's stand-in player, whom nobody reads: written here, a FAIL says why
+        final String refus = Walls.dernierRefus();
+        if (!refus.equals(refusBefore))
+        {
+            report.add("wall order refused by the server: " + refus);
+            InterregneMod.LOGGER.warn("Scenario {}: wall order refused by the server: {}", name, refus);
+        }
         finish(server);
+    }
+
+    private static void raiseTownHall()
+    {
+        final String asked = requestKeys.getProperty("hdv");
+        final Integer wanted = asked != null ? Integer.valueOf(asked.trim()) : TOWN_HALL_AT_LEAST.get(name);
+        if (wanted == null || colony == null)
+        {
+            return;
+        }
+        final var townHall = colony.getBuildingManager().getTownHall();
+        if (townHall == null)
+        {
+            report.add("no town hall to raise to level " + wanted);
+            return;
+        }
+        final int was = townHall.getBuildingLevel();
+        if (was < wanted)
+        {
+            townHall.setBuildingLevel(wanted);
+            report.add("town hall raised from level " + was + " to " + wanted + " (the scenario's orders need it)");
+        }
     }
 
     private static void finish(final MinecraftServer server)
