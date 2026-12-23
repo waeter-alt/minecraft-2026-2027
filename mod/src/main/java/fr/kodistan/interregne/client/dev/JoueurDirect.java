@@ -597,6 +597,30 @@ public final class JoueurDirect
         ordreTexte = "";
     }
 
+    /** An image during a gesture (glisser … images N): {@code <numéro de la capture à venir>-<k>.png}, pointer drawn over a menu. */
+    static void captureIntermediaire(final Minecraft mc, final int k)
+    {
+        if (numero < 0)
+        {
+            lirePartie(mc);
+        }
+        try (NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget()))
+        {
+            if (mc.screen != null)
+            {
+                dessinerCurseur(image, (int) Math.round(sourisImageX(mc)), (int) Math.round(sourisImageY(mc)));
+            }
+            final Path fichier = captures(mc).resolve(String.format(Locale.ROOT, "%03d-%d.png", numero, k));
+            Files.createDirectories(fichier.getParent());
+            image.writeToFile(fichier);
+            note("image " + k + " pendant le geste : " + fichier.getFileName());
+        }
+        catch (final IOException e)
+        {
+            InterregneMod.LOGGER.warn("[joueur] capture intermédiaire", e);
+        }
+    }
+
     private static void entete(final Minecraft mc, final Path fichier)
     {
         final StringBuilder sb = new StringBuilder();
