@@ -425,6 +425,7 @@ public final class UiScenarios
                 case "tuto" -> TutoShots.add(targets, colony);
                 case "maq" -> MaquetteCarte.add(targets, colony);
                 case "terra" -> TerraShots.add(targets, colony);
+                case "chemin" -> CheminShots.add(targets, colony);
                 case "pnj-editeur", "pnj-editeur-hud", "pnj-editeur-liste" -> {
                     // The NPC editor (F7): its overlay with a long-named NPC selected, a pending move, one aimed at and the
                     // server's answer; and its list of twelve made-up NPCs
@@ -1772,6 +1773,6 @@ public final class UiScenarios
 
     static String describe()
     {
-        return Arrays.toString(new String[] {"hub:<page|all>", "hubtool:<tool|all>", "building:<type|all>", "citizen:<n>", "hud", "hud-war", "hud-caisses", "block:<name|all> (dont relais, relais-escorte, carte)", "catalogue", "ecrans", "tuto", "terra", "creatif[:<onglet>]", "boutique[:<vendeur>] (-riche, -categorie, -revente, -fiche, -rachat)", "services (hdv-achat, hdv-vente, -riche, -fiche, -rachat)", "casino", "inventaire", "conteneur"});
+        return Arrays.toString(new String[] {"hub:<page|all>", "hubtool:<tool|all>", "building:<type|all>", "citizen:<n>", "hud", "hud-war", "hud-caisses", "block:<name|all> (dont relais, relais-escorte, carte)", "catalogue", "ecrans", "tuto", "terra", "chemin", "creatif[:<onglet>]", "boutique[:<vendeur>] (-riche, -categorie, -revente, -fiche, -rachat)", "services (hdv-achat, hdv-vente, -riche, -fiche, -rachat)", "casino", "inventaire", "conteneur"});
     }
 }
