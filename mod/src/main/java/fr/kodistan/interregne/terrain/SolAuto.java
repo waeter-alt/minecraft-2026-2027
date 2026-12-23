@@ -36,7 +36,7 @@ import java.util.function.Predicate;
  *   <li>Refus : seulement ceux de {@link Sol#plan} (eau profonde, lave, faille), ou {@link #TROP_HAUT_BAS} quand P
  *   s'écarte de plus de {@code TERRA_DECALAGE} de la hauteur conseillée. Plus aucun refus pour le relief.</li>
  *   <li>Une seule lecture par pose : l'étude faite pour le refus de la baguette est gardée {@link #GARDE} ticks et reprise
- *   par le chantier ({@link #reprendre}).</li>
+ *   par le chantier ({@link #reprise}).</li>
  * </ul>
  */
 public final class SolAuto
@@ -67,17 +67,74 @@ public final class SolAuto
     {
     }
 
-    /** Ce qu'il faut pour décider : la carte lue, l'emprise, P, les plateaux voisins et le mode. */
-    public record Etude(Sol.Carte carte, Sol.Emprise emprise, int hauteur, int[] plateaux, boolean pourLEau, Sol.Mode mode)
+    /**
+     * Ce qu'il faut pour décider : la carte lue, l'emprise, P, les plateaux voisins et le mode. Le plan est fait une fois : le
+     * refus de la baguette le fait, le chantier qui reprend l'étude dans le même tick s'en sert (13 ms de moins sur un creux
+     * de 24 boisé).
+     */
+    public static final class Etude
     {
+        private final Sol.Carte carte;
+        private final Sol.Emprise emprise;
+        private final int hauteur;
+        private final int[] plateaux;
+        private final boolean pourLEau;
+        private final Sol.Mode mode;
+        @Nullable
+        private Sol.Plan plan;
+
+        Etude(final Sol.Carte carte, final Sol.Emprise emprise, final int hauteur, final int[] plateaux, final boolean pourLEau, final Sol.Mode mode)
+        {
+            this.carte = carte;
+            this.emprise = emprise;
+            this.hauteur = hauteur;
+            this.plateaux = plateaux;
+            this.pourLEau = pourLEau;
+            this.mode = mode;
+        }
+
         public Sol.Plan plan()
         {
-            return pourLEau ? new Sol.Plan(Sol.Verdict.OK, "", hauteur, 0, 0, List.of()) : Sol.plan(carte, emprise, hauteur, Sol.Reglages.config(), mode);
+            if (plan == null)
+            {
+                plan = pourLEau ? new Sol.Plan(Sol.Verdict.OK, "", hauteur, 0, 0, List.of()) : Sol.plan(carte, emprise, hauteur, Sol.Reglages.config(), mode);
+            }
+            return plan;
         }
 
         public int conseillee()
         {
             return Sol.hauteurConseillee(carte, emprise, plateaux);
+        }
+
+        public Sol.Carte carte()
+        {
+            return carte;
+        }
+
+        public Sol.Emprise emprise()
+        {
+            return emprise;
+        }
+
+        public int hauteur()
+        {
+            return hauteur;
+        }
+
+        public int[] plateaux()
+        {
+            return plateaux;
+        }
+
+        public boolean pourLEau()
+        {
+            return pourLEau;
+        }
+
+        public Sol.Mode mode()
+        {
+            return mode;
         }
     }
 
@@ -103,7 +160,7 @@ public final class SolAuto
     }
 
     /**
-     * La raison en rouge, ou null si le sol se fera. L'étude est gardée pour le chantier qui suivra ({@link #reprendre}).
+     * La raison en rouge, ou null si le sol se fera. L'étude est gardée pour le chantier qui suivra ({@link #reprise}).
      */
     @Nullable
     public static Component refus(final ServerLevel level, @Nullable final IColony colony, final Blueprint blueprint, final String pack, final String path,
@@ -137,24 +194,16 @@ public final class SolAuto
 
     /**
      * L'étude que la baguette vient de faire pour ce plan à cette place (refus passé, il y a {@link #GARDE} ticks au plus,
-     * même ville ou pas encore de ville), sinon une étude neuve. Une étude gardée ne sert qu'une fois.
+     * même ville ou pas encore de ville, même mode), ou null : le chantier fait alors une étude neuve. Une étude gardée ne
+     * sert qu'une fois.
      */
-    public static Etude reprendre(final ServerLevel level, @Nullable final IColony colony, final Blueprint blueprint, final String pack, final String path,
-      final BlockPos pos, final RotationMirror rotMir)
+    @Nullable
+    public static Etude reprise(final ServerLevel level, @Nullable final IColony colony, final String pack, final String path, final BlockPos pos,
+      final RotationMirror rotMir)
     {
         final Gardee g = GARDEES.remove(new Cle(level.dimension(), pos.immutable(), pack, cheminCourt(path), rotMir));
-        if (g != null && level.getGameTime() - g.tick() <= GARDE && (g.ville() == -1 || g.ville() == id(colony)) && g.etude().mode() == mode(colony, pos))
-        {
-            return g.etude();
-        }
-        return etudier(level, colony, blueprint, pack, path, pos, rotMir);
-    }
-
-    /** Vrai si {@link #reprendre} trouverait encore l'étude de la baguette (pour le journal du chantier). */
-    public static boolean gardee(final ServerLevel level, final String pack, final String path, final BlockPos pos, final RotationMirror rotMir)
-    {
-        final Gardee g = GARDEES.get(new Cle(level.dimension(), pos.immutable(), pack, cheminCourt(path), rotMir));
-        return g != null && level.getGameTime() - g.tick() <= GARDE;
+        return g != null && level.getGameTime() - g.tick() <= GARDE && (g.ville() == -1 || g.ville() == id(colony)) && g.etude().mode() == mode(colony, pos)
+                 ? g.etude() : null;
     }
 
     /** La hauteur P que la baguette donne à ce plan posé en (x, z) (pour les scénarios qui posent comme le client). */
@@ -267,7 +316,7 @@ public final class SolAuto
             {
                 continue;
             }
-            final int plateau = PlacementOverlap.plateau(b.getPosition(), b.getStructurePack(), b.getBlueprintPath(), PlacementOverlap.chargeur(level));
+            final int plateau = PlacementOverlap.plateau(level, b.getPosition(), b.getStructurePack(), b.getBlueprintPath());
             if (plateau != Integer.MIN_VALUE)
             {
                 p.add(plateau);

@@ -20,6 +20,7 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.ConstructionSite;
 import fr.kodistan.interregne.colony.ConstructionManager;
 import fr.kodistan.interregne.colony.InstantBuildHandler;
+import fr.kodistan.interregne.colony.PlacementOverlap;
 import fr.kodistan.interregne.dev.ControleBati;
 import fr.kodistan.interregne.terrain.RegleSol;
 import fr.kodistan.interregne.terrain.Sol;
@@ -90,6 +91,11 @@ public final class SolAutoTests
     /** Hauteur du grand terrain, et de combien il est monté au-dessus des autres tests (il déborde chez eux sinon). */
     private static final int HAUT_CIEL = 72;
     private static final int CIEL = 100;
+    /**
+     * Et de combien il est écarté de la grille des tests : même monté au ciel, son ombre sur 89 × 89 colonnes tient le temps
+     * que la lumière se recalcule, et le maïs des tests qui tournent en même temps dessous tombait (muraille, caravane).
+     */
+    private static final int LOIN = 4096;
     private static final int DRAPEAUX = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
     private SolAutoTests()
@@ -136,7 +142,12 @@ public final class SolAutoTests
             final IBuilding maison = hutte(level, ville, ancre, ModBlocks.blockHutHome.defaultBlockState(), MAISON);
             final WorkOrderBuilding ordre = WorkOrderBuilding.create(WorkOrderType.BUILD, maison);
             final ConstructionSite chantier = new ConstructionSite(level, ville, ordre, maison, plan(level, MAISON), null);
+            // Comme en jeu : la baguette étudie le sol (pas de refus) et le chantier qui démarre dans le même tick reprend
+            // cette étude par la clé de l'ordre de travail (journal : « étude de la baguette reprise »)
+            check(SolAuto.refus(level, ville, plan, PACK, MAISON, ancre, RotationMirror.NONE) == null, "la baguette refuse la maison sur la pente");
             chantier.start();
+            check(SolAuto.reprise(level, ville, ordre.getStructurePack(), ordre.getStructurePath(), ordre.getLocation(), ordre.getRotationMirror()) == null,
+              "l'étude de la baguette est restée gardée : le chantier ne l'a pas reprise (clé " + ordre.getStructurePack() + " " + ordre.getStructurePath() + ")");
             chantier.finishNow();
 
             check(cochon.getY() >= p + 1 - 0.01, "le cochon est resté enterré : Y " + cochon.getY() + ", nouveau sol " + p);
@@ -519,7 +530,7 @@ public final class SolAutoTests
     private static void poseSurDenivele(final GameTestHelper helper, final int cible, final boolean boise)
     {
         final ServerLevel level = helper.getLevel();
-        final BlockPos o = helper.absolutePos(new BlockPos(1, BAS, 1)).above(CIEL);
+        final BlockPos o = helper.absolutePos(new BlockPos(1, BAS, 1)).above(CIEL).offset(LOIN, 0, LOIN);
         StructurePacks.waitUntilFinishedLoading();
         final Blueprint plan = plan(level, MAISON);
         final int base = o.getY() + 34;
@@ -539,17 +550,27 @@ public final class SolAutoTests
         {
             final int p = SolAuto.etudier(level, null, plan, PACK, MAISON, provisoire, RotationMirror.NONE).conseillee();
             final BlockPos ancre = ancre(o, plan, p + BlueprintTagUtils.getGroundAnchorOffset(plan, 1));
-            final net.minecraft.network.chat.Component refus = SolAuto.refus(level, null, plan, PACK, MAISON, ancre, RotationMirror.NONE);
-            check(refus == null, "pose refusée sur " + cible + " de dénivelé : " + (refus == null ? "" : refus.getString()));
 
-            // Le tick de pose du chantier : lecture du terrain, plan, création du travail, puis son premier pas
+            // Le tick de pose comme en jeu, dans l'ordre et à froid (aucun plan lu depuis le démarrage) : le refus de la
+            // baguette lit le terrain, puis le chantier qui démarre dans le même tick reprend son étude, planifie et crée
+            // le travail (son premier pas attend le tick suivant)
+            PlacementOverlap.oublierPlans();
             final long t0 = System.nanoTime();
-            final SolAuto.Etude etude = SolAuto.etudier(level, null, plan, PACK, MAISON, ancre, RotationMirror.NONE);
+            final net.minecraft.network.chat.Component refus = SolAuto.refus(level, null, plan, PACK, MAISON, ancre, RotationMirror.NONE);
+            final long t1 = System.nanoTime();
+            check(refus == null, "pose refusée sur " + cible + " de dénivelé : " + (refus == null ? "" : refus.getString()));
+            final SolAuto.Etude etude = SolAuto.reprise(level, null, PACK, MAISON, ancre, RotationMirror.NONE);
+            check(etude != null, "le chantier n'a pas repris l'étude de la baguette");
             final Sol.Plan sol = etude.plan();
             final Terrassier.Travail travail = new Terrassier.Travail(level, sol.cibles(), sol.hauteur(), -1, ancre);
-            final long t1 = System.nanoTime();
-            boolean fini = travail.avancer(Terrassier.PAR_TICK);
             final long t2 = System.nanoTime();
+            // La même étude à chaud (plans déjà lus), pour séparer le coût des plans de celui du terrain
+            final long t4 = System.nanoTime();
+            SolAuto.etudier(level, null, plan, PACK, MAISON, ancre, RotationMirror.NONE).plan();
+            final long t5 = System.nanoTime();
+            final long t6 = System.nanoTime();
+            boolean fini = travail.avancer(Terrassier.PAR_TICK);
+            final long t3 = System.nanoTime();
             check(sol.denivele() >= cible, "mise en place : dénivelé " + sol.denivele() + " sous l'emprise, " + cible + " voulus");
             check(sol.verdict() == Sol.Verdict.APLANIR, "verdict " + sol.verdict() + " " + sol.raison());
             int ticks = 1;
@@ -562,9 +583,10 @@ public final class SolAutoTests
             final ControleBati.Mesure m = ControleBati.mesurer(level, "maison", plan, ancre, p);
             InterregneMod.LOGGER.info(String.format(Locale.ROOT,
               "POSE-DENIVELE %d%s : dénivelé %d, P %d, marge %d, pente %d %%, %d blocs de sol, %d colonnes, %d blocs écrits en %d ticks ; "
-                + "lecture + plan + création du travail %.1f ms, avec le premier pas (%d blocs) %.1f ms ; %s",
+                + "tick de pose à froid %.1f ms (refus de la baguette %.1f ms, chantier sur l'étude de la baguette reprise %.1f ms) ; "
+                + "tick suivant, premier pas de %d blocs %.1f ms ; étude + plan à chaud %.1f ms ; %s",
               cible, boise ? " boisé" : "", sol.denivele(), p, sol.marge(), sol.pente(), sol.blocs(), sol.cibles().size(), travail.ecrits(), ticks,
-              (t1 - t0) / 1e6, Terrassier.PAR_TICK, (t2 - t0) / 1e6, m.ligne()));
+              (t2 - t0) / 1e6, (t1 - t0) / 1e6, (t2 - t1) / 1e6, Terrassier.PAR_TICK, (t3 - t6) / 1e6, (t5 - t4) / 1e6, m.ligne()));
             check(m.absents() == 0 && m.colonnesVide() <= encorbellements(plan) && m.terreNue() == 0,
               "contrôle : " + m.ligne() + " ; encorbellements du plan : " + encorbellements(plan));
         }
@@ -572,9 +594,7 @@ public final class SolAutoTests
         {
             vider(level, o, GRAND);
         }
-        // 89 × 89 colonnes d'ombre retirées : la lumière du ciel se recalcule sur plusieurs ticks, et les cultures que le
-        // test suivant pose dessous meurent dans le noir (maïs tombé dans les tests de muraille et de caravane)
-        helper.runAfterDelay(100, helper::succeed);
+        helper.succeed();
     }
 
     /**
