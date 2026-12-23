@@ -230,12 +230,6 @@ public final class RelaisBody implements HutBody
               ? "Aucun tracé trouvé jusqu'à " + there + " : le prix a été rendu au trésor."
               : "Il faut une route pour envoyer des caravanes. Elle reste ouverte pour toujours.",
               failed ? Palette.RED : Palette.MUTED) + 4;
-            if (target.roads() > 0 && imperial.joinRefund() > 0)
-            {
-                y = kit.note(graphics, x + 2, y, width - 4, (target.roads() == 1 ? "Une autre ville a déjà sa route impériale" : target.roads() + " villes ont déjà leur route impériale")
-                                                              + " : si la vôtre passe près, elle s'y greffe, seul l'embranchement est bâti et "
-                                                              + BodyKit.couronnes(imperial.joinRefund()) + " reviennent au trésor.", Palette.GREEN) + 4;
-            }
             final long missing = imperial.routeCost() - imperial.treasury();
             kit.anchor(ANCHOR_ROUTE, x, y, width, 20);
             return kit.priceButton(graphics, mouseX, mouseY, x, y, width, failed ? "Réessayer la route impériale" : "Ouvrir la route impériale", imperial.routeCost(),
@@ -301,11 +295,11 @@ public final class RelaisBody implements HutBody
         final long comptoir = imperial.prixComptoir(chosen.ordinal(), buyQuantity);
         y = kit.note(graphics, x + 2, y + 1, width - 4, "stock de l'Empire : " + empireStock + " · au comptoir : " + Wallet.format(comptoir),
           empireStock >= buyQuantity ? Palette.MUTED : Palette.RED) + 5;
-        y = kit.note(graphics, x + 2, y, width - 4, "Payé par le trésor régional, livré à l'entrepôt par caravane. Pillée à l'aller : prix rendu ; au retour : caisses perdues.",
+        y = kit.note(graphics, x + 2, y, width - 4, "Caravane pillée au retour : caisses perdues.",
           Palette.MUTED) + 6;
         final long cost = imperial.prixAchat(chosen.ordinal(), buyQuantity);
         final long missing = cost - imperial.treasury();
-        final String why = empireStock < buyQuantity ? "L'Empire n'a que " + empireStock + " caisses de ce type en réserve."
+        final String why = empireStock < buyQuantity ? "L'Empire n'en a que " + empireStock + "."
           : relais.contracts().size() >= relais.capacity() ? "Trop de contrats : améliorez le Relais."
           : missing > 0 ? "Il manque " + BodyKit.couronnes(missing) + " au trésor régional." : null;
         final int crateId = buyCrate;

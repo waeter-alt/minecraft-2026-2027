@@ -327,8 +327,8 @@ public final class MembresTests
         {
             ville = ville(helper, a, "Membres Hors ligne");
             reussi(Membres.inviter(a, profilB.getId()), "inviter un joueur hors ligne");
-            ok(avis(a).stream().anyMatch(x -> x.genre().equals(MembresAvisPayload.T_ENVOYEE) && x.detail().contains("prochaine connexion")),
-              "l'avis dit qu'il la verra à sa prochaine connexion");
+            ok(avis(a).stream().anyMatch(x -> x.genre().equals(MembresAvisPayload.T_ENVOYEE) && x.detail().isEmpty()),
+              "l'avis d'envoi part, sans détail (la liste dit « invitation à la prochaine connexion »)");
             avance(server, Regles.HEURE);
             final Joueur b = entre(helper, profilB);
             joueurs.add(b);

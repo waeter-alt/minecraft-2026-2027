@@ -404,8 +404,6 @@ public final class Diplomacy
             {
                 Wars.get(server).end(a, d);
                 Proclamations.announce(server, "La guerre entre " + attacker.getName() + " et " + defender.getName() + " est close par l'Intendance.");
-                notifyMembers(server, attacker, "La guerre contre " + defender.getName() + " est close par l'Intendance, sans vainqueur.");
-                notifyMembers(server, defender, "La guerre avec " + attacker.getName() + " est close par l'Intendance, sans vainqueur.");
                 Alliances.broadcast(server, attacker, defender);
             }
         }
@@ -457,19 +455,15 @@ public final class Diplomacy
         final String gain = influence > 0 ? "+" + influence + " d'Influence" : "";
         if (outcome == WarRecapPayload.REDDITION)
         {
-            notifyMembers(server, defender, "Reddition imposée à " + attacker.getName() + (tribute > 0 ? " : +" + tribute + " couronnes de tribut" : "")
-                                              + (gain.isEmpty() ? "." : ", " + gain + "."));
             notifyMembers(server, attacker, "Reddition exigée par " + defender.getName() + " : " + (tribute > 0 ? tribute + " couronnes de tribut versées, " : "")
                                               + shieldNote);
         }
         else if (outcome == WarRecapPayload.ABANDON)
         {
             notifyMembers(server, defender, attacker.getName() + " abandonne la guerre : " + (gain.isEmpty() ? "" : gain + ", et ") + shieldNote);
-            notifyMembers(server, attacker, "Guerre abandonnée contre " + defender.getName() + ".");
         }
         else
         {
-            notifyMembers(server, attacker, "Guerre gagnée contre " + defender.getName() + (gain.isEmpty() ? "." : " : " + gain + "."));
             notifyMembers(server, defender, "Guerre perdue contre " + attacker.getName() + " : " + shieldNote);
         }
         Alliances.broadcast(server, attacker, defender);
@@ -526,7 +520,7 @@ public final class Diplomacy
             }
             default ->
             {
-                toOther = "Les liens avec " + colony.getName() + " ont changé : plus d'alliance, de proposition ni de guerre.";
+                toOther = "Plus aucun lien diplomatique avec " + colony.getName() + ".";
                 toMe = null;
             }
         }
@@ -569,7 +563,7 @@ public final class Diplomacy
                 continue;
             }
             notifyMembers(server, attacker, "§cLa guerre contre " + defender.getName() + " est ouverte§r : vous pouvez l'assaillir.");
-            notifyMembers(server, defender, "§cLa guerre avec " + attacker.getName() + " est ouverte§r : préparez vos défenses.");
+            notifyMembers(server, defender, "§cLa guerre avec " + attacker.getName() + " est ouverte§r.");
             Alliances.broadcast(server, attacker, defender);
         }
     }

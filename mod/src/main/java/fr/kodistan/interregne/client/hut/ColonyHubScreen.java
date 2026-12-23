@@ -285,7 +285,6 @@ public final class ColonyHubScreen extends ParchmentScreen
         final int plateY = y0 + 7;
 
         // The Influence of the player's own colony (even when the hub shows another) and his gold, left of the level, as every building window shows them
-        final String subtitle = "Hôtel de ville · siège de la ville";
         final Component fullName = Component.literal(colony.getName()).withStyle(ChatFormatting.BOLD);
         final int textRoom = Math.max(font.width(fullName) + 17, font.width("Hôtel de ville"));
         final int walletLeft = drawWallet(graphics, plateX - 10, plateY + 2, 36 + Math.min(textRoom, 120), Palette.GOLD_TEXT);
@@ -305,12 +304,7 @@ public final class ColonyHubScreen extends ParchmentScreen
         final boolean overPen = Ui.inside(mouseX, mouseY, penX - 2, y0 + 8, 12, 12);
         graphics.drawString(font, "✎", penX, y0 + 10, overPen ? Palette.WHITE : 0xFFC9A877, false);
         hits.add(new Hit(penX - 2, y0 + 8, 12, 12, () -> new WindowTownHallNameEntry(colony).open()));
-        if (overPen)
-        {
-            hint = "Renommer la ville";
-        }
-        // Short of room, the motto goes and the building's name stays whole
-        graphics.drawString(font, fit(font.width(subtitle) <= textW ? subtitle : "Hôtel de ville", textW), x0 + 44, y0 + 22, 0xFFC9A877, false);
+        graphics.drawString(font, fit("Hôtel de ville", textW), x0 + 44, y0 + 22, 0xFFC9A877, false);
         Ui.plate(graphics, plateX, plateY, plateX + plateW, plateY + 25, Palette.levelFill(level), Palette.levelEdge(level), Palette.levelFill(level));
         Anchors.mark(Anchors.HUB_LEVEL, plateX, plateY, plateW, 25);
         graphics.renderOutline(plateX + 2, plateY + 2, plateW - 4, 21, mix(Palette.levelFill(level) & 0xFFFFFF, 0xFFFFFF, 0.45F) | 0xFF000000);
@@ -635,7 +629,7 @@ public final class ColonyHubScreen extends ParchmentScreen
     {
         if (townHall.getBuildingLevel() < ColonyMaps.UNLOCK_LEVEL)
         {
-            return "la carte se débloque au niveau " + ColonyMaps.UNLOCK_LEVEL + " de l'hôtel de ville. Améliorez-le pour la voir.";
+            return "la carte se débloque au niveau " + ColonyMaps.UNLOCK_LEVEL + " de l'hôtel de ville.";
         }
         if (townHall.getMapDataList().isEmpty())
         {

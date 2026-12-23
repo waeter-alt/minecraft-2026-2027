@@ -45,8 +45,6 @@ final class HubIntendancePage
     int renderIntendance(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, int y, final int width)
     {
         final IntendanceQuotePayload quote = ClientIntendance.of(hub.colony.getID());
-        y = Ui.wrapped(graphics, hub.font(), Component.literal("Construire le bon bâtiment revient toujours moins cher que de payer l'Intendance."),
-          x, y, width, Palette.MUTED, 10) + 6;
 
         final List<IntendanceQuotePayload.Care> care = quote == null ? List.of() : quote.care();
         final long sick = care.stream().filter(IntendanceQuotePayload.Care::sick).count();
@@ -61,7 +59,7 @@ final class HubIntendancePage
             careParts.add(hungry + (hungry == 1 ? " affamé à nourrir" : " affamés à nourrir"));
         }
         final int careTop = y;
-        final String careText = quote == null ? "…" : care.isEmpty() ? "Aucun malade ni affamé." : String.join(", ", careParts) + ".";
+        final String careText = quote == null ? "…" : care.isEmpty() ? "" : String.join(", ", careParts) + ".";
         y = desk(graphics, mouseX, mouseY, x, y, width, Icon.of(Items.WRITABLE_BOOK), "DOLÉANCES", careText, quote == null ? -1 : quote.careGold(),
           quote == null ? 0 : quote.careInfluence(), !care.isEmpty(), 1, IntendanceActionPayload.SETTLE_GRIEVANCES);
         if (hub.intendanceList == 1)
@@ -73,7 +71,7 @@ final class HubIntendancePage
 
         final List<IntendanceQuotePayload.Supply> supplies = quote == null ? List.of() : quote.supplies();
         final long rare = supplies.stream().filter(IntendanceQuotePayload.Supply::rare).count();
-        String supplyText = quote == null ? "…" : supplies.isEmpty() ? "Aucune fourniture ne manque." : supplies.size() + (supplies.size() == 1 ? " fourniture manque." : " fournitures manquent.");
+        String supplyText = quote == null ? "…" : supplies.isEmpty() ? "" : supplies.size() + (supplies.size() == 1 ? " fourniture manque." : " fournitures manquent.");
         if (rare > 0)
         {
             supplyText += rare == supplies.size() ? (rare == 1 ? " Objet rare : à fournir toi-même." : " Objets rares : à fournir toi-même.")
@@ -113,7 +111,7 @@ final class HubIntendancePage
         final int pad = 6;
         final int inner = width - 2 * pad;
         final boolean wide = width >= 300;
-        final List<FormattedCharSequence> lines = hub.font().split(Component.literal(text), inner);
+        final List<FormattedCharSequence> lines = text.isEmpty() ? List.of() : hub.font().split(Component.literal(text), inner);
         final int buttonsH = wide ? 22 : 22 + 4 + 18;
         final int height = 24 + lines.size() * 10 + 4 + buttonsH + pad;
 
@@ -169,7 +167,7 @@ final class HubIntendancePage
             }
             if (over)
             {
-                hub.hint = missing != null ? missing + "." : "Payé avec le trésor de la ville, complété par les couronnes sur toi ; l'Influence est celle de ta ville.";
+                hub.hint = missing != null ? missing + "." : "Payé avec le trésor de la ville, complété par les couronnes sur toi.";
             }
         }
 
@@ -320,9 +318,9 @@ final class HubIntendancePage
         {
             hub.addHit(x, y, width, 18, pay);
         }
-        if (over)
+        if (over && !payable)
         {
-            hub.hint = payable ? "Régler seulement " + what + "." : "Il te manque de quoi régler " + what + ".";
+            hub.hint = "Il te manque de quoi régler " + what + ".";
         }
         return width;
     }
@@ -357,7 +355,7 @@ final class HubIntendancePage
               });
             final int textW = width - 23 - priceW - 12;
             graphics.drawString(hub.font(), hub.fitText(row.name(), textW), x + 23, y + 4, Palette.INK, false);
-            graphics.drawString(hub.font(), hub.fitText(row.sick() ? "malade, à soigner" : "affamé, à nourrir", textW), x + 23, y + 14, Palette.MUTED, false);
+            graphics.drawString(hub.font(), hub.fitText(row.sick() ? "malade" : "affamé", textW), x + 23, y + 14, Palette.MUTED, false);
             if (citizen != null)
             {
                 hub.addHit(x, y, width, ColonyHubScreen.ROW_H, () -> CitizenScreen.open(citizen, hub));

@@ -76,7 +76,7 @@ public final class Confirmation
             new Ligne(Icon.texture(REGION, 16), reste + " garde la ville, ses bâtiments et son trésor."),
             new Ligne(Icon.of(Items.CLOCK), "Tu attendras 24 h avant de rejoindre ou de fonder une ville.")), null),
           new Etape("Tu pars vraiment ?", List.of(
-            new Ligne(Icon.of(Items.BELL), reste + " reçoit la nouvelle tout de suite. Pour revenir, il te faudra une nouvelle invitation.")),
+            new Ligne(Icon.of(Items.BELL), "Pour revenir, il te faudra une nouvelle invitation.")),
             "Maintiens pour quitter")), fin);
     }
 
@@ -84,10 +84,9 @@ public final class Confirmation
     {
         return new Confirmation(List.of(
           new Etape("Renvoyer " + autre + " ?", List.of(
-            new Ligne(Icon.of(Items.BELL), autre + " reçoit un préavis de 24 h tout de suite."),
-            new Ligne(Icon.module("family"), "Ensuite, " + autre + " pourra rejoindre une autre ville sans attendre.")), null),
+            new Ligne(Icon.of(Items.BELL), autre + " reçoit un préavis de 24 h.")), null),
           new Etape("Tu confirmes le renvoi ?", List.of(
-            new Ligne(Icon.of(Items.CLOCK), "Dans 24 h, " + autre + " ne fera plus partie de ta ville.")),
+            new Ligne(Icon.of(Items.CLOCK), "Un préavis ne s'annule pas.")),
             "Maintiens pour renvoyer")), fin);
     }
 
@@ -100,7 +99,6 @@ public final class Confirmation
             new Ligne(Icon.of(Items.CLOCK), "Tu attendras 24 h avant de rejoindre ou de fonder une ville.")), null),
           new Etape("Ce que tu perds", List.of(
             new Ligne(Icon.texture(COIN, 16), "Tout le monde pourra piller la ville, trésor compris."),
-            new Ligne(Icon.of(Items.IRON_SWORD), "Les habitants restent, mais les gardes ne défendent plus."),
             new Ligne(Icon.texture(INFLUENCE, 16), "L'Influence de la ville est perdue. Guerres, alliances et contrats prennent fin."),
             new Ligne(Icon.texture(REGION, 16), "Un joueur sans ville pourra la revendiquer.")), null),
           new Etape("Abandonner " + ville + " ?", List.of(

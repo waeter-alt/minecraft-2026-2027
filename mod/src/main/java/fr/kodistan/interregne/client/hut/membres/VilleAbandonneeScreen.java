@@ -34,7 +34,6 @@ import java.util.List;
  */
 public final class VilleAbandonneeScreen extends Screen
 {
-    private static final ResourceLocation REGION = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "textures/gui/hud_region.png");
     private static final ResourceLocation COIN = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "textures/gui/hud_coin.png");
     public static final String REVENDIQUER = "Revendiquer la ville";
 
@@ -96,8 +95,7 @@ public final class VilleAbandonneeScreen extends Screen
         return List.of(
           new Confirmation.Ligne(Icon.of(Items.CHEST), "Ses huttes et ses coffres sont ouverts à tous."),
           new Confirmation.Ligne(Icon.texture(COIN, 16), "Son trésor, " + Wallet.format(ville.tresor()) + " couronnes, est à qui le prend."),
-          new Confirmation.Ligne(Icon.of(Items.IRON_SWORD), "Ses habitants restent, ses gardes ne défendent plus rien."),
-          new Confirmation.Ligne(Icon.texture(REGION, 16), "Un joueur sans ville peut la revendiquer et la diriger."));
+          new Confirmation.Ligne(Icon.of(Items.IRON_SWORD), "Ses gardes ne défendent plus rien."));
     }
 
     @Override
