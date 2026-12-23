@@ -157,12 +157,7 @@ public final class ServiceScreen extends CatalogScreen
         final List<String> lines = new ArrayList<>();
         if (row != null && !row.detail().isEmpty())
         {
-            lines.add("L'Empire paie " + row.detail());
-        }
-        lines.add("Vend la case entière : " + slot.stack().getCount());
-        if (slot.slot() < 9)
-        {
-            lines.add("Barre d'action : vendue seulement ici, jamais par « Tout vendre ».");
+            lines.add(row.detail());
         }
         return lines;
     }
@@ -170,7 +165,7 @@ public final class ServiceScreen extends CatalogScreen
     @Override
     protected String bagTitle()
     {
-        return "Ton sac : prix fixé par l'Empire";
+        return null;
     }
 
     @Override

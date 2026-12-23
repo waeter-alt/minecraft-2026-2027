@@ -79,7 +79,6 @@ public class CoinItem extends Item
             Wallet.compact(inventory, stack -> player.drop(stack, false));
             level.playSound(null, player.blockPosition(), SoundEvents.ARMOR_EQUIP_GOLD.value(), SoundSource.PLAYERS, 0.6F, 1.2F);
         }
-        serverPlayer.displayClientMessage(Component.literal("Bourse : " + Wallet.format(Wallet.value(inventory)) + " couronnes").withStyle(ChatFormatting.GOLD), true);
         return InteractionResultHolder.consume(player.getItemInHand(hand));
     }
 }
