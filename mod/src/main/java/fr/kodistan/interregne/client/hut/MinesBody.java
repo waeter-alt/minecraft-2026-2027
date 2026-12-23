@@ -27,9 +27,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -142,13 +140,9 @@ final class MinesBody implements HutBody
             mine.putInt("ore", index);
             send(building, MineActionPayload.ORE, index, "");
         });
-        if (ore == OreTarget.ALL)
+        if (ore != OreTarget.ALL)
         {
-            y = kit.note(graphics, x, y + 1, width, "Le mineur creuse ses galeries au hasard et garde tout le minerai qu'il croise.", Palette.MUTED) + 4;
-        }
-        else
-        {
-            String text = "Le mineur creuse d'abord vers le " + ore.label.toLowerCase(java.util.Locale.FRENCH) + ", le plus fréquent vers Y " + ore.bestY + ".";
+            String text = ore.label + " : surtout vers Y " + ore.bestY + ".";
             if (mine.contains("depth"))
             {
                 text += " Ta mine travaille à Y " + mine.getInt("depth") + ".";
@@ -159,12 +153,11 @@ final class MinesBody implements HutBody
         y += 2;
         final boolean keep = mine.getBoolean("keep");
         y = checkbox(kit, graphics, mouseX, mouseY, x, y, width, "Conserver la cobble", keep,
-          "Décochée, la pierre (pavé, andésite, diorite, granite, tuf, gravier, terre, sable) est détruite sur place au lieu d'encombrer l'entrepôt.", () -> {
+          "Décochée : pavé, andésite, diorite, granite, tuf, gravier, terre et sable sont détruits sur place.", () -> {
               mine.putBoolean("keep", !keep);
               send(building, MineActionPayload.KEEP, keep ? 0 : 1, "");
           });
-        return kit.note(graphics, x, y + 2, width, "Même sans personne à proximité, la mine continue de produire : son butin attend ton retour dans la hutte.",
-          Palette.MUTED) + 6;
+        return y + 6;
     }
 
     /**
@@ -194,8 +187,7 @@ final class MinesBody implements HutBody
         }
         final int index = best;
         final String label = "Travailler au niveau " + (best + 1) + " (Y " + module.levelsInfo.get(best).getB() + ")";
-        kit.button(graphics, mouseX, mouseY, x, y, kit.fit(label, width - 10), Ui.ButtonStyle.PRIMARY, true, "Le niveau de ta mine le plus proche du "
-                                                                                                          + ore.label.toLowerCase(java.util.Locale.FRENCH) + ".", () -> {
+        kit.button(graphics, mouseX, mouseY, x, y, kit.fit(label, width - 10), Ui.ButtonStyle.PRIMARY, true, null, () -> {
             module.current = index;
             if (live)
             {
@@ -253,10 +245,6 @@ final class MinesBody implements HutBody
                 mine.put("discarded", list);
                 send(building, MineActionPayload.QUARRY_ITEM, kept ? 0 : 1, key);
             });
-            if (over)
-            {
-                kit.hint(kept ? "Gardé : cliquer pour le détruire sur place." : "Détruit sur place : cliquer pour le garder.");
-            }
             if (++column == columns)
             {
                 column = 0;
@@ -267,7 +255,7 @@ final class MinesBody implements HutBody
         {
             y += cardH + 2;
         }
-        return kit.note(graphics, x, y + 2, width, "Les blocs décochés sont détruits sur place. Le minerai et tout le reste sont toujours gardés.", Palette.MUTED) + 6;
+        return kit.note(graphics, x, y + 2, width, "Les blocs décochés sont détruits sur place.", Palette.MUTED) + 6;
     }
 
     // --- Nether ---
@@ -352,27 +340,24 @@ final class MinesBody implements HutBody
             }
             if (over)
             {
-                kit.hint(lootHint(destination, open));
+                kit.hint(lootHint(destination));
             }
             y += cardH + 2;
         }
         return y + 2;
     }
 
-    private static String lootHint(final NetherDestination destination, final boolean open)
+    private static String lootHint(final NetherDestination destination)
     {
-        final StringBuilder text = new StringBuilder(destination.label).append(" : ");
+        final StringBuilder text = new StringBuilder();
         final List<Item> items = destination.highlights();
         for (int i = 0; i < items.size(); i++)
         {
-            text.append(i == 0 ? "" : ", ").append(new ItemStack(items.get(i)).getHoverName().getString().toLowerCase(java.util.Locale.FRENCH));
+            final String name = new ItemStack(items.get(i)).getHoverName().getString().toLowerCase(java.util.Locale.FRENCH);
+            // « Quartz, or, verrues. »: the first one capitalised, as a sentence
+            text.append(i == 0 ? name.substring(0, 1).toUpperCase(java.util.Locale.FRENCH) + name.substring(1) : ", " + name);
         }
-        text.append(". ").append(destination.food).append(" rations.");
-        if (!open)
-        {
-            text.append(" Ouvre au niveau ").append(destination.level).append(" de la mine.");
-        }
-        return text.toString();
+        return text.append(".").toString();
     }
 
     private int kitLine(final BodyKit kit, final GuiGraphics graphics, final CompoundTag mine, final int x, int y, final int width)
@@ -434,10 +419,6 @@ final class MinesBody implements HutBody
               .withStyle(ChatFormatting.BOLD);
             graphics.drawString(kit.font(), label, x + (width - kit.font().width(label)) / 2, textY, Palette.GREEN_TEXT, false);
             kit.hit(x, y, width, height, () -> send(building, MineActionPayload.DEPART, 0, ""));
-            if (over)
-            {
-                kit.hint("Le kit est pris à l'entrepôt : " + destination.food + " rations, l'armure qu'il ne porte pas encore.");
-            }
             return y + height + 6;
         }
         Ui.plate(graphics, x, y, x + width, y + height, Palette.PAPER_DARK, Palette.EDGE, Palette.PAPER_DARK);
@@ -466,7 +447,7 @@ final class MinesBody implements HutBody
     {
         if (!mine.contains("lastDestination"))
         {
-            return kit.note(graphics, x, y, width, "Le journal se remplit au premier retour d'expédition.", Palette.MUTED) + 6;
+            return y;
         }
         final NetherDestination where = NetherDestination.of(mine.getInt("lastDestination"));
         Ui.label(graphics, kit.font(), "DERNIER RETOUR · " + where.label.toUpperCase(java.util.Locale.FRENCH), x, y);
@@ -500,24 +481,15 @@ final class MinesBody implements HutBody
     }
 
     /**
-     * « Rapporté : 12 quartz, 4 or · blessé »: the loot by item, largest first.
+     * « Sain et sauf » or « Blessé »: the loot shows in the icons under it; « Rentré les mains vides » first when there is none.
      */
     static String journal(final List<ItemStack> loot, final boolean wounded)
     {
-        final Map<String, Integer> byName = new LinkedHashMap<>();
-        for (final ItemStack stack : loot)
+        if (loot.isEmpty())
         {
-            byName.merge(stack.getHoverName().getString().toLowerCase(java.util.Locale.FRENCH), stack.getCount(), Integer::sum);
+            return "Rentré les mains vides" + (wounded ? " · blessé" : " · sain et sauf");
         }
-        final List<Map.Entry<String, Integer>> entries = new ArrayList<>(byName.entrySet());
-        entries.sort((a, b) -> b.getValue() - a.getValue());
-        final StringBuilder text = new StringBuilder(entries.isEmpty() ? "Rentré les mains vides" : "Rapporté : ");
-        for (int i = 0; i < entries.size(); i++)
-        {
-            text.append(i == 0 ? "" : ", ").append(entries.get(i).getValue()).append(' ').append(entries.get(i).getKey());
-        }
-        text.append(wounded ? " · blessé" : " · sain et sauf");
-        return text.toString();
+        return wounded ? "Blessé" : "Sain et sauf";
     }
 
     private static String duration(final int seconds)

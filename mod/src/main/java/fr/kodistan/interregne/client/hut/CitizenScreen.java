@@ -465,7 +465,7 @@ public final class CitizenScreen extends ParchmentScreen
         final HappinessFactors.Reading reading = factor.reading();
         final int textX = x + 20;
         final int textW = width - 26;
-        final List<net.minecraft.util.FormattedCharSequence> why = font.split(Component.literal(reading.why()), textW);
+        final List<net.minecraft.util.FormattedCharSequence> why = reading.why() == null ? List.of() : font.split(Component.literal(reading.why()), textW);
         final List<net.minecraft.util.FormattedCharSequence> fix = reading.fix() == null ? List.of() : font.split(Component.literal("→ " + reading.fix()), textW);
         final int height = 16 + why.size() * 9 + fix.size() * 9;
 

@@ -85,10 +85,9 @@ final class GarrisonBody implements HutBody
             return HutBodies.loading(kit, graphics, x, y, width, building);
         }
         final boolean archers = kind == ARCHERE;
-        final String hut = archers ? "le champ de tir" : "l'académie de combat";
         if (garrison.level() < 1)
         {
-            return y + Ui.banner(graphics, kit.font(), x, y, width, Ui.State.WAIT, "En construction", hut + " doit être terminé" + (archers ? "" : "e")) + 21;
+            return y + Ui.banner(graphics, kit.font(), x, y, width, Ui.State.WAIT, "En construction", "") + 21;
         }
         if (!garrison.notice().isEmpty())
         {
@@ -100,8 +99,7 @@ final class GarrisonBody implements HutBody
         y = kit.hero(graphics, x, y, width, icon, archers ? "ARCHÈRES" : "LÉGIONNAIRES", String.valueOf(garrison.count()),
           "Places dans la garnison : " + garrison.total() + " / " + garrison.cap());
         kit.anchor(Anchors.GARRISON_PLACES, x, heroTop, width, y - 6 - heroTop);
-        y = kit.note(graphics, x, y, width, "Niveau des recrues : " + garrison.level() + ". Montez " + hut + " pour des recrues plus fortes, et plus chères.",
-          Palette.MUTED);
+        y = kit.note(graphics, x, y, width, "Recrues de niveau " + garrison.level(), Palette.MUTED);
         y += 4;
         final String why = garrison.total() >= garrison.cap()
           ? "Plus de place : construisez une tour de garde ou agrandissez la caserne."

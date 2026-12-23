@@ -134,13 +134,8 @@ public final class ServiceBody implements HutBody
     private static int composter(final BodyKit kit, final GuiGraphics graphics, final int mouseX, final int mouseY, final CompoundTag hut, final int x, int y,
       final int width)
     {
-        final int level = hut.getInt("level");
-        final int cycle = Math.max(1, hut.getInt("cycle"));
-        final int taken = hut.getInt("taken");
         final int made = hut.getInt("made");
-        final String line = taken > 0 ? "Fait de " + taken + " surplus végétaux pris à l'entrepôt."
-          : "Rien à prendre à l'entrepôt : " + perMinute(level, cycle) + " compost/min, selon son niveau.";
-        y = kit.hero(graphics, x, y, width, new ItemStack(ModItems.compost), "COMPOST AU DERNIER PASSAGE", "+" + made, line);
+        y = kit.hero(graphics, x, y, width, new ItemStack(ModItems.compost), "COMPOST AU DERNIER PASSAGE", "+" + made, "");
 
         Ui.label(graphics, kit.font(), "LIVRÉ SANS DEMANDE", x, y);
         y += 11;
@@ -154,7 +149,7 @@ public final class ServiceBody implements HutBody
         {
             y = users(kit, graphics, mouseX, mouseY, users, x, y, width);
         }
-        return kit.note(graphics, x, y, width, "Chaque compost rend une récolte moitié plus grosse. Il prend seul graines, pousses, feuilles et nourriture pourrie en trop.",
+        return kit.note(graphics, x, y, width, "Chaque compost rend une récolte moitié plus grosse.",
           Palette.MUTED) + 4;
     }
 
@@ -184,10 +179,6 @@ public final class ServiceBody implements HutBody
             graphics.drawString(kit.font(), kit.fit(farm ? "Ferme" : widest, pw - 22 - fw - 6), px + 22, py + 3, Palette.INK, false);
             graphics.drawString(kit.font(), figure, px + pw - fw - 4, py + 3, full ? Palette.GREEN : Palette.MUTED, false);
             Ui.progressBar(graphics, px + 22, py + 14, pw - 26, 2, stock / (float) ServiceRules.COMPOST_STORE, Ui.State.OK);
-            if (Ui.inside(mouseX, mouseY, px, py, pw, 20))
-            {
-                kit.hint((farm ? "Cette ferme" : "Ce fleuriste") + " a " + stock + " compost en réserve : sa prochaine récolte en utilise un, moitié plus grosse.");
-            }
         }
         return y + (users.size() + perRow - 1) / perRow * 23 + 2;
     }
@@ -200,9 +191,8 @@ public final class ServiceBody implements HutBody
         final int level = hut.getInt("level");
         final int cycle = Math.max(1, hut.getInt("cycle"));
         final int sick = hut.getInt("sick");
-        final int remedies = hut.getInt("remedies");
-        final String line = sick == 0 ? "Personne n'est malade en ville."
-          : hut.getBoolean("staffed") ? "Un malade soigné toutes les " + minutes(ServiceRules.secondsPerCure(level, cycle)) + ", sans rien demander."
+        final String line = sick == 0 ? ""
+          : hut.getBoolean("staffed") ? "Gratuit : 1 toutes les " + minutes(ServiceRules.secondsPerCure(level, cycle))
             : "Sans soignant, l'hôpital ne soigne personne.";
         y = kit.hero(graphics, x, y, width, new ItemStack(Items.GLISTERING_MELON_SLICE), "MALADES EN VILLE", sick == 0 ? "Aucun" : sick + (sick > 1 ? " malades" : " malade"), line);
 
@@ -210,15 +200,6 @@ public final class ServiceBody implements HutBody
         {
             y = kit.priceButton(graphics, mouseX, mouseY, x, y, width, "Tout soigner", hut.getLong("cost"), hut.getLong("money"), null,
               () -> send(building, ServiceActionPayload.CURE_ALL));
-        }
-        final String remedy = remedies > 0 ? (remedies > 1 ? remedies + " malades ont" : "Un malade a") + " son remède en surplus à l'entrepôt : soigné au prochain passage."
-          : "Des remèdes en surplus à l'entrepôt soignent tout de suite, jusqu'à " + ServiceRules.remediesPerCycle(level) + " malades par passage.";
-        y = kit.note(graphics, x, y, width, remedy, remedies > 0 ? Palette.GREEN : Palette.MUTED) + 4;
-        final int byCare = hut.getInt("byCare");
-        final int byRemedy = hut.getInt("byRemedy");
-        if (byCare + byRemedy > 0)
-        {
-            y = kit.note(graphics, x, y, width, "Déjà soignés : " + (byCare + byRemedy) + (byRemedy > 0 ? " (dont " + byRemedy + " par remède)" : "") + ".", Palette.MUTED) + 4;
         }
         return y;
     }
@@ -232,12 +213,11 @@ public final class ServiceBody implements HutBody
         final int level = hut.getInt("level");
         final boolean staffed = hut.getBoolean("staffed");
         final boolean fed = hut.getBoolean("fed");
-        final String what = school ? "papier" : "livres";
         final int base = ServiceRules.xpPercent(level);
         final int extra = ServiceRules.xpSurplusPercent(level);
         final String line = !staffed ? "Sans " + (school ? "professeur" : "étudiant") + ", pas de bonus."
-          : fed ? "+" + extra + " % avec " + what + " : l'entrepôt en a de trop."
-            : "+" + extra + " % avec " + what + ", quand l'entrepôt en a de trop.";
+          : fed ? ""
+            : "+" + extra + " % avec " + (school ? "du papier" : "des livres") + " en trop à l'entrepôt";
         y = kit.hero(graphics, x, y, width, new ItemStack(school ? Items.PAPER : Items.BOOK), "BONUS D'XP DES HABITANTS",
           "+" + (staffed ? base + (fed ? extra : 0) : 0) + " % d'XP", line);
 
@@ -245,11 +225,7 @@ public final class ServiceBody implements HutBody
         final String[] labels = {"Seul", school ? "Papier" : "Livres", "Ville"};
         final ItemStack[] icons = {new ItemStack(Items.EXPERIENCE_BOTTLE), new ItemStack(school ? Items.PAPER : Items.BOOK), new ItemStack(Items.BELL)};
         final boolean[] on = {staffed, staffed && fed, hut.getInt("town") > 0};
-        final String[] hints = {
-          "Ce que " + (school ? "l'école" : "la bibliothèque") + " de niveau " + level + " donne seule, sans rien demander.",
-          fed ? "L'entrepôt a " + hut.getInt("spare") + " " + what + " de trop : " + "elle" + " s'en sert, un par passage."
-            : "Du " + what + " de trop à l'entrepôt (au-delà de la réserve) ajoute ce bonus.",
-          "Toutes les écoles et bibliothèques de la ville ensemble : chaque habitant gagne autant d'XP en plus."};
+        final String[] hints = {null, null, "Toutes les écoles et bibliothèques de la ville ensemble."};
         final float tile = (width - 6) / 3F;
         for (int i = 0; i < 3; i++)
         {
@@ -260,7 +236,7 @@ public final class ServiceBody implements HutBody
             Icon.of(icons[i]).draw(graphics, px + 3, y + 3, 12);
             graphics.drawString(kit.font(), kit.fit(words[i], pw - 20), px + 17, y + 5, on[i] ? Palette.INK : Palette.MUTED, false);
             graphics.drawString(kit.font(), kit.fit(labels[i], pw - 6), px + 3, y + 18, Palette.MUTED, false);
-            if (Ui.inside(mouseX, mouseY, px, y, pw, 30))
+            if (hints[i] != null && Ui.inside(mouseX, mouseY, px, y, pw, 30))
             {
                 kit.hint(hints[i]);
             }

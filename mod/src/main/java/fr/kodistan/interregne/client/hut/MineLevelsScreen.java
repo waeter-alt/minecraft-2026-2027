@@ -56,7 +56,7 @@ public final class MineLevelsScreen extends ModuleScreen
         }
         else
         {
-            y += Ui.banner(graphics, font, x, y, width, Ui.State.OK, levels + (levels > 1 ? " niveaux" : " niveau"), "le mineur travaille au niveau " + (module.current + 1));
+            y += Ui.banner(graphics, font, x, y, width, Ui.State.OK, levels + (levels > 1 ? " niveaux" : " niveau"), "");
         }
         return y + 19;
     }
@@ -87,7 +87,7 @@ public final class MineLevelsScreen extends ModuleScreen
             {
                 final String go = "Y travailler";
                 final int index = i;
-                button(graphics, mouseX, mouseY, x + width - 4 - buttonWidth(go), y + 3, go, Ui.ButtonStyle.PRIMARY, true, "Le mineur passe à ce niveau.", () -> {
+                button(graphics, mouseX, mouseY, x + width - 4 - buttonWidth(go), y + 3, go, Ui.ButtonStyle.PRIMARY, true, null, () -> {
                     module.current = index;
                     new MinerSetLevelMessage(building, index).sendToServer();
                 });
