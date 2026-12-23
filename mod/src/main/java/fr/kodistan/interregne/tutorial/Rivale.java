@@ -84,10 +84,21 @@ public final class Rivale
     private static final int SUPPRESSION_TICKS = 45 * 20;
     private static final int TICK_EVERY = 20;
     /** The rival's assault: few, weak, level 1 (Duncan, 2026-12-11: the defence must be hard to lose). */
-    public static final List<Integer> LEGION_ATTAQUE = Collections.nCopies(4, 1);
-    public static final List<Integer> ARCHERES_ATTAQUE = Collections.nCopies(2, 1);
+    public static final List<Integer> LEGION_ATTAQUE = Collections.nCopies(3, 1);
+    public static final List<Integer> ARCHERES_ATTAQUE = List.of();
+
+    /** Each defeat makes the next attack smaller (3, 2 then 1 legionnaire): it stays winnable. No archer, who hits from out of sight. */
+    public static List<Integer> legionAttaque(final int defaites)
+    {
+        return Collections.nCopies(Math.max(1, LEGION_ATTAQUE.size() - defaites), 1);
+    }
+
+    public static List<Integer> archeresAttaque(final int defaites)
+    {
+        return ARCHERES_ATTAQUE;
+    }
     /** Share of their health the rival's troops keep. */
-    public static final double VIE = 0.5;
+    public static final double VIE = 0.35;
     /** Troops offered to the player's assault on it, on top of his own. */
     public static final List<Integer> RENFORTS_LEGION = Collections.nCopies(6, 2);
     public static final List<Integer> RENFORTS_ARCHERES = Collections.nCopies(3, 2);
@@ -199,6 +210,7 @@ public final class Rivale
         {
             // The player lost for real: the rival waits until his ruins are rebuilt (driver), then comes back
             perdue.prochain = now + APPROCHE_TICKS;
+            perdue.defaites++;
             data.changer();
             envoyer(server, loser, perdue);
             return;
@@ -362,8 +374,12 @@ public final class Rivale
                     data.changer();
                     return;
                 }
+                // Its huts and wall stand up to 64 blocks from its town hall, out of the player's view distance: a site
+                // in an unloaded chunk would place nothing and never finish
+                forcer(level, e);
                 if (batir(level, ville, rival, e))
                 {
+                    relacher(level, e);
                     e.phase = RivaleData.DEFENSE;
                     e.prochain = now + APPROCHE_TICKS;
                     data.changer();
@@ -793,7 +809,7 @@ public final class Rivale
         final MinecraftServer server = level.getServer();
         declarer(server, rival, ville);
         final BlockPos rally = ralliement(level, ville, rival.getCenter(), 70, 200);
-        final String refus = WarAssaults.launch(level, rival, ville, null, LEGION_ATTAQUE, ARCHERES_ATTAQUE, rally, false);
+        final String refus = WarAssaults.launch(level, rival, ville, null, legionAttaque(e.defaites), archeresAttaque(e.defaites), rally, false);
         if (refus != null)
         {
             InterregneMod.LOGGER.warn("Rivale du tuto : assaut de {} refusé : {}", rival.getName(), refus);

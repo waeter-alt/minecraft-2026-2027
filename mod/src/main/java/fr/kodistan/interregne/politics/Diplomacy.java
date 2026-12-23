@@ -450,7 +450,10 @@ public final class Diplomacy
         }
         Proclamations.announce(server, news);
         final int minutes = (int) Math.ceil(shieldTicks / 1200.0);
-        final String shieldNote = "personne ne peut vous déclarer la guerre pendant " + minutes + " min.";
+        // Tutorial n°2: the rival comes back once the town is rebuilt, whatever the shield says
+        final String shieldNote = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, loser.getID(), winner.getID())
+                                    ? winner.getName() + " reviendra quand ta ville sera reconstruite."
+                                    : "personne ne peut vous déclarer la guerre pendant " + minutes + " min.";
         final String gain = influence > 0 ? "+" + influence + " d'Influence" : "";
         if (outcome == WarRecapPayload.REDDITION)
         {

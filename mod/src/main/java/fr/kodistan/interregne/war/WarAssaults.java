@@ -684,6 +684,11 @@ public final class WarAssaults
     {
         if (assault.defender.getWorld() instanceof ServerLevel level)
         {
+            if (fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(level.getServer(), assault.defender.getID(), assault.attacker.getID()))
+            {
+                // Tutorial n°2: the rival's attack keeps a clock that only goes down, « hold to the end » stays true
+                return;
+            }
             assault.deadline = Math.min(level.getGameTime() + CLOCK_CAP, assault.deadline + ticks);
         }
     }

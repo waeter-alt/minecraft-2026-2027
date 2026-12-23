@@ -40,6 +40,8 @@ public final class RivaleData extends SavedData
         public int phase = A_BATIR;
         /** Game time of the next step (assault, deletion…), 0 for at once. */
         public long prochain;
+        /** Times the rival took the player's town hall: each one makes its next attack smaller. */
+        public int defaites;
         /** Chunks forced around the rival (x, z pairs), to forget when it is gone. */
         public final List<long[]> forces = new ArrayList<>();
 
@@ -112,6 +114,7 @@ public final class RivaleData extends SavedData
             t.putString("nom", e.nom);
             t.putInt("phase", e.phase);
             t.putLong("prochain", e.prochain);
+            t.putInt("defaites", e.defaites);
             final long[] flat = new long[e.forces.size() * 2];
             for (int i = 0; i < e.forces.size(); i++)
             {
@@ -138,6 +141,7 @@ public final class RivaleData extends SavedData
             e.nom = t.getString("nom");
             e.phase = t.getInt("phase");
             e.prochain = t.getLong("prochain");
+            e.defaites = t.getInt("defaites");
             final long[] flat = t.getLongArray("forces");
             for (int j = 0; j + 1 < flat.length; j += 2)
             {

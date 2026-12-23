@@ -159,6 +159,8 @@ public final class RivaleTests
             e.prochain = 0;
             Rivale.etape(m.server, m.ville);
             helper.assertTrue(WarAssaults.hasAssault(m.ville), "la ville reconstruite, la rivale ne revient pas");
+            helper.assertTrue(e.defaites == 1, e.defaites + " défaite(s) comptée(s)");
+            helper.assertTrue(WarAssaults.troopsOf(m.ville).size() == 2, WarAssaults.troopsOf(m.ville).size() + " troupes après une défaite, 2 attendues");
             helper.assertTrue(!actions(m).contains(Parcours.REPOUSSE), "« repousse » compté sans victoire");
             helper.succeed();
             m.nettoyer.run();
