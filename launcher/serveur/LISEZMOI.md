@@ -35,6 +35,8 @@ Quand Duncan annonce une nouvelle version : arrête le serveur, relance `.\insta
 
 Les joueurs n'ont rien à faire : leur launcher se met à jour tout seul au lancement. Si le serveur a une version d'avance ou de retard sur leur pack, il les refuse : mets toujours le serveur à jour en même temps que le pack.
 
+**Une seule fois pour la V1, côté joueurs** : le mod demande NeoForge 21.1.268, et le launcher installé avant le 24/12 est en 21.1.216. Deux façons de corriger : retélécharger le launcher depuis le site, ou dans Prism, clic droit sur l'instance, Modifier, Version, NeoForge, « Changer de version », 21.1.268.
+
 ## Si ça coince
 
 - **Un joueur est refusé à la connexion** (« mismatched mod » ou registres) : le serveur et le pack n'ont pas les mêmes mods. Relance `installer.ps1`, et le joueur relance son launcher.

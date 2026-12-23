@@ -4,6 +4,6 @@ side = "both"
 pin = true
 
 [download]
-url = "https://raw.githubusercontent.com/waeter-alt/minecraft-2026-2027/feature/distribution-v1/launcher/pack/files/donjon-4.46.0.jar"
+url = "https://raw.githubusercontent.com/waeter-alt/minecraft-2026-2027/main/launcher/pack/files/donjon-4.46.0.jar"
 hash-format = "sha512"
 hash = "e33c744e46861b2d5c8f93436f22ed19e5396891960271fde81094a33d59d0993216d1a3be706217c69960ea067b536b17772c7da577054bb1f20e26be134fea"
