@@ -61,7 +61,7 @@ import java.util.function.Predicate;
  * (the slope at midnight): the outline before any click; {@code terra-aplanir} (a gesture done, the outline over its
  * result), {@code terra-aplanir-cible} (a gesture still held: the ring at the height aimed at), {@code terra-lisser} (on the
  * slope's eastern cliff), {@code terra-elever}, {@code terra-creuser} (left and right button held three seconds on the flat),
- * {@code terra-bloque} (half of the brush over deep water: red columns, and the red outline of a pass the server refused);</li>
+ * {@code terra-bloque} (half of the brush over deep water: red columns, and the red outline of a pass the server refused), {@code terra-shaders} (the slope by day under Solas, turned off after the capture);</li>
  * <li>{@code aerienne-jour}, {@code aerienne-nuit}, {@code aerienne-nuit-pluie}: the same framing over the town, at noon, at
  * midnight, at midnight under a thunderstorm; {@code temoin-nuit-pluie}: the same scene seen from the same place outside the
  * aerial view (spectator). These last ones go last: they leave rain behind, which takes five seconds to stop, and the witness
@@ -153,6 +153,8 @@ public final class TerraShots
         targets.add(new UiScenarios.Target("terra-creuser", 110, () -> outil(scene(Profil.PLAT, Brosse.Mode.ELEVER, 9).geste(1, 60, 0)), pose));
         targets.add(new UiScenarios.Target("terra-bloque", 60, () -> outil(scene(Profil.EAU, Brosse.Mode.APLANIR, 13).auBord()), pose));
         targets.add(new UiScenarios.Target("terra-nuit", 60, () -> outil(scene(Profil.PENTE, Brosse.Mode.APLANIR, 13).deNuit()), pose));
+        // The slope's outline under Solas: the shader compiles for a few seconds, and is turned off after each capture
+        targets.add(new UiScenarios.Target("terra-shaders", 200, () -> sousShaders(scene(Profil.PENTE, Brosse.Mode.APLANIR, 13)), pose));
 
         // Rain takes 100 ticks to fade in or out on the client: the night ones go last, with time to settle
         targets.add(new UiScenarios.Target("aerienne-jour", 130, () -> aerienne(false, false), pose));
@@ -667,6 +669,18 @@ public final class TerraShots
             ETAPES.clear();
             ticks = 0;
             TerraTool.relacher();
+        });
+    }
+
+    private static void sousShaders(final Scene scene)
+    {
+        BuildMode.shaders(true);
+        outil(scene);
+        UiScenarios.apresCapture(() -> {
+            ETAPES.clear();
+            ticks = 0;
+            TerraTool.relacher();
+            BuildMode.shaders(false);
         });
     }
 

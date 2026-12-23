@@ -1272,7 +1272,7 @@ public final class BuildMode
     }
 
     /** Iris with the first Solas pack of the shaderpacks folder, or no shader; saved, then reloaded. */
-    private static void shaders(final boolean on)
+    public static void shaders(final boolean on)
     {
         try
         {
