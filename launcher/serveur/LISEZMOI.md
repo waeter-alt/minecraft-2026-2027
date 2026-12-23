@@ -1,50 +1,53 @@
-# Serveur de playtest : à installer chez Luca
+# Serveur de L'Interrègne (V1) : mode d'emploi pour Luca
 
-Dossier prêt à envoyer en FTP à la racine du serveur. Cadre : alpha 0.1.0, 2 joueurs (Duncan et Luca), monde créé de zéro, les villes sont posées par les joueurs. Pour l'hébergement durable de l'événement, voir `../HOSTING.md`.
+Ce dossier monte le serveur du test multijoueur V1 : NeoForge **21.1.268**, les mods serveur du pack des joueurs, les configs du projet et le monde **Couronne_vacante** (cité impériale et donjons déjà en place).
 
-## Ce que contient le dossier
+## Installer (une fois)
+
+Il faut **Java 21** (`java -version` doit dire 21).
+
+**Sur un PC Windows** (le tien ou celui qui fait tourner le serveur), depuis ce dossier, dans PowerShell :
+
+```powershell
+.\installer.ps1 -Dossier C:\ServeurInterregne
+```
+
+Le script installe NeoForge, les mods, les configs et le monde (1,5 Go à télécharger). Ensuite :
+
+1. Ouvre `C:\ServeurInterregne\eula.txt` (il apparaît au premier lancement) et mets `eula=true`.
+2. Lance `run.bat`. Le serveur est prêt quand la console affiche `Done (…s)!`.
+3. Dans la console : `op <ton pseudo>`.
+4. Ouvre les ports `25565/TCP` (jeu) et `24454/UDP` (chat vocal).
+
+**Chez un hébergeur (FTP seulement)** : lance le même script sur ton PC, puis envoie tout le dossier obtenu en FTP à la racine du serveur. Dans le panneau de l'hébergeur, choisis NeoForge **21.1.268** et Java 21, et règle « nom du monde » sur `Couronne_vacante` si le panneau le demande.
+
+## Lancer
+
+`run.bat`, et c'est tout. Les joueurs passent par le launcher, puis Multijoueur, puis l'adresse du serveur.
+
+## Mettre à jour
+
+Quand Duncan annonce une nouvelle version : arrête le serveur, relance `.\installer.ps1 -Dossier C:\ServeurInterregne` depuis un dossier du dépôt à jour, redémarre.
+
+- Les mods et les configs suivent.
+- Le monde n'est jamais remplacé : la partie continue.
+- Chez un hébergeur, renvoie en FTP les dossiers `mods/` et `config/`.
+
+Les joueurs n'ont rien à faire : leur launcher se met à jour tout seul au lancement. Si le serveur a une version d'avance ou de retard sur leur pack, il les refuse : mets toujours le serveur à jour en même temps que le pack.
+
+**Une seule fois pour la V1, côté joueurs** : le mod demande NeoForge 21.1.268, et le launcher installé avant le 24/12 est en 21.1.216. Deux façons de corriger : retélécharger le launcher depuis le site, ou dans Prism, clic droit sur l'instance, Modifier, Version, NeoForge, « Changer de version », 21.1.268.
+
+## Si ça coince
+
+- **Un joueur est refusé à la connexion** (« mismatched mod » ou registres) : le serveur et le pack n'ont pas les mêmes mods. Relance `installer.ps1`, et le joueur relance son launcher.
+- **Repartir d'un monde neuf** : supprime le dossier `Couronne_vacante`, puis relance le script.
+- **Rejouer avec les réglages de production** au lieu des timers courts du test : supprime `config/interregne-server.toml` et redémarre.
+
+## Contenu du dossier
 
 | Fichier | Rôle |
 |---|---|
-| `config/interregne-server.toml` | Profil playtest du mod : timers courts, trésor de départ 500 Couronnes, tribut de guerre 25 % du trésor. Fichier partiel, le mod complète le reste. |
-| `config/minecolonies-server.toml` | Copie de la config MineColonies de Duncan (`mod/env/config/`). Point important : **raids de barbares coupés** (`dobarbariansspawn = false`). Sans ce fichier, MineColonies les laisse actifs. |
-| `config/kirriscasino.json` | Copie de la config Kirri's Casino du pack (`mod/env/config/`) : les tables se jouent en jetons `interregne:jeton`, vendus et rachetés au pair par le changeur du casino. Sans ce fichier, Kirri garde sa config par défaut et refuse les jetons. |
-| `server.properties` | `online-mode=true` (comptes Microsoft), `spawn-protection=0`, `allow-flight=true`, `max-tick-time=-1`, 10 joueurs max. |
-| `user_jvm_args.txt` | 6 Go de mémoire (flags Aikar). À monter à 8 Go si la machine de Luca a 16 Go ou plus. |
-
-Rien à mettre dans `world/` : le monde se crée au premier démarrage. **Pas de `eula.txt`** : c'est à Luca de l'accepter lui-même (`eula=true`).
-
-## Ordre d'installation
-
-1. **NeoForge 21.1.216 exactement** (version figée du projet, ni plus récente ni plus ancienne) et **Java 21**. Si l'hébergeur propose un sélecteur de version, choisir cette version-là.
-2. **Mods côté serveur.** Deux voies, selon ce que permet l'hébergeur :
-   - *Il laisse lancer une commande ou un script* : depuis la racine du serveur, avant chaque démarrage,
-     ```
-     java -jar packwiz-installer-bootstrap.jar -g -s server https://raw.githubusercontent.com/waeter-alt/minecraft-2026-2027/main/launcher/pack/pack.toml
-     ```
-     (le `.jar` vient de `github.com/packwiz/packwiz-installer-bootstrap`). Il installe les mods serveur et le mod `interregne` 0.1.0-alpha, donjon compris, sans les mods client.
-   - *FTP seulement* : Duncan lance cette même commande sur son PC dans un dossier vide, puis envoie le dossier `mods/` obtenu en FTP (59 jars, environ 230 Mo, sans les mods client). Le reste (`config/`, `server.properties`, `user_jvm_args.txt`) vient de ce dossier du dépôt. À refaire si le pack change (nouvelle version du mod `interregne`).
-3. **Envoyer par FTP** à la racine du serveur : `server.properties`, `user_jvm_args.txt` et le dossier `config/` (il fusionne avec le `config/` existant, ne rien supprimer d'autre).
-4. **Ports ouverts** : `25565/TCP` (jeu) et `24454/UDP` (chat vocal, Simple Voice Chat). Sans le UDP, le jeu marche mais pas la voix.
-5. **Démarrer**, puis accepter l'EULA si le premier démarrage s'arrête dessus, et redémarrer.
-
-## Vérifications au premier démarrage (2 minutes)
-
-- Le log finit par `Done (…s)!` sans exception `fr.kodistan`. Un `NoSuchFile null1.blueprint` au premier Relais est du bruit connu.
-- Ouvrir `config/interregne-server.toml` : il doit être **devenu long** (le mod a ajouté toutes les clés) et contenir `warTributePercent = 25` et `foundingTreasury = 500`, avec **aucune ligne `warTribute =`** (l'ancienne clé fixe).
-- Dans `config/minecolonies-server.toml`, `dobarbariansspawn = false` est toujours là.
-- S'il existe un dossier `world/serverconfig/` avec un `interregne-server.toml` dedans, il **prend le pas** sur `config/` : le supprimer.
-
-## Avant la première partie
-
-Luca se donne les droits : `op <son pseudo>` dans la console. Puis, une fois le monde créé (`mod/docs/plan-de-test-playtest.md`, section 0 bis) :
-
-1. `/commerce empire poser` pose les Entrepôts de la Couronne (bloc `marche_imperial`) à 6 blocs à l'est du spawn.
-2. `/commerce empire marches` vérifie qu'il est connu.
-3. `/couronnes frapper` donne des Couronnes de test à qui en veut.
-
-Les joueurs lancent le jeu avec le launcher (pack 0.1.0-alpha) et tapent eux-mêmes l'adresse du serveur : il n'y a pas d'auto-join.
-
-## Pour garder une trace
-
-À la fin du playtest : sauvegarder le dossier `world/` (copie en FTP), puis, si le serveur doit continuer, remettre les timers de production en supprimant `config/interregne-server.toml` (voir l'en-tête du fichier).
+| `installer.ps1` | Installation et mise à jour. |
+| `config/` | Configs serveur du projet (copie de `mod/env/config`, sans les réglages client). `interregne-server.toml` est le profil de test : chantiers de 5 à 15 s, guerre et routes rapides, trésor de départ 500. `minecolonies-server.toml` coupe les raids de barbares et la commande d'officier pour les joueurs. |
+| `server.properties` | Monde `Couronne_vacante`, comptes Microsoft (`online-mode=true`), PvP, vol autorisé, 10 joueurs. |
+| `user_jvm_args.txt` | 6 Go de mémoire. Monte à 8 Go si la machine a 16 Go ou plus. |
