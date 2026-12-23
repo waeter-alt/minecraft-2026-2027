@@ -526,7 +526,7 @@ public final class CatalogueScreen extends ParchmentScreen
     }
 
     /**
-     * MineColonies' research lines ("Le/La X nécessite une recherche" / "à l'Université pour construire") as one plain sentence.
+     * Drops MineColonies' research lines: research is gone (ResearchManagerMixin).
      */
     private static List<MutableComponent> readable(final List<MutableComponent> requirements)
     {
@@ -534,11 +534,7 @@ public final class CatalogueScreen extends ParchmentScreen
         for (final MutableComponent requirement : requirements)
         {
             final String key = requirement.getContents() instanceof TranslatableContents t ? t.getKey() : "";
-            if (key.equals("com.minecolonies.coremod.research.item1"))
-            {
-                lines.add(Component.literal("Se débloque par une recherche à l'Université."));
-            }
-            else if (!key.equals("com.minecolonies.coremod.research.item2"))
+            if (!key.equals("com.minecolonies.coremod.research.item1") && !key.equals("com.minecolonies.coremod.research.item2"))
             {
                 lines.add(requirement);
             }
