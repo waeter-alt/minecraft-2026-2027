@@ -4,6 +4,7 @@ import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.cite.CiteGarde;
 import fr.kodistan.interregne.colony.FondationLimites;
+import fr.kodistan.interregne.commerce.ImperialGate;
 import fr.kodistan.interregne.music.CityZone;
 import fr.kodistan.interregne.routes.plan.HeightField;
 import fr.kodistan.interregne.routes.plan.Lead;
@@ -150,9 +151,9 @@ public final class RoutePlanning
             return MAX_DISTANCE;
         }
         final int marge = CiteGarde.marge();
-        final int[] arrivee = RouteCite.bridgeEnd(zone, marge);
+        final BlockPos arrivee = ImperialGate.porteSud(level);
         final double[] centre = FondationLimites.centre(zone);
-        final int dist = (int) Math.ceil(Math.hypot(arrivee[0] - centre[0], arrivee[1] - centre[1]));
+        final int dist = (int) Math.ceil(Math.hypot(arrivee.getX() - centre[0], arrivee.getZ() - centre[1]));
         int rayon;
         try
         {

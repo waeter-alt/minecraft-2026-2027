@@ -9,7 +9,6 @@ import fr.kodistan.interregne.routes.RouteCite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.levelgen.Heightmap;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -18,7 +17,7 @@ import java.util.List;
 
 /**
  * Where a colony's caravans to the Empire arrive. In a world with an imperial city, one place only: the south gate of
- * the city, at the first block out of its lands on the axis of the south bridge (no road enters the lands). In a world
+ * the city, on the axis of the south bridge at the first open ground out of its lands (no road enters the lands). In a world
  * without one (test worlds), the Entrepôts de la Couronne blocks ({@code marche_imperial}, a dock; the counter inside
  * the city is not one). This is the only place that knows it: the roads and caravans follow.
  */
@@ -99,15 +98,13 @@ public final class ImperialGate
     }
 
     /**
-     * The first column out of the city's lands on the axis of the south bridge, on its ground. The bridge lies some
-     * 400 blocks from the centre, out of the spawn chunks: its chunk is loaded here, synchronously.
+     * Where the roads end: on the axis of the south bridge, out of the city's lands, at the first open ground a road can
+     * come to ({@link RouteCite#porteOuverte}). The bridge lies some 400 blocks from the centre, out of the spawn chunks:
+     * the chunks along its axis are loaded here, synchronously, once.
      */
     public static BlockPos calculer(final ServerLevel level, final CityZone zone)
     {
-        final int[] end = RouteCite.bridgeEnd(zone, CiteGarde.marge());
-        level.getChunk(end[0] >> 4, end[1] >> 4);
-        final int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, end[0], end[1]) - 1;
-        return new BlockPos(end[0], y, end[1]);
+        return RouteCite.porteOuverte(level, zone, CiteGarde.marge());
     }
 
     /**
