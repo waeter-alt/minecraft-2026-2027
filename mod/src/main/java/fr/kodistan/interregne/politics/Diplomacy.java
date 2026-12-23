@@ -304,7 +304,7 @@ public final class Diplomacy
         if (wait != 0)
         {
             return wait < 0 ? "Pas pour l'instant : la guerre n'est pas encore ouverte, ou les troupes de " + attacker.getName() + " sont en campagne."
-                            : "Repousse un assaut, ou attends encore " + (wait / 1200 + 1) + " min d'inaction de " + attacker.getName() + ".";
+                            : "Attends encore " + (wait / 1200 + 1) + " min d'inaction de " + attacker.getName() + ".";
         }
         if (WarMarches.marching(attacker.getID(), colony.getID()))
         {
@@ -318,6 +318,28 @@ public final class Diplomacy
         settle(server, attacker, colony, WarRecapPayload.REDDITION,
           "§a" + colony.getName() + " exige la reddition§r de " + attacker.getName() + (tribute > 0 ? " et reçoit " + tribute + " couronnes de tribut." : "."), tribute);
         return null;
+    }
+
+    /**
+     * {@code WarAssaults.end}: an assault of this war was repelled (troops all fallen, or time out). The attacker loses
+     * the war with the demanded surrender's terms (Duncan, 2026-12-24): tribute, Influence to the defender, shield to
+     * the attacker. Nothing when the war is already over (the tutorial rival closes its own). Without a blow struck
+     * ({@code engaged} false) the defender gets no Influence, or two complicit towns could farm it (GUE-06).
+     */
+    public static void assaultRepelled(final MinecraftServer server, final IColony attacker, final IColony defender, final boolean engaged)
+    {
+        if (!Wars.get(server).declaredBy(attacker.getID(), defender.getID()))
+        {
+            return;
+        }
+        if (WarMarches.marching(attacker.getID(), defender.getID()))
+        {
+            WarMarches.recall(server, attacker, defender.getID());
+        }
+        final long tribute = WarRules.takeTribute(RegionalTreasury.get(server), attacker, defender, Config.WAR_TRIBUTE_PERCENT.get(), Config.WAR_TREASURY_RESERVE.get());
+        settle(server, attacker, defender, WarRecapPayload.REPOUSSE,
+          "§a" + defender.getName() + " repousse l'assaut§r de " + attacker.getName() + " et gagne la guerre"
+            + (tribute > 0 ? " : " + tribute + " couronnes de tribut." : "."), tribute, engaged);
     }
 
     /**
@@ -538,6 +560,12 @@ public final class Diplomacy
     private static void settle(final MinecraftServer server, final IColony attacker, final IColony defender, final int outcome, final String news,
                                final long tribute)
     {
+        settle(server, attacker, defender, outcome, news, tribute, true);
+    }
+
+    private static void settle(final MinecraftServer server, final IColony attacker, final IColony defender, final int outcome, final String news,
+                               final long tribute, final boolean victoryInfluence)
+    {
         final Wars wars = Wars.get(server);
         // Read before end(), which forgets the war's tally.
         final long[] tally = wars.stats(attacker.getID(), defender.getID());
@@ -552,7 +580,7 @@ public final class Diplomacy
         final IColony loser = winner == attacker ? defender : attacker;
         final long shieldTicks = Config.WAR_SHIELD_SECONDS.get() * 20L;
         wars.shield(WarRules.shielded(outcome, attacker.getID(), defender.getID()), server.overworld().getGameTime() + shieldTicks);
-        final long influence = Config.WAR_VICTORY_INFLUENCE.get();
+        final long influence = victoryInfluence ? Config.WAR_VICTORY_INFLUENCE.get() : 0L;
         if (influence > 0)
         {
             Influence.add(server, winner.getID(), influence, "victoire sur " + loser.getName());
@@ -560,14 +588,19 @@ public final class Diplomacy
         Proclamations.announce(server, news);
         final int minutes = (int) Math.ceil(shieldTicks / 1200.0);
         // Tutorial n°2: the rival comes back once the town is rebuilt, whatever the shield says
-        final String shieldNote = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, loser.getID(), winner.getID())
-                                    ? winner.getName() + " reviendra quand ta ville sera reconstruite."
-                                    : "personne ne peut te déclarer la guerre pendant " + minutes + " min.";
+        final boolean tuto = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, loser.getID(), winner.getID());
+        final String shieldNote = tuto && loser == defender ? winner.getName() + " reviendra quand ta ville sera reconstruite."
+                                : tuto ? "déclare-lui à nouveau la guerre."
+                                : "personne ne peut te déclarer la guerre pendant " + minutes + " min.";
         final String gain = influence > 0 ? "+" + influence + " d'Influence" : "";
         if (outcome == WarRecapPayload.REDDITION)
         {
             notifyMembers(server, attacker, "Reddition exigée par " + defender.getName() + " : " + (tribute > 0 ? tribute + " couronnes de tribut versées, " : "")
                                               + shieldNote);
+        }
+        else if (outcome == WarRecapPayload.REPOUSSE)
+        {
+            notifyMembers(server, attacker, "Assaut repoussé, guerre perdue : " + (tribute > 0 ? tribute + " couronnes de tribut versées, " : "") + shieldNote);
         }
         else if (outcome == WarRecapPayload.ABANDON)
         {

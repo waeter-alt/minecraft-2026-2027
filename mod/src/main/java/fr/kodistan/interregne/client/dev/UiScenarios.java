@@ -582,6 +582,7 @@ public final class UiScenarios
                     targets.add(new Target("war-recap-abandon-loss", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(false, fr.kodistan.interregne.network.WarRecapPayload.ABANDON))));
                     targets.add(new Target("war-recap-reddition-win", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.REDDITION))));
                     targets.add(new Target("war-recap-reddition-loss", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(false, fr.kodistan.interregne.network.WarRecapPayload.REDDITION))));
+                    targets.add(new Target("war-recap-repousse-loss", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(false, fr.kodistan.interregne.network.WarRecapPayload.REPOUSSE))));
                     targets.add(new Target("war-recap-defense-aid", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(withAid(fakeRecap(false, fr.kodistan.interregne.network.WarRecapPayload.CONQUEST)))));
                     targets.add(new Target("war-recap-defense-aid-win", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(withAid(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.ABANDON)))));
                     targets.add(new Target("war-recap-break", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.BREAK))));
@@ -1582,7 +1583,8 @@ public final class UiScenarios
               0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         }
         final boolean capitulation = outcome == fr.kodistan.interregne.network.WarRecapPayload.CAPITULATION
-                                       || outcome == fr.kodistan.interregne.network.WarRecapPayload.REDDITION;
+                                       || outcome == fr.kodistan.interregne.network.WarRecapPayload.REDDITION
+                                       || outcome == fr.kodistan.interregne.network.WarRecapPayload.REPOUSSE;
         return new fr.kodistan.interregne.network.WarRecapPayload(victory, outcome, "Hautebrume-sur-Loire", "Valdorée", red, blue,
           20L * 60 * 72, capitulation ? 2 : 4, 38, 11, capitulation ? 3 : 7, 18_450, 9, capitulation ? 25_000 : 0,
           120, 20L * 60 * 60 * 2);

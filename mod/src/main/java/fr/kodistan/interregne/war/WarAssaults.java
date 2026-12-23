@@ -2477,8 +2477,8 @@ public final class WarAssaults
     }
 
     /**
-     * @param repelled whether the defender pushed it back (its troops all fell, or its time ran out): what lets the
-     *                 defender demand the attacker's surrender (see {@link Wars#surrenderWait})
+     * @param repelled whether the defender pushed it back (its troops all fell, or its time ran out): the attacker then
+     *                 loses the war ({@link Diplomacy#assaultRepelled})
      * @param gone     the id of the colony that no longer exists (-1 for a normal end), {@code goneServer} the way to the world then
      */
     private static void end(final Assault assault, final String line, final boolean repelled, @Nullable final MinecraftServer goneServer, final int gone)
@@ -2571,6 +2571,11 @@ public final class WarAssaults
             }
             Alliances.broadcast(level.getServer(), assault.attacker, assault.defender);
             fr.kodistan.interregne.tutorial.Rivale.onAssautFini(level.getServer(), assault.attacker, assault.defender, repelled);
+            // After the rival's own ending: a repelled assault loses the attacker its war (Duncan, 2026-12-24)
+            if (repelled)
+            {
+                Diplomacy.assaultRepelled(level.getServer(), assault.attacker, assault.defender, assault.engaged);
+            }
         }
     }
 

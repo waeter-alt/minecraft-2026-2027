@@ -32,7 +32,7 @@ Par ordre de priorité :
 
 - Départ : 8 minutes.
 - Chaque bâtiment ou muraille tombé rajoute 90 secondes, chaque garde tué 30 secondes. Le temps restant ne dépasse jamais 12 minutes.
-- À zéro, l'assaut est **repoussé** : les troupes survivantes rentrent aux tours.
+- À zéro, l'assaut est **repoussé** : les troupes survivantes rentrent aux tours, et l'attaquant perd la guerre (voir « Assaut repoussé »).
 - Le chrono s'affiche dans une barre en haut de l'écran pour les membres des deux colonies connectés.
 
 ## Murs des joueurs (règles validées le 2026-12-19)
@@ -71,19 +71,26 @@ Code : `war/SiegeBanners` (règles), `war/SiegeBannerEntity` (modèle), `client/
 - Les autres colonies en guerre contre D sont refusées : « D est aux prises avec A : encore N min avant de pouvoir l'attaquer. » Le refus tombe au départ de la troupe (le bouton « Lancer l'assaut » est grisé dans la Diplomatie, la raison au survol) et à l'arrivée si la fenêtre s'est fermée entre-temps.
 - La fenêtre expirée, le premier qui lance un assaut prend une nouvelle fenêtre de 2 h. Le verrou tombe aussitôt que la guerre A–D se termine (paix, capitulation, reddition, chute). Il est sauvegardé (`Wars`) et survit à un redémarrage.
 
+## Assaut repoussé : l'attaquant perd la guerre (Duncan, 2026-12-24)
+
+Un assaut fini sans prise de l'hôtel de ville parce que toutes les troupes sont tombées ou que le chrono a atteint zéro ferme aussitôt la guerre, perdue par l'attaquant, aux conditions de la reddition imposée ci-dessous : troupes en marche rappelées, tribut, Influence de victoire au défenseur, bouclier de 2 h à l'attaquant. Bilan de guerre des deux côtés, cause « Assaut repoussé ». Un rappel par l'attaquant ou un arrêt du serveur ne comptent pas.
+
+Sans un coup porté pendant l'assaut (GUE-06), le défenseur ne gagne ni l'Influence de l'assaut repoussé ni celle de la victoire : la guerre se ferme quand même.
+
+Tuto de la rivale : son assaut repoussé ferme sa guerre sans bouclier ni tribut (`Rivale.onAssautFini`), et la revanche du joueur est une autre guerre, déclarée par lui. Si l'assaut du joueur est repoussé pendant la revanche, il perd cette guerre comme n'importe quel attaquant et peut la redéclarer, gratuitement.
+
 ## Reddition imposée par le défenseur
 
-Bouton « Exiger la reddition » de l'onglet Diplomatie, à côté de « Capituler » (deux clics). Disponible quand, dans cette guerre :
+Bouton « Exiger la reddition » de l'onglet Diplomatie, à côté de « Capituler » (deux clics). Disponible quand, dans cette guerre (un assaut repoussé, lui, ferme la guerre tout seul) :
 
-- **(a)** le défenseur a **repoussé** au moins un assaut : un assaut fini sans prise de l'hôtel de ville parce que toutes les troupes sont tombées ou que le chrono a atteint zéro (un rappel par l'attaquant ou un arrêt du serveur ne comptent pas) ; **ou**
-- **(b)** l'attaquant n'a lancé **aucun assaut depuis 6 h de temps de jeu** (`warIdleSurrenderHours`), comptées depuis la fin du préavis ou la fin de son dernier assaut. Troupes en marche ou sur le terrain : pas d'inaction, donc indisponible.
+- l'attaquant n'a lancé **aucun assaut depuis 6 h de temps de jeu** (`warIdleSurrenderHours`), comptées depuis la fin du préavis ou la fin de son dernier assaut. Troupes en marche ou sur le terrain : pas d'inaction, donc indisponible.
 
 Effets : la guerre se ferme comme une défaite de l'attaquant (ses troupes rentrent). Un **tribut** est pris au trésor régional de l'attaquant et versé au défenseur : une part de ce trésor (`warTributePercent`, 25 % par défaut, comme pour la capitulation), sans jamais descendre sous la réserve inviolable du butin (`warTreasuryReserve`) ; il peut donc être partiel ou nul. Le défenseur gagne l'Influence de victoire (`warVictoryInfluence`). Le **bouclier de 2 h va à l'attaquant**, qui a perdu. Bilan de guerre des deux côtés, cause « Reddition imposée ». Indisponible : bouton grisé, le survol dit la condition manquante et le temps d'inaction restant.
 
 ## Fins d'assaut
 
 - Hôtel de ville tombé : victoire de l'attaquant.
-- Toutes les troupes mortes : repoussé (compte pour la reddition imposée).
+- Toutes les troupes mortes : repoussé, l'attaquant perd la guerre.
 - Chrono à zéro : repoussé (idem).
 - Rappel des troupes par l'attaquant, ou arrêt du serveur.
 

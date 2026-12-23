@@ -32,6 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * GUE-06 (pré-test 2026-12-22): an assault that runs out its chrono without a blow struck gives no Influence to anyone,
  * so two complicit towns cannot farm it by sending one soldier at each other and waiting. A blow (a troop hit, or a
  * player of one side hitting the other) is combat, and a repelled assault then earns its Influence as before.
+ * Either way a repelled assault loses the attacker its war (Duncan, 2026-12-24): closed, attacker shielded.
  */
 @GameTestHolder(InterregneMod.MODID)
 @PrefixGameTestTemplate(false)
@@ -69,6 +70,24 @@ public final class AssautSansCombatTests
               .getHolderOrThrow(DamageTypes.GENERIC_KILL), defender), 1.0F);
             helper.assertTrue(WarAssaults.engaged(town), "coup au soldat non compté (hurt=" + hurt + ", vie " + before + " -> "
                                                                              + troop.getHealth() + ", invulnérable=" + troop.isInvulnerable() + ")");
+        }, true);
+    }
+
+    /** Duncan, 2026-12-24: the attacker whose assault is repelled loses the war, the defender's victory paid as usual. */
+    @GameTest(template = "empty", batch = "assaut_repousse_defaite", timeoutTicks = 300)
+    public static void aRepelledAssaultLosesTheWar(final GameTestHelper helper)
+    {
+        scenario(helper, "rd", (attacker, defender, town) -> {
+            // Every troop falls to the defender: the other way an assault is repelled, before its chrono
+            final List<AssaultTroop> troops = WarAssaults.troopsOf(town);
+            helper.assertTrue(!troops.isEmpty(), "aucune troupe sur le terrain");
+            for (final AssaultTroop troop : troops)
+            {
+                troop.invulnerableTime = 0;
+                troop.hurt(new DamageSource(helper.getLevel().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
+                  .getHolderOrThrow(DamageTypes.GENERIC_KILL), defender), Float.MAX_VALUE);
+            }
+            helper.assertTrue(!WarAssaults.hasAssault(town), "toutes les troupes tombées, l'assaut continue");
         }, true);
     }
 
@@ -152,11 +171,13 @@ public final class AssautSansCombatTests
         }));
         helper.runAfterDelay(80, () -> step(helper, clean, () -> {
             helper.assertTrue(!WarAssaults.hasAssault(d), "le premier assaut n'est pas fini au chrono");
-            final long repelled = Config.INFLUENCE_REPELLED.get();
+            helper.assertTrue(!wars.declaredBy(a.getID(), d.getID()), "assaut repoussé : la guerre de l'attaquant dure encore");
+            helper.assertTrue(wars.shieldLeft(a.getID(), server.overworld().getGameTime()) > 0, "assaut repoussé : l'attaquant, vaincu, n'a pas le bouclier");
+            final long repelled = Config.INFLUENCE_REPELLED.get() + Config.WAR_VICTORY_INFLUENCE.get();
             final long gainD = Influence.get(server, d.getID()) - before[1];
             if (paid)
             {
-                helper.assertTrue(gainD == repelled, "assaut avec combat : le défenseur devait gagner " + repelled + ", il a " + gainD);
+                helper.assertTrue(gainD == repelled, "assaut avec combat : le défenseur devait gagner " + repelled + " (repoussé + victoire), il a " + gainD);
                 helper.succeed();
                 clean.run();
                 return;
