@@ -117,7 +117,7 @@ rcon item replace entity Duncan hotbar.4 with minecolonies:blockhuttownhall
 1: waitscreen 200 Construire
 1: wait 40
 1: screen
-1: click Valider
+1: click construire
 1: waitscreen 200 Fonde ta ville
 capture 1 fonde-ta-ville
 1: type Brumeval
@@ -151,7 +151,7 @@ rcon item replace entity Duncan hotbar.6 with minecolonies:blockhutwarehouse
 1: waitscreen 200 Construire
 1: wait 40
 1: screen
-1: click Valider
+1: click construire
 1: wait 400
 1: use $X1 $Y1 $Z1 north
 1: wait 40
