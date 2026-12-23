@@ -164,6 +164,67 @@ public final class ImperialAchatTests
     }
 
     /**
+     * From the order to the warehouse on the game's own clock: ordered as the Relais does (the counter price times the
+     * markup taken from the treasury), one step of road per game tick out to the gate and back, and the crates filed in
+     * the town's warehouse. The contract is taken off the server's list so only this test moves it (the server would look
+     * for the town among MineColonies' colonies, which do not have it).
+     */
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void anOrderEndsWithTheCratesInTheTownsWarehouse(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final MinecraftServer server = level.getServer();
+        final RegionalTreasury treasury = RegionalTreasury.get(server);
+        final ImperialMarket market = ImperialMarket.get(server);
+        final Contracts contracts = Contracts.get(server);
+        final Crate crate = Crate.BRIQUE;
+        final int before = market.stock(crate);
+        market.setStock(crate, 40);
+        final long prix = Contracts.prixAchatImperial(server, crate, 4);
+        final IColony town = town(treasury, 9761, prix);
+        final IntFunction<IColony> colonies = id -> id == 9761 ? town : null;
+        final RackSink warehouse = RackSink.ready(4, 4);
+        final long[] path = road(helper, 24);
+        final int count = contracts.all().size();
+        final String refusal = contracts.commanderImperial(server, town, crate, 4, path);
+        if (refusal != null || contracts.all().size() != count + 1)
+        {
+            market.setStock(crate, before);
+            helper.fail("the order must pass: " + refusal);
+            return;
+        }
+        final Contract contract = contracts.all().get(contracts.all().size() - 1);
+        contracts.all().remove(contract);
+        final boolean[] over = {false};
+        final int[] turnedAt = {-1};
+        final int[] ticks = {0};
+        helper.onEachTick(() ->
+        {
+            if (over[0])
+            {
+                return;
+            }
+            ticks[0]++;
+            over[0] = contracts.tickAchat(server, level, contract, 1.0, false, true, colonies, sink -> warehouse);
+            if (turnedAt[0] < 0 && contract.phase == Contract.RETOUR)
+            {
+                turnedAt[0] = ticks[0];
+            }
+        });
+        helper.succeedWhen(() ->
+        {
+            EcoTests.check(helper, over[0], "the caravan is still on the road after " + ticks[0] + " ticks");
+            EcoTests.check(helper, turnedAt[0] > 0 && turnedAt[0] < ticks[0], "the caravan must turn round at the gate before coming back");
+            EcoTests.expect(helper, 4, inRacks(warehouse, crate), "the 4 crates in the town's warehouse");
+            EcoTests.expect(helper, 0, treasury.balance(town), "the price stays paid");
+            EcoTests.expect(helper, 36, market.stock(crate), "the Empire's stock stays lowered");
+            InterregneMod.LOGGER.info("[GameTest achat] 4 × {} rangées à l'entrepôt de la ville d'essai #9761 après {} tics (demi-tour au tic {}), {} payés",
+              crate.id(), ticks[0], turnedAt[0], prix);
+            market.setStock(crate, before);
+        });
+    }
+
+    /**
      * A full warehouse: the caravan waits at the door and files the rest when room is made, as a trade caravan does.
      */
     @GameTest(template = "empty")
