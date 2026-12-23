@@ -138,7 +138,8 @@ public final class HutProduction
             }
             default -> ServiceHuts.cycle(colony, level, building, id);
         }
-        // Crafters (the plantation's paper too) turn the warehouse's surplus into what it lacks
+        // Crafters know every recipe their level unlocks, then (the plantation's paper too) turn the warehouse's surplus into what it lacks
+        ArtisanRecipes.sync(level, building);
         Workshops.craftSurplus(colony, building);
     }
 
@@ -194,6 +195,7 @@ public final class HutProduction
     public static void afterConstruction(final ServerLevel level, final IColony colony, final IBuilding building)
     {
         final String id = Huts.id(building);
+        ArtisanRecipes.sync(level, building);
         if (Pens.isBreeder(building))
         {
             Pens.restock(level, building);

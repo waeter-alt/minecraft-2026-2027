@@ -64,8 +64,7 @@ public final class Workshops
 
     public static void craftSurplus(final IColony colony, final IBuilding building)
     {
-        final List<AbstractCraftingBuildingModule> modules = building.getModulesByType(AbstractCraftingBuildingModule.class);
-        if (modules.isEmpty() || !(colony.getWorld() instanceof ServerLevel level))
+        if (building.getModulesByType(AbstractCraftingBuildingModule.class).isEmpty() || !(colony.getWorld() instanceof ServerLevel level))
         {
             return;
         }
@@ -75,9 +74,31 @@ public final class Workshops
         {
             return;
         }
+        if (Huts.SIFTER.equals(Huts.id(building)))
+        {
+            supplyMeshes(racks, building.getBuildingLevel(), sifterKey(level, building), budgetOf(building), level.getGameTime());
+        }
+        final List<ItemStack> brought = new ArrayList<>();
+        final List<ItemStack> made = new ArrayList<>();
+        final boolean crafted = craft(level, building, racks, brought, made);
+        if (Huts.SIFTER.equals(Huts.id(building)))
+        {
+            noteMeshes(racks, building.getBuildingLevel(), sifterKey(level, building));
+        }
+        if (crafted)
+        {
+            MagicNetwork.show(level, colony, warehouse.getPosition(), building.getPosition(), warehouse.getPosition(), brought);
+            MagicNetwork.show(level, colony, building.getPosition(), warehouse.getPosition(), warehouse.getPosition(), made);
+        }
+    }
 
+    /**
+     * The recipes the crafter holds and the player left switched on.
+     */
+    public static List<IRecipeStorage> activeRecipes(final IBuilding building)
+    {
         final List<IRecipeStorage> recipes = new ArrayList<>();
-        for (final AbstractCraftingBuildingModule module : modules)
+        for (final AbstractCraftingBuildingModule module : building.getModulesByType(AbstractCraftingBuildingModule.class))
         {
             final List<IToken<?>> disabled = ((AbstractCraftingBuildingModuleAccessor) module).interregne$disabledRecipes();
             for (final IToken<?> token : new ArrayList<>(module.getRecipes()))
@@ -90,24 +111,35 @@ public final class Workshops
                 }
             }
         }
+        return recipes;
+    }
 
-        if (Huts.SIFTER.equals(Huts.id(building)))
-        {
-            supplyMeshes(racks, building.getBuildingLevel(), sifterKey(level, building), budgetOf(building), level.getGameTime());
-        }
-
-        final String key = colony.getID() + ":" + building.getPosition().asLong();
+    /**
+     * One production cycle of a crafter on these racks (the warehouse's): what it took and made is noted in
+     * {@code brought} and {@code made}. True when it made anything.
+     */
+    public static boolean craft(final ServerLevel level, final IBuilding building, final IItemHandler racks, final List<ItemStack> brought, final List<ItemStack> made)
+    {
+        final List<IRecipeStorage> recipes = activeRecipes(building);
+        final String key = building.getColony().getID() + ":" + building.getPosition().asLong();
         int budget = budgetOf(building);
         boolean crafted = false;
-        final List<ItemStack> brought = new ArrayList<>();
-        final List<ItemStack> made = new ArrayList<>();
+        // Worked out once: a crafter may know hundreds of recipes
+        final java.util.Set<IRecipeStorage> undoing = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (final IRecipeStorage recipe : recipes)
+        {
+            if (undoes(recipe, recipes))
+            {
+                undoing.add(recipe);
+            }
+        }
         for (final IRecipeStorage recipe : recipes)
         {
             if (budget <= 0)
             {
                 break;
             }
-            if (undoes(recipe, recipes))
+            if (undoing.contains(recipe))
             {
                 continue;
             }
@@ -135,15 +167,7 @@ public final class Workshops
                 MagicNetwork.note(made, recipe.getPrimaryOutput(), recipe.getPrimaryOutput().getCount());
             }
         }
-        if (Huts.SIFTER.equals(Huts.id(building)))
-        {
-            noteMeshes(racks, building.getBuildingLevel(), sifterKey(level, building));
-        }
-        if (crafted)
-        {
-            MagicNetwork.show(level, colony, warehouse.getPosition(), building.getPosition(), warehouse.getPosition(), brought);
-            MagicNetwork.show(level, colony, building.getPosition(), warehouse.getPosition(), warehouse.getPosition(), made);
-        }
+        return crafted;
     }
 
     /**
