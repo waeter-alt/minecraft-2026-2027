@@ -278,7 +278,16 @@ public final class ImperialRoutes extends SavedData
                     path[i] = cells[i].asLong();
                 }
                 get(level.getServer()).complete(id, market, path);
-                fr.kodistan.interregne.tutorial.Tutorial.onRoute(colony, null);
+                // A failing tutorial hook must not abort the road: the site would rerun this callback outside any guard and
+                // stop the server (GameTests: fake colonies without a building manager)
+                try
+                {
+                    fr.kodistan.interregne.tutorial.Tutorial.onRoute(colony, null);
+                }
+                catch (final RuntimeException e)
+                {
+                    InterregneMod.LOGGER.warn("[route impériale] #{} : étape du tutoriel ignorée", colony.getID(), e);
+                }
                 tell(level, id, "⚒ La route impériale est achevée : vos caravanes peuvent partir vendre à l'Empire.");
                 XpColonie.gagner(level.getServer(), XpColonie.Source.ROUTE, 0, colony);
             });
