@@ -729,6 +729,18 @@ public final class UiScenarios
                         ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
                     }));
                 }
+                // « Guerre » without a road: both prices inside, payable then short of couronnes
+                for (final long treasury : new long[] {1240L, 120L})
+                {
+                    targets.add(new Target(treasury >= 300L ? "hub-diplomacy-war" : "hub-diplomacy-war-short", () -> {
+                        final var fake = new java.util.ArrayList<fr.kodistan.interregne.network.DiplomacySyncPayload.Entry>();
+                        fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(41, "Fort-Écarlate avec un nom très long", "Eloïse", 40, 900, 900, 0, 0, 0, 0));
+                        fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(42, "Haute-Garde", "Brenn", 31, -300, 260, 0, 0, 0, 0));
+                        fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(43, "Port-Sombrebois", "Alix", 14, 410, -120, 0, 0, 2, 0));
+                        fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, treasury, fake, HUB_INFLUENCE));
+                        ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
+                    }));
+                }
                 // Assault launcher while another colony holds the defender (grey button, hover says why)
                 targets.add(new Target("hub-diplomacy-locked", () -> {
                     final var fake = new java.util.ArrayList<fr.kodistan.interregne.network.DiplomacySyncPayload.Entry>();
