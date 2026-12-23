@@ -1,0 +1,17 @@
+# [claude-build] Ce que la plaque lestee 2 ouvre.
+# ouvre le jet qui garde la plaque 3
+execute in interregne:donjon_2 run setblock 101 -22 -130 minecraft:water
+execute in interregne:donjon_2 run setblock 101 -21 -130 minecraft:water
+execute in interregne:donjon_2 run setblock 101 -20 -130 minecraft:water
+execute in interregne:donjon_2 run setblock 101 -19 -130 minecraft:water
+execute in interregne:donjon_2 run setblock 101 -18 -130 minecraft:water
+execute in interregne:donjon_2 run setblock 102 -22 -130 minecraft:water
+execute in interregne:donjon_2 run setblock 102 -21 -130 minecraft:water
+execute in interregne:donjon_2 run setblock 102 -20 -130 minecraft:water
+execute in interregne:donjon_2 run setblock 102 -19 -130 minecraft:water
+execute in interregne:donjon_2 run setblock 102 -18 -130 minecraft:water
+execute in interregne:donjon_2 run setblock 103 -22 -130 minecraft:water
+execute in interregne:donjon_2 run setblock 103 -21 -130 minecraft:water
+execute in interregne:donjon_2 run setblock 103 -20 -130 minecraft:water
+execute in interregne:donjon_2 run setblock 103 -19 -130 minecraft:water
+execute in interregne:donjon_2 run setblock 103 -18 -130 minecraft:water

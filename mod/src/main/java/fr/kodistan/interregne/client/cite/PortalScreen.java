@@ -69,12 +69,11 @@ public final class PortalScreen extends PageScreen
         final String name = arena == PortalStatePayload.CLOSED ? "Arène du jour" : "Arène du jour : Les Ténèbres";
         final List<PortalStatePayload.Row> rows = List.of(
           new PortalStatePayload.Row(0, name, false, arena, arena == PortalStatePayload.ACTIVE ? 3 : 0, 0, why),
-          new PortalStatePayload.Row(7, "Donjon 1", true, PortalStatePayload.ACTIVE, 0, 0, ""),
-          new PortalStatePayload.Row(8, "Donjon 2", true, PortalStatePayload.SOON, 5, 2, ""),
-          new PortalStatePayload.Row(9, "Donjon 3", true, PortalStatePayload.UNAVAILABLE, 0, 0,
-            "Donjon 3 mène à une dimension qui n'existe pas (interregne:donjon_3). Préviens un intendant."));
+          new PortalStatePayload.Row(7, "Donjon Suspendu", true, PortalStatePayload.ACTIVE, 0, 0, ""),
+          new PortalStatePayload.Row(8, "Donjon de la Station", true, PortalStatePayload.PREPARING, 2, 1, ""),
+          new PortalStatePayload.Row(9, "Tour des Souffles", true, PortalStatePayload.SOON, 0, 0, ""));
         final String notice = arena == PortalStatePayload.ACTIVE
-          ? "Donjon 2 n'est pas encore ouvert. Tu es inscrit : place 2. Tu y seras envoyé dès son ouverture." : why;
+          ? "Donjon de la Station se prépare. Tu es inscrit : place 1. Tu y seras envoyé dès son ouverture." : why;
         Minecraft.getInstance().setScreen(new PortalScreen(new PortalStatePayload(-1, rows, notice, arena == PortalStatePayload.ACTIVE)));
     }
 
@@ -89,7 +88,7 @@ public final class PortalScreen extends PageScreen
     {
         int ty = y;
         final int extra = Ui.banner(graphics, font, x, ty, width, Ui.State.WAIT, "Les portails",
-          "Un portail ouvert t'y envoie tout de suite. L'arène est celle du jour : ton inventaire y est mis à l'abri et tu reviens ici en sortant. Un donjon fermé n'a pas encore sa destination : inscris-toi, tu y seras envoyé dès qu'il s'ouvre, dans l'ordre.");
+          "Un portail ouvert t'y envoie tout de suite. L'arène est celle du jour : ton inventaire y est mis à l'abri et tu reviens ici en sortant. Un donjon « Bientôt » n'est pas encore ouvert : inscris-toi, tu y seras envoyé dès qu'il s'ouvre, dans l'ordre.");
         ty += 14 + extra + 4;
         if (!state.notice().isEmpty())
         {
@@ -165,6 +164,11 @@ public final class PortalScreen extends PageScreen
         else if (!row.dungeon())
         {
             sub = "Fermée";
+            color = Palette.MUTED;
+        }
+        else if (row.status() == PortalStatePayload.SOON)
+        {
+            sub = row.queue() == 0 ? "Bientôt" : "Bientôt · " + row.queue() + " en file";
             color = Palette.MUTED;
         }
         else
