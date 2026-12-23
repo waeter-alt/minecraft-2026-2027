@@ -195,7 +195,9 @@ public final class BuildModeScreen extends Screen
 
         if (!BuildMode.placed() && !orbiting && !overUi(mouseX, mouseY))
         {
-            final BlockHitResult hit = AerialCamera.pick(mouseX / (double) width, mouseY / (double) height, BuildMode.aimsAtWater());
+            // The brush stops on the water's surface: through it, its outline was drawn on the column whose bed the ray met, far
+            // from the mouse on a deep lake (red patch of j1, 047)
+            final BlockHitResult hit = AerialCamera.pick(mouseX / (double) width, mouseY / (double) height, BuildMode.aimsAtWater() || BuildMode.forTerra());
             if (hit != null)
             {
                 BuildMode.aim(hit);

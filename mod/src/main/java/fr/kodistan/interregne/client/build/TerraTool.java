@@ -125,7 +125,8 @@ public final class TerraTool
         relacher();
         cursor = null;
         mode = Brosse.Mode.APLANIR;
-        diametre = Brosse.diametre(Mth.clamp(7, Config.TERRA_BROSSE_MIN.get(), Config.TERRA_BROSSE_MAX.get()));
+        // La taille choisie reste d'une ouverture de l'outil à l'autre, comme l'historique (partie j1)
+        diametre = Brosse.diametre(Mth.clamp(diametre, Config.TERRA_BROSSE_MIN.get(), Config.TERRA_BROSSE_MAX.get()));
         oublier();
     }
 

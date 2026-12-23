@@ -974,6 +974,67 @@ class SolTest
         }
     }
 
+    @Test
+    void puitsDeLaMargeComble()
+    {
+        // Partie j1 (Entrepôt au bord du creux) : un trou de 20 au pied de la plateforme, que le tablier comble presque tout ;
+        // ses colonnes de la marge, entourées de sol, ne restent pas un puits de 20 blocs au milieu du talus
+        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> x >= 10 && x <= 13 && z >= 4 && z <= 6 ? 50 : 70);
+        final Plan plan = m.plan(70);
+        final Map<Long, Cible> f = m.parColonne(plan);
+        for (int x = 10; x <= 13; x++)
+        {
+            for (int z = 4; z <= 6; z++)
+            {
+                final Cible c = f.get(cle(x, z));
+                assertTrue(c != null && c.cible() == 70, "puits en " + x + "," + z + " : " + c);
+            }
+        }
+        m.sansMarche(plan);
+        rejoueSiBouge(m, 70);
+    }
+
+    @Test
+    void grandTrouDeLaMargeToujoursLaisse()
+    {
+        // Le même trou, mais qui file loin dans la marge : ce n'est plus un puits, il reste un creux hors d'atteinte
+        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> x >= 10 && z >= 4 && z <= 6 ? 50 : 70);
+        final Plan plan = m.plan(70);
+        for (final Cible c : plan.cibles())
+        {
+            assertTrue(m.emprise.distance(c.x(), c.z()) <= 1 || dansLeTablier(m.emprise, c.x(), c.z())
+                         || c.cible() - c.sol() <= R.ravinProfondeur(), "trop remontée : " + c);
+        }
+    }
+
+    /** Aucune colonne que le talus déplace ne finit plus basse que ses quatre voisines (un trou d'un bloc, partie j1). */
+    private static void sansCuvette(final Monde m, final Plan plan)
+    {
+        final Map<Long, Cible> f = m.parColonne(plan);
+        for (final Cible c : plan.cibles())
+        {
+            if (c.nature() != Nature.TALUS)
+            {
+                continue;
+            }
+            int bas = Integer.MAX_VALUE;
+            boolean entouree = true;
+            for (final int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
+            {
+                final int nx = c.x() + d[0];
+                final int nz = c.z() + d[1];
+                if (!m.contient(nx, nz) || !m.en(nx, nz).terre())
+                {
+                    entouree = false;
+                    break;
+                }
+                final Cible v = f.get(cle(nx, nz));
+                bas = Math.min(bas, v != null ? v.cible() : m.en(nx, nz).sol());
+            }
+            assertFalse(entouree && bas > c.cible(), "trou d'un bloc en " + c.x() + "," + c.z() + " : " + c);
+        }
+    }
+
     // --- Modes et idempotence ---
 
     private static void rejoueSansRien(final Monde m, final int p)
@@ -1028,6 +1089,7 @@ class SolTest
             final Plan plan = m.plan(p);
             assertNotEquals(Verdict.REFUS, plan.verdict(), "graine " + graine + " : " + plan.raison());
             m.sansMarche(plan);
+            sansCuvette(m, plan);
             m.appliquer(plan);
             final Plan second = m.plan(p);
             assertEquals(0, second.blocs(), "graine " + graine + " rejouée : " + second.cibles());

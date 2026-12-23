@@ -503,6 +503,8 @@ public final class Sol
     }
 
     private static final int[][] COTES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    /** Plus grand puits de la marge comblé quand le plan l'entoure de partout ({@link #comblePuits}). */
+    private static final int PUITS = 9;
 
     /** Le plus grand remblai d'une colonne du tablier (ailleurs dans la marge : {@code ravinProfondeur}). */
     public static int remblaiTablier(final Reglages reglages)
@@ -738,6 +740,7 @@ public final class Sol
                 // Un creux trop profond n'est pas comblé ; ce qui dépasse encore au bord extérieur est hors d'atteinte
                 laisse[i] = cible[i] - c.sol() > reglages.ravinProfondeur() || cible[i] != c.sol() && f.dist[i] > marge - 2 - f.bord[i];
             }
+            comblePuits(cols, plate, talus, laisse, cible, p, reglages.ravinProfondeur(), remblaiTablier(reglages), w, h);
             // Une face que la rampe ne peut pas raccorder (trop près de l'anneau extérieur) est hors d'atteinte : laissée, et
             // tout est refait sans elle
             final int[] serre = cible.clone();
@@ -804,6 +807,7 @@ public final class Sol
                 }
             }
             remonteVersObstacles(cols, talus, plate, cible, modifie, w, h);
+            combleCuvettes(cols, talus, laisse, cible, modifie, w, h);
         }
 
         // Digues : une eau de la marge (ou juste au-delà) qui borde un déblai plus bas que sa surface est comblée
@@ -838,6 +842,121 @@ public final class Sol
             modifie[i] = true;
         }
         return new Passe(cible, modifie, talus, marge, pente, aLire);
+    }
+
+    /**
+     * Le tablier comble l'essentiel d'un trou au pied de la plateforme, mais les quelques colonnes du trou qui tombent dans
+     * la marge, trop profondes pour elle, restaient un puits de 15 à 20 blocs au milieu du talus (partie j1 : l'Entrepôt au
+     * bord du creux de {@code Terrain_accidente}). Un groupe de {@value #PUITS} colonnes au plus, laissées pour leur seule
+     * profondeur et entourées de partout de colonnes que le plan garde ou comble, est comblé comme le tablier : jusqu'au plus
+     * bas de son pourtour, dans l'écart que le talus permet à chaque colonne.
+     */
+    private static void comblePuits(final Colonne[] cols, final boolean[] plate, final boolean[] talus, final boolean[] laisse, final int[] cible,
+      final int p, final int ravin, final int remblai, final int w, final int h)
+    {
+        final int n = w * h;
+        final boolean[] profond = new boolean[n];
+        for (int i = 0; i < n; i++)
+        {
+            profond[i] = talus[i] && laisse[i] && cible[i] - cols[i].sol() > ravin;
+        }
+        final boolean[] vu = new boolean[n];
+        final int[] file = new int[n];
+        for (int i = 0; i < n; i++)
+        {
+            if (!profond[i] || vu[i])
+            {
+                continue;
+            }
+            vu[i] = true;
+            file[0] = i;
+            int lus = 0;
+            int taille = 1;
+            boolean ferme = true;
+            int pourtour = Integer.MAX_VALUE;
+            while (lus < taille)
+            {
+                final int k = file[lus++];
+                if (cible[k] - cols[k].sol() > remblai)
+                {
+                    ferme = false;
+                }
+                for (final int[] d : COTES)
+                {
+                    final int nx = k % w + d[0];
+                    final int nz = k / w + d[1];
+                    if (nx < 0 || nz < 0 || nx >= w || nz >= h)
+                    {
+                        ferme = false;
+                        continue;
+                    }
+                    final int j = nx + w * nz;
+                    if (profond[j])
+                    {
+                        if (!vu[j])
+                        {
+                            vu[j] = true;
+                            file[taille++] = j;
+                        }
+                    }
+                    else if (!plate[j] && !(talus[j] && !laisse[j]))
+                    {
+                        ferme = false;
+                    }
+                    else
+                    {
+                        pourtour = Math.min(pourtour, cible[j]);
+                    }
+                }
+            }
+            if (ferme && taille <= PUITS)
+            {
+                for (int t = 0; t < taille; t++)
+                {
+                    final int k = file[t];
+                    laisse[k] = false;
+                    // cible[k] vaut ici P − e (le creux est sous l'écart permis) : on monte au pourtour, sans passer P + e
+                    cible[k] = Math.max(cible[k], Math.min(pourtour, 2 * p - cible[k]));
+                }
+            }
+        }
+    }
+
+    /**
+     * Une colonne du talus que le plan laisse plus basse que ses quatre voisines (le bruit du talus) : un trou d'un bloc,
+     * noir vu d'en haut (partie j1, au coin de la cour de l'Habitation). Elle est remontée à la plus basse de ses voisines.
+     */
+    private static void combleCuvettes(final Colonne[] cols, final boolean[] talus, final boolean[] laisse, final int[] cible, final boolean[] modifie,
+      final int w, final int h)
+    {
+        for (int i = 0; i < w * h; i++)
+        {
+            if (!talus[i] || laisse[i])
+            {
+                continue;
+            }
+            int bas = Integer.MAX_VALUE;
+            boolean cause = false;
+            boolean entouree = true;
+            for (final int[] d : COTES)
+            {
+                final int nx = i % w + d[0];
+                final int nz = i / w + d[1];
+                if (nx < 0 || nz < 0 || nx >= w || nz >= h || !cols[nx + w * nz].terre())
+                {
+                    entouree = false;
+                    break;
+                }
+                final int j = nx + w * nz;
+                bas = Math.min(bas, cible[j]);
+                cause |= modifie[j];
+            }
+            if (entouree && cause && bas > cible[i])
+            {
+                cible[i] = bas;
+                modifie[i] = cible[i] != cols[i].sol();
+            }
+        }
     }
 
     /**
