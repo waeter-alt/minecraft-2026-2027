@@ -94,7 +94,7 @@ public final class VilleAbandonneeScreen extends Screen
     {
         return List.of(
           new Confirmation.Ligne(Icon.of(Items.CHEST), "Ses huttes et ses coffres sont ouverts à tous."),
-          new Confirmation.Ligne(Icon.texture(COIN, 16), "Son trésor, " + Wallet.format(ville.tresor()) + " couronnes, est à qui le prend."),
+          new Confirmation.Ligne(Icon.texture(COIN, 16), "Son Trésor, " + Wallet.format(ville.tresor()) + " couronnes, est à qui le prend."),
           new Confirmation.Ligne(Icon.of(Items.IRON_SWORD), "Ses gardes ne défendent plus rien."));
     }
 

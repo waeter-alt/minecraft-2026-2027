@@ -227,7 +227,7 @@ public final class RelaisBody implements HutBody
             }
             final boolean failed = target.state() == RelaisStatePayload.Dock.FAILED;
             y = kit.note(graphics, x + 2, y, width - 4, failed
-              ? "Aucun tracé trouvé jusqu'à " + there + " : le prix a été rendu au trésor."
+              ? "Aucun tracé trouvé jusqu'à " + there + " : le prix a été rendu au Trésor."
               : "Il faut une route pour envoyer des caravanes. Elle reste ouverte pour toujours.",
               failed ? Palette.RED : Palette.MUTED) + 4;
             final long missing = imperial.routeCost() - imperial.treasury();
@@ -300,7 +300,7 @@ public final class RelaisBody implements HutBody
         final long cost = imperial.prixAchat(chosen.ordinal(), buyQuantity);
         final long missing = cost - imperial.treasury();
         final String why = empireStock < buyQuantity ? "L'Empire n'en a que " + empireStock + "."
-          : relais.contracts().size() >= relais.capacity() ? "Trop de contrats : améliorez le Relais."
+          : relais.contracts().size() >= relais.capacity() ? "Trop de contrats : améliore le Relais."
           : missing > 0 ? "Il manque " + BodyKit.couronnes(missing) + " au Trésor." : null;
         final int crateId = buyCrate;
         final int quantity = buyQuantity;
@@ -326,7 +326,7 @@ public final class RelaisBody implements HutBody
             return kit.note(graphics, x + 2, y, width - 4, "Ouvre d'abord la route impériale, dans l'onglet Empire.",
               Palette.MUTED) + 4;
         }
-        y = kit.note(graphics, x + 2, y, width - 4, "Payé au trésor à l'arrivée de la caravane", Palette.MUTED) + 4;
+        y = kit.note(graphics, x + 2, y, width - 4, "Payé au Trésor à l'arrivée de la caravane", Palette.MUTED) + 4;
         final List<RelaisStatePayload.Good> goods = imperial.goods();
         chosen.removeIf(c -> goods.stream().noneMatch(g -> ItemStack.isSameItemSameComponents(g.item(), c)));
         Ui.label(graphics, font, kit.fit("TON ENTREPÔT", width), x, y);

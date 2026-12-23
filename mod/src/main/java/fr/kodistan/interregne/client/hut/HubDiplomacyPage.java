@@ -698,7 +698,7 @@ final class HubDiplomacyPage
         if (Ui.inside(mouseX, mouseY, x, y, w, Ui.BUTTON_H))
         {
             hub.hint = ready ? "La guerre s'arrête : " + entry.name() + " te verse un tribut, tu gagnes l'Influence de la victoire, elle reçoit le bouclier."
-                 : wait > 0 ? "Pas encore : repousse un assaut de " + entry.name() + ", ou attends qu'elle reste sans attaquer encore " + waitText(wait) + "."
+                 : wait > 0 ? "Pas encore : " + entry.name() + " doit rester sans attaquer encore " + waitText(wait) + "."
                  : "Pas pour l'instant : la guerre n'est pas encore ouverte, ou les troupes de " + entry.name() + " sont en campagne.";
         }
     }

@@ -55,7 +55,7 @@ public final class RelaisDesk
             case RelaisActionPayload.OPEN_ROUTE ->
             {
                 final BlockPos market = ImperialGate.find(player.server, colony, payload.contract());
-                notice = market == null ? "Pas d'Entrepôts de la Couronne dans ce monde : prévenez un Intendant." : ImperialRoutes.get(player.server).open(player.serverLevel(), colony, market);
+                notice = market == null ? "Pas d'Entrepôts de la Couronne dans ce monde : préviens un Intendant." : ImperialRoutes.get(player.server).open(player.serverLevel(), colony, market);
             }
             case RelaisActionPayload.SELL_IMPERIAL ->
             {
@@ -92,7 +92,7 @@ public final class RelaisDesk
         final long prix = Contracts.prixAchatImperial(player.server, crate, payload.quantity());
         if (payload.price() > 0 && prix > payload.price())
         {
-            return "Le prix a changé : " + prix + " au lieu de " + payload.price() + ". Vérifiez puis recommencez.";
+            return "Le prix a changé : " + prix + " au lieu de " + payload.price() + ". Vérifie puis recommence.";
         }
         return Contracts.get(player.server).buyImperial(player, player.server, colony, porte, crate, payload.quantity());
     }

@@ -646,7 +646,7 @@ public final class AdminTests
         }
     }
 
-    /** From the tablet: a war declared open, an assault launched on it, then its chrono run out; the war stays. */
+    /** From the tablet: a war declared open, an assault launched on it, then its chrono run out: repelled, the attacker loses the war. */
     @GameTest(template = "empty", batch = "admin_assaut", timeoutTicks = 400)
     public static void anAssaultFromTheTabletStartsAndEnds(final GameTestHelper helper)
     {
@@ -696,7 +696,7 @@ public final class AdminTests
             try
             {
                 helper.assertFalse(WarAssaults.assaulting(a.getID(), d.getID()), "l'assaut tourne encore après la fin du chrono");
-                helper.assertTrue(Wars.get(server).declaredBy(a.getID(), d.getID()), "la fin de l'assaut a fini la guerre");
+                helper.assertFalse(Wars.get(server).declaredBy(a.getID(), d.getID()), "assaut repoussé : la guerre de l'attaquant dure encore");
                 helper.succeed();
             }
             finally

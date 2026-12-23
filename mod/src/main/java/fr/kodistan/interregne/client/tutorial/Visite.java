@@ -121,13 +121,13 @@ public final class Visite
     {
         return List.of(
           new Etape(Compteur.INFLUENCE, "L'Influence",
-            "Le trône ira au seigneur qui en a le plus. Elle paie aussi les doléances, les déclarations de guerre et les kits d'arène."),
+            "Le trône ira à la ville qui en a le plus. Elle sert aussi de monnaie."),
           new Etape(Compteur.INFLUENCE, "Gagner de l'Influence",
-            "Tu en gagnes en jouant, en signant des alliances, en repoussant un assaut et en gagnant une guerre."),
+            "En jouant, en signant des alliances, en repoussant un assaut, en gagnant une guerre."),
           new Etape(Compteur.OR, "Ton or", "C'est la somme des trois réserves du dessous."),
           new Etape(Compteur.REGIONALE, "La banque régionale",
             "Le Trésor, qui paie tes chantiers. Pendant un assaut, l'ennemi peut en piller une partie."),
-          new Etape(Compteur.BOURSE, "L'or sur toi", "L'or que tu portes tombe au sol si tu meurs. N'importe qui peut le ramasser."),
+          new Etape(Compteur.BOURSE, "L'or sur toi", "Il tombe au sol si tu meurs. N'importe qui peut le ramasser."),
           new Etape(Compteur.IMPERIALE, "La banque impériale",
             frais > 0 ? "L'or que tu y déposes est en sécurité, et il paie tes achats dans la cité. Chaque retrait coûte " + pourcent(frais) + " de frais."
               : "L'or que tu y déposes est en sécurité, et il paie tes achats dans la cité. Les retraits sont sans frais."));

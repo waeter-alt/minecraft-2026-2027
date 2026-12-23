@@ -60,9 +60,9 @@ public final class TutorialScreen extends ModuleScreen
         final Parcours.Tache tache = ClientTutorial.tache();
         // The end card followed, or nothing left: over, never « en cours » (naif-2, 186: « Tuto en cours · parcours terminé »)
         final boolean termine = current == null || current.id().equals(Parcours.FIN);
-        final String where = termine ? "tous les objectifs sont faits" : tache != null ? tache.texte() : current.titre();
+        final String where = termine ? "" : tache != null ? tache.texte() : current.titre();
         y += 14 + Ui.banner(graphics, font, x, y, width, state.passe() ? Ui.State.WAIT : Ui.State.OK,
-          state.passe() ? "Tuto passé" : termine ? "Tutoriel terminé" : "Tuto en cours", state.passe() ? "rien ne s'affiche plus" : where);
+          state.passe() ? "Tuto passé" : termine ? "Tutoriel terminé" : "Tuto en cours", state.passe() ? "" : where);
         y += 5;
 
         // Side by side when they fit, one under the other otherwise: never cut
@@ -70,20 +70,16 @@ public final class TutorialScreen extends ModuleScreen
         final String replay = "Revoir les conseils";
         final boolean stacked = buttonWidth(toggle) + 4 + buttonWidth(replay) > width;
         final int toggleW = button(graphics, mouseX, mouseY, x, y, toggle, state.passe() ? Ui.ButtonStyle.PRIMARY : Ui.ButtonStyle.SECONDARY, true,
-          state.passe() ? "Les bulles, la carte et les flèches reviennent." : "Plus de bulle, de carte ni de flèche. La ville avance quand même.",
+          state.passe() ? null : "La ville avance quand même.",
           state.passe() ? ClientTutorial::resume : ClientTutorial::skip);
         final int rx = stacked ? x : x + toggleW + 4;
         final int ry = stacked ? y + 16 : y;
-        button(graphics, mouseX, mouseY, rx, ry, replay, Ui.ButtonStyle.SECONDARY, true,
-          "Les conseils reviennent. Ce qui est construit reste construit.", () -> {
+        button(graphics, mouseX, mouseY, rx, ry, replay, Ui.ButtonStyle.SECONDARY, true, null, () -> {
             ClientTutorial.replay();
             Conseils.oublier();
         });
-        button(graphics, mouseX, mouseY, x, ry + 16, VISITE, Ui.ButtonStyle.SECONDARY, true,
-          "Revoir à quoi servent l'Influence et tes réserves d'or.", () -> VisiteScreen.revoir(this));
+        button(graphics, mouseX, mouseY, x, ry + 16, VISITE, Ui.ButtonStyle.SECONDARY, true, null, () -> VisiteScreen.revoir(this));
         y = ry + 34;
-        y = Ui.wrapped(graphics, font, Component.literal("Objectifs : pour toute la ville. Conseils : pour chaque joueur."),
-          x + 2, y, width - 4, Palette.MUTED, 10);
         return y + 4;
     }
 
@@ -101,7 +97,8 @@ public final class TutorialScreen extends ModuleScreen
         {
             final boolean done = Parcours.fait(objectif, etat);
             final boolean lit = objectif.equals(current);
-            final String status = done ? "fait" : lit ? "en cours" : objectif.facultatif() ? "à découvrir" : "";
+            // Done: the green ✔ says it. The end card is no task in progress (the banner says « Tutoriel terminé »)
+            final String status = done ? "" : lit && !objectif.id().equals(Parcours.FIN) ? "en cours" : objectif.facultatif() ? "à découvrir" : "";
             final int statusW = status.isEmpty() ? 0 : font.width(status) + 8;
             final Component text = lit ? Component.literal(objectif.titre()).withStyle(ChatFormatting.BOLD) : Component.literal(objectif.titre());
             // A title too long for the row goes on a second line, never cut by « … » (GUI scale 4)

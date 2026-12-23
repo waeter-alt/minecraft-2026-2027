@@ -191,7 +191,7 @@ public final class PnjEditorHud
         // The state lines wrap rather than cut: a long NPC name is read whole
         final List<FormattedCharSequence> etat = new ArrayList<>(font.split(Component.literal(sel ? vue.selection() : "Aucun PNJ choisi"), innerW));
         final int lignesNom = etat.size();
-        etat.addAll(font.split(Component.literal(sel ? vue.cle() + (vue.modifie() ? " · modifié" : "") : "Visez-en un, puis clic gauche."), innerW));
+        etat.addAll(font.split(Component.literal(sel ? vue.cle() + (vue.modifie() ? " · modifié" : "") : "Vise-en un, puis clic gauche."), innerW));
         if (sel)
         {
             etat.addAll(font.split(Component.literal("x " + nombre(vue.dx()) + "  y " + nombre(vue.dy()) + "  z " + nombre(vue.dz()) + "  " + Math.round(vue.lacet()) + "°"), innerW));

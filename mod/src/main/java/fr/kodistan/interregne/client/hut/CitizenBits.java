@@ -264,7 +264,7 @@ public final class CitizenBits
                 case SICK -> new Chip("Malade", Palette.SICK_SOFT, Palette.SICK_TEXT, settle,
                   slower(Malus.of(kind)) + combined
                     + "\nContagieux."
-                    + "\nSeule l'Intendance de l'hôtel de ville le soigne, contre de l'or.");
+                    + "\nL'hôpital le soigne, ou l'Intendance contre de l'or.");
                 case HUNGRY -> new Chip("Affamé", Palette.AMBER_SOFT, Palette.AMBER_TEXT, settle,
                   slower(Malus.of(kind)) + combined
                     + "\nIl mange au restaurant ; sinon l'Intendance le nourrit contre de l'or.");

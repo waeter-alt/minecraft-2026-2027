@@ -1,5 +1,7 @@
 # Passation : cité impériale, B2a « urbanisme et vie de la cité » (2026-12-08)
 
+> **Document historique, à ne pas suivre comme consigne.** Il décrit l'état du projet à sa date. Les règles en vigueur sont dans `CLAUDE.md` (dont la fusion des PR, déléguée à Claude) ; l'état réel se lit dans git.
+
 Chantier autonome lancé pendant l'absence de Duncan, premier des trois chantiers B2. Branche `feature/cite-b2a` du worktree `.claude/worktrees/cite-b2a`, tirée de `origin/main` (`a461e537`). **Rien n'est poussé, aucune PR n'est ouverte.** B2b part de cette branche.
 
 **Rien de ce chantier n'a été testé en jeu par un humain.** Les preuves sont le contrôleur du plan, les tests (518 JUnit, 125 GameTests, tous verts) et des captures RouteShot en deux passages (§4) prises sur des copies jetables du monde `Cite_b2a`, régénéré mais **pas publié** (c'est B2b qui publie). Le détail technique et les preuves datées sont au §12 de [`cite-imperiale-plan-logique.md`](cite-imperiale-plan-logique.md#12-b2a--urbanisme-et-vie-de-la-cité-chantier-cite-b2a).

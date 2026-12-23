@@ -264,7 +264,7 @@ public final class AssaultDeathScreen extends Screen
         super.render(graphics, mouseX, mouseY, partialTick);
         final Layout at = layout();
         final int cx = width / 2;
-        drawScaled(graphics, "Vous êtes tombé au combat", cx, at.titleY(), width >= 260 ? 2 : 1, Palette.WHITE);
+        drawScaled(graphics, "Tu es tombé au combat", cx, at.titleY(), width >= 260 ? 2 : 1, Palette.WHITE);
 
         final long left = leftMs();
         final float progress = progress();

@@ -559,11 +559,11 @@ public final class UiScenarios
                 }
                 case "respawn" -> {
                     // The broken crown through a 10 s wait (captured ~0.5 s after opening): shards flying, landing, cracked, glowing, healed, then gilded
-                    targets.add(new Target("respawn-shards", 10, () -> fr.kodistan.interregne.client.war.AssaultDeathScreen.openDemo(8500, 10_000, "votre hôtel de ville", colony.getTownHall().getPosition())));
-                    targets.add(new Target("respawn-landing", 10, () -> fr.kodistan.interregne.client.war.AssaultDeathScreen.openDemo(6000, 10_000, "votre hôtel de ville", colony.getTownHall().getPosition())));
-                    targets.add(new Target("respawn-cracks", 10, () -> fr.kodistan.interregne.client.war.AssaultDeathScreen.openDemo(4200, 10_000, "votre hôtel de ville", colony.getTownHall().getPosition())));
-                    targets.add(new Target("respawn-glow", 10, () -> fr.kodistan.interregne.client.war.AssaultDeathScreen.openDemo(2500, 10_000, "votre hôtel de ville", colony.getTownHall().getPosition())));
-                    targets.add(new Target("respawn-healed", 10, () -> fr.kodistan.interregne.client.war.AssaultDeathScreen.openDemo(1200, 10_000, "votre hôtel de ville", colony.getTownHall().getPosition())));
+                    targets.add(new Target("respawn-shards", 10, () -> fr.kodistan.interregne.client.war.AssaultDeathScreen.openDemo(8500, 10_000, "ton hôtel de ville", colony.getTownHall().getPosition())));
+                    targets.add(new Target("respawn-landing", 10, () -> fr.kodistan.interregne.client.war.AssaultDeathScreen.openDemo(6000, 10_000, "ton hôtel de ville", colony.getTownHall().getPosition())));
+                    targets.add(new Target("respawn-cracks", 10, () -> fr.kodistan.interregne.client.war.AssaultDeathScreen.openDemo(4200, 10_000, "ton hôtel de ville", colony.getTownHall().getPosition())));
+                    targets.add(new Target("respawn-glow", 10, () -> fr.kodistan.interregne.client.war.AssaultDeathScreen.openDemo(2500, 10_000, "ton hôtel de ville", colony.getTownHall().getPosition())));
+                    targets.add(new Target("respawn-healed", 10, () -> fr.kodistan.interregne.client.war.AssaultDeathScreen.openDemo(1200, 10_000, "ton hôtel de ville", colony.getTownHall().getPosition())));
                     targets.add(new Target("respawn-gold", 4, () -> fr.kodistan.interregne.client.war.AssaultDeathScreen.openDemo(0, 8_000, "l'hôtel de ville de Valombre", colony.getTownHall().getPosition())));
                     targets.add(new Target("respawn-ready", 40, () -> fr.kodistan.interregne.client.war.AssaultDeathScreen.openDemo(0, 8_000, "l'hôtel de ville de Valombre", colony.getTownHall().getPosition())));
                 }
@@ -582,6 +582,7 @@ public final class UiScenarios
                     targets.add(new Target("war-recap-abandon-loss", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(false, fr.kodistan.interregne.network.WarRecapPayload.ABANDON))));
                     targets.add(new Target("war-recap-reddition-win", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.REDDITION))));
                     targets.add(new Target("war-recap-reddition-loss", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(false, fr.kodistan.interregne.network.WarRecapPayload.REDDITION))));
+                    targets.add(new Target("war-recap-repousse-loss", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(false, fr.kodistan.interregne.network.WarRecapPayload.REPOUSSE))));
                     targets.add(new Target("war-recap-defense-aid", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(withAid(fakeRecap(false, fr.kodistan.interregne.network.WarRecapPayload.CONQUEST)))));
                     targets.add(new Target("war-recap-defense-aid-win", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(withAid(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.ABANDON)))));
                     targets.add(new Target("war-recap-break", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.BREAK))));
@@ -1582,7 +1583,8 @@ public final class UiScenarios
               0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         }
         final boolean capitulation = outcome == fr.kodistan.interregne.network.WarRecapPayload.CAPITULATION
-                                       || outcome == fr.kodistan.interregne.network.WarRecapPayload.REDDITION;
+                                       || outcome == fr.kodistan.interregne.network.WarRecapPayload.REDDITION
+                                       || outcome == fr.kodistan.interregne.network.WarRecapPayload.REPOUSSE;
         return new fr.kodistan.interregne.network.WarRecapPayload(victory, outcome, "Hautebrume-sur-Loire", "Valdorée", red, blue,
           20L * 60 * 72, capitulation ? 2 : 4, 38, 11, capitulation ? 3 : 7, 18_450, 9, capitulation ? 25_000 : 0,
           120, 20L * 60 * 60 * 2);

@@ -141,11 +141,11 @@ public final class WarMarches
         final boolean tuto = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, attacker.getID(), defender.getID());
         if (legionnaires < 0 || archers < 0 || legionnaires + archers == 0 && !tuto)
         {
-            return "Choisissez au moins un soldat.";
+            return "Choisis au moins un soldat.";
         }
         if (!Diplomacy.mayAssault(server, attacker.getID(), defender.getID()))
         {
-            return "Impossible : aucune guerre ouverte contre cette ville (ou préavis en cours).";
+            return "Aucune guerre ouverte contre cette ville (ou préavis en cours).";
         }
         final String locked = fr.kodistan.interregne.politics.WarRules.lockRefusal(server, attacker.getID(), defender.getID());
         if (locked != null)
@@ -154,7 +154,7 @@ public final class WarMarches
         }
         if (marching(attacker.getID(), defender.getID()) || WarAssaults.assaulting(attacker.getID(), defender.getID()))
         {
-            return "Vos troupes sont déjà en campagne contre cette ville.";
+            return "Tes troupes sont déjà en campagne contre cette ville.";
         }
         if (Garrison.available(server, attacker, Garrison.LEGIONNAIRE) < legionnaires
               || Garrison.available(server, attacker, Garrison.ARCHERE) < archers)
@@ -174,8 +174,8 @@ public final class WarMarches
         }
         else
         {
-            Diplomacy.notifyMembers(server, attacker, "⚔ " + legion.size() + " légionnaire(s) et " + bows.size()
-              + " archère(s) quittent la ville pour marcher sur " + defender.getName() + ".");
+            Diplomacy.notifyMembers(server, attacker, "⚔ " + legion.size() + (legion.size() > 1 ? " légionnaires et " : " légionnaire et ") + bows.size()
+              + (bows.size() > 1 ? " archères" : " archère") + " quittent la ville pour marcher sur " + defender.getName() + ".");
         }
         return null;
     }
@@ -272,11 +272,11 @@ public final class WarMarches
           tuto ? fr.kodistan.interregne.tutorial.Rivale.RENFORTS_LEGION : List.of(), tuto ? fr.kodistan.interregne.tutorial.Rivale.RENFORTS_ARCHERES : List.of());
         if (refusal != null)
         {
-            sendHome(level, march, attacker, "⚔ Arrivées devant " + defender.getName() + ", les troupes ne peuvent pas attaquer : "
+            sendHome(level, march, attacker, "⚔ Arrivées devant " + defender.getName() + ", les troupes ne peuvent pas attaquer. "
               + refusal + " Elles rentrent à la garnison.");
             return;
         }
-        Diplomacy.notifyMembers(level.getServer(), attacker, "⚔ Vos troupes donnent l'assaut sur " + defender.getName() + " !");
+        Diplomacy.notifyMembers(level.getServer(), attacker, "⚔ Tes troupes donnent l'assaut sur " + defender.getName() + " !");
         Alliances.broadcast(level.getServer(), attacker, defender);
     }
 

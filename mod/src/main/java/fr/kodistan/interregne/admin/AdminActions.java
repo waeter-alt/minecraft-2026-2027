@@ -183,7 +183,7 @@ public final class AdminActions
             case ARENE_OUVRIR -> openArena(server, p.cible());
             case ARENE_FERMER -> {
                 final int sent = sentOff(server, null);
-                yield force(server, ArenaRotation.Forcing.CLOSED, "Arène fermée" + (sent > 0 ? ", " + sent + " joueur(s) renvoyé(s)" : "")
+                yield force(server, ArenaRotation.Forcing.CLOSED, "Arène fermée" + (sent > 0 ? ", " + sent + (sent > 1 ? " joueurs renvoyés" : " joueur renvoyé") : "")
                                                                   + " jusqu'au retour au calendrier.");
             }
             case ARENE_AUTO -> force(server, ArenaRotation.Forcing.AUTO, "Retour au calendrier : une arène par jour.");
@@ -384,7 +384,7 @@ public final class AdminActions
             return Result.no(arena.name() + " ne peut pas ouvrir : " + (arena.openable() ? "sa dimension manque sur le serveur." : "arène inactive ou incomplète."));
         }
         final int sent = sentOff(server, id);
-        final Result r = force(server, ArenaRotation.Forcing.open(id), arena.name() + " ouverte" + (sent > 0 ? ", " + sent + " joueur(s) renvoyé(s)" : "")
+        final Result r = force(server, ArenaRotation.Forcing.open(id), arena.name() + " ouverte" + (sent > 0 ? ", " + sent + (sent > 1 ? " joueurs renvoyés" : " joueur renvoyé") : "")
                                                                          + " jusqu'au retour au calendrier.");
         return r;
     }
@@ -469,7 +469,7 @@ public final class AdminActions
                 player.sendSystemMessage(Component.literal("La file de " + PortalConfig.name(def) + " a été vidée par l'Intendance."));
             }
         }
-        return Result.ok(gone.size() + " joueur(s) retiré(s) de la file.", AdminRequestPayload.DONJONS);
+        return Result.ok(gone.size() + (gone.size() > 1 ? " joueurs retirés de la file." : " joueur retiré de la file."), AdminRequestPayload.DONJONS);
     }
 
     /** The dimension a dungeon has to itself, null when it leads to a shared one (Overworld and the like). */
@@ -510,7 +510,7 @@ public final class AdminActions
                 moved++;
             }
         }
-        return Result.ok(moved + " joueur(s) ramené(s) à la cité.", AdminRequestPayload.DONJONS);
+        return Result.ok(moved + (moved > 1 ? " joueurs ramenés à la cité." : " joueur ramené à la cité."), AdminRequestPayload.DONJONS);
     }
 
     private static Result announce(final MinecraftServer server, final String rawTitle, final String rawText)
@@ -522,7 +522,7 @@ public final class AdminActions
             return Result.no("Il faut un titre.");
         }
         PacketDistributor.sendToAllPlayers(new BandeauPayload(title, text, true));
-        return Result.ok("Annonce envoyée à " + server.getPlayerCount() + " joueur(s).", (byte) -1);
+        return Result.ok("Annonce envoyée à " + server.getPlayerCount() + (server.getPlayerCount() > 1 ? " joueurs." : " joueur."), (byte) -1);
     }
 
     /** For the snapshot of the GameTests: whether a player is an Intendant now. */

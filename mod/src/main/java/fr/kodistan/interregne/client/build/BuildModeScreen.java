@@ -477,7 +477,10 @@ public final class BuildModeScreen extends Screen
             {
                 rows.add(new String[] {"Clic maintenu", "Façonner"});
             }
-            rows.add(new String[] {"Maj clic", "Lisser"});
+            if (TerraTool.mode() != Brosse.Mode.LISSER)
+            {
+                rows.add(new String[] {"Maj clic", "Lisser"});
+            }
             rows.add(new String[] {"1 2 3", "Mode"});
             rows.add(new String[] {"Ctrl molette", "Taille"});
             rows.add(new String[] {"Ctrl Z", "Annuler"});

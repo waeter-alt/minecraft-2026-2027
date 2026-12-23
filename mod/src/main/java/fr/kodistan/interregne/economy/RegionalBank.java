@@ -89,7 +89,7 @@ public final class RegionalBank
             final IColony here = IColonyManager.getInstance().getIColony(player.level(), pos);
             final BuildingBanqueRegionale active = here == null ? null : of(here);
             player.sendSystemMessage(Component.literal(active == null
-              ? "Cette banque n'est pas encore construite : le trésor y sera gardé dès que le bâtisseur aura fini."
+              ? "Cette banque n'est pas encore construite : le Trésor y sera gardé dès que le bâtisseur aura fini."
               : "Une ville n'a qu'une banque : celle de " + here.getName() + " est en " + active.getPosition().toShortString() + ". Celle-ci est en trop, tu peux la démolir.")
                                        .withStyle(ChatFormatting.GRAY));
             return;
@@ -186,7 +186,7 @@ public final class RegionalBank
             return;
         }
         treasury.credit(colony, amount);
-        player.sendSystemMessage(Component.literal(Wallet.couronnes(amount, "déposée") + " au trésor de " + colony.getName() + ".").withStyle(ChatFormatting.GOLD));
+        player.sendSystemMessage(Component.literal(Wallet.couronnes(amount, "déposée") + " au Trésor de " + colony.getName() + ".").withStyle(ChatFormatting.GOLD));
         if (amount < carried)
         {
             player.sendSystemMessage(Component.literal("Le coffre est plein : " + Wallet.couronnes(carried - amount, "refusée")
@@ -233,7 +233,7 @@ public final class RegionalBank
         player.playNotifySound(SoundEvents.ARMOR_EQUIP_GOLD.value(), SoundSource.BLOCKS, 0.6F, 1.0F);
         // Every member sees who takes from the common purse
         final Component notice = Component.literal("⚖ " + player.getGameProfile().getName() + " a retiré " + Wallet.couronnes(amount, null)
-                                                     + " du trésor de " + colony.getName() + ".").withStyle(ChatFormatting.GOLD);
+                                                     + " du Trésor de " + colony.getName() + ".").withStyle(ChatFormatting.GOLD);
         colony.getMessagePlayerEntities().forEach(member -> member.sendSystemMessage(notice));
         if (!colony.getMessagePlayerEntities().contains(player))
         {
