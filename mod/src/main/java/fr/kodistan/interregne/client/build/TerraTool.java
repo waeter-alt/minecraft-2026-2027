@@ -53,7 +53,7 @@ import java.util.Set;
  *   du premier clic, pour que la brosse ne saute pas d'une crête à l'autre quand le terrain bouge sous elle.</li>
  *   <li><b>Contour</b> : {@link Brosse.Geste#apercu} sur les colonnes lues ici comme le serveur les lit, teintées selon leur
  *   poids, la frange du talus plus claire, un trait blanc doublé de sombre au bord (de jour comme de nuit) ; les colonnes que
- *   la brosse ne touchera pas en rouge léger ; pour Aplanir, un anneau à la hauteur visée. Rouge une demi-seconde quand le
+ *   la brosse ne touchera pas hachurées de rouge (trait du bord rouge si aucune ne peut changer) ; pour Aplanir, un anneau à la hauteur visée. Rouge une demi-seconde quand le
  *   serveur dit que la passe n'a rien pu changer.</li>
  * </ul>
  * Le sol d'origine n'est connu que du serveur : ici l'aperçu part du sol actuel, la limite verticale ne se voit qu'au bit
@@ -111,6 +111,10 @@ public final class TerraTool
     private static List<float[]> teintes = List.of();
     /** {x, y, z, côtés} : une colonne du bord du masque (1 ouest, 2 est, 4 nord, 8 sud). */
     private static List<float[]> bord = List.of();
+    /** {x, y, z} : une colonne que la brosse ne touchera pas, hachurée de rouge (une teinte seule virait au brun sur l'herbe). */
+    private static List<float[]> hachures = List.of();
+    /** Aucune colonne sous le pinceau ne peut changer : le trait du bord est rouge avant même le clic. */
+    private static boolean toutInterdit;
 
     private TerraTool()
     {
@@ -133,6 +137,8 @@ public final class TerraTool
         apercuCle = "";
         teintes = List.of();
         bord = List.of();
+        hachures = List.of();
+        toutInterdit = false;
     }
 
     static boolean hasCursor()
@@ -434,16 +440,25 @@ public final class TerraTool
         }
         else
         {
-            final BoundingBox pres = new BoundingBox(centre.getX() - VOISINS_PORTEE, level.getMinBuildHeight(), centre.getZ() - VOISINS_PORTEE,
-              centre.getX() + VOISINS_PORTEE, level.getMaxBuildHeight(), centre.getZ() + VOISINS_PORTEE);
-            final List<BoundingBox> boites = new ArrayList<>();
-            for (final PlacementCheck.Voisin voisin : PlacementCheck.voisins(level, ville, pres, null))
-            {
-                boites.add(voisin.existing());
-            }
-            intouchable = RegleSol.intouchable(p -> ville.isCoordInColony(level, p), boites);
+            intouchable = RegleSol.intouchable(p -> ville.isCoordInColony(level, p), emprises(level, ville, centre));
         }
         LUES.clear();
+    }
+
+    /**
+     * Les boîtes des bâtiments de la ville près de {@code centre}, au niveau max comme le serveur les garde
+     * ({@code Terraformation.boite}) : élargies d'un bloc par {@link RegleSol#intouchable}, elles sont intouchables.
+     */
+    public static List<BoundingBox> emprises(final Level level, final IColonyView ville, final BlockPos centre)
+    {
+        final BoundingBox pres = new BoundingBox(centre.getX() - VOISINS_PORTEE, level.getMinBuildHeight(), centre.getZ() - VOISINS_PORTEE,
+          centre.getX() + VOISINS_PORTEE, level.getMaxBuildHeight(), centre.getZ() + VOISINS_PORTEE);
+        final List<BoundingBox> boites = new ArrayList<>();
+        for (final PlacementCheck.Voisin voisin : PlacementCheck.voisins(level, ville, pres, null))
+        {
+            boites.add(voisin.existing());
+        }
+        return boites;
     }
 
     // --- Aperçu ---
@@ -472,6 +487,8 @@ public final class TerraTool
             apercu = null;
             teintes = List.of();
             bord = List.of();
+            hachures = List.of();
+            toutInterdit = false;
             return;
         }
         final boolean maj = tenu ? lisser : Screen.hasShiftDown();
@@ -494,6 +511,8 @@ public final class TerraTool
         apercu = a;
         final boolean dehors = villeEn(level, c) == null;
         final List<float[]> t = new ArrayList<>();
+        final List<float[]> h = new ArrayList<>();
+        boolean libre = false;
         final Set<Long> masque = new HashSet<>();
         for (final Brosse.Case k : a.masque())
         {
@@ -511,10 +530,12 @@ public final class TerraTool
             if (dehors || k.etat() != Brosse.Etat.LIBRE)
             {
                 teinte = ROUGE;
-                alpha = 0.32f;
+                alpha = 0.18f;
+                h.add(new float[] {k.x(), lue.sol() + 1.025f, k.z()});
             }
             else
             {
+                libre = true;
                 teinte = teinte(m, sens, a.visee(), k.sol());
                 alpha = 0.12f + 0.30f * k.poids();
             }
@@ -549,6 +570,8 @@ public final class TerraTool
         }
         teintes = t;
         bord = b;
+        hachures = h;
+        toutInterdit = !libre && !a.masque().isEmpty();
     }
 
     private static final float[] MONTE = {0.35f, 0.85f, 0.35f};
@@ -595,8 +618,13 @@ public final class TerraTool
         {
             plat(out, m, c[0], c[1], c[2], c[0] + 1, c[2] + 1, c[3], c[4], c[5], c[6]);
         }
-        // Le trait du bord : un liseré sombre large, puis le trait clair (rouge quand la dernière passe n'a rien pu changer)
-        final float[] clair = ClientTerra.bloque() ? ROUGE : NEUTRE;
+        for (final float[] c : hachures)
+        {
+            hachure(out, m, c[0], c[1], c[2]);
+        }
+        // Le trait du bord : un liseré sombre large, puis le trait clair (rouge quand la dernière passe n'a rien pu changer,
+        // ou quand rien sous le pinceau ne peut changer)
+        final float[] clair = ClientTerra.bloque() || toutInterdit ? ROUGE : NEUTRE;
         contour(out, m, 0.24f, 0f, SOMBRE, 0.55f);
         contour(out, m, 0.13f, 0.004f, clair, 0.95f);
         final int v = visee();
@@ -657,6 +685,16 @@ public final class TerraTool
                 out.addVertex(m, (float) (cx + Math.cos(a1) * ri), (float) h, (float) (cz + Math.sin(a1) * ri)).setColor(c[0], c[1], c[2], a);
             }
         }
+    }
+
+    /** Une bande en diagonale d'un coin à l'autre de la colonne : d'une colonne à la voisine, des rayures rouges continues. */
+    private static void hachure(final VertexConsumer out, final Matrix4f m, final float x, final float y, final float z)
+    {
+        final float t = 0.28f;
+        out.addVertex(m, x, y, z).setColor(ROUGE[0], ROUGE[1], ROUGE[2], 0.85f);
+        out.addVertex(m, x + 1 - t, y, z + 1).setColor(ROUGE[0], ROUGE[1], ROUGE[2], 0.85f);
+        out.addVertex(m, x + 1, y, z + 1).setColor(ROUGE[0], ROUGE[1], ROUGE[2], 0.85f);
+        out.addVertex(m, x + t, y, z).setColor(ROUGE[0], ROUGE[1], ROUGE[2], 0.85f);
     }
 
     private static void plat(final VertexConsumer out, final Matrix4f m, final float xa, final float y, final float za, final float xb, final float zb,

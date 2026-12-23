@@ -88,13 +88,17 @@ public final class Brosse
      *                   masque, {@link Sol.Nature#TALUS} dans la frange
      * @param bloquees   colonnes arrêtées par la limite, une eau voisine ou le filet pendant cette passe
      * @param interdites colonnes du masque que la brosse ne touche jamais (bâtie, intouchable, eau profonde, lave)
+     * @param masque     nombre de colonnes sous le pinceau
      */
-    public record Passe(List<Sol.Cible> cibles, List<Pos> bloquees, List<Pos> interdites)
+    public record Passe(List<Sol.Cible> cibles, List<Pos> bloquees, List<Pos> interdites, int masque)
     {
-        /** La passe voulait agir et n'a rien pu changer. */
+        /**
+         * La passe voulait agir et n'a rien pu changer : arrêtée par la limite, ou un pinceau tout entier sur des colonnes
+         * interdites (la cour d'un bâtiment, son emprise au niveau max : partie à la souris, p029, aucun retour avant).
+         */
         public boolean bloquee()
         {
-            return cibles.isEmpty() && !bloquees.isEmpty();
+            return cibles.isEmpty() && (!bloquees.isEmpty() || masque > 0 && interdites.size() == masque);
         }
     }
 
@@ -354,7 +358,7 @@ public final class Brosse
         public Passe passe(final Lecture lecture, final int cx, final int cz, final int diametre)
         {
             jouer(lecture, cx, cz, diametre);
-            final Passe passe = new Passe(cibles(), positions(bloquees, false), positions(masque, true));
+            final Passe passe = new Passe(cibles(), positions(bloquees, false), positions(masque, true), masque.size());
             oublier();
             return passe;
         }

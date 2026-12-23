@@ -152,6 +152,9 @@ public final class TerraShots
         targets.add(new UiScenarios.Target("terra-elever", 110, () -> outil(scene(Profil.PLAT, Brosse.Mode.ELEVER, 9).geste(0, 60, 0)), pose));
         targets.add(new UiScenarios.Target("terra-creuser", 110, () -> outil(scene(Profil.PLAT, Brosse.Mode.ELEVER, 9).geste(1, 60, 0)), pose));
         targets.add(new UiScenarios.Target("terra-bloque", 60, () -> outil(scene(Profil.EAU, Brosse.Mode.APLANIR, 13).auBord()), pose));
+        // In the town hall's yard (its extent at the highest level, kept by the server): hatched red columns, red outline, held
+        targets.add(new UiScenarios.Target("terra-cour", 60, () -> cour(Brosse.Mode.ELEVER), pose));
+        targets.add(new UiScenarios.Target("terra-cour-aplanir", 60, () -> cour(Brosse.Mode.APLANIR), pose));
         targets.add(new UiScenarios.Target("terra-nuit", 60, () -> outil(scene(Profil.PENTE, Brosse.Mode.APLANIR, 13).deNuit()), pose));
         // The slope's outline under Solas: the shader compiles for a few seconds, and is turned off after each capture
         targets.add(new UiScenarios.Target("terra-shaders", 200, () -> sousShaders(scene(Profil.PENTE, Brosse.Mode.APLANIR, 13)), pose));
@@ -664,6 +667,81 @@ public final class TerraShots
         }
         etapes.add(new Etape(APPUI + Math.max(0, scene.tenir()) + 10, () -> InterregneMod.LOGGER.info("[TerraShots] brosse {} {} {} : {}", scene.profil(),
           scene.mode(), scene.diametre(), TerraTool.resume())));
+        programmer(etapes);
+        UiScenarios.apresCapture(() -> {
+            ETAPES.clear();
+            ticks = 0;
+            TerraTool.relacher();
+        });
+    }
+
+    /**
+     * The brush held in the town hall's yard: the column of its max-level box (grown by one, as the rule) farthest from both
+     * its present extent and the box's edge, the brush as wide as fits there. Said in the log: the boxes, the column, the
+     * preview and whether the server called the pass blocked.
+     */
+    private static void cour(final Brosse.Mode mode)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        final IColonyView colony = com.minecolonies.api.colony.IColonyManager.getInstance().getClosestColonyView(mc.level, mc.player.blockPosition());
+        final BlockPos hall = colony.getTownHall().getPosition();
+        net.minecraft.world.level.levelgen.structure.BoundingBox max = null;
+        for (final net.minecraft.world.level.levelgen.structure.BoundingBox b : TerraTool.emprises(mc.level, colony, hall))
+        {
+            if (b.minX() <= hall.getX() && hall.getX() <= b.maxX() && b.minZ() <= hall.getZ() && hall.getZ() <= b.maxZ())
+            {
+                max = b;
+            }
+        }
+        net.minecraft.world.level.levelgen.structure.BoundingBox actuelle = max;
+        if (mc.level.getBlockEntity(hall) instanceof com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding hut && hut.getSchematicCorners() != null)
+        {
+            actuelle = net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(hall.offset(hut.getSchematicCorners().getA()),
+              hall.offset(hut.getSchematicCorners().getB()));
+        }
+        Objects.requireNonNull(max, "terra-cour : pas de boîte pour l'hôtel de ville");
+        int meilleur = Integer.MIN_VALUE;
+        BlockPos centre = new BlockPos(actuelle.maxX() + 1, hall.getY(), (actuelle.minZ() + actuelle.maxZ()) / 2);
+        for (int x = max.minX() - 1; x <= max.maxX() + 1; x++)
+        {
+            for (int z = max.minZ() - 1; z <= max.maxZ() + 1; z++)
+            {
+                final int bord = Math.min(Math.min(x - (max.minX() - 1), max.maxX() + 1 - x), Math.min(z - (max.minZ() - 1), max.maxZ() + 1 - z));
+                final int dehors = Math.max(Math.max(actuelle.minX() - x, x - actuelle.maxX()), Math.max(actuelle.minZ() - z, z - actuelle.maxZ()));
+                final int score = Math.min(bord, dehors - 1);
+                if (score > meilleur)
+                {
+                    meilleur = score;
+                    centre = new BlockPos(x, hall.getY(), z);
+                }
+            }
+        }
+        final int diametre = Math.max(3, Math.min(9, 2 * meilleur + 1));
+        InterregneMod.LOGGER.info("[TerraShots] cour : emprise au niveau max {}, actuelle {}, colonne {} (marge {}), pinceau {}", max, actuelle, centre, meilleur,
+          diametre);
+        ciel(false, false);
+        mode(true);
+        DevOverrides.treasury = 1_000_000L;
+        final BlockPos c = centre;
+        final List<Etape> etapes = new ArrayList<>();
+        etapes.add(new Etape(OUVRIR, () -> {
+            BuildMode.openTerra();
+            cadrer(solClient(c), 180, 30, 50);
+        }));
+        etapes.add(new Etape(POSER, () -> {
+            TerraTool.setMode(mode);
+            TerraTool.setDiametre(diametre);
+        }));
+        etapes.add(new Etape(SOURIS, () -> sourisSur(solClient(c))));
+        etapes.add(new Etape(APPUI, () -> {
+            final int[] at = DevOverrides.hover;
+            if (mc.screen instanceof BuildModeScreen screen && at != null)
+            {
+                screen.mouseClicked(at[0], at[1], 0);
+            }
+        }));
+        etapes.add(new Etape(BLOQUE_A, () -> InterregneMod.LOGGER.info("[TerraShots] cour {} : {} ; passe bloquée dite par le serveur : {}, gestes annulables : {}",
+          mode, TerraTool.resume(), ClientTerra.bloque(), ClientTerra.annulables())));
         programmer(etapes);
         UiScenarios.apresCapture(() -> {
             ETAPES.clear();

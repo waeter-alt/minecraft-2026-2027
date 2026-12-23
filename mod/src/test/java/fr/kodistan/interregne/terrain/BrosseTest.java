@@ -451,6 +451,40 @@ class BrosseTest
     }
 
     @Test
+    void pinceauDansLaCourDUnBatimentDitQuIlNePeutRien()
+    {
+        // La cour de l'hôtel de ville = son emprise au niveau max (36..60), élargie d'un bloc par la règle commune.
+        final SondeSol.Intouchable regle = RegleSol.intouchable(null,
+          List.of(new net.minecraft.world.level.levelgen.structure.BoundingBox(36, 60, 36, 60, 80, 60)));
+        assertTrue(regle.test(35, 48) && regle.test(61, 61), "la boîte élargie d'un bloc");
+        assertFalse(regle.test(34, 48) || regle.test(62, 48), "pas au-delà");
+        for (final Brosse.Mode mode : Brosse.Mode.values())
+        {
+            final Monde m = new Monde((x, z) -> 64);
+            for (int z = 0; z < L; z++)
+            {
+                for (int x = 0; x < L; x++)
+                {
+                    if (regle.test(x, z))
+                    {
+                        m.drapeaux[x + L * z] = Sol.INTOUCHABLE;
+                    }
+                }
+            }
+            final Brosse.Geste g = new Brosse.Geste(mode, 1, Brosse.LIMITE, SOL);
+            final Brosse.Apercu a = g.apercu(m::en, 48, 48, 7);
+            assertTrue(a.masque().stream().allMatch(k -> k.etat() == Brosse.Etat.INTERDITE), mode + " : l'aperçu montre tout interdit");
+            final Brosse.Passe p = g.passe(m.uneFois(), 48, 48, 7);
+            assertTrue(p.cibles().isEmpty(), mode + " : rien ne change");
+            assertTrue(p.bloquee(), mode + " : la passe est rendue bloquée (contour rouge)");
+            // Au bord de la cour, une partie du pinceau agit : pas bloquée.
+            final Brosse.Geste bord = new Brosse.Geste(Brosse.Mode.ELEVER, 1, Brosse.LIMITE, SOL);
+            final Brosse.Passe q = bord.passe(m::en, 33, 48, 7);
+            assertFalse(q.cibles().isEmpty() || q.bloquee(), mode + " : au bord de la cour la brosse agit");
+        }
+    }
+
+    @Test
     void bergeDeLacProfondDeLaveEtBordInconnuSansMarche()
     {
         // Une berge à 64 contre un lac profond (surface 63, fond 56), une mare de lave à 64, et le bord de la carte.
