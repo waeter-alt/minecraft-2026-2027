@@ -374,6 +374,14 @@ public final class ClientTutorial
      * an action (Dépôt, Mine, Académie), the building to upgrade. Null for a task done from the catalogue, or nothing known.
      */
     @Nullable
+    /** Whether the player stands more than 120 blocks from his town hall (a building task has nothing to point at there). */
+    static boolean loinDeChezSoi()
+    {
+        final IBuildingView hotel = building("townhall");
+        final net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
+        return hotel != null && player != null && hotel.getPosition().distSqr(player.blockPosition()) > 120 * 120;
+    }
+
     public static BlockPos cibleMonde()
     {
         if (!actif())
