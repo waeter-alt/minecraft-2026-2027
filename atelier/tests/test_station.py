@@ -1166,23 +1166,23 @@ class TestUneCapeParJoueur(unittest.TestCase):
     def test_le_casier_est_pose_avec_la_marque(self):
         poses = [l for t in F.values() for l in t.splitlines() if l.startswith(f"setblock {self.CASIER} donjon:casier[")]
         self.assertEqual(len(poses), 1)
-        self.assertTrue(poses[0].endswith('{Items:[{Slot:13b,id:"donjon:cape_lestee",count:1}],NeoForgeData:{trouvaille_chacun:1b}}'), poses[0])
+        self.assertTrue(poses[0].endswith('{Items:[{Slot:13b,id:"donjon:cape_lestee",count:1}],NeoForgeData:{par_joueur:"station"}}'), poses[0])
 
     def test_un_casier_deja_pose_recoit_la_marque(self):
         """Le monde de Luca : le casier est déjà là, plein et sans marque ; réinstaller le datapack ne le repose pas."""
         c = self.CASIER
-        self.assertEqual([l for l in lignes("station_tick") if "trouvaille_chacun:1b" in l],
-                         [f"execute if score #cape station matches 0 if loaded {c} if block {c} donjon:casier unless data block {c} NeoForgeData.trouvaille_chacun "
-                          f"run data merge block {c} {{NeoForgeData:{{trouvaille_chacun:1b}}}}"])
+        self.assertEqual([l for l in lignes("station_tick") if "par_joueur:" in l],
+                         [f"execute if score #cape station matches 0 if loaded {c} if block {c} donjon:casier unless data block {c} NeoForgeData.par_joueur "
+                          f"run data merge block {c} {{NeoForgeData:{{par_joueur:\"station\"}}}}"])
 
     def test_seul_le_casier_de_la_cape_porte_la_marque(self):
-        marques = [l for t in F.values() for l in t.splitlines() if "trouvaille_chacun" in l]
+        marques = [l for t in F.values() for l in t.splitlines() if "par_joueur" in l]
         self.assertTrue(marques)
         for l in marques:
             self.assertIn(self.CASIER, l)
 
     def test_le_levier_du_sas_apparait_des_le_premier_servi(self):
-        self.assertIn(f"execute if score #vest station matches 1 if score #cape station matches 0 if data block {self.CASIER} NeoForgeData.trouvaille_pris[0] "
+        self.assertIn(f"execute if score #vest station matches 1 if score #cape station matches 0 if data block {self.CASIER} NeoForgeData.par_joueur_pris[0] "
                       "run function atelier:station_cape_prise", lignes("station_tick"))
 
     def test_le_levier_du_sas_n_apparait_qu_une_fois(self):
@@ -1200,6 +1200,7 @@ class TestUneCapeParJoueur(unittest.TestCase):
         pose = next(i for i, l in enumerate(reset) if l.startswith(f"setblock {self.CASIER} donjon:casier["))
         self.assertLess(retire, pose)
         self.assertIn("scoreboard players set #cape station 0", reset)
+        self.assertIn("scoreboard players add station butin 1", reset)       # le tour que lit la marque : le mod oublie ses servis lui aussi
 
     def test_aucune_cinematique_n_arrache_un_joueur_a_sa_cape(self):
         """La scène du levier part dès le premier servi : un autre joueur peut être en pleine scène devant le casier (le mod le tient en place et
@@ -1221,10 +1222,11 @@ class PetitMonde:
     """Juste assez de Minecraft pour exécuter les vraies lignes du datapack autour du casier et du levier du Sas : scores, blocs, NBT, fonctions
     programmées. Une ligne qu'il ne sait pas lire est une erreur. Le mod, lui, est imité (`servis`) : ce qu'il fait à la fin de la scène."""
     CASIER, LEVIER = ds.txt(INFOS["casier"]), ds.txt(INFOS["levier_sas"])
-    SUJET = (CASIER, LEVIER, "#cape ", "#vest ", "#sasp ", "station_scene_levier_sas")
+    SUJET = (CASIER, LEVIER, "#cape ", "#vest ", "#sasp ", "station_scene_levier_sas", " station butin ")
 
     def __init__(self):
         self.scores, self.blocs, self.nbt, self.prevues, self.appels, self.capes = {}, {}, {}, {}, [], {}
+        self.loin = set()                                                # les cases trop loin des joueurs, donc pas chargées
 
     def fonction(self, nom):
         self.appels.append(nom)
@@ -1254,7 +1256,7 @@ class PetitMonde:
                     v, n = self.scores.get((mots[2], mots[3]), 0), 6
                     vrai = int(bas or -2 ** 31) <= v <= int((haut if points else bas) or 2 ** 31)
                 elif mots[1] == "loaded":
-                    vrai, n = True, 5
+                    vrai, n = " ".join(mots[2:5]) not in self.loin, 5
                 elif mots[1] == "block":
                     bloc, _, etat = mots[5].rstrip("]").partition("[")
                     ici, _, etat_ici = self.blocs.get(" ".join(mots[2:5]), "minecraft:air").rstrip("]").partition("[")
@@ -1262,7 +1264,7 @@ class PetitMonde:
                 else:
                     self.assert_(mots[1:3] == ["data", "block"], ligne)
                     p = " ".join(mots[3:6])
-                    if p not in self.nbt:                                # pas de contenu à cette place : la commande échoue, « unless » compris
+                    if p not in self.nbt or p in self.loin:              # rien à lire à cette place : la commande échoue, « unless » compris
                         return
                     vrai, n = bool(self.nbt[p].get_all(nbtlib.Path(mots[6]))), 7
                 if vrai != (mots[0] == "if"):
@@ -1273,18 +1275,24 @@ class PetitMonde:
             self.fonction(mots[1].split(":")[1])
         elif mots[:3] == ["scoreboard", "players", "set"]:
             self.scores[mots[3], mots[4]] = int(mots[5])
+        elif mots[:3] == ["scoreboard", "players", "add"]:
+            self.scores[mots[3], mots[4]] = self.scores.get((mots[3], mots[4]), 0) + int(mots[5])
         elif mots[:2] == ["schedule", "clear"]:
             self.prevues.pop(mots[2].split(":")[1], None)
         elif mots[:2] == ["schedule", "function"]:
             self.prevues[mots[2].split(":")[1]] = int(mots[3][:-1])
         elif mots[0] == "setblock":
             p, (bloc, accolade, reste) = " ".join(mots[1:4]), " ".join(mots[4:]).partition("{")
+            if p in self.loin:                                           # « cette position n'est pas chargée »
+                return
             self.blocs[p] = bloc
             self.nbt.pop(p, None)                                        # un bloc neuf : l'ancien contenu et ses marques disparaissent
             if bloc.startswith("donjon:casier"):
                 self.nbt[p] = nbtlib.parse_nbt(accolade + reste or "{}")
         elif mots[:3] == ["data", "merge", "block"]:
             self.nbt[" ".join(mots[3:6])].merge(nbtlib.parse_nbt(" ".join(mots[6:])))
+        elif mots[:3] == ["data", "remove", "block"]:
+            del self.nbt[" ".join(mots[3:6])][nbtlib.Path(mots[6])]
         else:
             self.assert_(mots[0] in ("particle", "playsound"), ligne)
 
@@ -1294,15 +1302,19 @@ class PetitMonde:
             raise AssertionError(f"ligne que le petit monde ne sait pas lire : {ligne}")
 
     def servis(self, *joueurs, chacun=True):
-        """La fin de la scène de ces joueurs, au même tick. Un casier marqué garde sa cape et note qui est servi (donjon 4.47.0) ; sans marque, ou
-        avec un mod plus ancien (chacun=False), la cape part avec le premier."""
+        """La fin de la scène de ces joueurs, au même tick. Un casier marqué garde sa cape et note qui est servi à ce tour du donjon (4.47.0) ; sans
+        marque, ou avec un mod plus ancien (chacun=False), la cape part avec le premier."""
         casier = self.nbt[self.CASIER]
         for j in joueurs:
             donnees = casier.setdefault("NeoForgeData", nbtlib.Compound())
-            if not casier.get("Items") or j in donnees.get("trouvaille_pris", []):
+            tour = self.scores.get((donnees.get("par_joueur"), "butin"), 0)
+            if donnees.get("par_joueur_tour", 0) != tour:                # un tour en retard : le mod efface la liste
+                donnees.pop("par_joueur_pris", None)
+                donnees["par_joueur_tour"] = nbtlib.Int(tour)
+            if not casier.get("Items") or j in donnees.get("par_joueur_pris", []):
                 continue
-            if chacun and "trouvaille_chacun" in donnees:
-                donnees["trouvaille_pris"] = nbtlib.List[nbtlib.String]([*donnees.get("trouvaille_pris", []), j])
+            if chacun and "par_joueur" in donnees:
+                donnees["par_joueur_pris"] = nbtlib.List[nbtlib.String]([*donnees.get("par_joueur_pris", []), j])
             else:
                 casier["Items"] = nbtlib.List[nbtlib.Compound]()
             self.capes[j] = self.capes.get(j, 0) + 1
@@ -1382,6 +1394,22 @@ class TestTroisJoueursAuCasier(unittest.TestCase):
         m.servis("c", "a")
         m.tick(30)
         m.servis("b")
+        m.tick(30)
+        self.verifie(m, tours=2)
+
+    def test_une_remise_a_zero_lancee_de_loin_redonne_aussi_une_cape(self):
+        """Trop loin, la remise à zéro ne peut pas reposer le casier : il garde la liste du tour d'avant. Elle ne doit pas faire apparaître le levier."""
+        m = self.monde()
+        m.servis("a", "b", "c")
+        m.tick(30)
+        m.loin = {m.CASIER}
+        m.fonction("station_reset")
+        m.loin = set()                                                   # les joueurs reviennent dans le Hall
+        m.tick(5)
+        m.scores["#vest", "station"] = 1
+        m.tick(30)
+        self.assertEqual(m.appels.count("station_cape_prise"), 1)
+        m.servis("a", "b", "c")
         m.tick(30)
         self.verifie(m, tours=2)
 

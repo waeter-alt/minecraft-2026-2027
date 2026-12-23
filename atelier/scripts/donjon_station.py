@@ -35,9 +35,9 @@ Z_COUPURE = 131                                              # deux structures :
 DUREE_EAU = 300                                              # la mise en eau : 15 s, la camera monte avec la surface
 DUREE_SAS = 110
 CAPE = "donjon:cape_lestee"
-# Une cape par joueur (Luca, 23/12 ; donjon 4.47.0). Le mod donne le contenu d'un casier marque CHACUN a chaque joueur, une fois, sans le vider ;
-# a la fin de la scene du joueur, il l'ajoute a la liste SERVIS du casier. EN_SCENE : l'etiquette du joueur pendant cette scene.
-CHACUN, SERVIS, EN_SCENE = "trouvaille_chacun", "trouvaille_pris", "donjon_trouvaille"
+# Une cape par joueur (Luca, 23/12 ; donjon 4.47.0). Le mod donne le contenu d'un casier marque CHACUN a chaque joueur, une fois par tour du donjon
+# (le compteur du butin), sans le vider ; a la fin de la scene du joueur, il l'ajoute a la liste SERVIS du casier. EN_SCENE : son etiquette pendant la scene.
+CHACUN, SERVIS, EN_SCENE = "par_joueur", "par_joueur_pris", "donjon_trouvaille"
 
 
 
@@ -162,7 +162,7 @@ def fonctions(infos, decalages):
     ctr = lambda p: txt((p[0] + 0.5, p[1] + 0.5, p[2] + 0.5))                                         # noqa: E731  le centre d'une case, en coordonnees monde
     vx0, vx1, vz0, vz1 = a1.VESTIAIRE
     cv, bv = boite(vx0, a1.SOL + 1, vz0, vx1, a1.SOL + 3, vz1)
-    casier, marque_chacun = txt(infos["casier"]), f"NeoForgeData:{{{CHACUN}:1b}}"
+    casier, marque_chacun = txt(infos["casier"]), f'NeoForgeData:{{{CHACUN}:"station"}}'
     tick = ["# [claude-build] Chaque tick : les cinematiques, les valves et leurs traits de lumiere, l'embuscade, le Vestiaire, le levier du Sas, la mise en eau, le bruit du Drain.",
             "execute if score #t cine matches 1.. run function atelier:station_cine_cadre",
             "execute unless score #t cine matches 1.. as @a[tag=cine] run function atelier:station_cine_retour_joueur",
@@ -174,6 +174,8 @@ def fonctions(infos, decalages):
             f"execute if score #vest station matches 0 if score #temoins station matches 3 positioned {cv} if entity @a[gamemode=!spectator,{bv}] run function atelier:station_vestiaire_entree",
             # un casier deja pose (un monde deja joue) recoit la marque sans remise a zero
             f"execute if score #cape station matches 0 if loaded {casier} if block {casier} donjon:casier unless data block {casier} NeoForgeData.{CHACUN} run data merge block {casier} {{{marque_chacun}}}",
+            # une remise a zero lancee de loin ne repose pas le casier : tant que le Vestiaire est ferme, sa liste est celle du tour d'avant
+            f"execute if score #vest station matches 0 if data block {casier} NeoForgeData.{SERVIS} run data remove block {casier} NeoForgeData.{SERVIS}",
             f"execute if score #vest station matches 1 if score #cape station matches 0 if data block {casier} NeoForgeData.{SERVIS}[0] run function atelier:station_cape_prise",
             # le filet : la cape a quitte le casier (un mod d'avant la 4.47.0 l'y prend) ; sans lui, le Sas ne s'ouvrirait plus jamais
             f"execute if score #vest station matches 1 if score #cape station matches 0 unless data block {casier} Items[{{id:\"{CAPE}\"}}] run function atelier:station_cape_prise",
