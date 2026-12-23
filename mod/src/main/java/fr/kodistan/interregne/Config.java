@@ -1321,7 +1321,8 @@ public final class Config
 
     public static final ModConfigSpec.IntValue TERRA_MARGE_MAX = BUILDER
       .comment("Ground under a building: widest banks around the footprint, in columns (they grow by steps of 6 as the relief asks)")
-      .defineInRange("margeMax", 24, 0, 24);
+      // Renommé de « margeMax » (borne 24) quand la borne est passée à 36 : une config déjà écrite aurait gardé 24
+      .defineInRange("margeTalusMax", 36, 0, 36);
 
     public static final ModConfigSpec.IntValue TERRA_EAU_PROFONDE_POURCENT = BUILDER
       .comment("Share of the footprint in water more than 2 blocks deep, in percent, beyond which the building is refused; shallower water is filled")

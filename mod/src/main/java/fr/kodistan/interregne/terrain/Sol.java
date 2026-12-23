@@ -11,7 +11,9 @@ import java.util.List;
  *
  * <h2>Forme</h2>
  * <ul>
- *   <li><b>Plateforme</b> : l'emprise, la colonne qui la touche, et un tablier irrégulier d'une à trois colonnes, mis à P.
+ *   <li><b>Plateforme</b> : l'emprise, la colonne qui la touche, et un tablier irrégulier d'une à trois colonnes, mis à P,
+ *   ou au haut du relief que le plan pose lui-même sur sa colonne de bord la plus proche ({@link Bords}, butte de La Comté) ;
+ *   le talus part de cette même hauteur.
  *   Le tablier est rempli jusqu'à {@link #remblaiTablier} (la profondeur d'une faille), le reste de la marge jusqu'à
  *   {@code ravinProfondeur} seulement.</li>
  *   <li><b>Talus</b> : autour, une colonne n'est touchée que si son sol sort de {@code [P − e, P + e]}, où l'écart {@code e}
@@ -63,7 +65,7 @@ public final class Sol
     public static final int BATI = 32;
 
     /** Plus grande largeur du talus, en colonnes (borne haute du réglage {@code margeMax}). */
-    public static final int MARGE_MAX = 24;
+    public static final int MARGE_MAX = 36;
     /** La marge grandit par paliers de cette largeur ; la carte lue couvre l'emprise + le palier + 1. */
     public static final int PALIER = 6;
     /** Un arbre dont le tronc est à cette distance de l'emprise ou moins est abattu (sa couronne passe au-dessus). */
@@ -109,6 +111,24 @@ public final class Sol
      * les premières lignes de niveau, celles qu'on voit devant le bâtiment, se courbent.
      */
     private static final double AVANCEE_MAX = 4;
+    private static final int SEL_VAGUE = 0x5017A7;
+    /**
+     * Sur une pente forte, les lignes de niveau ne peuvent plus onduler (elles feraient des marches de 2) ni prendre du
+     * retard (le talus ne rejoindrait plus le relief) : elles longeaient le bâtiment en gradins droits jusqu'au bout (partie
+     * j3). La distance du talus part donc du bord de la plateforme avec une avance ou un retard, tirée d'un
+     * bruit de longueur d'onde {@link #PAS_VAGUE} le long du bord : une distance comptée pas à pas depuis un départ
+     * irrégulier garde la pente d'un bloc par colonne au plus, mais chaque ligne de niveau est une courbe décalée de ce
+     * départ, qui ondule sur toute la largeur du talus (de −{@code VAGUE / 2} à +{@code VAGUE / 2} colonnes).
+     */
+    private static final double VAGUE = 6;
+    /**
+     * Retard du talus à son pied, en colonnes : la pente y démarre à {@code 1 − EPAULE / EPAULE_LONGUEUR} de la pente retenue
+     * et l'atteint au bout de quelques fois {@link #EPAULE_LONGUEUR} colonnes. La marge et la pente sont tirées de l'écart avec
+     * l'épaule : le talus rejoint toujours le relief, un peu plus loin.
+     */
+    private static final double EPAULE = 2.5;
+    private static final double EPAULE_LONGUEUR = 4;
+    private static final int PAS_VAGUE = 9;
     /** Rayon des coins arrondis du rectangle sur lequel le talus compte ses distances (plafonné au demi petit côté). */
     private static final double ARRONDI = 8;
     /** Part de l'anneau extérieur qui peut ne pas être au repos, en pour cent. */
@@ -195,6 +215,22 @@ public final class Sol
             final int dx = Math.max(Math.max(minX - x, 0), x - maxX);
             final int dz = Math.max(Math.max(minZ - z, 0), z - maxZ);
             return Math.sqrt((double) dx * dx + (double) dz * dz);
+        }
+    }
+
+    /**
+     * Le haut du sol que le PLAN pose lui-même sur ses colonnes, au-dessus de sa couche de sol (la butte d'une maison de La
+     * Comté, toit d'herbe et flancs de terre) : Y absolu, ou {@link #SANS_HAUTEUR}. Lu du plan par {@link RegleSol#bords}, le
+     * même chez le client et le serveur. Autour de l'emprise, le talus part de ce haut, pas de P : sans lui, la colonne qui
+     * touche l'emprise était creusée à P au pied de la butte (le fossé de la partie j3).
+     */
+    public record Bords(int minX, int minZ, int largeur, int profondeur, int[] haut)
+    {
+        public static final Bords AUCUN = new Bords(0, 0, 0, 0, new int[0]);
+
+        public int en(final int x, final int z)
+        {
+            return x >= minX && z >= minZ && x < minX + largeur && z < minZ + profondeur ? haut[(x - minX) + largeur * (z - minZ)] : SANS_HAUTEUR;
         }
     }
 
@@ -323,7 +359,12 @@ public final class Sol
      */
     public static int margeALire(final Carte carte, final Emprise emprise, final int hauteur, final Reglages reglages)
     {
-        return plan(carte, emprise, hauteur, reglages, Mode.POSE).aLire();
+        return margeALire(carte, emprise, hauteur, reglages, Bords.AUCUN);
+    }
+
+    public static int margeALire(final Carte carte, final Emprise emprise, final int hauteur, final Reglages reglages, final Bords bords)
+    {
+        return plan(carte, emprise, hauteur, reglages, Mode.POSE, bords).aLire();
     }
 
     /**
@@ -335,6 +376,15 @@ public final class Sol
     }
 
     public static Plan plan(final Carte carte, final Emprise emprise, final int hauteur, final Reglages reglages, final Mode mode)
+    {
+        return plan(carte, emprise, hauteur, reglages, mode, Bords.AUCUN);
+    }
+
+    /**
+     * @param bords le relief que le plan pose lui-même ({@link Bords}) : autour de l'emprise, le sol part du haut de la
+     *              colonne de bord la plus proche quand il dépasse P
+     */
+    public static Plan plan(final Carte carte, final Emprise emprise, final int hauteur, final Reglages reglages, final Mode mode, final Bords bords)
     {
         final int p = hauteur;
         for (int z = emprise.minZ() - ATTENTE; z <= emprise.maxZ() + ATTENTE; z++)
@@ -363,6 +413,7 @@ public final class Sol
         final int h = carte.profondeur();
         final int n = w * h;
         final Forme f = new Forme(carte, emprise);
+        final int[] base = base(carte, emprise, p, bords);
 
         // Refus : seulement ce qu'aucun terrassement ne règle. L'eau peu profonde est comblée ; la faille se mesure depuis la
         // surface (un lac profond sous l'emprise relève de la règle de l'eau)
@@ -417,7 +468,7 @@ public final class Sol
         Passe premiere = null;
         for (int tour = 0; tour < TOURS; tour++)
         {
-            final Passe passe = passe(cols, digue, carte, emprise, f, p, reglages, mode);
+            final Passe passe = passe(cols, digue, carte, emprise, f, base, reglages, mode);
             if (premiere == null)
             {
                 premiere = passe;
@@ -495,7 +546,7 @@ public final class Sol
             }
             final Nature nature = soutient[i] ? Nature.SOUTENEMENT
                                     : digue[i] ? Nature.DIGUE
-                                        : f.dist[i] <= 1 || f.tablier[i] && cible[i] == p ? Nature.PLATEFORME : Nature.TALUS;
+                                        : f.dist[i] <= 1 || f.tablier[i] && cible[i] == base[i] ? Nature.PLATEFORME : Nature.TALUS;
             cibles.add(new Cible(carte.minX() + i % w, carte.minZ() + i / w, c.sol(), cible[i], nature, abattage));
         }
         return new Plan(blocs == 0 ? Verdict.OK : Verdict.APLANIR, "", p, denivele, blocs, List.copyOf(cibles), partiel, premiere.marge,
@@ -503,6 +554,26 @@ public final class Sol
     }
 
     private static final int[][] COTES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+    /**
+     * La hauteur d'où part le sol de chaque colonne : P dans l'emprise ; dehors, le haut que le plan pose sur la colonne de
+     * bord la plus proche s'il dépasse P (butte de La Comté), sinon P. La plateforme, le tablier et l'écart permis du talus
+     * se comptent depuis elle : jamais de colonne creusée sous le bord du plan voisin.
+     */
+    private static int[] base(final Carte carte, final Emprise emprise, final int p, final Bords bords)
+    {
+        final int w = carte.largeur();
+        final int[] base = new int[w * carte.profondeur()];
+        for (int i = 0; i < base.length; i++)
+        {
+            final int x = carte.minX() + i % w;
+            final int z = carte.minZ() + i / w;
+            final int bord = emprise.contient(x, z) ? SANS_HAUTEUR
+                               : bords.en(Math.max(emprise.minX(), Math.min(emprise.maxX(), x)), Math.max(emprise.minZ(), Math.min(emprise.maxZ(), z)));
+            base[i] = bord == SANS_HAUTEUR ? p : Math.max(p, bord);
+        }
+        return base;
+    }
     /** Plus grand puits de la marge comblé quand le plan l'entoure de partout ({@link #comblePuits}). */
     private static final int PUITS = 9;
 
@@ -531,6 +602,8 @@ public final class Sol
         final double[] avance;
         /** Le coût d'un pas de {@link #avance} sur cette colonne, de {@code 1 − AVANCEE} à 1. */
         final double[] cout;
+        /** Distance pas à pas au coût 1, depuis le bord de la plateforme avec l'avance irrégulière de {@link #VAGUE}. */
+        final double[] vague;
         /** Décalage des lignes de niveau, en colonnes, avant dosage par la pente. */
         final double[] ondule;
         /** Bruit centré de l'écart permis, en blocs pour une pente nulle : il s'efface à mesure que la pente monte. */
@@ -574,25 +647,34 @@ public final class Sol
             }
             Arrays.sort(ordre, (a, b) -> Double.compare(dist[a], dist[b]));
             cout = new double[n];
-            avance = avance(carte, loin, cout);
+            final double[] depart = new double[n];
+            final double[] un = new double[n];
+            for (int i = 0; i < n; i++)
+            {
+                final int x = carte.minX() + i % w;
+                final int z = carte.minZ() + i / w;
+                final float b = Bruit.lisse(x, z, PAS_AVANCEE, SEL_AVANCEE);
+                cout[i] = 1 - AVANCEE * Math.max(0, Math.min(1, 2 * b - 0.4));
+                depart[i] = loin[i] <= 0 ? VAGUE * (Bruit.lisse(x, z, PAS_VAGUE, SEL_VAGUE) - 0.5) : Double.POSITIVE_INFINITY;
+                un[i] = 1;
+            }
+            avance = pasAPas(carte, depart, cout);
+            vague = pasAPas(carte, depart, un);
         }
 
-        /** Distance pas à pas (huit voisines) depuis les colonnes où {@code loin} est nulle, au coût irrégulier. */
-        private static double[] avance(final Carte carte, final double[] loin, final double[] cout)
+        /** Distance pas à pas (huit voisines), au coût {@code cout}, depuis les colonnes de départ fini (leur valeur de départ). */
+        private static double[] pasAPas(final Carte carte, final double[] depart, final double[] cout)
         {
             final int w = carte.largeur();
             final int h = carte.profondeur();
             final int n = w * h;
-            final double[] d = new double[n];
+            final double[] d = depart.clone();
             final java.util.PriorityQueue<double[]> file = new java.util.PriorityQueue<>((a, b) -> Double.compare(a[0], b[0]));
             for (int i = 0; i < n; i++)
             {
-                final float b = Bruit.lisse(carte.minX() + i % w, carte.minZ() + i / w, PAS_AVANCEE, SEL_AVANCEE);
-                cout[i] = 1 - AVANCEE * Math.max(0, Math.min(1, 2 * b - 0.4));
-                d[i] = loin[i] <= 0 ? 0 : Double.POSITIVE_INFINITY;
-                if (d[i] == 0)
+                if (d[i] != Double.POSITIVE_INFINITY)
                 {
-                    file.add(new double[] {0, i});
+                    file.add(new double[] {d[i], i});
                 }
             }
             while (!file.isEmpty())
@@ -647,7 +729,10 @@ public final class Sol
             // k (1 + f × PENTE_ONDULE) + 0,61 (1 − k) ≤ 0,99, donc pleine sur une pente douce, nulle vers un bloc par colonne.
             final double f = dosage(pente);
             // Ce que l'ondulation ne peut plus faire, la distance irrégulière le fait : même pente entre voisines (au plus 1)
-            final double l = Math.max(0, f * loin[i] + (1 - f) * Math.max(avance[i], loin[i] - AVANCEE_MAX) + f * ondule[i]);
+            final double l0 = Math.max(0, f * loin[i] + (1 - f) * Math.max(avance[i], vague[i] - AVANCEE_MAX) + f * ondule[i]);
+            // L'épaule : sur une pente forte, les premières colonnes montent moins vite, le talus s'arrondit au pied de la
+            // plateforme au lieu d'y partir en marches d'un bloc par colonne (partie j3). Une pente douce n'en a pas besoin
+            final double l = l0 - (1 - f) * EPAULE * (1 - Math.exp(-l0 / EPAULE_LONGUEUR));
             final int e = (int) Math.floor((pente * l + (100 - pente) * bruit[i]) / 100.0);
             return Math.max(0, Math.min(pas[i], e));
         }
@@ -662,8 +747,8 @@ public final class Sol
     {
     }
 
-    private static Passe passe(final Colonne[] cols, final boolean[] digues, final Carte carte, final Emprise emprise, final Forme f, final int p,
-      final Reglages reglages, final Mode mode)
+    private static Passe passe(final Colonne[] cols, final boolean[] digues, final Carte carte, final Emprise emprise, final Forme f,
+      final int[] base, final Reglages reglages, final Mode mode)
     {
         final int w = carte.largeur();
         final int h = carte.profondeur();
@@ -680,17 +765,17 @@ public final class Sol
                 plate[i] = true;
                 if (!c.fixe() && (mode == Mode.POSE || !c.a(BATI)))
                 {
-                    cible[i] = p;
-                    modifie[i] = p != c.sol() || c.a(EAU);
+                    cible[i] = base[i];
+                    modifie[i] = base[i] != c.sol() || c.a(EAU);
                 }
             }
             // Le tablier est rempli jusqu'à la profondeur d'une faille, pas seulement d'un ravin : un bâtiment au bord d'un trou
             // garde une à trois colonnes de sol devant sa façade au lieu d'une paroi à son pied (creux24 de T9)
-            else if (f.tablier[i] && c.terre() && !digues[i] && p - c.sol() <= remblaiTablier(reglages) && !rive(cols, w, h, i))
+            else if (f.tablier[i] && c.terre() && !digues[i] && base[i] - c.sol() <= remblaiTablier(reglages) && !rive(cols, w, h, i))
             {
                 plate[i] = true;
-                cible[i] = p;
-                modifie[i] = p != c.sol();
+                cible[i] = base[i];
+                modifie[i] = base[i] != c.sol();
             }
         }
 
@@ -708,12 +793,12 @@ public final class Sol
             for (int m = PALIER; !repos && m < max; m += PALIER)
             {
                 marge = m;
-                repos = repos(cols, f, pas, p, m, pente);
+                repos = repos(cols, f, pas, base, m, pente);
             }
             if (!repos)
             {
                 marge = max;
-                repos = repos(cols, f, pas, p, max, pente);
+                repos = repos(cols, f, pas, base, max, pente);
                 if (!repos && max < Math.min(reglages.margeMax(), MARGE_MAX))
                 {
                     aLire = Math.min(Math.min(reglages.margeMax(), MARGE_MAX), (max / PALIER + 1) * PALIER);
@@ -721,7 +806,7 @@ public final class Sol
                 while (!repos && pente < 100)
                 {
                     pente = Math.min(100, pente + 5);
-                    repos = repos(cols, f, pas, p, max, pente);
+                    repos = repos(cols, f, pas, base, max, pente);
                 }
             }
             marge = Math.max(0, marge);
@@ -736,11 +821,11 @@ public final class Sol
                 }
                 talus[i] = true;
                 final int e = f.ecart(pas, i, pente);
-                cible[i] = Math.max(p - e, Math.min(p + e, c.sol()));
+                cible[i] = Math.max(base[i] - e, Math.min(base[i] + e, c.sol()));
                 // Un creux trop profond n'est pas comblé ; ce qui dépasse encore au bord extérieur est hors d'atteinte
                 laisse[i] = cible[i] - c.sol() > reglages.ravinProfondeur() || cible[i] != c.sol() && f.dist[i] > marge - 2 - f.bord[i];
             }
-            comblePuits(cols, plate, talus, laisse, cible, p, reglages.ravinProfondeur(), remblaiTablier(reglages), w, h);
+            comblePuits(cols, plate, talus, laisse, cible, base, reglages.ravinProfondeur(), remblaiTablier(reglages), w, h);
             // Une face que la rampe ne peut pas raccorder (trop près de l'anneau extérieur) est hors d'atteinte : laissée, et
             // tout est refait sans elle
             final int[] serre = cible.clone();
@@ -790,7 +875,7 @@ public final class Sol
                         cible[i] = laisse[i] ? cols[i].sol() : serre[i];
                     }
                 }
-                if (!rampe(cols, f, pas, cible, talus, laisse, marge, p, pente, reglages.ravinProfondeur(), w, h))
+                if (!rampe(cols, f, pas, cible, talus, laisse, marge, base, pente, reglages.ravinProfondeur(), w, h))
                 {
                     break;
                 }
@@ -852,7 +937,7 @@ public final class Sol
      * bas de son pourtour, dans l'écart que le talus permet à chaque colonne.
      */
     private static void comblePuits(final Colonne[] cols, final boolean[] plate, final boolean[] talus, final boolean[] laisse, final int[] cible,
-      final int p, final int ravin, final int remblai, final int w, final int h)
+      final int[] base, final int ravin, final int remblai, final int w, final int h)
     {
         final int n = w * h;
         final boolean[] profond = new boolean[n];
@@ -916,7 +1001,7 @@ public final class Sol
                     final int k = file[t];
                     laisse[k] = false;
                     // cible[k] vaut ici P − e (le creux est sous l'écart permis) : on monte au pourtour, sans passer P + e
-                    cible[k] = Math.max(cible[k], Math.min(pourtour, 2 * p - cible[k]));
+                    cible[k] = Math.max(cible[k], Math.min(pourtour, 2 * base[k] - cible[k]));
                 }
             }
         }
@@ -1022,7 +1107,7 @@ public final class Sol
      * @return vrai si une face (une colonne déjà rabotée ou remblayée avant la rampe) reste à 2 ou plus de sa voisine du
      *         talus : elle est alors marquée laissée, à l'appelant de refaire l'ombre et la rampe sans elle
      */
-    private static boolean rampe(final Colonne[] cols, final Forme f, final int[] pas, final int[] cible, final boolean[] talus, final boolean[] laisse, final int marge, final int p, final int pente, final int ravin, final int w, final int h)
+    private static boolean rampe(final Colonne[] cols, final Forme f, final int[] pas, final int[] cible, final boolean[] talus, final boolean[] laisse, final int marge, final int[] base, final int pente, final int ravin, final int w, final int h)
     {
         final int n = w * h;
         final boolean[] mobile = new boolean[n];
@@ -1138,13 +1223,13 @@ public final class Sol
                 continue;
             }
             final int e = f.ecart(pas, i, pente);
-            final int haut = (int) Math.min(Math.min(p + e, cols[i].sol() + ravin), Math.floor(Math.min(plafond[i], monte[i]) + 1e-9));
+            final int haut = (int) Math.min(Math.min(base[i] + e, cols[i].sol() + ravin), Math.floor(Math.min(plafond[i], monte[i]) + 1e-9));
             if (haut > cible[i])
             {
                 cible[i] = haut;
                 continue;
             }
-            final int bas = (int) Math.max(p - e, Math.ceil(Math.max(plancher[i], descend[i]) - 1e-9));
+            final int bas = (int) Math.max(base[i] - e, Math.ceil(Math.max(plancher[i], descend[i]) - 1e-9));
             if (bas < cible[i])
             {
                 cible[i] = bas;
@@ -1211,7 +1296,7 @@ public final class Sol
      * L'anneau extérieur d'une marge (ses deux dernières colonnes) est-il au repos : au plus {@link #HORS_REPOS} % de ses
      * colonnes libres sortent de l'écart permis. Sans colonne libre, il l'est.
      */
-    private static boolean repos(final Colonne[] cols, final Forme f, final int[] pas, final int p, final int marge, final int pente)
+    private static boolean repos(final Colonne[] cols, final Forme f, final int[] pas, final int[] base, final int marge, final int pente)
     {
         int total = 0;
         int hors = 0;
@@ -1222,7 +1307,7 @@ public final class Sol
                 continue;
             }
             total++;
-            if (Math.abs(cols[i].sol() - p) > f.ecart(pas, i, pente))
+            if (Math.abs(cols[i].sol() - base[i]) > f.ecart(pas, i, pente))
             {
                 hors++;
             }

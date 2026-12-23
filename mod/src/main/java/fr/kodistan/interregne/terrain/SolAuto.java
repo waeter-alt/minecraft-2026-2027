@@ -79,11 +79,14 @@ public final class SolAuto
         private final int[] plateaux;
         private final boolean pourLEau;
         private final Sol.Mode mode;
+        private final Sol.Bords bords;
         @Nullable
         private Sol.Plan plan;
 
-        Etude(final Sol.Carte carte, final Sol.Emprise emprise, final int hauteur, final int[] plateaux, final boolean pourLEau, final Sol.Mode mode)
+        Etude(final Sol.Carte carte, final Sol.Emprise emprise, final int hauteur, final int[] plateaux, final boolean pourLEau, final Sol.Mode mode,
+          final Sol.Bords bords)
         {
+            this.bords = bords;
             this.carte = carte;
             this.emprise = emprise;
             this.hauteur = hauteur;
@@ -96,7 +99,7 @@ public final class SolAuto
         {
             if (plan == null)
             {
-                plan = pourLEau ? new Sol.Plan(Sol.Verdict.OK, "", hauteur, 0, 0, List.of()) : Sol.plan(carte, emprise, hauteur, Sol.Reglages.config(), mode);
+                plan = pourLEau ? new Sol.Plan(Sol.Verdict.OK, "", hauteur, 0, 0, List.of()) : Sol.plan(carte, emprise, hauteur, Sol.Reglages.config(), mode, bords);
             }
             return plan;
         }
@@ -217,19 +220,22 @@ public final class SolAuto
         final SondeSol.Intouchable intouchable = RegleSol.intouchable(dansLaVille(level, colony), voisines);
         final Sol.Mode mode = mode(colony, pos);
         final Sol.Reglages reglages = Sol.Reglages.config();
+        // Le relief que le plan monte lui-même (butte de La Comté), lu comme le client le lit (SolApercu)
+        final Sol.Bords bords = RegleSol.bords(blueprint, pos, rotMir);
         // Les paliers du client (SondeSol.lireParPaliers), chaque palier chargé avant d'être lu : une pose sur du plat ne
         // charge et ne lit que l'emprise + 7
         charger(level, emprise, Sol.PALIER);
         Sol.Carte carte = SondeSol.lire(level, emprise, Sol.PALIER, intouchable, pos);
         if (mode == Sol.Mode.POSE)
         {
-            for (int marge = Sol.margeALire(carte, emprise, hauteur, reglages); marge > 0; marge = Sol.margeALire(carte, emprise, hauteur, reglages))
+            for (int marge = Sol.margeALire(carte, emprise, hauteur, reglages, bords); marge > 0;
+                 marge = Sol.margeALire(carte, emprise, hauteur, reglages, bords))
             {
                 charger(level, emprise, marge);
                 carte = SondeSol.etendre(level, carte, emprise, marge, intouchable, pos);
             }
         }
-        return new Etude(carte, emprise, hauteur, plateaux(level, colony, pos, max), pourLEau(blueprint, hauteur, pos), mode);
+        return new Etude(carte, emprise, hauteur, plateaux(level, colony, pos, max), pourLEau(blueprint, hauteur, pos), mode, bords);
     }
 
     /** {@link Sol.Mode#ENTRETIEN} si un bâtiment de niveau 1 ou plus est déjà à cette position. */

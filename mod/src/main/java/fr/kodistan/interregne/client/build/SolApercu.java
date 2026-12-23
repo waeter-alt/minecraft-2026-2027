@@ -123,10 +123,11 @@ public final class SolApercu
         final Contexte ctx = contexte(level, emprisePlan, planRef, ancre, buildingId);
         final int p = ancre.getY() - ancreHauteur;
         final Sol.Reglages reglages = Sol.Reglages.config();
-        final Sol.Carte lue = parPaliers(level, ctx, p, reglages);
+        final Sol.Bords bords = bords(level, planRef, ancre);
+        final Sol.Carte lue = parPaliers(level, ctx, p, reglages, bords);
         final Sol.Plan nouveau = pourLEau(level, planRef, ancreHauteur)
           ? new Sol.Plan(Sol.Verdict.OK, "", p, 0, 0, java.util.List.of())
-          : Sol.plan(lue, ctx.emprise(), p, reglages);
+          : Sol.plan(lue, ctx.emprise(), p, reglages, Sol.Mode.POSE, bords);
         final Map<Long, Sol.Cible> parColonne = new HashMap<>();
         for (final Sol.Cible cible : nouveau.cibles())
         {
@@ -151,6 +152,20 @@ public final class SolApercu
         }
         final Blueprint blueprint = PlacementCheck.lire(level, planRef.pack(), planRef.path());
         return blueprint != null && RegleSol.pourLEau(blueprint, blueprint.getPrimaryBlockOffset().getY() - ancreHauteur);
+    }
+
+    /**
+     * The relief the plan raises itself (a Shire mound), read as the server reads it ({@link RegleSol#bords}) from the plan's
+     * file and the ghost's rotation: the banks start from its top, not from P.
+     */
+    private static Sol.Bords bords(final Level level, final PlacementCheck.Plan planRef, final BlockPos ancre)
+    {
+        if (planRef.pack() == null || planRef.path() == null)
+        {
+            return Sol.Bords.AUCUN;
+        }
+        final Blueprint blueprint = PlacementCheck.lire(level, planRef.pack(), planRef.path());
+        return blueprint == null ? Sol.Bords.AUCUN : RegleSol.bords(blueprint, ancre, planRef.rotation());
     }
 
     /** The plan of the ghost's ground, or null when no building from the catalogue is being placed. */
@@ -248,11 +263,11 @@ public final class SolApercu
      * The map read by steps, as the server reads it ({@link SondeSol#lireParPaliers}): the footprint and {@link Sol#PALIER} + 1
      * first, then the next step as long as the core asks for it. A spot on flat ground reads only the first step.
      */
-    private static Sol.Carte parPaliers(final Level level, final Contexte ctx, final int hauteur, final Sol.Reglages reglages)
+    private static Sol.Carte parPaliers(final Level level, final Contexte ctx, final int hauteur, final Sol.Reglages reglages, final Sol.Bords bords)
     {
         Sol.Carte lue = carte(level, ctx, Sol.PALIER);
-        for (int marge = Sol.margeALire(lue, ctx.emprise(), hauteur, reglages), tours = 0; marge > 0 && tours < Sol.MARGE_MAX / Sol.PALIER;
-             marge = Sol.margeALire(lue, ctx.emprise(), hauteur, reglages), tours++)
+        for (int marge = Sol.margeALire(lue, ctx.emprise(), hauteur, reglages, bords), tours = 0; marge > 0 && tours < Sol.MARGE_MAX / Sol.PALIER;
+             marge = Sol.margeALire(lue, ctx.emprise(), hauteur, reglages, bords), tours++)
         {
             lue = carte(level, ctx, marge);
         }

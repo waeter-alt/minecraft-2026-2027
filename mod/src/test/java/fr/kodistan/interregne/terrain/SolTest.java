@@ -426,7 +426,8 @@ class SolTest
         assertEquals(0, plan.denivele());
         assertEquals(Verdict.APLANIR, plan.verdict());
         assertEquals(MARGE_MAX, plan.marge());
-        assertTrue(plan.pente() > 40 && plan.pente() < 100, "pente tirée de l'anneau extérieur : " + plan.pente());
+        // La marge va chercher le relief assez loin pour que la pente douce suffise
+        assertTrue(plan.pente() >= 40 && plan.pente() < 100, "pente tirée de l'anneau extérieur : " + plan.pente());
         final Cible pied = cibleEn(plan, 15, 5);
         assertNotNull(pied, "le pied de la falaise est raboté");
         assertTrue(pied.cible() - 70 <= 5, "pied " + pied);
@@ -551,10 +552,11 @@ class SolTest
         final IntBinaryOperator raide = (x, z) -> 70 + x;
         final Emprise e = new Emprise(0, 0, 15, 11);
         final int p = 78;
-        assertEquals(12, margeALire(new Monde(e, 7, raide).carte(), e, p, R));
-        assertEquals(18, margeALire(new Monde(e, 13, raide).carte(), e, p, R));
-        assertEquals(24, margeALire(new Monde(e, 19, raide).carte(), e, p, R));
-        assertEquals(0, margeALire(new Monde(e, 25, raide).carte(), e, p, R));
+        for (int lue = PALIER; lue < MARGE_MAX; lue += PALIER)
+        {
+            assertEquals(lue + PALIER, margeALire(new Monde(e, lue + 1, raide).carte(), e, p, R), "carte de " + lue + " lue");
+        }
+        assertEquals(0, margeALire(new Monde(e, MARGE_MAX + 1, raide).carte(), e, p, R));
         // Du plat : le premier palier suffit, et lire plus large ne change pas le plan
         final IntBinaryOperator bosse = (x, z) -> x >= 2 && x <= 4 && z == 3 ? 72 : 70;
         assertEquals(0, margeALire(new Monde(e, 7, bosse).carte(), e, 70, R));
@@ -1159,6 +1161,164 @@ class SolTest
         {
             assertTrue(m.emprise.distance(c.x(), c.z()) <= 3, "talus recalculé : " + c);
             assertTrue(c.cible() == p || c.cible() == c.sol(), "hors plateforme : " + c);
+        }
+    }
+
+    // --- Plans en butte (La Comté) et talus de forte pente ---
+
+    /**
+     * Le plan de la partie j3 (habitation de La Comté, emprise 24 × 16) : une butte montée par le plan lui-même, à 3 au-dessus
+     * de P au nord, à 2 au sud, rien à l'est (la cour, au niveau de P).
+     */
+    private static Bords butte(final Emprise e, final int p)
+    {
+        final int lx = e.maxX() - e.minX() + 1;
+        final int lz = e.maxZ() - e.minZ() + 1;
+        final int[] haut = new int[lx * lz];
+        java.util.Arrays.fill(haut, SANS_HAUTEUR);
+        for (int z = 0; z < lz; z++)
+        {
+            for (int x = 0; x < lx - 6; x++)
+            {
+                haut[x + lx * z] = p + (z < lz / 2 ? 3 : 2) + (x > 2 && x < lx - 9 && z > 2 && z < lz - 3 ? 2 : 0);
+            }
+        }
+        return new Bords(e.minX(), e.minZ(), lx, lz, haut);
+    }
+
+    /** Colonnes de la marge (distance 1 à 3) plus basses que le haut du plan sur sa colonne de bord la plus proche, et le pire écart. */
+    private static int[] fosse(final Monde m, final Plan plan, final Bords bords)
+    {
+        final Map<Long, Cible> f = m.parColonne(plan);
+        final Emprise e = m.emprise;
+        int n = 0;
+        int pire = 0;
+        for (int z = e.minZ() - 3; z <= e.maxZ() + 3; z++)
+        {
+            for (int x = e.minX() - 3; x <= e.maxX() + 3; x++)
+            {
+                if (e.contient(x, z))
+                {
+                    continue;
+                }
+                final int bord = bords.en(Math.max(e.minX(), Math.min(e.maxX(), x)), Math.max(e.minZ(), Math.min(e.maxZ(), z)));
+                if (bord == SANS_HAUTEUR)
+                {
+                    continue;
+                }
+                final int fin = f.containsKey(cle(x, z)) ? f.get(cle(x, z)).cible() : m.en(x, z).sol();
+                // Seulement ce que le plan a creusé, ou un sol bas qu'il a laissé contre le bord
+                if (fin < bord && (fin < m.en(x, z).sol() || e.distance(x, z) <= 1))
+                {
+                    n++;
+                    pire = Math.max(pire, bord - fin);
+                }
+            }
+        }
+        return new int[] {n, pire};
+    }
+
+    @Test
+    void butteDuPlanSansFosse()
+    {
+        // Partie j3 : terrain à 75 autour d'une habitation posée à 71. Sans le relief du plan, la rangée qui touche l'emprise
+        // était creusée à 71 au pied d'une butte de 74 : une tranchée d'une colonne
+        final Emprise e = new Emprise(0, 0, 23, 15);
+        final int p = 71;
+        final Bords bords = butte(e, p);
+        for (final int autour : new int[] {75, 68})
+        {
+            final Monde m = new Monde(e, (x, z) -> e.contient(x, z) ? p : autour);
+            final Plan sans = Sol.plan(m.carte(), e, p, R, Mode.POSE, Bords.AUCUN);
+            final Plan avec = Sol.plan(m.carte(), e, p, R, Mode.POSE, bords);
+            final int[] avant = fosse(m, sans, bords);
+            final int[] apres = fosse(m, avec, bords);
+            System.out.println("butte, terrain à " + autour + " : fossé sans le relief du plan " + avant[0] + " colonnes (pire -" + avant[1]
+                                 + "), avec " + apres[0] + " (pire -" + apres[1] + ")");
+            assertEquals(0, apres[0], "colonnes plus basses que le bord du plan : " + apres[0] + ", pire -" + apres[1]);
+            assertTrue(avant[0] > 0, "le cas reproduit bien le fossé");
+            m.sansMarche(avec);
+            // La cour, elle, reste à P
+            for (int z = e.minZ(); z <= e.maxZ(); z++)
+            {
+                final Cible c = cibleEn(avec, e.maxX() + 1, z);
+                assertEquals(p, c != null ? c.cible() : m.en(e.maxX() + 1, z).sol(), "cour en " + (e.maxX() + 1) + "," + z);
+            }
+            m.appliquer(avec);
+            assertEquals(0, Sol.plan(m.carte(), e, p, R, Mode.POSE, bords).blocs(), "rejoué");
+        }
+    }
+
+    /** Pour chaque niveau, l'étendue (en colonnes) des positions de sa ligne de niveau le long du bâtiment, côté déblai. */
+    private static int[] lignes(final Monde m, final Plan plan, final int p, final int[] niveaux)
+    {
+        final Map<Long, Cible> f = m.parColonne(plan);
+        final int[] etendue = new int[niveaux.length];
+        for (int k = 0; k < niveaux.length; k++)
+        {
+            int min = Integer.MAX_VALUE;
+            int max = Integer.MIN_VALUE;
+            for (int z = m.emprise.minZ(); z <= m.emprise.maxZ(); z++)
+            {
+                int x = m.emprise.maxX() + 1;
+                while (x < m.minX + m.w - 1 && (f.containsKey(cle(x, z)) ? f.get(cle(x, z)).cible() : m.en(x, z).sol()) < p + niveaux[k])
+                {
+                    x++;
+                }
+                min = Math.min(min, x);
+                max = Math.max(max, x);
+            }
+            etendue[k] = max - min;
+        }
+        return etendue;
+    }
+
+    /** Largeur moyenne du talus côté déblai : de l'emprise à la dernière colonne touchée, rangée par rangée. */
+    private static double largeurTalus(final Monde m, final Plan plan)
+    {
+        final Map<Long, Cible> f = m.parColonne(plan);
+        double somme = 0;
+        int n = 0;
+        for (int z = m.emprise.minZ(); z <= m.emprise.maxZ(); z++)
+        {
+            int dernier = 0;
+            for (int x = m.emprise.maxX() + 1; x < m.minX + m.w; x++)
+            {
+                final Cible c = f.get(cle(x, z));
+                if (c != null && c.cible() != c.sol())
+                {
+                    dernier = x - m.emprise.maxX();
+                }
+            }
+            somme += dernier;
+            n++;
+        }
+        return somme / n;
+    }
+
+    @Test
+    void talusDePenteForteIrregulier()
+    {
+        // Retour 3 de Duncan, toujours vu en j3 : sur forte pente, des gradins d'un bloc droits et réguliers le long du bâtiment
+        final int[] niveaux = {2, 4, 6, 8, 10, 12};
+        for (final double raideur : new double[] {0.6, 1.0})
+        {
+            // Une habitation de 14 × 24 dont le long côté fait face à l'amont
+            final Monde m = new Monde(new Emprise(0, 0, 13, 23), (x, z) -> 70 + (int) Math.floor(raideur * x));
+            final int p = hauteurConseillee(m.carte(), m.emprise, null);
+            final Plan plan = m.plan(p);
+            final int[] etendue = lignes(m, plan, p, niveaux);
+            System.out.println("versant " + raideur + " : marge " + plan.marge() + ", pente " + plan.pente() + " %, talus large de "
+                                 + String.format(java.util.Locale.ROOT, "%.1f", largeurTalus(m, plan)) + " colonnes, lignes de niveau "
+                                 + java.util.Arrays.toString(niveaux) + " étalées sur " + java.util.Arrays.toString(etendue) + " colonnes");
+            int ondulees = 0;
+            for (final int t : etendue)
+            {
+                ondulees += t >= 3 ? 1 : 0;
+            }
+            assertTrue(ondulees >= niveaux.length - 1, "lignes de niveau droites : " + java.util.Arrays.toString(etendue));
+            m.sansMarche(plan);
+            rejoueSansRien(m, p);
         }
     }
 
