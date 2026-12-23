@@ -441,6 +441,37 @@ public final class MembresTests
         }
     }
 
+    /** L'admin lève les 24 h d'attente : le joueur accepte aussitôt l'invitation d'une autre ville (cas du test à deux joueurs). */
+    @GameTest(template = "empty", batch = "membres_attente_levee", timeoutTicks = 200)
+    public static void lAdminLeveLAttenteEtLeJoueurRejoint(final GameTestHelper helper)
+    {
+        debut();
+        final MinecraftServer server = helper.getLevel().getServer();
+        final Joueur a = entre(helper);
+        final Joueur b = entre(helper);
+        final Joueur c = entre(helper);
+        IColony ville = null;
+        IColony autre = null;
+        try
+        {
+            ville = binome(helper, a, b, "Membres Levee");
+            autre = ville(helper, c, "Membres Levee C");
+            reussi(Membres.quitter(b), "quitter");
+            reussi(Membres.inviter(c, b.getUUID()), "C invite B pendant son attente");
+            ok(Membres.refusFondation(b) != null, "B attend");
+            ok(Membres.leverAttente(server, b.getUUID()), "l'admin lève l'attente");
+            ok(!Membres.leverAttente(server, b.getUUID()), "plus rien à lever");
+            ok(Membres.refusFondation(b) == null, "B peut fonder tout de suite");
+            reussi(Membres.accepter(b, invitationDe(b, autre)), "B rejoint la ville de C");
+            ok(Membership.isMember(autre, b.getUUID()), "B est membre de la ville de C");
+            helper.succeed();
+        }
+        finally
+        {
+            fin(helper, List.of(a, b, c), ville, autre);
+        }
+    }
+
     /** The Influence on the HUD follows the town at once when a member joins or leaves, without waiting for the minute tick. */
     @GameTest(template = "empty", batch = "membres_influence", timeoutTicks = 200)
     public static void lInfluenceDuHudSuitLaVilleTouteDeSuite(final GameTestHelper helper)

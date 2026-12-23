@@ -286,6 +286,17 @@ public final class MembresData extends SavedData
         setDirty();
     }
 
+    /** Ends this player's waiting at once (admin). True if there was one. */
+    public boolean leverAttente(final UUID joueur)
+    {
+        if (attentes.remove(joueur) == null)
+        {
+            return false;
+        }
+        setDirty();
+        return true;
+    }
+
     public void purgerAttentes(final long now)
     {
         if (attentes.values().removeIf(fin -> fin <= now))

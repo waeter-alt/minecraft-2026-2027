@@ -8,6 +8,7 @@ import fr.kodistan.interregne.cite.eglise.GroupBoardData;
 import fr.kodistan.interregne.cite.eglise.GroupBoardService;
 import fr.kodistan.interregne.cite.eglise.GroupPosts;
 import fr.kodistan.interregne.cite.eglise.PortalActionPayload;
+import fr.kodistan.interregne.cite.eglise.DonjonInstances;
 import fr.kodistan.interregne.cite.eglise.PortalConfig;
 import fr.kodistan.interregne.cite.eglise.PortalDefs;
 import fr.kodistan.interregne.cite.eglise.PortalService;
@@ -19,6 +20,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
@@ -75,6 +77,14 @@ public final class EgliseTests
         PortalService.QUEUES.clear();
     }
 
+    /** Donjon 1 « en préparation » (sa dimension, pas encore posé) : le seul cas où un portail inscrit dans une file. */
+    static void donjon1EnPreparation(final MinecraftServer server)
+    {
+        final DonjonInstances.Instance instance = DonjonInstances.all().get(0);
+        PortalConfig.put(Map.of(instance.id(), new PortalConfig.Entry("Donjon test", instance.arrival())));
+        DonjonInstances.markPosed(server, instance, false);
+    }
+
     private static IPayloadContext from(final ServerPlayer player)
     {
         return (IPayloadContext) Proxy.newProxyInstance(EgliseTests.class.getClassLoader(), new Class<?>[] {IPayloadContext.class}, (proxy, method, args) -> {
@@ -106,30 +116,43 @@ public final class EgliseTests
 
     // --- the lines -------------------------------------------------------------------------------------------------
 
+    /** A dungeon with no destination yet (the Tour des Souffles) never opens: it says so and puts nobody in a line. */
     @GameTest(template = "empty")
-    public static void aClosedPortalQueuesAndAnOpeningOneReleasesInOrder(final GameTestHelper helper)
+    public static void aPortalWithNoDestinationRefusesAndQueuesNobody(final GameTestHelper helper)
+    {
+        try
+        {
+            config(Map.of());
+            final ServerPlayer p = player(helper, "pas-ouvert");
+            final List<UUID> moved = new ArrayList<>();
+            final PortalService.Result r = PortalService.use(p, DONJON_1, true, null, (who, level, d) -> moved.add(who.getUUID()));
+            expect(helper, false, r.ok(), "the refusal");
+            expect(helper, 0, moved.size(), "nobody is sent through");
+            expect(helper, 0, PortalService.QUEUES.size(D1), "no line for a dungeon that has no destination");
+            final PortalStatePayload.Row dungeon = row(p, DONJON_1);
+            expect(helper, PortalStatePayload.SOON, dungeon.status(), "the window shows it as soon");
+            expect(helper, r.message(), dungeon.why(), "with the server's sentence");
+        }
+        finally
+        {
+            reset();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void aLineIsReleasedInOrderOnceItsDungeonOpens(final GameTestHelper helper)
     {
         try
         {
             config(Map.of());
             final ServerPlayer first = player(helper, "file-1");
             final ServerPlayer second = player(helper, "file-2");
-            final ServerPlayer toggler = player(helper, "file-3");
             final List<UUID> moved = new ArrayList<>();
             final PortalService.Mover mover = (p, level, d) -> moved.add(p.getUUID());
-
-            final PortalService.Result r1 = PortalService.use(first, DONJON_1, true, null, mover);
-            PortalService.use(second, DONJON_1, true, null, mover);
-            PortalService.use(toggler, DONJON_1, true, null, mover);
-            expect(helper, true, r1.ok(), "a closed dungeon registers the player");
-            expect(helper, 0, moved.size(), "nobody is sent through a closed portal");
-            expect(helper, 3, PortalService.QUEUES.size(D1), "people in the line");
-            expect(helper, 3, PortalService.QUEUES.position(D1, toggler.getUUID()), "the third player's place");
-            PortalService.use(toggler, DONJON_1, true, null, mover);
-            expect(helper, 2, PortalService.QUEUES.size(D1), "a second use leaves the line");
-            PortalService.use(second, DONJON_2, false, null, mover);
-            expect(helper, 1, PortalService.QUEUES.size(D1), "signing up elsewhere moves the player");
-            expect(helper, 1, PortalService.QUEUES.size(D2), "and puts them in the other line");
+            final long now = helper.getLevel().getGameTime();
+            PortalService.QUEUES.join(D1, first.getUUID(), now);
+            PortalService.QUEUES.join(D2, second.getUUID(), now);
 
             // Nothing happens while the destination stays empty, even when the lines are checked
             final Map<UUID, ServerPlayer> online = new HashMap<>();
@@ -160,8 +183,8 @@ public final class EgliseTests
             final ServerPlayer p = player(helper, "ouvert");
             final List<String> moves = new ArrayList<>();
             final PortalService.Mover mover = (who, level, d) -> moves.add(d.dimension() + "@" + d.x() + "," + d.y() + "," + d.z() + "/" + d.yaw());
-            PortalService.use(p, DONJON_2, false, null, mover);
-            expect(helper, 1, PortalService.QUEUES.size(D2), "waiting at the closed dungeon");
+            PortalService.QUEUES.join(D2, p.getUUID(), helper.getLevel().getGameTime());
+            expect(helper, 1, PortalService.QUEUES.size(D2), "waiting in another line");
             config(Map.of(D1, new PortalConfig.Entry("Donjon test", overworld())));
             final PortalService.Result result = PortalService.use(p, DONJON_1, false, null, mover);
             expect(helper, true, result.ok(), "going through");
@@ -204,7 +227,7 @@ public final class EgliseTests
     {
         try
         {
-            config(Map.of());
+            donjon1EnPreparation(helper.getLevel().getServer());
             final ShopkeeperEntity keeper = ShopEntities.VENDEUR.get().create(helper.getLevel());
             keeper.setVendor(PortalService.KEEPER);
             final BlockPos at = helper.absolutePos(KEEPER);
@@ -223,7 +246,7 @@ public final class EgliseTests
             PortalService.onAction(new PortalActionPayload(keeper.getId(), PortalActionPayload.JOIN, 99), from(near));
             expect(helper, 1, PortalService.QUEUES.position(D1, near.getUUID()), "an unknown portal changes nothing");
             PortalService.onAction(new PortalActionPayload(keeper.getId(), PortalActionPayload.ENTER, 8), from(near));
-            expect(helper, 0, PortalService.QUEUES.size(D2), "entering a closed portal does not queue: the window says to sign up");
+            expect(helper, 0, PortalService.QUEUES.size(D2), "entering a portal not open yet does not queue");
             PortalService.onAction(new PortalActionPayload(keeper.getId(), PortalActionPayload.JOIN, 3), from(near));
             expect(helper, 1, PortalService.QUEUES.position(D1, near.getUUID()), "a withdrawn arena index (3) changes nothing");
             PortalService.onAction(new PortalActionPayload(keeper.getId(), PortalActionPayload.LEAVE, 0), from(near));
