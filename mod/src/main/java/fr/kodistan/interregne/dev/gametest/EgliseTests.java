@@ -106,30 +106,43 @@ public final class EgliseTests
 
     // --- the lines -------------------------------------------------------------------------------------------------
 
+    /** A dungeon with no destination yet (the Tour des Souffles) never opens: it says so and puts nobody in a line. */
     @GameTest(template = "empty")
-    public static void aClosedPortalQueuesAndAnOpeningOneReleasesInOrder(final GameTestHelper helper)
+    public static void aPortalWithNoDestinationRefusesAndQueuesNobody(final GameTestHelper helper)
+    {
+        try
+        {
+            config(Map.of());
+            final ServerPlayer p = player(helper, "pas-ouvert");
+            final List<UUID> moved = new ArrayList<>();
+            final PortalService.Result r = PortalService.use(p, DONJON_1, true, null, (who, level, d) -> moved.add(who.getUUID()));
+            expect(helper, false, r.ok(), "the refusal");
+            expect(helper, 0, moved.size(), "nobody is sent through");
+            expect(helper, 0, PortalService.QUEUES.size(D1), "no line for a dungeon that has no destination");
+            final PortalStatePayload.Row dungeon = row(p, DONJON_1);
+            expect(helper, PortalStatePayload.SOON, dungeon.status(), "the window shows it as soon");
+            expect(helper, r.message(), dungeon.why(), "with the server's sentence");
+        }
+        finally
+        {
+            reset();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void aLineIsReleasedInOrderOnceItsDungeonOpens(final GameTestHelper helper)
     {
         try
         {
             config(Map.of());
             final ServerPlayer first = player(helper, "file-1");
             final ServerPlayer second = player(helper, "file-2");
-            final ServerPlayer toggler = player(helper, "file-3");
             final List<UUID> moved = new ArrayList<>();
             final PortalService.Mover mover = (p, level, d) -> moved.add(p.getUUID());
-
-            final PortalService.Result r1 = PortalService.use(first, DONJON_1, true, null, mover);
-            PortalService.use(second, DONJON_1, true, null, mover);
-            PortalService.use(toggler, DONJON_1, true, null, mover);
-            expect(helper, true, r1.ok(), "a closed dungeon registers the player");
-            expect(helper, 0, moved.size(), "nobody is sent through a closed portal");
-            expect(helper, 3, PortalService.QUEUES.size(D1), "people in the line");
-            expect(helper, 3, PortalService.QUEUES.position(D1, toggler.getUUID()), "the third player's place");
-            PortalService.use(toggler, DONJON_1, true, null, mover);
-            expect(helper, 2, PortalService.QUEUES.size(D1), "a second use leaves the line");
-            PortalService.use(second, DONJON_2, false, null, mover);
-            expect(helper, 1, PortalService.QUEUES.size(D1), "signing up elsewhere moves the player");
-            expect(helper, 1, PortalService.QUEUES.size(D2), "and puts them in the other line");
+            final long now = helper.getLevel().getGameTime();
+            PortalService.QUEUES.join(D1, first.getUUID(), now);
+            PortalService.QUEUES.join(D2, second.getUUID(), now);
 
             // Nothing happens while the destination stays empty, even when the lines are checked
             final Map<UUID, ServerPlayer> online = new HashMap<>();
@@ -160,8 +173,8 @@ public final class EgliseTests
             final ServerPlayer p = player(helper, "ouvert");
             final List<String> moves = new ArrayList<>();
             final PortalService.Mover mover = (who, level, d) -> moves.add(d.dimension() + "@" + d.x() + "," + d.y() + "," + d.z() + "/" + d.yaw());
-            PortalService.use(p, DONJON_2, false, null, mover);
-            expect(helper, 1, PortalService.QUEUES.size(D2), "waiting at the closed dungeon");
+            PortalService.QUEUES.join(D2, p.getUUID(), helper.getLevel().getGameTime());
+            expect(helper, 1, PortalService.QUEUES.size(D2), "waiting in another line");
             config(Map.of(D1, new PortalConfig.Entry("Donjon test", overworld())));
             final PortalService.Result result = PortalService.use(p, DONJON_1, false, null, mover);
             expect(helper, true, result.ok(), "going through");

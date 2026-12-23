@@ -217,6 +217,12 @@ public final class PortalService
                      : new Result("Le portail " + name + " n'a pas pu t'emmener.", false);
         }
         final UUID id = player.getUUID();
+        if (d == null)
+        {
+            // No destination yet (the Tour des Souffles): a line here would never move, so nobody is put in one
+            QUEUES.leave(id);
+            return new Result(notOpen(name), false);
+        }
         if (QUEUES.position(line, id) > 0)
         {
             if (toggle)
@@ -231,7 +237,12 @@ public final class PortalService
         {
             return new Result("La file de " + name + " est pleine : réessaie plus tard.", false);
         }
-        return new Result(name + (d != null ? " se prépare." : " n'est pas encore ouvert.") + " Tu es inscrit : place " + place + ". Tu y seras envoyé dès son ouverture.", true);
+        return new Result(name + " se prépare. Tu es inscrit : place " + place + ". Tu y seras envoyé dès son ouverture.", true);
+    }
+
+    private static String notOpen(final String name)
+    {
+        return name + " n'est pas encore ouvert.";
     }
 
     /**
@@ -330,10 +341,6 @@ public final class PortalService
                 {
                     result = new Result("Ce portail n'existe pas.", false);
                 }
-                else if (payload.action() == PortalActionPayload.ENTER && def.dungeon() && PortalConfig.destination(def) == null)
-                {
-                    result = new Result(PortalConfig.name(def) + " n'est pas ouvert : inscris-toi plutôt.", false);
-                }
                 else
                 {
                     final Result used = use(player, def, false, null);
@@ -378,7 +385,8 @@ public final class PortalService
                 continue;
             }
             final String line = PortalQueues.key(def);
-            final String why = status == PortalStatePayload.UNAVAILABLE ? missingDimension(name, PortalConfig.destination(def)) : "";
+            final String why = status == PortalStatePayload.UNAVAILABLE ? missingDimension(name, PortalConfig.destination(def))
+                               : status == PortalStatePayload.SOON ? notOpen(name) : "";
             rows.add(new PortalStatePayload.Row(def.index(), name, true, status, QUEUES.size(line), QUEUES.position(line, player.getUUID()), why));
         }
         return new PortalStatePayload(entity, rows, notice, ok);
