@@ -1,0 +1,698 @@
+package fr.kodistan.interregne.client.dev;
+
+import com.ldtteam.structurize.storage.StructurePackMeta;
+import com.ldtteam.structurize.storage.StructurePacks;
+import com.minecolonies.api.colony.IColonyView;
+import com.minecolonies.api.colony.buildings.views.IBuildingView;
+import com.mojang.blaze3d.platform.NativeImage;
+import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.build.BuildMode;
+import fr.kodistan.interregne.client.build.BuildModeScreen;
+import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
+import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
+import fr.kodistan.interregne.client.catalogue.StylePacks;
+import fr.kodistan.interregne.client.catalogue.StyleScreen;
+import fr.kodistan.interregne.client.colony.ClientFondation;
+import fr.kodistan.interregne.client.colony.NomVilleScreen;
+import fr.kodistan.interregne.client.music.ClientMusic;
+import fr.kodistan.interregne.colony.FondationLimites;
+import fr.kodistan.interregne.colony.FondationPayload;
+import fr.kodistan.interregne.music.CityZone;
+import fr.kodistan.interregne.client.hut.ColonyHubScreen;
+import fr.kodistan.interregne.client.hut.HutScreen;
+import fr.kodistan.interregne.client.tutorial.Anchors;
+import fr.kodistan.interregne.client.tutorial.Bandeaux;
+import fr.kodistan.interregne.client.tutorial.BubblePlacement.Box;
+import fr.kodistan.interregne.client.tutorial.Bulle;
+import fr.kodistan.interregne.client.tutorial.ClientTutorial;
+import fr.kodistan.interregne.client.tutorial.VisiteScreen;
+import fr.kodistan.interregne.client.tutorial.Conseil;
+import fr.kodistan.interregne.client.tutorial.Conseils;
+import fr.kodistan.interregne.client.warehouse.MagicCircles;
+import fr.kodistan.interregne.network.BandeauPayload;
+import fr.kodistan.interregne.network.MagicTransferPayload;
+import fr.kodistan.interregne.network.TutorialSyncPayload;
+import fr.kodistan.interregne.client.tutorial.PremierChevalClient;
+import fr.kodistan.interregne.ecurie.PremierCheval;
+import fr.kodistan.interregne.ecurie.PremierChevalPayload;
+import fr.kodistan.interregne.tutorial.Parcours;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.client.gui.screens.Screen;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import org.jetbrains.annotations.Nullable;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
+
+/**
+ * UiShot {@code tuto} targets: each tip of the new tutorial in its state (a made-up course state, the screen opened as a
+ * player would, clicks simulated where the tip needs one), then four automatic checks written to
+ * {@code uishot/tuto-controle.txt} under the target's name and size:
+ * <ul>
+ * <li>{@code conseil <id>}: the tip expected is the one drawn ({@code ! attendu …} otherwise);</li>
+ * <li>{@code hors-cible}: the bubble never touches its target's frame;</li>
+ * <li>{@code dans-ecran}: the bubble lies wholly on the screen;</li>
+ * <li>{@code texte-entier}: every word of the sentence is in the drawn lines, none wider than the bubble;</li>
+ * <li>{@code souris}: the bubble's pixels are the same with the mouse off the screen and on the bubble's middle.</li>
+ * </ul>
+ * Needs a world with the player's town (SandboxV2) for the hub and building targets; others work anywhere.
+ */
+@EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
+public final class TutoShots
+{
+    /** Ticks a tuto target waits before UiShot shoots: room for the clicks and the mouse check, the bubble settled. */
+    private static final int SETTLE = 70;
+    private static final int CHECK_AT = 40;
+    private static final int HOVER_AT = 48;
+
+    private record Clic(int tick, Consumer<Screen> action)
+    {
+    }
+
+    /** The target being checked now, or null. */
+    @Nullable
+    private static String name;
+    @Nullable
+    private static String attendu;
+    private static List<Clic> clics = List.of();
+    private static int ticks;
+    @Nullable
+    private static Box bulle;
+    @Nullable
+    private static int[] avant;
+    private static final List<String> lignes = new ArrayList<>();
+    /** The made-up state of the target: put back each tick, the integrated server syncing the real one now and then. */
+    @Nullable
+    private static TutorialSyncPayload force;
+
+    private TutoShots()
+    {
+    }
+
+    /** Made-up states are on screen: nothing of the tutorial opens by itself over them. */
+    public static boolean enCours()
+    {
+        return force != null;
+    }
+
+    public static void add(final List<UiScenarios.Target> targets, final IColonyView colony)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        final Map<String, IBuildingView> types = new HashMap<>();
+        if (colony != null)
+        {
+            for (final IBuildingView view : colony.getBuildings())
+            {
+                types.putIfAbsent(view.getBuildingType().getRegistryName().getPath(), view);
+            }
+        }
+        final String key = colony == null ? "" : colony.getDimension().location() + "|" + colony.getID();
+
+        // --- Act 1: no town ---
+        target(targets, "tuto-style-images", "style.images", List.of(), () -> {
+            sansVille();
+            mc.setScreen(StyleScreen.premierChoix(() -> mc.setScreen(null)));
+        });
+        target(targets, "tuto-style-valider", "style.valider", List.of(), () -> {
+            sansVille();
+            mc.setScreen(StyleScreen.premierChoix(() -> mc.setScreen(null)).selectionnerPourUiShot(2));
+        });
+        target(targets, "tuto-cat-categorie", "cat.fonder.categorie", List.of(), () -> {
+            sansVille();
+            CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
+        });
+        target(targets, "tuto-cat-carte", "cat.fonder.carte", List.of(new Clic(12, s -> clic(s, Anchors.category("FUNDAMENTALS")))), () -> {
+            sansVille();
+            CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FUNDAMENTALS);
+        });
+        target(targets, "tuto-cat-placer", "cat.fonder.placer", List.of(new Clic(12, s -> clic(s, Anchors.category("FUNDAMENTALS"))),
+          new Clic(24, s -> clic(s, Anchors.card("townhall")))), () -> {
+            sansVille();
+            CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FUNDAMENTALS);
+        });
+        target(targets, "tuto-pose-choisir", "pose.fonder.choisir", List.of(), () -> {
+            sansVille();
+            construction("townhall");
+        });
+        target(targets, "tuto-nom-vide", "nom.champ", List.of(), () -> {
+            sansVille();
+            mc.setScreen(NomVilleScreen.pourUiShot(""));
+        });
+        target(targets, "tuto-nom-rempli", "nom.fonder", List.of(), () -> {
+            sansVille();
+            mc.setScreen(NomVilleScreen.pourUiShot("Bourg-Épine"));
+        });
+        // The card and the wand's gesture, in the world (request: commands=item replace entity @p hotbar.0 with structurize:sceptergold)
+        targets.add(new UiScenarios.Target("tuto-carte-fonder", SETTLE, () -> {
+            sansVille();
+            mc.player.getInventory().selected = 0;
+            mc.setScreen(null);
+        }));
+
+        // Wand in the bar, not in hand: the card alone, no gesture
+        targets.add(new UiScenarios.Target("tuto-carte-explorer", SETTLE, () -> {
+            sansVille();
+            mc.player.getInventory().selected = 4;
+            mc.setScreen(null);
+        }));
+        // Past the Empire's limit: the red message, then (long settled) its mark
+        for (final boolean marque : new boolean[] {false, true})
+        {
+            targets.add(new UiScenarios.Target(marque ? "tuto-limite-marque" : "tuto-limite-message", marque ? SETTLE + 100 : SETTLE, () -> {
+                sansVille();
+                ClientMusic.setCityZone(CityZone.square(mc.level.dimension().location().toString(), mc.player.getX() + 3010, mc.player.getZ(), 20));
+                ClientFondation.set(new FondationPayload(new FondationLimites.Limites(300, 900, 3000), List.of()));
+                fr.kodistan.interregne.client.tutorial.LimiteHud.oublier();
+                mc.player.getInventory().selected = 4;
+                mc.setScreen(null);
+            }));
+        }
+
+        // Founding too close to the imperial city: the card « sors de la cité », then the build mode's red line
+        targets.add(new UiScenarios.Target("tuto-carte-sortie", SETTLE, () -> {
+            sansVille();
+            citeAutour();
+            mc.player.getInventory().selected = 0;
+            mc.setScreen(null);
+        }));
+        // The free horse's card, at its first step: « Va chercher ton cheval »
+        targets.add(new UiScenarios.Target("tuto-carte-cheval", SETTLE, () -> {
+            sansVille();
+            citeAutour();
+            PremierChevalClient.receive(new PremierChevalPayload(PremierCheval.PARLER, mc.player.blockPosition().offset(20, 0, 0)));
+            mc.player.getInventory().selected = 0;
+            mc.setScreen(null);
+        }));
+        target(targets, "tuto-pose-cite", "pose.fonder.choisir", List.of(), () -> {
+            sansVille();
+            citeAutour();
+            construction("townhall");
+        });
+
+        // --- Act 2: the player's town ---
+        if (colony == null)
+        {
+            return;
+        }
+        target(targets, "tuto-cat-entrepot", "cat.stock.carte", List.of(new Clic(12, s -> clic(s, Anchors.category("FUNDAMENTALS")))), () -> {
+            etat(key, Map.of("townhall", List.of(1)), Set.of(), Set.of("townhall"), Set.of(Parcours.FONDER, Parcours.DIRIGER), Parcours.STOCK);
+            CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FUNDAMENTALS);
+        });
+        targets.add(new UiScenarios.Target("tuto-carte-loger", SETTLE, () -> {
+            loger(key, 2);
+            mc.player.getInventory().selected = 4;
+            mc.setScreen(null);
+        }));
+        target(targets, "tuto-pose-maisons", "pose.maisons", List.of(), () -> {
+            loger(key, 2);
+            construction("residence");
+        });
+        // After level 2 (tour 1, T3; bloc B): « Fais grandir ta ville », grievance, garrison, wall, crates, decoration
+        targets.add(new UiScenarios.Target("tuto-carte-grandir", SETTLE, () -> {
+            apres(key, Set.of(), Parcours.DOLEANCES);
+            mc.setScreen(null);
+        }));
+        targets.add(new UiScenarios.Target("tuto-carte-chemin", SETTLE, () -> {
+            chemins(key);
+            mc.setScreen(null);
+        }));
+        // --- Bloc B: the binôme (mock-up carteTuto), then the three new objectives after level 2 ---
+        targets.add(new UiScenarios.Target("tuto-carte-binome", SETTLE, () -> {
+            binome(key, false);
+            mc.setScreen(null);
+        }));
+        targets.add(new UiScenarios.Target("tuto-carte-binome-seul", SETTLE, () -> {
+            binome(key, true);
+            seul(colony);
+            mc.setScreen(null);
+        }));
+        targets.add(new UiScenarios.Target("tuto-carte-murailles", SETTLE, () -> {
+            apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT), Parcours.MURAILLES);
+            mc.setScreen(null);
+        }));
+        targets.add(new UiScenarios.Target("tuto-carte-fin", SETTLE, () -> {
+            apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE, Parcours.DECORE), Parcours.FIN);
+            fr.kodistan.interregne.client.rpg.classes.ClientClasses.forcer(null, false);
+            mc.setScreen(null);
+        }));
+        target(targets, "tuto-cat-chemin", "cat.action.categorie", List.of(), () -> {
+            chemins(key);
+            CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
+        });
+        target(targets, "tuto-cat-chemin-carte", "cat.chemin", List.of(new Clic(12, s -> clic(s, Anchors.category("GROUNDS")))), () -> {
+            chemins(key);
+            CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
+        });
+        target(targets, "tuto-pose-chemin", "pose.chemin", List.of(), () -> {
+            chemins(key);
+            BuildMode.openPath();
+        });
+        target(targets, "tuto-cat-muraille", "cat.muraille", List.of(new Clic(12, s -> clic(s, Anchors.category("WALLS")))), () -> {
+            apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT), Parcours.MURAILLES);
+            CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
+        });
+        target(targets, "tuto-cat-decoration", "cat.decoration.carte", List.of(new Clic(12, s -> clic(s, Anchors.category("DECORATION")))), () -> {
+            apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE), Parcours.DECORATION);
+            CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
+        });
+        final IBuildingView hall = types.get("townhall");
+        if (hall != null)
+        {
+            // The hub opened on another page while the upgrade is followed: its tab lights up (T1)
+            target(targets, "tuto-hub-page", "hub.page.ameliorer", List.of(), () -> {
+                etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), Set.of("townhall", "warehouse"),
+                  Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK), Parcours.NIVEAU2);
+                ColonyHubScreen.openOn(hall, ColonyHubScreen.Page.CITIZENS);
+            });
+            target(targets, "tuto-hub-membres", "hub.membres", List.of(), () -> {
+                binome(key, false);
+                ColonyHubScreen.open(hall);
+            });
+            target(targets, "tuto-membres-inviter", "membres.inviter", List.of(), () -> {
+                binome(key, false);
+                seul(colony);
+                ColonyHubScreen.open(hall);
+                fr.kodistan.interregne.client.hut.membres.MembresScreen.open(hall, mc.screen);
+            });
+            for (final boolean page : new boolean[] {false, true})
+            {
+                target(targets, page ? "tuto-doleance-payer" : "tuto-doleance-page", page ? "hub.doleance" : "hub.page.intendance", List.of(), () -> {
+                    apres(key, Set.of(), Parcours.DOLEANCES);
+                    fr.kodistan.interregne.client.dev.DevOverrides.purse = 40L;
+                    fr.kodistan.interregne.client.dev.DevOverrides.quote = new fr.kodistan.interregne.network.IntendanceQuotePayload(colony.getID(),
+                      List.of(new fr.kodistan.interregne.network.IntendanceQuotePayload.Care(1, "Aldric B. Forestier", true, 20)), 20, 0, List.of(), 0, 0, 5);
+                    ColonyHubScreen.openOn(hall, page ? ColonyHubScreen.Page.INTENDANCE : ColonyHubScreen.Page.OVERVIEW);
+                });
+            }
+            target(targets, "tuto-hub-fin", "hub.tutoriel", List.of(), () -> {
+                apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE, Parcours.DECORE), Parcours.FIN);
+                ColonyHubScreen.open(hall);
+            });
+            target(targets, "tuto-muraille-plan", "muraille.deux", List.of(), () -> {
+                apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT), Parcours.MURAILLES);
+                mc.setScreen(new fr.kodistan.interregne.client.walls.WallPlannerScreen(hall));
+            });
+            target(targets, "tuto-hub-but", "hub.but", List.of(), () -> {
+                etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), Set.of("townhall"), Set.of(Parcours.FONDER), Parcours.STOCK);
+                ColonyHubScreen.open(hall);
+            });
+        }
+        final IBuildingView warehouse = types.get("warehouse");
+        if (warehouse != null)
+        {
+            target(targets, "tuto-entrepot", "entrepot.liste", List.of(), () -> {
+                etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), Set.of("townhall"), Set.of(Parcours.FONDER, Parcours.DIRIGER),
+                  Parcours.STOCK);
+                final var p = warehouse.getPosition();
+                mc.player.connection.sendCommand("tp @s " + p.getX() + " " + (p.getY() + 1) + " " + p.getZ());
+                HutScreen.open(warehouse);
+            });
+        }
+        final IBuildingView mine = types.get("mine_couronnes");
+        if (mine != null && mine.getBuildingLevel() >= 1)
+        {
+            // Hesitation 5: before the game, « Joue » and not « Clique les pépites »
+            target(targets, "tuto-mine-jouer", "mine.jouer", List.of(), () -> {
+                etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1), "banque_regionale", List.of(1), "mine_couronnes", List.of(1)), Set.of(),
+                  Set.of("townhall", "warehouse"), Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK), Parcours.OR);
+                HutScreen.open(mine);
+            });
+        }
+        for (final Map.Entry<String, IBuildingView> each : types.entrySet())
+        {
+            if (!Set.of("townhall", "warehouse").contains(each.getKey()) && each.getValue().getBuildingLevel() >= 1)
+            {
+                target(targets, "tuto-premiere-" + each.getKey(), null, List.of(), () -> {
+                    loger(key, 5);
+                    HutScreen.open(each.getValue());
+                });
+            }
+        }
+        targets.add(new UiScenarios.Target("tuto-bandeau", SETTLE, () -> {
+            loger(key, 5);
+            mc.setScreen(null);
+            Bandeaux.vider();
+            Bandeaux.montrer("Tes habitants sont logés", "+1 caisse de bois", false);
+        }));
+        // The visit of the counters top right, bubble by bubble
+        for (int i = 0; i < 6; i++)
+        {
+            final int etape = i;
+            targets.add(new UiScenarios.Target("tuto-visite-" + (i + 1), SETTLE, () -> {
+                chemins(key);
+                Bandeaux.vider();
+                VisiteScreen.montrer(etape);
+            }));
+        }
+        // The magic network told, with circles open over the town's nearest buildings in view (one transfer each, as the server tells them)
+        targets.add(new UiScenarios.Target("tuto-reseau", SETTLE, () -> {
+            apres(key, Set.of(Parcours.SOIN), Parcours.GARNISON);
+            mc.setScreen(null);
+            Bandeaux.vider();
+            Bandeaux.montrer(BandeauPayload.RESEAU, BandeauPayload.RESEAU_TEXTE, false);
+            final Vec3 devant = mc.player.position().add(mc.player.getViewVector(1).multiply(1, 0, 1).normalize().scale(22));
+            colony.getBuildings().stream().map(IBuildingView::getPosition).sorted(java.util.Comparator.comparingDouble(pos -> pos.distToCenterSqr(devant))).limit(3)
+              .forEach(pos -> MagicCircles.receive(new MagicTransferPayload(colony.getID(), pos, pos, MagicTransferPayload.NONE, 20,
+                List.of(new ItemStack(Items.BREAD, 8), new ItemStack(Items.OAK_LOG, 8)))));
+        }));
+        targets.add(new UiScenarios.Target("tuto-bandeau-grand", SETTLE, () -> {
+            loger(key, 5);
+            mc.setScreen(null);
+            Bandeaux.vider();
+            Bandeaux.montrer("Ta ville passe au niveau 2", "Nouveaux bâtiments au catalogue", true);
+        }));
+    }
+
+    private static void target(final List<UiScenarios.Target> targets, final String target, @Nullable final String tip, final List<Clic> steps,
+      final Runnable open)
+    {
+        targets.add(new UiScenarios.Target(target, SETTLE, () -> {
+            open.run();
+            name = target;
+            force = ClientTutorial.state();
+            attendu = tip;
+            clics = steps;
+            ticks = 0;
+            bulle = null;
+            avant = null;
+        }));
+    }
+
+    // --- States ---
+
+    private static void sansVille()
+    {
+        PremierChevalClient.receive(null);
+        ClientMusic.setCityZone(null);
+        ClientFondation.set(new FondationPayload(FondationLimites.Limites.AUCUNE, List.of()));
+        ClientTutorial.setSuspended(false);
+        Conseils.oublier();
+        appliquer(new TutorialSyncPayload("", "", true, false, false, Map.of(), Set.of(), Set.of(), Set.of(), Set.of(), Parcours.FONDER, 0));
+    }
+
+    /** A 40-block imperial city around the player and the default founding limits: he stands inside its walls' square. */
+    private static void citeAutour()
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        ClientMusic.setCityZone(CityZone.square(mc.level.dimension().location().toString(), mc.player.getX(), mc.player.getZ() - 10, 20));
+        ClientFondation.set(new FondationPayload(new FondationLimites.Limites(300, 900, 3000), List.of()));
+    }
+
+    private static void loger(final String key, final int maisons)
+    {
+        final List<Integer> levels = new ArrayList<>();
+        for (int i = 0; i < maisons; i++)
+        {
+            levels.add(0);
+        }
+        etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1), "residence", levels), Set.of(), Set.of("townhall", "warehouse"),
+          Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK), maisons >= Parcours.HABITATIONS ? Parcours.OR : Parcours.LOGER);
+    }
+
+    /** The binôme settled and the five houses placed: the path followed. */
+    private static void chemins(final String key)
+    {
+        etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1), "residence", List.of(1, 1, 1, 1, 1)), Set.of(Parcours.INVITATION),
+          Set.of("townhall", "warehouse"), Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.BINOME, Parcours.LOGER), Parcours.CHEMINS);
+    }
+
+    /** The warehouse done, the binôme followed (« 1 / 6 »), or done by « Je joue seul » and the houses followed. */
+    private static void binome(final String key, final boolean fait)
+    {
+        etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), fait ? Set.of(Parcours.INVITATION) : Set.of(), Set.of("townhall", "warehouse"),
+          fait ? Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.BINOME) : Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK),
+          fait ? Parcours.LOGER : Parcours.BINOME);
+    }
+
+    /** The player alone in his town, no invitation out. */
+    private static void seul(final IColonyView colony)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        final var moi = new fr.kodistan.interregne.network.MembresEtatPayload.Membre(mc.player.getUUID(), mc.player.getGameProfile().getName(), true, "", "");
+        fr.kodistan.interregne.client.hut.membres.ClientMembres.forcer(new fr.kodistan.interregne.network.MembresEtatPayload(colony.getID(), colony.getName(),
+          List.of(moi), List.of(), null, 0, false, 0, false), List.of(), List.of());
+    }
+
+    /** Level 2 reached, these actions done (and their objectives paid when whole), {@code suivi} followed. */
+    private static void apres(final String key, final Set<String> actions, final String suivi)
+    {
+        final Map<String, List<Integer>> batiments = new HashMap<>(Map.of("townhall", List.of(2), "warehouse", List.of(1), "residence", List.of(1, 1, 1, 1, 1),
+          "banque_regionale", List.of(1), "mine_couronnes", List.of(1), "chickenherder", List.of(1), "cook", List.of(1)));
+        final Set<String> payes = new java.util.HashSet<>(Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.BINOME, Parcours.LOGER, Parcours.CHEMINS, Parcours.OR,
+          Parcours.NOURRIR, Parcours.NIVEAU2));
+        final Set<String> faites = new java.util.HashSet<>(actions);
+        faites.add(Parcours.FILONS);
+        faites.add(Parcours.CHEMIN);
+        faites.add(Parcours.INVITATION);
+        if (actions.contains(Parcours.RECRUTEMENT))
+        {
+            batiments.put("barracks", List.of(1));
+            batiments.put("combatacademy", List.of(1));
+            payes.add(Parcours.GARNISON);
+        }
+        if (actions.contains(Parcours.RECOLTE))
+        {
+            batiments.put("depot_regional", List.of(1));
+            payes.add(Parcours.CAISSES);
+        }
+        if (actions.contains(Parcours.SOIN))
+        {
+            payes.add(Parcours.DOLEANCES);
+        }
+        if (actions.contains(Parcours.MURAILLE))
+        {
+            payes.add(Parcours.MURAILLES);
+        }
+        if (actions.contains(Parcours.DECORE))
+        {
+            payes.add(Parcours.DECORATION);
+        }
+        etat(key, batiments, faites, Set.of("townhall", "warehouse"), payes, suivi);
+    }
+
+    private static void etat(final String key, final Map<String, List<Integer>> batiments, final Set<String> actions, final Set<String> ouverts,
+      final Set<String> payes, final String suivi)
+    {
+        ClientTutorial.setSuspended(false);
+        Conseils.oublier();
+        appliquer(new TutorialSyncPayload(key, "Bourg-Épine", true, false, false, batiments, actions, ouverts, payes, Set.of(), suivi, 0));
+    }
+
+    private static void appliquer(final TutorialSyncPayload payload)
+    {
+        force = payload;
+        ClientTutorial.apply(payload);
+    }
+
+    private static void construction(final String type)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        StructurePacks.ensureSelectedPack();
+        StylePacks.ensureOfferedSelection();
+        final StructurePackMeta pack = StructurePacks.getSelectedPack();
+        CatalogueIndex.of(pack.getName(), mc.level.registryAccess()).thenAcceptAsync(entries -> entries.stream()
+          .filter(e -> type.equals(e.buildingId())).findFirst().ifPresent(entry -> {
+              if (BuildMode.begin(entry, 0))
+              {
+                  mc.setScreen(new BuildModeScreen(type));
+              }
+          }), mc);
+    }
+
+    private static void clic(final Screen screen, final String anchor)
+    {
+        final Anchors.Rect r = Anchors.get(anchor);
+        if (r == null)
+        {
+            lignes.add("    ! clic : ancre " + anchor + " absente");
+            return;
+        }
+        final var result = SimulatedMouse.click(screen, r.x() + r.width() / 2.0, r.y() + r.height() / 2.0);
+        lignes.add("    clic " + anchor + (result.pressed() ? " passé au jeu" : " ! avalé par le tuto"));
+    }
+
+    // --- Checks ---
+
+    @SubscribeEvent
+    public static void onTick(final ClientTickEvent.Post event)
+    {
+        if (name == null)
+        {
+            return;
+        }
+        final Minecraft mc = Minecraft.getInstance();
+        final Screen screen = mc.screen;
+        ticks++;
+        if (force != null && ClientTutorial.state() != force)
+        {
+            ClientTutorial.apply(force);
+        }
+        for (final Clic each : clics)
+        {
+            if (each.tick() == ticks && screen != null)
+            {
+                each.action().accept(screen);
+            }
+        }
+        try
+        {
+            if (ticks == CHECK_AT)
+            {
+                controler(mc, screen);
+            }
+            else if (ticks == HOVER_AT && bulle != null && avant != null)
+            {
+                final int[] apres = pixels(mc, bulle);
+                int differents = 0;
+                int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, x1 = -1, y1 = -1;
+                final int largeur = Math.max(1, largeurPixels);
+                for (int i = 0; i < avant.length; i++)
+                {
+                    if (avant[i] != apres[i])
+                    {
+                        differents++;
+                        x0 = Math.min(x0, i % largeur);
+                        x1 = Math.max(x1, i % largeur);
+                        y0 = Math.min(y0, i / largeur);
+                        y1 = Math.max(y1, i / largeur);
+                    }
+                }
+                lignes.add(differents == 0 ? "    souris : identique"
+                  : "    ! souris : " + differents + " pixels changent sous la souris, de " + x0 + "," + y0 + " à " + x1 + "," + y1 + " (px dans la bulle "
+                    + largeur + " de large)");
+                DevOverrides.hover = new int[] {-1000, -1000};
+                ecrire();
+                name = null;
+            }
+        }
+        catch (final RuntimeException e)
+        {
+            lignes.add("    ! erreur " + e);
+            ecrire();
+            name = null;
+        }
+    }
+
+    private static void controler(final Minecraft mc, @Nullable final Screen screen)
+    {
+        final int w = mc.getWindow().getGuiScaledWidth();
+        final int h = mc.getWindow().getGuiScaledHeight();
+        lignes.add(0, name + "_" + mc.getWindow().getWidth() + "x" + mc.getWindow().getHeight() + "_s" + (int) mc.getWindow().getGuiScale());
+        final Conseil conseil = Conseils.dernier(screen);
+        if (conseil == null)
+        {
+            lignes.add(attendu == null ? "    aucun conseil" : "    ! attendu " + attendu + ", aucun conseil");
+            ecrire();
+            name = null;
+            return;
+        }
+        lignes.add((attendu == null || attendu.equals(conseil.id()) ? "    conseil " : "    ! attendu " + attendu + ", conseil ") + conseil.id());
+        final Bulle.Rendu rendu = Conseils.dernierRendu(screen);
+        if (rendu.bulle() == null)
+        {
+            lignes.add(conseil.texte() == null ? "    cadre seul" : "    ! phrase sans bulle");
+            if (rendu.cible() != null && (rendu.cible().x() < 0 || rendu.cible().y() < 0 || rendu.cible().x() + rendu.cible().width() > w
+              || rendu.cible().y() + rendu.cible().height() > h))
+            {
+                lignes.add("    ! cadre hors de l'écran");
+            }
+            ecrire();
+            name = null;
+            return;
+        }
+        final Box b = rendu.bulle();
+        lignes.add(rendu.cible() != null && b.intersects(rendu.cible()) ? "    ! bulle sur la cible" : "    hors-cible");
+        lignes.add(b.x() >= 0 && b.y() >= 0 && b.x() + b.width() <= w && b.y() + b.height() <= h ? "    dans-ecran" : "    ! bulle hors de l'écran " + b);
+        lignes.add(entier(conseil.texte(), rendu.lignes()) ? "    texte-entier" : "    ! texte coupé : " + rendu.lignes());
+        final int largeur = Bulle.interieur(b.width());
+        for (final String line : rendu.lignes())
+        {
+            if (mc.font.width(line) > largeur + Bulle.CROIX_PLACE)
+            {
+                lignes.add("    ! ligne plus large que la bulle : " + line);
+            }
+        }
+        // The sheet itself: its rounded corners and shadow let the screen behind show through
+        bulle = b.grow(-2);
+        avant = pixels(mc, bulle);
+        DevOverrides.hover = new int[] {b.x() + b.width() / 2, b.y() + b.height() / 2};
+    }
+
+    /**
+     * Every word of the sentence (and of the small line) is in the drawn lines, in order.
+     */
+    static boolean entier(@Nullable final String texte, final List<String> drawn)
+    {
+        if (texte == null)
+        {
+            return true;
+        }
+        final String all = String.join(" ", drawn).replace('\u00A0', ' ').replaceAll("\\s+", " ");
+        int from = 0;
+        for (final String word : texte.split("\\s+"))
+        {
+            final int at = all.indexOf(word, from);
+            if (at < 0)
+            {
+                return false;
+            }
+            from = at + word.length();
+        }
+        return true;
+    }
+
+    private static int largeurPixels;
+
+    private static int[] pixels(final Minecraft mc, final Box b)
+    {
+        final double scale = mc.getWindow().getGuiScale();
+        final int x0 = (int) Math.round(b.x() * scale);
+        final int y0 = (int) Math.round(b.y() * scale);
+        final int x1 = Math.min(mc.getWindow().getWidth(), (int) Math.round((b.x() + b.width()) * scale));
+        final int y1 = Math.min(mc.getWindow().getHeight(), (int) Math.round((b.y() + b.height()) * scale));
+        try (NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget()))
+        {
+            largeurPixels = x1 - x0;
+            final int[] out = new int[Math.max(0, (x1 - x0) * (y1 - y0))];
+            int i = 0;
+            for (int y = y0; y < y1; y++)
+            {
+                for (int x = x0; x < x1; x++)
+                {
+                    out[i++] = image.getPixelRGBA(x, y);
+                }
+            }
+            return out;
+        }
+    }
+
+    private static void ecrire()
+    {
+        final Path file = Minecraft.getInstance().gameDirectory.toPath().resolve("uishot").resolve("tuto-controle.txt");
+        try
+        {
+            Files.write(file, lignes, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        }
+        catch (final IOException e)
+        {
+            InterregneMod.LOGGER.warn("TutoShots : rapport non écrit", e);
+        }
+        lignes.clear();
+    }
+}

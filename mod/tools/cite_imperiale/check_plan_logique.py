@@ -58,6 +58,9 @@ FLANC_ECART_PORTE = 24      # Rempart.java:371
 GATE = (-20, 138, 19, 160)  # Rempart.java:28 ; le châtelet dessine lui-même cette boîte (inGate, Rempart.java:452-455)
 OUVERTURE_MARGE = 2         # CiteWalls.java:164 : demi-largeur d'un percement = largeur de la rue / 2 + 2
 OUVERTURE_BOUT = 5          # CiteWalls.java:180 : une rue qui finit à < 5 du mur le perce aussi (sauf « stopsShort »)
+TOUR_PORTE_COTE = 3         # Rempart.GATE_TOWER_SIDE : la tour-porte d'un mur intérieur dépasse le percement de 3 de chaque côté
+TOUR_PORTE_SAILLIE = 2      # Rempart.GATE_TOWER_JUT : et sort de 2 de chaque face du mur
+TOUR_PORTE_RETRAIT = 0.5     # PortesDeVille.PASSAGE_INSET : le passage voûté va jusqu'à 0,5 du bord du percement
 MURS_EXPORT = "murs.json"   # écrit par CitePlanExport : {"rempart": [[x, z]…], "passages": [[x, z]…]}
 
 # Géométrie déjà construite, utilisée par --avant quand plan-circulation.json ne la décrit pas (même id ou même ref).
@@ -724,7 +727,8 @@ class Model:
                 b = e.data if e.parent is not None else self.batiments.get(i)
                 if b and b.get("porte") is not None:
                     self.portes[i] = {"porte": (float(b["porte"][0]), float(b["porte"][1])), "facade": b.get("facade"),
-                                      "deduite": False, "regarde": b.get("regarde"), "decentree": b.get("porte_decentree")}
+                                      "deduite": False, "regarde": b.get("regarde"), "decentree": b.get("porte_decentree"),
+                                      "batiment": b.get("porte_batiment"), "ouverte": b.get("entree_ouverte")}
 
     def normal(self, e, door):
         px, pz = door["porte"]
@@ -852,6 +856,36 @@ def ctrl3_water(m, rep):
             if hit:
                 c = min(hit)
                 rep.err(3, n.id, f"coupe l'eau « {wname} » sans pont déclaré ({len(hit)} cases)", (c[0], c[1]), key=(3, n.id, wid))
+    # Un bâtiment ou un lot posé sur l'eau hors pont déclaré : son plancher et ses poteaux tomberaient dans le canal.
+    for i, e in m.elements.items():
+        if m.categories[i] not in BATI or i in m.lots or not _centre_inside(m, e):
+            continue  # un groupe loti est contrôlé lot par lot
+        hit = m.inner((emprise_posee(e) & m.water_cells) - m.pont_cells)
+        if hit:
+            c = min(hit)
+            rep.err(3, i, f"posé sur l'eau ({len(hit)} cases)", (c[0], c[1]), key=(3, i, "sur l'eau"))
+
+
+def emprise_posee(e):
+    """Les cases que le générateur bâtit pour `e` : sa forme, plus, pour un lot en cercle qui déclare sa porte (étal),
+    le carré de côté 2 r tourné vers cette porte, dont les coins dépassent le cercle (Marche.stall : iu, iv de 0 à 4)."""
+    cells = e.shape.cells()
+    d = e.data
+    if e.parent is None or e.shape.kind != "circle" or not d.get("porte"):
+        return cells
+    cx, cz, r = e.shape.v[:3]
+    ux, uz = d["porte"][0] - cx, d["porte"][1] - cz
+    n = math.hypot(ux, uz)
+    if n < 1e-9:
+        return cells
+    ux, uz = ux / n, uz / n
+    out = set(cells)
+    for x in range(math.floor(cx - 2 * r), math.ceil(cx + 2 * r) + 1):
+        for z in range(math.floor(cz - 2 * r), math.ceil(cz + 2 * r) + 1):
+            dx, dz = x + 0.5 - cx, z + 0.5 - cz
+            if max(abs(dx * ux + dz * uz), abs(dz * ux - dx * uz)) <= r + 1e-9:
+                out.add((x, z))
+    return out
 
 
 def _centre_inside(m, e):
@@ -902,6 +936,7 @@ def ctrl4_doors(m, rep):
         if not near_cells(px, pz, m.path_cells, 1.0):
             what = f"{tag} côté {d.get('facade')}" if d["deduite"] else tag
             rep.err(4, i, f"{what} : aucun chemin ni place à ≤ 1 bloc", (px, pz), key=(4, i, "sans chemin"))
+        porte_batiment(m, rep, i, e, d)
     # Ce qui ne peut pas porter une porte unique (groupe de maisons, arc) doit être découpé en lots qui ont la leur.
     if not m.avant:
         for i, e in m.elements.items():
@@ -929,6 +964,38 @@ def ctrl4_doors(m, rep):
                 cells |= n.shape.cells()
         if cells_distance(e.shape.cells(), cells) > 2 + 1e-9:
             rep.err(4, i, "groupe sans chemin de rang 2 ou 3 à ≤ 1 bloc de son bord", key=(4, i, "groupe"))
+
+
+def porte_batiment(m, rep, i, e, d):
+    """La porte du bâtiment déclarée à part de l'entrée de la parcelle (conception B2b §8.1) : dans l'emprise, et du côté
+    de la façade, à moins de la moitié de la profondeur de son bord. « entree_ouverte » : un booléen."""
+    ouverte = d.get("ouverte")
+    if ouverte is not None and not isinstance(ouverte, bool):
+        rep.err(4, i, f"« entree_ouverte » doit valoir true ou false, pas « {ouverte} »")
+    pb = d.get("batiment")
+    if pb is None:
+        return
+    if not (isinstance(pb, (list, tuple)) and len(pb) == 2 and all(isinstance(v, (int, float)) for v in pb)):
+        rep.err(4, i, f"« porte_batiment » invalide : {pb}")
+        return
+    bx, bz = float(pb[0]), float(pb[1])
+    if not e.shape.contains(bx, bz) and e.shape.edge(bx, bz) > 0.5 + 1e-9:
+        rep.err(4, i, "porte du bâtiment hors de l'emprise", (bx, bz))
+        return
+    nrm = m.normal(e, d)
+    if nrm is None:
+        rep.err(4, i, f"porte du bâtiment : façade « {d.get('facade')} » invalide", (bx, bz))
+        return
+    px, pz = d["porte"]
+    inward = (px - bx) * nrm[0] + (pz - bz) * nrm[1]
+    if e.shape.kind == "circle":
+        depth = 2 * e.shape.v[2]
+    else:
+        b = e.shape.bounds()
+        depth = (b[2] - b[0]) * abs(nrm[0]) + (b[3] - b[1]) * abs(nrm[1])
+    if inward < -0.5 - 1e-9 or inward > depth / 2 + 1e-9:
+        rep.err(4, i, f"porte du bâtiment à {inward:g} blocs du bord de la façade {d.get('facade')} (profondeur {depth:g}) : "
+                      "pas du côté de la façade", (bx, bz))
 
 
 def _targets_5(m):
@@ -1264,6 +1331,11 @@ class Rempart:
         self.cells = {}      # case -> ce qui l'occupe
         self.passages = set()
         self._rasterize()
+        # Rempart.cityGates() : une tour-porte carrée à cheval sur chaque percement d'un mur intérieur (PortesDeVille).
+        # Elle sort de l'épaisseur du mur, donc de l'emprise exportée : gardée à part, ajoutée par emprise_rempart.
+        self.tours_portes = {}
+        self.tours_portes_passages = set()
+        self._city_gates()
 
     @staticmethod
     def _cote(name, a, b, outer, cx, cz):
@@ -1340,6 +1412,31 @@ class Rempart:
     def openings(self):
         return [(c["name"], o) for c in self.cotes for o in c["openings"]]
 
+    def _city_gates(self):
+        """Port de Rempart.cityGates() et de PortesDeVille.inPassage : la boîte s0..s1 × d0..d1 de chaque tour-porte, et le
+        passage voûté (|s - o| ≤ demi-largeur - 0,5) où une rue la traverse."""
+        h = MUR_EPAISSEUR / 2
+        for c in self.cotes:
+            if c["outer"]:
+                continue
+            for o in c["openings"]:
+                mx, mz = c["a"][0] + c["tx"] * o[0], c["a"][1] + c["tz"] * o[0]
+                if any(math.hypot(mx - rx, mz - rz) <= r + o[1] + TOUR_PORTE_COTE for _, rx, rz, r in self.rounds):
+                    continue
+                s0, s1 = o[0] - o[1] - TOUR_PORTE_COTE, o[0] + o[1] + TOUR_PORTE_COTE
+                d0, d1 = -h - TOUR_PORTE_SAILLIE, h + TOUR_PORTE_SAILLIE
+                label = f"tour-porte de {c['name']} ({jround(mx)}, {jround(mz)})"
+                reach = max(abs(s0), abs(s1)) + abs(d0) + 2
+                for x in range(int(math.floor(mx - reach)), int(math.ceil(mx + reach)) + 1):
+                    for z in range(int(math.floor(mz - reach)), int(math.ceil(mz + reach)) + 1):
+                        px, pz = x + 0.5 - c["a"][0], z + 0.5 - c["a"][1]
+                        s = px * c["tx"] + pz * c["tz"]
+                        d = px * c["nx"] + pz * c["nz"]
+                        if s0 <= s <= s1 and d0 <= d < d1:
+                            self.tours_portes.setdefault((x, z), label)
+                            if abs(s - o[0]) <= o[1] - TOUR_PORTE_RETRAIT:
+                                self.tours_portes_passages.add((x, z))
+
 
 def in_gate(x, z, margin):
     """Rempart.inGate : la boîte du châtelet de la porte sud, sans borne au sud."""
@@ -1348,11 +1445,17 @@ def in_gate(x, z, margin):
 
 def emprise_rempart(m, rempart=None):
     """(cases du rempart -> ce qui l'occupe, cases de passage) : murs.json de l'export s'il est là, sinon la reconstruction."""
+    r = rempart or Rempart(m)
     if m.murs:
         cells = {(int(x), int(z)): "rempart (murs.json)" for x, z in m.murs.get("rempart", [])}
-        return cells, {(int(x), int(z)) for x, z in m.murs.get("passages", [])}
-    r = rempart or Rempart(m)
-    return r.cells, r.passages
+        passages = {(int(x), int(z)) for x, z in m.murs.get("passages", [])}
+    else:
+        cells, passages = dict(r.cells), set(r.passages)
+    # Les tours-portes des murs intérieurs : tout leur pied est rempart, leur passage voûté est un percement
+    for c, label in r.tours_portes.items():
+        cells.setdefault(c, label)
+    piles = set(r.tours_portes) - r.tours_portes_passages
+    return cells, (passages - piles) | r.tours_portes_passages
 
 
 def ecart_emprises(m):

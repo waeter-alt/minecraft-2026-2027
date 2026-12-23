@@ -94,7 +94,8 @@ public final class Fontaine implements CiteStructure
         }
         for (final Direction d : Direction.Plane.HORIZONTAL)
         {
-            c.set(2 * d.getStepX(), g + 2, 2 * d.getStepZ(), Mats.FONTAINE_BEC.facing(d));
+            // The spouts pour into the basin under them: no bowl of their own
+            Mats.bec(c, 2 * d.getStepX(), g + 2, 2 * d.getStepZ(), d);
         }
         for (int dx = -5; dx <= 5; dx++)
         {

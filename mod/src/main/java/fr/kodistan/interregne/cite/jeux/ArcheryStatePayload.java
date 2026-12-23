@@ -10,11 +10,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Server to client: the master archer's window: the board of the best shooters, this player's own best score, the fee, the
+ * Server to client: the shooting master's window: the board of the best shooters, this player's own best score, the fee, the
  * record bonus per point, whether a game is on at the range, and a notice (a refusal or the news of the last game).
  */
-public record ArcheryStatePayload(int entity, String name, List<Row> top, int mine, int record, long fee, long primePerPoint, boolean busy, String notice, boolean ok)
-  implements CustomPacketPayload
+public record ArcheryStatePayload(int entity, String name, List<Row> top, int mine, int record, long fee, long primePerPoint, boolean busy, String notice, boolean ok) implements CustomPacketPayload
 {
     public record Row(String name, int score)
     {

@@ -17,8 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The kingdom map: a simplified view from above of the colonies, the trade roads and the caravans walking them right
- * now, the same for every player. Drag to move, wheel to zoom. The server refreshes it once a second while it is open.
+ * The kingdom map: a simplified view from above of the colonies, the imperial city and its Entrepôts, the trade roads
+ * and the caravans walking them right now, the same for every player. Drag to move, wheel to zoom. The server refreshes it once a second while it is open.
  */
 public final class KingdomMapScreen extends ParchmentScreen
 {
@@ -27,6 +27,8 @@ public final class KingdomMapScreen extends ParchmentScreen
     private static final double MIN_SCALE = 0.01;
     private static final double MAX_SCALE = 6.0;
     private static final int STRIP = 16;
+    /** The least a first view spans, in blocks: one town alone is framed with its surroundings, not as a full-screen square. */
+    private static final int MIN_SPAN = 400;
 
     private MapStatePayload data;
     private List<int[]> roads;
@@ -50,7 +52,7 @@ public final class KingdomMapScreen extends ParchmentScreen
     public KingdomMapScreen(@Nullable final Screen parent)
     {
         super(Component.literal("Carte du royaume"), parent);
-        this.data = new MapStatePayload(List.of(), List.of());
+        this.data = new MapStatePayload(List.of(), List.of(), List.of());
         this.roads = ClientRoads.cellList();
         this.roadVersion = ClientRoads.version();
         request();
@@ -155,6 +157,13 @@ public final class KingdomMapScreen extends ParchmentScreen
             minZ = Math.min(minZ, colony.z());
             maxZ = Math.max(maxZ, colony.z());
         }
+        for (final MapStatePayload.Place place : data.places())
+        {
+            minX = Math.min(minX, place.minX());
+            maxX = Math.max(maxX, place.maxX());
+            minZ = Math.min(minZ, place.minZ());
+            maxZ = Math.max(maxZ, place.maxZ());
+        }
         for (final MapStatePayload.Caravan caravan : data.caravans())
         {
             minX = Math.min(minX, caravan.x());
@@ -171,8 +180,8 @@ public final class KingdomMapScreen extends ParchmentScreen
         }
         centerX = (minX + maxX) / 2;
         centerZ = (minZ + maxZ) / 2;
-        final double spanX = Math.max(60, maxX - minX) * 1.35;
-        final double spanZ = Math.max(60, maxZ - minZ) * 1.35;
+        final double spanX = Math.max(MIN_SPAN, (maxX - minX) * 1.35);
+        final double spanZ = Math.max(MIN_SPAN, (maxZ - minZ) * 1.35);
         scale = Math.clamp(Math.min(mapW / spanX, mapH / spanZ), MIN_SCALE, MAX_SCALE);
     }
 
@@ -265,7 +274,7 @@ public final class KingdomMapScreen extends ParchmentScreen
     @Override
     protected void renderContent(final GuiGraphics graphics, final int mouseX, final int mouseY)
     {
-        if (!fitted && (!data.colonies().isEmpty() || !data.caravans().isEmpty()))
+        if (!fitted && !empty())
         {
             fit();
             fitted = true;
@@ -275,15 +284,16 @@ public final class KingdomMapScreen extends ParchmentScreen
         graphics.fill(mapX, mapY, mapX + mapW, mapY + mapH, Palette.PAPER_DARK);
         graphics.enableScissor(mapX, mapY, mapX + mapW, mapY + mapH);
         drawGrid(graphics);
+        final MapStatePayload.Place hotPlace = drawPlaces(graphics, mouseX, mouseY);
         drawRoads(graphics);
         final MapStatePayload.Colony hotColony = drawColonies(graphics, mouseX, mouseY);
         final MapStatePayload.Caravan hotCaravan = drawCaravans(graphics, mouseX, mouseY);
         graphics.disableScissor();
         drawScaleBar(graphics);
         drawStrip(graphics);
-        if (data.colonies().isEmpty() && data.caravans().isEmpty())
+        if (empty())
         {
-            final String none = live ? "Aucune colonie connue pour l'instant." : "Aucune donnée.";
+            final String none = live ? "Aucune ville connue pour l'instant." : "Aucune donnée.";
             graphics.drawString(font, none, mapX + (mapW - font.width(none)) / 2, mapY + mapH / 2 - 4, Palette.MUTED, false);
         }
         if (hotCaravan != null)
@@ -301,6 +311,72 @@ public final class KingdomMapScreen extends ParchmentScreen
         {
             graphics.renderTooltip(font, Component.literal(hotColony.name() + " (" + hotColony.x() + ", " + hotColony.z() + ")"), mouseX, mouseY);
         }
+        else if (hotPlace != null)
+        {
+            final List<Component> lines = new ArrayList<>();
+            lines.add(Component.literal(hotPlace.name() + " (" + hotPlace.x() + ", " + hotPlace.z() + ")"));
+            lines.add(Component.literal(hotPlace.kind() == MapStatePayload.CITE ? "La capitale de l'Empire" : "Les caravanes vers l'Empire y livrent"));
+            graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
+        }
+    }
+
+    private boolean empty()
+    {
+        return data.colonies().isEmpty() && data.places().isEmpty() && data.caravans().isEmpty();
+    }
+
+    /**
+     * The imperial city as a walled area, its Entrepôts as gold markers; under the roads, which leave from them.
+     */
+    @Nullable
+    private MapStatePayload.Place drawPlaces(final GuiGraphics graphics, final int mouseX, final int mouseY)
+    {
+        MapStatePayload.Place hot = null;
+        for (final MapStatePayload.Place place : data.places())
+        {
+            if (place.kind() != MapStatePayload.CITE)
+            {
+                continue;
+            }
+            // Never smaller than a colony's marker, however far out the map is zoomed
+            final int cx = sx(place.x());
+            final int cy = sy(place.z());
+            final int left = Math.min(sx(place.minX()), cx - 5);
+            final int top = Math.min(sy(place.minZ()), cy - 5);
+            final int right = Math.max(sx(place.maxX()), cx + 6);
+            final int bottom = Math.max(sy(place.maxZ()), cy + 6);
+            if (right < mapX || left > mapX + mapW || bottom < mapY || top > mapY + mapH)
+            {
+                continue;
+            }
+            graphics.fill(left, top, right, bottom, Palette.EDGE);
+            graphics.fill(left + 1, top + 1, right - 1, bottom - 1, Palette.RED_SOFT);
+            graphics.fill(cx - 2, cy - 2, cx + 3, cy + 3, Palette.RED);
+            if (Ui.inside(mouseX, mouseY, left, top, right - left, bottom - top) && Ui.inside(mouseX, mouseY, mapX, mapY, mapW, mapH))
+            {
+                hot = place;
+            }
+        }
+        for (final MapStatePayload.Place place : data.places())
+        {
+            if (place.kind() != MapStatePayload.DOCK)
+            {
+                continue;
+            }
+            final int px = sx(place.x());
+            final int py = sy(place.z());
+            if (px < mapX - 6 || px > mapX + mapW + 6 || py < mapY - 6 || py > mapY + mapH + 6)
+            {
+                continue;
+            }
+            graphics.fill(px - 3, py - 3, px + 4, py + 4, Palette.EDGE);
+            graphics.fill(px - 2, py - 2, px + 3, py + 3, Palette.SELECTED);
+            if (Ui.inside(mouseX, mouseY, px - 5, py - 5, 11, 11) && Ui.inside(mouseX, mouseY, mapX, mapY, mapW, mapH))
+            {
+                hot = place;
+            }
+        }
+        return hot;
     }
 
     private void drawGrid(final GuiGraphics graphics)
@@ -360,7 +436,16 @@ public final class KingdomMapScreen extends ParchmentScreen
                 hot = colony;
             }
         }
-        // Names after every marker so none is hidden under another colony's square
+        // Names after every marker so none is hidden under another colony's square; the city's first
+        for (final MapStatePayload.Place place : data.places())
+        {
+            final int px = sx(place.x());
+            final int py = sy(place.z());
+            if (place.kind() == MapStatePayload.CITE && px >= mapX && px <= mapX + mapW && py >= mapY && py <= mapY + mapH)
+            {
+                label(graphics, place.name(), Math.max(sx(place.maxX()), px + 6) - 2, py, Palette.RED);
+            }
+        }
         for (final MapStatePayload.Colony colony : data.colonies())
         {
             final int px = sx(colony.x());
@@ -446,7 +531,8 @@ public final class KingdomMapScreen extends ParchmentScreen
     {
         final int y = mapY + mapH + 5;
         final int caravans = data.caravans().size();
-        final String left = data.colonies().size() + " colonies · " + caravans + (caravans > 1 ? " caravanes en route" : " caravane en route");
+        final int towns = data.colonies().size();
+        final String left = towns + (towns > 1 ? " villes · " : " ville · ") + caravans + (caravans > 1 ? " caravanes en route" : " caravane en route");
         graphics.drawString(font, Ui.fit(font, left, mapW), mapX + 2, y, Palette.INK, false);
         final String hint = "Molette : zoom · Glisser : déplacer · Début : tout voir";
         final int room = mapW - font.width(left) - 14;

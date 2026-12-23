@@ -4,6 +4,7 @@ import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.permissions.Action;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.network.RegionActionPayload;
+import fr.kodistan.interregne.tutorial.Tutorial;
 import fr.kodistan.interregne.war.WarAssaults;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
@@ -61,7 +62,7 @@ public final class DepotCollect
 
     public static String unloaded(final String colonyName)
     {
-        return "L'entrepôt de " + colonyName + " est trop loin pour être chargé : reviens dans la colonie pour encaisser. Les caisses attendent dans la réserve.";
+        return "L'entrepôt de " + colonyName + " est trop loin pour être chargé : reviens dans la ville pour encaisser. Les caisses attendent dans la réserve.";
     }
 
     public static String outside(final String colonyName)
@@ -120,6 +121,11 @@ public final class DepotCollect
         }
         if (action == RegionActionPayload.COMPTOIR_GAME_START)
         {
+            if (fr.kodistan.interregne.admin.Pause.active())
+            {
+                player.sendSystemMessage(Component.literal(fr.kodistan.interregne.admin.Pause.REFUS).withStyle(ChatFormatting.RED));
+                return;
+            }
             start(player.getUUID(), pos, Util.getMillis());
             return;
         }
@@ -150,6 +156,10 @@ public final class DepotCollect
                                                          + (result.bonus() > 0 ? " (dont " + result.bonus() + " de bonus de la récolte)" : "") + ".")
                                        .withStyle(ChatFormatting.GOLD));
             player.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.5F, 0.9F);
+            if (result.sent() > 0)
+            {
+                Tutorial.onRecolte(colony, player, action == RegionActionPayload.COMPTOIR_CASH_BONUS);
+            }
         }
         if (result.problem() != null)
         {

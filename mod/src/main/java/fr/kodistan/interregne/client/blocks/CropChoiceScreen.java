@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.client.blocks;
 
+import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.PageScreen;
 import fr.kodistan.interregne.client.ui.Palette;
@@ -24,6 +25,8 @@ public final class CropChoiceScreen extends PageScreen
 {
     private final OpenFarmCropPayload farm;
     private boolean answered;
+    /** Top of the scrolling body this frame: the tutorial's target only counts when it shows below it. */
+    private int bodyTop;
 
     private static final int TILE_H   = 22;
     private static final int TILE_MIN = 114;
@@ -55,7 +58,7 @@ public final class CropChoiceScreen extends PageScreen
         {
             (crop.ordinal() <= Crop.BETTERAVE.ordinal() ? first : rest).add(crop);
         }
-        return List.of(new Section("Cultures de base", first), new Section("Légumes de la colonie", rest));
+        return List.of(new Section("Cultures de base", first), new Section("Légumes de la ville", rest));
     }
 
     private record Section(String title, List<Crop> crops)
@@ -67,7 +70,8 @@ public final class CropChoiceScreen extends PageScreen
     {
         final String line = "Que produira cette ferme ? Une ferme, une culture.";
         graphics.drawString(font, Ui.fit(font, line, width - 4), x + 2, y + 3, Palette.MUTED, false);
-        return y + 16;
+        bodyTop = y + 16;
+        return bodyTop;
     }
 
     @Override
@@ -93,6 +97,10 @@ public final class CropChoiceScreen extends PageScreen
                     hint = crop == current ? crop.label() + " : culture actuelle" : crop.label();
                 }
                 addHit(tx, y, tileW, TILE_H, () -> choose(crop));
+                if (crop.ordinal() == 0)
+                {
+                    Anchors.mark(Anchors.FARM_CROP, tx, y, tileW, TILE_H, bodyTop, y0 + h - 5);
+                }
                 if (++column == columns)
                 {
                     column = 0;

@@ -41,6 +41,31 @@ class TrackPoolsTest
     }
 
     @Test
+    void aMiniGamePlaysItsOwnTrackElseTheFirstOfThePool()
+    {
+        final List<String> events = List.of("music.minijeu.stand_de_tir", "music.minijeu.course", "music.cite.theme", "music.minijeux.x");
+        final List<String> pool = TrackPools.tracks(events, TrackPools.MINIGAME);
+        assertEquals(List.of("music.minijeu.course", "music.minijeu.stand_de_tir"), pool, "the minijeu pool is read like the others");
+        assertEquals("music.minijeu.stand_de_tir", TrackPools.minigameTrack(pool, "stand_de_tir"), "a game gets the track it asks for");
+        assertEquals("music.minijeu.course", TrackPools.minigameTrack(pool, "absent"), "a game whose track is missing still has music");
+        assertNull(TrackPools.minigameTrack(List.of(), "stand_de_tir"), "an empty pool: the game is played in silence");
+    }
+
+    @Test
+    void aMiniGameWinsOverTheCityAndGivesBackTheMusicWhenItEnds()
+    {
+        final ZoneTracker tracker = new ZoneTracker();
+        final CityZone city = CityZone.square("minecraft:overworld", 0, 0, 100);
+        assertEquals(MusicSource.CITY, tracker.update(city, "minecraft:overworld", 0, 0, true, true, true, false, false, false));
+        assertEquals(MusicSource.MINIGAME, tracker.update(city, "minecraft:overworld", 0, 0, true, true, true, true, false, false), "a game under way wins over the city");
+        assertTrue(tracker.silencesVanilla());
+        assertEquals(MusicSource.CITY, tracker.update(city, "minecraft:overworld", 0, 0, true, true, true, false, false, false), "the game over, the city takes the music back");
+        assertEquals(MusicSource.MINIGAME, tracker.update(null, "minecraft:overworld", 500, 500, false, false, false, true, false, false), "anywhere, not only in the city");
+        assertEquals(MusicSource.SURVIVAL, tracker.update(null, "minecraft:overworld", 500, 500, false, false, false, false, false, false));
+        assertTrue(tracker.silencesVanilla(), "Minecraft's music waits a moment after the game, as after a zone");
+    }
+
+    @Test
     void theCityPlaysTheFirstTrackOfItsPool()
     {
         assertEquals("music.cite.a", TrackPools.theme(List.of("music.cite.a", "music.cite.b")));
@@ -99,5 +124,15 @@ class TrackPoolsTest
         assertFalse(TrackPools.creativeMixesInto("music.end"));
         assertFalse(TrackPools.creativeMixesInto("music.menu"));
         assertFalse(TrackPools.creativeMixesInto("music.creative"), "the creative event already holds those tracks");
+    }
+
+    @Test
+    void each_arena_has_its_own_track()
+    {
+        final List<String> pool = List.of("music.arene.karacho", "music.arene.megalomaniac");
+        assertEquals("music.arene.megalomaniac", TrackPools.arenaTrack(pool, "tenebres"));
+        assertEquals("music.arene.karacho", TrackPools.arenaTrack(pool, "feu"));
+        assertEquals("music.arene.karacho", TrackPools.arenaTrack(pool, "inconnue"));
+        assertNull(TrackPools.arenaTrack(List.of(), "feu"));
     }
 }

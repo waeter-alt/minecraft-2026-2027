@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette — Montée de niveau</title>
+<style>
+  :root {
+    --s: 3; --w: 1920; --h: 1080; --fit: .5;               /* échelle d'interface Minecraft : 1 unité GUI = --s px */
+    --gold: #f4c24a;
+    --gold-hi: #fff1b8;
+    --gold-dk: #9a6a12;
+    --leather: #5a3320;
+    --leather-dk: #2e170c;
+    --parch: #efe0bd;
+    --parch-dk: #c9b082;
+    --ink: #3b2412;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: #15110d; color: #e9dcc0;
+    font: 14px/1.4 system-ui, "Segoe UI", sans-serif;
+    display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px;
+  }
+  h1 { font: 600 16px/1 Georgia, serif; letter-spacing: .08em; margin: 0; color: var(--gold); }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+  .controls button, .controls select {
+    background: #2a1f16; color: #f1e3c4; border: 1px solid #6b4a2b; border-radius: 6px;
+    padding: 6px 12px; font: inherit; cursor: pointer;
+  }
+  .controls button.primary { background: linear-gradient(#b8862a, #7d5512); border-color: #e2b24c; color: #fff7dd; font-weight: 600; }
+  .controls label { font-size: 13px; color: #cdb995; }
+  .note { max-width: 960px; font-size: 13px; color: #b9a684; text-align: center; }
+
+  /* ---------- Vue de jeu factice ---------- */
+  .stage { width: 960px; height: 540px; overflow: hidden; border-radius: 6px; box-shadow: 0 10px 40px #000a; position: relative; }
+  .info { position: absolute; right: 8px; top: 6px; z-index: 20; font: 12px/1 Consolas, monospace; color: #fff; background: #0008; padding: 3px 6px; border-radius: 4px; }
+  .game {
+    position: absolute; left: 0; top: 0; width: calc(var(--w) * 1px); height: calc(var(--h) * 1px); overflow: hidden;
+    transform: scale(var(--fit)); transform-origin: 0 0; image-rendering: pixelated; isolation: isolate;
+    background:
+      linear-gradient(#7fb2ef 0%, #a8cdf2 46%, #cfe3f4 58%, transparent 58%),
+      repeating-linear-gradient(90deg, #5d8f3a 0 32px, #578736 32px 64px);
+  }
+  .game::before { /* sol en blocs + horizon */
+    content: ""; position: absolute; inset: 58% 0 0 0;
+    background:
+      linear-gradient(#5f9b3c 0 10%, transparent 10%),
+      repeating-linear-gradient(90deg, rgba(0,0,0,.06) 0 48px, transparent 48px 96px),
+      linear-gradient(#64a03f, #3f6e28);
+  }
+  .hills { position: absolute; left: 0; right: 0; top: 44%; height: 16%;
+    background: radial-gradient(60% 120% at 20% 100%, #4c7d34 60%, transparent 61%),
+                radial-gradient(50% 140% at 70% 100%, #557f39 60%, transparent 61%),
+                radial-gradient(40% 110% at 95% 100%, #48772f 60%, transparent 61%); }
+  .crosshair { position: absolute; left: 50%; top: 50%; width: calc(9px * var(--s) / 3 * 2); height: calc(9px * var(--s) / 3 * 2);
+    transform: translate(-50%,-50%); opacity: .85; z-index: 1; }
+  .crosshair::before, .crosshair::after { content: ""; position: absolute; background: #fff; mix-blend-mode: difference; }
+  .crosshair::before { left: 45%; width: 10%; top: 0; bottom: 0; }
+  .crosshair::after { top: 45%; height: 10%; left: 0; right: 0; }
+
+  /* HUD vanilla (en unités GUI) */
+  .hud { position: absolute; left: 50%; bottom: calc(1px * var(--s)); transform: translateX(-50%); width: calc(182px * var(--s)); z-index: 2; }
+  .hotbar { height: calc(22px * var(--s)); background: #0008; border: calc(1px * var(--s)) solid #000c; outline: calc(1px * var(--s)) solid #8b8b8b88;
+    display: grid; grid-template-columns: repeat(9, 1fr); }
+  .hotbar i { border-right: calc(1px * var(--s)) solid #ffffff22; position: relative; }
+  .hotbar i:first-child { outline: calc(2px * var(--s)) solid #fff; outline-offset: calc(-1px * var(--s)); }
+  .hotbar i.wand::after { content: ""; position: absolute; inset: 22%; background:
+      linear-gradient(135deg, transparent 42%, #7a4b2a 42% 58%, transparent 58%),
+      radial-gradient(circle at 78% 22%, #b28cff 0 18%, transparent 19%); }
+  .hotbar i.bread::after { content: ""; position: absolute; inset: 28% 18%; background: #c98b3d; border-radius: 30%; box-shadow: inset 0 -3px #8e5a20; }
+  .vxp { height: calc(5px * var(--s)); margin-bottom: calc(1px * var(--s)); background: #000; border: calc(1px * var(--s)) solid #1d3a0c; position: relative; }
+  .vxp b { position: absolute; inset: 0 auto 0 0; width: 37%; background: linear-gradient(#a6f04a, #6fb425); }
+  .stats { display: flex; justify-content: space-between; margin-bottom: calc(1px * var(--s)); }
+  .hearts, .food { display: flex; gap: calc(-1px * var(--s)); }
+  .food { flex-direction: row-reverse; }
+  .hearts span, .food span { width: calc(9px * var(--s)); height: calc(9px * var(--s)); margin-right: calc(-1px * var(--s)); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath fill='%23000' d='M1 1h3v1h1V1h3v1h1v3H8v1H7v1H6v1H5v1H4V8H3V7H2V6H1V5H0V2h1z'/%3E%3Cpath fill='%23d61f1f' d='M1 2h3v1h1V2h3v3H7v1H6v1H5v1H4V7H3V6H2V5H1z'/%3E%3Cpath fill='%23ff8a8a' d='M2 2h1v1H2z'/%3E%3C/svg%3E") center/100% no-repeat; image-rendering: pixelated; }
+  .food span { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Crect x='4' y='0' width='3' height='1' fill='%23000'/%3E%3Crect x='3' y='1' width='5' height='1' fill='%23000'/%3E%3Crect x='2' y='2' width='7' height='3' fill='%23000'/%3E%3Crect x='2' y='5' width='5' height='1' fill='%23000'/%3E%3Crect x='1' y='6' width='3' height='1' fill='%23000'/%3E%3Crect x='0' y='7' width='3' height='2' fill='%23000'/%3E%3Crect x='4' y='1' width='3' height='1' fill='%23c46a2c'/%3E%3Crect x='3' y='2' width='5' height='2' fill='%23c46a2c'/%3E%3Crect x='3' y='4' width='3' height='1' fill='%23a3521f'/%3E%3Crect x='4' y='2' width='2' height='1' fill='%23e89a55'/%3E%3Crect x='2' y='5' width='2' height='1' fill='%23efe3cf'/%3E%3Crect x='1' y='7' width='1' height='1' fill='%23efe3cf'/%3E%3Crect x='2' y='6' width='1' height='1' fill='%23efe3cf'/%3E%3C/svg%3E"); }
+
+  /* ---------- Barre d'XP de l'arbre (au-dessus des cœurs, à droite) ---------- */
+  .skillxp {
+    position: absolute; z-index: 3; left: 50%; transform: translateX(-50%); bottom: calc(42px * var(--s));
+    display: flex; align-items: center; gap: calc(2px * var(--s));
+    font: 700 calc(6px * var(--s))/1 Georgia, serif; color: var(--gold-hi); text-shadow: 0 1px 0 #000, 0 0 4px #000;
+    opacity: 0; transition: opacity .3s;
+  }
+  .skillxp.show { opacity: 1; }
+  .skillxp .bar { width: calc(60px * var(--s)); height: calc(4px * var(--s)); background: #1c120b; border: calc(1px * var(--s)) solid #000;
+    box-shadow: 0 0 0 calc(1px * var(--s)) #8a6427; position: relative; overflow: hidden; border-radius: calc(1px * var(--s)); }
+  .skillxp .bar b { position: absolute; inset: 0 auto 0 0; width: 82%; background: linear-gradient(#ffe48a, #d9961f); }
+  .skillxp .bar b::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, #fff8 50%, transparent);
+    transform: translateX(-100%); }
+
+  /* ---------- Effets plein écran ---------- */
+  .fx { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+  .flash { background: radial-gradient(circle at 50% 46%, #fff8e0, #ffe39a00 70%); opacity: 0; }
+  .vignette { box-shadow: inset 0 0 0 0 #f4c24a00; opacity: 0;
+    background: radial-gradient(ellipse at 50% 50%, transparent 55%, #e8a52a55 85%, #a8650f88 100%); }
+  .pillar { top: auto; bottom: 0; height: 0; opacity: 0; mix-blend-mode: screen;
+    background: radial-gradient(70% 100% at 50% 100%, #fff3c4 0%, #ffcf5acc 30%, #f0a32a55 60%, transparent 80%); }
+  .rays { left: 50%; top: 40%; width: 900px; height: 900px; margin: -450px 0 0 -450px; opacity: 0;
+    background: repeating-conic-gradient(from 0deg, #ffe7a033 0 6deg, transparent 6deg 18deg);
+    -webkit-mask: radial-gradient(circle, #000 8%, transparent 52%); mask: radial-gradient(circle, #000 8%, transparent 52%);
+    mix-blend-mode: screen; }
+  canvas.fx { z-index: 5; }
+
+  /* ---------- Bannière ---------- */
+  .banner { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 6; text-align: center;
+    pointer-events: none; opacity: 0; }
+  .banner .kicker { white-space: nowrap; font: 700 calc(7px * var(--s))/1 Georgia, serif; letter-spacing: .42em; color: var(--gold-hi);
+    text-shadow: 0 0 calc(4px * var(--s)) #c77d10, 0 2px 0 #000; padding-left: .42em; }
+  .banner .num { position: relative; display: inline-block; margin: calc(2px * var(--s)) 0 0;
+    font: 700 calc(46px * var(--s))/0.95 Georgia, "Times New Roman", serif; font-variant-numeric: lining-nums;
+    background: linear-gradient(#fffbe6 0%, #ffe38a 38%, #e3a22b 62%, #b8740f 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+    -webkit-text-stroke: calc(.5px * var(--s)) #5a3407; filter: drop-shadow(0 calc(1.5px * var(--s)) 0 #2b1500) drop-shadow(0 0 calc(10px * var(--s)) #ffb63088); }
+  .banner .num small { font-size: .32em; vertical-align: .95em; margin-right: .12em; letter-spacing: .05em;
+    -webkit-text-stroke: calc(.35px * var(--s)) #5a3407; }
+  .banner .rule { height: calc(5px * var(--s)); margin: calc(2px * var(--s)) auto 0; width: calc(120px * var(--s)); position: relative; transform: scaleX(0); }
+  .banner .rule::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: calc(1px * var(--s));
+    background: linear-gradient(90deg, transparent, var(--gold) 20%, var(--gold-hi) 50%, var(--gold) 80%, transparent); }
+  .banner .rule::after { content: ""; position: absolute; left: 50%; top: 50%; width: calc(4px * var(--s)); height: calc(4px * var(--s));
+    background: var(--gold-hi); transform: translate(-50%,-50%) rotate(45deg); box-shadow: 0 0 calc(4px * var(--s)) var(--gold); }
+  .banner .cat { white-space: nowrap; margin-top: calc(3px * var(--s)); font: italic 600 calc(7px * var(--s))/1 Georgia, serif; color: #fff3d0;
+    text-shadow: 0 1px 0 #000, 0 0 calc(3px * var(--s)) #000; opacity: 0; }
+
+  /* Plaque de récompense (cuir + parchemin, style du HUD Interrègne) */
+  .reward { position: absolute; left: 50%; top: calc(40% + 40px * var(--s)); transform: translateX(-50%); z-index: 6;
+    display: flex; align-items: center; gap: calc(4px * var(--s)); padding: calc(3px * var(--s)) calc(6px * var(--s)) calc(3px * var(--s)) calc(4px * var(--s));
+    background: linear-gradient(var(--leather), var(--leather-dk)); border-radius: calc(3px * var(--s));
+    box-shadow: 0 0 0 calc(1px * var(--s)) #000, inset 0 0 0 calc(1px * var(--s)) #a77b33, 0 calc(2px * var(--s)) calc(6px * var(--s)) #0009;
+    font: 600 calc(6.5px * var(--s))/1 Georgia, serif; color: var(--parch); white-space: nowrap; opacity: 0; pointer-events: none; }
+  .reward .pt { display: flex; align-items: center; gap: calc(2px * var(--s)); color: var(--gold-hi); }
+  .reward .sep { width: calc(1px * var(--s)); align-self: stretch; background: #a77b3399; }
+  .key { display: inline-grid; place-items: center; min-width: calc(10px * var(--s)); height: calc(10px * var(--s)); padding: 0 calc(2px * var(--s));
+    background: linear-gradient(#f6ead0, #cdb183); color: var(--ink); border-radius: calc(2px * var(--s));
+    box-shadow: 0 calc(1px * var(--s)) 0 #6b4b22, inset 0 0 0 calc(.5px * var(--s)) #fff8; font: 700 calc(6px * var(--s))/1 system-ui, sans-serif; }
+  .ico { width: calc(9px * var(--s)); height: calc(9px * var(--s)); display: block; image-rendering: pixelated; }
+
+  /* Badge persistant : point à dépenser, à droite de la barre d'action */
+  .badge { position: absolute; z-index: 6; left: calc(50% + 94px * var(--s)); bottom: calc(1px * var(--s));
+    display: flex; align-items: center; gap: calc(2px * var(--s)); height: calc(22px * var(--s)); padding: 0 calc(3px * var(--s));
+    background: linear-gradient(var(--leather), var(--leather-dk)); border-radius: calc(3px * var(--s));
+    box-shadow: 0 0 0 calc(1px * var(--s)) #000, inset 0 0 0 calc(1px * var(--s)) #a77b33;
+    opacity: 0; transform: scale(.4); pointer-events: auto; cursor: pointer; }
+  .badge .count { position: absolute; top: calc(-3px * var(--s)); left: calc(-3px * var(--s)); min-width: calc(8px * var(--s)); height: calc(8px * var(--s));
+    padding: 0 calc(1.5px * var(--s)); border-radius: calc(4px * var(--s)); background: #c0281e; color: #fff;
+    font: 700 calc(5.5px * var(--s))/calc(8px * var(--s)) system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 calc(.75px * var(--s)) #000; }
+  .badge.on { opacity: 1; transform: scale(1); transition: transform .45s cubic-bezier(.2,1.6,.4,1), opacity .2s; }
+  .badge.on.idle { animation: badgePulse 2.4s ease-in-out infinite; }
+  @keyframes badgePulse { 0%, 70%, 100% { box-shadow: 0 0 0 calc(1px * var(--s)) #000, inset 0 0 0 calc(1px * var(--s)) #a77b33, 0 0 0 0 #f4c24a00; }
+                          35% { box-shadow: 0 0 0 calc(1px * var(--s)) #000, inset 0 0 0 calc(1px * var(--s)) #ffd979, 0 0 calc(8px * var(--s)) calc(1px * var(--s)) #f4c24aaa; } }
+
+  /* Ligne de chat */
+  .chat { position: absolute; z-index: 6; left: calc(2px * var(--s)); bottom: calc(40px * var(--s)); max-width: 60%;
+    background: #0000007a; padding: calc(1px * var(--s)) calc(2px * var(--s)); font: calc(6px * var(--s))/1.3 Consolas, "Courier New", monospace;
+    color: #fff; text-shadow: calc(.6px * var(--s)) calc(.6px * var(--s)) 0 #3f3f3f; opacity: 0; transition: opacity .6s; }
+  .chat.show { opacity: 1; }
+  .chat .g { color: #ffd34d; } .chat .y { color: #fff17a; } .chat .k { color: #8fe0ff; }
+
+  /* ---------- Chronologie (déclenchée par .play) ---------- */
+  .game.play .skillxp .bar b { animation: fill .7s cubic-bezier(.4,0,.6,1) forwards; }
+  .game.play .skillxp .bar b::after { animation: sheen .5s .55s ease-out; }
+  @keyframes fill { from { width: 82%; } 92% { width: 100%; } to { width: 100%; } }
+  @keyframes sheen { to { transform: translateX(100%); } }
+  .game.play .flash    { animation: flash .9s .7s ease-out both; }
+  .game.play .vignette { animation: vign 4.6s .7s ease-out both; }
+  .game.play .pillar   { animation: pillar 2.6s .66s cubic-bezier(.2,.8,.3,1) both; }
+  .game.play .rays     { animation: rays 4.4s .8s ease-out both, spin 14s .8s linear infinite; }
+  .game.play .banner   { animation: banner 4.6s .78s both; }
+  .game.play .banner .num { animation: num .9s .78s cubic-bezier(.2,1.5,.35,1) both; }
+  .game.play .banner .rule { animation: rule .6s 1.15s cubic-bezier(.3,.9,.3,1) forwards; }
+  .game.play .banner .cat  { animation: fadeup .5s 1.35s ease-out forwards; }
+  .game.play .reward { animation: reward 3.9s 1.7s both; }
+  @keyframes flash  { 0% { opacity: 0 } 12% { opacity: .95 } 100% { opacity: 0 } }
+  @keyframes vign   { 0% { opacity: 0 } 8% { opacity: 1 } 70% { opacity: .55 } 100% { opacity: 0 } }
+  @keyframes pillar { 0% { height: 0; opacity: 0 } 15% { opacity: 1 } 35% { height: 75% } 100% { height: 60%; opacity: 0 } }
+  @keyframes rays   { 0% { opacity: 0; transform: scale(.5) } 15% { opacity: 1; transform: scale(1) } 75% { opacity: .7 } 100% { opacity: 0; transform: scale(1.15) } }
+  @keyframes spin   { to { rotate: 360deg; } }
+  @keyframes banner { 0% { opacity: 0 } 4% { opacity: 1 } 84% { opacity: 1; transform: translate(-50%,-50%) scale(1) } 100% { opacity: 0; transform: translate(-50%,-56%) scale(.92) } }
+  @keyframes num    { 0% { transform: scale(2.4); opacity: 0; filter: blur(6px) brightness(3) } 55% { opacity: 1; filter: blur(0) brightness(1.6) } 100% { transform: scale(1); filter: none } }
+  @keyframes rule   { to { transform: scaleX(1); } }
+  @keyframes fadeup { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+  @keyframes reward { 0% { opacity: 0; transform: translate(-50%, 10px) } 9% { opacity: 1; transform: translate(-50%, 0) }
+                      78% { opacity: 1; transform: translate(-50%, 0) scale(1) }
+                      100% { opacity: 0; transform: translate(calc(-50% + 110px * var(--s)), calc(var(--h) * .6px - 52px * var(--s))) scale(.3) } }
+</style>
+</head>
+<body>
+  <h1>Montée de niveau — maquette</h1>
+  <div class="controls">
+    <button class="primary" id="play">▶ Jouer la montée de niveau</button>
+    <label>Arbre
+      <select id="cat"><option value="classe">Compétences de classe</option><option value="arme">Compétences d'arme</option></select>
+    </label>
+    <label>Niveaux gagnés
+      <select id="gain"><option>1</option><option>2</option><option>3</option></select>
+    </label>
+    <label>Fenêtre
+      <select id="win"><option value="1920x1080" selected>1920×1080</option><option value="2560x1440">2560×1440</option><option value="1366x768">1366×768</option><option value="854x480">854×480</option></select>
+    </label>
+    <label>Taille de l'interface
+      <select id="scale"><option value="9">Auto</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
+    </label>
+    <button id="sound">🔊 Son activé</button>
+  </div>
+
+  <div class="stage"><div class="info" id="info"></div><div class="game" id="game">
+    <div class="hills"></div>
+    <div class="crosshair"></div>
+    <div class="fx vignette"></div>
+    <div class="fx rays"></div>
+    <div class="fx pillar"></div>
+    <div class="fx flash"></div>
+    <canvas class="fx" id="sparks"></canvas>
+
+    <div class="skillxp" id="skillxp">
+      <svg class="ico" viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="4" y="5" width="1" height="4" fill="#7a4b2a"/><rect x="3" y="8" width="3" height="1" fill="#5a3320"/>
+        <rect x="2" y="1" width="5" height="4" fill="#3f8f2f"/><rect x="1" y="2" width="7" height="2" fill="#3f8f2f"/>
+        <rect x="3" y="0" width="3" height="1" fill="#57b843"/><rect x="2" y="2" width="2" height="1" fill="#7fd65f"/><rect x="5" y="3" width="1" height="1" fill="#f4c24a"/>
+      </svg>
+      <span id="lvlFrom">Niv. 6</span><div class="bar"><b></b></div>
+    </div>
+
+    <div class="banner" id="banner">
+      <div class="kicker">NIVEAU SUPÉRIEUR</div>
+      <div class="num"><small>Niv.</small><span id="lvl">7</span></div>
+      <div class="rule"></div>
+      <div class="cat" id="catLabel">Compétences de classe</div>
+    </div>
+
+    <div class="reward" id="reward">
+      <span class="pt">
+        <svg class="ico" viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="4" y="0" width="1" height="9" fill="#ffe38a"/><rect x="0" y="4" width="9" height="1" fill="#ffe38a"/>
+          <rect x="3" y="2" width="3" height="5" fill="#f4c24a"/><rect x="2" y="3" width="5" height="3" fill="#f4c24a"/>
+          <rect x="4" y="3" width="1" height="3" fill="#fff8d6"/><rect x="3" y="4" width="3" height="1" fill="#fff8d6"/>
+        </svg>
+        <span id="pts">+1 point de compétence</span>
+      </span>
+      <span class="sep"></span>
+      <span class="key">K</span><span>Arbre de compétences</span>
+    </div>
+
+    <div class="badge" id="badge" title="Points de compétence à dépenser — touche K">
+      <span class="count" id="badgeCount">1</span>
+      <svg class="ico" viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true" style="width:calc(11px * var(--s));height:calc(11px * var(--s))">
+        <rect x="4" y="5" width="1" height="4" fill="#7a4b2a"/><rect x="3" y="8" width="3" height="1" fill="#5a3320"/>
+        <rect x="2" y="1" width="5" height="4" fill="#3f8f2f"/><rect x="1" y="2" width="7" height="2" fill="#3f8f2f"/>
+        <rect x="3" y="0" width="3" height="1" fill="#57b843"/><rect x="2" y="2" width="2" height="1" fill="#7fd65f"/><rect x="5" y="3" width="1" height="1" fill="#f4c24a"/>
+      </svg>
+      <span class="key">K</span>
+    </div>
+
+    <div class="chat" id="chat"></div>
+
+    <div class="hud">
+      <div class="stats"><div class="hearts"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><div class="food"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div>
+      <div class="vxp"><b></b></div>
+      <div class="hotbar"><i class="wand"></i><i class="bread"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+  </div></div>
+
+  <p class="note">
+    Déroulé (≈ 5 s, le jeu continue derrière, rien ne bloque la souris) : la barre d'XP de l'arbre se remplit → éclair doré, aura de lumière
+    qui monte du bas de l'écran, rayons et étincelles → « Niv. 7 » frappé au centre avec le nom de l'arbre → plaque « +1 point · K Arbre de compétences » →
+    la plaque file vers un badge à droite de la barre d'action, qui pulse tant que les points ne sont pas dépensés (clic sur le badge ou touche K ici = points dépensés).
+    Une ligne de chat garde la trace. Le son est synthétisé ici ; en jeu ce sera un .ogg à nous.
+  </p>
+
+<script>
+const game = document.getElementById('game');
+const $ = id => document.getElementById(id);
+let soundOn = true, level = 6, unspent = 0, timers = [];
+
+/* ---------- Son (WebAudio) : souffle montant, impact grave, arpège de cloches, nappe ---------- */
+let ac;
+function audio() { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); return ac; }
+function fanfare() {
+  if (!soundOn) return;
+  const a = audio(), t0 = a.currentTime + 0.02;
+  const out = a.createGain(); out.gain.value = 0.55; out.connect(a.destination);
+  // écho léger
+  const dl = a.createDelay(); dl.delayTime.value = 0.18; const fb = a.createGain(); fb.gain.value = 0.28;
+  dl.connect(fb); fb.connect(dl); dl.connect(out);
+  // 1. souffle (bruit filtré qui monte) pendant le remplissage
+  const n = a.createBuffer(1, a.sampleRate * 0.9, a.sampleRate), d = n.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const ns = a.createBufferSource(); ns.buffer = n;
+  const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 3;
+  bp.frequency.setValueAtTime(300, t0); bp.frequency.exponentialRampToValueAtTime(5000, t0 + 0.7);
+  const ng = a.createGain(); ng.gain.setValueAtTime(0, t0); ng.gain.linearRampToValueAtTime(0.35, t0 + 0.6); ng.gain.linearRampToValueAtTime(0, t0 + 0.8);
+  ns.connect(bp); bp.connect(ng); ng.connect(out); ns.start(t0);
+  const hit = t0 + 0.7;
+  // 2. impact grave
+  const b = a.createOscillator(), bg = a.createGain(); b.type = 'sine';
+  b.frequency.setValueAtTime(110, hit); b.frequency.exponentialRampToValueAtTime(42, hit + 0.6);
+  bg.gain.setValueAtTime(0.9, hit); bg.gain.exponentialRampToValueAtTime(0.001, hit + 0.9);
+  b.connect(bg); bg.connect(out); b.start(hit); b.stop(hit + 1);
+  // 3. arpège de cloches (do majeur, montant)
+  const bell = (f, t, dur, v) => {
+    [1, 2.01, 3.98].forEach((m, k) => {
+      const o = a.createOscillator(), g = a.createGain(); o.type = k ? 'sine' : 'triangle'; o.frequency.value = f * m;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v / (k + 1), t + 0.008); g.gain.exponentialRampToValueAtTime(0.0008, t + dur / (k + 1));
+      o.connect(g); g.connect(out); g.connect(dl); o.start(t); o.stop(t + dur);
+    });
+  };
+  [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => bell(f, hit + 0.05 + i * 0.09, 1.6, 0.22));
+  bell(1318.5, hit + 0.5, 2.2, 0.16); bell(1567.98, hit + 0.5, 2.2, 0.12);
+  // 4. nappe d'accord tenue, légèrement désaccordée
+  [261.63, 329.63, 392, 523.25].forEach(f => [-4, 4].forEach(det => {
+    const o = a.createOscillator(), g = a.createGain(), lp = a.createBiquadFilter();
+    o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det; lp.type = 'lowpass'; lp.frequency.value = 1400;
+    g.gain.setValueAtTime(0, hit); g.gain.linearRampToValueAtTime(0.025, hit + 0.25); g.gain.setValueAtTime(0.025, hit + 1.6); g.gain.linearRampToValueAtTime(0, hit + 3.2);
+    o.connect(lp); lp.connect(g); g.connect(out); o.start(hit); o.stop(hit + 3.3);
+  }));
+}
+function clickSound() {
+  if (!soundOn) return;
+  const a = audio(), t = a.currentTime;
+  [880, 1318.5].forEach((f, i) => { const o = a.createOscillator(), g = a.createGain(); o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.15, t + i * .06); g.gain.exponentialRampToValueAtTime(.001, t + i * .06 + .4); o.connect(g); g.connect(a.destination); o.start(t + i * .06); o.stop(t + i * .06 + .45); });
+}
+
+/* ---------- Étincelles (déterministes : figeables à un instant t) ---------- */
+const cv = $('sparks'), cx = cv.getContext('2d');
+let sparks = [], startAt = null, frozen = null;
+function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+function makeSparks() {
+  const r = rng(7), k = S / 3, cxp = W / 2, cyp = H * 0.4; sparks = [];
+  for (let i = 0; i < 90; i++) { // gerbe d'impact
+    const ang = r() * Math.PI * 2, sp = 140 + r() * 320;
+    sparks.push({ kind: 'burst', t0: 0.72, x: cxp, y: cyp, vx: Math.cos(ang) * sp * k * 2, vy: (Math.sin(ang) * sp - 60) * k * 2, life: 0.7 + r() * 0.8, size: (1 + r() * 2.5) * k * 2, g: 120 * k });
+  }
+  for (let i = 0; i < 70; i++) { // braises qui montent autour du joueur
+    sparks.push({ kind: 'ember', t0: 0.75 + r() * 2.6, x: cxp + (r() - .5) * W * .35, y: H + 10, vx: (r() - .5) * 40 * k, vy: -(140 + r() * 240) * k, life: 2 + r() * 1.8, size: (1.5 + r() * 2) * k * 2, wob: r() * 6 });
+  }
+}
+function drawSparks(t) {
+  cx.clearRect(0, 0, W, H);
+  cx.globalCompositeOperation = 'lighter';
+  for (const p of sparks) {
+    const u = t - p.t0; if (u < 0 || u > p.life) continue;
+    const k = u / p.life, drag = p.kind === 'burst' ? Math.exp(-2.2 * u) : 1;
+    const x = p.x + p.vx * (p.kind === 'burst' ? (1 - Math.exp(-2.2 * u)) / 2.2 : u) + (p.wob ? Math.sin(u * 3 + p.wob) * 8 * S / 1.5 : 0);
+    const y = p.y + p.vy * (p.kind === 'burst' ? (1 - Math.exp(-2.2 * u)) / 2.2 : u) + (p.kind === 'burst' ? p.g * u * u : 0);
+    const a = (1 - k) * (k < .1 ? k * 10 : 1), s = p.size * (1 - k * .5);
+    cx.fillStyle = `rgba(255,${200 + 40 * (1 - k) | 0},${110 * (1 - k) | 0},${a})`;
+    cx.fillRect(Math.round(x - s), Math.round(y - s), Math.ceil(s * 2), Math.ceil(s * 2)); // carrés : particules façon Minecraft
+    cx.fillStyle = `rgba(255,240,200,${a * .25})`;
+    cx.fillRect(Math.round(x - s * 2), Math.round(y - s * 2), Math.ceil(s * 4), Math.ceil(s * 4));
+  }
+  cx.globalCompositeOperation = 'source-over';
+}
+function loop(now) {
+  if (startAt !== null) {
+    const t = frozen !== null ? frozen : (now - startAt) / 1000;
+    drawSparks(t);
+    if (t < 6 || frozen !== null) requestAnimationFrame(loop); else { cx.clearRect(0, 0, W, H); startAt = null; }
+  }
+}
+
+/* ---------- Chronologie ---------- */
+function later(ms, f) { timers.push(setTimeout(f, ms)); }
+function play() {
+  timers.forEach(clearTimeout); timers = [];
+  const gain = +$('gain').value, isArme = $('cat').value === 'arme';
+  $('catLabel').textContent = isArme ? "Compétences d'arme" : 'Compétences de classe';
+  $('lvlFrom').textContent = 'Niv. ' + level;
+  level += gain; unspent += gain;
+  $('lvl').textContent = level;
+  $('pts').textContent = gain > 1 ? `+${gain} points de compétence` : '+1 point de compétence';
+  game.classList.remove('play'); void game.offsetWidth; game.classList.add('play');
+  $('skillxp').classList.add('show');
+  $('badge').classList.remove('on', 'idle');
+  makeSparks(); startAt = performance.now(); frozen = null; requestAnimationFrame(loop);
+  fanfare();
+  later(2200, () => { $('lvlFrom').textContent = 'Niv. ' + level; game.querySelector('.skillxp .bar b').style.width = '0%'; });
+  later(5300, () => {
+    game.classList.remove('play');
+    game.querySelector('.skillxp .bar b').style.width = '4%';
+    $('badgeCount').textContent = unspent; $('badge').classList.add('on');
+    later(500, () => $('badge').classList.add('idle'));
+    const c = $('chat');
+    c.innerHTML = `<span class="g">✦ Niveau ${level}</span> <span class="y">(${isArme ? "arme" : "classe"})</span> — ${unspent} point${unspent > 1 ? 's' : ''} de compétence à dépenser : touche <span class="k">[K]</span>`;
+    c.classList.add('show'); later(9000, () => c.classList.remove('show'));
+    later(4000, () => $('skillxp').classList.remove('show'));
+  });
+}
+function spend() {
+  if (!unspent) return;
+  unspent = 0; clickSound();
+  const b = $('badge'); b.classList.remove('idle'); b.style.transition = 'transform .25s, opacity .25s'; b.style.transform = 'scale(1.3)'; b.style.opacity = '0';
+  setTimeout(() => { b.classList.remove('on'); b.style.cssText = ''; }, 300);
+}
+$('play').onclick = () => { audio().resume(); play(); };
+$('badge').onclick = spend;
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'k') spend(); if (e.key === ' ') { e.preventDefault(); $('play').click(); } });
+$('sound').onclick = () => { soundOn = !soundOn; $('sound').textContent = soundOn ? '🔊 Son activé' : '🔇 Son coupé'; };
+let W = 1920, H = 1080, S = 3;
+function applyView() {
+  [W, H] = $('win').value.split('x').map(Number);
+  const max = Math.max(1, Math.min(Math.floor(W / 320), Math.floor(H / 240)));
+  S = Math.min(+$('scale').value, max);
+  const r = document.documentElement.style;
+  r.setProperty('--w', W); r.setProperty('--h', H); r.setProperty('--s', S); r.setProperty('--fit', 960 / W);
+  $('game').parentElement.style.height = (H * 960 / W) + 'px';
+  cv.width = W; cv.height = H;
+  $('info').textContent = `${W}×${H} · échelle ${S}${+$('scale').value > max ? ' (plafonnée)' : ''} · GUI ${Math.floor(W / S)}×${Math.floor(H / S)}`;
+}
+$('scale').onchange = $('win').onchange = applyView;
+
+window.freezeAt = t => { soundOn = false; play(); requestAnimationFrame(() => { document.getAnimations().forEach(an => { an.pause(); an.currentTime = t * 1000; }); frozen = t; drawSparks(t); timers.forEach(clearTimeout); }); };
+/* Outil de vérification : ?t=1.6 fige l'animation à 1,6 s (captures) */
+const q = new URLSearchParams(location.search);
+applyView();
+if (q.has('t')) {
+  soundOn = false; play(); const t = +q.get('t');
+  requestAnimationFrame(() => {
+    document.getAnimations().forEach(an => { an.pause(); an.currentTime = t * 1000; });
+    frozen = t; drawSparks(t);
+    if (t > 5.3) { timers.forEach(clearTimeout); game.classList.remove('play'); $('badgeCount').textContent = unspent; $('badge').classList.add('on');
+      $('chat').innerHTML = `<span class="g">✦ Niveau ${level}</span> <span class="y">(classe)</span> — 1 point de compétence à dépenser : touche <span class="k">[K]</span>`; $('chat').classList.add('show'); $('skillxp').classList.add('show'); }
+    timers.forEach(clearTimeout);
+  });
+}
+</script>
+</body>
+</html>

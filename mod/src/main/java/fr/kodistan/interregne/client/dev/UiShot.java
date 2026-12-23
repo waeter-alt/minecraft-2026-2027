@@ -5,25 +5,42 @@ import com.minecolonies.api.colony.IColonyView;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.Window;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.build.BuildMode;
+import fr.kodistan.interregne.client.build.BuildModeScreen;
+import fr.kodistan.interregne.client.tutorial.Anchors;
+import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
+import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.Properties;
 import java.util.stream.Stream;
 
@@ -45,6 +62,8 @@ import java.util.stream.Stream;
  * Each target is captured at each size into {@code uishot/out/<target>_<w>x<h>_s<scale>.png}, then
  * {@code uishot/done.txt} lists the files and any error. The window and GUI scale are put back afterwards.
  * Fake data comes from {@link DevOverrides}, which nothing sets outside a capture.
+ * <p>
+ * The tutorial is suspended for the whole run.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class UiShot
@@ -75,6 +94,7 @@ public final class UiShot
     private static List<String> commands = List.of();
     private static final List<Size> sizes = new ArrayList<>();
     private static boolean worldAsked;
+    private static boolean protectedPlayer;
     private static final List<Job> jobs = new ArrayList<>();
     private static int jobIndex;
     private static final List<String> report = new ArrayList<>();
@@ -84,6 +104,10 @@ public final class UiShot
     private static IColonyView colony;
     private static int problems;
     private static boolean quit;
+    private static boolean savedSuspended;
+    /** The mouse position asked for ({@code hover=}): a tutorial target moves the mouse onto what it reads, then back. */
+    @Nullable
+    private static int[] baseHover;
 
     @SubscribeEvent
     public static void onScreenRender(final ScreenEvent.Render.Pre event)
@@ -95,6 +119,15 @@ public final class UiShot
     public static void onHudRender(final RenderGuiEvent.Pre event)
     {
         LayoutProbe.layer(0);
+    }
+
+    /** Frames drawn so far: a capture waits for frames drawn after its resize (Rejeu). */
+    private static int frames;
+
+    @SubscribeEvent
+    public static void onFrameEnd(final RenderFrameEvent.Post event)
+    {
+        frames++;
     }
 
     private UiShot()
@@ -136,10 +169,13 @@ public final class UiShot
         {
             final String where = phase == Phase.APPLY || phase == Phase.WAIT ? " at " + jobs.get(jobIndex).target().name() : "";
             report.add("ERROR" + where + " " + e);
+            // An error is a problem too: a request whose targets could not even be listed must not end on "0 problems"
+            problems++;
             InterregneMod.LOGGER.error("UiShot failed", e);
             // One broken screen does not stop the others
             if (phase == Phase.APPLY || phase == Phase.WAIT)
             {
+                UiScenarios.endTarget();
                 jobIndex++;
                 ticks = 0;
                 phase = Phase.APPLY;
@@ -184,10 +220,12 @@ public final class UiShot
         screen = props.getProperty("screen", "hub:intendance").trim();
         only = props.containsKey("only") ? List.of(props.getProperty("only").replace(" ", "").split(",")) : null;
         worldAsked = false;
+        protectedPlayer = false;
         quit = Boolean.parseBoolean(props.getProperty("quit", String.valueOf(ArrierePlan.ACTIF && !screen.equals("none"))).trim());
         commands = props.containsKey("commands") ? List.of(props.getProperty("commands").split(";")) : List.of();
         final String[] hover = props.getProperty("hover", "-1000,-1000").split(",");
         DevOverrides.hover = new int[] {Integer.parseInt(hover[0].trim()), Integer.parseInt(hover[1].trim())};
+        baseHover = DevOverrides.hover;
         for (final String spec : props.getProperty("sizes", DEFAULT_SIZES).split(","))
         {
             final String[] parts = spec.trim().split("[x@]");
@@ -198,6 +236,9 @@ public final class UiShot
         savedWidth = window.getWidth();
         savedHeight = window.getHeight();
         savedScale = mc.options.guiScale().get();
+        // No tutorial bubble, card or arrow over the captures
+        savedSuspended = ClientTutorial.suspended();
+        ClientTutorial.setSuspended(true);
         ticks = 0;
         phase = Phase.LOADING;
     }
@@ -226,6 +267,13 @@ public final class UiShot
                 mc.createWorldOpenFlows().openWorld(world, () -> mc.setScreen(new TitleScreen()));
             }
             return;
+        }
+        if (!protectedPlayer || mc.player.isDeadOrDying())
+        {
+            // Before anything else: a mob could kill the player while the colony loads (SandboxV2 has slimes). A dead
+            // player is respawned first, and the new one protected on a later tick.
+            protectedPlayer = !mc.player.isDeadOrDying();
+            UiScenarios.protectPlayer();
         }
         if (colony == null || colony.getTownHall() == null)
         {
@@ -314,10 +362,15 @@ public final class UiShot
         }
         mc.options.guiScale().set(job.size().scale());
         mc.resizeDisplay();
-        final int[] hover = DevOverrides.hover;
+        final int[] hover = baseHover;
         DevOverrides.clear();
         DevOverrides.hover = hover;
         mc.setScreen(null);
+        if (BuildMode.active())
+        {
+            BuildMode.end();
+        }
+        ClientTutorial.setSuspended(true);
         job.target().open().run();
         ticks = 0;
         phase = Phase.WAIT;
@@ -342,6 +395,12 @@ public final class UiShot
         {
             return;
         }
+        shoot(mc, job);
+        nextJob();
+    }
+
+    private static void shoot(final Minecraft mc, final Job job) throws IOException
+    {
         final Window window = mc.getWindow();
         final String name = job.target().name() + "_" + window.getWidth() + "x" + window.getHeight() + "_s" + (int) window.getGuiScale() + ".png";
         try (NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget()))
@@ -351,11 +410,44 @@ public final class UiShot
         final boolean exact = window.getWidth() == job.size().width() && window.getHeight() == job.size().height() && (int) window.getGuiScale() == job.size().scale();
         final String screenName = mc.screen == null ? "none" : mc.screen.getClass().getSimpleName();
         report.add(name + "  [" + screenName + "]" + (exact ? "" : "  (asked " + job.size().width() + "x" + job.size().height() + "@" + job.size().scale() + ")"));
-        for (final String problem : LayoutProbe.stop())
+        final List<String> found = new ArrayList<>(LayoutProbe.stop());
+        if (mc.screen instanceof DeathScreen || mc.player != null && mc.player.isDeadOrDying())
         {
-            report.add("    ! " + problem);
-            problems++;
+            found.add("the player is dead: this is not the screen asked for");
         }
+        else if (job.target().expected() != null)
+        {
+            if (!job.target().expected().test(mc.screen))
+            {
+                found.add("unexpected screen " + screenName);
+            }
+        }
+        else if (mc.screen == null)
+        {
+            // A screen that failed to open leaves the bare HUD: without this, it passed as a clean capture. Targets
+            // meant to show no screen say so with expected = Objects::isNull.
+            found.add("no screen");
+        }
+        UiScenarios.endTarget();
+        for (final String problem : found)
+        {
+            problem(problem);
+        }
+    }
+
+    private static void problem(final String text)
+    {
+        report.add("    ! " + text);
+        problems++;
+    }
+
+    private static void note(final String text)
+    {
+        report.add("    " + text);
+    }
+
+    private static void nextJob()
+    {
         jobIndex++;
         ticks = 0;
         phase = Phase.APPLY;
@@ -363,8 +455,15 @@ public final class UiShot
 
     private static void finish(final Minecraft mc)
     {
+        UiScenarios.endTarget();
         DevOverrides.clear();
         mc.setScreen(null);
+        if (BuildMode.active())
+        {
+            BuildMode.end();
+        }
+        ClientTutorial.setSuspended(savedSuspended);
+        UiScenarios.restorePlayer();
         GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), savedWidth, savedHeight);
         mc.options.guiScale().set(savedScale);
         mc.resizeDisplay();

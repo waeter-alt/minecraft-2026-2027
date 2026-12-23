@@ -151,8 +151,12 @@ final class Tresor
         }
         b.p.chandelier(11, b.f1, 34, 2);
         b.p.chandelier(12, b.f1, 35, 2);
-        Meubles.banner(b, 21, a + 4, 30, Direction.WEST);
-        Meubles.banner(b, 21, a + 4, 28, Direction.WEST);
+        // One big banner where the pair of red ones hung (two big ones two apart would overlap), else the pair
+        if (!b.p.grandeBanniere(21, a + 4, 29, Direction.WEST))
+        {
+            Meubles.banner(b, 21, a + 4, 30, Direction.WEST);
+            Meubles.banner(b, 21, a + 4, 28, Direction.WEST);
+        }
         // Two guards, in iron, either side of the door
         b.c.set(20, a, 28, Pen.MANNEQUIN.facing(Direction.NORTH));
         b.c.set(20, a, 31, Pen.MANNEQUIN.facing(Direction.NORTH));

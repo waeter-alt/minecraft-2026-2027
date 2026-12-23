@@ -5,6 +5,7 @@ import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.eventbus.events.colony.ColonyCreatedModEvent;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.arena.ArenaCamps;
 import fr.kodistan.interregne.economy.ImperialBank;
 import fr.kodistan.interregne.network.ColonyColorsPayload;
 import net.minecraft.ChatFormatting;
@@ -88,6 +89,15 @@ public final class ColonyColors extends SavedData
         });
     }
 
+    /** A deleted colony gives its color back: a town founded later under the same id draws its own. */
+    public void forget(final int colony)
+    {
+        if (colonies.remove(colony) != null)
+        {
+            setDirty();
+        }
+    }
+
     /** The colony's color as RGB (white until it is drawn, a few seconds at most). */
     public static int rgb(final IColony colony)
     {
@@ -165,9 +175,10 @@ public final class ColonyColors extends SavedData
 
     /**
      * Draws a color for any colony without one, then works out each online member's color; only a change is sent
-     * (membership changes through MineColonies' permissions with no event of ours, hence the periodic pass).
+     * (membership changes through MineColonies' permissions with no event of ours, hence the periodic pass). A player in
+     * an arena keeps the colony of their arena session: there, the lookup would find none (no colony in an arena dimension).
      */
-    private static void sync(final MinecraftServer server)
+    public static void sync(final MinecraftServer server)
     {
         final ColonyColors data = get(server);
         boolean changed = false;
@@ -178,10 +189,19 @@ public final class ColonyColors extends SavedData
         final Map<UUID, Integer> now = new HashMap<>();
         for (final ServerPlayer player : server.getPlayerList().getPlayers())
         {
-            final IColony colony = ImperialBank.colonyOf(player);
-            if (colony != null && data.colonies.containsKey(colony.getID()))
+            final Integer colony;
+            if (ArenaCamps.hasSession(player))
             {
-                now.put(player.getUUID(), data.colonies.get(colony.getID()));
+                colony = ArenaCamps.colonyOf(player);
+            }
+            else
+            {
+                final IColony found = ImperialBank.colonyOf(player);
+                colony = found == null ? null : found.getID();
+            }
+            if (colony != null && data.colonies.containsKey(colony))
+            {
+                now.put(player.getUUID(), data.colonies.get(colony));
             }
         }
         if (!changed && now.equals(players))
@@ -206,8 +226,11 @@ public final class ColonyColors extends SavedData
         return new ColonyColorsPayload(new HashMap<>(get(server).colonies), new HashMap<>(players));
     }
 
-    /** Draws a color not yet taken by another colony; past 20 colonies, repeats are unavoidable. */
-    private boolean assign(final IColony colony)
+    /**
+     * Draws a color not yet taken by another colony; past 20 colonies, repeats are unavoidable. Public for the GameTests,
+     * whose colonies MineColonies does not know of.
+     */
+    public boolean assign(final IColony colony)
     {
         if (colonies.containsKey(colony.getID()))
         {

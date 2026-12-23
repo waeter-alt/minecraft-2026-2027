@@ -1,0 +1,14 @@
+{
+  "nom": "Paladin",
+  "icone": "paladins:iron_mace",
+  "prix": 30,
+  "ordre": 30,
+  "objets": [
+    { "case": "barre:0", "pile": { "id": "paladins:iron_mace" } },
+    { "case": "main_gauche", "pile": { "id": "paladins:iron_kite_shield" } },
+    { "case": "tete", "pile": { "id": "paladins:paladin_armor_head" } },
+    { "case": "torse", "pile": { "id": "paladins:paladin_armor_chest", "components": { "spell_engine:spell_container": { "pool": "paladins:spell_book/paladin", "spell_ids": ["paladins:flash_heal", "paladins:blessed_strikes", "paladins:divine_protection", "paladins:judgement", "paladins:battle_banner", "paladins:immolation"] } } } },
+    { "case": "jambes", "pile": { "id": "paladins:paladin_armor_legs" } },
+    { "case": "pieds", "pile": { "id": "paladins:paladin_armor_feet" } }
+  ]
+}

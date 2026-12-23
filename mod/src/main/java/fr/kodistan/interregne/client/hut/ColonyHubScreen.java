@@ -11,11 +11,19 @@ import com.minecolonies.core.colony.buildings.moduleviews.WorkerBuildingModuleVi
 import com.minecolonies.core.colony.buildings.modules.BuildingModules;
 import com.minecolonies.core.colony.buildings.workerbuildings.BuildingTownHall;
 import net.minecraft.ChatFormatting;
+import fr.kodistan.interregne.client.hud.InterregneHud;
+import fr.kodistan.interregne.client.hut.membres.ClientMembres;
+import fr.kodistan.interregne.client.hut.membres.MembresScreen;
+import fr.kodistan.interregne.client.tutorial.Anchors;
+import fr.kodistan.interregne.client.tutorial.Signals;
+import fr.kodistan.interregne.client.tutorial.TutorialScreen;
 import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.ParchmentScreen;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.colony.ColonyMaps;
+import fr.kodistan.interregne.economy.Wallet;
+import fr.kodistan.interregne.politics.Membership;
 import net.minecraft.Util;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.client.Minecraft;
@@ -270,11 +278,14 @@ public final class ColonyHubScreen extends ParchmentScreen
         final int plateX = x0 + w - 26 - plateW;
         final int plateY = y0 + 7;
 
-        // The player's Influence and gold, left of the level, as every building window shows them
-        final String subtitle = "Hôtel de ville · siège de la colonie";
+        // The Influence of the player's own colony (even when the hub shows another) and his gold, left of the level, as every building window shows them
+        final String subtitle = "Hôtel de ville · siège de la ville";
         final Component fullName = Component.literal(colony.getName()).withStyle(ChatFormatting.BOLD);
         final int textRoom = Math.max(font.width(fullName) + 17, font.width("Hôtel de ville"));
         final int walletLeft = drawWallet(graphics, plateX - 10, plateY + 2, 36 + Math.min(textRoom, 120), Palette.GOLD_TEXT);
+        // The tutorial lights the gold alone, not the Influence before it (conception tutoriel-1b, 2.16)
+        final int goldW = treasuryWidth();
+        Anchors.mark(Anchors.HUB_TREASURY, walletLeft + walletWidth() - goldW - 1, plateY + 6, goldW + 2, 13);
         if (Ui.inside(mouseX, mouseY, walletLeft, plateY + 4, walletWidth(), 15))
         {
             hint = walletHint();
@@ -290,15 +301,28 @@ public final class ColonyHubScreen extends ParchmentScreen
         hits.add(new Hit(penX - 2, y0 + 8, 12, 12, () -> new WindowTownHallNameEntry(colony).open()));
         if (overPen)
         {
-            hint = "Renommer la colonie";
+            hint = "Renommer la ville";
         }
         // Short of room, the motto goes and the building's name stays whole
         graphics.drawString(font, fit(font.width(subtitle) <= textW ? subtitle : "Hôtel de ville", textW), x0 + 44, y0 + 22, 0xFFC9A877, false);
         Ui.plate(graphics, plateX, plateY, plateX + plateW, plateY + 25, Palette.levelFill(level), Palette.levelEdge(level), Palette.levelFill(level));
+        Anchors.mark(Anchors.HUB_LEVEL, plateX, plateY, plateW, 25);
         graphics.renderOutline(plateX + 2, plateY + 2, plateW - 4, 21, mix(Palette.levelFill(level) & 0xFFFFFF, 0xFFFFFF, 0.45F) | 0xFF000000);
         graphics.drawString(font, label, plateX + 16, plateY + 9, Palette.levelText(level), false);
 
         graphics.drawString(font, "✕", x0 + w - 13, y0 + 6, overClose(mouseX, mouseY) ? Palette.RED_SOFT : Palette.GOLD_TEXT, false);
+    }
+
+    /**
+     * The width of the gold part (coin and figure) of the header's tag, as {@code ParchmentScreen.drawWallet} drew it: in
+     * full figures when the whole tag is as wide as theirs, in compact ones otherwise.
+     */
+    private int treasuryWidth()
+    {
+        final long gold = InterregneHud.carried() + InterregneHud.bank() + InterregneHud.regional();
+        final int full = font.width(Wallet.format(gold));
+        final boolean whole = walletWidth() == 11 + font.width(Wallet.format(InterregneHud.influence())) + 7 + 11 + full;
+        return 11 + (whole ? full : font.width(InterregneHud.compact(gold)));
     }
 
     /**
@@ -495,12 +519,28 @@ public final class ColonyHubScreen extends ParchmentScreen
     List<Tool> tools()
     {
         final BuildingTownHall.View view = (BuildingTownHall.View) townHall;
-        return List.of(
+        final List<Tool> tools = new ArrayList<>(List.of(
           new Tool("Carte", Icon.of(Items.FILLED_MAP), townHall.getBuildingLevel() < ColonyMaps.UNLOCK_LEVEL, this::openMap),
           new Tool("Statistiques", Icon.module("stats"), false, () -> StatsScreen.openColony(townHall, this)),
-          new Tool("Réglages", Icon.module("settings"), false, () -> SettingsScreen.open(townHall, view.getModuleView(BuildingModules.TOWNHALL_SETTINGS), this)),
-          new Tool("Permissions", Icon.module("scepter"), false, () -> PermissionsScreen.open(view, this)),
-          new Tool("Apparence", Icon.module("domum"), false, () -> AppearanceScreen.open(view, this)));
+          new Tool("Réglages", Icon.module("settings"), false, () -> SettingsScreen.open(townHall, view.getModuleView(BuildingModules.TOWNHALL_SETTINGS), this))));
+        // The members' page shows the player's own town: in another town's hall (visitor, ally) the tool is absent
+        if (maVille())
+        {
+            tools.add(new Tool(MembresScreen.TITRE, Icon.module("family"), false, () -> MembresScreen.open(view, this)));
+        }
+        tools.add(new Tool("Apparence", Icon.module("domum"), false, () -> AppearanceScreen.open(view, this)));
+        tools.add(new Tool(TutorialScreen.TITLE, Icon.of(Items.COMPASS), false, () -> TutorialScreen.open(view, this)));
+        return tools;
+    }
+
+    /** True when this hub is the player's own town: as the members' state says, else (not received yet) as the town's ranks say. */
+    private boolean maVille()
+    {
+        if (ClientMembres.connu())
+        {
+            return ClientMembres.etat().villeId() == colony.getID();
+        }
+        return minecraft != null && minecraft.player != null && Membership.isMember(colony, minecraft.player.getUUID());
     }
 
     // --- Pages of the colony shown in the hub's frame (permissions, settings…): they keep its header and left column ---
@@ -622,7 +662,13 @@ public final class ColonyHubScreen extends ParchmentScreen
         final int bottom = y0 + h - 6;
         final int room = bottom - top;
         final int step = Ui.NAV_ROW + 1;
-        final List<Tool> tools = tools();
+        final List<Tool> tools = new ArrayList<>(tools());
+        // A column too short to show every tool: the two the tutorial sends to come first, never under the fold
+        // (naif-1 of tuto-suite, GUI scale 3: « Hôtel de ville › Membres » was two rows below the last visible tool)
+        if (Page.values().length * step + SEPARATOR + tools.size() * step > y0 + h - 6 - (y0 + HDR + 7))
+        {
+            tools.sort(java.util.Comparator.comparingInt(t -> MembresScreen.TITRE.equals(t.label()) ? 0 : TutorialScreen.TITLE.equals(t.label()) ? 1 : 2));
+        }
 
         final int pagesH = Page.values().length * step;
         final int perRow = Math.max(1, (width + 1) / step);
@@ -635,16 +681,19 @@ public final class ColonyHubScreen extends ParchmentScreen
         int y = top - navScroll;
         for (final Page p : Page.values())
         {
+            // Marked even scrolled away: the tutorial then says « Fais défiler » instead of losing its target
+            Anchors.mark(Anchors.hubPage(p.name()), x, y, width, Ui.NAV_ROW, top, bottom);
             if (y >= top && y + Ui.NAV_ROW <= bottom)
             {
                 final boolean lit = litTool == null && p == page;
                 Ui.navItem(graphics, font, x, y, width, p.icon, p.label, lit, !lit && Ui.inside(mouseX, mouseY, x, y, width, Ui.NAV_ROW));
                 hits.add(new Hit(x, y, width, Ui.NAV_ROW, () -> {
-                    show(p);
                     if (minecraft.screen != this)
                     {
                         minecraft.setScreen(this);
                     }
+                    // After the hub is back on screen: a signal belongs to the screen open when it fires
+                    show(p);
                 }));
             }
             y += step;
@@ -652,6 +701,7 @@ public final class ColonyHubScreen extends ParchmentScreen
 
         // Anchored at the bottom when everything fits, right under the pages otherwise
         y = maxScroll == 0 ? bottom - toolsH : y + SEPARATOR;
+        Anchors.mark(Anchors.HUB_TOOLS, x, y, width, toolsH - 1, top, bottom);
         if (y - 3 >= top && y - 2 <= bottom)
         {
             graphics.fill(x + 2, y - 3, x + width - 2, y - 2, Palette.RULE);
@@ -662,6 +712,14 @@ public final class ColonyHubScreen extends ParchmentScreen
             final int tx = grid ? x + (i % perRow) * step : x;
             final int ty = grid ? y + (i / perRow) * step : y + i * step;
             final int tw = grid ? Ui.NAV_ROW : width;
+            if (TutorialScreen.TITLE.equals(tool.label()))
+            {
+                Anchors.mark(Anchors.HUB_TOOL_TUTORIAL, tx, ty, tw, Ui.NAV_ROW, top, bottom);
+            }
+            if (MembresScreen.TITRE.equals(tool.label()))
+            {
+                Anchors.mark(Anchors.HUB_TOOL_MEMBERS, tx, ty, tw, Ui.NAV_ROW, top, bottom);
+            }
             if (ty < top || ty + Ui.NAV_ROW > bottom)
             {
                 continue;
@@ -670,6 +728,12 @@ public final class ColonyHubScreen extends ParchmentScreen
             final boolean over = !lit && Ui.inside(mouseX, mouseY, tx, ty, tw, Ui.NAV_ROW);
             // A narrow item (grid cell or rail) shows the icon alone and names itself on hover
             Ui.navItem(graphics, font, tx, ty, tw, tool.icon(), tool.label(), lit, over);
+            final int membres = MembresScreen.TITRE.equals(tool.label()) ? MembresScreen.compte(colony.getID()) : -1;
+            if (membres >= 0 && tw >= 40)
+            {
+                final String compte = membres + "/2";
+                graphics.drawString(font, compte, tx + tw - 3 - font.width(compte), ty + 5, lit ? 0xFFC9A877 : Palette.MUTED, false);
+            }
             if (tool.locked())
             {
                 final String lock = "niv. " + ColonyMaps.UNLOCK_LEVEL;
@@ -734,6 +798,7 @@ public final class ColonyHubScreen extends ParchmentScreen
     {
         page = target;
         scroll = 0;
+        Signals.fire(Signals.HUB_PAGE, target.name());
     }
 
     void seatButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, int y, final int width, final String label,

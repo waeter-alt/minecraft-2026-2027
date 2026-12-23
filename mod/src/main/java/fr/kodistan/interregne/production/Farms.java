@@ -196,6 +196,17 @@ public final class Farms
         return crop == null ? Crop.BLE : crop;
     }
 
+    /** A deleted colony's farm crops are dropped. */
+    public static void forget(final MinecraftServer server, final int colony)
+    {
+        final Data data = Data.get(server);
+        final String prefix = colony + ":";
+        if (data.crops.keySet().removeIf(key -> key.startsWith(prefix)))
+        {
+            data.setDirty();
+        }
+    }
+
     private static String key(final IBuilding farm)
     {
         return farm.getColony().getID() + ":" + farm.getPosition().asLong();

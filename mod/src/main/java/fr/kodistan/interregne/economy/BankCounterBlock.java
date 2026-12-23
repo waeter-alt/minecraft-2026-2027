@@ -49,8 +49,19 @@ public class BankCounterBlock extends Block
     public static void onAction(final BankActionPayload payload, final IPayloadContext context)
     {
         if (!(context.player() instanceof ServerPlayer player)
-              || !(player.level().getBlockState(payload.counter()).getBlock() instanceof BankCounterBlock)
-              || player.distanceToSqr(payload.counter().getCenter()) > REACH_SQ)
+              || player.distanceToSqr(payload.counter().getCenter()) > REACH_SQ
+              || !(player.level().getBlockState(payload.counter()).getBlock() instanceof BankCounterBlock))
+        {
+            return;
+        }
+        // A packet sent at the instant of a death is handled on the corpse: what it gives lands in an inventory the respawn
+        // throws away (SAB-A01)
+        if (!player.isAlive())
+        {
+            return;
+        }
+        // A double click: both packets leave before the window refreshes, each a valid action; the second is dropped (SAB-A02)
+        if (fr.kodistan.interregne.cite.shop.DoubleAchat.repete(player, "guichet " + payload.counter() + " " + payload.action() + " " + payload.amount()))
         {
             return;
         }

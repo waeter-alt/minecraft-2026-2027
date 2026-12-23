@@ -1,0 +1,53 @@
+# Poses RouteShot du geant avec plusieurs skins (retours de Duncan 2026-12-14, bug de texture) : nom x y z yaw pitch [heure]
+# Meme place que piege-geant.txt (cour sud-est du Piege, pieds Y87). Lancement :
+#   ARENES=piege POSES_FICHIER=tools/captures-arenes/piege-geant-skins.txt [PASSES="skin-efe-fin-a skin-test-fin-b"]
+# Passe <skin>-a : le pantin regarde le nord-est (lacet -135), vu de face (camera au nord-est) et de dos (au sud-ouest,
+# un peu en hauteur, comme la capture de Duncan). Passe <skin>-b : le pantin tourne a 135 (il regarde le nord-ouest, en
+# travers de la cour) : la camera du nord-est voit son profil DROIT, celle du sud-ouest son profil GAUCHE.
+# Skins : efe-fin (celui de la capture de Duncan : le joueur Dev de mc-jouer a le skin par defaut Efe, bras fins),
+# alex-fin (celui du client de test, joueur Duncan), test-large / test-fin (nos skins de test, mod/tools/skins_test_geant.py :
+# une couleur par partie et par face, surcouche en cadre), steve-large (skin par defaut a bras larges).
+# <skin>-ancien : le modele a bras larges quel que soit le skin, comme avant le correctif (pour revoir le defaut).
+#! passe|skin-efe-fin-a|skin-efe-fin-a-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 repos efe-fin|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 repos efe-fin|200
+skin-efe-fin-a-face 28.0 91.0 25.0 45 12 6000
+skin-efe-fin-a-dos 17.5 93.0 35.5 -135 25 6000
+skin-efe-fin-a-dos-bas 17.0 90.0 36.0 -135 8 6000
+#! passe|skin-efe-fin-b|skin-efe-fin-b-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 135 repos efe-fin|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 135 repos efe-fin|200
+skin-efe-fin-b-profil-droit 28.0 91.0 25.0 45 12 6000
+skin-efe-fin-b-profil-gauche 17.0 91.0 36.0 -135 12 6000
+#! passe|skin-efe-fin-ancien-a|skin-efe-fin-ancien-a-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 repos efe-fin-ancien|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 repos efe-fin-ancien|200
+skin-efe-fin-ancien-a-face 28.0 91.0 25.0 45 12 6000
+skin-efe-fin-ancien-a-dos 17.5 93.0 35.5 -135 25 6000
+skin-efe-fin-ancien-a-dos-bas 17.0 90.0 36.0 -135 8 6000
+#! passe|skin-test-large-a|skin-test-large-a-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 repos test-large|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 repos test-large|200
+skin-test-large-a-face 28.0 91.0 25.0 45 12 6000
+skin-test-large-a-dos 17.5 93.0 35.5 -135 25 6000
+skin-test-large-a-dos-bas 17.0 90.0 36.0 -135 8 6000
+#! passe|skin-test-large-b|skin-test-large-b-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 135 repos test-large|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 135 repos test-large|200
+skin-test-large-b-profil-droit 28.0 91.0 25.0 45 12 6000
+skin-test-large-b-profil-gauche 17.0 91.0 36.0 -135 12 6000
+#! passe|skin-test-fin-a|skin-test-fin-a-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 repos test-fin|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 repos test-fin|200
+skin-test-fin-a-face 28.0 91.0 25.0 45 12 6000
+skin-test-fin-a-dos 17.5 93.0 35.5 -135 25 6000
+skin-test-fin-a-dos-bas 17.0 90.0 36.0 -135 8 6000
+#! passe|skin-test-fin-b|skin-test-fin-b-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 135 repos test-fin|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 135 repos test-fin|200
+skin-test-fin-b-profil-droit 28.0 91.0 25.0 45 12 6000
+skin-test-fin-b-profil-gauche 17.0 91.0 36.0 -135 12 6000
+#! passe|skin-test-fin-ancien-a|skin-test-fin-ancien-a-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 repos test-fin-ancien|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 repos test-fin-ancien|200
+skin-test-fin-ancien-a-face 28.0 91.0 25.0 45 12 6000
+skin-test-fin-ancien-a-dos 17.5 93.0 35.5 -135 25 6000
+skin-test-fin-ancien-a-dos-bas 17.0 90.0 36.0 -135 8 6000
+#! passe|skin-alex-fin-a|skin-alex-fin-a-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 repos alex-fin|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 repos alex-fin|200
+skin-alex-fin-a-face 28.0 91.0 25.0 45 12 6000
+skin-alex-fin-a-dos 17.5 93.0 35.5 -135 25 6000
+skin-alex-fin-a-dos-bas 17.0 90.0 36.0 -135 8 6000
+#! passe|skin-alex-fin-b|skin-alex-fin-b-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 135 repos alex-fin|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 135 repos alex-fin|200
+skin-alex-fin-b-profil-droit 28.0 91.0 25.0 45 12 6000
+skin-alex-fin-b-profil-gauche 17.0 91.0 36.0 -135 12 6000
+#! passe|skin-steve-large-a|skin-steve-large-a-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 repos steve-large|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 -135 repos steve-large|200
+skin-steve-large-a-face 28.0 91.0 25.0 45 12 6000
+skin-steve-large-a-dos 17.5 93.0 35.5 -135 25 6000
+skin-steve-large-a-dos-bas 17.0 90.0 36.0 -135 8 6000
+#! passe|skin-steve-large-b|skin-steve-large-b-|non||execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 135 repos steve-large|execute in interregne:arene_piege run arene dev geant 22.5 87.0 30.5 135 repos steve-large|200
+skin-steve-large-b-profil-droit 28.0 91.0 25.0 45 12 6000
+skin-steve-large-b-profil-gauche 17.0 91.0 36.0 -135 12 6000

@@ -4,7 +4,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import fr.kodistan.interregne.cite.shop.ShopCatalog;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -50,7 +49,7 @@ class SudShopsTest
     @Test
     void everyShopOfTheSouthHasAFullCatalogue() throws IOException
     {
-        for (final String vendor : new String[] {"armurier", "mage", "enchanteur", "apothicaire", "marchand_bazar", "joaillier", "forgeron", "palefrenier", "maitre_archer"})
+        for (final String vendor : new String[] {"armurier", "mage", "enchanteur", "apothicaire", "marchand_bazar", "joaillier", "forgeron", "maitre_archer"})
         {
             final ShopCatalog catalog = shipped(vendor);
             assertTrue(catalog.offers().size() >= 10, vendor + " sells only " + catalog.offers().size() + " things with the mods absent");
@@ -60,6 +59,53 @@ class SudShopsTest
                 assertTrue(offer.price() > 0 || vendor.equals("forgeron") && offer.index() < 2, vendor + " offer " + offer.index() + " is free");
             }
         }
+    }
+
+    /**
+     * The stalls around the fountain: each vendor of place/Etals has a catalogue whose vanilla lines read cleanly, buys
+     * something back, and sells at least the basics of its trade (fiche B2a, point 9).
+     */
+    @Test
+    void everyStallOfTheMarketSellsItsBasics() throws IOException
+    {
+        final java.util.Map<String, List<String>> basics = java.util.Map.of(
+          "fruitier", List.of("minecraft:apple"),
+          "poissonnier", List.of("minecraft:cod", "minecraft:salmon"),
+          "boucher", List.of("minecraft:beef", "minecraft:porkchop", "minecraft:mutton"),
+          "fromager", List.of("minecolonies:cheddar_cheese"),
+          "boulanger", List.of("minecraft:wheat", "minecraft:bread"),
+          "maraicher", List.of("minecolonies:tomato", "minecolonies:onion", "minecolonies:garlic", "minecolonies:corn", "minecolonies:rice",
+            "minecolonies:eggplant", "minecolonies:bell_pepper", "minecolonies:cabbage", "minecolonies:chickpea", "minecolonies:durum",
+            "minecolonies:soybean", "minecolonies:peas", "minecolonies:mint", "minecolonies:nether_pepper", "minecolonies:butternut_squash"),
+          "volailler", List.of("minecraft:chicken", "minecraft:egg"),
+          "epicier", List.of("minecraft:sugar"));
+        for (final var metier : fr.kodistan.interregne.cite.place.Etals.METIERS.values())
+        {
+            final String vendor = metier.vendeur();
+            final ShopCatalog catalog = shipped(vendor);
+            assertTrue(!catalog.offers().isEmpty(), vendor + " sells nothing with the mods absent");
+            assertTrue(!catalog.buyback().isEmpty(), vendor + " buys nothing back");
+            final List<String> sold = new ArrayList<>();
+            final File file = new File(shippedFolder(), vendor + ".json");
+            JsonParser.parseString(Files.readString(file.toPath(), StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonArray("offres")
+              .forEach(e -> sold.add(e.getAsJsonObject().get("objet").getAsString()));
+            assertTrue(basics.containsKey(vendor), "no basics listed for " + vendor);
+            for (final String item : basics.get(vendor))
+            {
+                assertTrue(sold.contains(item), vendor + " does not sell " + item);
+            }
+        }
+    }
+
+    private static File shippedFolder()
+    {
+        File build = new File(java.net.URLDecoder.decode(SudShopsTest.class.getProtectionDomain().getCodeSource().getLocation().getPath(), java.nio.charset.StandardCharsets.UTF_8));
+        while (build != null && !build.getName().equals("build"))
+        {
+            build = build.getParentFile();
+        }
+        assertNotNull(build);
+        return new File(build.getParentFile(), "src/main/resources/data/interregne/cite_shops");
     }
 
     @Test
@@ -102,28 +148,6 @@ class SudShopsTest
         broken.setDamageValue(1_000);
         assertTrue(SudShops.repairPrice(broken) > SudShops.repairPrice(worn), "more missing durability costs more");
         assertTrue(SudShops.repairPrice(broken) < 400, "a full diamond repair stays cheaper than a new tool");
-    }
-
-    @Test
-    void theFiveHorsesLineUpWithTheStableMastersCatalogue() throws IOException
-    {
-        final ShopCatalog stable = shipped("palefrenier");
-        assertEquals(5, SudShops.HORSES.size());
-        long previous = 0;
-        double speed = 0;
-        for (int i = 0; i < SudShops.HORSES.size(); i++)
-        {
-            final ShopCatalog.Offer offer = stable.offer(i);
-            assertNotNull(offer, "horse " + i);
-            final String label = offer.item().get(DataComponents.CUSTOM_NAME).getString();
-            assertTrue(label.startsWith(SudShops.HORSES.get(i).name()), label + " should be " + SudShops.HORSES.get(i).name());
-            assertTrue(offer.price() > previous, "each horse costs more than the one before");
-            assertTrue(SudShops.HORSES.get(i).speed() > speed, "and goes faster");
-            previous = offer.price();
-            speed = SudShops.HORSES.get(i).speed();
-        }
-        assertEquals("Étalon de parade", SudShops.HORSES.get(4).name());
-        assertTrue(SudShops.HORSES.get(4).speed() <= 0.3375 && SudShops.HORSES.get(4).jump() <= 1.0, "within what a horse can be");
     }
 
     /** Spells cost no rune any more (Duncan, 2026-12-11): no shop of the city sells or buys runes, pouches or the altar. */

@@ -481,6 +481,75 @@ public final class Rempart
         return Integer.MIN_VALUE;
     }
 
+    /** How far a city gate tower runs past each side of its passage, along the wall. */
+    public static final int GATE_TOWER_SIDE = 3;
+    /** How far a city gate tower juts out of each face of its wall. */
+    public static final int GATE_TOWER_JUT  = 2;
+
+    /**
+     * The square gate tower standing astride a passage of an inner wall (PortesDeVille draws it over the curtain, which no
+     * longer dresses the passage there; the thresholds keep off it): in the frame of its wall, s0..s1 along it and d0..d1
+     * across it, the passage in the middle.
+     */
+    public record CityGate(Cote cote, Opening opening, double s0, double s1, double d0, double d1)
+    {
+        public boolean contains(final double x, final double z, final double margin)
+        {
+            final double s = cote.s(x, z);
+            final double d = cote.d(x, z);
+            return s >= s0 - margin && s <= s1 + margin && d >= d0 - margin && d < d1 + margin;
+        }
+
+        /** Whether the centre of block (x, z) is inside. */
+        public boolean holds(final int x, final int z)
+        {
+            return contains(x + 0.5, z + 0.5, 0);
+        }
+    }
+
+    private List<CityGate> cityGates;
+
+    /** One gate tower per passage of an inner wall, unless a junction tower already stands on it. */
+    public List<CityGate> cityGates()
+    {
+        if (cityGates == null)
+        {
+            final List<CityGate> out = new ArrayList<>();
+            for (final Cote c : cotes)
+            {
+                if (c.outer)
+                {
+                    continue;
+                }
+                for (final Opening o : c.seg.openings)
+                {
+                    final double[] mid = c.at(o.s(), 0);
+                    if (roundAt(mid[0], mid[1], o.half() + GATE_TOWER_SIDE) != null)
+                    {
+                        continue;
+                    }
+                    final double half = c.thickness / 2.0;
+                    out.add(new CityGate(c, o, o.s() - o.half() - GATE_TOWER_SIDE, o.s() + o.half() + GATE_TOWER_SIDE, -half - GATE_TOWER_JUT, half + GATE_TOWER_JUT));
+                }
+            }
+            cityGates = List.copyOf(out);
+        }
+        return cityGates;
+    }
+
+    /** The city gate tower whose box holds block (x, z), or null. */
+    public CityGate cityGateAt(final int x, final int z)
+    {
+        for (final CityGate g : cityGates())
+        {
+            if (g.holds(x, z))
+            {
+                return g;
+            }
+        }
+        return null;
+    }
+
     public static boolean inGate(final double x, final double z, final double margin)
     {
         return x >= GATE[0] - margin && x <= GATE[2] + margin && z >= GATE[1] - margin;

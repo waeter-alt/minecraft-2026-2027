@@ -184,6 +184,45 @@ public final class CrateStores
         return count - left;
     }
 
+    /**
+     * Store any items in the warehouse racks, by the same rule as {@link #storeInWarehouse}: the rack
+     * {@link TileEntityWareHouse#getRackForStack} chooses, one stack at a time.
+     *
+     * @return how many were stored (0 without a loaded warehouse).
+     */
+    public static int storeStack(final IColony colony, final ItemStack stack)
+    {
+        final IBuilding warehouse = warehouse(colony);
+        if (stack.isEmpty() || warehouse == null || !(warehouse.getTileEntity() instanceof TileEntityWareHouse storage))
+        {
+            return 0;
+        }
+        final int count = stack.getCount();
+        int left = count;
+        while (left > 0)
+        {
+            final ItemStack part = stack.copyWithCount(Math.min(left, stack.getMaxStackSize()));
+            final AbstractTileEntityRack rack = storage.getRackForStack(part);
+            if (rack == null)
+            {
+                break;
+            }
+            final int offered = part.getCount();
+            final ItemStack rest = ItemHandlerHelper.insertItemStacked(rack.getItemHandlerCap(), part, false);
+            final int stored = offered - rest.getCount();
+            left -= stored;
+            if (stored == 0)
+            {
+                break;
+            }
+        }
+        if (left < count)
+        {
+            warehouse.markDirty();
+        }
+        return count - left;
+    }
+
     public static int count(@Nullable final IItemHandler handler, final Crate crate)
     {
         if (handler == null)

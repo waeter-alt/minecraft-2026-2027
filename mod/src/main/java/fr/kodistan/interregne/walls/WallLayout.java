@@ -94,6 +94,17 @@ public final class WallLayout
     }
 
     /**
+     * Cells a forgiving layout must never build over (a hut's footprint): their column is simply left out.
+     */
+    @FunctionalInterface
+    public interface Keep
+    {
+        boolean keep(int x, int z);
+
+        Keep NOTHING = (x, z) -> false;
+    }
+
+    /**
      * A gatehouse is 7 blocks along the wall: a 3-wide passage between two 2-wide turrets.
      */
     public static final int GATE_HALF = 3;
@@ -345,6 +356,18 @@ public final class WallLayout
     public static WallLayout of(final List<WallTrace.Point> points, final boolean closed, final List<WallTrace.Point> gatePoints,
       final WallLevels.Level level, final Ground ground, final Claim claim)
     {
+        return of(points, closed, gatePoints, level, ground, claim, null);
+    }
+
+    /**
+     * Same; with {@code forgiving} set, the layout of a wall already standing (its upgrade, its repair): a wall once
+     * placed can always be improved, so nothing there is an obstacle. A player's block, the colony's border, a
+     * building's margin, a ravine are built through; only a hut's own cells ({@code forgiving}) and a road's walkable
+     * core are left open, silently, and a gate that no longer fits is dropped. No cell is ever red.
+     */
+    public static WallLayout of(final List<WallTrace.Point> points, final boolean closed, final List<WallTrace.Point> gatePoints,
+      final WallLevels.Level level, final Ground ground, final Claim claim, @Nullable final Keep forgiving)
+    {
         final List<WallTrace.Point> center = centerline(points, closed);
         final int half = level.towerSize() / 2;
 
@@ -370,7 +393,8 @@ public final class WallLayout
                     final int z = point.z() + dz;
                     towerCells.add(key(x, z));
                     final Terrain.Probe probe = ground.at(x, z);
-                    final Status cell = onRoad(probe, statusOf(probe, ground, claim, x, z));
+                    final Status cell = forgiving != null ? (probe.loaded() ? Status.OK : Status.OUTSIDE)
+                                          : onRoad(probe, statusOf(probe, ground, claim, x, z));
                     if (cell == Status.OK)
                     {
                         low = Math.min(low, probe.ground());
@@ -434,7 +458,8 @@ public final class WallLayout
         for (final Map.Entry<Long, Integer> entry : assignedIndex.entrySet())
         {
             final Terrain.Probe probe = assignedProbe.get(entry.getKey());
-            if (probe.loaded() && !probe.blocked())
+            final long cellKey = entry.getKey();
+            if (probe.loaded() && (!probe.blocked() || forgiving != null && !forgiving.keep((int) (cellKey >> 32), (int) cellKey)))
             {
                 final int i = entry.getValue();
                 g[i] = Math.max(g[i], probe.ground());
@@ -480,6 +505,11 @@ public final class WallLayout
         {
             final int index = center.indexOf(point);
             final int[] u = index < 0 ? null : direction(center, index, closed, towerCells);
+            if (u == null && forgiving != null)
+            {
+                // A wall being improved never stops on a gate that no longer fits: the wall runs on, unbroken
+                continue;
+            }
             if (u == null)
             {
                 // No longer on a straight stretch of the trace: shown red where it was
@@ -499,8 +529,15 @@ public final class WallLayout
                     final int z = point.z() + along * u[1] + across * u[0];
                     gateCells.add(key(x, z));
                     final Terrain.Probe probe = ground.at(x, z);
-                    status = worse(status, statusOf(probe, ground, claim, x, z));
-                    if (Math.abs(along) <= PASSAGE_HALF && probe.loaded() && !probe.blocked())
+                    if (forgiving == null)
+                    {
+                        status = worse(status, statusOf(probe, ground, claim, x, z));
+                    }
+                    else if (!probe.loaded())
+                    {
+                        status = worse(status, Status.OUTSIDE);
+                    }
+                    if (Math.abs(along) <= PASSAGE_HALF && probe.loaded() && (!probe.blocked() || forgiving != null && !forgiving.keep(x, z)))
                     {
                         floor = Math.min(floor, probe.ground());
                     }
@@ -513,6 +550,10 @@ public final class WallLayout
             // Past the most a wall may have (automatic gates where the trace crosses roads), a gate shows red
             if (gates.size() >= WallLevels.MAX_GATES)
             {
+                if (forgiving != null)
+                {
+                    continue;
+                }
                 status = Status.BLOCKED;
             }
             gates.add(new Gate(point.x(), point.z(), u[0], u[1], depth, floor, Math.max(floor + level.height(), w[index]), status, index));
@@ -542,7 +583,16 @@ public final class WallLayout
             final int x = (int) (cellKey >> 32);
             final int z = (int) cellKey;
             final Terrain.Probe probe = assignedProbe.get(cellKey);
-            final Status status = onRoad(probe, statusOf(probe, ground, claim, x, z));
+            if (forgiving != null && probe.loaded())
+            {
+                // A hut's cell or a road's core stays open; anything else is built through, however deep or cluttered
+                if (!probe.road() && !forgiving.keep(x, z))
+                {
+                    columns.put(cellKey, new Column(x, z, probe.ground() + 1, w[i], Status.OK, i, 0, 0));
+                }
+                continue;
+            }
+            final Status status = forgiving != null ? Status.OUTSIDE : onRoad(probe, statusOf(probe, ground, claim, x, z));
             if (status != Status.OK)
             {
                 // Where it cannot stand, show the slice of wall that would cut through, at the crest

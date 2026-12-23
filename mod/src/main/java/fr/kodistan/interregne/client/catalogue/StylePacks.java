@@ -57,11 +57,13 @@ public final class StylePacks
     }
 
     /**
-     * The player may have a hidden pack selected (Structurize picks the first selection at random among every pack).
-     * Move the selection to a pack the catalogue offers; nothing changes when there is none to move to.
+     * Puts back the style the player chose ({@link ChoixStyle}); then, if the selection is still a hidden pack (Structurize
+     * picks the first selection at random among every pack), moves it to a pack the catalogue offers.
      */
     public static void ensureOfferedSelection()
     {
+        // The player's own style (or his town's) first: Structurize's draw at each start is never what he chose
+        ChoixStyle.appliquer();
         final StructurePackMeta selected = StructurePacks.getSelectedPack();
         if (selected != null && isOffered(selected))
         {

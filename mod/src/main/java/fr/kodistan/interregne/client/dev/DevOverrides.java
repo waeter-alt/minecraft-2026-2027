@@ -19,6 +19,9 @@ public final class DevOverrides
     public static Long treasury;
     @Nullable
     public static Long purse;
+    /** The Imperial Bank balance believed with a faked purse (none when null). */
+    @Nullable
+    public static Long bank;
     @Nullable
     public static Long influence;
     /**
@@ -51,6 +54,15 @@ public final class DevOverrides
      */
     @Nullable
     public static int[] hover;
+    /**
+     * The 36 inventory slots (0-8 hotbar, 9-35 bag) the shop windows' selling tab believes the player holds.
+     */
+    @Nullable
+    public static java.util.List<net.minecraft.world.item.ItemStack> bag;
+
+    /** The regional bank's window believes the player this far (true) or near (false); the real distance when null. */
+    @Nullable
+    public static Boolean bankFar;
 
     private DevOverrides()
     {
@@ -62,6 +74,7 @@ public final class DevOverrides
         quoteLoading = false;
         treasury = null;
         purse = null;
+        bank = null;
         influence = null;
         bannerCrate = null;
         hover = null;
@@ -69,5 +82,7 @@ public final class DevOverrides
         hutCount = null;
         war = false;
         crates = null;
+        bag = null;
+        bankFar = null;
     }
 }

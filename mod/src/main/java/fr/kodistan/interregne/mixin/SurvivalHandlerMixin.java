@@ -7,14 +7,20 @@ import com.minecolonies.api.blocks.AbstractBlockHut;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.util.SoundUtils;
+import com.minecolonies.core.blocks.huts.BlockHutTownHall;
+import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.colony.BuildNow;
+import fr.kodistan.interregne.colony.Fondation;
+import fr.kodistan.interregne.colony.FondationLimites;
 import fr.kodistan.interregne.colony.BuildingUnlocks;
 import fr.kodistan.interregne.colony.HutQuotas;
 import fr.kodistan.interregne.colony.PlacementOverlap;
 import fr.kodistan.interregne.colony.UniqueHuts;
+import fr.kodistan.interregne.terrain.SolAuto;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -52,6 +58,45 @@ public abstract class SurvivalHandlerMixin
     private void interregne$keepInventory(final IItemHandler handler, final ItemStack stack, final int quantity)
     {
         // No hut block is consumed
+    }
+
+    /**
+     * A town hall where no town may be founded (too close to the imperial city or to another town, out of the kingdom:
+     * colony.Fondation) is refused before anything is placed, creative or Intendant alike: the hut block never stands there,
+     * so nothing has to be picked up again. The build mode already greyed it with the same sentence.
+     */
+    @Inject(method = "handle", at = @At("HEAD"), cancellable = true)
+    private void interregne$foundingLimits(
+      final Blueprint blueprint,
+      final String packName,
+      final String blueprintPath,
+      final boolean clientPack,
+      final Level world,
+      final Player player,
+      final BlockPos blockPos,
+      final RotationMirror rotMir,
+      final CallbackInfo ci)
+    {
+        if (blueprint == null || !(blueprint.getBlockState(blueprint.getPrimaryBlockOffset()).getBlock() instanceof BlockHutTownHall))
+        {
+            return;
+        }
+        final FondationLimites.Refus refus = Fondation.refus(world, blockPos);
+        if (refus != null)
+        {
+            player.sendSystemMessage(Component.literal(refus.phrase()).withStyle(ChatFormatting.RED));
+            SoundUtils.playErrorSound(player, player.blockPosition());
+            ci.cancel();
+            return;
+        }
+        // A member of a town, or a player still waiting after leaving one, founds nothing (politics/membres)
+        final String membre = fr.kodistan.interregne.politics.membres.Membres.refusFondation(player);
+        if (membre != null)
+        {
+            player.sendSystemMessage(Component.literal(membre).withStyle(ChatFormatting.RED));
+            SoundUtils.playErrorSound(player, player.blockPosition());
+            ci.cancel();
+        }
     }
 
     /**
@@ -119,6 +164,38 @@ public abstract class SurvivalHandlerMixin
         if (refusal != null)
         {
             player.sendSystemMessage(Component.literal(refusal).withStyle(ChatFormatting.RED));
+            ci.cancel();
+        }
+    }
+
+    /**
+     * The automatic ground (chantier terraformation, conception A6): a hut whose ground cannot be shaped (too steep, too much
+     * water, lava, a rift, or set too high or too low against the ground) is refused before its hut block is put down and
+     * before anything is paid. The build mode greys it with the same sentence.
+     */
+    @Inject(method = "handle", at = @At("HEAD"), cancellable = true)
+    private void interregne$solAuto(
+      final Blueprint blueprint,
+      final String packName,
+      final String blueprintPath,
+      final boolean clientPack,
+      final Level world,
+      final Player player,
+      final BlockPos blockPos,
+      final RotationMirror rotMir,
+      final CallbackInfo ci)
+    {
+        if (ci.isCancelled() || blueprint == null || !Config.TERRA_SOL_AUTO.get() || !(world instanceof ServerLevel level)
+              || !(blueprint.getBlockState(blueprint.getPrimaryBlockOffset()).getBlock() instanceof AbstractBlockHut<?>))
+        {
+            return;
+        }
+        final IColony colony = IColonyManager.getInstance().getColonyByPosFromWorld(world, blockPos);
+        final Component refus = SolAuto.refus(level, colony, blueprint, packName, blueprintPath, blockPos, rotMir);
+        if (refus != null)
+        {
+            player.sendSystemMessage(refus);
+            SoundUtils.playErrorSound(player, player.blockPosition());
             ci.cancel();
         }
     }

@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * at once. A vendor pose stands on the side the vendor faces (never behind), sees head and feet alike, and has nothing at
  * all (a post, a candle, a lantern) within reach of the lens; an interior pose is closed in and looks along the longest
  * furnished line of sight. Each pose is also rendered offline (build/cite-shots/vendors/*.png) so it can be judged without
- * the game. Writes build/cite-poses-services.txt. Run: ./gradlew test --tests "*CiteVendorPoses*"
+ * the game. Writes build/cite-poses-services.txt, and build/cite-poses-etals.txt for the close-ups of the eight stalls. Run: ./gradlew test --tests "*CiteVendorPoses*"
  */
 class CiteVendorPoses
 {
@@ -32,7 +32,8 @@ class CiteVendorPoses
     private static final int OX = 3000;
     private static final int OFF = -104;
     private static final double EYE = 1.62;
-    private static final Set<String> EXTRAS = Set.of("crieur_marche", "colporteur", "passant", "passante", "bourgeois", "ouvrier", "courtisan", "garde_imperial", "pretre", "menestrel");
+    private static final List<String> MARCHE = List.of("fruitier", "poissonnier", "boucher", "fromager", "boulanger", "maraicher", "volailler", "epicier");
+    private static final Set<String> EXTRAS =Set.of("crieur_marche", "colporteur", "passant", "passante", "bourgeois", "ouvrier", "courtisan", "garde_imperial", "pretre", "menestrel");
 
     private record Pose(String name, double x, double y, double z, double yaw, double pitch, double tx, double ty, double tz, boolean indoor)
     {
@@ -258,6 +259,87 @@ class CiteVendorPoses
         return out;
     }
 
+    /** Field of view of the stall close-ups: the RouteShot run sets the client to 70° (vanilla default) for them. */
+    private static final double CLOSE_FOV_V = 70;
+    private static final double CLOSE_FOV_H = Math.toDegrees(2 * Math.atan(Math.tan(Math.toRadians(CLOSE_FOV_V / 2)) * 16 / 9));
+
+    private static boolean framed(final double ex, final double ey, final double ez, final double yaw, final double pitch, final double px, final double py, final double pz)
+    {
+        final double dyaw = ((yawTo(ex, ez, px, pz) - yaw) % 360 + 540) % 360 - 180;
+        return Math.abs(dyaw) < CLOSE_FOV_H / 2 + 4 && Math.abs(pitchTo(ex, ey, ez, px, py, pz) - pitch) < CLOSE_FOV_V / 2 + 4;
+    }
+
+    /**
+     * A close-up of one stall of the fountain ring: on the stall's own axis (it faces the fountain, not the vendor's cardinal
+     * facing), 3 to 4.6 blocks from the vendor, aimed at the crates on the counter. The whole frame is checked, not a
+     * cone: the market's lamp posts stand to the side and a 96° lens caught them. Nothing within 2.3 blocks in frame
+     * (the floor aside), no other PNJ in frame within 4.5 blocks nor at all within 1 block (the shoppers stand right
+     * in front of the stalls). Returns null when no pose is clean.
+     */
+    private static Pose stallCloseUp(final Marker m, final String label, final List<double[]> people)
+    {
+        final double tx = m.x() + .5;
+        final double tz = m.z() + .5;
+        final double n = Math.hypot(tx, tz);
+        final double ux = -tx / n;
+        final double uz = -tz / n;
+        final List<Part> around = near(tx, tz, 16);
+        Pose best = null;
+        double bestScore = -1e9;
+        for (double a = 3.0; a <= 4.61; a += 0.2)
+        {
+            for (double b = -1.2; b <= 1.21; b += 0.2)
+            {
+                final double ex = tx + ux * a - uz * b;
+                final double ez = tz + uz * a + ux * b;
+                final int x = (int) Math.floor(ex);
+                final int z = (int) Math.floor(ez);
+                final int y = m.y();
+                if (!SCENE.solid(x, y - 1, z) || SCENE.solid(x, y, z) || SCENE.solid(x, y + 1, z) || SCENE.solid(x, y + 2, z))
+                {
+                    continue;
+                }
+                final double ey = y + EYE;
+                final double yaw = yawTo(ex, ez, tx, tz);
+                final double pitch = pitchTo(ex, ey, ez, tx, y + 0.6, tz);
+                if (!SCENE.sees(ex, ey, ez, tx, y + 1.6, tz, 0.9))
+                {
+                    continue;
+                }
+                boolean clean = true;
+                for (int bx = x - 3; bx <= x + 3 && clean; bx++)
+                {
+                    for (int bz = z - 3; bz <= z + 3 && clean; bz++)
+                    {
+                        for (int by = y; by <= y + 4 && clean; by++)
+                        {
+                            if (any(around, bx, by, bz) != null && Math.sqrt(Math.pow(bx + .5 - ex, 2) + Math.pow(by + .5 - ey, 2) + Math.pow(bz + .5 - ez, 2)) < 2.3
+                              && framed(ex, ey, ez, yaw, pitch, bx + .5, by + .5, bz + .5))
+                            {
+                                clean = false;
+                            }
+                        }
+                    }
+                }
+                for (final double[] p : people)
+                {
+                    final double d = Math.hypot(p[0] - ex, p[2] - ez);
+                    if (Math.hypot(p[0] - tx, p[2] - tz) > 1.5 && (d < 1.0 || d < 4.5 && framed(ex, ey, ez, yaw, pitch, p[0], p[1] + 1, p[2])))
+                    {
+                        clean = false;
+                    }
+                }
+                final double score = -Math.abs(b) - Math.abs(a - 3.6);
+                if (clean && score > bestScore)
+                {
+                    bestScore = score;
+                    best = new Pose(label, ex, ey, ez, yaw, pitch, tx, y + 0.6, tz, false);
+                }
+            }
+        }
+        return best;
+    }
+
     /** Inside a building: closed in, lens clear, aimed along the longest furnished sight line (any direction, not at a vendor). */
     private static List<Pose> interior(final Part part, final String label)
     {
@@ -376,6 +458,7 @@ class CiteVendorPoses
         final File dir = CiteShots.folder("vendors");
         int vendorNo = 0;
         int interiorNo = 0;
+        final Set<String> posed = new HashSet<>();
         for (final Part part : SCENE.parts)
         {
             final String n = part.job().name().replace('/', '_');
@@ -392,6 +475,10 @@ class CiteVendorPoses
                 if (poses.isEmpty() && !EXTRAS.contains(m.id()))
                 {
                     problems.add(n + " / " + m.id() + " : aucune pose possible devant le PNJ");
+                }
+                if (!poses.isEmpty())
+                {
+                    posed.add(m.id());
                 }
                 all.addAll(poses);
             }
@@ -421,6 +508,45 @@ class CiteVendorPoses
         }
         Files.writeString(new File(build, "cite-poses-services.txt").toPath(), String.join("\n", lines) + "\n", StandardCharsets.UTF_8);
         lines.forEach(System.out::println);
+        // The close-ups of the eight stalls, at 70° (docs/oneshot/cite-b2a-poses.txt, etal_*)
+        final List<double[]> people = new ArrayList<>();
+        final List<Marker> stallVendors = new ArrayList<>();
+        for (final Part part : SCENE.parts)
+        {
+            for (final Marker m : part.canvas().markers())
+            {
+                if (m.kind() == Marker.Kind.PNJ)
+                {
+                    people.add(new double[] {m.x() + .5, m.y(), m.z() + .5});
+                    if (MARCHE.contains(m.id()))
+                    {
+                        stallVendors.add(m);
+                    }
+                }
+            }
+        }
+        final List<String> close = new ArrayList<>();
+        for (final Marker m : stallVendors)
+        {
+            final Pose p = stallCloseUp(m, "etal_" + m.id(), people);
+            if (p == null)
+            {
+                problems.add(m.id() + " : aucun gros plan dégagé devant son étal");
+                continue;
+            }
+            close.add(p.line());
+            render(p, new File(dir, p.name() + ".png"));
+        }
+        Files.writeString(new File(build, "cite-poses-etals.txt").toPath(), String.join("\n", close) + "\n", StandardCharsets.UTF_8);
+        close.forEach(System.out::println);
+        // The eight stalls around the fountain: one close-up each (fiche B2a, point 9)
+        for (final String id : MARCHE)
+        {
+            if (!posed.contains(id))
+            {
+                problems.add(id + " : aucune pose devant le marchand de son étal");
+            }
+        }
         assertTrue(problems.isEmpty(), String.join("\n", problems));
         assertTrue(vendorNo >= 15, "Il manque des PNJ : " + vendorNo);
     }

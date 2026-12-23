@@ -80,6 +80,9 @@ public final class PlaytestBot
                     StringArgumentType.getString(ctx, "variante"), IntegerArgumentType.getInteger(ctx, "niveau"), null))
                   .then(argument("culture", StringArgumentType.word()).executes(ctx -> farm(ctx, StringArgumentType.getString(ctx, "pack"),
                     StringArgumentType.getString(ctx, "variante"), IntegerArgumentType.getInteger(ctx, "niveau"), StringArgumentType.getString(ctx, "culture"))))))))
+          // The Écurie is built for real too, level after level, from the shared pack: /playtest hutte <colonie> ecurie <niveau>
+          .then(literal("ecurie").then(argument("niveau", IntegerArgumentType.integer(1, 5)).executes(ctx -> ecurie(ctx.getSource(),
+            IntegerArgumentType.getInteger(ctx, "colonie"), IntegerArgumentType.getInteger(ctx, "niveau")))))
           .then(argument("type", StringArgumentType.word())
           .then(argument("niveau", IntegerArgumentType.integer(1, 5)).executes(ctx -> hut(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "colonie"),
             StringArgumentType.getString(ctx, "type"), IntegerArgumentType.getInteger(ctx, "niveau")))))));
@@ -148,6 +151,8 @@ public final class PlaytestBot
             building.setBuildingLevel(1);
         }
         com.minecolonies.api.IMinecoloniesAPI.getInstance().getEventBus().post(new com.minecolonies.api.eventbus.events.colony.ColonyCreatedModEvent(colony));
+        // A test tool's colony: no tutorial speed-up, reward or message, so its durations and treasury stay comparable
+        fr.kodistan.interregne.tutorial.Tutorial.exempt(colony);
         InterregneMod.LOGGER.info("[Playtest] Colonie {} fondée en {} (id {}), hôtel de ville niveau {}", foundName, pos, colony.getID(),
           building == null ? "?" : building.getBuildingLevel());
     }
@@ -166,11 +171,12 @@ public final class PlaytestBot
             case "depot" -> fr.kodistan.interregne.region.Crates.DEPOT.get();
             case "relais" -> fr.kodistan.interregne.commerce.Commerce.RELAIS_BLOCK.get();
             case "mine" -> fr.kodistan.interregne.economy.mine.MineCouronnes.BLOCK.get();
+            case "restaurant" -> com.minecolonies.api.blocks.ModBlocks.blockHutCook;
             default -> null;
         };
         if (colony == null || block == null)
         {
-            source.sendFailure(Component.literal("Colonie inconnue ou type inconnu (banque, depot, relais, mine, ferme)."));
+            source.sendFailure(Component.literal("Ville inconnue ou type inconnu (banque, depot, relais, mine, restaurant, ferme, ecurie)."));
             return 0;
         }
         final int dx = switch (type) { case "banque" -> 8; case "depot" -> -8; case "mine" -> -24; default -> 8; };
@@ -186,7 +192,7 @@ public final class PlaytestBot
         final var building = colony.getBuildingManager().getBuilding(pos);
         if (building == null)
         {
-            source.sendFailure(Component.literal("Pas reconnu par la colonie en " + pos.toShortString()));
+            source.sendFailure(Component.literal("Pas reconnu par la ville en " + pos.toShortString()));
             return 0;
         }
         building.setBuildingLevel(level);
@@ -217,7 +223,7 @@ public final class PlaytestBot
         final var crop = cropId == null ? fr.kodistan.interregne.production.Farms.Crop.BLE : fr.kodistan.interregne.production.Farms.Crop.byId(cropId);
         if (colony == null || crop == null)
         {
-            source.sendFailure(Component.literal(colony == null ? "Colonie inconnue." : "Culture inconnue : " + cropId + " (ble, riz, mais, carotte…)."));
+            source.sendFailure(Component.literal(colony == null ? "Ville inconnue." : "Culture inconnue : " + cropId + " (ble, riz, mais, carotte…)."));
             return 0;
         }
         if (farmJob != null)
@@ -294,6 +300,167 @@ public final class PlaytestBot
         }
     }
 
+    /** An Écurie being built level after level by /playtest hutte ecurie, one at a time. */
+    private record EcurieJob(com.minecolonies.api.colony.buildings.IBuilding ecurie, int target, ServerPlayer player, net.minecraft.commands.CommandSourceStack source)
+    {
+    }
+
+    private static EcurieJob ecurieJob;
+    private static int ecurieAsked;
+    private static int ecurieWait;
+
+    private static final String ECURIE_PACK = "Couronne Vacante";
+
+    /**
+     * Puts a bare Écurie hut (level 0) in a free spot of the colony, room left for its level 5 plan, and builds it up to this
+     * level the way a player does: the upgrade order goes to the instant building site, free in creative. A town that already
+     * has an Écurie gets it built on, since a town has only one.
+     */
+    private static int ecurie(final net.minecraft.commands.CommandSourceStack source, final int colonyId, final int level)
+    {
+        final var world = source.getServer().overworld();
+        final IColony colony = IColonyManager.getInstance().getColonyByWorld(colonyId, world);
+        if (colony == null)
+        {
+            source.sendFailure(Component.literal("Ville inconnue."));
+            return 0;
+        }
+        if (ecurieJob != null)
+        {
+            source.sendFailure(Component.literal("Une écurie est déjà en construction en " + ecurieJob.ecurie().getPosition().toShortString() + "."));
+            return 0;
+        }
+        final var player = net.neoforged.neoforge.common.util.FakePlayerFactory.get(world, FARM_BUILDER);
+        player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        com.minecolonies.api.colony.buildings.IBuilding ecurie = null;
+        final var taken = new java.util.ArrayList<net.minecraft.world.phys.AABB>();
+        for (final var building : colony.getBuildingManager().getBuildings().values())
+        {
+            if (building.getBuildingType() == fr.kodistan.interregne.ecurie.hutte.EcurieHutte.ENTRY.get())
+            {
+                ecurie = building;
+            }
+            final var corners = building.getCorners();
+            if (corners != null)
+            {
+                taken.add(net.minecraft.world.phys.AABB.encapsulatingFullBlocks(corners.getA(), corners.getB()).inflate(3));
+            }
+        }
+        if (ecurie == null)
+        {
+            com.ldtteam.structurize.storage.StructurePacks.waitUntilFinishedLoading();
+            final var top = com.ldtteam.structurize.storage.StructurePacks.getBlueprint(ECURIE_PACK, "ecurie/ecurie5.blueprint", world.registryAccess());
+            if (top == null)
+            {
+                source.sendFailure(Component.literal("Plan ecurie/ecurie5 introuvable dans " + ECURIE_PACK + "."));
+                return 0;
+            }
+            final var hut = ecurieSpot(world, colony, top, taken);
+            if (hut == null)
+            {
+                source.sendFailure(Component.literal("Pas de place libre pour une écurie dans la ville."));
+                return 0;
+            }
+            final var state = top.getBlockState(top.getPrimaryBlockOffset());
+            world.setBlock(hut, state, net.minecraft.world.level.block.Block.UPDATE_ALL);
+            if (world.getBlockEntity(hut) instanceof com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding be)
+            {
+                be.setStructurePack(com.ldtteam.structurize.storage.StructurePacks.getStructurePack(ECURIE_PACK));
+                be.setBlueprintPath("ecurie/ecurie1.blueprint");
+            }
+            state.getBlock().setPlacedBy(world, hut, state, player, net.minecraft.world.item.ItemStack.EMPTY);
+            ecurie = colony.getBuildingManager().getBuilding(hut);
+            if (ecurie == null)
+            {
+                source.sendFailure(Component.literal("Écurie posée en " + hut.toShortString() + " mais pas reconnue par la ville."));
+                return 0;
+            }
+            if (world.getBlockEntity(hut) instanceof com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding be)
+            {
+                be.setStructurePack(com.ldtteam.structurize.storage.StructurePacks.getStructurePack(ECURIE_PACK));
+                be.setBlueprintPath("ecurie/ecurie1.blueprint");
+            }
+        }
+        // A hut's level never passes the town hall's
+        final var townHall = colony.getBuildingManager().getTownHall();
+        if (townHall != null && townHall.getBuildingLevel() < level)
+        {
+            townHall.setBuildingLevel(level);
+            source.sendSuccess(() -> Component.literal("Hôtel de ville relevé au niveau " + level + " pour autoriser l'écurie."), false);
+        }
+        ecurieJob = new EcurieJob(ecurie, level, player, source);
+        ecurieAsked = 0;
+        ecurieWait = 0;
+        final var at = ecurie.getPosition();
+        source.sendSuccess(() -> Component.literal("Écurie en " + at.toShortString() + ", construction jusqu'au niveau " + level), false);
+        return 1;
+    }
+
+    /**
+     * Where a player's build tool puts the hut (the plan's ground layer on the ground block), in a ring around the colony's
+     * centre, clear of the other buildings and inside the colony; null when there is no room.
+     */
+    @org.jetbrains.annotations.Nullable
+    private static net.minecraft.core.BlockPos ecurieSpot(final net.minecraft.server.level.ServerLevel world, final IColony colony,
+      final com.ldtteam.structurize.blueprints.v1.Blueprint blueprint, final java.util.List<net.minecraft.world.phys.AABB> taken)
+    {
+        final int anchorHeight = com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils.getGroundAnchorOffset(blueprint, 1);
+        final var c = colony.getCenter();
+        for (int r = 20; r <= 110; r += 4)
+        {
+            for (int a = 0; a < 24; a++)
+            {
+                final double angle = a * Math.PI * 2 / 24;
+                final int x = c.getX() + (int) (Math.cos(angle) * r);
+                final int z = c.getZ() + (int) (Math.sin(angle) * r);
+                world.getChunk(x >> 4, z >> 4);
+                final int ground = world.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                final var hut = new net.minecraft.core.BlockPos(x, ground - 1 + anchorHeight, z);
+                final var corners = com.minecolonies.api.util.ColonyUtils.calculateCorners(hut, world, blueprint, com.ldtteam.structurize.api.RotationMirror.NONE);
+                final var box = net.minecraft.world.phys.AABB.encapsulatingFullBlocks(corners.getA(), corners.getB());
+                final var a1 = corners.getA();
+                final var b1 = corners.getB();
+                if (taken.stream().anyMatch(box::intersects) || !colony.isCoordInColony(world, a1) || !colony.isCoordInColony(world, b1)
+                      || !colony.isCoordInColony(world, new net.minecraft.core.BlockPos(a1.getX(), a1.getY(), b1.getZ()))
+                      || !colony.isCoordInColony(world, new net.minecraft.core.BlockPos(b1.getX(), a1.getY(), a1.getZ())))
+                {
+                    continue;
+                }
+                return hut;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Asks for the Écurie's next level once the previous site is finished, until the target level.
+     */
+    private static void tickEcurie()
+    {
+        final EcurieJob job = ecurieJob;
+        final int current = job.ecurie().getBuildingLevel();
+        final boolean idle = fr.kodistan.interregne.colony.ConstructionManager.siteLevel(job.ecurie()) == null;
+        if (idle && current >= job.target())
+        {
+            ecurieJob = null;
+            InterregneMod.LOGGER.info("[Playtest] Écurie niveau {} finie en {}", current, job.ecurie().getPosition());
+            job.source().sendSuccess(() -> Component.literal("Écurie niveau " + current + " finie en " + job.ecurie().getPosition().toShortString() + "."), false);
+            return;
+        }
+        if (idle && current >= ecurieAsked)
+        {
+            ecurieAsked = current + 1;
+            ecurieWait = 0;
+            fr.kodistan.interregne.dev.FarmFieldScenario.request(job.player(), job.ecurie());
+            return;
+        }
+        if (++ecurieWait > 6000)
+        {
+            ecurieJob = null;
+            job.source().sendFailure(Component.literal("Écurie bloquée au niveau " + current + " (niveau " + ecurieAsked + " demandé) : abandon."));
+        }
+    }
+
     private static final com.mojang.authlib.GameProfile FARM_BUILDER = new com.mojang.authlib.GameProfile(java.util.UUID.fromString("6a1b0c52-6f2e-4f1e-9a51-0f3c5e7d2b11"),
       "ferme-playtest");
 
@@ -305,7 +472,7 @@ public final class PlaytestBot
         final IColony colony = IColonyManager.getInstance().getColonyByWorld(colonyId, source.getServer().overworld());
         if (colony == null)
         {
-            source.sendFailure(Component.literal("Colonie inconnue."));
+            source.sendFailure(Component.literal("Ville inconnue."));
             return 0;
         }
         for (final var building : colony.getBuildingManager().getBuildings().values())
@@ -325,6 +492,7 @@ public final class PlaytestBot
     public static void onStopping(final ServerStoppingEvent event)
     {
         farmJob = null;
+        ecurieJob = null;
         human = -1;
         bot = -1;
         EVENTS.clear();
@@ -337,7 +505,7 @@ public final class PlaytestBot
         final IColony b = IColonyManager.getInstance().getColonyByWorld(botId, level);
         if (h == null || b == null || humanId == botId)
         {
-            source.sendFailure(Component.literal("Deux colonies différentes de l'overworld sont attendues (numéros)."));
+            source.sendFailure(Component.literal("Deux villes différentes de l'overworld sont attendues (numéros)."));
             return 0;
         }
         human = humanId;
@@ -367,7 +535,7 @@ public final class PlaytestBot
         {
             event("ATTENTION : alliance posée mais pas de route entre " + humanId + " et " + botId + " : aucun contrat possible.");
         }
-        event("Bot lancé : il joue la colonie " + botId + " (" + b.getName() + ") face à la colonie " + humanId + " (" + h.getName() + ").");
+        event("Bot lancé : il joue la ville " + botId + " (" + b.getName() + ") face à la ville " + humanId + " (" + h.getName() + ").");
         source.sendSuccess(() -> Component.literal("Bot lancé. Suivi : /playtest etat"), false);
         return 1;
     }
@@ -383,6 +551,10 @@ public final class PlaytestBot
         {
             tickFarm();
         }
+        if (ecurieJob != null)
+        {
+            tickEcurie();
+        }
         if (bot < 0 || ++tick % PERIOD_TICKS != 0)
         {
             return;
@@ -392,7 +564,7 @@ public final class PlaytestBot
         final IColony humanColony = IColonyManager.getInstance().getColonyByWorld(human, server.overworld());
         if (botColony == null || humanColony == null)
         {
-            event("Colonie introuvable : bot arrêté.");
+            event("Ville introuvable : bot arrêté.");
             bot = -1;
             return;
         }
@@ -447,7 +619,7 @@ public final class PlaytestBot
     private static String report(final MinecraftServer server)
     {
         final StringBuilder out = new StringBuilder();
-        out.append(bot < 0 ? "Bot inactif." : "Bot actif sur la colonie " + bot + " face à " + human + ".");
+        out.append(bot < 0 ? "Bot inactif." : "Bot actif sur la ville " + bot + " face à " + human + ".");
         for (final Contract c : Contracts.get(server).all())
         {
             if (c.seller == bot || c.buyer == bot)

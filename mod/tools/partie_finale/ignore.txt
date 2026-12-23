@@ -1,0 +1,13 @@
+# Clés du relevé (tools/partie_finale_releve.py) qui changent toutes seules d'un relevé à l'autre : regex Python, une par
+# ligne, cherchées dans le chemin de la clé. Tout le reste doit être identique avant et après un arrêt.
+# Horloges, compteurs de ticks, recharges
+(?i)/[^/]*(time|tick|cooldown|timer|timestamp|lastseen|last_seen|lastonline|since|until)[^/]*$
+(?i)/[^/]*(gametime|daytime|colonyday)[^/]*$
+(?i)/placed/[^/]+/at$
+/NType$
+# MineColonies compte une nuit de plus à chaque démarrage du serveur (raids coupés dans ce projet)
+/nightsRaid$
+# MineColonies efface ses événements finis (l'assaut terminé) au démarrage
+/event_manager/events_list
+# Compteur de jours du bonheur MineColonies : avance au démarrage
+/newhappinesshandler\[\d+\]/day$

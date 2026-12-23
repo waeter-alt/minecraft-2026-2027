@@ -1,0 +1,628 @@
+package fr.kodistan.interregne.tutorial;
+
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The tutorial's objectives (conception tuto-refonte, section 2) and the pure rules of where a player stands. No MineColonies
+ * class here, so JUnit tests every rule.
+ * <p>
+ * An objective has one to three tasks: BATIR (the town has a building), ACTION (the town did something once) and OUVRIR (this
+ * player opened a window of that building himself). BATIR and ACTION belong to the town, shared by its members; OUVRIR
+ * belongs to each player. The order is free: an objective is open once those it comes after are done, and one reached early
+ * is simply done. Nothing is ever refused.
+ * <p>
+ * The town's part of an objective (its BATIR and ACTION tasks) is paid once, the first time it is met ({@link Etat#payes});
+ * from then on it stays met even if a building is demolished. An objective with only OUVRIR tasks is paid when the first
+ * player opens. A window whose building is gone is not asked any more (dispense).
+ */
+public final class Parcours
+{
+    public enum Acte
+    {
+        FONDER, NIVEAU_2, DEFENDRE, DECOUVRIR
+    }
+
+    /**
+     * One task.
+     *
+     * @param type   what it asks
+     * @param cle    MineColonies building id ({@code warehouse}…) for BATIR and OUVRIR, action id for ACTION
+     * @param niveau level to reach for BATIR with {@code nombre == 1}; ignored otherwise
+     * @param nombre buildings asked for BATIR; above 1 they only need to be placed (site finished or not)
+     * @param texte  the task as the card writes it
+     */
+    public record Tache(Type type, String cle, int niveau, int nombre, String texte)
+    {
+        public enum Type
+        {
+            BATIR, ACTION, OUVRIR
+        }
+
+        /**
+         * Whether the task belongs to the town (BATIR, ACTION) rather than to each player (OUVRIR).
+         */
+        public boolean deVille()
+        {
+            return type != Type.OUVRIR;
+        }
+    }
+
+    /**
+     * One objective.
+     *
+     * @param apres      the objectives it comes after (open once they are all done)
+     * @param facultatif an « À découvrir » objective, outside the main course
+     */
+    public record Objectif(String id, Acte acte, String titre, String raison, List<Tache> taches, List<String> apres, boolean facultatif)
+    {
+        public Objectif
+        {
+            taches = List.copyOf(taches);
+            apres = List.copyOf(apres);
+        }
+
+        /**
+         * Whether the objective has town tasks (BATIR or ACTION).
+         */
+        public boolean aDesTachesDeVille()
+        {
+            return taches.stream().anyMatch(Tache::deVille);
+        }
+    }
+
+    /**
+     * Where a player and his town stand: everything the rules need, read from the town and the saved data.
+     *
+     * @param batiments the town's buildings, type id to their levels (sites not finished yet at 0)
+     * @param actions   the town's actions done once ({@code recolte}, {@code filons}, {@code recrutement}, {@code fin})
+     * @param ouverts   building types whose window this player opened
+     * @param payes     objectives whose town part is reached and paid (once per town)
+     * @param vus       first-open tips this player has seen
+     * @param passe     this player skipped the tutorial
+     * @param fini      the town finished the main course
+     */
+    public record Etat(Map<String, List<Integer>> batiments, Set<String> actions, Set<String> ouverts, Set<String> payes, Set<String> vus,
+                       boolean passe, boolean fini)
+    {
+        public static final Etat VIDE = new Etat(Map.of(), Set.of(), Set.of(), Set.of(), Set.of(), false, false);
+
+        public Etat
+        {
+            final Map<String, List<Integer>> copy = new LinkedHashMap<>();
+            batiments.forEach((type, levels) -> copy.put(type, List.copyOf(levels)));
+            batiments = Map.copyOf(copy);
+            actions = Set.copyOf(actions);
+            ouverts = Set.copyOf(ouverts);
+            payes = Set.copyOf(payes);
+            vus = Set.copyOf(vus);
+        }
+
+        /**
+         * Buildings of this type placed, sites included.
+         */
+        public int poses(final String type)
+        {
+            final List<Integer> levels = batiments.get(type);
+            return levels == null ? 0 : levels.size();
+        }
+
+        /**
+         * The best level among the town's buildings of this type, 0 without one.
+         */
+        public int niveau(final String type)
+        {
+            final List<Integer> levels = batiments.get(type);
+            return levels == null ? 0 : levels.stream().mapToInt(Integer::intValue).max().orElse(0);
+        }
+    }
+
+    // --- Ids ---
+    public static final String FONDER    = "fonder";
+    public static final String DIRIGER   = "diriger";
+    public static final String STOCK     = "stock";
+    public static final String BINOME    = "binome";
+    public static final String LOGER     = "loger";
+    public static final String OR        = "or";
+    public static final String NOURRIR   = "nourrir";
+    public static final String CAISSES   = "caisses";
+    public static final String NIVEAU2   = "niveau2";
+    public static final String CHEMINS   = "chemins";
+    public static final String DOLEANCES = "doleances";
+    public static final String GARNISON  = "garnison";
+    public static final String MURAILLES = "murailles";
+    public static final String DECORATION = "decoration";
+    public static final String FIN       = "fin";
+    public static final String FERME     = "ferme";
+    public static final String BUCHERON  = "bucheron";
+    public static final String TOUR      = "tour_de_garde";
+    public static final String TAVERNE   = "taverne";
+    public static final String RELAIS    = "relais";
+
+    /** Action ids. */
+    public static final String RECOLTE     = "recolte";
+    public static final String FILONS      = "filons";
+    public static final String RECRUTEMENT = "recrutement";
+    /** An invitation sent, « Je joue seul », or a town already of two (objective {@link #BINOME}). */
+    public static final String INVITATION  = "binome";
+    public static final String CHEMIN      = "chemin";
+    /** A sick citizen cured at the Intendance, paid for. */
+    public static final String SOIN        = "soin";
+    public static final String MURAILLE    = "muraille";
+    public static final String DECORE      = "decoration";
+    /** The end card was read (also the action of {@link #FIN}). */
+    public static final String LUE         = "fin";
+
+    /** Habitations the « loger » objective asks, placed. */
+    public static final int HABITATIONS = 5;
+
+    private static final List<Objectif> OBJECTIFS = new ArrayList<>();
+    private static final Map<String, Objectif> BY_ID = new LinkedHashMap<>();
+
+    static
+    {
+        add(new Objectif(FONDER, Acte.FONDER, "Fonde ta ville", "Choisis son style et son emplacement.",
+          List.of(batir("townhall", 1, 1, "Pose ton hôtel de ville")), List.of(), false));
+        add(new Objectif(DIRIGER, Acte.FONDER, "Entre dans ton hôtel de ville", "C'est d'ici que tu diriges ta ville.",
+          List.of(ouvrir("townhall", "Ouvre ton hôtel de ville")), List.of(FONDER), false));
+        // Opened with « diriger » (conception 8.6): the card follows whichever the player moves first
+        add(new Objectif(STOCK, Acte.NIVEAU_2, "Construis un entrepôt", "Les ressources de ta ville y sont rangées.",
+          List.of(batir("warehouse", 1, 1, "Construis un entrepôt"), ouvrir("warehouse", "Ouvre-le : un cadeau t'attend")), List.of(FONDER), false));
+        // Listed before « loger » so that, the warehouse done, the card follows it first (first of the six)
+        add(new Objectif(BINOME, Acte.NIVEAU_2, "Invite ton binôme", "À deux, vous dirigez la même ville.",
+          List.of(action(INVITATION, "Invite ton binôme")), List.of(DIRIGER), false));
+        add(new Objectif(LOGER, Acte.NIVEAU_2, "Loge tes habitants", "Un lit libre attire un nouvel habitant.",
+          List.of(batir("residence", 1, HABITATIONS, "Place 5 habitations")), List.of(STOCK), false));
+        // Right after the houses, before level 2 (2026-12-20): a town lays its paths as it rises. The end never waits for it,
+        // as for the rest of act 2, which the card does not come back to once level 2 is reached
+        add(new Objectif(CHEMINS, Acte.NIVEAU_2, "Trace un chemin", "Un chemin relie tes bâtiments.",
+          List.of(action(CHEMIN, "Trace un chemin, même court")), List.of(LOGER), false));
+        // The bank first: the Mine's Ramasser is greyed without one
+        add(new Objectif(OR, Acte.NIVEAU_2, "Fais rentrer de l'or", "Tout se paie en Couronnes.",
+          List.of(batir("banque_regionale", 1, 1, "Construis la banque, qui garde ton or"), batir("mine_couronnes", 1, 1, "Construis la mine, qui produit de l'or"),
+            action(FILONS, "Ramasse l'or de la mine")), List.of(STOCK), false));
+        add(new Objectif(NOURRIR, Acte.NIVEAU_2, "Nourris tes habitants", "Affamés, ils travaillent moins vite.",
+          List.of(batir("chickenherder", 1, 1, "Construis le poulailler, pour la viande"), batir("cook", 1, 1, "Construis le restaurant, qui la cuisine")), List.of(STOCK), false));
+        // Doable as soon as the crates are there; listed after the three, so the card proposes it last
+        add(new Objectif(NIVEAU2, Acte.NIVEAU_2, "Passe ta ville au niveau 2", "Débloque l'armée, le commerce et les murailles.",
+          List.of(batir("townhall", 2, 1, "Améliore ton hôtel de ville")), List.of(STOCK), false));
+        // Doleance keeps one citizen sick, and the cure payable, as long as it is open
+        add(new Objectif(DOLEANCES, Acte.DEFENDRE, "Règle une doléance", "Un de tes habitants est malade.",
+          List.of(action(SOIN, "Paie pour le soigner")), List.of(NIVEAU2), false));
+        add(new Objectif(GARNISON, Acte.DEFENDRE, "Défends ta ville", "Des soldats protègent tes habitants.",
+          List.of(batir("barracks", 1, 1, "Construis la caserne, qui loge tes soldats"), batir("combatacademy", 1, 1, "Construis l'académie, qui les recrute"),
+            action(RECRUTEMENT, "Recrute un légionnaire")), List.of(NIVEAU2), false));
+        add(new Objectif(MURAILLES, Acte.DEFENDRE, "Dresse une muraille", "Elle protège ta ville.",
+          List.of(action(MURAILLE, "Trace une muraille, même courte")), List.of(NIVEAU2), false));
+        // After level 2 (tour 1, T3): level 2's crates come from « loger » and « nourrir »; done earlier, it still counts
+        add(new Objectif(CAISSES, Acte.DEFENDRE, "Produis des caisses", "Ton dépôt fabrique les caisses de ta région. Les autres s'échangent avec tes alliés.",
+          List.of(batir("depot_regional", 1, 1, "Construis le dépôt, qui fabrique des caisses"), action(RECOLTE, "Récolte les caisses")), List.of(NIVEAU2), false));
+        add(new Objectif(DECORATION, Acte.DEFENDRE, "Décore ta ville", "Choisis celle qui te plaît.",
+          List.of(action(DECORE, "Pose une décoration")), List.of(NIVEAU2), false));
+        add(new Objectif(FIN, Acte.DEFENDRE, "Et maintenant ?", "Ta ville tient debout !",
+          List.of(action(LUE, "Lis la suite")), List.of(DOLEANCES, GARNISON, MURAILLES, CAISSES, DECORATION), false));
+        add(new Objectif(FERME, Acte.DECOUVRIR, "Construis une ferme", "Tes habitants y cultivent la terre.",
+          List.of(batir("farmer", 1, 1, "Construis une ferme")), List.of(STOCK), true));
+        add(new Objectif(BUCHERON, Acte.DECOUVRIR, "Construis un bûcheron", "Il coupe le bois de ta ville.",
+          List.of(batir("lumberjack", 1, 1, "Construis un bûcheron")), List.of(STOCK), true));
+        add(new Objectif(TOUR, Acte.DECOUVRIR, "Construis une tour de garde", "Elle ajoute des places de soldats.",
+          List.of(batir("guardtower", 1, 1, "Construis une tour de garde")), List.of(NIVEAU2), true));
+        add(new Objectif(TAVERNE, Acte.DECOUVRIR, "Construis une taverne", "Des visiteurs s'y arrêtent.",
+          List.of(batir("tavern", 1, 1, "Construis une taverne")), List.of(NIVEAU2), true));
+        add(new Objectif(RELAIS, Acte.DECOUVRIR, "Construis un relais commercial", "Il ouvre le commerce avec tes alliés.",
+          List.of(batir("relais_commercial", 1, 1, "Construis un relais commercial")), List.of(NIVEAU2), true));
+    }
+
+    private Parcours()
+    {
+    }
+
+    private static Tache batir(final String type, final int niveau, final int nombre, final String texte)
+    {
+        return new Tache(Tache.Type.BATIR, type, niveau, nombre, texte);
+    }
+
+    private static Tache action(final String id, final String texte)
+    {
+        return new Tache(Tache.Type.ACTION, id, 0, 1, texte);
+    }
+
+    private static Tache ouvrir(final String type, final String texte)
+    {
+        return new Tache(Tache.Type.OUVRIR, type, 0, 1, texte);
+    }
+
+    private static void add(final Objectif objectif)
+    {
+        if (BY_ID.putIfAbsent(objectif.id(), objectif) != null)
+        {
+            throw new IllegalStateException("Objectif du tutoriel en double : " + objectif.id());
+        }
+        OBJECTIFS.add(objectif);
+    }
+
+    // --- The table ---
+
+    /**
+     * Every objective, in the table's order (the main course, then the optional ones).
+     */
+    public static List<Objectif> objectifs()
+    {
+        return List.copyOf(OBJECTIFS);
+    }
+
+    @Nullable
+    public static Objectif byId(@Nullable final String id)
+    {
+        return id == null ? null : BY_ID.get(id);
+    }
+
+    /**
+     * The building types an OUVRIR task asks: the only windows the server records.
+     */
+    public static Set<String> fenetres()
+    {
+        final Set<String> types = new LinkedHashSet<>();
+        for (final Objectif objectif : OBJECTIFS)
+        {
+            objectif.taches().stream().filter(t -> t.type() == Tache.Type.OUVRIR).forEach(t -> types.add(t.cle()));
+        }
+        return types;
+    }
+
+    /**
+     * The action ids of the course.
+     */
+    public static Set<String> actionsConnues()
+    {
+        final Set<String> ids = new LinkedHashSet<>();
+        for (final Objectif objectif : OBJECTIFS)
+        {
+            objectif.taches().stream().filter(t -> t.type() == Tache.Type.ACTION).forEach(t -> ids.add(t.cle()));
+        }
+        return ids;
+    }
+
+    // --- Tasks ---
+
+    /**
+     * Whether the town's buildings meet a BATIR task right now: a building at the level, or enough placed for a count.
+     */
+    static boolean bati(final Tache tache, final Map<String, ? extends Collection<Integer>> batiments)
+    {
+        final Collection<Integer> levels = batiments.get(tache.cle());
+        if (levels == null)
+        {
+            return false;
+        }
+        if (tache.nombre() > 1)
+        {
+            return levels.size() >= tache.nombre();
+        }
+        return levels.stream().anyMatch(level -> level >= Math.max(1, tache.niveau()));
+    }
+
+    /**
+     * Whether the town part of an objective is met: paid already, or all its town tasks met now.
+     */
+    public static boolean villeAtteinte(final Objectif objectif, final Etat etat)
+    {
+        if (etat.payes().contains(objectif.id()))
+        {
+            return true;
+        }
+        for (final Tache tache : objectif.taches())
+        {
+            if (tache.deVille() && !tacheDeVilleFaite(tache, etat))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean tacheDeVilleFaite(final Tache tache, final Etat etat)
+    {
+        return switch (tache.type())
+        {
+            case BATIR -> bati(tache, etat.batiments());
+            case ACTION -> etat.actions().contains(tache.cle());
+            case OUVRIR -> false;
+        };
+    }
+
+    /**
+     * Whether a task is done for this player. A town task of an objective already paid stays done; an OUVRIR task is done
+     * when the player opened such a window, or waived when the town has no building of that type left once the objective's
+     * town part is met (demolished).
+     */
+    public static boolean tacheFaite(final Tache tache, final Etat etat)
+    {
+        final Objectif objectif = objectifDe(tache);
+        if (tache.type() == Tache.Type.OUVRIR)
+        {
+            if (etat.ouverts().contains(tache.cle()))
+            {
+                return true;
+            }
+            return objectif != null && etat.poses(tache.cle()) == 0 && objectif.aDesTachesDeVille() && villeAtteinte(objectif, etat);
+        }
+        return objectif != null && etat.payes().contains(objectif.id()) || tacheDeVilleFaite(tache, etat);
+    }
+
+    /**
+     * How far a task is, out of {@link Tache#nombre()}: buildings placed for a count, else 0 or 1.
+     */
+    public static int avancement(final Tache tache, final Etat etat)
+    {
+        if (tacheFaite(tache, etat))
+        {
+            return tache.nombre();
+        }
+        if (tache.type() == Tache.Type.BATIR && tache.nombre() > 1)
+        {
+            return Math.min(tache.nombre(), etat.poses(tache.cle()));
+        }
+        return 0;
+    }
+
+    @Nullable
+    private static Objectif objectifDe(final Tache tache)
+    {
+        for (final Objectif objectif : OBJECTIFS)
+        {
+            for (final Tache other : objectif.taches())
+            {
+                if (other.equals(tache))
+                {
+                    return objectif;
+                }
+            }
+        }
+        return null;
+    }
+
+    // --- Objectives ---
+
+    /**
+     * Whether an objective is done for this player: every task done.
+     */
+    public static boolean fait(final Objectif objectif, final Etat etat)
+    {
+        return objectif.taches().stream().allMatch(t -> tacheFaite(t, etat));
+    }
+
+    /**
+     * The objectives done for this player, in the table's order.
+     */
+    public static List<Objectif> faits(final Etat etat)
+    {
+        return OBJECTIFS.stream().filter(o -> fait(o, etat)).toList();
+    }
+
+    /**
+     * Whether an objective is open: not done, and those it comes after done (by this player, or paid for his town).
+     */
+    public static boolean ouvert(final Objectif objectif, final Etat etat)
+    {
+        if (fait(objectif, etat))
+        {
+            return false;
+        }
+        for (final String id : objectif.apres())
+        {
+            final Objectif before = BY_ID.get(id);
+            if (before != null && !fait(before, etat) && !etat.payes().contains(id))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The open objectives, in the table's order.
+     */
+    public static List<Objectif> ouverts(final Etat etat)
+    {
+        return OBJECTIFS.stream().filter(o -> ouvert(o, etat)).toList();
+    }
+
+    /**
+     * The objective the card details: the last one the player (or his town) moved, while it is still open; else the first
+     * open one of the main course in the table's order; else the first open optional one. Null once nothing is open.
+     */
+    @Nullable
+    public static Objectif suivi(final Etat etat, @Nullable final String dernierAvance)
+    {
+        return suivi(etat, dernierAvance, false);
+    }
+
+    /**
+     * The objective followed, and « niveau2 » as soon as the town has what its level 2 costs (crates and Couronnes, read by
+     * the client): the card says « Tu as tout ! », so the arrow, the gesture and the town hall's tips must lead there too
+     * (tour 1, T1: the card said upgrade while the right clicks still went to « caisses »).
+     */
+    @Nullable
+    public static Objectif suivi(final Etat etat, @Nullable final String dernierAvance, final boolean niveau2Pret)
+    {
+        final Objectif niveau2 = BY_ID.get(NIVEAU2);
+        if (niveau2Pret && ouvert(niveau2, etat))
+        {
+            return niveau2;
+        }
+        // Level 2 reached: what was left of act 2 still counts, but the card never goes back to it (T3)
+        final boolean apresNiveau2 = niveau2 != null && fait(niveau2, etat);
+        final Objectif dernier = byId(dernierAvance);
+        if (dernier != null && ouvert(dernier, etat) && !(apresNiveau2 && dernier.acte() == Acte.NIVEAU_2))
+        {
+            return dernier;
+        }
+        final List<Objectif> ouverts = ouverts(etat);
+        for (final Objectif objectif : ouverts)
+        {
+            if (!objectif.facultatif() && !(apresNiveau2 && objectif.acte() == Acte.NIVEAU_2))
+            {
+                return objectif;
+            }
+        }
+        // Then an optional one: « binome », left undone, must not come back once level 2 is reached (block B)
+        for (final Objectif objectif : ouverts)
+        {
+            if (!(apresNiveau2 && objectif.acte() == Acte.NIVEAU_2))
+            {
+                return objectif;
+            }
+        }
+        return ouverts.isEmpty() ? null : ouverts.get(0);
+    }
+
+    /**
+     * The first task not done of an objective, or null.
+     */
+    @Nullable
+    public static Tache tache(@Nullable final Objectif objectif, final Etat etat)
+    {
+        if (objectif == null)
+        {
+            return null;
+        }
+        for (final Tache tache : objectif.taches())
+        {
+            if (!tacheFaite(tache, etat))
+            {
+                return tache;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Objectives whose reward is due now: town part met (with an OUVRIR done for one with no town task) and not paid yet.
+     * The caller pays them and adds them to {@link Etat#payes}.
+     */
+    public static List<Objectif> aPayer(final Etat etat)
+    {
+        final List<Objectif> due = new ArrayList<>();
+        for (final Objectif objectif : OBJECTIFS)
+        {
+            if (etat.payes().contains(objectif.id()))
+            {
+                continue;
+            }
+            final boolean met = objectif.aDesTachesDeVille() ? villeAtteinte(objectif, etat) : fait(objectif, etat);
+            if (met)
+            {
+                due.add(objectif);
+            }
+        }
+        return due;
+    }
+
+    /**
+     * Whether the main course is done for the town: the end objective paid.
+     */
+    public static boolean termine(final Set<String> payes)
+    {
+        return payes.contains(FIN);
+    }
+
+    /**
+     * The objectives whose state differs between two moments, for the « last moved » objective: a task newly done, or a
+     * count that went up.
+     */
+    public static List<Objectif> avances(final Etat avant, final Etat apres)
+    {
+        final List<Objectif> moved = new ArrayList<>();
+        for (final Objectif objectif : OBJECTIFS)
+        {
+            for (final Tache tache : objectif.taches())
+            {
+                if (avancement(tache, apres) > avancement(tache, avant))
+                {
+                    moved.add(objectif);
+                    break;
+                }
+            }
+        }
+        return moved;
+    }
+
+    // --- Speed ---
+
+    /**
+     * Whether a site of this type to this level is sped up: a BATIR task of an objective, optional ones included, whose town
+     * part is not paid yet. A second warehouse once « stock » is paid, or a warehouse at level 2, is not.
+     */
+    public static boolean isAccelerated(final Etat etat, final String type, final int niveau)
+    {
+        for (final Objectif objectif : OBJECTIFS)
+        {
+            if (etat.payes().contains(objectif.id()))
+            {
+                continue;
+            }
+            for (final Tache tache : objectif.taches())
+            {
+                if (tache.type() == Tache.Type.BATIR && tache.cle().equals(type) && Math.max(1, tache.niveau()) == niveau)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The building types the followed objective still asks (the catalogue's full gold stars; the other open objectives'
+     * get a pale one, T5).
+     */
+    public static Set<String> demandes(final Etat etat, @Nullable final Objectif suivi)
+    {
+        final Set<String> types = new LinkedHashSet<>();
+        if (suivi == null || !ouvert(suivi, etat))
+        {
+            return types;
+        }
+        for (final Tache tache : suivi.taches())
+        {
+            if (tache.type() == Tache.Type.BATIR && !tacheFaite(tache, etat) && etat.poses(tache.cle()) < tache.nombre())
+            {
+                types.add(tache.cle());
+            }
+        }
+        return types;
+    }
+
+    /**
+     * The building types the open objectives still ask and the town has not placed in the number wanted (catalogue stars).
+     */
+    public static Set<String> demandes(final Etat etat)
+    {
+        final Set<String> types = new LinkedHashSet<>();
+        // The optional ones only once the end is reached: before, their stars sent the player off the course
+        final boolean finAtteinte = termine(etat.payes()) || ouvert(byId(FIN), etat);
+        for (final Objectif objectif : ouverts(etat))
+        {
+            if (objectif.facultatif() && !finAtteinte)
+            {
+                continue;
+            }
+            for (final Tache tache : objectif.taches())
+            {
+                if (tache.type() == Tache.Type.BATIR && !tacheFaite(tache, etat) && etat.poses(tache.cle()) < tache.nombre())
+                {
+                    types.add(tache.cle());
+                }
+            }
+        }
+        return types;
+    }
+}

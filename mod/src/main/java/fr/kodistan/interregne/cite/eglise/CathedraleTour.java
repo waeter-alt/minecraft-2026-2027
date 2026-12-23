@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.cite.eglise;
 
 import fr.kodistan.interregne.cite.build.Brush;
+import fr.kodistan.interregne.cite.build.Geant;
 import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palettes;
 import net.minecraft.core.Direction;
@@ -12,9 +13,10 @@ import net.minecraft.world.level.block.state.properties.BellAttachType;
 
 /**
  * The great bell tower: a stone shaft 17 blocks square on the front of the nave, the church's landmark. From the ground
- * up: the porch and its portal, the loft with the rose window and the organ, the clock room with a dial on each face,
- * the belfry with its bells, then a crown with four pinnacles around a round lantern and the slate spire (about 68
- * blocks above the floor).
+ * up: the porch and its portal, the loft with the rose window over the portal (the church's sign, concept 15), the clock
+ * room with a great dial on three faces whose hands follow the game time, the belfry with its bells (its north face is
+ * the fourth dial, lifted over the nave's ridge), then a crown with four pinnacles around a round lantern and the slate
+ * spire (about 68 blocks above the floor).
  */
 final class CathedraleTour
 {
@@ -240,8 +242,20 @@ final class CathedraleTour
 
     private void rosace()
     {
-        final Gothique.Wall w = new Gothique.Wall(k.c, true, Z1, Direction.SOUTH);
-        Gothique.rosace(w, CX, k.y(18) + 0.5, 6.5, 0, 1);
+        // The rose window over the portal, facing the forecourt: the giant stained-glass piece in the outer face of the
+        // wall, the inner face cut behind it so it lights the loft
+        final int hc = 18;
+        for (int u = 9; u <= 17; u++)
+        {
+            for (int h = hc - 4; h <= hc + 4; h++)
+            {
+                if (Math.hypot(u - 13, h - hc) <= 3.2)
+                {
+                    k.set(u, h, Z1 - 1, Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        Geant.put(k.c, "rosace", 13, k.y(hc), Z1, Direction.SOUTH);
         // The rose's own sill and canopy
         for (int u = 9; u <= 17; u++)
         {
@@ -249,48 +263,35 @@ final class CathedraleTour
         }
     }
 
+    /**
+     * Centre of the north dial: the nave's roof climbs against that face up to its ridge (h 33, a slab on top), which
+     * hid the dial and stood in the cell of its hands at h 30. Lifted into the belfry storey, the dial (h 33 to 43) takes
+     * the place of the north bay, and the minute hand, 5 blocks from its pivot, stops on the ridge's slab at six.
+     */
+    static final int NORTH_DIAL = 38;
+
     private void clocks()
     {
         final int hc = 30;
         dial(new Gothique.Wall(k.c, true, Z1, Direction.SOUTH), 13, hc, Direction.SOUTH);
-        dial(new Gothique.Wall(k.c, true, Z0, Direction.NORTH), 13, hc, Direction.NORTH);
+        dial(new Gothique.Wall(k.c, true, Z0, Direction.NORTH), 13, NORTH_DIAL, Direction.NORTH);
         dial(new Gothique.Wall(k.c, false, X0, Direction.WEST), 32, hc, Direction.WEST);
         dial(new Gothique.Wall(k.c, false, X1, Direction.EAST), 32, hc, Direction.EAST);
     }
 
     /**
-     * A clock dial: a gold rim, a pale face, black marks and hands (ten past ten), the dial block at its heart.
+     * A clock: the giant dial of 11 blocks in the outer face of the wall, centred on (uc, hc), and at its heart the block
+     * of the hands, turned by the game time, one cell out. A stone hood over the dial.
      */
     private void dial(final Gothique.Wall w, final int uc, final int hc, final Direction out)
     {
-        final BlockState gold = Blocks.GOLD_BLOCK.defaultBlockState();
-        final BlockState face = Blocks.SMOOTH_QUARTZ.defaultBlockState();
-        final BlockState ink = Blocks.BLACKSTONE.defaultBlockState();
-        for (int du = -3; du <= 3; du++)
-        {
-            for (int dh = -3; dh <= 3; dh++)
-            {
-                final double d = Math.hypot(du, dh);
-                if (d > 3.4)
-                {
-                    continue;
-                }
-                BlockState s = d > 2.6 ? gold : face;
-                if ((du == 0 && Math.abs(dh) == 2) || (dh == 0 && Math.abs(du) == 2))
-                {
-                    s = ink;
-                }
-                w.set(uc + du, k.y(hc + dh), 0, s);
-            }
-        }
-        w.set(uc, k.y(hc), 0, EgliseMats.CADRAN.facing(out));
-        w.set(uc - 1, k.y(hc + 1), 0, ink);
-        w.set(uc + 1, k.y(hc + 1), 0, ink);
-        w.set(uc + 1, k.y(hc + 2), 0, ink);
-        // A hood over the dial
+        Geant.put(k.c, "cadran_clocher", w.x(uc, 0), k.y(hc), w.z(uc, 0), out);
+        final int hx = w.x(uc, -1);
+        final int hz = w.z(uc, -1);
+        k.c.set(hx, k.y(hc), hz, EgliseMats.HORLOGE.facing(out));
         for (int du = -2; du <= 2; du++)
         {
-            w.setIfAir(uc + du, k.y(hc + 4), -1, Ctx.STONE_STAIRS.stairs(out.getOpposite(), true));
+            w.setIfAir(uc + du, k.y(hc + 6), -1, Ctx.STONE_STAIRS.stairs(out.getOpposite(), true));
         }
     }
 
@@ -376,6 +377,11 @@ final class CathedraleTour
           new Gothique.Wall(k.c, false, X0, Direction.WEST), new Gothique.Wall(k.c, false, X1, Direction.EAST)};
         for (final Gothique.Wall w : faces)
         {
+            if (w.out() == Direction.NORTH)
+            {
+                // The north dial fills that bay
+                continue;
+            }
             final int u0 = w.alongX() ? 10 : 29;
             Gothique.cutOpening(w, u0, 7, k.y(yb), k.y(yb), 0, 1);
             Gothique.archRing(w, u0, 7, k.y(yb), k.y(yb), 0, 1, Palettes.PIERRE_CHAINE);

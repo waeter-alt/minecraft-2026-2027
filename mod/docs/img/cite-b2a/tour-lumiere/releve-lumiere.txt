@@ -1,0 +1,39 @@
+# Tour d'angle NO (plan -224 -175, monde 2776 -175) : lumière de bloc des cases où un monstre tiendrait (air sur bloc plein, air au-dessus), rayon 19.
+# Lue dans la save, donc calculée par le jeu. Avant : Cite_b2a du 2026-12-08 20:12. Après : copie jetable, remparts régénérés avec le Tour.java corrigé.
+# y=2 salle basse ; 6 à 37 étages (les lignes à 2 cases sont des marches de la vis) ; 45 terrasse à ciel ouvert, hors sujet ; 46-47 jardin de la terrasse, la tourelle est éclairée ; 52 dessus du toit.
+## AVANT
+y=2: 1111 cases, lumière min 0, moy 0.8, à 0 : 903
+y=3: 2 cases, lumière min 10, moy 10.5, à 0 : 0
+y=6: 1109 cases, lumière min 0, moy 0.8, à 0 : 875
+y=7: 2 cases, lumière min 6, moy 6.5, à 0 : 0
+y=14: 1104 cases, lumière min 0, moy 0.7, à 0 : 893
+y=15: 2 cases, lumière min 0, moy 3.0, à 0 : 1
+y=22: 1099 cases, lumière min 0, moy 0.8, à 0 : 878
+y=23: 2 cases, lumière min 0, moy 3.5, à 0 : 1
+y=29: 1099 cases, lumière min 0, moy 0.7, à 0 : 890
+y=30: 2 cases, lumière min 0, moy 3.0, à 0 : 1
+y=37: 1118 cases, lumière min 0, moy 0.7, à 0 : 909
+y=38: 2 cases, lumière min 0, moy 3.0, à 0 : 1
+y=45: 872 cases, lumière min 0, moy 2.7, à 0 : 388
+y=46: 142 cases, lumière min 0, moy 4.0, à 0 : 14
+y=47: 11 cases, lumière min 0, moy 4.5, à 0 : 2
+y=52: 168 cases, lumière min 0, moy 0.0, à 0 : 168
+TOTAL : minimum 0, cases à 0 : 5924
+## APRÈS
+y=2: 1125 cases, lumière min 4, moy 9.0, à 0 : 0
+y=3: 2 cases, lumière min 11, moy 11.5, à 0 : 0
+y=6: 1123 cases, lumière min 2, moy 5.9, à 0 : 0
+y=7: 2 cases, lumière min 8, moy 9.0, à 0 : 0
+y=14: 1118 cases, lumière min 2, moy 6.0, à 0 : 0
+y=15: 2 cases, lumière min 8, moy 9.0, à 0 : 0
+y=22: 1118 cases, lumière min 3, moy 6.9, à 0 : 0
+y=23: 2 cases, lumière min 9, moy 9.5, à 0 : 0
+y=29: 1118 cases, lumière min 2, moy 6.1, à 0 : 0
+y=30: 2 cases, lumière min 8, moy 8.5, à 0 : 0
+y=37: 1118 cases, lumière min 2, moy 6.1, à 0 : 0
+y=38: 2 cases, lumière min 8, moy 8.5, à 0 : 0
+y=45: 872 cases, lumière min 0, moy 2.7, à 0 : 388
+y=46: 138 cases, lumière min 0, moy 9.3, à 0 : 9
+y=47: 11 cases, lumière min 0, moy 4.5, à 0 : 2
+y=52: 168 cases, lumière min 0, moy 0.0, à 0 : 168
+TOTAL : minimum 0, cases à 0 : 567

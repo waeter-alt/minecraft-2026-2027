@@ -1,0 +1,126 @@
+# Acte 5 (mode repli : Valombre défendue par sa garnison, sans joueur ; le défenseur qui meurt est un garde) : guerre de Brumeval (1, Duncan) contre Valombre (2, Luca) : déclaration par la Diplomatie, préavis, garnison
+# Repli : Valombre (bot) est la ville 1, Brumeval la ville 2 (numéros échangés dans les commandes).
+# recrutée à l'Académie, assaut lancé par l'interface, mort d'un défenseur et d'un assaillant, issue, bilan,
+# reconstruction, bouclier. Commandes : Influence et argent de départ, huttes de garnison posées, préavis raccourci,
+# marche accélérée (caravanBlocksPerSecond), chrono passé au /tick sprint.
+== Départ
+depart apres-acte4
+serveur-start
+config caravanBlocksPerSecond 40
+config warRoadCost 0
+client-start 1
+client-start 2
+1: connect localhost:$PORT
+ok connecté :: Duncan rejoint le serveur
+1: wait 40
+# un joueur sauvé mort revient sur l'écran de mort : il réapparaît comme tout joueur
+si 1 Ressusciter 1
+1: click Ressusciter
+1: wait 20
+# (départ)
+2: connect localhost:$PORT
+ok connecté :: Luca rejoint le serveur
+1: wait 100
+rcon gamemode survival Duncan
+rcon gamemode survival Luca
+rcon influence donner 2 40
+rcon couronnes frapper Duncan 3000
+rcon garnison poser 2 academie 1
+rcon garnison poser 2 caserne 1
+rcon garnison poser 1 caserne 1
+dors 10
+releve acte5-debut
+
+== Recrutement à l'Académie (vrai écran)
+rcon tp Duncan $BX $BY $BZ
+1: wait 40
+note Académie : position lue dans le journal du serveur (garnison poser) ; recrutement par l'écran si trouvée
+rcon garnison
+rcon commerce etat
+
+== Déclaration et préavis
+1: press diplomatie
+1: waitscreen 100 Hub
+1: click Guerre
+1: wait 10
+1: click Confirmer
+1: wait 40
+ok-sortie Guerre déclarée :: Brumeval déclare la guerre (chat)
+1: close
+rcon diplomatie etat 2 1
+ok-rcon préavis|déclarée :: préavis en cours
+rcon diplomatie guerre 2 1 true
+1: wait 60
+ok-sortie est ouverte :: la guerre s'ouvre (chat)
+
+== Assaut lancé par l'interface
+1: press diplomatie
+1: waitscreen 100 Hub
+1: screen
+capture 1 guerre-ouverte
+# sans garnison recrutée, les boutons + et « Lancer l'assaut » sont grisés (affichés entre parenthèses) : c'est voulu ;
+# l'assaut part par la commande d'essai
+ok \(⚔ Lancer :: « Lancer l'assaut » grisé tant qu'aucune troupe n'est recrutée
+# si l'écran a déjà lancé l'assaut, la commande le refuse (« déjà ») : sans effet
+rcon war assaut-de 2 1 2 0
+capte EX,EY,EZ étendard de Brumeval en (-?\d+), (-?\d+), (-?\d+)
+1: wait 20
+1: close
+1: wait 600
+rcon diplomatie etat 2 1
+ok-rcon assaut|guerre :: guerre en cours, assaut engagé
+2: waitchat 200 assaut
+rcon tp Duncan $VX $VY $VZ
+1: wait 40
+capture 1 assaut
+
+== Mort d'un défenseur (garde de Valombre) et de l'assaillant (Duncan), près de l'étendard
+rcon execute in minecraft:overworld run spreadplayers $EX $EZ 0 3 false Duncan
+1: wait 40
+rcon execute as Duncan at @s run kill @e[type=minecolonies:citizen,distance=..120,limit=1,sort=nearest]
+note défenseur : premier habitant/garde de Valombre tué (commande, faute de second joueur)
+rcon effect give Duncan minecraft:instant_damage 1 10
+1: waitscreen 200 AssaultDeath
+ok AssaultDeath :: écran de mort d'assaut de l'assaillant
+capture 1 mort-assaillant
+1: wait 700
+1: click Réapparaître
+1: wait 40
+# hors assaut, c'est l'écran de mort ordinaire
+si 1 Ressusciter 1
+1: click Ressusciter
+1: wait 40
+1: state
+ko MORT :: Duncan réapparaît
+
+== Issue : chrono écoulé (tick sprint), bilan, reddition exigée, bouclier
+rcon tick sprint 12000
+dors 60
+1: waitchat 2400 Assaut repoussé|Retour de|ruines
+rcon diplomatie etat 2 1
+note reddition de Valombre simulée : /diplomatie paix 2 1 (pas de joueur pour cliquer)
+rcon diplomatie paix 1 2
+2: waitscreen 100 Hub
+2: screen
+2: click reddition
+2: wait 10
+2: click Confirmer
+2: wait 60
+2: screen
+capture 2 bilan
+1: screen
+capture 1 bilan
+rcon diplomatie etat 2 1
+
+== Reconstruction (vue de Duncan sur sa propre ville si elle a été touchée)
+rcon tp Duncan $BX $BY $BZ
+1: wait 40
+1: use $BX $BY $BZ north
+1: waitscreen 100 ColonyHub
+capture 1 reconstruction
+1: close
+
+== Fin
+releve acte5-fin
+serveur-stop
+etat apres-acte5

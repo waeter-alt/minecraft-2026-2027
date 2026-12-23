@@ -13,9 +13,10 @@ import net.minecraft.resources.ResourceLocation;
  * @param upgradeCost price of the next level, or -1 when the bank is at its last level.
  * @param member      the player may deposit.
  * @param manager     the player may withdraw and upgrade (colony owner or officer).
+ * @param upgradeTicks ticks until the construction raising the bank a level is done, -1 when none runs.
  */
 public record OpenRegionalBankPayload(BlockPos bank, String colonyKey, String colonyName, long balance, long capacity, int level,
-                                      long upgradeCost, long nextCapacity, boolean member, boolean manager) implements CustomPacketPayload
+                                      long upgradeCost, long nextCapacity, boolean member, boolean manager, int upgradeTicks) implements CustomPacketPayload
 {
     public static final Type<OpenRegionalBankPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "open_regional_bank"));
 
@@ -24,7 +25,7 @@ public record OpenRegionalBankPayload(BlockPos bank, String colonyKey, String co
     private static OpenRegionalBankPayload read(final FriendlyByteBuf buf)
     {
         return new OpenRegionalBankPayload(buf.readBlockPos(), buf.readUtf(), buf.readUtf(), buf.readVarLong(), buf.readVarLong(), buf.readVarInt(),
-          buf.readLong(), buf.readVarLong(), buf.readBoolean(), buf.readBoolean());
+          buf.readLong(), buf.readVarLong(), buf.readBoolean(), buf.readBoolean(), buf.readVarInt());
     }
 
     private void write(final FriendlyByteBuf buf)
@@ -39,6 +40,7 @@ public record OpenRegionalBankPayload(BlockPos bank, String colonyKey, String co
         buf.writeVarLong(nextCapacity);
         buf.writeBoolean(member);
         buf.writeBoolean(manager);
+        buf.writeVarInt(upgradeTicks);
     }
 
     @Override

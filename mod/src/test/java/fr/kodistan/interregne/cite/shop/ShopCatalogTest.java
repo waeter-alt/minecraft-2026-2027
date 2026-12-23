@@ -236,6 +236,73 @@ class ShopCatalogTest
         assertTrue(night, "no night's rest on the inn's list");
     }
 
+    /**
+     * No money loop through the market: every item a stall around the fountain sells (without components) costs more per
+     * unit than the best price per unit anyone in the city pays for it, any vendor's buyback as well as the Empire's
+     * (cite_services/rachat.json, as services/Appraisal reads it). Same rule as gen_boutiques.py's boucles_d_argent.
+     */
+    @Test
+    void theMarketLeavesNoMoneyLoop() throws IOException
+    {
+        final File folder = shippedFolder();
+        final java.util.Map<String, Double> bought = new java.util.HashMap<>();
+        final java.util.Map<String, String> buyer = new java.util.HashMap<>();
+        final java.util.Map<String, JsonObject> catalogues = new java.util.HashMap<>();
+        for (final File file : folder.listFiles((dir, name) -> name.endsWith(".json")))
+        {
+            final JsonObject json = JsonParser.parseString(Files.readString(file.toPath(), StandardCharsets.UTF_8)).getAsJsonObject();
+            final String vendor = file.getName().replace(".json", "");
+            catalogues.put(vendor, json);
+            if (json.has("rachat"))
+            {
+                for (final JsonElement element : json.getAsJsonArray("rachat"))
+                {
+                    final JsonObject line = element.getAsJsonObject();
+                    if (line.has("composants"))
+                    {
+                        continue;
+                    }
+                    final double unit = line.get("prix").getAsDouble() / (line.has("quantite") ? line.get("quantite").getAsInt() : 1);
+                    final String id = line.get("objet").getAsString();
+                    if (unit > bought.getOrDefault(id, 0.0))
+                    {
+                        bought.put(id, unit);
+                        buyer.put(id, vendor);
+                    }
+                }
+            }
+        }
+        final File table = new File(folder.getParentFile(), "cite_services/rachat.json");
+        final JsonObject empire = JsonParser.parseString(Files.readString(table.toPath(), StandardCharsets.UTF_8)).getAsJsonObject();
+        final Set<String> refused = new HashSet<>();
+        empire.getAsJsonArray("refuses").forEach(e -> refused.add(e.getAsString()));
+        final List<String> loops = new ArrayList<>();
+        for (final var metier : fr.kodistan.interregne.cite.place.Etals.METIERS.values())
+        {
+            final JsonObject json = catalogues.get(metier.vendeur());
+            assertNotNull(json, "no catalogue for " + metier.vendeur());
+            for (final JsonElement element : json.getAsJsonArray("offres"))
+            {
+                final JsonObject line = element.getAsJsonObject();
+                if (line.has("composants"))
+                {
+                    continue;
+                }
+                final String id = line.get("objet").getAsString();
+                final double sale = line.get("prix").getAsDouble() / (line.has("quantite") ? line.get("quantite").getAsInt() : 1);
+                final double imperial = refused.contains(id) ? 0
+                  : empire.getAsJsonObject("prix").has(id) ? empire.getAsJsonObject("prix").get(id).getAsDouble() : empire.get("defaut").getAsDouble();
+                final double highest = Math.max(imperial, bought.getOrDefault(id, 0.0));
+                if (sale <= highest)
+                {
+                    loops.add(metier.vendeur() + " sells " + id + " at " + sale + " a unit, "
+                      + (imperial >= bought.getOrDefault(id, 0.0) ? "the Empire" : buyer.get(id)) + " buys it at " + highest);
+                }
+            }
+        }
+        assertTrue(loops.isEmpty(), String.join("\n", loops));
+    }
+
     @Test
     void theEnchantersBooksAreEnchanted() throws IOException
     {

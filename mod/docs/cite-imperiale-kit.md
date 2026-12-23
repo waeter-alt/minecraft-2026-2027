@@ -47,20 +47,37 @@ Source de vérité : `art/cite-kit/kit_models.py` pour le catalogue ; les modèl
 | `banc` | Banc de rue | Banc en bois, dossier côté mur (le devant regarde la direction du bloc) | orientable (facing) |
 | `jardiniere` | Jardinière fleurie | Bac de fleurs à poser aux fenêtres et au bord des rues | orientable (facing) |
 | `fontaine_bec` | Bec de fontaine | Fontaine murale : un bec verse l'eau dans un petit bassin (dos contre le mur) | orientable (facing) |
+| `fontaine_bec_seul` | Bec de fontaine sans vasque | Bec de laiton seul dont le filet d'eau tombe d'un bloc : pour verser dans un bassin ou un canal (dos contre le mur) | orientable (facing) |
 | `borne` | Borne de pierre | Borne qui protège les coins de rue et les quais | non |
 | `lanterne_suspendue` | Lanterne suspendue | Lanterne à chaîne, à suspendre sous une poutre ou un auvent (lumière 15) | non |
 | `volet` | Volet bois | Volet à lames posé à plat contre le mur, à côté d'une fenêtre (dos contre le mur, le devant regarde la rue) | orientable (facing) |
 | `volet_vert` | Volet vert | Volet à lames posé à plat contre le mur, à côté d'une fenêtre (dos contre le mur, le devant regarde la rue) | orientable (facing) |
 | `volet_rouge` | Volet rouge | Volet à lames posé à plat contre le mur, à côté d'une fenêtre (dos contre le mur, le devant regarde la rue) | orientable (facing) |
 | `volet_bleu` | Volet bleu | Volet à lames posé à plat contre le mur, à côté d'une fenêtre (dos contre le mur, le devant regarde la rue) | orientable (facing) |
-| `auvent_raye_rouge` | Auvent rayé rouge | Auvent de boutique, pente vers l'extérieur (dos contre le mur) | orientable (facing) |
-| `auvent_raye_bleu` | Auvent rayé bleu | Auvent de boutique, pente vers l'extérieur (dos contre le mur) | orientable (facing) |
-| `auvent_raye_vert` | Auvent rayé vert | Auvent de boutique, pente vers l'extérieur (dos contre le mur) | orientable (facing) |
+| `auvent_raye_rouge` | Auvent rayé rouge | Auvent incliné, premier rang contre le mur (dos contre le mur) ; se prolonge vers la rue par l'auvent droit de même couleur | orientable (facing) |
+| `auvent_raye_rouge_droit` | Auvent rayé rouge droit | Auvent droit à lambrequin festonné, posé devant l'auvent incliné de même couleur (le lambrequin regarde la direction du bloc) | orientable (facing) |
+| `auvent_raye_bleu` | Auvent rayé bleu | Auvent incliné, premier rang contre le mur (dos contre le mur) ; se prolonge vers la rue par l'auvent droit de même couleur | orientable (facing) |
+| `auvent_raye_bleu_droit` | Auvent rayé bleu droit | Auvent droit à lambrequin festonné, posé devant l'auvent incliné de même couleur (le lambrequin regarde la direction du bloc) | orientable (facing) |
+| `auvent_raye_vert` | Auvent rayé vert | Auvent incliné, premier rang contre le mur (dos contre le mur) ; se prolonge vers la rue par l'auvent droit de même couleur | orientable (facing) |
+| `auvent_raye_vert_droit` | Auvent rayé vert droit | Auvent droit à lambrequin festonné, posé devant l'auvent incliné de même couleur (le lambrequin regarde la direction du bloc) | orientable (facing) |
+| `auvent_raye_orange` | Auvent rayé orange | Auvent incliné, premier rang contre le mur (dos contre le mur) ; se prolonge vers la rue par l'auvent droit de même couleur | orientable (facing) |
+| `auvent_raye_orange_droit` | Auvent rayé orange droit | Auvent droit à lambrequin festonné, posé devant l'auvent incliné de même couleur (le lambrequin regarde la direction du bloc) | orientable (facing) |
+| `auvent_raye_turquoise` | Auvent rayé turquoise | Auvent incliné, premier rang contre le mur (dos contre le mur) ; se prolonge vers la rue par l'auvent droit de même couleur | orientable (facing) |
+| `auvent_raye_turquoise_droit` | Auvent rayé turquoise droit | Auvent droit à lambrequin festonné, posé devant l'auvent incliné de même couleur (le lambrequin regarde la direction du bloc) | orientable (facing) |
+| `auvent_raye_jaune` | Auvent rayé jaune | Auvent incliné, premier rang contre le mur (dos contre le mur) ; se prolonge vers la rue par l'auvent droit de même couleur | orientable (facing) |
+| `auvent_raye_jaune_droit` | Auvent rayé jaune droit | Auvent droit à lambrequin festonné, posé devant l'auvent incliné de même couleur (le lambrequin regarde la direction du bloc) | orientable (facing) |
 | `etal_marche` | Étal de marché | Comptoir de vente garni de fruits | orientable (facing) |
 | `caisse_marchandises_pommes` | Caisse de pommes | Caisse de marchandises pour garnir les étals et les quais | non |
 | `caisse_marchandises_poissons` | Caisse de poissons | Caisse de marchandises pour garnir les étals et les quais | non |
 | `caisse_marchandises_tissus` | Caisse de tissus | Caisse de marchandises pour garnir les étals et les quais | non |
 | `caisse_marchandises_legumes` | Caisse de légumes | Caisse de marchandises pour garnir les étals et les quais | non |
+| `caisse_marchandises_viande` | Caisse de viande | Caisse de marchandises pour garnir les étals et les quais | non |
+| `caisse_marchandises_fromages` | Caisse de fromages | Caisse de marchandises pour garnir les étals et les quais | non |
+| `caisse_marchandises_pains` | Caisse de pains | Caisse de marchandises pour garnir les étals et les quais | non |
+| `caisse_marchandises_grain` | Caisse de grain | Caisse de marchandises pour garnir les étals et les quais | non |
+| `caisse_marchandises_oeufs` | Caisse d'œufs | Caisse de marchandises pour garnir les étals et les quais | non |
+| `caisse_marchandises_epices` | Caisse d'épices | Caisse de marchandises pour garnir les étals et les quais | non |
+| `caisse_marchandises_baies` | Caisse de baies | Caisse de marchandises pour garnir les étals et les quais | non |
 | `tonneau_couche` | Tonneau couché | Tonneau posé sur le flanc (axe est-ouest quand il regarde le nord) | orientable (facing) |
 | `devanture_apothicaire` | Devanture : apothicaire | Panneau de devanture de la boutique « apothicaire » : une fiole verte géante suspendue par une corde, étiquette à croix rouge. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte | orientable (facing) |
 | `devanture_forgeron` | Devanture : forgeron | Panneau de devanture de la boutique « forgeron » : une enclume géante sur une console, avec son marteau et une barre incandescente. Dos contre le mur, tourne vers la rue ; se pose au-dessus de la porte | orientable (facing) |
@@ -88,10 +105,16 @@ Source de vérité : `art/cite-kit/kit_models.py` pour le catalogue ; les modèl
 | `enseigne_cloche` | Enseigne : veilleur | Enseigne suspendue du métier « veilleur » (dos contre le mur, tourne vers l'extérieur) | orientable (facing) |
 | `enseigne_cible` | Enseigne : archerie | Enseigne suspendue du métier « archerie » (dos contre le mur, tourne vers l'extérieur) | orientable (facing) |
 | `enseigne_piece` | Enseigne : banque | Enseigne suspendue du métier « banque » (dos contre le mur, tourne vers l'extérieur) | orientable (facing) |
+| `enseigne_ecurie` | Enseigne d'écurie | Fer à cheval en volume, ouverture en haut, sur une plaque de bois sombre, pour le pignon de l'écurie (dos contre le mur, le devant regarde la direction du bloc) | orientable (facing) |
 | `merlon_cite` | Merlon de la cité | Créneau de rempart avec meurtrière, à alterner avec du vide ; la meurtrière regarde la direction du bloc | orientable (facing) |
 | `banniere_imperiale` | Bannière impériale | Bannière murale à la couronne impériale (dos contre le mur) | orientable (facing) |
+| `banniere_imperiale_grande` | Grande bannière impériale | Grande bannière murale à la rosace d'or (2 blocs de large, 3 de haut), ancrée sur sa cellule du milieu : la cellule au-dessus, celle en dessous et les côtés restent vides (dos contre le mur) | orientable (facing) |
 | `girouette` | Girouette | Girouette dorée pour couronner un toit ou une tour | non |
+| `girouette_fer_a_cheval` | Girouette au fer à cheval | Épi de girouette doré surmonté du fer à cheval de l'enseigne d'écurie, pour le lanternon de l'écurie | non |
 | `cible_tir` | Cible de tir | Cible d'archerie sur chevalet (la cible regarde la direction du bloc) | orientable (facing) |
+| `cible_tir_rouge` | Cible de tir rouge | Cible basculante du jeu de tir, la plus proche, grand disque rouge et blanc (la cible regarde la direction du bloc) | orientable (facing) |
+| `cible_tir_bleue` | Cible de tir bleue | Cible basculante du jeu de tir, glissante, disque bleu et blanc (la cible regarde la direction du bloc) | orientable (facing) |
+| `cible_tir_or` | Cible de tir d'or | Cible basculante du jeu de tir, la plus lointaine, petit disque d'or (la cible regarde la direction du bloc) | orientable (facing) |
 | `mannequin_armure` | Mannequin d'armure | Armure de parade sur socle, pour les armureries et le palais | orientable (facing) |
 | `pot_geant` | Pot géant d'apothicaire | Enseigne décorative : énorme pot d'apothicaire à étiquette (l'étiquette regarde la direction du bloc) | orientable (facing) |
 | `gemme_geante` | Gemme géante | Gemme géante sur piédestal, scintillante (lumière 10) | non |
@@ -102,6 +125,53 @@ Source de vérité : `art/cite-kit/kit_models.py` pour le catalogue ; les modèl
 | `lustre_dore` | Lustre doré | Lustre de cristal et d'or, à suspendre au plafond (lumière 15) | non |
 | `pas_de_tir` | Pas de tir | Planche de tir du stand d'archerie : la ligne dorée regarde les cibles (le devant regarde la direction du bloc) | orientable (facing) |
 | `tableau_scores` | Tableau des scores | Tableau de parchemin des meilleurs tireurs (dos contre le mur, le devant regarde la direction du bloc) | orientable (facing) |
+| `plancher` | Plancher | Plancher et bardage de planches brunes | non |
+| `pierre_taillee` | Pierre taillée | Pierre de taille claire des murs et soubassements | non |
+| `pierre_chainage` | Pierre de chaînage | Grosse pierre d'angle claire des chaînages, piles et encadrements | non |
+| `brique_cheminee` | Brique de cheminée | Brique rouge des cheminées | non |
+| `marbre` | Marbre blanc | Marbre veiné de la banque | non |
+| `colonne_fut` | Fût de colonne cannelé | Tronçon de colonne de marbre cannelée, 2,5 blocs de diamètre, centré sur son bloc : les cellules voisines restent libres | orientable (facing) |
+| `colonne_chapiteau` | Chapiteau de colonne | Chapiteau à volutes et filets d'or, à poser sur le fût (les volutes regardent la direction du bloc et son opposé) | orientable (facing) |
+| `crepi_bleu_nuit` | Crépi bleu nuit | Mur bleu nuit de l'Hôtel des Ventes et de l'enchanteur | non |
+| `crepi_noir` | Crépi noir | Mur noir du casino | non |
+| `crepi_violet` | Crépi violet | Mur violet du casino et de la tour du mage | non |
+| `crepi_sauge` | Crépi vert sauge | Mur vert sauge de l'apothicaire | non |
+| `poutre_laiton` | Poutre cerclée de laiton | Poutre sombre cerclée de laiton, tournée selon son axe | propriété axis |
+| `neon_cyan` | Néon cyan | Bandeau lumineux à deux tubes cyan du casino (lumière 15) | non |
+| `pierre_noire` | Pierre noire | Moellons de pierre noire de la forge | non |
+| `brique_sombre` | Brique sombre | Brique sombre et noircie de la cheminée de la forge | non |
+| `bardage_clair` | Bardage clair | Planches claires à recouvrement des écuries | non |
+| `peau_tendue` | Peau tendue | Panneau de cuir tendu et lacé de l'atelier d'armes | non |
+| `cristal_flottant` | Cristal flottant | Cristal arcanique qui flotte dans l'air, autour de la tour du mage (lumière 12) | non |
+| `rune_lumineuse` | Rune lumineuse | Plaque de pierre gravée d'une rune lumineuse (dos contre le mur, lumière 9) | orientable (facing) |
+| `herbes_sechees` | Herbes séchées | Bottes d'herbes qui sèchent sous une perche, à suspendre sous un auvent ou une poutre | non |
+| `ballot` | Ballot de marchandises | Ballot de toile ficelé, surmonté d'un petit ballot rouge, pour le bazar et les quais | non |
+| `cadre_dore` | Cadre doré | Moulure dorée des vitrines, tournée selon son axe | propriété axis |
+| `fanion` | Fanions | Guirlande de fanions sur une corde, tendue le long de la direction perpendiculaire au bloc | orientable (facing) |
+| `dalle_couverture` | Dalles de couverture | Couverture en dalles de pierre claire du temple de la banque | non |
+| `dalle_couverture_escalier` | Escalier : dalles de couverture | Couverture en dalles de pierre claire du temple de la banque (marche : le côté haut regarde le faîtage) | orientable (facing, half, shape) |
+| `dalle_couverture_dalle` | Dalle : dalles de couverture | Couverture en dalles de pierre claire du temple de la banque (bas de pente, égouts) | type bottom/top/double |
+| `chaume` | Chaume | Toit de chaume des écuries | non |
+| `chaume_escalier` | Escalier : chaume | Toit de chaume des écuries (marche : le côté haut regarde le faîtage) | orientable (facing, half, shape) |
+| `chaume_dalle` | Dalle : chaume | Toit de chaume des écuries (bas de pente, égouts) | type bottom/top/double |
+| `tuile_turquoise` | Tuiles turquoise | Toit turquoise du bazar | non |
+| `tuile_turquoise_escalier` | Escalier : tuiles turquoise | Toit turquoise du bazar (marche : le côté haut regarde le faîtage) | orientable (facing, half, shape) |
+| `tuile_turquoise_dalle` | Dalle : tuiles turquoise | Toit turquoise du bazar (bas de pente, égouts) | type bottom/top/double |
+| `tuile_verte` | Tuiles vertes | Toit vert du stand de tir | non |
+| `tuile_verte_escalier` | Escalier : tuiles vertes | Toit vert du stand de tir (marche : le côté haut regarde le faîtage) | orientable (facing, half, shape) |
+| `tuile_verte_dalle` | Dalle : tuiles vertes | Toit vert du stand de tir (bas de pente, égouts) | type bottom/top/double |
+| `toile_tente_orange` | Toile de tente orange | Toile de tente du bazar | non |
+| `toile_tente_orange_escalier` | Escalier de toile de tente orange | Pente de toile de tente du bazar (le côté haut regarde le faîte) | orientable (facing, half, shape) |
+| `toile_tente_turquoise` | Toile de tente turquoise | Toile de tente du bazar | non |
+| `toile_tente_turquoise_escalier` | Escalier de toile de tente turquoise | Pente de toile de tente du bazar (le côté haut regarde le faîte) | orientable (facing, half, shape) |
+| `toile_tente_jaune` | Toile de tente jaune | Toile de tente du bazar | non |
+| `toile_tente_jaune_escalier` | Escalier de toile de tente jaune | Pente de toile de tente du bazar (le côté haut regarde le faîte) | orientable (facing, half, shape) |
+| `vitre_plombee` | Vitre plombée | Vitre à losanges sertis de plomb, se raccorde aux murs et aux vitres voisines comme une vitre | raccords aux voisins (north, east, south, west) |
+| `porte_cloutee` | Porte cloutée | Porte de chêne clair à pentures de fer ; fermée, sa face cloutée regarde la rue (Brush.door) | porte (facing, half, hinge, open) |
+| `porte_sombre` | Porte sombre | Porte de chêne sombre à pentures de fer ; fermée, sa face cloutée regarde la rue (Brush.door) | porte (facing, half, hinge, open) |
+| `rambarde` | Rambarde | Rambarde de bois à main courante, se raccorde comme une barrière (tags fences et wooden_fences) | raccords aux voisins (north, east, south, west) |
+| `lanterne` | Lanterne | Lanterne de fer à verre jaune, posée ou suspendue comme la lanterne vanilla (lumière 15) | posée ou suspendue (hanging) |
+| `haie` | Haie taillée | Haie de buis taillée, dessinée comme un feuillage (ne pourrit jamais) | non |
 
 ## Devantures de boutique
 
@@ -110,6 +180,15 @@ Chaque boutique porte un grand panneau de devanture, un bloc `devanture_<métier
 - Deux familles : suspendu (fiole, bouclier et épées, bague, grimoire, sac, pièce, cible : potence en fer forgé, chaînes ou corde) et sur console (enclume, chapeau de mage, tête de cheval, chope, marteau de commissaire-priseur, dés : planche et équerres de fer au pied de l'objet).
 - Les poser par `Devanture.put(canvas, x, y, z, direction, "<métier>")` (package `cite.build`), jamais à la main : le test `ShopFrontSignsTest` vérifie que chaque boutique en a une, accrochée à un mur, avec la place autour.
 - Métiers : apothicaire, armurier, banque, bazar, casino, ecuries, enchanteur, forgeron, hotel_des_ventes, joaillier, mage, stand_de_tir, taverne.
+
+## Genres vanilla, blocs en Java et pièces géantes
+
+- **Portes** (`door`) : 8 modèles par porte (`<id>_bas|haut_gauche|droite[_ouverte]`), même table de blockstate que les portes vanilla, icône d'item plate (`textures/item/<id>.png`), butin seulement sur la moitié basse. Fermée, la face cloutée (face ouest du modèle sans rotation) regarde le côté d'où l'on pose la porte, la rue quand `Brush.door` la pose.
+- **Vitre** (`pane`) et **rambarde** (`fence`) : un modèle par jeu de raccords (`<id>_seul`, `<id>_n`, `<id>_ne`…, lettres n, e, s, w), exporté du même `.bbmodel` par `KB.saveSet`.
+- **Lanterne** (`lantern`) : `<id>` posée, `<id>_pendue` suspendue. **Haie** (`leaves`) : un modèle, non occultant comme un feuillage.
+- **Blocs en Java** (hors `kit.json`) : `ampoule_casino`, `foyer_effets`, `horloge_clocher`, `horloge_lanternon`, `banniere_imperiale_tissu`. Les aiguilles des horloges et la bannière en tissu sont des modèles GeckoLib (`geo/block`, `animations/block`, sources `bbmodel/<id>_geo.bbmodel`) ; leur modèle de bloc ne sert qu'à l'item et aux particules.
+- **Pièces géantes** (`geants.json`) : modélisées entières dans Blockbench puis découpées en tuiles par `KB.saveGeant("<id>")`, qui écrit les modèles `<id>_t<part>`, le modèle réduit d'item `<id>_objet` et les cellules occupées dans `geants_cellules.json` (cellule occupée si les cubes en couvrent au moins un quart). Toujours posées par `Geant.put`. Le blockstate couvre les 64 parts × 4 orientations ; les parts sans tuile pointent vers `geant_vide`.
+
 
 ## Ajouter ou retoucher un bloc
 

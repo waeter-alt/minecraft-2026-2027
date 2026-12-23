@@ -60,7 +60,9 @@ final class HubDiplomacyPage
             y += Ui.banner(graphics, hub.font(), x, y, width, Ui.State.WAIT, "Diplomatie", "chargement…");
             return y + 20;
         }
-        final boolean mayAct = hub.colony.getPermissions().hasPermission(hub.minecraft().player, com.minecolonies.api.colony.permissions.Action.EDIT_PERMISSIONS);
+        final boolean mayAct = fr.kodistan.interregne.politics.Membership.isMember(hub.colony, hub.minecraft().player);
+        // Same rule as Alliances.mayAct: the war is paid with the colony's Influence, so any member may declare it.
+        final boolean mayDeclare = fr.kodistan.interregne.politics.Membership.isMember(hub.colony, hub.minecraft().player);
         int allies = 0;
         int received = 0;
         for (final var entry : sync.entries())
@@ -75,7 +77,7 @@ final class HubDiplomacyPage
         }
         y += Ui.banner(graphics, hub.font(), x, y, width, wars > 0 ? Ui.State.BAD : received > 0 ? Ui.State.WAIT : Ui.State.OK, allies + (allies > 1 ? " alliés" : " allié"),
           wars > 0 ? wars + (wars > 1 ? " guerres" : " guerre") : received > 0 ? received + (received > 1 ? " propositions à examiner" : " proposition à examiner")
-            : sync.entries().size() + (sync.entries().size() > 1 ? " autres colonies" : " autre colonie"));
+            : sync.entries().size() + (sync.entries().size() > 1 ? " autres villes" : " autre ville"));
         y += 20;
         if (!mayAct)
         {
@@ -83,9 +85,9 @@ final class HubDiplomacyPage
         }
         if (sync.entries().isEmpty())
         {
-            return Ui.wrapped(graphics, hub.font(), Component.literal("Aucune autre colonie sur le serveur pour l'instant."), x + 2, y, width - 4, Palette.MUTED, 10) + 6;
+            return Ui.wrapped(graphics, hub.font(), Component.literal("Aucune autre ville sur le serveur pour l'instant."), x + 2, y, width - 4, Palette.MUTED, 10) + 6;
         }
-        final String[] titles = { "PROPOSITIONS REÇUES", "ALLIÉS", "PROPOSITIONS ENVOYÉES", "EN GUERRE", "AUTRES COLONIES" };
+        final String[] titles = { "PROPOSITIONS REÇUES", "ALLIÉS", "PROPOSITIONS ENVOYÉES", "EN GUERRE", "AUTRES VILLES" };
         final int[][] order = { { A_RECEIVED }, { A_ALLIED }, { A_SENT }, { A_WAR_IN_NOTICE, A_WAR_IN, A_WAR_OUT_NOTICE, A_WAR_OUT }, { A_NONE } };
         for (int section = 0; section < order.length; section++)
         {
@@ -107,7 +109,7 @@ final class HubDiplomacyPage
                     Ui.label(graphics, hub.font(), titles[section], x, y);
                     y += 11;
                 }
-                y = diplomacyRow(graphics, mouseX, mouseY, x, y, width, sync, entry, mayAct);
+                y = diplomacyRow(graphics, mouseX, mouseY, x, y, width, sync, entry, mayAct, mayDeclare);
             }
             if (titled)
             {
@@ -118,7 +120,8 @@ final class HubDiplomacyPage
     }
 
     private int diplomacyRow(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width,
-      final fr.kodistan.interregne.network.DiplomacySyncPayload sync, final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry, final boolean mayAct)
+      final fr.kodistan.interregne.network.DiplomacySyncPayload sync, final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry, final boolean mayAct,
+      final boolean mayDeclare)
     {
         final int status = entry.status();
         final boolean war = status >= A_WAR_OUT_NOTICE;
@@ -187,7 +190,10 @@ final class HubDiplomacyPage
                 secondary = confirmWar == id ? "Confirmer · " + sync.warCost() + " ★" : "Guerre · " + sync.warCost() + " ★";
                 secondaryAction = DiplomacyActionPayload.DECLARE_WAR;
                 secondaryStyle = Ui.ButtonStyle.DANGER;
-                secondaryEnabled = mayAct && fr.kodistan.interregne.client.hud.InterregneHud.influence() >= sync.warCost();
+                // The HUD's live value for the player's own colony, the sync's for another one; the server checks again.
+                final boolean own = fr.kodistan.interregne.client.hud.InterregneHud.influenceColony() == hub.colony.getID();
+                final long influence = own ? fr.kodistan.interregne.client.hud.InterregneHud.influence() : sync.influence();
+                secondaryEnabled = mayDeclare && influence >= sync.warCost();
             }
             default ->
             {
@@ -392,7 +398,7 @@ final class HubDiplomacyPage
                 color = Palette.RED;
                 hint = tooFar ? entry.name() + " est trop loin : une route ne dépasse pas " + fr.kodistan.interregne.routes.RoutePlanning.MAX_DISTANCE
                                   + " blocs à vol d'oiseau. Pas de contrats commerciaux avec elle."
-                              : "Aucun tracé n'a été trouvé jusqu'à " + entry.name() + " (relief, eau, autres colonies sur le chemin). Vous pouvez réessayer : "
+                              : "Aucun tracé n'a été trouvé jusqu'à " + entry.name() + " (relief, eau, autres villes, terres de la cité impériale : aucune route ne les traverse). Vous pouvez réessayer : "
                                   + "le prix est rendu si la route reste impossible.";
             }
             default ->
@@ -500,7 +506,7 @@ final class HubDiplomacyPage
         if (over)
         {
             hub.hint = money < cost ? "Il manque " + fr.kodistan.interregne.economy.Wallet.format(cost - money) + " Couronnes au trésor régional pour remplir le contingent."
-                                    : "Remplit la réserve de soldats pour " + entry.name() + ", payée par le trésor de la colonie : ils apparaissent chez elle au premier assaut qu'elle subit.";
+                                    : "Remplit la réserve de soldats pour " + entry.name() + ", payée par le trésor de la ville : ils apparaissent chez elle au premier assaut qu'elle subit.";
         }
         return x;
     }

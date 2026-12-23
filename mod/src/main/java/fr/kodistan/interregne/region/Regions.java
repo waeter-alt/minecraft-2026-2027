@@ -55,7 +55,7 @@ public final class Regions
         {
             assignNewColonies(server);
         }
-        if (tick % PRODUCTION_INTERVAL == 0)
+        if (tick % PRODUCTION_INTERVAL == 0 && !fr.kodistan.interregne.admin.Pause.active())
         {
             runComptoirs(server);
             ImperialMarket.get(server).restock(server.overworld().getGameTime());

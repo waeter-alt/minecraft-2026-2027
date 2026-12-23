@@ -1,0 +1,89 @@
+{
+  "_doc": "Répliques des figurants de la cité impériale (clic droit) et des passants de la foule. Une astuce porte \"astuce\": true et \"feature\": le fichier du dépôt qui fait ce qu'elle dit ; chaque astuce y a été vérifiée (mod/docs/cite-imperiale-foule.md, tableau réplique → feature). Aucun lieu ni mécanique inventés, rien sur l'arène.",
+  "roles": {
+    "garde_palais": [
+      {"texte": "Halte. Vous êtes au palais impérial."},
+      {"texte": "Circulez, je vous prie."},
+      {"texte": "Rien à signaler."},
+      {"texte": "Je suis en service."},
+      {"texte": "Gardez vos distances."},
+      {"texte": "L'Empire veille."}
+    ],
+    "garde_imperial": [
+      {"texte": "Circulez, citoyen, la cité est sous bonne garde."},
+      {"texte": "La Banque est au sud de la place, le Palais au nord : ne vous perdez pas."},
+      {"texte": "Pas de duel dans les rues, l'arène est faite pour ça."},
+      {"texte": "Une bourse bien remplie attire les voleurs : passez à la Banque."},
+      {"texte": "L'Empire veille, citoyen."}
+    ],
+    "passant": [
+      {"texte": "Belle journée pour flâner, n'est-ce pas ?"},
+      {"texte": "Les fleurs du Croissant n'ont jamais été aussi belles."},
+      {"texte": "On dit que la forge du sud tient des armes d'exception."},
+      {"texte": "Je cherche l'auberge... c'est bien par là ?"},
+      {"texte": "Déposer ses Couronnes à la Banque impériale ne coûte rien. C'est le retrait qui se paie.", "astuce": true, "feature": "mod/src/main/java/fr/kodistan/interregne/economy/ImperialBank.java"},
+      {"texte": "Mon compte à la Banque, je n'y touche qu'à ses guichets, ici, dans la cité.", "astuce": true, "feature": "mod/src/main/java/fr/kodistan/interregne/economy/ImperialBank.java"},
+      {"texte": "Les tables du casino ne prennent que des jetons. Le changeur vous les vend une Couronne pièce, et vous les rachète au même prix.", "astuce": true, "feature": "mod/src/main/java/fr/kodistan/interregne/cite/jeux/ChangeurBehaviour.java"},
+      {"texte": "Un portail qui ne mène encore nulle part vous inscrit dans sa file. On part dans l'ordre, dès qu'il s'ouvre.", "astuce": true, "feature": "mod/src/main/java/fr/kodistan/interregne/cite/eglise/PortalService.java"},
+      {"texte": "Le maître du tir tient le tableau des dix meilleurs tireurs. Un jour, mon nom y sera.", "astuce": true, "feature": "mod/src/main/java/fr/kodistan/interregne/cite/jeux/ArcheryScores.java"}
+    ],
+    "passante": [
+      {"texte": "Le marché sent bon le pain chaud ce matin."},
+      {"texte": "Les roses de la fontaine, j'en rêve toute la semaine."},
+      {"texte": "Vous avez vu les bannières ? Elles changent à chaque fête."},
+      {"texte": "Mon mari joue aux machines du casino. Je préfère les fleurs."},
+      {"texte": "Payez sans compter vos pièces : la monnaie vous revient d'elle-même, dans le moins de pièces possible.", "astuce": true, "feature": "mod/src/main/java/fr/kodistan/interregne/economy/Wallet.java"},
+      {"texte": "Dix Couronnes font une bourse, et chaque pièce en vaut dix de la précédente, jusqu'au Trésor du dragon.", "astuce": true, "feature": "mod/src/main/java/fr/kodistan/interregne/economy/Couronnes.java"},
+      {"texte": "Les jetons du casino ne comptent pas dans la bourse : n'espérez pas payer le boulanger avec.", "astuce": true, "feature": "mod/src/main/java/fr/kodistan/interregne/cite/jeux/Jetons.java"},
+      {"texte": "Regardez le cadre des objets : vert, c'est peu commun, bleu rare, violet épique, et l'or, légendaire.", "astuce": true, "feature": "mod/src/main/java/fr/kodistan/interregne/rarete/Rarete.java"},
+      {"texte": "Au tableau des groupes, c'est une annonce par tête, et elle s'efface au bout de vingt minutes.", "astuce": true, "feature": "mod/src/main/java/fr/kodistan/interregne/cite/eglise/GroupBoardService.java"}
+    ],
+    "bourgeois": [
+      {"texte": "Les affaires sont bonnes, merci de demander."},
+      {"texte": "Un marché bien tenu, voilà ce qui fait une capitale."},
+      {"texte": "Je placerais bien quelques Couronnes à la Banque."},
+      {"texte": "Les prix montent à la criée, il faut vendre au bon moment."},
+      {"texte": "À l'Hôtel des Ventes, c'est l'Empire qui fixe le prix. Il rachète tout ce qui a de la valeur et le revend plus cher.", "astuce": true, "feature": "mod/src/main/java/fr/kodistan/interregne/cite/services/AuctionHouse.java"},
+      {"texte": "« Tout vendre » ne prend que le sac, jamais ce que vous gardez sous la main dans la barre.", "astuce": true, "feature": "mod/src/main/java/fr/kodistan/interregne/cite/services/AuctionHouse.java"},
+      {"texte": "Vendu trop vite ? Le marchand vous la rend au prix qu'il vous a payé, si vous revenez dans les dix minutes.", "astuce": true, "feature": "mod/src/main/java/fr/kodistan/interregne/cite/shop/RecentSales.java"},
+      {"texte": "Aux Entrepôts de la Couronne, plus on achète de caisses, plus elles coûtent ; plus on en vend, moins on en tire.", "astuce": true, "feature": "mod/src/main/java/fr/kodistan/interregne/region/ImperialMarket.java"},
+      {"texte": "Laissés tranquilles, les stocks des Entrepôts reviennent peu à peu à leur niveau. Il suffit d'attendre son heure.", "astuce": true, "feature": "mod/src/main/java/fr/kodistan/interregne/region/ImperialMarket.java"}
+    ],
+    "ouvrier": [
+      {"texte": "Il y a toujours une pierre à poser dans cette ville."},
+      {"texte": "Le chantier ne dort jamais, ni moi non plus."},
+      {"texte": "Mon contremaître dit que les remparts tiendront mille ans."},
+      {"texte": "Une ville ouvre sa route vers l'Empire depuis son Relais commercial, sur son trésor. Une fois bâtie, la route reste.", "astuce": true, "feature": "mod/src/main/java/fr/kodistan/interregne/commerce/ImperialRoutes.java"},
+      {"texte": "Les caravanes qui montent vers l'Empire prennent la route impériale de leur ville.", "astuce": true, "feature": "mod/src/main/java/fr/kodistan/interregne/commerce/ImperialRoutes.java"},
+      {"texte": "Pour commercer avec une ville, il faut une alliance, et une route entre les deux.", "astuce": true, "feature": "mod/docs/boucle-de-jeu-colonies.md"},
+      {"texte": "Une alliance signée trace d'elle-même la route entre les deux villes.", "astuce": true, "feature": "mod/docs/boucle-de-jeu-colonies.md"},
+      {"texte": "Le banquier n'ouvre votre compte que s'il a un guichet à côté de lui.", "astuce": true, "feature": "mod/src/main/java/fr/kodistan/interregne/cite/centre/Banquier.java"}
+    ],
+    "enfant": [
+      {"texte": "Tu joues à chat avec nous ?"},
+      {"texte": "J'ai trouvé un caillou tout rond, regarde !"},
+      {"texte": "Chut, je me cache. Tu ne m'as pas vu, d'accord ?"},
+      {"texte": "Quand je serai grand, j'aurai une épée plus grande que moi."},
+      {"texte": "Tu sais siffler ? Moi, j'y arrive presque."},
+      {"texte": "J'ai couru si vite que j'ai perdu ma chaussure."},
+      {"texte": "Dis, pourquoi le ciel est bleu ?"},
+      {"texte": "Ma sœur dit que je suis trop petit. C'est même pas vrai."}
+    ],
+    "courtisan": [
+      {"texte": "Sa Majesté reçoit à l'heure qu'il lui plaît."},
+      {"texte": "Le Palais est plus beau de nuit, aux chandelles."},
+      {"texte": "Chut : les murs ont des oreilles, ici."},
+      {"texte": "Un titre, ça s'achète... ou ça se gagne, dit-on."}
+    ],
+    "menestrel": [
+      {"texte": "Une chanson contre une chope, voilà mon tarif."},
+      {"texte": "Je compose une ballade sur la prise des remparts, elle fera pleurer."},
+      {"texte": "La taverne a le meilleur public de l'Empire."}
+    ],
+    "pretre": [
+      {"texte": "Que la lumière des vitraux vous accompagne."},
+      {"texte": "Les portails sont sous la garde de la Cathédrale : entrez avec prudence."},
+      {"texte": "Prier ne coûte rien, mais le cierge est à une Couronne."}
+    ]
+  }
+}

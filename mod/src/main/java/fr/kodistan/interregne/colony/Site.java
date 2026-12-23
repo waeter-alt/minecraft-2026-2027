@@ -35,4 +35,26 @@ interface Site
      * The level the building will have once done: 0 for a demolition, its own level for a repair.
      */
     int targetLevel();
+
+    /**
+     * The town this site works for when it has no building (a wall: the town's center), null otherwise. What /admin
+     * lists under a town besides its buildings.
+     */
+    @Nullable
+    default net.minecraft.core.BlockPos home()
+    {
+        return null;
+    }
+
+    /** Where the site stands, the id /admin finishes it by. */
+    net.minecraft.core.BlockPos anchor();
+
+    /** How far it is, 0 to 1. */
+    float progress();
+
+    /** Ticks until it is done, -1 when it cannot tell. */
+    default int ticksLeft()
+    {
+        return -1;
+    }
 }

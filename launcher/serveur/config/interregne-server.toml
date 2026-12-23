@@ -1,5 +1,5 @@
 # Profil PLAYTEST de L'Interrègne (alpha 0.1.0) : timers courts pour jouer toute la boucle
-# colonie / commerce / diplomatie / guerre en une soirée.
+# ville / commerce / diplomatie / guerre en une soirée.
 #
 # Fichier volontairement PARTIEL : NeoForge complète les clés absentes avec leurs valeurs par
 # défaut au premier démarrage et réécrit le fichier entier. Ne contient donc que ce qui change.
@@ -29,7 +29,7 @@
 	roadDecaySeconds = 30
 	# Durée de construction de la route de guerre (défaut 60)
 	warRoadSeconds = 15
-	# Protection d'une colonie vaincue (défaut 7200)
+	# Protection d'une ville vaincue (défaut 7200)
 	warShieldSeconds = 120
 	# Délai entre deux assauts (défaut 120 minutes)
 	warAssaultLockMinutes = 5
@@ -39,7 +39,7 @@
 	warRuinCaptureSeconds = 20
 
 [regions]
-	# Trésor de départ d'une colonie fondée (défaut 500)
+	# Trésor de départ d'une ville fondée (défaut 500)
 	foundingTreasury = 500
 	# Route impériale (défaut 60)
 	imperialRoadSeconds = 10

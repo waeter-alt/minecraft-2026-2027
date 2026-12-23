@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "interregne:block/arena_launchpad" },
+    "facing=east": { "model": "interregne:block/arena_launchpad", "y": 90 },
+    "facing=south": { "model": "interregne:block/arena_launchpad", "y": 180 },
+    "facing=west": { "model": "interregne:block/arena_launchpad", "y": 270 }
+  }
+}

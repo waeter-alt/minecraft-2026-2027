@@ -4,6 +4,7 @@ import fr.kodistan.interregne.cite.build.Canvas;
 import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette.Roof;
 import fr.kodistan.interregne.cite.build.Palettes;
+import fr.kodistan.interregne.cite.decor.Mats;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -45,10 +46,10 @@ final class Pen
     static final Mat PAVE_PLACE = Mat.kit("pave_place", Blocks.POLISHED_ANDESITE);
     static final Mat PAVE_A    = Mat.kit("pave_cite_a", Blocks.COBBLESTONE);
     static final Mat PAVE_B    = Mat.kit("pave_cite_b", Blocks.STONE_BRICKS);
-    static final Mat BEC       = Mat.kit("fontaine_bec", Blocks.DISPENSER);
     static final Mat BANC      = Mat.kit("banc", Blocks.SPRUCE_STAIRS);
     static final Mat LAMPE     = Mat.kit("lanterne_rue", Blocks.LANTERN);
     static final Mat BANNIERE  = Mat.kit("banniere_imperiale", Blocks.RED_WALL_BANNER);
+    static final Mat BANNIERE_TISSU = Mats.BANNIERE_TISSU;
     static final Mat GIROUETTE = Mat.kit("girouette", Blocks.LIGHTNING_ROD);
     static final Mat MANNEQUIN = Mat.kit("mannequin_armure", Blocks.IRON_BLOCK);
     static final Mat GEMME     = Mat.kit("gemme_geante", Blocks.AMETHYST_BLOCK);
@@ -94,6 +95,48 @@ final class Pen
     void setIfAir(final int x, final int y, final int z, final BlockState s)
     {
         c.setIfAir(x, y, z, s);
+    }
+
+    /** A spout toward {@code d}, without its basin where it pours into water (decor/Mats#bec). */
+    void bec(final int x, final int y, final int z, final Direction d)
+    {
+        Mats.bec(c, x, y, z, d);
+    }
+
+    /** The big wall banner if there is room for it (decor/Mats#grandeBanniere); false when the caller must keep the small one. */
+    boolean grandeBanniere(final int x, final int y, final int z, final Direction out)
+    {
+        return Mats.grandeBanniere(c, x, y, z, out);
+    }
+
+    /**
+     * The cloth imperial banner, the one at the scale of the hall's walls (Duncan's point 21): its block on the free cell
+     * {@code (x, top, z)} in front of a wall, back to it, its cloth 5 wide falling 8¼ blocks under it. The block goes as low
+     * as it can between {@code yLow} and {@code yHigh}, wherever the 5 × 10 cells it covers are air, each with a full block of
+     * wall behind it (the same rule as centre/Detail#placePourTissu); false, nothing drawn, when no height fits.
+     */
+    boolean banniereTissu(final int x, final int yLow, final int yHigh, final int z, final Direction out)
+    {
+        final Direction side = out.getClockWise();
+        for (int top = yLow; top <= yHigh; top++)
+        {
+            boolean free = true;
+            for (int dy = -9; dy <= 0 && free; dy++)
+            {
+                for (int dl = -2; dl <= 2 && free; dl++)
+                {
+                    final int cx = x + dl * side.getStepX();
+                    final int cz = z + dl * side.getStepZ();
+                    free = c.isAir(cx, top + dy, cz) && c.get(cx - out.getStepX(), top + dy, cz - out.getStepZ()).canOcclude();
+                }
+            }
+            if (free)
+            {
+                c.set(x, top, z, BANNIERE_TISSU.facing(out));
+                return true;
+            }
+        }
+        return false;
     }
 
     boolean solid(final int x, final int y, final int z)

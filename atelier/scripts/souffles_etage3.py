@@ -323,7 +323,7 @@ def _sanctuaire(b, puits_blocs):
     _nid_du_sanctuaire(b, cx, cz)                                                        # le nid : des brindilles, un lit de laine, un coffre
     for k, (dx, dz) in enumerate(((-5, -6), (5, -6), (-5, 6), (5, 6), (0, -8), (0, 8))):    # des toiles aux angles
         b[(cx + dx, E3 + 1 + k % 2, cz + dz)] = S("cobweb")
-    b[COFFRE_NID_SALLE] = S("chest", facing="east", type="single", waterlogged=False)
+    b[COFFRE_NID_SALLE] = S("donjon:coffre_souffles", facing="east", open=False, waterlogged=False)
     for x, z in ((x0 + 4, z0 + 4), (x0 + 4, z1 - 4), (cx, z0 + 3), (cx, z1 - 3), (x1 - 6, 0), (cx - 6, 0)):
         _lumiere(b, (x, E3 + 3, z))
         _lumiere(b, (x, E3 + 9, z))

@@ -36,7 +36,7 @@ class EgliseLogicTest
     // --- the config ------------------------------------------------------------------------------------------
 
     @Test
-    void shippedConfigNamesTenPortalsAllInactive() throws IOException
+    void shippedConfigNamesFourPortalsAllInactive() throws IOException
     {
         try (InputStream in = EgliseLogicTest.class.getResourceAsStream("/data/interregne/cite_portails.json"))
         {
@@ -44,12 +44,14 @@ class EgliseLogicTest
             final List<String> warnings = new ArrayList<>();
             final Map<String, PortalConfig.Entry> config = PortalConfig.parse(JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)), warnings::add);
             assertEquals(List.of(), warnings, "the shipped file must read without a warning");
-            assertEquals(PortalDefs.COUNT, config.size());
+            assertEquals(4, PortalDefs.all().size());
+            assertEquals(PortalDefs.all().size(), config.size());
             for (final PortalDefs.Def def : PortalDefs.all())
             {
                 assertTrue(config.containsKey(def.id()), def.id() + " is not in the file");
                 assertNull(config.get(def.id()).destination(), def.id() + " has a destination before anybody chose one");
             }
+            assertEquals("Arène du jour", config.get(PortalDefs.ARENA).name(), "the arena portal keeps only its name");
         }
     }
 
@@ -57,11 +59,11 @@ class EgliseLogicTest
     void aCompleteDestinationIsActive()
     {
         final List<String> warnings = new ArrayList<>();
-        final var config = parse("{\"portails\": {\"arene_3\": {\"nom\": \"Arène du Croissant\", \"destination\": {\"dimension\": \"minecraft:the_nether\","
+        final var config = parse("{\"portails\": {\"donjon_3\": {\"nom\": \"Donjon du Croissant\", \"destination\": {\"dimension\": \"minecraft:the_nether\","
                                    + " \"x\": 10.5, \"y\": 64, \"z\": -3, \"orientation\": 90}}}}", warnings);
         assertEquals(List.of(), warnings);
-        final PortalConfig.Entry entry = config.get("arene_3");
-        assertEquals("Arène du Croissant", entry.name());
+        final PortalConfig.Entry entry = config.get("donjon_3");
+        assertEquals("Donjon du Croissant", entry.name());
         assertEquals("minecraft:the_nether", entry.destination().dimension().toString());
         assertEquals(10.5, entry.destination().x());
         assertEquals(-3, entry.destination().z());
@@ -83,14 +85,51 @@ class EgliseLogicTest
     void anUnknownPortalOrABrokenFileNeverBreaksTheRest()
     {
         final List<String> warnings = new ArrayList<>();
-        final var config = parse("{\"portails\": {\"arene_9\": {}, \"arene_1\": {\"destination\": {\"dimension\": \"minecraft:overworld\", \"x\": 0, \"y\": 70, \"z\": 0}}}}", warnings);
-        assertEquals(1, config.size());
-        assertNotNull(config.get("arene_1").destination());
+        final var config = parse("{\"portails\": {\"arene_1\": {}, \"donjon_1\": {\"destination\": {\"dimension\": \"minecraft:overworld\", \"x\": 0, \"y\": 70, \"z\": 0}}}}", warnings);
+        assertEquals(1, config.size(), "the old arena_1 is no portal anymore");
+        assertNotNull(config.get("donjon_1").destination());
         assertEquals(1, warnings.size());
         assertTrue(parse("[1, 2]", new ArrayList<>()).isEmpty());
     }
 
+    @Test
+    void theArenaKeepsOnlyItsNameAndSaysWhatItIgnores()
+    {
+        final List<String> warnings = new ArrayList<>();
+        final var config = parse("{\"portails\": {\"arene\": {\"nom\": \"Arène\", \"destination\": {\"dimension\": \"minecraft:overworld\", \"x\": 0, \"y\": 70, \"z\": 0},"
+                                   + " \"jours\": {\"3\": {}}}, \"donjon_2\": {\"jours\": {}}}}", warnings);
+        assertNull(config.get("arene").destination(), "the arena leads to the open arena, nowhere else");
+        assertEquals("Arène", config.get("arene").name());
+        assertEquals(3, warnings.size(), "the arena's destination and both \"jours\" are reported: " + warnings);
+        PortalConfig.put(config);
+        try
+        {
+            assertNull(PortalConfig.destination(PortalDefs.byId(PortalDefs.ARENA)));
+            assertEquals("Arène", PortalConfig.name(PortalDefs.byId(PortalDefs.ARENA)));
+        }
+        finally
+        {
+            PortalConfig.put(Map.of());
+        }
+    }
+
     // --- the waiting lines -------------------------------------------------------------------------------------
+
+    @Test
+    void aLineIsKeyedByItsPortalAndPeekChangesNothing()
+    {
+        final PortalQueues q = new PortalQueues();
+        final PortalDefs.Def dungeon = PortalDefs.byId("donjon_2");
+        assertEquals("donjon_2", PortalQueues.key(dungeon));
+        q.join(PortalQueues.key(dungeon), A, 40);
+        q.join(PortalQueues.key(dungeon), B, 50);
+        assertEquals(List.of(A, B), q.peek("donjon_2"));
+        assertEquals(List.of(A, B), q.peek("donjon_2"), "peeking twice gives the same line");
+        assertEquals(2, q.size("donjon_2"), "nobody left the line");
+        assertEquals(50, q.since("donjon_2", B));
+        assertEquals(-1, q.since("donjon_2", C));
+        assertEquals(List.of(), q.peek("donjon_3"));
+    }
 
     @Test
     void aLineKeepsItsOrderAndAPlayerWaitsAtOnePortalOnly()

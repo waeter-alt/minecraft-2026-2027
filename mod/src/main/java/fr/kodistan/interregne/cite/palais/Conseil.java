@@ -54,13 +54,12 @@ final class Conseil
         b.site.counter(BOARD_X, a, BOARD_Z, Direction.NORTH, "interregne:tableau_intendants");
         b.c.set(49, a, 27, Pen.MANNEQUIN.facing(Direction.NORTH));
         b.c.set(50, a, 27, Pen.MANNEQUIN.facing(Direction.NORTH));
-        // The north wall: the empire's banners either side of a great hearth of lanterns
+        // The north wall: a row of the empire's big banners, two blocks wide with a block between them (the two red hanging
+        // banners that stood under the row would have filled the gaps the big ones need)
         for (int x = 40; x <= 59; x += 3)
         {
-            Meubles.emblem(b, x, a + 4, 4, Direction.SOUTH);
+            Meubles.grandEmblem(b, x, a + 4, 4, Direction.SOUTH);
         }
-        Meubles.banner(b, 45, a + 3, 4, Direction.SOUTH);
-        Meubles.banner(b, 54, a + 3, 4, Direction.SOUTH);
         // Chandeliers hung from the beams
         for (final int z : new int[] {8, 16, 24, 32})
         {

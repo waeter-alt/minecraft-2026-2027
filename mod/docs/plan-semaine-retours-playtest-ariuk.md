@@ -22,13 +22,13 @@ Aucune PR ouverte et aucun worktree actif ne traite l'un de ces points (vérifi�
 **Ce qu'on a lu.**
 - Une route entre deux colonies ne se crée **que** par le bloc *Poste commercial* ([PosteCommercialBlock.java](mod/src/main/java/fr/kodistan/interregne/routes/PosteCommercialBlock.java)). Ce bloc n'est **que** dans l'onglet créatif « routes (test) » ([Routes.java](mod/src/main/java/fr/kodistan/interregne/routes/Routes.java)) : pas de recette, pas dans le catalogue, aucun écran n'y renvoie. En survie, le joueur ne peut littéralement pas l'obtenir.
 - L'onglet Diplomatie ([HubDiplomacyPage.java](mod/src/main/java/fr/kodistan/interregne/client/hut/HubDiplomacyPage.java)) affiche seulement « sans route » / « route en chantier » (ligne 262) : aucun bouton pour en ouvrir une. Le message du Relais dit « tracez la route avec le poste commercial » (RelaisBody ligne 240), ce qui renvoie vers un objet introuvable.
-- Vers la cité impériale : le bouton « Ouvrir la route impériale » existe dans le Relais commercial (RelaisBody, ligne 163), mais il faut que le Relais soit construit **et** qu'un Marché impérial existe. Sur un monde neuf il n'y en a aucun tant qu'un op n'a pas tapé `/commerce empire poser` (docs/plan-de-test-playtest.md, § 0 bis) : le bouton affiche alors « pas de route possible ». Il faut aussi 400 Couronnes dans le trésor.
+- Vers la cité impériale : le bouton « Ouvrir la route impériale » existe dans le Relais commercial (RelaisBody, ligne 163), mais il faut que le Relais soit construit **et** que les Entrepôts de la Couronne (alors « Marché ») existent. Sur un monde neuf il n'y en a aucun tant qu'un op n'a pas tapé `/commerce empire poser` (docs/plan-de-test-playtest.md, § 0 bis) : le bouton affiche alors « pas de route possible ». Il faut aussi 400 Couronnes dans le trésor.
 
 **Ce qu'on fait.**
 1. Bouton **« Tracer la route »** (prix dans le bouton, comme la convention du projet) sur chaque ligne d'allié de l'onglet Diplomatie, avec les états « étude en cours », « en chantier », « route de niveau N », « impossible : raison ». Côté serveur, réutiliser le chemin de [WarRoad.java](mod/src/main/java/fr/kodistan/interregne/routes/WarRoad.java) (même tracé et même chantier, sans bloc posé). Le Poste commercial reste pour l'amélioration des niveaux, mais devient un objet de la hutte/catalogue, plus un objet de test.
 2. Corriger les textes qui renvoient au poste (Relais, messages du bloc).
-3. Cité impériale : poser automatiquement le Marché impérial à la création du monde serveur (au lieu d'une commande op), et afficher dans le Relais *pourquoi* la route est impossible (Relais non construit, trésor insuffisant, aucun marché).
-4. Test : GameTest « deux colonies alliées → bouton → route achevée », et même chose vers le Marché impérial sur un monde neuf.
+3. Cité impériale : poser automatiquement les Entrepôts de la Couronne à la création du monde serveur (au lieu d'une commande op), et afficher dans le Relais *pourquoi* la route est impossible (Relais non construit, trésor insuffisant, aucun marché).
+4. Test : GameTest « deux colonies alliées → bouton → route achevée », et même chose vers les Entrepôts de la Couronne sur un monde neuf.
 
 **Taille** : M à L. **À trancher** : le prix d'une route entre colonies (aujourd'hui gratuite côté poste ?). On le lit dans la config avant de proposer.
 

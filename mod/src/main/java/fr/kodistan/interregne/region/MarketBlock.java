@@ -1,5 +1,7 @@
 package fr.kodistan.interregne.region;
 
+import fr.kodistan.interregne.economy.CitePayment;
+import fr.kodistan.interregne.economy.CitePurse;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.network.OpenMarketPayload;
 import fr.kodistan.interregne.network.RegionActionPayload;
@@ -22,8 +24,12 @@ import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * The Marché impérial, placed by the Intendants in the imperial city: buy any crate dear, sell it cheap.
- * Prices follow the Empire's stock of each crate (see {@link ImperialMarket}).
+ * The Entrepôts de la Couronne: buy any crate dear, sell it cheap. Prices follow the Empire's stock of each crate
+ * (see {@link ImperialMarket}).
+ * <p>
+ * Two blocks share it. {@code marche_imperial} is a dock: placing or using it makes it a destination of the caravans
+ * ({@link MarketSites}). {@code comptoir_entrepots}, the counter inside the city's warehouses, is not: a colony near
+ * the city would otherwise get an imperial road traced through the ramparts to it.
  */
 public class MarketBlock extends Block
 {
@@ -34,9 +40,18 @@ public class MarketBlock extends Block
      */
     private static final int MAX_BATCH = Crates.STACK_SIZE;
 
-    public MarketBlock(final Properties properties)
+    private final boolean dock;
+
+    public MarketBlock(final Properties properties, final boolean dock)
     {
         super(properties);
+        this.dock = dock;
+    }
+
+    /** Whether caravans may arrive here. */
+    public boolean dock()
+    {
+        return dock;
     }
 
     @Override
@@ -44,10 +59,12 @@ public class MarketBlock extends Block
     {
         if (player instanceof ServerPlayer serverPlayer)
         {
-            // A market placed before the registry existed gets known the first time it is used
-            MarketSites.get(serverPlayer.server).add(pos.immutable());
-            sendWindow(serverPlayer, pos);
-            level.playSound(null, pos, SoundEvents.VILLAGER_TRADE, SoundSource.BLOCKS, 0.5F, 1.0F);
+            if (dock)
+            {
+                // A market placed before the registry existed gets known the first time it is used
+                MarketSites.get(serverPlayer.server).add(pos.immutable());
+            }
+            open(serverPlayer, pos);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
@@ -55,7 +72,7 @@ public class MarketBlock extends Block
     @Override
     protected void onPlace(final BlockState state, final Level level, final BlockPos pos, final BlockState oldState, final boolean movedByPiston)
     {
-        if (level instanceof net.minecraft.server.level.ServerLevel serverLevel && !state.is(oldState.getBlock()))
+        if (dock && level instanceof net.minecraft.server.level.ServerLevel serverLevel && !state.is(oldState.getBlock()))
         {
             MarketSites.get(serverLevel.getServer()).add(pos.immutable());
         }
@@ -63,9 +80,21 @@ public class MarketBlock extends Block
 
     public static void onAction(final RegionActionPayload payload, final ServerPlayer player)
     {
-        if (!(player.level().getBlockState(payload.block()).getBlock() instanceof MarketBlock)
-              || player.distanceToSqr(payload.block().getCenter()) > REACH_SQ
+        // Distance first: a position from the client read before it loads (and generates) a chunk anywhere (CIT-05)
+        if (player.distanceToSqr(payload.block().getCenter()) > REACH_SQ
+              || !(player.level().getBlockState(payload.block()).getBlock() instanceof MarketBlock)
               || payload.crate() < 0 || payload.crate() >= Crate.values().length)
+        {
+            return;
+        }
+        // A packet sent at the instant of a death is handled on the corpse: what it gives lands in an inventory the respawn
+        // throws away (SAB-A01)
+        if (!player.isAlive())
+        {
+            return;
+        }
+        // A double click: both packets leave before the window refreshes, each a valid action; the second is dropped (SAB-A02)
+        if (fr.kodistan.interregne.cite.shop.DoubleAchat.repete(player, "marche " + payload.block() + " " + payload.action() + " " + payload.crate() + " " + payload.amount()))
         {
             return;
         }
@@ -76,7 +105,7 @@ public class MarketBlock extends Block
 
         if (payload.action() == RegionActionPayload.MARKET_BUY)
         {
-            buy(player, market, inventory, crate, amount);
+            buy(player, market, inventory, crate, amount, dockAt(player, payload.block()));
         }
         else if (payload.action() == RegionActionPayload.MARKET_SELL)
         {
@@ -85,7 +114,8 @@ public class MarketBlock extends Block
         sendWindow(player, payload.block());
     }
 
-    private static void buy(final ServerPlayer player, final ImperialMarket market, final IItemHandler inventory, final Crate crate, final int wanted)
+    private static void buy(final ServerPlayer player, final ImperialMarket market, final IItemHandler inventory, final Crate crate, final int wanted,
+      final boolean dock)
     {
         final int amount = Math.min(wanted, market.stock(crate));
         if (amount <= 0)
@@ -94,9 +124,21 @@ public class MarketBlock extends Block
             return;
         }
         final long price = market.buyTotal(crate, amount);
-        // Treasury first, then purse, as for buildings and contracts: a new colony's money sits in its treasury
+        String note = "";
+        if (!dock)
+        {
+            final CitePayment payment = CitePayment.pay(player, price);
+            if (payment == null)
+            {
+                player.sendSystemMessage(Component.literal(crate.count(amount) + " pour " + Wallet.couronnes(price, null) + " : " + CitePurse.of(player).refusal(price))
+                                           .withStyle(ChatFormatting.RED));
+                return;
+            }
+            note = payment.note();
+        }
+        // On a dock: treasury first, then purse, as for buildings and contracts: a new colony's money sits in its treasury
         final com.minecolonies.api.colony.IColony colony = com.minecolonies.api.colony.IColonyManager.getInstance().getIColonyByOwner(player.level(), player);
-        if (fr.kodistan.interregne.economy.TreasuryPayment.pay(player, colony, price) == null)
+        if (dock && fr.kodistan.interregne.economy.TreasuryPayment.pay(player, colony, price) == null)
         {
             final long treasury = colony == null ? 0 : fr.kodistan.interregne.economy.RegionalTreasury.get(player.server).balance(colony);
             player.sendSystemMessage(Component.literal("Il te faut " + Wallet.couronnes(price, null) + " pour " + crate.count(amount) + " (tu en as "
@@ -109,7 +151,7 @@ public class MarketBlock extends Block
         {
             player.drop(rest, false);
         }
-        player.sendSystemMessage(Component.literal("Acheté : " + crate.count(amount) + " pour " + Wallet.couronnes(price, null) + ".").withStyle(ChatFormatting.GOLD));
+        player.sendSystemMessage(Component.literal("Acheté : " + crate.count(amount) + " pour " + Wallet.couronnes(price, null) + note + ".").withStyle(ChatFormatting.GOLD));
         player.playNotifySound(SoundEvents.VILLAGER_YES, SoundSource.BLOCKS, 0.5F, 1.0F);
     }
 
@@ -130,6 +172,15 @@ public class MarketBlock extends Block
         player.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.5F, 0.8F);
     }
 
+    /**
+     * Opens the window of the market at {@code pos} for the player, as a click on it does (the warehouse clerk uses it).
+     */
+    public static void open(final ServerPlayer player, final BlockPos pos)
+    {
+        sendWindow(player, pos);
+        player.level().playSound(null, pos, SoundEvents.VILLAGER_TRADE, SoundSource.BLOCKS, 0.5F, 1.0F);
+    }
+
     private static void sendWindow(final ServerPlayer player, final BlockPos pos)
     {
         final ImperialMarket market = ImperialMarket.get(player.server);
@@ -146,10 +197,18 @@ public class MarketBlock extends Block
             stock[crate.ordinal()] = market.stock(crate);
             carried[crate.ordinal()] = CrateStores.count(inventory, crate);
         }
-        PacketDistributor.sendToPlayer(player, new OpenMarketPayload(pos, buy, sell, stock, carried, Wallet.value(inventory) + treasuryOf(player)));
+        final boolean dock = dockAt(player, pos);
+        PacketDistributor.sendToPlayer(player,
+          new OpenMarketPayload(pos, buy, sell, stock, carried, dock ? Wallet.value(inventory) + treasuryOf(player) : 0, !dock));
     }
 
-    /** What the player's colony treasury adds to a purchase: buying spends it first. */
+    /** Whether this market is a dock, paid from the regional treasury; the counter inside the city is paid by its own rule. */
+    private static boolean dockAt(final ServerPlayer player, final BlockPos pos)
+    {
+        return player.level().getBlockState(pos).getBlock() instanceof MarketBlock block && block.dock;
+    }
+
+    /** What the player's colony treasury adds to a purchase on a dock: buying spends it first. */
     private static long treasuryOf(final ServerPlayer player)
     {
         final com.minecolonies.api.colony.IColony colony = com.minecolonies.api.colony.IColonyManager.getInstance().getIColonyByOwner(player.level(), player);

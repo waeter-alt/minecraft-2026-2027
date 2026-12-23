@@ -2,25 +2,41 @@ package fr.kodistan.interregne.cite.sud;
 
 import fr.kodistan.interregne.cite.build.Brush;
 import fr.kodistan.interregne.cite.build.Canvas;
+import fr.kodistan.interregne.cite.build.Marker;
 import fr.kodistan.interregne.cite.build.Mat;
+import fr.kodistan.interregne.cite.build.MemoryCanvas;
+import fr.kodistan.interregne.cite.build.Palette.Roof;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.kit.FoyerBlock;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CandleBlock;
 import net.minecraft.world.level.block.ChainBlock;
 import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.block.state.properties.SlabType;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.function.IntBinaryOperator;
+
 /**
  * Small drawing helpers shared by the south and class-quarter buildings: furniture, lamps, signs, paving, round
- * walls. Everything draws in the building's own frame (front toward +z).
+ * walls. Everything draws in the building's own frame (front toward +z), except {@link #eclairer}, which lights a whole
+ * building once drawn.
  */
-final class Bati
+public final class Bati
 {
     /** The building's own door column when it is within a block of the declared one (the gate lines up with it), else the declared one. */
     static int near(final int own, final int declared)
@@ -38,6 +54,54 @@ final class Bati
     static final Mat TONNEAU    = Mat.kit("tonneau_couche", Blocks.BARREL);
     static final Mat ETAL       = Mat.kit("etal_marche", Blocks.SPRUCE_SLAB);
     static final Mat GIROUETTE  = Mat.kit("girouette", Blocks.LIGHTNING_ROD);
+
+    // Materials of the south axis concepts (cite-imperiale-concepts.md: forge, stables, apothecary, bazaar, jeweller's)
+    static final Mat  PIERRE_NOIRE    = Mat.kit("pierre_noire", Blocks.POLISHED_BLACKSTONE_BRICKS);
+    static final Mat  BRIQUE_SOMBRE   = Mat.kit("brique_sombre", Blocks.NETHER_BRICKS);
+    static final Mat  BARDAGE_CLAIR   = Mat.kit("bardage_clair", Blocks.BIRCH_PLANKS);
+    static final Mat  CREPI_SAUGE     = Mat.kit("crepi_sauge", Blocks.GREEN_TERRACOTTA);
+    static final Mat  HERBES_SECHEES  = Mat.kit("herbes_sechees", Blocks.HANGING_ROOTS);
+    static final Mat  BALLOT          = Mat.kit("ballot", Blocks.BROWN_WOOL);
+    static final Mat  CADRE_DORE      = Mat.kit("cadre_dore", Blocks.GOLD_BLOCK);
+    static final Roof CHAUME          = new Roof(Mat.kit("chaume_escalier", Blocks.BAMBOO_STAIRS), Mat.kit("chaume_dalle", Blocks.BAMBOO_SLAB),
+      Mat.kit("chaume", Blocks.BAMBOO_PLANKS));
+    static final Roof TUILE_TURQUOISE = new Roof(Mat.kit("tuile_turquoise_escalier", Blocks.WARPED_STAIRS), Mat.kit("tuile_turquoise_dalle", Blocks.WARPED_SLAB),
+      Mat.kit("tuile_turquoise", Blocks.WARPED_PLANKS));
+
+    /** The striped cloth of a bazaar tent (orange, turquoise or jaune): its full block. */
+    static Mat toile(final String couleur)
+    {
+        return Mat.kit("toile_tente_" + couleur, switch (couleur)
+        {
+            case "orange" -> Blocks.ORANGE_WOOL;
+            case "turquoise" -> Blocks.CYAN_WOOL;
+            default -> Blocks.YELLOW_WOOL;
+        });
+    }
+
+    /** The same cloth as a slope. */
+    static Mat toilePente(final String couleur)
+    {
+        return Mat.kit("toile_tente_" + couleur + "_escalier", switch (couleur)
+        {
+            case "orange" -> Blocks.ACACIA_STAIRS;
+            case "turquoise" -> Blocks.WARPED_STAIRS;
+            default -> Blocks.BAMBOO_STAIRS;
+        });
+    }
+
+    /**
+     * An invisible source of particles (smoke, sparks, bubbles, glints...). Nothing is drawn when the kit block is not
+     * registered: the checks count it as air anyway.
+     */
+    static void foyer(final Canvas c, final int x, final int y, final int z, final FoyerBlock.Effet effet)
+    {
+        final BlockState s = Mat.kit(FoyerBlock.ID, Blocks.AIR).get();
+        if (s.hasProperty(FoyerBlock.EFFET))
+        {
+            c.set(x, y, z, s.setValue(FoyerBlock.EFFET, effet));
+        }
+    }
 
     private Bati()
     {
@@ -320,6 +384,425 @@ final class Bati
         if (c.isAir(cell[0], y, cell[1]) && !c.isAir(cell[0] + out.getStepX(), y, cell[1] + out.getStepZ()))
         {
             c.set(cell[0], y, cell[1], face(block, out.getOpposite()));
+        }
+    }
+
+    /**
+     * Lights a building drawn in memory (plan coordinates) so that no monster can spawn under its roofs: as long as a covered
+     * cell where a mob could stand (two free blocks over a full one, something drawn higher up) gets no block light, a lantern
+     * is hung from the ceiling near the middle of that dark area, on a chain when the room is tall, or set on the floor in a
+     * corner where the ceiling is too low to walk under. Returns the number of lanterns placed.
+     * <p>
+     * The light is worked out as the game does, from the canvas alone (light of each block, how much each lets through), but
+     * on the safe side: a half block, a stair or anything shaped is taken as a wall, and lamps outside the plot do not count.
+     */
+    public static int eclairer(final MemoryCanvas c, final Site.Area plot, final IntBinaryOperator ground)
+    {
+        final int[] b = c.bounds();
+        if (b == null)
+        {
+            return 0;
+        }
+        final Lumiere l = new Lumiere(c, plot, ground, b);
+        final Set<Long> standing = new HashSet<>();
+        for (final Marker m : c.markers())
+        {
+            standing.add(BlockPos.asLong(m.x(), m.y(), m.z()));
+        }
+        int placed = 0;
+        // Each lantern lights at least the cell it was put for: the loop ends, the cap only guards against a canvas gone wrong
+        for (int guard = 0; guard < 400; guard++)
+        {
+            final int first = l.firstDark();
+            if (first < 0)
+            {
+                break;
+            }
+            final List<Integer> zone = l.darkZone(first);
+            double sx = 0;
+            double sy = 0;
+            double sz = 0;
+            for (final int i : zone)
+            {
+                sx += l.x(i);
+                sy += l.y(i);
+                sz += l.z(i);
+            }
+            final double cx = sx / zone.size();
+            final double cy = sy / zone.size();
+            final double cz = sz / zone.size();
+            zone.sort((i, j) -> Double.compare(dist2(l, i, cx, cy, cz), dist2(l, j, cx, cy, cz)));
+            // Away from any decoration first, then only out of what a wall decoration covers, then anywhere: a hanging lantern
+            // next to a decoration is still better than one standing in the way on the floor
+            int lamp = -1;
+            for (int pass = 0; pass < 3 && lamp < 0; pass++)
+            {
+                for (final int i : zone)
+                {
+                    lamp = l.hang(i, pass);
+                    if (lamp >= 0)
+                    {
+                        break;
+                    }
+                }
+            }
+            if (lamp < 0)
+            {
+                int pick = first;
+                for (final int i : zone)
+                {
+                    if (!standing.contains(BlockPos.asLong(l.x(i), l.y(i), l.z(i))) && l.corner(i) && l.clearOfDecor(i))
+                    {
+                        pick = i;
+                        break;
+                    }
+                }
+                lamp = l.stand(pick);
+            }
+            l.spread(lamp);
+            placed++;
+        }
+        return placed;
+    }
+
+    /**
+     * The survey behind {@link #eclairer}, without changing anything: {covered cells where a mob could stand with no block
+     * light, covered free cells with no block light}. The second is the coarse count of the city's survey (attics included).
+     */
+    public static int[] releverObscurite(final MemoryCanvas c, final Site.Area plot, final IntBinaryOperator ground)
+    {
+        final int[] b = c.bounds();
+        if (b == null)
+        {
+            return new int[] {0, 0};
+        }
+        return new Lumiere(c, plot, ground, b).count();
+    }
+
+    private static double dist2(final Lumiere l, final int i, final double cx, final double cy, final double cz)
+    {
+        final double dx = l.x(i) - cx;
+        final double dy = l.y(i) - cy;
+        final double dz = l.z(i) - cz;
+        return dx * dx + dy * dy * 4 + dz * dz;
+    }
+
+    /** Block light over the box of a drawn building, and the lanterns that go with it. */
+    private static final class Lumiere
+    {
+        private final MemoryCanvas      c;
+        private final Site.Area         plot;
+        private final IntBinaryOperator ground;
+        private final int               x0, y0, z0, nx, ny, nz;
+        private final byte[]            light;
+        /** Highest drawn non-air block of each column, or {@code Integer.MIN_VALUE}. */
+        private final int[]             top;
+
+        Lumiere(final MemoryCanvas c, final Site.Area plot, final IntBinaryOperator ground, final int[] b)
+        {
+            this.c = c;
+            this.plot = plot;
+            this.ground = ground;
+            x0 = b[0];
+            y0 = b[1] - 1;
+            z0 = b[2];
+            nx = b[3] - b[0] + 1;
+            ny = b[4] - b[1] + 3;
+            nz = b[5] - b[2] + 1;
+            light = new byte[nx * ny * nz];
+            top = new int[nx * nz];
+            java.util.Arrays.fill(top, Integer.MIN_VALUE);
+            final ArrayDeque<Integer> queue = new ArrayDeque<>();
+            for (int i = 0; i < light.length; i++)
+            {
+                final BlockState s = state(x(i), y(i), z(i));
+                if (!s.isAir())
+                {
+                    final int col = (x(i) - x0) * nz + (z(i) - z0);
+                    top[col] = Math.max(top[col], y(i));
+                }
+                final int e = s.getLightEmission(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+                if (e > 0)
+                {
+                    light[i] = (byte) e;
+                    queue.add(i);
+                }
+            }
+            flood(queue);
+        }
+
+        int x(final int i)
+        {
+            return x0 + i / (ny * nz);
+        }
+
+        int y(final int i)
+        {
+            return y0 + (i / nz) % ny;
+        }
+
+        int z(final int i)
+        {
+            return z0 + i % nz;
+        }
+
+        private int index(final int x, final int y, final int z)
+        {
+            if (x < x0 || y < y0 || z < z0 || x >= x0 + nx || y >= y0 + ny || z >= z0 + nz)
+            {
+                return -1;
+            }
+            return ((x - x0) * ny + (y - y0)) * nz + (z - z0);
+        }
+
+        /** What stands at a cell in the world: what was drawn, or the natural ground below the terrain line. */
+        private BlockState state(final int x, final int y, final int z)
+        {
+            if (!c.drawn(x, y, z) && y <= ground.applyAsInt(x, z))
+            {
+                return Blocks.STONE.defaultBlockState();
+            }
+            return c.get(x, y, z);
+        }
+
+        /** How much light a cell takes on its way through (15: none passes). Shaped blocks count as walls, to be safe. */
+        private int dampening(final BlockState s)
+        {
+            if (s.isAir())
+            {
+                return 1;
+            }
+            if (s.useShapeForLightOcclusion())
+            {
+                return 15;
+            }
+            return Math.max(1, s.getLightBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO));
+        }
+
+        private void flood(final ArrayDeque<Integer> queue)
+        {
+            while (!queue.isEmpty())
+            {
+                final int i = queue.poll();
+                final int x = x(i);
+                final int y = y(i);
+                final int z = z(i);
+                for (final Direction d : Direction.values())
+                {
+                    final int j = index(x + d.getStepX(), y + d.getStepY(), z + d.getStepZ());
+                    if (j < 0)
+                    {
+                        continue;
+                    }
+                    final int v = light[i] - dampening(state(x + d.getStepX(), y + d.getStepY(), z + d.getStepZ()));
+                    if (v > light[j])
+                    {
+                        light[j] = (byte) v;
+                        queue.add(j);
+                    }
+                }
+            }
+        }
+
+        private boolean sturdy(final BlockState s)
+        {
+            return s.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+        }
+
+        /** A free cell under a roof: something drawn above head height. */
+        private boolean covered(final int x, final int y, final int z)
+        {
+            return state(x, y, z).isAir() && top[(x - x0) * nz + (z - z0)] > y + 1;
+        }
+
+        /** Where a mob could appear: on the plot, two free cells over a full block, under a roof. */
+        private boolean spawnable(final int i)
+        {
+            final int x = x(i);
+            final int y = y(i);
+            final int z = z(i);
+            return plot.contains(x, z) && covered(x, y, z) && state(x, y + 1, z).isAir() && sturdy(state(x, y - 1, z));
+        }
+
+        int firstDark()
+        {
+            for (int i = 0; i < light.length; i++)
+            {
+                if (light[i] == 0 && spawnable(i))
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        /** The spawnable cells of the dark pocket around {@code from} (reached through free, unlit cells), {@code from} first. */
+        List<Integer> darkZone(final int from)
+        {
+            final List<Integer> out = new ArrayList<>();
+            final Set<Integer> seen = new HashSet<>();
+            final ArrayDeque<Integer> queue = new ArrayDeque<>();
+            queue.add(from);
+            seen.add(from);
+            while (!queue.isEmpty() && seen.size() < 6000)
+            {
+                final int i = queue.poll();
+                if (spawnable(i))
+                {
+                    out.add(i);
+                }
+                for (final Direction d : Direction.values())
+                {
+                    final int x = x(i) + d.getStepX();
+                    final int y = y(i) + d.getStepY();
+                    final int z = z(i) + d.getStepZ();
+                    final int j = index(x, y, z);
+                    if (j >= 0 && light[j] == 0 && plot.contains(x, z) && state(x, y, z).isAir() && seen.add(j))
+                    {
+                        queue.add(j);
+                    }
+                }
+            }
+            return out;
+        }
+
+        /**
+         * Hangs a lantern over the cell when its ceiling is a full block at least three blocks up (the lantern then sits above
+         * a player's head), at most two chain links below it. Returns the lantern's cell, or -1.
+         */
+        int hang(final int i, final int care)
+        {
+            final int x = x(i);
+            final int y = y(i);
+            final int z = z(i);
+            int yc = y + 2;
+            while (yc < y0 + ny && state(x, yc, z).isAir())
+            {
+                yc++;
+            }
+            if (yc - y < 3 || yc >= y0 + ny || !sturdy(state(x, yc, z)))
+            {
+                return -1;
+            }
+            final int yl = Math.max(y + 2, yc - 3);
+            for (int k = yl; k < yc; k++)
+            {
+                if (care == 0 && !clearOfDecor(x, k, z) || care == 1 && !clearOfWallDecor(x, k, z))
+                {
+                    return -1;
+                }
+            }
+            for (int k = yl + 1; k < yc; k++)
+            {
+                c.set(x, k, z, chain());
+            }
+            Brush.hangingLantern(c, x, yl, z);
+            return index(x, yl, z);
+        }
+
+        /**
+         * Whether no decoration touches the cell, diagonals included: a big banner or a giant tile is drawn over the cells
+         * around its own, and a lantern there would cut through it. Stairs and slabs are only the building's own shape.
+         */
+        boolean clearOfDecor(final int x, final int y, final int z)
+        {
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    for (int dz = -1; dz <= 1; dz++)
+                    {
+                        final BlockState s = state(x + dx, y + dy, z + dz);
+                        if (!s.isAir() && !sturdy(s) && !(s.getBlock() instanceof StairBlock) && !(s.getBlock() instanceof SlabBlock))
+                        {
+                            return false;
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+
+        /**
+         * Whether the cell is out of what a decoration hung on a wall covers beside it (a big banner spreads a block to each
+         * side, above and below its anchor, flat against the wall).
+         */
+        boolean clearOfWallDecor(final int x, final int y, final int z)
+        {
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    for (int dz = -1; dz <= 1; dz++)
+                    {
+                        final BlockState s = state(x + dx, y + dy, z + dz);
+                        if (s.isAir() || sturdy(s) || s.getBlock() instanceof StairBlock || !s.hasProperty(BlockStateProperties.HORIZONTAL_FACING))
+                        {
+                            continue;
+                        }
+                        final Direction f = s.getValue(BlockStateProperties.HORIZONTAL_FACING);
+                        if ((f.getAxis() == Direction.Axis.X ? dx : dz) == 0)
+                        {
+                            return false;
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+
+        boolean clearOfDecor(final int i)
+        {
+            return clearOfDecor(x(i), y(i), z(i));
+        }
+
+        /** Whether two walls meet at the cell (a corner, where a lantern on the floor is out of the way). */
+        boolean corner(final int i)
+        {
+            final int x = x(i);
+            final int y = y(i);
+            final int z = z(i);
+            final boolean n = !state(x, y, z - 1).isAir();
+            final boolean s = !state(x, y, z + 1).isAir();
+            final boolean e = !state(x + 1, y, z).isAir();
+            final boolean w = !state(x - 1, y, z).isAir();
+            return (n || s) && (e || w);
+        }
+
+        /** A lantern standing on the floor of the cell. */
+        int stand(final int i)
+        {
+            final BlockState l = Palettes.LANTERNE.get();
+            c.set(x(i), y(i), z(i), l.hasProperty(LanternBlock.HANGING) ? l.setValue(LanternBlock.HANGING, false) : l);
+            return i;
+        }
+
+        /** Spreads the light of the lantern just placed at cell {@code i}. */
+        void spread(final int i)
+        {
+            light[i] = (byte) Math.max(light[i], Math.max(1, state(x(i), y(i), z(i)).getLightEmission(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)));
+            final ArrayDeque<Integer> queue = new ArrayDeque<>();
+            queue.add(i);
+            flood(queue);
+        }
+
+        int[] count()
+        {
+            int mobs = 0;
+            int all = 0;
+            for (int i = 0; i < light.length; i++)
+            {
+                if (light[i] != 0 || !plot.contains(x(i), z(i)) || !covered(x(i), y(i), z(i)))
+                {
+                    continue;
+                }
+                all++;
+                if (spawnable(i))
+                {
+                    mobs++;
+                }
+            }
+            return new int[] {mobs, all};
         }
     }
 }

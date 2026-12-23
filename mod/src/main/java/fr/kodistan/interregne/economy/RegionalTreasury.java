@@ -265,6 +265,33 @@ public final class RegionalTreasury extends SavedData
         return entry;
     }
 
+    /**
+     * A deleted colony's treasury (balance, bank level, bank) is dropped: a town founded later under the same id starts empty.
+     */
+    public void forget(final String colonyKey)
+    {
+        if (treasuries.remove(colonyKey) != null)
+        {
+            changed.remove(colonyKey);
+            setDirty();
+        }
+    }
+
+    /** The colony keys of this dimension that hold a treasury, as {@link #keyOf} builds them. */
+    public java.util.Set<String> keysIn(final ResourceKey<Level> dimension)
+    {
+        final String prefix = dimension.location() + "|";
+        final java.util.Set<String> keys = new java.util.HashSet<>();
+        for (final String key : treasuries.keySet())
+        {
+            if (key.startsWith(prefix))
+            {
+                keys.add(key);
+            }
+        }
+        return keys;
+    }
+
     @Override
     public CompoundTag save(final CompoundTag tag, final HolderLookup.Provider provider)
     {

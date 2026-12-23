@@ -79,7 +79,7 @@ public final class EnchanterScreen extends ModuleScreen
         final List<IBuildingView> workplaces = workplaces();
         if (workplaces.isEmpty())
         {
-            return Ui.wrapped(graphics, font, Component.literal("Aucun lieu de travail dans la colonie."), x + 2, y + 2, width - (2), Palette.MUTED, 10) + 4;
+            return Ui.wrapped(graphics, font, Component.literal("Aucun lieu de travail dans la ville."), x + 2, y + 2, width - (2), Palette.MUTED, 10) + 4;
         }
         final int columnW = (width - 3) / 2;
         for (int i = 0; i < workplaces.size(); i++)

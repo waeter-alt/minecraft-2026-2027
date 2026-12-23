@@ -21,7 +21,7 @@ public final class ClientDiplomacy
     public static void put(final DiplomacySyncPayload payload)
     {
         BY_COLONY.put(payload.colony(), payload);
-        RECEIVED_AT.put(payload.colony(), System.currentTimeMillis());
+        RECEIVED_AT.put(payload.colony(), net.minecraft.Util.getMillis());
     }
 
     @Nullable
@@ -33,7 +33,7 @@ public final class ClientDiplomacy
     /** Seconds since the colony's last sync arrived, to run a war notice's countdown between two syncs. */
     public static int secondsSince(final int colony)
     {
-        return (int) ((System.currentTimeMillis() - RECEIVED_AT.getOrDefault(colony, System.currentTimeMillis())) / 1000);
+        return (int) ((net.minecraft.Util.getMillis() - RECEIVED_AT.getOrDefault(colony, net.minecraft.Util.getMillis())) / 1000);
     }
 
     public static void refresh(final int colony)

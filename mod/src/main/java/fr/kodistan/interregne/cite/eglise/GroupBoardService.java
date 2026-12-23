@@ -32,7 +32,8 @@ public final class GroupBoardService
 
     private static boolean boardAt(final ServerPlayer player, final BlockPos pos)
     {
-        return player.serverLevel().getBlockState(pos).getBlock() instanceof GroupBoardBlock && player.distanceToSqr(pos.getCenter()) <= REACH_SQ;
+        // Distance first: a position from the client read before it loads (and generates) a chunk anywhere (CIT-04)
+        return player.distanceToSqr(pos.getCenter()) <= REACH_SQ && player.serverLevel().getBlockState(pos).getBlock() instanceof GroupBoardBlock;
     }
 
     /**

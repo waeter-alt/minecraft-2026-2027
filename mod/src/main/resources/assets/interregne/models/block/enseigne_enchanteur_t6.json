@@ -1,0 +1,40 @@
+{
+  "textures": {
+    "0": "interregne:block/mat_enseigne_enchanteur",
+    "particle": "interregne:block/mat_enseigne_enchanteur"
+  },
+  "elements": [
+    {
+      "from": [
+        -16,
+        -16,
+        3
+      ],
+      "to": [
+        32,
+        32,
+        4.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.5,
+            0.5,
+            3.5,
+            3.5
+          ],
+          "texture": "#0"
+        },
+        "south": {
+          "uv": [
+            5.5,
+            0.5,
+            8.5,
+            3.5
+          ],
+          "texture": "#0"
+        }
+      }
+    }
+  ]
+}

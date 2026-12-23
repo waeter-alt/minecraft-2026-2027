@@ -9,14 +9,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * The town crier explains the Marché impérial and reads out today's prices, taken live from the Empire's stock.
+ * The town crier explains the Entrepôts de la Couronne and reads out today's prices, taken live from the Empire's stock.
  */
 final class CrieurMarche implements ShopBehaviour
 {
     @Override
     public boolean interact(final ServerPlayer player, final ShopkeeperEntity vendor)
     {
-        say(player, "Oyez, oyez ! Au Marché impérial, on achète et on vend des caisses de marchandises.");
+        say(player, "Oyez, oyez ! Aux Entrepôts de la Couronne, on achète et on vend des caisses de marchandises.");
         say(player, "L'Empire vend cher et rachète bas : plus un stock s'épuise, plus son prix monte ; plus il déborde, plus il baisse.");
         final ImperialMarket market = ImperialMarket.get(player.server);
         for (final Crate crate : Crate.values())
@@ -24,7 +24,7 @@ final class CrieurMarche implements ShopBehaviour
             player.sendSystemMessage(Component.literal("  • " + crate.displayName() + " : l'Empire la vend " + market.buyPrice(crate) + ", la rachète " + market.sellPrice(crate)
                                                          + " (stock " + market.stock(crate) + ")").withStyle(ChatFormatting.YELLOW));
         }
-        say(player, "Pour les grosses cargaisons, passe par le Relais commercial de ta colonie : les caravanes font le trajet pour toi.");
+        say(player, "Pour les grosses cargaisons, passe par le Relais commercial de ta ville : les caravanes font le trajet pour toi.");
         return true;
     }
 

@@ -106,7 +106,7 @@ public final class HireScreen extends ParchmentScreen
         if (parent == null)
         {
             // Opened from one of MineColonies' windows: back to the building, as its cancel button did
-            building.openGui(false);
+            backToBuilding(building);
             return;
         }
         super.onClose();
@@ -489,7 +489,7 @@ public final class HireScreen extends ParchmentScreen
     {
         return switch (mode)
         {
-            case DEFAULT -> "selon la colonie";
+            case DEFAULT -> "selon la ville";
             case AUTO -> "automatique";
             case MANUAL -> "manuelle";
             case LOCKED -> "verrouillée";
@@ -501,8 +501,8 @@ public final class HireScreen extends ParchmentScreen
         final boolean colonyManual = building.getColony().isManualHiring();
         return switch (mode)
         {
-            case DEFAULT -> "Suit le réglage de la colonie (" + (colonyManual ? "manuelle" : "automatique") + "). Clique pour changer.";
-            case AUTO -> "La colonie place d'elle-même ses citoyens sans emploi ici. Clique pour changer.";
+            case DEFAULT -> "Suit le réglage de la ville (" + (colonyManual ? "manuelle" : "automatique") + "). Clique pour changer.";
+            case AUTO -> "La ville place d'elle-même ses citoyens sans emploi ici. Clique pour changer.";
             case MANUAL -> "Toi seul choisis qui travaille ici. Clique pour changer.";
             case LOCKED -> "Personne n'est placé ici. Clique pour changer.";
         };

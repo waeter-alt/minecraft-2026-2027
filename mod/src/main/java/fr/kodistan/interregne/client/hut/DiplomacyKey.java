@@ -83,9 +83,8 @@ public final class DiplomacyKey
                 ColonyHubScreen.openOn(view.getTownHall(), ColonyHubScreen.Page.DIPLOMACY);
                 return;
             }
-            minecraft.player.displayClientMessage(Component.literal(colony == null
-              ? "Diplomatie : vous n'avez pas de colonie (ou elle n'est pas encore chargée)."
-              : "Diplomatie : votre colonie n'a pas encore d'hôtel de ville."), true);
+            // Curios opens its screen on the same default G: only our line, short (naif-3, 003)
+            minecraft.player.displayClientMessage(Component.literal("Fonde d'abord ta ville."), true);
         }
     }
 }

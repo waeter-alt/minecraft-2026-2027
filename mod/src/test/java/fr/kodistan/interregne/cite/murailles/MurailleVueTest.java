@@ -117,7 +117,7 @@ class MurailleVueTest
         {
             for (int z = z0; z <= z1; z++)
             {
-                for (int y = 40; y < 170; y++)
+                for (int y = 40; y < 230; y++)
                 {
                     if (!c.get(x, y, z).isAir())
                     {
@@ -141,7 +141,7 @@ class MurailleVueTest
         {
             for (int a = a0; a <= a1; a++)
             {
-                for (int y = 40; y < 170; y++)
+                for (int y = 40; y < 230; y++)
                 {
                     if (!(alongX ? c.get(a, y, f) : c.get(f, y, a)).isAir())
                     {
@@ -177,6 +177,33 @@ class MurailleVueTest
         // gate, b: round the side gate
         coupesTravers(east, dir, "coupe-est-a", eastWall, new double[] {15, 35, 57, 75}, 14);
         coupesTravers(east, dir, "coupe-est-b", eastWall, new double[] {g - 25, g - 7, g, g + 7}, 14);
+    }
+
+    /**
+     * The towers at twice their height (conception cite-b2a §2.3): one of each kind seen whole, and cut through the middle both
+     * ways to see the storeys, the ladders and the spiral stair; a stretch of side wall with its arcades and covered walk.
+     */
+    @Test
+    void toursB2a()
+    {
+        final File dir = CiteShots.folder("murailles/b2a");
+        final MemoryCanvas tours = build("tours");
+        for (final Rempart.Kind kind : new Rempart.Kind[] {Rempart.Kind.FLANC, Rempart.Kind.JONCTION, Rempart.Kind.COIN, Rempart.Kind.BASTION})
+        {
+            final Rempart.Round t = REMPART.rounds(kind).get(0);
+            final String n = kind.name().toLowerCase(java.util.Locale.ROOT);
+            final int m = t.r() + 4;
+            vue(tours, dir, "tour-" + n, t.x() - m, t.z() - m, t.x() + m, t.z() + m, Math.max(5, 160 / (2 * m)), 0, 2);
+            coupe(tours, dir, "coupe-tour-" + n + "-x", true, new int[] {t.z()}, t.x() - m, t.x() + m, Math.max(5, 200 / (2 * m)));
+            coupe(tours, dir, "coupe-tour-" + n + "-z", false, new int[] {t.x()}, t.z() - m, t.z() + m, Math.max(5, 200 / (2 * m)));
+        }
+        final Rempart.Cote w = eastWall();
+        final MemoryCanvas east = new MemoryCanvas();
+        build("courtine_" + w.index).forEach(east::set);
+        tours.forEach(east::set);
+        vue(east, dir, "courtine-est-face", box(w, 0, Math.min(w.seg.length, 120), -10, 14), 7, 0, 1);
+        vue(east, dir, "courtine-est-ville", box(w, 0, Math.min(w.seg.length, 120), -10, 14), 7, 2, 3);
+        coupesTravers(east, dir, "coupe-courtine-est", w, new double[] {40, 75, 110}, 14);
     }
 
     /** The joint of the V wall and the palace wall (west), both faces, to see what hangs on them. */

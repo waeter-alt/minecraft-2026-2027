@@ -20,7 +20,6 @@ import fr.kodistan.interregne.client.hut.HutNav;
 import fr.kodistan.interregne.client.hut.HutBodies;
 import fr.kodistan.interregne.client.hut.HutScreen;
 import fr.kodistan.interregne.client.hut.MercenaryScreen;
-import fr.kodistan.interregne.client.hut.PermissionsScreen;
 import fr.kodistan.interregne.client.hut.StatsScreen;
 import fr.kodistan.interregne.network.IntendanceQuotePayload;
 import fr.kodistan.interregne.network.OpenBankPayload;
@@ -36,6 +35,11 @@ import fr.kodistan.interregne.network.OpenMarketPayload;
 import fr.kodistan.interregne.network.OpenRegionalBankPayload;
 import fr.kodistan.interregne.network.OpenThronePayload;
 import fr.kodistan.interregne.region.Crate;
+import fr.kodistan.interregne.client.build.BuildModeScreen;
+import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
+import fr.kodistan.interregne.colony.BuildingUnlocks;
+import fr.kodistan.interregne.economy.RegionalTreasury;
+import org.jetbrains.annotations.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -44,10 +48,15 @@ import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
  * Everything {@link UiShot} can capture. A request names one or more specs, comma-separated; each spec expands into
@@ -61,13 +70,22 @@ import java.util.Map;
  * <li>{@code citizen:<n>}: the n-th citizen's sheet (0 by default).</li>
  * <li>{@code hud}: no screen, the in-game HUD alone.</li>
  * <li>{@code hud-war}: the HUD with the war indicator forced on.</li>
+ * <li>{@code tir-abandon}: the HUD of a shooter at the archery range holding Shift, above a fake action bar.</li>
  * <li>{@code block:<name>|all}: our blocks' screens with fake data (bank, regionalbank, comptoir-*, depot-recolte-*, mine-*, market,
  * throne, relais-*, garnison-*, crops...). They
  * send nothing to the server unless a button is clicked, and captures never click.</li>
  * <li>{@code catalogue[:<town hall level>[:<category>]]}: the build catalogue, optionally with a faked town hall level.</li>
+ * <li>{@code creatif[:<tab id>]}: the creative inventory on one tab, the city's {@code interregne:cite_kit} by default.</li>
  * <li>{@code war}: the end-of-war recap, as the winner, the loser, and after a capitulation.</li>
+ * <li>{@code liaison*}, {@code niveau*}: the Spell Binding Table and the level-up screen, see LiaisonUiShots and
+ * NiveauUiShots.</li>
+ * <li>{@code arene-respawn}: the arena respawn screen (countdown, spawn map), over the terrain around the player.</li>
+ * <li>{@code arene-…}: the other PvP mode captures, listed in {@code client/dev/arena} (one file per feature).</li>
  * </ul>
  * Names of the real colony's data are captured as they are; fake states exist where the real colony can't show them.
+ * <p>
+ * A target without {@code expected} must end on some screen: UiShot counts a bare HUD as a problem ("no screen"), so one
+ * that failed to open never passes. Targets that capture the HUD declare it with {@code Objects::isNull}.
  */
 public final class UiScenarios
 {
@@ -76,16 +94,46 @@ public final class UiScenarios
      */
     private static final BlockPos NOWHERE = new BlockPos(0, -10_000, 0);
 
-    public record Target(String name, int settleTicks, Runnable open)
+    /**
+     * {@code expected}, when set, says which screen the capture must show: UiShot counts any other one (a death screen
+     * above all) as a problem, so a capture that went wrong cannot pass as a good one.
+     */
+    public record Target(String name, int settleTicks, Runnable open,
+                         @org.jetbrains.annotations.Nullable java.util.function.Predicate<net.minecraft.client.gui.screens.Screen> expected)
     {
+        public Target(final String name, final int settleTicks, final Runnable open)
+        {
+            this(name, settleTicks, open, null);
+        }
+
         Target(final String name, final Runnable open)
         {
-            this(name, 0, open);
+            this(name, 0, open, null);
         }
     }
 
+    /** Undoes what the current target set outside DevOverrides (the archery hold); run by UiShot after each capture. */
+    @org.jetbrains.annotations.Nullable
+    private static Runnable cleanup;
+
     private UiScenarios()
     {
+    }
+
+    /** What to undo once the current target is captured (TerraShots: its timed steps, the weather): replaces any earlier one. */
+    static void apresCapture(@org.jetbrains.annotations.Nullable final Runnable undo)
+    {
+        cleanup = undo;
+    }
+
+    static void endTarget()
+    {
+        final Runnable undo = cleanup;
+        cleanup = null;
+        if (undo != null)
+        {
+            undo.run();
+        }
     }
 
     /**
@@ -143,6 +191,47 @@ public final class UiScenarios
             {
                 continue;
             }
+            // RPG screens (docs/rpg.md): each lot owns its targets, liaison* and niveau*
+            if (spec.startsWith("liaison"))
+            {
+                fr.kodistan.interregne.client.rpg.liaison.LiaisonUiShots.targets(targets, spec, colony);
+                continue;
+            }
+            // The town hall's members page and its confirmations (lot 2 of tuto-suite, agent MH)
+            if (spec.startsWith("membres"))
+            {
+                fr.kodistan.interregne.client.hut.membres.MembresUiShots.targets(targets, spec, colony);
+                continue;
+            }
+            // The invitation letter, the celebration and the members' notices (lot 2 of tuto-suite, agent ML)
+            if (spec.startsWith("invitation"))
+            {
+                fr.kodistan.interregne.client.hut.membres.InvitationUiShots.targets(targets, spec);
+                continue;
+            }
+            // The abandoned town's screen and notice (lot 4 of tuto-suite, agent AB)
+            if (spec.startsWith("abandon"))
+            {
+                fr.kodistan.interregne.client.hut.membres.AbandonUiShots.targets(targets, spec);
+                continue;
+            }
+            if (spec.startsWith("niveau"))
+            {
+                fr.kodistan.interregne.client.rpg.niveau.NiveauUiShots.targets(targets, spec, colony);
+                continue;
+            }
+            // The class screen (gallery, card, confirmation, gift): the class lot's screen agent
+            if (spec.startsWith(fr.kodistan.interregne.client.rpg.classes.ClassesUiShots.PREFIXE))
+            {
+                fr.kodistan.interregne.client.rpg.classes.ClassesUiShots.targets(targets, spec);
+                continue;
+            }
+            // The guide over the skill tree (classes-arbre, classes-tard, classes-rappel-k): the class lot's tree agent
+            if (spec.startsWith(fr.kodistan.interregne.client.rpg.classes.ArbreUiShots.PREFIXE))
+            {
+                fr.kodistan.interregne.client.rpg.classes.ArbreUiShots.targets(targets, spec, colony);
+                continue;
+            }
             final int colon = spec.indexOf(':');
             final String kind = colon < 0 ? spec : spec.substring(0, colon);
             final String arg = colon < 0 ? "" : spec.substring(colon + 1);
@@ -152,29 +241,67 @@ public final class UiScenarios
                 case "hubtool" -> hubTools(targets, arg, colony);
                 case "building" -> buildings(targets, arg, colony);
                 case "citizen" -> citizen(targets, arg, colony);
-                case "hud" -> targets.add(new Target("hud", () -> Minecraft.getInstance().setScreen(null)));
+                case "recettes" -> dishes(targets, colony);
+                case "legume" -> targets.add(new Target("legume", 5, () -> Minecraft.getInstance().setScreen(vegetableTooltip())));
+                case "hud" -> targets.add(new Target("hud", 0, () -> {
+                    Minecraft.getInstance().setScreen(null);
+                    // The star shows the colony's Influence: a figure a colony gathers, not a lone player's.
+                    fr.kodistan.interregne.client.hud.InterregneHud.setInfluence(1_240, 0, colony.getID());
+                }, java.util.Objects::isNull));
                 case "banner" -> {
                     // The colony's sign, one capture per kind of crate
                     for (final fr.kodistan.interregne.region.Crate crate : fr.kodistan.interregne.region.Crate.values())
                     {
                         if (arg.isEmpty() || arg.equals("all") || arg.equals(crate.id()))
                         {
-                            targets.add(new Target("banner-" + crate.id(), () -> {
+                            targets.add(new Target("banner-" + crate.id(), 0, () -> {
                                 DevOverrides.bannerCrate = crate.id();
                                 Minecraft.getInstance().setScreen(null);
-                            }));
+                            }, java.util.Objects::isNull));
                         }
                     }
                 }
-                case "hud-caisses" -> targets.add(new Target("hud-caisses", () -> {
+                case "zone" -> {
+                    // The sign at the top of the screen, one capture per zone: zone:cite, zone:domaine, zone:vaste, zone:palais or all
+                    for (final fr.kodistan.interregne.zone.ZoneImperiale zone : new fr.kodistan.interregne.zone.ZoneImperiale[] {
+                      fr.kodistan.interregne.zone.ZoneImperiale.CITE, fr.kodistan.interregne.zone.ZoneImperiale.DOMAINE,
+                      fr.kodistan.interregne.zone.ZoneImperiale.VASTE_MONDE})
+                    {
+                        final String id = switch (zone) { case CITE -> "cite"; case DOMAINE -> "domaine"; default -> "vaste"; };
+                        if (arg.isEmpty() || arg.equals("all") || arg.equals(id))
+                        {
+                            targets.add(new Target("zone-" + id, 0, () -> {
+                                Minecraft.getInstance().setScreen(null);
+                                fr.kodistan.interregne.client.zone.PanneauZone.apercu(zone);
+                            }, java.util.Objects::isNull));
+                        }
+                    }
+                    if (arg.isEmpty() || arg.equals("all") || arg.equals("palais"))
+                    {
+                        targets.add(new Target("zone-palais", 0, () -> {
+                            Minecraft.getInstance().setScreen(null);
+                            fr.kodistan.interregne.client.zone.PanneauZone.apercuPalais();
+                        }, java.util.Objects::isNull));
+                    }
+                }
+                case "hud-caisses" -> targets.add(new Target("hud-caisses", 0, () -> {
                     Minecraft.getInstance().setScreen(null);
                     DevOverrides.crates = 23;
-                }));
-                case "hud-war" -> targets.add(new Target("hud-war", () -> {
+                }, java.util.Objects::isNull));
+                case "hud-war" -> targets.add(new Target("hud-war", 0, () -> {
                     Minecraft.getInstance().setScreen(null);
                     DevOverrides.war = true;
-                }));
+                }, java.util.Objects::isNull));
+                case "tir-abandon" -> targets.add(new Target("tir-abandon", 0, UiScenarios::archeryQuitBar, java.util.Objects::isNull));
                 case "block" -> blocks(targets, arg, colony);
+                case "ecurie" -> {
+                    // The horse dealer's window and the boxes: all their pages, or only ecurie:<page>
+                    for (final String page : arg.isEmpty() ? fr.kodistan.interregne.client.ecurie.EcurieClient.CAPTURES : java.util.List.of(arg))
+                    {
+                        targets.add(new Target("ecurie-" + page, 0, () -> fr.kodistan.interregne.client.ecurie.EcurieClient.openForUiShot(page),
+                          fr.kodistan.interregne.client.ecurie.EcurieClient::estEcran));
+                    }
+                }
                 case "boutique" -> {
                     if (arg.isEmpty())
                     {
@@ -189,28 +316,80 @@ public final class UiScenarios
                             fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(false);
                         }));
                     }
+                    else if (arg.equals(fr.kodistan.interregne.cite.jeux.ArcheryService.MASTER))
+                    {
+                        // No catalogue: the shooting master's own window, as a click on him opens it
+                        targets.add(new Target("boutique-" + arg, 0, () -> fr.kodistan.interregne.client.cite.ArcheryScreen.openForUiShot("libre"),
+                          screen -> screen instanceof fr.kodistan.interregne.client.cite.ArcheryScreen));
+                    }
+                    else if (arg.equals(fr.kodistan.interregne.cite.entrepots.CommisEntrepots.VENDOR))
+                    {
+                        // No catalogue: the clerk opens the counter beside him, the crate market
+                        targets.add(new Target("boutique-" + arg, 0, () -> openMarketCite(130, 200), screen -> screen instanceof MarketScreen));
+                    }
                     else
                     {
-                        // boutique:armurier -> the real catalogue, "Tout" then its second category, then its buy-back tab
-                        targets.add(new Target("boutique-" + arg, () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, false)));
-                        targets.add(new Target("boutique-" + arg + "-riche", () -> {
+                        if (fr.kodistan.interregne.client.cite.ShopScreen.class.getResource(
+                          "/data/interregne/" + fr.kodistan.interregne.cite.shop.ShopCatalogs.FOLDER + "/" + arg + ".json") == null)
+                        {
+                            // Refused here rather than captured as an empty HUD
+                            throw new IllegalArgumentException("boutique:" + arg + " : ce vendeur n'a ni catalogue ni fenêtre connue de UiShot");
+                        }
+                        final java.util.function.Predicate<net.minecraft.client.gui.screens.Screen> shop = screen -> screen instanceof fr.kodistan.interregne.client.cite.ShopScreen;
+                        // boutique:armurier -> the real catalogue: « Tout », its second shelf, its selling tab (faked bag), an article's
+                        // sheet, recent sales to buy back
+                        targets.add(new Target("boutique-" + arg, 0, () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, false, false, false), shop));
+                        targets.add(new Target("boutique-" + arg + "-riche", 0, () -> {
                             DevOverrides.purse = 500_000L;
-                            fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, false);
-                        }));
-                        targets.add(new Target("boutique-" + arg + "-categorie", () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, 1, false)));
-                        targets.add(new Target("boutique-" + arg + "-revente", () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, true)));
+                            fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, false, false, false);
+                        }, shop));
+                        // A shelf other than the first one
+                        targets.add(new Target("boutique-" + arg + "-categorie", 0, () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, 1, false, false, false), shop));
+                        targets.add(new Target("boutique-" + arg + "-revente", 0, () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, true, false, false), shop));
+                        targets.add(new Target("boutique-" + arg + "-fiche", 0, () -> {
+                            DevOverrides.purse = 12_450L;
+                            fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, false, true, false);
+                        }, shop));
+                        targets.add(new Target("boutique-" + arg + "-rachat", 0, () -> {
+                            DevOverrides.purse = 12_450L;
+                            fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot(arg, -1, false, false, true);
+                        }, shop));
                     }
                 }
-                case "portails" -> targets.add(new Target("portails", () -> fr.kodistan.interregne.client.cite.PortalScreen.openForUiShot()));
+                case "paiement-cite" -> paiementCite(targets);
+                case "casino" -> {
+                    // The changer of the casino: tokens for Couronnes, and back (« Encaisser »)
+                    targets.add(new Target("casino-acheter", () -> {
+                        DevOverrides.purse = 340L;
+                        fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot("croupier", -1, false, false, false);
+                    }));
+                    targets.add(new Target("casino-encaisser", () -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot("croupier", -1, true, false, false)));
+                }
+                case "inventaire" -> targets.add(new Target("inventaire", 10, UiScenarios::inventory,
+                  screen -> screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen));
+                case "conteneur" -> targets.add(new Target("conteneur", 40, UiScenarios::container,
+                  screen -> screen != null && screen.getClass().getName().startsWith("net.p3pp3rf1y.sophisticatedbackpacks.")));
+                case "creatif" -> creative(targets, arg.isEmpty() ? "interregne:cite_kit" : arg);
+                // The arena not open yet (« Bientôt »), a dungeon open, one closed with a line, one whose dimension is missing
+                case "portails" -> targets.add(new Target("portails", 0, fr.kodistan.interregne.client.cite.PortalScreen::openForUiShot,
+                  screen -> screen instanceof fr.kodistan.interregne.client.cite.PortalScreen));
                 case "tableau" -> targets.add(new Target("tableau", () -> fr.kodistan.interregne.client.cite.GroupBoardScreen.openForUiShot()));
                 case "services" -> {
-                    // The auction house (buy and sell tabs) with fake lines
+                    // The auction house (buy and sell tabs) with fake lines: plain, rich purse, a lot's sheet, recent sales
                     for (final String state : new String[] {"hdv-achat", "hdv-vente"})
                     {
-                        targets.add(new Target("services-" + state, () -> fr.kodistan.interregne.client.cite.ServiceScreen.openForUiShot(state)));
+                        targets.add(new Target("services-" + state, () -> fr.kodistan.interregne.client.cite.ServiceScreen.openForUiShot(state, false, false)));
                         targets.add(new Target("services-" + state + "-riche", () -> {
                             DevOverrides.purse = 500_000L;
-                            fr.kodistan.interregne.client.cite.ServiceScreen.openForUiShot(state);
+                            fr.kodistan.interregne.client.cite.ServiceScreen.openForUiShot(state, false, false);
+                        }));
+                        targets.add(new Target("services-" + state + "-fiche", () -> {
+                            DevOverrides.purse = 1_200L;
+                            fr.kodistan.interregne.client.cite.ServiceScreen.openForUiShot(state, true, false);
+                        }));
+                        targets.add(new Target("services-" + state + "-rachat", () -> {
+                            DevOverrides.purse = 12_450L;
+                            fr.kodistan.interregne.client.cite.ServiceScreen.openForUiShot(state, false, true);
                         }));
                     }
                 }
@@ -226,6 +405,27 @@ public final class UiScenarios
                                 fr.kodistan.interregne.client.cite.ArcheryScreen.openForUiShot(state);
                             }));
                         }
+                    }
+                }
+                case "ecrans" -> EcransShots.add(targets);
+                case "admin" -> AdminShots.add(targets, arg);
+                case "tuto" -> TutoShots.add(targets, colony);
+                case "terra" -> TerraShots.add(targets, colony);
+                case "pnj-editeur", "pnj-editeur-hud", "pnj-editeur-liste" -> {
+                    // The NPC editor (F7): its overlay with a long-named NPC selected, a pending move, one aimed at and the
+                    // server's answer; and its list of twelve made-up NPCs
+                    if (!kind.equals("pnj-editeur-liste"))
+                    {
+                        targets.add(new Target("pnj-editeur-hud", 0, () -> {
+                            Minecraft.getInstance().setScreen(null);
+                            fr.kodistan.interregne.client.cite.editeur.PnjEditorMode.fakeForUiShot(new fr.kodistan.interregne.client.cite.editeur.PnjEditorMode.Vue(
+                              true, "Commissaire-priseur de l'Hôtel des Ventes de la cité", "commissaire_priseur", true, 2, 0, -1.0625, 90, true,
+                              "Maître armurier de la Garde impériale", "armurier", false, "Commissaire-priseur de l'Hôtel des Ventes enregistré.", true, 3));
+                        }, java.util.Objects::isNull));
+                    }
+                    if (!kind.equals("pnj-editeur-hud"))
+                    {
+                        targets.add(new Target("pnj-editeur-liste", fr.kodistan.interregne.client.cite.editeur.PnjListScreen::openForUiShot));
                     }
                 }
                 case "catalogue" -> catalogue(targets, arg);
@@ -262,6 +462,36 @@ public final class UiScenarios
                     targets.add(new Target("wallbuild-demolish", 30, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.demolishDemo(colony.getTownHall())));
                     targets.add(new Target("wallbuild-gone", 160, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.reopenDemo(colony.getTownHall())));
                 }
+                case "wallupgrade" -> {
+                    // Screen04/05 of 2026-12-22: a wall half in a pond, cluttered by a player, then upgraded; the
+                    // planner over the standing wall shows no ghost (no flicker), the upgrade no obstacle
+                    targets.add(new Target("wallupgrade-vide", 120, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.clearDemo(colony.getTownHall())));
+                    // Each target opens once per capture size: the wall is built, cluttered and upgraded only once
+                    final java.util.Set<String> once = new java.util.HashSet<>();
+                    targets.add(new Target("wallupgrade-niv1", 1000, () -> {
+                        if (!once.add("niv1"))
+                        {
+                            fr.kodistan.interregne.client.walls.WallPlannerScreen.reopenDemo(colony.getTownHall());
+                        }
+                        else if (!fr.kodistan.interregne.client.walls.WallPlannerScreen.buildDemo(colony.getTownHall(), true))
+                        {
+                            fr.kodistan.interregne.InterregneMod.LOGGER.warn("UiShot: no free square for a demo wall");
+                        }
+                    }));
+                    targets.add(new Target("wallupgrade-batie", 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.reopenDemo(colony.getTownHall())));
+                    targets.add(new Target("wallupgrade-encombree", 100, () -> {
+                        if (once.add("clutter"))
+                        {
+                            fr.kodistan.interregne.client.walls.WallPlannerScreen.clutterDemo(colony.getTownHall());
+                        }
+                        fr.kodistan.interregne.client.walls.WallPlannerScreen.reopenDemo(colony.getTownHall());
+                    }));
+                    targets.add(new Target("wallupgrade-apercu", 80, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.upgradeDemo(colony.getTownHall(), false)));
+                    targets.add(new Target("wallupgrade-chantier", 300, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.upgradeDemo(colony.getTownHall(), once.add("upgrade"))));
+                    targets.add(new Target("wallupgrade-finie", 900, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.reopenDemo(colony.getTownHall())));
+                    targets.add(new Target("wallupgrade-pres", 60, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.closeUpDemo(colony.getTownHall(), 0)));
+                    targets.add(new Target("wallupgrade-pres2", 60, () -> fr.kodistan.interregne.client.walls.WallPlannerScreen.closeUpDemo(colony.getTownHall(), 135)));
+                }
                 case "walledit" -> {
                     // Over a built wall: the planner retracing it unchanged, then with its first tower moved
                     targets.add(new Target("walledit-same", 80, () -> net.minecraft.client.Minecraft.getInstance().setScreen(new fr.kodistan.interregne.client.walls.WallPlannerScreen(colony.getTownHall()))));
@@ -277,6 +507,12 @@ public final class UiScenarios
                     targets.add(new Target("respawn-gold", 4, () -> fr.kodistan.interregne.client.war.AssaultDeathScreen.openDemo(0, 8_000, "l'hôtel de ville de Valombre", colony.getTownHall().getPosition())));
                     targets.add(new Target("respawn-ready", 40, () -> fr.kodistan.interregne.client.war.AssaultDeathScreen.openDemo(0, 8_000, "l'hôtel de ville de Valombre", colony.getTownHall().getPosition())));
                 }
+                case "arene-respawn" -> {
+                    // Killed by a player, the farthest spawn preselected; then a death nobody gets credit for, the long-named killer case
+                    targets.add(new Target("arene-respawn", 20, () -> fr.kodistan.interregne.client.arena.ArenaRespawnScreen.openDemo("Duncan", 2, 2600)));
+                    targets.add(new Target("arene-respawn-chute", 20, () -> fr.kodistan.interregne.client.arena.ArenaRespawnScreen.openDemo("", 0, 3600)));
+                    targets.add(new Target("arene-respawn-nom-long", 20, () -> fr.kodistan.interregne.client.arena.ArenaRespawnScreen.openDemo("Chevalier_de_Brumeval", 3, 1900)));
+                }
                 case "war" -> {
                     // Settled long enough for the title pop and every figure's count-up to finish
                     targets.add(new Target("war-recap-victory", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.CONQUEST))));
@@ -290,10 +526,77 @@ public final class UiScenarios
                     targets.add(new Target("war-recap-defense-aid-win", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(withAid(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.ABANDON)))));
                     targets.add(new Target("war-recap-break", 60, () -> fr.kodistan.interregne.client.war.WarRecapScreen.open(fakeRecap(true, fr.kodistan.interregne.network.WarRecapPayload.BREAK))));
                 }
-                default -> throw new IllegalArgumentException("Unknown screen " + spec);
+                default -> {
+                    // The PvP mode's captures, one file per feature (client/dev/arena)
+                    if (!fr.kodistan.interregne.client.dev.arena.ArenaShots.add(targets, spec))
+                    {
+                        throw new IllegalArgumentException("Unknown screen " + spec);
+                    }
+                }
             }
         }
         return targets;
+    }
+
+    /** The crate market with fake prices and stock, as the imperial market and the Entrepôts' counter show it. */
+    /** Every kind of purchase window of the city, each with the Imperial Bank completing, then out of reach. */
+    private static void paiementCite(final List<Target> targets)
+    {
+        final java.util.function.BiConsumer<String, Runnable> add = (nom, open) -> targets.add(new Target("paiement-cite-" + nom, 0, open, java.util.Objects::nonNull));
+        for (final boolean paye : new boolean[] {true, false})
+        {
+            final String fin = paye ? "-banque" : "-impossible";
+            final long porte = paye ? 60 : 20;
+            final long banque = paye ? 12_000 : 35;
+            final java.util.function.Consumer<Runnable> bourse = open -> {
+                DevOverrides.purse = porte;
+                DevOverrides.bank = banque;
+                open.run();
+            };
+            add.accept("boutique" + fin, () -> bourse.accept(() -> fr.kodistan.interregne.client.cite.ShopScreen.openForUiShot("armurier", -1, false, true, false)));
+            add.accept("hdv" + fin, () -> bourse.accept(() -> fr.kodistan.interregne.client.cite.ServiceScreen.openForUiShot("hdv-achat", true, false)));
+            add.accept("tir" + fin, () -> {
+                DevOverrides.purse = 10L;
+                DevOverrides.bank = paye ? 12_000L : 5L;
+                fr.kodistan.interregne.client.cite.ArcheryScreen.openForUiShot("libre");
+            });
+            add.accept("entrepots" + fin, () -> openMarketCite(paye ? 130 : 20, paye ? 200 : 60));
+        }
+        for (final String page : new String[] {"banque", "banque-confirme", "banque-frais", "banque-soin"})
+        {
+            add.accept("ecurie-" + page, () -> fr.kodistan.interregne.client.ecurie.EcurieClient.openForUiShot(page));
+        }
+    }
+
+    private static void openMarketCite(final long purse, final long bank)
+    {
+        DevOverrides.purse = purse;
+        DevOverrides.bank = bank;
+        final int crates = fr.kodistan.interregne.region.Crate.values().length;
+        MarketScreen.open(new OpenMarketPayload(NOWHERE, series(crates, 120, 35), series(crates, 80, 25), series(crates, 64, -9), series(crates, 3, -1), 0, true));
+    }
+
+    /** The same market on a dock, paid from the regional treasury. */
+    private static void openMarket(final long purse)
+    {
+        final int crates = Crate.values().length;
+        MarketScreen.open(new OpenMarketPayload(NOWHERE, series(crates, 120, 35), series(crates, 80, 25), series(crates, 64, -9), series(crates, 3, -1), purse, false));
+    }
+
+    /**
+     * A shooter at the archery range holding Shift halfway to giving up, under the longest action bar a game writes: the
+     * « Abandonner » plate must stay clear of it. The hold is dropped once captured ({@link #endTarget}).
+     */
+    private static void archeryQuitBar()
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        mc.setScreen(null);
+        fr.kodistan.interregne.client.cite.ArcheryClient.devHold(fr.kodistan.interregne.client.cite.ArcheryClient.QUIT_TICKS / 2);
+        mc.gui.setOverlayMessage(Component.literal("Temps 42 s   Score 35   Série x3   (Maj maintenue : abandonner)"), false);
+        cleanup = () -> {
+            fr.kodistan.interregne.client.cite.ArcheryClient.devHold(null);
+            mc.gui.setOverlayMessage(Component.empty(), false);
+        };
     }
 
     /**
@@ -305,6 +608,9 @@ public final class UiScenarios
     }
 
     // --- Hub ---
+
+    /** The Influence the fake hub pages give the colony they show, the same the Intendance's purse override uses. */
+    private static final long HUB_INFLUENCE = 90;
 
     private static void hub(final List<Target> targets, final String arg, final IColonyView colony)
     {
@@ -324,7 +630,7 @@ public final class UiScenarios
                     fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(17, "Mont-Cuivre", "Gaël", 19, -500, 400, 5, 0, 2, 0));
                     fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(18, "Bourg-Ferrant", "Hugo", 9, 700, -300, 5, 0, 2, 1));
                     fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(19, "Crête-Grise", "Inès", 15, -200, -800, 7, 0, 1, 2));
-                    fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, 1240L, fake));
+                    fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, 1240L, fake, HUB_INFLUENCE));
                     ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
                 }));
                 // Wars sit below the fold on the full list: this target shows only them.
@@ -336,7 +642,7 @@ public final class UiScenarios
                     fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(19, "Crête-Grise", "Inès", 15, -200, -800, 7, 0, 1, 2));
                     fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(20, "Roc-aux-Corbeaux", "Jade", 27, 380, 610, 6, 240, 1, 0));
                     // Treasury short of the tribute: shows the grey « Capituler » with have/cost in red.
-                    fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, 320L, fake));
+                    fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, 320L, fake, HUB_INFLUENCE));
                     ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
                 }));
                 // Only the wars waged on us, so the « Capituler » buttons are above the fold: payable, then short.
@@ -346,7 +652,7 @@ public final class UiScenarios
                         final var fake = new java.util.ArrayList<fr.kodistan.interregne.network.DiplomacySyncPayload.Entry>();
                         fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(19, "Crête-Grise", "Inès", 15, -200, -800, 7, 0, 1, 2));
                         fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(20, "Roc-aux-Corbeaux", "Jade", 27, 380, 610, 6, 240, 1, 0));
-                        fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, treasury, fake));
+                        fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, treasury, fake, HUB_INFLUENCE));
                         ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
                     }));
                 }
@@ -359,7 +665,7 @@ public final class UiScenarios
                         fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(19, "Crête-Grise", "Inès", 15, -200, -800, 7, 0, 1, 0, 0, 0, -1, -1, seconds, "", 0));
                         fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(20, "Roc-aux-Corbeaux", "Jade", 27, 380, 610, 7, 0, 1, 2, 0, 0, -1, -1,
                           fr.kodistan.interregne.network.DiplomacySyncPayload.SURRENDER_NO, "", 0));
-                        fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, 1240L, fake));
+                        fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, 1240L, fake, HUB_INFLUENCE));
                         ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
                     }));
                 }
@@ -367,7 +673,7 @@ public final class UiScenarios
                 targets.add(new Target("hub-diplomacy-locked", () -> {
                     final var fake = new java.util.ArrayList<fr.kodistan.interregne.network.DiplomacySyncPayload.Entry>();
                     fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(17, "Mont-Cuivre", "Gaël", 19, -500, 400, 5, 0, 2, 0, 0, 0, -1, -1, -1, "Bourg-Ferrant", 4000));
-                    fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, 1240L, fake));
+                    fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, 1240L, fake, HUB_INFLUENCE));
                     ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
                 }));
                 // Aide de clan: only allies, so the contingent lines are above the fold. « Remplir » payable (900 of
@@ -380,7 +686,7 @@ public final class UiScenarios
                         fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(22, "Fort-Écarlate avec un nom très long", "Eloïse", 40, 900, 900, 1, 0, 2, 0, 0, 0, -1, -1));
                         fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(23, "Port-Sombrebois", "Alix", 14, 410, -120, 1, 0, 2, 0, 3, 0, 7, -1));
                         fake.add(new fr.kodistan.interregne.network.DiplomacySyncPayload.Entry(24, "Mont-Cuivre", "Gaël", 19, -500, 400, 1, 0, 2, 0, 10, 0, -1, 6));
-                        fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, treasury, 150L, 10, fake));
+                        fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L, treasury, 150L, 10, fake, 200L, HUB_INFLUENCE));
                         ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
                     }));
                 }
@@ -412,7 +718,7 @@ public final class UiScenarios
                               fr.kodistan.interregne.routes.AllianceRoad.WHY_TOO_FAR));
                         }
                         fr.kodistan.interregne.client.hut.ClientDiplomacy.put(new fr.kodistan.interregne.network.DiplomacySyncPayload(colony.getID(), 6, 3, 20, 500L,
-                          state.equals("todo-short") ? 120L : 1240L, 150L, 10, fake, 200L));
+                          state.equals("todo-short") ? 120L : 1240L, 150L, 10, fake, 200L, HUB_INFLUENCE));
                         ColonyHubScreen.openDev(colony.getTownHall(), "diplomacy", 0);
                     }));
                 }
@@ -437,9 +743,9 @@ public final class UiScenarios
     {
         switch (state)
         {
-            case "payable", "list", "care" -> money(fullQuote(id), 12_500, 340, 90);
-            case "short", "list-short" -> money(fullQuote(id), 180, 25, 3);
-            case "empty" -> money(new IntendanceQuotePayload(id, List.of(), 0, 0, List.of(), 0, 0), 12_500, 0, 90);
+            case "payable", "list", "care" -> money(fullQuote(id, HUB_INFLUENCE), 12_500, 340, HUB_INFLUENCE);
+            case "short", "list-short" -> money(fullQuote(id, 3), 180, 25, 3);
+            case "empty" -> money(new IntendanceQuotePayload(id, List.of(), 0, 0, List.of(), 0, 0, HUB_INFLUENCE), 12_500, 0, HUB_INFLUENCE);
             default -> DevOverrides.quoteLoading = true;
         }
     }
@@ -452,7 +758,7 @@ public final class UiScenarios
         DevOverrides.influence = influence;
     }
 
-    private static IntendanceQuotePayload fullQuote(final int id)
+    private static IntendanceQuotePayload fullQuote(final int id, final long influence)
     {
         final List<IntendanceQuotePayload.Care> care = List.of(
           new IntendanceQuotePayload.Care(1, "Jehanne Beaumanoir", true, 120),
@@ -466,7 +772,7 @@ public final class UiScenarios
           new IntendanceQuotePayload.Supply(new ItemStack(Items.WHEAT_SEEDS, 16), Component.literal("Fermier"), 12, 173),
           new IntendanceQuotePayload.Supply(new ItemStack(Items.IRON_INGOT, 8), Component.literal("Forgeron"), 240, 174),
           new IntendanceQuotePayload.Supply(new ItemStack(Items.DIAMOND, 2), Component.literal("Forgeron"), -1, 175));
-        return new IntendanceQuotePayload(id, care, 345, 12, supplies, 1388, 28);
+        return new IntendanceQuotePayload(id, care, 345, 12, supplies, 1388, 28, influence);
     }
 
     private static void hubTools(final List<Target> targets, final String arg, final IColonyView colony)
@@ -475,7 +781,6 @@ public final class UiScenarios
         final IBuildingView townHall = colony.getTownHall();
         final BuildingTownHall.View view = (BuildingTownHall.View) townHall;
         tools.put("clipboard", () -> ClipboardScreen.open(colony));
-        tools.put("permissions", () -> PermissionsScreen.open(view, null));
         tools.put("appearance", () -> AppearanceScreen.open(view, null));
         tools.put("mercenary", () -> MercenaryScreen.open(townHall, null));
         tools.put("stats", () -> StatsScreen.openColony(townHall, null));
@@ -534,6 +839,46 @@ public final class UiScenarios
         }
     }
 
+    /** The tooltip of a MineColonies vegetable, as hovering it shows it. */
+    private static net.minecraft.client.gui.screens.Screen vegetableTooltip()
+    {
+        final net.minecraft.world.item.ItemStack squash = new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM
+          .get(net.minecraft.resources.ResourceLocation.parse("minecolonies:butternut_squash")));
+        return new net.minecraft.client.gui.screens.Screen(net.minecraft.network.chat.Component.literal("Légume"))
+        {
+            @Override
+            public void render(final net.minecraft.client.gui.GuiGraphics graphics, final int mouseX, final int mouseY, final float partialTick)
+            {
+                super.render(graphics, mouseX, mouseY, partialTick);
+                graphics.renderTooltip(font, squash, width / 3, height / 2);
+            }
+        };
+    }
+
+    /**
+     * {@code recettes}: the restaurant's menu with the hover panel of a dish cooked on the spot, a prepared one, one made of
+     * prepared ingredients and one with a long name (needs a restaurant: {@code commands=playtest hutte {colony} restaurant 5}).
+     */
+    private static void dishes(final List<Target> targets, final IColonyView colony)
+    {
+        for (final String dish : new String[] {"minecraft:cooked_beef", "minecolonies:cheese_ravioli", "minecolonies:pita_hummus",
+          "minecolonies:mintchoco_cheesecake", "minecolonies:muffin", "minecolonies:spicy_grilled_chicken"})
+        {
+            targets.add(new Target("recettes-" + dish.substring(dish.indexOf(':') + 1), 10, () -> {
+                final IBuildingView cook = firstOfEachType(colony).get("cook");
+                if (cook == null)
+                {
+                    throw new IllegalArgumentException("No restaurant in the colony");
+                }
+                final var menu = cook.getModuleViewByType(com.minecolonies.core.colony.buildings.moduleviews.RestaurantMenuModuleView.class);
+                fr.kodistan.interregne.client.hut.MenuScreen.previewDish = net.minecraft.resources.ResourceLocation.parse(dish);
+                cleanup = () -> fr.kodistan.interregne.client.hut.MenuScreen.previewDish = null;
+                HutScreen.open(cook);
+                menu.getWindow().open();
+            }));
+        }
+    }
+
     private static void citizen(final List<Target> targets, final String arg, final IColonyView colony)
     {
         final List<ICitizenDataView> citizens = new ArrayList<>(colony.getCitizens().values());
@@ -575,6 +920,27 @@ public final class UiScenarios
         {
             mine.preview(stock, cap, rate, slowdown, staffed, bank, 25_000);
         }
+    }
+
+    /**
+     * Opens the Écurie's hut window as if it stood at {@code level}: the building's view takes that level until the server
+     * syncs it again, so the right column (level, next level's gains) matches the body.
+     */
+    private static void ecurie(final IColonyView colony, final int level, final int horses, final boolean far)
+    {
+        ownBody(colony, "ecurie", null, b -> {
+            try
+            {
+                final java.lang.reflect.Field field = com.minecolonies.core.colony.buildings.views.AbstractBuildingView.class.getDeclaredField("buildingLevel");
+                field.setAccessible(true);
+                field.setInt(b, level);
+            }
+            catch (final ReflectiveOperationException e)
+            {
+                throw new IllegalStateException("Cannot set the Écurie's level for the capture", e);
+            }
+            HutBodies.previewEcurie(horses, far);
+        });
     }
 
     /** The Dépôt régional's reserve at levels 1 to 5, as {@code comptoirReserve} ships. */
@@ -634,7 +1000,23 @@ public final class UiScenarios
     private static RelaisStatePayload.Imperial imperial(final int state, final long treasury)
     {
         return new RelaisStatePayload.Imperial(400, treasury, 64, new int[] {140, 100, 60, 100, 100}, new double[] {100, 10, 1, 0.5, 2},
-          List.of(new RelaisStatePayload.Dock(1L, 840, state), new RelaisStatePayload.Dock(2L, 1_920, RelaisStatePayload.Dock.CLOSED)));
+          List.of(new RelaisStatePayload.Dock(1L, 840, state), new RelaisStatePayload.Dock(2L, 1_920, RelaisStatePayload.Dock.CLOSED)), entrepotHdv());
+    }
+
+    /** A warehouse's goods the Hôtel des Ventes buys, richest first, at the Empire's fixed price of one. */
+    private static List<RelaisStatePayload.Good> entrepotHdv()
+    {
+        final var diamondSword = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD);
+        return List.of(new RelaisStatePayload.Good(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND), 23, 20),
+          new RelaisStatePayload.Good(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.EMERALD), 41, 8),
+          new RelaisStatePayload.Good(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT), 150, 2),
+          new RelaisStatePayload.Good(diamondSword, 2, 47),
+          new RelaisStatePayload.Good(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLD_INGOT), 30, 4),
+          new RelaisStatePayload.Good(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_PLANKS), 1_280, 1),
+          new RelaisStatePayload.Good(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD), 96, 1),
+          new RelaisStatePayload.Good(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ENDER_PEARL), 6, 5),
+          new RelaisStatePayload.Good(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SADDLE), 1, 15),
+          new RelaisStatePayload.Good(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WHEAT), 320, 1));
     }
 
     private static void blocks(final List<Target> targets, final String arg, final IColonyView colony)
@@ -642,10 +1024,24 @@ public final class UiScenarios
         final Map<String, Runnable> blocks = new LinkedHashMap<>();
         blocks.put("bank", () -> BankScreen.open(new OpenBankPayload(NOWHERE, 48_250, 0.02)));
         blocks.put("bank-empty", () -> BankScreen.open(new OpenBankPayload(NOWHERE, 0, 0.02)));
-        blocks.put("regionalbank", () -> ownBody(colony, "banque_regionale", null, b -> HutBodies.receive(
-          new OpenRegionalBankPayload(b.getPosition(), "dev", "Val-de-Loire", 8_400, 10_000, 2, 2_500, 25_000, true, true))));
-        blocks.put("regionalbank-visitor", () -> ownBody(colony, "banque_regionale", null, b -> HutBodies.receive(
-          new OpenRegionalBankPayload(b.getPosition(), "dev", "Val-de-Loire", 8_400, 10_000, 2, 2_500, 25_000, false, false))));
+        blocks.put("bank-bourse", () -> {
+            DevOverrides.purse = 3_275L;
+            BankScreen.open(new OpenBankPayload(NOWHERE, 7_400, 0.02));
+        });
+        blocks.put("regionalbank-loin", () -> {
+            DevOverrides.bankFar = true;
+            ownBody(colony, "banque_regionale", null, b -> HutBodies.receive(
+              new OpenRegionalBankPayload(b.getPosition(), "dev", "Val-de-Loire", 8_400, 10_000, 2, 2_500, 25_000, true, true, -1)));
+        });
+        blocks.put("regionalbank-agrandissement", () -> {
+            DevOverrides.bankFar = false;
+            ownBody(colony, "banque_regionale", null, b -> HutBodies.receive(
+              new OpenRegionalBankPayload(b.getPosition(), "dev", "Val-de-Loire", 10_000, 10_000, b.getBuildingLevel(), -2, 25_000, true, true, 760)));
+        });
+        blocks.put("regionalbank", () -> { DevOverrides.bankFar = false; ownBody(colony, "banque_regionale", null, b -> HutBodies.receive(
+          new OpenRegionalBankPayload(b.getPosition(), "dev", "Val-de-Loire", 8_400, 10_000, b.getBuildingLevel(), 2_500, 25_000, true, true, -1))); });
+        blocks.put("regionalbank-visitor", () -> { DevOverrides.bankFar = false; ownBody(colony, "banque_regionale", null, b -> HutBodies.receive(
+          new OpenRegionalBankPayload(b.getPosition(), "dev", "Val-de-Loire", 8_400, 10_000, b.getBuildingLevel(), 2_500, 25_000, false, false, -1))); });
         // Dépôt régional: reserve 60 at level 2 (80 at level 3); the warehouse racks ready, unloaded, missing or full
         final int[] noSpoils = new int[Crate.values().length];
         final int[] spoils = new int[Crate.values().length];
@@ -701,18 +1097,30 @@ public final class UiScenarios
             HutBodies.previewFilons(b, done, 1, 6, 10, false, false);
         }));
         blocks.put("mine-reglages", () -> ownBody(colony, "mine_couronnes", "reglages", b -> mine(b, 640, 2_000, 200, 1.0, true, true)));
+        // The town's Écurie (one in the colony: /playtest hutte <colonie> ecurie 5), shown at the level asked: horses owned / places
+        blocks.put("ecurie-hutte-1", () -> ecurie(colony, 1, 2, false));
+        blocks.put("ecurie-hutte-3", () -> ecurie(colony, 3, 4, false));
+        blocks.put("ecurie-hutte-5", () -> ecurie(colony, 5, 8, false));
+        blocks.put("ecurie-hutte-loin", () -> ecurie(colony, 3, 4, true));
+        blocks.put("ecurie-hutte-sans-cheval", () -> ecurie(colony, 1, 0, false));
         final int crates = Crate.values().length;
-        blocks.put("market",() -> MarketScreen.open(new OpenMarketPayload(NOWHERE, series(crates, 120, 35), series(crates, 80, 25),
-          series(crates, 64, -9), series(crates, 3, -1), 5_600)));
+        blocks.put("market",() -> openMarket(5_600));
         blocks.put("market-poor", () -> MarketScreen.open(new OpenMarketPayload(NOWHERE, series(crates, 120, 35), series(crates, 80, 25),
-          series(crates, 2, 0), new int[crates], 30)));
+          series(crates, 2, 0), new int[crates], 30, false)));
+        // Eleven colonies: the top 8 shows, the Intendant's selector reaches the rest; the member's colony is 11th, below the top.
+        // The Intendant's list has a name too long for two columns (one column then), the member's has short names (two columns)
+        final var standings = List.of(new OpenThronePayload.Standing(4, "Val-de-Loire", 1_480), new OpenThronePayload.Standing(7, "Marches de l'Ouest et de la Grande Forêt Sombre", 1_210),
+          new OpenThronePayload.Standing(2, "Aubépine", 960), new OpenThronePayload.Standing(9, "Ville Neuve", 655), new OpenThronePayload.Standing(1, "Brumeval", 420),
+          new OpenThronePayload.Standing(12, "Roche-Haute", 310), new OpenThronePayload.Standing(5, "Port-Saint-Clair", 125), new OpenThronePayload.Standing(3, "Hautmont", 60),
+          new OpenThronePayload.Standing(8, "Les Essarts", 25), new OpenThronePayload.Standing(11, "Combe-aux-Loups", 4), new OpenThronePayload.Standing(6, "Petit-Pré", 0));
         blocks.put("throne", () -> ThroneScreen.open(new OpenThronePayload(NOWHERE, true, 1, true, 3_600 * 20 + 754, false, "Val-de-Loire",
-          series(crates, 6, 2), series(crates, 4, -1), 12_500)));
-        blocks.put("throne-member", () -> ThroneScreen.open(new OpenThronePayload(NOWHERE, false, 1, true, 754, true, "Val-de-Loire",
-          series(crates, 6, 2), new int[crates], 12_500)));
+          series(crates, 6, 2), series(crates, 4, -1), 12_500, 4, standings)));
+        blocks.put("throne-member", () -> ThroneScreen.open(new OpenThronePayload(NOWHERE, false, 1, true, 754, true, "Petit-Pré",
+          series(crates, 6, 2), new int[crates], 12_500, 6, standings.stream()
+            .map(standing -> standing.id() == 7 ? new OpenThronePayload.Standing(7, "Marches de l'Ouest", standing.influence()) : standing).toList())));
         final var boardColonies = List.of(new OpenBoardPayload.ColonyRow("Val-de-Loire", "Aurélien", 24, 31, 480, 8_200, 10_000),
           new OpenBoardPayload.ColonyRow("Marches de l'Ouest et de la Grande Forêt Sombre", "Maëlle", 17, 22, 310, 1_450, 10_000),
-          new OpenBoardPayload.ColonyRow("Ville Neuve", "Ariuk", 9, 12, 95, 0, 2_500));
+          new OpenBoardPayload.ColonyRow("Ville Neuve", "Ariuk", 9, 12, 95, 0, 2_500), new OpenBoardPayload.ColonyRow("Petit-Pré", "Luca", 3, 4, 0, 0, 2_500));
         blocks.put("board", () -> BoardScreen.open(new OpenBoardPayload(NOWHERE, true, 12_500, 3, boardColonies,
           List.of(new OpenBoardPayload.CarrierRow("Aurélien", "Val-de-Loire", 3_250), new OpenBoardPayload.CarrierRow("Maëlle", "Marches de l'Ouest et de la Grande Forêt Sombre", 120),
             new OpenBoardPayload.CarrierRow("Visiteur", "", 0)))));
@@ -722,9 +1130,11 @@ public final class UiScenarios
         final var tiers = List.of(new RelaisStatePayload.Tier(150, 2, 1), new RelaisStatePayload.Tier(400, 3, 1), new RelaisStatePayload.Tier(900, 4, 2),
           new RelaisStatePayload.Tier(2_000, 5, 3), new RelaisStatePayload.Tier(4_500, 6, 4));
         final java.util.function.IntFunction<List<RelaisStatePayload.Row>> relaisRows = cid -> List.of(
-          new RelaisStatePayload.Row(1, cid, "Vielle Ville", 2, "Ville Neuve", 0, 40, 5, Contract.TRANSIT, 62, 2, 4),
-          new RelaisStatePayload.Row(2, 3, "Marches de l'Ouest", cid, "Vielle Ville", 2, 25, 12, Contract.OFFER, 0, 0, 0),
-          new RelaisStatePayload.Row(3, cid, "Vielle Ville", 3, "Marches de l'Ouest", 4, 8, 30, Contract.OFFER, 0, 3, 6));
+          new RelaisStatePayload.Row(1, cid, "Vielle Ville", 2, "Ville Neuve", 0, 40, 5, Contract.TRANSIT, 62, 2, 4, net.minecraft.world.item.ItemStack.EMPTY, 200),
+          new RelaisStatePayload.Row(2, 3, "Marches de l'Ouest", cid, "Vielle Ville", 2, 25, 12, Contract.OFFER, 0, 0, 0, net.minecraft.world.item.ItemStack.EMPTY, 300),
+          new RelaisStatePayload.Row(3, cid, "Vielle Ville", 3, "Marches de l'Ouest", 4, 8, 30, Contract.OFFER, 0, 3, 6, net.minecraft.world.item.ItemStack.EMPTY, 240),
+          new RelaisStatePayload.Row(4, cid, "Vielle Ville", Contract.IMPERIAL, "l'Empire", 0, 214, 0, Contract.TRANSIT, 35, 0, 0,
+            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND), 1_076));
         blocks.put("relais", () -> relais(colony, null, 2, 4, 5_000, "", partners, relaisRows, tiers, 0));
         blocks.put("relais-offre", () -> relais(colony, "offre", 2, 4, 5_000, "", partners, relaisRows, tiers, 0));
         blocks.put("relais-escorte", () -> relais(colony, "offre", 3, 6, 5_000, "", partners, relaisRows, tiers, 2));
@@ -735,6 +1145,15 @@ public final class UiScenarios
         blocks.put("relais-empire-chantier", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.BUILDING, 5_000)));
         blocks.put("relais-empire-echec", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.FAILED, 5_000)));
         blocks.put("relais-empire-loin", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.TOO_FAR, 5_000)));
+        blocks.put("relais-hdv", () -> {
+            HutBodies.previewRelaisChosen(List.of(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND),
+              new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT)));
+            relais(colony, "hdv", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.OPEN, 5_000));
+        });
+        blocks.put("relais-hdv-ferme", () -> {
+            HutBodies.previewRelaisChosen(List.of());
+            relais(colony, "hdv", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.CLOSED, 5_000));
+        });
         blocks.put("relais-empire-aucun",() -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, RelaisStatePayload.Imperial.NONE));
         blocks.put("relais-refus", () -> relais(colony, null, 1, 2, 20, "L'entrepôt n'a pas assez de caisses de bois.", List.of(), cid -> List.of(), tiers, 0));
         blocks.put("garnison", () -> ownBody(colony, "combatacademy", null, b -> HutBodies.preview(
@@ -748,7 +1167,13 @@ public final class UiScenarios
           new fr.kodistan.interregne.garrison.GarrisonStatePayload(b.getColony().getID(), 1, 0, 0, 5_000, 0, 0, 4, ""))));
         blocks.put("relais-chantier", () -> relais(colony, null, 0, 0, 0, "", List.of(), cid -> List.of(), tiers, 0));
         blocks.put("carte", () -> Minecraft.getInstance().setScreen(KingdomMapScreen.preview(fakeMap(), fakeRoads())));
-        blocks.put("carte-vide", () -> Minecraft.getInstance().setScreen(KingdomMapScreen.preview(new MapStatePayload(List.of(), List.of()), List.of())));
+        blocks.put("carte-vide", () -> Minecraft.getInstance().setScreen(KingdomMapScreen.preview(new MapStatePayload(List.of(), List.of(), List.of()), List.of())));
+        // A lone town and the imperial city, no road yet: the first evening of a server
+        blocks.put("carte-seule", () -> Minecraft.getInstance().setScreen(KingdomMapScreen.preview(new MapStatePayload(
+          List.of(new MapStatePayload.Colony(1, "Ville de Duncan", 640, 410)),
+          List.of(new MapStatePayload.Place(MapStatePayload.CITE, "Cité impériale", -70, -70, 70, 70),
+            new MapStatePayload.Place(MapStatePayload.DOCK, "Entrepôts de la Couronne", 0, 80, 0, 80)),
+          List.of()), List.of())));
         final var perks = List.of("+10 % de vitesse", "+20 % de vitesse · chute de +0 bloc sans dégât", "+30 % de vitesse · +5 % de saut · chute de +1 bloc sans dégât",
           "+40 % de vitesse · +10 % de saut · chute de +2 blocs sans dégât · régénération",
           "+50 % de vitesse · +15 % de saut · monte les marches sans sauter · chute de +3 blocs sans dégât · régénération et résistance");
@@ -765,6 +1190,77 @@ public final class UiScenarios
                 targets.add(new Target("block-" + block.getKey(), block.getValue()));
             }
         }
+    }
+
+    /**
+     * {@code creatif[:<tab id>]}: the vanilla creative inventory on one tab ({@code interregne:cite_kit} by default), one
+     * capture per screenful of five rows so every item of the tab is seen. The player is switched to creative first:
+     * the screen falls back to the survival inventory otherwise.
+     */
+    private static void creative(final List<Target> targets, final String tabId)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        final net.minecraft.world.item.CreativeModeTab tab = net.minecraft.core.registries.BuiltInRegistries.CREATIVE_MODE_TAB
+          .get(net.minecraft.resources.ResourceLocation.parse(tabId));
+        if (tab == null)
+        {
+            throw new IllegalArgumentException("Unknown creative tab " + tabId);
+        }
+        net.minecraft.world.item.CreativeModeTabs.tryRebuildTabContents(mc.player.connection.enabledFeatures(), true, mc.level.registryAccess());
+        final int rows = (tab.getDisplayItems().size() + 8) / 9;
+        final int screenfuls = Math.max(1, (rows - 5 + 4) / 5 + 1);
+        final String name = "creatif-" + tabId.substring(tabId.indexOf(':') + 1).replace('/', '-');
+        for (int i = 0; i < screenfuls; i++)
+        {
+            final int scrollRows = Math.min(i * 5, Math.max(0, rows - 5));
+            targets.add(new Target(screenfuls == 1 ? name : name + "-" + (i + 1), 20, () -> openCreative(tab, scrollRows)));
+        }
+    }
+
+    private static void openCreative(final net.minecraft.world.item.CreativeModeTab tab, final int scrollRows)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        if (!mc.gameMode.hasInfiniteItems())
+        {
+            final var server = mc.getSingleplayerServer();
+            final String player = mc.player.getGameProfile().getName();
+            if (server != null)
+            {
+                server.execute(() -> {
+                    final net.minecraft.server.level.ServerPlayer target = server.getPlayerList().getPlayerByName(player);
+                    if (target != null)
+                    {
+                        remember(target);
+                    }
+                    server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "gamemode creative " + player);
+                });
+            }
+            mc.gameMode.setLocalMode(net.minecraft.world.level.GameType.CREATIVE);
+        }
+        try
+        {
+            // The screen opens on its static selected tab (and the page holding it); no public way to pick one
+            final java.lang.reflect.Field selected = net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen.class.getDeclaredField("selectedTab");
+            selected.setAccessible(true);
+            selected.set(null, tab);
+        }
+        catch (final ReflectiveOperationException e)
+        {
+            throw new IllegalStateException("CreativeModeInventoryScreen.selectedTab not found", e);
+        }
+        // init() runs again on every resize and puts the scroll back on top: scroll after each one
+        mc.setScreen(new net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen(mc.player, mc.player.connection.enabledFeatures(), mc.options.operatorItemsTab().get())
+        {
+            @Override
+            protected void init()
+            {
+                super.init();
+                if (scrollRows > 0)
+                {
+                    mouseScrolled(0, 0, 0, -scrollRows);
+                }
+            }
+        });
     }
 
     /** The same recap seen by a defender that two allies' contingents helped (Aide de clan). */
@@ -801,6 +1297,8 @@ public final class UiScenarios
         return new MapStatePayload(List.of(
           new MapStatePayload.Colony(1, "Vielle Ville", 0, 0), new MapStatePayload.Colony(2, "Ville Neuve", 600, 120),
           new MapStatePayload.Colony(3, "Marches de l'Ouest", -420, 380), new MapStatePayload.Colony(4, "Val-de-Loire", 180, -520)),
+          List.of(new MapStatePayload.Place(MapStatePayload.CITE, "Cité impériale", -330, -170, -190, -60),
+            new MapStatePayload.Place(MapStatePayload.DOCK, "Entrepôts de la Couronne", -260, -50, -260, -50)),
           List.of(new MapStatePayload.Caravan(1, 1, 2, "Vielle Ville → Ville Neuve : 40 × caisse de bois", 270, 55, -75, 45, 2, false),
             new MapStatePayload.Caravan(2, 3, 1, "Marches de l'Ouest → Vielle Ville : 25 × caisse de pierre", -250, 230, 140, 40, 0, false),
             new MapStatePayload.Caravan(3, 4, 1, "Val-de-Loire → Vielle Ville : 8 × caisse de minerai", 90, -260, 10, 50, 3, true)));
@@ -832,8 +1330,311 @@ public final class UiScenarios
         return values;
     }
 
+    /**
+     * {@code inventaire}: the vanilla inventory in survival, with a few items of each rarity put in the client's bag only
+     * (nothing is sent to the server, the save is not touched), the mouse over the dungeon grapple.
+     */
+    private static void inventory()
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        survival(mc);
+        final var inventory = mc.player.getInventory();
+        final List<ItemStack> shown = showcase(mc.level.registryAccess());
+        for (int i = 0; i < shown.size(); i++)
+        {
+            inventory.setItem(9 + i, shown.get(i));
+        }
+        SlotHover.arm(9);
+        mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));
+    }
+
+    /**
+     * {@code conteneur}: a screen of another mod, a Sophisticated Backpacks backpack. The server puts a backpack in the
+     * hotbar and opens it, then puts the items of each rarity in the backpack's own slots (and the grapple in the
+     * player's bag), so the frames show in the other mod's slots. The mouse stays off the slots: no tooltip hides them.
+     */
+    private static void container()
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        final var server = mc.getSingleplayerServer();
+        final var backpack = net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.ResourceLocation.parse("sophisticatedbackpacks:backpack"));
+        if (server == null || backpack.isEmpty())
+        {
+            fr.kodistan.interregne.InterregneMod.LOGGER.warn("UiShot conteneur : pas de serveur intégré ou pas de Sophisticated Backpacks");
+            return;
+        }
+        survival(mc);
+        // An earlier inventaire capture leaves the mouse armed over a slot
+        SlotHover.arm(-1);
+        final java.util.UUID id = mc.player.getUUID();
+        server.execute(() -> {
+            final net.minecraft.server.level.ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player == null)
+            {
+                return;
+            }
+            final var inventory = player.getInventory();
+            final ItemStack grapple = item("donjon:grappin", Items.GOLDEN_SWORD);
+            boolean hasGrapple = false;
+            for (int slot = 9; slot < 36; slot++)
+            {
+                hasGrapple |= ItemStack.isSameItem(inventory.getItem(slot), grapple);
+            }
+            for (int slot = 9; slot < 36 && !hasGrapple; slot++)
+            {
+                if (inventory.getItem(slot).isEmpty())
+                {
+                    inventory.setItem(slot, grapple.copy());
+                    hasGrapple = true;
+                }
+            }
+            int hand = -1;
+            for (int slot = 0; slot < 9 && hand < 0; slot++)
+            {
+                if (inventory.getItem(slot).isEmpty() || inventory.getItem(slot).is(backpack.get()))
+                {
+                    hand = slot;
+                }
+            }
+            if (hand < 0)
+            {
+                fr.kodistan.interregne.InterregneMod.LOGGER.warn("UiShot conteneur : barre d'action pleine, rien n'est remplacé");
+                return;
+            }
+            if (!inventory.getItem(hand).is(backpack.get()))
+            {
+                inventory.setItem(hand, new ItemStack(backpack.get()));
+            }
+            inventory.selected = hand;
+            player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(hand));
+            player.inventoryMenu.broadcastChanges();
+            inventory.getItem(hand).use(player.level(), player, net.minecraft.world.InteractionHand.MAIN_HAND);
+            if (player.containerMenu == player.inventoryMenu)
+            {
+                fr.kodistan.interregne.InterregneMod.LOGGER.warn("UiShot conteneur : le sac ne s'est pas ouvert");
+                return;
+            }
+            // The backpack's own slots come before the player's; upgrade slots refuse these items
+            final java.util.Iterator<ItemStack> items = showcase(player.level().registryAccess()).iterator();
+            ItemStack next = items.next();
+            for (final net.minecraft.world.inventory.Slot slot : player.containerMenu.slots)
+            {
+                if (slot.container instanceof net.minecraft.world.entity.player.Inventory || !slot.mayPlace(next))
+                {
+                    continue;
+                }
+                if (slot.getItem().isEmpty())
+                {
+                    slot.set(next);
+                }
+                else if (!ItemStack.isSameItemSameComponents(slot.getItem(), next))
+                {
+                    continue;
+                }
+                if (!items.hasNext())
+                {
+                    break;
+                }
+                next = items.next();
+            }
+            player.containerMenu.broadcastChanges();
+        });
+    }
+
+    /** One or more items of each rarity, from the dungeon grapple (legendary) down to diamonds. */
+    private static List<ItemStack> showcase(final net.minecraft.core.RegistryAccess registries)
+    {
+        final List<ItemStack> shown = new ArrayList<>();
+        shown.add(item("donjon:grappin", Items.GOLDEN_SWORD));
+        shown.add(new ItemStack(Items.NETHERITE_SWORD));
+        shown.add(new ItemStack(Items.DIAMOND_HELMET));
+        shown.add(new ItemStack(Items.IRON_PICKAXE));
+        shown.add(mendingBook(registries));
+        shown.add(new ItemStack(Items.GOLDEN_APPLE, 5));
+        shown.add(new ItemStack(Items.DIAMOND, 64));
+        shown.add(item("donjon:paravoile", Items.ELYTRA));
+        return shown;
+    }
+
+    /**
+     * Survival, so InventoryScreen does not turn itself into the creative one, but the player can't be hurt: a capture
+     * that ends on a death screen proves nothing (slimes of the superflat SandboxV2 killed him once). The game mode and
+     * the invulnerability are put back by {@link #restorePlayer()} at the end of the session.
+     */
+    static void survival(final Minecraft mc)
+    {
+        final var server = mc.getSingleplayerServer();
+        if (server != null)
+        {
+            final java.util.UUID id = mc.player.getUUID();
+            server.execute(() -> {
+                final net.minecraft.server.level.ServerPlayer player = server.getPlayerList().getPlayer(id);
+                if (player == null)
+                {
+                    return;
+                }
+                remember(player);
+                player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                player.getAbilities().invulnerable = true;
+                player.onUpdateAbilities();
+                player.setHealth(player.getMaxHealth());
+                player.getFoodData().setFoodLevel(20);
+            });
+        }
+        mc.gameMode.setLocalMode(net.minecraft.world.level.GameType.SURVIVAL);
+    }
+
+    /**
+     * From the moment the world is loaded until {@link #restorePlayer()}: the player can't be hurt, whatever game mode
+     * the save left him in, and a player the save left dead is respawned, so no capture shows a death screen.
+     */
+    static void protectPlayer()
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        final var server = mc.getSingleplayerServer();
+        if (server == null || mc.player == null)
+        {
+            return;
+        }
+        if (mc.player.isDeadOrDying())
+        {
+            mc.player.respawn();
+        }
+        final java.util.UUID id = mc.player.getUUID();
+        server.execute(() -> {
+            final net.minecraft.server.level.ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player == null || player.isDeadOrDying())
+            {
+                return;
+            }
+            remember(player);
+            player.getAbilities().invulnerable = true;
+            player.onUpdateAbilities();
+            player.setHealth(player.getMaxHealth());
+        });
+    }
+
+    @org.jetbrains.annotations.Nullable
+    private static net.minecraft.world.level.GameType savedMode;
+    private static boolean savedInvulnerable;
+
+    /** On the server thread: the player's own game mode and invulnerability, kept the first time a target changes them. */
+    static void remember(final net.minecraft.server.level.ServerPlayer player)
+    {
+        if (savedMode == null)
+        {
+            savedMode = player.gameMode.getGameModeForPlayer();
+            savedInvulnerable = player.getAbilities().invulnerable;
+        }
+    }
+
+    /**
+     * Puts back the game mode and invulnerability the player had before the capture session ({@code inventaire},
+     * {@code conteneur} and {@code creatif} change them, and the integrated server writes them in the save).
+     */
+    static void restorePlayer()
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        final var server = mc.getSingleplayerServer();
+        if (savedMode == null || server == null || mc.player == null)
+        {
+            return;
+        }
+        final net.minecraft.world.level.GameType mode = savedMode;
+        final boolean invulnerable = savedInvulnerable;
+        savedMode = null;
+        final java.util.UUID id = mc.player.getUUID();
+        server.execute(() -> {
+            final net.minecraft.server.level.ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player == null)
+            {
+                return;
+            }
+            player.setGameMode(mode);
+            mode.updatePlayerAbilities(player.getAbilities());
+            player.getAbilities().invulnerable = invulnerable || player.getAbilities().invulnerable;
+            player.onUpdateAbilities();
+        });
+        mc.gameMode.setLocalMode(mode);
+    }
+
+    private static ItemStack item(final String id, final net.minecraft.world.item.Item fallback)
+    {
+        return new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.ResourceLocation.parse(id)).orElse(fallback));
+    }
+
+    private static ItemStack mendingBook(final net.minecraft.core.RegistryAccess registries)
+    {
+        final var enchantments = registries.registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+        return net.minecraft.world.item.EnchantedBookItem.createForEnchantment(
+          new net.minecraft.world.item.enchantment.EnchantmentInstance(enchantments.getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.MENDING), 1));
+    }
+
+    /**
+     * The mouse of the {@code inventaire} and {@code conteneur} captures: over one slot of the player's bag in whatever
+     * container screen is open, worked out from the screen's own place (it is centred, so the place changes with every
+     * size). Puts the session's mouse position back as soon as another screen opens, and does nothing outside a capture.
+     */
+    @net.neoforged.fml.common.EventBusSubscriber(modid = fr.kodistan.interregne.InterregneMod.MODID, value = net.neoforged.api.distmarker.Dist.CLIENT)
+    public static final class SlotHover
+    {
+        private static volatile int index = -1;
+        @org.jetbrains.annotations.Nullable
+        private static int[] ours;
+        @org.jetbrains.annotations.Nullable
+        private static int[] previous;
+
+        private SlotHover()
+        {
+        }
+
+        static void arm(final int inventorySlot)
+        {
+            index = inventorySlot;
+        }
+
+        @net.neoforged.bus.api.SubscribeEvent
+        static void tick(final net.neoforged.neoforge.client.event.ClientTickEvent.Post event)
+        {
+            if (DevOverrides.hover == null)
+            {
+                index = -1;
+                ours = null;
+                return;
+            }
+            final net.minecraft.client.gui.screens.Screen screen = Minecraft.getInstance().screen;
+            if (index >= 0 && screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> container
+              && !(screen instanceof net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen))
+            {
+                for (final net.minecraft.world.inventory.Slot slot : container.getMenu().slots)
+                {
+                    if (slot.container instanceof net.minecraft.world.entity.player.Inventory && slot.getContainerSlot() == index)
+                    {
+                        if (DevOverrides.hover != ours)
+                        {
+                            previous = DevOverrides.hover;
+                        }
+                        ours = new int[] {container.getGuiLeft() + slot.x + 8, container.getGuiTop() + slot.y + 8};
+                        DevOverrides.hover = ours;
+                        return;
+                    }
+                }
+                return;
+            }
+            if (ours != null && DevOverrides.hover == ours)
+            {
+                DevOverrides.hover = previous;
+            }
+            ours = null;
+            if (screen != null)
+            {
+                index = -1;
+            }
+        }
+    }
+
     static String describe()
     {
-        return Arrays.toString(new String[] {"hub:<page|all>", "hubtool:<tool|all>", "building:<type|all>", "citizen:<n>", "hud", "hud-war", "hud-caisses", "block:<name|all> (dont relais, relais-escorte, carte)", "catalogue"});
+        return Arrays.toString(new String[] {"hub:<page|all>", "hubtool:<tool|all>", "building:<type|all>", "citizen:<n>", "hud", "hud-war", "hud-caisses", "block:<name|all> (dont relais, relais-escorte, carte)", "catalogue", "ecrans", "tuto", "terra", "creatif[:<onglet>]", "boutique[:<vendeur>] (-riche, -categorie, -revente, -fiche, -rachat)", "services (hdv-achat, hdv-vente, -riche, -fiche, -rachat)", "casino", "inventaire", "conteneur"});
     }
 }

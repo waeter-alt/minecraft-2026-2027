@@ -270,6 +270,8 @@ public final class FarmGalleryScenario implements ScenarioRunner.WithoutColony
         // Farms up to level 5 need a town hall of level 5
         building.setBuildingLevel(5);
         com.minecolonies.api.IMinecoloniesAPI.getInstance().getEventBus().post(new com.minecolonies.api.eventbus.events.colony.ColonyCreatedModEvent(colony));
+        // A test tool's colony: no tutorial speed-up, reward or message, so its durations and treasury stay comparable
+        fr.kodistan.interregne.tutorial.Tutorial.exempt(colony);
         lines.add("colonie « Galerie des fermes » (id " + colony.getID() + ") fondée en " + townHall.toShortString() + ", à Dev, hôtel de ville niveau 5");
     }
 

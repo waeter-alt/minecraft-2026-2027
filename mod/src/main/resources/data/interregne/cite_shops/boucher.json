@@ -1,0 +1,15 @@
+{
+  "nom": "Boucher",
+  "offres": [
+    {"objet": "minecraft:beef", "quantite": 8, "prix": 28, "categorie": "Viandes"},
+    {"objet": "minecraft:porkchop", "quantite": 8, "prix": 26, "categorie": "Viandes"},
+    {"objet": "minecraft:mutton", "quantite": 8, "prix": 24, "categorie": "Viandes"},
+    {"objet": "minecraft:rabbit", "quantite": 4, "prix": 14, "categorie": "Viandes"},
+    {"objet": "minecraft:leather", "quantite": 8, "prix": 24, "categorie": "Viandes"}
+  ],
+  "rachat": [
+    {"objet": "minecraft:beef", "quantite": 8, "prix": 20},
+    {"objet": "minecraft:porkchop", "quantite": 8, "prix": 18},
+    {"objet": "minecraft:mutton", "quantite": 8, "prix": 16}
+  ]
+}

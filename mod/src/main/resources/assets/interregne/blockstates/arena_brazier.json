@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "lit=false": { "model": "interregne:block/arena_brazier" },
+    "lit=true": { "model": "interregne:block/arena_brazier" }
+  }
+}

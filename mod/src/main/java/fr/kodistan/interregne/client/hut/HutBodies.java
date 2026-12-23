@@ -19,6 +19,7 @@ public final class HutBodies
     private static final HutBody RELAIS = new RelaisBody();
     private static final HutBody GARRISON = new GarrisonBody();
     private static final HutBody MINE = new MineBody();
+    private static final HutBody ECURIE = new EcurieBody();
 
     private HutBodies()
     {
@@ -34,6 +35,7 @@ public final class HutBodies
             case "relais_commercial" -> RELAIS;
             case "combatacademy", "archery" -> GARRISON;
             case "mine_couronnes" -> MINE;
+            case "ecurie" -> ECURIE;
             default -> null;
         };
     }
@@ -84,6 +86,15 @@ public final class HutBodies
     }
 
     /**
+     * The next Écurie hut window shows {@code total} horses owned and stands near its Écurie or not (UiShot), whatever the
+     * server sent and wherever the player is.
+     */
+    public static void previewEcurie(final int total, final boolean loin)
+    {
+        EcurieBody.preview(total, loin);
+    }
+
+    /**
      * Fake Dépôt régional data that is never refreshed (UiShot): the next window opened keeps it and asks the server nothing.
      */
     public static void previewComptoir(final OpenComptoirPayload payload)
@@ -105,6 +116,12 @@ public final class HutBodies
     /**
      * Fake Relais data that is never refreshed (UiShot).
      */
+    /** UiShot: goods already chosen for the Relais' caravan to the Hôtel des Ventes. */
+    public static void previewRelaisChosen(final java.util.List<net.minecraft.world.item.ItemStack> goods)
+    {
+        RelaisBody.previewChosen(goods);
+    }
+
     public static void preview(final RelaisStatePayload payload, final int escort)
     {
         RelaisBody.preview(payload, escort);
@@ -133,6 +150,14 @@ public final class HutBodies
     }
 
     /**
+     * Whether the regional bank stands too far for its window to be answered.
+     */
+    public static boolean bankTooFar(final IBuildingView building)
+    {
+        return BankBody.tooFar(building);
+    }
+
+    /**
      * Says in the chat that this building is one too many and where the one that counts stands.
      */
     public static void tellDuplicate(final IBuildingView building, final IBuildingView active, final String what)
@@ -140,7 +165,7 @@ public final class HutBodies
         final var player = net.minecraft.client.Minecraft.getInstance().player;
         if (player != null)
         {
-            player.displayClientMessage(net.minecraft.network.chat.Component.literal("Une colonie n'a qu'un " + what + " : celui de " + building.getColony().getName() + " est en "
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal("Une ville n'a qu'un " + what + " : celui de " + building.getColony().getName() + " est en "
                                                                                        + active.getPosition().toShortString() + ". Celui-ci est en trop, tu peux le démolir.")
                                           .withStyle(net.minecraft.ChatFormatting.GRAY), false);
         }

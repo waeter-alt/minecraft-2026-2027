@@ -136,9 +136,13 @@ class RuesDecorTest
     @Test
     void marketHasAPeddlerAndStalls()
     {
-        final Job job = REGISTRY.jobs(PLAN, CiteRegistry.DECOR).stream().filter(j -> j.structure().id().equals("marche_croissant")).findFirst().orElseThrow();
+        final Job job = REGISTRY.jobs(PLAN, CiteRegistry.DECOR).stream().filter(j -> j.structure().id().equals(fr.kodistan.interregne.cite.place.Marche.ID)).findFirst().orElseThrow();
         final MemoryCanvas canvas = job.build(PLAN, TERRAIN);
-        assertTrue(canvas.markers().stream().anyMatch(m -> m.kind() == Marker.Kind.PNJ && m.id().equals("colporteur")), "a peddler stands in a stall");
+        assertTrue(canvas.markers().stream().anyMatch(m -> m.kind() == Marker.Kind.PNJ && m.id().equals("colporteur")), "the peddler keeps his place on the crescent");
+        // B2a: the crescent lost its row of stalls; the awnings are now those of the fountain's stalls, a 5 × 5 roof each
+        // with its back row in planks (at least 15 awning blocks once the square is turned toward its door)
+        final int stalls = PLAN.circulation.lotsOf(fr.kodistan.interregne.cite.place.Marche.STALLS).size();
+        assertTrue(stalls > 0, "no stall around the fountain");
         final int[] awnings = {0};
         canvas.forEach((x, y, z, s) -> {
             if (s.is(Blocks.RED_WOOL) || s.is(Blocks.BLUE_WOOL) || s.is(Blocks.GREEN_WOOL) || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath().startsWith("auvent"))
@@ -146,6 +150,6 @@ class RuesDecorTest
                 awnings[0]++;
             }
         });
-        assertTrue(awnings[0] >= 200, "awnings: " + awnings[0]);
+        assertTrue(awnings[0] >= 15 * stalls, "awnings: " + awnings[0] + " for " + stalls + " stalls");
     }
 }

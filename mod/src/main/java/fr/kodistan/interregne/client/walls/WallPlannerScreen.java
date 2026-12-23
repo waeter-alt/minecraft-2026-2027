@@ -6,6 +6,7 @@ import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import fr.kodistan.interregne.client.ClientTreasury;
 import fr.kodistan.interregne.client.camera.AerialCamera;
 import fr.kodistan.interregne.client.hut.ColonyHubScreen;
+import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.network.WallBuildPayload;
 import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
@@ -74,6 +75,7 @@ public final class WallPlannerScreen extends Screen
     private long demolishArmedAt;
     private int originalCost;
     private String originalKey = "";
+    private String originalTrace = "";
     /**
      * The tower being dragged, -1 when none.
      */
@@ -88,6 +90,9 @@ public final class WallPlannerScreen extends Screen
     private WallTrace.Point candidate;
     private boolean closing;
     private boolean finishing;
+    /** Where the mouse was when the last tower was put down (the tower itself may have snapped away from it). */
+    @Nullable
+    private WallTrace.Point visee;
 
     /**
      * The gates placed so far, by their centre cell on the trace, in the order they were placed (the first is free).
@@ -172,6 +177,7 @@ public final class WallPlannerScreen extends Screen
         }
         gates.addAll(WallTrace.unflat(wall.gates()));
         originalKey = shapeKey();
+        originalTrace = trace.points() + "|" + trace.closed();
         wasDone = true;
         gateMode = false;
     }
@@ -231,6 +237,31 @@ public final class WallPlannerScreen extends Screen
     }
 
     /**
+     * The wall standing, improved or repaired on its own trace: a wall once placed is improvable whatever happens,
+     * so the planner shows no obstacle and refuses nothing (the server builds through, see Walls#forgivingReader).
+     */
+    private boolean forgiving()
+    {
+        return existing != null && (upgrade || (trace.points() + "|" + trace.closed()).equals(originalTrace));
+    }
+
+    @org.jetbrains.annotations.Nullable
+    private WallLayout.Keep forgive()
+    {
+        final boolean on = forgiving();
+        WallPlanner.forgiving(on);
+        return on ? WallLayout.Keep.NOTHING : null;
+    }
+
+    /**
+     * The built wall, unchanged: its ghost would lie exactly on its own blocks and flicker against them.
+     */
+    private boolean overBuiltWall()
+    {
+        return existing != null && !upgrade && shapeKey().equals(originalKey);
+    }
+
+    /**
      * Dev captures only: the planner with a trace already placed around the town hall, closed or left open.
      */
     public static void openDemo(final IBuildingView townHall, final boolean closed)
@@ -260,6 +291,21 @@ public final class WallPlannerScreen extends Screen
      */
     public static boolean buildDemo(final IBuildingView townHall)
     {
+        return buildDemo(townHall, false);
+    }
+
+    /**
+     * Dev captures only: the square of the last demo wall, {x, z, side, closed (1) or not (0)}.
+     */
+    @Nullable
+    private static int[] demoSquare;
+
+    /**
+     * Same; with {@code pond}, the server first floods the ground under the demo wall's east side, 3 deep, so the
+     * wall stands half in water (screen05 of 2026-12-22).
+     */
+    public static boolean buildDemo(final IBuildingView townHall, final boolean pond)
+    {
         final WallPlannerScreen screen = new WallPlannerScreen(townHall);
         final BlockPos c = townHall.getPosition();
         int least = Integer.MAX_VALUE;
@@ -282,6 +328,24 @@ public final class WallPlannerScreen extends Screen
                     least = Math.min(least, test.blocked());
                     if (test.blocked() == 0)
                     {
+                        demoSquare = new int[] {x, z, side, closed ? 1 : 0};
+                        if (pond)
+                        {
+                            onServer(level -> {
+                                for (int px = x + side - 5; px <= x + side + 7; px++)
+                                {
+                                    for (int pz = z - 7; pz <= z + (closed ? side + 7 : 7); pz++)
+                                    {
+                                        final int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR, px, pz) - 1;
+                                        for (int py = top - 2; py <= top + 6; py++)
+                                        {
+                                            level.setBlock(new BlockPos(px, py, pz), py <= top ? net.minecraft.world.level.block.Blocks.WATER.defaultBlockState()
+                                                                                      : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+                                        }
+                                    }
+                                }
+                            });
+                        }
                         PacketDistributor.sendToServer(new WallBuildPayload(screen.colony.getID(), WallTrace.flat(points), WallTrace.flat(gate), closed, 1));
                         screen.focus = new BlockPos(x + side / 2, c.getY(), z + (closed ? side / 2 : 0));
                         demoFocus = screen.focus;
@@ -293,6 +357,83 @@ public final class WallPlannerScreen extends Screen
         }
         fr.kodistan.interregne.InterregneMod.LOGGER.warn("UiShot: demo wall, fewest blocked cells {}", least);
         return false;
+    }
+
+    /**
+     * Dev captures only: runs this on the integrated server's thread (in order with the packets sent after it).
+     */
+    private static void onServer(final java.util.function.Consumer<net.minecraft.server.level.ServerLevel> task)
+    {
+        final net.minecraft.server.MinecraftServer server = net.minecraft.client.Minecraft.getInstance().getSingleplayerServer();
+        if (server != null)
+        {
+            server.execute(() -> task.accept(server.overworld()));
+        }
+    }
+
+    /**
+     * Dev captures only: the colony's wall torn down at once, before a demo builds a new one; its town hall raised to
+     * level 3 if lower, so the demo wall may be built and upgraded.
+     */
+    public static void clearDemo(final IBuildingView townHall)
+    {
+        final int id = townHall.getColony().getID();
+        onServer(level -> {
+            final com.minecolonies.api.colony.IColony colony = IColonyManager.getInstance().getColonyByWorld(id, level);
+            if (colony != null && colony.getBuildingManager().getTownHall() != null && colony.getBuildingManager().getTownHall().getBuildingLevel() < 3)
+            {
+                colony.getBuildingManager().getTownHall().setBuildingLevel(3);
+            }
+            if (colony != null && fr.kodistan.interregne.walls.WallRegistry.get(level.getServer()).of(colony) != null)
+            {
+                for (final long packed : fr.kodistan.interregne.walls.WallRegistry.get(level.getServer()).of(colony).placed())
+                {
+                    level.setBlock(BlockPos.of(packed), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+                }
+                fr.kodistan.interregne.walls.WallRegistry.get(level.getServer()).remove(colony);
+            }
+        });
+    }
+
+    /**
+     * Dev captures only: a player's clutter on the last demo wall (screen05): a breach filled with planks and a chest,
+     * a crafting table right against its inner face. Before the fix, its upgrade was refused for "obstacles".
+     */
+    public static void clutterDemo(final IBuildingView townHall)
+    {
+        final int[] square = demoSquare;
+        final int id = townHall.getColony().getID();
+        if (square == null)
+        {
+            return;
+        }
+        onServer(level -> {
+            final com.minecolonies.api.colony.IColony colony = IColonyManager.getInstance().getColonyByWorld(id, level);
+            final fr.kodistan.interregne.walls.WallRegistry.Wall wall = colony == null ? null : fr.kodistan.interregne.walls.WallRegistry.get(level.getServer()).of(colony);
+            if (wall == null)
+            {
+                return;
+            }
+            final boolean closed = square[3] == 1;
+            final int cx = closed ? square[0] : square[0] + 6;
+            final int cz = closed ? square[1] + square[2] / 2 : square[1];
+            final fr.kodistan.interregne.walls.Terrain.Probe under = wall.ground().get(fr.kodistan.interregne.walls.WallRegistry.cell(cx, cz));
+            final int ground = under == null ? level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cx + 8, cz + 8) - 1 : under.ground();
+            for (int a = -1; a <= 1; a++)
+            {
+                for (int b = -3; b <= 3; b++)
+                {
+                    for (int y = ground + 1; y <= ground + 14; y++)
+                    {
+                        level.setBlock(closed ? new BlockPos(cx + b, y, cz + a) : new BlockPos(cx + a, y, cz + b), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+                    }
+                }
+            }
+            level.setBlock(new BlockPos(cx, ground + 1, cz), net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState(), 2);
+            level.setBlock(new BlockPos(cx, ground + 2, cz), net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState(), 2);
+            level.setBlock(closed ? new BlockPos(cx + 1, ground + 1, cz + 1) : new BlockPos(cx + 1, ground + 1, cz + 1), net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState(), 2);
+            level.setBlock(closed ? new BlockPos(cx + 5, ground + 1, cz) : new BlockPos(cx, ground + 1, cz + 5), net.minecraft.world.level.block.Blocks.CRAFTING_TABLE.defaultBlockState(), 2);
+        });
     }
 
     /**
@@ -439,8 +580,9 @@ public final class WallPlannerScreen extends Screen
         renderDemolish(graphics, mouseX, mouseY);
         renderActions(graphics, mouseX, mouseY);
         final int barBottom = renderSiteBar(graphics);
-        final String hint = trace.isEmpty() ? "Cliquez au sol pour poser le premier point de la muraille"
-                              : gateMode && gates.isEmpty() ? "Cliquez sur un pan droit de la muraille pour poser sa porte (offerte)"
+        hintBox = null;
+        final String hint = trace.isEmpty() ? "Clique au sol pour poser le premier point de la muraille"
+                              : gateMode && gates.isEmpty() ? "Clique sur un pan droit de la muraille pour poser sa porte (offerte)"
                                   : gateMode && gateSpot == null && gateHover != null && gateCount() < WallLevels.MAX_GATES
                                       ? "Une porte se pose sur un pan droit, nord-sud ou est-ouest, loin des tours"
                                       : null;
@@ -460,6 +602,7 @@ public final class WallPlannerScreen extends Screen
             final int hh = 8 + lines.size() * 10;
             final int hy = barBottom > 0 ? barBottom + 4 : PAD;
             Ui.plate(graphics, hx, hy, hx + hw, hy + hh, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
+            hintBox = new int[] {hx, hy, hw, hh};
             for (int i = 0; i < lines.size(); i++)
             {
                 graphics.drawString(font, lines.get(i), hx + 8, hy + 5 + i * 10, Palette.INK, false);
@@ -509,7 +652,7 @@ public final class WallPlannerScreen extends Screen
             if (!key.equals(layoutKey) && !trace.isEmpty())
             {
                 layoutKey = key;
-                layout = WallLayout.of(trace.points(), trace.closed(), withCrossings(trace.points(), trace.closed()), level, WallPlanner::probe, this::inColony);
+                layout = WallLayout.of(trace.points(), trace.closed(), withCrossings(trace.points(), trace.closed()), level, WallPlanner::probe, this::inColony, forgive());
             }
             WallPlanner.show(null, null, false, null);
             return;
@@ -545,7 +688,7 @@ public final class WallPlannerScreen extends Screen
         candidate = hover == null ? null : trace.snap(hover, hasShiftDown());
         closing = false;
         finishing = false;
-        if (hover != null && trace.points().size() >= 2 && hover.distanceSq(trace.points().getLast()) <= 2)
+        if (hover != null && trace.surDerniereTour(hover, visee))
         {
             // Over the last tower: a click ends the wall there, open
             candidate = trace.points().getLast();
@@ -574,9 +717,9 @@ public final class WallPlannerScreen extends Screen
             {
                 points.add(candidate);
             }
-            layout = points.isEmpty() ? null : WallLayout.of(points, closed, withCrossings(points, closed), level, WallPlanner::probe, this::inColony);
+            layout = points.isEmpty() ? null : WallLayout.of(points, closed, withCrossings(points, closed), level, WallPlanner::probe, this::inColony, forgive());
         }
-        WallPlanner.show(Double.isNaN(closeYaw) ? layout : null, candidate != null ? candidate : grab, closing || finishing || grab != null, null);
+        WallPlanner.show(Double.isNaN(closeYaw) && !overBuiltWall() ? layout : null, candidate != null ? candidate : grab, closing || finishing || grab != null, null);
     }
 
     /**
@@ -670,7 +813,7 @@ public final class WallPlannerScreen extends Screen
         if (committed == null || !committedKey.equals(this.committedKey))
         {
             this.committedKey = committedKey;
-            committed = WallLayout.of(trace.points(), trace.closed(), all, level, WallPlanner::probe, this::inColony);
+            committed = WallLayout.of(trace.points(), trace.closed(), all, level, WallPlanner::probe, this::inColony, forgive());
         }
         gateSpot = hover == null || all.size() >= WallLevels.MAX_GATES || committed.gateAt(hover) != null ? null : committed.gateSpot(hover, all);
         final String key = trace.version() + "|gate|" + gateSpot + "|" + all + "|" + target();
@@ -685,7 +828,7 @@ public final class WallPlannerScreen extends Screen
             {
                 final List<WallTrace.Point> preview = new ArrayList<>(all);
                 preview.add(gateSpot);
-                layout = WallLayout.of(trace.points(), trace.closed(), preview, level, WallPlanner::probe, this::inColony);
+                layout = WallLayout.of(trace.points(), trace.closed(), preview, level, WallPlanner::probe, this::inColony, forgive());
             }
         }
         WallPlanner.show(layout, null, false, gateSpot);
@@ -893,7 +1036,7 @@ public final class WallPlannerScreen extends Screen
           new String[] {"Molette", "zoom"},
           new String[] {"Clic droit glissé", "pivoter"},
           new String[] {"Maj", "angle libre"});
-        final int blocked = layout == null ? 0 : layout.blocked();
+        final int blocked = layout == null || forgiving() ? 0 : layout.blocked();
         final List<String> roads = roadLines();
         final boolean showHelp = helpOpen != null && helpOpen;
         final int helpLines = showHelp ? help.size() : 1;
@@ -1031,7 +1174,7 @@ public final class WallPlannerScreen extends Screen
         if (over)
         {
             final String refunded = refund > 0 ? " Ses " + refund + " Couronnes reviennent au trésor régional." : "";
-            graphics.renderTooltip(font, font.split(Component.literal(armed ? "Cliquez encore : toute la muraille et ses portes tombent en quelques secondes." + refunded
+            graphics.renderTooltip(font, font.split(Component.literal(armed ? "Clique encore : toute la muraille et ses portes tombent en quelques secondes." + refunded
               : "Abat toute la muraille et ses portes d'un coup." + refunded + " Un second clic confirme."), 200), mouseX, mouseY);
         }
     }
@@ -1077,7 +1220,7 @@ public final class WallPlannerScreen extends Screen
                                      : !trace.done() ? "Finir le tracé"
                                      : upgrade && townHall.getBuildingLevel() < target() ? "Hôtel de ville niv. " + target() + " requis"
                                          : gateCount() > WallLevels.MAX_GATES ? "Trop de portes (" + WallLevels.MAX_GATES + " au plus)"
-                                         : layout != null && layout.blocked() > 0 ? "Obstacles en rouge"
+                                         : layout != null && layout.blocked() > 0 && !forgiving() ? "Obstacles en rouge"
                                              : gateCount() == 0 ? "Placer une porte"
                                                  : null;
         // An unchanged trace is not useless: it is the repair of a wall whose ladders were knocked off or whose
@@ -1109,6 +1252,8 @@ public final class WallPlannerScreen extends Screen
             graphics.drawString(font, price, cx + 12, ty, ready ? Palette.GREEN_TEXT : affordable ? Palette.MUTED : Palette.RED, false);
         }
         buttons.add(new Button(bx, y, buildW, buttonH, ready ? this::build : () -> { }));
+        Anchors.mark(Anchors.WALL_PLAN_BUILD, bx, y, buildW, buttonH);
+        pretTuto = ready;
         right = bx - 6;
 
         final String quit = "Quitter";
@@ -1170,11 +1315,11 @@ public final class WallPlannerScreen extends Screen
         if (overBuild)
         {
             final String tip = refusal == null && !affordable ? "Il manque " + (cost - money) + " Couronnes (trésor régional et bourse comptés)."
-                                 : "Finir le tracé".equals(refusal) ? "Cliquez sur le premier point pour fermer l'enceinte, ou sur la dernière tour pour la laisser ouverte."
-                                     : "Obstacles en rouge".equals(refusal) ? "Le tracé traverse un bâtiment, se pose sur une route (une route ne se franchit que par une porte), sort de la colonie, ou une porte ne tient plus sur un pan droit : corrigez les parties rouges."
+                                 : "Finir le tracé".equals(refusal) ? "Clique sur le premier point pour fermer l'enceinte, ou sur la dernière tour pour la laisser ouverte."
+                                     : "Obstacles en rouge".equals(refusal) ? "Le tracé traverse un bâtiment, se pose sur une route (une route ne se franchit que par une porte), sort de la ville, ou une porte ne tient plus sur un pan droit : corrige les parties rouges."
                                      : "Placer une porte".equals(refusal) ? "Une muraille a besoin d'au moins une porte, posée sur un pan droit. La première est offerte."
-                                     : "Chantier en cours".equals(refusal) ? "La muraille se construit : attendez la fin du chantier pour la retoucher."
-                                     : refusal != null && refusal.startsWith("Hôtel") ? "Une muraille ne dépasse pas le niveau de l'hôtel de ville : améliorez-le d'abord."
+                                     : "Chantier en cours".equals(refusal) ? "La muraille se construit : attends la fin du chantier pour la retoucher."
+                                     : refusal != null && refusal.startsWith("Hôtel") ? "Une muraille ne dépasse pas le niveau de l'hôtel de ville : améliore-le d'abord."
                                          : ready && repair ? "Rebouche ce qui manque (échelles décrochées, blocs tombés) : seuls les blocs absents sont reposés, au prix plancher d'une retouche (" + level.retouchPrice() + " Couronnes)."
                                          : ready && upgrade ? "Rebâtit toute la muraille au niveau " + target() + " (" + level.name() + ", " + level.height() + " blocs de haut) sur ce tracé. Chantier : " + seconds() + " s."
                                          : ready && editing ? "Retouche la muraille : ce que le tracé ajoute, au moins " + level.retouchPrice() + " Couronnes. Seuls les pans touchés sont rebâtis, les pans retirés démontés."
@@ -1184,6 +1329,53 @@ public final class WallPlannerScreen extends Screen
                 graphics.renderTooltip(font, font.split(Component.literal(tip), 200), mouseX, mouseY);
             }
         }
+    }
+
+    // --- What the tutorial reads (client/tutorial) ---
+
+    /** The hint plate drawn this frame, {x, y, w, h}, or null. */
+    @Nullable
+    private int[] hintBox;
+    /** « Bâtir » could be pressed at the last frame. */
+    private boolean pretTuto;
+
+    /**
+     * What the planner draws over the map this frame (its panel, its buttons, the hint): the tutorial's bubble keeps off it.
+     */
+    public List<int[]> occupied()
+    {
+        final List<int[]> out = new ArrayList<>();
+        out.add(new int[] {PAD, PAD, Math.max(1, panelX1 - PAD), Math.max(1, panelY1 - PAD)});
+        for (final Button b : buttons)
+        {
+            out.add(new int[] {b.x, b.y, b.width, b.height});
+        }
+        if (hintBox != null)
+        {
+            out.add(hintBox);
+        }
+        return out;
+    }
+
+    /**
+     * Where the trace stands, for the tutorial: {@code chantier} (a site rises), {@code points} (fewer than two points),
+     * {@code finir} (to finish), {@code porte} (finished, no gate), {@code pret} (« Bâtir » can be pressed), {@code autre}.
+     */
+    public String etapeTuto()
+    {
+        if (building())
+        {
+            return "chantier";
+        }
+        if (!trace.done())
+        {
+            return trace.points().size() < 2 ? "points" : "finir";
+        }
+        if (gates.isEmpty())
+        {
+            return "porte";
+        }
+        return pretTuto ? "pret" : "autre";
     }
 
     private void removeGateUnderMouse()
@@ -1316,6 +1508,7 @@ public final class WallPlannerScreen extends Screen
             else
             {
                 trace.add(candidate);
+                visee = WallPlanner.pick(mouseX / (double) width, mouseY / (double) height);
             }
             return true;
         }
@@ -1370,6 +1563,7 @@ public final class WallPlannerScreen extends Screen
                 else
                 {
                     trace.undo();
+                    visee = null;
                 }
             }
             return true;
@@ -1396,6 +1590,7 @@ public final class WallPlannerScreen extends Screen
             else
             {
                 trace.undo();
+                visee = null;
             }
             return true;
         }

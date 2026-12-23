@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.politics;
 
+import com.minecolonies.api.colony.IColony;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.economy.Wallet;
 import net.minecraft.ChatFormatting;
@@ -28,18 +29,18 @@ public final class Edicts
         Proclamations.announce(server, "le poids de la dîme est désormais " + weight.label().toLowerCase() + ".");
     }
 
-    public static void favor(final MinecraftServer server, final ServerPlayer target, final int amount)
+    public static void favor(final MinecraftServer server, final IColony colony, final int amount)
     {
         final int granted = Math.clamp(amount, 1, Config.FAVOR_CAP.get());
-        Influence.add(server, target.getUUID(), granted, "faveur impériale");
-        Proclamations.announce(server, target.getGameProfile().getName() + " reçoit la faveur impériale (+" + granted + " d'Influence).");
+        Influence.add(server, colony.getID(), granted, "faveur impériale");
+        Proclamations.announce(server, "La ville " + colony.getName() + " reçoit la faveur impériale (+" + granted + " d'Influence).");
     }
 
-    public static void disgrace(final MinecraftServer server, final ServerPlayer target, final int amount)
+    public static void disgrace(final MinecraftServer server, final IColony colony, final int amount)
     {
         final int removed = Math.clamp(amount, 1, Config.FAVOR_CAP.get());
-        Influence.remove(server, target.getUUID(), removed, "disgrâce impériale");
-        Proclamations.announce(server, target.getGameProfile().getName() + " tombe en disgrâce (−" + removed + " d'Influence).");
+        Influence.remove(server, colony.getID(), removed, "disgrâce impériale");
+        Proclamations.announce(server, "La ville " + colony.getName() + " tombe en disgrâce (−" + removed + " d'Influence).");
     }
 
 

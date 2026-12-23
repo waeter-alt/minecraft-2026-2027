@@ -92,8 +92,8 @@ réelles ne sont reconnues que par leur nom : une carte mal classée se corrige 
 
 ## Pas encore couvert
 
-- **Distant Horizons** n'est pas dans le client de test : son coût sous Solas n'est pas mesuré. Le pack ne livre
-  aucune config DH, donc les joueurs ont sa distance par défaut.
+- **Distant Horizons** : coût mesuré sous Solas le 2026-12-21 (environ ÷2 en images par seconde sur la 4070 Ti Super,
+  toujours > 115 i/s), config livrée par le pack ; voir `distant-horizons.md`.
 - Aucune mesure sur une vraie petite machine : l'estimation ci-dessus est extrapolée d'une seule carte.
 - Le classement des cartes n'a été essayé qu'avec des noms simulés, jamais sur une vraie petite machine.
 

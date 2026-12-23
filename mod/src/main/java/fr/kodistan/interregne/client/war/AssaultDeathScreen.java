@@ -12,6 +12,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
@@ -496,10 +497,16 @@ public final class AssaultDeathScreen extends Screen
         minecraft.setScreen(null);
     }
 
+    /** Escape: the pause menu, so that nobody is ever locked in. Closing it opens this screen again (the player is still dead). */
     @Override
-    public boolean shouldCloseOnEsc()
+    public void onClose()
     {
-        return demo;
+        if (demo)
+        {
+            super.onClose();
+            return;
+        }
+        minecraft.setScreen(new PauseScreen(true));
     }
 
     @Override

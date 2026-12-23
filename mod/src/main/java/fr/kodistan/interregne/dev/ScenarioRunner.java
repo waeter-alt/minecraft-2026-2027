@@ -1,8 +1,10 @@
 package fr.kodistan.interregne.dev;
 
 import com.minecolonies.api.colony.IColony;
+import com.minecolonies.api.colony.IColonyManager;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.production.Huts;
+import fr.kodistan.interregne.tutorial.Tutorial;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -36,6 +38,9 @@ import java.util.function.Supplier;
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class ScenarioRunner
 {
+    /** The one scenario that follows the tutorial: every other one runs on colonies taken out of it. */
+    private static final String TUTORIEL = "tutoriel";
+
     private static final Map<String, Supplier<Scenario>> SCENARIOS = Map.ofEntries(
       Map.entry("restaurant", () -> new RestaurantScenario(false)),
       Map.entry("restaurant-healthy", () -> new RestaurantScenario(true)),
@@ -47,10 +52,22 @@ public final class ScenarioRunner
       Map.entry("wall-spawn", WallSpawnScenario::new),
       Map.entry("mur-route", WallRoadScenario::new),
       Map.entry("tourelles", TourelleScenario::new),
+      Map.entry("garnison-crash", GarnisonCrashScenario::new),
+      Map.entry("guerre-correctifs", GuerreCorrectifsScenario::new),
       Map.entry("cite", CiteScenario::new),
       Map.entry("citemap", CiteMapScenario::new),
+      Map.entry("graines", GrainesScenario::new),
+      Map.entry("monde-pregen", MondePregen::new),
+      Map.entry("cite-monde-vegetation", CiteMondeVegetation::new),
       Map.entry("ferme-champ", FarmFieldScenario::new),
-      Map.entry("fermes-galerie", FarmGalleryScenario::new));
+      Map.entry("fermes-galerie", FarmGalleryScenario::new),
+      Map.entry("tuto-monde", TutoMonde::new),
+      Map.entry("terrain-accidente", TerrainAccidente::new),
+      Map.entry("terrain-avant", TerrainAvant::new),
+      Map.entry("terrain-j1", TerrainJ1::new),
+      Map.entry("territoire-mesure", TerritoireMesure::new),
+      Map.entry("reseau", ReseauScenario::new),
+      Map.entry("rpg", RpgScenario::new));
 
     /**
      * A scenario that runs on any world, a fresh one included: no colony is looked for (the colony passed to it is
@@ -100,6 +117,12 @@ public final class ScenarioRunner
     static Properties request()
     {
         return requestKeys;
+    }
+
+    /** Vrai pendant un scénario (mise en route comprise) : un décor de test ne doit pas bouger tout seul (terrain.TerritoireLisse). */
+    public static boolean actif()
+    {
+        return phase != Phase.IDLE;
     }
 
     private static Path dir(final MinecraftServer server)
@@ -174,6 +197,14 @@ public final class ScenarioRunner
             return;
         }
         colony = null;
+        if (!TUTORIEL.equals(name))
+        {
+            // Otherwise a colony of a test world would get the tutorial's faster sites and rewards, and the measures would drift
+            for (final IColony existing : IColonyManager.getInstance().getAllColonies())
+            {
+                Tutorial.exempt(existing);
+            }
+        }
         final ServerLevel level;
         if (scenario instanceof WithoutColony free && !free.needsColony())
         {

@@ -1,0 +1,8 @@
+name = "arene/karacho"
+filename = "karacho.ogg"
+side = "client"
+
+[download]
+url = "https://github.com/waeter-alt/minecraft-2026-2027/releases/download/env-musiques/arene-karacho-eb8aa47b.ogg"
+hash-format = "sha256"
+hash = "eb8aa47b986bc2f8e9a02b94de45b2aa49c72a25e04c48f366632e7ef577a5c9"

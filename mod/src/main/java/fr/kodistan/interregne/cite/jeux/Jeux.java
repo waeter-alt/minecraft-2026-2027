@@ -9,7 +9,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 /**
  * The games of the imperial city: the casino (n° 24, whose games are Kirri's Casino's and whose croupier changes coins) and
- * the archery range (n° 25, the master archer's timed game). Work site "jeux": its buildings and its games live in this package.
+ * the archery range (n° 25, the shooting master's timed game). Work site "jeux": its buildings and its games live in this package.
  */
 public final class Jeux
 {
@@ -35,8 +35,10 @@ public final class Jeux
     {
         r.playToServer(ArcheryActionPayload.TYPE, ArcheryActionPayload.STREAM_CODEC, ArcheryService::onAction);
         Net.toClient(r, ArcheryStatePayload.TYPE, ArcheryStatePayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.cite.ArcheryScreen.receive(p));
+        Net.toClient(r, ArcheryLockPayload.TYPE, ArcheryLockPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.cite.ArcheryClient.receive(p));
         ShopBehaviour.register(ChangeurBehaviour.VENDOR, new ChangeurBehaviour());
-        ShopBehaviour.register(ArcheryService.VENDOR, new ShopBehaviour()
+        // The shooting master runs the games; the master archer only sells the gear, from his own catalogue (no behaviour)
+        ShopBehaviour.register(ArcheryService.MASTER, new ShopBehaviour()
         {
             @Override
             public boolean interact(final ServerPlayer player, final ShopkeeperEntity vendor)

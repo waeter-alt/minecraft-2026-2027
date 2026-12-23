@@ -1,7 +1,9 @@
 package fr.kodistan.interregne.cite.services;
 
+import fr.kodistan.interregne.cite.jeux.Jetons;
 import fr.kodistan.interregne.economy.CoinItem;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import org.jetbrains.annotations.Nullable;
@@ -31,6 +33,14 @@ public final class Appraisal
         {
             return "L'Empire ne rachète pas sa propre monnaie.";
         }
+        if (stack.is(Jetons.JETON.get()))
+        {
+            return "L'Empire ne rachète pas les jetons : encaisse-les chez le changeur.";
+        }
+        if (isBackpack(stack))
+        {
+            return "L'Empire ne rachète pas les sacs : vide-le et revends-le au bazar.";
+        }
         if (hasContents(stack))
         {
             return "Videz-le d'abord : l'Empire ne rachète pas ce qu'il y a dedans.";
@@ -44,7 +54,8 @@ public final class Appraisal
     public static long unit(final ItemStack stack)
     {
         final ServiceData.Buyback table = ServiceData.buyback();
-        if (stack.isEmpty() || stack.getItem() instanceof CoinItem || table.refused().contains(stack.getItem()))
+        if (stack.isEmpty() || stack.getItem() instanceof CoinItem || stack.is(Jetons.JETON.get()) || isBackpack(stack)
+          || table.refused().contains(stack.getItem()))
         {
             return 0;
         }
@@ -111,6 +122,15 @@ public final class Appraisal
             }
         }
         return levels;
+    }
+
+    /**
+     * A Sophisticated Backpacks bag keeps its contents in the mod's own storage, out of sight of {@link #hasContents}: bought
+     * as empty, it would be resold full. Every item of that mod is refused rather than guessing which ones hold things.
+     */
+    private static boolean isBackpack(final ItemStack stack)
+    {
+        return "sophisticatedbackpacks".equals(BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace());
     }
 
     private static boolean hasContents(final ItemStack stack)

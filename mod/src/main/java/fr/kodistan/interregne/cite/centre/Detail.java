@@ -7,6 +7,7 @@ import fr.kodistan.interregne.cite.build.Mat;
 import fr.kodistan.interregne.cite.build.Palette;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
+import fr.kodistan.interregne.cite.decor.Mats;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
@@ -14,7 +15,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CandleBlock;
 import net.minecraft.world.level.block.ChainBlock;
 import net.minecraft.world.level.block.LanternBlock;
-import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -51,9 +51,33 @@ final class Detail
     static final Mat PAVE_B         = Mat.kit("pave_cite_b", Blocks.COBBLESTONE);
     static final Mat PAVE_PLACE     = Mat.kit("pave_place", Blocks.STONE_BRICKS);
     static final Mat FONTAINE_BEC   = Mat.kit("fontaine_bec", Blocks.STONE_BRICK_STAIRS);
+    // B2b (conception §3, §6, §7): the materials of the rebuilt centre, the big wall banner, the particle source and the clock
+    /** The imperial banner widened to 2 × 3 blocks, anchored on its middle cell: one block of room above, below and to each side. */
+    static final Mat BANNIERE_GRANDE   = Mat.kit("banniere_imperiale_grande", Blocks.RED_WALL_BANNER);
+    /** The cloth imperial banner, 5 wide; its block and the 9 rows under it (the last only a quarter covered) are its cells. */
+    static final Mat BANNIERE_TISSU    = Mats.BANNIERE_TISSU;
+    static final int TISSU_RANGS       = 10;
+    static final Mat MARBRE            = Mat.kit("marbre", Blocks.QUARTZ_BLOCK);
+    static final Mat COLONNE_FUT       = Mat.kit("colonne_fut", Blocks.QUARTZ_PILLAR);
+    static final Mat COLONNE_CHAPITEAU = Mat.kit("colonne_chapiteau", Blocks.CHISELED_QUARTZ_BLOCK);
+    static final Palette.Roof DALLE_COUVERTURE = new Palette.Roof(Mat.kit("dalle_couverture_escalier", Blocks.STONE_STAIRS),
+      Mat.kit("dalle_couverture_dalle", Blocks.SMOOTH_STONE_SLAB), Mat.kit("dalle_couverture", Blocks.SMOOTH_STONE));
+    static final Mat CREPI_BLEU_NUIT   = Mat.kit("crepi_bleu_nuit", Blocks.BLUE_TERRACOTTA);
+    static final Mat POUTRE_LAITON     = Mat.kit("poutre_laiton", Blocks.STRIPPED_ACACIA_LOG);
+    static final Mat CADRE_DORE        = Mat.kit("cadre_dore", Blocks.GOLD_BLOCK);
+    static final Mat HORLOGE_LANTERNON = Mat.kit("horloge_lanternon", Blocks.LIGHT_BLUE_GLAZED_TERRACOTTA);
+    /** Invisible particle source ({@code foyer_effets}); a lit campfire stands in while the kit is missing. */
+    static final Mat FOYER             = Mat.kit("foyer_effets", Blocks.CAMPFIRE);
 
     private Detail()
     {
+    }
+
+    /** The particle source set to one effect (the stand-in campfire as it is). */
+    static BlockState foyer(final fr.kodistan.interregne.cite.kit.FoyerBlock.Effet effet)
+    {
+        final BlockState s = FOYER.get();
+        return s.hasProperty(fr.kodistan.interregne.cite.kit.FoyerBlock.EFFET) ? s.setValue(fr.kodistan.interregne.cite.kit.FoyerBlock.EFFET, effet) : s;
     }
 
     static BlockState state(final Block b)
@@ -67,6 +91,47 @@ final class Detail
     static void accroche(final Canvas c, final int x, final int y, final int z, final Direction out, final Mat m)
     {
         c.setIfAir(x + out.getStepX(), y, z + out.getStepZ(), m.facing(out));
+    }
+
+    /**
+     * The imperial banner at the scale of a hall's wall (Duncan's point 21): the cloth one, 5 wide, its block hung on the cell
+     * in front of the wall at {@code (x, z)} (the wall's own coordinates, like {@link #accroche}) and its cloth falling 8¼
+     * blocks under it. Its block goes as low as it can between {@code yLow} and {@code yHigh}, so that the cloth reads from
+     * eye level, wherever the 5 × 10 cells it covers are air with wall behind each of them. Else the big 2 × 3 one centred on
+     * {@code yGrande} if it has room, else nothing: false then.
+     */
+    static boolean banniereMurale(final Canvas c, final int x, final int z, final Direction out, final int yLow, final int yHigh, final int yGrande)
+    {
+        final int fx = x + out.getStepX();
+        final int fz = z + out.getStepZ();
+        for (int top = yLow; top <= yHigh; top++)
+        {
+            if (placePourTissu(c, fx, top, fz, out))
+            {
+                c.set(fx, top, fz, BANNIERE_TISSU.facing(out));
+                return true;
+            }
+        }
+        return Mats.grandeBanniere(c, fx, yGrande, fz, out);
+    }
+
+    /** The cells the cloth banner hung at {@code (x, top, z)} covers are all air, each with a full block of wall behind it. */
+    static boolean placePourTissu(final Canvas c, final int x, final int top, final int z, final Direction out)
+    {
+        final Direction side = out.getClockWise();
+        for (int dy = -TISSU_RANGS + 1; dy <= 0; dy++)
+        {
+            for (int dl = -2; dl <= 2; dl++)
+            {
+                final int cx = x + dl * side.getStepX();
+                final int cz = z + dl * side.getStepZ();
+                if (!c.isAir(cx, top + dy, cz) || !c.get(cx - out.getStepX(), top + dy, cz - out.getStepZ()).canOcclude())
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /**
@@ -329,11 +394,12 @@ final class Detail
     }
 
     /**
-     * A chair at (x, y, z) whose sitter looks toward {@code look}.
+     * A seat at (x, y, z) whose sitter looks toward {@code look}: the kit bench, so a right click sits the player down
+     * (the auction hall's bidders, the bank's and the tavern's tables). A vanilla stair here could not be sat on.
      */
     static void chaise(final Canvas c, final int x, final int y, final int z, final Direction look)
     {
-        c.set(x, y, z, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, look.getOpposite()));
+        c.set(x, y, z, BANC.facing(look));
     }
 
     /**

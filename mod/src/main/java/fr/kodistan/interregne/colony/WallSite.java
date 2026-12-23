@@ -175,6 +175,25 @@ public final class WallSite implements Site
 
     @Nullable
     @Override
+    public BlockPos home()
+    {
+        return demolition ? null : inside;
+    }
+
+    @Override
+    public BlockPos anchor()
+    {
+        return BlockPos.containing(area.getCenter());
+    }
+
+    @Override
+    public float progress()
+    {
+        return Math.min(1F, (float) age / durationTicks);
+    }
+
+    @Nullable
+    @Override
     public IBuilding building()
     {
         return null;
@@ -197,7 +216,9 @@ public final class WallSite implements Site
                 level.destroyBlock(pos, false);
                 return;
             }
-            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            // An upgrade takes the old wall down around its ladders and lanterns: they must go with it, not pop
+            // off as loose items on the ground
+            set(pos, Blocks.AIR.defaultBlockState());
             return;
         }
         BlockState state = Block.updateFromNeighbourShapes(step.state(), level, pos);
@@ -207,7 +228,7 @@ public final class WallSite implements Site
             // be silently turned to air by the neighbour-shape update: place what was designed, as designed.
             state = step.state();
         }
-        level.setBlock(pos, state, Block.UPDATE_ALL);
+        set(pos, state);
         if (banner != null && level.getBlockEntity(pos) instanceof BannerBlockEntity entity)
         {
             entity.applyComponentsFromItemStack(banner);
@@ -230,6 +251,23 @@ public final class WallSite implements Site
         {
             flights.add(FlyingBlocks.launch(level, pos, state, age, 6, random));
         }
+    }
+
+    /**
+     * Sets one block of the site. What hangs on the old wall there (a lantern on a turret the new gate's corridor goes
+     * through, a ladder on a face rebuilt) and loses its support goes with it, quietly: Level.setBlock runs the
+     * neighbours' shape updates without the "no drops" flag, so it would pop off as a loose item on the ground. The
+     * shapes are updated here instead, with that flag.
+     */
+    private void set(final BlockPos pos, final BlockState state)
+    {
+        final BlockState old = level.getBlockState(pos);
+        level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        final int quiet = Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS;
+        old.updateIndirectNeighbourShapes(level, pos, quiet);
+        state.updateNeighbourShapes(level, pos, quiet);
+        state.updateIndirectNeighbourShapes(level, pos, quiet);
+        level.updateNeighborsAt(pos, state.getBlock());
     }
 
     /**

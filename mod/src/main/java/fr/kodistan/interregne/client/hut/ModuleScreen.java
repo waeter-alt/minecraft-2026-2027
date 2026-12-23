@@ -141,7 +141,7 @@ public abstract class ModuleScreen extends PageScreen
         if (parent == null)
         {
             // Opened from one of MineColonies' windows: back to the building, as their back button did
-            building.openGui(false);
+            backToBuilding(building);
             return;
         }
         super.onClose();
@@ -176,7 +176,7 @@ public abstract class ModuleScreen extends PageScreen
         }
         if (hub != null)
         {
-            // The town hall's frame around this page: its hover help (Influence and gold, the left column) shows here too
+            // The town hall's frame around this page: its hover help (the Influence of the player's colony and his gold, the left column) shows here too
             hint = hub.chromeHint();
         }
     }

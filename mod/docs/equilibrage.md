@@ -18,7 +18,6 @@ Catalogues et logique : `cite-imperiale-boutiques.md`. Les prix sont dans `mod/t
 
 - **Échelle des prix.** Armure de début 110 à 220 la pièce, milieu de jeu 580 à 1 180, netherite 2 300 à 4 600 ; armes de fer 120 à 270, diamant 750 à 1 250, netherite 3 100 à 4 700. À comparer avec ce qu'une colonie rapporte par heure : si une armure complète de milieu de jeu s'achète en une soirée, on a trop bas.
 - **Légendaire (armes aether et aeternium).** 7 200 à 11 000, une seule en rayon par arme, qui revient 4 heures après la vente. Le serveur peut donc voir passer une arme légendaire par arme et par 4 heures : à resserrer (stock 0 au lancement, ouverture progressive) si c'est trop.
-- **Orbe d'Oblivion** à 2 500 : réinitialiser son arbre de compétences est-il assez cher pour retenir un joueur de changer de classe à chaque donjon, assez abordable pour qu'on ose se tromper ?
 - **Nuitée** à 60 : elle fixe le point de réapparition à l'auberge. Si elle est trop utile en arène ou en donjon, y interdire la réapparition ou la rendre plus chère.
 - **Plats et boissons de l'auberge** (22 à 180) : Force I 1 min 30, Absorption II 2 min, etc. Comparer avec les potions de l'apothicaire (50 à 220) pour que l'auberge ne les remplace pas.
 - **Butin de donjon non vendu.** Les uniques d'Arsenal et de Jewelry, les reliques, les ensembles et cristaux d'Armory ne sont dans aucune boutique : à confirmer.

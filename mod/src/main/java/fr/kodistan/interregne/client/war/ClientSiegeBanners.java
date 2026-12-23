@@ -43,7 +43,7 @@ public final class ClientSiegeBanners
             }
             if (e.state() == SiegeBannerSyncPayload.FALLEN && shown.fellAt < 0)
             {
-                shown.fellAt = System.currentTimeMillis();
+                shown.fellAt = net.minecraft.Util.getMillis();
             }
             shown.entry = e;
             next.put(e.defender(), shown);

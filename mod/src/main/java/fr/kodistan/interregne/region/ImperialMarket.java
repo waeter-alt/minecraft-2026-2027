@@ -10,7 +10,7 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * The Empire's crate stock behind every Marché impérial. Buying empties it and raises prices, selling fills it and
+ * The Empire's crate stock behind every Entrepôts de la Couronne block. Buying empties it and raises prices, selling fills it and
  * lowers them; between the two prices lies the Empire's margin. Left alone, each stock drifts back to its base.
  */
 public final class ImperialMarket extends SavedData
@@ -120,6 +120,16 @@ public final class ImperialMarket extends SavedData
             total += sellPriceAt(current + i);
         }
         return total;
+    }
+
+    /** The game is paused (admin/Pause): the next restock comes {@code dt} ticks later. Only ever forward. */
+    public void slideGameTime(final long dt)
+    {
+        if (dt > 0 && lastRestock >= 0)
+        {
+            lastRestock += dt;
+            setDirty();
+        }
     }
 
     /**

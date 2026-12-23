@@ -57,7 +57,7 @@ class TestFonctions(unittest.TestCase):
         fin = F["station_embuscade_fin"]
         self.assertIn("set #emb station 2", fin)
         x, y, z = INFOS["coffre_piscine"]
-        self.assertIn(f"setblock {ds.txt((x, y, z))} minecraft:chest[", fin)           # tous les monstres vaincus : un coffre apparait dans la piscine
+        self.assertIn(f"setblock {ds.txt((x, y, z))} donjon:coffre_station[", fin)           # tous les monstres vaincus : un coffre apparait dans la piscine
         self.assertIn(f"setblock {ds.txt((x, y, z))} minecraft:air", F["station_reset"])
         self.assertEqual(BLOCS[(x, y, z)][0], "minecraft:air")                           # la piscine est vide
         emb = F["station_embuscade"]
@@ -433,9 +433,9 @@ class TestVannesEtBarrages(unittest.TestCase):
             self.assertIn(p, dynamiques)
             for q in cases:
                 self.assertTrue(p == q or abs(x - q[0]) + abs(z - q[2]) >= 2, (p, q))                     # chaque coffre se voit a part
-            self.assertRegex(F[mort], rf"setblock {ds.txt(p)} minecraft:chest\[facing=(north|south|east|west),type=single,waterlogged=true\]\n")
+            self.assertRegex(F[mort], rf"setblock {ds.txt(p)} donjon:coffre_station\[facing=(north|south|east|west),waterlogged=true\]\{{NeoForgeData:\{{butin:\"station\"\}}\}}\n")
             self.assertIn(f"setblock {ds.txt(p)} minecraft:water\n", F["station_reset"])
-            self.assertEqual(sum(f"setblock {ds.txt(p)} minecraft:chest" in t for t in F.values()), 1)    # ils n'apparaissent qu'a la mort
+            self.assertEqual(sum(f"setblock {ds.txt(p)} donjon:coffre_station[" in t for n, t in F.items() if not n.startswith("station_coffre_")), 1)    # ils n'apparaissent qu'a la mort (hors conversion d'un vieux coffre)
         return cases
 
     def test_la_mort_du_scaphandrier_fait_apparaitre_trois_coffres(self):
@@ -999,7 +999,7 @@ class TestRefonteFin(unittest.TestCase):
             self.assertIn(f"station_cine_{nom}", F)
 
     def test_station_sans_texte_qui_guide(self):
-        permis = ("station_reset", "station_pose")                                          # la remise a zero, la pose et son lien
+        permis = ("station_reset", "station_pose", "station_cine_scaph_intro")              # la remise a zero, la pose et son lien ; le nom du Scaphandrier (Luca, 12/12)
         for nom, texte in F.items():
             if not nom.startswith("station_") or nom.startswith(permis):
                 continue
@@ -1072,6 +1072,124 @@ class TestSceneDuCasier(unittest.TestCase):
             self.assertLessEqual(math.dist(centre, p), rayon - 3, p)
 
 
+class TestBarreDeVieDuScaphandrier(unittest.TestCase):
+    """Luca, 12/12 : « rajoute une vraie barre de vie pour le mini-boss Scaphandrier » (comme celle du Leviathan)."""
+
+    def test_la_barre_existe_et_commence_cachee(self):
+        ch = F["station_charger"]
+        self.assertIn('bossbar add atelier:station_scaph', ch)
+        self.assertIn("bossbar set atelier:station_scaph visible false", ch)
+        self.assertIn("Scaphandrier", ch.split("bossbar add atelier:station_scaph", 1)[1].split("\n", 1)[0])
+
+    def test_la_barre_suit_sa_vie(self):
+        b = F["station_rotor_barre"]
+        self.assertIn("execute store result bossbar atelier:station_scaph value run data get entity @e[type=donjon:scaphandrier,tag=station_rotor,limit=1] Health", b)
+        self.assertIn("execute store result bossbar atelier:station_scaph max run attribute @e[type=donjon:scaphandrier,tag=station_rotor,limit=1] minecraft:generic.max_health get", b)
+        self.assertIn("bossbar set atelier:station_scaph visible true", b)
+        tick = "\n".join(lignes("station_tick"))
+        self.assertIn("run function atelier:station_rotor_barre", tick)
+
+    def test_la_barre_disparait(self):
+        for nom in ("station_c_boss_mort", "station_reset"):
+            self.assertIn("bossbar set atelier:station_scaph visible false", F[nom], nom)
+        tick = lignes("station_tick")
+        self.assertTrue(any("unless entity @a[distance=..40]" in l and "bossbar set atelier:station_scaph visible false" in l for l in tick))
+class TestPresentationDuScaphandrier(unittest.TestCase):
+    """Luca, 12/12 : « une petite animation pour presenter le mini-boss », comme dans Zelda : la camera sur lui, son nom en grand et un surnom."""
+
+    def test_il_est_presente_a_son_arrivee(self):
+        self.assertIn("function atelier:station_scene_scaph_intro", F["station_rotor_monstres"])
+        import station_scenes as ss
+        self.assertIn("scaph_intro", ss.ORDRE)                       # elle attend son tour si une autre scene joue
+
+    def test_son_nom_et_son_surnom(self):
+        sc = "\n".join(lignes("station_cine_scaph_intro"))
+        self.assertIn('title @a[tag=cine] title {"text":"SCAPHANDRIER ROUILLÉ","bold":true', sc)
+        self.assertIn('title @a[tag=cine] subtitle {"text":"L\'ouvrier englouti"', sc)
+
+    def test_la_camera_ne_traverse_pas_de_mur(self):
+        import station_secteurs as s2_
+        T = s2_.tout()
+        bx, by, bz = INFOS2["c"]["rotor"]
+        for x in range(bx + 1, bx + 10):
+            self.assertIn(T.get((x, by - 4, bz), ("minecraft:water",))[0], ("minecraft:water", "minecraft:air"), x)
+class TestCoffreDeLaStation(unittest.TestCase):
+    """Luca, 16/12 : un coffre dans la direction artistique du donjon (donjon:coffre_station, Blockbench), a la place des coffres de Minecraft."""
+
+    def test_plus_aucun_coffre_de_minecraft(self):
+        for nom, texte in F.items():
+            if not nom.startswith(("station_coffre_", "station_coffres_")):                  # la conversion des vieux coffres les nomme
+                self.assertNotIn("minecraft:chest", texte, nom)
+        self.assertFalse([p for p, b in TOUT.items() if b[0] == "minecraft:chest"])
+        coffres = [p for p, b in TOUT.items() if b[0] == "donjon:coffre_station"]
+        self.assertEqual(len(coffres), 5)
+        for p in coffres:
+            etat = dict(TOUT[p][1])
+            self.assertEqual(set(etat), {"facing", "waterlogged"}, p)
+
+    def test_un_vieux_coffre_garde_son_contenu(self):
+        """Un monde deja joue : chaque coffre de Minecraft du donjon devient un coffre de la Station, avec ce qu'il contenait."""
+        self.assertIn("function atelier:station_coffres_convertir", F["station_charger"])
+        conv = F["station_coffres_convertir"]
+        p = ds.txt(INFOS2["c"]["coffre"])
+        self.assertIn(f"execute if block {p} minecraft:chest[facing=west,waterlogged=false] run function atelier:station_coffre_", conv)
+        fn = [l.split("run function atelier:")[1] for l in conv.splitlines() if l.startswith(f"execute if block {p} minecraft:chest[facing=west,waterlogged=false]")][0]
+        t = F[fn].splitlines()
+        i_copie = next(i for i, l in enumerate(t) if l.startswith(f"data modify storage atelier:station coffre set from block {p}"))
+        i_pose = next(i for i, l in enumerate(t) if l.startswith(f"setblock {p} donjon:coffre_station[facing=west,waterlogged=false]"))
+        i_rend = next(i for i, l in enumerate(t) if l.startswith(f"data merge block {p}") or l.startswith(f"data modify block {p}"))
+        self.assertLess(i_copie, i_pose)
+        self.assertLess(i_pose, i_rend)
+        for cle in ("Items", "LootTable"):
+            self.assertIn(cle, F[fn])
+
+
+class TestCapeEnTrouvaille(unittest.TestCase):
+    """Luca, 16/12 : la cape sort du casier dans une scene facon Zelda (le mod, donjon 4.39.0). La cape n'arrive qu'a la fin de cette scene ;
+    la scene du levier attend une seconde de plus, pour ne pas partir pendant que le mod rend la vue au joueur."""
+
+    def test_la_scene_du_levier_attend_la_fin_de_la_trouvaille(self):
+        prise = F["station_cape_prise"]
+        self.assertIn("schedule function atelier:station_scene_levier_sas 20t", prise)
+        self.assertNotIn("\nfunction atelier:station_scene_levier_sas", prise)
+        self.assertIn("schedule clear atelier:station_scene_levier_sas", F["station_reset"])
+
+
+class TestButinDesCoffresVides(unittest.TestCase):
+    """Luca, 18/12 : les coffres vides donnent un objet tire au hasard (roue, donjon 4.40.0), un par joueur, a chaque passage.
+    Le mod tire lui-meme : chaque coffre vide porte la marque NeoForgeData.butin = "station", jamais de LootTable ; le casier de la cape jamais."""
+    MARQUE = '{NeoForgeData:{butin:"station"}}'
+
+    def coffres(self):
+        salles = [p for p, b in TOUT.items() if b[0] == "donjon:coffre_station"]
+        boss = [tuple(p) for k in ("c", "r") for p in INFOS2[k]["coffres_boss"]]
+        return salles + boss + [tuple(INFOS["coffre_piscine"])]
+
+    def test_les_quinze_coffres_sont_marques(self):
+        tick = lignes("station_tick")
+        cs = self.coffres()
+        self.assertEqual(len(set(cs)), 15)
+        for p in cs:
+            q = ds.txt(p)
+            self.assertIn(f"execute if loaded {q} if block {q} donjon:coffre_station unless data block {q} NeoForgeData.butin run data merge block {q} {self.MARQUE}", tick, p)
+
+    def test_les_coffres_qui_apparaissent_naissent_marques(self):
+        for p in [tuple(p) for k in ("c", "r") for p in INFOS2[k]["coffres_boss"]] + [tuple(INFOS["coffre_piscine"])]:
+            poses = [l for n, t in F.items() if not n.startswith("station_coffre_") for l in t.splitlines() if l.startswith(f"setblock {ds.txt(p)} donjon:coffre_station[")]
+            self.assertTrue(poses, p)
+            for l in poses:
+                self.assertTrue(l.endswith("]" + self.MARQUE), l)
+
+    def test_regarnis_a_chaque_remise_a_zero(self):
+        self.assertIn("scoreboard objectives add butin dummy", F["station_charger"])
+        self.assertIn("scoreboard players add station butin 1", F["station_reset"])
+
+    def test_ni_table_de_butin_ni_casier(self):
+        for nom, texte in F.items():
+            self.assertNotIn("LootTable:", texte.replace("LootTable et LootTableSeed", ""), nom)
+        self.assertFalse(any(ds.txt(INFOS["casier"]) in l and "butin" in l for t in F.values() for l in t.splitlines()))
+
+
 class TestAnguillesHorsDesLits(unittest.TestCase):
     """Luca, 11/12 : une anguille coincee dans un lit (les cuves montent au plafond) bloquait le verrou de la pompe A."""
 
@@ -1114,27 +1232,28 @@ class TestMonstresPlusDurs(unittest.TestCase):
     VERROUS = {"pA": ("station_pompe_a", ("a3", "a4")), "col": ("station_b_ouvrir_3", ("b2",)), "pB": ("station_pompe_b", ("b3",)),
                "t1": ("station_c_trappe_1", ("c1",)), "pC": ("station_pompe_c", ("c3",))}
 
-    def test_chaque_sortie_attend_la_mort_de_ses_monstres(self):
+    def test_plus_aucune_sortie_n_attend_la_mort_des_monstres(self):
+        """Luca, 12/12 : « on enleve l'obligation de tuer tous les monstres pour continuer, sauf pour la salle des vagues »."""
         for v, (fn, salles) in self.VERROUS.items():
-            garde = F[fn]
-            self.assertTrue(garde.split("\n")[1].startswith(f"execute if entity @e[tag=station_v_{v}] run return run function atelier:{fn}_attend"), fn)
-            self.assertIn(f"scoreboard players set #att_{v} station 1", F[f"{fn}_attend"])
-            self.assertIn(f"effect give @e[tag=station_v_{v}] minecraft:glowing", F[f"{fn}_attend"])
-            reveil = [l for l in lignes("station_tick") if f"#att_{v} station matches 1" in l]
-            self.assertEqual(len(reveil), 1, v)
-            self.assertIn(f"unless entity @e[tag=station_v_{v}]", reveil[0])
+            self.assertNotIn("station_v_", F[fn], fn)
+            self.assertNotIn(f"{fn}_attend", F)
             for s in salles:
-                self.assertIn(f"Tags:[\"station_emb\",\"station_m_{s}\",\"station_v_{v}\"]", F[f"station_{s}_monstres"])
+                self.assertNotIn("station_v_", F[f"station_{s}_monstres"], s)
+            self.assertFalse(any(f"unless entity @e[tag=station_v_{v}]" in l for l in lignes("station_tick")), v)
+
+    def test_un_verrou_qui_attendait_s_ouvre_dans_un_monde_deja_joue(self):
+        for v, (fn, salles) in self.VERROUS.items():
+            reveil = [l for l in lignes("station_tick") if f"#att_{v} station matches 1" in l]
+            self.assertEqual(reveil, [f"execute if score #att_{v} station matches 1 run function atelier:{fn}_reveil"], v)
+            self.assertIn(f"function atelier:{fn}", F[f"{fn}_reveil"])
             self.assertIn(f"scoreboard players set #att_{v} station 0", F["station_reset"])
-            self.assertIn(f"#att_{v} station", F["station_charger"])
+
+    def test_les_vagues_attendent_toujours_la_mort_des_monstres(self):
+        self.assertTrue(any("#vgr" in l for l in lignes("station_vagues_tick")))
 
     def test_les_monstres_ne_reapparaissent_pas(self):
-        """Luca (11/12) : « les mobs reapparaissent trop vite, ils ne devraient pas ». Une seule vague ; le verrou n'attend que la mort des monstres,
-        jamais un retour dans la salle (la pompe A restait bloquee : la 2e vague de la salle des lits ne venait que si on y retournait)."""
+        """Luca (11/12) : « les mobs reapparaissent trop vite, ils ne devraient pas ». Une seule vague."""
         self.assertFalse([n for n in F if n.endswith("_vague2")])
-        for v, (fn, salles) in self.VERROUS.items():
-            self.assertNotIn(" station matches 1 run return", F[fn], fn)
-            self.assertNotIn("unless score", [l for l in lignes("station_tick") if f"#att_{v} station matches 1" in l][0])
 
     def test_des_groupes_la_ou_il_n_y_avait_rien(self):
         for s in ("galerie_a", "collecteur_b", "rampe_d"):

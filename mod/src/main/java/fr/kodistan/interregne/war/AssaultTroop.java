@@ -157,12 +157,20 @@ public abstract class AssaultTroop extends AbstractEntityMinecoloniesRaider impl
             return;
         }
         updateSwingTime();
-        setInvulnerable(false);
+        // A march puppet is a picture of soldiers on paper: killing it would give XP for nothing, again a second later
+        setInvulnerable(WarMarches.isPuppet(this));
         if (isEffectiveAi())
         {
             serverAiStep();
         }
         travel(new Vec3(xxa, yya, zza));
+    }
+
+    /** A march puppet is shown again by its march when needed: one written into a chunk could outlive the march. */
+    @Override
+    public boolean shouldBeSaved()
+    {
+        return !WarMarches.isPuppet(this) && super.shouldBeSaved();
     }
 
     @Override

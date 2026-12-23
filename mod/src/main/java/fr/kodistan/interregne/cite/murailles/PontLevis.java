@@ -90,6 +90,11 @@ public final class PontLevis implements CiteStructure
                 {
                     rail(c, x, z, deck, seed);
                 }
+                // Where the drawbridge comes down onto the stone bridge: a half step, not a full block
+                if (z > Z0 && level(z - 1) == deck + 1 && Math.abs(x) < X)
+                {
+                    c.set(x, deck + 1, z, Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH));
+                }
                 // A step where the bridge climbs to the bank
                 if (z < Z1 && level(z + 1) == deck + 1 && Math.abs(x) < X)
                 {
@@ -150,7 +155,7 @@ public final class PontLevis implements CiteStructure
         c.set(x, deck + 3, z, cell == 0 ? Blocks.LANTERN.defaultBlockState() : AIR);
         if (Math.floorMod(z, 24) == 12)
         {
-            c.set(x, deck + 2, z, Pierre.BANNIERE.facing(out.getOpposite()));
+            Pierre.banniere(c, x, deck + 2, z, out.getOpposite());
         }
     }
 

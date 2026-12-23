@@ -1,0 +1,294 @@
+package fr.kodistan.interregne.client.tutorial.conseils;
+
+import fr.kodistan.interregne.client.tutorial.Anchors;
+import fr.kodistan.interregne.client.tutorial.Conseil;
+import fr.kodistan.interregne.client.tutorial.Contexte;
+import fr.kodistan.interregne.tutorial.Parcours;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The tips of the screens a building goes through (conception tuto-refonte 4, moments 2 to 6, and 10, 13; 8.1, 8.9): the
+ * style gallery, the catalogue, the build mode, the town's name. Pure: each reads only the {@link Contexte}.
+ * <p>
+ * The help fades (3, « L'aide s'efface »): guided while founding the town (frame and sentence at each click), a frame without
+ * sentence for the warehouse, then nothing but the stars, unless the player is stuck ({@link Contexte#cale}).
+ * <p>
+ * Facts read: catalogue {@code categorie} (category shown, {@code CatalogueIndex.Need} name), {@code selection} (card
+ * selected), {@code categorieCible} (category of the building asked), {@code nomCible} (its name), {@code ouvrirCible} (the
+ * building the task opens); gallery {@code premier}
+ * (the first choice) and {@code image} (a picture clicked); build mode {@code pose} (ghost set down), {@code batiment}
+ * (type placed), {@code caserneDeborde}; name {@code vide} (field empty), {@code refus}.
+ */
+public final class Acte1
+{
+    public static final String STYLE_IMAGES  = "Choisis le style qui te plaît.";
+    public static final String STYLE_VALIDER = "Valide ton choix ici.";
+    public static final String HDV_CATEGORIE = "Commence par l'hôtel de ville.";
+    public static final String HDV_CARTE     = "Le voici. Clique sur sa carte.";
+    public static final String PLACER        = "Clique sur Placer.";
+    public static final String ETOILES       = "Les étoiles marquent ce que tes objectifs demandent.";
+    public static final String POSER         = "Choisis l'endroit, puis clique.";
+    public static final String VALIDER       = "Bien placé ? Valide. Sinon, Reprendre.";
+    public static final String DEBORDE       = "Trop près du bord : rapproche-la de l'hôtel de ville.";
+    public static final String NOM_FONDER    = "Valide ici, ou appuie sur Entrée.";
+    public static final String PREMIER_CATALOGUE = "Choisis une catégorie, puis un bâtiment, puis Placer.";
+    public static final String PREMIER_POSE  = "Clique sur le sol pour poser, puis valide.";
+    public static final String CHEMIN_POSE   = "Un clic au sol à chaque bout, puis Valider.";
+    public static final String MURAILLE_DEUX = "Deux clics, puis une porte.";
+    public static final String MURAILLE_FINIR = "Reclique la dernière tour pour finir.";
+
+    private Acte1()
+    {
+    }
+
+    private static boolean guide(final Contexte ctx)
+    {
+        return !ctx.ville() || ctx.suit(Parcours.FONDER) && ctx.etat().poses("townhall") == 0;
+    }
+
+    // --- Style gallery (moment 2, 8.1) ---
+
+    @Nullable
+    public static Conseil style(final Contexte ctx)
+    {
+        if (!ctx.oui("premier"))
+        {
+            return null;
+        }
+        if (!ctx.oui("image"))
+        {
+            // The whole grid, no arrow: an arrow seemed to pick one style (tour 1, T9)
+            return Conseil.sur("style.images", Anchors.STYLE_CARDS, STYLE_IMAGES).sansFleche();
+        }
+        return Conseil.guide("style.valider", Anchors.STYLE_CHOOSE, STYLE_VALIDER);
+    }
+
+    // --- Catalogue (moments 3, 10) ---
+
+    @Nullable
+    public static Conseil catalogue(final Contexte ctx)
+    {
+        final Parcours.Tache tache = ctx.tache();
+        // An action done from a category (path, wall, decoration): its category, then what to press there
+        final Cartes.Categorie action = tache == null || tache.type() != Parcours.Tache.Type.ACTION || guide(ctx) ? null : Cartes.CATEGORIE_ACTION.get(tache.cle());
+        if (action != null)
+        {
+            return actionAuCatalogue(ctx, tache.cle(), action);
+        }
+        final boolean aBatir = guide(ctx) || ctx.batirAuCatalogue();
+        if (!aBatir)
+        {
+            // A building to open (harvest, recruit, upgrade…): its category, its starred card, then « Ouvrir » (hesitation 3:
+            // « ouvre-la depuis la baguette » had no frame before the card was chosen)
+            final String ouvrir = ctx.fait("ouvrirCible", null);
+            if (ouvrir == null)
+            {
+                return premiereCatalogue(ctx);
+            }
+            if (ouvrir.equals(ctx.fait("selection", "")))
+            {
+                return Conseil.cadre("cat.ouvrir", Anchors.CATALOGUE_OPEN);
+            }
+            final String categorie = ctx.fait("categorieOuvrir", null);
+            if (categorie != null && !categorie.equals(ctx.fait("categorie", "")))
+            {
+                return ctx.cale() ? Conseil.sur("cat.ouvrir.categorie", Anchors.category(categorie), ouEst(ctx))
+                         : Conseil.cadre("cat.ouvrir.categorie", Anchors.category(categorie));
+            }
+            return Conseil.cadre("cat.ouvrir.carte", Anchors.card(ouvrir));
+        }
+        final String type = guide(ctx) ? "townhall" : tache.cle();
+        final String categorie = ctx.fait("categorieCible", null);
+        final String shown = ctx.fait("categorie", "");
+        final String selection = ctx.fait("selection", "");
+        final String carte = Anchors.card(type);
+        final boolean dansCategorie = categorie != null && categorie.equals(shown);
+        if (guide(ctx))
+        {
+            if (!dansCategorie && categorie != null)
+            {
+                return Conseil.guide("cat.fonder.categorie", Anchors.category(categorie), HDV_CATEGORIE);
+            }
+            if (!type.equals(selection))
+            {
+                return Conseil.guide("cat.fonder.carte", carte, HDV_CARTE);
+            }
+            return Conseil.guide("cat.fonder.placer", Anchors.CATALOGUE_PLACE, PLACER);
+        }
+        // The frames category → card come back for each type of act 2 the town never placed (tour 1, T5)
+        final boolean accompagne = ctx.suit(Parcours.STOCK)
+          || ctx.suivi() != null && ctx.suivi().acte() == Parcours.Acte.NIVEAU_2 && ctx.etat().poses(type) == 0;
+        if (ctx.cale())
+        {
+            // Secours: a frame and a sentence, whatever the step
+            if (!dansCategorie && categorie != null)
+            {
+                return Conseil.sur("cat.secours.categorie", Anchors.category(categorie), ouEst(ctx));
+            }
+            if (!type.equals(selection))
+            {
+                return Conseil.sur("cat.secours.carte", carte, ETOILES);
+            }
+            return Conseil.sur("cat.secours.placer", Anchors.CATALOGUE_PLACE, PLACER);
+        }
+        if (accompagne)
+        {
+            if (!dansCategorie && categorie != null)
+            {
+                return Conseil.cadre("cat.stock.categorie", Anchors.category(categorie));
+            }
+            if (!type.equals(selection))
+            {
+                return Conseil.cadre("cat.stock.carte", carte);
+            }
+            return null;
+        }
+        return premiereCatalogue(ctx);
+    }
+
+    /**
+     * The path, the wall and the decoration start from a category: a frame on it, then on what to press there (the path's
+     * card, « Tracer la muraille », any decoration then « Placer »). Stuck, the category's frame gets its sentence.
+     */
+    @Nullable
+    private static Conseil actionAuCatalogue(final Contexte ctx, final String cle, final Cartes.Categorie categorie)
+    {
+        if (!categorie.id().equals(ctx.fait("categorie", "")))
+        {
+            final String ancre = Anchors.category(categorie.id());
+            return ctx.cale() ? Conseil.sur("cat.action.categorie", ancre, nomAction(cle) + " : dans « " + categorie.nom() + " ».")
+                     : Conseil.cadre("cat.action.categorie", ancre);
+        }
+        return switch (cle)
+        {
+            case Parcours.CHEMIN -> ctx.visible(Anchors.CATALOGUE_PATH) ? Conseil.cadre("cat.chemin", Anchors.CATALOGUE_PATH) : null;
+            case Parcours.MURAILLE -> ctx.visible(Anchors.CATALOGUE_WALL_TRACE) ? Conseil.cadre("cat.muraille", Anchors.CATALOGUE_WALL_TRACE) : null;
+            // Any decoration will do (« Choisis celle qui te plaît »): the whole grid, without an arrow picking one
+            default -> ctx.fait("selection", "").isEmpty() ? Conseil.cadre("cat.decoration.carte", Anchors.CATALOGUE_LIST).sansFleche()
+                         : Conseil.cadre("cat.decoration.placer", Anchors.CATALOGUE_PLACE);
+        };
+    }
+
+    static String nomAction(final String cle)
+    {
+        return switch (cle)
+        {
+            case Parcours.CHEMIN -> "Le chemin";
+            case Parcours.MURAILLE -> "La muraille";
+            default -> "Les décorations";
+        };
+    }
+
+    private static String ouEst(final Contexte ctx)
+    {
+        final String nom = ctx.fait("nomCible", null);
+        final String categorie = ctx.fait("nomCategorie", null);
+        return nom != null && categorie != null ? nom + " : dans « " + categorie + " »." : ETOILES;
+    }
+
+    /**
+     * The catalogue's first opening for a player who never was guided in it (a second player of a town, 8.5).
+     */
+    @Nullable
+    private static Conseil premiereCatalogue(final Contexte ctx)
+    {
+        if (ctx.vu(Premieres.CATALOGUE))
+        {
+            return null;
+        }
+        return Conseil.premiere(Premieres.CATALOGUE, Anchors.CATALOGUE_CATEGORIES, PREMIER_CATALOGUE);
+    }
+
+    // --- Build mode (moments 4, 5, 13; 8.9) ---
+
+    public static final String MAISONS = "pose.maisons";
+    // The keys are not repeated: the mode's own « Raccourcis » sheet lists them beside the bubble
+
+    @Nullable
+    public static Conseil construction(final Contexte ctx)
+    {
+        final boolean pose = ctx.oui("pose");
+        final String batiment = ctx.fait("batiment", "");
+        if (ctx.oui("caserneDeborde"))
+        {
+            return new Conseil("pose.deborde", null, DEBORDE, null, false, false, false, true);
+        }
+        final Parcours.Tache tache = ctx.tache();
+        // The path traced by hand: a click on the ground at each end, then its « Valider » (the dock says each step)
+        if (action(tache, Parcours.CHEMIN))
+        {
+            if (ctx.visible(Anchors.BUILD_PATH_CONFIRM))
+            {
+                return Conseil.cadre("pose.chemin.valider", Anchors.BUILD_PATH_CONFIRM);
+            }
+            if (ctx.visible(Anchors.BUILD_PATH_HINT))
+            {
+                return new Conseil("pose.chemin", null, CHEMIN_POSE, null, false, false);
+            }
+        }
+        if (action(tache, Parcours.DECORE) && pose && ctx.visible(Anchors.BUILD_CONFIRM))
+        {
+            return Conseil.cadre("pose.decoration.valider", Anchors.BUILD_CONFIRM);
+        }
+        if (guide(ctx) && (batiment.isEmpty() || batiment.equals("townhall")))
+        {
+            return pose ? Conseil.sur("pose.fonder.valider", Anchors.BUILD_DOCK, VALIDER)
+                     : new Conseil("pose.fonder.choisir", null, POSER, null, false, false);
+        }
+        // No bubble for the houses' series: it covered the ghost being placed (naif-3, 074); the dock says « Encore 4 : clique
+        // pour poser » and the sheet keeps the count
+        if (ctx.cale())
+        {
+            return new Conseil("pose.secours", null, POSER, null, false, false);
+        }
+        if (!ctx.vu(Premieres.CONSTRUCTION) && !pose)
+        {
+            return new Conseil(Premieres.CONSTRUCTION, null, PREMIER_POSE, null, true, false, true, false);
+        }
+        return null;
+    }
+
+    // --- The walls planner (bloc B: « Dresse une muraille ») ---
+
+    /**
+     * The walls planner, while « Dresse une muraille » is followed. Fact {@code etape} (WallPlannerScreen.etapeTuto):
+     * {@code points}, {@code finir}, {@code porte}, {@code pret}. The gate step has the planner's own hint, no bubble.
+     */
+    @Nullable
+    public static Conseil muraille(final Contexte ctx)
+    {
+        if (!action(ctx.tache(), Parcours.MURAILLE))
+        {
+            return null;
+        }
+        return switch (ctx.fait("etape", ""))
+        {
+            // A short open trace is enough: two points, then the gate (bloc B, §3)
+            case "points" -> new Conseil("muraille.deux", null, MURAILLE_DEUX, null, false, false);
+            case "finir" -> new Conseil("muraille.finir", null, MURAILLE_FINIR, null, false, false);
+            case "pret" -> ctx.visible(Anchors.WALL_PLAN_BUILD) ? Conseil.cadre("muraille.construire", Anchors.WALL_PLAN_BUILD) : null;
+            default -> null;
+        };
+    }
+
+    private static boolean action(@Nullable final Parcours.Tache tache, final String id)
+    {
+        return tache != null && tache.type() == Parcours.Tache.Type.ACTION && tache.cle().equals(id);
+    }
+
+    // --- The town's name (moment 6) ---
+
+    @Nullable
+    public static Conseil nom(final Contexte ctx)
+    {
+        if (ctx.oui("refus"))
+        {
+            return null;
+        }
+        if (ctx.oui("vide"))
+        {
+            return Conseil.cadre("nom.champ", Anchors.TOWN_NAME_FIELD);
+        }
+        return Conseil.sur("nom.fonder", Anchors.TOWN_NAME_CONFIRM, NOM_FONDER);
+    }
+}

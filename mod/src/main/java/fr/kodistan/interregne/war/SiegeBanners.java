@@ -98,6 +98,10 @@ public final class SiegeBanners
     /** Plants the attacker's banner for the assault that just started on {@code defender}. */
     public static void plant(final ServerLevel level, final IColony attacker, final IColony defender, @Nullable final BlockPos rally)
     {
+        if (fr.kodistan.interregne.admin.Pause.active())
+        {
+            return;
+        }
         final BlockPos spot = pickSpot(level, attacker, defender, rally);
         if (spot == null)
         {
@@ -112,7 +116,7 @@ public final class SiegeBanners
         final String where = " (" + spot.getX() + ", " + spot.getY() + ", " + spot.getZ() + ")";
         Diplomacy.notifyMembers(level.getServer(), attacker, "⚑ Votre étendard de siège est planté devant " + defender.getName() + where
           + " : vos combattants tombés y réapparaissent tant qu'il tient.");
-        Diplomacy.notifyMembers(level.getServer(), defender, "⚑ " + attacker.getName() + " plante son étendard de siège devant la colonie" + where
+        Diplomacy.notifyMembers(level.getServer(), defender, "⚑ " + attacker.getName() + " plante son étendard de siège devant la ville" + where
           + " : tenez son cercle pour l'abattre.");
     }
 

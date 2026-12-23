@@ -12,7 +12,8 @@ import java.util.UUID;
 /**
  * The waiting lines of the portals, in memory (a restart empties them, which is the right thing: nobody is still
  * waiting). A player is in one line at most: signing up to another portal moves them. Pure bookkeeping, no
- * Minecraft types, so it can be tested alone; {@link PortalService} does the teleporting.
+ * Minecraft types, so it can be tested alone; {@link PortalService} does the teleporting. Only the dungeons have a line:
+ * the arena portal sends a player in at once or says why not.
  */
 public final class PortalQueues
 {
@@ -22,6 +23,14 @@ public final class PortalQueues
     public static final int MAX_LENGTH = 64;
 
     private final Map<String, LinkedHashMap<UUID, Long>> lines = new HashMap<>();
+
+    /**
+     * The line of this portal.
+     */
+    public static String key(final PortalDefs.Def def)
+    {
+        return def.id();
+    }
 
     /**
      * Signs the player up at the end of the line of {@code portal}, leaving any other. Returns the position (1 = next),
@@ -92,6 +101,25 @@ public final class PortalQueues
             }
         }
         return null;
+    }
+
+    /**
+     * Who waits at {@code portal}, in order, without changing anything (/admin).
+     */
+    public List<UUID> peek(final String portal)
+    {
+        final LinkedHashMap<UUID, Long> line = lines.get(portal);
+        return line == null ? List.of() : List.copyOf(line.keySet());
+    }
+
+    /**
+     * The game time this player joined the line of {@code portal}, -1 when not in it.
+     */
+    public long since(final String portal, final UUID player)
+    {
+        final LinkedHashMap<UUID, Long> line = lines.get(portal);
+        final Long at = line == null ? null : line.get(player);
+        return at == null ? -1 : at;
     }
 
     public int size(final String portal)

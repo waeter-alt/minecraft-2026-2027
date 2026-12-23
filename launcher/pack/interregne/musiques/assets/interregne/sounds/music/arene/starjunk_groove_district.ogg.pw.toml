@@ -1,0 +1,8 @@
+name = "arene/starjunk_groove_district"
+filename = "starjunk_groove_district.ogg"
+side = "client"
+
+[download]
+url = "https://github.com/waeter-alt/minecraft-2026-2027/releases/download/env-musiques/arene-starjunk_groove_district-8fa90b36.ogg"
+hash-format = "sha256"
+hash = "8fa90b36dba1e3a68a53adaee1f8fd7f4cbe9becf69eafa5f82a594345283911"

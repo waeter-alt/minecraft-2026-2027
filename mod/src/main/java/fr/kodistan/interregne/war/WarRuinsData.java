@@ -7,6 +7,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.LongTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 import org.jetbrains.annotations.NotNull;
@@ -21,7 +22,7 @@ import java.util.Set;
  * the world, missing steps against the wall's own trace), so a fresh server forgetting "already damaged" would
  * hand that building right back out as a target, or hide the wall's "Tout reconstruire" entry entirely.
  */
-final class WarRuinsData extends SavedData
+public final class WarRuinsData extends SavedData
 {
     private static final String NAME = "interregne_war_ruins";
 
@@ -47,6 +48,24 @@ final class WarRuinsData extends SavedData
     static WarRuinsData get(final ServerLevel level)
     {
         return level.getDataStorage().computeIfAbsent(FACTORY, NAME);
+    }
+
+    /** Marks the colony's wall breached, as an assault does (for the GameTests, which have no assault). */
+    public static void mark(final MinecraftServer server, final String colonyKey)
+    {
+        get(server.overworld()).markWallDamaged(colonyKey);
+    }
+
+    /** Whether the colony's wall is marked breached. */
+    public static boolean marked(final MinecraftServer server, final String colonyKey)
+    {
+        return get(server.overworld()).isWallDamaged(colonyKey);
+    }
+
+    /** A deleted colony's "wall breached" mark goes with it. */
+    public static void forget(final MinecraftServer server, final String colonyKey)
+    {
+        get(server.overworld()).clearWallDamaged(colonyKey);
     }
 
     boolean isRuined(final BlockPos hut)

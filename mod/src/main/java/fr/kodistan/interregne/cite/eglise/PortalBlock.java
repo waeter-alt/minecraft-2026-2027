@@ -91,21 +91,30 @@ public class PortalBlock extends Block
             final PortalDefs.Def def = PortalDefs.byIndex(state.getValue(PORTAIL));
             if (def != null)
             {
-                serverPlayer.displayClientMessage(Component.literal(PortalService.use(serverPlayer, def, true).message()), false);
+                serverPlayer.displayClientMessage(Component.literal(PortalService.use(serverPlayer, def, true, pos).message()), false);
             }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
+    /**
+     * A player on foot, or the rider of a horse or a boat stepping in: a passenger never touches the block itself, so
+     * the mount carries them in (the entry gets them off it).
+     */
     @Override
     protected void entityInside(final BlockState state, final Level level, final BlockPos pos, final Entity entity)
     {
-        if (!level.isClientSide && entity instanceof ServerPlayer player)
+        if (level.isClientSide)
+        {
+            return;
+        }
+        final ServerPlayer player = entity instanceof ServerPlayer p ? p : entity.getControllingPassenger() instanceof ServerPlayer p ? p : null;
+        if (player != null)
         {
             final PortalDefs.Def def = PortalDefs.byIndex(state.getValue(PORTAIL));
             if (def != null)
             {
-                PortalService.walkedIn(player, def);
+                PortalService.walkedIn(player, def, pos);
             }
         }
     }

@@ -7,7 +7,8 @@ l'équilibrage on retouche ce fichier puis on relance :
     python -I -X utf8 mod/tools/gen_boutiques.py
 
 Les objets des mods du pack sont vérifiés contre mod/src/test/resources/objets_du_pack.txt (extrait des fichiers de
-langue des jars) ; les objets vanilla sont vérifiés par ShopCatalogTest. Les sacs à dos de Sophisticated Backpacks ne
+langue des jars, MineColonies par tools/extraire_objets_minecolonies.py) ; les objets vanilla sont vérifiés par
+ShopCatalogTest. Les sacs à dos de Sophisticated Backpacks ne
 sont pas dans la liste (leur jar n'est pas dans le dépôt) : leurs identifiants sont ceux de la version 3 du mod.
 """
 import json
@@ -71,6 +72,55 @@ T3 = (2900, 4600, 3700, 2300)
 
 
 # --------------------------------------------------------------------------------------------------------------------
+# Les lignes vanilla reprises à la main dans les catalogues du sud (cebd0c04, catégories en d17d4f2d), en fin de liste pour
+# ne pas décaler les stocks en cours : le générateur les réécrit telles quelles.
+REPRISES = {
+    "armurier": [
+        {'objet': 'minecraft:iron_axe', 'prix': 100, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:shield', 'composants': {'minecraft:custom_name': '"Écu de la garde"'}, 'prix': 300, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:leather_helmet', 'prix': 40, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:leather_chestplate', 'prix': 70, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:leather_leggings', 'prix': 60, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:leather_boots', 'prix': 35, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:iron_helmet', 'prix': 100, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:iron_chestplate', 'prix': 160, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:iron_leggings', 'prix': 140, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:iron_boots', 'prix': 80, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:diamond_helmet', 'prix': 400, 'stock': 3, 'reappro_minutes': 60, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:diamond_chestplate', 'prix': 640, 'stock': 3, 'reappro_minutes': 60, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:diamond_leggings', 'prix': 560, 'stock': 3, 'reappro_minutes': 60, 'categorie': 'Guerrier'},
+        {'objet': 'minecraft:diamond_boots', 'prix': 320, 'stock': 3, 'reappro_minutes': 60, 'categorie': 'Guerrier'},
+        {'objet': 'interregne:mannequin_armure', 'prix': 180, 'categorie': 'Guerrier'},
+        {'objet': 'interregne:cible_tir', 'prix': 80, 'categorie': 'Archer'},
+    ],
+    "mage": [
+        {'objet': 'minecraft:amethyst_shard', 'quantite': 8, 'prix': 40, 'categorie': 'Matériaux'},
+        {'objet': 'minecraft:lapis_lazuli', 'quantite': 16, 'prix': 48, 'categorie': 'Matériaux'},
+        {'objet': 'minecraft:ender_pearl', 'quantite': 2, 'prix': 140, 'stock': 6, 'reappro_minutes': 30, 'categorie': 'Matériaux'},
+        {'objet': 'minecraft:glowstone_dust', 'quantite': 8, 'prix': 50, 'categorie': 'Matériaux'},
+        {'objet': 'minecraft:end_rod', 'quantite': 4, 'prix': 60, 'categorie': 'Matériaux'},
+        {'objet': 'minecraft:book', 'quantite': 3, 'prix': 36, 'categorie': 'Matériaux'},
+        {'objet': 'minecraft:spyglass', 'prix': 90, 'categorie': 'Divers'},
+        {'objet': 'minecraft:purple_wool', 'quantite': 16, 'prix': 64, 'categorie': 'Matériaux'},
+        {'objet': 'minecraft:magenta_wool', 'quantite': 16, 'prix': 64, 'categorie': 'Matériaux'},
+        {'objet': 'minecraft:white_wool', 'quantite': 16, 'prix': 48, 'categorie': 'Matériaux'},
+        {'objet': 'minecraft:string', 'quantite': 16, 'prix': 24, 'categorie': 'Matériaux'},
+        {'objet': 'minecraft:purple_candle', 'quantite': 4, 'prix': 24, 'categorie': 'Matériaux'},
+        {'objet': 'minecraft:shears', 'prix': 40, 'categorie': 'Divers'},
+        {'objet': 'interregne:livre_flottant', 'prix': 220, 'categorie': 'Divers'},
+    ],
+    "joaillier": [
+        {'objet': 'minecraft:gold_ingot', 'quantite': 4, 'prix': 40, 'categorie': 'Gemmes'},
+        {'objet': 'minecraft:lapis_lazuli', 'quantite': 16, 'prix': 48, 'categorie': 'Gemmes'},
+        {'objet': 'minecraft:quartz', 'quantite': 8, 'prix': 32, 'categorie': 'Gemmes'},
+        {'objet': 'minecraft:amethyst_block', 'prix': 120, 'categorie': 'Gemmes'},
+        {'objet': 'minecraft:spyglass', 'prix': 90, 'categorie': 'Atelier'},
+        {'objet': 'interregne:gemme_geante', 'prix': 250, 'categorie': 'Divers'},
+        {'objet': 'interregne:enseigne_gemme', 'prix': 60, 'categorie': 'Divers'},
+    ],
+}
+
+
 def armurier():
     offres = []
     c = "Guerrier"
@@ -111,15 +161,7 @@ def armurier():
     offres += [o("minecraft:arrow", 30, c, quantite=32), o("minecraft:arrow", 90, c, quantite=64),
                o("minecraft:spectral_arrow", 60, c, quantite=16, stock=12, reappro=30),
                o("minecraft:firework_rocket", 40, c, quantite=16)]
-    c = "Légendaire"
-    offres += [rare(x, p, c) for x, p in (
-        ("archers:aeternium_spear", 8500), ("archers:aether_spear", 9000), ("archers:aether_longbow", 9500),
-        ("archers:aether_heavy_crossbow", 10500), ("archers:aether_rapid_crossbow", 10000),
-        ("rogues:aeternium_dagger", 8200), ("rogues:aether_dagger", 9000), ("rogues:aeternium_sickle", 8800), ("rogues:aether_sickle", 9500),
-        ("rogues:aeternium_double_axe", 9200), ("rogues:aether_double_axe", 10000), ("rogues:aeternium_glaive", 9400),
-        ("rogues:aether_glaive", 10200), ("paladins:aeternium_claymore", 9600), ("paladins:aether_claymore", 10500),
-        ("paladins:aeternium_mace", 9400), ("paladins:aether_mace", 9800), ("paladins:aeternium_great_hammer", 10000),
-        ("paladins:aether_great_hammer", 11000), ("paladins:aeternium_kite_shield", 7200), ("paladins:aether_kite_shield", 8000))]
+    offres += REPRISES["armurier"]
     return {"nom": "Armurier", "offres": offres, "rachat": [
         rachat("minecraft:iron_ingot", 16, 48), rachat("minecraft:gold_ingot", 8, 80), rachat("minecraft:diamond", 2, 120),
         rachat("minecraft:leather", 8, 16), rachat("minecraft:coal", 16, 24), rachat("minecraft:flint", 16, 12),
@@ -140,7 +182,6 @@ def mage():
         offres += armure(f"wizards:{ecole}", c, T2, "robe")
     for ecole in ("arcane", "fire", "frost"):
         offres += armure(f"wizards:netherite_{ecole}", c, T3, "robe")
-    offres += [rare("wizards:aether_wizard_staff", 9800, c)]
     c = "Élémentaliste"
     offres += [o("elemental_wizards_rpg:wand_clay", 80, c), o("elemental_wizards_rpg:wand_feather", 120, c), o("elemental_wizards_rpg:wand_kelp", 140, c)]
     for el in ("wind", "aqua", "terra"):
@@ -154,20 +195,13 @@ def mage():
         offres += armure(f"elemental_wizards_rpg:{jeu}", c, T2, "robe")
     for jeu in ("wind", "kelp", "dripstone"):
         offres += [o(f"elemental_wizards_rpg:netherite_{jeu}_{p}", x, c) for p, x in zip(("head", "chest", "legs", "feet"), T3)]
-    offres += [rare("elemental_wizards_rpg:staff_aether", 9800, c), rare("elemental_wizards_rpg:staff_aeternium_wind", 9000, c)]
     c = "Prêtre"
     offres += [o("paladins:acolyte_wand", 90, c), o("paladins:holy_wand", 150, c), o("paladins:holy_staff", 260, c),
                o("paladins:diamond_holy_wand", 950, c), o("paladins:diamond_holy_staff", 1050, c), o("paladins:ruby_holy_staff", 1800, c),
                o("paladins:netherite_holy_wand", 3500, c), o("paladins:netherite_holy_staff", 3900, c)]
     offres += armure("paladins:priest", c, T1, "robe") + armure("paladins:prior", c, T2, "robe") + armure("paladins:netherite_prior", c, T3, "robe")
-    offres += [rare("paladins:aether_holy_staff", 9800, c)]
-    c = "Runes"
-    offres += [o("runes:arcane_stone", 60, c, quantite=16), o("runes:fire_stone", 90, c, quantite=16), o("runes:frost_stone", 90, c, quantite=16),
-               o("runes:lightning_stone", 90, c, quantite=16), o("runes:healing_stone", 80, c, quantite=16), o("runes:soul_stone", 140, c, quantite=16),
-               o("runes:small_rune_pouch", 160, c), o("runes:medium_rune_pouch", 520, c), o("runes:large_rune_pouch", 1400, c),
-               o("runes:crafting_altar", 800, c)]
-    c = "Oblivion"
-    offres += [o("skill_tree_rpgs:orb_of_oblivion", 2500, c), o("minecraft:experience_bottle", 140, c, quantite=8)]
+    offres += [o("minecraft:experience_bottle", 140, "Divers", quantite=8)]
+    offres += REPRISES["mage"]
     return {"nom": "Mage", "offres": offres, "rachat": [
         rachat("minecraft:amethyst_shard", 8, 24), rachat("minecraft:lapis_lazuli", 16, 40), rachat("minecraft:glowstone_dust", 16, 24),
         rachat("minecraft:redstone", 16, 18), rachat("minecraft:ender_pearl", 2, 60), rachat("minecraft:blaze_rod", 2, 40),
@@ -254,7 +288,7 @@ def bazar():
                o("sophisticatedbackpacks:jukebox_upgrade", 250, c)]
     c = "Établis"
     offres += [o("rogues:arms_workbench", 400, c), o("archers:archers_workbench", 400, c), o("paladins:monk_workbench", 400, c),
-               o("runes:crafting_altar", 800, c), o("spell_engine:spell_binding", 900, c), o("jewelry:jewelers_kit", 600, c)]
+               o("spell_engine:spell_binding", 900, c), o("jewelry:jewelers_kit", 600, c)]
     c = "Voyage"
     offres += [o("minecraft:compass", 80, c), o("minecraft:clock", 80, c), o("minecraft:spyglass", 120, c), o("minecraft:lead", 30, c, quantite=2),
                o("minecraft:saddle", 150, c), o("minecraft:fishing_rod", 50, c), o("minecraft:shears", 60, c), o("minecraft:flint_and_steel", 40, c),
@@ -288,6 +322,7 @@ def joaillier():
     offres += [o(f"jewelry:netherite_{g}_necklace", p, c) for g, p in (("citrine", 6000), ("jade", 6000), ("topaz", 6200), ("ruby", 6600), ("sapphire", 6600), ("tanzanite", 6900))]
     c = "Atelier"
     offres += [o("jewelry:jewelers_kit", 600, c), o("jewelry:socket_mount", 240, c)]
+    offres += REPRISES["joaillier"]
     return {"nom": "Joaillier", "offres": offres, "rachat": [
         rachat("minecraft:diamond", 2, 120), rachat("minecraft:emerald", 4, 100), rachat("minecraft:gold_ingot", 8, 80), rachat("minecraft:lapis_lazuli", 16, 25),
         rachat("minecraft:amethyst_shard", 8, 24), rachat("minecraft:quartz", 16, 32), rachat("minecraft:copper_ingot", 16, 24)]}
@@ -298,73 +333,137 @@ def gras(texte, couleur="gold"):
     return json.dumps({"text": texte, "color": couleur, "italic": False}, ensure_ascii=False)
 
 
-def plat(objet, nom, prix, nutrition, satiete, effets, lignes, quantite=None, couleur_boisson=None):
-    """Un plat : un objet de nourriture vanilla dont le nom, les effets et l'infobulle sont dans l'objet lui-même."""
+def plat(objet, prix, nutrition, satiete, effets, lignes, quantite=None):
+    """Un plat de l'auberge : un objet de nourriture MineColonies, sous son propre nom. Les effets et l'infobulle sont dans
+    l'objet lui-même, et le composant food le rend mangeable quelle que soit sa nourriture d'origine."""
     possibles = [{"effect": {"id": "minecraft:" + e, "duration": duree * 20, "amplifier": niveau - 1}, "probability": 1.0} for e, niveau, duree in effets]
     composants = {
-        "minecraft:custom_name": gras(nom),
         "minecraft:lore": [gras(ligne, "gray") for ligne in lignes],
         "minecraft:food": {"nutrition": nutrition, "saturation": satiete, "can_always_eat": True, "eat_seconds": 1.6, "effects": possibles},
     }
     return o(objet, prix, "Plats", quantite=quantite, composants=composants)
 
 
-def boisson(nom, prix, couleur, effets, lignes):
-    custom = [{"id": "minecraft:" + e, "duration": duree * 20, "amplifier": niveau - 1} for e, niveau, duree in effets]
-    composants = {"minecraft:custom_name": gras(nom), "minecraft:lore": [gras(ligne, "gray") for ligne in lignes],
-                  "minecraft:potion_contents": {"custom_color": couleur, "custom_effects": custom}}
-    return o("minecraft:potion", prix, "Boissons", composants=composants)
-
-
 def aubergiste():
+    """Rien que de la cuisine MineColonies (retour de Duncan du 2026-12-08) : les effets des anciens plats et boissons vanilla
+    passent chacun sur un plat qui lui va. MineColonies n'a pas d'alcool : les boissons deviennent un thé et trois soupes,
+    rangées avec les plats (ShopCatalogTest attend des potions sous « Boissons »). Les grandes bouteilles de lait sont
+    écartées : leur clic droit est propre à MineColonies et ne lance pas toujours la consommation."""
     offres = []
     c = "Chambre"
-    offres.append(o("minecraft:red_bed", 60, c, composants={
+    # La nuitée est un service (Aubergiste.rest, rien n'est donné) : l'enseigne de la taverne du kit lui sert d'icône
+    offres.append(o("interregne:enseigne_chope", 60, c, composants={
         "minecraft:custom_name": gras("Nuitée à l'auberge"),
         "minecraft:lore": [gras("Réapparition à l'auberge", "gray"), gras("Soins complets, repas, repos réparateur.", "gray")],
         "minecraft:custom_data": {"service": "nuitee"}}))
+    m = "minecolonies:"
     offres += [
-        plat("minecraft:rabbit_stew", "Potée du Croissant", 55, 10, 12.0, [("regeneration", 1, 15), ("resistance", 1, 60)],
-             ["Régénération I (0:15)", "Résistance I (1:00)"]),
-        plat("minecraft:cooked_porkchop", "Rôti de sanglier", 60, 9, 12.0, [("strength", 1, 90)], ["Force I (1:30)"]),
-        plat("minecraft:cooked_chicken", "Poulet aux herbes", 48, 8, 10.0, [("speed", 1, 120)], ["Vitesse I (2:00)"]),
-        plat("minecraft:cooked_cod", "Truite du fleuve", 45, 7, 9.0, [("water_breathing", 1, 180), ("dolphins_grace", 1, 60)],
+        plat(m + "lamb_stew", 55, 10, 12.0, [("regeneration", 1, 15), ("resistance", 1, 60)], ["Régénération I (0:15)", "Résistance I (1:00)"]),
+        plat(m + "schnitzel", 60, 9, 12.0, [("strength", 1, 90)], ["Force I (1:30)"]),
+        plat(m + "spicy_grilled_chicken", 48, 8, 10.0, [("speed", 1, 120)], ["Vitesse I (2:00)"]),
+        plat(m + "fish_dinner", 45, 7, 9.0, [("water_breathing", 1, 180), ("dolphins_grace", 1, 60)],
              ["Respiration aquatique (3:00)", "Grâce du dauphin (1:00)"]),
-        plat("minecraft:pumpkin_pie", "Tourte du chef", 52, 8, 8.0, [("absorption", 2, 120)], ["Absorption II (2:00)"]),
-        plat("minecraft:mushroom_stew", "Ragoût du mineur", 58, 8, 10.0, [("haste", 2, 120), ("night_vision", 1, 180)],
-             ["Célérité II (2:00)", "Vision nocturne (3:00)"]),
-        plat("minecraft:baked_potato", "Pommes fumantes", 34, 6, 8.0, [("fire_resistance", 1, 240)], ["Résistance au feu (4:00)"]),
-        plat("minecraft:cooked_mutton", "Brochette du festin", 40, 8, 10.0, [("luck", 1, 300)], ["Chance I (5:00)"]),
-        plat("minecraft:cookie", "Biscuits au miel", 22, 3, 3.0, [("regeneration", 1, 8)], ["Régénération I (0:08)"], quantite=4),
-        plat("minecraft:cooked_beef", "Festin impérial", 180, 12, 16.0,
-             [("strength", 1, 180), ("resistance", 1, 180), ("regeneration", 1, 20)], ["Force I (3:00)", "Résistance I (3:00)", "Régénération I (0:20)"]),
-    ]
-    offres += [
-        boisson("Hydromel du Croissant", 25, 15110680, [("regeneration", 1, 30), ("speed", 1, 60)], ["Doux et doré comme un jour de marché."]),
-        boisson("Cidre pétillant", 18, 14529111, [("jump_boost", 2, 120), ("slow_falling", 1, 30)], ["Les pieds légers, la tête aussi."]),
-        boisson("Bière brune de l'auberge", 22, 7420439, [("resistance", 1, 120), ("nausea", 1, 8)], ["Elle tient chaud. Elle tient aussi au corps."]),
-        boisson("Vin chaud des remparts", 30, 10040115, [("fire_resistance", 1, 180)], ["Épicé à la cannelle, servi bouillant."]),
+        plat(m + "hand_pie", 52, 8, 8.0, [("absorption", 2, 120)], ["Absorption II (2:00)"]),
+        plat(m + "stew_trencher", 58, 8, 10.0, [("haste", 2, 120), ("night_vision", 1, 180)], ["Célérité II (2:00)", "Vision nocturne (3:00)"]),
+        plat(m + "spicy_eggplant", 34, 6, 8.0, [("fire_resistance", 1, 240)], ["Résistance au feu (4:00)"]),
+        plat(m + "kebab", 40, 8, 10.0, [("luck", 1, 300)], ["Chance I (5:00)"]),
+        plat(m + "muffin", 22, 3, 3.0, [("regeneration", 1, 8)], ["Régénération I (0:08)"], quantite=4),
+        plat(m + "steak_dinner", 180, 12, 16.0, [("strength", 1, 180), ("resistance", 1, 180), ("regeneration", 1, 20)],
+             ["Force I (3:00)", "Résistance I (3:00)", "Régénération I (0:20)"]),
+        # Les quatre anciennes boissons, mêmes prix et mêmes effets
+        plat(m + "mint_tea", 25, 2, 2.0, [("regeneration", 1, 30), ("speed", 1, 60)], ["Régénération I (0:30)", "Vitesse I (1:00)"]),
+        plat(m + "squash_soup", 18, 6, 7.0, [("jump_boost", 2, 120), ("slow_falling", 1, 30)], ["Saut II (2:00)", "Chute lente (0:30)"]),
+        plat(m + "pea_soup", 22, 6, 7.0, [("resistance", 1, 120), ("nausea", 1, 8)], ["Résistance I (2:00)", "Nausée (0:08)"]),
+        plat(m + "corn_chowder", 30, 6, 7.0, [("fire_resistance", 1, 180)], ["Résistance au feu (3:00)"]),
     ]
     c = "Provisions"
-    offres += [o("minecraft:bread", 10, c, quantite=4), o("minecraft:apple", 8, c, quantite=4), o("minecraft:cooked_beef", 28, c, quantite=4),
-               o("minecraft:cooked_chicken", 26, c, quantite=4), o("minecraft:baked_potato", 14, c, quantite=4), o("minecraft:cooked_salmon", 24, c, quantite=4),
-               o("minecraft:milk_bucket", 12, c)]
-    return {"nom": "Aubergiste", "offres": offres, "rachat": [
-        rachat("minecraft:beef", 8, 20), rachat("minecraft:porkchop", 8, 18), rachat("minecraft:chicken", 8, 16), rachat("minecraft:mutton", 8, 16),
-        rachat("minecraft:cod", 8, 12), rachat("minecraft:salmon", 8, 14), rachat("minecraft:potato", 16, 10), rachat("minecraft:carrot", 16, 10),
-        rachat("minecraft:egg", 16, 12), rachat("minecraft:wheat", 16, 8), rachat("minecraft:pumpkin", 8, 12), rachat("minecraft:sweet_berries", 16, 12)]}
+    offres += [o(m + "manchet_bread", 14, c, quantite=4), o(m + "flatbread", 12, c, quantite=4), o(m + "cheddar_cheese", 24, c, quantite=4),
+               o(m + "cooked_rice", 14, c, quantite=4), o(m + "rice_ball", 20, c, quantite=4), o(m + "pottage", 26, c, quantite=4),
+               o(m + "baked_salmon", 24, c, quantite=4)]
+    # Les produits crus vanilla se revendent aux marchands du marché ; l'auberge rachète les ingrédients de sa cuisine
+    ingredients = ("tomato", "onion", "rice", "corn", "garlic", "cabbage", "butternut_squash", "durum")
+    return {"nom": "Aubergiste", "offres": offres, "rachat": [rachat(m + i, 16, 10) for i in ingredients]}
+
+
+# --------------------------------------------------------------------------------------------------------------------
+# Le marché de la fontaine (place/Etals.java) : des produits de base, au lot, sur l'échelle des Provisions de l'aubergiste
+# (pain à 10 les 4, pomme à 8 les 4). Le cru coûte moins que le cuit de l'auberge, et chaque objet se vend plus cher à
+# l'unité que tout ce qu'on en rachète dans la cité (règle anti-boucle, vérifiée plus bas et par ShopCatalogTest).
+LEGUMES_MINECOLONIES = ("tomato", "onion", "garlic", "corn", "rice", "eggplant", "bell_pepper", "cabbage", "chickpea", "durum",
+                        "soybean", "peas", "mint", "nether_pepper", "butternut_squash")
+
+
+def fruitier():
+    c = "Fruits"
+    offres = [o("minecraft:apple", 8, c, quantite=4), o("minecraft:sweet_berries", 24, c, quantite=16), o("minecraft:glow_berries", 32, c, quantite=16),
+              o("minecraft:melon_slice", 12, c, quantite=8), o("minecraft:melon", 10, c), o("minecraft:pumpkin", 16, c, quantite=4),
+              rare("minecraft:golden_apple", 90, c, stock=2)]
+    return {"nom": "Fruitier", "offres": offres, "rachat": [
+        rachat("minecraft:apple", 16, 12), rachat("minecraft:sweet_berries", 16, 12), rachat("minecraft:pumpkin", 8, 12)]}
+
+
+def poissonnier():
+    c = "Poissons"
+    offres = [o("minecraft:cod", 24, c, quantite=8), o("minecraft:salmon", 28, c, quantite=8), o("minecraft:tropical_fish", 16, c, quantite=4),
+              o("minecraft:ink_sac", 24, c, quantite=8), o("minecraft:dried_kelp", 20, c, quantite=16)]
+    return {"nom": "Poissonnier", "offres": offres, "rachat": [rachat("minecraft:cod", 8, 12), rachat("minecraft:salmon", 8, 14)]}
+
+
+def boucher():
+    c = "Viandes"
+    offres = [o("minecraft:beef", 28, c, quantite=8), o("minecraft:porkchop", 26, c, quantite=8), o("minecraft:mutton", 24, c, quantite=8),
+              o("minecraft:rabbit", 14, c, quantite=4), o("minecraft:leather", 24, c, quantite=8)]
+    return {"nom": "Boucher", "offres": offres, "rachat": [
+        rachat("minecraft:beef", 8, 20), rachat("minecraft:porkchop", 8, 18), rachat("minecraft:mutton", 8, 16)]}
+
+
+def fromager():
+    c = "Fromages"
+    offres = [o("minecolonies:cheddar_cheese", 24, c, quantite=4), o("minecolonies:feta_cheese", 24, c, quantite=4),
+              o("minecolonies:creamcheese", 20, c, quantite=4), o("minecolonies:butter", 16, c, quantite=4),
+              o("minecraft:milk_bucket", 12, c), o("minecolonies:large_milk_bottle", 10, c)]
+    return {"nom": "Fromager", "offres": offres, "rachat": [rachat("minecraft:milk_bucket", 1, 4)]}
+
+
+def boulanger():
+    c = "Pains et grains"
+    offres = [o("minecraft:wheat", 20, c, quantite=16), o("minecolonies:durum", 24, c, quantite=16), o("minecraft:bread", 10, c, quantite=4),
+              o("minecolonies:manchet_bread", 14, c, quantite=4), o("minecolonies:flatbread", 12, c, quantite=4),
+              o("minecolonies:cornmeal", 16, c, quantite=8)]
+    return {"nom": "Boulanger", "offres": offres, "rachat": [rachat("minecraft:wheat", 16, 8)]}
+
+
+def maraicher():
+    offres = [o("minecolonies:" + legume, 12, "Légumes", quantite=8) for legume in LEGUMES_MINECOLONIES]
+    c = "Racines"
+    offres += [o("minecraft:potato", 20, c, quantite=16), o("minecraft:carrot", 20, c, quantite=16), o("minecraft:beetroot", 20, c, quantite=16)]
+    return {"nom": "Maraîcher", "offres": offres, "rachat": [rachat("minecraft:potato", 16, 10), rachat("minecraft:carrot", 16, 10)]}
+
+
+def volailler():
+    c = "Volailles"
+    offres = [o("minecraft:chicken", 20, c, quantite=8), o("minecraft:egg", 20, c, quantite=16), o("minecraft:feather", 20, c, quantite=16)]
+    return {"nom": "Volailler", "offres": offres, "rachat": [rachat("minecraft:chicken", 8, 16), rachat("minecraft:egg", 16, 12)]}
+
+
+def epicier():
+    c = "Épices"
+    offres = [o("minecraft:sugar", 24, c, quantite=16), o("minecraft:honey_bottle", 30, c, quantite=2), o("minecraft:cocoa_beans", 24, c, quantite=16),
+              o("minecolonies:soysauce", 16, c, quantite=4), o("minecolonies:nether_pepper", 12, c, quantite=8), o("minecolonies:mint", 12, c, quantite=8)]
+    return {"nom": "Épicier", "offres": offres, "rachat": [rachat("minecraft:cocoa_beans", 16, 8)]}
+
+
+MARCHE = {"fruitier": fruitier, "poissonnier": poissonnier, "boucher": boucher, "fromager": fromager, "boulanger": boulanger,
+          "maraicher": maraicher, "volailler": volailler, "epicier": epicier}
 
 
 def croupier():
-    """Le changeur du casino : les tables de Kirri's Casino ne prennent que des Couronnes à l'unité, il les vend et les rachète au pair
-    (chaque ligne vaut sa quantité : aucune Couronne n'est créée ni perdue). Une pile au plus par ligne."""
-    piles = (5, 10, 25, 50, 64)
-    couronne = "interregne:couronne"
-    offres = [o(couronne, n, "", quantite=n) for n in piles]
-    for offre in offres:
-        del offre["categorie"]
-    return {"nom": "Changeur du casino", "offres": offres,
-            "rachat": [rachat(couronne, n, n) for n in piles[1:]]}
+    """Le changeur du casino : les tables de Kirri's Casino ne prennent que des jetons (interregne:jeton, kirriscasino.json).
+    Il les vend au pair et les rachète un par un au pair : aucune Couronne n'est créée ni perdue, et l'onglet de rachat
+    en encaisse autant qu'on veut par la quantité ou « Tout vendre »."""
+    jeton = "interregne:jeton"
+    offres = [o(jeton, n, "Jetons", quantite=n) for n in (5, 10, 25, 50, 64)]
+    return {"nom": "Changeur du casino", "offres": offres, "rachat": [rachat(jeton, 1, 1)]}
 
 
 def ecrire(vendeur, catalogue):
@@ -381,6 +480,48 @@ def ecrire(vendeur, catalogue):
     print(f"{vendeur}: {len(catalogue['offres'])} offres, {len(catalogue['rachat'])} rachats")
 
 
+def rachat_imperial():
+    """Ce que l'Empire paie à l'unité (cite_services/rachat.json, comme services/Appraisal) : prix listé, sinon le défaut ;
+    rien pour un objet refusé. Les objets à durabilité et les étiquettes sont laissés de côté (le marché n'en vend pas)."""
+    with open(os.path.join(MOD, "src", "main", "resources", "data", "interregne", "cite_services", "rachat.json"), encoding="utf-8") as f:
+        t = json.load(f)
+    refuses = set(t.get("refuses", []))
+    return lambda objet: 0 if objet in refuses else t.get("prix", {}).get(objet, t.get("defaut", 0))
+
+
+def boucles_d_argent(catalogues):
+    """La règle anti-boucle : pour chaque objet vendu sans composant par un marchand du marché, le prix à l'unité est
+    strictement au-dessus de tout rachat à l'unité, chez n'importe quel vendeur de la cité (les catalogues écrits ici et
+    ceux de cite_shops écrits à la main) comme au rachat impérial de l'Hôtel des Ventes. Rend la liste des fautes."""
+    tous = dict(catalogues)
+    for nom in os.listdir(SORTIE):
+        vendeur = nom[:-5]
+        if nom.endswith(".json") and vendeur not in tous:
+            with open(os.path.join(SORTIE, nom), encoding="utf-8") as f:
+                tous[vendeur] = json.load(f)
+    rachats = {}
+    for vendeur, cat in tous.items():
+        for ligne in cat.get("rachat", []):
+            if "composants" not in ligne:
+                unite = ligne["prix"] / ligne.get("quantite", 1)
+                if unite > rachats.get(ligne["objet"], (0, ""))[0]:
+                    rachats[ligne["objet"]] = (unite, vendeur)
+    imperial = rachat_imperial()
+    fautes = []
+    for vendeur in MARCHE:
+        for ligne in tous[vendeur]["offres"]:
+            if "composants" in ligne:
+                continue
+            objet = ligne["objet"]
+            vente = ligne["prix"] / ligne.get("quantite", 1)
+            haut, qui = rachats.get(objet, (0, ""))
+            if imperial(objet) > haut:
+                haut, qui = imperial(objet), "rachat impérial"
+            if vente <= haut:
+                fautes.append(f"boucle d'argent : {vendeur} vend {objet} {vente:.2f} l'unité, {qui} le rachète {haut:.2f}")
+    return fautes
+
+
 if __name__ == "__main__":
     ecrire("armurier", armurier())
     ecrire("mage", mage())
@@ -390,6 +531,10 @@ if __name__ == "__main__":
     ecrire("joaillier", joaillier())
     ecrire("aubergiste", aubergiste())
     ecrire("croupier", croupier())
+    marche = {vendeur: fabrique() for vendeur, fabrique in MARCHE.items()}
+    for vendeur, catalogue in marche.items():
+        ecrire(vendeur, catalogue)
+    ERREURS += boucles_d_argent(marche)
     if ERREURS:
         print("\n".join(sorted(set(ERREURS))))
         sys.exit(1)

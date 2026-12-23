@@ -1,0 +1,17 @@
+{
+  "nom": "Fruitier",
+  "offres": [
+    {"objet": "minecraft:apple", "quantite": 4, "prix": 8, "categorie": "Fruits"},
+    {"objet": "minecraft:sweet_berries", "quantite": 16, "prix": 24, "categorie": "Fruits"},
+    {"objet": "minecraft:glow_berries", "quantite": 16, "prix": 32, "categorie": "Fruits"},
+    {"objet": "minecraft:melon_slice", "quantite": 8, "prix": 12, "categorie": "Fruits"},
+    {"objet": "minecraft:melon", "prix": 10, "categorie": "Fruits"},
+    {"objet": "minecraft:pumpkin", "quantite": 4, "prix": 16, "categorie": "Fruits"},
+    {"objet": "minecraft:golden_apple", "prix": 90, "stock": 2, "reappro_minutes": 240, "categorie": "Fruits"}
+  ],
+  "rachat": [
+    {"objet": "minecraft:apple", "quantite": 16, "prix": 12},
+    {"objet": "minecraft:sweet_berries", "quantite": 16, "prix": 12},
+    {"objet": "minecraft:pumpkin", "quantite": 8, "prix": 12}
+  ]
+}

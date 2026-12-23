@@ -1,0 +1,142 @@
+package fr.kodistan.interregne.client.tutorial;
+
+import fr.kodistan.interregne.client.hud.InterregneHud.Compteur;
+
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * The visit of the counters top right (Duncan, 2026-12-20): what Influence is for, how to earn it, and what may happen to the
+ * gold of each reserve. Here its texts and its pure rules: when it may start, and where it stands. {@link VisiteScreen} draws it.
+ * <p>
+ * It opens by itself once per player, after the town's first gold (objective « or »), at a quiet moment. It holds no objective
+ * and pays nothing: the course goes on whatever becomes of it.
+ */
+public final class Visite
+{
+    /** The tip id the server remembers ({@code TutorialData}): seen to the end, or passed. */
+    public static final String ID = "visite.compteurs";
+
+    /** Quiet ticks in a row before it opens, so it never lands on the end of something. */
+    static final int CALME = 60;
+    /** Ticks after a blow, given or taken, or an enemy seen close, that still count as a fight. */
+    static final int COMBAT = 200;
+
+    /**
+     * One bubble.
+     *
+     * @param titre what the arrow points at
+     */
+    public record Etape(Compteur compteur, String titre, String texte)
+    {
+    }
+
+    /**
+     * What the opening depends on, read each tick.
+     *
+     * @param tuto       the tutorial shows (not passed, not off)
+     * @param vue        this player saw the visit, or passed it
+     * @param or         the town's « or » objective is paid: its first gold is in the regional bank
+     * @param compteurs  the counters are on screen
+     * @param ecran      a screen is open
+     * @param bandeau    a banner is on screen or waiting
+     * @param arene      the player is in an arena
+     * @param assaut     an assault of his town runs
+     * @param combat     he gave or took a blow lately, or an enemy is on him
+     * @param occupe     dead, falling, gliding, or a mouse button held
+     */
+    public record Moment(boolean tuto, boolean vue, boolean or, boolean compteurs, boolean ecran, boolean bandeau, boolean arene, boolean assaut,
+                         boolean combat, boolean occupe)
+    {
+        /** It is due for this player, now or later. */
+        public boolean due()
+        {
+            return tuto && !vue && or;
+        }
+
+        /** Nothing in the way. */
+        public boolean calme()
+        {
+            return compteurs && !ecran && !bandeau && !danger() && !occupe;
+        }
+
+        /** What closes a visit under way: the server does not pause behind it. */
+        public boolean danger()
+        {
+            return arene || assaut || combat;
+        }
+    }
+
+    private int calme;
+    private int etape;
+
+    /**
+     * One tick: whether the visit opens now.
+     */
+    public boolean tick(final Moment moment)
+    {
+        calme = moment.due() && moment.calme() ? calme + 1 : 0;
+        if (calme < CALME)
+        {
+            return false;
+        }
+        // Counted again from nothing, should something close it: it must not come back the next tick
+        calme = 0;
+        return true;
+    }
+
+    /** The bubble it stands at: kept when a blow closes it, so it comes back where it was. */
+    public int etape()
+    {
+        return etape;
+    }
+
+    /**
+     * « Suivant »: to the next bubble, or false at the last one, the visit being over.
+     */
+    public boolean suivant()
+    {
+        if (etape >= NOMBRE - 1)
+        {
+            return false;
+        }
+        etape++;
+        return true;
+    }
+
+    public void recommencer()
+    {
+        etape = 0;
+        calme = 0;
+    }
+
+    static final int NOMBRE = 6;
+
+    /**
+     * The bubbles, in order.
+     *
+     * @param frais the Imperial Bank's share on a withdrawal (0.02 for 2 %)
+     */
+    public static List<Etape> etapes(final double frais)
+    {
+        return List.of(
+          new Etape(Compteur.INFLUENCE, "L'Influence",
+            "Le trône ira au seigneur qui en a le plus. Elle paie aussi les doléances, les déclarations de guerre et les kits d'arène."),
+          new Etape(Compteur.INFLUENCE, "Gagner de l'Influence",
+            "Tu en gagnes en jouant, en signant des alliances, en repoussant un assaut et en gagnant une guerre."),
+          new Etape(Compteur.OR, "Ton or", "C'est la somme des trois réserves du dessous."),
+          new Etape(Compteur.REGIONALE, "La banque régionale",
+            "Le trésor de ta ville, qui paie tes chantiers. Pendant un assaut, l'ennemi peut en piller une partie."),
+          new Etape(Compteur.BOURSE, "L'or sur toi", "L'or que tu portes tombe au sol si tu meurs. N'importe qui peut le ramasser."),
+          new Etape(Compteur.IMPERIALE, "La banque impériale",
+            frais > 0 ? "L'or que tu y déposes est en sécurité, et il paie tes achats dans la cité. Chaque retrait coûte " + pourcent(frais) + " de frais."
+              : "L'or que tu y déposes est en sécurité, et il paie tes achats dans la cité. Les retraits sont sans frais."));
+    }
+
+    /** « 2 % », « 2,5 % ». */
+    static String pourcent(final double part)
+    {
+        final double p = Math.round(part * 1000) / 10.0;
+        return (p == Math.rint(p) ? Long.toString((long) p) : String.format(Locale.FRANCE, "%.1f", p)) + "\u00a0%";
+    }
+}

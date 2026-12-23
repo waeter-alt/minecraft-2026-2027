@@ -13,6 +13,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
@@ -39,6 +45,8 @@ public final class PalaisTests
      * its anchor stands at x 15.
      */
     private static final String ROOM = "empty_large";
+    // Own batch: in the shared one, a neighbour that builds a city building (CentreTests) can drop stones on the
+    // crown column when the grid shifts (seen with 159 tests: polished andesite 3 blocks up)
     private static final BlockPos TURNED_ANCHOR = new BlockPos(15, 1, 1);
 
     private PalaisTests()
@@ -58,11 +66,14 @@ public final class PalaisTests
         return top;
     }
 
-    @GameTest(template = ROOM)
+    @GameTest(template = ROOM, batch = "palais")
     public static void theMoundGrowsWithTheTreasury(final GameTestHelper helper)
     {
         final BlockPos anchor = helper.absolutePos(ANCHOR);
         final BlockPos crown = ANCHOR.offset(6, 0, 6);
+        // The tests of a batch run side by side and a neighbour can leave blocks in this room (a 4-high stack once stood on
+        // the crown column before the first layout): the footprint starts empty, so only the mound's own work is measured
+        BlockPos.betweenClosed(ANCHOR, ANCHOR.offset(13, 3, 13)).forEach(pos -> helper.setBlock(pos, Blocks.AIR.defaultBlockState()));
         helper.setBlock(ANCHOR, RegionalBanks.HOARD.get().defaultBlockState());
         // A foreign block in the mound's footprint stays where it is
         helper.setBlock(ANCHOR.offset(3, 0, 3), Blocks.STONE.defaultBlockState());
@@ -73,7 +84,8 @@ public final class PalaisTests
             ImperialHoard.layOut(helper.getLevel(), anchor, Direction.SOUTH, balances[i]);
             if (height(helper, crown) != heights[i])
             {
-                helper.fail("with " + balances[i] + " Couronnes the crown column should stand " + heights[i] + " high, it stands " + height(helper, crown));
+                helper.fail("with " + balances[i] + " Couronnes the crown column should stand " + heights[i] + " high, it stands " + height(helper, crown)
+                  + " (top: " + helper.getBlockState(crown.above(Math.max(0, height(helper, crown)))) + ")");
                 return;
             }
         }
@@ -99,7 +111,7 @@ public final class PalaisTests
         helper.succeed();
     }
 
-    @GameTest(template = ROOM)
+    @GameTest(template = ROOM, batch = "palais")
     public static void theMoundTurnsWithThePalace(final GameTestHelper helper)
     {
         final BlockPos anchor = helper.absolutePos(TURNED_ANCHOR);
@@ -123,6 +135,44 @@ public final class PalaisTests
                 helper.fail("the mound also stands at the unturned place: " + there + " at dy " + dy);
                 return;
             }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * CIT-01: the mound is refilled after every restart or change of tier, so whatever breaking it gives is made from nothing.
+     * Broken in survival with the right pickaxe, a gold block and a giant gem of the mound drop nothing.
+     */
+    @GameTest(template = ROOM, batch = "palais")
+    public static void theBrokenMoundGivesNothing(final GameTestHelper helper)
+    {
+        final BlockPos anchor = helper.absolutePos(ANCHOR);
+        BlockPos.betweenClosed(ANCHOR, ANCHOR.offset(13, 3, 13)).forEach(pos -> helper.setBlock(pos, Blocks.AIR.defaultBlockState()));
+        helper.setBlock(ANCHOR, RegionalBanks.HOARD.get().defaultBlockState());
+        final ImperialHoard hoard = ImperialHoard.get(helper.getLevel().getServer());
+        hoard.register(helper.getLevel(), anchor, Direction.SOUTH);
+        ImperialHoard.layOut(helper.getLevel(), anchor, Direction.SOUTH, 100_000);
+        final ServerPlayer miner = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "mineur"));
+        miner.setGameMode(GameType.SURVIVAL);
+        miner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_PICKAXE));
+        // The crown column (gold up to dy 2) and a corner of the top tier (a giant gem at dy 3)
+        final BlockPos gold = ANCHOR.offset(6, 0, 6);
+        final BlockPos gem = ANCHOR.offset(5, 3, 5);
+        final BlockState gemState = helper.getBlockState(gem);
+        miner.gameMode.destroyBlock(helper.absolutePos(gold));
+        miner.gameMode.destroyBlock(helper.absolutePos(gem));
+        hoard.forget(helper.getLevel(), anchor);
+        if (!helper.getBlockState(gold).isAir() || !helper.getBlockState(gem).isAir())
+        {
+            helper.fail("the two blocks should be broken: " + helper.getBlockState(gold) + ", " + helper.getBlockState(gem));
+            return;
+        }
+        final AABB area = new AABB(anchor).inflate(16);
+        final long dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class, area).stream().mapToLong(e -> e.getItem().getCount()).sum();
+        if (dropped != 0)
+        {
+            helper.fail("breaking the mound gave " + dropped + " item(s) (gem was " + gemState + ")");
+            return;
         }
         helper.succeed();
     }

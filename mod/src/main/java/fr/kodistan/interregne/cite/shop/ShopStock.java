@@ -64,6 +64,16 @@ public final class ShopStock extends SavedData
         return Math.min(entry.left, offer.stock());
     }
 
+    /** The game is paused (admin/Pause): every restock comes {@code dt} ticks later. Only ever forward. */
+    public void slideGameTime(final long dt)
+    {
+        if (dt > 0 && !entries.isEmpty())
+        {
+            entries.values().forEach(entry -> entry.since += dt);
+            setDirty();
+        }
+    }
+
     public void take(final String vendor, final ShopCatalog.Offer offer, final long gameTime)
     {
         if (!offer.limited())

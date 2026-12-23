@@ -7,7 +7,6 @@ import fr.kodistan.interregne.cite.build.MemoryCanvas;
 import fr.kodistan.interregne.cite.build.Palettes;
 import fr.kodistan.interregne.cite.build.Site;
 import fr.kodistan.interregne.cite.build.Spots;
-import fr.kodistan.interregne.cite.sud.Portail;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CandleBlock;
@@ -17,8 +16,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.List;
 
 /**
- * The cathedral (n° 11): a nave with side aisles and flying buttresses, a half-round apse under a conical roof, and at
- * the front the great bell tower that marks the city, with its rose window, its clock and its bells. Under the nave, the
+ * The cathedral (n° 11, concept 15): a nave with side aisles and flying buttresses, a half-round apse under a conical
+ * roof, all in slate, and at the front the great bell tower that marks the city, with its rose window over the portal,
+ * its clocks and its bells; portal swirls float over the steps. Under the nave, the
  * portal hall ({@link SalleDesPortails}); in the garden, flowers, two cherry trees and a cat.
  *
  * <p>Drawn facing south on a 27 × 44 plot (the 28th column stays garden), symmetric about the column 13. In depth, from
@@ -179,7 +179,7 @@ public final class Cathedrale implements CiteStructure
         }
         // Conical roof over the half-round, only its back half: the nave's own roof closes the front
         final MemoryCanvas cone = new MemoryCanvas();
-        Gothique.spire(cone, APSE_X, APSE_Z, 7.0, k.y(20), 1.25, Palettes.TUILE_ROUGE);
+        Gothique.spire(cone, APSE_X, APSE_Z, 7.0, k.y(20), 1.25, EgliseMats.TOIT);
         cone.forEach((x, y, z, s) -> {
             if (z <= 8)
             {
@@ -199,12 +199,13 @@ public final class Cathedrale implements CiteStructure
         k.set(12, 4, 3, Blocks.CANDLE.defaultBlockState().setValue(CandleBlock.CANDLES, 3).setValue(CandleBlock.LIT, true));
         k.set(14, 4, 3, Blocks.CANDLE.defaultBlockState().setValue(CandleBlock.CANDLES, 3).setValue(CandleBlock.LIT, true));
         k.set(13, 4, 3, Blocks.LECTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LecternBlock.FACING, Direction.SOUTH));
-        final Mat banner = Mat.kit("banniere_imperiale", Blocks.RED_WALL_BANNER);
-        for (final int x : new int[] {11, 13, 15})
+        // Great banners, each two wide and three high on its middle cell, a block apart
+        for (final int x : new int[] {10, 13, 16})
         {
-            if (!k.c.isAir(x, k.y(8), 1))
+            // Only on plain wall: not in front of the apse's stained glass, which holds nothing up
+            if (k.c.get(x, k.y(7), 1).canOcclude() && k.c.get(x, k.y(8), 1).canOcclude() && k.c.get(x, k.y(9), 1).canOcclude())
             {
-                k.set(x, 8, 2, banner.facing(Direction.SOUTH));
+                k.set(x, 8, 2, EgliseMats.BANNIERE_GRANDE.facing(Direction.SOUTH));
             }
         }
         // Two braziers flanking the platform
@@ -316,8 +317,8 @@ public final class Cathedrale implements CiteStructure
         {
             k.chandelier(13, apex, z, 4);
         }
-        // A roof over it all, slate-free: red tiles, a crest on the ridge
-        Brush.roof(k.c, 5, 9, 21, 24, k.y(NAVE_EAVE), Brush.RoofKind.PIGNON_Z, 1, 1, Palettes.TUILE_ROUGE, Palettes.PIERRE);
+        // A roof over it all in slate (Q13), a crest on the ridge
+        Brush.roof(k.c, 5, 9, 21, 24, k.y(NAVE_EAVE), Brush.RoofKind.PIGNON_Z, 1, 1, EgliseMats.TOIT, Palettes.PIERRE);
         final Mat vane = Mat.kit("girouette", Blocks.LIGHTNING_ROD);
         k.setIfAir(13, NAVE_EAVE + 10, 12, vane.get());
         k.setIfAir(13, NAVE_EAVE + 10, 20, Blocks.LIGHTNING_ROD.defaultBlockState());
@@ -373,7 +374,7 @@ public final class Cathedrale implements CiteStructure
                 {
                     final int x = side == 0 ? step : 26 - step;
                     final int h = AISLE_TOP + 1 + step;
-                    k.set(x, h, z, Palettes.TUILE_ROUGE.stairs().stairs(climb, false));
+                    k.set(x, h, z, EgliseMats.TOIT.stairs().stairs(climb, false));
                     k.c.roof(x, k.y(h), z);
                     if (step >= 1)
                     {
@@ -384,7 +385,7 @@ public final class Cathedrale implements CiteStructure
                     }
                     else
                     {
-                        k.set(x, h - 1, z, Palettes.TUILE_ROUGE.stairs().stairs(climb.getOpposite(), true));
+                        k.set(x, h - 1, z, EgliseMats.TOIT.stairs().stairs(climb.getOpposite(), true));
                     }
                 }
                 // Aisle floor
@@ -403,7 +404,7 @@ public final class Cathedrale implements CiteStructure
             for (final int z : new int[] {27, 32, 37})
             {
                 final int x = side == 0 ? 4 : 22;
-                k.set(x, 6, z, Mat.kit("banniere_imperiale", Blocks.RED_WALL_BANNER).facing(side == 0 ? Direction.WEST : Direction.EAST));
+                k.set(x, 6, z, EgliseMats.BANNIERE_GRANDE.facing(side == 0 ? Direction.WEST : Direction.EAST));
                 k.set(x, 1, z, Blocks.CANDLE.defaultBlockState().setValue(CandleBlock.CANDLES, 2).setValue(CandleBlock.LIT, true));
             }
             // Chapel altars at the far end of each aisle
@@ -566,6 +567,7 @@ public final class Cathedrale implements CiteStructure
         k.set(5, 1, 43, bench.facing(Direction.NORTH));
         k.set(5, 1, 42, Palettes.JARDINIERE.facing(Direction.SOUTH));
         k.set(6, 1, 42, bench.facing(Direction.EAST));
+        // Small banners: between the colonnettes and the portal's mouldings a great one would not fit
         final Mat banner = Mat.kit("banniere_imperiale", Blocks.RED_WALL_BANNER);
         for (final int x : new int[] {9, 17})
         {
@@ -578,17 +580,16 @@ public final class Cathedrale implements CiteStructure
         k.set(22, 1, 42, Mat.kit("caisse_marchandises_pommes", Blocks.BARREL).get());
         k.set(22, 1, 41, Mat.kit("tonneau_couche", Blocks.BARREL).facing(Direction.SOUTH));
         k.site.vendor(21, k.g + 1, 42, Direction.SOUTH, "colporteur");
+        // Portal swirls floating over the steps: the way to the portal hall (concept 15). The portal at the top of the
+        // steps is the building's only door, nothing stands before it
+        for (final int[] f : new int[][] {{9, 42}, {13, 41}, {17, 42}})
+        {
+            k.set(f[0], 1, f[1], EgliseMats.foyerPortail());
+        }
         // Worshippers on the forecourt, a priest at the door
         Spots.figurant(k.site, 13, k.g + 1, 44, Direction.NORTH, "pretre", "parvis");
         Spots.figurant(k.site, 9, k.g + 1, 45, Direction.NORTH, "passante", "parvis-1");
         Spots.figurant(k.site, 17, k.g + 1, 45, Direction.NORTH, "bourgeois", "parvis-2");
-        // The plot's gate on its edge, where the logical plan declares the door: three leaves on the axis, at the foot of
-        // the steps, on the level of the bottom step. No fence: the forecourt stays open
-        if (Portail.declared(k.site))
-        {
-            final int foot = Math.max(Math.min(k.site.ground(Ctx.AXIS, 44), k.g), k.g - 3);
-            Portail.gate(k.site, k.c, Ctx.AXIS - 1, 3, foot, Palettes.PORTE_SOMBRE, Ctx.CHISELED.get(), Palettes.PAVE.get(), null);
-        }
     }
 
     // --- garden --------------------------------------------------------------------------------------------------------

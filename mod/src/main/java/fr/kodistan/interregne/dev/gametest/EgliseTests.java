@@ -11,6 +11,7 @@ import fr.kodistan.interregne.cite.eglise.PortalActionPayload;
 import fr.kodistan.interregne.cite.eglise.PortalConfig;
 import fr.kodistan.interregne.cite.eglise.PortalDefs;
 import fr.kodistan.interregne.cite.eglise.PortalService;
+import fr.kodistan.interregne.cite.eglise.PortalStatePayload;
 import fr.kodistan.interregne.cite.shop.ShopBehaviour;
 import fr.kodistan.interregne.cite.shop.ShopEntities;
 import fr.kodistan.interregne.cite.shop.ShopkeeperEntity;
@@ -33,10 +34,11 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * The portal hall and the group board on a real server ({@code ./gradlew runGameTestServer}): a closed portal puts
+ * The portal hall and the group board on a real server ({@code ./gradlew runGameTestServer}): a closed dungeon puts
  * players in a line and an opening one empties it in order, an open portal takes you through at once, a missing
  * dimension sends nobody into the void, the keeper's window is checked against his reach; the board keeps one
- * announcement per player, lets them expire, and only answers a player who stands at a real board.
+ * announcement per player, lets them expire, and only answers a player who stands at a real board. The arena portal
+ * has its own tests, with real players in a real arena: {@link PortalArenaTests}.
  */
 @GameTestHolder(InterregneMod.MODID)
 @PrefixGameTestTemplate(false)
@@ -67,6 +69,12 @@ public final class EgliseTests
         PortalConfig.put(entries);
     }
 
+    private static void reset()
+    {
+        config(Map.of());
+        PortalService.QUEUES.clear();
+    }
+
     private static IPayloadContext from(final ServerPlayer player)
     {
         return (IPayloadContext) Proxy.newProxyInstance(EgliseTests.class.getClassLoader(), new Class<?>[] {IPayloadContext.class}, (proxy, method, args) -> {
@@ -86,8 +94,15 @@ public final class EgliseTests
         }
     }
 
-    private static final PortalDefs.Def ARENE_1 = PortalDefs.byId("arene_1");
     private static final PortalDefs.Def DONJON_1 = PortalDefs.byId("donjon_1");
+    private static final PortalDefs.Def DONJON_2 = PortalDefs.byId("donjon_2");
+    private static final String D1 = "donjon_1";
+    private static final String D2 = "donjon_2";
+
+    private static PortalStatePayload.Row row(final ServerPlayer player, final PortalDefs.Def def)
+    {
+        return PortalService.state(player, -1, "", true).rows().stream().filter(r -> r.index() == def.index()).findFirst().orElseThrow();
+    }
 
     // --- the lines -------------------------------------------------------------------------------------------------
 
@@ -103,18 +118,18 @@ public final class EgliseTests
             final List<UUID> moved = new ArrayList<>();
             final PortalService.Mover mover = (p, level, d) -> moved.add(p.getUUID());
 
-            final PortalService.Result r1 = PortalService.use(first, ARENE_1, true, mover);
-            PortalService.use(second, ARENE_1, true, mover);
-            PortalService.use(toggler, ARENE_1, true, mover);
-            expect(helper, true, r1.ok(), "a closed portal registers the player");
+            final PortalService.Result r1 = PortalService.use(first, DONJON_1, true, null, mover);
+            PortalService.use(second, DONJON_1, true, null, mover);
+            PortalService.use(toggler, DONJON_1, true, null, mover);
+            expect(helper, true, r1.ok(), "a closed dungeon registers the player");
             expect(helper, 0, moved.size(), "nobody is sent through a closed portal");
-            expect(helper, 3, PortalService.QUEUES.size("arene_1"), "people in the line");
-            expect(helper, 3, PortalService.QUEUES.position("arene_1", toggler.getUUID()), "the third player's place");
-            PortalService.use(toggler, ARENE_1, true, mover);
-            expect(helper, 2, PortalService.QUEUES.size("arene_1"), "a second use leaves the line");
-            PortalService.use(second, DONJON_1, false, mover);
-            expect(helper, 1, PortalService.QUEUES.size("arene_1"), "signing up elsewhere moves the player");
-            expect(helper, 1, PortalService.QUEUES.size("donjon_1"), "and puts them in the other line");
+            expect(helper, 3, PortalService.QUEUES.size(D1), "people in the line");
+            expect(helper, 3, PortalService.QUEUES.position(D1, toggler.getUUID()), "the third player's place");
+            PortalService.use(toggler, DONJON_1, true, null, mover);
+            expect(helper, 2, PortalService.QUEUES.size(D1), "a second use leaves the line");
+            PortalService.use(second, DONJON_2, false, null, mover);
+            expect(helper, 1, PortalService.QUEUES.size(D1), "signing up elsewhere moves the player");
+            expect(helper, 1, PortalService.QUEUES.size(D2), "and puts them in the other line");
 
             // Nothing happens while the destination stays empty, even when the lines are checked
             final Map<UUID, ServerPlayer> online = new HashMap<>();
@@ -122,17 +137,16 @@ public final class EgliseTests
             online.put(second.getUUID(), second);
             expect(helper, 0, PortalService.release(helper.getLevel().getServer(), online::get, mover), "players released with no destination");
 
-            // The destination of arena 1 appears: its line empties
-            config(Map.of("arene_1", new PortalConfig.Entry("Arène test", overworld())));
-            expect(helper, 1, PortalService.release(helper.getLevel().getServer(), online::get, mover), "players released once arena 1 is open");
+            // The destination of the first dungeon appears: its line empties
+            config(Map.of(D1, new PortalConfig.Entry("Donjon test", overworld())));
+            expect(helper, 1, PortalService.release(helper.getLevel().getServer(), online::get, mover), "players released once the dungeon is open");
             expect(helper, List.of(first.getUUID()), moved, "who was sent");
-            expect(helper, 0, PortalService.QUEUES.size("arene_1"), "the line is empty afterwards");
-            expect(helper, 1, PortalService.QUEUES.size("donjon_1"), "the other line is untouched");
+            expect(helper, 0, PortalService.QUEUES.size(D1), "the line is empty afterwards");
+            expect(helper, 1, PortalService.QUEUES.size(D2), "the other line is untouched");
         }
         finally
         {
-            config(Map.of());
-            PortalService.QUEUES.clear();
+            reset();
         }
         helper.succeed();
     }
@@ -146,18 +160,17 @@ public final class EgliseTests
             final ServerPlayer p = player(helper, "ouvert");
             final List<String> moves = new ArrayList<>();
             final PortalService.Mover mover = (who, level, d) -> moves.add(d.dimension() + "@" + d.x() + "," + d.y() + "," + d.z() + "/" + d.yaw());
-            PortalService.use(p, DONJON_1, false, mover);
-            expect(helper, 1, PortalService.QUEUES.size("donjon_1"), "waiting at the closed dungeon");
-            config(Map.of("arene_1", new PortalConfig.Entry(null, overworld())));
-            final PortalService.Result result = PortalService.use(p, ARENE_1, false, mover);
+            PortalService.use(p, DONJON_2, false, null, mover);
+            expect(helper, 1, PortalService.QUEUES.size(D2), "waiting at the closed dungeon");
+            config(Map.of(D1, new PortalConfig.Entry("Donjon test", overworld())));
+            final PortalService.Result result = PortalService.use(p, DONJON_1, false, null, mover);
             expect(helper, true, result.ok(), "going through");
             expect(helper, List.of("minecraft:overworld@1.5,70.0,-2.5/90.0"), moves, "where the player was put");
-            expect(helper, 0, PortalService.QUEUES.size("donjon_1"), "going through leaves the other line");
+            expect(helper, 0, PortalService.QUEUES.size(D2), "going through leaves the other line");
         }
         finally
         {
-            config(Map.of());
-            PortalService.QUEUES.clear();
+            reset();
         }
         helper.succeed();
     }
@@ -167,19 +180,21 @@ public final class EgliseTests
     {
         try
         {
-            config(Map.of("arene_2", new PortalConfig.Entry(null, new PortalConfig.Destination(ResourceLocation.parse("interregne:nulle_part"), 0, 70, 0, 0))));
+            config(Map.of(D1, new PortalConfig.Entry(null, new PortalConfig.Destination(ResourceLocation.parse("interregne:nulle_part"), 0, 70, 0, 0))));
             final ServerPlayer p = player(helper, "vide");
             final List<UUID> moved = new ArrayList<>();
-            final PortalService.Result result = PortalService.use(p, PortalDefs.byId("arene_2"), true, (who, level, d) -> moved.add(who.getUUID()));
+            final PortalService.Result result = PortalService.use(p, DONJON_1, true, null, (who, level, d) -> moved.add(who.getUUID()));
             expect(helper, false, result.ok(), "the refusal");
             expect(helper, 0, moved.size(), "players moved");
-            expect(helper, 0, PortalService.QUEUES.size("arene_2"), "a broken portal does not queue either");
-            expect(helper, false, PortalService.active(helper.getLevel().getServer(), PortalDefs.byId("arene_2")), "such a portal is not active");
+            expect(helper, 0, PortalService.QUEUES.size(D1), "a broken portal does not queue either");
+            expect(helper, false, PortalService.active(helper.getLevel().getServer(), DONJON_1), "such a portal is not active");
+            final PortalStatePayload.Row dungeon = row(p, DONJON_1);
+            expect(helper, PortalStatePayload.UNAVAILABLE, dungeon.status(), "the window shows it unavailable, not soon");
+            expect(helper, result.message(), dungeon.why(), "with the server's refusal");
         }
         finally
         {
-            config(Map.of());
-            PortalService.QUEUES.clear();
+            reset();
         }
         helper.succeed();
     }
@@ -201,22 +216,24 @@ public final class EgliseTests
             expect(helper, false, ShopBehaviour.of(PortalService.KEEPER) == ShopBehaviour.NONE, "the keeper has his own behaviour, not a shop's");
             expect(helper, true, ShopBehaviour.of(PortalService.KEEPER).interact(near, keeper), "a click on the keeper opens the portal list, not a shop");
             far.moveTo(far.getX() + 40, far.getY(), far.getZ());
-            PortalService.onAction(new PortalActionPayload(keeper.getId(), PortalActionPayload.JOIN, 0), from(far));
-            expect(helper, 0, PortalService.QUEUES.size("arene_1"), "a player out of reach joins nothing");
-            PortalService.onAction(new PortalActionPayload(keeper.getId(), PortalActionPayload.JOIN, 0), from(near));
-            expect(helper, 1, PortalService.QUEUES.position("arene_1", near.getUUID()), "a player at the keeper joins");
+            PortalService.onAction(new PortalActionPayload(keeper.getId(), PortalActionPayload.JOIN, DONJON_1.index()), from(far));
+            expect(helper, 0, PortalService.QUEUES.size(D1), "a player out of reach joins nothing");
+            PortalService.onAction(new PortalActionPayload(keeper.getId(), PortalActionPayload.JOIN, DONJON_1.index()), from(near));
+            expect(helper, 1, PortalService.QUEUES.position(D1, near.getUUID()), "a player at the keeper joins");
             PortalService.onAction(new PortalActionPayload(keeper.getId(), PortalActionPayload.JOIN, 99), from(near));
-            expect(helper, 1, PortalService.QUEUES.position("arene_1", near.getUUID()), "an unknown portal changes nothing");
-            PortalService.onAction(new PortalActionPayload(keeper.getId(), PortalActionPayload.ENTER, 3), from(near));
-            expect(helper, 0, PortalService.QUEUES.size("arene_4"), "entering a closed portal does not queue: the window says to sign up");
+            expect(helper, 1, PortalService.QUEUES.position(D1, near.getUUID()), "an unknown portal changes nothing");
+            PortalService.onAction(new PortalActionPayload(keeper.getId(), PortalActionPayload.ENTER, 8), from(near));
+            expect(helper, 0, PortalService.QUEUES.size(D2), "entering a closed portal does not queue: the window says to sign up");
+            PortalService.onAction(new PortalActionPayload(keeper.getId(), PortalActionPayload.JOIN, 3), from(near));
+            expect(helper, 1, PortalService.QUEUES.position(D1, near.getUUID()), "a withdrawn arena index (3) changes nothing");
             PortalService.onAction(new PortalActionPayload(keeper.getId(), PortalActionPayload.LEAVE, 0), from(near));
-            expect(helper, 0, PortalService.QUEUES.size("arene_1"), "leaving the line");
-            expect(helper, PortalDefs.COUNT, PortalService.state(near, keeper.getId(), "", true).rows().size(), "the window lists every portal");
+            expect(helper, 0, PortalService.QUEUES.size(D1), "leaving the line");
+
+            expect(helper, 4, PortalService.state(near, keeper.getId(), "", true).rows().size(), "the window lists the four portals");
         }
         finally
         {
-            config(Map.of());
-            PortalService.QUEUES.clear();
+            reset();
         }
         helper.succeed();
     }

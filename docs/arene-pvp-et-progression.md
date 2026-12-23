@@ -76,10 +76,10 @@ Direction : **maximiser le spectacle**.
 
 ### Skill Tree (Vérifié, lu dans le jar de la version 1.6.1)
 
-- Deux catégories Pufferfish : `class_skills` (224 nœuds, 8 racines : arcane, feu, givre, archer, paladin, prêtre, voleur, guerrier ; **une seule classe à la fois**, `exclusive_root`) et `weapon_skills` (48 nœuds, 16 racines d'armes).
+- Deux catégories Pufferfish : `class_skills` (224 nœuds, 8 racines : arcane, feu, givre, archer, paladin, prêtre, voleur, guerrier ; **plusieurs classes à la fois** depuis le 2026-12-20 : Duncan veut des doubles classes, `exclusive_root: false` par surcharge dans le mod) et `weapon_skills` (48 nœuds, 16 racines d'armes).
 - Limites de points d'origine : 13 (classes) et 6 (armes). Une classe compte 28 nœuds. **Décidé** : points limités, le maximum permet de maxer **une classe complète avec ses armes**. On relève les limites par un datapack qui remplace les `category.json`.
 - Aujourd'hui les points viennent de `kill_entity` (XP lâchée + vie max / 40, anti-farm 15 par chunk toutes les 5 min, partage d'équipe 200 blocs). **Décidé** : remplacer par le système d'XP maison. Pufferfish a déjà des sources (récolte, artisanat, soins, dégâts, critère d'advancement…) et des commandes (`experience`, `level`, `points`, `skills`, `category`, `open`). Brancher notre système devrait se faire par données, et au plus avec un peu de code dans Interrègne (Non vérifié).
-- **Orbe d'Oblivion** (remise à zéro de l'arbre) : **achetable** dans la boutique de la citadelle impériale, et candidat de butin rare.
+- **Remise à zéro de l'arbre** (2026-12-20) : gratuite, bouton « Rembourser les points investis » dans l'arbre (touche K). Elle remplace l'Orbe d'Oblivion, retiré du jeu.
 - Touche d'ouverture de l'arbre : **K** (Vérifié).
 
 ### Maître de compétence (Décidé)

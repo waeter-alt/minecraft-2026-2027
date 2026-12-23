@@ -112,7 +112,7 @@ def construire(infos, txt, pos):
         "execute unless score #libre cine matches 0 run function atelier:souffles_coffre_nid")
     f["souffles_coffre_nid"] = _fichier(
         "Le coffre de la cle du Nid apparait.",
-        f'setblock {txt(k["coffre"])} minecraft:chest[facing=north]{{Items:[{{Slot:13b,id:"donjon:cle_nid",count:1,{LORE_NID}}}]}} replace',
+        f'setblock {txt(k["coffre"])} donjon:coffre_souffles[facing=north]{{Items:[{{Slot:13b,id:"donjon:cle_nid",count:1,{LORE_NID}}}]}} replace',
         f"playsound minecraft:ui.toast.challenge_complete master @a {xyz(k['coffre'])} 2 1",
         f"particle minecraft:happy_villager {xyz(k['coffre'], 0.6)} 0.4 0.4 0.4 0 24")
     for p in k["rappels"]:

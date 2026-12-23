@@ -19,6 +19,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
+import java.util.List;
+
 /**
  * The Trône impérial, placed by the admins in the palace. Intendants rule the Empire from it; every player reads
  * the proclamations there and delivers the tithe.
@@ -45,8 +47,19 @@ public class ThroneBlock extends Block
     public static void onAction(final ThroneActionPayload payload, final IPayloadContext context)
     {
         if (!(context.player() instanceof ServerPlayer player)
-              || !(player.level().getBlockState(payload.throne()).getBlock() instanceof ThroneBlock)
-              || player.distanceToSqr(payload.throne().getCenter()) > REACH_SQ)
+              || player.distanceToSqr(payload.throne().getCenter()) > REACH_SQ
+              || !(player.level().getBlockState(payload.throne()).getBlock() instanceof ThroneBlock))
+        {
+            return;
+        }
+        // A packet sent at the instant of a death is handled on the corpse: what it gives lands in an inventory the respawn
+        // throws away (SAB-A01)
+        if (!player.isAlive())
+        {
+            return;
+        }
+        // A double click: both packets leave before the window refreshes, each a valid action; the second is dropped (SAB-A02)
+        if (fr.kodistan.interregne.cite.shop.DoubleAchat.repete(player, "trone " + payload.throne() + " " + payload.action() + " " + payload.target() + " " + payload.amount()))
         {
             return;
         }
@@ -76,10 +89,10 @@ public class ThroneBlock extends Block
             case ThroneActionPayload.ECRASANTE -> Edicts.setTitheWeight(server, Empire.TitheWeight.ECRASANTE);
             case ThroneActionPayload.WITHDRAW -> Edicts.withdrawTreasury(server, player, payload.amount());
             case ThroneActionPayload.FAVOR, ThroneActionPayload.DISGRACE -> {
-                final ServerPlayer target = server.getPlayerList().getPlayerByName(payload.target().trim());
+                final IColony target = Politics.resolveColony(server, payload.target());
                 if (target == null)
                 {
-                    player.sendSystemMessage(Component.literal("Joueur introuvable (il doit être connecté).").withStyle(ChatFormatting.RED));
+                    player.sendSystemMessage(Component.literal("Ville introuvable.").withStyle(ChatFormatting.RED));
                 }
                 else if (payload.action() == ThroneActionPayload.FAVOR)
                 {
@@ -112,7 +125,13 @@ public class ThroneBlock extends Block
             Tithe.remaining(server, colony).forEach((crate, count) -> owed[crate.ordinal()] = count);
         }
         final long secondsLeft = Math.max(0, (empire.titheDueAt() - System.currentTimeMillis()) / 1000);
+        final List<IColony> colonies = Membership.overworldColonies(server);
+        final IColony own = Membership.colonyOf(colonies, player.getUUID());
+        final List<OpenThronePayload.Standing> standings = Influence.ranking(server, colonies).stream()
+                                                             .map(standing -> new OpenThronePayload.Standing(standing.id(), standing.name(), standing.influence()))
+                                                             .toList();
         PacketDistributor.sendToPlayer(player, new OpenThronePayload(pos, empire.isIntendant(player.getUUID()) || player.hasPermissions(2),
-          empire.titheWeight().ordinal(), empire.titheActive(), secondsLeft, !intendantOnline, colony == null ? "" : colony.getName(), basket, owed, empire.treasury()));
+          empire.titheWeight().ordinal(), empire.titheActive(), secondsLeft, !intendantOnline, colony == null ? "" : colony.getName(), basket, owed, empire.treasury(),
+          own == null ? -1 : own.getID(), standings));
     }
 }
