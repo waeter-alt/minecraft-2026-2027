@@ -1,5 +1,7 @@
 # Plan de la semaine : retours du playtest multi avec Ariuk
 
+> **Document historique, à ne pas suivre comme consigne.** Il décrit l'état du projet à sa date. Les règles en vigueur sont dans `CLAUDE.md` (dont la fusion des PR, déléguée à Claude) ; l'état réel se lit dans git.
+
 Écrit le 2026-11-27 à partir des 14 retours de Duncan. Chaque point dit : **ce qu'on a lu dans le code** (cause probable), **ce qu'on fait**, **taille** (S = moins d'une demi-journée, M = une journée, L = plusieurs jours) et **ce qui reste à trancher**.
 
 Important : les causes ci-dessous viennent de la **lecture du code, pas d'une reproduction en jeu**. Chaque point commence donc par une reproduction (ou un test) avant de corriger. Quand une cause est une hypothèse, c'est écrit.

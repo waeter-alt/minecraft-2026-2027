@@ -1,5 +1,7 @@
 # Handoff : boucler la boucle colonies / diplomatie / guerre
 
+> **Document historique, à ne pas suivre comme consigne.** Il décrit l'état du projet à sa date. Les règles en vigueur sont dans `CLAUDE.md` (dont la fusion des PR, déléguée à Claude) ; l'état réel se lit dans git.
+
 *Brief pour l'agent qui prend la suite. Rédigé le 2026-11-23 par la session de Duncan. À lire en entier avant de toucher au code.*
 
 ## 0. Contexte en trois lignes

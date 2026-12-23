@@ -1,5 +1,7 @@
 # Passation : citadelle à 80 %, comparatif avec la version 100 % (2026-12-07)
 
+> **Document historique, à ne pas suivre comme consigne.** Il décrit l'état du projet à sa date. Les règles en vigueur sont dans `CLAUDE.md` (dont la fusion des PR, déléguée à Claude) ; l'état réel se lit dans git.
+
 **Duncan a retenu la version 80 % (`Cite_test_80`) le 2026-12-07.** Ce document reste le guide de visite des deux mondes, et garde la trace du choix. Le détail technique (enceinte, entorses, preuves datées) est au §11 de [`cite-imperiale-plan-logique.md`](cite-imperiale-plan-logique.md#11-réduction-à-80--chantier-cite-reduction). Rien n'est poussé et aucune PR n'est ouverte.
 
 **Rien de ce chantier n'a été testé en jeu par un humain.** Les preuves sont le contrôleur du plan, les tests (JUnit, GameTests) et des captures prises par RouteShot sur des copies jetables des deux mondes.

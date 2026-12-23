@@ -1,5 +1,7 @@
 # Passation : mode PvP (arènes), lots 1 à 8
 
+> **Document historique, à ne pas suivre comme consigne.** Il décrit l'état du projet à sa date. Les règles en vigueur sont dans `CLAUDE.md` (dont la fusion des PR, déléguée à Claude) ; l'état réel se lit dans git.
+
 > **Mise à jour du 2026-12-10 : lots 5 à 8 codés** sur `feature/arenes-gameplay` (worktree `.claude/worktrees/arenes-gameplay`, tirée de `feature/mode-pvp`, `origin/main` mergé). Tout ce qui les concerne est dans la **section 0** ci-dessous. Les sections 1 à 13 décrivent les lots 1 à 4 au 2026-12-03 ; là où les lots 5 à 8 les ont rendues fausses, une note le dit. **Rien n'est poussé, aucune PR n'est ouverte, et personne n'a joué.**
 
 ## 0. Lots 5 à 8 (chantier autonome `arenes-gameplay`, 2026-12-09 et 2026-12-10)

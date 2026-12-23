@@ -1,5 +1,7 @@
 # Passation : citadelle, chantier B1 « une ville lisible » (2026-12-03)
 
+> **Document historique, à ne pas suivre comme consigne.** Il décrit l'état du projet à sa date. Les règles en vigueur sont dans `CLAUDE.md` (dont la fusion des PR, déléguée à Claude) ; l'état réel se lit dans git.
+
 Pour la visite de Duncan. Le détail de ce qui est fait, des écarts et de ce qui reste pour B2 est au §10 de [`cite-imperiale-plan-logique.md`](cite-imperiale-plan-logique.md#10-appliqué-en-b1). Rien n'est poussé et aucune PR n'est ouverte.
 
 ## 1. Où entrer
