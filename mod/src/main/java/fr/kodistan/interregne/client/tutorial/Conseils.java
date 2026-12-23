@@ -457,6 +457,13 @@ public final class Conseils
                 out.add(Box.of(b));
             }
         }
+        if (screen instanceof fr.kodistan.interregne.client.catalogue.StyleScreen styles)
+        {
+            for (final int[] b : styles.occupied())
+            {
+                out.add(Box.of(b));
+            }
+        }
         if (screen instanceof fr.kodistan.interregne.client.walls.WallPlannerScreen planner)
         {
             for (final int[] b : planner.occupied())

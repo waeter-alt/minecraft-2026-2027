@@ -835,7 +835,8 @@ public final class TutorielTests
             total += reward(id);
         }
         expect(helper, before + total, balance(helper, col), "chaque objectif payé une fois");
-        expect(helper, Parcours.FIN, Parcours.suivi(etat(helper, col, player), null).id(), "il ne reste que la fin");
+        check(helper, Parcours.ouvert(Parcours.byId(Parcours.FIN), etat(helper, col, player)), "la fin est ouverte");
+        check(helper, Parcours.suivi(etat(helper, col, player), null).facultatif(), "la carte passe aux « À découvrir » avant la carte de fin");
         cleanUp(helper, col);
         helper.succeed();
     }

@@ -115,7 +115,9 @@ public final class MembresScreen extends ModuleScreen
     public void tick()
     {
         super.tick();
-        if (!factice && vue == Vue.MEMBRES && modale == null && bulleTuto.getAsBoolean())
+        // Not « while the bubble shows »: the server's answer may come before this tick, the bubble is then gone and the
+        // page stayed open (naif-1b, 033-034). Only a click the bubble took arms anything
+        if (!factice && vue == Vue.MEMBRES && modale == null)
         {
             FermetureEtape.armerDuClicAvale(Parcours.BINOME);
         }

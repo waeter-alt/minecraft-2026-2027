@@ -42,6 +42,8 @@ public final class Bulle
     public static final String CONTINUER = "Continuer";
     public static final String PASSER    = "Passer";
     public static final String DEFILER   = "Fais défiler : ";
+    public static final String PLUS_BAS  = "Plus bas : ";
+    public static final String PLUS_HAUT = "Plus haut : ";
 
     private Bulle()
     {
@@ -150,7 +152,10 @@ public final class Bulle
         else if (rect != null)
         {
             // Scrolled out of its area: point at the edge it hides behind
-            texte = texte == null ? DEFILER.substring(0, DEFILER.length() - 3) + "." : DEFILER + lower(texte);
+            // What is looked for, and which way (naif-1b, 027-029: « Fais défiler. », towards what? five notches too far)
+            final String nom = Anchors.nom(conseil.ancre());
+            texte = nom != null ? (rect.hidden() < 0 ? PLUS_HAUT : PLUS_BAS) + nom + "."
+                      : texte == null ? DEFILER.substring(0, DEFILER.length() - 3) + "." : DEFILER + lower(texte);
             final int side = rect.hidden() < 0 ? 2 : 3;
             fleche(g, rect, side, rebond(now), width, height, entree);
             cible = null;

@@ -18,8 +18,11 @@ import java.util.regex.Pattern;
  * rewards added;</li>
  * <li>a new task with nothing paid: its entry at the centre alone; a line that only waits (« … en chantier… ») takes the
  * card's place without any entry;</li>
- * <li>never while a screen is open nor while {@code libre} is false (a banner, the town's sign): it waits, the card hidden,
- * and starts again from the beginning if a screen opened over it;</li>
+ * <li>never while a screen is open nor while {@code libre} is false (a big banner, the town's sign): it waits, the card
+ * hidden. A screen opened over it: a success already seen ({@link #VUE_MS}) is never played again, the task enters alone
+ * if it was not read; a success not seen yet is kept and joins whatever is paid meanwhile (naif-1b: each closing of a
+ * window played the success before last again, then the new one, about ten seconds before the task was written);</li>
+ * <li>an objective paid while a task is announced: its success takes the plate at once;</li>
  * <li>the gold objective paid with the visit of the counters still to come: success, then the visit, then the task.</li>
  * </ul>
  */
@@ -27,6 +30,10 @@ public final class ConsigneSuite
 {
     /** How long the card waits for the visit of the counters to open after the gold objective's success. */
     public static final long VISITE_MS = 6000;
+    /** A success shown this long was seen: a window opened over it does not bring it back. */
+    public static final long VUE_MS = 800;
+    /** A task announced this long was read: after a window, the card takes its place without a second entry. */
+    public static final long LUE_MS = 1000;
 
     public enum Son
     {
@@ -47,6 +54,10 @@ public final class ConsigneSuite
     private static final Pattern GAIN = Pattern.compile("^\\+(\\d+) (.+)$");
 
     private final List<Payee> payees = new ArrayList<>();
+    /** The payments the sequence on screen tells: back in {@link #payees} if a window hides it before it was seen. */
+    private List<Payee> jouees = List.of();
+    private long dernierT;
+    private long dernierMaintenant;
     @Nullable
     private String cle;
     private boolean pose;
@@ -54,7 +65,6 @@ public final class ConsigneSuite
     private Changement.Sequence sequence;
     private long debut;
     private boolean annoncee;
-    private boolean pause;
     private boolean avantVisite;
     private long visiteDepuis = -1;
 
@@ -75,19 +85,39 @@ public final class ConsigneSuite
         return sequence != null;
     }
 
-    /** A screen is open at this frame: the sequence will start again once it has closed. */
+    /** A screen is open at this frame, over the sequence if one was playing: see the class comment. */
     public void ecran()
     {
-        pause = sequence != null;
+        if (sequence == null)
+        {
+            return;
+        }
+        final Consigne n = sequence.nouvelle();
+        if (sequence.reussite() != null && dernierT < VUE_MS)
+        {
+            payees.addAll(0, jouees);
+        }
+        else if (n != null && dernierT >= Changement.debutAnnonce(sequence) + LUE_MS)
+        {
+            cle = cle(n);
+        }
+        else if (n == null && avantVisite)
+        {
+            visiteDepuis = dernierMaintenant;
+        }
+        jouees = List.of();
+        sequence = null;
+        avantVisite = false;
     }
 
     public void oublier()
     {
         payees.clear();
+        jouees = List.of();
         sequence = null;
         cle = null;
         pose = false;
-        pause = false;
+        avantVisite = false;
         visiteDepuis = -1;
     }
 
@@ -115,13 +145,18 @@ public final class ConsigneSuite
     {
         final List<Son> sons = new ArrayList<>();
         final String nouvelle = c == null ? null : cle(c);
+        if (sequence != null && !payees.isEmpty() && libre && maintenant - debut >= Changement.debutAnnonce(sequence))
+        {
+            // Another objective paid while the task is announced: its success now, not after the announcement
+            if (sequence.nouvelle() == null && avantVisite)
+            {
+                visiteDepuis = maintenant;
+            }
+            sequence = null;
+            avantVisite = false;
+        }
         if (sequence != null)
         {
-            if (pause)
-            {
-                debut = maintenant;
-                pause = false;
-            }
             final Consigne n = sequence.nouvelle();
             if (n != null && c == null)
             {
@@ -157,6 +192,8 @@ public final class ConsigneSuite
                     annoncee = true;
                     sons.add(Son.NOUVELLE);
                 }
+                dernierT = t;
+                dernierMaintenant = maintenant;
                 return new Vue(null, sequence, t, sons);
             }
             if (sequence.nouvelle() != null)
@@ -168,13 +205,16 @@ public final class ConsigneSuite
                 visiteDepuis = maintenant;
             }
             sequence = null;
+            jouees = List.of();
             avantVisite = false;
         }
         if (visiteDepuis >= 0)
         {
             if (visite && maintenant - visiteDepuis < VISITE_MS)
             {
-                return new Vue(null, null, 0, sons);
+                // The card at its place, quietly: its entry at the centre is kept for after the visit (naif-3, 092: five
+                // seconds with no task on screen)
+                return new Vue(c, null, 0, sons);
             }
             visiteDepuis = -1;
         }
@@ -196,6 +236,7 @@ public final class ConsigneSuite
                 avantVisite = visite && payees.stream().anyMatch(p -> p.id().equals(or));
                 final String recompense = additionner(payees.stream().map(Payee::recompense).toList());
                 sequence = new Changement.Sequence(payees.get(payees.size() - 1).texte(), recompense.isEmpty() ? null : recompense, avantVisite ? null : c);
+                jouees = List.copyOf(payees);
                 payees.clear();
                 annoncee = false;
                 sons.add(Son.REUSSITE);
@@ -203,10 +244,13 @@ public final class ConsigneSuite
             else
             {
                 sequence = new Changement.Sequence(null, null, c);
+                jouees = List.of();
                 annoncee = true;
                 sons.add(Son.NOUVELLE);
             }
             debut = maintenant;
+            dernierT = 0;
+            dernierMaintenant = maintenant;
             return new Vue(null, sequence, 0, sons);
         }
         if (change || nouvelle == null)

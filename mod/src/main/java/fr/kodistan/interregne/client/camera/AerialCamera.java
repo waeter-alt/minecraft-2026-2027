@@ -52,6 +52,8 @@ public final class AerialCamera
     private static float yaw;
     private static float pitch = 58;
     private static double distance = 40;
+    /** The farthest the view may stand back; a screen may raise it for itself ({@link #cadrer}), until the camera stops. */
+    private static double maxDistance = MAX_DISTANCE;
 
     private static final Matrix4f PROJECTION = new Matrix4f();
     private static final Matrix4f VIEW = new Matrix4f();
@@ -90,6 +92,20 @@ public final class AerialCamera
     {
         active = false;
         matrices = false;
+        maxDistance = MAX_DISTANCE;
+        distance = Math.min(distance, MAX_DISTANCE);
+    }
+
+    /**
+     * Sets the whole view at once (the wall planner opens straight, north up, the whole town in the picture);
+     * {@code farthest} is how far the wheel may then stand back, never less than {@link #MAX_DISTANCE}.
+     */
+    public static void cadrer(final float newYaw, final float newPitch, final double newDistance, final double farthest)
+    {
+        maxDistance = Math.max(MAX_DISTANCE, farthest);
+        yaw = newYaw;
+        pitch = Mth.clamp(newPitch, MIN_PITCH, MAX_PITCH);
+        distance = Mth.clamp(newDistance, MIN_DISTANCE, maxDistance);
     }
 
     public static boolean active()
@@ -132,12 +148,12 @@ public final class AerialCamera
     /** Stands back at least this far from the focus (the tutorial's first look at the whole town). */
     public static void standBackAtLeast(final double atLeast)
     {
-        distance = Mth.clamp(Math.max(distance, atLeast), MIN_DISTANCE, MAX_DISTANCE);
+        distance = Mth.clamp(Math.max(distance, atLeast), MIN_DISTANCE, maxDistance);
     }
 
     public static void zoom(final double factor)
     {
-        distance = Mth.clamp(distance * factor, MIN_DISTANCE, MAX_DISTANCE);
+        distance = Mth.clamp(distance * factor, MIN_DISTANCE, maxDistance);
     }
 
     /**

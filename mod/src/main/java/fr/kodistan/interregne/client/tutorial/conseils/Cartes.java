@@ -98,7 +98,8 @@ public final class Cartes
     public static final String CHAPITRE1 = "Fonde ta ville";
     public static final String CHAPITRE2 = "Vers le niveau 2";
     public static final String DECOUVRIR = "À découvrir";
-    public static final String ET_MAINTENANT = "Et maintenant ?";
+    /** The end card's title: the words of the server's last banner, so that nobody wonders whether it is over (naif-2). */
+    public static final String ET_MAINTENANT = "Tutoriel terminé";
     public static final String AMELIORER = "Hôtel de ville › Améliorer";
     private static final String BAGUETTE = "Ouvre la baguette : clic droit.";
 

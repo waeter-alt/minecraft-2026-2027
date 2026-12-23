@@ -115,6 +115,12 @@ public final class CatalogueScreen extends ParchmentScreen
     private boolean fresh;
     /** The category's starred card was brought into view since it was chosen (or the plans loaded): the player scrolls freely after. */
     private boolean starShown;
+    /** The card the tutorial's frame is on, when it is scrolled out of sight: index in the list and side (-1 above, 1 below), else -1. */
+    private int tutoCachee = -1;
+    private int tutoCote;
+    /** That card's anchor, once brought into view by the catalogue itself: once per card, the player scrolls freely after. */
+    @Nullable
+    private String tutoMontree;
 
     private CatalogueScreen(final BlockPos anchor, @Nullable final Screen parent)
     {
@@ -149,6 +155,7 @@ public final class CatalogueScreen extends ParchmentScreen
         need = each;
         lastNeed = each;
         starShown = false;
+        tutoMontree = null;
         grid().reset();
     }
 
@@ -215,6 +222,7 @@ public final class CatalogueScreen extends ParchmentScreen
             final String previous = selected == null ? null : selected.key();
             entries = loading.getNow(List.of());
             starShown = false;
+            tutoMontree = null;
             requirements.clear();
             selected = null;
             variant = 0;
@@ -303,10 +311,11 @@ public final class CatalogueScreen extends ParchmentScreen
         {
             return List.of();
         }
-        // The building the followed task asks (to place or to open) first: the Mine sat last, greyed, unfound (naif-5b, 065)
-        final java.util.Set<String> stars = stars();
-        final Comparator<CatalogueIndex.Entry> order = Comparator.comparingInt((CatalogueIndex.Entry e) -> starred(e, stars) ? 0 : 1)
-          .thenComparingInt(e -> etat(e).ordinal())
+        // A card never changes place while the town stays at its level: the catalogue's own order (CatalogueIndex.rank), what
+        // waits for a level of the town hall after the rest. Stars first and built ones last moved the cards at each step:
+        // the Académie took the Caserne's row once it was built, and the player, clicking from memory, placed a Tour de
+        // garde (naif-1b, 109). A card out of sight is brought into view by its star or the tutorial's frame instead
+        final Comparator<CatalogueIndex.Entry> order = Comparator.comparingInt((CatalogueIndex.Entry e) -> etat(e) == CarteEtat.VERROUILLE ? 1 : 0)
           .thenComparingInt(e -> etat(e) == CarteEtat.VERROUILLE ? e.unlockLevel() : 0).thenComparingInt(CatalogueIndex::rank);
         return entries.stream().filter(e -> e.need() == need).sorted(order).toList();
     }
@@ -369,9 +378,16 @@ public final class CatalogueScreen extends ParchmentScreen
         return avecOuvrir(ClientTutorial.demandes());
     }
 
+    /**
+     * The full star: the one building the card's task of the moment asks, not every building of its objective (naif-3, 070
+     * and 128: « Construis la banque » with a full star on the mine, two full stars in Armée).
+     */
     private static java.util.Set<String> suivies()
     {
-        return avecOuvrir(ClientTutorial.demandesSuivies());
+        final fr.kodistan.interregne.tutorial.Parcours.Tache tache = ClientTutorial.tache();
+        final java.util.Set<String> du = tache != null && tache.type() == fr.kodistan.interregne.tutorial.Parcours.Tache.Type.BATIR
+                                           && ClientTutorial.demandesSuivies().contains(tache.cle()) ? java.util.Set.of(tache.cle()) : java.util.Set.of();
+        return avecOuvrir(du);
     }
 
     /**
@@ -980,10 +996,32 @@ public final class CatalogueScreen extends ParchmentScreen
         final long owned = owned();
         final boolean free = minecraft.player != null && minecraft.player.isCreative();
         // Every card, even scrolled away: the tutorial then says « Fais défiler » instead of losing its target
+        final fr.kodistan.interregne.client.tutorial.Conseil tip = fr.kodistan.interregne.client.tutorial.Conseils.dernier(this);
+        final String cherchee = tip == null ? null : tip.ancre();
+        tutoCachee = -1;
         for (int i = 0; i < list.size(); i++)
         {
             final int[] r = cardRect(i);
-            Anchors.mark(Anchors.card(selectionId(list.get(i))), r[0], r[1], r[2], r[3], cardsTop(), y0 + h - 6);
+            final CatalogueIndex.Entry each = list.get(i);
+            final String ancre = Anchors.card(selectionId(each));
+            Anchors.mark(ancre, r[0], r[1], r[2], r[3], cardsTop(), y0 + h - 6);
+            final String avecArticle = each.hut() == null ? null : fr.kodistan.interregne.client.tutorial.conseils.Monde.nom(each.buildingId());
+            Anchors.nommer(ancre, avecArticle == null || avecArticle.equals("le bâtiment") ? each.name() : avecArticle);
+            if (ancre.equals(cherchee) && (r[1] < cardsTop() || r[1] + r[3] > y0 + h - 6))
+            {
+                // The card the tutorial frames is out of sight: brought into view once, and the wheel turned its way goes
+                // straight to it afterwards (naif-1b, 027-029)
+                if (!ancre.equals(tutoMontree))
+                {
+                    tutoMontree = ancre;
+                    grid.reveal(i, list.size());
+                }
+                else
+                {
+                    tutoCachee = i;
+                    tutoCote = r[1] < cardsTop() ? -1 : 1;
+                }
+            }
         }
         String cutName = null;
         for (int i = grid.first(); i < grid.end(list.size()); i++)
@@ -1427,6 +1465,7 @@ public final class CatalogueScreen extends ParchmentScreen
                 need = each;
                 lastNeed = each;
                 starShown = false;
+                tutoMontree = null;
                 Signals.fire(Signals.CATALOGUE_CATEGORY, each.name());
                 grid.reset();
                 if (autoSelect())
@@ -1512,6 +1551,12 @@ public final class CatalogueScreen extends ParchmentScreen
     @Override
     public boolean mouseScrolled(final double mouseX, final double mouseY, final double scrollX, final double scrollY)
     {
+        if (tutoCachee >= 0 && scrollY != 0 && (scrollY < 0) == (tutoCote > 0))
+        {
+            grid.reveal(tutoCachee, visible().size());
+            tutoCachee = -1;
+            return true;
+        }
         grid.scroll(scrollY);
         grid().clamp(visible().size());
         return true;

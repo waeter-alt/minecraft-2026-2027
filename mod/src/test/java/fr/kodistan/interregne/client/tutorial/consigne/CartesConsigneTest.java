@@ -269,7 +269,7 @@ class CartesConsigneTest
         final E e = acte2().action(Parcours.INVITATION).bati("residence", 1, 1, 1, 1, 1).paye(Parcours.BINOME, Parcours.LOGER);
         final Consigne chemin = e.consigne();
         assertEquals("Trace un chemin", chemin.texte());
-        assertEquals("Un chemin relie tes bâtiments.", chemin.raison());
+        assertEquals("Un chemin relie tes bâtiments. Même court, il compte.", chemin.raison());
         assertEquals("Catalogue › Aménagements", ou(chemin));
         assertEquals("Deux clics au sol suffisent.", chemin.texteLong());
         if (Parcours.byId("terraformation") == null)
@@ -421,17 +421,24 @@ class CartesConsigneTest
           .paye(Parcours.DOLEANCES, Parcours.GARNISON, Parcours.MURAILLES, Parcours.CAISSES, Parcours.DECORATION);
     }
 
+    /** The end card's state: nothing else open, the « À découvrir » ones built. */
+    private static E toutFait()
+    {
+        return finAtteinte().bati("farmer", 1).bati("lumberjack", 1).bati("guardtower", 1).bati("tavern", 1).bati("relais_commercial", 1)
+          .paye(Parcours.FERME, Parcours.BUCHERON, Parcours.TOUR, Parcours.TAVERNE, Parcours.RELAIS);
+    }
+
     @Test
     void carteDeFinLeTitreAuDessusDesIdees()
     {
-        final Consigne c = finAtteinte().consigne();
-        assertEquals("Et maintenant ?", c.texte());
+        final Consigne c = toutFait().consigne();
+        assertEquals("Tutoriel terminé", c.texte());
         assertEquals(3, c.pas().size());
         assertTrue(c.pas().stream().allMatch(p -> p.etat() == Consigne.Etat.IDEE));
         assertEquals(Cartes.FIN_NOTE, c.note());
-        assertEquals(4, finAtteinte().fait("classe", "non").consigne().pas().size());
+        assertEquals(4, toutFait().fait("classe", "non").consigne().pas().size());
         // Seven lines at Duncan's scale 4, the class line included: title, four ideas, the note on two
-        final Consigne classe = finAtteinte().fait("classe", "non").consigne();
+        final Consigne classe = toutFait().fait("classe", "non").consigne();
         int lignes = 0;
         for (final ConsigneMise.Bloc b : ConsigneMise.calculer(POLICE, Style.A, classe, new Place(388, 252, 0, 347), false).blocs())
         {
@@ -447,7 +454,8 @@ class CartesConsigneTest
     @Test
     void facultatifs()
     {
-        final E e = finAtteinte().action(Parcours.LUE).paye(Parcours.FIN);
+        // Straight after the five, before the end card: the chapter is named (naif-2)
+        final E e = finAtteinte();
         final Consigne ferme = e.consigne();
         assertEquals("Construis une ferme", ferme.texte());
         assertEquals(Cartes.DECOUVRIR, ferme.chapitre());
@@ -498,13 +506,13 @@ class CartesConsigneTest
         toutes.add(niveau2().consigne());
         toutes.add(niveau2().action(Parcours.SOIN).paye(Parcours.DOLEANCES).bati("barracks", 1).consigne());
         toutes.add(niveau2().action(Parcours.SOIN).action(Parcours.RECRUTEMENT).paye(Parcours.DOLEANCES, Parcours.GARNISON).consigne());
-        toutes.add(finAtteinte().fait("classe", "non").consigne());
-        toutes.add(finAtteinte().consigne());
+        toutes.add(toutFait().fait("classe", "non").consigne());
+        toutes.add(toutFait().consigne());
         // The longest « où » and the facultative ones
         toutes.add(avantOr().bati("banque_regionale", 1).bati("mine_couronnes", 1).action(Parcours.FILONS).paye(Parcours.OR).consigne());
         toutes.add(niveau2().action(Parcours.SOIN).action(Parcours.RECRUTEMENT).action(Parcours.MURAILLE).paye(Parcours.DOLEANCES, Parcours.GARNISON, Parcours.MURAILLES)
           .consigne());
-        final E apresFin = finAtteinte().action(Parcours.LUE).paye(Parcours.FIN);
+        final E apresFin = finAtteinte();
         toutes.add(apresFin.consigne());
         toutes.add(apresFin.bati("farmer", 1).bati("lumberjack", 1).consigne());
         toutes.add(apresFin.bati("guardtower", 1).bati("tavern", 1).consigne());
