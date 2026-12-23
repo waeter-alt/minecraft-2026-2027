@@ -53,6 +53,5 @@
   "combatacademy": {"name": "Académie de combat", "desc": "Entraîne les gardes chevaliers à l'épée."},
   "school": {"name": "École", "desc": "Instruit les ENFANTS : ils deviennent des adultes plus intelligents."},
   "library": {"name": "Bibliothèque", "desc": "Les ADULTES y étudient pour gagner en intelligence et mieux travailler."},
-  "university": {"name": "Université", "desc": "Mène les recherches de la ville, qui débloquent bâtiments et améliorations."},
   "mysticalsite": {"name": "Site mystique", "desc": "Ne produit rien : il rend toute la ville plus heureuse."}
 }
