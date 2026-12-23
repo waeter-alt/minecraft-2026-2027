@@ -69,7 +69,7 @@ class AllianceRoadTest
           -1, -1, DiplomacySyncPayload.SURRENDER_NO, "", 0, 3, AllianceRoad.WHY_NONE);
         final DiplomacySyncPayload.Entry failed = new DiplomacySyncPayload.Entry(8, "Rive-Noire", "Fenn", 12, 200, 700, 1, 0, DiplomacySyncPayload.ROAD_IMPOSSIBLE, 0, 0, 0,
           -1, -1, DiplomacySyncPayload.SURRENDER_NO, "", 0, 1, AllianceRoad.WHY_TOO_FAR);
-        final DiplomacySyncPayload sent = new DiplomacySyncPayload(3, 6, 3, 20, 500L, 1240L, 150L, 10, List.of(ally, failed), 250L, 47L);
+        final DiplomacySyncPayload sent = new DiplomacySyncPayload(3, 6, 3, 20, 500L, 1240L, 150L, 10, List.of(ally, failed), 250L, 47L, 300L);
         final ByteBuf buf = Unpooled.buffer();
         DiplomacySyncPayload.STREAM_CODEC.encode(buf, sent);
         final DiplomacySyncPayload got = DiplomacySyncPayload.STREAM_CODEC.decode(buf);

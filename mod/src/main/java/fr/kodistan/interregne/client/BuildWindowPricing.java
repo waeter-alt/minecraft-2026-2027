@@ -147,7 +147,7 @@ public final class BuildWindowPricing
 
         addProductionRows(rows, building);
 
-        rows.add(new PriceRow(Component.literal("Trésor régional"), (int) Math.min(Integer.MAX_VALUE, treasury), true));
+        rows.add(new PriceRow(Component.literal("Trésor"), (int) Math.min(Integer.MAX_VALUE, treasury), true));
         rows.add(new PriceRow(free ? Component.literal("Mode créatif : gratuit") : Component.literal("Couronnes sur toi"), (int) Math.min(Integer.MAX_VALUE, carried), true));
 
         showRows(window, rows, payment);
@@ -178,7 +178,7 @@ public final class BuildWindowPricing
         }
         rows.add(new PriceRow(Component.literal("Décoration · " + blocks + " blocs · " + BuildCosts.formatSeconds(BuildCosts.secondsForFlat())), cost, free || owned >= cost));
         CrateRows.forCrates(CrateRequirements.forDecoration(blocks)).forEach(c -> rows.add(new PriceRow(c.label(), c.count(), c.available(), c.icon())));
-        rows.add(new PriceRow(Component.literal("Trésor régional"), (int) Math.min(Integer.MAX_VALUE, treasury), true));
+        rows.add(new PriceRow(Component.literal("Trésor"), (int) Math.min(Integer.MAX_VALUE, treasury), true));
         rows.add(new PriceRow(free ? Component.literal("Mode créatif : gratuit") : Component.literal("Couronnes sur toi"), (int) Math.min(Integer.MAX_VALUE, carried), true));
         showRows(window, rows, BuildCosts.paymentItem());
     }

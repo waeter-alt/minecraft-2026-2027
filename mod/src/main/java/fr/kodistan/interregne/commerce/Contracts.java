@@ -217,7 +217,7 @@ public final class Contracts extends SavedData
             if (payment == null)
             {
                 nextId--;
-                return "L'escorte de palier " + escort + " coûte " + cost + " (trésor régional et couronnes sur vous).";
+                return "L'escorte de palier " + escort + " coûte " + cost + " (Trésor et couronnes sur vous).";
             }
             contract.escort = escort;
             contract.escortFromTreasury = payment.fromTreasury();
@@ -274,7 +274,7 @@ public final class Contracts extends SavedData
                                           : RegionalTreasury.get(server).spend(buyer, contract.total()) ? new TreasuryPayment(contract.total(), 0) : null;
         if (payment == null)
         {
-            return "Il vous faut " + contract.total() + " (trésor régional et couronnes sur vous).";
+            return "Il vous faut " + contract.total() + " (Trésor et couronnes sur vous).";
         }
         final int taken = CrateStores.extract(racks(seller), crate, contract.quantity);
         if (taken < contract.quantity)
@@ -1124,7 +1124,7 @@ public final class Contracts extends SavedData
         if (seller != null)
         {
             RegionalTreasury.get(server).credit(seller, contract.escrow);
-            Diplomacy.notifyMembers(server, seller, "La caravane est arrivée chez " + buyer.getName() + " : " + contract.escrow + " ont été versés au trésor régional.");
+            Diplomacy.notifyMembers(server, seller, "La caravane est arrivée chez " + buyer.getName() + " : " + contract.escrow + " ont été versés au Trésor.");
         }
         Diplomacy.notifyMembers(server, buyer, "La caravane de " + contract.quantity + " × " + crate.displayName().toLowerCase() + " est arrivée à l'entrepôt.");
         return true;
@@ -1174,7 +1174,7 @@ public final class Contracts extends SavedData
         if (buyer != null)
         {
             RegionalTreasury.get(server).credit(buyer, contract.escrow - earned);
-            Diplomacy.notifyMembers(server, buyer, "Le contrat est annulé (" + reason + ") : " + (contract.escrow - earned) + " sont rendus au trésor régional.");
+            Diplomacy.notifyMembers(server, buyer, "Le contrat est annulé (" + reason + ") : " + (contract.escrow - earned) + " sont rendus au Trésor.");
         }
         if (seller != null)
         {
@@ -1205,7 +1205,7 @@ public final class Contracts extends SavedData
         if (buyer != null)
         {
             RegionalTreasury.get(server).credit(buyer, refund);
-            Diplomacy.notifyMembers(server, buyer, "L'achat à l'Empire est annulé (" + reason + ") : " + refund + " sont rendus au trésor régional.");
+            Diplomacy.notifyMembers(server, buyer, "L'achat à l'Empire est annulé (" + reason + ") : " + refund + " sont rendus au Trésor.");
         }
         contract.prix -= refund;
     }
@@ -1349,12 +1349,12 @@ public final class Contracts extends SavedData
             final long paid = settle(server, seller, contract);
             if (seller != null && contract.hotelVentes())
             {
-                Diplomacy.notifyMembers(server, seller, "La caravane de " + count + " objets est arrivée à l'Hôtel des Ventes : " + paid + " ont été versés au trésor de la ville.");
+                Diplomacy.notifyMembers(server, seller, "La caravane de " + count + " objets est arrivée à l'Hôtel des Ventes : " + paid + " ont été versés au Trésor.");
             }
             else if (seller != null && crate != null)
             {
                 Diplomacy.notifyMembers(server, seller, "La caravane de " + count + " × " + crate.displayName().toLowerCase() + " est arrivée chez l'Empire : " + paid
-                                                           + " ont été versés au trésor régional.");
+                                                           + " ont été versés au Trésor.");
             }
             return true;
         }
@@ -1443,7 +1443,7 @@ public final class Contracts extends SavedData
         final long prix = prixAchatImperial(server, crate, quantity);
         if (!RegionalTreasury.get(server).spend(buyer, prix))
         {
-            return "Il faut " + prix + " au trésor régional.";
+            return "Il faut " + prix + " au Trésor.";
         }
         orderImperial(server, buyer.getID(), crate, quantity, path, prix);
         Diplomacy.notifyMembers(server, buyer, "Achat à l'Empire : " + quantity + " × " + crate.displayName().toLowerCase() + " pour " + prix
@@ -2003,7 +2003,7 @@ public final class Contracts extends SavedData
         if (buyer != null)
         {
             RegionalTreasury.get(level.getServer()).credit(buyer, contract.escrow - earned);
-            Diplomacy.notifyMembers(level.getServer(), buyer, "§cLa caravane de " + (seller == null ? "?" : seller.getName()) + " a été pillée§r : " + (contract.escrow - earned) + " rendus au trésor régional.");
+            Diplomacy.notifyMembers(level.getServer(), buyer, "§cLa caravane de " + (seller == null ? "?" : seller.getName()) + " a été pillée§r : " + (contract.escrow - earned) + " rendus au Trésor.");
         }
         if (seller != null)
         {
@@ -2036,7 +2036,7 @@ public final class Contracts extends SavedData
             if (buyer != null)
             {
                 RegionalTreasury.get(server).credit(buyer, contract.prix);
-                Diplomacy.notifyMembers(server, buyer, "§cVotre caravane vers l'Empire a été pillée à l'aller§r : " + contract.prix + " rendus au trésor régional.");
+                Diplomacy.notifyMembers(server, buyer, "§cVotre caravane vers l'Empire a été pillée à l'aller§r : " + contract.prix + " rendus au Trésor.");
             }
             contract.prix = 0;
             return;

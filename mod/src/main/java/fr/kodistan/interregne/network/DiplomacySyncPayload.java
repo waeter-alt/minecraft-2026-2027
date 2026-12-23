@@ -15,16 +15,17 @@ import java.util.List;
  * {@code Alliances.NONE/ALLIED/SENT/RECEIVED}), for the town hall's Diplomatie page. Also the guards {@code colony} can
  * send to war, the Influence a declaration costs, and the couronnes tribute a capitulation costs against what its treasury holds.
  * Aide de clan: the price of one soldier of a contingent and the most a contingent holds. {@code roadCost}: what tracing the
- * road to an ally costs the treasury (« Tracer la route »). {@code influence}: what {@code colony} holds, for a page showing a
+ * road to an ally costs the treasury (« Tracer la route »). {@code warRoadCost}: the couronnes a declaration takes when no road joins the two. {@code influence}: what {@code colony} holds, for a page showing a
  * colony other than the player's own (the HUD has the live value of his own).
  */
 public record DiplomacySyncPayload(int colony, int legionAvailable, int archersAvailable, int warCost, long tribute, long treasury, long aidPrice, int aidMax,
-                                   List<Entry> entries, long roadCost, long influence) implements CustomPacketPayload
+                                   List<Entry> entries, long roadCost, long influence,
+                                   long warRoadCost) implements CustomPacketPayload
 {
     public DiplomacySyncPayload(final int colony, final int legionAvailable, final int archersAvailable, final int warCost, final long tribute, final long treasury,
                                 final List<Entry> entries, final long influence)
     {
-        this(colony, legionAvailable, archersAvailable, warCost, tribute, treasury, 150L, 10, entries, 200L, influence);
+        this(colony, legionAvailable, archersAvailable, warCost, tribute, treasury, 150L, 10, entries, 200L, influence, 300L);
     }
 
     public static final int ROAD_NONE = 0;
@@ -124,6 +125,7 @@ public record DiplomacySyncPayload(int colony, int legionAvailable, int archersA
         }
         ByteBufCodecs.VAR_LONG.encode(buf, payload.roadCost());
         ByteBufCodecs.VAR_LONG.encode(buf, payload.influence());
+        ByteBufCodecs.VAR_LONG.encode(buf, payload.warRoadCost());
     }, buf -> {
         final int colony = ByteBufCodecs.VAR_INT.decode(buf);
         final int legion = ByteBufCodecs.VAR_INT.decode(buf);
@@ -144,7 +146,7 @@ public record DiplomacySyncPayload(int colony, int legionAvailable, int archersA
               ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf)));
         }
         return new DiplomacySyncPayload(colony, legion, archers, warCost, tribute, treasury, aidPrice, aidMax, entries, ByteBufCodecs.VAR_LONG.decode(buf),
-          ByteBufCodecs.VAR_LONG.decode(buf));
+          ByteBufCodecs.VAR_LONG.decode(buf), ByteBufCodecs.VAR_LONG.decode(buf));
     });
 
     @Override

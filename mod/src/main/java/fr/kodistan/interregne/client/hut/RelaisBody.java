@@ -233,7 +233,7 @@ public final class RelaisBody implements HutBody
             final long missing = imperial.routeCost() - imperial.treasury();
             kit.anchor(ANCHOR_ROUTE, x, y, width, 20);
             return kit.priceButton(graphics, mouseX, mouseY, x, y, width, failed ? "Réessayer la route impériale" : "Ouvrir la route impériale", imperial.routeCost(),
-              imperial.treasury(), missing > 0 ? "Il manque " + BodyKit.couronnes(missing) + " au trésor régional." : null,
+              imperial.treasury(), missing > 0 ? "Il manque " + BodyKit.couronnes(missing) + " au Trésor." : null,
               () -> send(relais.colony(), RelaisActionPayload.OPEN_ROUTE, 0, target.pos(), 0, 0, 0, 0));
         }
         y = kit.segmented(graphics, mouseX, mouseY, x, x + width, y, List.of("Vendre", "Acheter"), empireBuy ? 1 : 0, i -> empireBuy = i == 1) + 3;
@@ -301,7 +301,7 @@ public final class RelaisBody implements HutBody
         final long missing = cost - imperial.treasury();
         final String why = empireStock < buyQuantity ? "L'Empire n'en a que " + empireStock + "."
           : relais.contracts().size() >= relais.capacity() ? "Trop de contrats : améliorez le Relais."
-          : missing > 0 ? "Il manque " + BodyKit.couronnes(missing) + " au trésor régional." : null;
+          : missing > 0 ? "Il manque " + BodyKit.couronnes(missing) + " au Trésor." : null;
         final int crateId = buyCrate;
         final int quantity = buyQuantity;
         y = kit.priceButton(graphics, mouseX, mouseY, x, y, width, "Acheter et faire venir", cost, imperial.treasury(), why,
@@ -526,7 +526,7 @@ public final class RelaisBody implements HutBody
 
         final boolean ok = stock >= quantity && relais.contracts().size() < relais.capacity() && relais.available() >= escortCost;
         final String why = stock < quantity ? "Pas assez de caisses à l'entrepôt." : relais.contracts().size() >= relais.capacity() ? "Trop de contrats : améliore le Relais."
-          : relais.available() < escortCost ? "Il te faut " + escortCost + " pour l'escorte (trésor régional et couronnes sur toi)." : null;
+          : relais.available() < escortCost ? "Il te faut " + escortCost + " pour l'escorte (Trésor et couronnes sur toi)." : null;
         final RelaisStatePayload.Partner target = partners.get(partner);
         y = kit.bigButton(graphics, mouseX, mouseY, x, y, width, "Proposer à " + target.name(), ok, why,
           () -> send(relais.colony(), RelaisActionPayload.OFFER, target.id(), 0, crate, quantity, price, escort));

@@ -123,8 +123,8 @@ final class AdminServeurPage extends AdminPage
             }
             y += AdminScreen.BH + 3;
         }
-        return s.note(g, "Gèle la dîme, les préavis, les boucliers, la production et les chantiers. L'arène et la vie des habitants (faim, "
-          + "naissances) continuent.", x, y, width);
+        return s.note(g, "Gèle la dîme, les préavis, les boucliers, la production et les chantiers, et ferme l'arène (joueurs renvoyés, kits remboursés). "
+          + "La vie des habitants (faim, naissances) continue.", x, y, width);
     }
 
     private static String recalled(final int assaults, final int marches)

@@ -138,7 +138,11 @@ final class HubDiplomacyPage
         final int surrenderRoom = width - 13;
         final int capitulateW = surrender ? capitulateWidth(sync, surrenderRoom, true) : 0;
         final boolean demandStacked = surrender && capitulateW + 4 + hub.font().width(DEMAND_SHORT) + 16 > surrenderRoom;
-        final int rowH = (launcher || recall || surrender || aid ? 26 + Ui.BUTTON_H + 4 : 26) + (demandStacked || aid ? Ui.BUTTON_H + 4 : 0);
+        // A war that also pays for its road carries two prices: its button gets a line of its own
+        final boolean needsRoad = entry.roadState() == fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_NONE
+                                    || entry.roadState() == fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_IMPOSSIBLE;
+        final long warRoad = status == A_NONE && needsRoad && !fr.kodistan.interregne.client.tutorial.ClientTutorial.estRivale(entry) ? sync.warRoadCost() : 0L;
+        final int rowH = (warRoad > 0 ? Ui.BUTTON_H + 4 : 0) + (launcher || recall || surrender || aid ? 26 + Ui.BUTTON_H + 4 : 26) + (demandStacked || aid ? Ui.BUTTON_H + 4 : 0);
         Ui.card(graphics, x, y, width, rowH, false, false, false);
         graphics.fill(x + 1, y + 1, x + 4, y + rowH - 1, war ? Palette.RED : switch (status)
         {
@@ -204,7 +208,7 @@ final class HubDiplomacyPage
                 // The HUD's live value for the player's own colony, the sync's for another one; the server checks again.
                 final boolean own = fr.kodistan.interregne.client.hud.InterregneHud.influenceColony() == hub.colony.getID();
                 final long influence = own ? fr.kodistan.interregne.client.hud.InterregneHud.influence() : sync.influence();
-                secondaryEnabled = mayDeclare && influence >= sync.warCost();
+                secondaryEnabled = mayDeclare && influence >= sync.warCost() && sync.treasury() >= warRoad;
                 if (mayDeclare && influence < sync.warCost())
                 {
                     secondaryLack = "Il manque " + (sync.warCost() - influence) + " Influence à la ville.";
@@ -240,12 +244,19 @@ final class HubDiplomacyPage
         }
         if (secondary != null)
         {
-            final int bw = hub.font().width(secondary) + 16;
-            bx -= bw + 4;
-            reserved += bw + 4;
+            final Component roadPrice = warRoad <= 0 ? null : Component.literal(sync.treasury() >= warRoad ? fr.kodistan.interregne.economy.Wallet.format(warRoad)
+              : fr.kodistan.interregne.economy.Wallet.format(sync.treasury()) + "/" + fr.kodistan.interregne.economy.Wallet.format(warRoad)).withStyle(ChatFormatting.BOLD);
+            final int bw = hub.font().width(secondary) + 16 + (roadPrice == null ? 0 : ColonyHubScreen.PRICE_ICON + 9 + hub.font().width(roadPrice));
+            if (roadPrice == null)
+            {
+                bx -= bw + 4;
+                reserved += bw + 4;
+            }
             final int action = secondaryAction;
             final boolean declaring = action == DiplomacyActionPayload.DECLARE_WAR;
-            hub.seatButton(graphics, mouseX, mouseY, bx, by, bw, secondary, secondaryStyle, secondaryEnabled, () -> {
+            final int sx = roadPrice == null ? bx : x + width - 4 - bw;
+            final int sy = roadPrice == null ? by : y + 26;
+            final Runnable press = () -> {
                 if (declaring && confirmWar != id)
                 {
                     confirmWar = id;
@@ -253,8 +264,16 @@ final class HubDiplomacyPage
                 }
                 confirmWar = -1;
                 ClientDiplomacy.act(mine, action, id);
-            });
-            if (secondaryLack != null && mouseX >= bx && mouseX < bx + bw && mouseY >= by && mouseY < by + Ui.BUTTON_H)
+            };
+            if (roadPrice == null)
+            {
+                hub.seatButton(graphics, mouseX, mouseY, sx, sy, bw, secondary, secondaryStyle, secondaryEnabled, press);
+            }
+            else
+            {
+                warButton(graphics, mouseX, mouseY, sx, sy, bw, secondary, roadPrice, sync.treasury() >= warRoad, secondaryEnabled, press);
+            }
+            if (secondaryLack != null && mouseX >= sx && mouseX < sx + bw && mouseY >= sy && mouseY < sy + Ui.BUTTON_H)
             {
                 hub.hint = secondaryLack;
             }
@@ -276,15 +295,15 @@ final class HubDiplomacyPage
             final boolean attacker = status == A_WAR_OUT_NOTICE || status == A_WAR_OUT;
             final int left = Math.max(0, entry.noticeSeconds() - ClientDiplomacy.secondsSince(mine));
             final boolean notice = (status == A_WAR_OUT_NOTICE || status == A_WAR_IN_NOTICE) && left > 0;
-            detail = notice ? (attacker ? "Guerre déclarée · ouverte dans " : "Vous déclare la guerre · ouverte dans ") + left / 60 + ":" + String.format("%02d", left % 60)
+            detail = notice ? (attacker ? "Guerre déclarée · ouverte dans " : "Te déclare la guerre · ouverte dans ") + left / 60 + ":" + String.format("%02d", left % 60)
                             : "Guerre ouverte";
             if (entry.campaign() == fr.kodistan.interregne.network.DiplomacySyncPayload.CAMPAIGN_MARCHING)
             {
-                detail = attacker ? "Vos troupes marchent sur elle" : "Ses troupes marchent sur vous";
+                detail = attacker ? "Tes troupes marchent sur elle" : "Ses troupes marchent sur toi";
             }
             else if (entry.campaign() == fr.kodistan.interregne.network.DiplomacySyncPayload.CAMPAIGN_ASSAULTING)
             {
-                detail = attacker ? "Vos troupes l'assaillent" : "Ses troupes vous assaillent";
+                detail = attacker ? "Tes troupes l'assaillent" : "Ses troupes t'assaillent";
             }
             else if (attacker && entry.roadState() != fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_READY)
             {
@@ -338,6 +357,30 @@ final class HubDiplomacyPage
     }
 
     /**
+     * « Guerre » with both prices inside: the Influence in the label, then the couronnes of the war road, grey with have/cost
+     * in red when the treasury falls short.
+     */
+    private void warButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int w, final String label,
+      final Component price, final boolean afford, final boolean enabled, final Runnable press)
+    {
+        final int h = Ui.BUTTON_H;
+        if (enabled)
+        {
+            hub.seatButton(graphics, mouseX, mouseY, x, y, w, "", Ui.ButtonStyle.DANGER, true, press);
+        }
+        else
+        {
+            Ui.plate(graphics, x, y, x + w, y + h, Palette.PAPER_DARK, Palette.EDGE, Palette.PAPER_DARK);
+        }
+        final int textY = y + (h - 8) / 2;
+        int cx = x + 8;
+        graphics.drawString(hub.font(), label, cx, textY, enabled ? Palette.RED : Palette.MUTED, false);
+        cx += hub.font().width(label) + 6;
+        Ui.coinTight(graphics, cx, y + (h - ColonyHubScreen.PRICE_ICON) / 2, ColonyHubScreen.PRICE_ICON);
+        graphics.drawString(hub.font(), price, cx + ColonyHubScreen.PRICE_ICON + 3, textY, !afford || enabled ? Palette.RED : Palette.MUTED, false);
+    }
+
+    /**
      * Aide de clan, on an ally's row: the contingent this colony keeps for it ({@code n/max}, or how many still stand
      * while it fights there), the reinforcements that ally keeps for us, and « Remplir » with the price inside while
      * the contingent is home and not full.
@@ -376,7 +419,7 @@ final class HubDiplomacyPage
         graphics.drawString(hub.font(), shown, left, y + (Ui.BUTTON_H - 8) / 2, out ? Palette.AMBER_TEXT : Palette.INK, false);
         if (Ui.inside(mouseX, mouseY, left, y, Math.min(room, hub.font().width(shown)), Ui.BUTTON_H))
         {
-            final String renforts = theirsHere ? "Ses renforts chez vous : " + theirs + " debout." : theirs > 0 ? "Renforts qu'elle garde pour vous : " + theirs + "." : "";
+            final String renforts = theirsHere ? "Ses renforts chez toi : " + theirs + " debout." : theirs > 0 ? "Renforts qu'elle garde pour toi : " + theirs + "." : "";
             if (out)
             {
                 hub.hint = "Les survivants reviennent dans la réserve à la fin de la guerre." + (renforts.isEmpty() ? "" : " " + renforts);
@@ -415,7 +458,7 @@ final class HubDiplomacyPage
                 wordings = new String[] {"Route commerciale niveau " + entry.roadLevel(), "Route niveau " + entry.roadLevel(), "Route niv. " + entry.roadLevel(),
                                          "Niv. " + entry.roadLevel()};
                 color = Palette.GREEN;
-                hint = "Pour l'améliorer, posez un Poste commercial à côté d'elle et cliquez-le.";
+                hint = "Pour l'améliorer, pose un Poste commercial à côté d'elle et clique-le.";
             }
             case fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_STUDYING ->
             {
@@ -500,9 +543,9 @@ final class HubDiplomacyPage
         }
         if (over)
         {
-            hub.hint = money < cost ? "Il manque " + fr.kodistan.interregne.economy.Wallet.format(cost - money) + " Couronnes au trésor régional."
+            hub.hint = money < cost ? "Il manque " + fr.kodistan.interregne.economy.Wallet.format(cost - money) + " Couronnes au Trésor."
                      : !mayAct ? "Réservé aux membres de la ville."
-                     : "Payée par le trésor régional. Prix rendu si aucun tracé n'est possible.";
+                     : "Payée par le Trésor. Prix rendu si aucun tracé n'est possible.";
         }
         return x;
     }
@@ -540,8 +583,8 @@ final class HubDiplomacyPage
         }
         if (over)
         {
-            hub.hint = money < cost ? "Il manque " + fr.kodistan.interregne.economy.Wallet.format(cost - money) + " Couronnes au trésor régional."
-                                    : "Payé par le trésor régional. Les soldats apparaissent chez " + entry.name() + " au premier assaut qu'elle subit.";
+            hub.hint = money < cost ? "Il manque " + fr.kodistan.interregne.economy.Wallet.format(cost - money) + " Couronnes au Trésor."
+                                    : "Payé par le Trésor. Les soldats apparaissent chez " + entry.name() + " au premier assaut qu'elle subit.";
         }
         return x;
     }
@@ -594,8 +637,8 @@ final class HubDiplomacyPage
         }
         if (over)
         {
-            hub.hint = money < tribute ? "Il manque " + fr.kodistan.interregne.economy.Wallet.format(tribute - money) + " Couronnes au trésor régional."
-                                       : "La guerre s'arrête : vous versez le tribut à l'assaillant et gagnez un bouclier.";
+            hub.hint = money < tribute ? "Il manque " + fr.kodistan.interregne.economy.Wallet.format(tribute - money) + " Couronnes au Trésor."
+                                       : "La guerre s'arrête : tu verses le tribut à l'assaillant et gagnes un bouclier.";
         }
         return x;
     }
@@ -654,8 +697,8 @@ final class HubDiplomacyPage
         });
         if (Ui.inside(mouseX, mouseY, x, y, w, Ui.BUTTON_H))
         {
-            hub.hint = ready ? "La guerre s'arrête : " + entry.name() + " vous verse un tribut, vous gagnez l'Influence de la victoire, elle reçoit le bouclier."
-                 : wait > 0 ? "Pas encore : repoussez un assaut de " + entry.name() + ", ou attendez qu'elle reste sans attaquer encore " + waitText(wait) + "."
+            hub.hint = ready ? "La guerre s'arrête : " + entry.name() + " te verse un tribut, tu gagnes l'Influence de la victoire, elle reçoit le bouclier."
+                 : wait > 0 ? "Pas encore : repousse un assaut de " + entry.name() + ", ou attends qu'elle reste sans attaquer encore " + waitText(wait) + "."
                  : "Pas pour l'instant : la guerre n'est pas encore ouverte, ou les troupes de " + entry.name() + " sont en campagne.";
         }
     }
@@ -742,7 +785,7 @@ final class HubDiplomacyPage
         }
         else if (!rivale && max[0] == 0 && max[1] == 0 && Ui.inside(mouseX, mouseY, x + width - lw - 4, y, lw, Ui.BUTTON_H))
         {
-            hub.hint = "Aucun garde : achetez-en à l'Académie de combat ou à l'Archerie.";
+            hub.hint = "Aucun garde : achète-en à l'Académie de combat ou à l'Archerie.";
         }
     }
 }

@@ -13,7 +13,7 @@ class BruitDuDebutTest
     @Test
     void theOrderLinesAreMuted()
     {
-        assertTrue(BruitDuDebut.ligneTue("Payé : 8 couronnes du trésor régional."));
+        assertTrue(BruitDuDebut.ligneTue("Payé : 8 couronnes du Trésor."));
         assertTrue(BruitDuDebut.ligneTue("Chantier lancé : Entrepôt (durée 8 s)"));
         assertTrue(BruitDuDebut.ligneTue("Chantier terminé : Hôtel de Ville"));
         assertTrue(BruitDuDebut.ligneTue("Écarte-toi du chantier !"));

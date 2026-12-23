@@ -203,7 +203,7 @@ final class HubOverviewPage
         }
         if (over && !payable)
         {
-            hub.hint = "Il manque " + Wallet.format(totalPrice - money) + " Couronnes (trésor régional et bourse comptés).";
+            hub.hint = "Il manque " + Wallet.format(totalPrice - money) + " Couronnes (Trésor et bourse comptés).";
         }
         Anchors.mark(Anchors.HUB_REBUILD, x, y, width, h, hub.viewTop, hub.viewBottom);
         return y + h;
@@ -290,7 +290,7 @@ final class HubOverviewPage
             final int barW = width - 2 * pad;
             if (progress == null)
             {
-                Ui.wrapped(graphics, hub.font(), Component.literal("Approchez-vous pour voir l'avancement."), c1, bodyY + 14, barW, Palette.MUTED, 10);
+                Ui.wrapped(graphics, hub.font(), Component.literal("Approche-toi pour voir l'avancement."), c1, bodyY + 14, barW, Palette.MUTED, 10);
             }
             else
             {
