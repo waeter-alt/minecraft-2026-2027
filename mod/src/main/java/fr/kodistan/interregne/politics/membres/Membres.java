@@ -467,24 +467,6 @@ public final class Membres
         return null;
     }
 
-    /** /admin: the 24 h wait after leaving a town is over for this player. */
-    public static boolean leverAttente(final MinecraftServer server, final UUID joueur)
-    {
-        final MembresData data = MembresData.get(server);
-        if (data.attenteFin(joueur) <= now())
-        {
-            return false;
-        }
-        data.attendre(joueur, 0);
-        data.purgerAttentes(now());
-        final ServerPlayer p = server.getPlayerList().getPlayer(joueur);
-        if (p != null)
-        {
-            envoyer(p, etat(server, joueur));
-        }
-        return true;
-    }
-
     /** The notice ran out (in peace): the member leaves, without any waiting time. */
     static void appliquerPreavis(final MinecraftServer server, final IColony ville, final MembresData.Preavis preavis)
     {
