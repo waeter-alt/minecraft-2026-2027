@@ -11,7 +11,7 @@ import org.jetbrains.annotations.Nullable;
  * 8.11, 8.12), then their first openings ({@link Premieres}). Pure.
  * <p>
  * Facts read: {@code hutte} (building type of the window), {@code loin} (opened from more than 24 blocks: the warehouse's
- * « Un » / « Un stack » are refused from afar), {@code niveau} (its level), {@code peutAmeliorer} (the town hall's level 2
+ * « 1 » / « 64 » are refused from afar), {@code niveau} (its level), {@code peutAmeliorer} (the town hall's level 2
  * can be bought now), {@code chantier} (a site is under way on it), {@code envoyee} (the town has an invitation waiting).
  * <p>
  * A window that stays open once its step is done says the NEXT thing to do ({@link #suite}): the HUD is not drawn under a
@@ -24,24 +24,15 @@ public final class Batiments
     public static final String FERME_PUIS = "Ferme, puis ";
     /** A window left open after its step: « Ensuite : construis 5 habitations. ». */
     public static final String ENSUITE   = "Ensuite : ";
-    public static final String ENVOYEE   = "Invitation envoyée. ";
-    public static final String ENTREPOT  = "Voici tout ce que ta ville possède. Prends ce qu'il te faut.";
-    /** The warehouse's search field (HutScreen « Rechercher… » filters the racks by name): Duncan's point 21 of 2026-12-12. */
-    public static final String RECHERCHE = "« Rechercher… » retrouve un objet par son nom.";
+    public static final String ENTREPOT  = "Prends ce qu'il te faut.";
     public static final String BANQUE_DABORD = "Construis d'abord la banque.";
-    /** Before the nuggets' game, on « Ramasser » (hesitation 5: « Clique les pépites » was read before any nugget showed). */
-    public static final String JOUER     = "Joue : plus tu touches de pépites, plus tu gagnes.";
-    /** The binôme's bubble on « Inviter un joueur » (mock-up {@code bulleTuto}). */
-    public static final String INVITER   = "Invite ici ton binôme. Tu pourras aussi le faire plus tard.";
+    /** The binôme's bubble on « Inviter un joueur » (mock-up {@code bulleTuto}): the choice is not final. */
+    public static final String INVITER   = "Tu pourras aussi inviter plus tard.";
     public static final String ID_INVITER = "membres.inviter";
     /** What the bubble's link and button do (registered by Contenu). */
     public static final String ACTION_SEUL = "binome.seul";
     public static final String ACTION_INVITER = "binome.inviter";
     public static final String MEMBRES_ICI = "Invite ton binôme ici.";
-    public static final String RECOLTE   = "Attrape ce qui tombe : plus tu en attrapes, plus tu gagnes.";
-    /** The Dépôt's two other buttons, in a word each (naif-2). */
-    public static final String RECOLTE_AUTRES = "Encaisser : sans jouer. Prendre : dans ton sac.";
-    public static final String SOLDAT    = "Ton premier soldat. Il rejoint la garnison.";
 
     public static final String ID_BUT = "hub.but";
     public static final String ID_ENTREPOT = "entrepot.liste";
@@ -51,7 +42,6 @@ public final class Batiments
     static final String PAGE_AMELIORER = Anchors.hubPage("OVERVIEW");
     static final String PAGE_INTENDANCE = Anchors.hubPage("INTENDANCE");
     static final String PAGE_DIPLOMATIE = Anchors.hubPage("DIPLOMACY");
-    public static final String PAYER     = "Payer dépanne. À la longue, le bon bâtiment revient moins cher.";
 
     private Batiments()
     {
@@ -89,7 +79,7 @@ public final class Batiments
         {
             if (ctx.visible(Anchors.HUB_GRIEVANCES_PAY))
             {
-                return Conseil.sur("hub.doleance", Anchors.HUB_GRIEVANCES_PAY, PAYER);
+                return Conseil.cadre("hub.doleance", Anchors.HUB_GRIEVANCES_PAY);
             }
             return ctx.visible(PAGE_INTENDANCE) ? Conseil.cadre("hub.page.intendance", PAGE_INTENDANCE) : null;
         }
@@ -195,7 +185,7 @@ public final class Batiments
             {
                 if (!ctx.oui("loin") && !ctx.vu(ID_ENTREPOT) && ctx.visible(Anchors.WAREHOUSE_LIST))
                 {
-                    return Conseil.premiere(ID_ENTREPOT, Anchors.WAREHOUSE_LIST, ENTREPOT).avecPetit(RECHERCHE);
+                    return Conseil.premiere(ID_ENTREPOT, Anchors.WAREHOUSE_LIST, ENTREPOT);
                 }
                 // Opened, the step is done and the window stays: what comes next, once, while the town heads for level 2
                 if (!ctx.vu(ID_ENTREPOT_SUITE) && ctx.etat().ouverts().contains("warehouse") && ctx.suivi() != null
@@ -221,7 +211,7 @@ public final class Batiments
                     }
                     if (ctx.visible(Anchors.MINE_PLAY))
                     {
-                        return Conseil.sur("mine.jouer", Anchors.MINE_PLAY, JOUER);
+                        return Conseil.cadre("mine.jouer", Anchors.MINE_PLAY);
                     }
                     // In the game itself: no first-opening bubble over the nuggets (integ-2)
                     return null;
@@ -238,7 +228,7 @@ public final class Batiments
                     }
                     if (ctx.visible(Anchors.DEPOT_HARVEST))
                     {
-                        return new Conseil("depot.recolter", Conseil.Zone.ancre(Anchors.DEPOT_HARVEST), RECOLTE, RECOLTE_AUTRES, false, false);
+                        return Conseil.cadre("depot.recolter", Anchors.DEPOT_HARVEST);
                     }
                     return null;
                 }
@@ -248,7 +238,7 @@ public final class Batiments
             {
                 if (action(tache, Parcours.RECRUTEMENT) && ctx.visible(Anchors.GARRISON_RECRUIT))
                 {
-                    return Conseil.sur("academie.recruter", Anchors.GARRISON_RECRUIT, SOLDAT);
+                    return Conseil.cadre("academie.recruter", Anchors.GARRISON_RECRUIT);
                 }
                 // The course just had him recruit there: its first-opening sentence would repeat it, after the fact (integ-1)
                 return ctx.etat().actions().contains(Parcours.RECRUTEMENT) ? null : Premieres.batiment(ctx, type);
@@ -275,14 +265,14 @@ public final class Batiments
                 return null;
             }
             final String suite = suite(ctx);
-            return suite == null ? null : Conseil.lecture(ID_MEMBRES_SUITE, ENVOYEE + ENSUITE + minuscule(suite) + ".");
+            return suite == null ? null : Conseil.lecture(ID_MEMBRES_SUITE, ENSUITE + minuscule(suite) + ".");
         }
         if (!ctx.ouvert(Parcours.BINOME) || !ctx.visible(Anchors.MEMBERS_INVITE))
         {
             return null;
         }
         return Conseil.sur(ID_INVITER, Anchors.MEMBERS_INVITE, INVITER)
-          .avecChoix(new Conseil.Choix("Ta ville", "Je joue seul", ACTION_SEUL, "Inviter", ACTION_INVITER));
+          .avecChoix(new Conseil.Choix("", "Je joue seul", ACTION_SEUL, "Inviter", ACTION_INVITER));
     }
 
     private static boolean action(@Nullable final Parcours.Tache tache, final String id)

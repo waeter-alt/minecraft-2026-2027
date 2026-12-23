@@ -256,10 +256,10 @@ public final class TutoShots
         // No bubble for the houses: the dock (« Encore 4 ») says what is left, a bubble covered the house
         target(targets, "tuto-pose-maisons", null, List.of(), () -> {
             loger(key, 2);
-            // He placed his town hall and his warehouse: the build mode's first bubble is long read
+            // He placed his town hall and his warehouse
             appliquer(new TutorialSyncPayload(key, "Bourg-Épine", true, false, false, Map.of("townhall", List.of(1), "warehouse", List.of(1), "residence",
               List.of(0, 0)), Set.of(), Set.of("townhall", "warehouse"), Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK),
-              Set.of(fr.kodistan.interregne.client.tutorial.conseils.Premieres.CONSTRUCTION), Parcours.LOGER, 0));
+              Set.of(), Parcours.LOGER, 0));
             construction("residence");
         });
         // After level 2 (tour 1, T3; bloc B): « Fais grandir ta ville », grievance, garrison, wall, crates, decoration
@@ -439,10 +439,6 @@ public final class TutoShots
         target(targets, "tuto-cat-chemin-carte", "cat.chemin", List.of(new Clic(12, s -> clic(s, Anchors.category("GROUNDS")))), () -> {
             chemins(key);
             CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
-        });
-        target(targets, "tuto-pose-chemin", "pose.chemin", List.of(), () -> {
-            chemins(key);
-            BuildMode.openPath();
         });
         target(targets, "tuto-cat-muraille", "cat.muraille", List.of(new Clic(12, s -> clic(s, Anchors.category("WALLS")))), () -> {
             apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT), Parcours.MURAILLES);

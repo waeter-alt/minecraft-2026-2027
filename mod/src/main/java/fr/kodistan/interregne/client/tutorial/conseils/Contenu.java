@@ -50,15 +50,6 @@ public final class Contenu
         Conseils.enregistrer(HutScreen.class, (screen, ctx) -> Batiments.hutte(ctx.avecFaits(hutte(screen))));
         Conseils.enregistrer(MembresScreen.class, (screen, ctx) -> Batiments.membres(ctx.avecFait("envoyee", invitationPartie() ? "oui" : "non")));
         Conseils.enregistrer(WallPlannerScreen.class, (screen, ctx) -> Acte1.muraille(ctx.avecFait("etape", ((WallPlannerScreen) screen).etapeTuto())));
-        Conseils.enregistrer(Screen.class, (screen, ctx) -> Premieres.ecran(ctx));
-        // A guided tip stands for the first opening of its screen: the founder is not told again what he just did
-        Conseils.impliquer("cat.fonder.", Premieres.CATALOGUE);
-        Conseils.impliquer("cat.stock.", Premieres.CATALOGUE);
-        Conseils.impliquer("pose.fonder.", Premieres.CONSTRUCTION);
-        Conseils.impliquer("cat.ouvrir.", Premieres.CATALOGUE);
-        Conseils.impliquer("cat.action.", Premieres.CATALOGUE);
-        Conseils.impliquer("pose.chemin", Premieres.CONSTRUCTION);
-        Conseils.impliquer("pose.terra", Premieres.CONSTRUCTION);
         // The binôme's bubble: « Je joue seul » is the tutorial's own move (block B, T1), « Inviter » the page's own button
         Conseils.action(Batiments.ACTION_SEUL, screen -> ClientTutorial.seul());
         Conseils.action(Batiments.ACTION_INVITER, screen -> {

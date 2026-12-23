@@ -3,7 +3,6 @@ package fr.kodistan.interregne.client.tutorial;
 import fr.kodistan.interregne.client.tutorial.conseils.Acte1;
 import fr.kodistan.interregne.client.tutorial.conseils.Batiments;
 import fr.kodistan.interregne.client.tutorial.conseils.Monde;
-import fr.kodistan.interregne.client.tutorial.conseils.Premieres;
 import fr.kodistan.interregne.tutorial.Parcours;
 import org.junit.jupiter.api.Test;
 
@@ -112,7 +111,9 @@ class ConseilsChoixTest
         assertFalse(images.fleche(), "la grille entière, sans flèche qui semble choisir un style");
         final Conseil valider = Acte1.style(avec(ctx, "premier", "oui", "image", "oui"));
         assertEquals(Anchors.STYLE_CHOOSE, valider.ancre());
-        assertNotNull(valider.texte());
+        // The button says « Choisir ce style »: the frame alone, the veil kept
+        assertNull(valider.texte());
+        assertTrue(valider.voile());
         // Opened from the catalogue's STYLE button later: nothing to say
         assertNull(Acte1.style(avec(ctx, "premier", "non", "image", "oui")));
     }
@@ -133,8 +134,11 @@ class ConseilsChoixTest
         // Another card selected (locked): still the town hall's card
         final Conseil c2b = Acte1.catalogue(avec(ctx, "categorie", "FUNDAMENTALS", "selection", "warehouse", "categorieCible", "FUNDAMENTALS"));
         assertEquals(Anchors.card("townhall"), c2b.ancre());
+        assertNull(c2.texte(), "la carte encadrée porte son nom");
+        assertTrue(c2.voile());
         final Conseil c3 = Acte1.catalogue(avec(ctx, "categorie", "FUNDAMENTALS", "selection", "townhall", "categorieCible", "FUNDAMENTALS"));
         assertEquals(Anchors.CATALOGUE_PLACE, c3.ancre());
+        assertNull(c3.texte(), "le bouton s'appelle « Placer »");
     }
 
     @Test
@@ -161,7 +165,7 @@ class ConseilsChoixTest
     void catalogueAutonomeRienSaufSecours()
     {
         // A type already placed once: the stars alone (a new type gets its frames, T5)
-        final Contexte ctx = acte2().bati("residence", 0).vu(Premieres.CATALOGUE).ctx(Parcours.LOGER);
+        final Contexte ctx = acte2().bati("residence", 0).ctx(Parcours.LOGER);
         assertEquals(Parcours.LOGER, ctx.suivi().id());
         assertNull(Acte1.catalogue(avec(ctx, "categorie", "", "selection", "", "categorieCible", "FUNDAMENTALS")));
         final Conseil s = Acte1.catalogue(avec(ctx, "categorie", "FUNDAMENTALS", "selection", "", "categorieCible", "FUNDAMENTALS").cale(true));
@@ -170,17 +174,10 @@ class ConseilsChoixTest
     }
 
     @Test
-    void secondJoueurPremiereOuvertureDuCatalogueUneFois()
+    void secondJoueurPasDeBulleDePremiereOuvertureAuCatalogue()
     {
-        // His town did everything to the warehouse; he never opened the catalogue: one bubble, once
-        // (the end card followed: a type never placed has its frames, whatever the act)
-        final Contexte ctx = toutBati().ctx(true);
-        final Conseil c = Acte1.catalogue(avec(ctx, "categorie", "", "selection", ""));
-        assertNotNull(c);
-        assertEquals(Premieres.CATALOGUE, c.id());
-        assertTrue(c.unique());
-        final Contexte vu = toutBati().vu(Premieres.CATALOGUE).ctx(true);
-        assertNull(Acte1.catalogue(avec(vu, "categorie", "", "selection", "")));
+        // His town did everything to the warehouse; he never opened the catalogue: categories and cards speak for themselves
+        assertNull(Acte1.catalogue(avec(toutBati().ctx(true), "categorie", "", "selection", "")));
     }
 
     @Test
@@ -193,14 +190,15 @@ class ConseilsChoixTest
         assertNull(poser.petit(), "les touches sont sur la fiche Raccourcis");
         assertFalse(poser.compris(), "poser est une action, pas une lecture");
         final Conseil valider = Acte1.construction(avec(ctx, "pose", "oui", "batiment", "townhall"));
-        assertEquals(Anchors.BUILD_DOCK, valider.ancre(), "les deux boutons dont parle la phrase");
+        assertEquals(Anchors.BUILD_DOCK, valider.ancre(), "les deux boutons du dock");
+        assertEquals("Bien placé ? Construis.", valider.texte());
     }
 
     @Test
     void maisonsSansBulle()
     {
         // The dock and the sheet say it: a bubble covered the ghost being placed (naif-3, 074)
-        final Contexte ctx = acte2().bati("residence", 0, 0).vu(Premieres.CONSTRUCTION).ctx(Parcours.LOGER);
+        final Contexte ctx = acte2().bati("residence", 0, 0).ctx(Parcours.LOGER);
         assertNull(Acte1.construction(avec(ctx, "pose", "non", "batiment", "residence", "maisons", "2")));
     }
 
@@ -217,7 +215,9 @@ class ConseilsChoixTest
     {
         final Contexte ctx = neuf().ctx(false);
         assertEquals(Anchors.TOWN_NAME_FIELD, Acte1.nom(avec(ctx, "vide", "oui", "refus", "non")).ancre());
-        assertEquals(Anchors.TOWN_NAME_CONFIRM, Acte1.nom(avec(ctx, "vide", "non", "refus", "non")).ancre());
+        final Conseil fonder = Acte1.nom(avec(ctx, "vide", "non", "refus", "non"));
+        assertEquals(Anchors.TOWN_NAME_CONFIRM, fonder.ancre());
+        assertNull(fonder.texte(), "le bouton dit « Fonder la ville »");
         assertNull(Acte1.nom(avec(ctx, "vide", "oui", "refus", "oui")), "le refus parle de lui-même");
     }
 
@@ -254,7 +254,7 @@ class ConseilsChoixTest
         final Contexte ctx = new E().bati("townhall", 1).ouvert("townhall").bati("warehouse", 1).ctx(Parcours.STOCK);
         final Conseil pres = Batiments.hutte(visibles(avec(ctx, "hutte", "warehouse", "loin", "non"), Anchors.WAREHOUSE_LIST));
         assertEquals(Batiments.ENTREPOT, pres.texte());
-        assertEquals(Batiments.RECHERCHE, pres.petit());
+        assertNull(pres.petit());
         assertTrue(pres.unique());
         assertNull(Batiments.hutte(visibles(avec(ctx, "hutte", "warehouse", "loin", "oui"), Anchors.WAREHOUSE_LIST)));
     }
@@ -298,7 +298,9 @@ class ConseilsChoixTest
         assertEquals(Batiments.BANQUE_DABORD, alerte.texte());
         final Contexte pret = acte2().bati("banque_regionale", 1).bati("mine_couronnes", 1).ctx(Parcours.OR);
         assertEquals(Parcours.FILONS, pret.tache().cle());
-        assertEquals(Batiments.JOUER, Batiments.hutte(visibles(avec(pret, "hutte", "mine_couronnes"), Anchors.MINE_PLAY)).texte());
+        final Conseil jouer = Batiments.hutte(visibles(avec(pret, "hutte", "mine_couronnes"), Anchors.MINE_PLAY));
+        assertEquals(Anchors.MINE_PLAY, jouer.ancre());
+        assertNull(jouer.texte());
         final Conseil cash = Batiments.hutte(visibles(avec(pret, "hutte", "mine_couronnes"), Anchors.MINE_CASH));
         assertEquals(Anchors.MINE_CASH, cash.ancre());
         assertNull(cash.texte());
@@ -308,10 +310,15 @@ class ConseilsChoixTest
     void recolteEtRecrutement()
     {
         final Contexte depot = acte2().bati("townhall", 2).bati("depot_regional", 1).ctx(Parcours.CAISSES);
-        assertEquals(Batiments.RECOLTE, Batiments.hutte(visibles(avec(depot, "hutte", "depot_regional"), Anchors.DEPOT_HARVEST)).texte());
+        final Conseil recolter = Batiments.hutte(visibles(avec(depot, "hutte", "depot_regional"), Anchors.DEPOT_HARVEST));
+        assertEquals(Anchors.DEPOT_HARVEST, recolter.ancre());
+        assertNull(recolter.texte());
+        assertNull(recolter.petit());
         final Contexte academie = acte2().bati("townhall", 2).bati("barracks", 1).bati("combatacademy", 1).ctx(Parcours.GARNISON);
-        assertEquals(Batiments.SOLDAT, Batiments.hutte(visibles(avec(academie, "hutte", "combatacademy"), Anchors.GARRISON_RECRUIT)).texte());
-        // In the nuggets' game (no « Ramasser » on screen): nothing over it, not even « Améliore ce bâtiment ici. »
+        final Conseil recruter = Batiments.hutte(visibles(avec(academie, "hutte", "combatacademy"), Anchors.GARRISON_RECRUIT));
+        assertEquals(Anchors.GARRISON_RECRUIT, recruter.ancre());
+        assertNull(recruter.texte());
+        // In the nuggets' game (no « Ramasser » on screen): nothing over it
         final Contexte mine = acte2().bati("banque_regionale", 1).bati("mine_couronnes", 1).ctx(Parcours.OR);
         assertNull(Batiments.hutte(visibles(avec(mine, "hutte", "mine_couronnes", "niveau", "1"), Anchors.HUT_LEVEL)));
         // Just recruited: no first-opening sentence repeating it
@@ -322,18 +329,17 @@ class ConseilsChoixTest
     @Test
     void premieresOuverturesUneBulleUneFois()
     {
-        final Contexte ctx = acte2().bati("banque_regionale", 1).ctx(true);
-        final Conseil banque = Batiments.hutte(visibles(avec(ctx, "hutte", "banque_regionale", "niveau", "1"), Anchors.BANQUE_TRESOR));
-        assertEquals("premiere.banque_regionale", banque.id());
-        assertTrue(banque.unique());
-        final Contexte vu = acte2().bati("banque_regionale", 1).vu("premiere.banque_regionale").ctx(true);
-        assertNull(Batiments.hutte(visibles(avec(vu, "hutte", "banque_regionale", "niveau", "1"), Anchors.BANQUE_TRESOR)));
-        // Any other built building: « Améliore ce bâtiment ici. » on its right column, once
-        final Conseil autre = Batiments.hutte(visibles(avec(ctx, "hutte", "lumberjack", "niveau", "1", "achetable", "oui"), Anchors.HUT_LEVEL));
-        assertEquals(Premieres.HUTTE, autre.id());
-        assertEquals(Anchors.HUT_LEVEL, autre.ancre());
-        // Only when its button can be pressed now (T7)
-        assertNull(Batiments.hutte(visibles(avec(ctx, "hutte", "lumberjack", "niveau", "1", "achetable", "non"), Anchors.HUT_LEVEL)));
+        final Contexte ctx = acte2().bati("barracks", 1).ctx(true);
+        final Conseil caserne = Batiments.hutte(visibles(avec(ctx, "hutte", "barracks", "niveau", "1"), Anchors.HUT_BODY));
+        assertEquals("premiere.barracks", caserne.id());
+        assertEquals("Recrute tes légionnaires à l'académie.", caserne.texte());
+        assertTrue(caserne.unique());
+        final Contexte vu = acte2().bati("barracks", 1).vu("premiere.barracks").ctx(true);
+        assertNull(Batiments.hutte(visibles(avec(vu, "hutte", "barracks", "niveau", "1"), Anchors.HUT_BODY)));
+        // The bank shows its Trésor, the visit said what it pays: no bubble
+        assertNull(Batiments.hutte(visibles(avec(acte2().bati("banque_regionale", 1).ctx(true), "hutte", "banque_regionale", "niveau", "1"), Anchors.BANQUE_TRESOR)));
+        // Any other built building: its « Passer au niveau N » says it, no bubble
+        assertNull(Batiments.hutte(visibles(avec(ctx, "hutte", "lumberjack", "niveau", "1", "achetable", "oui"), Anchors.HUT_LEVEL)));
     }
 
     // --- The card ---
@@ -364,14 +370,14 @@ class ConseilsChoixTest
         assertEquals(Anchors.category("FOOD"), c.ancre());
         assertNull(c.texte());
         // A type already placed: the stars alone
-        final Contexte deja = acte2().bati("chickenherder", 0).vu(Premieres.CATALOGUE).ctx(Parcours.NOURRIR);
+        final Contexte deja = acte2().bati("chickenherder", 0).ctx(Parcours.NOURRIR);
         assertNull(Acte1.catalogue(avec(deja, "categorie", "", "selection", "", "categorieCible", "FOOD")));
     }
 
     @Test
     void catalogueCadreOuvrirSurLaCarteDuBatiment()
     {
-        final Contexte ctx = acte2().bati("residence", 1, 1, 1, 1, 1).bati("banque_regionale", 1).bati("mine_couronnes", 1).vu(Premieres.CATALOGUE).ctx(Parcours.OR);
+        final Contexte ctx = acte2().bati("residence", 1, 1, 1, 1, 1).bati("banque_regionale", 1).bati("mine_couronnes", 1).ctx(Parcours.OR);
         // The task is not a building to place: no frame in the catalogue (naif-3, 078), the star and « Ouvrir » are enough
         assertNull(Acte1.catalogue(avec(ctx, "categorie", "", "selection", "mine_couronnes", "ouvrirCible", "mine_couronnes")));
         assertNull(Acte1.catalogue(avec(ctx, "categorie", "FOOD", "selection", "", "ouvrirCible", "mine_couronnes", "categorieOuvrir", "ECONOMY")));
@@ -453,7 +459,7 @@ class ConseilsChoixTest
         final Conseil bulle = Batiments.membres(visibles(ctx, Anchors.MEMBERS_INVITE));
         assertEquals(Anchors.MEMBERS_INVITE, bulle.ancre());
         assertEquals(Batiments.INVITER, bulle.texte());
-        assertEquals("Ta ville", bulle.choix().titre());
+        assertEquals("", bulle.choix().titre(), "sur la page Membres de sa ville, le titre n'apprenait rien");
         assertEquals("Je joue seul", bulle.choix().lien());
         assertEquals("Inviter", bulle.choix().bouton());
         assertFalse(bulle.compris());
@@ -470,7 +476,7 @@ class ConseilsChoixTest
         final E invite = acte2().action(Parcours.INVITATION);
         final Conseil suite = Batiments.membres(avec(invite.ctx(true), "envoyee", "oui"));
         assertEquals(Batiments.ID_MEMBRES_SUITE, suite.id());
-        assertEquals("Invitation envoyée. Ensuite : construis 5 habitations.", suite.texte());
+        assertEquals("Ensuite : construis 5 habitations.", suite.texte());
         assertTrue(suite.compris());
         assertNull(Batiments.membres(avec(invite.ctx(true), "envoyee", "non")));
         assertNull(Batiments.membres(avec(invite.vu(Batiments.ID_MEMBRES_SUITE).ctx(true), "envoyee", "oui")));
@@ -485,7 +491,7 @@ class ConseilsChoixTest
         assertEquals(Anchors.hubPage("INTENDANCE"), Batiments.hub(visibles(hub, Anchors.hubPage("INTENDANCE"))).ancre());
         final Conseil payer = Batiments.hub(visibles(hub, Anchors.hubPage("INTENDANCE"), Anchors.HUB_GRIEVANCES_PAY));
         assertEquals(Anchors.HUB_GRIEVANCES_PAY, payer.ancre());
-        assertEquals(Batiments.PAYER, payer.texte());
+        assertNull(payer.texte());
     }
 
     @Test
@@ -499,7 +505,7 @@ class ConseilsChoixTest
         assertEquals("Le chemin : dans « Aménagements ».", Acte1.catalogue(avec(ctx, "categorie", "FOOD", "selection", "").cale(true)).texte());
         assertEquals(Anchors.CATALOGUE_PATH, Acte1.catalogue(visibles(avec(ctx, "categorie", "GROUNDS", "selection", ""), Anchors.CATALOGUE_PATH)).ancre());
         // Build mode: the dock's steps, then its « Valider »
-        assertEquals(Acte1.CHEMIN_POSE, Acte1.construction(visibles(avec(ctx, "pose", "non", "batiment", ""), Anchors.BUILD_PATH_HINT)).texte());
+        assertNull(Acte1.construction(visibles(avec(ctx, "pose", "non", "batiment", ""), Anchors.BUILD_PATH_HINT)), "la ligne du dock dit chaque clic");
         final Conseil valider = Acte1.construction(visibles(avec(ctx, "pose", "non", "batiment", ""), Anchors.BUILD_PATH_CONFIRM));
         assertEquals(Anchors.BUILD_PATH_CONFIRM, valider.ancre());
         assertNull(valider.texte());
@@ -557,7 +563,6 @@ class ConseilsChoixTest
         assertNull(Acte1.muraille(avec(ctx, "etape", "points")));
         assertNull(Acte1.muraille(avec(ctx, "etape", "finir")));
         assertNull(Acte1.muraille(avec(ctx, "etape", "porte")));
-        assertNull(Premieres.ecran(avec(ctx, "murailles", "oui")));
         assertEquals(Anchors.WALL_PLAN_BUILD, Acte1.muraille(visibles(avec(ctx, "etape", "pret"), Anchors.WALL_PLAN_BUILD)).ancre());
         // Not followed: the planner is left alone
         assertNull(Acte1.muraille(avec(niveau2().ctx(true), "etape", "points")));
