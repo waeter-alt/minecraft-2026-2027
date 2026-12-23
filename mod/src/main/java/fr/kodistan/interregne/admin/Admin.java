@@ -98,7 +98,8 @@ public final class Admin
         final AdminData data = AdminData.get(server);
         return new AdminOpenPayload(pause.paused(), pause.by(), open == null ? "" : open, mode(forcing), AdminSnapshots.warCount(Wars.get(server)),
           server.getPlayerCount(), data.isTesteur(player.getUUID()), data.mayFoundAgain(player.getUUID()), data.citeArrivee() != null,
-          empire.titheActive(), defaut, ouvrir);
+          empire.titheActive(), defaut, ouvrir, fr.kodistan.interregne.admin.tablette.Estrade.get(server).seatCount(),
+          fr.kodistan.interregne.admin.tablette.PublicAssis.active() ? fr.kodistan.interregne.admin.tablette.PublicAssis.seatedCount(server) : -1);
     }
 
     static byte mode(final ArenaRotation.Forcing forcing)
@@ -135,6 +136,9 @@ public final class Admin
             {
                 return 0;
             }
+            // The tablet is the usual way in; the command still opens the window, as a fallback
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal(fr.kodistan.interregne.admin.tablette.Tablette.give(player))
+              .withStyle(net.minecraft.ChatFormatting.GOLD), true);
             PacketDistributor.sendToPlayer(player, header(player, true));
             return 1;
         }));

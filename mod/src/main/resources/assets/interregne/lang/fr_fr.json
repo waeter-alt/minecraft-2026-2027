@@ -466,6 +466,8 @@
   "subtitles.interregne.archer.shoot": "Effort d'archère",
   "subtitles.interregne.archer.death": "Archère meurt",
   "item.interregne.arena_bat": "Batte de baseball",
+  "item.interregne.tablette_admin": "Tablette d'administration",
+  "entity.interregne.siege_estrade": "Siège d'estrade",
   "item.interregne.arena_banner": "Bannière de renforts",
   "item.interregne.arena_crystal_small": "Petit cristal de recharge",
   "item.interregne.arena_crystal_large": "Gros cristal de recharge",
