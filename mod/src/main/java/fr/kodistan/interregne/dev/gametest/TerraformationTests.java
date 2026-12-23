@@ -175,6 +175,8 @@ public final class TerraformationTests
 
     private static void jouer(final Scene s, final Script script)
     {
+        // Les plans des bâtiments se lisent sur un autre fil : les délais comptés en ticks partent d'une ville prête
+        script.etapes.add(0, () -> Terraformation.plansPrets(s.level, s.ville));
         final int[] i = {0};
         final boolean[] fini = {false};
         s.helper.onEachTick(() -> {
@@ -685,6 +687,14 @@ public final class TerraformationTests
         tenu(helper, "terra_tenu_foret", true);
     }
 
+    /**
+     * Charge : au plus {@value #LENTS_TOLERES} ticks sur 600 au-delà de la cible de 15 ms (conception 2.5), et aucun au-delà
+     * de {@value #GEL_NS} ns (un tick entier, le gel). La tolérance couvre la machine partagée : un tick y est parfois ralenti
+     * dix fois d'un coup, toutes étapes confondues (lecture, brosse), sans ramasse-miettes (journal du tick lent).
+     */
+    private static final int LENTS_TOLERES = 2;
+    private static final long GEL_NS = 50_000_000L;
+
     private static void tenu(final GameTestHelper helper, final String nom, final boolean foret)
     {
         final Scene s = scene(helper, nom, 44, R, (dx, dz) -> 0, false);
@@ -706,7 +716,8 @@ public final class TerraformationTests
         final int idB = prochainGeste++;
         final int duree = 600;
         final Script sc = new Script();
-        sc.attendre(5).faire(Terraformation::remettreMesure);
+        // Le premier geste lit les plans des bâtiments, comme au démarrage du serveur : ces ticks-là sont mesurés aussi
+        sc.attendre(5).faire(Terraformation::remettreMesure).faire(Terraformation::oublierPlans);
         for (int t = 0; t < duree; t++)
         {
             final boolean debut = t == 0;
@@ -723,9 +734,11 @@ public final class TerraformationTests
             Terraformation.recevoirFin(b, new TerraFinPayload(idB));
         }).jusqua(() -> !Terraformation.actif(s.joueur()) && !Terraformation.actif(b)).faire(() -> {
             final long[] m = Terraformation.mesure();
-            InterregneMod.LOGGER.info("[Terraformation] mesure {} : pinceau 21 tenu 30 s par 2 joueurs, {} arbres ; temps max de l'outil en un tick {} ms, moyenne {} ms sur {} ticks ; historique {} + {} positions",
+            InterregneMod.LOGGER.info("[Terraformation] mesure {} : pinceau 21 tenu 30 s par 2 joueurs, {} arbres ; temps max de l'outil en un tick {} ms, moyenne {} ms sur {} ticks, {} au-delà de 15 ms ; historique {} + {} positions",
               foret ? "forêt" : "herbe", nArbres, String.format(java.util.Locale.ROOT, "%.2f", m[0] / 1e6), String.format(java.util.Locale.ROOT, "%.2f", m[1] / 1e6),
-              m[2], Terraformation.positions(s.joueur()), Terraformation.positions(b));
+              m[2], m[3], Terraformation.positions(s.joueur()), Terraformation.positions(b));
+            check(m[3] <= LENTS_TOLERES, m[3] + " ticks au-delà de 15 ms, " + LENTS_TOLERES + " au plus (conception 2.5)");
+            check(m[0] < GEL_NS, "l'outil a pris " + String.format(java.util.Locale.ROOT, "%.1f", m[0] / 1e6) + " ms en un tick : gel");
             check(Terraformation.etat(s.joueur()).annulables() == 1 && Terraformation.etat(b).annulables() == 1, "les deux gestes tenus doivent être annulables");
             check(sol(s, -16, 0) > s.h + 6 && sol(s, 16, 0) < s.h - 6, "les gestes tenus n'ont presque rien fait : " + (sol(s, -16, 0) - s.h) + ", "
                                                                      + (sol(s, 16, 0) - s.h));

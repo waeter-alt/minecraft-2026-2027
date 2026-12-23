@@ -1,9 +1,13 @@
 package fr.kodistan.interregne.terrain;
 
+import com.ldtteam.structurize.api.RotationMirror;
+import com.ldtteam.structurize.blueprints.v1.Blueprint;
+import com.ldtteam.structurize.storage.StructurePacks;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.api.colony.permissions.Action;
+import com.minecolonies.api.util.ColonyUtils;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.PlacementOverlap;
@@ -18,6 +22,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Tuple;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -38,6 +43,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 /**
  * L'outil de terraformation côté serveur (conception v2, 2.5) : la brosse en temps réel.
@@ -46,8 +55,9 @@ import java.util.UUID;
  *   Chaque passe est revalidée (droit de poser, ville, dimension, portée, bornes), mise dans la file du joueur
  *   ({@value #FILE} passes, jamais jetées ; au-delà les passes immobiles sont fondues), complétée de centres
  *   intermédiaires si la souris a sauté, puis rejouée sur le monde par {@link Brosse} et écrite par {@link Terrassier}.</li>
- *   <li>Budget global par tick, à tour de rôle entre joueurs : {@value #LUS_PAR_TICK} colonnes lues et
- *   {@value #ECRITS_PAR_TICK} blocs écrits, arbres compris.</li>
+ *   <li>Budget global par tick, à tour de rôle entre joueurs : {@value #LUS_PAR_TICK} colonnes lues,
+ *   {@value #ECRITS_PAR_TICK} blocs écrits, arbres compris, et rien de nouveau après {@value #TEMPS_PAR_TICK} ns. Les plans
+ *   des bâtiments (pour leur emprise) se lisent sur un autre fil.</li>
  *   <li>Tout ce qu'un geste écrit va dans son journal (clé {@code long}, palette, entité de bloc à part) : annuler et
  *   rétablir, revalidés, par colonne entière ; une colonne bâtie, intouchable, occupée ou changée depuis est gardée.
  *   {@value #PLAFOND_JOUEUR} positions par joueur, {@value #PLAFOND_SERVEUR} pour le serveur : au-delà, les plus vieux
@@ -78,6 +88,15 @@ public final class Terraformation
     public static final int SANS_PASSE = 10;
     public static final int LUS_PAR_TICK = 400;
     public static final int ECRITS_PAR_TICK = 2000;
+    /**
+     * Au-delà de ce temps dans un tick, plus rien ne commence (passe, lot d'écriture, colonne d'annulation) : ce qui est
+     * commencé finit, quelques ms au plus. Les plafonds en nombre ne suffisaient pas : une passe dont les colonnes sont déjà
+     * connues ne lit presque rien, et rien ne bornait le nombre de passes jouées dans un tick (ticks de 16 à 18 ms mesurés à
+     * deux joueurs).
+     */
+    public static final long TEMPS_PAR_TICK = 6_000_000L;
+    /** Les écritures se font par lots de cette taille, l'échéance revue entre deux lots. */
+    private static final int LOT_ECRITS = 256;
     public static final int PLAFOND_JOUEUR = 600_000;
     public static final int PLAFOND_SERVEUR = 3_000_000;
 
@@ -88,18 +107,33 @@ public final class Terraformation
     private static final Map<UUID, Session> SESSIONS = new LinkedHashMap<>();
     /** Boîtes des bâtiments déjà lues (voir {@link #boite}). */
     private static final Map<String, BoundingBox> BOITES = new HashMap<>();
-    private static final List<String> BOITES_LUES_CE_TICK = new ArrayList<>();
+    /** Plans du niveau max en lecture sur {@link #LECTEUR}, par pack et chemin. */
+    private static final Map<String, Future<Blueprint>> PLANS_EN_LECTURE = new HashMap<>();
+    /** Emprise d'un plan tourné relative à sa position, par pack, chemin et rotation (voir {@link #decalage}). */
+    private static final Map<String, int[]> DECALAGES = new HashMap<>();
+    /** Notre fil de lecture des plans : ni celui de Structurize (IOPool) ni celui de la génération, souvent occupés des secondes. */
+    private static final ExecutorService LECTEUR = Executors.newSingleThreadExecutor(r -> {
+        final Thread t = new Thread(r, "Interregne plans terraformation");
+        t.setDaemon(true);
+        return t;
+    });
     private static final int BOITES_MAX = 2048;
     private static final BoundingBox PARTOUT = new BoundingBox(-30_000_000, -2048, -30_000_000, 30_000_000, 2048, 30_000_000);
     private static long sequence;
     private static long tick;
     private static int tour;
     private static int detteLus;
+    private static long echeance;
     private static long tempsMax;
     /** Ce que le tick en cours a passé à chaque étape (ns), pour le journal d'un tick lent. */
     private static long tOuverture, tLecture, tBrosse, tEcriture, tHistoire;
+    /** Colonnes que la brosse a lues elle-même pendant la passe (frange du talus), hors du carré lu dans le budget. */
+    private static long tFrange;
+    private static int nFrange;
     private static long dernierTickLent = -1_000;
-    private static final long TICK_LENT = 20_000_000L;
+    /** La cible de la conception (2.5) : l'outil n'ajoute pas plus de 15 ms à un tick ; au-delà, le détail va au journal. */
+    public static final long CIBLE_TICK = 15_000_000L;
+    private static long ticksLents;
     private static long tempsTotal;
     private static long ticksMesures;
 
@@ -195,24 +229,16 @@ public final class Terraformation
         }
 
         /**
-         * Les boîtes des bâtiments, une fois par geste : celles déjà connues d'un coup, une seule à lire par tick (lire un
-         * plan coûte des dizaines de millisecondes).
+         * Les boîtes des bâtiments, une fois par geste. Un plan pas encore lu l'est sur un autre fil : le geste attend
+         * les ticks suivants sans rien jouer (une fois par plan et par serveur, quelques ticks).
          *
          * @return vrai quand la règle est prête
          */
         boolean preparer()
         {
-            boolean lu = false;
-            while (boites.size() < batiments.size())
+            if (!boites(level, batiments, boites, false))
             {
-                final BoundingBox b = boite(level, batiments.get(boites.size()), !lu);
-                if (b == null)
-                {
-                    return false;
-                }
-                lu |= !BOITES_LUES_CE_TICK.isEmpty();
-                BOITES_LUES_CE_TICK.clear();
-                boites.add(b);
+                return false;
             }
             intouchable = intouchable(level, colony, boites);
             return true;
@@ -425,7 +451,11 @@ public final class Terraformation
     {
         final Histoire h;
         final boolean retablir;
-        final SondeSol.Intouchable intouchable;
+        final IColony colony;
+        final List<IBuilding> batiments;
+        /** Null tant que les boîtes des bâtiments ne sont pas toutes connues (voir {@link Geste#preparer}). */
+        @Nullable
+        SondeSol.Intouchable intouchable;
         final Long2ObjectOpenHashMap<IntArrayList> sol = new Long2ObjectOpenHashMap<>();
         final Long2ObjectOpenHashMap<IntArrayList> arbres = new Long2ObjectOpenHashMap<>();
         final long[] colonnes;
@@ -436,11 +466,12 @@ public final class Terraformation
         int curseur;
         int gardees;
 
-        Operation(final Histoire h, final boolean retablir, final SondeSol.Intouchable intouchable)
+        Operation(final Histoire h, final boolean retablir, final IColony colony)
         {
             this.h = h;
             this.retablir = retablir;
-            this.intouchable = intouchable;
+            this.colony = colony;
+            this.batiments = List.copyOf(colony.getBuildingManager().getBuildings().values());
             final LongArrayList ordre = new LongArrayList();
             for (int i = 0; i < h.taille(); i++)
             {
@@ -614,12 +645,7 @@ public final class Terraformation
             return;
         }
         pile.removeLast();
-        final List<BoundingBox> boites = new ArrayList<>();
-        for (final IBuilding b : colony.getBuildingManager().getBuildings().values())
-        {
-            boites.add(boite(h.level, b, true));
-        }
-        s.op = new Operation(h, p.retablir(), intouchable(h.level, colony, boites));
+        s.op = new Operation(h, p.retablir(), colony);
         s.gardees = 0;
         s.bloque = false;
         envoyer(s);
@@ -683,6 +709,7 @@ public final class Terraformation
             return;
         }
         final long t0 = System.nanoTime();
+        final long gc0 = tempsGc();
         final List<Session> actives = new ArrayList<>();
         for (final Session s : SESSIONS.values())
         {
@@ -696,7 +723,9 @@ public final class Terraformation
             detteLus = 0;
             return;
         }
-        tOuverture = tLecture = tBrosse = tEcriture = tHistoire = 0;
+        tOuverture = tLecture = tBrosse = tEcriture = tHistoire = tFrange = 0;
+        nFrange = 0;
+        echeance = t0 + TEMPS_PAR_TICK;
         final Budget total = new Budget(LUS_PAR_TICK - detteLus, ECRITS_PAR_TICK);
         final int n = actives.size();
         final int debut = Math.floorMod(tour++, n);
@@ -723,11 +752,15 @@ public final class Terraformation
         }
         detteLus = Math.max(0, -total.lus);
         final long dt = System.nanoTime() - t0;
-        if (dt > TICK_LENT && tick - dernierTickLent >= 100)
+        if (dt > CIBLE_TICK && tick - dernierTickLent >= 100)
         {
             dernierTickLent = tick;
-            InterregneMod.LOGGER.info("[Terraformation] tick lent : {} ms (boîtes {}, lecture {}, brosse {}, écriture {}, historique {}) pour {} joueur(s)",
-              ms(dt), ms(tOuverture), ms(tLecture), ms(tBrosse), ms(tEcriture), ms(tHistoire), n);
+            InterregneMod.LOGGER.info("[Terraformation] tick lent : {} ms (boîtes {}, lecture {}, brosse {} dont {} colonnes de frange lues en {}, écriture {}, historique {} ; ramasse-miettes {}) pour {} joueur(s)",
+              ms(dt), ms(tOuverture), ms(tLecture), ms(tBrosse), nFrange, ms(tFrange), ms(tEcriture), ms(tHistoire), tempsGc() - gc0, n);
+        }
+        if (dt > CIBLE_TICK)
+        {
+            ticksLents++;
         }
         tempsMax = Math.max(tempsMax, dt);
         tempsTotal += dt;
@@ -739,6 +772,10 @@ public final class Terraformation
     {
         while (true)
         {
+            if (System.nanoTime() > echeance)
+            {
+                return;
+            }
             if (s.op != null)
             {
                 final long t = System.nanoTime();
@@ -753,11 +790,11 @@ public final class Terraformation
                     return;
                 }
                 final long t = System.nanoTime();
-                b.ecrits -= s.ecriture.pousser(b.ecrits);
+                b.ecrits -= s.ecriture.pousser(Math.min(b.ecrits, LOT_ECRITS));
                 tEcriture += System.nanoTime() - t;
                 if (!s.ecriture.fini())
                 {
-                    return;
+                    continue;
                 }
                 s.ecriture = null;
                 continue;
@@ -898,8 +935,12 @@ public final class Terraformation
                 return c;
             }
             lus[0]++;
-            return lire(g.level, x, z, g.intouchable);
+            final long t = System.nanoTime();
+            final Sol.Colonne lue = lire(g.level, x, z, g.intouchable);
+            tFrange += System.nanoTime() - t;
+            return lue;
         }, r.x(), r.z(), d);
+        nFrange += lus[0];
         g.cache.clear();
         tBrosse += System.nanoTime() - t1;
         b.lus -= lus[0];
@@ -1058,7 +1099,11 @@ public final class Terraformation
     private static void operer(final Session s, final Budget b)
     {
         final Operation op = s.op;
-        while (!op.fini() && b.ecrits > 0 && b.lus > 0)
+        if (op.intouchable == null && !preparer(op, false))
+        {
+            return;
+        }
+        while (!op.fini() && b.ecrits > 0 && b.lus > 0 && System.nanoTime() <= echeance)
         {
             final long c = op.colonnes[op.curseur++];
             b.lus--;
@@ -1070,9 +1115,25 @@ public final class Terraformation
         }
     }
 
+    /** Les boîtes des bâtiments de l'opération ; {@code attendre} : bloquer jusqu'aux plans (fin de session). */
+    private static boolean preparer(final Operation op, final boolean attendre)
+    {
+        final List<BoundingBox> boites = new ArrayList<>();
+        if (!boites(op.h.level, op.batiments, boites, attendre))
+        {
+            return false;
+        }
+        op.intouchable = intouchable(op.h.level, op.colony, boites);
+        return true;
+    }
+
     private static void finirOperation(final Session s)
     {
         final Operation op = s.op;
+        if (op.intouchable == null)
+        {
+            preparer(op, true);
+        }
         while (!op.fini())
         {
             colonne(op, op.colonnes[op.curseur++]);
@@ -1281,29 +1342,131 @@ public final class Terraformation
     }
 
     /**
+     * Les boîtes de ces bâtiments, dans leur ordre, dans {@code boites} : vrai quand elles sont toutes connues. Les plans
+     * manquants sont tous demandés d'un coup à {@link #LECTEUR}.
+     */
+    private static boolean boites(final ServerLevel level, final List<IBuilding> batiments, final List<BoundingBox> boites, final boolean attendre)
+    {
+        boites.clear();
+        boolean pretes = true;
+        for (final IBuilding b : batiments)
+        {
+            final BoundingBox boite = boite(level, b, attendre);
+            if (boite == null)
+            {
+                pretes = false;
+            }
+            else
+            {
+                boites.add(boite);
+            }
+        }
+        if (!pretes)
+        {
+            boites.clear();
+        }
+        return pretes;
+    }
+
+    /**
      * La boîte d'un bâtiment au niveau max (+ ce qu'il occupe déjà), gardée tant que le bâtiment ne change ni de plan, ni
-     * de niveau, ni de place.
+     * de niveau, ni de place. Le plan du niveau max se lit sur un autre fil : le lire sur celui du serveur prenait 50 à 100 ms
+     * d'un tick (mesuré par le GameTest du pinceau tenu).
      *
-     * @param lire faux : rendre null plutôt que lire un plan absent du cache
+     * @param attendre faux : rendre null tant que le plan se lit
      */
     @Nullable
-    private static BoundingBox boite(final ServerLevel level, final IBuilding b, final boolean lire)
+    private static BoundingBox boite(final ServerLevel level, final IBuilding b, final boolean attendre)
     {
         final String cle = level.dimension().location() + "|" + b.getPosition().asLong() + "|" + b.getStructurePack() + "|" + b.getBlueprintPath() + "|"
                              + b.getBuildingLevel() + "|" + b.getMaxBuildingLevel() + "|" + b.getRotationMirror() + "|" + b.getCorners().getA() + "|"
                              + b.getCorners().getB();
         BoundingBox boite = BOITES.get(cle);
-        if (boite == null && lire)
+        if (boite != null)
         {
-            if (BOITES.size() >= BOITES_MAX)
-            {
-                BOITES.clear();
-            }
-            boite = PlacementOverlap.existingBox(level, b, PARTOUT);
-            BOITES.put(cle, boite);
-            BOITES_LUES_CE_TICK.add(cle);
+            return boite;
         }
+        final BoundingBox actuelle = BoundingBox.fromCorners(b.getCorners().getA(), b.getCorners().getB());
+        final String plus = b.getBuildingLevel() >= b.getMaxBuildingLevel() ? null : PlacementOverlap.cheminNiveau(b.getBlueprintPath(), b.getMaxBuildingLevel());
+        if (plus == null)
+        {
+            boite = actuelle;
+        }
+        else
+        {
+            final int[] d = decalage(level, b.getStructurePack(), plus, b.getRotationMirror(), attendre);
+            if (d == null)
+            {
+                return null;
+            }
+            final BlockPos p = b.getPosition();
+            boite = d.length == 0 ? actuelle : new BoundingBox(Math.min(actuelle.minX(), p.getX() + d[0]), Math.min(actuelle.minY(), p.getY() + d[1]),
+              Math.min(actuelle.minZ(), p.getZ() + d[2]), Math.max(actuelle.maxX(), p.getX() + d[3]), Math.max(actuelle.maxY(), p.getY() + d[4]),
+              Math.max(actuelle.maxZ(), p.getZ() + d[5]));
+        }
+        if (BOITES.size() >= BOITES_MAX)
+        {
+            BOITES.clear();
+        }
+        BOITES.put(cle, boite);
         return boite;
+    }
+
+    /**
+     * L'emprise d'un plan tourné, relative à la position du bâtiment ({@code min x, y, z, max x, y, z}), comme
+     * {@code ColonyUtils.calculateCorners} la donne : une fois par plan et rotation pour tout le serveur. Le plan est lu sur
+     * notre propre fil (le lire ici prenait 50 à 100 ms d'un tick) ; seule la rotation (quelques ms) se fait ici.
+     *
+     * @return null tant que le plan se lit ; un tableau vide pour un plan illisible
+     */
+    @Nullable
+    private static int[] decalage(final ServerLevel level, final String pack, final String chemin, final RotationMirror rotation, final boolean attendre)
+    {
+        final String cle = pack + "|" + chemin + "|" + rotation;
+        final int[] connu = DECALAGES.get(cle);
+        if (connu != null)
+        {
+            return connu;
+        }
+        final String clePlan = pack + "|" + chemin;
+        Future<Blueprint> lecture = PLANS_EN_LECTURE.get(clePlan);
+        if (lecture == null)
+        {
+            final var acces = level.registryAccess();
+            lecture = LECTEUR.submit(() -> StructurePacks.getBlueprint(pack, chemin, true, acces));
+            PLANS_EN_LECTURE.put(clePlan, lecture);
+        }
+        if (!attendre && !lecture.isDone())
+        {
+            return null;
+        }
+        PLANS_EN_LECTURE.remove(clePlan);
+        Blueprint plan = null;
+        try
+        {
+            plan = lecture.get();
+        }
+        catch (final InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+        }
+        catch (final ExecutionException | RuntimeException e)
+        {
+            plan = null;
+        }
+        int[] d = new int[0];
+        if (plan != null)
+        {
+            final Tuple<BlockPos, BlockPos> coins = ColonyUtils.calculateCorners(BlockPos.ZERO, level, plan, rotation);
+            final BoundingBox r = BoundingBox.fromCorners(coins.getA(), coins.getB());
+            d = new int[] {r.minX(), r.minY(), r.minZ(), r.maxX(), r.maxY(), r.maxZ()};
+        }
+        if (DECALAGES.size() >= BOITES_MAX)
+        {
+            DECALAGES.clear();
+        }
+        DECALAGES.put(cle, d);
+        return d;
     }
 
     private static Sol.Colonne lire(final ServerLevel level, final int x, final int z, final SondeSol.Intouchable intouchable)
@@ -1331,6 +1494,17 @@ public final class Terraformation
         return String.format(java.util.Locale.ROOT, "%.1f", ns / 1e6);
     }
 
+    /** Temps passé (ms) par la JVM à ramasser les miettes depuis son démarrage. */
+    private static long tempsGc()
+    {
+        long t = 0;
+        for (final java.lang.management.GarbageCollectorMXBean gc : java.lang.management.ManagementFactory.getGarbageCollectorMXBeans())
+        {
+            t += Math.max(0, gc.getCollectionTime());
+        }
+        return t;
+    }
+
     private static long colonneDe(final long pos)
     {
         return cle(BlockPos.getX(pos), BlockPos.getZ(pos));
@@ -1344,6 +1518,12 @@ public final class Terraformation
     {
         final Session s = SESSIONS.get(player.getUUID());
         return s == null ? TerraEtatPayload.VIDE : s.etat();
+    }
+
+    /** Vrai quand les boîtes de tous les bâtiments de la ville sont connues (sinon leurs plans sont demandés). */
+    public static boolean plansPrets(final ServerLevel level, final IColony colony)
+    {
+        return boites(level, List.copyOf(colony.getBuildingManager().getBuildings().values()), new ArrayList<>(), false);
     }
 
     /** Vrai tant que ce joueur a une passe en file, un geste ouvert, une écriture ou une opération en cours. */
@@ -1360,14 +1540,25 @@ public final class Terraformation
         return s == null ? 0 : s.positions();
     }
 
-    /** Temps maximal (ns) pris par l'outil en un tick depuis la dernière remise à zéro, puis le temps moyen d'un tick actif. */
+    /**
+     * Depuis la dernière remise à zéro : temps maximal (ns) pris par l'outil en un tick, temps moyen d'un tick actif, ticks
+     * actifs, et ceux au-delà de {@link #CIBLE_TICK}.
+     */
     public static long[] mesure()
     {
-        return new long[] {tempsMax, ticksMesures == 0 ? 0 : tempsTotal / ticksMesures, ticksMesures};
+        return new long[] {tempsMax, ticksMesures == 0 ? 0 : tempsTotal / ticksMesures, ticksMesures, ticksLents};
+    }
+
+    /** Oublie les boîtes et les plans connus : le prochain geste repart de plans à lire, comme au démarrage du serveur. */
+    public static void oublierPlans()
+    {
+        BOITES.clear();
+        DECALAGES.clear();
     }
 
     public static void remettreMesure()
     {
+        ticksLents = 0;
         tempsMax = 0;
         tempsTotal = 0;
         ticksMesures = 0;
