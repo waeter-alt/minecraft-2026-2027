@@ -25,7 +25,7 @@ public final class Yields
      * would let reversible recipes (ingot to block and back) duplicate items forever.
      */
     private static final Set<String> RAW_PRODUCERS = Set.of(
-      "miner", "simplequarry", "mediumquarry", "largequarry", "lumberjack", "farmer", "plantation", "florist",
+      "miner", "netherworker", "simplequarry", "mediumquarry", "largequarry", "lumberjack", "farmer", "plantation", "florist",
       "fisherman", "cowboy", "shepherd", "chickenherder", "swineherder", "rabbithutch", "beekeeper");
 
     private static final double MIN_HAPPINESS_SHARE = 0.3;

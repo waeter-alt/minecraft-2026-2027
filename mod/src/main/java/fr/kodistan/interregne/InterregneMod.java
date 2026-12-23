@@ -103,6 +103,7 @@ public class InterregneMod
         fr.kodistan.interregne.ecurie.EcurieService.registerPayloads(registrar);
         fr.kodistan.interregne.commerce.CommerceNetwork.register(registrar);
         fr.kodistan.interregne.garrison.GarrisonNetwork.register(registrar);
+        fr.kodistan.interregne.mines.MinesNetwork.register(registrar);
         fr.kodistan.interregne.music.MusicNetwork.register(registrar);
         ColonyNetwork.register(registrar);
         EconomyNetwork.register(registrar);
