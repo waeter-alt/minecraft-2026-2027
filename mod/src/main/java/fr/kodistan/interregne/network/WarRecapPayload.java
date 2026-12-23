@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.entity.BannerPatternLayers;
  * member of both colonies ({@code victory} from the receiver's side). Figures are the whole war's.
  * <p>
  * The winner is the attacker after a {@link #CONQUEST} or a {@link #CAPITULATION}, the defender after an {@link #ABANDON}
- * or a {@link #REDDITION};
+ * a {@link #REDDITION} or a {@link #REPOUSSE};
  * for {@link #BREAK}, the colony that broke the alliance.
  *
  * @param outcome       how it ended: {@link #CONQUEST}, {@link #CAPITULATION}, {@link #ABANDON}, {@link #REDDITION} or {@link #BREAK}
@@ -47,6 +47,8 @@ public record WarRecapPayload(boolean victory, int outcome, String winner, Strin
     public static final int BREAK        = 3;
     /** The defender demanded the attacker's surrender: the defender wins, the attacker pays a tribute. */
     public static final int REDDITION    = 4;
+    /** An assault was repelled: the attacker loses the war, as after a demanded surrender (Duncan, 2026-12-24). */
+    public static final int REPOUSSE     = 5;
 
     public static final Type<WarRecapPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "war_recap"));
 
@@ -83,7 +85,7 @@ public record WarRecapPayload(boolean victory, int outcome, String winner, Strin
     /** Whether the receiver's colony was the one that declared the war. */
     public boolean attacking()
     {
-        return victory != (outcome == ABANDON || outcome == REDDITION);
+        return victory != (outcome == ABANDON || outcome == REDDITION || outcome == REPOUSSE);
     }
 
     @Override
