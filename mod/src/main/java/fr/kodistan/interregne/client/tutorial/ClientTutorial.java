@@ -13,6 +13,7 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.hut.ColonyHubScreen;
 import fr.kodistan.interregne.client.hut.HutScreen;
 import fr.kodistan.interregne.network.BandeauPayload;
+import fr.kodistan.interregne.network.RivaleSyncPayload;
 import fr.kodistan.interregne.network.TutorialActionPayload;
 import fr.kodistan.interregne.network.TutorialSyncPayload;
 import fr.kodistan.interregne.tutorial.Parcours;
@@ -389,27 +390,92 @@ public final class ClientTutorial
         {
             return sortie;
         }
-        final Parcours.Tache tache = tache();
-        if (tache == null)
+        final String type = GesteHud.cibleType();
+        if (fr.kodistan.interregne.client.tutorial.conseils.Cartes.RIVALE.equals(type))
+        {
+            final RivaleSyncPayload rivale = RivaleSyncPayload.lastReceived;
+            return rivale.pos() == 0L ? null : BlockPos.of(rivale.pos());
+        }
+        final IBuildingView view = type == null ? null : building(type);
+        return view == null ? null : view.getPosition();
+    }
+
+    // --- The rival town of the war act (tutorial.Rivale) ---
+
+    /**
+     * The phase of the town's rival, {@link RivaleSyncPayload#AUCUNE} without one.
+     */
+    public static int phaseRivale()
+    {
+        return RivaleSyncPayload.lastReceived.phase();
+    }
+
+    public static String nomRivale()
+    {
+        return RivaleSyncPayload.lastReceived.nom();
+    }
+
+    /**
+     * Whether this line of the diplomacy page is the town's rival: same town hall column (or same name).
+     */
+    public static boolean estRivale(final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry)
+    {
+        final RivaleSyncPayload rivale = RivaleSyncPayload.lastReceived;
+        if (rivale.phase() == RivaleSyncPayload.AUCUNE || rivale.pos() == 0L)
+        {
+            return false;
+        }
+        final BlockPos pos = BlockPos.of(rivale.pos());
+        return entry.x() == pos.getX() && entry.z() == pos.getZ() || !rivale.nom().isEmpty() && rivale.nom().equals(entry.name());
+    }
+
+    /**
+     * The rival's line on the diplomacy page of this town, as the client last received it, or null.
+     */
+    @Nullable
+    public static fr.kodistan.interregne.network.DiplomacySyncPayload.Entry ligneRivale(final int colony)
+    {
+        final fr.kodistan.interregne.network.DiplomacySyncPayload sync = fr.kodistan.interregne.client.hut.ClientDiplomacy.of(colony);
+        if (sync == null)
         {
             return null;
         }
-        final String type = switch (tache.type())
+        for (final var entry : sync.entries())
         {
-            case OUVRIR -> tache.cle();
-            case ACTION -> switch (tache.cle())
+            if (estRivale(entry))
             {
-                case Parcours.RECOLTE -> "depot_regional";
-                case Parcours.FILONS -> "mine_couronnes";
-                case Parcours.RECRUTEMENT -> "combatacademy";
-                // The binôme is invited from the town hall's Membres page
-                case Parcours.INVITATION, Parcours.SOIN -> "townhall";
-                default -> null;
-            };
-            case BATIR -> tache.nombre() == 1 && tache.niveau() > 1 ? tache.cle() : null;
-        };
-        final IBuildingView view = type == null ? null : building(type);
-        return view == null ? null : view.getPosition();
+                return entry;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * At war with the rival and no troops out (its assault lost, or never launched): « Lance l'assaut » is to do again.
+     * False when the client does not know (the diplomacy page never asked).
+     */
+    public static boolean relancer()
+    {
+        final IColonyView colony = colony();
+        final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry = colony == null ? null : ligneRivale(colony.getID());
+        // 5: the war is ours and open (HubDiplomacyPage.A_WAR_OUT)
+        return entry != null && entry.status() == 5 && entry.campaign() == fr.kodistan.interregne.network.DiplomacySyncPayload.CAMPAIGN_NONE;
+    }
+
+    /**
+     * The war act's facts for the card and the bubbles (Cartes.RIVALE_NOM, RIVALE_PHASE, RELANCER).
+     */
+    public static Map<String, String> faitsRivale()
+    {
+        final Map<String, String> faits = new HashMap<>();
+        faits.put(fr.kodistan.interregne.client.tutorial.conseils.Cartes.RIVALE_NOM, nomRivale());
+        faits.put(fr.kodistan.interregne.client.tutorial.conseils.Cartes.RIVALE_PHASE, Integer.toString(phaseRivale()));
+        final Parcours.Tache tache = tache();
+        if (tache != null && tache.type() == Parcours.Tache.Type.ACTION && tache.cle().equals(Parcours.CONQUETE))
+        {
+            faits.put(fr.kodistan.interregne.client.tutorial.conseils.Cartes.RELANCER, relancer() ? "oui" : "non");
+        }
+        return faits;
     }
 
     // --- A place shown a moment ---
@@ -716,6 +782,7 @@ public final class ClientTutorial
         {
             state = null;
             TutorialSyncPayload.lastReceived = null;
+            RivaleSyncPayload.lastReceived = RivaleSyncPayload.VIDE;
             PremierChevalClient.receive(null);
             sent.clear();
             seenLocally.clear();

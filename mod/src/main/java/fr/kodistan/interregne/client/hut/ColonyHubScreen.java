@@ -110,6 +110,12 @@ public final class ColonyHubScreen extends ParchmentScreen
     ITownHallView townHall;
     final IColonyView colony;
     Page page = Page.OVERVIEW;
+
+    /** The page shown, by its enum name ({@code DIPLOMACY}): the tutorial frames a tab only when it is another one. */
+    public String pageName()
+    {
+        return page.name();
+    }
     /**
      * The tool whose page shows in place of the hub's own (« Permissions »…), lit in the left column; null on the hub.
      */

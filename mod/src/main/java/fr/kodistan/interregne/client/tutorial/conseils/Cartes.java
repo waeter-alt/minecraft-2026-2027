@@ -2,6 +2,7 @@ package fr.kodistan.interregne.client.tutorial.conseils;
 
 import fr.kodistan.interregne.client.tutorial.Contexte;
 import fr.kodistan.interregne.client.tutorial.consigne.Consigne;
+import fr.kodistan.interregne.network.RivaleSyncPayload;
 import fr.kodistan.interregne.tutorial.Parcours;
 import org.jetbrains.annotations.Nullable;
 
@@ -48,6 +49,18 @@ public final class Cartes
       "Trouve des alliés : touche G.",
       "Cité impériale : boutiques, arène.");
     public static final String FIN_NOTE = "D'autres idées : hôtel de ville › Tutoriel.";
+    // --- The war act (tuto n°2): the rival town, as the server says it (network.RivaleSyncPayload) ---
+    /** The world arrow's target type for the rival's town hall (not a building of the player's town). */
+    public static final String RIVALE = "rivale";
+    /** Fact: the rival's name. */
+    public static final String RIVALE_NOM = "rivaleNom";
+    /** Fact: its phase, a {@code RivaleSyncPayload} constant. */
+    public static final String RIVALE_PHASE = "rivalePhase";
+    /** Fact: « oui » when the town is at war with it and has no troops out (an assault lost): « Lance l'assaut » again. */
+    public static final String RELANCER = "relancer";
+    public static final String DIPLOMATIE = "Hôtel de ville › Diplomatie";
+    public static final String RECONSTRUIRE = "Hôtel de ville › Tout reconstruire";
+    public static final String CHAPITRE_GUERRE = "La guerre";
 
     /**
      * A catalogue category, for « où » : its label and its id ({@code CatalogueIndex.Need} name).
@@ -189,7 +202,8 @@ public final class Cartes
             return null;
         }
         final String cible = ctx.fait("cible", null);
-        final Consigne.Cible vers = cible == null ? null : new Consigne.Cible(Monde.titre(cible), ctx.nombre("distanceCible"));
+        final Consigne.Cible vers = cible == null ? null
+          : new Consigne.Cible(RIVALE.equals(cible) ? ctx.fait(RIVALE_NOM, "Ville rivale") : Monde.titre(cible), ctx.nombre("distanceCible"));
         final String loin = cible == null ? null : "À " + ctx.nombre("distanceCible") + " blocs : suis la flèche, ou ouvre-" + Monde.pronom(cible) + " depuis la baguette.";
         final List<Consigne.Pas> pas = pas(suivi, t, etat);
         if (chantier(t, etat))
@@ -292,6 +306,10 @@ public final class Cartes
                     {
                         texte = "Construis une décoration";
                         relance = "N'importe laquelle fait l'affaire.";
+                    }
+                    case Parcours.REPOUSSE, Parcours.GUERRE, Parcours.ASSAUT, Parcours.CONQUETE ->
+                    {
+                        return guerre(ctx, t, vers, icone, pas, ch);
                     }
                     default ->
                     {
@@ -423,8 +441,80 @@ public final class Cartes
             case FONDER -> CHAPITRE1;
             case NIVEAU_2 -> CHAPITRE2;
             case DEFENDRE -> GRANDIR;
+            case GUERRE -> CHAPITRE_GUERRE;
             default -> DECOUVRIR;
         }, faites, total, pret);
+    }
+
+    /**
+     * The war act's tasks. The rival's phase picks the line of « Repousse l'assaut »: coming, under way (no arrow: the
+     * fight is at home), lost (rebuild first, it comes back after). Its troops gone without its town hall taken: launch again.
+     */
+    private static Consigne guerre(final Contexte ctx, final Parcours.Tache t, @Nullable final Consigne.Cible vers, final Function<String, Consigne.Icone> icone,
+      final List<Consigne.Pas> pas, final Chapitre ch)
+    {
+        final String nom = ctx.fait(RIVALE_NOM, "");
+        final Consigne.Icone epee = icone.apply("epee");
+        final Consigne.Ou diplomatie = new Consigne.Ou(DIPLOMATIE, null);
+        final String page = "Ouvre l'hôtel de ville, page Diplomatie.";
+        switch (t.cle())
+        {
+            case Parcours.REPOUSSE ->
+            {
+                final Consigne.Icone bouclier = icone.apply("bouclier");
+                return switch (ctx.nombre(RIVALE_PHASE))
+                {
+                    case RivaleSyncPayload.ASSAUT -> new Consigne("Repousse l'assaut", "Abats ses soldats, ou tiens jusqu'au bout.", null, bouclier, null, List.of(), null, null,
+                      null, ch.nom(), ch.faites(), ch.total(), false, ch.pret());
+                    case RivaleSyncPayload.RECONSTRUIRE -> new Consigne("Reconstruis ta ville", nom.isEmpty() ? null : nom + " reviendra ensuite.",
+                      "Ouvre l'hôtel de ville : « Tout reconstruire ».", icone.apply("townhall"), null, List.of(), vers, new Consigne.Ou(RECONSTRUIRE, null), null,
+                      ch.nom(), ch.faites(), ch.total(), false, ch.pret());
+                    case RivaleSyncPayload.APPROCHE -> new Consigne("Repousse l'assaut", nom.isEmpty() ? "Une ville rivale attaque bientôt." : nom + " attaque bientôt.",
+                      null, bouclier, null, List.of(), vers, null, null, ch.nom(), ch.faites(), ch.total(), false, ch.pret());
+                    // Posed only once a member stands in his town
+                    default -> new Consigne("Repousse l'assaut", "Une ville rivale va attaquer la tienne.", "Rentre dans ta ville.", bouclier, null, List.of(), vers,
+                      null, null, ch.nom(), ch.faites(), ch.total(), false, ch.pret());
+                };
+            }
+            case Parcours.GUERRE ->
+            {
+                // The name in the reason: « Déclare la guerre à Sombreval » passed the card's 25 characters
+                return new Consigne("Déclare la guerre", nom.isEmpty() ? null : "Venge-toi de " + nom + ".", page, epee, null, pas, vers, diplomatie, null,
+                  ch.nom(), ch.faites(), ch.total(), false, ch.pret());
+            }
+            case Parcours.ASSAUT ->
+            {
+                // Said here: a town without soldiers would go and recruit first
+                return new Consigne("Lance l'assaut", "Des renforts se joignent à toi.", page, epee, null, pas, vers, diplomatie, null, ch.nom(), ch.faites(),
+                  ch.total(), false, ch.pret());
+            }
+            default ->
+            {
+                if (ctx.oui(RELANCER))
+                {
+                    return new Consigne("Relance l'assaut", "Des renforts se joignent à toi.", page, epee, null, pas, vers, diplomatie, null, ch.nom(), ch.faites(),
+                      ch.total(), false, ch.pret());
+                }
+                return new Consigne("Prends son hôtel de ville", "Tes troupes y marchent : rejoins-les.", null, epee, null, pas, vers, null, null, ch.nom(),
+                  ch.faites(), ch.total(), false, ch.pret());
+            }
+        }
+    }
+
+    /**
+     * The building type the world arrow points at for a war act's action, or null for none: the town hall (the hub, its
+     * Diplomatie page and « Tout reconstruire » are there), {@link #RIVALE} to take its town hall, nothing during its assault.
+     */
+    @Nullable
+    public static String cibleGuerre(final String action, final int phase, final boolean relancer)
+    {
+        return switch (action)
+        {
+            case Parcours.REPOUSSE -> phase == RivaleSyncPayload.ASSAUT ? null : "townhall";
+            case Parcours.GUERRE, Parcours.ASSAUT -> "townhall";
+            case Parcours.CONQUETE -> relancer ? "townhall" : RIVALE;
+            default -> null;
+        };
     }
 
     private static Consigne chevalConsigne(final Contexte ctx, final Function<String, Consigne.Icone> icone)
@@ -482,6 +572,7 @@ public final class Cartes
             case Parcours.DECORATION -> "Construis une décoration";
             case Parcours.TOUR -> "Construis une tour";
             case Parcours.RELAIS -> "Construis un relais";
+            case Parcours.VENGEANCE -> "Prends son hôtel de ville";
             default -> o.facultatif() || o.taches().size() != 1 ? o.titre() : o.taches().get(0).texte();
         };
     }
