@@ -732,6 +732,29 @@ class SolTest
     }
 
     @Test
+    void deblaiRemonteVersUnVoisinPlusHaut()
+    {
+        // Un déblai de 6 ; un voisin intouchable à 8 colonnes, au sol d'origine. Sans remontée, la face mise à nu serait la
+        // sienne (un mur de terre qu'on n'a pas le droit d'habiller) : le déblai remonte vers lui d'un bloc par colonne
+        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> 76);
+        for (int z = m.minZ; z < m.minZ + m.h; z++)
+        {
+            m.poser(17, z, new Colonne(76, 76, INTOUCHABLE));
+        }
+        final Plan plan = m.plan(70);
+        for (int z = 0; z <= 9; z++)
+        {
+            for (int x = 13; x <= 16; x++)
+            {
+                final Cible c = cibleEn(plan, x, z);
+                final int apres = c == null ? 76 : c.cible();
+                assertTrue(apres >= 76 - (17 - x), "déblai qui ne remonte pas vers le voisin en " + x + "," + z + " : " + c);
+            }
+        }
+        m.sansMarche(plan);
+    }
+
+    @Test
     void voisinIntouchableEscarpement()
     {
         final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> 64);

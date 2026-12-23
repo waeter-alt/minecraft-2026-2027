@@ -83,6 +83,14 @@ public final class Sol
     private static final int PAS_TALUS = 16;
     private static final int PAS_GRAIN = 5;
     private static final int PAS_TABLIER = 6;
+    private static final int SEL_ONDULE = 0x5017A5;
+    /** Les lignes de niveau du talus ondulent de ±{@code ONDULE / 2} colonnes, sur une longueur d'onde de {@link #PAS_ONDULE}. */
+    private static final int PAS_ONDULE = 20;
+    private static final double ONDULE = 5.0;
+    /** L'ondulation monte de 0 à pleine amplitude sur ces premières colonnes du talus (le tablier garde son bord). */
+    private static final double MONTEE_ONDULE = 8.0;
+    /** Plus grande variation de l'ondulation entre deux colonnes voisines. */
+    private static final double PENTE_ONDULE = ONDULE / PAS_ONDULE + ONDULE / 2 / MONTEE_ONDULE;
     /** Rayon des coins arrondis du rectangle sur lequel le talus compte ses distances (plafonné au demi petit côté). */
     private static final double ARRONDI = 8;
     /** Part de l'anneau extérieur qui peut ne pas être au repos, en pour cent. */
@@ -487,6 +495,8 @@ public final class Sol
         final double[] dist;
         /** Distance au rectangle arrondi, comptée à partir de la colonne qui touche l'emprise : ce que la pente multiplie. */
         final double[] loin;
+        /** Décalage des lignes de niveau, en colonnes, avant dosage par la pente. */
+        final double[] ondule;
         /** Bruit centré de l'écart permis, en blocs pour une pente nulle : il s'efface à mesure que la pente monte. */
         final double[] bruit;
         /** Dans le tablier irrégulier (ou plus près). */
@@ -502,6 +512,7 @@ public final class Sol
             final int n = w * carte.profondeur();
             dist = new double[n];
             loin = new double[n];
+            ondule = new double[n];
             bruit = new double[n];
             tablier = new boolean[n];
             bord = new double[n];
@@ -515,6 +526,7 @@ public final class Sol
                 final double dx = Math.max(Math.max(emprise.minX() + r - x, 0), x - (emprise.maxX() - r));
                 final double dz = Math.max(Math.max(emprise.minZ() + r - z, 0), z - (emprise.maxZ() - r));
                 loin[i] = Math.max(0, Math.sqrt(dx * dx + dz * dz) - r - 1);
+                ondule[i] = Math.min(1, loin[i] / MONTEE_ONDULE) * ONDULE * (Bruit.lisse(x, z, PAS_ONDULE, SEL_ONDULE) - 0.5);
                 // Deux octaves. Entre deux colonnes voisines ce bruit change de moins de 0,61 (3 / 16 + 1,2 / 5 + 2,1 / 12) : avec
                 // une pente k il est dosé à (1 − k), l'écart permis change donc de moins d'un bloc, et le talus garde ses marches
                 // d'un bloc.
@@ -530,7 +542,13 @@ public final class Sol
         /** L'écart à P permis à cette colonne pour cette pente, jamais plus que son nombre de pas jusqu'à la plateforme. */
         int ecart(final int[] pas, final int i, final int pente)
         {
-            final int e = (int) Math.floor((pente * loin[i] + (100 - pente) * bruit[i]) / 100.0);
+            // Sans l'ondulation, les lignes de niveau longent le rectangle arrondi : de longs gradins droits parallèles au
+            // bâtiment. Elle est dosée pour qu'entre deux voisines l'écart change de moins d'un bloc :
+            // k (1 + f × PENTE_ONDULE) + 0,61 (1 − k) ≤ 0,99, donc pleine sur une pente douce, nulle vers un bloc par colonne.
+            final double k = Math.max(0.01, pente / 100.0);
+            final double f = Math.max(0, Math.min(1, (0.38 - 0.39 * k) / (k * PENTE_ONDULE)));
+            final double l = Math.max(0, loin[i] + f * ondule[i]);
+            final int e = (int) Math.floor((pente * l + (100 - pente) * bruit[i]) / 100.0);
             return Math.max(0, Math.min(pas[i], e));
         }
     }
@@ -685,6 +703,7 @@ public final class Sol
                     modifie[i] = cible[i] != cols[i].sol();
                 }
             }
+            remonteVersObstacles(cols, talus, plate, cible, modifie, w, h);
         }
 
         // Digues : une eau de la marge (ou juste au-delà) qui borde un déblai plus bas que sa surface est comblée
@@ -719,6 +738,58 @@ public final class Sol
             modifie[i] = true;
         }
         return new Passe(cible, modifie, talus, marge, pente, aLire);
+    }
+
+    /**
+     * Un déblai qui bute sur un obstacle plus haut (bâtiment voisin, chemin, bord de ville) met à nu la face de l'obstacle,
+     * que le terrassier n'a pas le droit d'habiller : un mur de terre droit au pied du voisin. Le déblai remonte donc vers
+     * l'obstacle, d'un bloc par colonne, sans jamais dépasser le sol d'origine ; ce qui reste de marche est dans nos
+     * colonnes, où il devient un escarpement habillé.
+     */
+    private static void remonteVersObstacles(final Colonne[] cols, final boolean[] talus, final boolean[] plate, final int[] cible, final boolean[] modifie,
+      final int w, final int h)
+    {
+        final boolean[] remonte = new boolean[w * h];
+        boolean change = true;
+        for (int tour = 0; change && tour < 32; tour++)
+        {
+            change = false;
+            for (int i = 0; i < w * h; i++)
+            {
+                if (!talus[i] || plate[i] || cible[i] >= cols[i].sol())
+                {
+                    continue;
+                }
+                int besoin = cible[i];
+                for (final int[] d : COTES)
+                {
+                    final int nx = i % w + d[0];
+                    final int nz = i / w + d[1];
+                    if (nx < 0 || nz < 0 || nx >= w || nz >= h)
+                    {
+                        continue;
+                    }
+                    final int j = nx + w * nz;
+                    final Colonne v = cols[j];
+                    if (!plate[j] && (v.fixe() || v.a(BATI)) && !v.a(INCONNU) && !v.a(EAU))
+                    {
+                        besoin = Math.max(besoin, v.sol() - 1);
+                    }
+                    else if (remonte[j])
+                    {
+                        besoin = Math.max(besoin, cible[j] - 1);
+                    }
+                }
+                besoin = Math.min(besoin, cols[i].sol());
+                if (besoin > cible[i])
+                {
+                    cible[i] = besoin;
+                    modifie[i] = cible[i] != cols[i].sol();
+                    remonte[i] = true;
+                    change = true;
+                }
+            }
+        }
     }
 
     /**
