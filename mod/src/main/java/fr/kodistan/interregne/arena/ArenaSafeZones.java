@@ -111,6 +111,7 @@ public final class ArenaSafeZones
         ArenaSessions.addExitHook(ArenaSafeZones::forget);
         ArenaRuntime.addCloseHook((level, arena) -> ALLOWED.clear());
         ArenaRuntime.addTimer(ArenaSafeZones::tick);
+        ArenaRuntime.addFixture(ArenaSafeZones::placeReturnPortals);
         ArenaDamageRules.addCancel(ArenaSafeZones::cancels);
         ArenaTargets.setSafeZoneTest(player -> zoneOf(player) != null);
         ArenaLoadout.setCounterRule(ArenaSafeZones::mayUseCounter);
@@ -258,6 +259,7 @@ public final class ArenaSafeZones
             final Stay stay = ALLOWED.get(player.getUUID());
             if (stay != null && zone != null && zone.side().equals(stay.side))
             {
+                returnPortalCheck(player, zone, now);
                 stayIn(player, zone, stay, now);
                 continue;
             }
@@ -273,6 +275,85 @@ public final class ArenaSafeZones
         for (final ArenaLayout.SafeZone zone : zones)
         {
             sweep(level, zone);
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Return portal: against the wall facing the throw-out, a way back to the hall of portals
+
+    /** The doorway of a zone: a 2-wide, 2-high opening in a crying-obsidian frame, in the plane against the far wall. */
+    record ReturnPortal(net.minecraft.core.BlockPos low, boolean alongX, net.minecraft.world.phys.AABB doorway,
+      List<net.minecraft.core.BlockPos> frame)
+    {
+    }
+
+    /**
+     * Derived from the layout, no new data: the plane is the box's edge opposite the opening (the pad looks towards
+     * {@code exit}), the doorway is centred on the pad's line.
+     */
+    static ReturnPortal returnPortal(final ArenaLayout.SafeZone zone)
+    {
+        final net.minecraft.core.BlockPos pad = zone.pad();
+        final net.minecraft.core.BlockPos exit = zone.exit();
+        final net.minecraft.world.level.levelgen.structure.BoundingBox box = zone.box();
+        final int dx = exit.getX() - pad.getX();
+        final int dz = exit.getZ() - pad.getZ();
+        final boolean alongX = Math.abs(dx) >= Math.abs(dz);
+        final int y = box.minY() + 1;
+        final List<net.minecraft.core.BlockPos> frame = new java.util.ArrayList<>();
+        final int plane = alongX ? (dx < 0 ? box.maxX() : box.minX()) : (dz < 0 ? box.maxZ() : box.minZ());
+        final int centre = alongX ? pad.getZ() : pad.getX();
+        for (int l = centre - 2; l <= centre + 1; l++)
+        {
+            for (int h = 0; h <= 2; h++)
+            {
+                final boolean inside = l >= centre - 1 && l <= centre && h < 2;
+                if (!inside)
+                {
+                    frame.add(alongX ? new net.minecraft.core.BlockPos(plane, y + h, l) : new net.minecraft.core.BlockPos(l, y + h, plane));
+                }
+            }
+        }
+        final net.minecraft.world.phys.AABB doorway = alongX
+          ? new net.minecraft.world.phys.AABB(plane, y, centre - 1, plane + 1, y + 2, centre + 1)
+          : new net.minecraft.world.phys.AABB(centre - 1, y, plane, centre + 1, y + 2, plane + 1);
+        return new ReturnPortal(new net.minecraft.core.BlockPos(plane, y, centre), alongX, doorway, frame);
+    }
+
+    private static void placeReturnPortals(final ServerLevel level, final ArenaDefinition arena)
+    {
+        for (final ArenaLayout.SafeZone zone : ArenaLayouts.get(arena).safeZones())
+        {
+            final ReturnPortal portal = returnPortal(zone);
+            for (final net.minecraft.core.BlockPos pos : portal.frame())
+            {
+                ArenaRuntime.ensureBlock(level, pos, net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN.defaultBlockState());
+            }
+        }
+    }
+
+    /** Stepping into the doorway of one's own zone leaves the arena (the same exit as /arene quitter). */
+    private static void returnPortalCheck(final ServerPlayer player, final ArenaLayout.SafeZone zone, final int now)
+    {
+        final ReturnPortal portal = returnPortal(zone);
+        if (now % 10 == 0 && player.level() instanceof ServerLevel level)
+        {
+            final net.minecraft.world.phys.AABB d = portal.doorway();
+            level.sendParticles(ParticleTypes.PORTAL, d.getCenter().x, d.getCenter().y, d.getCenter().z, 6, 0.4, 0.6, 0.4, 0.2);
+        }
+        if (!portal.doorway().intersects(player.getBoundingBox()))
+        {
+            return;
+        }
+        final String refusal = ArenaSessions.leave(player);
+        if (refusal != null)
+        {
+            final Integer last = LAST_MESSAGE.get(player.getUUID());
+            if (last == null || now - last > 40)
+            {
+                LAST_MESSAGE.put(player.getUUID(), now);
+                player.displayClientMessage(Component.literal(refusal).withStyle(ChatFormatting.RED), true);
+            }
         }
     }
 

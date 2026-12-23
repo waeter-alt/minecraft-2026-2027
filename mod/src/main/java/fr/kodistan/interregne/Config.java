@@ -893,7 +893,7 @@ public final class Config
 
     public static final ModConfigSpec.IntValue ARENA_SAFE_ZONE_SECONDS = BUILDER
       .comment("A player is thrown out of their safe zone (spawn balcony) this long after appearing there")
-      .defineInRange("safeZoneSeconds", 10, 3, 600);
+      .defineInRange("safeZoneSeconds", 60, 3, 600);
 
     public static final ModConfigSpec.IntValue ARENA_SAFE_ZONE_MENU_EXTRA_SECONDS = BUILDER
       .comment("The kit menu open in a safe zone delays the throw-out by this much at most, once")

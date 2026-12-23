@@ -515,7 +515,7 @@ public final class ArenaSafeZoneTests
         });
     }
 
-    @GameTest(template = "empty", batch = BATCH, timeoutTicks = 700)
+    @GameTest(template = "empty", batch = BATCH, timeoutTicks = 1500)
     public static void theStayEndsWithAThrowOutByThePad(final GameTestHelper helper)
     {
         useZones(helper);
