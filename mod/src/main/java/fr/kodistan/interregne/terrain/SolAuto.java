@@ -6,7 +6,6 @@ import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.buildings.IBuilding;
-import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.colony.PlacementOverlap;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -33,15 +32,15 @@ import java.util.function.Predicate;
  *   <li>Plan fait pour l'eau ({@link RegleSol#pourLEau}) : ni terrassement, ni refus pour l'eau.</li>
  *   <li>Mode : {@link Sol.Mode#ENTRETIEN} quand un bâtiment de niveau 1 ou plus existe déjà à cette position
  *   (amélioration, reconstruction), {@link Sol.Mode#POSE} sinon.</li>
- *   <li>Refus : seulement ceux de {@link Sol#plan} (eau profonde, lave, faille), ou {@link #TROP_HAUT_BAS} quand P
- *   s'écarte de plus de {@code TERRA_DECALAGE} de la hauteur conseillée. Plus aucun refus pour le relief.</li>
+ *   <li>Refus : seulement ceux de {@link Sol#plan} (eau profonde, lave, faille). Plus aucun refus pour le relief, ni pour
+ *   la hauteur P choisie à la baguette : sur un serveur dédié, la hauteur conseillée du serveur peut différer de celle du
+ *   client (chunks lus, Distant Horizons), ce qui refusait la fondation montrée en vert (audit V1, B0).</li>
  *   <li>Une seule lecture par pose : l'étude faite pour le refus de la baguette est gardée {@link #GARDE} ticks et reprise
  *   par le chantier ({@link #reprise}).</li>
  * </ul>
  */
 public final class SolAuto
 {
-    public static final String TROP_HAUT_BAS = "Trop haut ou trop bas par rapport au sol";
     /** Ticks pendant lesquels l'étude du refus reste bonne pour le chantier qui démarre derrière. */
     public static final int GARDE = 100;
     private static final int GARDEES_MAX = 16;
@@ -182,11 +181,6 @@ public final class SolAuto
         if (etude.pourLEau())
         {
             return null;
-        }
-        final int conseillee = etude.conseillee();
-        if (conseillee != Sol.SANS_HAUTEUR && Math.abs(etude.hauteur() - conseillee) > Config.TERRA_DECALAGE.get())
-        {
-            return Component.literal(TROP_HAUT_BAS).withStyle(ChatFormatting.RED);
         }
         final Sol.Plan plan = etude.plan();
         return plan.refus() ? Component.literal(plan.raison()).withStyle(ChatFormatting.RED) : null;

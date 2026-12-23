@@ -427,10 +427,6 @@ public final class SolAutoTests
             terrain(level, o, R, (dx, dz) -> dx < bord ? o.getY() + 4 : o.getY() + 40, false);
             refuse(level, joueur, recus, o, "Faille trop profonde sous le bâtiment", 0);
 
-            // Trop haut
-            vider(level, o);
-            terrain(level, o, (dx, dz) -> h);
-            refuse(level, joueur, recus, o, SolAuto.TROP_HAUT_BAS, 4);
             helper.succeed();
         }
         finally

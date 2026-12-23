@@ -71,11 +71,11 @@ public final class GroupBoardService
         final boolean ok = data.posts().post(new GroupPosts.Post(player.getUUID(), player.getGameProfile().getName(), dungeon, target, GroupPosts.sanitize(note), now), now);
         if (!ok)
         {
-            return new Result(target < 0 || target > GroupPosts.maxTarget(dungeon) ? "Ce n'est pas une destination connue." : "Le tableau est plein : réessayez dans quelques minutes.",
+            return new Result(target < 0 || target > GroupPosts.maxTarget(dungeon) ? "Ce n'est pas une destination connue." : "Le tableau est plein : réessaie dans quelques minutes.",
               false);
         }
         data.setDirty();
-        return new Result(had ? "Votre annonce est remplacée." : "Votre annonce est affichée pour vingt minutes.", true);
+        return new Result(had ? "Annonce remplacée." : "Annonce affichée.", true);
     }
 
     public static Result withdraw(final ServerPlayer player)
@@ -83,10 +83,10 @@ public final class GroupBoardService
         final GroupBoardData data = GroupBoardData.get(player.server);
         if (!data.posts().withdraw(player.getUUID()))
         {
-            return new Result("Vous n'avez pas d'annonce sur le tableau.", false);
+            return new Result("Tu n'as pas d'annonce sur le tableau.", false);
         }
         data.setDirty();
-        return new Result("Votre annonce est retirée.", true);
+        return new Result("Annonce retirée.", true);
     }
 
     /**

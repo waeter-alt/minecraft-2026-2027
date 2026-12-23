@@ -282,7 +282,7 @@ public final class MembresScreen extends ModuleScreen
 
         final String inviter = "Inviter un joueur";
         final int bw = font.width(inviter) + 14;
-        if (n < 2)
+        if (n < e.places())
         {
             final List<String> noms = e.sorties().stream().map(MembresEtatPayload.Sortie::nom).toList();
             final String sous = noms.isEmpty() ? "Pour ton binôme" : "Invitation envoyée : " + String.join(", ", noms);
@@ -315,7 +315,7 @@ public final class MembresScreen extends ModuleScreen
         else
         {
             bouton(graphics, mouseX, mouseY, x, cy, Math.min(w, bw + 20), inviter, Ui.ButtonStyle.PRIMARY, false,
-              "Ta ville est complète : deux membres au maximum.", () -> {
+              "Ta ville est complète.", () -> {
               });
             final String complet = "Ville complète";
             if (w > bw + 20 + 8 + font.width(complet))

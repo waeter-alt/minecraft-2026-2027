@@ -120,6 +120,12 @@ public final class ModuleScreens
         {
             HireScreen.open(building, parent);
         }
+        else if (view.getClass() == CraftingModuleView.class && !"domum".equals(((CraftingModuleView) view).getId())
+                   && fr.kodistan.interregne.production.ArtisanRecipes.HUTS.contains(building.getBuildingType().getRegistryName().getPath()))
+        {
+            // Crafters know their whole trade: a grid to switch recipes, nothing to teach
+            ArtisanRecipesScreen.open(building, ((CraftingModuleView) view).getId(), parent);
+        }
         else if (view.getClass() == CraftingModuleView.class)
         {
             RecipesScreen.open(building, (CraftingModuleView) view, parent);

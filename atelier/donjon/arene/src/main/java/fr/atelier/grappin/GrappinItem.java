@@ -27,9 +27,7 @@ public class GrappinItem extends Item {
             if (!Crochet.crochetsDe(joueur).isEmpty()) {    // un crochet est deja lance : on ne fait rien, il part quand on relache le clic
                 return InteractionResultHolder.success(pile);
             }
-            Crochet crochet = new Crochet(level, joueur);   // sinon on lance
-            crochet.shootFromRotation(joueur, joueur.getXRot(), joueur.getYRot(), 0.0F, Reglages.VITESSE_CROCHET.get().floatValue(), 0.0F);
-            level.addFreshEntity(crochet);
+            Crochet.lancer(level, joueur);                   // sinon on tire : le crochet touche tout de suite le point vise (hitscan)
             level.playSound(null, joueur.getX(), joueur.getY(), joueur.getZ(), SoundEvents.FISHING_BOBBER_THROW, SoundSource.PLAYERS, 0.8F, 0.6F);
             joueur.getCooldowns().addCooldown(this, Reglages.RECHARGE.get());
         }

@@ -69,12 +69,10 @@ public final class PortalScreen extends PageScreen
         final String name = arena == PortalStatePayload.CLOSED ? "Arène du jour" : "Arène du jour : Les Ténèbres";
         final List<PortalStatePayload.Row> rows = List.of(
           new PortalStatePayload.Row(0, name, false, arena, arena == PortalStatePayload.ACTIVE ? 3 : 0, 0, why),
-          new PortalStatePayload.Row(7, "Donjon 1", true, PortalStatePayload.ACTIVE, 0, 0, ""),
-          new PortalStatePayload.Row(8, "Donjon 2", true, PortalStatePayload.SOON, 5, 2, ""),
-          new PortalStatePayload.Row(9, "Donjon 3", true, PortalStatePayload.UNAVAILABLE, 0, 0,
-            "Donjon 3 mène à une dimension qui n'existe pas (interregne:donjon_3). Préviens un intendant."));
-        final String notice = arena == PortalStatePayload.ACTIVE
-          ? "Donjon 2 n'est pas encore ouvert. Tu es inscrit : place 2. Tu y seras envoyé dès son ouverture." : why;
+          new PortalStatePayload.Row(7, "Donjon Suspendu", true, PortalStatePayload.ACTIVE, 0, 0, ""),
+          new PortalStatePayload.Row(8, "Donjon de la Station", true, PortalStatePayload.PREPARING, 2, 1, ""),
+          new PortalStatePayload.Row(9, "Tour des Souffles", true, PortalStatePayload.SOON, 0, 0, ""));
+        final String notice = arena == PortalStatePayload.ACTIVE ? "" : why;
         Minecraft.getInstance().setScreen(new PortalScreen(new PortalStatePayload(-1, rows, notice, arena == PortalStatePayload.ACTIVE)));
     }
 
@@ -88,9 +86,6 @@ public final class PortalScreen extends PageScreen
     protected int renderTop(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width)
     {
         int ty = y;
-        final int extra = Ui.banner(graphics, font, x, ty, width, Ui.State.WAIT, "Les portails",
-          "Un portail ouvert t'y envoie tout de suite. L'arène est celle du jour : ton inventaire y est mis à l'abri et tu reviens ici en sortant. Un donjon fermé n'a pas encore sa destination : inscris-toi, tu y seras envoyé dès qu'il s'ouvre, dans l'ordre.");
-        ty += 14 + extra + 4;
         if (!state.notice().isEmpty())
         {
             ty += Ui.notice(graphics, font, x, ty, width, state.notice(), state.ok() ? Ui.State.OK : Ui.State.BAD) + 4;
@@ -167,6 +162,11 @@ public final class PortalScreen extends PageScreen
             sub = "Fermée";
             color = Palette.MUTED;
         }
+        else if (row.status() == PortalStatePayload.SOON)
+        {
+            sub = row.queue() == 0 ? "Bientôt" : "Bientôt · " + row.queue() + " en file";
+            color = Palette.MUTED;
+        }
         else
         {
             sub = row.queue() == 0 ? "Fermé" : "Fermé · " + row.queue() + " en file";
@@ -177,7 +177,7 @@ public final class PortalScreen extends PageScreen
         final int by = ry + (ROW_H - 2 - 14) / 2;
         if (row.active())
         {
-            button(graphics, mouseX, mouseY, bx, by, label, Ui.ButtonStyle.PRIMARY, true, row.dungeon() ? "Traverser le portail maintenant." : "Entrer dans l'arène : ton inventaire est mis à l'abri jusqu'à ta sortie.", () -> send(PortalActionPayload.ENTER, row.index()));
+            button(graphics, mouseX, mouseY, bx, by, label, Ui.ButtonStyle.PRIMARY, true, row.dungeon() ? null : "Ton inventaire est mis à l'abri jusqu'à ta sortie.", () -> send(PortalActionPayload.ENTER, row.index()));
         }
         else if (blocked)
         {
@@ -185,11 +185,11 @@ public final class PortalScreen extends PageScreen
         }
         else if (row.mine() > 0)
         {
-            button(graphics, mouseX, mouseY, bx, by, label, Ui.ButtonStyle.DANGER, true, "Quitter la file d'attente.", () -> send(PortalActionPayload.LEAVE, row.index()));
+            button(graphics, mouseX, mouseY, bx, by, label, Ui.ButtonStyle.DANGER, true, null, () -> send(PortalActionPayload.LEAVE, row.index()));
         }
         else
         {
-            button(graphics, mouseX, mouseY, bx, by, label, Ui.ButtonStyle.SECONDARY, true, "Attendre l'ouverture : tu y seras envoyé automatiquement.",
+            button(graphics, mouseX, mouseY, bx, by, label, Ui.ButtonStyle.SECONDARY, true, "Tu y seras envoyé dès l'ouverture.",
               () -> send(PortalActionPayload.JOIN, row.index()));
         }
         return ry + ROW_H;

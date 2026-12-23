@@ -167,5 +167,9 @@
   "block.donjon.coffre_souffles": "Coffre des Souffles",
   "container.donjon.coffre_souffles": "Coffre des Souffles",
   "subtitles.donjon.trouvaille.ouverture": "Un coffre s'ouvre",
-  "subtitles.donjon.trouvaille.fanfare": "Objet trouvé"
+  "subtitles.donjon.trouvaille.fanfare": "Objet trouvé",
+  "entity.donjon.mannequin_armes": "Mannequin d'armes",
+  "item.donjon.mannequin_armes_spawn_egg": "Œuf d'apparition de Mannequin d'armes",
+  "entity.donjon.precepteur": "Le Gardien des Sceaux",
+  "item.donjon.precepteur_spawn_egg": "Œuf d'apparition du Gardien des Sceaux"
 }

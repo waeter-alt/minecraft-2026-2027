@@ -55,6 +55,7 @@ public final class AdminShots
         if (all || arg.equals("villes"))
         {
             shot(targets, "villes", "bas");
+            shot(targets, "villes", "liste");
         }
         if (all || arg.equals("journal"))
         {

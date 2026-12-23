@@ -175,15 +175,19 @@ public final class PlaytestBot
             case "mineur" -> com.minecolonies.api.blocks.ModBlocks.blockHutMiner;
             case "nether" -> com.minecolonies.api.blocks.ModBlocks.blockHutNetherWorker;
             case "carriere" -> com.minecolonies.api.blocks.ModBlocks.blockSimpleQuarry;
+            case "composteur" -> com.minecolonies.api.blocks.ModBlocks.blockHutComposter;
+            case "hopital" -> com.minecolonies.api.blocks.ModBlocks.blockHutHospital;
+            case "ecole" -> com.minecolonies.api.blocks.ModBlocks.blockHutSchool;
+            case "bibliotheque" -> com.minecolonies.api.blocks.ModBlocks.blockHutLibrary;
             default -> null;
         };
         if (colony == null || block == null)
         {
-            source.sendFailure(Component.literal("Ville inconnue ou type inconnu (banque, depot, relais, mine, restaurant, mineur, nether, carriere, ferme, ecurie)."));
+            source.sendFailure(Component.literal("Ville inconnue ou type inconnu (banque, depot, relais, mine, restaurant, mineur, nether, carriere, composteur, hopital, ecole, bibliotheque, ferme, ecurie)."));
             return 0;
         }
-        final int dx = switch (type) { case "banque" -> 8; case "depot" -> -8; case "mine" -> -24; case "mineur" -> 20; case "nether" -> -20; case "carriere" -> 28; default -> 8; };
-        final int dz = switch (type) { case "banque" -> -8; case "depot" -> 8; case "mine" -> -24; case "mineur" -> -20; case "nether" -> 20; case "carriere" -> 0; default -> 8; };
+        final int dx = switch (type) { case "banque" -> 8; case "depot" -> -8; case "mine" -> -24; case "mineur" -> 20; case "nether" -> -20; case "carriere" -> 28; case "composteur" -> 0; case "hopital" -> 0; case "ecole" -> -28; case "bibliotheque" -> 16; default -> 8; };
+        final int dz = switch (type) { case "composteur" -> -28; case "hopital" -> 28; case "ecole" -> 0; case "bibliotheque" -> 28; case "banque" -> -8; case "depot" -> 8; case "mine" -> -24; case "mineur" -> -20; case "nether" -> 20; case "carriere" -> 0; default -> 8; };
         final var centre = colony.getCenter();
         final int x = centre.getX() + dx;
         final int z = centre.getZ() + dz;

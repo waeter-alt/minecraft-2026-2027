@@ -517,7 +517,7 @@ public final class TutoShots
                 final var invite = new fr.kodistan.interregne.network.MembresEtatPayload.Sortie(java.util.UUID.nameUUIDFromBytes("Lucas".getBytes(StandardCharsets.UTF_8)),
                   "Lucas", 3_600_000L, "", "");
                 fr.kodistan.interregne.client.hut.membres.ClientMembres.forcer(new fr.kodistan.interregne.network.MembresEtatPayload(colony.getID(), colony.getName(),
-                  List.of(moi), List.of(invite), null, 0, false, 0, false), List.of(), List.of());
+                  List.of(moi), List.of(invite), null, 0, false, 0, false, 2), List.of(), List.of());
                 ColonyHubScreen.open(hall);
                 fr.kodistan.interregne.client.hut.membres.MembresScreen.open(hall, mc.screen);
             });
@@ -745,7 +745,7 @@ public final class TutoShots
         final Minecraft mc = Minecraft.getInstance();
         final var moi = new fr.kodistan.interregne.network.MembresEtatPayload.Membre(mc.player.getUUID(), mc.player.getGameProfile().getName(), true, "", "");
         fr.kodistan.interregne.client.hut.membres.ClientMembres.forcer(new fr.kodistan.interregne.network.MembresEtatPayload(colony.getID(), colony.getName(),
-          List.of(moi), List.of(), null, 0, false, 0, false), List.of(), List.of());
+          List.of(moi), List.of(), null, 0, false, 0, false, 2), List.of(), List.of());
     }
 
     /** Level 2 reached, these actions done (and their objectives paid when whole), {@code suivi} followed. */

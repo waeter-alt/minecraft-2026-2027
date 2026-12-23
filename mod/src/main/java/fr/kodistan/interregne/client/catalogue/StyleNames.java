@@ -18,7 +18,7 @@ public final class StyleNames
 
     private static final String MEDIEVAL = "Oyez ! Un nouveau château s'élève. Installez-vous près d'une rivière et d'une forêt pour bâtir votre ville médiévale. "
       + "L'hôtel de ville alternatif est un château, le classique un manoir. Certains bâtiments aiment être près de l'eau, et gardez de la place "
-      + "pour l'université et la bibliothèque, qui vont bien ensemble.";
+      + "pour la bibliothèque.";
 
     static
     {

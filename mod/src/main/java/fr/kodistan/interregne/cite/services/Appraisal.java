@@ -43,7 +43,7 @@ public final class Appraisal
         }
         if (hasContents(stack))
         {
-            return "Videz-le d'abord : l'Empire ne rachète pas ce qu'il y a dedans.";
+            return "Vide-le d'abord : l'Empire ne rachète pas ce qu'il y a dedans.";
         }
         return unit(stack) <= 0 ? "Cela ne vaut rien aux yeux de l'Empire." : null;
     }

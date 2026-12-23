@@ -139,6 +139,8 @@ public final class HutNav
         final boolean school = "combatacademy".equals(path) || "archery".equals(path);
         // The Nether mine's trips are ours (mines/NetherExpeditions): MineColonies' recipes, food menu, settings and log are dead
         final boolean nether = "netherworker".equals(path);
+        // The composter takes every vegetal surplus by itself (production/ServiceHuts): its compostables list and settings are dead
+        final boolean composter = "composter".equals(path);
         for (final IBuildingModuleView view : building.getAllModuleViews())
         {
             if (view.isPageVisible() && !(view instanceof CourierAssignmentModuleView) && !(view instanceof WarehouseRequestTaskModuleView)
@@ -148,6 +150,8 @@ public final class HutNav
                                 || view instanceof com.minecolonies.core.colony.buildings.moduleviews.RestaurantMenuModuleView
                                 || view instanceof com.minecolonies.core.colony.buildings.moduleviews.SettingsModuleView
                                 || view instanceof com.minecolonies.core.colony.buildings.moduleviews.ExpeditionLogModuleView))
+              && !(composter && (view instanceof com.minecolonies.core.colony.buildings.moduleviews.ItemListModuleView
+                                   || view instanceof com.minecolonies.core.colony.buildings.moduleviews.SettingsModuleView))
               // The farm's field is part of its own plan: no scarecrow fields to manage
               && !(view instanceof BuildingFarmer.FarmerFieldsModuleView))
             {

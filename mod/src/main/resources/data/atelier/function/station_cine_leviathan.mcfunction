@@ -1,0 +1,121 @@
+# [claude-build] Cinematique « leviathan » : une image par tick (la camera), et ses evenements (sons, effets).
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 1 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] -1.070 -45.000 -138.711 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 2 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] -1.067 -45.001 -138.715 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 3 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] -1.056 -45.005 -138.728 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 4 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] -1.040 -45.011 -138.748 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 5 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] -1.016 -45.019 -138.775 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 6 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] -0.987 -45.029 -138.810 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 7 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] -0.953 -45.041 -138.851 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 8 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] -0.912 -45.055 -138.899 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 9 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] -0.867 -45.070 -138.954 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 10 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] -0.816 -45.088 -139.014 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 11 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] -0.761 -45.107 -139.079 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 12 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] -0.702 -45.127 -139.150 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 13 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] -0.639 -45.149 -139.225 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 14 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] -0.571 -45.172 -139.306 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 15 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] -0.501 -45.197 -139.390 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 16 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] -0.426 -45.223 -139.478 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 17 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] -0.349 -45.249 -139.570 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 18 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] -0.269 -45.277 -139.665 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 19 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] -0.187 -45.305 -139.764 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 20 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] -0.103 -45.334 -139.864 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 21 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] -0.016 -45.364 -139.967 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 22 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 0.072 -45.395 -140.072 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 23 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 0.161 -45.426 -140.179 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 24 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 0.252 -45.457 -140.287 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 25 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 0.343 -45.489 -140.396 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 26 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 0.435 -45.520 -140.505 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 27 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 0.528 -45.552 -140.615 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 28 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 0.620 -45.584 -140.725 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 29 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 0.712 -45.616 -140.835 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 30 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 0.803 -45.648 -140.944 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 31 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 0.894 -45.679 -141.052 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 32 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 0.984 -45.710 -141.159 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 33 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 1.072 -45.741 -141.264 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 34 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 1.159 -45.771 -141.368 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 35 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 1.244 -45.800 -141.469 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 36 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 1.329 -45.829 -141.571 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 37 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 1.417 -45.860 -141.676 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 38 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 1.508 -45.891 -141.784 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 39 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 1.601 -45.924 -141.895 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 40 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 1.697 -45.957 -142.009 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 41 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 1.795 -45.990 -142.125 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 42 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 1.894 -46.025 -142.244 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 43 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 1.995 -46.060 -142.365 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 44 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 2.098 -46.095 -142.487 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 45 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 2.202 -46.131 -142.611 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 46 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 2.308 -46.168 -142.737 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 47 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 2.414 -46.205 -142.864 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 48 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 2.521 -46.242 -142.991 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 49 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 2.629 -46.279 -143.120 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 50 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 2.737 -46.316 -143.249 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 51 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 2.846 -46.354 -143.378 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 52 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 2.954 -46.391 -143.508 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 53 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 3.063 -46.429 -143.637 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 54 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 3.171 -46.466 -143.766 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 55 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 3.279 -46.504 -143.894 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 56 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 3.386 -46.541 -144.022 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 57 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 3.492 -46.577 -144.149 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 58 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 3.598 -46.614 -144.274 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 59 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 3.702 -46.650 -144.398 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 60 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 3.804 -46.685 -144.520 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 61 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 3.905 -46.720 -144.641 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 62 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 4.005 -46.755 -144.759 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 63 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 4.102 -46.788 -144.875 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 64 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 4.198 -46.821 -144.989 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 65 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 4.291 -46.853 -145.100 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 66 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 4.381 -46.885 -145.208 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 67 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 4.469 -46.915 -145.313 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 68 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 4.554 -46.944 -145.414 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 69 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 4.636 -46.973 -145.512 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 70 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 4.715 -47.000 -145.606 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 71 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 4.793 -47.027 -145.698 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 72 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 4.871 -47.054 -145.792 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 73 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 4.950 -47.081 -145.886 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 74 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 5.030 -47.109 -145.981 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 75 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 5.110 -47.136 -146.076 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 76 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 5.190 -47.164 -146.172 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 77 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 5.270 -47.192 -146.267 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 78 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 5.350 -47.220 -146.363 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 79 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 5.431 -47.247 -146.459 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 80 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 5.510 -47.275 -146.554 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 81 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 5.590 -47.302 -146.648 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 82 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 5.668 -47.330 -146.742 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 83 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 5.746 -47.357 -146.835 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 84 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 5.823 -47.383 -146.926 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 85 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 5.899 -47.409 -147.017 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 86 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 5.974 -47.435 -147.106 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 87 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 6.047 -47.461 -147.193 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 88 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 6.119 -47.485 -147.279 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 89 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 6.189 -47.510 -147.363 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 90 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 6.258 -47.533 -147.444 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 91 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 6.324 -47.556 -147.523 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 92 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 6.389 -47.579 -147.600 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 93 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 6.451 -47.600 -147.674 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 94 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 6.511 -47.621 -147.746 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 95 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 6.568 -47.641 -147.814 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 96 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 6.623 -47.660 -147.879 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 97 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 6.675 -47.677 -147.941 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 98 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 6.723 -47.694 -147.999 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 99 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 6.769 -47.710 -148.054 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 100 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 6.812 -47.725 -148.105 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 101 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 6.851 -47.739 -148.152 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 102 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 6.887 -47.751 -148.194 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 103 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 6.919 -47.762 -148.232 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 104 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 6.947 -47.772 -148.266 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 105 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 6.972 -47.780 -148.295 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 106 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 6.992 -47.787 -148.319 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 107 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 7.008 -47.793 -148.338 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 108 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 7.019 -47.797 -148.352 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 109 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 7.027 -47.799 -148.361 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 110 run tp @e[distance=0..,type=minecraft:item_display,tag=cine_cam] 7.029 -47.800 -148.363 -140.000 12.529
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 6 run execute as @a[distance=0..,tag=cine] at @s run playsound minecraft:block.note_block.chime master @s ~ ~ ~ 1 0.8
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 15 run particle minecraft:end_rod 11.5 -40.5 -170.5 0.3 0.4 0.3 0.02 30 force @a[distance=0..,tag=cine]
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 27 run particle minecraft:end_rod 21.5 -47.5 -151.5 0.3 0.4 0.3 0.02 30 force @a[distance=0..,tag=cine]
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 39 run particle minecraft:end_rod 28.5 -41.5 -131.5 0.3 0.4 0.3 0.02 30 force @a[distance=0..,tag=cine]
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 50 run execute as @a[distance=0..,tag=cine] at @s run playsound minecraft:block.note_block.chime master @s ~ ~ ~ 1 1.0
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 51 run particle minecraft:end_rod -10.5 -42.5 -114.5 0.3 0.4 0.3 0.02 30 force @a[distance=0..,tag=cine]
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 63 run particle minecraft:end_rod -20.5 -47.5 -133.5 0.3 0.4 0.3 0.02 30 force @a[distance=0..,tag=cine]
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 75 run particle minecraft:end_rod -27.5 -43.5 -153.5 0.3 0.4 0.3 0.02 30 force @a[distance=0..,tag=cine]
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 90 run execute as @a[distance=0..,tag=cine] at @s run playsound minecraft:block.note_block.chime master @s ~ ~ ~ 1 1.2
+execute in interregne:donjon_2 run execute if score #t cine_d2 matches 95 run particle minecraft:end_rod 10.5 -49 -152.5 0.3 0.4 0.3 0.02 30 force @a[distance=0..,tag=cine]

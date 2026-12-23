@@ -12,9 +12,12 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
+import java.util.List;
+
 /**
- * A new player gets the build wand once, on first join: every hut, the town hall included, is placed through its
- * catalogue, and without it a survival player on a fresh server cannot found a colony at all.
+ * A new player gets the starter kit once, on first join: food, stone tools, torches and the build wand. Every hut, the
+ * town hall included, is placed through the wand's catalogue: without it a survival player on a fresh server cannot
+ * found a colony at all.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class StarterKit
@@ -43,9 +46,19 @@ public final class StarterKit
         {
             return;
         }
-        if (!player.getInventory().add(wand))
+        for (final ItemStack stack : List.of(wand,
+          new ItemStack(Items.STONE_SWORD),
+          new ItemStack(Items.STONE_PICKAXE),
+          new ItemStack(Items.STONE_AXE),
+          new ItemStack(Items.STONE_SHOVEL),
+          new ItemStack(Items.BREAD, 24),
+          new ItemStack(Items.COOKED_BEEF, 16),
+          new ItemStack(Items.TORCH, 48)))
         {
-            player.drop(wand, false);
+            if (!player.getInventory().add(stack))
+            {
+                player.drop(stack, false);
+            }
         }
         persisted.putBoolean(GIVEN, true);
         player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);

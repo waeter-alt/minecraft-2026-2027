@@ -617,6 +617,10 @@ public final class Config
       .comment("Crafters never use an ingredient below this many in the warehouse, so the player always keeps some")
       .defineInRange("craftReserve", 16, 0, 100_000);
 
+    public static final ModConfigSpec.IntValue HOSPITAL_CURE_COST = BUILDER
+      .comment("Couronnes the hospital's « Tout soigner » charges per sick citizen (cheaper than the Intendance, no Influence)")
+      .defineInRange("hospitalCureCost", 10, 0, 100_000);
+
     public static final ModConfigSpec.IntValue DECORATION_BLOCKS_PER_COURONNE = BUILDER
       .comment("A decoration costs one Couronne per this many blocks (at least decorationCost)")
       .defineInRange("decorationBlocksPerCouronne", 100, 1, 100_000);

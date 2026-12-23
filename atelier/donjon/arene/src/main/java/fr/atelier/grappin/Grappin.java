@@ -118,6 +118,17 @@ public class Grappin {
                     .sized(0.8F, 0.5F)
                     .clientTrackingRange(8)
                     .build("anguille"));
+    /** Le Mannequin d'armes, mini-boss de la Cour d'Armes du donjon TUTO, et le Precepteur, son boss. */
+    public static final DeferredHolder<EntityType<?>, EntityType<Mannequin>> MANNEQUIN = ENTITES.register("mannequin_armes",
+            () -> EntityType.Builder.<Mannequin>of(Mannequin::new, MobCategory.MONSTER)
+                    .sized(0.9F, 2.3F)
+                    .clientTrackingRange(10)
+                    .build("mannequin_armes"));
+    public static final DeferredHolder<EntityType<?>, EntityType<Precepteur>> PRECEPTEUR = ENTITES.register("precepteur",
+            () -> EntityType.Builder.<Precepteur>of(Precepteur::new, MobCategory.MONSTER)
+                    .sized(1.6F, 3.6F)
+                    .clientTrackingRange(12)
+                    .build("precepteur"));
     /** Le crabe de rouille de la halle haute de la Station (remplace les blazes). */
     public static final DeferredHolder<EntityType<?>, EntityType<CrabeRouille>> CRABE = ENTITES.register("crabe_rouille",
             () -> EntityType.Builder.<CrabeRouille>of(CrabeRouille::new, MobCategory.MONSTER)
@@ -175,6 +186,10 @@ public class Grappin {
             () -> new DeferredSpawnEggItem(BAIGNEUR, 0x7E9A8C, 0x2F6FB5, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> ANGUILLE_OEUF = ITEMS.register("anguille_spawn_egg",
             () -> new DeferredSpawnEggItem(ANGUILLE, 0x2E3528, 0xE8C832, new Item.Properties()));
+    public static final DeferredItem<DeferredSpawnEggItem> MANNEQUIN_OEUF = ITEMS.register("mannequin_armes_spawn_egg",
+            () -> new DeferredSpawnEggItem(MANNEQUIN, 0xCEAC5C, 0xB8703A, new Item.Properties()));
+    public static final DeferredItem<DeferredSpawnEggItem> PRECEPTEUR_OEUF = ITEMS.register("precepteur_spawn_egg",
+            () -> new DeferredSpawnEggItem(PRECEPTEUR, 0xDECEA4, 0x569CD6, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> CRABE_OEUF = ITEMS.register("crabe_rouille_spawn_egg",
             () -> new DeferredSpawnEggItem(CRABE, 0x8A4B26, 0x4E8C6A, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> SENTINELLE_OEUF = ITEMS.register("sentinelle_racines_spawn_egg",
@@ -242,6 +257,8 @@ public class Grappin {
                 sortie.accept(BAIGNEUR_OEUF.get());
                 sortie.accept(ANGUILLE_OEUF.get());
                 sortie.accept(CRABE_OEUF.get());
+                sortie.accept(MANNEQUIN_OEUF.get());
+                sortie.accept(PRECEPTEUR_OEUF.get());
             })
             .build());
 
@@ -269,6 +286,8 @@ public class Grappin {
         event.put(BAIGNEUR.get(), BaigneurNoye.attributs().build());
         event.put(ANGUILLE.get(), Anguille.attributs().build());
         event.put(CRABE.get(), CrabeRouille.attributs().build());
+        event.put(MANNEQUIN.get(), Mannequin.attributs().build());
+        event.put(PRECEPTEUR.get(), Precepteur.attributs().build());
         event.put(ARCHER.get(), ArcherEcorce.attributs().build());
         event.put(LEVIATHAN.get(), Leviathan.attributs().build());
         event.put(SCAPHANDRIER.get(), Scaphandrier.attributs().build());

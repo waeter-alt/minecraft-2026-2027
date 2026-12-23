@@ -308,7 +308,9 @@ public final class BuildModeScreen extends Screen
         if (path)
         {
             final int points = PathTool.points();
-            graphics.drawString(font, Ui.fit(font, points + (points > 1 ? " points" : " point") + " · " + PathTool.length() + " blocs", inner), PAD + 6, cy + 1,
+            final int runs = Math.max(0, points - 1);
+            final int length = runs == 0 ? 0 : PathTool.length();
+            graphics.drawString(font, Ui.fit(font, runs + (runs > 1 ? " segments" : " segment") + " · " + length + (length > 1 ? " blocs" : " bloc"), inner), PAD + 6, cy + 1,
               Palette.MUTED, false);
             final long price = PathTool.price();
             final boolean affordable = price <= PathTool.owned();
@@ -473,8 +475,8 @@ public final class BuildModeScreen extends Screen
         final boolean terra = BuildMode.forTerra();
         if (BuildMode.forPath())
         {
-            rows.add(new String[] {"Clic gauche", "Placer"});
-            rows.add(new String[] {"Retour", "Annuler"});
+            rows.add(new String[] {"Clic gauche", PathTool.tracing() ? "Fin du segment" : PathTool.points() > 0 ? "Nouveau segment" : "Début du segment"});
+            rows.add(new String[] {"Retour", PathTool.tracing() ? "Annuler le segment" : "Retirer le segment"});
             rows.add(new String[] {"Entrée", "Valider"});
         }
         else if (terra)
@@ -776,7 +778,7 @@ public final class BuildModeScreen extends Screen
         final int points = PathTool.points();
         if (points < 2)
         {
-            final String text = points == 1 ? "Clic gauche pour poser le point suivant" : BuildMode.hasPosition() ? "Clic gauche pour poser le premier point" : "Place ta souris sur le sol";
+            final String text = points == 1 ? "Clic gauche pour poser la fin du segment" : BuildMode.hasPosition() ? "Clic gauche pour poser le début du chemin" : "Place ta souris sur le sol";
             final int w = font.width(text) + 16;
             Ui.plate(graphics, centre - w / 2, y + 3, centre + w / 2, y + DOCK_H - 3, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
             graphics.drawString(font, text, centre - w / 2 + 8, y + (DOCK_H - 8) / 2, Palette.INK, false);
@@ -792,8 +794,10 @@ public final class BuildModeScreen extends Screen
         final String figure = price == 0 ? "gratuit" : payable ? Long.toString(price) : owned + " / " + price;
         final int priceW = 9 + 3 + font.width(figure);
         final int content = font.width(label) + 8 + priceW;
-        final String undo = "Retirer le point";
-        final int[] at = dockLayout(left, y, Math.max(84, font.width(undo) + 16), font.width(undo) + 16, content + 20, content + 12);
+        final String undo = PathTool.tracing() ? "Annuler le segment" : "Retirer le segment";
+        // Sized for the longer of its two labels, so « Valider » does not move when a run starts
+        final int undoW = Math.max(font.width("Annuler le segment"), font.width("Retirer le segment")) + 16;
+        final int[] at = dockLayout(left, y, Math.max(84, undoW), undoW, content + 20, content + 12);
         button(graphics, mouseX, mouseY, at[0], at[1], at[2], DOCK_H, undo, Ui.ButtonStyle.SECONDARY, true, PathTool::undo);
         final int cx = at[3];
         final int confirmW = at[4];
