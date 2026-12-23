@@ -3,6 +3,7 @@ package fr.kodistan.interregne.cite.eglise;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.admin.AdminTeleports;
 import fr.kodistan.interregne.politics.Empire;
+import net.minecraft.Util;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -13,12 +14,18 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ColumnPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.ScoreHolder;
 import net.minecraft.world.scores.Scoreboard;
@@ -30,7 +37,10 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Luca's dungeons on the city's server, each in a dimension of its own (interregne:donjon_1, donjon_2) at the very
@@ -40,7 +50,8 @@ import java.util.List;
  *   <li>Only in a world with the city: its load functions at each start, then the pose, once, until its last step marks
  *       {@code #donjon_N interregne_donjons}; a pose cut by a stop starts again at the next one.</li>
  *   <li>Its tick functions only while a player is in it.</li>
- *   <li>The first one in after the last one left finds it reset (Luca's {@code _reset}): each group gets a fresh run.</li>
+ *   <li>The first one in after the last one left finds it reset (Luca's {@code _reset}): each group gets a fresh run. Its
+ *       zone has unloaded by then: the group waits a moment in its portal's line while it loads ({@link #prepare}).</li>
  *   <li>A portal at the entrance, behind where one arrives, leads back in front of the hall's portal one came through;
  *       the respawn point the dungeon gave (its checkpoints) is given back as it was before going in.</li>
  * </ul>
@@ -57,9 +68,11 @@ public final class DonjonInstances
 
     /**
      * @param gate  the bottom west (or north) block of the way-back portal's surface, 3 wide and 3 high;
-     * @param axis  the way the surface runs.
+     * @param axis  the way the surface runs;
+     * @param from  a corner of the whole dungeon, the zone Luca's pose loads (its forceload), {@code to} the opposite one.
      */
-    public record Instance(String id, ResourceKey<Level> dimension, PortalConfig.Destination arrival, BlockPos gate, Direction.Axis axis)
+    public record Instance(String id, ResourceKey<Level> dimension, PortalConfig.Destination arrival, BlockPos gate, Direction.Axis axis,
+      ColumnPos from, ColumnPos to)
     {
         public ResourceLocation tag(final String what)
         {
@@ -86,9 +99,24 @@ public final class DonjonInstances
     // The arrival is Luca's spawn point in his world, facing the entrance (north); the way back stands right behind it
     private static final List<Instance> ALL = List.of(
       new Instance("donjon_1", dim("donjon_1"), new PortalConfig.Destination(dim("donjon_1").location(), 0.5, 30, 6.5, 180f), new BlockPos(-1, 30, 10),
-        Direction.Axis.X),
+        Direction.Axis.X, new ColumnPos(-74, -86), new ColumnPos(261, 121)),
       new Instance("donjon_2", dim("donjon_2"), new PortalConfig.Destination(dim("donjon_2").location(), -0.5, 47, 3.5, 180f), new BlockPos(-2, 47, 7),
-        Direction.Axis.X));
+        Direction.Axis.X, new ColumnPos(-120, -238), new ColumnPos(119, 1)));
+
+    /** Holds a dungeon's zone loaded, its blocks and its entities, nothing ticking in it; a little longer than needed, for the walk in. */
+    private static final TicketType<ChunkPos> TICKET = TicketType.create("interregne_donjon", Comparator.comparingLong(ChunkPos::toLong), 100);
+    /** Past this, the reset runs on what is loaded: a chunk that cannot be read never says it is, and the dungeon would stay shut. */
+    private static final long LONGEST_LOADING_MS = 30_000;
+
+    /** A dungeon being reset for the group waiting in its portal's line. */
+    private static final class Preparation
+    {
+        private final long since = Util.getMillis();
+        /** Whether its zone has been held for a whole tick. */
+        private boolean held;
+    }
+
+    private static final Map<Instance, Preparation> PREPARATIONS = new HashMap<>();
 
     private static boolean started;
 
@@ -210,16 +238,18 @@ public final class DonjonInstances
     public static void onServerStopped(final net.neoforged.neoforge.event.server.ServerStoppedEvent event)
     {
         started = false;
+        PREPARATIONS.clear();
     }
 
     @SubscribeEvent
     public static void onServerTick(final ServerTickEvent.Post event)
     {
+        final MinecraftServer server = event.getServer();
+        prepare(server);
         if (!started)
         {
             return;
         }
-        final MinecraftServer server = event.getServer();
         for (final Instance instance : ALL)
         {
             final ServerLevel level = server.getLevel(instance.dimension());
@@ -235,6 +265,75 @@ public final class DonjonInstances
             {
                 run(server, instance, "tick");
             }
+        }
+    }
+
+    // --- a fresh dungeon for each group ------------------------------------------------------------------------
+
+    /**
+     * Whether a player can go in now. The first one in after the last one left asks for the reset by this very question, and
+     * waits in line until it is done ({@link #preparing}).
+     */
+    public static boolean ready(final MinecraftServer server, final Instance instance)
+    {
+        final ServerLevel level = server.getLevel(instance.dimension());
+        if (level == null || !level.players().isEmpty() || score(server, instance.holder() + "_utilise") == 0)
+        {
+            return true;
+        }
+        PREPARATIONS.computeIfAbsent(instance, i -> new Preparation());
+        return false;
+    }
+
+    /** Whether the dungeon is being reset for its next group. */
+    public static boolean preparing(final Instance instance)
+    {
+        return PREPARATIONS.containsKey(instance);
+    }
+
+    /**
+     * A command does nothing to an unloaded block, and a kill misses the entities, which load after the blocks: the whole zone
+     * first, over as many ticks as it takes, then the reset and the group's walk in.
+     */
+    private static void prepare(final MinecraftServer server)
+    {
+        for (final Instance instance : List.copyOf(PREPARATIONS.keySet()))
+        {
+            final Preparation preparation = PREPARATIONS.get(instance);
+            final ServerLevel level = server.getLevel(instance.dimension());
+            if (!level.players().isEmpty())
+            {
+                // Somebody is back in it (a reconnection, an admin's teleport): their run goes on, and the line joins them
+                PREPARATIONS.remove(instance);
+                continue;
+            }
+            final List<ChunkPos> zone = ChunkPos.rangeClosed(instance.from().toChunkPos(), instance.to().toChunkPos()).toList();
+            zone.forEach(chunk -> level.getChunkSource().addRegionTicket(TICKET, chunk, 0, chunk));
+            // Not in the tick that asks for the zone: a chunk on its way out still says its entities are loaded, and hides them
+            final boolean loaded = preparation.held
+                                     && zone.stream().allMatch(c -> level.getChunkSource().getChunkNow(c.x, c.z) != null && level.areEntitiesLoaded(c.toLong()));
+            preparation.held = true;
+            final long loading = Util.getMillis() - preparation.since;
+            if (!loaded && loading < LONGEST_LOADING_MS)
+            {
+                continue;
+            }
+            if (!loaded)
+            {
+                InterregneMod.LOGGER.warn("Donjons : {} pas entièrement chargé après {} ms, remis à zéro tel quel", instance.id(), loading);
+            }
+            final long start = Util.getMillis();
+            run(server, instance, "reset");
+            // Where nothing ticks, a killed monster stays up until somebody is there to see it fall
+            level.getEntities(EntityTypeTest.forClass(LivingEntity.class), LivingEntity::isDeadOrDying).forEach(Entity::discard);
+            InterregneMod.LOGGER.info("Donjons : {} remis à zéro pour un nouveau groupe (zone chargée en {} ms, remise à zéro en {} ms)", instance.id(), loading,
+              Util.getMillis() - start);
+            PREPARATIONS.remove(instance);
+            // The line goes in within the same tick. Should it be empty by now, the dungeon still counts as used: whoever comes in
+            // without a portal (a reconnection, a /tp) would play in it, and the next group would find it so
+            setScore(server, instance.holder() + "_utilise", 0);
+            PortalService.release(server);
+            setScore(server, instance.holder() + "_utilise", 1);
         }
     }
 
@@ -279,19 +378,12 @@ public final class DonjonInstances
     }
 
     /**
-     * On the way in: where to come back to ({@code departure}, as {@code ArenaStash.position} writes it) and the respawn
-     * point to give back. The first one in after the last one left gets a reset dungeon.
+     * On the way in, once the dungeon is {@link #ready}: where to come back to ({@code departure}, as
+     * {@code ArenaStash.position} writes it) and the respawn point to give back.
      */
     public static void enter(final ServerPlayer player, final Instance instance, @Nullable final CompoundTag departure)
     {
-        final MinecraftServer server = player.server;
-        final ServerLevel level = server.getLevel(instance.dimension());
-        if (level != null && posed(server, instance) && level.players().isEmpty() && score(server, instance.holder() + "_utilise") > 0)
-        {
-            run(server, instance, "reset");
-            InterregneMod.LOGGER.info("Donjons : {} remis à zéro pour un nouveau groupe", instance.id());
-        }
-        setScore(server, instance.holder() + "_utilise", 1);
+        setScore(player.server, instance.holder() + "_utilise", 1);
         final CompoundTag data = persisted(player);
         if (byDimension(player.level().dimension()) != null && data.contains(RETURN, Tag.TAG_COMPOUND))
         {

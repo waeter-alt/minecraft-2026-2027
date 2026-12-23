@@ -34,13 +34,13 @@ import java.util.Map;
 public final class DonjonPortailTests
 {
     private static final String BATCH = "donjon_portail";
-    private static final BlockPos PORTAL = new BlockPos(2, 2, 2);
+    static final BlockPos PORTAL = new BlockPos(2, 2, 2);
 
     private DonjonPortailTests()
     {
     }
 
-    private static BlockPos hall(final GameTestHelper helper, final PortalDefs.Def def)
+    static BlockPos hall(final GameTestHelper helper, final PortalDefs.Def def)
     {
         for (int x = 0; x < 5; x++)
         {
@@ -58,7 +58,7 @@ public final class DonjonPortailTests
         return helper.absolutePos(PORTAL);
     }
 
-    private static ServerPlayer inPortal(final GameTestHelper helper)
+    static ServerPlayer inPortal(final GameTestHelper helper)
     {
         final ServerPlayer player = ArenaSessionTests.player(helper);
         final BlockPos at = helper.absolutePos(PORTAL);
