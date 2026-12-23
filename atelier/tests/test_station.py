@@ -6,6 +6,8 @@ import sys
 import unittest
 from pathlib import Path
 
+import nbtlib
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import capture_retouches_station as capture  # noqa: E402
@@ -1153,6 +1155,243 @@ class TestCapeEnTrouvaille(unittest.TestCase):
         self.assertIn("schedule function atelier:station_scene_levier_sas 20t", prise)
         self.assertNotIn("\nfunction atelier:station_scene_levier_sas", prise)
         self.assertIn("schedule clear atelier:station_scene_levier_sas", F["station_reset"])
+
+
+class TestUneCapeParJoueur(unittest.TestCase):
+    """Luca, 23/12 : « un coffre unique à chacun », pour la cape aussi. Le casier ne contenait qu'une cape : à trois, deux joueurs n'en avaient pas.
+    Le mod (donjon 4.47.0) donne une cape à chacun sans vider un casier marqué, et note dedans qui est servi. Le levier du Sas suit donc cette
+    liste : la cape ne quitte plus le casier."""
+    CASIER = ds.txt(INFOS["casier"])
+
+    def test_le_casier_est_pose_avec_la_marque(self):
+        poses = [l for t in F.values() for l in t.splitlines() if l.startswith(f"setblock {self.CASIER} donjon:casier[")]
+        self.assertEqual(len(poses), 1)
+        self.assertTrue(poses[0].endswith('{Items:[{Slot:13b,id:"donjon:cape_lestee",count:1}],NeoForgeData:{trouvaille_chacun:1b}}'), poses[0])
+
+    def test_un_casier_deja_pose_recoit_la_marque(self):
+        """Le monde de Luca : le casier est déjà là, plein et sans marque ; réinstaller le datapack ne le repose pas."""
+        c = self.CASIER
+        self.assertEqual([l for l in lignes("station_tick") if "trouvaille_chacun:1b" in l],
+                         [f"execute if score #cape station matches 0 if loaded {c} if block {c} donjon:casier unless data block {c} NeoForgeData.trouvaille_chacun "
+                          f"run data merge block {c} {{NeoForgeData:{{trouvaille_chacun:1b}}}}"])
+
+    def test_seul_le_casier_de_la_cape_porte_la_marque(self):
+        marques = [l for t in F.values() for l in t.splitlines() if "trouvaille_chacun" in l]
+        self.assertTrue(marques)
+        for l in marques:
+            self.assertIn(self.CASIER, l)
+
+    def test_le_levier_du_sas_apparait_des_le_premier_servi(self):
+        self.assertIn(f"execute if score #vest station matches 1 if score #cape station matches 0 if data block {self.CASIER} NeoForgeData.trouvaille_pris[0] "
+                      "run function atelier:station_cape_prise", lignes("station_tick"))
+
+    def test_le_levier_du_sas_n_apparait_qu_une_fois(self):
+        """Deux déclencheurs : un joueur servi, ou la cape sortie du casier (un mod plus ancien). Le premier ferme la porte à l'autre."""
+        appels = [l for t in F.values() for l in t.splitlines() if l.endswith("function atelier:station_cape_prise")]
+        self.assertEqual(len(appels), 2)
+        for l in appels:
+            self.assertIn("if score #cape station matches 0 ", l)
+        self.assertEqual(lignes("station_cape_prise")[0], "scoreboard players set #cape station 1")
+
+    def test_la_remise_a_zero_oublie_qui_est_servi(self):
+        """La liste des servis est dans le casier : il est retiré puis reposé, jamais seulement regarni."""
+        reset = lignes("station_reset")
+        retire = reset.index(f"setblock {self.CASIER} minecraft:air")
+        pose = next(i for i, l in enumerate(reset) if l.startswith(f"setblock {self.CASIER} donjon:casier["))
+        self.assertLess(retire, pose)
+        self.assertIn("scoreboard players set #cape station 0", reset)
+
+    def test_aucune_cinematique_n_arrache_un_joueur_a_sa_cape(self):
+        """La scène du levier part dès le premier servi : un autre joueur peut être en pleine scène devant le casier (le mod le tient en place et
+        lui met l'étiquette donjon_trouvaille). Aucune cinématique ne le prend : elle le passerait en spectateur."""
+        debuts = [n for n in F if n.startswith("station_cine_debut_")]
+        self.assertGreater(len(debuts), 15)
+        for n in debuts:
+            qui = [l for l in lignes(n) if l.endswith("function atelier:station_cine_joueur")]
+            self.assertEqual(len(qui), 1, n)
+            self.assertIn(",gamemode=!spectator,tag=!donjon_trouvaille] at @s ", qui[0], n)
+
+    def test_les_cinematiques_des_autres_donjons_ne_changent_pas(self):
+        import station_cine
+        scene = {"x": {"cles": ds.scene_sas(INFOS), "duree": 20, "centre": "0 0 0", "rayon": 10, "evenements": {}}}
+        self.assertIn("as @a[distance=..10,gamemode=!spectator] at @s ", station_cine.fonctions(scene, (0, 0, 0))["station_cine_debut_x"])
+
+
+class PetitMonde:
+    """Juste assez de Minecraft pour exécuter les vraies lignes du datapack autour du casier et du levier du Sas : scores, blocs, NBT, fonctions
+    programmées. Une ligne qu'il ne sait pas lire est une erreur. Le mod, lui, est imité (`servis`) : ce qu'il fait à la fin de la scène."""
+    CASIER, LEVIER = ds.txt(INFOS["casier"]), ds.txt(INFOS["levier_sas"])
+    SUJET = (CASIER, LEVIER, "#cape ", "#vest ", "#sasp ", "station_scene_levier_sas")
+
+    def __init__(self):
+        self.scores, self.blocs, self.nbt, self.prevues, self.appels, self.capes = {}, {}, {}, {}, [], {}
+
+    def fonction(self, nom):
+        self.appels.append(nom)
+        for ligne in lignes(nom):
+            if any(m in ligne for m in self.SUJET):
+                self.lance(ligne)
+
+    def tick(self, n=1):
+        for _ in range(n):
+            self.fonction("station_tick")
+            self.prevues = {nom: reste - 1 for nom, reste in self.prevues.items()}
+            for nom in [nom for nom, reste in self.prevues.items() if reste <= 0]:
+                del self.prevues[nom]
+                self.fonction(nom)
+
+    def lance(self, ligne):
+        mots = ligne.split(" ")
+        if mots[0] == "execute":
+            mots = mots[1:]
+            while mots[0] != "run":
+                if mots[0] == "positioned":
+                    mots = mots[4:]
+                    continue
+                self.assert_(mots[0] in ("if", "unless"), ligne)
+                if mots[1] == "score":
+                    bas, points, haut = mots[5].partition("..")
+                    v, n = self.scores.get((mots[2], mots[3]), 0), 6
+                    vrai = int(bas or -2 ** 31) <= v <= int((haut if points else bas) or 2 ** 31)
+                elif mots[1] == "loaded":
+                    vrai, n = True, 5
+                elif mots[1] == "block":
+                    bloc, _, etat = mots[5].rstrip("]").partition("[")
+                    ici, _, etat_ici = self.blocs.get(" ".join(mots[2:5]), "minecraft:air").rstrip("]").partition("[")
+                    vrai, n = bloc == ici and set(filter(None, etat.split(","))) <= set(etat_ici.split(",")), 6
+                else:
+                    self.assert_(mots[1:3] == ["data", "block"], ligne)
+                    p = " ".join(mots[3:6])
+                    if p not in self.nbt:                                # pas de contenu à cette place : la commande échoue, « unless » compris
+                        return
+                    vrai, n = bool(self.nbt[p].get_all(nbtlib.Path(mots[6]))), 7
+                if vrai != (mots[0] == "if"):
+                    return
+                mots = mots[n:]
+            mots = mots[1:]
+        if mots[0] == "function":
+            self.fonction(mots[1].split(":")[1])
+        elif mots[:3] == ["scoreboard", "players", "set"]:
+            self.scores[mots[3], mots[4]] = int(mots[5])
+        elif mots[:2] == ["schedule", "clear"]:
+            self.prevues.pop(mots[2].split(":")[1], None)
+        elif mots[:2] == ["schedule", "function"]:
+            self.prevues[mots[2].split(":")[1]] = int(mots[3][:-1])
+        elif mots[0] == "setblock":
+            p, (bloc, accolade, reste) = " ".join(mots[1:4]), " ".join(mots[4:]).partition("{")
+            self.blocs[p] = bloc
+            self.nbt.pop(p, None)                                        # un bloc neuf : l'ancien contenu et ses marques disparaissent
+            if bloc.startswith("donjon:casier"):
+                self.nbt[p] = nbtlib.parse_nbt(accolade + reste or "{}")
+        elif mots[:3] == ["data", "merge", "block"]:
+            self.nbt[" ".join(mots[3:6])].merge(nbtlib.parse_nbt(" ".join(mots[6:])))
+        else:
+            self.assert_(mots[0] in ("particle", "playsound"), ligne)
+
+    @staticmethod
+    def assert_(vrai, ligne):
+        if not vrai:
+            raise AssertionError(f"ligne que le petit monde ne sait pas lire : {ligne}")
+
+    def servis(self, *joueurs, chacun=True):
+        """La fin de la scène de ces joueurs, au même tick. Un casier marqué garde sa cape et note qui est servi (donjon 4.47.0) ; sans marque, ou
+        avec un mod plus ancien (chacun=False), la cape part avec le premier."""
+        casier = self.nbt[self.CASIER]
+        for j in joueurs:
+            donnees = casier.setdefault("NeoForgeData", nbtlib.Compound())
+            if not casier.get("Items") or j in donnees.get("trouvaille_pris", []):
+                continue
+            if chacun and "trouvaille_chacun" in donnees:
+                donnees["trouvaille_pris"] = nbtlib.List[nbtlib.String]([*donnees.get("trouvaille_pris", []), j])
+            else:
+                casier["Items"] = nbtlib.List[nbtlib.Compound]()
+            self.capes[j] = self.capes.get(j, 0) + 1
+
+
+class TestTroisJoueursAuCasier(unittest.TestCase):
+    """Le défaut à trois joueurs (Luca, 23/12), joué dans le petit monde : une cape chacun, un seul levier, et tout revient à la remise à zéro."""
+
+    def monde(self, deja_joue=False):
+        m = PetitMonde()
+        if deja_joue:                                                    # le monde de Luca : un casier posé avant, plein et sans marque
+            m.lance(f'setblock {m.CASIER} donjon:casier[facing=north,couleur=orange]{{Items:[{{Slot:13b,id:"{ds.CAPE}",count:1}}]}}')
+        else:
+            m.fonction("station_reset")
+        m.scores["#vest", "station"] = 1
+        m.tick(5)
+        self.assertNotIn("station_cape_prise", m.appels)                  # tant que personne n'a sa cape, pas de levier
+        return m
+
+    def verifie(self, m, tours=1):
+        self.assertEqual(m.capes, {"a": tours, "b": tours, "c": tours})
+        self.assertEqual(m.appels.count("station_cape_prise"), tours)
+        self.assertEqual(m.appels.count("station_scene_levier_sas"), tours)
+        self.assertTrue(m.blocs[m.LEVIER].startswith("donjon:levier_station["))
+
+    def test_servis_un_par_un(self):
+        m = self.monde()
+        m.servis("a")
+        m.tick()
+        self.assertTrue(m.blocs[m.LEVIER].startswith("donjon:levier_station["))      # dès le premier servi
+        for j in "bc":
+            m.tick(30)
+            m.servis(j)
+        m.tick(30)
+        self.verifie(m)
+
+    def test_servis_tous_ensemble(self):
+        m = self.monde()
+        m.servis("a", "b", "c")
+        m.tick(30)
+        self.verifie(m)
+
+    def test_un_deuxieme_clic_ne_donne_rien(self):
+        m = self.monde()
+        for j in "abcabc":
+            m.servis(j)
+            m.tick(30)
+        self.verifie(m)
+
+    def test_un_casier_deja_pose_sert_aussi_tout_le_monde(self):
+        m = self.monde(deja_joue=True)
+        m.servis("a", "b", "c")
+        m.tick(30)
+        self.verifie(m)
+
+    def test_le_levier_tire_ne_revient_pas_pour_les_suivants(self):
+        m = self.monde()
+        m.servis("a")
+        m.tick(30)
+        m.blocs[m.LEVIER] = m.blocs[m.LEVIER].replace("powered=false", "powered=true")
+        m.tick()
+        m.servis("b", "c")
+        m.tick(30)
+        self.verifie(m)
+        self.assertEqual(m.appels.count("station_levier_sas"), 1)
+        self.assertIn("powered=true", m.blocs[m.LEVIER])
+
+    def test_la_remise_a_zero_redonne_une_cape_a_tous(self):
+        m = self.monde()
+        m.servis("a", "b", "c")
+        m.tick(30)
+        m.fonction("station_reset")
+        self.assertEqual(m.blocs[m.LEVIER], "minecraft:air")
+        m.scores["#vest", "station"] = 1
+        m.tick(30)
+        self.assertEqual(m.appels.count("station_cape_prise"), 1)         # le levier attend de nouveau un premier servi
+        m.servis("c", "a")
+        m.tick(30)
+        m.servis("b")
+        m.tick(30)
+        self.verifie(m, tours=2)
+
+    def test_avec_un_mod_plus_ancien_le_sas_s_ouvre_encore(self):
+        """Avant la 4.47.0 la cape part avec le premier : les autres n'en ont pas, mais le levier apparaît, comme avant."""
+        m = self.monde()
+        m.servis("a", "b", "c", chacun=False)
+        m.tick(30)
+        self.assertEqual(m.capes, {"a": 1})
+        self.assertEqual(m.appels.count("station_cape_prise"), 1)
 
 
 class TestButinDesCoffresVides(unittest.TestCase):
