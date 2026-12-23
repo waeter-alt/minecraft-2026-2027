@@ -14,7 +14,7 @@ class BruitDuDebutTest
     void theOrderLinesAreMuted()
     {
         assertTrue(BruitDuDebut.ligneTue("Payé : 8 couronnes du Trésor."));
-        assertTrue(BruitDuDebut.ligneTue("Chantier lancé : Entrepôt (durée 8 s)"));
+        assertTrue(BruitDuDebut.ligneTue("Chantier lancé : Entrepôt"));
         assertTrue(BruitDuDebut.ligneTue("Chantier terminé : Hôtel de Ville"));
         assertTrue(BruitDuDebut.ligneTue("Écarte-toi du chantier !"));
         assertTrue(BruitDuDebut.ligneTue("Fortbloc devient la Région du Blé"));
@@ -24,7 +24,7 @@ class BruitDuDebutTest
     @Test
     void refusalsAndOtherLinesStay()
     {
-        assertFalse(BruitDuDebut.ligneTue("Impossible de construire ici : l'emprise touche Banque régionale (-48, -39, 48)."));
+        assertFalse(BruitDuDebut.ligneTue("Impossible de construire ici : l'emprise touche Banque régionale."));
         assertFalse(BruitDuDebut.ligneTue("3 caisses de blé envoyées à l'entrepôt."));
         assertFalse(BruitDuDebut.ligneTue("Approche-toi de l'entrepôt pour utiliser son registre."));
     }

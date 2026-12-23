@@ -282,7 +282,7 @@ public final class EcurieHutteTests
         buildings.put(first, existing);
         final String refusal = UniqueHuts.refusal(colony, EcurieHutte.BLOCK.get());
         helper.assertTrue(refusal != null, "a second Écurie must be refused");
-        final String expected = "Une ville n'a qu'une écurie : celle de " + NOM + " est déjà en " + first.toShortString() + ".";
+        final String expected = "Une ville n'a qu'une écurie.";
         helper.assertTrue(expected.equals(refusal), "message: expected « " + expected + " », got « " + refusal + " »");
         // Refused at level 0 (still being built) as at level 5
         existing.setBuildingLevel(5);

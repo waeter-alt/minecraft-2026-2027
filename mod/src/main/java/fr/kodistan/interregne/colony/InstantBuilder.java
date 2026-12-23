@@ -195,10 +195,6 @@ public final class InstantBuilder
         }
         crates.take();
         PREPARING.put(preparing, level.getGameTime());
-        if (player != null && payment.fromTreasury() > 0)
-        {
-            player.sendSystemMessage(Component.literal("Payé : " + payment.describe() + ".").withStyle(ChatFormatting.GRAY));
-        }
 
         final IBuilding building = order instanceof WorkOrderBuilding ? colony.getBuildingManager().getBuilding(order.getLocation()) : null;
         order.loadBlueprint(level, blueprint -> level.getServer().execute(() -> {
@@ -235,7 +231,6 @@ public final class InstantBuilder
                 {
                     player.sendSystemMessage(Component.literal("Démolition lancée : ")
                                                .append(DecoNames.of(order))
-                                               .append(" (durée " + BuildCosts.formatSeconds(DemolitionSite.durationSeconds()) + ")")
                                                .withStyle(ChatFormatting.GOLD));
                 }
                 return;
@@ -250,7 +245,6 @@ public final class InstantBuilder
             {
                 player.sendSystemMessage(Component.literal("Chantier lancé : ")
                                            .append(DecoNames.of(order))
-                                           .append(" (durée " + BuildCosts.formatSeconds(ConstructionSite.durationSeconds(colony, order)) + ")")
                                            .withStyle(ChatFormatting.GOLD));
             }
             fr.kodistan.interregne.tutorial.Tutorial.onChantier(colony, player);
@@ -370,23 +364,18 @@ public final class InstantBuilder
             final TreasuryPayment payment = TreasuryPayment.pay(player, colony, cost);
             if (payment == null)
             {
-                player.sendSystemMessage(Component.literal("Il te faut " + Wallet.couronnes(cost, null) + " pour cette décoration de " + blocks + " blocs (Trésor : "
+                player.sendSystemMessage(Component.literal("Il te faut " + Wallet.couronnes(cost, null) + " pour cette décoration (Trésor : "
                                                              + Wallet.format(RegionalTreasury.get(level.getServer()).balance(colony)) + ", sur toi : "
                                                              + Wallet.format(Wallet.value(purse(player))) + ").")
                                            .withStyle(ChatFormatting.RED));
                 return;
             }
             crates.take();
-            if (player != null && cost > 0)
-            {
-                player.sendSystemMessage(Component.literal("Décoration de " + blocks + " blocs, payé : " + payment.describe() + ".").withStyle(ChatFormatting.GRAY));
-            }
             ConstructionManager.start(new ConstructionSite(level, colony, order, null, blueprint, player));
             if (player != null)
             {
                 player.sendSystemMessage(Component.literal("Chantier lancé : ")
                                            .append(DecoNames.of(order))
-                                           .append(" (durée " + BuildCosts.formatSeconds(ConstructionSite.durationSeconds(colony, order)) + ")")
                                            .withStyle(ChatFormatting.GOLD));
             }
             fr.kodistan.interregne.tutorial.Tutorial.onDecoration(colony, player);

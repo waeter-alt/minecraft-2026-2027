@@ -179,7 +179,7 @@ public final class Walls
         final int townHall = colony.getBuildingManager().getTownHall() == null ? 0 : colony.getBuildingManager().getTownHall().getBuildingLevel();
         if (townHall < next)
         {
-            refuse(player, "Il faut un hôtel de ville de niveau " + next + " pour une muraille de niveau " + next + ".");
+            refuse(player, "Hôtel de ville niveau " + next + " requis.");
             return;
         }
         apply(player, colony, old, points, gates, trace, userGates, payload.closed(), next, false, true);
@@ -251,17 +251,9 @@ public final class Walls
         final TreasuryPayment payment = TreasuryPayment.pay(player, colony, cost);
         if (payment == null)
         {
-            refuse(player, offered ? "Il te faut " + Wallet.couronnes(cost, null) + " pour les portes en plus (le mur et la première porte sont offerts) : retire des portes, ou reviens plus riche."
+            refuse(player, offered ? "Il te faut " + Wallet.couronnes(cost, null) + " pour les portes en plus (le mur et la première porte sont offerts)."
                              : "Il te faut " + Wallet.couronnes(cost, null) + " pour ce chantier (Trésor compris).");
             return;
-        }
-        if (offered && !player.isCreative())
-        {
-            player.sendSystemMessage(Component.literal("Première muraille : mur, tours et première porte offerts.").withStyle(ChatFormatting.GRAY));
-        }
-        if (cost > 0)
-        {
-            player.sendSystemMessage(Component.literal("Payé : " + payment.describe() + ".").withStyle(ChatFormatting.GRAY));
         }
         buildSite(player, colony, level, old, points, gates, trace, userGates, closed, wallLevel, ground, reader, claim, layout, cost);
     }
@@ -397,9 +389,6 @@ public final class Walls
             fr.kodistan.interregne.routes.RouteHooks.onWallBuilt(level, colony, layout);
             fr.kodistan.interregne.war.WarAssaults.onWallRepaired(level, colony);
         });
-        final String what = old == null ? "Chantier de la muraille lancé" : wallLevel > old.level() ? "Muraille en route vers le niveau " + wallLevel
-                              : "Retouche de la muraille lancée";
-        player.sendSystemMessage(Component.literal(what + " : " + seconds + " s.").withStyle(ChatFormatting.GOLD));
         fr.kodistan.interregne.tutorial.Tutorial.onMuraille(colony, player);
     }
 
@@ -667,13 +656,11 @@ public final class Walls
             if (refund > 0)
             {
                 RegionalTreasury.get(player.server).credit(colony, refund);
-                player.sendSystemMessage(Component.literal("Remboursé : " + Wallet.couronnes(refund, null) + " au Trésor.").withStyle(ChatFormatting.GRAY));
             }
             // An empty wall tells the clients it is gone
             PacketDistributor.sendToAllPlayers(new WallsNetwork.DessinPayload(key, List.of(), List.of()));
             PacketDistributor.sendToAllPlayers(new WallSyncPayload(key, List.of(), List.of(), false, 0, false, 0, false));
         });
-        player.sendSystemMessage(Component.literal("La muraille tombe.").withStyle(ChatFormatting.GOLD));
     }
 
     private static String dernierRefus = "";

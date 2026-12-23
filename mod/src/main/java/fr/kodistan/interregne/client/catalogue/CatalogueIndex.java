@@ -58,31 +58,27 @@ public final class CatalogueIndex
      */
     public enum Need
     {
-        FUNDAMENTALS("Fondamentaux", Items.BELL, BuildingUnlocks.Group.FUNDAMENTALS,
-          "Les piliers de la ville : entrepôt, banque, mine à couronnes, logements, restaurant, écurie et commerce. À bâtir en premier."),
-        FOOD("Nourriture et cultures", Items.COOKED_CHICKEN, BuildingUnlocks.Group.FOOD,
-          "Ce qui nourrit vos citoyens et remplit l'entrepôt : élevages, ferme, pêche, boulangerie. La Plantation cultive bambou, canne à sucre, cactus, cacao… dans ses champs, posés à côté."),
-        WOOD_STONE("Bois et pierre", Items.IRON_AXE, BuildingUnlocks.Group.WOOD_STONE, "Les matières premières et leur première transformation : bûcheron, carrières, scierie, verrerie."),
-        MINES("Mines et métal", Items.IRON_PICKAXE, BuildingUnlocks.Group.MINES, "Extraire le minerai, le fondre et le forger."),
-        SERVICES("Citoyens et services", Items.RED_BED, BuildingUnlocks.Group.SERVICES, "Rassembler, soigner et servir vos citoyens : taverne, hôpital, courrier, teinturier."),
-        ARMY("Armée", Items.IRON_SWORD, BuildingUnlocks.Group.ARMY, "Tours de garde, caserne, archers et entraînement des soldats."),
-        WALLS("Murailles", Items.STONE_BRICK_WALL, null, "L'enceinte de ta ville : trace-la vue du ciel, point par point."),
-        KNOWLEDGE("Savoir et magie", Items.BOOK, BuildingUnlocks.Group.KNOWLEDGE, "Éducation, recherche, enchantements et alchimie."),
-        GROUNDS("Aménagements", Items.DIRT_PATH, null, "Routes, voies ferrées, ponts, pièces de mur et canaux, payés à la taille. La terraformation est gratuite."),
-        DECORATION("Décoration", Items.FLOWER_POT, null, "Pour embellir la ville, payé à la taille.");
+        FUNDAMENTALS("Fondamentaux", Items.BELL, BuildingUnlocks.Group.FUNDAMENTALS),
+        FOOD("Nourriture et cultures", Items.COOKED_CHICKEN, BuildingUnlocks.Group.FOOD),
+        WOOD_STONE("Bois et pierre", Items.IRON_AXE, BuildingUnlocks.Group.WOOD_STONE),
+        MINES("Mines et métal", Items.IRON_PICKAXE, BuildingUnlocks.Group.MINES),
+        SERVICES("Citoyens et services", Items.RED_BED, BuildingUnlocks.Group.SERVICES),
+        ARMY("Armée", Items.IRON_SWORD, BuildingUnlocks.Group.ARMY),
+        WALLS("Murailles", Items.STONE_BRICK_WALL, null),
+        KNOWLEDGE("Savoir et magie", Items.BOOK, BuildingUnlocks.Group.KNOWLEDGE),
+        GROUNDS("Aménagements", Items.DIRT_PATH, null),
+        DECORATION("Décoration", Items.FLOWER_POT, null);
 
         private final String label;
         private final Item icon;
         @Nullable
         private final BuildingUnlocks.Group group;
-        private final String desc;
 
-        Need(final String label, final Item icon, @Nullable final BuildingUnlocks.Group group, final String desc)
+        Need(final String label, final Item icon, @Nullable final BuildingUnlocks.Group group)
         {
             this.label = label;
             this.icon = icon;
             this.group = group;
-            this.desc = desc;
         }
 
         public String label()
@@ -93,11 +89,6 @@ public final class CatalogueIndex
         public ItemStack icon()
         {
             return new ItemStack(icon);
-        }
-
-        public String desc()
-        {
-            return desc;
         }
 
         /**
@@ -368,7 +359,7 @@ public final class CatalogueIndex
             final long blocks = blueprint.getBlockInfoAsList().stream().filter(info -> !info.getState().isAir()).count();
             final Item matter = need == Need.GROUNDS ? mainBlock(blueprint) : Items.AIR;
             final Icon icon = matter != Items.AIR ? Icon.of(matter) : piece != null ? decoIcon(pack, piece) : Icon.of(item.isEmpty() ? need.icon() : item);
-            entries.add(new Entry(need, null, "", name, icon, folder, List.of(ref), blocks, aboutDeco(need, anchorId, name)));
+            entries.add(new Entry(need, null, "", name, icon, folder, List.of(ref), blocks, aboutDeco(anchorId, name)));
         }
         byBuilding.forEach((id, variants) -> {
             final AbstractBlockHut<?> hut = huts.get(id);
@@ -409,13 +400,13 @@ public final class CatalogueIndex
       net.minecraft.world.level.block.Blocks.COARSE_DIRT);
 
     @Nullable
-    private static String aboutDeco(final Need need, final String anchorId, final String name)
+    private static String aboutDeco(final String anchorId, final String name)
     {
         if (anchorId.contains("plantationfield"))
         {
             return "Champ de la Plantation : ses ouvriers y cultivent et récoltent. Il faut une Plantation pour qu'il serve.";
         }
-        return need == Need.GROUNDS ? "Aménagement, payé à la taille." : "Décoration, payée à la taille.";
+        return null;
     }
 
     private static void walk(final String pack, final String path, final HolderLookup.Provider provider, final List<Blueprint> out, final int depth)
@@ -712,14 +703,14 @@ public final class CatalogueIndex
             case "swineherder" -> rate(Items.PORKCHOP, perMinute);
             case "rabbithutch" -> rate(Items.RABBIT, perMinute);
             case "fisherman" -> rate(Items.COD, perMinute);
-            case "farmer" -> Component.literal(perMinute + " par minute au niveau 1, plus à chaque niveau.");
+            case "farmer" -> Component.literal(perMinute + " par minute au niveau 1.");
             default -> null;
         };
     }
 
     private static Component rate(final Item item, final int perMinute)
     {
-        return Component.literal(perMinute + " par minute au niveau 1, plus à chaque niveau.");
+        return Component.literal(perMinute + " par minute au niveau 1.");
     }
 
 }

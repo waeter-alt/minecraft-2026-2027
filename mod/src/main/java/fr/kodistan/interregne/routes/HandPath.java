@@ -225,7 +225,7 @@ public final class HandPath
         }
         if (water > 0)
         {
-            return "Le chemin passe sur l'eau : un chemin ne fait pas pont.";
+            return "Le chemin passe sur l'eau.";
         }
         if (steep > 0)
         {

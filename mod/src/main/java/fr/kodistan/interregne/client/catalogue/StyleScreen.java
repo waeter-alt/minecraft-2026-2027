@@ -61,7 +61,7 @@ public final class StyleScreen extends ParchmentScreen
 
     StyleScreen(final CatalogueScreen catalogue)
     {
-        this(Component.literal("Choisis le style de ta ville · " + nombre() + " styles"), catalogue, null);
+        this(Component.literal("Choisis le style de ta ville"), catalogue, null);
     }
 
     private StyleScreen(final Component title, @Nullable final CatalogueScreen catalogue, @Nullable final Runnable apres)
@@ -81,19 +81,13 @@ public final class StyleScreen extends ParchmentScreen
      */
     public static StyleScreen premierChoix(final Runnable apres)
     {
-        return new StyleScreen(Component.literal("À quoi ressemblera ta ville ? · " + nombre() + " styles"), null, apres);
+        return new StyleScreen(Component.literal("À quoi ressemblera ta ville ?"), null, apres);
     }
 
     private static List<StructurePackMeta> styles()
     {
         StylePacks.ensureOfferedSelection();
         return StructurePacks.getPackMetas().stream().filter(CatalogueIndex::isStyle).sorted(Comparator.comparing(StyleNames::name)).toList();
-    }
-
-    /** How many styles the title announces: the grid shows two rows, the player did not guess there were more (naif-2). */
-    private static int nombre()
-    {
-        return styles().size();
     }
 
     /** For UiShot: the gallery with a picture clicked (the n-th style). */
@@ -254,7 +248,6 @@ public final class StyleScreen extends ParchmentScreen
         final int width = RIGHT_W - 14;
         if (selected == null)
         {
-            Ui.wrapped(graphics, font, Component.literal("Clique sur une image pour la voir en grand."), x, y0 + 26, width, Palette.MUTED, 10);
             final int buttonY = actionY();
             Ui.button(graphics, font, x, buttonY, width, Ui.BUTTON_H, "Choisis un style", Ui.ButtonStyle.PRIMARY, false, false);
             fr.kodistan.interregne.client.tutorial.Anchors.mark(fr.kodistan.interregne.client.tutorial.Anchors.STYLE_CHOOSE, x, buttonY, width, Ui.BUTTON_H);
@@ -276,8 +269,6 @@ public final class StyleScreen extends ParchmentScreen
             graphics.drawString(font, line, x, y, Palette.MUTED, false);
             y += 9;
         }
-        final String authors = "par " + String.join(", ", selected.getAuthors());
-        graphics.drawString(font, fit(authors, width), x, buttonY - 12, Palette.MUTED, false);
 
         final String label = selected == current ? "Garder ce style" : "Choisir ce style";
         Ui.button(graphics, font, x, buttonY, width, Ui.BUTTON_H, label, Ui.ButtonStyle.PRIMARY, true, Ui.inside(mouseX, mouseY, x, buttonY, width, Ui.BUTTON_H));
