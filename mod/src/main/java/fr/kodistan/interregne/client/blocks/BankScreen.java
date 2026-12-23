@@ -28,7 +28,7 @@ public final class BankScreen extends CounterScreen
     private static final int TWO_COLUMNS = 300;
     private static final int CELL_H = 22;
     private static final int GAP = 3;
-    private static final String FEE_NOTE = "Les frais s'ajoutent au montant : vous recevez exactement ce que vous choisissez.";
+    private static final String FEE_NOTE = "Les frais s'ajoutent au montant : tu reçois exactement ce que tu choisis.";
 
     private OpenBankPayload account;
     /** Where the scrolling body starts and ends, so the amount field hides when scrolled out of it. */
@@ -91,9 +91,9 @@ public final class BankScreen extends CounterScreen
     {
         if (amount <= 0)
         {
-            return "Votre compte est vide.";
+            return "Ton compte est vide.";
         }
-        return amount + fee(amount) > account.balance() ? "Il faut " + couronnes(amount + fee(amount)) + " sur votre compte, frais compris." : null;
+        return amount + fee(amount) > account.balance() ? "Il faut " + couronnes(amount + fee(amount)) + " sur ton compte, frais compris." : null;
     }
 
     @Override
@@ -119,9 +119,9 @@ public final class BankScreen extends CounterScreen
     private int deposit(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width)
     {
         int ty = hero(graphics, x, y, width, new ItemStack(Couronnes.LINGOT.get()), "SOLDE DU COMPTE", Wallet.format(account.balance()),
-          "couronnes en sûreté, même si vous tombez");
+          "couronnes en sûreté, même si tu tombes");
         final long purse = purse();
-        final Component carried = Component.literal("Sur vous : ").append(Component.literal(Wallet.format(purse)).withStyle(ChatFormatting.BOLD))
+        final Component carried = Component.literal("Sur toi : ").append(Component.literal(Wallet.format(purse)).withStyle(ChatFormatting.BOLD))
                                            .append(purse > 1 ? " couronnes" : " couronne");
         final Component free = Component.literal("Le dépôt est gratuit.");
         final int lines = font.split(carried, width - 12).size() + font.split(free, width - 12).size();
@@ -133,14 +133,14 @@ public final class BankScreen extends CounterScreen
         if (purse > 0)
         {
             priced(graphics, mouseX, mouseY, x + 6, ly, width - 12, PriceButton.H, "Tout déposer", purse, purse, true, false,
-              "Gratuit : tout l'or que vous portez passe sur votre compte.", () -> send(BankActionPayload.DEPOSIT, 0));
+              "Gratuit : tout l'or que tu portes passe sur ton compte.", () -> send(BankActionPayload.DEPOSIT, 0));
         }
         else
         {
             Ui.button(graphics, font, x + 6, ly, width - 12, PriceButton.H, "Rien à déposer", Ui.ButtonStyle.PRIMARY, false, false);
             if (Ui.inside(mouseX, mouseY, x + 6, ly, width - 12, PriceButton.H))
             {
-                hint = "Vous ne portez aucune couronne.";
+                hint = "Tu ne portes aucune couronne.";
             }
         }
         return ty + height + 4;
@@ -190,7 +190,7 @@ public final class BankScreen extends CounterScreen
             search.setX(x + 6);
             search.setY(ty + 1);
             search.visible = ty + 1 >= bodyTop && ty + 13 <= y0 + h - 5;
-            final String reason = typed == 0 ? "Tapez un montant." : cannot(typed);
+            final String reason = typed == 0 ? "Tape un montant." : cannot(typed);
             button(graphics, mouseX, mouseY, x + 6 + 80, ty, "Retirer", Ui.ButtonStyle.PRIMARY, reason == null, reason, () -> {
                 send(BankActionPayload.WITHDRAW, typed);
                 search.setValue("");
@@ -227,7 +227,7 @@ public final class BankScreen extends CounterScreen
         }
         if (over)
         {
-            hint = ok ? "Vous recevez " + couronnes(amount) + (fee(amount) > 0 ? ", " + Wallet.format(fee(amount)) + " de frais en plus." : ", sans frais.") : reason;
+            hint = ok ? "Tu reçois " + couronnes(amount) + (fee(amount) > 0 ? ", " + Wallet.format(fee(amount)) + " de frais en plus." : ", sans frais.") : reason;
         }
     }
 

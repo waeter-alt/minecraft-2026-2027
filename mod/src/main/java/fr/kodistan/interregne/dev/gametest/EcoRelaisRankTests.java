@@ -35,7 +35,7 @@ public final class EcoRelaisRankTests
 
         final FakePlayer hostile = EcoTests.survivor(helper, EcoTests.HOSTILE, "eco-hostile");
         final String accepted = contracts.accept(hostile, server, home, toAccept.id);
-        EcoTests.check(helper, "Vous ne faites pas partie de cette ville.".equals(accepted), "a hostile-ranked player must be refused at once, got: " + accepted);
+        EcoTests.check(helper, "Tu ne fais pas partie de cette ville.".equals(accepted), "a hostile-ranked player must be refused at once, got: " + accepted);
         contracts.cancel(hostile, home, offer.id);
         EcoTests.check(helper, contracts.byId(offer.id) != null, "a hostile-ranked player must not withdraw the colony's offer");
 

@@ -10,8 +10,9 @@ import org.jetbrains.annotations.Nullable;
  * The tips of the screens a building goes through (conception tuto-refonte 4, moments 2 to 6, and 10, 13; 8.1, 8.9): the
  * style gallery, the catalogue, the build mode, the town's name. Pure: each reads only the {@link Contexte}.
  * <p>
- * The help fades (3, « L'aide s'efface »): guided while founding the town (frame and sentence at each click), a frame without
- * sentence for the warehouse, then nothing but the stars, unless the player is stuck ({@link Contexte#cale}).
+ * The help fades (3, « L'aide s'efface »): guided while founding the town (a frame at each click, a sentence only where the
+ * target's label does not say it), a frame without sentence for the warehouse, then nothing but the stars, unless the
+ * player is stuck ({@link Contexte#cale}).
  * <p>
  * Facts read: catalogue {@code categorie} (category shown, {@code CatalogueIndex.Need} name), {@code selection} (card
  * selected), {@code categorieCible} (category of the building asked), {@code nomCible} (its name), {@code ouvrirCible} (the
@@ -26,19 +27,11 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class Acte1
 {
-    public static final String STYLE_IMAGES  = "Choisis le style qui te plaît.";
-    public static final String STYLE_VALIDER = "Valide ton choix ici.";
     public static final String HDV_CATEGORIE = "Commence par l'hôtel de ville.";
-    public static final String HDV_CARTE     = "Le voici. Clique sur sa carte.";
-    public static final String PLACER        = "Clique sur Placer.";
     public static final String ETOILES       = "Les étoiles marquent ce que tes objectifs demandent.";
     public static final String POSER         = "Choisis l'endroit, puis clique.";
-    public static final String VALIDER       = "Bien placé ? Valide. Sinon, Reprendre.";
+    public static final String VALIDER       = "Bien placé ? Construis.";
     public static final String DEBORDE       = "Trop près du bord : rapproche-la de l'hôtel de ville.";
-    public static final String NOM_FONDER    = "Valide ici, ou appuie sur Entrée.";
-    public static final String PREMIER_CATALOGUE = "Choisis une catégorie, puis un bâtiment, puis Placer.";
-    public static final String PREMIER_POSE  = "Clique sur le sol pour poser, puis valide.";
-    public static final String CHEMIN_POSE   = "Un clic au sol à chaque bout, puis Valider.";
     /** The build mode stays open after the first path (a network is traced in several stretches, conception 8.7). */
     public static final String CHEMIN_LANCE  = "Chemin lancé. Continue, ou Échap pour sortir.";
     /** The brush's held gesture: the step's single instruction. */
@@ -69,9 +62,9 @@ public final class Acte1
         if (!ctx.oui("image"))
         {
             // The whole grid, no arrow: an arrow seemed to pick one style (tour 1, T9)
-            return Conseil.sur("style.images", Anchors.STYLE_CARDS, STYLE_IMAGES).sansFleche();
+            return Conseil.cadre("style.images", Anchors.STYLE_CARDS).sansFleche();
         }
-        return Conseil.guide("style.valider", Anchors.STYLE_CHOOSE, STYLE_VALIDER);
+        return voile("style.valider", Anchors.STYLE_CHOOSE);
     }
 
     // --- Catalogue (moments 3, 10) ---
@@ -96,7 +89,7 @@ public final class Acte1
             // order than the card's (naif-3, 078). The card keeps its star and its « Ouvrir »
             if (ouvrir == null || !ctx.cale())
             {
-                return premiereCatalogue(ctx);
+                return null;
             }
             if (ouvrir.equals(ctx.fait("selection", "")))
             {
@@ -124,9 +117,9 @@ public final class Acte1
             }
             if (!type.equals(selection))
             {
-                return Conseil.guide("cat.fonder.carte", carte, HDV_CARTE);
+                return voile("cat.fonder.carte", carte);
             }
-            return Conseil.guide("cat.fonder.placer", Anchors.CATALOGUE_PLACE, PLACER);
+            return voile("cat.fonder.placer", Anchors.CATALOGUE_PLACE);
         }
         // The frames category, then card, come back for each type the town never placed (tour 1, T5), whatever the act: the
         // barracks had none while the wall and the decoration right after had theirs (naif-2, 100)
@@ -142,7 +135,7 @@ public final class Acte1
             {
                 return Conseil.sur("cat.secours.carte", carte, ETOILES);
             }
-            return Conseil.sur("cat.secours.placer", Anchors.CATALOGUE_PLACE, PLACER);
+            return Conseil.cadre("cat.secours.placer", Anchors.CATALOGUE_PLACE);
         }
         if (accompagne)
         {
@@ -154,9 +147,8 @@ public final class Acte1
             {
                 return Conseil.cadre("cat.stock.carte", carte);
             }
-            return null;
         }
-        return premiereCatalogue(ctx);
+        return null;
     }
 
     @Nullable
@@ -209,16 +201,11 @@ public final class Acte1
     }
 
     /**
-     * The catalogue's first opening for a player who never was guided in it (a second player of a town, 8.5).
+     * A guided frame without sentence: the veil stays, the target's own label says what to do.
      */
-    @Nullable
-    private static Conseil premiereCatalogue(final Contexte ctx)
+    private static Conseil voile(final String id, final String ancre)
     {
-        if (ctx.vu(Premieres.CATALOGUE))
-        {
-            return null;
-        }
-        return Conseil.premiere(Premieres.CATALOGUE, Anchors.CATALOGUE_CATEGORIES, PREMIER_CATALOGUE);
+        return new Conseil(id, Conseil.Zone.ancre(ancre), null, null, false, true);
     }
 
     // --- Build mode (moments 4, 5, 13; 8.9) ---
@@ -252,9 +239,10 @@ public final class Acte1
             {
                 return Conseil.cadre("pose.chemin.valider", Anchors.BUILD_PATH_CONFIRM);
             }
+            // The dock's line says each click (« Clique le début du chemin »…)
             if (ctx.visible(Anchors.BUILD_PATH_HINT))
             {
-                return new Conseil("pose.chemin", null, CHEMIN_POSE, null, false, false);
+                return null;
             }
         }
         if (action(tache, Parcours.DECORE) && pose && ctx.visible(Anchors.BUILD_CONFIRM))
@@ -271,10 +259,6 @@ public final class Acte1
         if (ctx.cale())
         {
             return new Conseil("pose.secours", null, POSER, null, false, false);
-        }
-        if (!ctx.vu(Premieres.CONSTRUCTION) && !pose)
-        {
-            return new Conseil(Premieres.CONSTRUCTION, null, PREMIER_POSE, null, true, false, true, false);
         }
         return null;
     }
@@ -346,6 +330,6 @@ public final class Acte1
         {
             return Conseil.cadre("nom.champ", Anchors.TOWN_NAME_FIELD);
         }
-        return Conseil.sur("nom.fonder", Anchors.TOWN_NAME_CONFIRM, NOM_FONDER);
+        return Conseil.cadre("nom.fonder", Anchors.TOWN_NAME_CONFIRM);
     }
 }

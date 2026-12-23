@@ -58,6 +58,7 @@ public final class Parcours
     /**
      * One objective.
      *
+     * @param raison     the pale line under the task on the card, or empty for none
      * @param apres      the objectives it comes after (open once they are all done)
      * @param facultatif an « À découvrir » objective, outside the main course
      */
@@ -186,37 +187,37 @@ public final class Parcours
     {
         add(new Objectif(FONDER, Acte.FONDER, "Fonde ta ville", "Choisis son style et son emplacement.",
           List.of(batir("townhall", 1, 1, "Pose ton hôtel de ville")), List.of(), false));
-        add(new Objectif(DIRIGER, Acte.FONDER, "Ouvre ton hôtel de ville", "C'est d'ici que tu diriges ta ville.",
+        add(new Objectif(DIRIGER, Acte.FONDER, "Ouvre ton hôtel de ville", "",
           List.of(ouvrir("townhall", "Ouvre ton hôtel de ville")), List.of(FONDER), false));
         // Opened with « diriger » (conception 8.6): the card follows whichever the player moves first
-        add(new Objectif(STOCK, Acte.NIVEAU_2, "Construis un entrepôt", "Les ressources de ta ville y sont rangées.",
+        add(new Objectif(STOCK, Acte.NIVEAU_2, "Construis un entrepôt", "",
           List.of(batir("warehouse", 1, 1, "Construis un entrepôt"), ouvrir("warehouse", "Ouvre ton entrepôt")), List.of(FONDER), false));
         // Listed before « loger » so that, the warehouse done, the card follows it first (first of the six)
         add(new Objectif(BINOME, Acte.NIVEAU_2, "Invite ton binôme", "À deux, vous dirigez la même ville.",
           List.of(action(INVITATION, "Invite ton binôme")), List.of(DIRIGER), false));
-        add(new Objectif(LOGER, Acte.NIVEAU_2, "Loge tes habitants", "Un lit libre attire un nouvel habitant.",
+        add(new Objectif(LOGER, Acte.NIVEAU_2, "Loge tes habitants", "",
           List.of(batir("residence", 1, HABITATIONS, "Construis 5 habitations")), List.of(STOCK), false));
         // Right after the houses and just before the path (terraformation v2, E1): the ground is shaped before a path is laid
         // on it, on the same page of the catalogue. Any of the tool's modes does (the tool costs nothing)
-        add(new Objectif(TERRAFORMATION, Acte.NIVEAU_2, "Aplanis une zone", "Sous tes bâtiments, le sol s'aplanit seul. Ici, à la main.",
+        add(new Objectif(TERRAFORMATION, Acte.NIVEAU_2, "Aplanis une zone", "",
           List.of(action(TERRASSEMENT, "Aplanis une zone")), List.of(LOGER), false));
         // Before level 2 (2026-12-20): a town lays its paths as it rises. The end never waits for it, as for the rest of
         // act 2, which the card does not come back to once level 2 is reached
-        add(new Objectif(CHEMINS, Acte.NIVEAU_2, "Trace un chemin", "Un chemin relie tes bâtiments. Même court, il compte.",
+        add(new Objectif(CHEMINS, Acte.NIVEAU_2, "Trace un chemin", "Même court, il compte.",
           List.of(action(CHEMIN, "Trace un chemin")), List.of(TERRAFORMATION), false));
         // The bank first: the Mine's Ramasser is greyed without one
-        add(new Objectif(OR, Acte.NIVEAU_2, "Fais rentrer de l'or", "Tout se paie en Couronnes.",
+        add(new Objectif(OR, Acte.NIVEAU_2, "Fais rentrer de l'or", "",
           List.of(batir("banque_regionale", 1, 1, "Construis la banque"), batir("mine_couronnes", 1, 1, "Construis la mine"),
             action(FILONS, "Ramasse l'or de la mine")), List.of(STOCK), false));
-        add(new Objectif(NOURRIR, Acte.NIVEAU_2, "Nourris tes habitants", "Affamés, ils travaillent moins vite.",
+        add(new Objectif(NOURRIR, Acte.NIVEAU_2, "Nourris tes habitants", "",
           List.of(batir("chickenherder", 1, 1, "Construis le poulailler"), batir("cook", 1, 1, "Construis le restaurant")), List.of(STOCK), false));
         // Doable as soon as the crates are there; listed after the three, so the card proposes it last
-        add(new Objectif(NIVEAU2, Acte.NIVEAU_2, "Passe ta ville au niveau 2", "Débloque l'armée, le commerce et les murailles.",
+        add(new Objectif(NIVEAU2, Acte.NIVEAU_2, "Passe ta ville au niveau 2", "",
           List.of(batir("townhall", 2, 1, "Améliore l'hôtel de ville")), List.of(STOCK), false));
         // Doleance keeps one citizen sick, and the cure payable, as long as it is open
-        add(new Objectif(DOLEANCES, Acte.DEFENDRE, "Règle une doléance", "Un habitant est malade : paie son soin à l'Intendance.",
+        add(new Objectif(DOLEANCES, Acte.DEFENDRE, "Règle une doléance", "Un habitant est malade.",
           List.of(action(SOIN, "Règle une doléance")), List.of(NIVEAU2), false));
-        add(new Objectif(GARNISON, Acte.DEFENDRE, "Défends ta ville", "Des soldats protègent tes habitants.",
+        add(new Objectif(GARNISON, Acte.DEFENDRE, "Défends ta ville", "",
           List.of(batir("barracks", 1, 1, "Construis la caserne"), batir("combatacademy", 1, 1, "Construis l'académie"),
             action(RECRUTEMENT, "Recrute un légionnaire")), List.of(NIVEAU2), false));
         // The town's first trace is free (wall, towers and first gate, walls.WallRegistry): said before he traces, so that
@@ -232,20 +233,20 @@ public final class Parcours
         add(new Objectif(DEFENSE, Acte.GUERRE, "Repousse l'assaut", "Une ville rivale attaque la tienne.",
           List.of(action(REPOUSSE, "Repousse l'assaut")), List.of(DOLEANCES, GARNISON, MURAILLES, CAISSES, DECORATION), false));
         add(new Objectif(VENGEANCE, Acte.GUERRE, "Venge-toi", "Des renforts t'attendent.",
-          List.of(action(GUERRE, "Déclare-lui la guerre"), action(ASSAUT, "Lance l'assaut"), action(CONQUETE, "Prends son hôtel de ville")),
+          List.of(action(GUERRE, "Déclare la guerre"), action(ASSAUT, "Lance l'assaut"), action(CONQUETE, "Prends son hôtel de ville")),
           List.of(DEFENSE), false));
         add(new Objectif(FIN, Acte.DEFENDRE, "Et maintenant ?", "Ta ville tient debout !",
           List.of(action(LUE, "Lis la suite")), List.of(VENGEANCE), false));
-        add(new Objectif(FERME, Acte.DECOUVRIR, "Construis une ferme", "Tes habitants y cultivent la terre.",
+        add(new Objectif(FERME, Acte.DECOUVRIR, "Construis une ferme", "",
           List.of(batir("farmer", 1, 1, "Construis une ferme")), List.of(STOCK), true));
-        add(new Objectif(BUCHERON, Acte.DECOUVRIR, "Construis un bûcheron", "Il coupe le bois de ta ville.",
+        add(new Objectif(BUCHERON, Acte.DECOUVRIR, "Construis un bûcheron", "",
           List.of(batir("lumberjack", 1, 1, "Construis un bûcheron")), List.of(STOCK), true));
-        add(new Objectif(TOUR, Acte.DECOUVRIR, "Construis une tour de garde", "Elle ajoute des places de soldats.",
+        add(new Objectif(TOUR, Acte.DECOUVRIR, "Construis une tour de garde", "",
           List.of(batir("guardtower", 1, 1, "Construis une tour")), List.of(NIVEAU2), true));
-        add(new Objectif(TAVERNE, Acte.DECOUVRIR, "Construis une taverne", "Des visiteurs s'y arrêtent.",
+        add(new Objectif(TAVERNE, Acte.DECOUVRIR, "Construis une taverne", "",
           List.of(batir("tavern", 1, 1, "Construis une taverne")), List.of(NIVEAU2), true));
         // After the wall: the road to the Empire starts at its gate (walls, then Relais, then road)
-        add(new Objectif(RELAIS, Acte.DECOUVRIR, "Construis un relais commercial", "Il ouvre le commerce avec tes alliés et la route vers l'Empire.",
+        add(new Objectif(RELAIS, Acte.DECOUVRIR, "Construis un relais commercial", "",
           List.of(batir("relais_commercial", 1, 1, "Construis un relais")), List.of(MURAILLES), true));
         add(new Objectif(ROUTE_IMPERIALE, Acte.DECOUVRIR, "Ouvre la route impériale",
           "Depuis ton Relais commercial : tes caravanes vendent et achètent des caisses à l'Empire.",

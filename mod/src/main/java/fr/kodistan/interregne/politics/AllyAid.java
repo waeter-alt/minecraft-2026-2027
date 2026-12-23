@@ -439,8 +439,8 @@ public final class AllyAid extends SavedData
             {
                 continue;
             }
-            Diplomacy.notifyMembers(server, defender, "§a" + helper.getName() + " envoie " + one.spawned() + " soldat(s) en renfort.");
-            Diplomacy.notifyMembers(server, helper, "Ton contingent est engagé chez " + defender.getName() + " (" + one.spawned() + " soldat(s)).");
+            Diplomacy.notifyMembers(server, defender, "§a" + helper.getName() + " envoie " + one.spawned() + (one.spawned() > 1 ? " soldats en renfort." : " soldat en renfort."));
+            Diplomacy.notifyMembers(server, helper, "Ton contingent est engagé chez " + defender.getName() + " (" + one.spawned() + (one.spawned() > 1 ? " soldats)." : " soldat)."));
             Alliances.broadcast(server, helper, defender);
         }
     }
@@ -474,8 +474,8 @@ public final class AllyAid extends SavedData
             }
             final String from = colony != null ? colony.getName() : "la guerre";
             Diplomacy.notifyMembers(server, helper, one.allied()
-              ? "Retour de " + from + " : " + one.survivors() + "/" + one.sent() + " soldat(s) rentrent dans la réserve."
-              : "Retour de " + from + " : l'alliance est rompue, les " + one.survivors() + " survivant(s) ne rentrent pas dans la réserve.");
+              ? "Retour de " + from + " : " + one.survivors() + "/" + one.sent() + (one.survivors() > 1 ? " soldats rentrent" : " soldat rentre") + " dans la réserve."
+              : "Retour de " + from + " : l'alliance est rompue, " + (one.survivors() > 1 ? "les " + one.survivors() + " survivants ne rentrent" : one.survivors() + " survivant ne rentre") + " pas dans la réserve.");
             if (colony != null)
             {
                 Alliances.broadcast(server, helper, colony);

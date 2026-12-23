@@ -384,7 +384,7 @@ public final class Rivale
                     e.prochain = now + APPROCHE_TICKS;
                     data.changer();
                     declarer(server, rival, ville);
-                    banniere(server, ville, "⚔ " + e.nom + " t'attaque", "Ses troupes arrivent.");
+                    banniere(server, ville, "⚔ " + e.nom + " t'attaque", "");
                 }
                 envoyer(server, ville, e);
             }

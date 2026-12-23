@@ -29,7 +29,6 @@ public final class Cartes
     public static final String CHEVAL_RAISON = "Il te portera loin de la cité.";
     public static final String SORTIE_RAISON = "On ne fonde pas de ville près de la cité impériale.";
     public static final String GRANDIR = "Fais grandir ta ville";
-    public static final String ATTENTE = "Elle commence petite et grandit à chaque niveau.";
     /** Where the binôme is invited (mock-up {@code carteTuto}). */
     public static final String MEMBRES = "Hôtel de ville › Membres";
     /** Where the road to the Empire is opened. */
@@ -206,17 +205,18 @@ public final class Cartes
         final String cible = ctx.fait("cible", null);
         final Consigne.Cible vers = cible == null ? null
           : new Consigne.Cible(RIVALE.equals(cible) ? ctx.fait(RIVALE_NOM, "Ville rivale") : Monde.titre(cible), ctx.nombre("distanceCible"));
-        final String loin = cible == null ? null : "À " + ctx.nombre("distanceCible") + " blocs : suis la flèche, ou ouvre-" + Monde.pronom(cible) + " depuis la baguette.";
+        final String loin = cible == null ? null : "Suis la flèche, ou ouvre-" + Monde.pronom(cible) + " depuis la baguette.";
         final List<Consigne.Pas> pas = pas(suivi, t, etat);
         if (chantier(t, etat))
         {
             // Nothing to do but wait: pale, no verb; the step counter only where a single site can be meant
             final boolean unSeul = suivi.taches().stream().filter(x -> x.type() == Parcours.Tache.Type.BATIR).count() == 1;
-            return new Consigne(Monde.titre(t.cle()) + " en chantier…", suivi.id().equals(Parcours.FONDER) ? ATTENTE : null, null, icone.apply(t.cle()), null,
+            return new Consigne(Monde.titre(t.cle()) + " en chantier…", null, null, icone.apply(t.cle()), null,
               unSeul ? pas : List.of(), null, null, null, ch.nom(), ch.faites(), ch.total(), true, ch.pret());
         }
         String texte = t.texte();
-        String raison = suivi.raison();
+        // A reason cut on the server is empty: no pale line for it
+        String raison = suivi.raison().isEmpty() ? null : suivi.raison();
         String relance = null;
         Consigne.Ou ou = null;
         Consigne.Compteur compteur = null;
@@ -265,10 +265,10 @@ public final class Cartes
                     case Parcours.TERRASSEMENT ->
                     {
                         texte = "Aplanis une zone";
-                        raison = "Sous tes bâtiments, le sol s'aplanit seul. Ici, à la main.";
+                        raison = null;
                         image = new Consigne.Icone(null, "GROUNDS");
                         ou = new Consigne.Ou("Catalogue › Aménagements", "GROUNDS");
-                        relance = "Catalogue › Aménagements, carte « Terraformation ».";
+                        relance = "Carte « Terraformation ».";
                     }
                     case Parcours.FILONS ->
                     {
@@ -279,10 +279,9 @@ public final class Cartes
                     case Parcours.SOIN ->
                     {
                         texte = "Règle une doléance";
-                        raison = "Un habitant est malade : paie son soin à l'Intendance.";
+                        raison = "Un habitant est malade.";
                         image = icone.apply("townhall");
                         ou = new Consigne.Ou(INTENDANCE, null);
-                        relance = "Ouvre l'hôtel de ville, page Intendance.";
                     }
                     case Parcours.RECRUTEMENT ->
                     {
@@ -295,12 +294,11 @@ public final class Cartes
                     {
                         texte = "Trace une muraille";
                         raison = "Offerte, quelle que soit sa taille : entoure toute ta ville.";
-                        relance = "Trace-la autour de tes bâtiments.";
                     }
                     case Parcours.RECOLTE ->
                     {
                         texte = "Récolte les caisses";
-                        raison = "Les autres s'échangent ou s'achètent au Relais commercial.";
+                        raison = null;
                         image = icone.apply("depot_regional");
                         relance = loin;
                     }
@@ -309,12 +307,10 @@ public final class Cartes
                         raison = "Tes caravanes y vendront et achèteront des caisses.";
                         image = icone.apply("relais_commercial");
                         ou = new Consigne.Ou(ONGLET_EMPIRE, null);
-                        relance = "Ouvre ton relais, page Empire.";
                     }
                     case Parcours.DECORE ->
                     {
                         texte = "Construis une décoration";
-                        relance = "N'importe laquelle fait l'affaire.";
                     }
                     case Parcours.REPOUSSE, Parcours.GUERRE, Parcours.ASSAUT, Parcours.CONQUETE ->
                     {
@@ -336,8 +332,8 @@ public final class Cartes
                     {
                         return new Consigne("Niveau 2 en chantier…", null, null, image, null, List.of(), null, null, null, ch.nom(), ch.faites(), ch.total(), true, false);
                     }
-                    return new Consigne("Améliore l'hôtel de ville", tout ? "Tu as tout ! Débloque l'armée, le commerce, les murailles." : suivi.raison(),
-                      "Ouvre-le, puis clique « Améliorer ».", image, null, List.of(), vers, new Consigne.Ou(AMELIORER, null), null, ch.nom(), ch.faites(),
+                    return new Consigne("Améliore l'hôtel de ville", tout ? "Tu as tout ! Débloque l'armée, le commerce, les murailles." : raison,
+                      null, image, null, List.of(), vers, new Consigne.Ou(AMELIORER, null), null, ch.nom(), ch.faites(),
                       ch.total(), false, false);
                 }
                 final Categorie c = categorie.apply(t.cle());
@@ -359,30 +355,30 @@ public final class Cartes
                     {
                         texte = "Construis la banque";
                         final boolean mine = etat.poses("mine_couronnes") > 0;
-                        raison = mine ? "Sans elle, impossible de ramasser l'or de la mine." : "Elle garde l'or de ta ville.";
+                        raison = mine ? "Sans elle, impossible de ramasser l'or de la mine." : raison;
                         relance = mine ? null : BAGUETTE;
                     }
                     case "mine_couronnes" ->
                     {
                         texte = "Construis la mine";
-                        raison = "Elle produit de l'or.";
+                        raison = null;
                     }
                     case "chickenherder" -> texte = "Construis le poulailler";
                     case "cook" ->
                     {
                         texte = "Construis le restaurant";
-                        raison = "Il cuisine la viande du poulailler.";
+                        raison = null;
                     }
                     case "barracks" -> texte = "Construis la caserne";
                     case "combatacademy" ->
                     {
                         texte = "Construis l'académie";
-                        raison = "Tu y recrutes tes soldats.";
+                        raison = null;
                     }
                     case "depot_regional" ->
                     {
                         texte = "Construis le dépôt";
-                        raison = "Il fabrique les caisses de ta région.";
+                        raison = null;
                     }
                     case "farmer" -> texte = "Construis une ferme";
                     case "lumberjack" -> texte = "Construis un bûcheron";
@@ -465,7 +461,6 @@ public final class Cartes
         final String nom = ctx.fait(RIVALE_NOM, "");
         final Consigne.Icone epee = icone.apply("epee");
         final Consigne.Ou diplomatie = new Consigne.Ou(DIPLOMATIE, null);
-        final String page = "Ouvre l'hôtel de ville, page Diplomatie.";
         switch (t.cle())
         {
             case Parcours.REPOUSSE ->
@@ -476,7 +471,7 @@ public final class Cartes
                     case RivaleSyncPayload.ASSAUT -> new Consigne("Repousse l'assaut", "Abats ses soldats, ou tiens jusqu'au bout.", null, bouclier, null, List.of(), null, null,
                       null, ch.nom(), ch.faites(), ch.total(), false, ch.pret());
                     case RivaleSyncPayload.RECONSTRUIRE -> new Consigne("Reconstruis ta ville", nom.isEmpty() ? null : nom + " reviendra ensuite.",
-                      "Ouvre l'hôtel de ville : « Tout reconstruire ».", icone.apply("townhall"), null, List.of(), vers, new Consigne.Ou(RECONSTRUIRE, null), null,
+                      null, icone.apply("townhall"), null, List.of(), vers, new Consigne.Ou(RECONSTRUIRE, null), null,
                       ch.nom(), ch.faites(), ch.total(), false, ch.pret());
                     case RivaleSyncPayload.APPROCHE -> new Consigne("Repousse l'assaut", nom.isEmpty() ? "Une ville rivale attaque bientôt." : nom + " attaque bientôt.",
                       null, bouclier, null, List.of(), vers, null, null, ch.nom(), ch.faites(), ch.total(), false, ch.pret());
@@ -488,20 +483,20 @@ public final class Cartes
             case Parcours.GUERRE ->
             {
                 // The name in the reason: « Déclare la guerre à Sombreval » passed the card's 25 characters
-                return new Consigne("Déclare la guerre", nom.isEmpty() ? null : "Venge-toi de " + nom + ".", page, epee, null, pas, vers, diplomatie, null,
+                return new Consigne("Déclare la guerre", nom.isEmpty() ? null : "Venge-toi de " + nom + ".", null, epee, null, pas, vers, diplomatie, null,
                   ch.nom(), ch.faites(), ch.total(), false, ch.pret());
             }
             case Parcours.ASSAUT ->
             {
                 // Said here: a town without soldiers would go and recruit first
-                return new Consigne("Lance l'assaut", "Des renforts se joignent à toi.", page, epee, null, pas, vers, diplomatie, null, ch.nom(), ch.faites(),
+                return new Consigne("Lance l'assaut", "Des renforts se joignent à toi.", null, epee, null, pas, vers, diplomatie, null, ch.nom(), ch.faites(),
                   ch.total(), false, ch.pret());
             }
             default ->
             {
                 if (ctx.oui(RELANCER))
                 {
-                    return new Consigne("Relance l'assaut", "Des renforts se joignent à toi.", page, epee, null, pas, vers, diplomatie, null, ch.nom(), ch.faites(),
+                    return new Consigne("Relance l'assaut", "Des renforts se joignent à toi.", null, epee, null, pas, vers, diplomatie, null, ch.nom(), ch.faites(),
                       ch.total(), false, ch.pret());
                 }
                 return new Consigne("Prends son hôtel de ville", "Tes troupes y marchent : rejoins-les.", null, epee, null, pas, vers, null, null, ch.nom(),
@@ -530,8 +525,8 @@ public final class Cartes
     {
         final int etape = Math.max(1, Math.min(3, ctx.nombre(CHEVAL)));
         final String[] textes = {"Parle au marchand", "Choisis ton cheval", "Monte en selle"};
-        final String[] raisons = {CHEVAL_RAISON, "Choisis sa robe et son nom.", "Siffle-le : touche " + ctx.fait("sifflet", "P") + "."};
-        final String[] relances = {"Il t'attend aux écuries.", "Reparle au marchand de chevaux.", "Clic droit sur ton cheval."};
+        final String[] raisons = {CHEVAL_RAISON, null, "Siffle-le : touche " + ctx.fait("sifflet", "P") + "."};
+        final String[] relances = {null, "Reparle au marchand de chevaux.", "Clic droit sur ton cheval."};
         final Consigne.Cible vers = etape < 3 ? new Consigne.Cible("Marchand de chevaux", ctx.nombre("distanceCible")) : null;
         return new Consigne(textes[etape - 1], raisons[etape - 1], relances[etape - 1], icone.apply("selle"), new Consigne.Compteur(etape, 3), List.of(), vers, null,
           null, CHAPITRE1, 0, 2, false, false);
@@ -550,7 +545,7 @@ public final class Cartes
             final int reste = ctx.nombre(SORTIE);
             final boolean murs = ctx.oui("dansLesMurs");
             return new Consigne(murs ? "Sors de la cité" : "Éloigne-toi de la cité", SORTIE_RAISON,
-              murs ? "Sors par le pont-levis, au sud." : "Continue tout droit : encore " + reste + (reste > 1 ? " blocs." : " bloc."), baguette,
+              murs ? "Sors par le pont-levis, au sud." : "Continue tout droit.", baguette,
               murs ? null : new Consigne.Compteur(reste, 0, reste > 1 ? "blocs" : "bloc"), List.of(), null, null, AMI, ch.nom(), ch.faites(), ch.total(), false, false);
         }
         if ("nom".equals(ctx.fait("vise", null)))

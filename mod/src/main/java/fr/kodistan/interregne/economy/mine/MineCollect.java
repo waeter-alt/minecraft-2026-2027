@@ -153,7 +153,7 @@ public final class MineCollect
                 STARTS.remove(player.getUUID());
             }
             final String bonus = result.bonus() > 0 ? " (dont " + Wallet.format(result.bonus()) + " de bonus des filons)" : "";
-            player.sendSystemMessage(Component.literal(Wallet.couronnes(result.paid(), "versée") + bonus + " au trésor de " + colony.getName() + ".")
+            player.sendSystemMessage(Component.literal(Wallet.couronnes(result.paid(), "versée") + bonus + " au Trésor de " + colony.getName() + ".")
               .withStyle(ChatFormatting.GOLD));
             player.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.5F, 0.8F);
             if (action == MineActionPayload.COLLECT_BONUS)
@@ -206,12 +206,12 @@ public final class MineCollect
         final MineStock.Collect paid = MineStock.collect(mine.stockMilli(), treasury.room(colony), percent);
         if (paid.base() <= 0)
         {
-            return new Result(0, "Le trésor est plein (" + Wallet.format(treasury.capacity(colony)) + " couronnes) : améliore la banque, ou dépense. L'or reste dans la mine.");
+            return new Result(0, "Le Trésor est plein (" + Wallet.format(treasury.capacity(colony)) + " couronnes) : améliore la banque, ou dépense. L'or reste dans la mine.");
         }
         treasury.credit(colony, paid.total());
         mine.setStockMilli(mine.stockMilli() - paid.base() * MineTuning.MILLI);
         final long left = mine.stock();
-        return new Result(paid.total(), paid.bonus(), left > 0 ? "Le trésor est plein : " + Wallet.couronnes(left, null) + " restent dans la mine." : null);
+        return new Result(paid.total(), paid.bonus(), left > 0 ? "Le Trésor est plein : " + Wallet.couronnes(left, null) + " restent dans la mine." : null);
     }
 
     /** A game of Les filons ends with the connection, as La récolte's does: its bonus is not claimed after a log-in. */

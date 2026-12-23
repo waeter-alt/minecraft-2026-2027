@@ -377,7 +377,7 @@ public final class Intendance
             final long owned = RegionalTreasury.get(colony.getWorld().getServer()).balance(colony);
             bar.setColor(BossEvent.BossBarColor.RED);
             bar.setProgress(1);
-            bar.setName(Component.literal("⚖ Intendance · " + count + " · " + total + " couronnes — trésor insuffisant (" + Wallet.format(owned) + ", à déposer à la Banque régionale)"));
+            bar.setName(Component.literal("⚖ Intendance · " + count + " · " + total + " couronnes — Trésor insuffisant (" + Wallet.format(owned) + ", à déposer à la Banque régionale)"));
         }
         else
         {

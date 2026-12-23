@@ -172,11 +172,11 @@ public final class Contracts extends SavedData
     {
         if (player != null && !Membership.isMember(seller, player))
         {
-            return "Vous ne faites pas partie de cette ville.";
+            return "Tu ne fais pas partie de cette ville.";
         }
         if (seller.getID() == buyer.getID())
         {
-            return "Choisissez une autre ville.";
+            return "Choisis une autre ville.";
         }
         // Before anything else: a forged price made quantity * price overflow, a negative total the buyer "paid" for free
         if (quantity < 1 || quantity > MAX_QUANTITY || unitPrice < 1 || unitPrice > MAX_UNIT_PRICE)
@@ -198,7 +198,7 @@ public final class Contracts extends SavedData
         }
         if (of(seller.getID()).size() >= capacity(seller))
         {
-            return "Trop de contrats en cours : améliorez le Relais commercial ou attendez.";
+            return "Trop de contrats en cours : améliore le Relais commercial ou attends.";
         }
         if (stock(seller, crate) < quantity)
         {
@@ -206,7 +206,7 @@ public final class Contracts extends SavedData
         }
         if (escort < 0 || escort > Escort.maxTier(relaisLevel(seller)))
         {
-            return "Votre Relais commercial ne permet pas cette escorte (palier " + Escort.maxTier(relaisLevel(seller)) + " au plus).";
+            return "Ton Relais commercial ne permet pas cette escorte (palier " + Escort.maxTier(relaisLevel(seller)) + " au plus).";
         }
         final Contract contract = new Contract(nextId++, seller.getID(), buyer.getID(), crate.id(), quantity, unitPrice);
         if (escort > 0)
@@ -217,7 +217,7 @@ public final class Contracts extends SavedData
             if (payment == null)
             {
                 nextId--;
-                return "L'escorte de palier " + escort + " coûte " + cost + " (Trésor et couronnes sur vous).";
+                return "L'escorte de palier " + escort + " coûte " + cost + " (Trésor et couronnes sur toi).";
             }
             contract.escort = escort;
             contract.escortFromTreasury = payment.fromTreasury();
@@ -226,8 +226,8 @@ public final class Contracts extends SavedData
         }
         contracts.add(contract);
         setDirty();
-        Diplomacy.notifyMembers(server, buyer, seller.getName() + " vous propose un contrat : " + quantity + " × " + crate.displayName().toLowerCase()
-                                                 + " pour " + quantity * unitPrice + ". Répondez-lui depuis votre Relais commercial.");
+        Diplomacy.notifyMembers(server, buyer, seller.getName() + " te propose un contrat : " + quantity + " × " + crate.displayName().toLowerCase()
+                                                 + " pour " + quantity * unitPrice + ". Réponds-lui depuis ton Relais commercial.");
         return null;
     }
 
@@ -246,7 +246,7 @@ public final class Contracts extends SavedData
         }
         if (player != null && !Membership.isMember(buyer, player))
         {
-            return "Vous ne faites pas partie de cette ville.";
+            return "Tu ne fais pas partie de cette ville.";
         }
         final IColony seller = IColonyManager.getInstance().getColonyByWorld(contract.seller, server.overworld());
         final Crate crate = Crate.byId(contract.crate);
@@ -274,7 +274,7 @@ public final class Contracts extends SavedData
                                           : RegionalTreasury.get(server).spend(buyer, contract.total()) ? new TreasuryPayment(contract.total(), 0) : null;
         if (payment == null)
         {
-            return "Il vous faut " + contract.total() + " (Trésor et couronnes sur vous).";
+            return "Il te faut " + contract.total() + " (Trésor et couronnes sur toi).";
         }
         final int taken = CrateStores.extract(racks(seller), crate, contract.quantity);
         if (taken < contract.quantity)
@@ -328,7 +328,7 @@ public final class Contracts extends SavedData
         }
         if (player != null && !Membership.isMember(colony, player))
         {
-            return "Vous ne faites pas partie de cette ville.";
+            return "Tu ne fais pas partie de cette ville.";
         }
         contracts.remove(contract);
         refundEscort(player, colony, contract, colony.getWorld() instanceof ServerLevel level ? level.getServer() : null);
@@ -1243,7 +1243,7 @@ public final class Contracts extends SavedData
     {
         if (player != null && !Membership.isMember(seller, player))
         {
-            return "Vous ne faites pas partie de cette ville.";
+            return "Tu ne fais pas partie de cette ville.";
         }
         if (relaisLevel(seller) < 1)
         {
@@ -1252,7 +1252,7 @@ public final class Contracts extends SavedData
         final long[] path = ImperialRoutes.get(server).pathOf(seller.getID(), market);
         if (path == null || path.length < 2)
         {
-            return "Ouvrez d'abord la route impériale jusqu'aux Entrepôts de la Couronne.";
+            return "Ouvre d'abord la route impériale jusqu'aux Entrepôts de la Couronne.";
         }
         if (quantity < 1 || quantity > maxImperial())
         {
@@ -1260,7 +1260,7 @@ public final class Contracts extends SavedData
         }
         if (of(seller.getID()).size() >= capacity(seller))
         {
-            return "Trop de contrats en cours : améliorez le Relais commercial ou attendez.";
+            return "Trop de contrats en cours : améliore le Relais commercial ou attends.";
         }
         if (stock(seller, crate) < quantity)
         {
@@ -1400,7 +1400,7 @@ public final class Contracts extends SavedData
     {
         if (player != null && !Membership.isMember(buyer, player))
         {
-            return "Vous ne faites pas partie de cette ville.";
+            return "Tu ne fais pas partie de cette ville.";
         }
         if (relaisLevel(buyer) < 1)
         {
@@ -1409,7 +1409,7 @@ public final class Contracts extends SavedData
         final long[] path = ImperialRoutes.get(server).pathOf(buyer.getID(), porte);
         if (path == null || path.length < 2)
         {
-            return "Ouvrez d'abord la route impériale.";
+            return "Ouvre d'abord la route impériale.";
         }
         if (quantity < 1 || quantity > maxImperial())
         {
@@ -1417,7 +1417,7 @@ public final class Contracts extends SavedData
         }
         if (of(buyer.getID()).size() >= capacity(buyer))
         {
-            return "Trop de contrats en cours : améliorez le Relais commercial ou attendez.";
+            return "Trop de contrats en cours : améliore le Relais commercial ou attends.";
         }
         if (!CrateStores.hasWarehouse(buyer))
         {
@@ -1863,7 +1863,7 @@ public final class Contracts extends SavedData
         }
         if (target.getTags().contains(PUPPET_TAG) && contract.swordsmenLeft + contract.archersLeft > 0)
         {
-            player.displayClientMessage(net.minecraft.network.chat.Component.literal("L'escorte de la caravane la protège : abattez ses soldats d'abord."), true);
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal("L'escorte de la caravane la protège : abats ses soldats d'abord."), true);
             event.setCanceled(true);
         }
     }

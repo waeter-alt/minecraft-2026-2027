@@ -130,13 +130,13 @@ public final class AssaultRespawn
             if (own.getID() == defender.getID())
             {
                 home = defender;
-                where = "votre hôtel de ville";
+                where = "ton hôtel de ville";
             }
             else if (own.getID() == attacker.getID())
             {
                 spot = SiegeBanners.respawnFor(defender.getID());
                 home = spot != null ? defender : attacker;
-                where = spot != null ? "votre étendard de siège" : "votre hôtel de ville";
+                where = spot != null ? "ton étendard de siège" : "ton hôtel de ville";
             }
             else if (Alliances.get(server).areAllied(own.getID(), defender.getID()))
             {
