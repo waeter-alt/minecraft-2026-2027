@@ -1021,7 +1021,7 @@ public final class WarAssaults
         }
         level.playSound(null, hut, net.minecraft.world.level.block.SoundType.STONE.getBreakSound(),
           net.minecraft.sounds.SoundSource.HOSTILE, 3.0F, 0.6F);
-        announce(assault, "§cLa muraille est percée§r : la voie est libre.");
+        announce(assault, "§cLa muraille est percée§r.");
         removeBar(assault, hut);
         assault.structure.remove(hut);
         assault.spTotal.remove(hut);
@@ -1158,7 +1158,6 @@ public final class WarAssaults
             {
                 PENDING_SWEEPS.add(new SweepJob(level, toSweep));
             }
-            final int swept = toSweep.size();
             final long loot = takeLoot(assault, level.getServer());
             assault.destroyed++;
             if (hut.equals(assault.defender.getCenter()) && assault.attacker != assault.defender)
@@ -1181,7 +1180,7 @@ public final class WarAssaults
             level.playSound(null, hut, net.minecraft.world.level.block.SoundType.STONE.getBreakSound(),
               net.minecraft.sounds.SoundSource.HOSTILE, 3.0F, 0.6F);
             announce(assault, Component.literal("§c").append(Component.translatableEscape(building.getBuildingDisplayName()))
-              .append(Component.literal("§r en ruines (" + swept + " blocs)" + (loot > 0 ? " — butin " + loot + " couronnes"
+              .append(Component.literal("§r en ruines" + (loot > 0 ? " — butin " + loot + " couronnes"
                 : pillaged > 0 || !depotLine.isEmpty() ? "" : " — rien à piller")
                 + (pillaged > 0 ? " — or de la mine pillé : " + pillaged + " couronnes" : "")
                 + (depotLine.isEmpty() ? "" : " — " + depotLine) + ".")));
@@ -1696,7 +1695,6 @@ public final class WarAssaults
             assault.loot += takeLoot(assault, level.getServer());
             assault.townHallTaken = true;
             assault.targets.remove(hall);
-            announce(assault, "§cLes ruines de l'hôtel de ville sont prises§r : " + assault.attacker.getName() + " les occupe.");
         }
     }
 

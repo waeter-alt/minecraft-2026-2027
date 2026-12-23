@@ -78,7 +78,7 @@ public final class WarRoad
                 tell(level, a, "⚔ La route de guerre est achevée : les troupes peuvent marcher.");
                 tell(level, b, "⚔ La route de guerre de l'ennemi atteint vos terres.");
             });
-            tell(level, a, "⚒ Chantier de la route de guerre : " + plan.length() + " blocs, " + seconds + " s.");
+            tell(level, a, "⚒ Chantier de la route de guerre : " + seconds + " s.");
             tell(level, b, "⚒ L'ennemi trace une route de guerre jusqu'à vous.");
         });
         if (!started)

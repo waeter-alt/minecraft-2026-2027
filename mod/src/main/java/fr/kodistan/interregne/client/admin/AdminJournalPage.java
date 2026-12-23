@@ -87,7 +87,7 @@ final class AdminJournalPage extends AdminPage
     {
         final AdminScreen.Flow flow = new AdminScreen.Flow(x, y, width);
         s.button(g, mx, my, flow.place(s.buttonW("Plus récent")), flow.y(), "Plus récent", Ui.ButtonStyle.SECONDARY, page > 0,
-          "Tu es sur les plus récents.", () -> {
+          null, () -> {
               page--;
               request();
           });
@@ -95,7 +95,7 @@ final class AdminJournalPage extends AdminPage
         final int ww = s.font().width(where) + 4;
         g.drawString(s.font(), where, flow.place(ww) + 2, flow.y() + 3, Palette.MUTED, false);
         s.button(g, mx, my, flow.place(s.buttonW("Plus ancien")), flow.y(), "Plus ancien", Ui.ButtonStyle.SECONDARY, page + 1 < pages,
-          "Il n'y a rien de plus ancien.", () -> {
+          null, () -> {
               page++;
               request();
           });

@@ -33,7 +33,7 @@ public final class AbandonUiShots
             targets.add(new UiScenarios.Target("abandon-avis", 0, () -> {
                 Minecraft.getInstance().setScreen(null);
                 Avis.figer(new MembresAvisPayload(MembresAvisPayload.T_QUITTE, null, "", "Bourg-Épine est abandonnée",
-                  "Dans 24 h, tu pourras fonder ou rejoindre une ville.", false, "", ""), 1.0, 0);
+                  "", false, "", ""), 1.0, 0);
             }, Objects::isNull));
         }
     }

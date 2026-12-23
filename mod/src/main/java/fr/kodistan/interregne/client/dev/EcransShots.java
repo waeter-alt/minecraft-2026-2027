@@ -99,7 +99,7 @@ public final class EcransShots
                   {
                       mc.setScreen(new BuildModeScreen("residence"));
                       BuildMode.onChat(new net.neoforged.neoforge.client.event.ClientChatReceivedEvent.System(
-                        net.minecraft.network.chat.Component.literal("Chantier du chemin : 24 blocs, 18 s.").withStyle(net.minecraft.ChatFormatting.GREEN), false));
+                        net.minecraft.network.chat.Component.literal("Chantier du chemin : 18 s.").withStyle(net.minecraft.ChatFormatting.GREEN), false));
                   }
               }), mc);
         }));

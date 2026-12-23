@@ -172,9 +172,8 @@ public final class Membres
             return refus;
         }
         data.inviter(ville.getID(), ville.getName(), par.getUUID(), par.getGameProfile().getName(), cible, cibleNom, now);
-        final boolean enLigne = server.getPlayerList().getPlayer(cible) != null;
         avis(server, par.getUUID(), new MembresAvisPayload(MembresAvisPayload.T_ENVOYEE, cible, cibleNom, "Invitation envoyée à " + cibleNom,
-          enLigne ? "Réponse attendue sous 24 h." : cibleNom + " la verra à sa prochaine connexion.", true, tex(vu), sig(vu)));
+          "", true, tex(vu), sig(vu)));
         synchroniser(server, ville);
         final ServerPlayer invite = server.getPlayerList().getPlayer(cible);
         if (invite != null)
@@ -234,7 +233,7 @@ public final class Membres
             if (!membre.getID().equals(joueur.getUUID()))
             {
                 avis(server, membre.getID(), new MembresAvisPayload(MembresAvisPayload.T_REJOINT, joueur.getUUID(), joueur.getGameProfile().getName(),
-                  joueur.getGameProfile().getName() + " a rejoint ta ville", "Vous la dirigez à deux.", true, tex(vu), sig(vu)));
+                  joueur.getGameProfile().getName() + " a rejoint ta ville", "", true, tex(vu), sig(vu)));
             }
         }
         rafraichirInvitations(server, joueur.getUUID());
@@ -265,12 +264,12 @@ public final class Membres
         data.retirer(id);
         final JoueursVus.Vu vu = JoueursVus.get(server).de(joueur.getUUID());
         avis(server, invitation.par, new MembresAvisPayload(MembresAvisPayload.T_DECLINE, joueur.getUUID(), joueur.getGameProfile().getName(),
-          joueur.getGameProfile().getName() + " a décliné l'invitation", "Invite un autre joueur quand tu veux.", false, tex(vu), sig(vu)));
+          joueur.getGameProfile().getName() + " a décliné l'invitation", "", false, tex(vu), sig(vu)));
         if (data.aMontrer(joueur.getUUID(), now).isEmpty())
         {
             final JoueursVus.Vu parVu = JoueursVus.get(server).de(invitation.par);
             avis(server, joueur.getUUID(), new MembresAvisPayload(MembresAvisPayload.T_DECLINEE, invitation.par, invitation.parNom, "Invitation déclinée",
-              invitation.parNom + " reçoit ta réponse.", false, tex(parVu), sig(parVu)));
+              "", false, tex(parVu), sig(parVu)));
         }
         rafraichirInvitations(server, joueur.getUUID());
         final IColony ville = colonie(server, invitation.ville);
@@ -293,7 +292,7 @@ public final class Membres
         }
         data.reporter(joueur.getUUID());
         avis(server, joueur.getUUID(), new MembresAvisPayload(MembresAvisPayload.T_GARDEE, null, "", "Invitation gardée",
-          "Elle revient à ta prochaine connexion, jusqu'à son expiration.", false, "", ""));
+          "Elle revient à ta prochaine connexion.", false, "", ""));
         rafraichirInvitations(server, joueur.getUUID());
         return null;
     }
@@ -324,11 +323,11 @@ public final class Membres
         final String nom = joueur.getGameProfile().getName();
         final JoueursVus.Vu vu = JoueursVus.get(server).de(joueur.getUUID());
         avis(server, joueur.getUUID(), new MembresAvisPayload(MembresAvisPayload.T_QUITTE, null, "", "Tu as quitté " + ville.getName(),
-          "Dans 24 h, tu pourras fonder ou rejoindre une ville.", false, "", ""));
+          "", false, "", ""));
         for (final ColonyPlayer reste : restants)
         {
             avis(server, reste.getID(), new MembresAvisPayload(MembresAvisPayload.T_PARTI, joueur.getUUID(), nom, nom + " a quitté la ville",
-              "Une place est libre dans ta ville.", false, tex(vu), sig(vu)));
+              "", false, tex(vu), sig(vu)));
         }
         synchroniser(server, ville, joueur.getUUID());
         apresChangement(server, ville, joueur.getUUID());
@@ -354,10 +353,10 @@ public final class Membres
         data.preavis(ville.getID(), new MembresData.Preavis(cible, cibleNom, par.getUUID(), parNom, now + Regles.PREAVIS));
         final JoueursVus.Vu cibleVu = JoueursVus.get(server).de(cible);
         final JoueursVus.Vu parVu = JoueursVus.get(server).de(par.getUUID());
-        avis(server, par.getUUID(), new MembresAvisPayload(MembresAvisPayload.T_PREAVIS, cible, cibleNom, "Préavis envoyé à " + cibleNom, "Départ dans 24 h.",
+        avis(server, par.getUUID(), new MembresAvisPayload(MembresAvisPayload.T_PREAVIS, cible, cibleNom, "Préavis envoyé à " + cibleNom, "",
           false, tex(cibleVu), sig(cibleVu)));
         avis(server, cible, new MembresAvisPayload(MembresAvisPayload.T_QUITTE_BIENTOT, par.getUUID(), parNom, "Tu quittes " + ville.getName() + " dans 24 h",
-          parNom + " met fin à votre binôme. Ensuite, tu pourras rejoindre une autre ville sans attendre.", false, tex(parVu), sig(parVu)));
+          parNom + " met fin à votre binôme.", false, tex(parVu), sig(parVu)));
         synchroniser(server, ville);
         return null;
     }
@@ -485,7 +484,7 @@ public final class Membres
         for (final ColonyPlayer reste : restants)
         {
             avis(server, reste.getID(), new MembresAvisPayload(MembresAvisPayload.T_PARTI, preavis.cible(), preavis.cibleNom(),
-              preavis.cibleNom() + " a quitté la ville", "Une place est libre dans ta ville.", false, tex(vu), sig(vu)));
+              preavis.cibleNom() + " a quitté la ville", "", false, tex(vu), sig(vu)));
         }
         synchroniser(server, ville, preavis.cible());
         apresChangement(server, ville, preavis.cible());

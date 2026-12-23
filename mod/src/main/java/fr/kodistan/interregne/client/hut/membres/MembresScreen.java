@@ -1,11 +1,9 @@
 package fr.kodistan.interregne.client.hut.membres;
 
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
-import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.hut.ModuleScreen;
 import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.client.ui.FermetureEtape;
-import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.network.MembresActionPayload;
@@ -20,7 +18,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -43,14 +40,12 @@ import java.util.function.Consumer;
 public final class MembresScreen extends ModuleScreen
 {
     public static final String TITRE = "Membres";
-    private static final ResourceLocation COIN = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "textures/gui/hud_coin.png");
-    private static final ResourceLocation INFLUENCE = ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "textures/gui/hud_influence.png");
     private static final int PRIS = 0xFF9A8258;
     private static final int INDICE = 0xFFA58A5C;
 
     /**
-     * True while the tutorial's bubble over « Inviter un joueur » shows (block B sets it): the page then leaves out
-     * « Vous partagez tout », as the mock-up does, to keep the room for the bubble.
+     * True while the tutorial's bubble over « Inviter un joueur » shows (block B sets it). « Vous partagez tout », which
+     * it hid, is gone from the page: nothing reads it here any more, the tutorial still sets it.
      */
     public static BooleanSupplier bulleTuto = () -> false;
     /** UiShot: the state was set by hand, nothing is asked of the server. */
@@ -268,8 +263,7 @@ public final class MembresScreen extends ModuleScreen
         }
         if (e.preavis() != null)
         {
-            final String qui = e.membres().stream().filter(m -> m.uuid().equals(e.preavis())).map(MembresEtatPayload.Membre::nom).findFirst().orElse("");
-            final String texte = moi.equals(e.preavis()) ? "tu pars dans " + preavisReste(e) + "." : qui + " a reçu la notification.";
+            final String texte = moi.equals(e.preavis()) ? "tu pars dans " + preavisReste(e) + "." : "";
             cy += 14 + Ui.banner(graphics, font, x, cy, w, Ui.State.WAIT, "Préavis en cours", texte) + 4;
         }
 
@@ -285,8 +279,8 @@ public final class MembresScreen extends ModuleScreen
         if (n < e.places())
         {
             final List<String> noms = e.sorties().stream().map(MembresEtatPayload.Sortie::nom).toList();
-            final String sous = noms.isEmpty() ? "Pour ton binôme" : "Invitation envoyée : " + String.join(", ", noms);
-            final List<FormattedCharSequence> lignes = font.split(Component.literal(sous), w - 40 - bw - 10);
+            final List<FormattedCharSequence> lignes = noms.isEmpty() ? List.of()
+                                                         : font.split(Component.literal("Invitation envoyée : " + String.join(", ", noms)), w - 40 - bw - 10);
             final int hh = Math.max(34, 18 + lignes.size() * 10 + 4);
             Ui.plate(graphics, x, cy, x + w, cy + hh, Palette.PANEL, Palette.RULE, Palette.PANEL);
             final int gx = x + 7;
@@ -299,7 +293,7 @@ public final class MembresScreen extends ModuleScreen
                 graphics.fill(gx + 23, gy + i, gx + 24, gy + i + 2, Palette.MUTED);
             }
             graphics.drawString(font, "+", x + 16, cy + (hh - 8) / 2, Palette.MUTED, false);
-            graphics.drawString(font, gras("Place libre"), x + 38, cy + 7, Palette.INK, false);
+            graphics.drawString(font, gras("Place libre"), x + 38, lignes.isEmpty() ? cy + (hh - 8) / 2 : cy + 7, Palette.INK, false);
             int ty = cy + 18;
             for (final FormattedCharSequence l : lignes)
             {
@@ -315,7 +309,7 @@ public final class MembresScreen extends ModuleScreen
         else
         {
             bouton(graphics, mouseX, mouseY, x, cy, Math.min(w, bw + 20), inviter, Ui.ButtonStyle.PRIMARY, false,
-              "Ta ville est complète.", () -> {
+              null, () -> {
               });
             final String complet = "Ville complète";
             if (w > bw + 20 + 8 + font.width(complet))
@@ -329,28 +323,6 @@ public final class MembresScreen extends ModuleScreen
             }
             cy += 24;
         }
-
-        // What the pair shares, when the window leaves the room for it
-        final int bas = y0 + h - 5;
-        if (bas - cy >= 36 && !bulleTuto.getAsBoolean())
-        {
-            final Icon[] icones = {Icon.of(Items.BRICKS), Icon.texture(COIN, 16), Icon.texture(INFLUENCE, 16), Icon.of(Items.WRITABLE_BOOK)};
-            final String[] noms = {"Bâtiments", "Trésor", "Influence", "Diplomatie"};
-            final int q = w >= 4 * 66 ? 4 : 2;
-            final int rangs = 4 / q;
-            if (bas - cy >= 12 + rangs * 16)
-            {
-                graphics.drawString(font, "VOUS PARTAGEZ TOUT", x, cy + 2, Palette.MUTED, false);
-                for (int k = 0; k < 4; k++)
-                {
-                    final int px = x + (k % q) * (w / q);
-                    final int py = cy + 14 + (k / q) * 16;
-                    icones[k].draw(graphics, px, py, 12);
-                    graphics.drawString(font, noms[k], px + 16, py + 2, Palette.INK, false);
-                }
-                cy += 14 + rangs * 16;
-            }
-        }
         return cy;
     }
 
@@ -360,7 +332,7 @@ public final class MembresScreen extends ModuleScreen
         final String btn = a ? "Quitter" : "Renvoyer";
         final boolean attente = m.uuid().equals(e.preavis());
         final int bw = font.width(btn) + 14;
-        final String sous = attente ? "Part dans " + preavisReste(e) : "Dirige la ville · " + (m.enLigne() ? "en ligne" : "hors ligne");
+        final String sous = attente ? "Part dans " + preavisReste(e) : (m.enLigne() ? "En ligne" : "Hors ligne");
         final List<FormattedCharSequence> lignes = font.split(Component.literal(sous), w - 40 - bw - 10);
         final int hh = Math.max(34, 18 + lignes.size() * 10 + 4);
         Ui.card(graphics, x, cy, w, hh, false, false, false);

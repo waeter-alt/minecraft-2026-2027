@@ -148,7 +148,7 @@ public final class Abandon
         }
         data.attendre(partant, now + Regles.ATTENTE);
         Membres.avis(server, partant, new MembresAvisPayload(MembresAvisPayload.T_QUITTE, null, "", nom + " est abandonnée",
-          "Dans 24 h, tu pourras fonder ou rejoindre une ville.", false, "", ""));
+          "", false, "", ""));
         Membres.synchroniser(server, ville, partant);
         suivre(server, partant);
         diffuser(server);
@@ -219,7 +219,7 @@ public final class Abandon
         Membres.rafraichirInvitations(server, joueur.getUUID());
         final JoueursVus.Vu vu = JoueursVus.get(server).de(joueur.getUUID());
         Membres.avis(server, joueur.getUUID(), new MembresAvisPayload(MembresAvisPayload.T_REJOINT, joueur.getUUID(), joueur.getGameProfile().getName(),
-          ville.getName() + " est à toi", "Tu la diriges. Invite un joueur pour la diriger à deux.", true, vu == null ? "" : vu.texValeur(),
+          ville.getName() + " est à toi", "", true, vu == null ? "" : vu.texValeur(),
           vu == null ? "" : vu.texSignature()));
         Membres.synchroniser(server, ville, joueur.getUUID());
         suivre(server, joueur.getUUID());

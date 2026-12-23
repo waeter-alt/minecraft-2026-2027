@@ -16,11 +16,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -137,16 +135,6 @@ public final class Fete extends Screen
             return;
         }
         Effets.fondu(g, v / 0.3, () -> {
-            final Component a = Component.literal(Avis.insec("Tu diriges la ville avec " + par + ".")).withStyle(ChatFormatting.BOLD);
-            final int w = Math.min(gw - 12, font.width(a) + 24);
-            final int x = (int) (mx - w / 2.0);
-            final int y = gh - 62 + (int) Math.round((1 - Effets.doux(v / 0.35)) * 12);
-            final List<FormattedCharSequence> lignes = font.split(a, w - 12);
-            Avis.parchemin(g, x, y, x + w, y + 12 + lignes.size() * 10);
-            for (int i = 0; i < lignes.size(); i++)
-            {
-                g.drawString(font, lignes.get(i), (int) Math.round(mx - font.width(lignes.get(i)) / 2.0), y + 7 + i * 10, Palette.INK, false);
-            }
             final String b = "Voir la ville";
             final int q = font.width(b) + 24;
             bouton = new int[] {(int) (mx - q / 2.0), gh - 26, q, 18};

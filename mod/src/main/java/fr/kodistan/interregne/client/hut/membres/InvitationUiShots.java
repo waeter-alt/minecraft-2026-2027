@@ -55,14 +55,14 @@ public final class InvitationUiShots
                 Minecraft.getInstance().setScreen(Fete.figee("Bourg-Épine", "Duncan", duncan, Banniere.de(BOURG, 0xFFA32D2D), 2.5));
             }, s -> s instanceof Fete));
         }
-        avis(targets, arg, "rejoint", new MembresAvisPayload(MembresAvisPayload.T_REJOINT, luca, "Luca", "Luca a rejoint ta ville", "Vous la dirigez à deux.", true, "", ""));
-        avis(targets, arg, "refus", new MembresAvisPayload(MembresAvisPayload.T_DECLINE, luca, "Luca", "Luca a décliné l'invitation", "Invite un autre joueur quand tu veux.", false,
+        avis(targets, arg, "rejoint", new MembresAvisPayload(MembresAvisPayload.T_REJOINT, luca, "Luca", "Luca a rejoint ta ville", "", true, "", ""));
+        avis(targets, arg, "refus", new MembresAvisPayload(MembresAvisPayload.T_DECLINE, luca, "Luca", "Luca a décliné l'invitation", "", false,
           "", ""));
         avis(targets, arg, "renvoye", new MembresAvisPayload(MembresAvisPayload.T_QUITTE_BIENTOT, duncan, "Duncan", "Tu quittes Bourg-Épine dans 24 h",
-          "Duncan met fin à votre binôme. Ensuite, tu pourras rejoindre une autre ville sans attendre.", false, "", ""));
-        avis(targets, arg, "parti", new MembresAvisPayload(MembresAvisPayload.T_PARTI, luca, "Luca", "Luca a quitté la ville", "Une place est libre dans ta ville.", false, "", ""));
+          "Duncan met fin à votre binôme.", false, "", ""));
+        avis(targets, arg, "parti", new MembresAvisPayload(MembresAvisPayload.T_PARTI, luca, "Luca", "Luca a quitté la ville", "", false, "", ""));
         avis(targets, arg, "garde", new MembresAvisPayload(MembresAvisPayload.T_GARDEE, null, "", "Invitation gardée",
-          "Elle revient à ta prochaine connexion, jusqu'à son expiration.", false, "", ""));
+          "Elle revient à ta prochaine connexion.", false, "", ""));
     }
 
     private static boolean veut(final String arg, final String moment)

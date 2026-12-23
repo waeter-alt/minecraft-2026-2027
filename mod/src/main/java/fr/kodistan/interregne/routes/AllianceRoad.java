@@ -185,8 +185,8 @@ public final class AllianceRoad
                 sync(server, a, b);
                 XpColonie.gagner(server, XpColonie.Source.ROUTE, 0, first, second);
             });
-            tell(server, a, "⚒ Chantier de la route commerciale : " + plan.length() + " blocs, " + seconds + " s.");
-            tell(server, b, "⚒ Chantier de la route commerciale : " + plan.length() + " blocs, " + seconds + " s.");
+            tell(server, a, "⚒ Chantier de la route commerciale : " + seconds + " s.");
+            tell(server, b, "⚒ Chantier de la route commerciale : " + seconds + " s.");
             sync(server, a, b);
         });
         if (!started)
@@ -219,7 +219,7 @@ public final class AllianceRoad
         IMPOSSIBLE.put(pair, why);
         refund(server, payer, paid);
         final String text = (why == WHY_TOO_FAR ? "Les deux villes alliées sont trop loin l'une de l'autre"
-                                                  : "Aucun tracé de route trouvé entre les deux villes alliées (relief, eau, autres villes, ou terres de la cité impériale, qu'aucune route ne traverse)")
+                                                  : "Aucun tracé de route trouvé entre les deux villes alliées")
                               + " : pas de contrats commerciaux tant qu'une route ne les relie pas."
                               + (paid > 0 ? " " + paid + " couronnes rendues au trésor." : "");
         tell(server, a, text);

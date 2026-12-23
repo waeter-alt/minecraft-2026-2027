@@ -218,6 +218,6 @@ final class AdminServeurPage extends AdminPage
           "Tu perds le titre d'Intendant et passes en survie ; tu peux fonder une 2e ville. Ta ville reste à toi.",
           () -> ClientAdmin.act(AdminAction.JOUEUR_TEST));
         y += AdminScreen.BH + 3;
-        return s.note(g, "Pour tester la fondation d'une ville et le tuto comme un nouveau joueur, sans perdre ta ville.", x, y, width);
+        return s.note(g, "Pour tester la fondation d'une ville et le tuto comme un nouveau joueur.", x, y, width);
     }
 }

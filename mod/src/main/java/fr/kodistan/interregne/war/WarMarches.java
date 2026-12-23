@@ -240,8 +240,7 @@ public final class WarMarches
         {
             if (!march.announced)
             {
-                Diplomacy.notifyMembers(server, colony(server, march.attacker), "⚔ La troupe s'engage sur la route de guerre ("
-                  + road.length + " blocs).");
+                Diplomacy.notifyMembers(server, colony(server, march.attacker), "⚔ La troupe s'engage sur la route de guerre.");
                 march.announced = true;
             }
             return road;
@@ -278,7 +277,6 @@ public final class WarMarches
             return;
         }
         Diplomacy.notifyMembers(level.getServer(), attacker, "⚔ Vos troupes donnent l'assaut sur " + defender.getName() + " !");
-        Diplomacy.notifyMembers(level.getServer(), defender, "⚔ " + attacker.getName() + " donne l'assaut sur votre ville !");
         Alliances.broadcast(level.getServer(), attacker, defender);
     }
 

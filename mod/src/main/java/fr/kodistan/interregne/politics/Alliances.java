@@ -37,7 +37,7 @@ import java.util.Set;
 public final class Alliances extends SavedData
 {
     private static final String NAME = "interregne_alliances";
-    static final String REFUSED_OUTSIDE_OVERWORLD = "Une ville hors de l'Overworld n'a ni Influence ni diplomatie : aucune action en son nom.";
+    static final String REFUSED_OUTSIDE_OVERWORLD = "Pas de diplomatie pour une ville hors de l'Overworld.";
 
     public static final int NONE = 0;
     public static final int ALLIED = 1;

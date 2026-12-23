@@ -84,8 +84,8 @@ public final class RoadScreen extends CounterScreen
     {
         final int top = y;
         final int level = Math.clamp(state.level(), 1, NAMES.length);
-        y = hero(graphics, x, y, width, null, "ROUTE · " + state.length() + " BLOCS", NAMES[level - 1],
-          state.underWay() ? "Travaux en cours : niveau " + (level + 1) + " dans " + state.seconds() + " s au plus." : LOOKS[level - 1]);
+        y = hero(graphics, x, y, width, null, "ROUTE", NAMES[level - 1],
+          state.underWay() ? "Travaux en cours : niveau " + (level + 1) + " dans " + state.seconds() + " s au plus." : "");
         final String badge = "Niv. " + level + " / " + NAMES.length;
         Ui.levelBadge(graphics, font, x + width - 8 - font.width(badge) - 8, top + 6, badge, level);
         if (!state.notice().isEmpty())
@@ -103,7 +103,7 @@ public final class RoadScreen extends CounterScreen
     {
         if (state.cost() < 0)
         {
-            graphics.drawString(font, Component.literal("Niveau maximal : rien au-dessus de la voie romaine.").withStyle(ChatFormatting.BOLD), x + 2, y + 3, Palette.MUTED, false);
+            graphics.drawString(font, Component.literal("Niveau maximal").withStyle(ChatFormatting.BOLD), x + 2, y + 3, Palette.MUTED, false);
             return y + 16;
         }
         final int next = level + 1;
@@ -111,7 +111,7 @@ public final class RoadScreen extends CounterScreen
         final boolean enabled = afford && !state.underWay();
         final String price = state.cost() == 0 ? "gratuit" : Wallet.format(state.cost());
         final String label = state.underWay() ? "Travaux en cours" : "Améliorer au niveau " + next + " · " + price;
-        final String why = state.underWay() ? "Attends la fin des travaux." : afford ? null : "Il te faut " + couronnes(state.cost()) + " (trésor régional et couronnes sur toi).";
+        final String why = state.underWay() || afford ? null : "Le trésor régional et les couronnes sur toi comptent ensemble.";
         final int bw = width;
         final boolean over = Ui.inside(mouseX, mouseY, x, y, bw, 20);
         Ui.levelButton(graphics, font, x, y, bw, 20, label, next, enabled, over);
@@ -119,7 +119,7 @@ public final class RoadScreen extends CounterScreen
         {
             addHit(x, y, bw, 20, () -> PacketDistributor.sendToServer(new RoadActionPayload(state.post(), RoadActionPayload.UPGRADE)));
         }
-        if (over)
+        if (over && !state.underWay())
         {
             hint = why == null ? "Payé avec le trésor régional d'abord, puis les couronnes sur toi. Durée : " + state.seconds() + " s." : why;
         }
