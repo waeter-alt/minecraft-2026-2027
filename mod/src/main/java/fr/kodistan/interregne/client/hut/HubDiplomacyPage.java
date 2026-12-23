@@ -138,7 +138,11 @@ final class HubDiplomacyPage
         final int surrenderRoom = width - 13;
         final int capitulateW = surrender ? capitulateWidth(sync, surrenderRoom, true) : 0;
         final boolean demandStacked = surrender && capitulateW + 4 + hub.font().width(DEMAND_SHORT) + 16 > surrenderRoom;
-        final int rowH = (launcher || recall || surrender || aid ? 26 + Ui.BUTTON_H + 4 : 26) + (demandStacked || aid ? Ui.BUTTON_H + 4 : 0);
+        // A war that also pays for its road carries two prices: its button gets a line of its own
+        final boolean needsRoad = entry.roadState() == fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_NONE
+                                    || entry.roadState() == fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_IMPOSSIBLE;
+        final long warRoad = status == A_NONE && needsRoad && !fr.kodistan.interregne.client.tutorial.ClientTutorial.estRivale(entry) ? sync.warRoadCost() : 0L;
+        final int rowH = (warRoad > 0 ? Ui.BUTTON_H + 4 : 0) + (launcher || recall || surrender || aid ? 26 + Ui.BUTTON_H + 4 : 26) + (demandStacked || aid ? Ui.BUTTON_H + 4 : 0);
         Ui.card(graphics, x, y, width, rowH, false, false, false);
         graphics.fill(x + 1, y + 1, x + 4, y + rowH - 1, war ? Palette.RED : switch (status)
         {
@@ -159,7 +163,6 @@ final class HubDiplomacyPage
         Ui.ButtonStyle secondaryStyle = Ui.ButtonStyle.SECONDARY;
         boolean secondaryEnabled = mayAct;
         String secondaryLack = null;
-        long warRoad = 0L;
         switch (status)
         {
             case A_ALLIED ->
@@ -205,10 +208,6 @@ final class HubDiplomacyPage
                 // The HUD's live value for the player's own colony, the sync's for another one; the server checks again.
                 final boolean own = fr.kodistan.interregne.client.hud.InterregneHud.influenceColony() == hub.colony.getID();
                 final long influence = own ? fr.kodistan.interregne.client.hud.InterregneHud.influence() : sync.influence();
-                // Without a road between the two, the declaration also traces one, paid by the treasury (Diplomacy.declareWar).
-                final int roadState = entry.roadState();
-                warRoad = roadState == fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_NONE
-                            || roadState == fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_IMPOSSIBLE ? sync.warRoadCost() : 0L;
                 secondaryEnabled = mayDeclare && influence >= sync.warCost() && sync.treasury() >= warRoad;
                 if (mayDeclare && influence < sync.warCost())
                 {
@@ -245,14 +244,18 @@ final class HubDiplomacyPage
         }
         if (secondary != null)
         {
-            final long road = warRoad;
-            final Component roadPrice = road <= 0 ? null : Component.literal(sync.treasury() >= road ? fr.kodistan.interregne.economy.Wallet.format(road)
-              : fr.kodistan.interregne.economy.Wallet.format(sync.treasury()) + "/" + fr.kodistan.interregne.economy.Wallet.format(road)).withStyle(ChatFormatting.BOLD);
+            final Component roadPrice = warRoad <= 0 ? null : Component.literal(sync.treasury() >= warRoad ? fr.kodistan.interregne.economy.Wallet.format(warRoad)
+              : fr.kodistan.interregne.economy.Wallet.format(sync.treasury()) + "/" + fr.kodistan.interregne.economy.Wallet.format(warRoad)).withStyle(ChatFormatting.BOLD);
             final int bw = hub.font().width(secondary) + 16 + (roadPrice == null ? 0 : ColonyHubScreen.PRICE_ICON + 9 + hub.font().width(roadPrice));
-            bx -= bw + 4;
-            reserved += bw + 4;
+            if (roadPrice == null)
+            {
+                bx -= bw + 4;
+                reserved += bw + 4;
+            }
             final int action = secondaryAction;
             final boolean declaring = action == DiplomacyActionPayload.DECLARE_WAR;
+            final int sx = roadPrice == null ? bx : x + width - 4 - bw;
+            final int sy = roadPrice == null ? by : y + 26;
             final Runnable press = () -> {
                 if (declaring && confirmWar != id)
                 {
@@ -264,13 +267,13 @@ final class HubDiplomacyPage
             };
             if (roadPrice == null)
             {
-                hub.seatButton(graphics, mouseX, mouseY, bx, by, bw, secondary, secondaryStyle, secondaryEnabled, press);
+                hub.seatButton(graphics, mouseX, mouseY, sx, sy, bw, secondary, secondaryStyle, secondaryEnabled, press);
             }
             else
             {
-                warButton(graphics, mouseX, mouseY, bx, by, bw, secondary, roadPrice, sync.treasury() >= road, secondaryEnabled, press);
+                warButton(graphics, mouseX, mouseY, sx, sy, bw, secondary, roadPrice, sync.treasury() >= warRoad, secondaryEnabled, press);
             }
-            if (secondaryLack != null && mouseX >= bx && mouseX < bx + bw && mouseY >= by && mouseY < by + Ui.BUTTON_H)
+            if (secondaryLack != null && mouseX >= sx && mouseX < sx + bw && mouseY >= sy && mouseY < sy + Ui.BUTTON_H)
             {
                 hub.hint = secondaryLack;
             }
@@ -371,10 +374,10 @@ final class HubDiplomacyPage
         }
         final int textY = y + (h - 8) / 2;
         int cx = x + 8;
-        graphics.drawString(hub.font(), label, cx, textY, enabled ? Palette.GREEN_TEXT : Palette.MUTED, false);
+        graphics.drawString(hub.font(), label, cx, textY, enabled ? Palette.RED : Palette.MUTED, false);
         cx += hub.font().width(label) + 6;
         Ui.coinTight(graphics, cx, y + (h - ColonyHubScreen.PRICE_ICON) / 2, ColonyHubScreen.PRICE_ICON);
-        graphics.drawString(hub.font(), price, cx + ColonyHubScreen.PRICE_ICON + 3, textY, !afford ? Palette.RED : enabled ? Palette.GREEN_TEXT : Palette.INK, false);
+        graphics.drawString(hub.font(), price, cx + ColonyHubScreen.PRICE_ICON + 3, textY, !afford || enabled ? Palette.RED : Palette.MUTED, false);
     }
 
     /**
