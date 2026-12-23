@@ -685,35 +685,49 @@ public final class TerraShots
         final Minecraft mc = Minecraft.getInstance();
         final IColonyView colony = com.minecolonies.api.colony.IColonyManager.getInstance().getClosestColonyView(mc.level, mc.player.blockPosition());
         final BlockPos hall = colony.getTownHall().getPosition();
-        net.minecraft.world.level.levelgen.structure.BoundingBox max = null;
-        for (final net.minecraft.world.level.levelgen.structure.BoundingBox b : TerraTool.emprises(mc.level, colony, hall))
-        {
-            if (b.minX() <= hall.getX() && hall.getX() <= b.maxX() && b.minZ() <= hall.getZ() && hall.getZ() <= b.maxZ())
-            {
-                max = b;
-            }
-        }
-        net.minecraft.world.level.levelgen.structure.BoundingBox actuelle = max;
-        if (mc.level.getBlockEntity(hall) instanceof com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding hut && hut.getSchematicCorners() != null)
-        {
-            actuelle = net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(hall.offset(hut.getSchematicCorners().getA()),
-              hall.offset(hut.getSchematicCorners().getB()));
-        }
-        Objects.requireNonNull(max, "terra-cour : pas de boîte pour l'hôtel de ville");
+        final List<net.minecraft.world.level.levelgen.structure.BoundingBox> boites = TerraTool.emprises(mc.level, colony, hall);
         int meilleur = Integer.MIN_VALUE;
-        BlockPos centre = new BlockPos(actuelle.maxX() + 1, hall.getY(), (actuelle.minZ() + actuelle.maxZ()) / 2);
-        for (int x = max.minX() - 1; x <= max.maxX() + 1; x++)
+        BlockPos centre = hall;
+        net.minecraft.world.level.levelgen.structure.BoundingBox max = null;
+        net.minecraft.world.level.levelgen.structure.BoundingBox actuelle = null;
+        // The town hall first, then any building whose highest level reaches further than it stands now
+        final List<IBuildingView> batiments = new ArrayList<>(colony.getBuildings());
+        batiments.sort(Comparator.comparing(b -> !b.getPosition().equals(hall)));
+        for (final IBuildingView batiment : batiments)
         {
-            for (int z = max.minZ() - 1; z <= max.maxZ() + 1; z++)
+            final BlockPos pos = batiment.getPosition();
+            if (!(mc.level.getBlockEntity(pos) instanceof com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding hut) || hut.getSchematicCorners() == null)
             {
-                final int bord = Math.min(Math.min(x - (max.minX() - 1), max.maxX() + 1 - x), Math.min(z - (max.minZ() - 1), max.maxZ() + 1 - z));
-                final int dehors = Math.max(Math.max(actuelle.minX() - x, x - actuelle.maxX()), Math.max(actuelle.minZ() - z, z - actuelle.maxZ()));
-                final int score = Math.min(bord, dehors - 1);
-                if (score > meilleur)
+                continue;
+            }
+            final var a = net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(pos.offset(hut.getSchematicCorners().getA()),
+              pos.offset(hut.getSchematicCorners().getB()));
+            for (final var m : boites)
+            {
+                if (!(m.minX() <= pos.getX() && pos.getX() <= m.maxX() && m.minZ() <= pos.getZ() && pos.getZ() <= m.maxZ()))
                 {
-                    meilleur = score;
-                    centre = new BlockPos(x, hall.getY(), z);
+                    continue;
                 }
+                for (int x = m.minX() - 1; x <= m.maxX() + 1; x++)
+                {
+                    for (int z = m.minZ() - 1; z <= m.maxZ() + 1; z++)
+                    {
+                        final int bord = Math.min(Math.min(x - (m.minX() - 1), m.maxX() + 1 - x), Math.min(z - (m.minZ() - 1), m.maxZ() + 1 - z));
+                        final int dehors = Math.max(Math.max(a.minX() - x, x - a.maxX()), Math.max(a.minZ() - z, z - a.maxZ()));
+                        final int score = Math.min(bord, dehors - 1);
+                        if (score > meilleur)
+                        {
+                            meilleur = score;
+                            centre = new BlockPos(x, pos.getY(), z);
+                            max = m;
+                            actuelle = a;
+                        }
+                    }
+                }
+            }
+            if (meilleur >= 1 && pos.equals(hall))
+            {
+                break;
             }
         }
         final int diametre = Math.max(3, Math.min(9, 2 * meilleur + 1));
