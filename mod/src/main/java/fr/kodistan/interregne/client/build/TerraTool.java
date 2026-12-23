@@ -228,12 +228,19 @@ public final class TerraTool
         return tenu;
     }
 
+    /** Des colonnes sous le pinceau sont hachurées de rouge : la brosse n'y touchera pas. */
+    public static boolean hachuree()
+    {
+        return !hachures.isEmpty();
+    }
+
     /** Hauteur visée d'Aplanir : celle du geste tenu, sinon celle que prendrait un clic ici ; {@link Brosse#SANS_VISEE} sinon. */
     public static int visee()
     {
         if (tenu)
         {
-            return visee;
+            // Partie j3 (056) : un geste Lisser ou Élever affichait « Sol mis à 74 », la hauteur du premier clic
+            return mode == Brosse.Mode.APLANIR && !lisser ? visee : Brosse.SANS_VISEE;
         }
         final Brosse.Apercu a = apercu;
         return mode == Brosse.Mode.APLANIR && a != null && !Screen.hasShiftDown() ? a.visee() : Brosse.SANS_VISEE;

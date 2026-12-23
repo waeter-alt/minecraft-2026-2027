@@ -379,6 +379,8 @@ public final class SolApercu
 
     /** Dark earth, hardly saturated: a dig must not read as the amber or red of a warning (naif j1, 020). */
     private static final float[] TERRE = {0.36f, 0.28f, 0.21f};
+    /** {@link #TERRE} for the legend of the levelling plate. */
+    static final int TERRE_ARGB = 0xFF000000 | (int) (TERRE[0] * 255) << 16 | (int) (TERRE[1] * 255) << 8 | (int) (TERRE[2] * 255);
     private static final float[] PAROI = {0.26f, 0.20f, 0.15f};
     private static final float[] ROUGE = {0.95f, 0.25f, 0.20f};
 

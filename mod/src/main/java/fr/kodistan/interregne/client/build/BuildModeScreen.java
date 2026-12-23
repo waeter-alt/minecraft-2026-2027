@@ -278,6 +278,7 @@ public final class BuildModeScreen extends Screen
         final String serie = supplies || path || terra ? null : serie();
         final String loin = supplies || path || terra ? null : loin();
         final TerraLayout terraLayout = terra ? terraLayout(inner) : null;
+        terraIcones = terraLayout != null && terraLayout.icons();
         final int headH = 6 + 12 + (variants > 1 ? 16 : 0) + (serie != null ? 12 : 0) + (loin != null ? 12 : 0) + (supplies ? 18 : 0) + (path ? 24 : 0)
                             + (terraLayout != null ? terraLayout.height() : 0) + (supplies ? 0 : 18) + 4;
         card(graphics, PAD, y, w, headH);
@@ -695,8 +696,10 @@ public final class BuildModeScreen extends Screen
         {
             textW = Math.max(textW, font.width(line));
         }
-        final int w = Math.min(room, textW + 16);
-        final int h = 8 + lines.size() * 10;
+        // Partie j3 (009, 024) : « le vert et le marron n'avaient pas de légende », le joueur ne savait pas ce qui serait creusé
+        final int legendeW = 2 * (8 + 3 + 6) + font.width(LEGENDE_COMBLE) + font.width(LEGENDE_CREUSE);
+        final int w = Math.min(room, Math.max(textW, legendeW) + 16);
+        final int h = 8 + (lines.size() + 1) * 10;
         final int x = Mth.clamp(centreX - w / 2, left, width - PAD - w);
         final int top = above - GAP - h;
         Ui.plate(graphics, x, top, x + w, top + h, Palette.PAPER_LIGHT, Palette.EDGE, Palette.PAPER_LIGHT);
@@ -704,8 +707,25 @@ public final class BuildModeScreen extends Screen
         {
             graphics.drawString(font, lines.get(i), x + (w - font.width(lines.get(i))) / 2, top + 5 + i * 10, Palette.INK, false);
         }
+        final int ly = top + 5 + lines.size() * 10;
+        int lx = x + (w - legendeW) / 2;
+        final float[] vert = BuildMode.couleur();
+        lx = pastille(graphics, lx, ly, 0xFF000000 | (int) (vert[0] * 255) << 16 | (int) (vert[1] * 255) << 8 | (int) (vert[2] * 255), LEGENDE_COMBLE);
+        pastille(graphics, lx + 6, ly, SolApercu.TERRE_ARGB, LEGENDE_CREUSE);
         panels.add(new int[] {x, top, w, h});
         return new int[] {x, top, w, h};
+    }
+
+    private static final String LEGENDE_COMBLE = "comblé";
+    private static final String LEGENDE_CREUSE = "creusé";
+
+    /** A colour square then its word, on the legend line of the levelling plate. Returns the x after the word. */
+    private int pastille(final GuiGraphics graphics, final int x, final int y, final int argb, final String mot)
+    {
+        graphics.fill(x, y - 1, x + 8, y + 7, Palette.EDGE);
+        graphics.fill(x + 1, y, x + 7, y + 6, argb);
+        graphics.drawString(font, mot, x + 11, y, Palette.MUTED, false);
+        return x + 11 + font.width(mot);
     }
 
     /**
@@ -847,6 +867,9 @@ public final class BuildModeScreen extends Screen
     private record TerraLayout(boolean icons, List<FormattedCharSequence> etat, int height)
     {
     }
+
+    /** The modes are icons this frame: the hint at the bottom then names the one in hand (partie j3, 045). */
+    private boolean terraIcones;
 
     private TerraLayout terraLayout(final int inner)
     {
@@ -996,9 +1019,13 @@ public final class BuildModeScreen extends Screen
         {
             return;
         }
+        // Partie j3 : le hachuré rouge n'était expliqué nulle part (046, 052), et à l'échelle 4 les outils n'avaient pas de nom (045)
+        final String nom = terraIcones ? MODE_NAMES[modeIndex(TerraTool.mode())] + " : " : "";
         final String text = !BuildMode.hasPosition() ? "Place ta souris sur le sol"
-          : TerraTool.mode() == Brosse.Mode.ELEVER ? "Maintiens le clic gauche pour élever, le droit pour creuser" : "Maintiens le clic et glisse sur le sol";
-        renderHintPlate(graphics, left, centre, y, text, Palette.INK);
+          : TerraTool.hachuree() ? "Hachuré rouge : la brosse n'y touche pas (bâtiment, eau, hors de ta ville)"
+            : TerraTool.mode() == Brosse.Mode.ELEVER ? nom + "maintiens le clic gauche pour élever, le droit pour creuser"
+              : nom + "maintiens le clic et glisse sur le sol";
+        renderHintPlate(graphics, left, centre, y, Character.toUpperCase(text.charAt(0)) + text.substring(1), Palette.INK);
     }
 
     /** Ctrl Z on the key that reads Z, whatever the keyboard (W on AZERTY's physical place). */
