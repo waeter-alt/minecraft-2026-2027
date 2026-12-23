@@ -7,14 +7,27 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
-/** Serveur → membres de la ville : le dernier geste de terraformation peut-il être annulé. */
-public record TerraEtatPayload(int ville, boolean annulable) implements CustomPacketPayload
+/**
+ * Serveur → ce joueur : l'état de son outil de terraformation.
+ *
+ * @param annulables     gestes qu'il peut annuler
+ * @param retablissables gestes qu'il peut rétablir
+ * @param bloque         la dernière passe n'a rien pu changer (limite verticale ou bord)
+ * @param occupe         une annulation ou un rétablissement est en cours : boutons gris, passes ignorées
+ * @param gardees        colonnes non rendues par la dernière annulation ou le dernier rétablissement (on a bâti dessus)
+ */
+public record TerraEtatPayload(int annulables, int retablissables, boolean bloque, boolean occupe, int gardees) implements CustomPacketPayload
 {
     public static final Type<TerraEtatPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "terra_etat"));
 
+    public static final TerraEtatPayload VIDE = new TerraEtatPayload(0, 0, false, false, 0);
+
     public static final StreamCodec<ByteBuf, TerraEtatPayload> STREAM_CODEC = StreamCodec.composite(
-      ByteBufCodecs.VAR_INT, TerraEtatPayload::ville,
-      ByteBufCodecs.BOOL, TerraEtatPayload::annulable,
+      ByteBufCodecs.VAR_INT, TerraEtatPayload::annulables,
+      ByteBufCodecs.VAR_INT, TerraEtatPayload::retablissables,
+      ByteBufCodecs.BOOL, TerraEtatPayload::bloque,
+      ByteBufCodecs.BOOL, TerraEtatPayload::occupe,
+      ByteBufCodecs.VAR_INT, TerraEtatPayload::gardees,
       TerraEtatPayload::new);
 
     @Override

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Monde de test accidenté du chantier terraformation : terrain normal (pas plat) d'une graine fixe, avec autour du point
-# d'apparition un plat, une pente douce, une pente forte, une forêt dense, un creux et une rive, mesurés par le jeu.
+# d'apparition un plat, une pente douce, une pente forte, une forêt dense, un creux et une rive, mesurés par le jeu, plus
+# (terraformation v2) « raide16 », une pente de 16 blocs de dénivelé, et « creux24 », un trou boisé de 24.
 # Rien n'est supposé déjà en place dans run/ (doc : .claude/oneshot/terraformation/monde-accidente.md).
 #
 #   cd mod && bash tools/monde_accidente.sh              fabrique run/client/saves/Terrain_accidente
-#   cd mod && bash tools/monde_accidente.sh avant        fonde une ville et pose 5 bâtiments sans préparer le sol, mesure
+#   cd mod && bash tools/monde_accidente.sh avant        fonde une ville et pose 7 bâtiments sans préparer le sol, mesure
 #                                                        (run/client/saves/Terrain_accidente_avant, rapport terrain-avant-done.txt dedans)
 #   cd mod && bash tools/monde_accidente.sh j1           rejoue les 4 poses du joueur naïf j1 (Forteresse), lissage actif,
 #                                                        mesure (a) à (e) de chaque bâtiment (run/client/saves/Terrain_accidente_j1,
@@ -13,8 +14,12 @@
 #                                                        (run/client/saves/Terrain_accidente_territoire, rapport territoire-done.txt dedans)
 #   cd mod && bash tools/monde_accidente.sh captures-territoire <dossier>   trois vues aériennes avant puis après le lissage
 #                                                        (RouteShot, client caché, commande de dev /territoire_mesure entre les deux)
-#   cd mod && bash tools/monde_accidente.sh captures <dossier>   photographie ces bâtiments (RouteShot, client caché),
-#                                                        trois vues et une coupe de profil chacun, images copiées dans <dossier>
+#   cd mod && bash tools/monde_accidente.sh captures <dossier>   photographie les emplacements du monde « avant » (RouteShot,
+#                                                        client caché) : trois vues à hauteur d'yeux et une vue aérienne chacun,
+#                                                        deux vues de la ville, une coupe de profil par bâtiment (sol-*.png)
+#   cd mod && bash tools/monde_accidente.sh captures-pose <dossier>   l'aperçu de pose joué par PlayDriver (client pilote1 caché) :
+#                                                        fantôme de l'Entrepôt sur la pente forte vu des quatre côtés, face avant
+#                                                        à 15, 50 et 100 blocs, emplacements raide16 et creux24 (pose-*.png)
 #
 # Git Bash, client Minecraft fermé, sous le verrou heavy.sh quand un agent le lance. GRAINE=<n> pour essayer une autre graine.
 #
@@ -109,6 +114,48 @@ PROPS
   fi
 }
 
+# Ordres PlayDriver des captures de l'aperçu de pose ($1 = fichier des emplacements). L'Entrepôt est posé en fantôme, jamais
+# construit : sur la pente forte vu des quatre côtés à 40 blocs (la capture 1 de Duncan : déblai du côté opposé à la caméra
+# en « cap0 », du côté de la caméra en « cap180 »), la face avant à 15, 50 et 100 blocs sur la pente forte et dans la forêt
+# (sol presque plat), et les deux emplacements que la v1 refuse. Repères : fenêtre 1280 x 720 à l'échelle 3 (écran de 427 x 240), carte
+# « Entrepôt » du catalogue en 173,133, milieu de l'écran en 213,120. La caméra aérienne se place au-dessus du joueur, tournée
+# comme lui (look <cap> 0), inclinée de 58° ; « scroll 40 » la recule au plus loin (110 blocs), « scroll -n » la rapproche
+# d'un facteur 0,88^n : 0,746 = 100 blocs, 6,168 = 50, 7,913 = 40, 15,586 = 15.
+ordres_pose() {
+  python -I - "$1" <<'ORDRES_PY'
+import sys
+spots = {}
+for line in open(sys.argv[1], encoding="utf-8"):
+    line = line.split("#")[0].split()
+    if len(line) == 4:
+        spots[line[0]] = tuple(int(v) for v in line[1:])
+ZOOM = {100: 0.746, 50: 6.168, 40: 7.913, 15: 15.586}
+def ouvrir(spot, cap, dz=0):
+    x, y, z = spots[spot]
+    return ["say /tp @s %d %d %d" % (x, y + 3, z + dz), "wait 20", "look %d 0" % cap, "useitem", "wait 10", "clickat 173 133", "click Placer", "wait 10"]
+def vue(nom, distance):
+    return ["scroll 40", "scroll -%s" % ZOOM[distance], "wait 30", "shot " + nom]
+FERMER = ["key 256", "close", "wait 5"]
+o = ["wait 100", "say /gamemode creative", "taille 1280 720 3", "say /territoire_mesure", "waitchat 3000 Territoire lissé", "close",
+     # l'hôtel de ville se bâtit en 30 s : avant, le catalogue est verrouillé
+     "wait 800"]
+for cap in (0, 90, 180, 270):
+    o += ouvrir("forte", cap) + ["clickat 213 120", "wait 20"] + vue("pose-forte-cap%d" % cap, 40) + FERMER
+for spot in ("forte", "foret"):
+    # le joueur dix blocs au nord de l'emplacement, puis dix crans de flèche haut : le fantôme recule sur l'emplacement,
+    # sa façade et sa flèche restent au milieu de l'image aux trois distances
+    o += ouvrir(spot, 0, -10) + ["clickat 213 120", "wait 20"] + ["key 265"] * 10 + ["wait 20"]
+    for distance in (15, 50, 100):
+        o += vue("pose-face-%s-%d" % (spot, distance), distance)
+    o += FERMER
+for spot in ("raide16", "creux24"):
+    o += ouvrir(spot, 0) + ["clickat 213 120", "wait 20"] + vue("pose-%s" % spot, 40) + FERMER
+o += ["state", "quit"]
+sys.stdout.reconfigure(encoding="utf-8", newline="\n")
+print("\n".join(o))
+ORDRES_PY
+}
+
 case "$MODE" in
   monde)
     rm -rf "${SERVER:?}/$NOM"
@@ -192,11 +239,14 @@ def look(nom, cx, cy, cz):
     pitch = math.degrees(math.atan2(-dy, math.hypot(dx, dz)))
     return "%s %.1f %.1f %.1f %.1f %.1f 6000" % (nom, cx, cy, cz, yaw, pitch)
 for moment in ("avant", "apres"):
-    print(look("t8-%s-sud-est" % moment, x + 75, y + 70, z + 75))
-    print(look("t8-%s-nord-ouest" % moment, x - 75, y + 70, z - 75))
-    print("t8-%s-haut %.1f %.1f %.1f 0.0 89.9 6000" % (moment, x, y + 150, z + 0.5))
+    # champ de vision large du client de test (96° en hauteur) : de plus loin, la ville n'est qu'un point
+    print(look("t8-%s-sud-est" % moment, x + 45, y + 45, z + 45))
+    print(look("t8-%s-nord-ouest" % moment, x - 45, y + 45, z - 45))
+    print("t8-%s-haut %.1f %.1f %.1f 0.0 89.9 6000" % (moment, x, y + 100, z + 0.5))
     if moment == "avant":
         print("cmd territoire_mesure")
+        # la fondation met le joueur en créatif à l'hôtel de ville : sans ça son personnage est dans l'image
+        print("cmd gamemode spectator @a")
 PY
     printf 'world=%s\nshots=routeshot/shots.txt\nsize=1280x720\nsettle=200\nquit=true\n' "$COPIE" > "$RS/request.properties"
     trap 'rm -f "$RS/request.properties"' EXIT
@@ -218,7 +268,7 @@ PY
     rm -f "$SAVES/$COUPES/session.lock"
     RS=run/client/routeshot
     mkdir -p "$RS/out" "$DEST"
-    rm -f "$RS"/out/vague0-*.png "$RS/done.txt"
+    rm -f "$RS"/out/sol-*.png "$RS/done.txt"
     cp "$SAVES/$AVANT/terrain-avant-shots.txt" "$RS/shots.txt"
     printf 'world=%s\nshots=routeshot/shots.txt\nsize=1280x720\nsettle=60\nquit=true\n' "$COUPES" > "$RS/request.properties"
     trap 'rm -f "$RS/request.properties"' EXIT
@@ -226,13 +276,58 @@ PY
     ./gradlew runClient --console=plain > run/monde_accidente_captures.log 2>&1 || true
     [ -f "$RS/done.txt" ] || { echo "ÉCHEC : $RS/done.txt absent" >&2; exit 1; }
     cat "$RS/done.txt"
-    cp "$RS"/out/vague0-*.png "$DEST/"
+    cp "$RS"/out/sol-*.png "$DEST/"
     rm -rf "${SAVES:?}/$COUPES"
     grep -q ERROR "$RS/done.txt" && { echo "AVERTISSEMENT : RouteShot signale une erreur" >&2; }
     echo "monde_accidente : images dans $DEST"
     ;;
+  captures-pose)
+    # L'aperçu de pose (fantôme, voile du sol, flèche de la face avant) vu comme un joueur : client pilote1 (PlayDriver) sur une
+    # copie neuve du monde, ville fondée par /territoire_mesure, catalogue ouvert à la baguette, bâtiment choisi, fantôme posé
+    # au milieu de l'écran. ORDRES=<fichier> remplace les ordres ; ORDRES=main n'en envoie aucun (on écrit soi-même dans
+    # run/client1/playdriver/inbox.txt, réponses dans outbox.txt, finir par « quit »).
+    DEST="${2:?dossier des images}"
+    [ -f "$SAVES/$NOM/interregne_terrain_accidente.txt" ] || bash "$0" monde
+    P=run/client1
+    COPIE=${NOM}_pose
+    WT="$(basename "$(git rev-parse --show-toplevel)")"
+    rm -rf "$P/saves/$COPIE" "$P/playdriver" "$P/uishot"
+    mkdir -p "$P/saves" "$P/playdriver" "$P/uishot" "$DEST"
+    cp -r "$SAVES/$NOM" "$P/saves/$COPIE"
+    rm -f "$P/saves/$COPIE/session.lock"
+    if [ -z "${ORDRES:-}" ]; then
+      ORDRES="$P/playdriver/ordres-pose.txt"
+      ordres_pose "$SAVES/$NOM/interregne_terrain_accidente.txt" > "$ORDRES"
+    fi
+    [ "$ORDRES" = main ] || [ -f "$ORDRES" ] || { echo "ÉCHEC : ordres introuvables : $ORDRES" >&2; exit 2; }
+    # UiShot ouvre le monde ; sans ville il renonce au bout de 2 min (« ERROR timed out » dans done.txt, normal), puis PlayDriver joue
+    printf 'world=%s\nscreen=none\n' "$COPIE" > "$P/uishot/request.properties"
+    fin_pose() {
+      # un client resté ouvert (ordres sans « quit », délai dépassé) : seulement le pilote1 de ce worktree
+      powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"name='java.exe'\" | Where-Object { \$_.CommandLine -like '*$WT*pilote1Run*' -and \$_.CommandLine -notlike '*GradleDaemon*' -and \$_.CommandLine -notlike '*gradle-launcher*' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force; 'client arrêté ' + \$_.ProcessId }" || true
+      rm -f "$P/uishot/request.properties"
+    }
+    trap fin_pose EXIT
+    echo "monde_accidente : PlayDriver sur $COPIE (journal : run/monde_accidente_pose.log)"
+    ./gradlew runPilote1 --console=plain > run/monde_accidente_pose.log 2>&1 &
+    GRADLE=$!
+    if [ "$ORDRES" != main ]; then
+      while kill -0 "$GRADLE" 2>/dev/null && [ ! -f "$P/uishot/done.txt" ]; do sleep 2; done
+      if kill -0 "$GRADLE" 2>/dev/null; then
+        cp "$ORDRES" "$P/playdriver/inbox.tmp" && mv "$P/playdriver/inbox.tmp" "$P/playdriver/inbox.txt"
+        echo "ordres envoyés"
+      fi
+    fi
+    wait "$GRADLE" || true
+    grep -a "ERREUR" "$P/playdriver/outbox.txt" && echo "AVERTISSEMENT : un ordre PlayDriver a échoué (run/client1/playdriver/outbox.txt)" >&2
+    ls "$P"/playdriver/out/pose-*.png > /dev/null 2>&1 || { echo "ÉCHEC : aucune image pose-*.png, voir run/monde_accidente_pose.log et $P/playdriver/outbox.txt" >&2; exit 1; }
+    cp "$P"/playdriver/out/pose-*.png "$DEST/"
+    cp "$P/playdriver/outbox.txt" "$DEST/pose-outbox.txt"
+    rm -rf "${P:?}/saves/$COPIE"
+    echo "monde_accidente : $(ls "$DEST"/pose-*.png | wc -l) images dans $DEST"
+    ;;
   *)
-    echo "usage : monde_accidente.sh [monde|avant|j1|territoire|captures <dossier>|captures-territoire <dossier>]" >&2
+    echo "usage : monde_accidente.sh [monde|avant|j1|territoire|captures <dossier>|captures-territoire <dossier>|captures-pose <dossier>]" >&2
     exit 2
     ;;
 esac

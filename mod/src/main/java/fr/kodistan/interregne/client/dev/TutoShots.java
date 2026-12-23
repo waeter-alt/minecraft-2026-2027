@@ -118,6 +118,8 @@ public final class TutoShots
     @Nullable
     private static Runnable carteApres;
     private static final String TERRAFORMATION = "terraformation";
+    /** What is paid when « Aplanis une zone » opens: the houses, not the path yet (it comes right after). */
+    private static final Set<String> AVANT_TERRA = Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.BINOME, Parcours.LOGER);
 
     private TutoShots()
     {
@@ -315,10 +317,10 @@ public final class TutoShots
         final Set<String> gestes = new java.util.HashSet<>(Set.of(Parcours.INVITATION, Parcours.CHEMIN));
         if (Parcours.byId(TERRAFORMATION) != null)
         {
-            final Set<String> avant = Set.copyOf(chemins);
-            carte(targets, "tuto-carte-terraformation", () -> etat(key, acte2, Set.of(Parcours.INVITATION, Parcours.CHEMIN), ouverts, avant, TERRAFORMATION));
+            // Just before the path: the houses placed, nothing traced yet
+            carte(targets, "tuto-carte-terraformation", () -> etat(key, acte2, Set.of(Parcours.INVITATION), ouverts, AVANT_TERRA, TERRAFORMATION));
             chemins.add(TERRAFORMATION);
-            gestes.add("terrassement");
+            gestes.add(Parcours.TERRASSEMENT);
         }
         carte(targets, "tuto-carte-or2", () -> {
             final Map<String, List<Integer>> b = new HashMap<>(acte2);
@@ -403,8 +405,8 @@ public final class TutoShots
           () -> etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), Set.of("townhall"), debut, Parcours.STOCK));
         // --- Lot D's new bubbles: the path launched, the terraforming, what comes next in a window that stays open ---
         target(targets, "tuto-pose-chemin-lance", "pose.chemin.lance", List.of(new Clic(12, s -> {
-            etat(key, acte2, Set.of(Parcours.INVITATION, Parcours.CHEMIN), ouverts, Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.BINOME,
-              Parcours.LOGER, Parcours.CHEMINS), Parcours.CHEMINS);
+            etat(key, acte2, Set.of(Parcours.INVITATION, Parcours.TERRASSEMENT, Parcours.CHEMIN), ouverts, Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK,
+              Parcours.BINOME, Parcours.LOGER, Parcours.TERRAFORMATION, Parcours.CHEMINS), Parcours.CHEMINS);
             force = ClientTutorial.state();
         })), () -> {
             chemins(key);
@@ -412,8 +414,8 @@ public final class TutoShots
         });
         if (Parcours.byId(TERRAFORMATION) != null)
         {
-            final Set<String> avantTerra = Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.BINOME, Parcours.LOGER, Parcours.CHEMINS);
-            final Set<String> faitsAvant = Set.of(Parcours.INVITATION, Parcours.CHEMIN);
+            final Set<String> avantTerra = AVANT_TERRA;
+            final Set<String> faitsAvant = Set.of(Parcours.INVITATION);
             target(targets, "tuto-cat-terra", "cat.terra", List.of(new Clic(12, s -> clic(s, Anchors.category("GROUNDS")))), () -> {
                 etat(key, acte2, faitsAvant, ouverts, avantTerra, TERRAFORMATION);
                 CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
@@ -423,7 +425,7 @@ public final class TutoShots
                 BuildMode.openTerra();
             });
             target(targets, "tuto-pose-terra-fait", "pose.terra.fait", List.of(new Clic(12, s -> {
-                etat(key, acte2, Set.of(Parcours.INVITATION, Parcours.CHEMIN, "terrassement"), ouverts, avantTerra, TERRAFORMATION);
+                etat(key, acte2, Set.of(Parcours.INVITATION, Parcours.TERRASSEMENT), ouverts, avantTerra, TERRAFORMATION);
                 force = ClientTutorial.state();
             })), () -> {
                 etat(key, acte2, faitsAvant, ouverts, avantTerra, TERRAFORMATION);
@@ -764,11 +766,12 @@ public final class TutoShots
           Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK), maisons >= Parcours.HABITATIONS ? Parcours.OR : Parcours.LOGER);
     }
 
-    /** The binôme settled and the five houses placed: the path followed. */
+    /** The binôme settled, the five houses placed and the ground shaped once: the path followed. */
     private static void chemins(final String key)
     {
-        etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1), "residence", List.of(1, 1, 1, 1, 1)), Set.of(Parcours.INVITATION),
-          Set.of("townhall", "warehouse"), Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.BINOME, Parcours.LOGER), Parcours.CHEMINS);
+        etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1), "residence", List.of(1, 1, 1, 1, 1)), Set.of(Parcours.INVITATION, Parcours.TERRASSEMENT),
+          Set.of("townhall", "warehouse"), Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.BINOME, Parcours.LOGER, Parcours.TERRAFORMATION),
+          Parcours.CHEMINS);
     }
 
     /** The warehouse done, the binôme followed (« 1 / 6 »), or done by « Je joue seul » and the houses followed. */

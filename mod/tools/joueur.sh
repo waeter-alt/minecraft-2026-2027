@@ -34,6 +34,9 @@ Gestes :
   molette haut 3 / molette bas 1        tourner la molette de la souris là où est le pointeur
   molette X Y bas 2           amener le pointeur en X Y puis tourner la molette
   glisser X1 Y1 X2 Y2         appuyer en X1 Y1, glisser jusqu'à X2 Y2, relâcher (ajoute « droit » pour le bouton droit)
+  glisser X1 Y1 X2 Y2 maj     pareil en tenant Maj du début à la fin (aussi : ctrl, alt)
+  glisser X1 Y1 X2 Y2 en 3    pareil, en glissant pendant 3 secondes (0.5 sinon)
+  glisser … en 3 images 6     pareil, avec 6 images prises pendant le geste (chemins affichés en plus)
   maintenir 3                 garder le bouton gauche appuyé 3 secondes (par exemple pour casser un bloc)
   maintenir droit 2           pareil avec le bouton droit
   viser X Y                   tourner la tête pour mettre ce point de l'image sous la croix
@@ -107,7 +110,10 @@ CAPTURE=$(sed -n 's/^capture=//p' "$PILOTE/reponse.txt" | tr '\\' '/' | tr -d '\
 ETAT=$(sed -n 's/^etat=//p' "$PILOTE/reponse.txt" | tr -d '\r')
 case "$ETAT" in
   fait)
-    [ -n "$CAPTURE" ] && echo "$CAPTURE"
+    if [ -n "$CAPTURE" ]; then
+      for i in "${CAPTURE%.png}"-*.png; do [ -f "$i" ] && echo "$i"; done
+      echo "$CAPTURE"
+    fi
     echo "fait"
     ;;
   incompris*)

@@ -68,7 +68,7 @@ public final class CatalogueIndex
         ARMY("Armée", Items.IRON_SWORD, BuildingUnlocks.Group.ARMY, "Tours de garde, caserne, archers et entraînement des soldats."),
         WALLS("Murailles", Items.STONE_BRICK_WALL, null, "L'enceinte de ta ville : trace-la vue du ciel, point par point."),
         KNOWLEDGE("Savoir et magie", Items.BOOK, BuildingUnlocks.Group.KNOWLEDGE, "Éducation, recherche, enchantements et alchimie."),
-        GROUNDS("Aménagements", Items.DIRT_PATH, null, "Routes, voies ferrées, ponts, pièces de mur et canaux, payés à la taille."),
+        GROUNDS("Aménagements", Items.DIRT_PATH, null, "Routes, voies ferrées, ponts, pièces de mur et canaux, payés à la taille. La terraformation est gratuite."),
         DECORATION("Décoration", Items.FLOWER_POT, null, "Pour embellir la ville, payé à la taille.");
 
         private final String label;

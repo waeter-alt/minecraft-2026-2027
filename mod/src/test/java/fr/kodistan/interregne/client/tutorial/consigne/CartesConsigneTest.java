@@ -264,23 +264,19 @@ class CartesConsigneTest
     }
 
     @Test
-    void cheminPuisTerraformationSiElleExiste()
+    void terraformationPuisChemin()
     {
         final E e = acte2().action(Parcours.INVITATION).bati("residence", 1, 1, 1, 1, 1).paye(Parcours.BINOME, Parcours.LOGER);
-        final Consigne chemin = e.consigne();
-        assertEquals("Trace un chemin", chemin.texte());
-        assertEquals("Un chemin relie tes bâtiments. Même court, il compte.", chemin.raison());
-        assertEquals("Catalogue › Aménagements", ou(chemin));
-        assertEquals("Deux clics au sol suffisent.", chemin.texteLong());
-        if (Parcours.byId("terraformation") == null)
-        {
-            return;
-        }
-        final Consigne terra = e.action(Parcours.CHEMIN).paye(Parcours.CHEMINS).consigne();
+        final Consigne terra = e.consigne();
         assertEquals("Aplanis une zone", terra.texte());
         assertEquals("Sous tes bâtiments, le sol s'aplanit seul. Ici, à la main.", terra.raison());
         assertEquals("Catalogue › Aménagements", ou(terra));
         assertEquals("Catalogue › Aménagements, carte « Terraformation ».", terra.texteLong());
+        final Consigne chemin = e.action(Parcours.TERRASSEMENT).paye(Parcours.TERRAFORMATION).consigne();
+        assertEquals("Trace un chemin", chemin.texte());
+        assertEquals("Un chemin relie tes bâtiments. Même court, il compte.", chemin.raison());
+        assertEquals("Catalogue › Aménagements", ou(chemin));
+        assertEquals("Deux clics au sol suffisent.", chemin.texteLong());
     }
 
     @Test

@@ -13,6 +13,8 @@ import com.minecolonies.api.colony.IColonyView;
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import com.minecolonies.core.client.gui.WindowSupplies;
 import com.minecolonies.core.client.render.worldevent.HighlightManager;
+import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.kodistan.interregne.Config;
@@ -34,6 +36,7 @@ import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -51,6 +54,8 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
+import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -132,16 +137,33 @@ public final class BuildMode
     private static long checksAt;
 
     /**
-     * Where the loaded variant's entrance is, in the blueprint as stored (not turned), with its hut block: what the green
-     * arrow is drawn from. Null for a plan without a door found (listed by DoorSideCatalogueTest) or without a hut.
+     * Where the loaded variant's entrance is, in the blueprint as stored (not turned), with its hut block: what the front
+     * ({@link FaceAvant}) is drawn from. For a plan without a door found (listed by DoorSideCatalogueTest), the side its hut
+     * block faces. Null without a hut.
      */
     @Nullable
     private static Door door;
     /** {@link DoorSide} once per variant file: a big plan's way out takes a few milliseconds to find. */
     private static final Map<String, Optional<Door>> DOORS = new ConcurrentHashMap<>();
 
-    private record Door(DoorSide.Result result, BlockPos hut)
+    /**
+     * @param result the entrance found, or null
+     * @param facade the side the hut block faces (the front of a plan without a door found), or null
+     */
+    private record Door(@Nullable DoorSide.Result result, BlockPos hut, @Nullable Direction facade)
     {
+        /** The front's side, unturned: the entrance's, else the hut block's. */
+        @Nullable
+        Direction side()
+        {
+            return result != null && !SolApercu.dev("sansporte") ? result.side() : facade;
+        }
+
+        /** Whether the front is the hut block's facing only: band and chevrons in the middle of that wall. */
+        boolean milieu()
+        {
+            return result == null || SolApercu.dev("sansporte");
+        }
     }
 
     private BuildMode()
@@ -340,8 +362,8 @@ public final class BuildMode
     }
 
     /**
-     * Starts the terraforming tool instead of placing a building: zones stamped on the ground, priced by the blocks moved
-     * (conception C). From the catalogue when the mode is not up yet (the caller then shows a {@link BuildModeScreen}).
+     * Starts the terraforming tool instead of placing a building: a brush held on the ground, free (conception v2, 2.6). From the
+     * catalogue when the mode is not up yet (the caller then shows a {@link BuildModeScreen}).
      */
     public static void beginTerra()
     {
@@ -452,28 +474,34 @@ public final class BuildMode
         try
         {
             final BlueprintGrid grid = new BlueprintGrid(blueprint);
-            final DoorSide.Result result = grid.hasHut() ? DoorSide.find(grid) : null;
-            return result == null ? null : new Door(result, grid.hut());
+            if (!grid.hasHut())
+            {
+                return null;
+            }
+            final DoorSide.Result result = DoorSide.find(grid);
+            final Direction facade = DoorSide.hutFacing(grid);
+            return result == null && facade == null ? null : new Door(result, grid.hut(), facade);
         }
         catch (final RuntimeException e)
         {
-            // The arrow is a help: a plan it cannot read is placed without it
+            // The front is a help: a plan it cannot read is placed without it
             InterregneMod.LOGGER.warn("L'Interregne: no door side for {}", blueprint.getFileName(), e);
             return null;
         }
     }
 
     /**
-     * The side of the ghost its entrance faces, turned and mirrored as the ghost is, or null when there is no arrow.
+     * The side of the ghost its entrance faces (or, without a door found, its hut block), turned and mirrored as the ghost is,
+     * or null when there is no front to show.
      */
     @Nullable
     public static Direction doorSide()
     {
-        if (door == null || !hut || supplies != null || path || !hasBuilding())
+        if (door == null || door.side() == null || !hut || supplies != null || path || !hasBuilding())
         {
             return null;
         }
-        return DoorSide.rotate(door.result().side(), RenderingCache.getOrCreateBlueprintPreviewData(key).getRotationMirror());
+        return DoorSide.rotate(door.side(), RenderingCache.getOrCreateBlueprintPreviewData(key).getRotationMirror());
     }
 
     /**
@@ -709,10 +737,6 @@ public final class BuildMode
         {
             PathTool.add(hit);
         }
-        else if (terraOutil)
-        {
-            TerraTool.add(hit);
-        }
         else if (hasBuilding())
         {
             surface = hit.getBlockPos();
@@ -882,7 +906,8 @@ public final class BuildMode
         }
         if (terraOutil)
         {
-            checks = TerraTool.checks();
+            // The brush shows what it does on the ground itself: no lines of checks
+            checks = List.of();
             return checks;
         }
         final BoundingBox box = footprint();
@@ -959,7 +984,8 @@ public final class BuildMode
         }
         if (terraOutil)
         {
-            return TerraTool.send();
+            // Nothing to validate: the brush acts while the click is held
+            return false;
         }
         if (!hasBuilding())
         {
@@ -1053,10 +1079,13 @@ public final class BuildMode
       {0.30f, 0.80f, 0.30f},
       {1.00f, 0.72f, 0.15f},
       {0.95f, 0.25f, 0.20f}};
+    /** Width of the rim drawn inside the footprint's edge, the only mark left over the building (retour 1). */
+    private static final float LISERE = 0.22f;
 
     /**
-     * The ground under the ghost, tinted by what the checks say: green, amber or red; stronger once set down. Drawn column
-     * by column at the height of the terrain so a slope does not bury it.
+     * Under the ghost: only a rim along its footprint's edge, in the colour of the checks (green, amber or red), on the ground to
+     * be; around it the ground the server will prepare ({@link SolApercu}), the pit drawn before the ghost; in front, the
+     * front ({@link FaceAvant}). The v1 diagnosis ({@link SolApercu#dev}) puts the v1 veil back over the whole footprint.
      */
     @SubscribeEvent
     public static void onRender(final RenderLevelStageEvent event)
@@ -1067,11 +1096,11 @@ public final class BuildMode
         }
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES)
         {
-            // The dig under the ghost, drawn through the ground: before Structurize draws the ghost (after the block entities or
-            // the translucent blocks), so that the building covers it instead of the other way round (naif j1, 020)
+            // The pit under and around the ghost: before Structurize draws the ghost (after the block entities or the
+            // translucent blocks), so that the building stands over it (naif j1, 020; retour 1)
             if (!path && !terraOutil && footprint() != null && terra() && nouveauSol(SolApercu.plan()))
             {
-                SolApercu.dessiner(event, placed, true);
+                SolApercu.dessinerFosse(event, placed);
             }
             return;
         }
@@ -1096,10 +1125,9 @@ public final class BuildMode
             return;
         }
         final float[] rgb = couleur();
-        // The ground the server will prepare: the footprint lies on the new ground (P + 1), the changed columns are drawn by
-        // SolApercu at their future height
         final Sol.Plan sol = terra() ? SolApercu.plan() : null;
         final boolean nouveauSol = nouveauSol(sol);
+        final boolean voile = SolApercu.dev("v1") && !SolApercu.dev("sansvoile");
         final float fill = placed ? 0.28f : 0.18f;
         final float edge = placed ? 0.85f : 0.55f;
         final Vec3 camera = event.getCamera().getPosition();
@@ -1113,30 +1141,89 @@ public final class BuildMode
         {
             for (int z = box.minZ(); z <= box.maxZ(); z++)
             {
-                if (!minecraft.level.hasChunk(x >> 4, z >> 4))
-                {
-                    continue;
-                }
-                if (nouveauSol && SolApercu.modifiee(x, z))
-                {
-                    continue;
-                }
-                final float y = (nouveauSol ? sol.hauteur() + 1 : minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z)) + 0.03f;
                 final boolean rim = x == box.minX() || x == box.maxX() || z == box.minZ() || z == box.maxZ();
-                final float a = rim ? edge : fill;
-                out.addVertex(matrix, x, y, z).setColor(rgb[0], rgb[1], rgb[2], a);
-                out.addVertex(matrix, x, y, z + 1).setColor(rgb[0], rgb[1], rgb[2], a);
-                out.addVertex(matrix, x + 1, y, z + 1).setColor(rgb[0], rgb[1], rgb[2], a);
-                out.addVertex(matrix, x + 1, y, z).setColor(rgb[0], rgb[1], rgb[2], a);
+                if (!minecraft.level.hasChunk(x >> 4, z >> 4) || !rim && !voile)
+                {
+                    continue;
+                }
+                if (voile)
+                {
+                    // v1, for the diagnosis only: the whole footprint, over the modified columns' faces
+                    if (nouveauSol && SolApercu.modifiee(x, z))
+                    {
+                        continue;
+                    }
+                    final float y = (nouveauSol ? sol.hauteur() + 1 : minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z)) + 0.03f;
+                    flat(out, matrix, x, z, x + 1, z + 1, y, rgb, rim ? edge : fill);
+                    continue;
+                }
+                // Over the pit's floor (P + 1.04): the rim is never under it
+                final float y = (nouveauSol ? sol.hauteur() + 1 : minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z)) + 0.08f;
+                if (x == box.minX())
+                {
+                    flat(out, matrix, x, z, x + LISERE, z + 1, y, rgb, edge);
+                }
+                if (x == box.maxX())
+                {
+                    flat(out, matrix, x + 1 - LISERE, z, x + 1, z + 1, y, rgb, edge);
+                }
+                if (z == box.minZ())
+                {
+                    flat(out, matrix, x, z, x + 1, z + LISERE, y, rgb, edge);
+                }
+                if (z == box.maxZ())
+                {
+                    flat(out, matrix, x, z + 1 - LISERE, x + 1, z + 1, y, rgb, edge);
+                }
             }
         }
-        doorArrow(minecraft, box, matrix, out);
         buffers.endBatch(RenderType.debugQuads());
         pose.popPose();
-        if (nouveauSol)
+        if (nouveauSol || sol != null && sol.refus())
         {
-            SolApercu.dessiner(event, placed, false);
+            SolApercu.dessiner(event, placed);
         }
+        face(event, box, minecraft);
+    }
+
+    /** Dev switch {@code journal}: the depth probe of the pit, at every stage ({@link SolApercu#sonder}). */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onRenderSonde(final RenderLevelStageEvent event)
+    {
+        SolApercu.sonder(event);
+    }
+
+    /** A flat rectangle, drawn from both faces (the camera may be anywhere above). */
+    private static void flat(final VertexConsumer out, final Matrix4f matrix, final float x0, final float z0, final float x1, final float z1, final float y,
+      final float[] rgb, final float a)
+    {
+        out.addVertex(matrix, x0, y, z0).setColor(rgb[0], rgb[1], rgb[2], a);
+        out.addVertex(matrix, x0, y, z1).setColor(rgb[0], rgb[1], rgb[2], a);
+        out.addVertex(matrix, x1, y, z1).setColor(rgb[0], rgb[1], rgb[2], a);
+        out.addVertex(matrix, x1, y, z0).setColor(rgb[0], rgb[1], rgb[2], a);
+    }
+
+    /**
+     * The front of the ghost: on the side of its entrance, the band, the chevrons and the word « Entrée » from the door's
+     * column, or from the middle of the wall the hut block faces when the plan has no door found.
+     */
+    private static void face(final RenderLevelStageEvent event, final BoundingBox box, final Minecraft minecraft)
+    {
+        final Direction side = doorSide();
+        final BlueprintPreviewData data = RenderingCache.getOrCreateBlueprintPreviewData(key);
+        if (side == null || data.getPos() == null || minecraft.level == null || door == null)
+        {
+            return;
+        }
+        Integer porte = null;
+        if (!door.milieu())
+        {
+            // The door's cell, turned about the hut block as the ghost is, then in the world
+            final BlockPos cell = data.getPos().offset(data.getRotationMirror().applyToPos(door.result().cell().subtract(door.hut())));
+            porte = side.getAxis() == Direction.Axis.Z ? cell.getX() : cell.getZ();
+        }
+        final net.minecraft.world.level.Level level = minecraft.level;
+        FaceAvant.dessiner(event, box, side, porte, (x, z) -> SolApercu.solFutur(level, x, z), placed);
     }
 
     private static boolean nouveauSol(@Nullable final Sol.Plan sol)
@@ -1155,80 +1242,60 @@ public final class BuildMode
         }];
     }
 
-    // --- Green door arrow ---
-
-    private static final float[] DOOR_GREEN = {0.30f, 0.85f, 0.30f};
-    /** The arrow's length outside the footprint, its shaft's half width, its head's half width and length. */
-    private static final float ARROW_LENGTH = 3f;
-    private static final float SHAFT_HALF = 0.22f;
-    private static final float HEAD_HALF = 0.75f;
-    private static final float HEAD_LENGTH = 1.25f;
+    // --- Dev switch of the preview ---
 
     /**
-     * A flat green arrow on the ground, just outside the footprint in front of the entrance, pointing out of it: the way
-     * the building faces (tutoriel 1b, point 8). Green whatever the checks say, stronger once the ghost is set down.
+     * Dev client only: {@code /apercu_dev <jetons>} sets the system property {@code interregne.apercu} read by
+     * {@link SolApercu#dev} (diagnosis of the v1 layers, front of a plan without a door), {@code /apercu_dev} alone clears it;
+     * {@code /apercu_dev shaders on|off} turns Iris on with the Solas pack, or off again (captures under the shader).
      */
-    private static void doorArrow(final Minecraft minecraft, final BoundingBox box, final Matrix4f matrix, final VertexConsumer out)
+    @SubscribeEvent
+    public static void onCommands(final RegisterClientCommandsEvent event)
     {
-        final Direction side = doorSide();
-        final BlueprintPreviewData data = RenderingCache.getOrCreateBlueprintPreviewData(key);
-        if (side == null || data.getPos() == null || minecraft.level == null || door == null)
+        if (FMLEnvironment.production)
         {
             return;
         }
-        // The door's cell, turned about the hut block as the ghost is, then in the world
-        final BlockPos cell = data.getPos().offset(data.getRotationMirror().applyToPos(door.result().cell().subtract(door.hut())));
-        final int ox = side.getStepX();
-        final int oz = side.getStepZ();
-        // Base of the arrow: the footprint's edge on that side, across from the door
-        final double baseX = ox > 0 ? box.maxX() + 1 : ox < 0 ? box.minX() : Mth.clamp(cell.getX(), box.minX(), box.maxX()) + 0.5;
-        final double baseZ = oz > 0 ? box.maxZ() + 1 : oz < 0 ? box.minZ() : Mth.clamp(cell.getZ(), box.minZ(), box.maxZ()) + 0.5;
-        // Laid on the highest ground under it, so a slope does not bury it
-        int ground = Integer.MIN_VALUE;
-        for (int i = 0; i < (int) ARROW_LENGTH; i++)
-        {
-            final int x = (int) Math.floor(baseX + ox * (i + 0.5));
-            final int z = (int) Math.floor(baseZ + oz * (i + 0.5));
-            if (minecraft.level.hasChunk(x >> 4, z >> 4))
-            {
-                ground = Math.max(ground, minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z));
-            }
-        }
-        if (ground == Integer.MIN_VALUE)
-        {
-            return;
-        }
-        final float y = ground + 0.06f;
-        final float a = placed ? 0.95f : 0.7f;
-        final float neck = ARROW_LENGTH - HEAD_LENGTH;
-        // u along the arrow (out of the door), v across it
-        quad(out, matrix, baseX, baseZ, ox, oz, y, a, 0.15f, -SHAFT_HALF, neck, -SHAFT_HALF, neck, SHAFT_HALF, 0.15f, SHAFT_HALF);
-        quad(out, matrix, baseX, baseZ, ox, oz, y, a, neck, -HEAD_HALF, ARROW_LENGTH, 0, ARROW_LENGTH, 0, neck, HEAD_HALF);
+        event.getDispatcher().register(Commands.literal("apercu_dev")
+          .executes(context -> {
+              System.clearProperty("interregne.apercu");
+              return 1;
+          })
+          .then(Commands.literal("shaders").then(Commands.argument("on", BoolArgumentType.bool()).executes(context -> {
+              shaders(BoolArgumentType.getBool(context, "on"));
+              return 1;
+          })))
+          .then(Commands.argument("jetons", StringArgumentType.greedyString()).executes(context -> {
+              System.setProperty("interregne.apercu", StringArgumentType.getString(context, "jetons"));
+              return 1;
+          })));
     }
 
-    /**
-     * Four (u, v) corners in the arrow's frame, drawn from both faces (the camera may be anywhere above).
-     */
-    private static void quad(final VertexConsumer out, final Matrix4f matrix, final double baseX, final double baseZ, final int ox, final int oz, final float y,
-      final float a, final float... uv)
+    /** Iris with the first Solas pack of the shaderpacks folder, or no shader; saved, then reloaded. */
+    public static void shaders(final boolean on)
     {
-        final float[] xs = new float[4];
-        final float[] zs = new float[4];
-        for (int i = 0; i < 4; i++)
+        try
         {
-            final float u = uv[i * 2];
-            final float v = uv[i * 2 + 1];
-            // v runs to the right of the arrow: (ox, oz) turned a quarter
-            xs[i] = (float) (baseX + ox * u - oz * v);
-            zs[i] = (float) (baseZ + oz * u + ox * v);
+            final Class<?> iris = Class.forName("net.irisshaders.iris.Iris");
+            final Object config = iris.getMethod("getIrisConfig").invoke(null);
+            String pack = "";
+            if (on)
+            {
+                final java.nio.file.Path dossier = (java.nio.file.Path) iris.getMethod("getShaderpacksDirectory").invoke(null);
+                try (var fichiers = java.nio.file.Files.list(dossier))
+                {
+                    pack = fichiers.map(f -> f.getFileName().toString()).filter(n -> n.startsWith("Solas") && n.endsWith(".zip")).findFirst().orElse("");
+                }
+            }
+            config.getClass().getMethod("setShaderPackName", String.class).invoke(config, pack);
+            config.getClass().getMethod("setShadersEnabled", boolean.class).invoke(config, on && !pack.isEmpty());
+            config.getClass().getMethod("save").invoke(config);
+            iris.getMethod("reload").invoke(null);
+            InterregneMod.LOGGER.info("[apercu_dev] shaders {} ({})", on && !pack.isEmpty() ? "allumés" : "coupés", pack);
         }
-        for (int i = 0; i < 4; i++)
+        catch (final ReflectiveOperationException | java.io.IOException | RuntimeException e)
         {
-            out.addVertex(matrix, xs[i], y, zs[i]).setColor(DOOR_GREEN[0], DOOR_GREEN[1], DOOR_GREEN[2], a);
-        }
-        for (int i = 3; i >= 0; i--)
-        {
-            out.addVertex(matrix, xs[i], y, zs[i]).setColor(DOOR_GREEN[0], DOOR_GREEN[1], DOOR_GREEN[2], a);
+            InterregneMod.LOGGER.warn("[apercu_dev] shaders non changés", e);
         }
     }
 }

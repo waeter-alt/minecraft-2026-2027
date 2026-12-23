@@ -51,6 +51,56 @@ public final class SondeSol
         return new Sol.Carte(minX, minZ, largeur, profondeur, colonnes);
     }
 
+    /**
+     * L'emprise et {@code marge + 1} colonnes autour : ce qu'il faut à {@link Sol#plan} pour un talus de cette largeur.
+     */
+    public static Sol.Carte lire(final LevelReader level, final Sol.Emprise emprise, final int marge, final Intouchable intouchable,
+      @Nullable final BlockPos ignore)
+    {
+        return etendre(level, null, emprise, marge, intouchable, ignore);
+    }
+
+    /**
+     * La même carte élargie à {@code marge + 1} colonnes autour de l'emprise ; les colonnes déjà lues ne le sont pas deux fois.
+     */
+    public static Sol.Carte etendre(final LevelReader level, @Nullable final Sol.Carte carte, final Sol.Emprise emprise, final int marge,
+      final Intouchable intouchable, @Nullable final BlockPos ignore)
+    {
+        final int bord = marge + 1;
+        final int minX = emprise.minX() - bord;
+        final int minZ = emprise.minZ() - bord;
+        final int largeur = emprise.maxX() + bord - minX + 1;
+        final int profondeur = emprise.maxZ() + bord - minZ + 1;
+        final Sol.Colonne[] colonnes = new Sol.Colonne[largeur * profondeur];
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        final int bas = level.getMinBuildHeight();
+        for (int z = minZ; z < minZ + profondeur; z++)
+        {
+            for (int x = minX; x < minX + largeur; x++)
+            {
+                colonnes[(x - minX) + largeur * (z - minZ)] = carte != null && carte.contient(x, z)
+                                                                ? carte.en(x, z) : colonne(level, x, z, intouchable, ignore, pos, bas);
+            }
+        }
+        return new Sol.Carte(minX, minZ, largeur, profondeur, colonnes);
+    }
+
+    /**
+     * Lit ce qu'il faut pour poser à cette hauteur, par paliers : l'emprise + {@link Sol#PALIER} + 1 d'abord, puis le palier
+     * suivant tant que {@link Sol#margeALire} le demande. Le client et le serveur lisent ainsi les mêmes colonnes. Le
+     * serveur charge les chunks de la plus grande marge avant d'appeler, sinon ses colonnes sortent {@link Sol#INCONNU}.
+     */
+    public static Sol.Carte lireParPaliers(final LevelReader level, final Sol.Emprise emprise, final int hauteur, final Sol.Reglages reglages,
+      final Intouchable intouchable, @Nullable final BlockPos ignore)
+    {
+        Sol.Carte carte = lire(level, emprise, Sol.PALIER, intouchable, ignore);
+        for (int marge = Sol.margeALire(carte, emprise, hauteur, reglages); marge > 0; marge = Sol.margeALire(carte, emprise, hauteur, reglages))
+        {
+            carte = etendre(level, carte, emprise, marge, intouchable, ignore);
+        }
+        return carte;
+    }
+
     private static Sol.Colonne colonne(final LevelReader level, final int x, final int z, final Intouchable intouchable,
       @Nullable final BlockPos ignore, final BlockPos.MutableBlockPos pos, final int bas)
     {

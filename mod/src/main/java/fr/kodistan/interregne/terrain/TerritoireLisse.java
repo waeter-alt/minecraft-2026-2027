@@ -57,9 +57,10 @@ import java.util.UUID;
  *   <li>Zone : les 11 × 11 chunks autour de l'hôtel de ville ({@link Walls#COLONY_RADIUS}), écrits seulement dans le
  *   territoire de la ville ; le reste est lu comme bord.</li>
  *   <li>Colonnes fixes : eau, lave, glace, intouchable, grotte (air dans les 4 cases sous le sol), emprise au niveau max
- *   des bâtiments + 10, chunk non chargé, chunk déjà lissé ; ancres élargies de 2 : bloc non naturel et arbre gardé.</li>
+ *   des bâtiments + 25, chunk non chargé, chunk déjà lissé ; ancres élargies de 2 : bloc non naturel et arbre gardé.</li>
  *   <li>Arbres ({@link Lissage#arbreGarde}) : rasés jusqu'à {@code TERRA_RASE}, sauf un sur six, lisière jusqu'à
- *   {@code TERRA_BOIS}, forêt au-delà ; abattus entiers par {@link Terrassier#abattre}.</li>
+ *   {@code TERRA_BOIS}, forêt au-delà ; abattus entiers par {@link Terrassier}, souche recouverte, leurs blocs comptés dans
+ *   le budget du tick.</li>
  *   <li>Étalé : lecture 1 chunk par tick, puis l'air des flancs, trois ticks de calcul, écriture en spirale depuis le centre,
  *   2 chunks et {@value #BUDGET} blocs par tick au plus. Un chunk non chargé est remis en file, abandonné après 60 s.</li>
  *   <li>Une seule fois par endroit : chunks notés dans la {@code SavedData} {@value #NOM}. À l'arrêt du serveur, seuls les
@@ -76,10 +77,9 @@ public final class TerritoireLisse
     static final int LECTURE = 1;
     static final int ECRITURE = 2;
     static final int BUDGET = 1500;
-    /** Part du budget d'un tick comptée pour un arbre abattu (Terrassier ne dit pas combien de blocs il a retirés). */
-    static final int COUT_ARBRE = 100;
     static final int ATTENTE = 1200;
-    static final int MARGE_BATI = 10;
+    /** Le talus du sol automatique d'un bâtiment va jusqu'à 24 colonnes de son emprise : cette bande lui est laissée. */
+    static final int MARGE_BATI = 25;
     static final int GROTTE = 4;
     static final int ECART = 2;
     /** Bornes des anneaux du bilan des arbres (blocs depuis l'hôtel de ville). */
@@ -461,7 +461,6 @@ public final class TerritoireLisse
         private Terrassier.Travail travail;
         @Nullable
         private Tuile enCours;
-        private int reste;
 
         // Bilan
         private final long debut;
@@ -983,30 +982,22 @@ public final class TerritoireLisse
                         continue;
                     }
                     ouvertes++;
-                    for (final Sol.Cible a : t.arbres)
-                    {
-                        Terrassier.abattre(level, List.of(a));
-                        budget -= COUT_ARBRE;
-                    }
                     enCours = t;
-                    travail = new Terrassier.Travail(level, t.cibles, Integer.MIN_VALUE, -1, null);
-                    reste = travail.total();
-                    blocs += reste;
+                    // Les arbres d'abord, puis le sol : une colonne donnée deux fois garde sa cible de sol
+                    final List<Sol.Cible> tout = new ArrayList<>(t.arbres);
+                    tout.addAll(t.cibles);
+                    travail = new Terrassier.Travail(level, tout, Integer.MIN_VALUE, -1, null);
                 }
-                final int pose = Math.min(reste, Math.max(budget, 0));
-                if (travail.avancer(Math.max(budget, 0)))
+                final int avant = travail.ecrits();
+                budget -= travail.pousser(budget);
+                blocs += travail.ecrits() - avant;
+                if (!travail.fini())
                 {
-                    budget -= reste;
-                    marquer(enCours);
-                    travail = null;
-                    enCours = null;
-                    reste = 0;
-                }
-                else
-                {
-                    reste -= pose;
                     return;
                 }
+                marquer(enCours);
+                travail = null;
+                enCours = null;
             }
         }
 

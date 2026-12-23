@@ -94,7 +94,7 @@ class ParcoursTest
     @Test
     void table()
     {
-        assertEquals(List.of("fonder", "diriger", "stock", "binome", "loger", "chemins", "terraformation", "or", "nourrir", "niveau2", "doleances", "garnison", "murailles", "caisses",
+        assertEquals(List.of("fonder", "diriger", "stock", "binome", "loger", "terraformation", "chemins", "or", "nourrir", "niveau2", "doleances", "garnison", "murailles", "caisses",
           "decoration", "defense", "vengeance", "fin",
           "ferme", "bucheron", "tour_de_garde", "taverne", "relais", "route_imperiale"), ids(Parcours.objectifs()));
         for (final Parcours.Objectif objectif : Parcours.objectifs())
@@ -186,14 +186,14 @@ class ParcoursTest
             ville.batir("residence", 0);
         }
         assertEquals(List.of("loger"), ville.payer());
-        assertEquals("chemins", Parcours.suivi(ville.etat(), null).id());
-        assertEquals("chemins", Parcours.suivi(ville.etat(), null, true).id());
-        ville.agir(Parcours.CHEMIN).payer();
-        // The step right after the path is not hidden by level 2 either
         assertEquals("terraformation", Parcours.suivi(ville.etat(), null).id());
         assertEquals("terraformation", Parcours.suivi(ville.etat(), null, true).id());
         ville.agir(Parcours.TERRASSEMENT).payer();
-        // Binôme, path, terraforming and gold done: level 2 leads
+        // The path, right after, is not hidden by level 2 either
+        assertEquals("chemins", Parcours.suivi(ville.etat(), null).id());
+        assertEquals("chemins", Parcours.suivi(ville.etat(), null, true).id());
+        ville.agir(Parcours.CHEMIN).payer();
+        // Binôme, terraforming, path and gold done: level 2 leads
         assertEquals("niveau2", Parcours.suivi(ville.etat(), null, true).id());
         assertEquals("niveau2", Parcours.suivi(ville.etat(), null).id());
         ville.ameliorer("townhall", 2);
@@ -369,7 +369,7 @@ class ParcoursTest
     @Test
     void binomeIsTheFirstOfSix()
     {
-        assertEquals(List.of("stock", "binome", "loger", "chemins", "terraformation", "or", "nourrir", "niveau2"),
+        assertEquals(List.of("stock", "binome", "loger", "terraformation", "chemins", "or", "nourrir", "niveau2"),
           Parcours.objectifs().stream().filter(x -> x.acte() == Parcours.Acte.NIVEAU_2).map(Parcours.Objectif::id).toList());
         assertEquals(List.of(Parcours.DIRIGER), o("binome").apres());
         assertEquals(Parcours.Tache.Type.ACTION, o("binome").taches().get(0).type());
@@ -419,9 +419,9 @@ class ParcoursTest
         assertTrue(Parcours.ouvert(o("route_imperiale"), ville.etat()));
     }
 
-    /** The path comes right after the houses, before level 2; left undone, it neither comes back after it nor holds the end. */
+    /** The path comes right after the terraforming, before level 2; left undone, it neither comes back after it nor holds the end. */
     @Test
-    void cheminsRightAfterTheHouses()
+    void cheminsRightAfterTheTerraforming()
     {
         assertEquals(Parcours.Acte.NIVEAU_2, o("chemins").acte());
         final Ville ville = new Ville().fondee().agir(Parcours.INVITATION);
@@ -432,37 +432,46 @@ class ParcoursTest
             ville.batir("residence", 0);
         }
         ville.payer();
+        assertEquals(List.of(Parcours.TERRAFORMATION), o("chemins").apres());
+        assertFalse(Parcours.ouvert(o("chemins"), ville.etat()));
+        ville.agir(Parcours.TERRASSEMENT).payer();
         assertEquals("chemins", Parcours.suivi(ville.etat(), null).id());
         final Ville saute = new Ville().fondee().ameliorer("townhall", 2);
         saute.payer();
         assertEquals("doleances", Parcours.suivi(saute.etat(), null).id());
         assertEquals(List.of("chemins"), ville.agir(Parcours.CHEMIN).payer());
-        assertEquals("terraformation", Parcours.suivi(ville.etat(), null).id());
+        assertEquals("or", Parcours.suivi(ville.etat(), null).id());
     }
 
-    /** « Aplanis une zone » opens with the path, is paid by one gesture, and holds neither level 2 nor the end. */
+    /** « Aplanis une zone » opens with the houses, just before the path, is paid by one gesture, and holds neither level 2 nor the end. */
     @Test
-    void terraformationRightAfterThePath()
+    void terraformationJustBeforeThePath()
     {
         assertEquals(Parcours.Acte.NIVEAU_2, o("terraformation").acte());
-        assertEquals(List.of(Parcours.CHEMINS), o("terraformation").apres());
+        assertEquals(List.of(Parcours.LOGER), o("terraformation").apres());
         assertFalse(o("terraformation").facultatif());
         final Ville ville = new Ville().fondee().agir(Parcours.INVITATION);
+        ville.payer();
+        assertFalse(Parcours.ouvert(o("terraformation"), ville.etat()));
         for (int i = 0; i < Parcours.HABITATIONS; i++)
         {
             ville.batir("residence", 0);
         }
         ville.payer();
-        assertFalse(Parcours.ouvert(o("terraformation"), ville.etat()));
-        ville.agir(Parcours.CHEMIN).payer();
         assertTrue(Parcours.ouvert(o("terraformation"), ville.etat()));
+        assertEquals("terraformation", Parcours.suivi(ville.etat(), null).id());
         assertEquals(List.of("terraformation"), ville.agir(Parcours.TERRASSEMENT).payer());
-        assertEquals("or", Parcours.suivi(ville.etat(), null).id());
-        // Done before the path: paid all the same, never asked again
+        assertEquals("chemins", Parcours.suivi(ville.etat(), null).id());
+        // Done before the houses: paid all the same, never asked again
         final Ville tot = new Ville().fondee();
         assertEquals(List.of("terraformation"), tot.agir(Parcours.TERRASSEMENT).payer());
         // Left undone, it does not come back before the end once level 2 is reached
-        final Ville saute = new Ville().fondee().agir(Parcours.CHEMIN).ameliorer("townhall", 2);
+        final Ville saute = new Ville().fondee();
+        for (int i = 0; i < Parcours.HABITATIONS; i++)
+        {
+            saute.batir("residence", 0);
+        }
+        saute.ameliorer("townhall", 2);
         saute.payer();
         assertTrue(Parcours.ouvert(o("terraformation"), saute.etat()));
         assertEquals("doleances", Parcours.suivi(saute.etat(), null).id());
@@ -486,7 +495,7 @@ class ParcoursTest
         ville.ameliorer("townhall", 2);
         assertEquals(List.of("niveau2"), ville.payer());
         assertTrue(Parcours.ouvert(o("binome"), ville.etat()));
-        assertTrue(Parcours.ouvert(o("chemins"), ville.etat()));
+        assertTrue(Parcours.ouvert(o("terraformation"), ville.etat()));
         assertTrue(Parcours.ouvert(o("or"), ville.etat()));
         assertEquals("doleances", Parcours.suivi(ville.etat(), null).id());
         assertEquals(List.of("chemins"), ville.agir(Parcours.CHEMIN).payer());
