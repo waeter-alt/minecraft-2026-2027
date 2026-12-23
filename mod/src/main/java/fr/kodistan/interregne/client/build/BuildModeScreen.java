@@ -7,7 +7,7 @@ import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
-import fr.kodistan.interregne.terrain.Pinceau;
+import fr.kodistan.interregne.terrain.Brosse;
 import fr.kodistan.interregne.tutorial.Parcours;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
@@ -208,6 +208,12 @@ public final class BuildModeScreen extends Screen
      */
     private void steer(final double seconds)
     {
+        if (BuildMode.forTerra() && hasControlDown())
+        {
+            // Ctrl+Z on AZERTY is « sprint + forward »: the view must not move while the brush's shortcuts are typed
+            AerialCamera.move(0, 0, seconds);
+            return;
+        }
         final double forward = (held(minecraft.options.keyUp) ? 1 : 0) - (held(minecraft.options.keyDown) ? 1 : 0);
         final double right = (held(minecraft.options.keyRight) ? 1 : 0) - (held(minecraft.options.keyLeft) ? 1 : 0);
         final double speed = AerialCamera.distance() * (held(minecraft.options.keySprint) ? 1.8 : 0.9) * seconds;
@@ -473,18 +479,20 @@ public final class BuildModeScreen extends Screen
         }
         else if (terra)
         {
-            rows.add(new String[] {"Clic gauche", "Poser une zone"});
-            rows.add(new String[] {"Retour", "Retirer la zone"});
-            if (TerraTool.mode() == Pinceau.Mode.APLANIR)
+            if (TerraTool.mode() == Brosse.Mode.ELEVER)
             {
-                rows.add(new String[] {"Ctrl ↑↓", "Hauteur"});
+                rows.add(new String[] {"Clic gauche", "Élever"});
+                rows.add(new String[] {"Clic droit", "Creuser"});
             }
-            else if (TerraTool.mode() == Pinceau.Mode.ELEVER)
+            else
             {
-                rows.add(new String[] {"Ctrl ↑↓", "Monter, creuser"});
+                rows.add(new String[] {"Clic maintenu", "Façonner"});
             }
-            rows.add(new String[] {"Entrée", "Valider"});
-            rows.add(new String[] {"Ctrl Z", "Annuler le dernier geste"});
+            rows.add(new String[] {"Maj clic", "Lisser"});
+            rows.add(new String[] {"1 2 3", "Mode"});
+            rows.add(new String[] {"Ctrl molette", "Taille"});
+            rows.add(new String[] {"Ctrl Z", "Annuler"});
+            rows.add(new String[] {"Ctrl Y", "Rétablir"});
         }
         else if (BuildMode.placed())
         {
@@ -505,7 +513,7 @@ public final class BuildModeScreen extends Screen
         {
             rows.add(new String[] {"Tab", "Autre variante"});
         }
-        if (!BuildMode.forSupplies())
+        if (!BuildMode.forSupplies() && !terra)
         {
             rows.add(new String[] {"Clic droit", "Catalogue"});
         }
@@ -519,10 +527,6 @@ public final class BuildModeScreen extends Screen
         if (BuildMode.forPath())
         {
             rows.add(new String[] {"Échap", PathTool.points() > 0 ? "Tout effacer" : "Quitter"});
-        }
-        else if (terra)
-        {
-            rows.add(new String[] {"Échap", TerraTool.aEffacer() ? "Tout effacer" : "Quitter"});
         }
         else if (!BuildMode.placed())
         {
@@ -588,7 +592,7 @@ public final class BuildModeScreen extends Screen
         }
         if (BuildMode.forTerra())
         {
-            renderTerraDock(graphics, mouseX, mouseY, left, centre, y);
+            renderTerraDock(graphics, left, centre, y);
             return;
         }
         if (!BuildMode.placed())
@@ -818,28 +822,25 @@ public final class BuildModeScreen extends Screen
         Anchors.mark(Anchors.BUILD_PATH_CONFIRM, cx, y, confirmW, DOCK_H);
     }
 
-    // --- Terraforming tool (conception C2, C5) ---
+    // --- Terraforming tool (conception v2, 2.6) ---
 
-    /** The terraforming tool's three modes, in the order of their buttons, with the item shown when they turn into icons. */
-    private static final Pinceau.Mode[] MODES = {Pinceau.Mode.APLANIR, Pinceau.Mode.LISSER, Pinceau.Mode.ELEVER};
+    /** The brush's three modes, in the order of their buttons and of the keys 1, 2, 3, with the item shown when they turn into icons. */
+    private static final Brosse.Mode[] MODES = {Brosse.Mode.APLANIR, Brosse.Mode.LISSER, Brosse.Mode.ELEVER};
     private static final String[] MODE_NAMES = {"Aplanir", "Lisser", "Élever"};
     private static final net.minecraft.world.item.Item[] MODE_ICONS = {net.minecraft.world.item.Items.IRON_SHOVEL, net.minecraft.world.item.Items.IRON_HOE,
       net.minecraft.world.item.Items.IRON_PICKAXE};
+    /** What each mode does, in a few words: the card's state line when nothing else is to say, and over its button. */
+    private static final String[] MODE_AIDES = {"Met le sol à la hauteur du premier clic", "Adoucit les bosses et les creux", "Monte ou creuse le sol"};
     private static final int TOGGLE_H = 14;
     private static final int TOGGLE_GAP = 2;
 
     /**
      * How the tool's part of the left card is laid out this frame: the modes as words or as icons (GUI scale 4, or words that do
-     * not fit), the brushes on the modes' row when there is room, the state and the blocks on one line or two.
+     * not fit), the state line wrapped to the card.
      */
-    private record TerraLayout(boolean icons, boolean brushesBeside, @Nullable String state, String blocks, boolean oneLine,
-                               List<FormattedCharSequence> aide, boolean undo, int height)
+    private record TerraLayout(boolean icons, List<FormattedCharSequence> etat, int height)
     {
     }
-
-    /** What each mode does, in a few words: on the card while no zone is set, and over its button (naif j1, 031). */
-    private static final String[] MODE_AIDES = {"Clique sur le sol : la zone sera mise à cette hauteur", "Adoucit les bosses et les creux de la zone",
-      "Monte ou creuse la zone, bloc par bloc"};
 
     private TerraLayout terraLayout(final int inner)
     {
@@ -849,50 +850,59 @@ public final class BuildModeScreen extends Screen
             widest = Math.max(widest, font.width(name));
         }
         final boolean icons = minecraft.getWindow().getGuiScale() >= 4 || widest + 6 > (inner - 2 * TOGGLE_GAP) / 3;
-        final boolean beside = icons && 3 * 18 + 2 * TOGGLE_GAP + 6 + 3 * brushWidth() + 2 * TOGGLE_GAP <= inner;
-        final String state = switch (TerraTool.mode())
+        final List<FormattedCharSequence> etat = font.split(Component.literal(terraEtat()), inner);
+        // Modes, size, undo / redo, then the state line
+        final int height = 3 * (TOGGLE_H + TOGGLE_GAP) + etat.size() * 10 + 2;
+        return new TerraLayout(icons, etat, height);
+    }
+
+    /** The card's one sentence: what the server is doing, what it kept, the height aimed at, else what the mode does. */
+    private static String terraEtat()
+    {
+        if (TerraTool.occupe())
         {
-            case APLANIR -> TerraTool.ecart() == 0 ? null : "Hauteur : " + signed(TerraTool.ecart());
-            case ELEVER -> TerraTool.pas() > 0 ? "Élever de " + TerraTool.pas() : "Creuser de " + -TerraTool.pas();
-            case LISSER -> null;
-        };
-        final int n = TerraTool.blocs();
-        final String blocks = n + (n > 1 ? " blocs" : " bloc");
-        final boolean oneLine = state == null || font.width(state + " · " + blocks) <= inner;
-        // No zone yet: « Hauteur : 0 · 0 bloc » means nothing, the mode's help instead
-        final List<FormattedCharSequence> aide = TerraTool.zones() == 0 ? font.split(Component.literal(MODE_AIDES[TerraTool.mode().ordinal()]), inner)
-          : List.of();
-        final int lignes = aide.isEmpty() ? (oneLine ? 12 : 24) : aide.size() * 10 + 2;
-        final boolean undo = TerraTool.annulable();
-        final int height = (TOGGLE_H + TOGGLE_GAP) * (beside ? 1 : 2) + lignes + (undo ? 16 : 0);
-        return new TerraLayout(icons, beside, state, blocks, oneLine, aide, undo, height);
+            return "Annulation en cours…";
+        }
+        final int gardees = ClientTerra.gardees();
+        if (gardees > 0)
+        {
+            return gardees + (gardees > 1 ? " colonnes gardées" : " colonne gardée") + " : on a construit dessus";
+        }
+        final int visee = TerraTool.visee();
+        if (visee != Brosse.SANS_VISEE)
+        {
+            return "Hauteur visée : " + visee;
+        }
+        return MODE_AIDES[modeIndex(TerraTool.mode())];
     }
 
-    private int brushWidth()
+    private static int modeIndex(final Brosse.Mode mode)
     {
-        return Math.max(18, font.width("15") + 8);
-    }
-
-    private static String signed(final int n)
-    {
-        return n > 0 ? "+" + n : n < 0 ? "-" + -n : "0";
+        for (int i = 0; i < MODES.length; i++)
+        {
+            if (MODES[i] == mode)
+            {
+                return i;
+            }
+        }
+        return 0;
     }
 
     /**
-     * The tool's part of the left card: the modes, the brushes, the state of the gesture (« Hauteur : +1 »), the blocks moved
-     * and « Annuler le dernier geste » when the server says it can be. Returns the y under it.
+     * The tool's part of the left card: the modes, the size with − and +, Annuler and Rétablir with what the server holds for
+     * each (grey at 0 or while an undo runs), and the state line. Returns the y under it.
      */
     private int renderTerraCard(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int top, final int inner,
       final TerraLayout layout)
     {
         int cy = top + 1;
-        final int modeW = layout.icons() ? 18 : (inner - 2 * TOGGLE_GAP) / 3;
+        final int modeW = (inner - 2 * TOGGLE_GAP) / 3;
         for (int i = 0; i < MODES.length; i++)
         {
-            final Pinceau.Mode mode = MODES[i];
+            final Brosse.Mode mode = MODES[i];
             final int bx = x + i * (modeW + TOGGLE_GAP);
             final boolean hover = Ui.inside(mouseX, mouseY, bx, cy, modeW, TOGGLE_H);
-            Ui.card(graphics, bx, cy, modeW, TOGGLE_H, TerraTool.mode() == mode, hover, false);
+            Ui.card(graphics, bx, cy, modeW, TOGGLE_H, TerraTool.mode() == mode, hover, TerraTool.tenu());
             fr.kodistan.interregne.client.dev.PlayDriver.seen(MODE_NAMES[i], bx, cy, modeW, TOGGLE_H, true);
             if (layout.icons())
             {
@@ -908,119 +918,86 @@ public final class BuildModeScreen extends Screen
             }
             if (hover)
             {
-                tooltip = layout.icons() ? MODE_NAMES[i] + "\n" + MODE_AIDES[i] : MODE_AIDES[i];
+                tooltip = MODE_NAMES[i] + " (" + (i + 1) + ")\n" + MODE_AIDES[i];
             }
             add(bx, cy, modeW, TOGGLE_H, () -> TerraTool.setMode(mode));
         }
-        int bx;
-        final int brushW;
-        if (layout.brushesBeside())
-        {
-            brushW = brushWidth();
-            bx = x + inner - 3 * brushW - 2 * TOGGLE_GAP;
-        }
-        else
-        {
-            cy += TOGGLE_H + TOGGLE_GAP;
-            brushW = (inner - 2 * TOGGLE_GAP) / 3;
-            bx = x;
-        }
-        for (final int cote : TerraTool.pinceaux())
-        {
-            final String label = Integer.toString(cote);
-            final boolean hover = Ui.inside(mouseX, mouseY, bx, cy, brushW, TOGGLE_H);
-            Ui.card(graphics, bx, cy, brushW, TOGGLE_H, TerraTool.cote() == cote, hover, false);
-            fr.kodistan.interregne.client.dev.PlayDriver.seen(label, bx, cy, brushW, TOGGLE_H, true);
-            graphics.drawString(font, label, bx + (brushW - font.width(label)) / 2, cy + 3, Palette.INK, false);
-            add(bx, cy, brushW, TOGGLE_H, () -> TerraTool.setCote(cote));
-            bx += brushW + TOGGLE_GAP;
-        }
         cy += TOGGLE_H + TOGGLE_GAP;
-        if (!layout.aide().isEmpty())
+
+        // Taille   [−] 7 [+]
+        graphics.drawString(font, "Taille", x, cy + 3, Palette.MUTED, false);
+        final String valeur = Integer.toString(TerraTool.diametre());
+        final int valeurW = Math.max(font.width("21"), font.width(valeur)) + 8;
+        final int plusX = x + inner - 14;
+        final int valeurX = plusX - TOGGLE_GAP - valeurW;
+        final int moinsX = valeurX - TOGGLE_GAP - 14;
+        smallButton(graphics, mouseX, mouseY, moinsX, cy + 1, 14, 12, "−", () -> TerraTool.changerTaille(-1));
+        fr.kodistan.interregne.client.dev.PlayDriver.seen("Plus petit", moinsX, cy + 1, 14, 12, true);
+        graphics.drawString(font, valeur, valeurX + (valeurW - font.width(valeur)) / 2, cy + 3, Palette.INK, false);
+        smallButton(graphics, mouseX, mouseY, plusX, cy + 1, 14, 12, "+", () -> TerraTool.changerTaille(1));
+        fr.kodistan.interregne.client.dev.PlayDriver.seen("Plus grand", plusX, cy + 1, 14, 12, true);
+        cy += TOGGLE_H + TOGGLE_GAP;
+
+        // Annuler (n)   Rétablir (n)
+        final boolean libre = !TerraTool.occupe();
+        final int half = (inner - TOGGLE_GAP) / 2;
+        final int annulables = TerraTool.annulables();
+        final int retablissables = TerraTool.retablissables();
+        button(graphics, mouseX, mouseY, x, cy, half, TOGGLE_H, compteur("Annuler", annulables, half), Ui.ButtonStyle.SECONDARY,
+          libre && annulables > 0, TerraTool::annuler);
+        button(graphics, mouseX, mouseY, x + half + TOGGLE_GAP, cy, inner - half - TOGGLE_GAP, TOGGLE_H, compteur("Rétablir", retablissables, half),
+          Ui.ButtonStyle.SECONDARY, libre && retablissables > 0, TerraTool::retablir);
+        cy += TOGGLE_H + TOGGLE_GAP;
+
+        for (final FormattedCharSequence line : layout.etat())
         {
-            for (final FormattedCharSequence line : layout.aide())
-            {
-                graphics.drawString(font, line, x, cy + 1, Palette.MUTED, false);
-                cy += 10;
-            }
-            cy += 2;
+            graphics.drawString(font, line, x, cy + 1, Palette.MUTED, false);
+            cy += 10;
         }
-        else if (layout.state() != null && layout.oneLine())
+        return cy + 1;
+    }
+
+    /** « Annuler (3) », or « Annuler 3 », or « Annuler » alone: whichever fits the button. */
+    private String compteur(final String label, final int n, final int w)
+    {
+        if (n == 0)
         {
-            graphics.drawString(font, layout.state() + " · " + layout.blocks(), x, cy + 1, Palette.MUTED, false);
-            cy += 12;
+            return label;
         }
-        else
+        final String complet = label + " (" + n + ")";
+        if (font.width(complet) + 8 <= w)
         {
-            if (layout.state() != null)
-            {
-                graphics.drawString(font, layout.state(), x, cy + 1, Palette.MUTED, false);
-                cy += 12;
-            }
-            graphics.drawString(font, layout.blocks(), x, cy + 1, Palette.MUTED, false);
-            cy += 12;
+            return complet;
         }
-        if (layout.undo())
-        {
-            button(graphics, mouseX, mouseY, x, cy + 1, inner, 14, "Annuler le dernier geste", Ui.ButtonStyle.SECONDARY, true, TerraTool::annuler);
-            cy += 16;
-        }
-        return cy - 1;
+        final String court = label + " " + n;
+        return font.width(court) + 8 <= w ? court : label;
     }
 
     /**
-     * The terraforming tool's dock, made like the path's: a hint until a zone is set, then « Retirer la zone » and the validation,
-     * named by the mode's verb alone (the tool costs nothing). Green when the gesture can be done, grey otherwise.
+     * The terraforming tool's hint at the bottom, made like the path's: how to hold the brush in this mode. Gone while a
+     * gesture is held: the ground itself shows what it does.
      */
-    private void renderTerraDock(final GuiGraphics graphics, final int mouseX, final int mouseY, final int left, final int centre, final int y)
+    private void renderTerraDock(final GuiGraphics graphics, final int left, final int centre, final int y)
     {
-        if (TerraTool.zones() == 0)
+        if (TerraTool.tenu())
         {
-            final String text = BuildMode.hasPosition() ? "Clic gauche pour poser la zone" : "Place ta souris sur le sol";
-            // Kept in the free area, on two lines if it must (GUI scale 4 on 1280 × 720 leaves about 146 px)
-            renderHintPlate(graphics, left, centre, y, text, Palette.INK);
             return;
         }
-        final boolean enabled = TerraTool.valid();
-        final String label = switch (TerraTool.mode())
-        {
-            case APLANIR -> "Aplanir";
-            case LISSER -> "Lisser";
-            case ELEVER -> TerraTool.pas() > 0 ? "Élever" : "Creuser";
-        };
-        final int content = font.width(label);
-        final String undo = "Retirer la zone";
-        final int[] at = dockLayout(left, y, Math.max(84, font.width(undo) + 16), font.width(undo) + 16, content + 20, content + 12);
-        button(graphics, mouseX, mouseY, at[0], at[1], at[2], DOCK_H, undo, Ui.ButtonStyle.SECONDARY, true, TerraTool::undo);
-        panels.add(new int[] {at[0], at[1], at[2], DOCK_H});
-        final int cx = at[3];
-        final int confirmW = at[4];
-        final boolean hover = enabled && Ui.inside(mouseX, mouseY, cx, y, confirmW, DOCK_H);
-        fr.kodistan.interregne.client.dev.PlayDriver.seen(label, cx, y, confirmW, DOCK_H, enabled);
-        Anchors.mark(Anchors.BUILD_TERRA_CONFIRM, cx, y, confirmW, DOCK_H);
-        if (enabled)
-        {
-            Ui.plate(graphics, cx, y, cx + confirmW, y + DOCK_H, hover ? Palette.GREEN_HOVER : Palette.GREEN, Palette.EDGE, Palette.GREEN_LIGHT);
-        }
-        else
-        {
-            Ui.plate(graphics, cx, y, cx + confirmW, y + DOCK_H, Palette.PAPER_DARK, Palette.EDGE, Palette.PAPER_DARK);
-        }
-        final int textY = y + (DOCK_H - 8) / 2;
-        final int startX = cx + (confirmW - content) / 2;
-        graphics.drawString(font, label, startX, textY, enabled ? Palette.GREEN_TEXT : Palette.MUTED, false);
-        panels.add(new int[] {cx, y, confirmW, DOCK_H});
-        if (enabled)
-        {
-            add(cx, y, confirmW, DOCK_H, this::confirm);
-        }
+        final String text = !BuildMode.hasPosition() ? "Place ta souris sur le sol"
+          : TerraTool.mode() == Brosse.Mode.ELEVER ? "Maintiens le clic gauche pour élever, le droit pour creuser" : "Maintiens le clic et glisse sur le sol";
+        renderHintPlate(graphics, left, centre, y, text, Palette.INK);
     }
 
     /** Ctrl Z on the key that reads Z, whatever the keyboard (W on AZERTY's physical place). */
     private static boolean toucheZ(final int keyCode, final int scanCode)
     {
+        return touche(keyCode, scanCode, "z", GLFW.GLFW_KEY_Z);
+    }
+
+    private static boolean touche(final int keyCode, final int scanCode, final String lettre, final int qwerty)
+    {
         final String name = GLFW.glfwGetKeyName(keyCode, scanCode);
-        return name != null ? name.equalsIgnoreCase("z") : keyCode == GLFW.GLFW_KEY_Z;
+        return name != null ? name.equalsIgnoreCase(lettre) : keyCode == qwerty;
     }
 
     /**
@@ -1210,6 +1187,12 @@ public final class BuildModeScreen extends Screen
     @Override
     public void tick()
     {
+        if (BuildMode.forTerra() && minecraft != null && minecraft.screen == this)
+        {
+            // The mouse as the game reads it (a capture's forced mouse included), in fractions of the window
+            final var window = minecraft.getWindow();
+            TerraTool.tick(minecraft.mouseHandler.xpos() / Math.max(1, window.getScreenWidth()), minecraft.mouseHandler.ypos() / Math.max(1, window.getScreenHeight()));
+        }
         if (closeArmedAt == 0)
         {
             return;
@@ -1266,7 +1249,46 @@ public final class BuildModeScreen extends Screen
     public void removed()
     {
         closeArmedAt = 0;
+        TerraTool.relacher();
         super.removed();
+    }
+
+    /**
+     * The brush's keys: Ctrl+Z undoes, Ctrl+Y and Ctrl+Shift+Z redo (read by the letter, so AZERTY's Z works), 1 2 3 pick the
+     * mode, the up and down arrows and the keypad's + and − change the size. True when the key was the tool's.
+     */
+    private boolean terraKey(final int keyCode, final int scanCode)
+    {
+        if (hasControlDown() && toucheZ(keyCode, scanCode))
+        {
+            if (hasShiftDown())
+            {
+                TerraTool.retablir();
+            }
+            else
+            {
+                TerraTool.annuler();
+            }
+            return true;
+        }
+        if (hasControlDown() && touche(keyCode, scanCode, "y", GLFW.GLFW_KEY_Y))
+        {
+            TerraTool.retablir();
+            return true;
+        }
+        switch (keyCode)
+        {
+            case GLFW.GLFW_KEY_1, GLFW.GLFW_KEY_KP_1 -> TerraTool.setMode(MODES[0]);
+            case GLFW.GLFW_KEY_2, GLFW.GLFW_KEY_KP_2 -> TerraTool.setMode(MODES[1]);
+            case GLFW.GLFW_KEY_3, GLFW.GLFW_KEY_KP_3 -> TerraTool.setMode(MODES[2]);
+            case GLFW.GLFW_KEY_UP, GLFW.GLFW_KEY_KP_ADD -> TerraTool.changerTaille(1);
+            case GLFW.GLFW_KEY_DOWN, GLFW.GLFW_KEY_KP_SUBTRACT -> TerraTool.changerTaille(-1);
+            default ->
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -1303,7 +1325,12 @@ public final class BuildModeScreen extends Screen
             }
             if (!overUi(mouseX, mouseY))
             {
-                if (BuildMode.placed())
+                if (BuildMode.forTerra())
+                {
+                    // Shift is read now only: held for the whole gesture or not at all
+                    TerraTool.appuyer(0, hasShiftDown());
+                }
+                else if (BuildMode.placed())
                 {
                     // Clicking the ghost again takes it back to the mouse
                     final Vec3[] ray = AerialCamera.ray(mouseX / (double) width, mouseY / (double) height);
@@ -1325,7 +1352,15 @@ public final class BuildModeScreen extends Screen
         }
         if (button == 1)
         {
-            if (!BuildMode.forSupplies())
+            if (BuildMode.forTerra())
+            {
+                // The right button digs here: the catalogue is behind its button and Escape
+                if (!overUi(mouseX, mouseY))
+                {
+                    TerraTool.appuyer(1, hasShiftDown());
+                }
+            }
+            else if (!BuildMode.forSupplies())
             {
                 openCatalogue();
             }
@@ -1353,6 +1388,10 @@ public final class BuildModeScreen extends Screen
     @Override
     public boolean mouseReleased(final double mouseX, final double mouseY, final int button)
     {
+        if (button == 0 || button == 1)
+        {
+            TerraTool.relacher(button);
+        }
         if (button == 2)
         {
             orbiting = false;
@@ -1364,6 +1403,11 @@ public final class BuildModeScreen extends Screen
     @Override
     public boolean mouseScrolled(final double mouseX, final double mouseY, final double scrollX, final double scrollY)
     {
+        if (BuildMode.forTerra() && hasControlDown())
+        {
+            TerraTool.changerTaille(scrollY > 0 ? 1 : scrollY < 0 ? -1 : 0);
+            return true;
+        }
         AerialCamera.zoom(Math.pow(0.88, scrollY));
         return true;
     }
@@ -1384,10 +1428,6 @@ public final class BuildModeScreen extends Screen
                 {
                     PathTool.clear();
                 }
-                else if (BuildMode.forTerra() && TerraTool.aEffacer())
-                {
-                    TerraTool.clear();
-                }
                 else
                 {
                     onClose();
@@ -1399,11 +1439,6 @@ public final class BuildModeScreen extends Screen
                 if (BuildMode.forPath())
                 {
                     PathTool.undo();
-                    return true;
-                }
-                if (BuildMode.forTerra())
-                {
-                    TerraTool.undo();
                     return true;
                 }
             }
@@ -1444,18 +1479,9 @@ public final class BuildModeScreen extends Screen
             {
             }
         }
-        if (BuildMode.forTerra())
+        if (BuildMode.forTerra() && terraKey(keyCode, scanCode))
         {
-            if (hasControlDown() && (keyCode == GLFW.GLFW_KEY_UP || keyCode == GLFW.GLFW_KEY_DOWN))
-            {
-                TerraTool.decaler(keyCode == GLFW.GLFW_KEY_UP ? 1 : -1);
-                return true;
-            }
-            if (hasControlDown() && toucheZ(keyCode, scanCode))
-            {
-                TerraTool.annuler();
-                return true;
-            }
+            return true;
         }
         if (BuildMode.placed())
         {

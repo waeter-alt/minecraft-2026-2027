@@ -362,8 +362,8 @@ public final class BuildMode
     }
 
     /**
-     * Starts the terraforming tool instead of placing a building: zones stamped on the ground, priced by the blocks moved
-     * (conception C). From the catalogue when the mode is not up yet (the caller then shows a {@link BuildModeScreen}).
+     * Starts the terraforming tool instead of placing a building: a brush held on the ground, free (conception v2, 2.6). From the
+     * catalogue when the mode is not up yet (the caller then shows a {@link BuildModeScreen}).
      */
     public static void beginTerra()
     {

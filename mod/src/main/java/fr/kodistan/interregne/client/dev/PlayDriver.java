@@ -83,6 +83,10 @@ import java.util.Locale;
  * useent text                  (right-click the nearest entity within 6 blocks whose type id or shown name contains text: shops, NPCs)
  * mine x y z                   (left-click and hold on that block until it breaks or the server refuses, 10 s at most)
  * waitbar 200 text             (like waitnote, for the action bar: the city's « pas touche » and the portal's answer)
+ * glisser x1 y1 x2 y2 ticks [droit] [nom]
+ *                              (button down at x1 y1 on the open screen, the mouse slid to x2 y2 over that many ticks, then up:
+ *                               the terraforming brush; with a name, six images nom-1 to nom-6 taken during the gesture)
+ * maintenir x y ticks [droit] [nom]   (the same without moving)
  * </pre>
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
@@ -112,6 +116,8 @@ public final class PlayDriver
     private static int     previousMark;
     /** Where « double » clicked first. */
     private static int[]   doubleAt;
+    /** The forced mouse before « glisser » took it over, given back at the end. */
+    private static int[]   avantGlisser;
     private static long    ticks;
 
     private PlayDriver()
@@ -433,6 +439,12 @@ public final class PlayDriver
                 }
                 return "ok (" + doubleAt[0] + "," + doubleAt[1] + ") ×2";
             }
+            case "glisser":
+                return glisser(mc, Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3]), Integer.parseInt(a[4]),
+                  a.length > 5 ? a[5] : null, a.length > 6 ? a[6] : null);
+            case "maintenir":
+                return glisser(mc, Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]),
+                  a.length > 3 ? a[3] : null, a.length > 4 ? a[4] : null);
             case "scroll":
                 if (mc.screen == null)
                 {
@@ -681,6 +693,63 @@ public final class PlayDriver
             default:
                 return "ERREUR action inconnue : " + verb;
         }
+    }
+
+    /**
+     * One tick of « glisser » / « maintenir »: the button goes down on the first tick, the mouse (forced, as the screens read it)
+     * moves a step each tick, the button comes up after {@code duree} ticks. {@code bouton}: « droit » for the right button,
+     * anything else (or nothing) for the left; {@code nom}: six images taken along the way.
+     */
+    private static String glisser(final Minecraft mc, final int x1, final int y1, final int x2, final int y2, final int duree, final String bouton,
+      final String nom)
+    {
+        final Screen screen = mc.screen;
+        if (screen == null)
+        {
+            return "ERREUR aucun écran";
+        }
+        // A name alone in fifth place is not a button
+        final boolean droit = "droit".equals(bouton);
+        final String images = droit || bouton == null || "gauche".equals(bouton) ? nom : bouton;
+        final int b = droit ? 1 : 0;
+        final int n = Math.max(1, duree);
+        final double t = Math.min(1, waited / (double) n);
+        final int x = (int) Math.round(x1 + (x2 - x1) * t);
+        final int y = (int) Math.round(y1 + (y2 - y1) * t);
+        if (waited == 0)
+        {
+            avantGlisser = DevOverrides.hover;
+            DevOverrides.hover = new int[] {x1, y1};
+            screen.mouseClicked(x1, y1, b);
+            return null;
+        }
+        final int[] avant = DevOverrides.hover;
+        DevOverrides.hover = new int[] {x, y};
+        if (avant != null && (avant[0] != x || avant[1] != y))
+        {
+            screen.mouseDragged(x, y, b, x - avant[0], y - avant[1]);
+        }
+        if (images != null && waited % Math.max(1, n / 6) == 0 && waited / Math.max(1, n / 6) <= 6)
+        {
+            final Path file = dir().resolve("out").resolve(images + "-" + waited / Math.max(1, n / 6) + ".png");
+            try (NativeImage image = Screenshot.takeScreenshot(mc.getMainRenderTarget()))
+            {
+                Files.createDirectories(file.getParent());
+                image.writeToFile(file);
+            }
+            catch (final IOException e)
+            {
+                log("[glisser] image " + file + " : " + e.getMessage());
+            }
+        }
+        if (waited < n)
+        {
+            return null;
+        }
+        screen.mouseReleased(x2, y2, b);
+        DevOverrides.hover = avantGlisser;
+        avantGlisser = null;
+        return "ok (" + x1 + "," + y1 + ") → (" + x2 + "," + y2 + ") en " + n + " ticks" + (images != null ? ", images " + images + "-1 à 6" : "");
     }
 
     private static int[] find(final Screen screen, final String label)

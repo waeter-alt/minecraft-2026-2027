@@ -76,10 +76,6 @@ public final class Terraformation
     /** Distance horizontale au joueur au-delà de laquelle un centre de passe est refusé. */
     public static final int PORTEE = 200;
 
-    /** Lus par l'ancien outil client jusqu'à sa réécriture (T8). */
-    public static final String HORS_VILLE = "Hors de ta ville";
-    public static final String RIEN = "Rien à modifier ici";
-
     public static final int FILE = 8;
     /** Garde-fou contre un client qui inonde : au-delà, même une passe qui bouge est ignorée. */
     private static final int FILE_MAX = 64;

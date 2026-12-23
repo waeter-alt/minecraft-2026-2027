@@ -7,13 +7,15 @@ import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.build.BuildMode;
 import fr.kodistan.interregne.client.build.BuildModeScreen;
+import fr.kodistan.interregne.client.build.ClientTerra;
 import fr.kodistan.interregne.client.build.TerraTool;
 import fr.kodistan.interregne.client.camera.AerialCamera;
 import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
 import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
 import fr.kodistan.interregne.client.catalogue.StylePacks;
 import fr.kodistan.interregne.client.tutorial.Anchors;
-import fr.kodistan.interregne.terrain.Pinceau;
+import fr.kodistan.interregne.terrain.Brosse;
+import fr.kodistan.interregne.terrain.TerraEtatPayload;
 import fr.kodistan.interregne.walls.Terrain;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -54,8 +56,12 @@ import java.util.function.Predicate;
  * (camera at 15 and 100 blocks: the front), {@code pose-sans-porte} (the front of a plan without a door found, forced);</li>
  * <li>{@code catalogue-unique} (town hall level 2 and one Mine à couronnes: the mine at its quota), {@code catalogue-unique-bas}
  * (the list scrolled to its end), {@code catalogue-unique-fiche} (then the warehouse's card clicked), {@code terra-carte} and {@code terra-carte-survol} (the Aménagements page);</li>
- * <li>{@code terra-vide}, {@code terra-dock} (survival, the tool costs nothing), {@code terra-lisser}, {@code terra-elever}, {@code terra-creuser}, {@code terra-limite},
- * {@code terra-rien}: the tool on the slope with one zone stamped, the mouse over it;</li>
+ * <li>the brush (survival, it costs nothing), the mouse held over the middle of a square through the screen's own mouse
+ * handlers: {@code terra-contour-plat}, {@code terra-pente}, {@code terra-foret} (oaks planted around), {@code terra-nuit}
+ * (the slope at midnight): the outline before any click; {@code terra-aplanir} (a gesture done, the outline over its
+ * result), {@code terra-aplanir-cible} (a gesture still held: the ring at the height aimed at), {@code terra-lisser} (on the
+ * slope's eastern cliff), {@code terra-elever}, {@code terra-creuser} (left and right button held three seconds on the flat),
+ * {@code terra-bloque} (half of the brush over deep water: red columns, and the red outline of a pass the server refused);</li>
  * <li>{@code aerienne-jour}, {@code aerienne-nuit}, {@code aerienne-nuit-pluie}: the same framing over the town, at noon, at
  * midnight, at midnight under a thunderstorm; {@code temoin-nuit-pluie}: the same scene seen from the same place outside the
  * aerial view (spectator). These last ones go last: they leave rain behind, which takes five seconds to stop, and the witness
@@ -136,13 +142,17 @@ public final class TerraShots
         targets.add(new UiScenarios.Target("terra-carte", 60, () -> amenagements(false), catalogue));
         targets.add(new UiScenarios.Target("terra-carte-survol", 60, () -> amenagements(true), catalogue));
 
-        targets.add(new UiScenarios.Target("terra-vide", 70, () -> outil(Profil.PENTE, null, 7, 0, true, 0L), pose));
-        targets.add(new UiScenarios.Target("terra-dock", 70, () -> outil(Profil.PENTE, Pinceau.Mode.APLANIR, 7, 1, true, 1_000_000L), pose));
-        targets.add(new UiScenarios.Target("terra-lisser", 70, () -> outil(Profil.PENTE, Pinceau.Mode.LISSER, 15, 0, true, 1_000_000L), pose));
-        targets.add(new UiScenarios.Target("terra-elever", 70, () -> outil(Profil.PENTE, Pinceau.Mode.ELEVER, 7, 1, true, 1_000_000L), pose));
-        targets.add(new UiScenarios.Target("terra-creuser", 70, () -> outil(Profil.PENTE, Pinceau.Mode.ELEVER, 7, -2, true, 1_000_000L), pose));
-        targets.add(new UiScenarios.Target("terra-limite", 70, () -> outil(Profil.RAIDE, Pinceau.Mode.APLANIR, 15, 0, true, 1_000_000L), pose));
-        targets.add(new UiScenarios.Target("terra-rien", 70, () -> outil(Profil.PLAT, Pinceau.Mode.APLANIR, 7, 0, true, 1_000_000L), pose));
+        // The brush: nothing clicked (outline only), a gesture done, a gesture still held
+        targets.add(new UiScenarios.Target("terra-contour-plat", 60, () -> outil(scene(Profil.PLAT, Brosse.Mode.APLANIR, 9)), pose));
+        targets.add(new UiScenarios.Target("terra-pente", 60, () -> outil(scene(Profil.PENTE, Brosse.Mode.APLANIR, 13)), pose));
+        targets.add(new UiScenarios.Target("terra-foret", 60, () -> outil(scene(Profil.PLAT, Brosse.Mode.ELEVER, 13).avecForet()), pose));
+        targets.add(new UiScenarios.Target("terra-aplanir", 110, () -> outil(scene(Profil.PENTE, Brosse.Mode.APLANIR, 11).geste(0, 50, 6)), pose));
+        targets.add(new UiScenarios.Target("terra-aplanir-cible", 90, () -> outil(scene(Profil.PENTE, Brosse.Mode.APLANIR, 11).geste(0, -1, 6)), pose));
+        targets.add(new UiScenarios.Target("terra-lisser", 110, () -> outil(scene(Profil.PENTE, Brosse.Mode.LISSER, 11).geste(0, 50, 0).surFalaise()), pose));
+        targets.add(new UiScenarios.Target("terra-elever", 110, () -> outil(scene(Profil.PLAT, Brosse.Mode.ELEVER, 9).geste(0, 60, 0)), pose));
+        targets.add(new UiScenarios.Target("terra-creuser", 110, () -> outil(scene(Profil.PLAT, Brosse.Mode.ELEVER, 9).geste(1, 60, 0)), pose));
+        targets.add(new UiScenarios.Target("terra-bloque", 60, () -> outil(scene(Profil.EAU, Brosse.Mode.APLANIR, 13).auBord()), pose));
+        targets.add(new UiScenarios.Target("terra-nuit", 60, () -> outil(scene(Profil.PENTE, Brosse.Mode.APLANIR, 13).deNuit()), pose));
 
         // Rain takes 100 ticks to fade in or out on the client: the night ones go last, with time to settle
         targets.add(new UiScenarios.Target("aerienne-jour", 130, () -> aerienne(false, false), pose));
@@ -542,43 +552,139 @@ public final class TerraShots
     }
 
     /**
-     * The terraforming tool on a square: nothing stamped ({@code mode} null), or one zone in the middle in this mode, this brush,
-     * shifted this much (Aplanir: height; Élever: from +1); survival with this treasury, or creative when it is null.
+     * What a brush target shows: the square, the mode, the size, and optionally a gesture (button, ticks held, -1 = still held
+     * at the capture; {@code glisse}: columns the mouse slides eastwards while held).
      */
-    private static void outil(final Profil profil, @Nullable final Pinceau.Mode mode, final int cote, final int decalage, final boolean survie,
-      @Nullable final Long tresor)
+    private record Scene(Profil profil, Brosse.Mode mode, int diametre, int bouton, int tenir, int glisse, boolean foret, boolean nuit, boolean falaise,
+                         boolean bord)
+    {
+        Scene geste(final int b, final int t, final int g)
+        {
+            return new Scene(profil, mode, diametre, b, t, g, foret, nuit, falaise, bord);
+        }
+
+        Scene avecForet()
+        {
+            return new Scene(profil, mode, diametre, bouton, tenir, glisse, true, nuit, falaise, bord);
+        }
+
+        Scene deNuit()
+        {
+            return new Scene(profil, mode, diametre, bouton, tenir, glisse, foret, true, falaise, bord);
+        }
+
+        Scene surFalaise()
+        {
+            return new Scene(profil, mode, diametre, bouton, tenir, glisse, foret, nuit, true, bord);
+        }
+
+        Scene auBord()
+        {
+            return new Scene(profil, mode, diametre, bouton, tenir, glisse, foret, nuit, falaise, true);
+        }
+    }
+
+    private static Scene scene(final Profil profil, final Brosse.Mode mode, final int diametre)
+    {
+        return new Scene(profil, mode, diametre, -1, 0, 0, false, false, false, false);
+    }
+
+    /** When the mouse goes down on the ground in a brush target. */
+    private static final int APPUI = 36;
+    /**
+     * {@code terra-bloque}: its capture comes 8 + 60 + 3 ticks after the target opens (UiShot), the red outline lasts 10 ticks
+     * ({@code ClientTerra.BLOQUE_MS}): set 5 ticks before.
+     */
+    private static final int BLOQUE_A = 66;
+
+    /**
+     * The brush on a square, in survival: the tool opened from above, the mode and size set, the mouse over the middle (the
+     * slope's eastern cliff for {@code falaise}, the pond's shore for {@code bord}), then the gesture played through the
+     * screen's own mouse handlers, as a player's hand would.
+     */
+    private static void outil(final Scene scene)
     {
         final Minecraft mc = Minecraft.getInstance();
-        preparer(profil);
-        ciel(false, false);
-        mode(survie);
-        DevOverrides.treasury = tresor;
-        final BlockPos c = carre(profil);
-        // Lisser on the slope's eastern cliff: the regular slope itself is already as smooth as blocks go
-        final BlockPos centre = mode == Pinceau.Mode.LISSER ? c.offset(R, 0, 0) : c;
-        programmer(List.of(
-          new Etape(OUVRIR, () -> {
-              DevOverrides.treasury = tresor;
-              BuildMode.openTerra();
-              // Lisser is seen from the east, facing the cliff it smooths
-              cadrer(solClient(centre), mode == Pinceau.Mode.LISSER ? 90 : 180, 34, 40);
-          }),
-          new Etape(POSER, () -> {
-              if (mode == null)
-              {
-                  return;
-              }
-              TerraTool.setMode(mode);
-              TerraTool.setCote(cote);
-              TerraTool.add(viser(solClient(centre)));
-              if (decalage != 0)
-              {
-                  TerraTool.decaler(decalage);
-              }
-          }),
-          new Etape(SOURIS, () -> sourisSur(solClient(centre))),
-          new Etape(70, () -> InterregneMod.LOGGER.info("[TerraShots] outil {} {} : zones {}, blocs {}, lignes {}", profil, mode,
-            TerraTool.zones(), TerraTool.blocs(), TerraTool.checks()))));
+        preparer(scene.profil());
+        if (scene.foret())
+        {
+            arbres(carre(scene.profil()));
+        }
+        ciel(scene.nuit(), false);
+        mode(true);
+        DevOverrides.treasury = 1_000_000L;
+        final BlockPos c = carre(scene.profil());
+        // The pond reaches a quarter of the square east of the middle: its shore there, deep water west of the brush's centre
+        final BlockPos centre = scene.falaise() ? c.offset(R, 0, 0) : scene.bord() ? c.offset(R / 4, 0, 0) : c;
+        final List<Etape> etapes = new ArrayList<>();
+        etapes.add(new Etape(OUVRIR, () -> {
+            BuildMode.openTerra();
+            // The cliff is seen from the east, facing it; the rest from the south
+            cadrer(solClient(centre), scene.falaise() ? 90 : 180, 30, 50);
+        }));
+        etapes.add(new Etape(POSER, () -> {
+            TerraTool.setMode(scene.mode());
+            TerraTool.setDiametre(scene.diametre());
+        }));
+        etapes.add(new Etape(SOURIS, () -> sourisSur(solClient(centre))));
+        if (scene.bouton() >= 0)
+        {
+            etapes.add(new Etape(APPUI, () -> {
+                final int[] at = DevOverrides.hover;
+                if (mc.screen instanceof BuildModeScreen screen && at != null)
+                {
+                    screen.mouseClicked(at[0], at[1], scene.bouton());
+                }
+            }));
+            for (int g = 1; g <= scene.glisse(); g++)
+            {
+                final int pas = g;
+                etapes.add(new Etape(APPUI + 4 * g, () -> sourisSur(solClient(centre).offset(pas, 0, 0))));
+            }
+            if (scene.tenir() > 0)
+            {
+                etapes.add(new Etape(APPUI + scene.tenir(), () -> {
+                    final int[] at = DevOverrides.hover;
+                    if (mc.screen instanceof BuildModeScreen screen && at != null)
+                    {
+                        screen.mouseReleased(at[0], at[1], scene.bouton());
+                    }
+                }));
+                // The outline back over the new ground, where the gesture began
+                etapes.add(new Etape(APPUI + scene.tenir() + 2, () -> sourisSur(solClient(centre))));
+            }
+        }
+        if (scene.bord())
+        {
+            // The red outline of a pass the server could not use lasts half a second: shown just before the capture
+            etapes.add(new Etape(BLOQUE_A, () -> ClientTerra.put(new TerraEtatPayload(ClientTerra.annulables(), ClientTerra.retablissables(), true,
+              false, 0))));
+        }
+        etapes.add(new Etape(APPUI + Math.max(0, scene.tenir()) + 10, () -> InterregneMod.LOGGER.info("[TerraShots] brosse {} {} {} : {}", scene.profil(),
+          scene.mode(), scene.diametre(), TerraTool.resume())));
+        programmer(etapes);
+        UiScenarios.apresCapture(() -> {
+            ETAPES.clear();
+            ticks = 0;
+            TerraTool.relacher();
+        });
+    }
+
+    /** Oaks around the middle of the square, by {@code /place feature}, on the server. */
+    private static void arbres(final BlockPos c)
+    {
+        final MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
+        final int[][] places = {{-6, -4}, {5, -6}, {-3, 6}, {7, 4}, {0, -9}, {-9, 1}, {2, 2}};
+        server.execute(() -> {
+            final ServerLevel level = server.overworld();
+            for (final int[] p : places)
+            {
+                final int x = c.getX() + p[0];
+                final int z = c.getZ() + p[1];
+                final int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                commande(server, "place feature minecraft:oak " + x + " " + y + " " + z);
+            }
+        });
     }
 
     /**

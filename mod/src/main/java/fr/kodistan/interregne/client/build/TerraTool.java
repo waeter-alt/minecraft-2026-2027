@@ -6,22 +6,28 @@ import com.minecolonies.api.colony.IColonyView;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.kodistan.interregne.Config;
+import fr.kodistan.interregne.client.camera.AerialCamera;
 import fr.kodistan.interregne.client.colony.VilleJoueur;
-import fr.kodistan.interregne.client.ui.Ui;
-import fr.kodistan.interregne.terrain.Pinceau;
+import fr.kodistan.interregne.terrain.Brosse;
 import fr.kodistan.interregne.terrain.RegleSol;
 import fr.kodistan.interregne.terrain.Sol;
 import fr.kodistan.interregne.terrain.SondeSol;
-import fr.kodistan.interregne.terrain.TerraAnnulerPayload;
-import fr.kodistan.interregne.terrain.TerraPayload;
-import fr.kodistan.interregne.terrain.Terraformation;
-import fr.kodistan.interregne.walls.Terrain;
+import fr.kodistan.interregne.terrain.TerraFinPayload;
+import fr.kodistan.interregne.terrain.TerraHistoirePayload;
+import fr.kodistan.interregne.terrain.TerraPassePayload;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -32,63 +38,79 @@ import org.joml.Matrix4f;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * The terraforming tool in the build mode (conception C), on the model of {@link PathTool}: each left click stamps a square
- * of the brush on the ground, the zones together are worked by one gesture of {@link Pinceau}, drawn at their future height
- * and sent in one packet (the tool costs nothing); the server works everything out again on its own world.
- * <p>
- * The map is read here as the server reads it (same {@link SondeSol}, same {@link RegleSol} untouchable rule with the town's
- * buildings the client sees); the origin of each column is its present ground, so the preview is exact on a ground never
- * shaped before, and the server has the last word.
+ * L'outil de terraformation côté client (conception v2, 2.6) : une brosse qu'on tient.
+ * <ul>
+ *   <li><b>Geste</b> : clic gauche ou droit tenu ({@link #appuyer}) ; à chaque tick tant qu'il est tenu ({@link #tick}), une
+ *   passe part au serveur si la souris a changé de colonne, sinon toutes les {@value #CADENCE} ticks ; le relâchement
+ *   ({@link #relacher}) ferme le geste. Le serveur rejoue chaque passe sur son monde et fait autorité.</li>
+ *   <li><b>Curseur stable</b> : pendant un geste, la colonne visée est celle où le rayon de la souris coupe le plan horizontal
+ *   du premier clic, pour que la brosse ne saute pas d'une crête à l'autre quand le terrain bouge sous elle.</li>
+ *   <li><b>Contour</b> : {@link Brosse.Geste#apercu} sur les colonnes lues ici comme le serveur les lit, teintées selon leur
+ *   poids, la frange du talus plus claire, un trait blanc doublé de sombre au bord (de jour comme de nuit) ; les colonnes que
+ *   la brosse ne touchera pas en rouge léger ; pour Aplanir, un anneau à la hauteur visée. Rouge une demi-seconde quand le
+ *   serveur dit que la passe n'a rien pu changer.</li>
+ * </ul>
+ * Le sol d'origine n'est connu que du serveur : ici l'aperçu part du sol actuel, la limite verticale ne se voit qu'au bit
+ * {@code bloque} renvoyé.
  */
 public final class TerraTool
 {
-    /** Same pace as the path: the town's data reaches the client after a while. */
-    private static final long REFRESH_MS = 1200;
+    /** Une passe au moins tous ces ticks quand la souris ne bouge pas (5 par seconde). */
+    static final int CADENCE = 4;
+    /** Un son de pelle au plus tous ces ms. */
+    private static final long SON_MS = 250;
+    /** Colonnes lues gardées ce temps avant d'être relues (moins pendant un geste : le terrain bouge). */
+    private static final long LUES_MS = 600;
+    private static final long LUES_GESTE_MS = 250;
+    /** L'aperçu est refait au moins à ce rythme, même souris immobile. */
+    private static final long APERCU_MS = 250;
+    /** Les bâtiments voisins (leur emprise est intouchable) sont relus à ce rythme, ou quand le curseur s'éloigne. */
+    private static final long VOISINS_MS = 2000;
+    private static final int VOISINS_PORTEE = 96;
+    /** Colonne éloignée où l'on fixe la hauteur visée d'Aplanir dans un geste d'aperçu (voir {@link #geste}). */
+    private static final int LOIN = 1 << 24;
 
-    /** The squares' centres, in the order of the clicks (y = the ground clicked, for the outline). */
-    private static final List<BlockPos> ZONES = new ArrayList<>();
+    private static Brosse.Mode mode = Brosse.Mode.APLANIR;
+    private static int diametre = 7;
     @Nullable
     private static BlockPos cursor;
-    private static Pinceau.Mode mode = Pinceau.Mode.APLANIR;
-    private static int cote;
-    /** Aplanir: the ground of the first click's column, the height is this plus {@link #ecart}. */
-    private static int solPremier;
-    private static int ecart;
-    /** Élever: blocks up (or down when negative), never 0. */
-    private static int pas = 1;
 
+    // Le geste en cours
+    private static boolean tenu;
+    private static int bouton;
+    private static boolean lisser;
+    private static int gesteId;
+    private static int villeGeste = -1;
+    private static double planY;
+    private static int visee = Brosse.SANS_VISEE;
+    private static int envoyeX, envoyeZ;
+    private static int depuisPasse;
+    private static long sonA;
+    /** La ville du dernier geste : c'est sa pile que le serveur annule. */
+    private static int derniereVille = -1;
+
+    // Ce qui est lu du monde
+    private static final Map<Long, Sol.Colonne> LUES = new HashMap<>();
+    private static long luesA;
+    private static SondeSol.Intouchable intouchable = (x, z) -> true;
+    private static long voisinsA;
+    private static int voisinsX, voisinsZ;
+
+    // L'aperçu dessiné
     @Nullable
-    private static IColonyView colony;
-    @Nullable
-    private static Sol.Carte carte;
-    private static String carteCle = "";
-    private static long carteA;
-    private static String gesteCle = "";
-    private static List<Sol.Cible> cibles = List.of();
-    private static int blocs;
-    private static List<PlacementCheck.Row> rows = List.of();
-
-    /** The brush outline under the mouse: each border column's ground, read once per move. */
-    private static String contourCle = "";
-    private static List<float[]> contour = List.of();
-    private static final Map<Long, List<float[]>> CONTOURS = new HashMap<>();
-
-    /**
-     * The zones of the last gesture sent, outlined on the ground {@link #TRACE_MS} so the player sees where it changed (naif j1,
-     * 034 to 036): white, then fading. Their outline is read again now and then, the ground moving under it as the server works.
-     */
-    private static final long TRACE_MS = 15_000;
-    private static final long TRACE_FONDU_MS = 5_000;
-    private static final long TRACE_RELIRE_MS = 500;
-    private static final List<BlockPos> TRACE = new ArrayList<>();
-    private static int traceCote;
-    private static long traceA;
-    private static long traceLueA;
-    private static List<List<float[]>> traceContours = List.of();
+    private static Brosse.Apercu apercu;
+    private static String apercuCle = "";
+    private static long apercuA;
+    /** {x, y, z, r, g, b, a} : une colonne teintée. */
+    private static List<float[]> teintes = List.of();
+    /** {x, y, z, côtés} : une colonne du bord du masque (1 ouest, 2 est, 4 nord, 8 sud). */
+    private static List<float[]> bord = List.of();
 
     private TerraTool()
     {
@@ -96,42 +118,21 @@ public final class TerraTool
 
     public static void reset()
     {
-        ZONES.clear();
+        relacher();
         cursor = null;
-        mode = Pinceau.Mode.APLANIR;
-        cote = Config.TERRA_PINCEAU_MOYEN.get();
-        ecart = 0;
-        pas = 1;
-        TRACE.clear();
-        forget();
+        mode = Brosse.Mode.APLANIR;
+        diametre = Brosse.diametre(Mth.clamp(7, Config.TERRA_BROSSE_MIN.get(), Config.TERRA_BROSSE_MAX.get()));
+        oublier();
     }
 
-    private static void forget()
+    private static void oublier()
     {
-        colony = null;
-        carte = null;
-        carteCle = "";
-        gesteCle = "";
-        cibles = List.of();
-        blocs = 0;
-        rows = List.of();
-        contourCle = "";
-        contour = List.of();
-        CONTOURS.clear();
-    }
-
-    public static int zones()
-    {
-        return ZONES.size();
-    }
-
-    /**
-     * Whether Escape has zones worth wiping before it leaves the tool. Zones that change nothing (« Rien à modifier ici »,
-     * a ground already flat) are not: the bubble then says « Échap pour sortir », and it took two (naif-2, 056-057).
-     */
-    public static boolean aEffacer()
-    {
-        return !ZONES.isEmpty() && rows.stream().noneMatch(row -> Terraformation.RIEN.equals(row.text()));
+        LUES.clear();
+        voisinsA = 0;
+        apercu = null;
+        apercuCle = "";
+        teintes = List.of();
+        bord = List.of();
     }
 
     static boolean hasCursor()
@@ -139,180 +140,302 @@ public final class TerraTool
         return cursor != null;
     }
 
-    public static Pinceau.Mode mode()
+    public static Brosse.Mode mode()
     {
         return mode;
     }
 
-    public static void setMode(final Pinceau.Mode next)
+    public static void setMode(final Brosse.Mode next)
     {
-        mode = next;
-        gesteCle = "";
-    }
-
-    public static int cote()
-    {
-        return cote;
-    }
-
-    /** One of the three brushes of the config. */
-    public static void setCote(final int next)
-    {
-        if (next != cote)
+        if (!tenu)
         {
-            cote = next;
-            carteCle = "";
-            CONTOURS.clear();
-            contourCle = "";
+            mode = next;
+            apercuCle = "";
         }
     }
 
-    static int[] pinceaux()
+    public static int diametre()
     {
-        return new int[] {Config.TERRA_PINCEAU_PETIT.get(), Config.TERRA_PINCEAU_MOYEN.get(), Config.TERRA_PINCEAU_GRAND.get()};
+        return diametre;
     }
 
-    /** What the packet carries: the height aimed at (Aplanir), the step (Élever), nothing (Lisser). */
-    public static int valeur()
+    public static void setDiametre(final int d)
     {
-        return switch (mode)
+        final int borne = Brosse.diametre(Mth.clamp(d, Config.TERRA_BROSSE_MIN.get(), Config.TERRA_BROSSE_MAX.get()));
+        if (borne != diametre)
         {
-            case APLANIR -> solPremier + ecart;
-            case ELEVER -> pas;
-            case LISSER -> 0;
-        };
-    }
-
-    /** Aplanir: the height over the first click's ground; Élever: the step. */
-    static int ecart()
-    {
-        return ecart;
-    }
-
-    static int pas()
-    {
-        return pas;
-    }
-
-    /** Ctrl ↑↓: Aplanir moves the height a block, Élever changes its step (−limit to +limit, never 0); Lisser has none. */
-    public static void decaler(final int d)
-    {
-        final int limite = Config.TERRA_LIMITE.get();
-        if (mode == Pinceau.Mode.APLANIR)
-        {
-            ecart = Math.max(-limite, Math.min(limite, ecart + d));
+            diametre = borne;
+            apercuCle = "";
         }
-        else if (mode == Pinceau.Mode.ELEVER)
-        {
-            int next = pas + d;
-            if (next == 0)
-            {
-                next = d > 0 ? 1 : -1;
-            }
-            pas = Math.max(-limite, Math.min(limite, next));
-        }
-        gesteCle = "";
     }
 
-    /** The mouse points at this block of ground. */
+    /** Un cran de taille : le diamètre reste impair, d'où deux colonnes par cran. */
+    public static void changerTaille(final int crans)
+    {
+        setDiametre(diametre + 2 * crans);
+    }
+
+    public static boolean tenu()
+    {
+        return tenu;
+    }
+
+    /** Hauteur visée d'Aplanir : celle du geste tenu, sinon celle que prendrait un clic ici ; {@link Brosse#SANS_VISEE} sinon. */
+    public static int visee()
+    {
+        if (tenu)
+        {
+            return visee;
+        }
+        final Brosse.Apercu a = apercu;
+        return mode == Brosse.Mode.APLANIR && a != null && !Screen.hasShiftDown() ? a.visee() : Brosse.SANS_VISEE;
+    }
+
+    /** La souris montre ce bloc du sol (hors geste : pendant un geste, c'est le plan du premier clic qui compte). */
     public static void aim(final BlockHitResult hit)
     {
-        cursor = hit.getBlockPos();
+        if (!tenu)
+        {
+            cursor = hit.getBlockPos();
+        }
     }
 
-    /** Stamps a zone centred on the column under the mouse; the first one locks Aplanir's height on its ground. */
-    public static void add(final BlockHitResult hit)
+    // --- Geste ---
+
+    /**
+     * Appui sur le sol : ouvre un geste et envoie sa première passe. {@code bouton} 0 gauche, 1 droit ; le clic droit ne fait
+     * quelque chose qu'en Élever (il creuse) ou avec Maj (Lisser). {@code maj} : Maj tenue à l'appui, le geste lisse jusqu'au bout.
+     */
+    public static void appuyer(final int bouton, final boolean maj)
     {
-        final BlockPos at = hit.getBlockPos();
-        if (ZONES.size() >= Pinceau.MAX_ZONES || ZONES.stream().anyMatch(z -> z.getX() == at.getX() && z.getZ() == at.getZ()))
+        final Minecraft mc = Minecraft.getInstance();
+        if (tenu || cursor == null || mc.level == null || ClientTerra.occupe())
         {
             return;
         }
-        if (ZONES.isEmpty())
+        if (bouton == 1 && !maj && mode != Brosse.Mode.ELEVER)
         {
-            final Level level = Minecraft.getInstance().level;
-            final Terrain.Probe probe = level == null ? null : Terrain.probe(level, at.getX(), at.getZ());
-            solPremier = probe != null && probe.loaded() ? probe.ground() : at.getY();
-            ecart = 0;
+            return;
         }
-        ZONES.add(at);
-        carteCle = "";
+        final IColonyView ville = villeEn(mc.level, cursor);
+        if (ville == null)
+        {
+            // Hors de toute ville : le contour est rouge, rien ne part
+            return;
+        }
+        tenu = true;
+        TerraTool.bouton = bouton;
+        lisser = maj;
+        gesteId++;
+        villeGeste = ville.getID();
+        derniereVille = villeGeste;
+        planY = cursor.getY() + 1.0;
+        final Sol.Colonne lue = lire(cursor.getX(), cursor.getZ());
+        visee = lue.a(Sol.INCONNU) ? cursor.getY() : lue.sol();
+        apercuCle = "";
+        passe(true, cursor.getX(), cursor.getZ());
     }
 
-    /** Takes the last zone back. */
-    public static boolean undo()
+    /**
+     * Un tick client tant que le geste est tenu. {@code fx}, {@code fy} : la souris en fractions de l'écran (0 à 1 depuis le
+     * haut à gauche).
+     */
+    public static void tick(final double fx, final double fy)
     {
-        if (ZONES.isEmpty())
+        if (!tenu)
         {
-            return false;
+            return;
         }
-        ZONES.removeLast();
-        carteCle = "";
-        return true;
+        final Vec3[] rayon = AerialCamera.ray(fx, fy);
+        if (rayon != null && Math.abs(rayon[1].y - rayon[0].y) > 1e-6)
+        {
+            final double t = (planY - rayon[0].y) / (rayon[1].y - rayon[0].y);
+            if (t > 0 && t <= 1)
+            {
+                final int x = Mth.floor(rayon[0].x + (rayon[1].x - rayon[0].x) * t);
+                final int z = Mth.floor(rayon[0].z + (rayon[1].z - rayon[0].z) * t);
+                cursor = new BlockPos(x, (int) planY - 1, z);
+            }
+        }
+        if (cursor == null)
+        {
+            return;
+        }
+        depuisPasse++;
+        if (cursor.getX() != envoyeX || cursor.getZ() != envoyeZ || depuisPasse >= CADENCE)
+        {
+            passe(false, cursor.getX(), cursor.getZ());
+        }
     }
 
-    public static void clear()
+    /** Fin du geste : relâchement, Échap, écran fermé ou outil quitté. Sans effet hors geste. */
+    public static void relacher()
     {
-        ZONES.clear();
-        ecart = 0;
-        carteCle = "";
+        if (!tenu)
+        {
+            return;
+        }
+        tenu = false;
+        visee = Brosse.SANS_VISEE;
+        apercuCle = "";
+        if (Minecraft.getInstance().getConnection() != null)
+        {
+            PacketDistributor.sendToServer(new TerraFinPayload(gesteId));
+        }
     }
 
-    // --- Analysis ---
-
-    /** What the client can tell of the gesture, made again when something changed or now and then. */
-    public static List<PlacementCheck.Row> checks()
+    /** Relâche le geste seulement si c'est son bouton qui remonte. */
+    public static void relacher(final int bouton)
     {
-        final Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || ZONES.isEmpty())
+        if (tenu && bouton == TerraTool.bouton)
         {
-            colony = null;
-            carte = null;
-            cibles = List.of();
-            blocs = 0;
-            rows = List.of();
-            return rows;
+            relacher();
         }
-        final String cle = ZONES + "|" + cote;
+    }
+
+    private static void passe(final boolean debut, final int x, final int z)
+    {
+        envoyeX = x;
+        envoyeZ = z;
+        depuisPasse = 0;
+        PacketDistributor.sendToServer(new TerraPassePayload(villeGeste, gesteId, debut, mode.ordinal(), diametre, bouton, lisser, x, z));
+        jus(x, z);
+    }
+
+    /** Un son de pelle dont la hauteur suit l'altitude du sol, et un peu de poussière : côté client seulement. */
+    private static void jus(final int x, final int z)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        final Level level = mc.level;
+        if (level == null)
+        {
+            return;
+        }
+        final Sol.Colonne c = lire(x, z);
+        if (c.a(Sol.INCONNU))
+        {
+            return;
+        }
+        final BlockPos sol = new BlockPos(x, c.sol(), z);
         final long now = Util.getMillis();
-        if (!cle.equals(carteCle) || now - carteA > REFRESH_MS || carte == null)
+        if (now - sonA >= SON_MS)
         {
-            carteCle = cle;
-            carteA = now;
-            lire(minecraft.level);
-            gesteCle = "";
+            sonA = now;
+            final float hauteur = Mth.clamp(0.75f + (c.sol() - 64) / 120f, 0.6f, 1.4f);
+            level.playLocalSound(x + 0.5, c.sol() + 1, z + 0.5, SoundEvents.ROOTED_DIRT_PLACE, SoundSource.BLOCKS, 0.35f, hauteur, false);
         }
-        final String geste = cle + "|" + mode + "|" + valeur();
-        if (!geste.equals(gesteCle))
+        final BlockState etat = level.getBlockState(sol);
+        if (etat.isAir())
         {
-            gesteCle = geste;
-            analyse();
+            return;
         }
-        return rows;
+        final BlockParticleOption poussiere = new BlockParticleOption(ParticleTypes.BLOCK, etat);
+        final float rayon = diametre / 3f;
+        for (int i = 0; i < 4; i++)
+        {
+            final double px = x + 0.5 + (level.random.nextDouble() - 0.5) * rayon;
+            final double pz = z + 0.5 + (level.random.nextDouble() - 0.5) * rayon;
+            level.addParticle(poussiere, px, c.sol() + 1.1, pz, 0, 0.08, 0);
+        }
     }
 
-    /** The columns of the squares and one more around them (the water rule and the smoothing's border), as the server reads them. */
-    private static void lire(final Level level)
+    // --- Historique ---
+
+    /** La ville dont le joueur annule les gestes : celle du dernier geste, sinon la sienne ; -1 sans aucune. */
+    static int ville()
     {
-        final int avant = cote / 2;
-        int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
-        for (final BlockPos c : ZONES)
+        if (derniereVille >= 0)
         {
-            minX = Math.min(minX, c.getX() - avant - 1);
-            minZ = Math.min(minZ, c.getZ() - avant - 1);
-            maxX = Math.max(maxX, c.getX() - avant + cote);
-            maxZ = Math.max(maxZ, c.getZ() - avant + cote);
+            return derniereVille;
         }
-        colony = IColonyManager.getInstance().getClosestColonyView(level, ZONES.getFirst());
-        final IColonyView ville = colony;
-        final SondeSol.Intouchable intouchable;
+        final IColony own = VilleJoueur.ville();
+        return own == null ? -1 : own.getID();
+    }
+
+    public static int annulables()
+    {
+        return ClientTerra.annulables();
+    }
+
+    public static int retablissables()
+    {
+        return ClientTerra.retablissables();
+    }
+
+    public static boolean occupe()
+    {
+        return ClientTerra.occupe();
+    }
+
+    public static void annuler()
+    {
+        histoire(false);
+    }
+
+    public static void retablir()
+    {
+        histoire(true);
+    }
+
+    private static void histoire(final boolean retablir)
+    {
+        final int ville = ville();
+        if (ville < 0 || ClientTerra.occupe() || (retablir ? retablissables() : annulables()) == 0)
+        {
+            return;
+        }
+        relacher();
+        PacketDistributor.sendToServer(new TerraHistoirePayload(ville, retablir));
+    }
+
+    // --- Lecture ---
+
+    @Nullable
+    private static IColonyView villeEn(final Level level, final BlockPos pos)
+    {
+        final IColonyView ville = IColonyManager.getInstance().getClosestColonyView(level, pos);
+        return ville != null && ville.isCoordInColony(level, pos) ? ville : null;
+    }
+
+    /** Une colonne telle que le serveur la lit (même {@link SondeSol}, même règle d'intouchable), gardée quelques centaines de ms. */
+    private static Sol.Colonne lire(final int x, final int z)
+    {
+        final Level level = Minecraft.getInstance().level;
+        if (level == null)
+        {
+            return Sol.Colonne.HORS;
+        }
+        final long cle = ((long) x << 32) | (z & 0xFFFFFFFFL);
+        final Sol.Colonne connue = LUES.get(cle);
+        if (connue != null)
+        {
+            return connue;
+        }
+        final SondeSol.Intouchable regle = intouchable;
+        final Sol.Colonne lue = SondeSol.lire(level, x, z, x, z, regle, null).en(x, z);
+        LUES.put(cle, lue);
+        return lue;
+    }
+
+    /** La ville sous le curseur et l'emprise de ses bâtiments, relues de temps en temps : ce que la brosse ne touche pas. */
+    private static void voisins(final Level level, final BlockPos centre, final long now)
+    {
+        if (now - voisinsA < VOISINS_MS && Math.abs(centre.getX() - voisinsX) < VOISINS_PORTEE / 2 && Math.abs(centre.getZ() - voisinsZ) < VOISINS_PORTEE / 2)
+        {
+            return;
+        }
+        voisinsA = now;
+        voisinsX = centre.getX();
+        voisinsZ = centre.getZ();
+        final IColonyView ville = IColonyManager.getInstance().getClosestColonyView(level, centre);
         if (ville == null)
         {
             intouchable = (x, z) -> true;
         }
         else
         {
-            final BoundingBox pres = new BoundingBox(minX, level.getMinBuildHeight(), minZ, maxX, level.getMaxBuildHeight(), maxZ);
+            final BoundingBox pres = new BoundingBox(centre.getX() - VOISINS_PORTEE, level.getMinBuildHeight(), centre.getZ() - VOISINS_PORTEE,
+              centre.getX() + VOISINS_PORTEE, level.getMaxBuildHeight(), centre.getZ() + VOISINS_PORTEE);
             final List<BoundingBox> boites = new ArrayList<>();
             for (final PlacementCheck.Voisin voisin : PlacementCheck.voisins(level, ville, pres, null))
             {
@@ -320,170 +443,134 @@ public final class TerraTool
             }
             intouchable = RegleSol.intouchable(p -> ville.isCoordInColony(level, p), boites);
         }
-        final int largeur = maxX - minX + 1;
-        final int profondeur = maxZ - minZ + 1;
-        final Sol.Colonne[] colonnes = new Sol.Colonne[largeur * profondeur];
-        java.util.Arrays.fill(colonnes, Sol.Colonne.HORS);
-        // Only the squares and their ring: zones far apart must not read the whole rectangle between them
-        for (final BlockPos c : ZONES)
-        {
-            for (int z = c.getZ() - avant - 1; z <= c.getZ() - avant + cote; z++)
-            {
-                for (int x = c.getX() - avant - 1; x <= c.getX() - avant + cote; x++)
-                {
-                    final int i = (x - minX) + largeur * (z - minZ);
-                    if (colonnes[i] == Sol.Colonne.HORS)
-                    {
-                        colonnes[i] = SondeSol.lire(level, x, z, x, z, intouchable, null).en(x, z);
-                    }
-                }
-            }
-        }
-        carte = new Sol.Carte(minX, minZ, largeur, profondeur, colonnes);
+        LUES.clear();
     }
 
-    private static void analyse()
-    {
-        final Minecraft minecraft = Minecraft.getInstance();
-        final List<PlacementCheck.Row> out = new ArrayList<>();
-        final IColonyView ville = colony;
-        boolean dehors = ville == null;
-        if (ville != null && minecraft.level != null)
-        {
-            for (final BlockPos c : ZONES)
-            {
-                dehors |= !ville.isCoordInColony(minecraft.level, c);
-            }
-        }
-        final int limite = Config.TERRA_LIMITE.get();
-        final List<int[]> centres = new ArrayList<>();
-        for (final BlockPos c : ZONES)
-        {
-            centres.add(new int[] {c.getX(), c.getZ()});
-        }
-        cibles = carte == null ? List.of() : Pinceau.geste(carte, centres, cote, mode, valeur(), limite, (x, z, sol) -> sol);
-        blocs = Pinceau.blocs(cibles);
-        if (dehors)
-        {
-            out.add(new PlacementCheck.Row(Ui.State.BAD, Terraformation.HORS_VILLE));
-        }
-        else if (cibles.isEmpty())
-        {
-            out.add(new PlacementCheck.Row(Ui.State.BAD, Terraformation.RIEN));
-            rienPourLeTuto(ville, centres);
-        }
-        else if (mode == Pinceau.Mode.APLANIR)
-        {
-            int bornees = 0;
-            for (final Sol.Cible c : cibles)
-            {
-                if (c.cible() != valeur())
-                {
-                    bornees++;
-                }
-            }
-            if (bornees > 0)
-            {
-                out.add(new PlacementCheck.Row(Ui.State.WAIT, "Relief trop fort : " + bornees + (bornees > 1 ? " cases ne bougeront" : " case ne bougera") + " que de " + limite + (limite > 1 ? " blocs" : " bloc")));
-            }
-        }
-        rows = out;
-    }
-
-    /** Whether the gesture can be sent: at least a zone, in the town, something to move. */
-    public static boolean valid()
-    {
-        return !ZONES.isEmpty() && colony != null && !cibles.isEmpty() && rows.stream().noneMatch(row -> row.state() == Ui.State.BAD);
-    }
-
-    /** Blocks of ground the gesture moves (trees not counted). */
-    public static int blocs()
-    {
-        return blocs;
-    }
+    // --- Aperçu ---
 
     /**
-     * The tutorial asks for a first gesture and the zone set changes nothing (ground already flat): the gesture is sent all
-     * the same, once, so that the server ticks the step as it promises (Terraformation.geste) instead of leaving the player
-     * before a grey button (naif-1b, 057). The zone stays, nothing is moved.
+     * Le geste que l'aperçu simule. Pendant un Aplanir tenu, sa hauteur visée doit rester celle du premier clic : une passe à
+     * blanc sur un sol plat à cette hauteur, très loin d'ici, la fixe sans rien toucher près du curseur.
      */
-    private static void rienPourLeTuto(final IColonyView ville, final List<int[]> centres)
+    private static Brosse.Geste geste(final Brosse.Mode m, final int sens)
     {
-        if (carte == null || rienEnvoye || !fr.kodistan.interregne.client.tutorial.ClientTutorial.actif()
-              || fr.kodistan.interregne.client.tutorial.ClientTutorial.etat().actions().contains(fr.kodistan.interregne.tutorial.Parcours.TERRASSEMENT))
+        final Brosse.Geste g = new Brosse.Geste(m, sens, Config.TERRA_BROSSE_LIMITE.get(), (x, z, sol) -> sol);
+        if (tenu && m == Brosse.Mode.APLANIR && visee != Brosse.SANS_VISEE)
+        {
+            final Sol.Colonne plat = new Sol.Colonne(visee, visee, 0);
+            g.passe((x, z) -> plat, LOIN, LOIN, Brosse.MIN);
+        }
+        return g;
+    }
+
+    private static void refaire(final Level level)
+    {
+        final long now = Util.getMillis();
+        final BlockPos c = cursor;
+        if (c == null)
+        {
+            apercu = null;
+            teintes = List.of();
+            bord = List.of();
+            return;
+        }
+        final boolean maj = tenu ? lisser : Screen.hasShiftDown();
+        final Brosse.Mode m = maj ? Brosse.Mode.LISSER : mode;
+        final int sens = tenu && bouton == 1 ? -1 : 1;
+        final String cle = c.getX() + "," + c.getZ() + "|" + m + "|" + sens + "|" + diametre + "|" + tenu + "|" + visee;
+        if (cle.equals(apercuCle) && now - apercuA < APERCU_MS)
         {
             return;
         }
-        rienEnvoye = true;
-        final List<Integer> flat = new ArrayList<>();
-        for (final int[] c : centres)
+        apercuCle = cle;
+        apercuA = now;
+        voisins(level, c, now);
+        if (now - luesA > (tenu ? LUES_GESTE_MS : LUES_MS))
         {
-            flat.add(c[0]);
-            flat.add(c[1]);
+            LUES.clear();
+            luesA = now;
         }
-        PacketDistributor.sendToServer(new TerraPayload(ville.getID(), mode.ordinal(), cote, valeur(), flat));
+        final Brosse.Apercu a = geste(m, sens).apercu(TerraTool::lire, c.getX(), c.getZ(), diametre);
+        apercu = a;
+        final boolean dehors = villeEn(level, c) == null;
+        final List<float[]> t = new ArrayList<>();
+        final Set<Long> masque = new HashSet<>();
+        for (final Brosse.Case k : a.masque())
+        {
+            masque.add(((long) k.x() << 32) | (k.z() & 0xFFFFFFFFL));
+        }
+        for (final Brosse.Case k : a.masque())
+        {
+            final Sol.Colonne lue = lire(k.x(), k.z());
+            if (lue.a(Sol.INCONNU))
+            {
+                continue;
+            }
+            final float[] teinte;
+            final float alpha;
+            if (dehors || k.etat() != Brosse.Etat.LIBRE)
+            {
+                teinte = ROUGE;
+                alpha = 0.32f;
+            }
+            else
+            {
+                teinte = teinte(m, sens, a.visee(), k.sol());
+                alpha = 0.12f + 0.30f * k.poids();
+            }
+            t.add(new float[] {k.x(), lue.sol() + 1.02f, k.z(), teinte[0], teinte[1], teinte[2], alpha});
+        }
+        for (final Sol.Cible f : a.frange())
+        {
+            final Sol.Colonne lue = lire(f.x(), f.z());
+            if (lue.a(Sol.INCONNU))
+            {
+                continue;
+            }
+            final float[] teinte = f.cible() > f.sol() ? MONTE : f.cible() < f.sol() ? DESCEND : NEUTRE;
+            t.add(new float[] {f.x(), lue.sol() + 1.02f, f.z(), 0.5f + teinte[0] / 2, 0.5f + teinte[1] / 2, 0.5f + teinte[2] / 2, 0.16f});
+        }
+        final List<float[]> b = new ArrayList<>();
+        for (final Brosse.Case k : a.masque())
+        {
+            final Sol.Colonne lue = lire(k.x(), k.z());
+            if (lue.a(Sol.INCONNU))
+            {
+                continue;
+            }
+            final int cotes = (masque.contains((((long) k.x() - 1) << 32) | (k.z() & 0xFFFFFFFFL)) ? 0 : 1)
+                                | (masque.contains((((long) k.x() + 1) << 32) | (k.z() & 0xFFFFFFFFL)) ? 0 : 2)
+                                | (masque.contains(((long) k.x() << 32) | ((k.z() - 1) & 0xFFFFFFFFL)) ? 0 : 4)
+                                | (masque.contains(((long) k.x() << 32) | ((k.z() + 1) & 0xFFFFFFFFL)) ? 0 : 8);
+            if (cotes != 0)
+            {
+                b.add(new float[] {k.x(), lue.sol() + 1.03f, k.z(), cotes});
+            }
+        }
+        teintes = t;
+        bord = b;
     }
 
-    private static boolean rienEnvoye;
+    private static final float[] MONTE = {0.35f, 0.85f, 0.35f};
+    private static final float[] DESCEND = {0.70f, 0.45f, 0.22f};
+    private static final float[] LISSE = {0.45f, 0.72f, 1.00f};
+    private static final float[] NEUTRE = {1.00f, 1.00f, 1.00f};
+    private static final float[] ROUGE = {0.95f, 0.25f, 0.20f};
+    private static final float[] SOMBRE = {0.05f, 0.05f, 0.08f};
+    private static final float[] ANNEAU = {1.00f, 0.90f, 0.35f};
 
-    // --- Orders ---
-
-    /** Sends the gesture; the server works it out again and answers by chat. */
-    public static boolean send()
+    /** Aplanir : brun là où le sol est au-dessus de la hauteur visée (il descendra), vert au-dessous ; Élever vert, Creuser brun. */
+    private static float[] teinte(final Brosse.Mode m, final int sens, final int visee, final int sol)
     {
-        if (!valid() || colony == null)
+        return switch (m)
         {
-            return false;
-        }
-        final List<Integer> flat = new ArrayList<>();
-        for (final BlockPos c : ZONES)
-        {
-            flat.add(c.getX());
-            flat.add(c.getZ());
-        }
-        PacketDistributor.sendToServer(new TerraPayload(colony.getID(), mode.ordinal(), cote, valeur(), flat));
-        TRACE.clear();
-        TRACE.addAll(ZONES);
-        traceCote = cote;
-        traceA = Util.getMillis();
-        traceLueA = 0;
-        clear();
-        return true;
+            case APLANIR -> visee == Brosse.SANS_VISEE || sol == visee ? NEUTRE : sol > visee ? DESCEND : MONTE;
+            case ELEVER -> sens < 0 ? DESCEND : MONTE;
+            case LISSER -> LISSE;
+        };
     }
 
-    /** The town the tool works for: the one under the zones, else the player's own; -1 without any. */
-    static int ville()
-    {
-        if (colony != null)
-        {
-            return colony.getID();
-        }
-        final IColony own = VilleJoueur.ville();
-        return own == null ? -1 : own.getID();
-    }
-
-    /** The server says the town's last gesture can be undone. */
-    public static boolean annulable()
-    {
-        final int ville = ville();
-        return ville >= 0 && ClientTerra.annulable(ville);
-    }
-
-    /** Asks the server to undo the town's last gesture. */
-    public static boolean annuler()
-    {
-        if (!annulable())
-        {
-            return false;
-        }
-        PacketDistributor.sendToServer(new TerraAnnulerPayload(ville()));
-        return true;
-    }
-
-    // --- Drawing ---
-
-    private static final float[] OK = {0.30f, 0.80f, 0.30f};
-    private static final float[] BAD = {0.95f, 0.25f, 0.20f};
+    // --- Dessin ---
 
     public static void render(final RenderLevelStageEvent event)
     {
@@ -492,12 +579,8 @@ public final class TerraTool
         {
             return;
         }
-        if (!cibles.isEmpty())
-        {
-            SolApercu.dessiner(event, cibles, rows.stream().anyMatch(row -> row.state() == Ui.State.BAD) ? BAD : OK);
-        }
-        final float trace = traceAlpha();
-        if (cursor == null && ZONES.isEmpty() && trace <= 0)
+        refaire(minecraft.level);
+        if (cursor == null || teintes.isEmpty() && bord.isEmpty())
         {
             return;
         }
@@ -505,142 +588,91 @@ public final class TerraTool
         final PoseStack pose = event.getPoseStack();
         pose.pushPose();
         pose.translate(-camera.x, -camera.y, -camera.z);
-        final Matrix4f matrix = pose.last().pose();
+        final Matrix4f m = pose.last().pose();
         final MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         final VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
-        if (trace > 0)
+        for (final float[] c : teintes)
         {
-            for (final List<float[]> c : traceContours(minecraft.level))
-            {
-                outline(out, matrix, c, trace);
-            }
+            plat(out, m, c[0], c[1], c[2], c[0] + 1, c[2] + 1, c[3], c[4], c[5], c[6]);
         }
-        for (final BlockPos zone : ZONES)
+        // Le trait du bord : un liseré sombre large, puis le trait clair (rouge quand la dernière passe n'a rien pu changer)
+        final float[] clair = ClientTerra.bloque() ? ROUGE : NEUTRE;
+        contour(out, m, 0.24f, 0f, SOMBRE, 0.55f);
+        contour(out, m, 0.13f, 0.004f, clair, 0.95f);
+        final int v = visee();
+        if (v != Brosse.SANS_VISEE)
         {
-            outline(out, matrix, contourOf(minecraft.level, zone), 0.5f);
-        }
-        if (cursor != null)
-        {
-            final String cle = cursor.getX() + "," + cursor.getZ() + "|" + cote;
-            if (!cle.equals(contourCle))
-            {
-                contourCle = cle;
-                contour = border(minecraft.level, cursor);
-            }
-            outline(out, matrix, contour, 0.9f);
+            anneau(out, m, cursor.getX() + 0.5, v + 1.05, cursor.getZ() + 0.5, diametre / 2.0);
         }
         buffers.endBatch(RenderType.debugQuads());
         pose.popPose();
     }
 
-    /** The last gesture's outline: full the first ten seconds, then fading out; 0 once it is gone. */
-    private static float traceAlpha()
+    private static void contour(final VertexConsumer out, final Matrix4f m, final float t, final float dy, final float[] c, final float a)
     {
-        if (TRACE.isEmpty())
+        for (final float[] k : bord)
         {
-            return 0;
-        }
-        final long age = Util.getMillis() - traceA;
-        if (age >= TRACE_MS)
-        {
-            TRACE.clear();
-            return 0;
-        }
-        final long fondu = TRACE_MS - TRACE_FONDU_MS;
-        return age <= fondu ? 0.9f : 0.9f * (TRACE_MS - age) / (float) TRACE_FONDU_MS;
-    }
-
-    private static List<List<float[]>> traceContours(final Level level)
-    {
-        final long now = Util.getMillis();
-        if (now - traceLueA > TRACE_RELIRE_MS)
-        {
-            traceLueA = now;
-            final List<List<float[]>> lus = new ArrayList<>();
-            for (final BlockPos zone : TRACE)
+            final float x = k[0];
+            final float y = k[1] + dy;
+            final float z = k[2];
+            final int cotes = (int) k[3];
+            if ((cotes & 1) != 0)
             {
-                lus.add(border(level, zone, traceCote));
+                plat(out, m, x, y, z, x + t, z + 1, c[0], c[1], c[2], a);
             }
-            traceContours = lus;
-        }
-        return traceContours;
-    }
-
-    private static List<float[]> contourOf(final Level level, final BlockPos zone)
-    {
-        return CONTOURS.computeIfAbsent(BlockPos.asLong(zone.getX(), 0, zone.getZ()), k -> border(level, zone));
-    }
-
-    /**
-     * The square's border columns, each {x, ground top, z, sides} where sides says which outer edges it carries (1 west, 2
-     * east, 4 north, 8 south).
-     */
-    private static List<float[]> border(final Level level, final BlockPos centre)
-    {
-        return border(level, centre, cote);
-    }
-
-    private static List<float[]> border(final Level level, final BlockPos centre, final int cote)
-    {
-        final int avant = cote / 2;
-        final int x0 = centre.getX() - avant;
-        final int z0 = centre.getZ() - avant;
-        final int x1 = x0 + cote - 1;
-        final int z1 = z0 + cote - 1;
-        final List<float[]> out = new ArrayList<>();
-        for (int z = z0; z <= z1; z++)
-        {
-            for (int x = x0; x <= x1; x++)
+            if ((cotes & 2) != 0)
             {
-                final int sides = (x == x0 ? 1 : 0) | (x == x1 ? 2 : 0) | (z == z0 ? 4 : 0) | (z == z1 ? 8 : 0);
-                if (sides == 0)
-                {
-                    continue;
-                }
-                final Terrain.Probe probe = Terrain.probe(level, x, z);
-                if (probe.loaded())
-                {
-                    out.add(new float[] {x, probe.ground() + 1.06f, z, sides});
-                }
+                plat(out, m, x + 1 - t, y, z, x + 1, z + 1, c[0], c[1], c[2], a);
             }
-        }
-        return out;
-    }
-
-    private static void outline(final VertexConsumer out, final Matrix4f m, final List<float[]> columns, final float a)
-    {
-        final float t = 0.14f;
-        for (final float[] c : columns)
-        {
-            final float x = c[0];
-            final float y = c[1];
-            final float z = c[2];
-            final int sides = (int) c[3];
-            if ((sides & 1) != 0)
+            if ((cotes & 4) != 0)
             {
-                flat(out, m, x, y, z, x + t, z + 1, a);
+                plat(out, m, x, y, z, x + 1, z + t, c[0], c[1], c[2], a);
             }
-            if ((sides & 2) != 0)
+            if ((cotes & 8) != 0)
             {
-                flat(out, m, x + 1 - t, y, z, x + 1, z + 1, a);
-            }
-            if ((sides & 4) != 0)
-            {
-                flat(out, m, x, y, z, x + 1, z + t, a);
-            }
-            if ((sides & 8) != 0)
-            {
-                flat(out, m, x, y, z + 1 - t, x + 1, z + 1, a);
+                plat(out, m, x, y, z + 1 - t, x + 1, z + 1, c[0], c[1], c[2], a);
             }
         }
     }
 
-    private static void flat(final VertexConsumer out, final Matrix4f m, final float xa, final float y, final float za, final float xb, final float zb,
-      final float a)
+    /** L'anneau horizontal de la hauteur visée d'Aplanir, sombre dessous, doré dessus : il flotte là où le sol arrivera. */
+    private static void anneau(final VertexConsumer out, final Matrix4f m, final double cx, final double y, final double cz, final double rayon)
     {
-        out.addVertex(m, xa, y, za).setColor(1f, 1f, 1f, a);
-        out.addVertex(m, xa, y, zb).setColor(1f, 1f, 1f, a);
-        out.addVertex(m, xb, y, zb).setColor(1f, 1f, 1f, a);
-        out.addVertex(m, xb, y, za).setColor(1f, 1f, 1f, a);
+        final int n = 48;
+        for (int passe = 0; passe < 2; passe++)
+        {
+            final float[] c = passe == 0 ? SOMBRE : ANNEAU;
+            final double large = passe == 0 ? 0.22 : 0.11;
+            final float a = passe == 0 ? 0.5f : 0.95f;
+            final double h = y + passe * 0.004;
+            for (int i = 0; i < n; i++)
+            {
+                final double a0 = 2 * Math.PI * i / n;
+                final double a1 = 2 * Math.PI * (i + 1) / n;
+                final double ri = rayon - large / 2;
+                final double re = rayon + large / 2;
+                out.addVertex(m, (float) (cx + Math.cos(a0) * ri), (float) h, (float) (cz + Math.sin(a0) * ri)).setColor(c[0], c[1], c[2], a);
+                out.addVertex(m, (float) (cx + Math.cos(a0) * re), (float) h, (float) (cz + Math.sin(a0) * re)).setColor(c[0], c[1], c[2], a);
+                out.addVertex(m, (float) (cx + Math.cos(a1) * re), (float) h, (float) (cz + Math.sin(a1) * re)).setColor(c[0], c[1], c[2], a);
+                out.addVertex(m, (float) (cx + Math.cos(a1) * ri), (float) h, (float) (cz + Math.sin(a1) * ri)).setColor(c[0], c[1], c[2], a);
+            }
+        }
+    }
+
+    private static void plat(final VertexConsumer out, final Matrix4f m, final float xa, final float y, final float za, final float xb, final float zb,
+      final float r, final float g, final float b, final float a)
+    {
+        out.addVertex(m, xa, y, za).setColor(r, g, b, a);
+        out.addVertex(m, xa, y, zb).setColor(r, g, b, a);
+        out.addVertex(m, xb, y, zb).setColor(r, g, b, a);
+        out.addVertex(m, xb, y, za).setColor(r, g, b, a);
+    }
+
+    /** Pour les journaux des captures : ce que l'aperçu montre. */
+    public static String resume()
+    {
+        final Brosse.Apercu a = apercu;
+        return a == null ? "aucun aperçu" : "masque " + a.masque().size() + ", frange " + a.frange().size() + ", visée " + (a.visee() == Brosse.SANS_VISEE ? "-" : a.visee())
+                                              + ", bloquées " + a.masque().stream().filter(k -> k.etat() != Brosse.Etat.LIBRE).count() + ", tenu " + tenu;
     }
 }
