@@ -23,7 +23,7 @@ import java.util.UUID;
  */
 public final class Membership
 {
-    public static final String REFUSED_INTENDANCE = "Seuls les membres de la ville peuvent régler l'intendance : l'Influence est celle de la ville.";
+    public static final String REFUSED_INTENDANCE = "Seuls les membres de la ville peuvent régler l'intendance.";
     public static final String REFUSED_WAR = "Seuls les membres de la ville peuvent déclarer une guerre en son nom.";
 
     private Membership()

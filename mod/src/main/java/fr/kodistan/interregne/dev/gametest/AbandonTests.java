@@ -264,7 +264,7 @@ public final class AbandonTests
             ok(Membership.colonyOf(server, a.getUUID()) == null, "A n'a plus de ville");
             ok(MembresData.get(server).attenteFin(a.getUUID()) == NOW.get() + Regles.ATTENTE, "A attend 24 h");
             ok(recus(a, MembresAvisPayload.class).stream().anyMatch(v -> v.titre().equals("Abandon Pillage est abandonnée")
-                                                                        && v.detail().equals("Dans 24 h, tu pourras fonder ou rejoindre une ville.")), "avis à A");
+                                                                        && v.detail().isEmpty()), "avis à A");
             // Relations over, roads kept
             egal(0L, Influence.get(server, id), "Influence perdue");
             ok(Wars.get(server).all().stream().noneMatch(w -> w.attacker() == id || w.defender() == id), "plus de guerre");

@@ -137,7 +137,7 @@ final class HubOverviewPage
         }
         else
         {
-            y += Ui.banner(graphics, hub.font(), x, y, width, Ui.State.OK, "Tout va bien", "aucun bâtiment sans ouvrier, aucune doléance");
+            y += Ui.banner(graphics, hub.font(), x, y, width, Ui.State.OK, "Tout va bien", "");
         }
         // Whichever the banner says: À régler, À surveiller or Tout va bien
         Anchors.mark(Anchors.HUB_SETTLE, x, bannerY, width, 14 + y - bannerY, hub.viewTop, hub.viewBottom);
@@ -243,9 +243,13 @@ final class HubOverviewPage
         final int unlockH = offer == null ? 0 : (hub.font().split(Component.literal(unlock), textW).size() + (map ? 1 : 0)) * 10;
         final int priceH = offer == null ? 0 : 11 * (1 + offer.crates().size());
         final int height;
-        if (site || offer == null)
+        if (site)
         {
             height = 84;
+        }
+        else if (offer == null)
+        {
+            height = band + pad + Ui.BUTTON_H + pad;
         }
         else if (wide)
         {
@@ -286,7 +290,7 @@ final class HubOverviewPage
             final int barW = width - 2 * pad;
             if (progress == null)
             {
-                Ui.wrapped(graphics, hub.font(), Component.literal("Le chantier avance. Approchez-vous pour suivre sa barre."), c1, bodyY + 14, barW, Palette.MUTED, 10);
+                Ui.wrapped(graphics, hub.font(), Component.literal("Approchez-vous pour voir l'avancement."), c1, bodyY + 14, barW, Palette.MUTED, 10);
             }
             else
             {
@@ -310,8 +314,6 @@ final class HubOverviewPage
         {
             final int bw = wide ? buttonW : width - 2 * pad;
             final int bx = x + width - pad - bw;
-            Ui.wrapped(graphics, hub.font(), Component.literal("L'hôtel de ville est au plus haut. Tous les bâtiments peuvent monter jusqu'au niveau " + level + "."),
-              c1, bodyY, wide ? bx - c1 - gap : width - 2 * pad, Palette.MUTED, 10);
             hub.seatButton(graphics, mouseX, mouseY, bx, buttonY, bw, "Réparer, démolir…", Ui.ButtonStyle.SECONDARY, true, this::openBuildWindow);
             return y + height + 6;
         }

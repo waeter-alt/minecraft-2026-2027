@@ -320,7 +320,10 @@ public final class KingdomMapScreen extends ParchmentScreen
         {
             final List<Component> lines = new ArrayList<>();
             lines.add(Component.literal(hotPlace.name() + " (" + hotPlace.x() + ", " + hotPlace.z() + ")"));
-            lines.add(Component.literal(hotPlace.kind() == MapStatePayload.CITE ? "La capitale de l'Empire" : "Les caravanes vers l'Empire y livrent"));
+            if (hotPlace.kind() != MapStatePayload.CITE)
+            {
+                lines.add(Component.literal("Les caravanes vers l'Empire y livrent"));
+            }
             graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
         }
     }
@@ -535,12 +538,8 @@ public final class KingdomMapScreen extends ParchmentScreen
     private void drawStrip(final GuiGraphics graphics)
     {
         final int y = mapY + mapH + 5;
-        final int caravans = data.caravans().size();
-        final int towns = data.colonies().size();
-        final String left = towns + (towns > 1 ? " villes · " : " ville · ") + caravans + (caravans > 1 ? " caravanes en route" : " caravane en route");
-        graphics.drawString(font, Ui.fit(font, left, mapW), mapX + 2, y, Palette.INK, false);
         final String hint = "Molette : zoom · Glisser : déplacer · Début : tout voir";
-        final int room = mapW - font.width(left) - 14;
+        final int room = mapW - 14;
         if (font.width(hint) <= room)
         {
             graphics.drawString(font, hint, mapX + mapW - 2 - font.width(hint), y, Palette.MUTED, false);

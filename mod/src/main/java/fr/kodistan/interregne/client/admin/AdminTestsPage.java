@@ -122,7 +122,7 @@ final class AdminTestsPage extends AdminPage
         y = s.section(g, x, y, width, "Temps");
         final AdminScreen.Flow time = new AdminScreen.Flow(x, y, width);
         s.button(g, mx, my, time.place(s.buttonW("Jour suivant")), time.y(), "Jour suivant", Ui.ButtonStyle.SECONDARY, true,
-          "Passe au matin suivant.", () -> ClientAdmin.act(AdminAction.JOUR_SUIVANT));
+          null, () -> ClientAdmin.act(AdminAction.JOUR_SUIVANT));
         if (header != null && header.dimeEnCours())
         {
             final int late = header.dimeDefaut();
@@ -135,7 +135,7 @@ final class AdminTestsPage extends AdminPage
         else
         {
             s.button(g, mx, my, time.place(s.buttonW("Lancer une dîme")), time.y(), "Lancer une dîme", Ui.ButtonStyle.SECONDARY, header != null,
-              "Aucune dîme en cours : en lance une maintenant.", () -> ClientAdmin.act(AdminAction.DIME));
+              "Aucune dîme en cours.", () -> ClientAdmin.act(AdminAction.DIME));
         }
         y = time.bottom() + 3;
         y = s.note(g, "Le jour suivant n'avance que le soleil : guerres, boucliers et dîme gardent leurs échéances, l'arène suit le calendrier réel.",
@@ -163,7 +163,7 @@ final class AdminTestsPage extends AdminPage
             g.drawString(s.font(), "Tuto de la ville", x, y, Palette.MUTED, false);
             y += 12;
             final AdminScreen.Flow tuto = new AdminScreen.Flow(x, y, width);
-            final String replay = "Rejouer (sans nouvelle récompense)";
+            final String replay = "Rejouer";
             s.confirm(g, mx, my, tuto.place(s.confirmW(replay, "Confirmer · rejouer")), tuto.y(), "tuto-rejouer", replay, "Confirmer · rejouer",
               Ui.ButtonStyle.SECONDARY, true, "Recommence le tuto de cette ville pour ses membres. Les récompenses déjà payées ne reviennent pas.",
               () -> ClientAdmin.act(AdminAction.TUTO_REJOUER, String.valueOf(ville.id()), "", 0));
@@ -178,7 +178,7 @@ final class AdminTestsPage extends AdminPage
         s.button(g, mx, my, dummy.place(s.buttonW("Mannequin")), dummy.y(), "Mannequin", Ui.ButtonStyle.SECONDARY, true,
           "Une cible qui ne se défend pas.", () -> ClientAdmin.act(AdminAction.MANNEQUIN, "", "", 0));
         s.button(g, mx, my, dummy.place(s.buttonW("Mannequin hostile")), dummy.y(), "Mannequin hostile", Ui.ButtonStyle.DANGER, true,
-          "Il attaque.", () -> ClientAdmin.act(AdminAction.MANNEQUIN, "", "", 1));
+          null, () -> ClientAdmin.act(AdminAction.MANNEQUIN, "", "", 1));
         y = dummy.bottom() + 3;
         return s.note(g, "Il apparaît 3 blocs devant toi et reste jusqu'à sa mort.", x, y, width) + 4;
     }
