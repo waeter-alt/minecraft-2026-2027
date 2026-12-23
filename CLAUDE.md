@@ -8,7 +8,8 @@ Contexte : mod NeoForge custom (`mod/`) pour un serveur Minecraft communautaire 
 
 - Toujours travailler sur une branche dédiée : `git checkout -b feature/nom-court` (ou `fix/...`).
 - Push la branche, ouvre une Pull Request vers `main` sur GitHub.
-- **Le merge est décidé par Duncan** (owner du repo, voir `.github/CODEOWNERS`) — jamais par toi ou ton agent, même si la PR est verte et review-approuvée par ailleurs.
+- **Duncan délègue GitHub à Claude** (le manager et ses sessions, décision du 2026-12-23) : Claude ouvre et fusionne lui-même les PR vers `main` (`gh pr merge`, `--admin` si besoin), une fois passés le build complet, les GameTests ×3 et `checkEnv` sans `PROBLÈME`.
+- Un contributeur humain (Luca…) ouvre toujours une PR et ne fusionne jamais lui-même : c'est Claude ou Duncan qui la fusionne.
 - Jamais de `git push --force` sur une branche partagée, jamais de réécriture de l'historique de `main`, jamais de `--no-verify`.
 - Une PR = un sujet. Ne mélange pas un fix et une feature dans la même PR.
 
@@ -85,8 +86,9 @@ Au début de toute tâche de plusieurs étapes (même seuil que la liste de tâc
 
 ## Qui décide quoi
 
-- **Duncan** : direction créative du projet, dernier mot sur ce qui entre dans `main`, test final en jeu.
-- **Contributeurs** : implémentation sur les features réparties, PR systématique, jamais de merge solo même en cas d'urgence — on attend ou on relance Duncan.
+- **Duncan** : direction créative du projet, test final en jeu. Il garde le dernier mot sur `main`, mais délègue à Claude la gestion de GitHub (PR et fusions).
+- **Claude** (le manager et ses sessions) : ouvre et fusionne les PR vers `main` après les tests (règle n°1).
+- **Contributeurs humains** : implémentation sur les features réparties, PR systématique, jamais de merge solo même en cas d'urgence. Claude ou Duncan fusionne.
 
 ## Style de code
 
