@@ -123,6 +123,7 @@ Le client ouvre le monde, affiche chaque écran demandé avec des données facti
 **Lire le résultat**
 
 - La première ligne de `done.txt` est `Layout problems: N`. Sous chaque capture, les lignes qui commencent par `!` (`cut`, `cropped`, `offscreen`, `overlap`, `on item`) signalent un texte tronqué, rogné, hors écran ou qui chevauche autre chose. **Lis ces lignes d'abord** : c'est plus rapide que regarder les images, et ça attrape chaque texte coupé.
+- **Textes** : sur chaque capture, passe chaque texte aux deux questions de `ui-textes.md` et coupe ce qui ne les passe pas avant de montrer l'écran.
 - Les images sont dans `run/client/uishot/out/` : regarde-les pour l'aspect général. Astuce : assemble-les en planches de 4 (un petit script Python + PIL) plutôt que de les ouvrir une par une.
 - `BOScreen` dans le nom de classe = écran encore dans l'ancien style MineColonies.
 
