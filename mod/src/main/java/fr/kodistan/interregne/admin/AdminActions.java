@@ -223,6 +223,20 @@ public final class AdminActions
                                    : Result.ok(done, AdminRequestPayload.SERVEUR);
             }
             case PLACES -> places(server, town, (int) p.n());
+            case GUERRE_DECLARER -> AdminPilotage.declare(server, town, AdminPilotage.other(server, p.arg()), p.n() == 1);
+            case GUERRE_OUVRIR -> AdminPilotage.openNow(server, town, AdminPilotage.other(server, p.arg()));
+            case ASSAUT_LANCER -> AdminPilotage.launchAssault(server, town, AdminPilotage.other(server, p.arg()));
+            case ASSAUT_FINIR -> AdminPilotage.endAssault(town, AdminPilotage.other(server, p.arg()));
+            case ALLIANCE_POSER -> AdminPilotage.ally(server, town, AdminPilotage.other(server, p.arg()));
+            case ALLIANCE_ROMPRE -> AdminPilotage.breakOff(server, town, AdminPilotage.other(server, p.arg()));
+            case RETRAIT_INFLUENCE -> AdminPilotage.takeInfluence(server, town, p.n(), who);
+            case JOUEUR_FAIRE_VENIR -> AdminPilotage.bring(actor, p.cible());
+            case JOUEUR_KIT -> AdminPilotage.starterKit(server, p.cible());
+            case JOUEUR_RETIRER -> AdminPilotage.removeFromTown(server, p.cible());
+            case JOUEUR_ATTENTE -> AdminPilotage.liftWait(server, p.cible());
+            case JOUEUR_AJOUTER -> AdminPilotage.addToTown(server, town, p.arg());
+            case NIVEAU_HDV -> AdminPilotage.townHall(town, (int) p.n());
+            case VITESSE -> AdminPilotage.speed(server, (int) p.n());
             case PUBLIC_LIBERER -> {
                 final int freed = fr.kodistan.interregne.admin.tablette.PublicAssis.release(server);
                 yield Result.ok(freed == 0 ? "Personne n'était assis ; le public est libre." : freed + (freed > 1 ? " joueurs libérés." : " joueur libéré."),

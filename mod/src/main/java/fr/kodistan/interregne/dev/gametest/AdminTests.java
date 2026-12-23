@@ -238,7 +238,10 @@ public final class AdminTests
             case TP_JOUEUR -> act(action, someone.toString(), "", 0);
             case DON_CAISSES -> act(action, id, "bois", 1);
             case ARENE_EVENEMENT -> act(action, "frenesie", "ACTIVE", 0);
-            case GUERRE_FIN -> act(action, id, Integer.toString(other.getID()), 0);
+            case GUERRE_FIN, GUERRE_DECLARER, GUERRE_OUVRIR, ASSAUT_LANCER, ASSAUT_FINIR, ALLIANCE_POSER, ALLIANCE_ROMPRE ->
+              act(action, id, Integer.toString(other.getID()), 0);
+            case JOUEUR_FAIRE_VENIR, JOUEUR_KIT, JOUEUR_RETIRER, JOUEUR_ATTENTE -> act(action, someone.toString(), "", 0);
+            case JOUEUR_AJOUTER -> act(action, id, someone.toString(), 0);
             case ANNONCE -> act(action, "Titre", "Texte", 0);
             case MODE -> act(action, "", "", 1);
             case MANNEQUIN -> act(action, "", "", 1);
@@ -490,6 +493,8 @@ public final class AdminTests
             helper.assertTrue(wars.shieldLeft(enemy.getID(), server.overworld().getGameTime()) == 0, "bouclier pas retiré");
             helper.assertFalse(run(op, act(AdminAction.BOUCLIER_RETIRER, enemyId, "", 0)).ok(), "retrait d'un bouclier absent accepté");
 
+            v1Tools(helper, op, town, enemy, done);
+
             // Server
             expect(helper, run(op, act(AdminAction.ANNONCE, "Fête ce soir", "Sur la place", 0)), AdminAction.ANNONCE, done);
             helper.assertFalse(run(op, act(AdminAction.ANNONCE, "§a\n", "x", 0)).ok(), "annonce sans titre acceptée");
@@ -524,6 +529,8 @@ public final class AdminTests
 
             final Set<AdminAction> missing = EnumSet.allOf(AdminAction.class);
             missing.removeAll(done);
+            // Seen running for real in anAssaultFromTheTabletStartsAndEnds
+            missing.removeAll(EnumSet.of(AdminAction.ASSAUT_LANCER, AdminAction.ASSAUT_FINIR));
             helper.assertTrue(missing.isEmpty(), "actions jamais essayées pour l'opérateur : " + missing);
             helper.succeed();
         }
@@ -543,6 +550,160 @@ public final class AdminTests
             quit(op);
             quit(other);
         }
+    }
+
+    /**
+     * The tablet's tools for the V1 test game: war declared then opened, declared open at once, alliance signed and
+     * broken, Influence taken back, the town hall's level, the server's speed, and the actions on one player.
+     */
+    private static void v1Tools(final GameTestHelper helper, final ServerPlayer op, final IColony town, final IColony enemy, final Set<AdminAction> done)
+    {
+        final MinecraftServer server = op.server;
+        final String id = Integer.toString(town.getID());
+        final String enemyId = Integer.toString(enemy.getID());
+        final Wars wars = Wars.get(server);
+        wars.unshield(town.getID());
+        wars.unshield(enemy.getID());
+
+        // War: declared with its notice, then opened
+        expect(helper, run(op, act(AdminAction.GUERRE_DECLARER, id, enemyId, 0)), AdminAction.GUERRE_DECLARER, done);
+        helper.assertTrue(wars.declaredBy(town.getID(), enemy.getID()), "guerre non déclarée");
+        helper.assertFalse(Diplomacy.mayAssault(server, town.getID(), enemy.getID()), "préavis sauté sans le demander");
+        helper.assertFalse(run(op, act(AdminAction.GUERRE_DECLARER, id, enemyId, 1)).ok(), "seconde guerre entre les mêmes villes acceptée");
+        expect(helper, run(op, act(AdminAction.GUERRE_OUVRIR, id, enemyId, 0)), AdminAction.GUERRE_OUVRIR, done);
+        helper.assertTrue(Diplomacy.mayAssault(server, town.getID(), enemy.getID()), "préavis non levé");
+        helper.assertFalse(run(op, act(AdminAction.GUERRE_OUVRIR, id, enemyId, 0)).ok(), "préavis levé deux fois");
+        Diplomacy.forceEnd(server, town, enemy, Diplomacy.Issue.SANS_VAINQUEUR);
+        expect(helper, run(op, act(AdminAction.GUERRE_DECLARER, id, enemyId, 1)), AdminAction.GUERRE_DECLARER, done);
+        helper.assertTrue(Diplomacy.mayAssault(server, town.getID(), enemy.getID()), "guerre « sans préavis » pas ouverte");
+        helper.assertFalse(run(op, act(AdminAction.ALLIANCE_POSER, id, enemyId, 0)).ok(), "alliance acceptée en pleine guerre");
+        Diplomacy.forceEnd(server, town, enemy, Diplomacy.Issue.SANS_VAINQUEUR);
+
+        // Alliance: signed with its Influence, then broken
+        final fr.kodistan.interregne.politics.Alliances alliances = fr.kodistan.interregne.politics.Alliances.get(server);
+        final long influence = Influence.get(server, town.getID());
+        expect(helper, run(op, act(AdminAction.ALLIANCE_POSER, id, enemyId, 0)), AdminAction.ALLIANCE_POSER, done);
+        helper.assertTrue(alliances.areAllied(town.getID(), enemy.getID()), "alliance non posée");
+        helper.assertTrue(Influence.get(server, town.getID()) == influence + Config.INFLUENCE_ALLIANCE_SIGNED.get(),
+          "Influence de la signature absente : " + influence + " → " + Influence.get(server, town.getID()));
+        helper.assertFalse(run(op, act(AdminAction.ALLIANCE_POSER, id, enemyId, 0)).ok(), "alliance posée deux fois");
+        expect(helper, run(op, act(AdminAction.ALLIANCE_ROMPRE, id, enemyId, 0)), AdminAction.ALLIANCE_ROMPRE, done);
+        helper.assertFalse(alliances.areAllied(town.getID(), enemy.getID()), "alliance non rompue");
+        helper.assertFalse(run(op, act(AdminAction.ALLIANCE_ROMPRE, id, enemyId, 0)).ok(), "rupture d'une alliance absente acceptée");
+
+        // Influence taken back, never below zero
+        Influence.add(server, town.getID(), 30, "test");
+        final long before = Influence.get(server, town.getID());
+        expect(helper, run(op, act(AdminAction.RETRAIT_INFLUENCE, id, "", 10)), AdminAction.RETRAIT_INFLUENCE, done);
+        helper.assertTrue(Influence.get(server, town.getID()) == before - 10, "Influence non retirée");
+        expect(helper, run(op, act(AdminAction.RETRAIT_INFLUENCE, id, "", 10_000)), AdminAction.RETRAIT_INFLUENCE, done);
+        helper.assertTrue(Influence.get(server, town.getID()) == 0, "Influence sous zéro ou restante : " + Influence.get(server, town.getID()));
+        helper.assertFalse(run(op, act(AdminAction.RETRAIT_INFLUENCE, id, "", 1)).ok(), "retrait accepté à zéro");
+
+        // Town hall's level
+        final com.minecolonies.api.colony.buildings.IBuilding hall = town.getBuildingManager().getTownHall();
+        expect(helper, run(op, act(AdminAction.NIVEAU_HDV, id, "", 3)), AdminAction.NIVEAU_HDV, done);
+        helper.assertTrue(hall.getBuildingLevel() == 3, "hôtel de ville pas au niveau 3 : " + hall.getBuildingLevel());
+        expect(helper, run(op, act(AdminAction.NIVEAU_HDV, id, "", 1)), AdminAction.NIVEAU_HDV, done);
+        helper.assertTrue(hall.getBuildingLevel() == 1, "hôtel de ville pas redescendu au niveau 1");
+        helper.assertFalse(run(op, act(AdminAction.NIVEAU_HDV, id, "", 1)).ok(), "même niveau accepté");
+        helper.assertFalse(run(op, act(AdminAction.NIVEAU_HDV, id, "", 6)).ok(), "niveau 6 accepté");
+
+        // Speed
+        expect(helper, run(op, act(AdminAction.VITESSE, "", "", 5)), AdminAction.VITESSE, done);
+        helper.assertTrue(server.tickRateManager().tickrate() == 100F, "le serveur ne tourne pas ×5 : " + server.tickRateManager().tickrate());
+        expect(helper, run(op, act(AdminAction.VITESSE, "", "", 1)), AdminAction.VITESSE, done);
+        helper.assertTrue(server.tickRateManager().tickrate() == 20F, "vitesse normale pas revenue");
+
+        // One player: brought over, his kit, into the town and out, his wait lifted
+        final ServerPlayer recrue = player(helper, "admin_recrue", new BlockPos(6, 2, 6));
+        try
+        {
+            final String who = recrue.getUUID().toString();
+            expect(helper, run(op, act(AdminAction.JOUEUR_FAIRE_VENIR, who, "", 0)), AdminAction.JOUEUR_FAIRE_VENIR, done);
+            helper.assertTrue(near(recrue, op.getX(), op.getZ(), 1), "le joueur n'est pas venu");
+            helper.assertFalse(run(op, act(AdminAction.JOUEUR_FAIRE_VENIR, op.getUUID().toString(), "", 0)).ok(), "se faire venir soi-même accepté");
+            recrue.getInventory().clearContent();
+            expect(helper, run(op, act(AdminAction.JOUEUR_KIT, who, "", 0)), AdminAction.JOUEUR_KIT, done);
+            helper.assertTrue(recrue.getInventory().countItem(Items.STONE_PICKAXE) == 1 && recrue.getInventory().countItem(Items.BREAD) == 24,
+              "équipement de départ absent");
+            expect(helper, run(op, act(AdminAction.JOUEUR_AJOUTER, id, who, 0)), AdminAction.JOUEUR_AJOUTER, done);
+            helper.assertTrue(Membership.isMember(town, recrue.getUUID()), "le joueur n'a pas rejoint la ville");
+            helper.assertFalse(run(op, act(AdminAction.JOUEUR_AJOUTER, enemyId, who, 0)).ok(), "membre de deux villes accepté");
+            expect(helper, run(op, act(AdminAction.JOUEUR_RETIRER, who, "", 0)), AdminAction.JOUEUR_RETIRER, done);
+            helper.assertFalse(Membership.isMember(town, recrue.getUUID()), "le joueur est resté dans la ville");
+            helper.assertTrue(Membership.isMember(town, op.getUUID()), "le propriétaire a quitté la ville avec lui");
+            helper.assertFalse(run(op, act(AdminAction.JOUEUR_RETIRER, op.getUUID().toString(), "", 0)).ok(), "dernier membre retiré : ville abandonnée");
+            final fr.kodistan.interregne.politics.membres.MembresData membres = fr.kodistan.interregne.politics.membres.MembresData.get(server);
+            membres.attendre(recrue.getUUID(), fr.kodistan.interregne.politics.membres.Membres.now() + fr.kodistan.interregne.politics.membres.Regles.ATTENTE);
+            expect(helper, run(op, act(AdminAction.JOUEUR_ATTENTE, who, "", 0)), AdminAction.JOUEUR_ATTENTE, done);
+            helper.assertTrue(membres.attenteFin(recrue.getUUID()) <= fr.kodistan.interregne.politics.membres.Membres.now(), "attente non levée");
+            helper.assertFalse(run(op, act(AdminAction.JOUEUR_ATTENTE, who, "", 0)).ok(), "attente levée deux fois");
+        }
+        finally
+        {
+            quit(recrue);
+        }
+    }
+
+    /** From the tablet: a war declared open, an assault launched on it, then its chrono run out; the war stays. */
+    @GameTest(template = "empty", batch = "admin_assaut", timeoutTicks = 400)
+    public static void anAssaultFromTheTabletStartsAndEnds(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        floor(helper, new BlockPos(-20, 1, -20), new BlockPos(60, 1, 60));
+        final ServerPlayer op = op(helper, new BlockPos(1, 2, 1));
+        final ServerPlayer defender = player(helper, "admin_defense", new BlockPos(3, 2, 1));
+        final IColony a = town(helper, op, "Tablette A", new BlockPos(2, 2, 2));
+        final IColony d = town(helper, defender, "Tablette D", new BlockPos(40, 2, 40));
+        final String ida = Integer.toString(a.getID());
+        final String idd = Integer.toString(d.getID());
+        final Runnable clean = () -> {
+            if (Wars.get(server).declaredBy(a.getID(), d.getID()))
+            {
+                Diplomacy.forceEnd(server, a, d, Diplomacy.Issue.SANS_VAINQUEUR);
+            }
+            drop(helper, a, d);
+            quit(op);
+            quit(defender);
+        };
+        try
+        {
+            helper.assertFalse(run(op, act(AdminAction.ASSAUT_LANCER, ida, idd, 0)).ok(), "assaut accepté sans guerre");
+            expect(helper, run(op, act(AdminAction.GUERRE_DECLARER, ida, idd, 1)), AdminAction.GUERRE_DECLARER, EnumSet.noneOf(AdminAction.class));
+            helper.assertFalse(run(op, act(AdminAction.ASSAUT_FINIR, ida, idd, 0)).ok(), "fin d'un assaut absent acceptée");
+            expect(helper, run(op, act(AdminAction.ASSAUT_LANCER, ida, idd, 0)), AdminAction.ASSAUT_LANCER, EnumSet.noneOf(AdminAction.class));
+            helper.assertTrue(WarAssaults.assaulting(a.getID(), d.getID()), "l'assaut ne tourne pas");
+            helper.assertFalse(run(op, act(AdminAction.ASSAUT_LANCER, ida, idd, 0)).ok(), "second assaut simultané accepté");
+        }
+        catch (final RuntimeException e)
+        {
+            clean.run();
+            throw e;
+        }
+        helper.runAfterDelay(20, () -> {
+            try
+            {
+                expect(helper, run(op, act(AdminAction.ASSAUT_FINIR, ida, idd, 0)), AdminAction.ASSAUT_FINIR, EnumSet.noneOf(AdminAction.class));
+            }
+            catch (final RuntimeException e)
+            {
+                clean.run();
+                throw e;
+            }
+        });
+        helper.runAfterDelay(80, () -> {
+            try
+            {
+                helper.assertFalse(WarAssaults.assaulting(a.getID(), d.getID()), "l'assaut tourne encore après la fin du chrono");
+                helper.assertTrue(Wars.get(server).declaredBy(a.getID(), d.getID()), "la fin de l'assaut a fini la guerre");
+                helper.succeed();
+            }
+            finally
+            {
+                clean.run();
+            }
+        });
     }
 
     private static void expect(final GameTestHelper helper, final AdminActions.Result result, final AdminAction action, final Set<AdminAction> done)

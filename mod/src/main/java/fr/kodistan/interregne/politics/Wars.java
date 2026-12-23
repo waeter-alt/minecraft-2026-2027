@@ -83,6 +83,18 @@ public final class Wars extends SavedData
         fr.kodistan.interregne.admin.AdminJournal.warDeclared(attacker, defender);
     }
 
+    /** /admin: the notice of a war already declared is over now, without a second declaration in the journal. */
+    public boolean open(final int attacker, final int defender, final long now, final long noticeTicks)
+    {
+        if (!declaredBy(attacker, defender) || noticeLeft(attacker, defender, now, noticeTicks) == 0)
+        {
+            return false;
+        }
+        declared.put(key(attacker, defender), now - noticeTicks - 1);
+        setDirty();
+        return true;
+    }
+
     /** A war as /admin lists it. */
     public record War(int attacker, int defender, long declaredAt)
     {

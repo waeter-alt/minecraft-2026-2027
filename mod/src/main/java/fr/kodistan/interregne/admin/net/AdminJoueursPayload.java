@@ -20,8 +20,9 @@ public record AdminJoueursPayload(List<JoueurRow> joueurs) implements CustomPack
      * @param orPorte   Couronnes in the main inventory, -1 when offline (shown "—")
      * @param banque    Imperial Bank balance
      * @param lieu      "Cité", "Arène : Jungle", "Donjon 1", "Monde"… ("" when offline)
+     * @param attenteS  seconds left of his wait after leaving a town, 0 without one
      */
-    public record JoueurRow(UUID uuid, String nom, String ville, boolean enLigne, long orPorte, long banque, boolean intendant, String lieu)
+    public record JoueurRow(UUID uuid, String nom, String ville, boolean enLigne, long orPorte, long banque, boolean intendant, String lieu, long attenteS)
     {
         public JoueurRow
         {
@@ -40,12 +41,13 @@ public record AdminJoueursPayload(List<JoueurRow> joueurs) implements CustomPack
             buf.writeVarLong(r.banque());
             buf.writeBoolean(r.intendant());
             buf.writeUtf(r.lieu(), 24);
+            buf.writeVarLong(r.attenteS());
         }
 
         static JoueurRow read(final FriendlyByteBuf buf)
         {
             return new JoueurRow(UUIDUtil.STREAM_CODEC.decode(buf), buf.readUtf(16), buf.readUtf(40), buf.readBoolean(), buf.readLong(),
-              buf.readVarLong(), buf.readBoolean(), buf.readUtf(24));
+              buf.readVarLong(), buf.readBoolean(), buf.readUtf(24), buf.readVarLong());
         }
     }
 

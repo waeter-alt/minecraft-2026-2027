@@ -41,10 +41,21 @@ public final class StarterKit
         {
             return;
         }
+        if (!give(player))
+        {
+            return;
+        }
+        persisted.putBoolean(GIVEN, true);
+        player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
+    }
+
+    /** Hands the kit (what does not fit falls at his feet); false when the wand's mod is missing. Also /admin. */
+    public static boolean give(final ServerPlayer player)
+    {
         final ItemStack wand = new ItemStack(BuiltInRegistries.ITEM.get(WAND));
         if (wand.is(Items.AIR))
         {
-            return;
+            return false;
         }
         for (final ItemStack stack : List.of(wand,
           new ItemStack(Items.STONE_SWORD),
@@ -60,7 +71,6 @@ public final class StarterKit
                 player.drop(stack, false);
             }
         }
-        persisted.putBoolean(GIVEN, true);
-        player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);
+        return true;
     }
 }
