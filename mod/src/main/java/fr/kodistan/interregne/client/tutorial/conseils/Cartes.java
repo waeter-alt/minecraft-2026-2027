@@ -124,7 +124,7 @@ public final class Cartes
 
     /**
      * The objective the card writes: the one followed, except that the town hall's upgrade only becomes the task once the
-     * binôme, the paths, the terraforming and the gold are done (decision 9.6, {@code Parcours.AVANT_NIVEAU2}). Parcours.suivi
+     * binôme, the terraforming, the paths and the gold are done (decision 9.6, {@code Parcours.AVANT_NIVEAU2}). Parcours.suivi
      * already says so when the town can pay; this holds the same line whoever built the context.
      */
     @Nullable

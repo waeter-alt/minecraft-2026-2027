@@ -84,17 +84,40 @@ abstract class Geste
             }
             case "glisser", "glisse", "deplacer":
             {
-                int bouton = 0;
-                if (!args.isEmpty() && args.get(args.size() - 1).equalsIgnoreCase("droit"))
+                // « en S » : durée du glissé (0,5 s par défaut) ; « images N » : N captures pendant le geste, bouton tenu
+                long ms = 500;
+                int images = 0;
+                final int en = indexOf(args, "en");
+                if (en >= 0 && en + 1 < args.size())
                 {
-                    bouton = 1;
-                    args.remove(args.size() - 1);
+                    ms = Math.max(50, duree(args.get(en + 1), 30));
+                    args.subList(en, en + 2).clear();
+                }
+                final int img = indexOf(args, "images");
+                if (img >= 0 && img + 1 < args.size())
+                {
+                    images = (int) Math.max(0, Math.min(12, nombre(args.get(img + 1))));
+                    args.subList(img, img + 2).clear();
+                }
+                final List<Integer> mods = new ArrayList<>();
+                int bouton = 0;
+                while (!args.isEmpty() && (args.get(args.size() - 1).equalsIgnoreCase("droit") || modificateur(args.get(args.size() - 1)) > 0))
+                {
+                    final String mot = args.remove(args.size() - 1);
+                    if (mot.equalsIgnoreCase("droit"))
+                    {
+                        bouton = 1;
+                    }
+                    else
+                    {
+                        mods.add(0, modificateur(mot));
+                    }
                 }
                 if (args.size() != 4)
                 {
-                    throw new IllegalArgumentException("attendu : glisser X1 Y1 X2 Y2 [droit]");
+                    throw new IllegalArgumentException("attendu : glisser X1 Y1 X2 Y2 [droit] [maj|ctrl|alt] [en S] [images N]");
                 }
-                return new Glisser(x(args.get(0)), y(args.get(1)), x(args.get(2)), y(args.get(3)), bouton);
+                return new Glisser(x(args.get(0)), y(args.get(1)), x(args.get(2)), y(args.get(3)), bouton, mods, ms, images);
             }
             case "touche", "touches", "appuyer", "appuie":
             {
@@ -747,18 +770,26 @@ abstract class Geste
         private final double x2;
         private final double y2;
         private final int bouton;
+        private final List<Integer> mods;
+        private final long ms;
+        private final int images;
+        private int prises;
         private int phase;
         private long debut;
         private Geste mouvement;
         private String depart;
 
-        Glisser(final double x1, final double y1, final double x2, final double y2, final int bouton)
+        Glisser(final double x1, final double y1, final double x2, final double y2, final int bouton, final List<Integer> mods, final long ms,
+                final int images)
         {
             this.x1 = x1;
             this.y1 = y1;
             this.x2 = x2;
             this.y2 = y2;
             this.bouton = bouton;
+            this.mods = mods;
+            this.ms = ms;
+            this.images = images;
         }
 
         @Override
@@ -776,6 +807,10 @@ abstract class Geste
                         return false;
                     }
                     depart = mc.screen == null ? JoueurDirect.cible(mc) : JoueurDirect.sousCurseur(mc, JoueurDirect.guiX(mc, x1), JoueurDirect.guiY(mc, y1));
+                    for (final int key : mods)
+                    {
+                        JoueurDirect.touche(mc, key, GLFW.GLFW_PRESS);
+                    }
                     final JoueurDirect.Temoin temoin = JoueurDirect.bouton(mc, bouton, GLFW.GLFW_PRESS);
                     if (temoin.annule)
                     {
@@ -789,14 +824,25 @@ abstract class Geste
                 case 1 -> {
                     if (mouvement == null)
                     {
-                        mouvement = mc.screen != null ? new Trajet(x2, y2, 500) : new Viser(x2, y2);
+                        mouvement = mc.screen != null ? new Trajet(x2, y2, ms) : new Viser(x2, y2);
                     }
-                    if (!mouvement.cadre(mc, t - debut))
+                    final boolean arrive = mouvement.cadre(mc, t - debut);
+                    // La k-ième image tombe à k/N du glissé (la dernière juste avant de relâcher), une par image du jeu au plus
+                    if (prises < images && (arrive || t - debut >= ms * (prises + 1) / images))
+                    {
+                        prises++;
+                        JoueurDirect.captureIntermediaire(mc, prises);
+                    }
+                    if (!arrive || prises < images)
                     {
                         return false;
                     }
                     JoueurDirect.bouton(mc, bouton, GLFW.GLFW_RELEASE);
-                    JoueurDirect.note("glisser " + px(x1, y1) + " -> " + px(x2, y2) + " ; départ : " + depart + " ; arrivée : "
+                    for (int i = mods.size() - 1; i >= 0; i--)
+                    {
+                        JoueurDirect.touche(mc, mods.get(i), GLFW.GLFW_RELEASE);
+                    }
+                    JoueurDirect.note("glisser " + (mods.isEmpty() ? "" : "(" + mods.size() + " touche(s) tenue(s)) ") + px(x1, y1) + " -> " + px(x2, y2) + " ; départ : " + depart + " ; arrivée : "
                                       + (mc.screen == null ? JoueurDirect.cible(mc) : JoueurDirect.sousCurseur(mc, JoueurDirect.guiX(mc, x2), JoueurDirect.guiY(mc, y2))));
                     return true;
                 }

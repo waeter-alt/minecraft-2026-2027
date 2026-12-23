@@ -491,7 +491,7 @@ class ConseilsChoixTest
     @Test
     void cheminCategoriePuisCartePuisValider()
     {
-        final Contexte ctx = acte2().action(Parcours.INVITATION).bati("residence", 1, 1, 1, 1, 1).ctx(true);
+        final Contexte ctx = acte2().action(Parcours.INVITATION).bati("residence", 1, 1, 1, 1, 1).action(Parcours.TERRASSEMENT).ctx(true);
         assertEquals(Parcours.CHEMINS, ctx.suivi().id());
         final Conseil categorie = Acte1.catalogue(avec(ctx, "categorie", "", "selection", ""));
         assertEquals(Anchors.category("GROUNDS"), categorie.ancre());
@@ -504,7 +504,7 @@ class ConseilsChoixTest
         assertEquals(Anchors.BUILD_PATH_CONFIRM, valider.ancre());
         assertNull(valider.texte());
         // Launched, the mode stays open for the next stretch: said once, in the screen where it was done only
-        final Contexte fait = acte2().action(Parcours.INVITATION).bati("residence", 1, 1, 1, 1, 1).action(Parcours.CHEMIN).ctx(true);
+        final Contexte fait = acte2().action(Parcours.INVITATION).bati("residence", 1, 1, 1, 1, 1).action(Parcours.TERRASSEMENT).action(Parcours.CHEMIN).ctx(true);
         final Conseil lance = Acte1.construction(visibles(avec(fait, "pose", "non", "batiment", "", "ici", Parcours.CHEMIN), Anchors.BUILD_PATH_HINT));
         assertEquals(Acte1.CHEMIN_LANCE, lance.texte());
         assertTrue(lance.compris());
@@ -513,12 +513,12 @@ class ConseilsChoixTest
         assertTrue(plusTard == null || !Acte1.CHEMIN_LANCE.equals(plusTard.texte()));
     }
 
-    /** « Aplanis une zone »: Aménagements, the tool's card, then in the build mode the gesture, the frame, and the end. */
+    /** « Aplanis une zone », just before the path: Aménagements, the tool's card, then in the build mode the held gesture and the end. */
     @Test
     void terraformationCategorieCartePuisOutil()
     {
-        final E apresChemin = acte2().action(Parcours.INVITATION).bati("residence", 1, 1, 1, 1, 1).action(Parcours.CHEMIN);
-        final Contexte ctx = apresChemin.ctx(true);
+        final E apresMaisons = acte2().action(Parcours.INVITATION).bati("residence", 1, 1, 1, 1, 1);
+        final Contexte ctx = apresMaisons.ctx(true);
         assertEquals(Parcours.TERRAFORMATION, ctx.suivi().id());
         final Conseil categorie = Acte1.catalogue(avec(ctx, "categorie", "", "selection", ""));
         assertEquals(Anchors.category("GROUNDS"), categorie.ancre());
@@ -527,30 +527,23 @@ class ConseilsChoixTest
         final Conseil carte = Acte1.catalogue(visibles(avec(ctx, "categorie", "GROUNDS", "selection", ""), Anchors.CATALOGUE_TERRA));
         assertEquals(Anchors.CATALOGUE_TERRA, carte.ancre());
         assertNull(carte.texte());
-        // The tool: one sentence until a zone is set, then the frame on its validation (when the dock marks it)
-        final Contexte outil = avec(ctx, "pose", "non", "batiment", "", "terra", "oui", "zones", "0", "rien", "non", "ici", "");
+        // The tool: the held gesture in one sentence, and nothing to validate (no frame, no second step)
+        final Contexte outil = avec(ctx, "pose", "non", "batiment", "", "terra", "oui", "ici", "");
         final Conseil poser = Acte1.construction(outil);
-        assertEquals(Acte1.TERRA_POSE, poser.texte());
+        assertEquals("Maintiens le clic et glisse sur le sol.", poser.texte());
         assertNull(poser.cible());
+        assertNull(poser.ancre());
         assertFalse(poser.compris());
-        final Contexte zone = avec(ctx, "pose", "non", "batiment", "", "terra", "oui", "zones", "1", "rien", "non", "ici", "");
-        assertNull(Acte1.construction(zone));
-        final Conseil valider = Acte1.construction(visibles(zone, Anchors.BUILD_TERRA_CONFIRM));
-        assertEquals(Anchors.BUILD_TERRA_CONFIRM, valider.ancre());
-        assertNull(valider.texte());
-        // Flat ground: the grey button's reason, and what to try
-        assertEquals(Acte1.TERRA_RIEN, Acte1.construction(visibles(avec(zone, "rien", "oui"), Anchors.BUILD_TERRA_CONFIRM)).texte());
-        // Done: the mode stays open
-        final Contexte fait = apresChemin.action(Parcours.TERRASSEMENT).ctx(true);
-        final Conseil fin = Acte1.construction(avec(fait, "pose", "non", "batiment", "", "terra", "oui", "zones", "0", "rien", "non", "ici", Parcours.TERRASSEMENT));
+        // Done at the first pass: the mode stays open, and the path is what the card follows next
+        final E apresGeste = apresMaisons.action(Parcours.TERRASSEMENT);
+        final Contexte fait = apresGeste.ctx(true);
+        assertEquals(Parcours.CHEMINS, fait.suivi().id());
+        final Conseil fin = Acte1.construction(avec(fait, "pose", "non", "batiment", "", "terra", "oui", "ici", Parcours.TERRASSEMENT));
         assertEquals(Acte1.TERRA_FAIT, fin.texte());
         assertTrue(fin.compris());
-        // Done on ground already flat (the zone is still there and changes nothing): said, the player did nothing wrong
-        assertEquals(Acte1.TERRA_PLAT,
-          Acte1.construction(avec(fait, "pose", "non", "batiment", "", "terra", "oui", "zones", "1", "rien", "oui", "ici", Parcours.TERRASSEMENT)).texte());
         // Later, or before the step is open: the tool is left alone
-        assertNull(Acte1.construction(avec(fait, "pose", "non", "batiment", "", "terra", "oui", "zones", "0", "rien", "non", "ici", "")));
-        assertNull(Acte1.construction(avec(acte2().ctx(true), "pose", "non", "batiment", "", "terra", "oui", "zones", "0", "rien", "non", "ici", "")));
+        assertNull(Acte1.construction(avec(fait, "pose", "non", "batiment", "", "terra", "oui", "ici", "")));
+        assertNull(Acte1.construction(avec(acte2().ctx(true), "pose", "non", "batiment", "", "terra", "oui", "ici", "")));
     }
 
     @Test

@@ -29,6 +29,11 @@ import java.util.Properties;
  * with their measures, into {@code interregne_terrain_accidente.txt} at the root of the world, where the scenario
  * {@code terrain-avant} and the doc read them.
  * <p>
+ * Terraformation v2 adds two spots around the same flat one, looked for once the first ones are chosen so that those never
+ * move: {@code raide16} (a slope of about 16 blocks of relief over the square, the refusal of Duncan's screen 7) and
+ * {@code creux24} (a wooded hollow of about 24). When the hollow found has fewer than {@link #BOISE} trunks, oaks are planted
+ * on it ({@code /place feature}) and the line says so.
+ * <p>
  * Keys: {@code rayon} (half side of the square scanned around the original spawn, default 224), {@code portee} (largest
  * distance on each axis between the flat spot and another one, default 56: the whole square stays inside the 5 chunks a new
  * town claims).
@@ -42,6 +47,15 @@ final class TerrainAccidente implements ScenarioRunner.WithoutColony
     /** Least distance between the centres of two spots, and between the flat spot and any other one. */
     private static final int APART = 24;
     private static final int NEAR = 26;
+    static final String RAIDE = "raide16";
+    static final String CREUX_BOISE = "creux24";
+    /** Trunks on its square for the hollow to count as wooded. */
+    private static final int BOISE = 6;
+    /**
+     * Second reach tried for an added spot the first reach does not hold: the town's territory goes 5 chunks around the
+     * town hall's chunk (80 blocks at least), so a small building 72 blocks away still stands inside it.
+     */
+    private static final int LOIN = 72;
 
     /** The kinds of spot, scarcest first: the greedy pick serves them in this order. */
     enum Kind
@@ -160,6 +174,26 @@ final class TerrainAccidente implements ScenarioRunner.WithoutColony
                 file.add(line(key(spot.kind()), spot));
                 lines.add("PASS emplacement " + spot.describe() + String.format(Locale.ROOT, ", à %.0f blocs du plat", Math.hypot(spot.x() - flat.x(), spot.z() - flat.z())));
             }
+            final List<Spot> taken = new ArrayList<>(picked);
+            for (final String key : List.of(RAIDE, CREUX_BOISE))
+            {
+                Spot extra = extra(key, flat, taken, ground, water, trunk, x0, z0, reach, reach >= LOIN);
+                if (extra == null && reach < LOIN)
+                {
+                    extra = extra(key, flat, taken, ground, water, trunk, x0, z0, LOIN, true);
+                }
+                if (extra == null)
+                {
+                    continue;
+                }
+                if (key.equals(CREUX_BOISE) && extra.trunks() < BOISE)
+                {
+                    extra = boiser(level, extra);
+                }
+                taken.add(extra);
+                file.add(line(key, extra));
+                lines.add("PASS emplacement " + extra.describe() + String.format(Locale.ROOT, ", à %.0f blocs du plat", Math.hypot(extra.x() - flat.x(), extra.z() - flat.z())));
+            }
             try
             {
                 Files.write(server.getWorldPath(LevelResource.ROOT).resolve(FILE), file, StandardCharsets.UTF_8);
@@ -243,6 +277,138 @@ final class TerrainAccidente implements ScenarioRunner.WithoutColony
             picked.add(best);
         }
         return picked;
+    }
+
+    /**
+     * The best square of this added kind within reach of the flat spot and clear of the spots already taken, or null (with
+     * a FAIL line that lists the nearest misses). Every column is tried, not one in {@link #STEP}: these reliefs are scarce.
+     */
+    @Nullable
+    private Spot extra(final String key, final Spot flat, final List<Spot> taken, final int[][] ground, final boolean[][] water, final boolean[][] trunk,
+      final int x0, final int z0, final int reach, final boolean last)
+    {
+        final int half = SIDE / 2;
+        final int n = ground.length;
+        final boolean raide = key.equals(RAIDE);
+        final int target = raide ? 16 : 24;
+        Spot best = null;
+        final List<Spot> misses = new ArrayList<>();
+        for (int i = Math.max(half, flat.x() - x0 - reach); i <= Math.min(n - half - 1, flat.x() - x0 + reach); i++)
+        {
+            for (int j = Math.max(half, flat.z() - z0 - reach); j <= Math.min(n - half - 1, flat.z() - z0 + reach); j++)
+            {
+                final int x = x0 + i;
+                final int z = z0 + j;
+                if (Math.hypot(x - flat.x(), z - flat.z()) < NEAR)
+                {
+                    continue;
+                }
+                boolean free = true;
+                for (final Spot other : taken)
+                {
+                    free &= Math.hypot(x - other.x(), z - other.z()) >= APART;
+                }
+                if (!free)
+                {
+                    continue;
+                }
+                int min = Integer.MAX_VALUE;
+                int max = Integer.MIN_VALUE;
+                int wet = 0;
+                int trunks = 0;
+                long rim = 0;
+                int rimCount = 0;
+                long core = 0;
+                int coreCount = 0;
+                for (int a = -half; a <= half; a++)
+                {
+                    for (int b = -half; b <= half; b++)
+                    {
+                        final int g = ground[i + a][j + b];
+                        wet += water[i + a][j + b] ? 1 : 0;
+                        trunks += trunk[i + a][j + b] ? 1 : 0;
+                        min = Math.min(min, g);
+                        max = Math.max(max, g);
+                        if (Math.abs(a) == half || Math.abs(b) == half)
+                        {
+                            rim += g;
+                            rimCount++;
+                        }
+                        else if (Math.abs(a) <= 2 && Math.abs(b) <= 2)
+                        {
+                            core += g;
+                            coreCount++;
+                        }
+                    }
+                }
+                if (wet > 0)
+                {
+                    continue;
+                }
+                final int relief = max - min;
+                final int hollow = (int) Math.round((double) rim / rimCount - (double) core / coreCount);
+                // A slope, not a pit nor a peak, for raide16; a real hollow, the more wooded the better, for creux24
+                final double score = raide ? Math.abs(relief - target) * 2 + Math.abs(hollow) + trunks * 0.2
+                                       : Math.abs(relief - target) * 2 - Math.min(trunks, BOISE) + (hollow >= 4 ? 0 : 6);
+                final Spot spot = new Spot(key, x, ground[i][j], z, min, max, wet, trunks, hollow, score);
+                if (Math.abs(relief - target) > 2)
+                {
+                    if (Math.abs(relief - target) <= 10)
+                    {
+                        misses.add(spot);
+                    }
+                    continue;
+                }
+                if (best == null || score < best.score())
+                {
+                    best = spot;
+                }
+            }
+        }
+        if (best == null && last)
+        {
+            misses.sort(Comparator.comparingDouble(Spot::score));
+            lines.add("FAIL aucun emplacement " + key + " (dénivelé " + (target - 2) + " à " + (target + 2) + " sur " + SIDE + " x " + SIDE
+                        + ", sans eau) à " + reach + " blocs du plat ; les plus proches : " + misses.stream().limit(5).map(Spot::describe).toList());
+        }
+        return best;
+    }
+
+    /** Oaks planted on the grass of this hollow's square, one column in four, until it counts as wooded; measured again. */
+    private Spot boiser(final ServerLevel level, final Spot spot)
+    {
+        final MinecraftServer server = level.getServer();
+        final int half = SIDE / 2;
+        for (int a = -half + 1; a <= half; a += 4)
+        {
+            for (int b = -half + 1; b <= half; b += 4)
+            {
+                final int x = spot.x() + a + (b / 4 & 1);
+                final int z = spot.z() + b;
+                final Terrain.Probe probe = Terrain.probe(level, x, z);
+                if (probe.water() || !level.getBlockState(new BlockPos(x, probe.ground() + 1, z)).isAir())
+                {
+                    continue;
+                }
+                server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withPermission(4).withSuppressedOutput(),
+                  "place feature minecraft:oak " + x + " " + (probe.ground() + 1) + " " + z);
+            }
+        }
+        int trunks = 0;
+        for (int a = -half; a <= half; a++)
+        {
+            for (int b = -half; b <= half; b++)
+            {
+                final Terrain.Probe probe = Terrain.probe(level, spot.x() + a, spot.z() + b);
+                final BlockPos above = new BlockPos(spot.x() + a, probe.ground() + 1, spot.z() + b);
+                if (level.getBlockState(above).is(BlockTags.LOGS) && Terrain.treeLog(level, above))
+                {
+                    trunks++;
+                }
+            }
+        }
+        lines.add("creux24 : " + spot.trunks() + " troncs naturels seulement, chênes plantés (/place feature minecraft:oak) : " + trunks + " troncs");
+        return new Spot(spot.kind(), spot.x(), spot.y(), spot.z(), spot.min(), spot.max(), spot.water(), trunks, spot.hollow(), spot.score());
     }
 
     /**
@@ -359,7 +525,7 @@ final class TerrainAccidente implements ScenarioRunner.WithoutColony
     }
 
     /**
-     * The spots written by this scenario into a world, by key (plat, douce, forte, foret, rive, creux).
+     * The spots written by this scenario into a world, by key (plat, douce, forte, foret, rive, creux, raide16, creux24).
      */
     static java.util.Map<String, BlockPos> read(final MinecraftServer server) throws IOException
     {

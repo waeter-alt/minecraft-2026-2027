@@ -214,8 +214,19 @@ public final class TerritoireLisseTests
             final BlockPos piedForet = o.offset(foret[0], 1, foret[1]);
             arbre(level, piedRase);
             arbre(level, piedForet);
+            // Comme sous un vrai arbre : de la terre nue sous le tronc
+            level.setBlock(piedRase.below(), Blocks.DIRT.defaultBlockState(), DRAPEAUX);
+            int arbreRase = 0;
+            for (final BlockPos at : BlockPos.betweenClosed(piedRase.offset(-3, 0, -3), piedRase.offset(3, 8, 3)))
+            {
+                arbreRase += level.getBlockState(at).isAir() ? 0 : 1;
+            }
 
             final TerritoireLisse.Chantier c = lisser(level, o, cx, cz, false);
+            // Le vrai compte de l'abattage (bûches, feuilles, souche recouverte) à la place du forfait de 100 par arbre
+            check(c.blocs() == arbreRase + 1, "blocs comptés " + c.blocs() + " pour un arbre de " + arbreRase + " blocs et sa souche ; " + c.ligne());
+            check(level.getBlockState(piedRase.below()).is(Blocks.GRASS_BLOCK), "souche de l'arbre abattu pas recouverte d'herbe : "
+              + level.getBlockState(piedRase.below()));
             for (final BlockPos at : BlockPos.betweenClosed(piedRase.offset(-3, -1, -3), piedRase.offset(3, 8, 3)))
             {
                 final BlockState s = level.getBlockState(at);
@@ -273,7 +284,7 @@ public final class TerritoireLisseTests
         final BlockPos o = helper.absolutePos(new BlockPos(1, BAS, 1));
         final int h = o.getY();
         terrain(level, o, R, (dx, dz) -> h);
-        // La bosse sur un carré à part, hors de l'emprise de l'hôtel de ville au niveau max + 10 (laissée au sol automatique)
+        // La bosse sur un carré à part, hors de l'emprise de l'hôtel de ville au niveau max + 25 (laissée au sol automatique)
         final BlockPos carre = o.offset(44, 0, 0);
         terrain(level, carre, CARRE, (dx, dz) -> dx == 0 && dz == 0 ? h + 2 : h);
         garder(level, carre, true);

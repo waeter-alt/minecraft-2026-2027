@@ -14,6 +14,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+
 /**
  * A hut placed with the build tool must not overlap a building of the colony: MineColonies places it anyway and the
  * builder then flattens the old building in silence (warehouse under the depot, town hall under the academy, playtest
@@ -78,6 +82,27 @@ public final class PlacementOverlap
         Blueprint charger(String pack, String path);
     }
 
+    /** The extent of a plan placed at {@code pos} with {@code rotMir}, or null when the plan cannot be read. */
+    @FunctionalInterface
+    private interface Boite
+    {
+        @Nullable
+        BoundingBox de(String pack, String path, BlockPos pos, RotationMirror rotMir);
+    }
+
+    private record Forme(String pack, String path, RotationMirror rotMir)
+    {
+    }
+
+    /**
+     * Server side, the extent of each plan at the origin, per pack, plan and rotation (empty when unreadable). Structurize
+     * reads and unzips a plan at every call: four or five plans read per placement tick made it last 135 to 193 ms
+     * (terraformation v2, T5). The extent only depends on the plan's file, so it is read once.
+     */
+    private static final Map<Forme, Optional<BoundingBox>> BOITES = new ConcurrentHashMap<>();
+    /** Server side, the ground anchor offset of each plan ({@link #plateau}), read once for the same reason. */
+    private static final Map<Forme, Optional<Integer>> ANCRES_SOL = new ConcurrentHashMap<>();
+
     /** The footprint of a blueprint about to be placed at {@code pos}, at its highest level (server side: the plans are read here). */
     public static BoundingBox maxLevelBox(
       final Level world,
@@ -87,8 +112,7 @@ public final class PlacementOverlap
       final BlockPos pos,
       final RotationMirror rotMir)
     {
-        return maxLevelBox(world, box(ColonyUtils.calculateCorners(pos, world, blueprint, rotMir)), packName, blueprintPath, pos, rotMir,
-          (pack, path) -> load(world, pack, path));
+        return maxLevelBox(box(ColonyUtils.calculateCorners(pos, world, blueprint, rotMir)), packName, blueprintPath, pos, rotMir, boiteServeur(world));
     }
 
     /**
@@ -104,16 +128,27 @@ public final class PlacementOverlap
       final RotationMirror rotMir,
       final Chargeur chargeur)
     {
+        return maxLevelBox(current, packName, blueprintPath, pos, rotMir, boite(world, chargeur));
+    }
+
+    private static BoundingBox maxLevelBox(
+      final BoundingBox current,
+      final String packName,
+      final String blueprintPath,
+      final BlockPos pos,
+      final RotationMirror rotMir,
+      final Boite boite)
+    {
         if (cheminNiveau(blueprintPath, 0) == null)
         {
             return current;
         }
         for (int max = HIGHEST_LEVEL; max > niveauDuChemin(blueprintPath); max--)
         {
-            final Blueprint blueprint = chargeur.charger(packName, cheminNiveau(blueprintPath, max));
-            if (blueprint != null)
+            final BoundingBox higher = boite.de(packName, cheminNiveau(blueprintPath, max), pos, rotMir);
+            if (higher != null)
             {
-                return union(current, box(ColonyUtils.calculateCorners(pos, world, blueprint, rotMir)));
+                return union(current, higher);
             }
         }
         return current;
@@ -122,8 +157,8 @@ public final class PlacementOverlap
     /** The extent of a building of the colony, at its maximum level when it is near {@code near} (server side). */
     public static BoundingBox existingBox(final Level world, final IBuilding building, final BoundingBox near)
     {
-        return existingBox(world, box(building.getCorners()), building.getBuildingLevel(), building.getMaxBuildingLevel(), building.getStructurePack(),
-          building.getBlueprintPath(), building.getPosition(), building.getRotationMirror(), near, (pack, path) -> load(world, pack, path));
+        return existingBox(box(building.getCorners()), building.getBuildingLevel(), building.getMaxBuildingLevel(), building.getStructurePack(),
+          building.getBlueprintPath(), building.getPosition(), building.getRotationMirror(), near, boiteServeur(world));
     }
 
     /**
@@ -142,13 +177,27 @@ public final class PlacementOverlap
       final BoundingBox near,
       final Chargeur chargeur)
     {
+        return existingBox(current, level, maxLevel, pack, path, pos, rotMir, near, boite(world, chargeur));
+    }
+
+    private static BoundingBox existingBox(
+      final BoundingBox current,
+      final int level,
+      final int maxLevel,
+      final String pack,
+      final String path,
+      final BlockPos pos,
+      final RotationMirror rotMir,
+      final BoundingBox near,
+      final Boite boite)
+    {
         if (!current.inflatedBy(MAX_LEVEL_MARGIN).intersects(near) || level >= maxLevel)
         {
             return current;
         }
         final String higher = cheminNiveau(path, maxLevel);
-        final Blueprint max = higher == null ? null : chargeur.charger(pack, higher);
-        return max == null ? current : union(current, box(ColonyUtils.calculateCorners(pos, world, max, rotMir)));
+        final BoundingBox max = higher == null ? null : boite.de(pack, higher, pos, rotMir);
+        return max == null ? current : union(current, max);
     }
 
     /**
@@ -163,15 +212,48 @@ public final class PlacementOverlap
         return plan == null ? Integer.MIN_VALUE : pos.getY() - com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils.getGroundAnchorOffset(plan, 1);
     }
 
+    /** {@link #plateau(BlockPos, String, String, Chargeur)} server side, each plan read once. */
+    public static int plateau(final Level world, final BlockPos pos, final String pack, final String path)
+    {
+        return ANCRES_SOL.computeIfAbsent(new Forme(pack, path, RotationMirror.NONE), f -> {
+            final Blueprint plan = load(world, pack, path);
+            return plan == null ? Optional.empty() : Optional.of(com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils.getGroundAnchorOffset(plan, 1));
+        }).map(offset -> pos.getY() - offset).orElse(Integer.MIN_VALUE);
+    }
+
+    /** Forgets the plans read server side (to measure a placement tick from cold, or after the packs changed). */
+    public static void oublierPlans()
+    {
+        BOITES.clear();
+        ANCRES_SOL.clear();
+    }
+
+    private static Boite boite(final Level world, final Chargeur chargeur)
+    {
+        return (pack, path, pos, rotMir) -> {
+            final Blueprint plan = chargeur.charger(pack, path);
+            return plan == null ? null : box(ColonyUtils.calculateCorners(pos, world, plan, rotMir));
+        };
+    }
+
+    /** The extent is the plan's at the origin, moved to {@code pos} ({@link ColonyUtils#calculateCorners} only translates). */
+    private static Boite boiteServeur(final Level world)
+    {
+        return (pack, path, pos, rotMir) -> BOITES.computeIfAbsent(new Forme(pack, path, rotMir), f -> {
+            final Blueprint plan = load(world, pack, path);
+            return plan == null ? Optional.empty() : Optional.of(box(ColonyUtils.calculateCorners(BlockPos.ZERO, world, plan, rotMir)));
+        }).map(b -> b.moved(pos.getX(), pos.getY(), pos.getZ())).orElse(null);
+    }
+
     /**
      * A building's box counts as a neighbour of a footprint for the plateau snapping when the horizontal gap between them is
-     * at most {@code terrain.Sol.MARGE} columns on both axes (as client.build.SolApercu).
+     * at most {@code terrain.Sol.MARGE_MAX} columns on both axes (as client.build.SolApercu): the widest slope reaches that far.
      */
     public static boolean voisin(final BoundingBox autre, final BoundingBox emprise)
     {
         final int dx = Math.max(0, Math.max(emprise.minX() - autre.maxX(), autre.minX() - emprise.maxX()));
         final int dz = Math.max(0, Math.max(emprise.minZ() - autre.maxZ(), autre.minZ() - emprise.maxZ()));
-        return Math.max(dx, dz) <= fr.kodistan.interregne.terrain.Sol.MARGE;
+        return Math.max(dx, dz) <= fr.kodistan.interregne.terrain.Sol.MARGE_MAX;
     }
 
     /**

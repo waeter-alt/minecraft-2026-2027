@@ -169,9 +169,10 @@ public abstract class SurvivalHandlerMixin
     }
 
     /**
-     * The automatic ground (chantier terraformation, conception A6): a hut whose ground cannot be shaped (too steep, too much
-     * water, lava, a rift, or set too high or too low against the ground) is refused before its hut block is put down and
-     * before anything is paid. The build mode greys it with the same sentence.
+     * The automatic ground (terraformation v2, conception 2.2): no slope is refused any more; only a hut whose ground cannot
+     * be made at all (mostly over deep water, lava, a deep rift, or set too high or too low against the ground) is refused
+     * before its hut block is put down and before anything is paid. The build mode greys it with the same sentence. The study
+     * read here is kept a few ticks and taken over by the construction site, so the ground is read once per placement.
      */
     @Inject(method = "handle", at = @At("HEAD"), cancellable = true)
     private void interregne$solAuto(

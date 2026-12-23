@@ -73,6 +73,17 @@ public final class Faconnage extends SavedData
         setDirty();
     }
 
+    /** Retire l'entrée de la colonne (une annulation rend une colonne jamais façonnée avant le geste). */
+    public void effacer(final int ville, final int x, final int z)
+    {
+        final Long2IntOpenHashMap table = villes.get(ville);
+        if (table != null && table.containsKey(cle(x, z)))
+        {
+            table.remove(cle(x, z));
+            setDirty();
+        }
+    }
+
     /**
      * Vrai si ce bloc est dans une colonne façonnée, entre le sol d'origine (exclu) et le plus haut bloc posé : toute la
      * hauteur d'un remblai compte, même si un geste plus récent n'en a posé qu'une partie.

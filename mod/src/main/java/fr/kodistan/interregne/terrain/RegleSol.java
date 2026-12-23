@@ -1,8 +1,12 @@
 package fr.kodistan.interregne.terrain;
 
+import com.ldtteam.structurize.api.RotationMirror;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
+import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.jetbrains.annotations.Nullable;
@@ -54,6 +58,83 @@ public final class RegleSol
             }
             return dansLaVille != null && !dansLaVille.test(new BlockPos(x, 0, z));
         };
+    }
+
+    /** Plus haute butte lue au-dessus de la couche de sol du plan : au-delà, ce n'est plus une butte mais un mur. */
+    static final int BUTTE_MAX = 12;
+
+    /**
+     * Le haut du sol que ce plan pose lui-même sur chaque colonne ({@link Sol.Bords}) : depuis sa couche de sol, la suite de
+     * blocs de sol (bloc de substitution solide de Structurize, terre et herbe, sable, gravier, chemin) qui monte sans
+     * interruption. Un mur, de la pierre taillée ou un vide l'arrête : seul le relief du plan compte, jamais ses murs.
+     *
+     * @param plan  le plan, tourné ou non : sa propre rotation est comparée à {@code voulu}
+     * @param ancre la position de son bloc de hutte dans le monde
+     * @param voulu la rotation avec laquelle il est posé
+     */
+    public static Sol.Bords bords(final Blueprint plan, final BlockPos ancre, final RotationMirror voulu)
+    {
+        final RotationMirror propre = plan.getRotationMirror();
+        final RotationMirror reste = propre == voulu ? RotationMirror.NONE : propre == RotationMirror.NONE ? voulu : propre.calcDifferenceTowards(voulu);
+        final BlockState[] palette = plan.getPalette();
+        final short[][][] structure = plan.getStructure();
+        final BlockPos primaire = plan.getPrimaryBlockOffset();
+        final int couche = primaire.getY() - BlueprintTagUtils.getGroundAnchorOffset(plan, 1);
+        final int sy = structure.length;
+        if (sy == 0 || couche < 0 || couche >= sy - 1)
+        {
+            return Sol.Bords.AUCUN;
+        }
+        final int sz = structure[0].length;
+        final int sx = sz == 0 ? 0 : structure[0][0].length;
+        final java.util.Map<Long, Integer> hauts = new java.util.HashMap<>();
+        int minX = Integer.MAX_VALUE;
+        int minZ = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        int maxZ = Integer.MIN_VALUE;
+        for (int z = 0; z < sz; z++)
+        {
+            for (int x = 0; x < sx; x++)
+            {
+                int haut = couche;
+                while (haut + 1 < sy && haut - couche < BUTTE_MAX && sol(palette[structure[haut + 1][z][x] & 0xFFFF]))
+                {
+                    haut++;
+                }
+                if (haut == couche)
+                {
+                    continue;
+                }
+                final BlockPos w = reste.applyToPos(new BlockPos(x - primaire.getX(), 0, z - primaire.getZ()));
+                final int wx = ancre.getX() + w.getX();
+                final int wz = ancre.getZ() + w.getZ();
+                hauts.put(BlockPos.asLong(wx, 0, wz), ancre.getY() - primaire.getY() + haut);
+                minX = Math.min(minX, wx);
+                minZ = Math.min(minZ, wz);
+                maxX = Math.max(maxX, wx);
+                maxZ = Math.max(maxZ, wz);
+            }
+        }
+        if (hauts.isEmpty())
+        {
+            return Sol.Bords.AUCUN;
+        }
+        final int largeur = maxX - minX + 1;
+        final int profondeur = maxZ - minZ + 1;
+        final int[] haut = new int[largeur * profondeur];
+        java.util.Arrays.fill(haut, Sol.SANS_HAUTEUR);
+        for (final java.util.Map.Entry<Long, Integer> e : hauts.entrySet())
+        {
+            haut[(BlockPos.getX(e.getKey()) - minX) + largeur * (BlockPos.getZ(e.getKey()) - minZ)] = e.getValue();
+        }
+        return new Sol.Bords(minX, minZ, largeur, profondeur, haut);
+    }
+
+    /** Un bloc de relief posé par le plan (jamais un bloc de construction : la pierre taillée, les murs n'en sont pas). */
+    private static boolean sol(final BlockState s)
+    {
+        return s.is(com.ldtteam.structurize.blocks.ModBlocks.blockSolidSubstitution.get()) || s.is(BlockTags.DIRT) || s.is(BlockTags.SAND)
+                 || s.is(Blocks.GRAVEL) || s.is(Blocks.DIRT_PATH) || s.is(Blocks.FARMLAND) || s.is(Blocks.SNOW_BLOCK) || s.is(Blocks.CLAY);
     }
 
     /**
