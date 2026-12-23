@@ -1,6 +1,11 @@
 package fr.kodistan.interregne.dev.gametest;
 
+import com.minecolonies.api.blocks.ModBlocks;
 import com.minecolonies.api.colony.IColony;
+import com.minecolonies.api.colony.IColonyManager;
+import com.minecolonies.api.colony.buildings.IBuilding;
+import com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding;
+import com.minecolonies.api.tileentities.AbstractTileEntityRack;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.commerce.Contract;
 import fr.kodistan.interregne.commerce.Contracts;
@@ -11,10 +16,16 @@ import fr.kodistan.interregne.region.CrateStores;
 import fr.kodistan.interregne.region.ImperialMarket;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -401,5 +412,114 @@ public final class ImperialAchatTests
             market.setStock(Crate.BRIQUE, before);
         }
         helper.succeed();
+    }
+
+    /**
+     * The real thing, short of the road's survey: a MineColonies town with a real warehouse and rack, the order paid from
+     * its regional treasury, and the server's own caravan tick (not a hand-driven one) taking the caravan out to the gate
+     * and back until MineColonies' rack holds the crates. The log line « achat livré » is the in-game proof.
+     */
+    @GameTest(template = "empty", batch = "imperialAchatReel", timeoutTicks = 600)
+    public static void aRealTownGetsItsCratesInItsWarehouse(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final MinecraftServer server = level.getServer();
+        final RegionalTreasury treasury = RegionalTreasury.get(server);
+        final ImperialMarket market = ImperialMarket.get(server);
+        final Contracts contracts = Contracts.get(server);
+        final Crate crate = Crate.BRIQUE;
+        final int before = market.stock(crate);
+        final ServerPlayer owner = ArenaSessionTests.player(helper);
+        IColony town = null;
+        Contract contract = null;
+        try
+        {
+            town = AdminTests.town(helper, owner, "Achat livré", new BlockPos(2, 2, 2));
+            final IBuilding warehouse = hut(helper, town, ModBlocks.blockHutWareHouse.defaultBlockState(), new BlockPos(8, 2, 2));
+            final BlockPos rackPos = helper.absolutePos(new BlockPos(8, 2, 5));
+            level.setBlock(rackPos.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(rackPos, ModBlocks.blockRack.defaultBlockState(), Block.UPDATE_ALL);
+            if (!(level.getBlockEntity(rackPos) instanceof AbstractTileEntityRack rack))
+            {
+                throw new GameTestAssertException("pas d'étagère MineColonies posée");
+            }
+            rack.updateItemStorage();
+            warehouse.addContainerPosition(rackPos);
+            EcoTests.check(helper, CrateStores.warehouse(town) == warehouse, "the town's warehouse must be the one just built");
+            EcoTests.check(helper, CrateStores.rackRoom(town, crate) >= 5, "the rack must have room: " + CrateStores.rackRoom(town, crate));
+
+            market.setStock(crate, 40);
+            final long prix = Contracts.prixAchatImperial(server, crate, 5);
+            EcoTests.drain(treasury, town);
+            treasury.credit(town, prix);
+            final String refusal = contracts.commanderImperial(server, town, crate, 5, road(helper, 6));
+            EcoTests.check(helper, refusal == null, "the order must pass: " + refusal);
+            contract = contracts.all().get(contracts.all().size() - 1);
+            EcoTests.check(helper, contract.achatImperial() && contract.buyer == town.getID(), "the caravan on the road is this town's purchase");
+            EcoTests.expect(helper, 0, treasury.balance(town), "the price leaves the treasury at the order");
+        }
+        catch (final RuntimeException e)
+        {
+            cleanReal(helper, owner, town, contract, before);
+            throw e;
+        }
+        final IColony buyer = town;
+        final Contract order = contract;
+        final long paid = order.prix;
+        // Out and back over 5 cells each way at the configured pace, plus a margin
+        helper.runAfterDelay(400, () -> {
+            try
+            {
+                final int filed = CrateStores.count(CrateStores.warehouseRacks(buyer), crate);
+                EcoTests.check(helper, contracts.byId(order.id) == null, "the caravan must be home and done (phase " + order.phase + ", progress " + order.progress
+                                                                       + ", filed " + filed + ")");
+                EcoTests.expect(helper, 5, filed, "the 5 crates in MineColonies' warehouse rack");
+                // The town's own income may trickle in over 400 ticks: only the price coming back would be a refund
+                EcoTests.check(helper, treasury.balance(buyer) < paid, "nothing given back for a delivered purchase: " + treasury.balance(buyer) + " of " + paid);
+                EcoTests.expect(helper, 35, market.stock(crate), "the Empire's stock stays lowered");
+                helper.succeed();
+            }
+            finally
+            {
+                cleanReal(helper, owner, buyer, order, before);
+            }
+        });
+    }
+
+    private static IBuilding hut(final GameTestHelper helper, final IColony colony, final BlockState state, final BlockPos rel)
+    {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos pos = helper.absolutePos(rel);
+        level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(pos, state, Block.UPDATE_ALL);
+        state.getBlock().setPlacedBy(level, pos, state, null, ItemStack.EMPTY);
+        IBuilding building = colony.getBuildingManager().getBuilding(pos);
+        if (building == null && level.getBlockEntity(pos) instanceof AbstractTileEntityColonyBuilding entity)
+        {
+            building = colony.getBuildingManager().addNewBuilding(entity, level);
+        }
+        if (building == null)
+        {
+            throw new GameTestAssertException("entrepôt non enregistré");
+        }
+        building.setBuildingLevel(1);
+        return building;
+    }
+
+    private static void cleanReal(final GameTestHelper helper, final ServerPlayer owner, final IColony town, final Contract contract, final int stock)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        final Contracts contracts = Contracts.get(server);
+        if (contract != null)
+        {
+            contracts.all().remove(contract);
+        }
+        ImperialMarket.get(server).setStock(Crate.BRIQUE, stock);
+        if (town != null)
+        {
+            EcoTests.drain(RegionalTreasury.get(server), town);
+            IColonyManager.getInstance().deleteColonyByWorld(town.getID(), false, helper.getLevel());
+        }
+        ArenaSessionTests.leave(owner);
     }
 }
