@@ -4,7 +4,7 @@ donjon_tuto.py - le Cloitre des Trois Sceaux, donjon 4 (ancien donjon TUTO : le 
 mini-donjon final qu'on refait pour son butin, avec le grappin, la cape lestee et la paravoile deja en main. Trois ailes dans l'ordre qu'on
 veut (Racines, Station ; les Souffles derriere le Mannequin d'armes, mini-boss de la Cour d'Armes), chacune allume son sceau ; les trois sceaux
 font monter le souffle du Preau jusqu'au Belvedere et au Gardien des Sceaux (boss). La cloche de fin remet tout a zero (nouveau tirage du
-butin) et ramene au Parvis. Geometrie : tuto_salles.py ; fonctions : tuto_logique.py ; monstres : mod donjon 4.46.0.
+butin) et ramene au Parvis. Geometrie : tuto_salles.py ; decor : tuto_decor.py ; fonctions : tuto_logique.py ; monstres : mod donjon 4.46.0.
 Ce script cree le monde « donjon TUTO » s'il n'existe pas (monde vide, le cloitre dans le ciel), sinon ne met a jour que son datapack : le
 monde se met a jour de lui-meme a la prochaine ouverture quand quelque chose a change, sans aucune commande : s'il avait deja ete pose, seuls
 les blocs changes sont remplaces et la partie en cours reste (--tout-reposer pour tout reposer). Un monde n'est jamais recree.
@@ -21,17 +21,19 @@ import monde_atelier
 import tuto_logique
 import tuto_salles
 from suspendu_outils import ecrire_structure, lire_structure
+from tuto_decor import ATTACHES, tombe
 
 RACINE = Path(__file__).resolve().parent.parent
 SAVES = RACINE.parent / "mod/run/client/saves"
 NOM_MONDE = "donjon TUTO"
 ORIGINE = (0, 200, 0)                     # monde = gabarit + ORIGINE : la mer de nuages du jeu (y 192) passe sous le Preau
 MARGE = 2
+TRANCHE = 2500                            # blocs retouches d'un coup : plus, le jeu se fige a l'ouverture du monde
 STRUCTURES = ("tuto_parvis", "tuto_racines", "tuto_station", "tuto_armes", "tuto_souffles", "tuto_belvedere")
 
 
-def construire():
-    return tuto_salles.construire()
+def construire(decor=True):
+    return tuto_salles.construire(decor)
 
 
 def bornes(parts):
@@ -95,11 +97,21 @@ def etat_cmd(e):
     return e[0] + ("[" + ",".join(f"{k}={v}" for k, v in e[1]) + "]" if e[1] else "")
 
 
+def garde(e):
+    """Ce que la case doit encore contenir pour qu'on la retouche. Marches, feuilles et barreaux se raccordent d'eux-memes a leurs voisins :
+    pour les blocs de Minecraft, on compare le nom seul ; pour ceux du mod (levier tire, anneau tire), l'etat entier. L'herbe sous un bloc
+    devient de la terre toute seule, et la terre a l'air libre de l'herbe : l'une vaut l'autre."""
+    if e[0] in ("minecraft:grass_block", "minecraft:dirt"):
+        return "#minecraft:dirt"
+    return e[0] if e[0].startswith("minecraft:") or e[0] == "donjon:garde_corps" else etat_cmd(e)
+
+
 def retouches(ancienne, parts, infos, numero, reset_suite=""):
     """Passer d'une pose deja faite a celle-ci sans tout reposer : seuls les blocs du gabarit qui ont change sont remplaces, la partie
     en cours reste (objets, ailes finies, perchoirs, coffres ouverts). Sans cela, la moindre correction ramene le joueur au Parvis et lui
     reprend ses objets (Luca, 20/12, en plein dans l'aile des Racines). {nom: texte}, plus la ligne a mettre en tete de tuto_charger."""
     vieille, avant, objets_avant = ancienne
+    avant = {p: e for p, e in avant.items() if not tombe(avant, p)}       # ceux-la ne sont jamais restes dans le monde : leur case est vide
     # une cloche ou un coffre de la remise a zero qui change de place (l'ile du Relais descendue, 21/12) : on l'enleve de l'ancienne et on
     # le pose a la nouvelle, sinon il flotte et l'aile ne se finit plus avant la prochaine remise a zero
     objets_apres = objets_poses(reset_suite)
@@ -111,22 +123,29 @@ def retouches(ancienne, parts, infos, numero, reset_suite=""):
     for nom in STRUCTURES:
         apres.update(parts[nom])
     air = ("minecraft:air", ())
-    changes = sorted(p for p in set(avant) | set(apres) if avant.get(p, air) != apres.get(p, air))
+    changes = [p for p in set(avant) | set(apres) if avant.get(p, air) != apres.get(p, air)]
+
+    def rang(p):
+        """D'abord ce qui pendait et s'en va, puis les blocs pleins de bas en haut, enfin ce qui s'accroche a eux, de haut en bas."""
+        if apres.get(p, air)[0] in ATTACHES:
+            return 2, -p[1], p
+        return (0, -p[1], p) if avant.get(p, air)[0] in ATTACHES else (1, p[1], p)
+
     ox, oy, oz = ORIGINE
     (x0, _, z0), (x1, _, z1) = bornes(parts)
     coins = f"{x0 + ox} {z0 + oz} {x1 + ox} {z1 + oz}"
+    # seulement si le bloc est encore celui de l'ancienne pose : une planche deja brisee, un levier tire ne reviennent pas
+    poses = [f"execute if block {p[0] + ox} {p[1] + oy} {p[2] + oz} {garde(avant.get(p, air))} "
+             f"run setblock {p[0] + ox} {p[1] + oy} {p[2] + oz} {etat_cmd(apres.get(p, air))}" for p in sorted(changes, key=rang)]
+    tranches = [poses[i:i + TRANCHE] for i in range(0, len(poses), TRANCHE)] or [[]]
     textes = {
         "tuto_retouche": tuto_logique._fichier(
             f"Le monde avait la pose {vieille} : on passe a {numero} sans tout reposer (la partie en cours reste).",
-            f"scoreboard players set #version tuto {numero}", f"forceload add {coins}", "schedule function atelier:tuto_retouche_2 40t"),
-        "tuto_retouche_2": tuto_logique._fichier(
-            f"Les {len(changes)} blocs du gabarit qui ont change.",
-            # seulement si le bloc est encore celui de l'ancienne pose : une planche deja brisee, un levier tire ne reviennent pas
-            *[f"execute if block {p[0] + ox} {p[1] + oy} {p[2] + oz} {etat_cmd(avant.get(p, air))} "
-              f"run setblock {p[0] + ox} {p[1] + oy} {p[2] + oz} {etat_cmd(apres.get(p, air))}" for p in changes],
-            *deplaces,
-            f"forceload remove {coins}"),
-    }
+            f"scoreboard players set #version tuto {numero}", f"forceload add {coins}", "schedule function atelier:tuto_retouche_2 40t")}
+    for i, tranche in enumerate(tranches):
+        suite = [f"schedule function atelier:tuto_retouche_{i + 3} 2t"] if i + 1 < len(tranches) else [*deplaces, f"forceload remove {coins}"]
+        textes[f"tuto_retouche_{i + 2}"] = tuto_logique._fichier(
+            f"Les {len(changes)} blocs du gabarit qui ont change, tranche {i + 1} sur {len(tranches)}.", *tranche, *suite)
     return textes, f"execute if score #version tuto matches {vieille} run function atelier:tuto_retouche", len(changes)
 
 
