@@ -33,6 +33,12 @@
             "verrouille": true
         },
         {
+            "name": "Essai_creatif",
+            "url": "https://github.com/waeter-alt/minecraft-2026-2027/releases/download/env-saves/Essai_creatif-4eadda62.zip",
+            "sha256": "4eadda6235ae924df05f15f4523d8abd98a00a0442a9c99f90a6a19342dfd516",
+            "size": 13860470
+        },
+        {
             "name": "Fermes_galerie",
             "url": "https://github.com/waeter-alt/minecraft-2026-2027/releases/download/env-saves/Fermes_galerie-0b7692bb.zip",
             "sha256": "0b7692bbbef433b68f39a6517b51937e1e54a1befb5b519250d97414ab65f00d",

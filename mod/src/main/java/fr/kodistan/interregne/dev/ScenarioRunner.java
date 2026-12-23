@@ -66,6 +66,7 @@ public final class ScenarioRunner
       Map.entry("tuto-monde", TutoMonde::new),
       Map.entry("terrain-accidente", TerrainAccidente::new),
       Map.entry("terrain-avant", TerrainAvant::new),
+      Map.entry("ville-essai", VilleEssai::new),
       Map.entry("terrain-j1", TerrainJ1::new),
       Map.entry("territoire-mesure", TerritoireMesure::new),
       Map.entry("reseau", ReseauScenario::new),

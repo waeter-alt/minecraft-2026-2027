@@ -7,6 +7,8 @@
 #   cd mod && bash tools/monde_accidente.sh              fabrique run/client/saves/Terrain_accidente
 #   cd mod && bash tools/monde_accidente.sh avant        fonde une ville et pose 7 bâtiments sans préparer le sol, mesure
 #                                                        (run/client/saves/Terrain_accidente_avant, rapport terrain-avant-done.txt dedans)
+#   cd mod && bash tools/monde_accidente.sh essai        ville « Essai » de Dev (hôtel de ville niveau 2, huit bâtiments finis, stock) à
+#                                                        essayer en créatif (run/client/saves/Essai_creatif)
 #   cd mod && bash tools/monde_accidente.sh j1           rejoue les 4 poses du joueur naïf j1 (Forteresse), lissage actif,
 #                                                        mesure (a) à (e) de chaque bâtiment (run/client/saves/Terrain_accidente_j1,
 #                                                        rapport terrain-j1-done.txt dedans) ; images : tools/routeshot_copie.sh
@@ -189,6 +191,21 @@ gzip.open(sys.argv[1], 'wb').write(data)
     cp "$SERVER/scenario/terrain-avant-shots.txt" "$SAVES/$AVANT/terrain-avant-shots.txt"
     livrer "$SAVES/$AVANT"
     echo "monde_accidente : $SAVES/$AVANT prêt, mesures dans $SAVES/$AVANT/terrain-avant-done.txt"
+    ;;
+  essai)
+    # Monde à essayer en créatif (Duncan, 2026-12-23) : la ville « Essai » de Dev, hôtel de ville niveau 2 et huit bâtiments
+    # finis, stock à l'entrepôt et au trésor ; les emplacements accidentés restent nus pour la terraformation (dev/VilleEssai).
+    [ -f "$SAVES/$NOM/level.dat" ] || bash "$0" monde
+    ESSAI=Essai_creatif
+    rm -rf "${SERVER:?}/$ESSAI"
+    cp -r "$SAVES/$NOM" "$SERVER/$ESSAI"
+    rm -f "$SERVER/$ESSAI/session.lock"
+    serveur "$ESSAI" ville-essai 6000 ""
+    ranger "$ESSAI"
+    cp -r "$SERVER/$ESSAI" "$SAVES/$ESSAI"
+    rm -rf "${SERVER:?}/$ESSAI"
+    livrer "$SAVES/$ESSAI"
+    echo "monde_accidente : $SAVES/$ESSAI prêt"
     ;;
   j1)
     [ -f "$SAVES/$NOM/level.dat" ] || bash "$0" monde
