@@ -229,7 +229,7 @@ public final class PortalService
         final int place = QUEUES.join(line, id, server.overworld().getGameTime());
         if (place == 0)
         {
-            return new Result("La file de " + name + " est pleine (" + PortalQueues.MAX_LENGTH + "). Réessaie plus tard.", false);
+            return new Result("La file de " + name + " est pleine : réessaie plus tard.", false);
         }
         return new Result(name + (d != null ? " se prépare." : " n'est pas encore ouvert.") + " Tu es inscrit : place " + place + ". Tu y seras envoyé dès son ouverture.", true);
     }
@@ -336,10 +336,12 @@ public final class PortalService
                 }
                 else
                 {
-                    result = use(player, def, false, null);
+                    final Result used = use(player, def, false, null);
+                    // The window's line already says « Ta place : N sur M »: the sentence is for a player walking into the portal
+                    result = payload.action() == PortalActionPayload.JOIN && used.ok() ? new Result("", true) : used;
                 }
             }
-            case PortalActionPayload.LEAVE -> result = QUEUES.leave(player.getUUID()) ? new Result("Tu quittes la file d'attente.", true)
+            case PortalActionPayload.LEAVE -> result = QUEUES.leave(player.getUUID()) ? new Result("", true)
                                                           : new Result("Tu n'es dans aucune file.", false);
             default -> result = new Result("", true);
         }

@@ -195,7 +195,6 @@ public final class TableLiaisonScreen extends AbstractContainerScreen<SpellBindi
     protected void renderLabels(final GuiGraphics graphics, final int mouseX, final int mouseY)
     {
         graphics.drawString(font, title, titleLabelX, titleLabelY, TEXT, false);
-        graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, TEXT, false);
     }
 
     private void pages(final int rows)
@@ -261,9 +260,13 @@ public final class TableLiaisonScreen extends AbstractContainerScreen<SpellBindi
         graphics.drawString(font, amount, x + COIN + 2, y + 1, TEXT, false);
         if (Ui.inside(mouseX, mouseY, x, y - 1, COIN + 2 + font.width(amount), 11))
         {
-            tooltip = List.of(Component.literal("Pour payer : " + Wallet.format(purse)),
-              Component.literal(Wallet.format(bourse.carried()) + " sur toi, " + Wallet.format(bourse.bank()) + " à la Banque impériale").withStyle(ChatFormatting.GRAY),
-              Component.literal(creativeFree() ? "Créatif : liaisons gratuites" : "Le prix d'un sort dépend de son rang").withStyle(ChatFormatting.GRAY));
+            final List<Component> lines = new java.util.ArrayList<>(List.of(Component.literal("Pour payer : " + Wallet.format(purse)),
+              Component.literal(Wallet.format(bourse.carried()) + " sur toi, " + Wallet.format(bourse.bank()) + " à la Banque impériale").withStyle(ChatFormatting.GRAY)));
+            if (creativeFree())
+            {
+                lines.add(Component.literal("Créatif : liaisons gratuites").withStyle(ChatFormatting.GRAY));
+            }
+            tooltip = lines;
         }
     }
 
