@@ -422,6 +422,14 @@ public final class AdminTests
             done.add(AdminAction.DON_CAISSES);
             helper.assertFalse(run(op, act(AdminAction.DON_CAISSES, id, "marbre", 3)).ok(), "caisse inconnue acceptée");
 
+            // Player places
+            final fr.kodistan.interregne.politics.membres.MembresData membres = fr.kodistan.interregne.politics.membres.MembresData.get(server);
+            final int places = membres.places(town.getID());
+            expect(helper, run(op, act(AdminAction.PLACES, id, "", 1)), AdminAction.PLACES, done);
+            helper.assertTrue(membres.places(town.getID()) == places + 1, "place de joueur non ajoutée");
+            expect(helper, run(op, act(AdminAction.PLACES, id, "", -1)), AdminAction.PLACES, done);
+            helper.assertTrue(membres.places(town.getID()) == places, "place de joueur non retirée");
+
             // Tutorial
             final TutorialData data = TutorialData.get(server);
             final TutorialData.Colony entry = Tutorial.entry(server, town);
