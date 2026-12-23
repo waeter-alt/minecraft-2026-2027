@@ -77,4 +77,31 @@ public final class MonstresDonjonRendu {
             return TEXTURE;
         }
     }
+    /** Le Mannequin d'armes, mini-boss du donjon TUTO. */
+    public static class MannequinRendu extends MobRenderer<Mannequin, MannequinModele> {
+        private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(Grappin.MODID, "textures/entity/mannequin_armes.png");
+
+        public MannequinRendu(EntityRendererProvider.Context contexte) {
+            super(contexte, new MannequinModele(contexte.bakeLayer(MannequinModele.COUCHE)), 0.5F);
+        }
+
+        @Override
+        public ResourceLocation getTextureLocation(Mannequin m) {
+            return TEXTURE;
+        }
+    }
+
+    /** Le Precepteur, boss du donjon TUTO (3,6 blocs de haut). */
+    public static class PrecepteurRendu extends MobRenderer<Precepteur, PrecepteurModele> {
+        private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(Grappin.MODID, "textures/entity/precepteur.png");
+
+        public PrecepteurRendu(EntityRendererProvider.Context contexte) {
+            super(contexte, new PrecepteurModele(contexte.bakeLayer(PrecepteurModele.COUCHE)), 1.0F);
+        }
+
+        @Override
+        public ResourceLocation getTextureLocation(Precepteur p) {
+            return TEXTURE;
+        }
+    }
 }

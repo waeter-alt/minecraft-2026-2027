@@ -167,5 +167,9 @@
   "block.donjon.coffre_souffles": "Chest of the Winds",
   "container.donjon.coffre_souffles": "Chest of the Winds",
   "subtitles.donjon.trouvaille.ouverture": "A chest opens",
-  "subtitles.donjon.trouvaille.fanfare": "Item found"
+  "subtitles.donjon.trouvaille.fanfare": "Item found",
+  "entity.donjon.mannequin_armes": "Training Dummy",
+  "item.donjon.mannequin_armes_spawn_egg": "Training Dummy Spawn Egg",
+  "entity.donjon.precepteur": "The Keeper of Seals",
+  "item.donjon.precepteur_spawn_egg": "Keeper of Seals Spawn Egg"
 }
