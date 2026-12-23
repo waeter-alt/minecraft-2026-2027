@@ -490,6 +490,8 @@ public final class TutoShots
             target(targets, "tuto-relais-route", "relais.route", List.of(), () -> {
                 etat(key, Map.of("townhall", List.of(2), "warehouse", List.of(1), "relais_commercial", List.of(1)), Set.of(Parcours.MURAILLE),
                   Set.of("townhall", "warehouse"), Set.of(Parcours.FONDER, Parcours.MURAILLES, Parcours.RELAIS), Parcours.ROUTE_IMPERIALE);
+                // The real server's state, not the fake one a previous relais-* capture left behind (TOO_FAR has no route button)
+                fr.kodistan.interregne.client.hut.RelaisBody.goLive();
                 HutScreen.openTab(relais, "empire");
             });
         }

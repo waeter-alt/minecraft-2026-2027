@@ -78,6 +78,23 @@ public final class RelaisBody implements HutBody
     }
 
     /**
+     * Back to the real server's data after a UiShot preview, which never refreshes: a capture that opens the real window
+     * next (the tutorial's) would otherwise show the previous capture's fake state. The first tick asks the server again.
+     */
+    public static void goLive()
+    {
+        state = null;
+        live = true;
+        ticks = 9;
+        escort = 0;
+        dock = 0;
+        empireBuy = false;
+        buyCrate = 1;
+        buyQuantity = 5;
+        chosen.clear();
+    }
+
+    /**
      * UiShot: the Empire tab on its « Vendre » or « Acheter » side, with this crate and quantity to buy.
      */
     public static void previewEmpire(final boolean buy, final int crate, final int quantity)
