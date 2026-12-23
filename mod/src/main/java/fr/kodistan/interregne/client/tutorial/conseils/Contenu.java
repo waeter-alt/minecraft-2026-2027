@@ -193,6 +193,11 @@ public final class Contenu
         final IBuildingView hall = ClientTutorial.building("townhall");
         faits.put("chantier", hall != null && hall.isBuilding() ? "oui" : "non");
         faits.put("peutAmeliorer", fr.kodistan.interregne.client.tutorial.CarteHud.peutAmeliorer() ? "oui" : "non");
+        if (ClientTutorial.phaseRivale() != fr.kodistan.interregne.network.RivaleSyncPayload.AUCUNE)
+        {
+            faits.putAll(ClientTutorial.faitsRivale());
+        }
+        faits.put("page", screen instanceof fr.kodistan.interregne.client.hut.ColonyHubScreen hubScreen ? hubScreen.pageName() : "");
         return faits;
     }
 

@@ -635,6 +635,13 @@ public final class TutorielTests
             Tutorial.handle(player, col.colony(), TutorialActionPayload.of(TutorialActionPayload.Kind.FIN_LUE));
             check(helper, !paid(helper, col, Parcours.FIN), "la fin attend aussi la doléance réglée");
             Tutorial.onSoin(col.colony(), player);
+            Tutorial.handle(player, col.colony(), TutorialActionPayload.of(TutorialActionPayload.Kind.FIN_LUE));
+            check(helper, !paid(helper, col, Parcours.FIN), "la fin attend aussi la guerre contre la rivale (tutoriel-2)");
+            for (final String guerre : List.of(Parcours.REPOUSSE, Parcours.GUERRE, Parcours.ASSAUT, Parcours.CONQUETE))
+            {
+                Tutorial.onGuerre(col.colony(), player, guerre);
+            }
+            check(helper, paid(helper, col, Parcours.DEFENSE) && paid(helper, col, Parcours.VENGEANCE), "acte de la guerre payé");
             check(helper, !paid(helper, col, Parcours.BINOME), "sans invitation, « binome » reste à faire");
             final long before = balance(helper, col);
             Tutorial.handle(player, col.colony(), TutorialActionPayload.of(TutorialActionPayload.Kind.FIN_LUE));
@@ -835,8 +842,10 @@ public final class TutorielTests
             total += reward(id);
         }
         expect(helper, before + total, balance(helper, col), "chaque objectif payé une fois");
-        check(helper, Parcours.ouvert(Parcours.byId(Parcours.FIN), etat(helper, col, player)), "la fin est ouverte");
-        check(helper, Parcours.suivi(etat(helper, col, player), null).facultatif(), "la carte passe aux « À découvrir » avant la carte de fin");
+        // The war act (tutoriel-2) comes before the end card
+        check(helper, Parcours.ouvert(Parcours.byId(Parcours.DEFENSE), etat(helper, col, player)), "« repousse l'assaut » est ouvert");
+        check(helper, !Parcours.ouvert(Parcours.byId(Parcours.FIN), etat(helper, col, player)), "la fin attend la guerre");
+        check(helper, Parcours.DEFENSE.equals(Parcours.suivi(etat(helper, col, player), null).id()), "la carte suit la défense");
         cleanUp(helper, col);
         helper.succeed();
     }
