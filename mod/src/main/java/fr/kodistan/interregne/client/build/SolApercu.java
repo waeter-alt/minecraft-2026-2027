@@ -4,6 +4,7 @@ import com.ldtteam.structurize.blueprints.v1.Blueprint;
 import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.IColonyView;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.kodistan.interregne.Config;
@@ -21,6 +22,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
+import org.lwjgl.opengl.GL11;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -85,7 +87,7 @@ public final class SolApercu
             return hauteurRetenue;
         }
         final Contexte ctx = contexte(level, emprisePlan, planRef, ancre, buildingId);
-        final Sol.Carte lue = carte(level, ctx);
+        final Sol.Carte lue = carte(level, ctx, Sol.PALIER);
         final int mediane = Sol.hauteurConseillee(lue, ctx.emprise(), null);
         final int conseillee = Sol.hauteurConseillee(lue, ctx.emprise(), ctx.plateaux());
         final int retenue;
@@ -119,10 +121,12 @@ public final class SolApercu
         }
         planA = maintenant;
         final Contexte ctx = contexte(level, emprisePlan, planRef, ancre, buildingId);
-        final Sol.Carte lue = carte(level, ctx);
+        final int p = ancre.getY() - ancreHauteur;
+        final Sol.Reglages reglages = Sol.Reglages.config();
+        final Sol.Carte lue = parPaliers(level, ctx, p, reglages);
         final Sol.Plan nouveau = pourLEau(level, planRef, ancreHauteur)
-          ? new Sol.Plan(Sol.Verdict.OK, "", ancre.getY() - ancreHauteur, 0, 0, java.util.List.of())
-          : Sol.plan(lue, ctx.emprise(), ancre.getY() - ancreHauteur, Sol.Reglages.config());
+          ? new Sol.Plan(Sol.Verdict.OK, "", p, 0, 0, java.util.List.of())
+          : Sol.plan(lue, ctx.emprise(), p, reglages);
         final Map<Long, Sol.Cible> parColonne = new HashMap<>();
         for (final Sol.Cible cible : nouveau.cibles())
         {
@@ -214,8 +218,8 @@ public final class SolApercu
         {
             boites.add(voisin.existing());
             final BoundingBox b = voisin.existing();
-            if (b.maxX() >= emprise.minX() - Sol.MARGE && b.minX() <= emprise.maxX() + Sol.MARGE && b.maxZ() >= emprise.minZ() - Sol.MARGE
-                  && b.minZ() <= emprise.maxZ() + Sol.MARGE)
+            if (b.maxX() >= emprise.minX() - Sol.MARGE_MAX && b.minX() <= emprise.maxX() + Sol.MARGE_MAX && b.maxZ() >= emprise.minZ() - Sol.MARGE_MAX
+                  && b.minZ() <= emprise.maxZ() + Sol.MARGE_MAX)
             {
                 final int p = plateau(level, voisin);
                 if (p != Sol.SANS_HAUTEUR)
@@ -240,11 +244,26 @@ public final class SolApercu
         return plan == null ? Sol.SANS_HAUTEUR : building.getPosition().getY() - BlueprintTagUtils.getGroundAnchorOffset(plan, 1);
     }
 
-    /** The map the core needs (footprint, margin and one more), from the columns read, with this spot's untouchable ones. */
-    private static Sol.Carte carte(final Level level, final Contexte ctx)
+    /**
+     * The map read by steps, as the server reads it ({@link SondeSol#lireParPaliers}): the footprint and {@link Sol#PALIER} + 1
+     * first, then the next step as long as the core asks for it. A spot on flat ground reads only the first step.
+     */
+    private static Sol.Carte parPaliers(final Level level, final Contexte ctx, final int hauteur, final Sol.Reglages reglages)
+    {
+        Sol.Carte lue = carte(level, ctx, Sol.PALIER);
+        for (int marge = Sol.margeALire(lue, ctx.emprise(), hauteur, reglages), tours = 0; marge > 0 && tours < Sol.MARGE_MAX / Sol.PALIER;
+             marge = Sol.margeALire(lue, ctx.emprise(), hauteur, reglages), tours++)
+        {
+            lue = carte(level, ctx, marge);
+        }
+        return lue;
+    }
+
+    /** The map of the footprint and {@code marge} + 1 columns around, from the columns read, with this spot's untouchable ones. */
+    private static Sol.Carte carte(final Level level, final Contexte ctx, final int marge)
     {
         final Sol.Emprise e = ctx.emprise();
-        final int bord = Sol.MARGE + 1;
+        final int bord = marge + 1;
         final int minX = e.minX() - bord;
         final int minZ = e.minZ() - bord;
         final int maxX = e.maxX() + bord;
@@ -277,35 +296,96 @@ public final class SolApercu
     // --- Drawing ---
 
     /**
-     * The ghost's new ground, in the colour of its checks: stronger once the ghost is set down. Only what the world hides
-     * ({@code creux}: the dig, drawn through the ground, before the ghost so that the building stays over it), or only the rest.
+     * Dev switch (system property {@code interregne.apercu}, set at launch by {@code -D} or in game by {@code /apercu_dev}): the
+     * layers of the v1 preview put back one by one for the diagnosis of Duncan's screen 1 (conception 1.2), and the front of a
+     * plan without a door forced. Tokens, comma separated: {@code v1} (the v1 preview: veil over the whole footprint, dig under
+     * the ghost in its colour seen through the ground, no pit), with {@code sansvoile}, {@code sanscreux} or {@code sansterrain}
+     * (the real ground over the pit cut: the pit drawn) to cut one layer; {@code sansporte}. Empty: the v2 preview.
      */
-    static void dessiner(final RenderLevelStageEvent event, final boolean pose, final boolean creux)
+    static boolean dev(final String jeton)
+    {
+        final String valeur = System.getProperty("interregne.apercu", "");
+        if (valeur.isEmpty())
+        {
+            return false;
+        }
+        for (final String part : valeur.split(","))
+        {
+            if (part.trim().equals(jeton))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The pit, before Structurize draws the ghost (stage AFTER_ENTITIES): where the real ground stands over the ground to be,
+     * the bottom and the walls of the dig are drawn in full faces and replace that ground on the screen, depth included, so
+     * that the ghost drawn next shows whole at the height it will be built (retour 1 de Duncan). A tree between the camera and
+     * the pit is covered too: accepted. In the v1 diagnosis, the v1 dig seen through the ground instead.
+     */
+    static void dessinerFosse(final RenderLevelStageEvent event, final boolean pose)
     {
         final Sol.Plan p = plan;
-        final Sol.Carte c = carte;
         if (p == null || p.cibles().isEmpty())
         {
             return;
         }
-        dessiner(event, p.cibles(), BuildMode.couleur(), pose ? 0.45f : 0.3f, c, fantome, creux, !creux);
+        final boolean v1 = dev("v1");
+        if (v1 && dev("sanscreux"))
+        {
+            return;
+        }
+        final boolean fosse = !v1 || dev("sansterrain");
+        dessiner(event, p.cibles(), BuildMode.couleur(), pose ? 0.45f : 0.3f, carte, fantome, fosse ? Creux.FOSSE : Creux.TRAVERS, false);
+    }
+
+    /**
+     * The ghost's new ground out of its footprint, in the colour of its checks, stronger once the ghost is set down: the fills
+     * and their sides (stage AFTER_TRANSLUCENT_BLOCKS, the pit is drawn before). The columns of a refusal that still exists (deep
+     * water, lava, rift) are tinted red.
+     */
+    static void dessiner(final RenderLevelStageEvent event, final boolean pose)
+    {
+        final Sol.Plan p = plan;
+        if (p == null)
+        {
+            return;
+        }
+        if (p.refus())
+        {
+            dessinerFautives(event, p);
+            return;
+        }
+        if (!p.cibles().isEmpty())
+        {
+            dessiner(event, p.cibles(), BuildMode.couleur(), pose ? 0.45f : 0.3f, carte, fantome, Creux.AUCUN, true);
+        }
     }
 
     /**
      * Draws a ground to be, as a volume: each changed column's new ground at its future height, and the vertical faces where two
      * neighbouring columns (changed, or changed and not) will end at different heights. A fill floats over the old ground in the
      * given colour, its sides darker; a dig is drawn in earth colour at the bottom of the hole, with its walls, seen through the
-     * ground that hides it; grey faces where a retaining wall will stand. Columns not changed are not drawn. For the build mode
-     * and the terraforming tool.
+     * ground that hides it; grey faces where an escarpment will stand. Columns not changed are not drawn. For the terraforming
+     * tool.
      */
     public static void dessiner(final RenderLevelStageEvent event, final List<Sol.Cible> cibles, final float[] rgb)
     {
-        dessiner(event, cibles, rgb, 0.4f, null, null, true, true);
+        dessiner(event, cibles, rgb, 0.4f, null, null, Creux.TRAVERS, true);
     }
 
     /** Dark earth, hardly saturated: a dig must not read as the amber or red of a warning (naif j1, 020). */
     private static final float[] TERRE = {0.36f, 0.28f, 0.21f};
     private static final float[] PAROI = {0.26f, 0.20f, 0.15f};
+    private static final float[] ROUGE = {0.95f, 0.25f, 0.20f};
+
+    /** How the dig is drawn: not at all, through the ground (blended), or as a pit replacing the ground. */
+    private enum Creux
+    {
+        AUCUN, TRAVERS, FOSSE
+    }
 
     /** The faces of the last list drawn: worked out again only when the list, the map or the colour change, not each frame. */
     @Nullable
@@ -315,11 +395,12 @@ public final class SolApercu
     private static float[] mailleeTeinte = new float[4];
     @Nullable
     private static BoundingBox mailleeBoite;
+    private static boolean mailleeV1;
     private static final Maillage VISIBLE = new Maillage();
     private static final Maillage TRAVERS = new Maillage();
 
     private static void dessiner(final RenderLevelStageEvent event, final List<Sol.Cible> cibles, final float[] rgb, final float alpha,
-      @Nullable final Sol.Carte lue, @Nullable final BoundingBox boite, final boolean creux, final boolean plein)
+      @Nullable final Sol.Carte lue, @Nullable final BoundingBox boite, final Creux creux, final boolean plein)
     {
         final Minecraft minecraft = Minecraft.getInstance();
         if (cibles.isEmpty() || minecraft.level == null)
@@ -327,13 +408,16 @@ public final class SolApercu
             return;
         }
         final float[] teinte = {rgb[0], rgb[1], rgb[2], alpha};
-        if (cibles != maillees || lue != mailleeSur || !java.util.Arrays.equals(teinte, mailleeTeinte) || !java.util.Objects.equals(boite, mailleeBoite))
+        final boolean v1 = dev("v1");
+        if (cibles != maillees || lue != mailleeSur || !java.util.Arrays.equals(teinte, mailleeTeinte) || !java.util.Objects.equals(boite, mailleeBoite)
+              || v1 != mailleeV1)
         {
-            mailler(minecraft.level, cibles, teinte, lue, boite);
+            mailler(minecraft.level, cibles, teinte, lue, boite, v1);
             maillees = cibles;
             mailleeSur = lue;
             mailleeTeinte = teinte;
             mailleeBoite = boite;
+            mailleeV1 = v1;
         }
         final Vec3 camera = event.getCamera().getPosition();
         final PoseStack pose = event.getPoseStack();
@@ -341,23 +425,66 @@ public final class SolApercu
         pose.translate(-camera.x, -camera.y, -camera.z);
         final Matrix4f matrix = pose.last().pose();
         final MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
-        // The hole first, over everything: the ground over it would hide it
-        if (creux && TRAVERS.n > 0)
+        if (creux == Creux.FOSSE && TRAVERS.n > 0)
         {
-            TRAVERS.vers(buffers.getBuffer(Types.travers()), matrix);
+            // Depth first, whatever is in front (the last face drawn wins), then the faces again where they are the nearest of
+            // the pit: the pit replaces the ground, near faces over far ones
+            TRAVERS.vers(buffers.getBuffer(Types.fosseProfondeur()), matrix, 1f);
+            buffers.endBatch(Types.fosseProfondeur());
+            TRAVERS.vers(buffers.getBuffer(Types.fosse()), matrix, 1f);
+            buffers.endBatch(Types.fosse());
+        }
+        else if (creux == Creux.TRAVERS && TRAVERS.n > 0)
+        {
+            TRAVERS.vers(buffers.getBuffer(Types.travers()), matrix, -1f);
             buffers.endBatch(Types.travers());
         }
         if (plein && VISIBLE.n > 0)
         {
-            VISIBLE.vers(buffers.getBuffer(Types.visible()), matrix);
+            VISIBLE.vers(buffers.getBuffer(Types.visible()), matrix, -1f);
             buffers.endBatch(Types.visible());
         }
         pose.popPose();
     }
 
-    /** One pass over the columns: each one's new ground, and its faces toward the four neighbours. */
+    /** The columns that cause a refusal, red over their present ground. */
+    private static void dessinerFautives(final RenderLevelStageEvent event, final Sol.Plan p)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        final Sol.Carte c = carte;
+        if (p.fautives().isEmpty() || minecraft.level == null)
+        {
+            return;
+        }
+        final Maillage rouge = new Maillage();
+        for (final Sol.Point point : p.fautives())
+        {
+            final int x = point.x();
+            final int z = point.z();
+            final int sol = solLu(minecraft.level, c, new HashMap<>(), x, z);
+            if (sol == Sol.SANS_HAUTEUR)
+            {
+                continue;
+            }
+            final float y = sol + 1.05f;
+            rouge.quad(x, y, z, x, y, z + 1, x + 1, y, z + 1, x + 1, y, z, ROUGE, 0.55f);
+        }
+        final Vec3 camera = event.getCamera().getPosition();
+        final PoseStack pose = event.getPoseStack();
+        pose.pushPose();
+        pose.translate(-camera.x, -camera.y, -camera.z);
+        final MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
+        rouge.vers(buffers.getBuffer(Types.visible()), pose.last().pose(), -1f);
+        buffers.endBatch(Types.visible());
+        pose.popPose();
+    }
+
+    /**
+     * One pass over the columns: each one's new ground, and its faces toward the four neighbours. In the ghost's footprint no
+     * fill is laid (no veil over the building, retour 1); the v1 diagnosis puts back the v1 colours.
+     */
     private static void mailler(final Level level, final List<Sol.Cible> cibles, final float[] teinte, @Nullable final Sol.Carte lue,
-      @Nullable final BoundingBox boite)
+      @Nullable final BoundingBox boite, final boolean v1)
     {
         VISIBLE.n = 0;
         TRAVERS.n = 0;
@@ -377,13 +504,14 @@ public final class SolApercu
             final int h = cible.cible();
             final boolean creuse = h < cible.sol();
             final float y = h + 1.04f;
+            final boolean sousFantome = boite != null && x >= boite.minX() && x <= boite.maxX() && z >= boite.minZ() && z <= boite.maxZ();
             if (creuse)
             {
-                // Under the building itself the new ground is its footprint: the ghost's colour, so the building stays green
-                final boolean sousFantome = boite != null && x >= boite.minX() && x <= boite.maxX() && z >= boite.minZ() && z <= boite.maxZ();
-                TRAVERS.quad(x, y, z, x, y, z + 1, x + 1, y, z + 1, x + 1, y, z, sousFantome ? teinte : TERRE, sousFantome ? a : aTerre);
+                // v1: under the building itself the dig took the ghost's colour, and showed through its roof (screen 1)
+                final boolean vert = v1 && sousFantome;
+                TRAVERS.quad(x, y, z, x, y, z + 1, x + 1, y, z + 1, x + 1, y, z, vert ? teinte : TERRE, vert ? a : aTerre);
             }
-            else
+            else if (v1 || !sousFantome)
             {
                 VISIBLE.quad(x, y, z, x, y, z + 1, x + 1, y, z + 1, x + 1, y, z, teinte, a);
             }
@@ -404,6 +532,7 @@ public final class SolApercu
                 }
                 else
                 {
+                    // An unknown neighbour (not loaded yet) has no face drawn against it, escarpment least of all
                     final int sol = solLu(level, lue, solsLus, nx, nz);
                     if (sol == Sol.SANS_HAUTEUR || sol == h)
                     {
@@ -446,6 +575,37 @@ public final class SolApercu
                 }
             }
         }
+    }
+
+    /**
+     * The Y of the ground block a column will have once the ghost is built: the plan's new ground where it changes it, else the
+     * present ground (columns read, or the world). Never {@link Sol#SANS_HAUTEUR}: the world's height map as a last resort.
+     */
+    static int solFutur(final Level level, final int x, final int z)
+    {
+        final Sol.Plan p = plan;
+        if (p != null)
+        {
+            final Sol.Cible cible = modifiees.get(BlockPos.asLong(x, 0, z));
+            if (cible != null)
+            {
+                return cible.cible();
+            }
+        }
+        Sol.Colonne c = carte != null && carte.contient(x, z) ? carte.en(x, z) : LUES.get(BlockPos.asLong(x, 0, z));
+        if (c == null && level.hasChunk(x >> 4, z >> 4))
+        {
+            c = SondeSol.lire(level, x, z, x, z, (a, b) -> false, null).en(x, z);
+            if (!c.a(Sol.INCONNU))
+            {
+                LUES.put(BlockPos.asLong(x, 0, z), c);
+            }
+        }
+        if (c != null && !c.a(Sol.INCONNU))
+        {
+            return c.sol();
+        }
+        return level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
     }
 
     /** The present ground of a column the plan does not change: from the map read, else from the world, once. */
@@ -492,11 +652,12 @@ public final class SolApercu
             v[n++] = a;
         }
 
-        void vers(final VertexConsumer out, final Matrix4f matrix)
+        /** @param alpha the alpha of every vertex, or a negative number to keep each one's own */
+        void vers(final VertexConsumer out, final Matrix4f matrix, final float alpha)
         {
             for (int i = 0; i < n; i += 7)
             {
-                out.addVertex(matrix, v[i], v[i + 1], v[i + 2]).setColor(v[i + 3], v[i + 4], v[i + 5], v[i + 6]);
+                out.addVertex(matrix, v[i], v[i + 1], v[i + 2]).setColor(v[i + 3], v[i + 4], v[i + 5], alpha < 0 ? v[i + 6] : alpha);
             }
         }
     }
@@ -508,6 +669,10 @@ public final class SolApercu
         private static RenderType visible;
         @Nullable
         private static RenderType travers;
+        @Nullable
+        private static RenderType fosseProfondeur;
+        @Nullable
+        private static RenderType fosse;
 
         private Types()
         {
@@ -531,6 +696,57 @@ public final class SolApercu
                 travers = type("interregne_sol_apercu_travers", NO_DEPTH_TEST);
             }
             return travers;
+        }
+
+        /**
+         * The pit's first pass: depth only, written whatever is in front. Vanilla's « always » test turns the depth test off,
+         * which also stops depth writes: here it stays on with the function GL_ALWAYS.
+         */
+        static RenderType fosseProfondeur()
+        {
+            if (fosseProfondeur == null)
+            {
+                final DepthTestStateShard toujours = new DepthTestStateShard("always_written", GL11.GL_ALWAYS)
+                {
+                    @Override
+                    public void setupRenderState()
+                    {
+                        RenderSystem.enableDepthTest();
+                        RenderSystem.depthFunc(GL11.GL_ALWAYS);
+                    }
+
+                    @Override
+                    public void clearRenderState()
+                    {
+                        RenderSystem.disableDepthTest();
+                        RenderSystem.depthFunc(GL11.GL_LEQUAL);
+                    }
+                };
+                fosseProfondeur = create("interregne_sol_apercu_fosse_profondeur", com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR,
+                  com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, 4096, false, false, CompositeState.builder()
+                    .setShaderState(POSITION_COLOR_SHADER)
+                    .setCullState(NO_CULL)
+                    .setDepthTestState(toujours)
+                    .setWriteMaskState(DEPTH_WRITE)
+                    .createCompositeState(false));
+            }
+            return fosseProfondeur;
+        }
+
+        /** The pit's second pass: opaque faces where they are the nearest of the pit. */
+        static RenderType fosse()
+        {
+            if (fosse == null)
+            {
+                fosse = create("interregne_sol_apercu_fosse", com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR,
+                  com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, 4096, false, false, CompositeState.builder()
+                    .setShaderState(POSITION_COLOR_SHADER)
+                    .setCullState(NO_CULL)
+                    .setDepthTestState(LEQUAL_DEPTH_TEST)
+                    .setWriteMaskState(COLOR_DEPTH_WRITE)
+                    .createCompositeState(false));
+            }
+            return fosse;
         }
 
         private static RenderType type(final String nom, final DepthTestStateShard profondeur)

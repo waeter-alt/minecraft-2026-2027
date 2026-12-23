@@ -162,6 +162,7 @@ public final class BuildModeScreen extends Screen
         {
             fr.kodistan.interregne.client.colony.BuildingNames.draw(graphics, AerialCamera::ecran);
         }
+        FaceAvant.puce(graphics, font, width, height);
         final int right;
         if (panelOpen)
         {

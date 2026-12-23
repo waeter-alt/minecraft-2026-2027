@@ -64,10 +64,20 @@ final class PlacementCheck
     public static final String CASERNE_DEBORDE = "La caserne doit tenir dans ta ville";
     static final String NON_CHARGEES = "Terres pas encore chargées";
 
-    /** The plate over the validation, and the line of the report, when the ground will be levelled. */
+    /**
+     * The plate over the validation, and the line of the report, when the ground will be levelled: « au moins » while part of
+     * the slope around is not loaded here (the plan may grow once it is). Never a warning about the volume, however big
+     * (decision of Duncan: « seamless »).
+     */
     static String aplani(final int blocs)
     {
-        return "Le sol sera aplani : " + blocs + (blocs == 1 ? " bloc" : " blocs");
+        final Sol.Plan sol = SolApercu.plan();
+        return aplani(blocs, sol != null && sol.partiel());
+    }
+
+    static String aplani(final int blocs, final boolean partiel)
+    {
+        return "Le sol sera aplani : " + (partiel ? "au moins " : "") + blocs + (blocs == 1 ? " bloc" : " blocs");
     }
 
     /**
@@ -140,7 +150,7 @@ final class PlacementCheck
                     }
                 }
                 case REFUS -> rows.add(new Row(Ui.State.BAD, sol.raison()));
-                case APLANIR -> rows.add(new Row(Ui.State.OK, aplani(sol.blocs())));
+                case APLANIR -> rows.add(new Row(Ui.State.OK, aplani(sol.blocs(), sol.partiel())));
                 case OK -> rows.add(new Row(Ui.State.OK, "Terrain praticable"));
             }
         }

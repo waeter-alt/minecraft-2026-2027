@@ -47,9 +47,11 @@ import java.util.function.Predicate;
  * {@code fill} on free squares of the town's own territory, found by reading the ground (the superflat SandboxV2 has none), the
  * time and the weather are set by command, the game mode by the server.
  * <ul>
- * <li>{@code pose-plat}, {@code pose-pente} (1 block up every 3), {@code pose-mur} (2 every 3: a retaining wall),
- * {@code pose-refus} (2 every block: refused), {@code pose-eau} (the west half under water): a house set down by the player's
- * own click, in survival with a rich treasury;</li>
+ * <li>{@code pose-plat}, {@code pose-pente} (1 block up every 3), {@code pose-mur} (2 every 3), {@code pose-raide} (2 every
+ * block, up to 40), {@code pose-eau} (deep water under most of the house: refused, its columns in red): a house set down by
+ * the player's own click, in survival with a rich treasury, on squares of 61 × 61 (a slope of 24 around the house fits);
+ * {@code pose-survol-pente}, {@code -raide}: the mouse over it, nothing clicked; {@code pose-face-proche} and {@code -loin}
+ * (camera at 15 and 100 blocks: the front), {@code pose-sans-porte} (the front of a plan without a door found, forced);</li>
  * <li>{@code catalogue-unique} (town hall level 2 and one Mine à couronnes: the mine at its quota), {@code catalogue-unique-bas}
  * (the list scrolled to its end), {@code catalogue-unique-fiche} (then the warehouse's card clicked), {@code terra-carte} and {@code terra-carte-survol} (the Aménagements page);</li>
  * <li>{@code terra-vide}, {@code terra-dock} (survival, the tool costs nothing), {@code terra-lisser}, {@code terra-elever}, {@code terra-creuser}, {@code terra-limite},
@@ -63,8 +65,12 @@ import java.util.function.Predicate;
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
 public final class TerraShots
 {
-    /** Half the side of the squares the targets build on. */
-    private static final int R = 18;
+    /**
+     * Half the side of the squares the targets build on: a house and a slope of {@code Sol.MARGE_MAX} (24) columns around it fit
+     * in 61 × 61. Narrower ({@link #COTES}) only when the town has no room for that many: the log says which.
+     */
+    private static int R = 30;
+    private static final int[] COTES = {30, 24, 18};
     /** When the screen opens, once the server's blocks have reached the client. */
     private static final int OUVRIR = 15;
     private static final int POSER = 22;
@@ -109,12 +115,18 @@ public final class TerraShots
         targets.add(new UiScenarios.Target("pose-pente", 110, () -> pose(Profil.PENTE, false), pose));
         targets.add(new UiScenarios.Target("pose-mur", 110, () -> pose(Profil.MUR, false), pose));
         targets.add(new UiScenarios.Target("pose-plat", 110, () -> pose(Profil.PLAT, false), pose));
-        targets.add(new UiScenarios.Target("pose-refus", 110, () -> pose(Profil.RAIDE, false), pose));
+        // 2 up every block: refused in v1, now set down with a long slope
+        targets.add(new UiScenarios.Target("pose-raide", 110, () -> pose(Profil.RAIDE, false), pose));
         // The mouse over the spot, nothing clicked: what the dock says before the click
         targets.add(new UiScenarios.Target("pose-survol-pente", 110, () -> pose(Profil.PENTE, false, true), pose));
-        targets.add(new UiScenarios.Target("pose-survol-refus", 110, () -> pose(Profil.RAIDE, false, true), pose));
+        targets.add(new UiScenarios.Target("pose-survol-raide", 110, () -> pose(Profil.RAIDE, false, true), pose));
+        // The front (band, chevrons, « Entrée ») close up and from afar on the slope; the same for a plan without a door found
+        targets.add(new UiScenarios.Target("pose-face-proche", 110, () -> pose(Profil.PENTE, false, false, 15, null), pose));
+        targets.add(new UiScenarios.Target("pose-face-loin", 110, () -> pose(Profil.PENTE, false, false, 100, null), pose));
+        targets.add(new UiScenarios.Target("pose-sans-porte", 110, () -> pose(Profil.PENTE, false, false, 34, "sansporte"), pose));
         if (CARRES.size() > Profil.EAU.ordinal())
         {
+            // Deep water under most of the house: the refusal that stays, its columns in red
             targets.add(new UiScenarios.Target("pose-eau", 110, () -> pose(Profil.EAU, false), pose));
         }
 
@@ -147,14 +159,32 @@ public final class TerraShots
      */
     private static void choisir(final IColonyView colony)
     {
+        for (final int cote : COTES)
+        {
+            R = cote;
+            chercher(colony);
+            if (CARRES.size() == Profil.values().length)
+            {
+                break;
+            }
+        }
+        InterregneMod.LOGGER.info("[TerraShots] carrés de {} blocs de côté (plat, pente, mur, raide, eau) : {}", 2 * R + 1, CARRES);
+        if (CARRES.size() < Profil.RAIDE.ordinal() + 1)
+        {
+            throw new IllegalStateException("terra : seulement " + CARRES.size() + " carrés libres de " + (2 * R + 1) + " blocs dans la ville");
+        }
+    }
+
+    private static void chercher(final IColonyView colony)
+    {
         final Minecraft mc = Minecraft.getInstance();
         CARRES.clear();
         final BlockPos hall = colony.getTownHall().getPosition();
         final List<BlockPos> batiments = colony.getBuildings().stream().map(IBuildingView::getPosition).toList();
         final List<int[]> offsets = new ArrayList<>();
-        for (int dx = -72; dx <= 72; dx += 6)
+        for (int dx = -96; dx <= 96; dx += 6)
         {
-            for (int dz = -72; dz <= 72; dz += 6)
+            for (int dz = -96; dz <= 96; dz += 6)
             {
                 offsets.add(new int[] {dx, dz});
             }
@@ -181,11 +211,6 @@ public final class TerraShots
             {
                 break;
             }
-        }
-        InterregneMod.LOGGER.info("[TerraShots] carrés (plat, pente, mur, raide, eau) : {}", CARRES);
-        if (CARRES.size() < Profil.RAIDE.ordinal() + 1)
-        {
-            throw new IllegalStateException("terra : seulement " + CARRES.size() + " carrés libres de " + (2 * R + 1) + " blocs dans la ville");
         }
     }
 
@@ -271,8 +296,9 @@ public final class TerraShots
             }
             if (profil == Profil.EAU)
             {
-                // The west half a pond one block deep: more than a third of any house set down in the middle
-                commande(server, "fill " + (c.getX() - R) + " " + sol + " " + z0 + " " + (c.getX() + 1) + " " + sol + " " + z1 + " minecraft:water");
+                // A pond four blocks deep west of a line a quarter of the square east of the middle: deep water under most of any
+                // house set down in the middle, which shallow water no longer is (it is filled)
+                commande(server, "fill " + (c.getX() - R) + " " + (sol - 3) + " " + z0 + " " + (c.getX() + R / 4) + " " + sol + " " + z1 + " minecraft:water");
             }
         });
     }
@@ -446,7 +472,20 @@ public final class TerraShots
     /** {@code survol}: the ghost follows the mouse held over the square's middle, never set down. */
     private static void pose(final Profil profil, final boolean nuitDeja, final boolean survol)
     {
+        pose(profil, nuitDeja, survol, 46, null);
+    }
+
+    /**
+     * @param distance the camera's distance
+     * @param apercu   the preview's dev switch for this target ({@code interregne.apercu}, see SolApercu.dev), or null
+     */
+    private static void pose(final Profil profil, final boolean nuitDeja, final boolean survol, final double distance, @Nullable final String apercu)
+    {
         final Minecraft mc = Minecraft.getInstance();
+        if (apercu != null)
+        {
+            System.setProperty("interregne.apercu", apercu);
+        }
         chargerResidence();
         preparer(profil);
         if (!nuitDeja)
@@ -468,7 +507,7 @@ public final class TerraShots
                 return;
             }
             mc.setScreen(new BuildModeScreen("residence"));
-            cadrer(solClient(c), 180, 34, 38);
+            cadrer(solClient(c), 180, distance, 38);
         };
         // The catalogue's index may still be loading the first time: asked again until the screen is up, then the house set down
         final List<Etape> etapes = new ArrayList<>();
@@ -492,6 +531,14 @@ public final class TerraShots
         etapes.add(new Etape(100, () -> InterregneMod.LOGGER.info("[TerraShots] {} : sol {}, fantôme posé {}, plan {}", profil, solClient(c),
           BuildMode.placed(), planLu())));
         programmer(etapes);
+        if (apercu != null)
+        {
+            UiScenarios.apresCapture(() -> {
+                ETAPES.clear();
+                ticks = 0;
+                System.clearProperty("interregne.apercu");
+            });
+        }
     }
 
     /**
