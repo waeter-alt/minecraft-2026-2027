@@ -933,10 +933,6 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             if (chip.action() != null)
             {
                 addHit(chipX, chipY, chipW, 11, chip.action());
-                if (over)
-                {
-                    hint = "Cliquez pour régler le problème de " + citizen.getName();
-                }
             }
             chipX += chipW + 3;
         }

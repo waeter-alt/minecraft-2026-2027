@@ -42,8 +42,8 @@ public final class Acte1
     /** The build mode stays open after the first path (a network is traced in several stretches, conception 8.7). */
     public static final String CHEMIN_LANCE  = "Chemin lancé. Continue, ou Échap pour sortir.";
     public static final String TERRA_POSE    = "Clique le sol pour poser une zone, puis valide.";
-    /** The zone changes nothing (« Rien à modifier ici », terrain.Terraformation): the three modes are the tool's own. */
-    public static final String TERRA_RIEN    = "Rien à modifier ici : essaie une autre zone, ou « Élever ».";
+    /** The zone changes nothing: the gesture is sent all the same and ticks the step (TerraTool.rienPourLeTuto). */
+    public static final String TERRA_RIEN    = "Terrain déjà plat : l'étape compte quand même.";
     public static final String TERRA_FAIT    = "Terrain aplani. Continue, ou Échap pour sortir.";
     /** The step ticked on ground that needed nothing (the server counts the gesture all the same). */
     public static final String TERRA_PLAT    = "Terrain déjà plat : c'est bon. Échap pour sortir.";
@@ -284,7 +284,7 @@ public final class Acte1
     /**
      * The terraforming tool, while « Aplanis une zone » is still to do (followed or not: the tool is where it is done):
      * the gesture in one sentence until a zone is set, then a frame on the dock's validation; a zone that changes nothing
-     * says what to try. Once done, the mode stays open and says so.
+     * says so. Once done, the mode stays open and says so.
      */
     @Nullable
     private static Conseil terra(final Contexte ctx)
