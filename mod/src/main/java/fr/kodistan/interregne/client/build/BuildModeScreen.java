@@ -162,7 +162,6 @@ public final class BuildModeScreen extends Screen
         {
             fr.kodistan.interregne.client.colony.BuildingNames.draw(graphics, AerialCamera::ecran);
         }
-        FaceAvant.puce(graphics, font, width, height);
         final int right;
         if (panelOpen)
         {
@@ -175,6 +174,13 @@ public final class BuildModeScreen extends Screen
         bottom = renderKeysLine(graphics, right);
         renderDock(graphics, mouseX, mouseY, right);
         renderMessages(graphics, right);
+        // The chip keeps out of the panels and the buttons (the placed dock's buttons are not panels)
+        final List<int[]> evite = new ArrayList<>(panels);
+        for (final Button b : buttons)
+        {
+            evite.add(new int[] {b.x(), b.y(), b.width(), b.height()});
+        }
+        FaceAvant.puce(graphics, font, width, height, evite);
         if (tooltip != null)
         {
             // Wrapped: the modes' help is longer than the free area at GUI scale 4

@@ -23,7 +23,7 @@ import java.util.function.IntBinaryOperator;
 /**
  * The front of the ghost (retour 5 de Duncan, conception 2.7) : a light blue band along the whole front wall, just outside the
  * footprint and laid on the ground to be, three white chevrons bordered in light blue that slide out of the door and grow
- * with the camera's distance, and the word « Entrée » over their tip. Drawn twice, normally and faintly through the ground,
+ * with the camera's distance, and the word « Entrée » beside them. Drawn twice, normally and faintly through the ground,
  * so a slope or a tree never hides it. Neither green nor amber: it must not be read as the ground's colour or a warning.
  */
 final class FaceAvant
@@ -43,6 +43,11 @@ final class FaceAvant
 
     @Nullable
     private static Vec3 pointe;
+    /** The foot of the chevrons' run, at the door, and the half width of the chevrons (border included), in blocks. */
+    @Nullable
+    private static Vec3 pied;
+    private static double demiLarge;
+    private static Direction cote = Direction.NORTH;
     private static long pointeA;
 
     private FaceAvant()
@@ -127,6 +132,10 @@ final class FaceAvant
         stack.popPose();
         final double[] p = r.monde(bout + 0.6 * s, a0);
         pointe = new Vec3(p[0], yChevrons, p[1]);
+        final double[] q = r.monde(0, a0);
+        pied = new Vec3(q[0], yChevrons, q[1]);
+        demiLarge = large + 0.3f * s;
+        cote = side;
         pointeA = Util.getMillis();
     }
 
@@ -170,31 +179,123 @@ final class FaceAvant
     }
 
     /**
-     * The word « Entrée » on the screen where the chevrons point, while the front is drawn. One call from the build mode's
-     * screen, after the world and under its cards.
+     * The word « Entrée » on the screen next to the chevrons, never over them nor under the screen's panels: beyond their tip
+     * (on the side away from the building), else beside them, from the tip back to the door. Drawn by the build mode's screen
+     * after its panels, whose boxes it is given.
+     *
+     * @param evite the panels' boxes (x, y, width, height), in GUI pixels
      */
-    static void puce(final GuiGraphics graphics, final Font font, final int width, final int height)
+    static void puce(final GuiGraphics graphics, final Font font, final int width, final int height, final java.util.List<int[]> evite)
     {
         final Vec3 p = pointe;
-        if (p == null || Util.getMillis() - pointeA > PUCE_MS || !BuildMode.active())
+        final Vec3 b = pied;
+        if (p == null || b == null || Util.getMillis() - pointeA > PUCE_MS || !BuildMode.active())
         {
             return;
         }
-        final double[] f = AerialCamera.ecran(p);
-        if (f == null)
+        final double[] t = pixels(p, width, height);
+        final double[] o = pixels(b, width, height);
+        if (t == null || o == null)
         {
             return;
         }
         final String texte = "Entrée";
         final int w = font.width(texte) + 8;
-        final int x = Mth.clamp((int) Math.round(f[0] * width) - w / 2, 2, width - w - 2);
-        final int y = Mth.clamp((int) Math.round(f[1] * height) - 5, 2, height - 13);
+        final int h = 11;
+        double dx = t[0] - o[0];
+        double dy = t[1] - o[1];
+        double longueur = Math.hypot(dx, dy);
+        if (longueur < 1)
+        {
+            // Seen straight from above the tip: the run is a point, the chip goes under it
+            dx = 0;
+            dy = 1;
+            longueur = 1;
+        }
+        final double ux = dx / longueur;
+        final double uy = dy / longueur;
+        final double px = -uy;
+        final double py = ux;
+        // Half the chip's size along the run and across it
+        final double le = Math.abs(ux) * w / 2.0 + Math.abs(uy) * h / 2.0;
+        final double tr = Math.abs(px) * w / 2.0 + Math.abs(py) * h / 2.0;
+        final java.util.List<double[]> places = new java.util.ArrayList<>();
+        places.add(new double[] {t[0] + ux * (le + 3), t[1] + uy * (le + 3)});
+        for (final double f : new double[] {1, 0.5, 0})
+        {
+            final double cx = o[0] + dx * f;
+            final double cy = o[1] + dy * f;
+            final double demi = demiLargeur(f, width, height);
+            for (final int sens : new int[] {1, -1})
+            {
+                places.add(new double[] {cx + sens * px * (demi + tr + 3), cy + sens * py * (demi + tr + 3)});
+            }
+        }
+        for (final double[] c : places)
+        {
+            final int x = (int) Math.round(c[0] - w / 2.0);
+            final int y = (int) Math.round(c[1] - h / 2.0);
+            if (x >= 2 && y >= 2 && x + w <= width - 2 && y + h <= height - 2 && libre(x, y, w, h, evite))
+            {
+                Ui.chip(graphics, font, x, y, texte, 0xFFFFFFFF, 0xFF1C6EA4, true, false);
+                return;
+            }
+        }
+        // Every place is under a panel or off the screen: beyond the tip, pushed out of the panels upward
+        int x = Mth.clamp((int) Math.round(places.get(0)[0] - w / 2.0), 2, width - w - 2);
+        int y = Mth.clamp((int) Math.round(places.get(0)[1] - h / 2.0), 2, height - h - 2);
+        for (int tour = 0; tour < 4 && !libre(x, y, w, h, evite); tour++)
+        {
+            for (final int[] r : evite)
+            {
+                if (x < r[0] + r[2] && x + w > r[0] && y < r[1] + r[3] && y + h > r[1])
+                {
+                    y = Math.max(2, r[1] - h - 2);
+                }
+            }
+        }
         Ui.chip(graphics, font, x, y, texte, 0xFFFFFFFF, 0xFF1C6EA4, true, false);
+    }
+
+    /** Half the chevrons' width on the screen, at the share {@code f} of their run from the door (0) to the tip (1). */
+    private static double demiLargeur(final double f, final int width, final int height)
+    {
+        final Vec3 p = pointe;
+        final Vec3 b = pied;
+        if (p == null || b == null)
+        {
+            return 0;
+        }
+        final Vec3 c = b.add(p.subtract(b).scale(f));
+        final Vec3 travers = cote.getAxis() == Direction.Axis.Z ? new Vec3(demiLarge, 0, 0) : new Vec3(0, 0, demiLarge);
+        final double[] g = pixels(c.subtract(travers), width, height);
+        final double[] d = pixels(c.add(travers), width, height);
+        return g == null || d == null ? 0 : Math.hypot(d[0] - g[0], d[1] - g[1]) / 2;
+    }
+
+    @Nullable
+    private static double[] pixels(final Vec3 point, final int width, final int height)
+    {
+        final double[] f = AerialCamera.ecran(point);
+        return f == null ? null : new double[] {f[0] * width, f[1] * height};
+    }
+
+    private static boolean libre(final int x, final int y, final int w, final int h, final java.util.List<int[]> evite)
+    {
+        for (final int[] r : evite)
+        {
+            if (x < r[0] + r[2] && x + w > r[0] && y < r[1] + r[3] && y + h > r[1])
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     static void vider()
     {
         pointe = null;
+        pied = null;
     }
 
     /**

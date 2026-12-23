@@ -1186,6 +1186,13 @@ public final class BuildMode
         face(event, box, minecraft);
     }
 
+    /** Dev switch {@code journal}: the depth probe of the pit, at every stage ({@link SolApercu#sonder}). */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onRenderSonde(final RenderLevelStageEvent event)
+    {
+        SolApercu.sonder(event);
+    }
+
     /** A flat rectangle, drawn from both faces (the camera may be anywhere above). */
     private static void flat(final VertexConsumer out, final Matrix4f matrix, final float x0, final float z0, final float x1, final float z1, final float y,
       final float[] rgb, final float a)

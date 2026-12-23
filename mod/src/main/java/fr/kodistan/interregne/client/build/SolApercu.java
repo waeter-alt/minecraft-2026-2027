@@ -300,7 +300,8 @@ public final class SolApercu
      * layers of the v1 preview put back one by one for the diagnosis of Duncan's screen 1 (conception 1.2), and the front of a
      * plan without a door forced. Tokens, comma separated: {@code v1} (the v1 preview: veil over the whole footprint, dig under
      * the ghost in its colour seen through the ground, no pit), with {@code sansvoile}, {@code sanscreux} or {@code sansterrain}
-     * (the real ground over the pit cut: the pit drawn) to cut one layer; {@code sansporte}. Empty: the v2 preview.
+     * (the real ground over the pit cut: the pit drawn) to cut one layer; {@code sansporte}; {@code journal} (the pit's GL state
+     * in the log, with the depth under the pit's floor read at each stage). Empty: the v2 preview.
      */
     static boolean dev(final String jeton)
     {
@@ -427,12 +428,16 @@ public final class SolApercu
         final MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         if (creux == Creux.FOSSE && TRAVERS.n > 0)
         {
+            journal();
+            sonder("fosse_avant");
             // Depth first, whatever is in front (the last face drawn wins), then the faces again where they are the nearest of
-            // the pit: the pit replaces the ground, near faces over far ones
-            TRAVERS.vers(buffers.getBuffer(Types.fosseProfondeur()), matrix, 1f);
-            buffers.endBatch(Types.fosseProfondeur());
-            TRAVERS.vers(buffers.getBuffer(Types.fosse()), matrix, 1f);
-            buffers.endBatch(Types.fosse());
+            // the pit: the pit replaces the ground, near faces over far ones. Drawn now, not through the frame's buffers: those
+            // were drawn later in the frame, after Structurize's ghost and in another order (the depth of the pit showed only
+            // at the translucent blocks, its colour never: raide16, T6), so the ground still covered the ghost
+            maintenant(Types.fosseProfondeur(), matrix);
+            sonder("fosse_profondeur");
+            maintenant(Types.fosse(), matrix);
+            sonder("fosse_couleur");
         }
         else if (creux == Creux.TRAVERS && TRAVERS.n > 0)
         {
@@ -445,6 +450,143 @@ public final class SolApercu
             buffers.endBatch(Types.visible());
         }
         pose.popPose();
+    }
+
+    private static long journalA;
+
+    /**
+     * Dev switch {@code journal}: once a second while the pit is drawn, what OpenGL really holds before it (depth test,
+     * function, depth writes) and the size of the pit, in the log (diagnosis of raide16, T6).
+     */
+    private static void journal()
+    {
+        if (!dev("journal") || net.minecraft.Util.getMillis() - journalA < 1000)
+        {
+            return;
+        }
+        journalA = net.minecraft.Util.getMillis();
+        final java.nio.ByteBuffer masque = org.lwjgl.BufferUtils.createByteBuffer(16);
+        GL11.glGetBooleanv(GL11.GL_DEPTH_WRITEMASK, masque);
+        int creusees = 0;
+        int dansEmprise = 0;
+        final Sol.Plan p = plan;
+        final BoundingBox b = fantome;
+        if (p != null)
+        {
+            for (final Sol.Cible c : p.cibles())
+            {
+                if (c.cible() < c.sol())
+                {
+                    creusees++;
+                    if (b != null && c.x() >= b.minX() && c.x() <= b.maxX() && c.z() >= b.minZ() && c.z() <= b.maxZ())
+                    {
+                        dansEmprise++;
+                    }
+                }
+            }
+        }
+        fr.kodistan.interregne.InterregneMod.LOGGER.info("[apercu_dev] fosse : P={} cibles={} creusees={} (emprise {}) faces={} ; GL avant : test={} fonction={} ecriture={}",
+          p == null ? "?" : p.hauteur(), p == null ? 0 : p.cibles().size(), creusees, dansEmprise, TRAVERS.n / 28, GL11.glIsEnabled(GL11.GL_DEPTH_TEST),
+          GL11.glGetInteger(GL11.GL_DEPTH_FUNC), masque.get(0) != 0);
+    }
+
+    /** The probe's frame: a line written once a second, the depth read at each stage. */
+    @Nullable
+    private static StringBuilder sonde;
+    private static long sondeA;
+    @Nullable
+    private static Vec3 sondePoint;
+
+    /**
+     * Dev switch {@code journal}: the depth of the screen where a dug column's new ground shows (the pit's floor), read at each
+     * stage of a frame, once a second, against the depth that floor has: tells whether the pit was written and what wiped it.
+     */
+    static void sonder(final RenderLevelStageEvent event)
+    {
+        if (!dev("journal"))
+        {
+            return;
+        }
+        final RenderLevelStageEvent.Stage etage = event.getStage();
+        if (etage == RenderLevelStageEvent.Stage.AFTER_SKY)
+        {
+            sonde = null;
+            final Sol.Plan p = plan;
+            final BoundingBox b = fantome;
+            if (p == null || b == null || net.minecraft.Util.getMillis() - sondeA < 1000)
+            {
+                return;
+            }
+            Sol.Cible choisie = null;
+            for (final Sol.Cible c : p.cibles())
+            {
+                if (c.cible() < c.sol() && c.x() > b.minX() && c.x() < b.maxX() && c.z() > b.minZ() && c.z() < b.maxZ()
+                      && (choisie == null || c.sol() - c.cible() > choisie.sol() - choisie.cible()))
+                {
+                    choisie = c;
+                }
+            }
+            if (choisie == null)
+            {
+                return;
+            }
+            sondeA = net.minecraft.Util.getMillis();
+            sondePoint = new Vec3(choisie.x() + 0.5, choisie.cible() + 1.04, choisie.z() + 0.5);
+            final Vec3 cam = event.getCamera().getPosition();
+            final org.joml.Vector4f clip = new Matrix4f(event.getProjectionMatrix()).mul(event.getModelViewMatrix())
+              .transform(new org.joml.Vector4f((float) (sondePoint.x - cam.x), (float) (sondePoint.y - cam.y), (float) (sondePoint.z - cam.z), 1));
+            sonde = new StringBuilder("[apercu_dev] sonde (" + choisie.x() + " " + choisie.z() + ", sol " + choisie.sol() + " -> " + choisie.cible()
+              + ") profondeur du fond " + String.format(java.util.Locale.ROOT, "%.6f", (clip.z() / clip.w() + 1) / 2) + " ;");
+            return;
+        }
+        if (sonde == null)
+        {
+            return;
+        }
+        sonde.append(' ').append(etage).append('=').append(lire());
+        if (etage == RenderLevelStageEvent.Stage.AFTER_LEVEL)
+        {
+            fr.kodistan.interregne.InterregneMod.LOGGER.info(sonde.toString());
+            sonde = null;
+        }
+    }
+
+    /** The depth under the probe's point, read from the framebuffer now. */
+    private static String lire()
+    {
+        final Vec3 p = sondePoint;
+        final double[] f = p == null ? null : fr.kodistan.interregne.client.camera.AerialCamera.ecran(p);
+        if (f == null || f[0] < 0 || f[0] > 1 || f[1] < 0 || f[1] > 1)
+        {
+            return "hors";
+        }
+        final com.mojang.blaze3d.pipeline.RenderTarget cible = Minecraft.getInstance().getMainRenderTarget();
+        final int x = (int) (f[0] * cible.width);
+        final int y = (int) ((1 - f[1]) * cible.height);
+        final java.nio.FloatBuffer valeur = org.lwjgl.BufferUtils.createFloatBuffer(1);
+        GL11.glReadPixels(x, y, 1, 1, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, valeur);
+        return String.format(java.util.Locale.ROOT, "%.6f", valeur.get(0));
+    }
+
+    /** A probe inside the pit's drawing, between its passes. */
+    private static void sonder(final String moment)
+    {
+        if (sonde != null)
+        {
+            sonde.append(' ').append(moment).append('=').append(lire());
+        }
+    }
+
+    /** The pit's faces drawn at once with this type, out of any buffer the frame flushes later. */
+    private static void maintenant(final RenderType type, final Matrix4f matrix)
+    {
+        final com.mojang.blaze3d.vertex.BufferBuilder builder = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(type.mode(), type.format());
+        TRAVERS.vers(builder, matrix, 1f);
+        final com.mojang.blaze3d.vertex.MeshData mesh = builder.build();
+        if (mesh != null)
+        {
+            type.draw(mesh);
+        }
     }
 
     /** The columns that cause a refusal, red over their present ground. */
