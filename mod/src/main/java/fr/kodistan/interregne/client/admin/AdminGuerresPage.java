@@ -158,7 +158,7 @@ final class AdminGuerresPage extends AdminPage
             g.drawString(s.font(), left, x + textW - leftW, y + 3, Palette.MUTED, false);
             final String target = String.valueOf(row.ville());
             s.confirm(g, mx, my, x + width - bw, y, "bouclier-" + row.ville(), "Retirer", "Confirmer", Ui.ButtonStyle.DANGER, true,
-              "Retire le bouclier : on peut de nouveau déclarer la guerre à cette ville.", () -> ClientAdmin.act(AdminAction.BOUCLIER_RETIRER, target, "", 0));
+              null, () -> ClientAdmin.act(AdminAction.BOUCLIER_RETIRER, target, "", 0));
             y += AdminScreen.BH + 3;
         }
         return y + 4;

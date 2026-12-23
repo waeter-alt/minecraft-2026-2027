@@ -138,12 +138,12 @@ public final class NomVilleScreen extends ParchmentScreen
         {
             return HEADER + 8 + font.split(Component.literal(refus), WIDTH - 24).size() * 10 + 10 + Ui.BUTTON_H + 10;
         }
-        return HEADER + 8 + 10 + 4 + FIELD_H + 6 + (voisinConnu() ? font.split(Component.literal(voisinTexte()), WIDTH - 24).size() * 10 : 0) + 8 + Ui.BUTTON_H + 10;
+        return HEADER + 8 + FIELD_H + 6 + (voisinConnu() ? font.split(Component.literal(voisinTexte()), WIDTH - 24).size() * 10 : 0) + 8 + Ui.BUTTON_H + 10;
     }
 
     private int fieldY()
     {
-        return y0 + HEADER + 8 + 10 + 4;
+        return y0 + HEADER + 8;
     }
 
     private boolean voisinConnu()
@@ -190,7 +190,6 @@ public final class NomVilleScreen extends ParchmentScreen
             Ui.button(graphics, font, b[0], b[1], b[2], Ui.BUTTON_H, boutonTexte(), Ui.ButtonStyle.PRIMARY, true, Ui.inside(mouseX, mouseY, b[0], b[1], b[2], Ui.BUTTON_H));
             return;
         }
-        graphics.drawString(font, "Comment s'appelle ta ville ?", x, y, Palette.INK, false);
         if (champ != null)
         {
             champ.render(graphics, mouseX, mouseY, 0);

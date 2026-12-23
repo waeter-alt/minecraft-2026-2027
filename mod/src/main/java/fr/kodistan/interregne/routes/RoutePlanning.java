@@ -93,7 +93,7 @@ public final class RoutePlanning
             this.done = done;
             this.maxDistance = maxDistance;
             this.budgetMillis = budgetMillis;
-            this.bar = new ServerBossEvent(Component.literal("Étude de la route : arpentage du terrain"), BossEvent.BossBarColor.BLUE,
+            this.bar = new ServerBossEvent(Component.literal("Étude de la route"), BossEvent.BossBarColor.BLUE,
               BossEvent.BossBarOverlay.PROGRESS);
             this.bar.setProgress(0);
             if (watcher != null)
@@ -113,7 +113,7 @@ public final class RoutePlanning
         {
             this.survey = new RouteSurvey(level, a, b, RouteCite.detour(RouteCite.zone(level), CiteGarde.marge(), a.getX(), a.getZ(), b.getX(), b.getZ(),
               RouteSurvey.halfWidth(Math.sqrt(a.distSqr(b)))));
-            this.bar.setName(Component.literal("Étude de la route : arpentage du terrain"));
+            this.bar.setName(Component.literal("Étude de la route"));
             return this;
         }
     }
@@ -308,7 +308,7 @@ public final class RoutePlanning
                     RouteCite.exclude(field, RouteCite.zone(study.level), CiteGarde.marge());
                     final Lead leadA = study.endA == null ? null : study.endA.lead();
                     final Lead leadB = study.endB == null ? null : study.endB.lead();
-                    study.bar.setName(Component.literal("Étude de la route : calcul du tracé"));
+                    study.bar.setName(Component.literal("Étude de la route"));
                     final BlockPos a = study.a;
                     final BlockPos b = study.b;
                     final long budget = study.budgetMillis;

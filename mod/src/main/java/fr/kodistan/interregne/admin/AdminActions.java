@@ -201,7 +201,7 @@ public final class AdminActions
             case ANNONCE -> announce(server, p.cible(), p.arg());
             case PAUSE -> {
                 final String refusal = Pause.pause(server, who);
-                yield refusal == null ? Result.ok("Jeu en pause. L'arène ferme (joueurs renvoyés, kits remboursés) ; MineColonies continue.", AdminRequestPayload.SERVEUR) : Result.no(refusal);
+                yield refusal == null ? Result.ok("Jeu en pause. L'arène ferme (joueurs renvoyés, kits remboursés).", AdminRequestPayload.SERVEUR) : Result.no(refusal);
             }
             case REPRISE -> {
                 final String refusal = Pause.resume(server, who);
@@ -355,7 +355,7 @@ public final class AdminActions
         {
             return Result.no("Le mannequin n'a pas pu apparaître.");
         }
-        return Result.ok(hostile ? "Mannequin hostile posé : il attaque." : "Mannequin posé.", (byte) -1);
+        return Result.ok(hostile ? "Mannequin hostile posé." : "Mannequin posé.", (byte) -1);
     }
 
     private static Result openArena(final MinecraftServer server, final String id)

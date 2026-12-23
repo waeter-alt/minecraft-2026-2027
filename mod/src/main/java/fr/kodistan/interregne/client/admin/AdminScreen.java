@@ -428,7 +428,7 @@ public final class AdminScreen extends ParchmentScreen
         }
         if (over)
         {
-            hint = armed ? "Clique encore pour confirmer. Sinon, le bouton se désarme seul." : why;
+            hint = armed ? "Sans second clic, le bouton se désarme seul." : why;
         }
         return width;
     }
@@ -494,7 +494,7 @@ public final class AdminScreen extends ParchmentScreen
         }
         if (over)
         {
-            hint = armed ? "Clique encore pour confirmer. Sinon, le bouton se désarme seul." : why;
+            hint = armed ? "Sans second clic, le bouton se désarme seul." : why;
         }
         return width;
     }
@@ -637,7 +637,7 @@ public final class AdminScreen extends ParchmentScreen
         addHit(cx, y, cw, BH, () -> pickerOpen = !pickerOpen);
         if (over)
         {
-            hint = pickerOpen ? "Replier la liste" : "Choisir une autre ville (aussi par un clic dans l'onglet Villes)";
+            hint = pickerOpen ? "Replier la liste" : "Choisir une autre ville";
         }
         int ny = y + BH + GAP;
         if (!pickerOpen || ClientAdmin.villes == null)
