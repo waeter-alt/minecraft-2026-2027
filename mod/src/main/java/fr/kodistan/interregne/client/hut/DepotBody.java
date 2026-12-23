@@ -41,8 +41,6 @@ import java.util.Random;
 final class DepotBody implements HutBody
 {
     private static final String CRATES = "caisses";
-    private static final String HOW = "Attrape les ressources qui tombent pendant " + DepotTuning.GAME_SECONDS + " s : +" + DepotTuning.BONUS_PER_CATCH
-      + " % de caisses par prise, jusqu'à +" + DepotTuning.BONUS_MAX + " %. Le jeu ne retire jamais de caisse.";
 
     @Nullable
     private static OpenComptoirPayload state;
@@ -315,7 +313,7 @@ final class DepotBody implements HutBody
         y = spoils(kit, graphics, mouseX, mouseY, depot, x, y, width);
         if (depot.comptoir().equals(expired))
         {
-            y = kit.note(graphics, x + 2, y, width - 4, "Ta dernière partie a expiré : rejoue pour un bonus.", Palette.MUTED) + 4;
+            y = kit.note(graphics, x + 2, y, width - 4, "Ta dernière partie a expiré.", Palette.MUTED) + 4;
         }
 
         // Récolter (the game, then its result cashes) | Encaisser sans jouer
@@ -331,8 +329,8 @@ final class DepotBody implements HutBody
             // Same geometry as BodyKit.buttonPair: « Encaisser » is its second button
             final int cashW = kit.font().width("Encaisser " + n) + 16;
             kit.anchor(Anchors.DEPOT_CASH, x + width - cashW, y, cashW, 20);
-            y = kit.buttonPair(graphics, mouseX, mouseY, x, y, width, List.of("Récolter"), playWhy == null, playWhy != null ? playWhy : HOW, play,
-              "Encaisser " + n, "Envoie " + crates(plain.sent()) + " à l'entrepôt, sans bonus." + partly,
+            y = kit.buttonPair(graphics, mouseX, mouseY, x, y, width, List.of("Récolter"), playWhy == null, shown(playWhy), play,
+              "Encaisser " + n, "À l'entrepôt, sans bonus." + partly,
               () -> {
                   // The tutorial's first cash closes the window, once the reserve shows what left; « Prendre » never does
                   FermetureEtape.armer(Parcours.RECOLTE);
@@ -346,12 +344,12 @@ final class DepotBody implements HutBody
             final Font font = kit.font();
             final int sw = font.width(motif) + 16;
             final int mw = width - sw - 4;
-            kit.bigButton(graphics, mouseX, mouseY, x, y, mw, "Récolter", playWhy == null, playWhy != null ? playWhy : HOW + "\n" + why, play, Anchors.DEPOT_HARVEST);
+            kit.bigButton(graphics, mouseX, mouseY, x, y, mw, "Récolter", playWhy == null, shown(playWhy != null ? playWhy : why), play, Anchors.DEPOT_HARVEST);
             final int sx = x + mw + 4;
             kit.anchor(Anchors.DEPOT_CASH, sx, y, sw, 20);
             final boolean over = Ui.inside(mouseX, mouseY, sx, y, sw, 20);
             Ui.button(graphics, font, sx, y, sw, 20, motif, Ui.ButtonStyle.SECONDARY, false, over);
-            if (over)
+            if (over && !why.isEmpty())
             {
                 kit.hint(why);
             }
@@ -361,13 +359,9 @@ final class DepotBody implements HutBody
         // Into the inventory, as before La récolte: the reserve only, on the spot, no bonus, even during an assault
         final int reserve = Math.max(0, depot.stock());
         kit.button(graphics, mouseX, mouseY, x, y, reserve > 0 ? "Prendre " + reserve : "Prendre", Ui.ButtonStyle.SECONDARY, reserve > 0,
-          reserve > 0 ? "Met " + crates(reserve) + " de la réserve dans ton inventaire, sans bonus. À moins de 8 blocs du Dépôt." : "La réserve est vide.",
+          reserve > 0 ? "Dans ton inventaire, sans bonus. À moins de 8 blocs du Dépôt." : null,
           () -> PacketDistributor.sendToServer(new RegionActionPayload(depot.comptoir(), RegionActionPayload.COMPTOIR_TAKE, 0, 0)));
-        y += 18;
-        final String rhythm = top(depot) ? "Niveau maximal · une caisse toutes les " + BuildCosts.formatSeconds(depot.seconds())
-          : "Niveau " + (depot.level() + 1) + " : une caisse toutes les " + BuildCosts.formatSeconds(depot.nextSeconds()) + " (au lieu de "
-            + BuildCosts.formatSeconds(depot.seconds()) + ")";
-        return kit.note(graphics, x + 2, y + 2, width - 4, rhythm, Palette.MUTED) + 4;
+        return y + 18;
     }
 
     /**
@@ -385,23 +379,18 @@ final class DepotBody implements HutBody
         y = kit.note(graphics, x + 2, y, width - 4, "+ " + crates(pillaged) + " pillées, hors plafond", Palette.INK) + 4;
         if (mouseY >= line && mouseY < y && mouseX >= x && mouseX < x + width)
         {
-            final StringBuilder detail = new StringBuilder("Butin d'assaut, encaissé avec la réserve :");
+            final StringBuilder detail = new StringBuilder();
             final Crate[] types = Crate.values();
             for (int i = 0; i < depot.spoils().length && i < types.length; i++)
             {
                 if (depot.spoils()[i] > 0)
                 {
-                    detail.append("\n").append(types[i].count(depot.spoils()[i]));
+                    detail.append(detail.isEmpty() ? "" : "\n").append(types[i].count(depot.spoils()[i]));
                 }
             }
             kit.hint(detail.toString());
         }
         return y;
-    }
-
-    private static boolean top(final OpenComptoirPayload depot)
-    {
-        return depot.nextSeconds() <= 0 || depot.nextReserve() < 0;
     }
 
     private static int spoilTotal(final OpenComptoirPayload depot)
@@ -417,6 +406,13 @@ final class DepotBody implements HutBody
     private static int total(final OpenComptoirPayload depot)
     {
         return Math.max(0, depot.stock()) + spoilTotal(depot);
+    }
+
+    /** A reason as a tooltip: the empty one (an empty reserve) shows nothing. */
+    @Nullable
+    private static String shown(@Nullable final String why)
+    {
+        return why == null || why.isEmpty() ? null : why;
     }
 
     private static String crates(final int n)
@@ -436,7 +432,8 @@ final class DepotBody implements HutBody
         }
         if (total <= 0)
         {
-            return "La réserve est vide : une caisse toutes les " + BuildCosts.formatSeconds(depot.seconds()) + ".";
+            // Not shown (« Réserve vide » on the button says it), but non-null: callers test it to grey the buttons
+            return "";
         }
         if (depot.warehouse() == OpenComptoirPayload.WAREHOUSE_NONE)
         {
@@ -585,33 +582,18 @@ final class DepotBody implements HutBody
         {
             labels = List.of("Encaisser " + crates(cash.sent()), "Encaisser " + cash.sent(), String.valueOf(cash.sent()));
         }
-        final StringBuilder detail = new StringBuilder();
-        detail.append(cash.base()).append(" de la réserve");
-        if (cash.bonus() > 0)
-        {
-            detail.append(" et ").append(cash.bonus()).append(" de bonus (+").append(percent).append(" %)");
-        }
-        detail.append(cash.sent() > 1 ? " partent" : " part").append(" à l'entrepôt");
-        if (cash.carry() > 0)
-        {
-            detail.append(" ; ").append(String.format(Locale.FRANCE, "%.2f", cash.carry() / (double) DepotTuning.MILLI)).append(" reporté à la prochaine collecte");
-        }
-        detail.append(".");
-        if (cash.base() < total)
-        {
-            detail.append("\n").append(partly(depot, total, cash));
-        }
-        y = kit.buttonPair(graphics, mouseX, mouseY, x, y, width, labels, why == null && !shown.locked(), why != null ? why : detail.toString(), () -> {
+        final String detail = cash.base() < total ? partly(depot, total, cash) : null;
+        y = kit.buttonPair(graphics, mouseX, mouseY, x, y, width, labels, why == null && !shown.locked(), why != null ? shown(why) : detail, () -> {
             FermetureEtape.armer(Parcours.RECOLTE);
             PacketDistributor.sendToServer(new RegionActionPayload(depot.comptoir(), RegionActionPayload.COMPTOIR_CASH_BONUS, shown.missed(), shown.caught()));
             discard();
-        }, "Rejouer", playWhy(depot, total) != null ? playWhy(depot, total) : HOW, () -> {
+        }, "Rejouer", shown(playWhy(depot, total)), () -> {
             if (playWhy(depot, total) == null && crate != null)
             {
                 play(depot.comptoir(), crate);
             }
         }, Anchors.DEPOT_BONUS);
-        kit.button(graphics, mouseX, mouseY, x, y, "Retour", Ui.ButtonStyle.SECONDARY, true, "Revenir à la réserve sans encaisser : le bonus est perdu.", this::discard);
+        kit.button(graphics, mouseX, mouseY, x, y, "Retour", Ui.ButtonStyle.SECONDARY, true, "Le bonus est perdu.", this::discard);
         return y + 20;
     }
 

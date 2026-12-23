@@ -402,7 +402,7 @@ class CartesConsigneTest
         assertEquals("1/2", compteur(enChantier));
         final Consigne recolter = d.bati("depot_regional", 1).consigne();
         assertEquals("Récolte les caisses", recolter.texte());
-        assertEquals("Les autres s'échangent avec tes alliés.", recolter.raison());
+        assertEquals("Les autres s'échangent ou s'achètent au Relais commercial.", recolter.raison());
 
         final Consigne decoration = d.action(Parcours.RECOLTE).paye(Parcours.CAISSES).consigne();
         assertEquals("Construis une décoration", decoration.texte());
@@ -412,16 +412,78 @@ class CartesConsigneTest
 
     private static E finAtteinte()
     {
+        return guerre().action(Parcours.REPOUSSE).action(Parcours.GUERRE).action(Parcours.ASSAUT).action(Parcours.CONQUETE).paye(Parcours.DEFENSE, Parcours.VENGEANCE);
+    }
+
+    /** The five of act 3 done: the war act opens (tuto n°2). */
+    private static E guerre()
+    {
         return niveau2().action(Parcours.SOIN).action(Parcours.RECRUTEMENT).action(Parcours.MURAILLE).action(Parcours.RECOLTE).action(Parcours.DECORE)
           .bati("barracks", 1).bati("combatacademy", 1).bati("depot_regional", 1)
           .paye(Parcours.DOLEANCES, Parcours.GARNISON, Parcours.MURAILLES, Parcours.CAISSES, Parcours.DECORATION);
+    }
+
+    /** Each state of the war act, in order: the card's tasks to check. */
+    private static List<Consigne> guerres()
+    {
+        final List<Consigne> c = new ArrayList<>();
+        c.add(guerre().consigne());
+        for (final int phase : new int[] {1, 2, 3})
+        {
+            c.add(guerre().fait(Cartes.RIVALE_NOM, "Sombreval").fait(Cartes.RIVALE_PHASE, Integer.toString(phase)).fait("cible", "townhall").fait("distanceCible", "40")
+              .consigne());
+        }
+        final E vengeance = guerre().action(Parcours.REPOUSSE).paye(Parcours.DEFENSE).fait(Cartes.RIVALE_NOM, "Sombreval").fait(Cartes.RIVALE_PHASE, "4");
+        c.add(vengeance.consigne());
+        c.add(vengeance.action(Parcours.GUERRE).consigne());
+        c.add(vengeance.action(Parcours.ASSAUT).fait("cible", Cartes.RIVALE).fait("distanceCible", "305").fait(Cartes.RELANCER, "non").consigne());
+        c.add(vengeance.fait(Cartes.RELANCER, "oui").consigne());
+        return c;
+    }
+
+    @Test
+    void guerreRepousserPuisSeVenger()
+    {
+        final List<Consigne> c = guerres();
+        assertEquals(Cartes.CHAPITRE_GUERRE, c.get(0).chapitre());
+        assertEquals(2, c.get(0).total());
+        assertEquals("Repousse l'assaut", c.get(0).texte());
+        assertEquals("Rentre dans ta ville.", c.get(0).texteLong());
+        assertEquals("Sombreval attaque bientôt.", c.get(1).raison());
+        assertEquals("Hôtel de ville", c.get(1).cible().nom());
+        // Under way: no arrow, the fight is at home
+        assertEquals("Repousse l'assaut", c.get(2).texte());
+        assertNull(c.get(2).cible());
+        assertEquals("Reconstruis ta ville", c.get(3).texte());
+        assertEquals(Cartes.RECONSTRUIRE, ou(c.get(3)));
+        assertEquals("Sombreval reviendra ensuite.", c.get(3).raison());
+
+        assertEquals("Déclare la guerre", c.get(4).texte());
+        assertEquals("Venge-toi de Sombreval.", c.get(4).raison());
+        assertEquals(Cartes.DIPLOMATIE, ou(c.get(4)));
+        assertEquals("1/3", compteur(c.get(4)));
+        assertEquals(1, c.get(4).faites());
+        assertEquals("Lance l'assaut", c.get(5).texte());
+        assertEquals(Cartes.DIPLOMATIE, ou(c.get(5)));
+        assertEquals("Prends son hôtel de ville", c.get(6).texte());
+        assertEquals("Sombreval · 305 blocs", c.get(6).cible().texte());
+        assertNull(c.get(6).ou());
+        assertEquals("Relance l'assaut", c.get(7).texte());
+
+        // The world arrow: home for the hub, nothing during its assault, the rival's town hall to take it
+        assertEquals("townhall", Cartes.cibleGuerre(Parcours.REPOUSSE, 1, false));
+        assertNull(Cartes.cibleGuerre(Parcours.REPOUSSE, 2, false));
+        assertEquals("townhall", Cartes.cibleGuerre(Parcours.GUERRE, 4, false));
+        assertEquals(Cartes.RIVALE, Cartes.cibleGuerre(Parcours.CONQUETE, 4, false));
+        assertEquals("townhall", Cartes.cibleGuerre(Parcours.CONQUETE, 4, true));
+        assertEquals("Prends son hôtel de ville", Cartes.reussite(Parcours.byId(Parcours.VENGEANCE)));
     }
 
     /** The end card's state: nothing else open, the « À découvrir » ones built. */
     private static E toutFait()
     {
         return finAtteinte().bati("farmer", 1).bati("lumberjack", 1).bati("guardtower", 1).bati("tavern", 1).bati("relais_commercial", 1)
-          .paye(Parcours.FERME, Parcours.BUCHERON, Parcours.TOUR, Parcours.TAVERNE, Parcours.RELAIS);
+          .action(Parcours.ROUTE).paye(Parcours.FERME, Parcours.BUCHERON, Parcours.TOUR, Parcours.TAVERNE, Parcours.RELAIS, Parcours.ROUTE_IMPERIALE);
     }
 
     @Test
@@ -463,6 +525,9 @@ class CartesConsigneTest
         final Consigne relais = e.bati("guardtower", 1).bati("tavern", 1).consigne();
         assertEquals("Construis un relais", relais.texte());
         assertEquals("Catalogue › Fondamentaux", ou(relais));
+        final Consigne route = e.bati("relais_commercial", 1).consigne();
+        assertEquals("Ouvre la route impériale", route.texte());
+        assertEquals(Cartes.ONGLET_EMPIRE, ou(route));
     }
 
     // --- Every task of the table holds on the card ---
@@ -508,6 +573,7 @@ class CartesConsigneTest
         toutes.add(avantOr().bati("banque_regionale", 1).bati("mine_couronnes", 1).action(Parcours.FILONS).paye(Parcours.OR).consigne());
         toutes.add(niveau2().action(Parcours.SOIN).action(Parcours.RECRUTEMENT).action(Parcours.MURAILLE).paye(Parcours.DOLEANCES, Parcours.GARNISON, Parcours.MURAILLES)
           .consigne());
+        toutes.addAll(guerres());
         final E apresFin = finAtteinte();
         toutes.add(apresFin.consigne());
         toutes.add(apresFin.bati("farmer", 1).bati("lumberjack", 1).consigne());

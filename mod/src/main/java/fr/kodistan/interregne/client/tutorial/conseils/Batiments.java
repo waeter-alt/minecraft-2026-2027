@@ -50,6 +50,7 @@ public final class Batiments
     /** The hub's page holding « Améliorer ». */
     static final String PAGE_AMELIORER = Anchors.hubPage("OVERVIEW");
     static final String PAGE_INTENDANCE = Anchors.hubPage("INTENDANCE");
+    static final String PAGE_DIPLOMATIE = Anchors.hubPage("DIPLOMACY");
     public static final String PAYER     = "Payer dépanne. À la longue, le bon bâtiment revient moins cher.";
 
     private Batiments()
@@ -92,6 +93,11 @@ public final class Batiments
             }
             return ctx.visible(PAGE_INTENDANCE) ? Conseil.cadre("hub.page.intendance", PAGE_INTENDANCE) : null;
         }
+        final Conseil guerre = guerre(ctx);
+        if (guerre != null)
+        {
+            return guerre;
+        }
         if (niveau1 && !ctx.fait(Parcours.NIVEAU2) && ctx.fait(Parcours.DIRIGER) && !ctx.vu(ID_BUT) && !dansLeHub(ctx.tache()))
         {
             // Opening the hub was the step, and it stays open: what comes next, once. It points at nothing: lit, « Passer
@@ -102,10 +108,40 @@ public final class Batiments
         return null;
     }
 
+    /**
+     * The war act in the hub (tuto n°2): « Tout reconstruire » after a lost defence, then the rival's line of the Diplomatie
+     * page, its war button and its « Lancer l'assaut » (again, its troops fallen). Frames only: each button says what it does,
+     * and the line says who joins the assault. Its tab first when the hub is on another page.
+     */
+    @Nullable
+    static Conseil guerre(final Contexte ctx)
+    {
+        final Parcours.Tache tache = ctx.tache();
+        if (action(tache, Parcours.REPOUSSE) && ctx.nombre(Cartes.RIVALE_PHASE) == fr.kodistan.interregne.network.RivaleSyncPayload.RECONSTRUIRE)
+        {
+            if (ctx.visible(Anchors.HUB_REBUILD))
+            {
+                return Conseil.cadre("hub.reconstruire", Anchors.HUB_REBUILD);
+            }
+            return ctx.visible(PAGE_AMELIORER) && !"OVERVIEW".equals(ctx.fait("page", "")) ? Conseil.cadre("hub.page.reconstruire", PAGE_AMELIORER) : null;
+        }
+        final String bouton = action(tache, Parcours.GUERRE) ? Anchors.DIPLO_WAR
+          : action(tache, Parcours.ASSAUT) || action(tache, Parcours.CONQUETE) && ctx.oui(Cartes.RELANCER) ? Anchors.DIPLO_ASSAULT : null;
+        if (bouton == null)
+        {
+            return null;
+        }
+        if (ctx.visible(bouton))
+        {
+            return Conseil.cadre(bouton.equals(Anchors.DIPLO_WAR) ? "diplomatie.guerre" : "diplomatie.assaut", bouton);
+        }
+        return ctx.visible(PAGE_DIPLOMATIE) && !"DIPLOMACY".equals(ctx.fait("page", "")) ? Conseil.cadre("hub.page.diplomatie", PAGE_DIPLOMATIE) : null;
+    }
+
     /** A task done in the hub itself: its own frame leads there, « Ferme » would send the player away. */
     private static boolean dansLeHub(@Nullable final Parcours.Tache tache)
     {
-        return action(tache, Parcours.INVITATION) || action(tache, Parcours.SOIN)
+        return action(tache, Parcours.INVITATION) || action(tache, Parcours.SOIN) || action(tache, Parcours.GUERRE) || action(tache, Parcours.ASSAUT)
           || tache != null && tache.type() == Parcours.Tache.Type.BATIR && tache.cle().equals("townhall");
     }
 

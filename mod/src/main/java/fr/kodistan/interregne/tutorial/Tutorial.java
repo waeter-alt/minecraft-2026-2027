@@ -412,11 +412,28 @@ public final class Tutorial
     }
 
     /**
+     * Hook of {@code Rivale}: one of the war act's actions ({@link Parcours#REPOUSSE}, {@link Parcours#GUERRE},
+     * {@link Parcours#ASSAUT}, {@link Parcours#CONQUETE}) was done by the town.
+     */
+    public static void onGuerre(final IColony colony, @Nullable final ServerPlayer player, final String actionId)
+    {
+        action(colony, player, actionId);
+    }
+
+    /**
      * Hook of {@code Walls}: a wall site was launched (built, raised or retouched).
      */
     public static void onMuraille(final IColony colony, @Nullable final ServerPlayer player)
     {
         action(colony, player, Parcours.MURAILLE);
+    }
+
+    /**
+     * Hook of {@code commerce.ImperialRoutes}: the colony's road to the Empire is built.
+     */
+    public static void onRoute(final IColony colony, @Nullable final ServerPlayer player)
+    {
+        action(colony, player, Parcours.ROUTE);
     }
 
     /**
@@ -933,7 +950,7 @@ public final class Tutorial
         }
     }
 
-    private static void banner(final ServerPlayer player, final String titre, final String sousTitre, final boolean grand)
+    static void banner(final ServerPlayer player, final String titre, final String sousTitre, final boolean grand)
     {
         PacketDistributor.sendToPlayer(player, new BandeauPayload(titre, sousTitre, grand));
     }

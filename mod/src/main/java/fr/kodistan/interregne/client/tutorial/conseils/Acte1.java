@@ -319,6 +319,15 @@ public final class Acte1
         return "pret".equals(ctx.fait("etape", "")) && ctx.visible(Anchors.WALL_PLAN_BUILD) ? Conseil.cadre("muraille.construire", Anchors.WALL_PLAN_BUILD) : null;
     }
 
+    // --- The imperial road (« Ouvre la route impériale ») ---
+
+    /** The Relais' Empire tab, while the road is the followed task. */
+    @Nullable
+    public static Conseil route(final Contexte ctx)
+    {
+        return action(ctx.tache(), Parcours.ROUTE) && ctx.visible(Anchors.RELAIS_ROUTE) ? Conseil.cadre("relais.route", Anchors.RELAIS_ROUTE) : null;
+    }
+
     private static boolean action(@Nullable final Parcours.Tache tache, final String id)
     {
         return tache != null && tache.type() == Parcours.Tache.Type.ACTION && tache.cle().equals(id);

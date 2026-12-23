@@ -21,6 +21,12 @@ public final class FondationLimites
     public static final String CLE_VILLE = "interregne.fondation.ville";
     public static final String CLE_ROYAUME = "interregne.fondation.royaume";
 
+    /**
+     * Default of {@code fondation.rayonRoyaume}: the imperial route's reach is worked out from it
+     * ({@link fr.kodistan.interregne.routes.RoutePlanning#porteeImperiale}), so a town founded at the edge still reaches the city.
+     */
+    public static final int RAYON_ROYAUME_DEFAUT = 3000;
+
     /** Steps of the walk outward when looking for the first allowed spot of the way out. */
     private static final int PAS = 8;
 

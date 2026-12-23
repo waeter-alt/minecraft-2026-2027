@@ -193,21 +193,18 @@ public final class ArtisanRecipesScreen extends ModuleScreen
     {
         if (entries == null)
         {
-            y += Ui.banner(graphics, font, x, y, width, Ui.State.WAIT, "Recettes", "l'artisan rassemble ses recettes…");
+            y += Ui.banner(graphics, font, x, y, width, Ui.State.WAIT, "Chargement…", "");
             return y + 20;
         }
         int on = 0;
         int known = 0;
-        int locked = 0;
         for (final Entry entry : entries)
         {
             on += entry.state() == RecipeLevels.State.ON ? 1 : 0;
             known += entry.state() != RecipeLevels.State.LOCKED ? 1 : 0;
-            locked += entry.state() == RecipeLevels.State.LOCKED ? 1 : 0;
         }
         final String title = on + " en marche sur " + known;
-        final String text = locked == 0 ? "toutes ses recettes sont connues" : locked + " de plus aux niveaux suivants";
-        y += Ui.banner(graphics, font, x, y, width, on == 0 ? Ui.State.WAIT : Ui.State.OK, title, text);
+        y += Ui.banner(graphics, font, x, y, width, on == 0 ? Ui.State.WAIT : Ui.State.OK, title, "");
         y += 18;
         final Entry entry = selectedEntry();
         if (entry == null)
@@ -240,8 +237,7 @@ public final class ArtisanRecipesScreen extends ModuleScreen
             final int bw = buttonWidth(action);
             right -= bw;
             button(graphics, mouseX, mouseY, right, ry + 1, action, entry.state() == RecipeLevels.State.OFF ? Ui.ButtonStyle.PRIMARY : Ui.ButtonStyle.SECONDARY,
-              !previewing, entry.state() == RecipeLevels.State.ON ? "L'artisan garde la recette mais ne la fabrique plus." : "L'artisan la fabrique de nouveau.",
-              () -> toggle(entry));
+              !previewing, null, () -> toggle(entry));
             right -= 4;
         }
         else
@@ -276,7 +272,6 @@ public final class ArtisanRecipesScreen extends ModuleScreen
                                         : entry.variants().get((int) (Util.getMillis() / 1500 % entry.variants().size()));
         int ix = x + 4;
         final int max = x + width - 4;
-        ix = word(graphics, "Prend", ix, ry, max);
         for (final ItemStack stack : takes)
         {
             if (ix + 18 > max)
@@ -287,7 +282,7 @@ public final class ArtisanRecipesScreen extends ModuleScreen
             stack(graphics, stack, ix, ry, mouseY);
             ix += 18;
         }
-        final String arrow = "→ Donne";
+        final String arrow = "→";
         if (ix + 4 + font.width(arrow) + 18 > max)
         {
             ix = x + 4;
@@ -319,13 +314,6 @@ public final class ArtisanRecipesScreen extends ModuleScreen
             }
         }
         return y + height;
-    }
-
-    /** « Prend » before the icons, on its own line when the card is too narrow. */
-    private int word(final GuiGraphics graphics, final String word, final int ix, final int ry, final int max)
-    {
-        graphics.drawString(font, word, ix, ry + 4, Palette.MUTED, false);
-        return ix + font.width(word) + 4;
     }
 
     private void stack(final GuiGraphics graphics, final ItemStack stack, final int ix, final int iy, final int mouseY)
@@ -364,7 +352,7 @@ public final class ArtisanRecipesScreen extends ModuleScreen
             widest = Math.max(widest, variant.size());
         }
         final int max = width - 4;
-        int ix = 4 + font.width("Prend") + 4;
+        int ix = 4;
         for (int i = 0; i < Math.max(widest, takes.size()); i++)
         {
             if (ix + 18 > max)
@@ -374,7 +362,7 @@ public final class ArtisanRecipesScreen extends ModuleScreen
             }
             ix += 18;
         }
-        final String arrow = "→ Donne";
+        final String arrow = "→";
         if (ix + 4 + font.width(arrow) + 18 > max)
         {
             ix = 4;
@@ -436,17 +424,6 @@ public final class ArtisanRecipesScreen extends ModuleScreen
             if (tier > level)
             {
                 Ui.lock(graphics, hx, y + 1, Palette.MUTED);
-                hx += Ui.LOCK_W + 3;
-                graphics.drawString(font, Ui.fit(font, "à débloquer", x + width - hx), hx, y + 2, Palette.MUTED, false);
-            }
-            else
-            {
-                int on = 0;
-                for (final Entry entry : in)
-                {
-                    on += entry.state() == RecipeLevels.State.ON ? 1 : 0;
-                }
-                graphics.drawString(font, Ui.fit(font, on + " / " + in.size() + " en marche", x + width - hx), hx, y + 2, Palette.MUTED, false);
             }
             y += 15;
             for (int i = 0; i < in.size(); i++)

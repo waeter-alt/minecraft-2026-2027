@@ -72,7 +72,7 @@ public final class RecipesScreen extends ModuleScreen
         {
             final boolean full = count >= max;
             button(graphics, mouseX, mouseY, x + width - buttonWidth(learn), y, learn, Ui.ButtonStyle.PRIMARY, !full,
-              full ? "Plus de place : oublie une recette ou améliore le bâtiment." : "Ouvre la grille d'artisanat pour montrer une recette à l'ouvrier.", module::openCraftingGUI);
+              full ? "Plus de place : oublie une recette ou améliore le bâtiment." : null, module::openCraftingGUI);
         }
         return y + 20;
     }
@@ -83,9 +83,7 @@ public final class RecipesScreen extends ModuleScreen
         final List<IRecipeStorage> recipes = module.getRecipes();
         if (recipes.isEmpty())
         {
-            graphics.drawString(font, module.isRecipeAlterationAllowed() ? "Aucune recette : apprends-en une à l'ouvrier." : "Aucune recette pour l'instant.",
-              x + 2, y + 2, Palette.MUTED, false);
-            return y + 14;
+            return y;
         }
         final boolean shift = Screen.hasShiftDown();
         for (int i = 0; i < recipes.size(); i++)
@@ -129,24 +127,24 @@ public final class RecipesScreen extends ModuleScreen
             if (module.isRecipeAlterationAllowed())
             {
                 bx -= buttonWidth("Oublier");
-                button(graphics, mouseX, mouseY, bx, y + 5, "Oublier", Ui.ButtonStyle.DANGER, true, "L'ouvrier oublie cette recette.",
+                button(graphics, mouseX, mouseY, bx, y + 5, "Oublier", Ui.ButtonStyle.DANGER, true, null,
                   () -> new AddRemoveRecipeMessage(building, true, recipe, module.getProducer().getRuntimeID()).sendToServer());
                 bx -= 3;
             }
             final String toggle = off ? "Activer" : "Désactiver";
             bx -= buttonWidth(toggle);
             button(graphics, mouseX, mouseY, bx, y + 5, toggle, off ? Ui.ButtonStyle.PRIMARY : Ui.ButtonStyle.SECONDARY, true,
-              off ? "L'ouvrier pourra de nouveau la fabriquer." : "L'ouvrier garde la recette mais ne la fabrique plus.", () -> {
+              null, () -> {
                   module.toggle(index);
                   new ToggleRecipeMessage(building, index, module.getProducer().getRuntimeID()).sendToServer();
               });
             bx -= 3 + buttonWidth("▼");
-            button(graphics, mouseX, mouseY, bx, y + 5, "▼", Ui.ButtonStyle.SECONDARY, i < recipes.size() - 1, shift ? "Tout en bas" : "Descendre (Maj : tout en bas)", () -> {
+            button(graphics, mouseX, mouseY, bx, y + 5, "▼", Ui.ButtonStyle.SECONDARY, i < recipes.size() - 1, "Maj : tout en bas", () -> {
                 module.switchOrder(index, index + 1, shift);
                 new ChangeRecipePriorityMessage(building, index, false, module.getProducer().getRuntimeID(), shift).sendToServer();
             });
             bx -= 2 + buttonWidth("▲");
-            button(graphics, mouseX, mouseY, bx, y + 5, "▲", Ui.ButtonStyle.SECONDARY, i > 0, shift ? "Tout en haut" : "Monter (Maj : tout en haut)", () -> {
+            button(graphics, mouseX, mouseY, bx, y + 5, "▲", Ui.ButtonStyle.SECONDARY, i > 0, "Maj : tout en haut", () -> {
                 module.switchOrder(index, index - 1, shift);
                 new ChangeRecipePriorityMessage(building, index, true, module.getProducer().getRuntimeID(), shift).sendToServer();
             });

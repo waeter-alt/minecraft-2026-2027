@@ -48,9 +48,6 @@ import java.util.function.Consumer;
 final class MineBody implements HutBody
 {
     private static final String SETTINGS = "reglages";
-    private static final String HOW = "Les filons : trois pépites toujours dans la paroi, chaque pépite cassée en fait venir une autre. Casse-en le plus possible en "
-      + MineTuning.GAME_SECONDS + " secondes : +" + MineTuning.BONUS_PER_HIT + " % d'or par pépite au ramassage, jusqu'à +" + MineTuning.BONUS_MAX
-      + " %. Le jeu ne retire jamais d'or.";
 
     @Nullable
     private FilonsGame game;
@@ -278,10 +275,6 @@ final class MineBody implements HutBody
             {
                 final int tx = x + width - 8 - font.width(timer);
                 graphics.drawString(font, timer, tx, top + 8, HERO_MUTED, false);
-                if (stock < cap && mouseX >= tx && mouseX < x + width - 8 && mouseY >= top + 6 && mouseY < top + 18)
-                {
-                    kit.hint("La mine sera pleine dans " + timer.replace("Pleine dans ", "") + " au rythme actuel : ramassez avant, sinon elle s'arrête.");
-                }
             }
         }
 
@@ -293,7 +286,7 @@ final class MineBody implements HutBody
         final String why = whyNot(mine, stock, room);
         final String partly = why == null && stock > room ? "Le trésor ne prend que " + BodyKit.couronnes(room) + " de plus : le reste attend dans la mine." : null;
         final String label = why == null ? "Ramasser " + BodyKit.couronnes(amount) : shortWhy(mine, stock, room);
-        return kit.bigButton(graphics, mouseX, mouseY, x, y, width, label, why == null, why != null ? why : partly == null ? HOW : HOW + "\n" + partly,
+        return kit.bigButton(graphics, mouseX, mouseY, x, y, width, label, why == null, why != null ? (why.isEmpty() ? null : why) : partly,
           () -> play(mine.getPosition()), Anchors.MINE_PLAY) + 2;
     }
 
@@ -343,7 +336,8 @@ final class MineBody implements HutBody
     {
         return !mine.bank() ? "Construisez une Banque régionale : l'or de la mine se verse dans son trésor."
           : mine.assault() && !MineTuning.COLLECT_DURING_ASSAULT ? MineCollect.ASSAULT
-          : stock <= 0 ? "La mine n'a encore rien extrait."
+          // Not shown (« Rien à ramasser » on the button says it), but non-null: callers test it to grey the buttons
+          : stock <= 0 ? ""
             : room <= 0 ? "Le trésor est plein : améliorez la banque, ou dépensez."
               : null;
     }
@@ -388,9 +382,7 @@ final class MineBody implements HutBody
 
         if (shown.running())
         {
-            final String how = FilonsMouse.captured() ? "Souris capturée, visée façon Valorant · Échap pour arrêter."
-              : "Clique les pépites · Échap pour arrêter. Règle ta sensibilité Valorant dans Réglages pour viser comme en jeu.";
-            return kit.note(graphics, x + 2, y, width - 4, how, Palette.MUTED) + 4;
+            return kit.note(graphics, x + 2, y, width - 4, "Échap pour arrêter.", Palette.MUTED) + 4;
         }
 
         // The result: collect with the bonus, or play again
@@ -404,15 +396,13 @@ final class MineBody implements HutBody
             : List.of("Ramasser " + BodyKit.couronnes(collect.base()), "Ramasser " + Wallet.format(collect.base()), Wallet.format(collect.base()));
         final String partly = why == null && collect.base() < stock
           ? "Le trésor ne prend que " + BodyKit.couronnes(room) + " de plus : " + BodyKit.couronnes(stock - collect.base()) + " restent dans la mine." : null;
-        final String detail = collect.bonus() > 0 ? BodyKit.couronnes(collect.base()) + " de la mine, et " + BodyKit.couronnes(collect.bonus()) + " de bonus (+"
-          + shown.bonusPercent() + " %) en plus." + (partly == null ? "" : "\n" + partly) : partly;
-        y = kit.buttonPair(graphics, mouseX, mouseY, x, y, width, labels, why == null && !shown.locked(), why != null ? why : detail, () -> {
+        y = kit.buttonPair(graphics, mouseX, mouseY, x, y, width, labels, why == null && !shown.locked(), why != null ? (why.isEmpty() ? null : why) : partly, () -> {
             // The tutorial's first collect closes the window, once the mine shows its gold gone; then banner, then the counters' tour
             FermetureEtape.armer(Parcours.FILONS);
             PacketDistributor.sendToServer(new MineActionPayload(mine.getPosition(), MineActionPayload.COLLECT_BONUS, shown.hits(), shown.shots()));
             stop();
-        }, "Rejouer", HOW, () -> play(mine.getPosition()), Anchors.MINE_CASH);
-        kit.button(graphics, mouseX, mouseY, x, y, "Retour", Ui.ButtonStyle.SECONDARY, true, "Revenir à la mine sans ramasser.", this::stop);
+        }, "Rejouer", null, () -> play(mine.getPosition()), Anchors.MINE_CASH);
+        kit.button(graphics, mouseX, mouseY, x, y, "Retour", Ui.ButtonStyle.SECONDARY, true, "Le bonus est perdu.", this::stop);
         return y + 20;
     }
 
@@ -460,7 +450,7 @@ final class MineBody implements HutBody
         }
         if (!mine.staffed())
         {
-            return kit.note(graphics, x + 2, y, width - 4, "Aucun mineur : rien n'est extrait. Embauchez-en un ci-dessous.", Palette.RED) + 5;
+            return y;
         }
         if (full)
         {
@@ -472,15 +462,8 @@ final class MineBody implements HutBody
         {
             return kit.note(graphics, x + 2, y, width - 4, "Extrait " + BodyKit.couronnes(rate) + " par heure.", Palette.INK) + 5;
         }
-        final int line = y;
-        y = kit.note(graphics, x + 2, y, width - 4, "Extrait " + BodyKit.couronnes(Math.round(rate / slowdown)) + " par heure (" + Malus.percent(slowdown) + ")",
+        return kit.note(graphics, x + 2, y, width - 4, "Extrait " + BodyKit.couronnes(Math.round(rate / slowdown)) + " par heure (" + Malus.percent(slowdown) + ")",
           Palette.RED) + 5;
-        if (mouseY >= line && mouseY < y && mouseX >= x && mouseX < x + width)
-        {
-            kit.hint("Niveau " + mine.getBuildingLevel() + " : " + BodyKit.couronnes(rate) + " par heure.\nMineur affamé ou malade : " + Malus.times(slowdown)
-                       + " moins vite (" + Malus.percent(slowdown) + ").\nNourrissez-le et soignez-le pour retrouver tout l'or.");
-        }
-        return y;
     }
 
     // --- Réglages: the aim, kept on this computer for this account ---
@@ -529,12 +512,12 @@ final class MineBody implements HutBody
         final double sens = FilonsSettings.sensitivity();
         final int dpi = FilonsSettings.dpi();
         final String state = sens <= 0 ? "Non réglée : tu vises avec le curseur."
-          : dpi <= 0 ? "Réglée : " + decimal(FilonsAim.degreesPerCount(sens)) + "° par point de souris. Ajoute ton DPI pour voir l'eDPI."
+          : dpi <= 0 ? "Réglée."
             : "eDPI " + Wallet.format(Math.round(FilonsAim.edpi(sens, dpi))) + " · " + decimal(Math.round(FilonsAim.cmPer360(sens, dpi) * 10) / 10.0) + " cm par tour complet.";
         y = kit.note(graphics, x + 2, y, width - 4, state, sens > 0 ? Palette.GREEN : Palette.MUTED) + 4;
         if (sens > 0)
         {
-            kit.button(graphics, mouseX, mouseY, x + 2, y, "Viser au curseur", Ui.ButtonStyle.SECONDARY, true, "Efface la sensibilité et le DPI.", () -> {
+            kit.button(graphics, mouseX, mouseY, x + 2, y, "Viser au curseur", Ui.ButtonStyle.SECONDARY, true, null, () -> {
                 FilonsSettings.clearAim();
                 if (sensField != null && dpiField != null)
                 {

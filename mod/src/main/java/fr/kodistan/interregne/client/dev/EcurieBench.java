@@ -37,6 +37,7 @@ import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -75,6 +76,8 @@ import java.util.stream.Stream;
  * frames=600                     (frames measured per window)
  * repeat=4                       (windows with, then without, the horses, this many times over: drift is read from it)
  * visite=false                   (true: built level after level from 1, every level shot outside and in, see below)
+ * charrette=                     (charrette or chariot: the rank 0 horse leaves hitched to it, given for free, through the
+ *                                 same Montures.partir as the window's button; attele-cote.png, attele-trois-quarts.png)
  * quit=true                      (close the game once done)
  * </pre>
  * With {@code visite=true} the Écurie goes up one level at a time and, at each, the camera takes the pictures of the
@@ -129,6 +132,8 @@ public final class EcurieBench
     private static String  chevaux;
     private static int     donnes;
     private static boolean visite;
+    /** The cart the rank 0 horse leaves hitched to, AUCUNE for none. */
+    private static fr.kodistan.interregne.ecurie.EcurieStatePayload.Charrette attelage = fr.kodistan.interregne.ecurie.EcurieStatePayload.Charrette.AUCUNE;
     /** The level being built or shot, up to {@link #niveau}. */
     private static int     courant;
     private static boolean chevauxDonnes;
@@ -141,6 +146,8 @@ public final class EcurieBench
     private static boolean savedTutorial;
     private static long    started;
     private static Vec3    dehors = Vec3.ZERO;
+    /** The hitched horse once out, so that the camera follows it and its cart wherever they stand. */
+    private static UUID    cheval;
     private static final List<String> report = new ArrayList<>();
     private static final List<String> csv    = new ArrayList<>();
 
@@ -294,6 +301,10 @@ public final class EcurieBench
         frames = Integer.parseInt(props.getProperty("frames", "600").trim());
         repeat = Integer.parseInt(props.getProperty("repeat", "4").trim());
         visite = Boolean.parseBoolean(props.getProperty("visite", "false").trim());
+        final String charrette = props.getProperty("charrette", "").trim().toLowerCase(Locale.ROOT);
+        attelage = charrette.equals("chariot") ? fr.kodistan.interregne.ecurie.EcurieStatePayload.Charrette.CHARIOT
+          : charrette.equals("charrette") ? fr.kodistan.interregne.ecurie.EcurieStatePayload.Charrette.CHARRETTE
+          : fr.kodistan.interregne.ecurie.EcurieStatePayload.Charrette.AUCUNE;
         courant = visite ? 1 : niveau;
         chevauxDonnes = false;
         voisinsFaits = false;
@@ -817,6 +828,14 @@ public final class EcurieBench
 
     private static void poser(final Minecraft mc)
     {
+        if (shot != null && shot.startsWith("attele-"))
+        {
+            final double[] suivie = vueAttelage(mc.getSingleplayerServer(), shot.equals("attele-cote"));
+            if (suivie != null)
+            {
+                pose = suivie;
+            }
+        }
         teleporter(mc, pose);
         ticks = 0;
         phase = Phase.SETTLE;
@@ -863,6 +882,10 @@ public final class EcurieBench
                 image.writeToFile(dir().resolve("out").resolve(shot + ".png"));
             }
             report.add("capture " + shot + ".png : " + ExpositionRendu.dessines() + " cheval(aux) dessiné(s), " + ExpositionRendu.faux() + " faux chevaux");
+            if (shot.startsWith("attele-"))
+            {
+                report.add("  " + cadre(mc.getSingleplayerServer(), pose));
+            }
         }
         prochaine();
     }
@@ -999,12 +1022,20 @@ public final class EcurieBench
                 player.setGameMode(GameType.CREATIVE);
             }
             final Monture premier = ecurie.montures().get(0);
-            final Vec3 ou = dehors;
-            final String r = Montures.partir(player, premier.id, h -> ou, 0);
+            // The player came in flying: the horse is set down on the ground under them, not in the air it would fall from
+            final BlockPos sol = player.serverLevel().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, BlockPos.containing(dehors));
+            final Vec3 ou = Vec3.atBottomCenterOf(sol);
+            if (attelage != fr.kodistan.interregne.ecurie.EcurieStatePayload.Charrette.AUCUNE)
+            {
+                player.getInventory().add(fr.kodistan.interregne.ecurie.MontureEntites.objet(attelage));
+            }
+            final String r = Montures.partir(player, premier.id, h -> ou, 0, attelage, 0);
+            cheval = player.getVehicle() instanceof AbstractHorse monte ? monte.getUUID() : null;
             player.stopRiding();
             return r;
         }).join();
-        report.add("sortie du cheval du rang 0 : " + (refus == null ? "faite" : "refusée (" + refus + ")"));
+        report.add("sortie du cheval du rang 0" + (attelage == fr.kodistan.interregne.ecurie.EcurieStatePayload.Charrette.AUCUNE ? "" : ", attelé : " + attelage.nom)
+          + " : " + (refus == null ? "faite" : "refusée (" + refus + ")"));
         ticks = 0;
         phase = refus == null ? Phase.VIDE : Phase.DONE;
     }
@@ -1016,7 +1047,14 @@ public final class EcurieBench
         if (ExpositionClient.version() != versionSortie && expo != null && expo.box(0) != null && expo.box(0).cheval().isEmpty())
         {
             report.add("exposition mise à jour en " + ticks + " ticks : box 0 vide, " + auBox(expo) + " chevaux au box");
-            suite(List.of(new Vue(devant(expo.box(0), DEVANT, HAUT), "box-vide"), new Vue(devant(expo.box(0), 2.8, 2.0), "box-vide-proche")), Phase.DONE);
+            final List<Vue> vues = new ArrayList<>(List.of(new Vue(devant(expo.box(0), DEVANT, HAUT), "box-vide"), new Vue(devant(expo.box(0), 2.8, 2.0), "box-vide-proche")));
+            if (attelage != fr.kodistan.interregne.ecurie.EcurieStatePayload.Charrette.AUCUNE)
+            {
+                // Placeholder poses: poser() aims them at the horse and its cart where they stand at that moment
+                vues.add(new Vue(regard(dehors.add(7, 2.5, 0), dehors), "attele-cote"));
+                vues.add(new Vue(regard(dehors.add(6, 4, 6), dehors), "attele-trois-quarts"));
+            }
+            suite(vues, Phase.DONE);
             return;
         }
         if (ticks > WAIT_TIMEOUT_TICKS)
@@ -1024,6 +1062,82 @@ public final class EcurieBench
             report.add("ERROR the box stays full after the horse left");
             phase = Phase.DONE;
         }
+    }
+
+    /** The hitched horse and its cart, or null when the horse is not in the world. */
+    @org.jetbrains.annotations.Nullable
+    private static Entity[] attele(final IntegratedServer server)
+    {
+        if (cheval == null || !(server.overworld().getEntity(cheval) instanceof AbstractHorse horse))
+        {
+            return null;
+        }
+        return new Entity[] {horse, fr.kodistan.interregne.ecurie.MontureEntites.charretteDe(horse)};
+    }
+
+    /**
+     * A camera spot on the hitched team as it stands now: beside it ({@code cote}, square to the line from the cart to the horse,
+     * 7 blocks off) or at three quarters in front, higher up; looking at the middle of the team, never under the ground.
+     */
+    @org.jetbrains.annotations.Nullable
+    private static double[] vueAttelage(final IntegratedServer server, final boolean cote)
+    {
+        return server.submit(() -> {
+            final Entity[] e = attele(server);
+            if (e == null)
+            {
+                report.add("ERROR the hitched horse is not in the world");
+                return null;
+            }
+            final Vec3 h = e[0].position();
+            final Vec3 c = e[1] == null ? h : e[1].position();
+            final Vec3 centre = h.add(c).scale(0.5);
+            Vec3 axe = new Vec3(h.x - c.x, 0, h.z - c.z);
+            if (axe.length() < 0.1)
+            {
+                axe = Vec3.directionFromRotation(0, e[0].getYRot());
+                axe = new Vec3(axe.x, 0, axe.z);
+            }
+            axe = axe.normalize();
+            final Vec3 travers = new Vec3(-axe.z, 0, axe.x);
+            final double portee = 7 + c.distanceTo(h) / 2;
+            Vec3 oeil = cote ? centre.add(travers.scale(portee)).add(0, 2.5, 0) : centre.add(axe.add(travers).normalize().scale(portee + 1)).add(0, 4, 0);
+            final int sol = server.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(oeil.x), Mth.floor(oeil.z));
+            oeil = new Vec3(oeil.x, Math.max(oeil.y, sol + 2.0), oeil.z);
+            return regard(oeil, centre.add(0, 1, 0));
+        }).join();
+    }
+
+    /** Whether the horse and its cart sit inside the picture taken from {@code p}, read from where they stand now. */
+    private static String cadre(final IntegratedServer server, final double[] p)
+    {
+        return server.submit(() -> {
+            final Entity[] e = attele(server);
+            if (e == null)
+            {
+                return "cadre : cheval absent du monde";
+            }
+            final Vec3 oeil = new Vec3(p[0], p[1], p[2]);
+            final StringBuilder b = new StringBuilder("cadre :");
+            final String[] noms = {"cheval", "charrette"};
+            for (int i = 0; i < 2; i++)
+            {
+                if (e[i] == null)
+                {
+                    b.append(' ').append(noms[i]).append(" absente");
+                    continue;
+                }
+                final Vec3 cible = e[i].position().add(0, e[i].getBbHeight() / 2, 0);
+                final double[] vise = regard(oeil, cible);
+                final double dLacet = Math.abs(Mth.wrapDegrees(vise[3] - p[3]));
+                final double dInclinaison = Math.abs(vise[4] - p[4]);
+                // Horizontal half field of a 70° vertical field at 16:10 is about 48°, vertical half 35°: a margin on both
+                final boolean dedans = dLacet < 40 && dInclinaison < 28;
+                b.append(String.format(Locale.ROOT, " %s %s à %.1f %.1f %.1f (%.1f blocs, écart %.0f°/%.0f°)", noms[i], dedans ? "dans l'image" : "HORS de l'image",
+                  e[i].getX(), e[i].getY(), e[i].getZ(), oeil.distanceTo(cible), dLacet, dInclinaison));
+            }
+            return b.toString();
+        }).join();
     }
 
     private static void finish(final Minecraft mc)

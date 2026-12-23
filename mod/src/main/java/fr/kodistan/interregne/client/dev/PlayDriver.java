@@ -87,6 +87,7 @@ import java.util.Locale;
  *                              (button down at x1 y1 on the open screen, the mouse slid to x2 y2 over that many ticks, then up:
  *                               the terraforming brush; with a name, six images nom-1 to nom-6 taken during the gesture)
  * maintenir x y ticks [droit] [nom]   (the same without moving)
+ * waitent 3000 text            (until an entity whose type id or shown name contains text is in the client's world: a caravan coming into view)
  * </pre>
  */
 @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT)
@@ -551,6 +552,22 @@ public final class PlayDriver
                     }
                 }
                 return waited >= Integer.parseInt(a[0]) ? "ERREUR rien en barre contenant « " + needle + " »" : null;
+            }
+            case "waitent":
+            {
+                final String needle = arg.substring(arg.indexOf(' ') + 1).toLowerCase(Locale.ROOT);
+                if (mc.level != null)
+                {
+                    for (final Entity e : mc.level.entitiesForRendering())
+                    {
+                        if (e.isAlive() && (BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().contains(needle)
+                                              || e.getDisplayName().getString().toLowerCase(Locale.ROOT).contains(needle)))
+                        {
+                            return String.format(Locale.ROOT, "ok : %s en %.0f %.0f %.0f", e.getDisplayName().getString(), e.getX(), e.getY(), e.getZ());
+                        }
+                    }
+                }
+                return waited >= Integer.parseInt(a[0]) ? "ERREUR aucune entité « " + needle + " »" : null;
             }
             case "useent":
             {

@@ -7,6 +7,9 @@ import icy.betterhorses.net.HorseTracker;
 import icy.betterhorses.net.IHorseData;
 import icy.betterhorses.net.ModItems;
 import icy.betterhorses.net.entity.BhBreedHorse;
+import icy.betterhorses.net.entity.CartType;
+import icy.betterhorses.net.entity.HorseCartEntity;
+import icy.betterhorses.net.item.HorseCartItem;
 import icy.betterhorses.net.inventory.GearSlot;
 import icy.betterhorses.net.registry.BhContent;
 import net.minecraft.core.BlockPos;
@@ -16,7 +19,9 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -35,6 +40,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -265,6 +271,173 @@ public final class MontureEntites
     public static boolean attele(final AbstractHorse horse)
     {
         return IHorseData.of(horse).bh_hasCartGear();
+    }
+
+    // ------------------------------------------------------------------------------------------------ Carts
+    //
+    // Icy's Better Horses 2.1.8, read in its bytecode (mod/docs/ecuries.md, « Charrettes »): the cart's item
+    // (HorseCartItem, its type in custom data) sits in the harness slot GearSlot.STABILIZER; the gear container's listener
+    // derives CART and CART_TYPE from it at once (a wagon on a horse that is not a draft one becomes a buggy, without a word);
+    // CartRig.tick then makes the entity (HorseCartEntity.spawnFor) on the horse's next tick, or after 100 ticks when the
+    // horse still names a cart that is gone. Hitching here takes the same two steps, the second without waiting.
+
+    private static final Map<Race, Boolean> TRAIT = new EnumMap<>(Race.class);
+
+    /** A draft horse for the mod (its archetype allows the large cart): the only kind that pulls the Grand chariot. */
+    public static boolean trait(final Level level, final Race race)
+    {
+        return TRAIT.computeIfAbsent(race, r -> {
+            final AbstractHorse horse = creer(level, r);
+            if (horse == null)
+            {
+                return false;
+            }
+            final boolean trait = IHorseData.of(horse).bh_mayUseLargeCart();
+            oublier(horse);
+            return trait;
+        });
+    }
+
+    /** A new cart's item, typed as the mod reads it and named as the saddler sells it. */
+    public static ItemStack objet(final EcurieStatePayload.Charrette charrette)
+    {
+        final ItemStack stack = new ItemStack(ModItems.HORSE_CART);
+        HorseCartItem.setType(stack, charrette == EcurieStatePayload.Charrette.CHARIOT ? CartType.WAGON : CartType.BUGGY);
+        stack.set(DataComponents.ITEM_NAME, Component.literal(charrette.nom));
+        return stack;
+    }
+
+    /** What this horse pulls, AUCUNE when it is not harnessed. */
+    public static EcurieStatePayload.Charrette charrette(final AbstractHorse horse)
+    {
+        final IHorseData data = IHorseData.of(horse);
+        if (!data.bh_hasCartGear())
+        {
+            return EcurieStatePayload.Charrette.AUCUNE;
+        }
+        return data.bh_getCartType() == CartType.WAGON ? EcurieStatePayload.Charrette.CHARIOT : EcurieStatePayload.Charrette.CHARRETTE;
+    }
+
+    /**
+     * Why this horse cannot pull that cart, said in French, or null. The mod's own check ({@code HorseCartEntity.switchRefusal})
+     * is for switching a cart that is already in the world (riders, plough, chest, room); a new hitch only meets its
+     * {@code DRAFT_ONLY}.
+     */
+    @Nullable
+    public static String refusAttelage(final AbstractHorse horse, final EcurieStatePayload.Charrette charrette)
+    {
+        if (charrette == EcurieStatePayload.Charrette.CHARIOT && !IHorseData.of(horse).bh_mayUseLargeCart())
+        {
+            return "Seuls les chevaux de trait tirent le grand chariot.";
+        }
+        return null;
+    }
+
+    /**
+     * Step 1 of hitching: puts the cart's item in the harness, which is all the mod reads; the horse need not be in the world.
+     * Check {@link #refusAttelage} first: the mod would quietly turn a refused wagon into a buggy.
+     */
+    public static void harnacher(final AbstractHorse horse, final ItemStack objet)
+    {
+        IHorseData.of(horse).bh_getGearContainer().setItem(GearSlot.STABILIZER.ordinal(), objet);
+    }
+
+    /**
+     * Step 2, once the harnessed horse is in a server's world: the cart is made by the mod's own path
+     * ({@code HorseCartEntity.spawnFor}: typed from the horse, bound to it, put beside it in the level) and handed to the
+     * horse's rig at once, so it is there before the next tick. Answers the cart (the one already there if any), null when
+     * the horse is not harnessed or not in a server's world. For the stables, and for the caravans' carts.
+     */
+    @Nullable
+    public static Entity atteler(final AbstractHorse horse)
+    {
+        final IHorseData data = IHorseData.of(horse);
+        if (!data.bh_hasCartGear() || !(horse.level() instanceof ServerLevel))
+        {
+            return null;
+        }
+        final Entity deja = charretteDe(horse);
+        if (deja != null)
+        {
+            return deja;
+        }
+        final HorseCartEntity cart = HorseCartEntity.spawnFor(horse);
+        if (cart != null)
+        {
+            data.bh_bindCartEntity(cart);
+        }
+        return cart;
+    }
+
+    /** The cart entity this horse pulls, if it is in the world. */
+    @Nullable
+    public static Entity charretteDe(final AbstractHorse horse)
+    {
+        final IHorseData data = IHorseData.of(horse);
+        final HorseCartEntity lie = data.bh_getCartEntity();
+        if (lie != null && !lie.isRemoved())
+        {
+            return lie;
+        }
+        final UUID id = data.bh_getCartId();
+        return id != null && horse.level() instanceof ServerLevel level && level.getEntity(id) instanceof HorseCartEntity cart && !cart.isRemoved() ? cart : null;
+    }
+
+    /** Takes the cart entity out of the world, its riders set down; the harness stays (the cart comes back with the horse). */
+    public static void retirerCharrette(final AbstractHorse horse)
+    {
+        final Entity cart = charretteDe(horse);
+        if (cart != null)
+        {
+            cart.ejectPassengers();
+            cart.discard();
+        }
+        IHorseData.of(horse).bh_bindCartEntity(null);
+    }
+
+    /** Nothing in the chest fitted on its cart (or no chest): its cart can go back to the player. */
+    public static boolean coffreCharretteVide(final AbstractHorse horse)
+    {
+        return IHorseData.of(horse).bh_getCartChestContainer().isEmpty();
+    }
+
+    /**
+     * Unhitches: the cart leaves the world, the harness is emptied (the mod sees no cart any more), and everything is answered
+     * for the player: what lay in the cart's chest (emptied, so nothing comes back twice), the cart's item, and the chest and
+     * the plough set on it. A horse wounded while hitched comes out of its box still harnessed: whatever unhitches it then
+     * must lose nothing.
+     */
+    public static List<ItemStack> deteler(final AbstractHorse horse)
+    {
+        final IHorseData data = IHorseData.of(horse);
+        final List<ItemStack> rendu = new ArrayList<>();
+        retirerCharrette(horse);
+        data.bh_setCartId(null);
+        final SimpleContainer coffre = data.bh_getCartChestContainer();
+        for (int i = 0; i < coffre.getContainerSize(); i++)
+        {
+            rendu.add(coffre.removeItemNoUpdate(i));
+        }
+        coffre.setChanged();
+        if (data.bh_hasCartChest())
+        {
+            rendu.add(data.bh_getCartChestItem().copy());
+            data.bh_setCartChest(ItemStack.EMPTY);
+        }
+        if (data.bh_hasCartPlough())
+        {
+            rendu.add(data.bh_getCartPlough().copy());
+            data.bh_setCartPlough(ItemStack.EMPTY);
+        }
+        final SimpleContainer gear = data.bh_getGearContainer();
+        if (gear.getItem(GearSlot.STABILIZER.ordinal()).is(ModItems.HORSE_CART))
+        {
+            rendu.add(gear.getItem(GearSlot.STABILIZER.ordinal()).copy());
+            // setItem, not removeItemNoUpdate: the container's listener is what tells the mod the cart is gone
+            gear.setItem(GearSlot.STABILIZER.ordinal(), ItemStack.EMPTY);
+        }
+        rendu.removeIf(ItemStack::isEmpty);
+        return rendu;
     }
 
     @Nullable

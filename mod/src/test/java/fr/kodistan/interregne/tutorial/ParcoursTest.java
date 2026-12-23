@@ -95,8 +95,8 @@ class ParcoursTest
     void table()
     {
         assertEquals(List.of("fonder", "diriger", "stock", "binome", "loger", "terraformation", "chemins", "or", "nourrir", "niveau2", "doleances", "garnison", "murailles", "caisses",
-          "decoration", "fin",
-          "ferme", "bucheron", "tour_de_garde", "taverne", "relais"), ids(Parcours.objectifs()));
+          "decoration", "defense", "vengeance", "fin",
+          "ferme", "bucheron", "tour_de_garde", "taverne", "relais", "route_imperiale"), ids(Parcours.objectifs()));
         for (final Parcours.Objectif objectif : Parcours.objectifs())
         {
             assertFalse(objectif.taches().isEmpty(), objectif.id());
@@ -106,8 +106,13 @@ class ParcoursTest
             assertFalse(objectif.raison().toLowerCase().contains("colonie"), objectif.id());
         }
         assertEquals(Set.of("townhall", "warehouse"), Parcours.fenetres());
-        assertEquals(Set.of("binome", "filons", "chemin", "terrassement", "soin", "recrutement", "muraille", "recolte", "decoration", "fin"), Parcours.actionsConnues());
-        assertEquals(List.of("doleances", "garnison", "murailles", "caisses", "decoration"), o("fin").apres());
+        assertEquals(Set.of("binome", "filons", "chemin", "terrassement", "soin", "recrutement", "muraille", "route", "recolte", "decoration", "repousse", "guerre", "assaut",
+          "conquete", "fin"), Parcours.actionsConnues());
+        assertEquals(List.of("doleances", "garnison", "murailles", "caisses", "decoration"), o("defense").apres());
+        assertEquals(List.of("defense"), o("vengeance").apres());
+        assertEquals(List.of("vengeance"), o("fin").apres());
+        assertEquals(Parcours.Acte.GUERRE, o("defense").acte());
+        assertEquals(Parcours.Acte.GUERRE, o("vengeance").acte());
     }
 
     @Test
@@ -216,6 +221,18 @@ class ParcoursTest
         assertEquals("decoration", Parcours.suivi(ville.etat(), null).id());
         assertFalse(Parcours.ouvert(o("fin"), ville.etat()), "la fin attend la décoration");
         assertEquals(List.of("decoration"), ville.agir(Parcours.DECORE).payer());
+        // Then the war act (tuto n°2): the rival's assault, then the revenge, before any optional one
+        assertFalse(Parcours.ouvert(o("fin"), ville.etat()), "la fin attend la vengeance");
+        assertEquals("defense", Parcours.suivi(ville.etat(), null).id());
+        assertEquals(List.of("defense"), ville.agir(Parcours.REPOUSSE).payer());
+        assertEquals("vengeance", Parcours.suivi(ville.etat(), null).id());
+        assertEquals(Parcours.GUERRE, Parcours.tache(o("vengeance"), ville.etat()).cle());
+        ville.agir(Parcours.GUERRE);
+        assertEquals(Parcours.ASSAUT, Parcours.tache(o("vengeance"), ville.etat()).cle());
+        ville.agir(Parcours.ASSAUT);
+        assertEquals(Parcours.CONQUETE, Parcours.tache(o("vengeance"), ville.etat()).cle());
+        assertEquals(List.of(), ville.payer());
+        assertEquals(List.of("vengeance"), ville.agir(Parcours.CONQUETE).payer());
         // The end card waits for the « À découvrir » ones (naif-2: « Et maintenant ? » with five tasks behind it)
         assertTrue(Parcours.ouvert(o("fin"), ville.etat()));
         assertEquals("ferme", Parcours.suivi(ville.etat(), null).id());
@@ -223,6 +240,8 @@ class ParcoursTest
         ville.batir("farmer", 1).batir("lumberjack", 1).batir("guardtower", 1).batir("tavern", 1).payer();
         assertEquals("relais", Parcours.suivi(ville.etat(), null).id());
         ville.batir("relais_commercial", 1).payer();
+        assertEquals("route_imperiale", Parcours.suivi(ville.etat(), null).id());
+        assertEquals(List.of("route_imperiale"), ville.agir(Parcours.ROUTE).payer());
         assertEquals("fin", Parcours.suivi(ville.etat(), null).id());
     }
 
@@ -329,12 +348,14 @@ class ParcoursTest
           .agir(Parcours.RECRUTEMENT).agir(Parcours.SOIN).agir(Parcours.CHEMIN).agir(Parcours.TERRASSEMENT).agir(Parcours.MURAILLE)
           .agir(Parcours.DECORE);
         ville.payer();
+        ville.agir(Parcours.REPOUSSE).payer();
+        ville.agir(Parcours.GUERRE).agir(Parcours.ASSAUT).agir(Parcours.CONQUETE).payer();
         // No invitation sent: « binome » stays open, but the end does not wait for it
         assertFalse(ville.payes.contains(Parcours.BINOME));
         assertTrue(Parcours.ouvert(o("fin"), ville.etat()));
         // The optional ones first, the end card once they are built (naif-2); « binome » is never followed again after level 2
         assertEquals("ferme", Parcours.suivi(ville.etat(), null).id());
-        ville.batir("farmer", 1).batir("lumberjack", 1).batir("guardtower", 1).batir("tavern", 1).batir("relais_commercial", 1).payer();
+        ville.batir("farmer", 1).batir("lumberjack", 1).batir("guardtower", 1).batir("tavern", 1).batir("relais_commercial", 1).agir(Parcours.ROUTE).payer();
         assertEquals("fin", Parcours.suivi(ville.etat(), null).id());
         assertFalse(Parcours.termine(ville.payes));
         ville.agir(Parcours.LUE);
@@ -379,6 +400,23 @@ class ParcoursTest
         ville.ameliorer("townhall", 2).payer();
         assertFalse(Parcours.ouvert(o("murailles"), ville.etat()));
         assertEquals("doleances", Parcours.suivi(ville.etat(), null).id());
+    }
+
+    /** Walls, then the Relais, then the road to the Empire: none of the last two holds the end. */
+    @Test
+    void wallsThenRelaisThenImperialRoad()
+    {
+        assertEquals(List.of(Parcours.MURAILLES), o("relais").apres());
+        assertEquals(List.of(Parcours.RELAIS), o("route_imperiale").apres());
+        assertTrue(o("route_imperiale").facultatif());
+        final Ville ville = new Ville().fondee().ameliorer("townhall", 2);
+        ville.payer();
+        assertFalse(Parcours.ouvert(o("relais"), ville.etat()));
+        ville.agir(Parcours.MURAILLE).payer();
+        assertTrue(Parcours.ouvert(o("relais"), ville.etat()));
+        assertFalse(Parcours.ouvert(o("route_imperiale"), ville.etat()));
+        ville.batir("relais_commercial", 1).payer();
+        assertTrue(Parcours.ouvert(o("route_imperiale"), ville.etat()));
     }
 
     /** The path comes right after the terraforming, before level 2; left undone, it neither comes back after it nor holds the end. */
@@ -463,8 +501,10 @@ class ParcoursTest
         assertEquals(List.of("chemins"), ville.agir(Parcours.CHEMIN).payer());
         ville.agir(Parcours.SOIN).agir(Parcours.MURAILLE).agir(Parcours.DECORE).agir(Parcours.RECOLTE).agir(Parcours.RECRUTEMENT)
           .batir("barracks", 1).batir("combatacademy", 1).batir("depot_regional", 1).payer();
+        ville.agir(Parcours.REPOUSSE).payer();
+        ville.agir(Parcours.GUERRE).agir(Parcours.ASSAUT).agir(Parcours.CONQUETE).payer();
         ville.agir(Parcours.LUE).payer();
-        ville.batir("farmer", 1).batir("lumberjack", 1).batir("guardtower", 1).batir("tavern", 1).batir("relais_commercial", 1).payer();
+        ville.batir("farmer", 1).batir("lumberjack", 1).batir("guardtower", 1).batir("tavern", 1).batir("relais_commercial", 1).agir(Parcours.ROUTE).payer();
         // Nothing else left: the first of act 2 still open
         assertEquals("binome", Parcours.suivi(ville.etat(), null).id());
     }

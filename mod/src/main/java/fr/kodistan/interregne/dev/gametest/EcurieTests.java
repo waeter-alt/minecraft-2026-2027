@@ -326,7 +326,7 @@ public final class EcurieTests
     public static void chaqueArticleDuSellierSertAUnChevalAchete(final GameTestHelper helper)
     {
         final ShopCatalog catalogue = ShopCatalogs.get(SudShops.STABLE);
-        check(catalogue != null && catalogue.displayName().equals("Sellier") && catalogue.offers().size() == 9, "le catalogue du sellier est entier");
+        check(catalogue != null && catalogue.displayName().equals("Sellier") && catalogue.offers().size() == 11, "le catalogue du sellier est entier");
         for (final ShopCatalog.Offer offre : catalogue.offers())
         {
             check(offre.category().equals("Divers") || !ShopBehaviour.of(SudShops.STABLE).detail(null, null, offre).isEmpty(), "sans description : " + offre.item());

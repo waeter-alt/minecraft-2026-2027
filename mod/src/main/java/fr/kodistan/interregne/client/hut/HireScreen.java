@@ -183,7 +183,7 @@ public final class HireScreen extends ParchmentScreen
         final List<IAssignmentModuleView> jobs = jobs();
         if (jobs.isEmpty())
         {
-            top += Ui.banner(graphics, font, x, top, width, Ui.State.BAD, "Aucun poste", "ce bâtiment n'embauche personne");
+            top += Ui.banner(graphics, font, x, top, width, Ui.State.BAD, "Aucun poste", "");
             return;
         }
         selected = Math.min(selected, jobs.size() - 1);
@@ -217,15 +217,15 @@ public final class HireScreen extends ParchmentScreen
         final String places = taken + " / " + max + (max > 1 ? " postes" : " poste") + " de " + jobName(module).toLowerCase(Locale.FRENCH);
         if (taken >= max)
         {
-            top += Ui.banner(graphics, font, x, top, width, Ui.State.OK, places, "complet");
+            top += Ui.banner(graphics, font, x, top, width, Ui.State.OK, places, "");
         }
         else if (taken == 0)
         {
-            top += Ui.banner(graphics, font, x, top, width, Ui.State.BAD, places, "personne ne travaille ici : embauche un candidat");
+            top += Ui.banner(graphics, font, x, top, width, Ui.State.BAD, places, "");
         }
         else
         {
-            top += Ui.banner(graphics, font, x, top, width, Ui.State.WAIT, places, "il reste de la place");
+            top += Ui.banner(graphics, font, x, top, width, Ui.State.WAIT, places, "");
         }
         top += 19;
 
@@ -245,10 +245,6 @@ public final class HireScreen extends ParchmentScreen
             final boolean overToggle = Ui.inside(mouseX, mouseY, toggleX - 2, top - 1, font.width(toggle) + 4, 11);
             graphics.drawString(font, toggle, toggleX, top, overToggle ? Palette.SELECTED : Palette.INK, false);
             hits.add(new Hit(toggleX - 2, top - 1, font.width(toggle) + 4, 11, () -> showEmployed = !showEmployed));
-            if (overToggle)
-            {
-                hint = "L'embaucher ici lui fera quitter son poste actuel.";
-            }
         }
         top += 14;
 
@@ -258,12 +254,10 @@ public final class HireScreen extends ParchmentScreen
         graphics.enableScissor(x, top, x + width, bottom);
         int y = top - scroll;
 
-        Ui.label(graphics, font, "EN POSTE", x, y);
-        y += 11;
-        if (taken == 0)
+        if (taken > 0)
         {
-            graphics.drawString(font, fit("Personne pour l'instant.", width - (2)), x + 2, y, Palette.MUTED, false);
-            y += 13;
+            Ui.label(graphics, font, "EN POSTE", x, y);
+            y += 11;
         }
         for (final int id : module.getAssignedCitizens())
         {
@@ -274,7 +268,10 @@ public final class HireScreen extends ParchmentScreen
             }
         }
 
-        y = Ui.separator(graphics, x, y, width);
+        if (taken > 0)
+        {
+            y = Ui.separator(graphics, x, y, width);
+        }
         final List<ICitizenDataView> candidates = candidates(module);
         Ui.label(graphics, font, "CANDIDATS", x, y);
         graphics.drawString(font, String.valueOf(candidates.size()), x + font.width("CANDIDATS") + 6, y, Palette.INK, false);
@@ -356,10 +353,6 @@ public final class HireScreen extends ParchmentScreen
         else
         {
             addHit(bx, y + 5, fireW, 14, top, bottom, () -> module.removeCitizen(citizen));
-            if (overFire)
-            {
-                hint = citizen.getName() + " quitte son poste et redevient sans emploi.";
-            }
         }
         if (module instanceof WorkerBuildingModuleView && building instanceof AbstractBuildingView view)
         {
@@ -372,10 +365,6 @@ public final class HireScreen extends ParchmentScreen
                 new PauseCitizenMessage(view, citizen.getId()).sendToServer();
                 citizen.setPaused(!citizen.isPaused());
             });
-            if (overPause)
-            {
-                hint = citizen.isPaused() ? citizen.getName() + " reprend le travail." : citizen.getName() + " arrête de travailler et reste au bâtiment.";
-            }
             if (citizen.isPaused())
             {
                 final String restart = "Relancer";
@@ -386,7 +375,7 @@ public final class HireScreen extends ParchmentScreen
                 addHit(bx, y + 5, restartW, 14, top, bottom, () -> new RestartCitizenMessage(view, citizen.getId()).sendToServer());
                 if (overRestart)
                 {
-                    hint = "Remet " + citizen.getName() + " à zéro : sa tâche en cours est oubliée et tout reprend du début. Utile en cas de blocage.";
+                    hint = "Débloque " + citizen.getName() + " : sa tâche en cours est oubliée.";
                 }
             }
         }
@@ -411,9 +400,9 @@ public final class HireScreen extends ParchmentScreen
         if (enabled)
         {
             addHit(ax, y + 5, actionW, 14, top, bottom, () -> hire(module, citizen));
-            if (over)
+            if (over && current != null)
             {
-                hint = current == null ? citizen.getName() + " prend le poste." : citizen.getName() + " quitte son poste de " + current.toLowerCase(Locale.FRENCH) + " pour celui-ci.";
+                hint = citizen.getName() + " quitte son poste de " + current.toLowerCase(Locale.FRENCH) + " pour celui-ci.";
             }
         }
         else if (over)
@@ -501,10 +490,10 @@ public final class HireScreen extends ParchmentScreen
         final boolean colonyManual = building.getColony().isManualHiring();
         return switch (mode)
         {
-            case DEFAULT -> "Suit le réglage de la ville (" + (colonyManual ? "manuelle" : "automatique") + "). Clique pour changer.";
-            case AUTO -> "La ville place d'elle-même ses citoyens sans emploi ici. Clique pour changer.";
-            case MANUAL -> "Toi seul choisis qui travaille ici. Clique pour changer.";
-            case LOCKED -> "Personne n'est placé ici. Clique pour changer.";
+            case DEFAULT -> "Suit le réglage de la ville (" + (colonyManual ? "manuelle" : "automatique") + ").";
+            case AUTO -> "La ville place d'elle-même ses citoyens sans emploi ici.";
+            case MANUAL -> "Toi seul choisis qui travaille ici.";
+            case LOCKED -> "Personne n'est placé ici.";
         };
     }
 

@@ -130,9 +130,110 @@ class RouteCiteTest
         final CityZone zone = couronneVacante();
         final int[] end = RouteCite.bridgeEnd(zone, MARGE);
         assertTrue(end[0] == 56, "on the bridge's axis, got x " + end[0]);
-        assertFalse(RouteCite.interdit(zone, MARGE, end[0] + 0.5, end[1] + 0.5), "out of the lands and their shoulders");
-        assertTrue(RouteCite.interdit(zone, MARGE, end[0] + 0.5, end[1] - 1.5), "right at their edge");
+        for (int dz = 0; dz <= RouteCite.APPROACH; dz++)
+        {
+            for (int dx = -RouteCite.APPROACH; dx <= RouteCite.APPROACH; dx++)
+            {
+                assertFalse(RouteCite.interdit(zone, MARGE, end[0] + dx + 0.5, end[1] - dz + 0.5),
+                  "the road's width round the end, " + dx + ", " + -dz + ", out of the lands and their shoulders");
+            }
+        }
+        assertTrue(RouteCite.interdit(zone, MARGE, end[0] + 0.5, end[1] - RouteCite.APPROACH - 0.5), "no further than needed");
         assertTrue(end[1] > 2235 + MARGE, "south of the lands, got z " + end[1]);
+    }
+
+    /** The surveyed field between a town and the end, with the way round the city, the city's lands excluded. */
+    private static HeightField towards(final CityZone zone, final int tx, final int tz, final int[] end)
+    {
+        final int[] box = RouteCite.detour(zone, MARGE, tx, tz, end[0], end[1], 256);
+        final HeightField field = flat(Math.min(Math.min(tx, end[0]) - 256, box == null ? Integer.MAX_VALUE : box[0]),
+          Math.min(Math.min(tz, end[1]) - 256, box == null ? Integer.MAX_VALUE : box[1]),
+          Math.max(Math.max(tx, end[0]) + 256, box == null ? Integer.MIN_VALUE : box[2]),
+          Math.max(Math.max(tz, end[1]) + 256, box == null ? Integer.MIN_VALUE : box[3]));
+        RouteCite.exclude(field, zone, MARGE);
+        return field;
+    }
+
+    private static void endsAt(final RoutePlan plan, final int[] end, final String from)
+    {
+        assertNotNull(plan, "a road from " + from + " to " + end[0] + ", " + end[1]);
+        final int last = plan.length() - 1;
+        assertTrue(Math.abs(plan.x[last] - end[0]) <= 1 && Math.abs(plan.z[last] - end[1]) <= 1,
+          "from " + from + ", ends at " + plan.x[last] + ", " + plan.z[last]);
+    }
+
+    @Test
+    void roadsFromEverySideReachTheBridgeEnd()
+    {
+        // The end lies right past the lands, out of bounds all round: a road must still come to it, along the axis or
+        // from the side (the controle of 2026-12-23 found « no route » to the south gate)
+        final CityZone zone = couronneVacante();
+        final int[] end = RouteCite.bridgeEnd(zone, MARGE);
+        for (final int[] town : new int[][] {{56, 3000}, {700, 2600}, {-600, 2500}, {1063, 1959}})
+        {
+            final RoutePlan plan = RoutePlanner.plan(towards(zone, town[0], town[1], end), town[0], town[1], end[0], end[1], 20_000);
+            endsAt(plan, end, town[0] + ", " + town[1]);
+            outOfTheLands(zone, plan);
+        }
+    }
+
+    /**
+     * Cite_test_80 south of its bridge: fields (player built) from the lands down to a drop, crossed by a causeway
+     * {@code 2 * APPROACH - 1} wide, ten blocks up, cut by a hole every few blocks.
+     */
+    private static HeightField fieldsAndCauseway(final CityZone zone, final int[] end, final int band)
+    {
+        final HeightField field = towards(zone, 56, 3000, end);
+        for (int z = 2235; z < end[1] + band; z++)
+        {
+            for (int x = field.x0; x < field.x0 + field.w; x++)
+            {
+                if ((field.flags(x, z) & HeightField.FOREIGN) != 0)
+                {
+                    continue;
+                }
+                final boolean causeway = Math.abs(x - end[0]) < RouteCite.APPROACH;
+                final boolean hole = causeway && z % 7 == 0;
+                field.set(x, z, causeway && !hole ? GROUND + 10 : GROUND - 12, causeway && !hole ? GROUND + 10 : GROUND - 12,
+                  causeway && !hole ? 0 : HeightField.BLOCKED);
+            }
+        }
+        return field;
+    }
+
+    @Test
+    void onOpenGroundTheArrivalIsTheBridgeEnd()
+    {
+        final CityZone zone = couronneVacante();
+        final int[] end = RouteCite.bridgeEnd(zone, MARGE);
+        final int[] at = RouteCite.arrivee(towards(zone, 56, 3000, end), zone, MARGE);
+        assertTrue(at[0] == end[0] && at[1] == end[1], "got " + at[0] + ", " + at[1]);
+    }
+
+    @Test
+    void pastFieldsAndACausewayTheArrivalMovesToOpenGround()
+    {
+        final CityZone zone = couronneVacante();
+        final int[] end = RouteCite.bridgeEnd(zone, MARGE);
+        final int band = 75;
+        // Witness: no road reaches the end on the holed causeway
+        HeightField field = fieldsAndCauseway(zone, end, band);
+        assertNull(RoutePlanner.plan(field, 56, 3000, end[0], end[1], 20_000), "no road along a holed causeway between fields");
+        field = fieldsAndCauseway(zone, end, band);
+        final int[] at = RouteCite.arrivee(field, zone, MARGE);
+        assertTrue(at[0] == end[0] && at[1] == end[1] + band, "first open ground past the fields, got " + at[0] + ", " + at[1]);
+        final RoutePlan plan = RoutePlanner.plan(field, 56, 3000, at[0], at[1], 20_000);
+        endsAt(plan, at, "the south");
+        outOfTheLands(zone, plan);
+    }
+
+    @Test
+    void withNoOpenGroundInReachTheArrivalStaysAtTheBridgeEnd()
+    {
+        final CityZone zone = couronneVacante();
+        final int[] end = RouteCite.bridgeEnd(zone, MARGE);
+        final int[] at = RouteCite.arrivee(fieldsAndCauseway(zone, end, RouteCite.SCAN + 50), zone, MARGE);
+        assertTrue(at[0] == end[0] && at[1] == end[1], "got " + at[0] + ", " + at[1]);
     }
 
     @Test

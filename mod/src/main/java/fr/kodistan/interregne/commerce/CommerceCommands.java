@@ -28,7 +28,7 @@ import static net.minecraft.commands.Commands.literal;
 
 /**
  * Admin and test shortcuts for trade, bypassing membership and the player's purse:
- * {@code /commerce relais|caisses|tresor|offre|accepter|etat}; the offer takes an escort tier (0 to 5) as a last argument, colonies given by number.
+ * {@code /commerce relais|caisses|tresor|offre|accepter|etat|empire} ({@code empire <ville> route|vendre|acheter}); the offer takes an escort tier (0 to 5) as a last argument, colonies given by number.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class CommerceCommands
@@ -58,12 +58,15 @@ public final class CommerceCommands
         root.then(literal("retirer").then(argument("colonie", IntegerArgumentType.integer(1)).then(argument("contrat", LongArgumentType.longArg(1))
           .executes(CommerceCommands::withdraw))));
         root.then(literal("empire").then(literal("marches").executes(CommerceCommands::markets))
+          .then(literal("porte").executes(ctx -> porteSud(ctx, false)).then(literal("recalculer").executes(ctx -> porteSud(ctx, true))))
           .then(literal("poser").executes(ctx -> placeMarket(ctx, null))
             .then(argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
               .executes(ctx -> placeMarket(ctx, net.minecraft.commands.arguments.coordinates.BlockPosArgument.getBlockPos(ctx, "pos")))))
           .then(argument("colonie", IntegerArgumentType.integer(1)).then(literal("route").executes(CommerceCommands::imperialRoute))
             .then(literal("vendre").then(argument("type", StringArgumentType.word()).then(argument("nombre", IntegerArgumentType.integer(1, Contracts.MAX_QUANTITY))
-              .executes(CommerceCommands::sellImperial))))));
+              .executes(CommerceCommands::sellImperial))))
+            .then(literal("acheter").then(argument("type", StringArgumentType.word()).then(argument("nombre", IntegerArgumentType.integer(1, Contracts.MAX_QUANTITY))
+              .executes(CommerceCommands::buyImperial))))));
         root.then(literal("etat").executes(CommerceCommands::state));
         event.getDispatcher().register(root);
     }
@@ -199,9 +202,46 @@ public final class CommerceCommands
         }
         for (final ImperialGate.Dock dock : docks)
         {
-            say(ctx, "Entrepôts en " + dock.pos().toShortString() + ", à " + dock.distance() + " blocs.");
+            say(ctx, (dock.porteSud() ? ImperialGate.NOM_PORTE_SUD : "Entrepôts") + " en " + dock.pos().toShortString() + ", à " + dock.distance() + " blocs.");
         }
         return docks.size();
+    }
+
+    /**
+     * Shows where the roads to the Empire end in a world with an imperial city (the south gate); with {@code recalculer},
+     * works it out again (after a change of {@code cite.marge}), only while no road leads there: the roads already built
+     * end at the old point.
+     */
+    private static int porteSud(final CommandContext<CommandSourceStack> ctx, final boolean recalculer)
+    {
+        final var server = ctx.getSource().getServer();
+        final ServerLevel level = server.overworld();
+        final fr.kodistan.interregne.music.CityZone zone = fr.kodistan.interregne.routes.RouteCite.zone(level);
+        if (zone == null)
+        {
+            return fail(ctx, "Pas de Cité impériale dans ce monde (ou sa garde est coupée) : les routes impériales vont aux Entrepôts de la Couronne.");
+        }
+        final fr.kodistan.interregne.region.MarketSites sites = fr.kodistan.interregne.region.MarketSites.get(server);
+        if (recalculer)
+        {
+            final java.util.Set<Integer> villes = ImperialRoutes.get(server).versPorteSud();
+            if (!villes.isEmpty())
+            {
+                final StringBuilder noms = new StringBuilder();
+                for (final int id : villes)
+                {
+                    final IColony colony = IColonyManager.getInstance().getColonyByWorld(id, level);
+                    noms.append(noms.isEmpty() ? "" : ", ").append(colony == null ? "#" + id : colony.getName() + " (#" + id + ")");
+                }
+                return fail(ctx, "Des routes mènent déjà à la porte sud (ouvertes ou en chantier) : " + noms + ". Le point ne bouge plus.");
+            }
+            final BlockPos before = sites.porteSud();
+            sites.setPorteSud(ImperialGate.calculer(level, zone));
+            final BlockPos after = ImperialGate.porteSud(level);
+            return say(ctx, "Porte sud recalculée : " + (before == null ? "aucune" : before.toShortString()) + " → " + after.toShortString() + ".");
+        }
+        final BlockPos porte = ImperialGate.porteSud(level);
+        return say(ctx, ImperialGate.NOM_PORTE_SUD + " : " + porte.toShortString() + " (sol, premier bloc hors des terres sur l'axe du pont sud).");
     }
 
     /**
@@ -221,7 +261,7 @@ public final class CommerceCommands
             return fail(ctx, "Aucuns Entrepôts de la Couronne connus.");
         }
         final String refusal = ImperialRoutes.get(server).open(server.overworld(), colony, market);
-        return refusal == null ? say(ctx, "Route impériale lancée vers " + market.toShortString() + ".") : fail(ctx, refusal);
+        return refusal == null ? say(ctx, "Route impériale lancée vers " + ImperialGate.nom(market) + " en " + market.toShortString() + ".") : fail(ctx, refusal);
     }
 
     private static int sellImperial(final CommandContext<CommandSourceStack> ctx)
@@ -240,6 +280,29 @@ public final class CommerceCommands
         }
         final String refusal = Contracts.get(server).sellImperial(null, server, colony, market, crate, IntegerArgumentType.getInteger(ctx, "nombre"));
         return refusal == null ? say(ctx, "Caravane impériale partie.") : fail(ctx, refusal);
+    }
+
+    /**
+     * Buys crates from the Empire by the colony's imperial road, paid by its treasury like in the Relais.
+     */
+    private static int buyImperial(final CommandContext<CommandSourceStack> ctx)
+    {
+        final IColony colony = colony(ctx, "colonie");
+        final Crate crate = Crate.byId(StringArgumentType.getString(ctx, "type"));
+        if (colony == null || crate == null)
+        {
+            return fail(ctx, "Ville ou type de caisse inconnu.");
+        }
+        final var server = ctx.getSource().getServer();
+        final BlockPos market = ImperialGate.find(server, colony, 0);
+        if (market == null)
+        {
+            return fail(ctx, "Aucune destination impériale connue.");
+        }
+        final int count = IntegerArgumentType.getInteger(ctx, "nombre");
+        final long prix = Contracts.prixAchatImperial(server, crate, count);
+        final String refusal = Contracts.get(server).buyImperial(null, server, colony, market, crate, count);
+        return refusal == null ? say(ctx, "Caravane d'achat partie vers " + ImperialGate.nom(market) + " : " + count + " × " + crate.id() + " pour " + prix + ".") : fail(ctx, refusal);
     }
 
     private static int treasury(final CommandContext<CommandSourceStack> ctx)

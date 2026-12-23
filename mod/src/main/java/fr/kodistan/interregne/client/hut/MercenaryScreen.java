@@ -58,7 +58,7 @@ public final class MercenaryScreen extends ModuleScreen
     {
         final long wait = wait(building.getColony());
         y += Ui.banner(graphics, font, x, y, width, wait == 0 ? Ui.State.OK : Ui.State.WAIT, wait == 0 ? "Disponibles" : "Au repos",
-          wait == 0 ? "ils arrivent dès qu'on les appelle" : "de nouveau disponibles dans " + (wait / 1200 + 1) + " min");
+          wait == 0 ? "" : "de nouveau disponibles dans " + (wait / 1200 + 1) + " min");
         return y + 19;
     }
 
@@ -68,7 +68,7 @@ public final class MercenaryScreen extends ModuleScreen
         final IColonyView colony = building.getColony();
         final int count = count(colony);
         y = Ui.wrapped(graphics, font, net.minecraft.network.chat.Component.literal(
-          "Une troupe de " + count + " mercenaires vient défendre la ville pendant un moment. Il en vient un de plus par tranche de dix citoyens."), x + 2, y, width - 4,
+          count + " mercenaires viennent défendre la ville un moment."), x + 2, y, width - 4,
           Palette.MUTED, 10) + 4;
         for (int i = 0; i < Math.min(count, 12); i++)
         {
@@ -78,7 +78,7 @@ public final class MercenaryScreen extends ModuleScreen
         final long wait = wait(colony);
         final String label = "Appeler les mercenaires";
         button(graphics, mouseX, mouseY, x + width - buttonWidth(label), y, label, Ui.ButtonStyle.PRIMARY, wait == 0,
-          wait == 0 ? null : "Ils se reposent encore " + (wait / 1200 + 1) + " min.", () -> {
+          null, () -> {
               colony.usedMercenaries();
               new HireMercenaryMessage(colony).sendToServer();
               minecraft.player.playSound(SoundEvents.LIGHTNING_BOLT_THUNDER, 1.0f, 1.0f);

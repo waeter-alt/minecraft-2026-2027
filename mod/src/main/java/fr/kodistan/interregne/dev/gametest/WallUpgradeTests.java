@@ -109,7 +109,8 @@ public final class WallUpgradeTests
             helper.assertTrue(strict.blocked() > 0, "la scène doit contenir des obstacles pour une muraille neuve");
 
             // The upgrade: no refusal, level 2 everywhere, no breach left, the lake included
-            Walls.build(owner, new WallBuildPayload(town.getID(), WallTrace.flat(first.points()), WallTrace.flat(first.gates()), false, 2));
+            // The planner sends the player's drawing again, never the wall as it stands
+            Walls.build(owner, new WallBuildPayload(town.getID(), WallTrace.flat(first.trace()), WallTrace.flat(first.userGates()), false, 2));
             finish(helper, town);
             final WallRegistry.Wall second = registry.of(town);
             helper.assertTrue(second != null && second.level() == 2, "l'amélioration a été refusée : " + second);

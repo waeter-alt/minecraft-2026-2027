@@ -86,10 +86,10 @@ public final class SettingsScreen extends ModuleScreen
      */
     private static final Map<String, String[]> UNTRANSLATED = Map.of(
       "minecolonies:kidspawn", new String[] {"Nouveaux citoyens", "Des citoyens naissent ou s'installent quand il y a des lits libres."},
-      "minecolonies:enterleave", new String[] {"Messages d'entrée et de sortie", "Un message quand un joueur entre dans la ville ou en sort."},
-      "minecolonies:autohiring", new String[] {"Embauche automatique", "Les citoyens sans emploi sont embauchés là où il manque du monde."},
-      "minecolonies:autohousing", new String[] {"Logement automatique", "Les citoyens sans lit sont logés là où il y a de la place."},
-      "minecolonies:tape", new String[] {"Ruban de chantier", "Les chantiers sont entourés de ruban pendant la construction."});
+      "minecolonies:enterleave", new String[] {"Messages d'entrée et de sortie", null},
+      "minecolonies:autohiring", new String[] {"Embauche automatique", null},
+      "minecolonies:autohousing", new String[] {"Logement automatique", null},
+      "minecolonies:tape", new String[] {"Ruban de chantier", null});
 
     private static String nameOf(final ISettingKey<?> key)
     {
@@ -165,10 +165,10 @@ public final class SettingsScreen extends ModuleScreen
         final List<net.minecraft.util.FormattedCharSequence> lines = description == null ? List.of() : font.split(Component.literal(description), textW);
         final int shown = Math.min(lines.size(), 3);
         final int base = Math.max(22, 14 + shown * 9 + 3);
-        final int height = base + (setting instanceof GuardTaskSetting ? 18 : 0);
+        final int height = base + (setting instanceof GuardTaskSetting task && hasGuardLine(task) ? 18 : 0);
 
         Ui.card(graphics, x, y, width, height, false, false, !active);
-        if (setting instanceof GuardTaskSetting task)
+        if (setting instanceof GuardTaskSetting task && hasGuardLine(task))
         {
             guardPositions(graphics, mouseX, mouseY, x + 6, y + base - 2, width - 12, task);
         }
@@ -203,6 +203,18 @@ public final class SettingsScreen extends ModuleScreen
         return y + height + 3;
     }
 
+    private boolean hasGuardLine(final GuardTaskSetting task)
+    {
+        final String value = task.getValue();
+        return GuardTaskSetting.PATROL_MINE.equals(value) || GuardTaskSetting.GUARD.equals(value) || (GuardTaskSetting.PATROL.equals(value) && manualPatrol());
+    }
+
+    private boolean manualPatrol()
+    {
+        return module.getSetting(AbstractBuildingGuards.PATROL_MODE) != null
+                 && GuardPatrolModeSetting.MANUAL.equals(module.getSetting(AbstractBuildingGuards.PATROL_MODE).getValue());
+    }
+
     /**
      * Under a guard's task, what that task still needs: the points to place with the scepter (patrol by hand, guard),
      * or the mine being patrolled.
@@ -211,8 +223,7 @@ public final class SettingsScreen extends ModuleScreen
       final GuardTaskSetting task)
     {
         final String value = task.getValue();
-        final boolean manual = module.getSetting(AbstractBuildingGuards.PATROL_MODE) != null
-                                 && GuardPatrolModeSetting.MANUAL.equals(module.getSetting(AbstractBuildingGuards.PATROL_MODE).getValue());
+        final boolean manual = manualPatrol();
         if (GuardTaskSetting.PATROL_MINE.equals(value))
         {
             final BlockPos mine = building instanceof AbstractBuildingGuards.View guards ? guards.getMinePos() : null;
@@ -228,10 +239,7 @@ public final class SettingsScreen extends ModuleScreen
                 new GiveToolMessage(building, tool.getTool()).sendToServer();
                 minecraft.setScreen(null);
             });
-            return;
         }
-        final String text = GuardTaskSetting.FOLLOW.equals(value) ? "Les gardes te suivent partout." : "Ils patrouillent seuls autour de la ville.";
-        graphics.drawString(font, text, x, y + 3, Palette.MUTED, false);
     }
 
     // --- Controls ---
@@ -399,10 +407,6 @@ public final class SettingsScreen extends ModuleScreen
                 choice.trigger();
                 send(key, choice);
             });
-            if (over)
-            {
-                hint = "Clique pour passer au choix suivant (" + (choice.getCurrentIndex() + 1) + " sur " + options.size() + ").";
-            }
         }
     }
 

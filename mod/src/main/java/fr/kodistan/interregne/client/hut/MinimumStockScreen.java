@@ -83,7 +83,7 @@ public final class MinimumStockScreen extends ModuleScreen
         final List<Tuple<ItemStorage, Integer>> stock = module.getStock();
         if (stock.isEmpty())
         {
-            return Ui.wrapped(graphics, font, Component.literal("Ajoute un objet pour que le bâtiment en ait toujours sous la main."), x + 2, y + 2, width - (2), Palette.MUTED, 10) + 4;
+            return y;
         }
         for (int i = 0; i < stock.size(); i++)
         {
@@ -98,7 +98,7 @@ public final class MinimumStockScreen extends ModuleScreen
             final String remove = "Retirer";
             bx -= buttonWidth(remove);
             final int index = i;
-            button(graphics, mouseX, mouseY, bx, y + 4, remove, Ui.ButtonStyle.DANGER, true, "Ne plus garder cet objet en stock.", () -> {
+            button(graphics, mouseX, mouseY, bx, y + 4, remove, Ui.ButtonStyle.DANGER, true, null, () -> {
                 module.getStock().remove(index);
                 new RemoveMinimumStockFromBuildingModuleMessage(building, stack, module.getProducer().getRuntimeID()).sendToServer();
             });
@@ -115,7 +115,7 @@ public final class MinimumStockScreen extends ModuleScreen
             final int textW = bx - x - 30;
             graphics.drawString(font, Component.literal(fit(stack.getHoverName().getString(), textW)).withStyle(ChatFormatting.BOLD), x + 24, y + 3, Palette.INK, false);
             final int items = stacks * stack.getMaxStackSize();
-            graphics.drawString(font, fit(stacks + (stacks > 1 ? " piles" : " pile") + ", soit " + items + " objets", textW), x + 24, y + 12, Palette.MUTED, false);
+            graphics.drawString(font, fit(items + " objets", textW), x + 24, y + 12, Palette.MUTED, false);
             y += ROW_H;
         }
         return y;

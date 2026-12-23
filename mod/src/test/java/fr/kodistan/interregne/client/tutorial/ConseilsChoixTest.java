@@ -403,8 +403,42 @@ class ConseilsChoixTest
 
     private static E finAtteinte()
     {
+        return guerre().action(Parcours.REPOUSSE).action(Parcours.GUERRE).action(Parcours.ASSAUT).action(Parcours.CONQUETE);
+    }
+
+    /** The town knows how to defend itself: the war act opens (tuto n°2). */
+    private static E guerre()
+    {
         return niveau2().bati("depot_regional", 1).action(Parcours.RECOLTE).bati("barracks", 1).bati("combatacademy", 1).action(Parcours.RECRUTEMENT)
           .action(Parcours.SOIN).action(Parcours.MURAILLE).action(Parcours.DECORE);
+    }
+
+    @Test
+    void guerreReconstruirePuisDiplomatieGuerreEtAssaut()
+    {
+        final String phase = fr.kodistan.interregne.client.tutorial.conseils.Cartes.RIVALE_PHASE;
+        // Lost: « Tout reconstruire », its overview tab from another page
+        final Contexte perdu = avec(guerre().ctx(true), phase, Integer.toString(fr.kodistan.interregne.network.RivaleSyncPayload.RECONSTRUIRE), "page", "CITIZENS");
+        assertEquals(Anchors.HUB_REBUILD, Batiments.hub(visibles(perdu, Anchors.HUB_REBUILD)).ancre());
+        assertEquals(Anchors.hubPage("OVERVIEW"), Batiments.hub(visibles(perdu, Anchors.hubPage("OVERVIEW"))).ancre());
+        // Its assault on the way: nothing in the hub
+        assertNull(Batiments.hub(visibles(avec(guerre().ctx(true), phase, "1", "page", "OVERVIEW"), Anchors.HUB_REBUILD, Anchors.hubPage("DIPLOMACY"))));
+
+        final E repousse = guerre().action(Parcours.REPOUSSE);
+        final Contexte declarer = avec(repousse.ctx(true), phase, "4", "page", "OVERVIEW");
+        assertEquals(Anchors.hubPage("DIPLOMACY"), Batiments.hub(visibles(declarer, Anchors.hubPage("DIPLOMACY"))).ancre());
+        final Contexte surLaPage = avec(repousse.ctx(true), phase, "4", "page", "DIPLOMACY");
+        assertEquals(Anchors.DIPLO_WAR, Batiments.hub(visibles(surLaPage, Anchors.DIPLO_WAR, Anchors.hubPage("DIPLOMACY"))).ancre());
+        // On its own page, its tab is never framed again
+        assertNull(Batiments.hub(visibles(surLaPage, Anchors.hubPage("DIPLOMACY"))));
+
+        final Contexte lancer = avec(repousse.action(Parcours.GUERRE).ctx(true), phase, "4", "page", "DIPLOMACY");
+        assertEquals(Anchors.DIPLO_ASSAULT, Batiments.hub(visibles(lancer, Anchors.DIPLO_ASSAULT)).ancre());
+        // Troops out: no frame; fallen without the town hall taken: « Lancer l'assaut » again
+        final E prendre = repousse.action(Parcours.ASSAUT);
+        assertNull(Batiments.hub(visibles(avec(prendre.ctx(true), phase, "4", "page", "DIPLOMACY", "relancer", "non"), Anchors.DIPLO_ASSAULT)));
+        assertEquals(Anchors.DIPLO_ASSAULT,
+          Batiments.hub(visibles(avec(prendre.ctx(true), phase, "4", "page", "DIPLOMACY", "relancer", "oui"), Anchors.DIPLO_ASSAULT)).ancre());
     }
 
     @Test
@@ -527,6 +561,16 @@ class ConseilsChoixTest
         assertEquals(Anchors.WALL_PLAN_BUILD, Acte1.muraille(visibles(avec(ctx, "etape", "pret"), Anchors.WALL_PLAN_BUILD)).ancre());
         // Not followed: the planner is left alone
         assertNull(Acte1.muraille(avec(niveau2().ctx(true), "etape", "points")));
+    }
+
+    @Test
+    void routeImperialeCadreSurSonBouton()
+    {
+        final Contexte ctx = finAtteinte().bati("farmer", 1).bati("lumberjack", 1).bati("guardtower", 1).bati("tavern", 1).bati("relais_commercial", 1).ctx(true);
+        assertEquals(Parcours.ROUTE_IMPERIALE, ctx.suivi().id());
+        assertEquals(Anchors.RELAIS_ROUTE, Acte1.route(visibles(ctx, Anchors.RELAIS_ROUTE)).ancre());
+        assertNull(Acte1.route(ctx));
+        assertNull(Acte1.route(visibles(niveau2().ctx(true), Anchors.RELAIS_ROUTE)));
     }
 
     @Test

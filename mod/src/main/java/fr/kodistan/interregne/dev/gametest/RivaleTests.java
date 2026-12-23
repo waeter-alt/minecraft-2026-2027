@@ -1,0 +1,275 @@
+package fr.kodistan.interregne.dev.gametest;
+
+import com.minecolonies.api.colony.IColony;
+import com.minecolonies.api.colony.IColonyManager;
+import com.mojang.authlib.GameProfile;
+import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.colony.Fondation;
+import fr.kodistan.interregne.economy.RegionalTreasury;
+import fr.kodistan.interregne.network.DiplomacyActionPayload;
+import fr.kodistan.interregne.politics.Diplomacy;
+import fr.kodistan.interregne.politics.Influence;
+import fr.kodistan.interregne.politics.Wars;
+import fr.kodistan.interregne.tutorial.Parcours;
+import fr.kodistan.interregne.tutorial.Rivale;
+import fr.kodistan.interregne.tutorial.RivaleData;
+import fr.kodistan.interregne.tutorial.Tutorial;
+import fr.kodistan.interregne.tutorial.TutorialData;
+import fr.kodistan.interregne.walls.WallRegistry;
+import fr.kodistan.interregne.war.AssaultTroop;
+import fr.kodistan.interregne.war.WarAssaults;
+import fr.kodistan.interregne.war.WarMarches;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * Tuto n°2 (tutorial.Rivale): the rival town is founded about 300 blocks away and built (town hall level 2, wall); its
+ * assault is repelled; the player declares war for free, sends no troop of his own and the offered ones join; its town
+ * hall taken, the town is deleted and its blocks stay. A lost defence waits for the ruins to be rebuilt, and an assault
+ * cut short (restart, recall) comes back.
+ */
+@GameTestHolder(InterregneMod.MODID)
+@PrefixGameTestTemplate(false)
+public final class RivaleTests
+{
+    private static final AtomicInteger NEXT = new AtomicInteger();
+    private static final int FORCE = 8;
+
+    private RivaleTests()
+    {
+    }
+
+    @GameTest(template = "empty", batch = "tuto_rivale", timeoutTicks = 2400)
+    public static void laRivaleAttaqueEstRepousseePuisTombe(final GameTestHelper helper)
+    {
+        final Monde m = monde(helper, "rv");
+        final RivaleData.Entree e = m.data().entree(m.ville.getID());
+        etape(helper, m, () -> {
+            helper.assertTrue(Rivale.fonder(m.level, m.ville, e), "la rivale n'a pas pu être fondée");
+            final IColony rival = rivale(m, e);
+            final double d = Math.sqrt(rival.getCenter().distSqr(new BlockPos(m.ville.getCenter().getX(), rival.getCenter().getY(), m.ville.getCenter().getZ())));
+            helper.assertTrue(d > 250 && d < 350, "rivale à " + (int) d + " blocs, pas ~300");
+            helper.assertTrue(Rivale.estRivale(m.server, rival.getID()) && Rivale.estRivaleDe(m.server, m.ville.getID(), rival.getID()), "rivale non reconnue");
+            helper.assertTrue(Fondation.centres(null).stream().noneMatch(c -> c.x() == rival.getCenter().getX() && c.z() == rival.getCenter().getZ()),
+              "la rivale compte dans l'espacement des villes");
+        });
+        final int[] essais = {0};
+        final boolean[] bati = {false};
+        // One building step every 10 ticks: each blueprint loads on the server's next tasks
+        for (int t = 20; t <= 900; t += 10)
+        {
+            helper.runAfterDelay(t, () -> etape(helper, m, () -> {
+                if (!bati[0])
+                {
+                    essais[0]++;
+                    bati[0] = Rivale.batir(m.level, m.ville, rivale(m, e), e);
+                }
+            }));
+        }
+        helper.runAfterDelay(910, () -> etape(helper, m, () -> {
+            final IColony rival = rivale(m, e);
+            helper.assertTrue(bati[0], "la rivale n'est pas finie après " + essais[0] + " étapes");
+            helper.assertTrue(rival.getBuildingManager().getTownHall() != null && rival.getBuildingManager().getTownHall().getBuildingLevel() >= 2,
+              "hôtel de ville de la rivale pas au niveau 2");
+            helper.assertTrue(WallRegistry.get(m.server).of(rival) != null, "la rivale n'a pas de muraille");
+            e.phase = RivaleData.DEFENSE;
+            final String refus = Rivale.attaquer(m.level, m.ville, rival, e);
+            helper.assertTrue(refus == null, "assaut de la rivale refusé : " + refus);
+            final List<AssaultTroop> troupes = WarAssaults.troopsOf(m.ville);
+            helper.assertTrue(troupes.size() == Rivale.LEGION_ATTAQUE.size() + Rivale.ARCHERES_ATTAQUE.size(), troupes.size() + " troupes");
+            WarAssaults.debugRunOutClock(m.ville);
+        }));
+        helper.runAfterDelay(920, () -> etape(helper, m, () -> {
+            final IColony rival = rivale(m, e);
+            helper.assertTrue(!WarAssaults.hasAssault(m.ville), "l'assaut n'a pas fini au chrono");
+            helper.assertTrue(e.phase == RivaleData.VENGEANCE, "phase " + e.phase + " après la défense");
+            helper.assertTrue(actions(m).contains(Parcours.REPOUSSE), "« repousse » pas compté");
+            helper.assertTrue(!Wars.get(m.server).between(m.ville.getID(), rival.getID()), "la guerre de la rivale dure encore");
+            final long influence = Influence.get(m.server, m.ville.getID());
+            final String refus = Diplomacy.apply(m.joueur, m.ville, rival, DiplomacyActionPayload.DECLARE_WAR);
+            helper.assertTrue(refus == null, "déclaration refusée : " + refus);
+            helper.assertTrue(Diplomacy.mayAssault(m.server, m.ville.getID(), rival.getID()), "préavis sur la guerre du tuto");
+            helper.assertTrue(Influence.get(m.server, m.ville.getID()) == influence, "la déclaration a coûté de l'Influence");
+            helper.assertTrue(actions(m).contains(Parcours.GUERRE), "« guerre » pas comptée");
+            final String marche = WarMarches.start(m.server, m.ville, rival, 0, 0);
+            helper.assertTrue(marche == null, "départ sans soldat refusé : " + marche);
+            helper.assertTrue(actions(m).contains(Parcours.ASSAUT), "« assaut » pas compté");
+            WarMarches.recall(m.server, m.ville, rival.getID());
+            final String assaut = WarAssaults.launch(m.level, m.ville, rival, null, List.of(), List.of(), Rivale.ralliementAttaque(m.level, m.ville, rival), true,
+              Rivale.RENFORTS_LEGION, Rivale.RENFORTS_ARCHERES);
+            helper.assertTrue(assaut == null, "assaut des renforts refusé : " + assaut);
+            final int renforts = Rivale.RENFORTS_LEGION.size() + Rivale.RENFORTS_ARCHERES.size();
+            helper.assertTrue(WarAssaults.troopsOf(rival).size() == renforts, WarAssaults.troopsOf(rival).size() + " renforts sur le terrain");
+            WarAssaults.recall(m.ville, rival.getID());
+            Diplomacy.victory(m.server, m.ville, rival);
+            helper.assertTrue(e.phase == RivaleData.DETRUITE, "phase " + e.phase + " après la prise");
+            helper.assertTrue(actions(m).contains(Parcours.CONQUETE), "« conquete » pas comptée");
+            m.hotelRival[0] = rival.getCenter();
+            e.prochain = 0;
+            Rivale.etape(m.server, m.ville);
+        }));
+        helper.runAfterDelay(930, () -> etape(helper, m, () -> {
+            helper.assertTrue(e.rivale < 0 && IColonyManager.getInstance().getColonyByPosFromWorld(m.level, m.hotelRival[0]) == null,
+              "la rivale existe encore comme ville");
+            helper.assertTrue(!m.level.getBlockState(m.hotelRival[0]).isAir(), "les ruines n'ont pas gardé le bloc de l'hôtel de ville");
+            helper.succeed();
+            m.nettoyer.run();
+        }));
+    }
+
+    @GameTest(template = "empty", batch = "tuto_rivale_defaite", timeoutTicks = 600)
+    public static void uneDefaiteAttendLaReconstructionPuisLaRivaleRevient(final GameTestHelper helper)
+    {
+        final Monde m = monde(helper, "df");
+        final RivaleData.Entree e = m.data().entree(m.ville.getID());
+        etape(helper, m, () -> {
+            helper.assertTrue(Rivale.fonder(m.level, m.ville, e), "la rivale n'a pas pu être fondée");
+            e.phase = RivaleData.DEFENSE;
+            final String refus = Rivale.attaquer(m.level, m.ville, rivale(m, e), e);
+            helper.assertTrue(refus == null, "assaut refusé : " + refus);
+            // Cut short (a restart): the assault ends with no winner, the rival keeps its war and comes back
+            WarAssaults.recall(rivale(m, e), m.ville.getID());
+            helper.assertTrue(e.phase == RivaleData.DEFENSE, "un assaut écourté a changé la phase : " + e.phase);
+            e.prochain = 0;
+            Rivale.etape(m.server, m.ville);
+            helper.assertTrue(WarAssaults.hasAssault(m.ville), "après un assaut écourté, la rivale ne revient pas");
+            // Lost for real: the town hall falls, a ruin stays
+            WarAssaults.recall(rivale(m, e), m.ville.getID());
+            Diplomacy.victory(m.server, rivale(m, e), m.ville);
+            WarAssaults.debugMarkRuined(m.level, m.ville.getBuildingManager().getTownHall().getPosition());
+            e.prochain = 0;
+            Rivale.etape(m.server, m.ville);
+            helper.assertTrue(!WarAssaults.hasAssault(m.ville), "la rivale attaque une ville en ruines");
+            helper.assertTrue(e.phase == RivaleData.DEFENSE, "une défaite a changé la phase : " + e.phase);
+            WarAssaults.onRepairCompleted(m.level, m.ville, m.ville.getBuildingManager().getTownHall().getPosition());
+            e.prochain = 0;
+            Rivale.etape(m.server, m.ville);
+            helper.assertTrue(WarAssaults.hasAssault(m.ville), "la ville reconstruite, la rivale ne revient pas");
+            helper.assertTrue(e.defaites == 1, e.defaites + " défaite(s) comptée(s)");
+            helper.assertTrue(WarAssaults.troopsOf(m.ville).size() == 2, WarAssaults.troopsOf(m.ville).size() + " troupes après une défaite, 2 attendues");
+            helper.assertTrue(!actions(m).contains(Parcours.REPOUSSE), "« repousse » compté sans victoire");
+            helper.succeed();
+            m.nettoyer.run();
+        });
+    }
+
+    // --- Set-up ---
+
+    private record Monde(MinecraftServer server, ServerLevel level, ServerPlayer joueur, IColony ville, Runnable nettoyer, BlockPos[] hotelRival)
+    {
+        RivaleData data()
+        {
+            return RivaleData.get(server);
+        }
+    }
+
+    private static Monde monde(final GameTestHelper helper, final String tag)
+    {
+        Rivale.auto = false;
+        Rivale.oublierEnvois();
+        final ServerLevel level = helper.getLevel();
+        final MinecraftServer server = level.getServer();
+        for (final BlockPos pos : BlockPos.betweenClosed(helper.absolutePos(new BlockPos(-4, 1, -4)), helper.absolutePos(new BlockPos(8, 1, 8))))
+        {
+            level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+        }
+        final ServerPlayer joueur = ArenaSessionTests.join(helper, new GameProfile(UUID.randomUUID(), "rivale_" + tag + NEXT.incrementAndGet()));
+        final BlockPos at = helper.absolutePos(new BlockPos(1, 2, 1));
+        joueur.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+        joueur.setGameMode(GameType.SURVIVAL);
+        final IColony ville = AdminTests.town(helper, joueur, "Tuto rivale " + tag + NEXT.get(), new BlockPos(2, 2, 2));
+        final int cx = ville.getCenter().getX() >> 4;
+        final int cz = ville.getCenter().getZ() >> 4;
+        for (int dx = -FORCE; dx <= FORCE; dx++)
+        {
+            for (int dz = -FORCE; dz <= FORCE; dz++)
+            {
+                level.setChunkForced(cx + dx, cz + dz, true);
+            }
+        }
+        final BlockPos[] hotel = {BlockPos.ZERO};
+        final Runnable nettoyer = () -> {
+            for (final IColony[] pair : WarAssaults.running())
+            {
+                if (pair[1] == ville || pair[0] == ville)
+                {
+                    WarAssaults.recall(pair[0], pair[1].getID());
+                }
+            }
+            final RivaleData.Entree e = RivaleData.get(server).entreeSiPresente(ville.getID());
+            if (e != null && e.rivale >= 0)
+            {
+                final IColony rival = IColonyManager.getInstance().getColonyByWorld(e.rivale, level);
+                if (rival != null)
+                {
+                    WarMarches.recall(server, ville, rival.getID());
+                    Wars.get(server).removeColony(rival.getID());
+                    IColonyManager.getInstance().deleteColonyByWorld(rival.getID(), false, level);
+                }
+            }
+            if (e != null)
+            {
+                for (final long[] chunk : new ArrayList<>(e.forces))
+                {
+                    level.setChunkForced((int) chunk[0], (int) chunk[1], false);
+                }
+            }
+            RivaleData.get(server).oublier(ville.getID());
+            Wars.get(server).removeColony(ville.getID());
+            TutorialData.get(server).forget(RegionalTreasury.keyOf(ville));
+            IColonyManager.getInstance().deleteColonyByWorld(ville.getID(), false, level);
+            ArenaSessionTests.leave(joueur);
+            for (int dx = -FORCE; dx <= FORCE; dx++)
+            {
+                for (int dz = -FORCE; dz <= FORCE; dz++)
+                {
+                    level.setChunkForced(cx + dx, cz + dz, false);
+                }
+            }
+            Rivale.auto = true;
+        };
+        return new Monde(server, level, joueur, ville, nettoyer, hotel);
+    }
+
+    private static IColony rivale(final Monde m, final RivaleData.Entree e)
+    {
+        final IColony rival = IColonyManager.getInstance().getColonyByWorld(e.rivale, m.level);
+        if (rival == null)
+        {
+            throw new net.minecraft.gametest.framework.GameTestAssertException("pas de rivale (id " + e.rivale + ")");
+        }
+        return rival;
+    }
+
+    private static java.util.Set<String> actions(final Monde m)
+    {
+        return Tutorial.entry(m.server, m.ville).actions();
+    }
+
+    private static void etape(final GameTestHelper helper, final Monde m, final Runnable corps)
+    {
+        try
+        {
+            corps.run();
+        }
+        catch (final RuntimeException ex)
+        {
+            m.nettoyer.run();
+            throw ex;
+        }
+    }
+}

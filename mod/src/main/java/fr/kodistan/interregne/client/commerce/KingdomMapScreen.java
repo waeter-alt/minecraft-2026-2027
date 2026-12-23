@@ -233,6 +233,11 @@ public final class KingdomMapScreen extends ParchmentScreen
 
     private static int colonyColor(final int id)
     {
+        if (id == fr.kodistan.interregne.commerce.Contract.IMPERIAL)
+        {
+            // A caravan bought from the Empire: the city's own red
+            return Palette.RED;
+        }
         return COLONY_COLORS[Math.floorMod(id, COLONY_COLORS.length)];
     }
 
