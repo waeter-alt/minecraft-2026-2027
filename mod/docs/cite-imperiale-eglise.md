@@ -72,7 +72,8 @@ Dans la salle : le portail d'arène occupe une **grande baie** sur les travées 
 | Le portail est… | Clic droit sur la surface | Marcher dedans |
 |---|---|---|
 | ouvert | téléporte, et sort de toute file | téléporte |
-| fermé | s'inscrit dans sa file ; un deuxième clic en sort | s'inscrit (jamais ne sort, et pas plus d'une fois par 3 s) |
+| en préparation (donjon de Luca en cours de pose) | s'inscrit dans sa file ; un deuxième clic en sort | s'inscrit (jamais ne sort, et pas plus d'une fois par 3 s) |
+| sans destination (« Bientôt ») | « pas encore ouvert », aucune inscription (une file qui ne s'ouvrirait jamais) | idem |
 | ouvert mais sa dimension n'existe pas | message d'erreur, rien ne bouge, pas d'inscription | idem |
 
 La file : ordre d'arrivée, **une file par joueur** (s'inscrire ailleurs le déplace), 64 places par portail, expiration après 30 minutes, vidée à la déconnexion et au redémarrage du serveur. Toutes les secondes, un portail qui vient de recevoir sa destination **envoie dans l'ordre tous ceux qui l'attendent** (message « s'ouvre : tu y es envoyé »).

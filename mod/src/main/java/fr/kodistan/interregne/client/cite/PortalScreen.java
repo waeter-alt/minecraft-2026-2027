@@ -71,7 +71,7 @@ public final class PortalScreen extends PageScreen
           new PortalStatePayload.Row(0, name, false, arena, arena == PortalStatePayload.ACTIVE ? 3 : 0, 0, why),
           new PortalStatePayload.Row(7, "Donjon Suspendu", true, PortalStatePayload.ACTIVE, 0, 0, ""),
           new PortalStatePayload.Row(8, "Donjon de la Station", true, PortalStatePayload.PREPARING, 2, 1, ""),
-          new PortalStatePayload.Row(9, "Tour des Souffles", true, PortalStatePayload.SOON, 0, 0, ""));
+          new PortalStatePayload.Row(9, "Tour des Souffles", true, PortalStatePayload.SOON, 0, 0, "Tour des Souffles n'est pas encore ouvert."));
         final String notice = arena == PortalStatePayload.ACTIVE ? "" : why;
         Minecraft.getInstance().setScreen(new PortalScreen(new PortalStatePayload(-1, rows, notice, arena == PortalStatePayload.ACTIVE)));
     }
@@ -123,8 +123,9 @@ public final class PortalScreen extends PageScreen
         Ui.card(graphics, x, ry, width, ROW_H - 2, row.mine() > 0, Ui.inside(mouseX, mouseY, x, ry, width, ROW_H - 2), false);
         final ItemStack icon = new ItemStack(row.dungeon() ? Items.ENDER_EYE : Items.IRON_SWORD);
         graphics.renderItem(icon, x + 4, ry + 4);
-        // The arena has no line, a missing dimension cannot be used: a disabled button
-        final boolean blocked = !row.active() && row.mine() == 0 && (row.status() == PortalStatePayload.UNAVAILABLE || !row.dungeon());
+        // The arena has no line, a missing dimension or a dungeon not open yet cannot be used: a disabled button
+        final boolean blocked = !row.active() && row.mine() == 0
+          && (row.status() == PortalStatePayload.UNAVAILABLE || row.status() == PortalStatePayload.SOON || !row.dungeon());
         final String label = row.active() || blocked ? "Entrer" : row.mine() > 0 ? "Quitter" : "S'inscrire";
         final int bw = buttonWidth(label);
         final int textX = x + 26;
@@ -164,7 +165,7 @@ public final class PortalScreen extends PageScreen
         }
         else if (row.status() == PortalStatePayload.SOON)
         {
-            sub = row.queue() == 0 ? "Bientôt" : "Bientôt · " + row.queue() + " en file";
+            sub = "Bientôt";
             color = Palette.MUTED;
         }
         else

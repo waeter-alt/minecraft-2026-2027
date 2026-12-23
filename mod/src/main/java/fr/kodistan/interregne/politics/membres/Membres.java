@@ -542,6 +542,25 @@ public final class Membres
         }
     }
 
+    /**
+     * Admin (tablette) : lève tout de suite les 24 h d'attente d'un joueur qui a quitté ou abandonné une ville, pour qu'il
+     * puisse fonder ou accepter une invitation. La règle reste pour les joueurs. Faux s'il n'attendait pas.
+     */
+    public static boolean leverAttente(final MinecraftServer server, final UUID joueur)
+    {
+        if (!MembresData.get(server).leverAttente(joueur))
+        {
+            return false;
+        }
+        final ServerPlayer p = server.getPlayerList().getPlayer(joueur);
+        if (p != null)
+        {
+            envoyer(p, etat(server, joueur));
+        }
+        rafraichirInvitations(server, joueur);
+        return true;
+    }
+
     static void rafraichirInvitations(final MinecraftServer server, final UUID joueur)
     {
         final ServerPlayer p = server.getPlayerList().getPlayer(joueur);
