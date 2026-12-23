@@ -72,7 +72,7 @@ final class EcurieBody implements HutBody
         }
         if (Ecuries.repos(target) < Ecuries.repos(target - 1))
         {
-            gains.add("+ Repos plus court : " + Ecuries.repos(target) / 60 + " min");
+            gains.add("Repos : " + Ecuries.repos(target - 1) / 60 + " → " + Ecuries.repos(target) / 60 + " min");
         }
         if (target == Ecuries.NIVEAU_FERRE)
         {

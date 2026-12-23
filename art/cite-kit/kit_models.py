@@ -113,7 +113,7 @@ add("merlon_cite", "Merlon de la cité", "facing", "Créneau de rempart avec meu
 add("banniere_imperiale", "Bannière impériale", "facing", "Bannière murale à la couronne impériale (dos contre le mur)", orient="facing", sound="wool", hardness=0.8, cutout=True)
 add("banniere_imperiale_grande", "Grande bannière impériale", "facing", "Grande bannière murale à la rosace d'or (2 blocs de large, 3 de haut), ancrée sur sa cellule du milieu : la cellule au-dessus, celle en dessous et les côtés restent vides (dos contre le mur)", orient="facing", sound="wool", hardness=0.8, cutout=True)
 add("girouette", "Girouette", "deco", "Girouette dorée pour couronner un toit ou une tour", sound="metal", hardness=1.0, cutout=True)
-add("girouette_fer_a_cheval", "Girouette au fer à cheval", "deco", "Épi de girouette doré surmonté du fer à cheval de l'enseigne d'écurie, pour le lanternon de l'écurie", sound="metal", hardness=1.0)
+add("girouette_fer_a_cheval", "Girouette au fer à cheval", "deco", "Épi de girouette doré surmonté du fer à cheval de l'enseigne d'écurie, pour le lanternon de l'écurie", sound="metal", hardness=1.0, cutout=True)
 
 # 7. Ambiance -------------------------------------------------------------
 add("cible_tir", "Cible de tir", "facing", "Cible d'archerie sur chevalet (la cible regarde la direction du bloc)", orient="facing", hardness=1.0, sound="wood")

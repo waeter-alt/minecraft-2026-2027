@@ -162,6 +162,19 @@ public final class UiScenarios
             }
             return;
         }
+        if (arg.equals("ecurie"))
+        {
+            // The Écurie's card sits low in Fondamentaux: scrolled to the bottom so its icon is on screen
+            targets.add(new Target("catalogue-ecurie", 60, () -> {
+                DevOverrides.townHallLevel = 1;
+                CatalogueScreen.openForUiShot(Minecraft.getInstance().player.blockPosition(), fr.kodistan.interregne.client.catalogue.CatalogueIndex.Need.FUNDAMENTALS);
+                if (Minecraft.getInstance().screen instanceof CatalogueScreen screen)
+                {
+                    screen.mouseScrolled(0, 0, 0, -50);
+                }
+            }));
+            return;
+        }
         if (arg.equals("locks"))
         {
             for (final int level : new int[] {1, 2, 5})
