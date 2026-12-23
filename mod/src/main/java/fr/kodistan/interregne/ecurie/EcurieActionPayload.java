@@ -21,7 +21,12 @@ public record EcurieActionPayload(int entity, Action action, UUID monture, Strin
     {
         ACHETER, PARTIR, CHOISIR, STYLE, SOIGNER, REVENDRE,
         /** At the town's Écurie only: the active horse, which is out, goes back to its box and stays the mount. */
-        RANGER
+        RANGER,
+        /**
+         * Leaves in the saddle as {@link #PARTIR}, the horse hitched to a cart: {@code race} carries the cart's id
+         * ({@link EcurieStatePayload.Charrette#id}), {@code cout} the price seen, 0 when the cart comes from the inventory.
+         */
+        ATTELER
     }
 
     private static final Style AUCUN = new Style("", "", "", false, false, "");
@@ -29,6 +34,12 @@ public record EcurieActionPayload(int entity, Action action, UUID monture, Strin
     public EcurieActionPayload(final int entity, final Action action, final UUID monture, final int cout)
     {
         this(entity, action, monture, "", AUCUN, cout);
+    }
+
+    /** {@link Action#ATTELER}: this horse leaves hitched to this cart, bought at {@code cout} unless the player carries one. */
+    public static EcurieActionPayload atteler(final int entity, final UUID monture, final EcurieStatePayload.Charrette charrette, final int cout)
+    {
+        return new EcurieActionPayload(entity, Action.ATTELER, monture, charrette.id, AUCUN, cout);
     }
 
     public EcurieActionPayload(final int entity, final Action action)

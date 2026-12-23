@@ -85,6 +85,7 @@ public final class WallPlanner
         fautive = -1;
         choisie = null;
         boiteEssai = null;
+        routeMaquette = java.util.Set.of();
         emprises = (x, z) -> false;
     }
 
@@ -206,6 +207,14 @@ public final class WallPlanner
     static void essai(@Nullable final net.minecraft.world.level.levelgen.structure.BoundingBox box)
     {
         boiteEssai = box;
+    }
+
+    /** Dev captures only: a made-up road's centre cells (wall mock-up « route-coin »), drawn on the ground until the planner closes. */
+    private static java.util.Set<Long> routeMaquette = java.util.Set.of();
+
+    static void routeMaquette(final java.util.Set<Long> cells)
+    {
+        routeMaquette = java.util.Set.copyOf(cells);
     }
 
     /** The building whose room the wall crosses, shown in red on the ground; -1 for none. */
@@ -441,7 +450,7 @@ public final class WallPlanner
 
     private static void drawGhost(final RenderLevelStageEvent event)
     {
-        if (ghost == null && cursor == null && border.isEmpty() && boites.isEmpty())
+        if (ghost == null && cursor == null && border.isEmpty() && boites.isEmpty() && routeMaquette.isEmpty())
         {
             return;
         }
@@ -457,6 +466,7 @@ public final class WallPlanner
 
         drawBorder(out, matrix);
         drawEmprises(out, matrix);
+        drawRouteMaquette(out, matrix);
         if (ghost != null)
         {
             final Map<Long, WallLayout.Column> byCell = new HashMap<>();
@@ -494,6 +504,33 @@ public final class WallPlanner
         }
         buffers.endBatch(RenderType.debugQuads());
         pose.popPose();
+    }
+
+    private static final float[] ROUTE_MAQUETTE = {0.62f, 0.47f, 0.28f, 0.85f};
+
+    /** The mock-up's made-up road, three blocks wide round its centre cells, flat on the ground like a path. */
+    private static void drawRouteMaquette(final VertexConsumer out, final Matrix4f m)
+    {
+        final java.util.Set<Long> cells = new java.util.HashSet<>();
+        for (final long cell : routeMaquette)
+        {
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                cells.add(key((int) (cell >> 32) + dx, (int) cell));
+            }
+        }
+        for (final long cell : cells)
+        {
+            final int x = (int) (cell >> 32);
+            final int z = (int) cell;
+            final Terrain.Probe probe = probe(x, z);
+            if (!probe.loaded())
+            {
+                continue;
+            }
+            final float y = probe.ground() + 1 + LIFT;
+            quad(out, m, ROUTE_MAQUETTE, x, y, z, x, y, z + 1, x + 1, y, z + 1, x + 1, y, z);
+        }
     }
 
     private static final float[] BORDER = {0.44f, 0.95f, 0.78f, 0.95f};

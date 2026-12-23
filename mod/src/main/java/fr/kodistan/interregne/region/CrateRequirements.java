@@ -5,6 +5,8 @@ import com.minecolonies.api.colony.workorders.IServerWorkOrder;
 import com.minecolonies.api.colony.workorders.WorkOrderType;
 import com.minecolonies.core.colony.workorders.WorkOrderBuilding;
 import fr.kodistan.interregne.Config;
+import fr.kodistan.interregne.colony.BuildingUnlocks;
+import fr.kodistan.interregne.commerce.Contracts;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -102,6 +104,19 @@ public final class CrateRequirements
     }
 
     /**
+     * Where to buy the crates that are missing, once the town can have a Relais commercial (town hall level 2); else null.
+     */
+    @Nullable
+    public static String renvoi(final int townHallLevel, final boolean relais)
+    {
+        if (townHallLevel < BuildingUnlocks.levelOf("relais_commercial"))
+        {
+            return null;
+        }
+        return relais ? "Achète-les au Relais commercial, onglet Empire." : "Un Relais commercial permet de les acheter à l'Empire.";
+    }
+
+    /**
      * Check a work order's crates before anything is charged. A refused plan has already told the player what is missing.
      */
     public static Plan plan(final IColony colony, final IServerWorkOrder order, @Nullable final ServerPlayer player)
@@ -138,6 +153,11 @@ public final class CrateRequirements
             player.sendSystemMessage(Component.literal("Caisses manquantes pour ce chantier : " + describe(missing) + ".").withStyle(ChatFormatting.RED));
             player.sendSystemMessage(Component.literal("Il faut en tout " + describe(needs) + ", prises sur toi puis dans l'entrepôt de la ville.")
                                        .withStyle(ChatFormatting.GRAY));
+            final String renvoi = renvoi(BuildingUnlocks.townHallLevel(colony), Contracts.relaisLevel(colony) >= 1);
+            if (renvoi != null)
+            {
+                player.sendSystemMessage(Component.literal(renvoi).withStyle(ChatFormatting.GRAY));
+            }
             return Plan.REFUSED;
         }
         return new Plan(false, colony, player, needs);

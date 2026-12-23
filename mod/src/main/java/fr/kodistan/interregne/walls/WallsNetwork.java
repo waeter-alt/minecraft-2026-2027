@@ -1,14 +1,47 @@
 package fr.kodistan.interregne.walls;
 
+import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.network.*;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+
+import java.util.List;
 
 public final class WallsNetwork
 {
+    /**
+     * Server to client, just before a {@link WallSyncPayload}: the player's own drawing of that town's wall (trace and
+     * gates, flat x, z pairs), which the planner loads back. The sync payload carries the wall as it stands, with the
+     * towers moved and the gates added for the roads; empty lists when the wall is gone.
+     */
+    public record DessinPayload(String colony, List<Integer> trace, List<Integer> userGates) implements CustomPacketPayload
+    {
+        public static final Type<DessinPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "wall_dessin"));
+
+        private static final StreamCodec<ByteBuf, List<Integer>> FLAT = ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(512));
+
+        public static final StreamCodec<ByteBuf, DessinPayload> STREAM_CODEC = StreamCodec.composite(
+          ByteBufCodecs.STRING_UTF8, DessinPayload::colony,
+          FLAT, DessinPayload::trace,
+          FLAT, DessinPayload::userGates,
+          DessinPayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type()
+        {
+            return TYPE;
+        }
+    }
+
     public static void register(final PayloadRegistrar r)
     {
         r.playToServer(WallBuildPayload.TYPE, WallBuildPayload.STREAM_CODEC, Walls::onBuild);
         r.playToServer(WallDemolishPayload.TYPE, WallDemolishPayload.STREAM_CODEC, Walls::onDemolish);
+        Net.toClient(r, DessinPayload.TYPE, DessinPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.walls.WallPlannerScreen.dessin(p));
         Net.toClient(r, WallSyncPayload.TYPE, WallSyncPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.walls.ClientWalls.put(p));
         Net.toClient(r, WallOfferPayload.TYPE, WallOfferPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.walls.ClientWalls.offers(p));
         Net.toClient(r, WallRefusPayload.TYPE, WallRefusPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.walls.ClientWalls.refus(p));

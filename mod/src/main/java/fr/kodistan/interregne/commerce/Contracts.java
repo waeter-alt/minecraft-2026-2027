@@ -15,6 +15,7 @@ import fr.kodistan.interregne.politics.Alliances;
 import fr.kodistan.interregne.politics.Diplomacy;
 import fr.kodistan.interregne.politics.Membership;
 import fr.kodistan.interregne.region.Crate;
+import fr.kodistan.interregne.region.CrateSink;
 import fr.kodistan.interregne.region.CrateStores;
 import fr.kodistan.interregne.region.ImperialMarket;
 import fr.kodistan.interregne.routes.RouteRegistry;
@@ -61,6 +62,13 @@ import java.util.UUID;
 public final class Contracts extends SavedData
 {
     public static final String PUPPET_TAG = "interregne_caravan";
+    /**
+     * The large cart of a caravan's draft horse: a tag of its own, so counting PUPPET_TAG still counts the animal and its
+     * driver.
+     */
+    public static final String CART_TAG = "interregne_caravan_cart";
+    /** For the GameTests only: the next caravans shown get the mule even with Icy's Better Horses there. */
+    public static boolean muleForcee;
     public static final int MAX_QUANTITY = 256;
     /** Highest price per crate: far above any market price, and MAX_QUANTITY times it stays far from overflowing. */
     public static final long MAX_UNIT_PRICE = 1_000_000L;
@@ -520,7 +528,7 @@ public final class Contracts extends SavedData
         for (final Iterator<Contract> it = contracts.contracts.iterator(); it.hasNext(); )
         {
             final Contract contract = it.next();
-            if (contract.imperial())
+            if (contract.imperial() || contract.achatImperial())
             {
                 // The Empire needs no alliance: its caravans have a road of their own and never turn back
                 if (contracts.tickImperial(server, level, contract, step, check))
@@ -612,13 +620,15 @@ public final class Contracts extends SavedData
         }
         final IColony seller = IColonyManager.getInstance().getColonyByWorld(contract.seller, level);
         final IColony buyer = IColonyManager.getInstance().getColonyByWorld(contract.buyer, level);
-        final String name = "Caravane " + (seller == null ? "?" : seller.getName()) + " → " + (contract.hotelVentes() ? "l'Hôtel des Ventes" : contract.imperial() ? "l'Empire" : buyer == null ? "?" : buyer.getName());
+        final String name = caravanName(contract, seller, buyer);
         boolean added = false;
 
-        final Entity mule = contract.puppet == null ? null : level.getEntity(contract.puppet);
-        if (mule == null || !mule.isAlive())
+        final Entity animal = contract.puppet == null ? null : level.getEntity(contract.puppet);
+        if (animal == null || !animal.isAlive())
         {
-            final net.minecraft.world.entity.animal.horse.Mule fresh = EntityType.MULE.create(level);
+            discard(level, contract.cart);
+            contract.cart = null;
+            final net.minecraft.world.entity.animal.horse.AbstractHorse fresh = freshAnimal(level);
             if (fresh == null)
             {
                 return;
@@ -627,8 +637,6 @@ public final class Contracts extends SavedData
             fresh.setSilent(true);
             fresh.setPersistenceRequired();
             fresh.setTamed(true);
-            fresh.setChest(true);
-            fresh.getSlot(400).set(new ItemStack(net.minecraft.world.item.Items.SADDLE));
             fresh.addTag(PUPPET_TAG);
             fresh.setCustomName(net.minecraft.network.chat.Component.literal(name));
             fresh.setCustomNameVisible(true);
@@ -638,6 +646,7 @@ public final class Contracts extends SavedData
             level.addFreshEntity(fresh);
             added = true;
         }
+        added |= hitch(level, contract);
 
         final Entity driver = contract.driver == null ? null : level.getEntity(contract.driver);
         if (driver == null || !driver.isAlive())
@@ -688,6 +697,78 @@ public final class Contracts extends SavedData
         {
             movePuppet(level, contract);
         }
+    }
+
+    /**
+     * A caravan's animal, not in the world yet: a draft horse harnessed to the large cart when Icy's Better Horses is
+     * there, else the mule with its saddle and chest.
+     */
+    @Nullable
+    private static net.minecraft.world.entity.animal.horse.AbstractHorse freshAnimal(final ServerLevel level)
+    {
+        if (fr.kodistan.interregne.ecurie.Montures.disponible() && !muleForcee)
+        {
+            final net.minecraft.world.entity.animal.horse.AbstractHorse horse = CaravanEntities.Chariots.cheval(level);
+            if (horse != null)
+            {
+                return horse;
+            }
+        }
+        final net.minecraft.world.entity.animal.horse.Mule mule = EntityType.MULE.create(level);
+        if (mule != null)
+        {
+            mule.setChest(true);
+            mule.getSlot(400).set(new ItemStack(net.minecraft.world.item.Items.SADDLE));
+        }
+        return mule;
+    }
+
+    /**
+     * The draft horse's cart, made when the horse has just joined the world or the cart has gone (a chunk, the mod's own
+     * tidying). Answers whether a cart was made. Nothing for a mule.
+     */
+    private static boolean hitch(final ServerLevel level, final Contract contract)
+    {
+        if (!fr.kodistan.interregne.ecurie.Montures.disponible() || contract.puppet == null
+              || !(level.getEntity(contract.puppet) instanceof net.minecraft.world.entity.animal.horse.AbstractHorse horse) || horse instanceof net.minecraft.world.entity.animal.horse.Mule)
+        {
+            return false;
+        }
+        final Entity before = contract.cart == null ? null : level.getEntity(contract.cart);
+        if (before != null && !before.isRemoved())
+        {
+            return false;
+        }
+        final Entity cart = CaravanEntities.Chariots.atteler(horse);
+        contract.cart = cart == null ? null : cart.getUUID();
+        return cart != null;
+    }
+
+    /**
+     * The cart stands where the mod would put it: on the horse's own position (its axle offset is zero), facing its way.
+     * The mod moves it itself only during the horse's tick, where a horse nobody rides stays pinned in place
+     * ({@code CartRig.freezeWhenUnridden}); the caravan is moved after that, so the cart is moved with it.
+     */
+    private static void cartFollows(final ServerLevel level, final Contract contract, final Entity animal)
+    {
+        final Entity cart = contract.cart == null ? null : level.getEntity(contract.cart);
+        if (cart != null)
+        {
+            cart.setPos(animal.getX(), animal.getY(), animal.getZ());
+            cart.setYRot(animal.getYRot());
+            cart.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        }
+    }
+
+    /** The name over the caravan's animal. */
+    private static String caravanName(final Contract contract, @Nullable final IColony seller, @Nullable final IColony buyer)
+    {
+        if (contract.achatImperial())
+        {
+            final String town = buyer == null ? "?" : buyer.getName();
+            return contract.phase == Contract.ALLER ? "Caravane " + town + " → l'Empire (achat)" : "Caravane de l'Empire → " + town;
+        }
+        return "Caravane " + (seller == null ? "?" : seller.getName()) + " → " + (contract.hotelVentes() ? "l'Hôtel des Ventes" : contract.imperial() ? "l'Empire" : buyer == null ? "?" : buyer.getName());
     }
 
     private static boolean spawnSoldier(final ServerLevel level, final Contract contract, final boolean archer)
@@ -853,6 +934,7 @@ public final class Contracts extends SavedData
         if (mule != null)
         {
             placeOnGround(level, mule, spot.x, spot.y, spot.z, spot.yaw + 90.0F);
+            cartFollows(level, contract, mule);
         }
         final Entity driver = contract.driver == null ? null : level.getEntity(contract.driver);
         if (driver != null)
@@ -924,6 +1006,7 @@ public final class Contracts extends SavedData
         if (mule != null)
         {
             placeOnGround(level, mule, spot.x, spot.y, spot.z, spot.yaw);
+            cartFollows(level, contract, mule);
         }
         final Entity driver = contract.driver == null ? null : level.getEntity(contract.driver);
         if (driver != null)
@@ -948,10 +1031,11 @@ public final class Contracts extends SavedData
     }
 
     /**
-     * Takes the whole caravan off the road: mule, driver and soldiers.
+     * Takes the whole caravan off the road: animal, cart, driver and soldiers.
      */
     private void removePuppet(final ServerLevel level, final Contract contract)
     {
+        discard(level, contract.cart);
         discard(level, contract.puppet);
         discard(level, contract.driver);
         for (final UUID id : contract.escorts)
@@ -959,6 +1043,7 @@ public final class Contracts extends SavedData
             discard(level, id);
         }
         contract.puppet = null;
+        contract.cart = null;
         contract.driver = null;
         contract.escorts.clear();
         contract.engaged = false;
@@ -992,15 +1077,26 @@ public final class Contracts extends SavedData
      */
     public boolean deliver(final MinecraftServer server, final ServerLevel level, final Contract contract, final java.util.function.IntFunction<IColony> colonies)
     {
+        return deliver(server, level, contract, colonies, CrateStores::sink);
+    }
+
+    /**
+     * {@link #deliver(MinecraftServer, ServerLevel, Contract, java.util.function.IntFunction)} into the warehouse given by
+     * {@code sinks} (the GameTests have no MineColonies warehouse: they give racks of their own).
+     */
+    public boolean deliver(final MinecraftServer server, final ServerLevel level, final Contract contract, final java.util.function.IntFunction<IColony> colonies,
+      final java.util.function.Function<IColony, CrateSink> sinks)
+    {
         final IColony buyer = colonies.apply(contract.buyer);
-        final IColony seller = colonies.apply(contract.seller);
+        final IColony seller = contract.achatImperial() ? null : colonies.apply(contract.seller);
         final Crate crate = Crate.byId(contract.crate);
         if (buyer == null || crate == null)
         {
             return false;
         }
+        final CrateSink sink = sinks.apply(buyer);
         // A warehouse demolished after the caravan left: nothing will ever be filed, the caravan turns back
-        if (!CrateStores.hasWarehouse(buyer))
+        if (sink.reach() == CrateSink.Reach.NONE)
         {
             if (++contract.noWarehouseChecks < NO_WAREHOUSE_CHECKS)
             {
@@ -1011,7 +1107,7 @@ public final class Contracts extends SavedData
         }
         contract.noWarehouseChecks = 0;
         loadWarehouse(buyer);
-        contract.left -= CrateStores.storeInWarehouse(buyer, crate, contract.left);
+        contract.left -= sink.store(crate, contract.left);
         setDirty();
         if (contract.left > 0)
         {
@@ -1019,6 +1115,12 @@ public final class Contracts extends SavedData
         }
         removePuppet(level, contract);
         effects(level, contract, true);
+        if (contract.achatImperial())
+        {
+            InterregneMod.LOGGER.info("[route impériale] achat livré : {} × {} à {} (#{}), {} payés", contract.quantity, crate.id(), buyer.getName(), buyer.getID(), contract.prix);
+            Diplomacy.notifyMembers(server, buyer, "La caravane de l'Empire est arrivée : " + contract.quantity + " × " + crate.displayName().toLowerCase() + " rangées à l'entrepôt.");
+            return true;
+        }
         if (seller != null)
         {
             RegionalTreasury.get(server).credit(seller, contract.escrow);
@@ -1045,6 +1147,11 @@ public final class Contracts extends SavedData
       final String reason)
     {
         removePuppet(level, contract);
+        if (contract.achatImperial())
+        {
+            abortAchat(server, contract, colonies.apply(contract.buyer), reason);
+            return;
+        }
         final IColony seller = colonies.apply(contract.seller);
         final IColony buyer = colonies.apply(contract.buyer);
         final Crate crate = Crate.byId(contract.crate);
@@ -1079,6 +1186,28 @@ public final class Contracts extends SavedData
                                                       + " à l'entrepôt"
                                                       + (earned > 0 ? ", " + earned + " versés pour celles déjà livrées." : "."));
         }
+    }
+
+    /**
+     * A purchase turned back (warehouse gone, town gone, road gone): nothing drops and nothing vanishes. The crates not
+     * delivered go back to the Empire's stock and their share of the price to the town.
+     */
+    private static void abortAchat(final MinecraftServer server, final Contract contract, @Nullable final IColony buyer, final String reason)
+    {
+        final Crate crate = Crate.byId(contract.crate);
+        final int undelivered = contract.phase == Contract.RETOUR && contract.state == Contract.WAITING ? Math.clamp(contract.left, 0, contract.quantity) : contract.quantity;
+        final long refund = contract.prixNonLivre();
+        if (crate != null && undelivered > 0)
+        {
+            final ImperialMarket market = ImperialMarket.get(server);
+            market.setStock(crate, market.stock(crate) + undelivered);
+        }
+        if (buyer != null)
+        {
+            RegionalTreasury.get(server).credit(buyer, refund);
+            Diplomacy.notifyMembers(server, buyer, "L'achat à l'Empire est annulé (" + reason + ") : " + refund + " sont rendus au trésor régional.");
+        }
+        contract.prix -= refund;
     }
 
     private static void dropCrates(final ServerLevel level, final BlockPos at, final Crate crate, final int count)
@@ -1200,6 +1329,11 @@ public final class Contracts extends SavedData
 
     private boolean tickImperial(final MinecraftServer server, final ServerLevel level, final Contract contract, final double step, final boolean check)
     {
+        if (contract.achatImperial())
+        {
+            return tickAchat(server, level, contract, step, check, check && server.getTickCount() % (CHECK_EVERY * 5) == 0,
+              id -> IColonyManager.getInstance().getColonyByWorld(id, level), CrateStores::sink);
+        }
         contract.engaged = updateEngaged(level, contract);
         if (!contract.engaged)
         {
@@ -1223,6 +1357,166 @@ public final class Contracts extends SavedData
                                                            + " ont été versés au trésor régional.");
             }
             return true;
+        }
+        if (check)
+        {
+            showOrHide(server, level, contract, playerNear(level, contract.cell((int) contract.progress)));
+        }
+        else
+        {
+            movePuppet(level, contract);
+        }
+        return false;
+    }
+
+    /**
+     * How much dearer a purchase by the imperial road is than the Entrepôts' counter; never under 1, so the road is never
+     * the cheaper way.
+     */
+    public static double imperialBuyMarkup()
+    {
+        return Math.max(1.0, Config.IMPERIAL_BUY_MARKUP.get());
+    }
+
+    /**
+     * What buying these crates by the imperial road costs now: the Entrepôts' price, raised by the markup.
+     */
+    public static long prixAchatImperial(final MinecraftServer server, final Crate crate, final int quantity)
+    {
+        return Contract.prixAchat(ImperialMarket.get(server).buyTotal(crate, quantity), imperialBuyMarkup());
+    }
+
+    /**
+     * A town buys crates from the Empire by its imperial road. The price is paid at once from the regional treasury and the
+     * crates leave the Empire's stock at once (the price shown is the price paid); an empty caravan goes to the south gate
+     * and brings them back to the warehouse.
+     *
+     * @param porte the road's destination (the city's south gate, or an Entrepôts block in a world without a city)
+     * @return a refusal for the player, or null once the caravan has left.
+     */
+    @Nullable
+    public String buyImperial(@Nullable final ServerPlayer player, final MinecraftServer server, final IColony buyer, final BlockPos porte, final Crate crate,
+      final int quantity)
+    {
+        if (player != null && !Membership.isMember(buyer, player))
+        {
+            return "Vous ne faites pas partie de cette ville.";
+        }
+        if (relaisLevel(buyer) < 1)
+        {
+            return "Il faut un Relais commercial construit.";
+        }
+        final long[] path = ImperialRoutes.get(server).pathOf(buyer.getID(), porte);
+        if (path == null || path.length < 2)
+        {
+            return "Ouvrez d'abord la route impériale.";
+        }
+        if (quantity < 1 || quantity > maxImperial())
+        {
+            return "Une caravane impériale porte de 1 à " + maxImperial() + " caisses.";
+        }
+        if (of(buyer.getID()).size() >= capacity(buyer))
+        {
+            return "Trop de contrats en cours : améliorez le Relais commercial ou attendez.";
+        }
+        if (!CrateStores.hasWarehouse(buyer))
+        {
+            return "Il faut un Entrepôt construit pour recevoir les caisses.";
+        }
+        return commanderImperial(server, buyer, crate, quantity, path);
+    }
+
+    /**
+     * The second half of {@link #buyImperial}, once the town may buy: the Empire's stock checked, the price taken from the
+     * regional treasury, the caravan sent. Public for the GameTests, whose colonies have no Relais nor warehouse.
+     *
+     * @return a refusal, or null once the caravan has left.
+     */
+    @Nullable
+    public String commanderImperial(final MinecraftServer server, final IColony buyer, final Crate crate, final int quantity, final long[] path)
+    {
+        final ImperialMarket market = ImperialMarket.get(server);
+        if (market.stock(crate) < quantity)
+        {
+            return "L'Empire n'a que " + market.stock(crate) + " " + crate.displayName().toLowerCase() + " en réserve.";
+        }
+        final long prix = prixAchatImperial(server, crate, quantity);
+        if (!RegionalTreasury.get(server).spend(buyer, prix))
+        {
+            return "Il faut " + prix + " au trésor régional.";
+        }
+        orderImperial(server, buyer.getID(), crate, quantity, path, prix);
+        Diplomacy.notifyMembers(server, buyer, "Achat à l'Empire : " + quantity + " × " + crate.displayName().toLowerCase() + " pour " + prix
+                                                 + ". La caravane part les chercher à la porte de la Cité impériale.");
+        return null;
+    }
+
+    /**
+     * Sends an empty caravan to the Empire for crates already paid ({@code prix}, taken from the treasury by the caller):
+     * the crates leave the Empire's stock now. Public for the GameTests, whose colonies MineColonies does not know of.
+     */
+    public Contract orderImperial(final MinecraftServer server, final int buyer, final Crate crate, final int quantity, final long[] path, final long prix)
+    {
+        final ImperialMarket market = ImperialMarket.get(server);
+        market.setStock(crate, market.stock(crate) - quantity);
+        final Contract contract = new Contract(nextId++, Contract.IMPERIAL, buyer, crate.id(), quantity, Math.max(1, Math.round((double) prix / quantity)));
+        contract.path = path.clone();
+        contract.prix = prix;
+        contract.phase = Contract.ALLER;
+        contract.left = quantity;
+        contract.state = Contract.TRANSIT;
+        contracts.add(contract);
+        setDirty();
+        return contract;
+    }
+
+    /**
+     * One tick of a purchase from the Empire: out to the gate empty, loaded there and back along the same road, then
+     * waiting at the town's door until the warehouse took everything. Public for the GameTests.
+     *
+     * @param deliverNow whether a caravan waiting at the door tries to file its crates on this tick
+     * @return true once the contract is over.
+     */
+    public boolean tickAchat(final MinecraftServer server, final ServerLevel level, final Contract contract, final double step, final boolean check, final boolean deliverNow,
+      final java.util.function.IntFunction<IColony> colonies, final java.util.function.Function<IColony, CrateSink> sinks)
+    {
+        if (contract.state == Contract.WAITING)
+        {
+            return deliverNow && deliver(server, level, contract, colonies, sinks);
+        }
+        contract.engaged = updateEngaged(level, contract);
+        if (!contract.engaged)
+        {
+            contract.progress = Math.min(contract.path.length - 1, contract.progress + step);
+        }
+        if (contract.progress >= contract.path.length - 1)
+        {
+            if (contract.phase == Contract.ALLER)
+            {
+                // Loaded at the gate: the same road the other way
+                effects(level, contract, false);
+                final long[] back = new long[contract.path.length];
+                for (int i = 0; i < back.length; i++)
+                {
+                    back[i] = contract.path[back.length - 1 - i];
+                }
+                contract.path = back;
+                contract.progress = 0;
+                contract.phase = Contract.RETOUR;
+                contract.left = contract.quantity;
+                final Entity mule = contract.puppet == null ? null : level.getEntity(contract.puppet);
+                if (mule != null)
+                {
+                    mule.setCustomName(net.minecraft.network.chat.Component.literal(caravanName(contract, null, colonies.apply(contract.buyer))));
+                }
+                setDirty();
+                return false;
+            }
+            contract.state = Contract.WAITING;
+            arrive(level, contract);
+            setDirty();
+            // A warehouse with room takes the crates at once; otherwise the caravan waits and tries again
+            return deliver(server, level, contract, colonies, sinks);
         }
         if (check)
         {
@@ -1514,14 +1808,15 @@ public final class Contracts extends SavedData
     // ------------------------------------------------------------------ pillage
 
     /**
-     * The contract a caravan entity (mule, driver or soldier) belongs to.
+     * The contract a caravan entity (animal, cart, driver or soldier) belongs to.
      */
     @Nullable
     private Contract ofPuppet(final Entity entity)
     {
         for (final Contract contract : contracts)
         {
-            if (entity.getUUID().equals(contract.puppet) || entity.getUUID().equals(contract.driver) || contract.escorts.contains(entity.getUUID()))
+            if (entity.getUUID().equals(contract.puppet) || entity.getUUID().equals(contract.cart) || entity.getUUID().equals(contract.driver)
+                  || contract.escorts.contains(entity.getUUID()))
             {
                 return contract;
             }
@@ -1531,7 +1826,7 @@ public final class Contracts extends SavedData
 
     private static boolean isCaravanEntity(final Entity entity)
     {
-        return entity.getTags().contains(PUPPET_TAG) || entity.getTags().contains(ESCORT_TAG);
+        return entity.getTags().contains(PUPPET_TAG) || entity.getTags().contains(ESCORT_TAG) || entity.getTags().contains(CART_TAG);
     }
 
     /**
@@ -1581,7 +1876,8 @@ public final class Contracts extends SavedData
         for (final IColony colony : IColonyManager.getInstance().getColonies(level))
         {
             if (colony.getID() != seller && colony.getID() != buyer && colony.getPermissions().isColonyMember(player)
-                  && (Diplomacy.mayAssault(level.getServer(), colony.getID(), seller) || buyer != Contract.IMPERIAL && Diplomacy.mayAssault(level.getServer(), colony.getID(), buyer)))
+                  && (seller != Contract.IMPERIAL && Diplomacy.mayAssault(level.getServer(), colony.getID(), seller)
+                      || buyer != Contract.IMPERIAL && Diplomacy.mayAssault(level.getServer(), colony.getID(), buyer)))
             {
                 return true;
             }
@@ -1600,6 +1896,13 @@ public final class Contracts extends SavedData
         if (!isCaravanEntity(target) || !(target.level() instanceof ServerLevel level))
         {
             return;
+        }
+        if (target.getTags().contains(PUPPET_TAG) && target instanceof net.minecraft.world.entity.animal.horse.AbstractHorse horse
+              && !(horse instanceof net.minecraft.world.entity.animal.horse.Mule) && fr.kodistan.interregne.ecurie.Montures.disponible())
+        {
+            // Now, before die() reaches the drops, where the mod would set the cart down on its own
+            CaravanEntities.Chariots.deteler(horse);
+            diedAt(level, target.position());
         }
         final Contracts contracts = get(level.getServer());
         final Contract contract = contracts.ofPuppet(target);
@@ -1624,6 +1927,8 @@ public final class Contracts extends SavedData
         contracts.plunder(level, contract, target.blockPosition(), id -> IColonyManager.getInstance().getColonyByWorld(id, level));
         // The rest of the caravan (the other half of the pair, the soldiers) goes with it
         final UUID dead = target.getUUID();
+        discard(level, contract.cart);
+        contract.cart = null;
         if (!dead.equals(contract.puppet))
         {
             discard(level, contract.puppet);
@@ -1670,6 +1975,13 @@ public final class Contracts extends SavedData
      */
     public void plunder(final ServerLevel level, final Contract contract, final BlockPos at, final java.util.function.IntFunction<IColony> colonies)
     {
+        if (contract.achatImperial())
+        {
+            plunderAchat(level, contract, at, colonies.apply(contract.buyer));
+            contracts.remove(contract);
+            setDirty();
+            return;
+        }
         final Crate crate = Crate.byId(contract.crate);
         // A caravan waiting at the door has already filed part of its load: only what it still carries is lost
         final int carried = contract.carried();
@@ -1707,12 +2019,52 @@ public final class Contracts extends SavedData
     }
 
     /**
+     * A purchase from the Empire pillaged. On the way out the caravan is empty: nothing drops, the town gets its price back
+     * and the Empire its crates. On the way back it carries the crates: they drop where it fell and nothing is given back.
+     */
+    private static void plunderAchat(final ServerLevel level, final Contract contract, final BlockPos at, @Nullable final IColony buyer)
+    {
+        final MinecraftServer server = level.getServer();
+        final Crate crate = Crate.byId(contract.crate);
+        if (contract.phase == Contract.ALLER)
+        {
+            if (crate != null)
+            {
+                final ImperialMarket market = ImperialMarket.get(server);
+                market.setStock(crate, market.stock(crate) + contract.quantity);
+            }
+            if (buyer != null)
+            {
+                RegionalTreasury.get(server).credit(buyer, contract.prix);
+                Diplomacy.notifyMembers(server, buyer, "§cVotre caravane vers l'Empire a été pillée à l'aller§r : " + contract.prix + " rendus au trésor régional.");
+            }
+            contract.prix = 0;
+            return;
+        }
+        final int carried = contract.carried();
+        if (crate != null && carried > 0)
+        {
+            dropCrates(level, at, crate, carried);
+        }
+        if (buyer != null)
+        {
+            Diplomacy.notifyMembers(server, buyer, "§cVotre caravane de retour de l'Empire a été pillée§r : les caisses sont perdues.");
+        }
+    }
+
+    /**
      * A caravan entity saved in a world without its contract (or reloaded after a restart) is just removed: the
      * road tick spawns a fresh one when a player is near.
      */
     @SubscribeEvent
     public static void onJoin(final EntityJoinLevelEvent event)
     {
+        if (event.getLevel() instanceof ServerLevel level && !event.getEntity().getTags().contains(CART_TAG) && fr.kodistan.interregne.ecurie.Montures.disponible()
+              && CaravanEntities.Chariots.estCharrette(event.getEntity()))
+        {
+            onCartJoin(event, level);
+            return;
+        }
         if (event.getLevel() instanceof ServerLevel level && isCaravanEntity(event.getEntity()))
         {
             final Contract contract = get(level.getServer()).ofPuppet(event.getEntity());
@@ -1721,6 +2073,53 @@ public final class Contracts extends SavedData
                 event.setCanceled(true);
             }
         }
+    }
+
+    /**
+     * A cart of Icy's Better Horses joins the world, whoever made it: bound to a caravan's horse it becomes the caravan's
+     * (marked, unbreakable, known to the contract), or is refused if that horse has no contract any more. A cart standing on
+     * its own where a caravan's horse has just died is the mod's death drop ({@code HorseCartEntity.strand}), refused too:
+     * the harness is emptied before, this is only the net under it.
+     */
+    private static void onCartJoin(final EntityJoinLevelEvent event, final ServerLevel level)
+    {
+        final Entity cart = event.getEntity();
+        final Entity horse = CaravanEntities.Chariots.chevalDe(cart);
+        if (horse != null && horse.getTags().contains(PUPPET_TAG))
+        {
+            final Contract contract = get(level.getServer()).ofPuppet(horse);
+            if (contract == null)
+            {
+                event.setCanceled(true);
+                return;
+            }
+            CaravanEntities.Chariots.marquer(cart);
+            contract.cart = cart.getUUID();
+            return;
+        }
+        if (horse == null && diedHere(level, cart.position()))
+        {
+            event.setCanceled(true);
+        }
+    }
+
+    /** Where caravan horses died during the tick {@link #deathsTick}: the strand net looks no further back. */
+    private static final List<net.minecraft.world.phys.Vec3> deaths = new ArrayList<>();
+    private static long deathsTick = -1;
+
+    private static void diedAt(final ServerLevel level, final net.minecraft.world.phys.Vec3 at)
+    {
+        if (deathsTick != level.getGameTime())
+        {
+            deaths.clear();
+            deathsTick = level.getGameTime();
+        }
+        deaths.add(at);
+    }
+
+    private static boolean diedHere(final ServerLevel level, final net.minecraft.world.phys.Vec3 at)
+    {
+        return deathsTick == level.getGameTime() && deaths.stream().anyMatch(dead -> dead.distanceToSqr(at) < 6.0 * 6.0);
     }
 
     /**

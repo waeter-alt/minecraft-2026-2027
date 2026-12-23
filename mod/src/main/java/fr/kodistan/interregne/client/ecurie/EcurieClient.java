@@ -20,7 +20,8 @@ public final class EcurieClient
 {
     /** What UiShot captures: {@code ecurie} for all of it, {@code ecurie:<name>} for one. */
     public static final List<String> CAPTURES = List.of("cadeau", "galerie", "fiche", "fiche-cadeau", "robe", "tapis", "parure", "nom", "confirme", "confirme-cadeau", "porte", "cabre",
-      "arrive", "pauvre", "banque", "banque-confirme", "banque-frais", "banque-soin", "box", "box-vide", "cheval", "repos", "apparence", "renommer", "vendre", "ville-1", "ville-3", "ville-5", "ville-ranger", "refus");
+      "arrive", "pauvre", "banque", "banque-confirme", "banque-frais", "banque-soin", "box", "box-vide", "cheval", "repos", "apparence", "renommer", "vendre", "ville-1", "ville-3", "ville-5", "ville-ranger", "refus",
+      "charrette", "charrette-trait");
 
     private EcurieClient()
     {
@@ -52,17 +53,25 @@ public final class EcurieClient
     private static EcurieStatePayload.Vue vue(final int i, final Race race, final String robe, final String nom, final String tapis, final String armure, final int lien,
       final int reste, final int duree)
     {
-        return new EcurieStatePayload.Vue(new UUID(7, i), race, new Style(robe, tapis, armure, true, armure.equals("gold"), nom), lien, new EcurieStatePayload.Repos(reste, duree), i == 0);
+        return new EcurieStatePayload.Vue(new UUID(7, i), race, new Style(robe, tapis, armure, true, armure.equals("gold"), nom), lien, new EcurieStatePayload.Repos(reste, duree), i == 0,
+          race == Race.BELGE);
     }
 
     private static EcurieStatePayload etat(final EcurieStatePayload.Ecran ecran, final boolean cadeau, final int niveau, final boolean ville, final int chevaux, final String refus)
+    {
+        return etat(ecran, cadeau, niveau, ville, chevaux, refus, 0);
+    }
+
+    /** {@code actif}: the rank of the mount. */
+    private static EcurieStatePayload etat(final EcurieStatePayload.Ecran ecran, final boolean cadeau, final int niveau, final boolean ville, final int chevaux, final String refus,
+      final int actif)
     {
         final List<EcurieStatePayload.Vue> tous = List.of(vue(0, Race.ISLANDAIS, "palomino", "Caramel", "red", "", 46, 0, 600),
           vue(1, Race.ANDALOU, "azabache", "Tempête", "purple", "gold", 100, 0, 600), vue(2, Race.PURSANG, "blood_bay", "Comète", "", "", 12, 396, 600),
           vue(3, Race.BELGE, "flaxen_sorrel", "Tonnerre", "green", "", 63, 0, 600), vue(4, Race.APPALOOSA, "brown", "Noisette", "white", "", 40, 0, 600),
           vue(5, Race.FRISON, "jet_black", "Réglisse", "light_blue", "diamond", 5, 0, 600));
         return new EcurieStatePayload(ecran, -1, new EcurieStatePayload.Contexte(cadeau, niveau, ville, cadeau ? Optional.empty() : Optional.of(BannerPatternLayers.EMPTY), refus),
-          chevaux == 0 ? Optional.empty() : Optional.of(tous.get(0).id()), chevaux > 1 ? Optional.of(tous.get(1).id()) : Optional.empty(), tous.subList(0, chevaux));
+          chevaux == 0 ? Optional.empty() : Optional.of(tous.get(actif).id()), chevaux > 1 ? Optional.of(tous.get(1).id()) : Optional.empty(), tous.subList(0, chevaux));
     }
 
     public static void openForUiShot(final String quoi)
@@ -102,6 +111,10 @@ public final class EcurieClient
             case "ville-3" -> box(3, true, 4).montrer(BoxScreen.Page.BOX, 0, Onglet.ROBE);
             case "ville-5" -> box(5, true, 6).montrer(BoxScreen.Page.BOX, 0, Onglet.ROBE);
             case "ville-ranger" -> box(3, true, 4).montrer(BoxScreen.Page.FICHE, 0, Onglet.ROBE).dehors();
+            // The Islandais is no draft horse: the large cart is locked; the Belge is one and pulls it
+            case "charrette" -> box(0, false, 3).montrer(BoxScreen.Page.FICHE, 0, Onglet.ROBE).attelage(EcurieStatePayload.Charrette.CHARRETTE);
+            case "charrette-trait" -> new BoxScreen(etat(EcurieStatePayload.Ecran.BOX, false, 3, true, 4, "", 3)).montrer(BoxScreen.Page.FICHE, 3, Onglet.ROBE)
+              .attelage(EcurieStatePayload.Charrette.CHARIOT);
             default -> achat(false, "");
         };
         ecran.figer(switch (quoi)

@@ -420,6 +420,14 @@ public final class Tutorial
     }
 
     /**
+     * Hook of {@code commerce.ImperialRoutes}: the colony's road to the Empire is built.
+     */
+    public static void onRoute(final IColony colony, @Nullable final ServerPlayer player)
+    {
+        action(colony, player, Parcours.ROUTE);
+    }
+
+    /**
      * Hook of {@code InstantBuilder}: a decoration was paid and its site launched.
      */
     public static void onDecoration(final IColony colony, @Nullable final ServerPlayer player)

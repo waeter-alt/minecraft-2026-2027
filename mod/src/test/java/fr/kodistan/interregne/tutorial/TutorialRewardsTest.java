@@ -33,7 +33,7 @@ class TutorialRewardsTest
     {
         for (final Parcours.Objectif objectif : Parcours.objectifs())
         {
-            if (!Parcours.BINOME.equals(objectif.id()) && !Parcours.DOLEANCES.equals(objectif.id()))
+            if (!Parcours.BINOME.equals(objectif.id()) && !Parcours.DOLEANCES.equals(objectif.id()) && !Parcours.ROUTE_IMPERIALE.equals(objectif.id()))
             {
                 assertTrue(TutorialRewards.of(objectif.id()).couronnes() > 0, objectif.id() + " sans récompense");
             }
@@ -82,7 +82,8 @@ class TutorialRewardsTest
     {
         for (final Parcours.Objectif objectif : Parcours.objectifs())
         {
-            if (objectif.facultatif())
+            // The imperial road adds no reward (routes-citadelle, 1.7): opening it is paid from the treasury
+            if (objectif.facultatif() && !Parcours.ROUTE_IMPERIALE.equals(objectif.id()))
             {
                 assertEquals(5, TutorialRewards.of(objectif.id()).couronnes(), objectif.id());
             }
