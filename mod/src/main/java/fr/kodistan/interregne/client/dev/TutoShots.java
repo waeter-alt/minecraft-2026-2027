@@ -253,7 +253,7 @@ public final class TutoShots
             mc.player.getInventory().selected = 4;
             mc.setScreen(null);
         });
-        // No bubble for the houses: the dock (« Encore 4 : clique pour poser ») says what is left, a bubble covered the house
+        // No bubble for the houses: the dock (« Encore 4 ») says what is left, a bubble covered the house
         target(targets, "tuto-pose-maisons", null, List.of(), () -> {
             loger(key, 2);
             // He placed his town hall and his warehouse: the build mode's first bubble is long read
