@@ -1007,7 +1007,7 @@ public final class JeuxTests
      * of each target plane, 7 or more on the lane's sand at the floor + 1 (a 2-block grid), 9 or more in front of the counter
      * and on the pas de tir.
      */
-    @GameTest(template = "empty", batch = "tir", timeoutTicks = 200)
+    @GameTest(template = "empty", batch = "tir", timeoutTicks = 420)
     public static void tirSalleEclairee(final GameTestHelper helper)
     {
         final BlockPos origin = helper.absolutePos(BlockPos.ZERO);
@@ -1022,11 +1022,12 @@ public final class JeuxTests
         canvas.forEach((x, y, z, state) -> helper.getLevel().setBlock(new BlockPos(ox + x, y, oz + z), state, 2));
         final java.util.concurrent.atomic.AtomicReference<List<String>> dark = new java.util.concurrent.atomic.AtomicReference<>();
         // The light engine runs behind the GameTest server's back-to-back ticks: a fixed 40 ticks fell short now and then
-        // (2026-12-23, lanes at 4-6), so the light is read again every 10 ticks until it holds, the last reading judging
+        // (2026-12-23, lanes at 4-6, and again at 180 ticks with the machine loaded), so the light is read again every 10 ticks
+        // until it holds, up to 400 ticks, the last reading judging
         final Runnable clear = () -> canvas.forEach((x, y, z, state) -> helper.getLevel().setBlock(new BlockPos(ox + x, y, oz + z), Blocks.AIR.defaultBlockState(), 2));
-        for (int t = 40; t <= 180; t += 10)
+        for (int t = 40; t <= 400; t += 10)
         {
-            final boolean last = t == 180;
+            final boolean last = t == 400;
             helper.runAfterDelay(t, () -> {
                 if (dark.get() != null && dark.get().isEmpty())
                 {
