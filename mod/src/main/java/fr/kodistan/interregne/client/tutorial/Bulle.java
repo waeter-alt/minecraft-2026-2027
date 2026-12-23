@@ -190,7 +190,7 @@ public final class Bulle
         final String petit = confirmer ? null : conseil.petit();
         final Conseil.Choix choix = confirmer ? null : conseil.choix();
         final boolean boutons = confirmer || conseil.compris() || choix != null;
-        final boolean titre = choix != null;
+        final boolean titre = choix != null && !choix.titre().isEmpty();
         BubblePlacement.Placement at = impose;
         if (impose != null)
         {
@@ -341,7 +341,7 @@ public final class Bulle
     {
         final int inner = interieur(largeur);
         return new Mesure(font.split(Component.literal(Dessin.insecables(phrase)), inner).size(), petit == null ? 0 : font.split(Component.literal(Dessin.insecables(petit)), inner).size(), boutons,
-          choix != null, choix != null && !coteACote(font, choix, largeur));
+          choix != null && !choix.titre().isEmpty(), choix != null && !coteACote(font, choix, largeur));
     }
 
     /** The main button's width in a bubble with a choice. */

@@ -26,7 +26,7 @@ public final class CommisEntrepots implements ShopBehaviour
         final BlockPos counter = counterNear(player.serverLevel(), vendor.blockPosition());
         if (counter == null)
         {
-            player.sendSystemMessage(Component.literal("Le commis : « Le comptoir est fermé pour l'inventaire, repassez plus tard. »").withStyle(ChatFormatting.GOLD));
+            player.sendSystemMessage(Component.literal("Le commis : « Le comptoir est fermé pour l'inventaire, repasse plus tard. »").withStyle(ChatFormatting.GOLD));
             return true;
         }
         MarketBlock.open(player, counter);

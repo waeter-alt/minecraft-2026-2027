@@ -1192,7 +1192,7 @@ public final class PiegeGimmick implements ArenaGimmick
           .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
         final Component ours = Component.translatableWithFallback("interregne.arena.piege.overload_ours", "Les pièges frappent l'ennemi")
           .withStyle(ChatFormatting.GREEN);
-        final Component theirs = Component.translatableWithFallback("interregne.arena.piege.overload_theirs", "Tous les pièges contre vous !")
+        final Component theirs = Component.translatableWithFallback("interregne.arena.piege.overload_theirs", "Tous les pièges contre toi !")
           .withStyle(ChatFormatting.RED);
         for (final ServerPlayer player : inArena)
         {

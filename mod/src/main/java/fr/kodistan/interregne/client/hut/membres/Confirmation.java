@@ -73,7 +73,7 @@ public final class Confirmation
     {
         return new Confirmation(List.of(
           new Etape("Quitter " + ville + " ?", List.of(
-            new Ligne(Icon.texture(REGION, 16), reste + " garde la ville, ses bâtiments et son trésor."),
+            new Ligne(Icon.texture(REGION, 16), reste + " garde la ville, ses bâtiments et son Trésor."),
             new Ligne(Icon.of(Items.CLOCK), "Tu attendras 24 h avant de rejoindre ou de fonder une ville.")), null),
           new Etape("Tu pars vraiment ?", List.of(
             new Ligne(Icon.of(Items.BELL), "Pour revenir, il te faudra une nouvelle invitation.")),
@@ -98,7 +98,7 @@ public final class Confirmation
             new Ligne(ban, "Si tu pars, " + ville + " sera abandonnée."),
             new Ligne(Icon.of(Items.CLOCK), "Tu attendras 24 h avant de rejoindre ou de fonder une ville.")), null),
           new Etape("Ce que tu perds", List.of(
-            new Ligne(Icon.texture(COIN, 16), "Tout le monde pourra piller la ville, trésor compris."),
+            new Ligne(Icon.texture(COIN, 16), "Tout le monde pourra piller la ville, Trésor compris."),
             new Ligne(Icon.texture(INFLUENCE, 16), "L'Influence de la ville est perdue. Guerres, alliances et contrats prennent fin."),
             new Ligne(Icon.texture(REGION, 16), "Un joueur sans ville pourra la revendiquer.")), null),
           new Etape("Abandonner " + ville + " ?", List.of(

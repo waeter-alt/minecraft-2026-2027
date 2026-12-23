@@ -28,7 +28,6 @@ import java.util.List;
 public final class LimiteHud
 {
     static final String TITRE  = "Tu sors des limites de\u00A0l'Empire";
-    static final String TEXTE  = "Tu ne peux pas fonder de ville ici.";
     static final String MARQUE = "Hors de l'Empire";
 
     private static final int ROUGE  = 0xFFFF5544;
@@ -123,18 +122,14 @@ public final class LimiteHud
         final double echelle = Math.max(2, Minecraft.getInstance().getWindow().getGuiScale());
         final int max = Math.min(420, width - 2 * (int) Math.ceil(82 * 2 / echelle + 5));
         final List<FormattedCharSequence> titre = font.split(Component.literal(TITRE).withStyle(ChatFormatting.BOLD), (max - 20) / 2);
-        final List<FormattedCharSequence> texte = font.split(Component.literal(TEXTE), max - 20);
         int inner = 0;
         for (final FormattedCharSequence line : titre)
         {
             inner = Math.max(inner, 2 * font.width(line));
         }
-        for (final FormattedCharSequence line : texte)
-        {
-            inner = Math.max(inner, font.width(line));
-        }
         final int w = inner + 20;
-        final int h = 8 + titre.size() * 19 + 2 + texte.size() * 10 + 6;
+        // The title alone (the card says it cannot be founded here): 8 under its last line as above its first
+        final int h = 8 + titre.size() * 19 + 5;
         final int x = (width - w) / 2;
         boite = new int[] {x, top, x + w, top + h};
         InterregneHud.roundedPlate(g, x, top, x + w, top + h, Dessin.alpha(FOND, alpha), Dessin.alpha(BORD, alpha), Dessin.alpha(REFLET, alpha));
@@ -147,12 +142,6 @@ public final class LimiteHud
             g.drawString(font, line, 0, 0, Dessin.alpha(ROUGE, alpha), true);
             g.pose().popPose();
             y += 19;
-        }
-        y += 2;
-        for (final FormattedCharSequence line : texte)
-        {
-            g.drawString(font, line, (width - font.width(line)) / 2, y, Dessin.alpha(0xFFFFFFFF, alpha), true);
-            y += 10;
         }
     }
 }

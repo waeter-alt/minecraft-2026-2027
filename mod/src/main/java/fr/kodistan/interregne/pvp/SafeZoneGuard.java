@@ -79,7 +79,7 @@ public final class SafeZoneGuard
         if (Config.SAFE_ZONE_MESSAGES.get())
         {
             player.displayClientMessage(name == null
-                                          ? Component.literal("Vous quittez la zone sûre").withStyle(ChatFormatting.GRAY)
+                                          ? Component.literal("Tu quittes la zone sûre").withStyle(ChatFormatting.GRAY)
                                           : Component.literal("Zone sûre : " + name).withStyle(ChatFormatting.GREEN), true);
         }
     }

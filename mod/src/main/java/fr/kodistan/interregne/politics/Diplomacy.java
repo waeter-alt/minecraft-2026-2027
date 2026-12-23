@@ -108,7 +108,7 @@ public final class Diplomacy
             {
                 if (wars.between(me, you))
                 {
-                    return "Pas d'alliance en temps de guerre : faites d'abord la paix.";
+                    return "Pas d'alliance en temps de guerre : fais d'abord la paix.";
                 }
                 alliances.doPropose(me, you);
                 rewardIfAllied(server, alliances, colony, other);
@@ -117,7 +117,7 @@ public final class Diplomacy
             {
                 if (wars.between(me, you))
                 {
-                    return "Pas d'alliance en temps de guerre : faites d'abord la paix.";
+                    return "Pas d'alliance en temps de guerre : fais d'abord la paix.";
                 }
                 alliances.doAccept(me, you);
                 rewardIfAllied(server, alliances, colony, other);
@@ -193,7 +193,7 @@ public final class Diplomacy
         final long shield = wars.shieldLeft(you, player.server.overworld().getGameTime());
         if (shield > 0)
         {
-            return other.getName() + " vient de perdre une guerre : elle est sous bouclier encore " + (int) Math.ceil(shield / 1200.0) + " min.";
+            return other.getName() + " est sous bouclier encore " + (int) Math.ceil(shield / 1200.0) + " min.";
         }
         // The tutorial's rival (tutorial.Rivale): free, no notice; the war road is still built and stays
         final boolean tuto = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(player.server, me, you);

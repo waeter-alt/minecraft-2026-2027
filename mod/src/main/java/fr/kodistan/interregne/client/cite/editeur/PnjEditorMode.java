@@ -350,7 +350,7 @@ public final class PnjEditorMode
         final HitResult hit = mc.player.pick(48, 1f, false);
         if (!(hit instanceof BlockHitResult block) || hit.getType() != HitResult.Type.BLOCK)
         {
-            say("Visez un bloc pour y placer le PNJ.", false);
+            say("Vise un bloc pour y placer le PNJ.", false);
             return;
         }
         final Vec3 target = block.getDirection() == Direction.UP ? block.getLocation() : Vec3.atBottomCenterOf(block.getBlockPos().relative(block.getDirection()));
@@ -435,7 +435,7 @@ public final class PnjEditorMode
             }
             else
             {
-                say("Visez un PNJ de la cité, ou ouvrez la liste.", false);
+                say("Vise un PNJ de la cité, ou ouvre la liste.", false);
             }
         }
         else

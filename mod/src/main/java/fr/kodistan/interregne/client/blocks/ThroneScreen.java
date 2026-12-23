@@ -231,8 +231,8 @@ public final class ThroneScreen extends CounterScreen
         Ui.plate(graphics, x, y, x + width, y + height, Palette.PAPER_LIGHT, Palette.RULE, Palette.PAPER_LIGHT);
         final String title = "Classement des villes";
         graphics.drawString(font, Component.literal(title).withStyle(ChatFormatting.BOLD), x + 6, y + 6, Palette.INK, false);
-        final String note = own >= 0 ? "Votre ville : " + rank(own + 1) + " sur " + standings.size()
-          : state.ownColony() < 0 ? "Vous n'avez pas de ville" : "";
+        final String note = own >= 0 ? "Ta ville : " + rank(own + 1) + " sur " + standings.size()
+          : state.ownColony() < 0 ? "Tu n'as pas de ville" : "";
         final String fitted = fit(note, width - 12 - font.width(Component.literal(title).withStyle(ChatFormatting.BOLD)) - 10);
         graphics.drawString(font, fitted, x + width - 6 - font.width(fitted), y + 6, Palette.MUTED, false);
 

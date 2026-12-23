@@ -24,7 +24,7 @@ public record Conseil(String id, @Nullable Zone cible, @Nullable String texte, @
      * The two ways out of a bubble that asks the player to choose (mock-up {@code bulleTuto}): a small title above the sentence,
      * a link on the left and a main button on the right. Each names an action registered with {@code Conseils.action}.
      *
-     * @param titre  the small title above the sentence (« Ta ville »)
+     * @param titre  the small title above the sentence, or empty for none
      * @param lien   the link's words (« Je joue seul »)
      * @param bouton the main button's words (« Inviter »)
      */

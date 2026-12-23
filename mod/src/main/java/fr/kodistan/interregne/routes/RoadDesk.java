@@ -152,13 +152,13 @@ public final class RoadDesk
         final TreasuryPayment paid = TreasuryPayment.pay(player, colony, cost);
         if (paid == null)
         {
-            return "Il faut " + Wallet.couronnes(cost, null) + " pour le niveau " + (from + 1) + ", vous n'avez que "
+            return "Il faut " + Wallet.couronnes(cost, null) + " pour le niveau " + (from + 1) + ", tu n'as que "
                      + Wallet.couronnes(TreasuryPayment.available(player, colony), null) + ".";
         }
         if (!RoadUpgrade.start(level, road))
         {
             paid.refund(player, colony);
-            return "Les travaux n'ont pas pu commencer : vous êtes remboursé.";
+            return "Les travaux n'ont pas pu commencer : tu es remboursé.";
         }
         level.playSound(null, player.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.6f, 1.2f);
         player.sendSystemMessage(Component.literal("Travaux lancés : route au niveau " + (from + 1) + " d'ici " + Config.ROAD_UPGRADE_SECONDS.get() + " s"

@@ -284,7 +284,7 @@ final class MineBody implements HutBody
         final long room = room(mine);
         final long amount = Math.min(stock, room);
         final String why = whyNot(mine, stock, room);
-        final String partly = why == null && stock > room ? "Le trésor ne prend que " + BodyKit.couronnes(room) + " de plus : le reste attend dans la mine." : null;
+        final String partly = why == null && stock > room ? "Le Trésor ne prend que " + BodyKit.couronnes(room) + " de plus : le reste attend dans la mine." : null;
         final String label = why == null ? "Ramasser " + BodyKit.couronnes(amount) : shortWhy(mine, stock, room);
         return kit.bigButton(graphics, mouseX, mouseY, x, y, width, label, why == null, why != null ? (why.isEmpty() ? null : why) : partly,
           () -> play(mine.getPosition()), Anchors.MINE_PLAY) + 2;
@@ -334,11 +334,11 @@ final class MineBody implements HutBody
     @Nullable
     private static String whyNot(final BuildingMineCouronnes.View mine, final long stock, final long room)
     {
-        return !mine.bank() ? "Construisez une Banque régionale : l'or de la mine se verse dans son trésor."
+        return !mine.bank() ? "Construis une Banque régionale : l'or de la mine se verse au Trésor."
           : mine.assault() && !MineTuning.COLLECT_DURING_ASSAULT ? MineCollect.ASSAULT
           // Not shown (« Rien à ramasser » on the button says it), but non-null: callers test it to grey the buttons
           : stock <= 0 ? ""
-            : room <= 0 ? "Le trésor est plein : améliorez la banque, ou dépensez."
+            : room <= 0 ? "Le Trésor est plein : améliore la banque, ou dépense."
               : null;
     }
 
@@ -395,7 +395,7 @@ final class MineBody implements HutBody
             "Ramasser " + Wallet.format(collect.base()) + " + " + Wallet.format(collect.bonus()), Wallet.format(collect.base()) + " + " + Wallet.format(collect.bonus()))
             : List.of("Ramasser " + BodyKit.couronnes(collect.base()), "Ramasser " + Wallet.format(collect.base()), Wallet.format(collect.base()));
         final String partly = why == null && collect.base() < stock
-          ? "Le trésor ne prend que " + BodyKit.couronnes(room) + " de plus : " + BodyKit.couronnes(stock - collect.base()) + " restent dans la mine." : null;
+          ? "Le Trésor ne prend que " + BodyKit.couronnes(room) + " de plus : " + BodyKit.couronnes(stock - collect.base()) + " restent dans la mine." : null;
         y = kit.buttonPair(graphics, mouseX, mouseY, x, y, width, labels, why == null && !shown.locked(), why != null ? (why.isEmpty() ? null : why) : partly, () -> {
             // The tutorial's first collect closes the window, once the mine shows its gold gone; then banner, then the counters' tour
             FermetureEtape.armer(Parcours.FILONS);
