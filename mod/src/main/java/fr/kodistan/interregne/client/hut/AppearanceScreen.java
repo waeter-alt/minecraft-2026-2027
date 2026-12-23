@@ -35,9 +35,6 @@ import static com.minecolonies.core.event.TextureReloadListener.TEXTURE_PACKS;
  */
 public final class AppearanceScreen extends ModuleScreen
 {
-    private static final String[] COLOR_NAMES = {"Noir", "Bleu nuit", "Vert sombre", "Bleu canard", "Rouge sombre", "Pourpre", "Or", "Gris",
-      "Gris sombre", "Bleu", "Vert", "Cyan", "Rouge", "Mauve", "Jaune", "Blanc"};
-
     private final BuildingTownHall.View townHall;
 
     private AppearanceScreen(final BuildingTownHall.View townHall, @Nullable final Screen parent)
@@ -65,12 +62,12 @@ public final class AppearanceScreen extends ModuleScreen
     @Override
     protected int renderTop(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width)
     {
-        // The preview: the colony's name in its colour, and what the rest of the page sets
+        // The preview: the colony's name in its colour
         final IColonyView colony = building.getColony();
         final ChatFormatting color = colony.getTeamColonyColor();
         final int rgb = color.getColor() == null ? Palette.INK : 0xFF000000 | color.getColor();
-        Ui.card(graphics, x, y, width, 34, false, false, false);
-        graphics.fill(x + 1, y + 1, x + 5, y + 33, rgb);
+        Ui.card(graphics, x, y, width, 20, false, false, false);
+        graphics.fill(x + 1, y + 1, x + 5, y + 19, rgb);
         final Component name = Component.literal(colony.getName()).withStyle(ChatFormatting.BOLD);
         // A pale colour is outlined so it stays readable on the parchment
         if (color == ChatFormatting.WHITE || color == ChatFormatting.YELLOW || color == ChatFormatting.AQUA)
@@ -82,13 +79,11 @@ public final class AppearanceScreen extends ModuleScreen
         {
             graphics.drawString(font, name, x + 11, y + 6, rgb, false);
         }
-        graphics.drawString(font, fit("Bâtiments : " + pretty(colony.getStructurePack()) + " · Citoyens : " + pretty(colony.getTextureStyleId()), width - 16), x + 11,
-          y + 20, Palette.MUTED, false);
         if (!allowed())
         {
             Ui.chip(graphics, font, x + width - 6 - font.width("Lecture seule") - 8, y + 5, "Lecture seule", Ui.State.WAIT);
         }
-        return y + 40;
+        return y + 26;
     }
 
     @Override
@@ -115,7 +110,7 @@ public final class AppearanceScreen extends ModuleScreen
             }
             if (over)
             {
-                hint = i < COLOR_NAMES.length ? COLOR_NAMES[i] + (allowed ? "" : " · " + why) : null;
+                hint = why;
             }
             if (allowed && !current)
             {
@@ -125,11 +120,11 @@ public final class AppearanceScreen extends ModuleScreen
         y += 25;
 
         // Flag and buildings' style, one line each with its button
-        y = line(graphics, mouseX, mouseY, x, y, width, "Drapeau", "Le blason sur les bannières et les gardes.", "Dessiner", allowed, why, () -> {
+        y = line(graphics, mouseX, mouseY, x, y, width, "Drapeau", "", "Dessiner", allowed, why, () -> {
             final Screen picker = new WindowBannerPicker(colony, new WindowMainPage(townHall), new AtomicBoolean(true));
             minecraft.setScreen(picker);
         });
-        y = line(graphics, mouseX, mouseY, x, y, width, "Style des bâtiments", pretty(colony.getStructurePack()) + " : les plans proposés à la construction.", "Changer",
+        y = line(graphics, mouseX, mouseY, x, y, width, "Style des bâtiments", pretty(colony.getStructurePack()), "Changer",
           allowed, why, () -> new WindowSwitchPack(() -> {
               colony.setStructurePack(StructurePacks.selectedPack.getName());
               new ColonyStructureStyleMessage(colony, StructurePacks.selectedPack.getName()).sendToServer();
@@ -157,10 +152,10 @@ public final class AppearanceScreen extends ModuleScreen
       final String action, final boolean allowed, @Nullable final String why, final Runnable run)
     {
         // The explanation wraps beside the button and the card grows
-        final List<FormattedCharSequence> lines = font.split(Component.literal(text), width - buttonWidth(action) - 20);
-        final int height = 15 + lines.size() * 10 + 1;
+        final List<FormattedCharSequence> lines = text.isEmpty() ? List.of() : font.split(Component.literal(text), width - buttonWidth(action) - 20);
+        final int height = lines.isEmpty() ? 22 : 15 + lines.size() * 10 + 1;
         Ui.card(graphics, x, y, width, height, false, false, false);
-        graphics.drawString(font, Component.literal(name).withStyle(ChatFormatting.BOLD), x + 6, y + 4, Palette.INK, false);
+        graphics.drawString(font, Component.literal(name).withStyle(ChatFormatting.BOLD), x + 6, lines.isEmpty() ? y + 7 : y + 4, Palette.INK, false);
         int ly = y + 15;
         for (final FormattedCharSequence part : lines)
         {

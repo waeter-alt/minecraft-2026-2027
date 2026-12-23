@@ -619,12 +619,6 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
     {
         final boolean magic = MagicNetwork.enabled();
         final boolean near = magic && registreAPortee(building);
-        int total = 0;
-        for (final ItemStorage storage : stock)
-        {
-            total += storage.getAmount();
-        }
-        int tx = x;
         if (magic)
         {
             final String deposit = "Tout ranger";
@@ -639,17 +633,10 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
                     stockRefresh = 5;
                 }));
             }
-            if (over)
+            if (over && near)
             {
-                hint = near ? "Range tout ce que tu portes, sauf ta barre d'action." : "Approche-toi pour prendre ou ranger.";
+                hint = "Range tout ce que tu portes, sauf ta barre d'action.";
             }
-            tx += bw + 6;
-        }
-        // The totals only when they fit whole beside the search box
-        final Component totals = Component.literal(total + " objets · " + stock.size() + " sortes").withStyle(ChatFormatting.BOLD);
-        if (font.width(totals) <= width - (tx - x) - 118)
-        {
-            graphics.drawString(font, totals, tx, top + 3, Palette.INK, false);
         }
         if (stockSearch != null)
         {
@@ -691,10 +678,10 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             }
             final String count = storage.getAmount() >= 10_000 ? storage.getAmount() / 1000 + "k" : String.valueOf(storage.getAmount());
             graphics.drawString(font, Component.literal(count).withStyle(ChatFormatting.BOLD), x + 22, y + 6, Palette.INK, false);
-            // Narrow window: « 1 » and « 64 » instead of « Un » and « Un stack » when names would lack room
-            final int fullButtonsW = font.width("Un stack") + 10 + 3 + font.width("Un") + 10 + 4;
+            // Narrow window: « 1 » and « 64 » instead of « Un » and « Une pile » when names would lack room
+            final int fullButtonsW = font.width("Une pile") + 10 + 3 + font.width("Un") + 10 + 4;
             final boolean shortLabels = width - 56 - fullButtonsW - 6 < 110;
-            final String pile = shortLabels ? "64" : "Un stack";
+            final String pile = shortLabels ? "64" : "Une pile";
             final String one = shortLabels ? "1" : "Un";
             final int buttonsW = magic ? font.width(pile) + 10 + 3 + font.width(one) + 10 + 4 : 0;
             graphics.drawString(font, Ui.fit(font, name, width - 56 - buttonsW - 6), x + 56, y + 6, Palette.INK, false);
@@ -809,15 +796,16 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         {
             final String knight = com.minecolonies.api.colony.jobs.ModJobs.knight.get().getTranslationKey();
             final long legion = workers.stream().filter(worker -> worker.jobKey().equals(knight)).count();
-            y = Ui.wrapped(graphics, font, Component.literal("Légionnaires : " + legion + " · Archères : " + (workers.size() - legion) + " · places partagées, "
-              + fr.kodistan.interregne.garrison.Caserne.PLACES_PAR_NIVEAU + " par niveau"), x + 2, y, width - 4, Palette.MUTED, 10) + 4;
+            y = Ui.wrapped(graphics, font, Component.literal("Légionnaires : " + legion + " · Archères : " + (workers.size() - legion)), x + 2, y, width - 4, Palette.MUTED, 10) + 4;
         }
 
         if (workers.isEmpty())
         {
-            final String empty = tower ? "Aucun garde logé ici. Les légionnaires s'achètent à l'Académie de combat, les archères à l'Archerie."
-              : canHire ? "Personne ne travaille ici." : "Construisez le bâtiment pour y embaucher.";
-            return Ui.wrapped(graphics, font, Component.literal(empty), x + 2, y,
+            if (!tower)
+            {
+                return y;
+            }
+            return Ui.wrapped(graphics, font, Component.literal("Les légionnaires s'achètent à l'Académie de combat, les archères à l'Archerie."), x + 2, y,
               width - 4, Palette.MUTED, 10) + 4;
         }
         for (final Worker worker : workers)
@@ -865,11 +853,9 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         }
         if (Ui.inside(mouseX, mouseY, x, y, width, cy + 10 - y))
         {
-            hint = "La tour tire seule sur les monstres et sur les troupes d'un assaut contre la ville, jamais sur vos citoyens ni vos joueurs. "
-                     + fr.kodistan.interregne.garrison.Tourelle.degats(level) + " dégâts par flèche, "
+            hint = fr.kodistan.interregne.garrison.Tourelle.degats(level) + " dégâts par flèche, "
                      + fr.kodistan.interregne.garrison.Tourelle.cadenceTexte(level) + ", portée " + fr.kodistan.interregne.garrison.Tourelle.portee(level)
-                     + " blocs. " + (flame ? "Flèches enflammées : la cible prend feu." : "Flèches enflammées au niveau " + fr.kodistan.interregne.garrison.Tourelle.NIVEAU_FLAMME + ".")
-                     + " Plus de dégâts et de cadence à chaque niveau.";
+                     + " blocs. " + (flame ? "Flèches enflammées : la cible prend feu." : "Flèches enflammées au niveau " + fr.kodistan.interregne.garrison.Tourelle.NIVEAU_FLAMME + ".");
         }
         return cy + 13;
     }
@@ -938,10 +924,6 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         }
         // After the chips, so a click on a chip settles the problem instead
         addHit(x, y, width, cardH, () -> CitizenScreen.open(citizen, this));
-        if (overCard && hint == null)
-        {
-            hint = "Voir la fiche de " + citizen.getName();
-        }
         return y + cardH + 2;
     }
 
@@ -965,26 +947,17 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         {
             addHit(manageX, y - 2, manageW, SMALL_H, this::house);
         }
-        else if (overManage)
-        {
-            hint = "Construisez la maison pour y loger quelqu'un.";
-        }
         final boolean canRecall = !home.getResidents().isEmpty();
         final boolean overRecall = Ui.inside(mouseX, mouseY, recallX, y - 2, recallW, SMALL_H);
         Ui.button(graphics, font, recallX, y - 2, recallW, SMALL_H, "Rappeler", Ui.ButtonStyle.SECONDARY, canRecall, overRecall);
         if (canRecall)
         {
             addHit(recallX, y - 2, recallW, SMALL_H, () -> new RecallCitizenHutMessage(home).sendToServer());
-            if (overRecall)
-            {
-                hint = "Fait revenir les habitants à la maison.";
-            }
         }
         y += 14;
         if (home.getResidents().isEmpty())
         {
-            graphics.drawString(font, built ? "Personne n'habite ici." : "Construisez la maison pour y loger quelqu'un.", x + 2, y, Palette.MUTED, false);
-            return y + 14;
+            return y;
         }
         for (final int id : home.getResidents())
         {
@@ -1027,10 +1000,6 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         final int level = building.getBuildingLevel();
         y = Ui.separator(graphics, x, y - 4, width);
         Ui.label(graphics, font, "PRODUCTION", x, y);
-        if (level > 0)
-        {
-            graphics.drawString(font, fit("au niveau " + level, width - (font.width("PRODUCTION") + 6)), x + font.width("PRODUCTION") + 6, y, Palette.MUTED, false);
-        }
         y += 12;
         if (!flow.isEmpty())
         {
@@ -1042,7 +1011,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         }
         if (level == 0)
         {
-            return Ui.wrapped(graphics, font, Component.literal("Rien tant que le bâtiment n'est pas construit."), x, y, width, Palette.MUTED, 10) + 2;
+            return y + 2;
         }
         if (Yields.isRawProducer(building.getBuildingType()))
         {
@@ -1061,15 +1030,8 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         {
             return Ui.wrapped(graphics, font, Component.literal("Vitesse de travail ×" + format(speed)), x, y, width, Palette.INK, 10) + 2;
         }
-        final int top = y;
-        y = Ui.wrapped(graphics, font, Component.literal("Vitesse de travail ×" + format(speed / slowdown) + " (×" + format(speed) + " " + Malus.percent(slowdown) + ")"),
+        return Ui.wrapped(graphics, font, Component.literal("Vitesse de travail ×" + format(speed / slowdown) + " (×" + format(speed) + " " + Malus.percent(slowdown) + ")"),
           x, y, width, Palette.RED, 10) + 2;
-        if (Ui.inside(mouseX, mouseY, x, top, width, y - top))
-        {
-            hint = "Niveau " + level + " : ×" + format(speed) + ".\nOuvriers affamés ou malades : " + Malus.times(slowdown) + " moins vite en moyenne ("
-              + Malus.percent(slowdown) + "), sur leur travail comme sur la production de la hutte.\nNourrissez-les et soignez-les pour retrouver ×" + format(speed) + ".";
-        }
-        return y;
     }
 
     private int renderRequests(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, int y, final int width,
@@ -1082,7 +1044,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         y += 12;
         if (requests.isEmpty())
         {
-            return Ui.wrapped(graphics, font, Component.literal("Ce bâtiment ne manque de rien."), x + 2, y, width - (2), Palette.MUTED, 10) + 2;
+            return y + 2;
         }
         for (final IRequest<?> request : requests)
         {
@@ -1153,25 +1115,25 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         final String name = title.getString();
         if (building.isBuilding() || building.isRepairing() || building.isDeconstructing())
         {
-            return new Banner(Ui.State.WAIT, "Chantier", "les travaux sont en cours", null, null);
+            return new Banner(Ui.State.WAIT, "Chantier", "", null, null);
         }
         if (building.getBuildingLevel() == 0)
         {
-            return new Banner(Ui.State.BAD, "Pas construit", "lancez la construction à droite", null, null);
+            return new Banner(Ui.State.BAD, "Pas construit", "", null, null);
         }
         if (building instanceof LivingBuildingView home)
         {
             final int residents = home.getResidents().size();
             if (residents == 0)
             {
-                return new Banner(Ui.State.WAIT, "Vide", "personne n'habite ici", "Loger ›", this::house);
+                return new Banner(Ui.State.WAIT, "Vide", "", "Loger ›", this::house);
             }
-            return new Banner(Ui.State.OK, residents >= home.getMax() ? "Pleine" : "Habitée", residents + " sur " + home.getMax() + (home.getMax() > 1 ? " lits occupés" : " lit occupé"), null, null);
+            return new Banner(Ui.State.OK, residents >= home.getMax() ? "Pleine" : "Habitée", "", null, null);
         }
         // A tower is filled by guards bought at the academy or the archery, never hired here
         if (workers.isEmpty() && HutNav.isGuardTower(building))
         {
-            return new Banner(Ui.State.WAIT, "Sans garnison", "aucun garde n'est logé ici", null, null);
+            return new Banner(Ui.State.WAIT, "Sans garnison", "", null, null);
         }
         if (workers.isEmpty() && hasJobs() && !HutNav.isGuardSchool(building))
         {
@@ -1194,20 +1156,15 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             final ICitizenDataView citizen = slowest.citizen();
             final String why = citizen.isSick() ? (Malus.hungry(citizen.getSaturation()) ? "malade et affamé" : "malade")
               : Malus.starving(citizen.getSaturation()) ? "mourant de faim" : "affamé";
-            return new Banner(Ui.State.BAD, "Ralenti", citizen.getName() + " est " + why + " : " + Malus.times(worst) + " moins vite ("
-              + Malus.percent(worst) + "). L'Intendance de l'hôtel de ville " + (citizen.isSick() ? "le soigne" : "le nourrit") + " contre de l'or.", null, null);
+            return new Banner(Ui.State.BAD, "Ralenti", citizen.getName() + " est " + why + " : " + Malus.times(worst) + " moins vite. L'Intendance "
+              + (citizen.isSick() ? "le soigne" : "le nourrit") + " contre de l'or.", null, null);
         }
         if (!requests.isEmpty())
         {
             final String missing = requests.get(0).getShortDisplayString().getString();
             return new Banner(Ui.State.WAIT, "En attente", "il manque " + missing, null, null);
         }
-        if (workers.isEmpty())
-        {
-            return new Banner(Ui.State.OK, "Tout va bien", "le bâtiment est en état", null, null);
-        }
-        final Worker first = workers.get(0);
-        return new Banner(Ui.State.OK, "Tout va bien", first.citizen().getName() + " " + CitizenBits.activity(first.citizen()), null, null);
+        return new Banner(Ui.State.OK, "Tout va bien", "", null, null);
     }
 
     // --- Right: the next level, or the site in progress ---
@@ -1238,12 +1195,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         final int secondaryY = canUpgrade ? buttonY - Ui.BUTTON_H - 3 : buttonY;
         if (!canUpgrade)
         {
-            y = levelHeading(graphics, x, y, width, "Niveau maximum", level);
-            final String desc = CatalogueIndex.buildingDesc(idOf(building));
-            if (desc != null)
-            {
-                Ui.wrapped(graphics, font, Component.literal(desc), x, y, width, Palette.MUTED, 9);
-            }
+            levelHeading(graphics, x, y, width, "Niveau maximum", level);
             Anchors.mark(Anchors.HUT_REPAIR, x, secondaryY, width, Ui.BUTTON_H);
             sideButton(graphics, mouseX, mouseY, x, secondaryY, width, secondary, Ui.ButtonStyle.SECONDARY, true, this::openBuildWindow);
             return;
@@ -1367,7 +1319,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         final Float progress = UpgradeOffer.siteProgress(building, title.getString());
         if (progress == null)
         {
-            Ui.wrapped(graphics, font, Component.literal("Le chantier avance. Approchez-vous pour suivre sa barre."), x, y, width, Palette.MUTED, 9);
+            Ui.wrapped(graphics, font, Component.literal("Approche-toi pour suivre l'avancement."), x, y, width, Palette.MUTED, 9);
             return;
         }
         if (building.isDeconstructing())

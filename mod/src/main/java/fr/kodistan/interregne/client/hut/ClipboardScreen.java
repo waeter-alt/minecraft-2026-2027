@@ -138,12 +138,12 @@ public final class ClipboardScreen extends ParchmentScreen
         final int carrying = (int) entries.stream().filter(e -> CitizenBits.carried(e.request()) > 0).count();
         if (entries.isEmpty())
         {
-            top += Ui.banner(graphics, font, x, top, width, Ui.State.OK, "Rien à apporter", "la ville ne t'attend pour rien");
+            top += Ui.banner(graphics, font, x, top, width, Ui.State.OK, "Rien à apporter", "");
         }
         else
         {
             top += Ui.banner(graphics, font, x, top, width, Ui.State.WAIT, entries.size() + (entries.size() > 1 ? " demandes" : " demande") + " pour toi",
-              carrying > 0 ? "tu as déjà de quoi en régler " + carrying : "les plus proches en premier");
+              carrying > 0 ? "tu as déjà de quoi en régler " + carrying : "");
         }
         top += 19;
 
@@ -152,10 +152,6 @@ public final class ClipboardScreen extends ParchmentScreen
         final boolean overToggle = Ui.inside(mouseX, mouseY, x - 2, top - 1, font.width(toggle) + 4, 11);
         graphics.drawString(font, toggle, x, top, overToggle ? Palette.SELECTED : Palette.INK, false);
         hits.add(new Hit(x - 2, top - 1, font.width(toggle) + 4, 11, () -> urgentOnly = !urgentOnly));
-        if (overToggle)
-        {
-            hint = "Cache ce que les ouvriers demandent pour plus tard et qui ne les bloque pas.";
-        }
         if (all.size() != entries.size())
         {
             final String hidden = (all.size() - entries.size()) + " masquées";

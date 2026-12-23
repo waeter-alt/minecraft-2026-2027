@@ -29,11 +29,6 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public final class RecolteScene
 {
-    /**
-     * The result's last line when the caller gives none.
-     */
-    public static final String HINT = "Encaisse la réserve pour l'envoyer à l'entrepôt";
-
     private static final int W = RecolteGame.W;
     private static final int H = RecolteGame.H;
     private static final int SKY_TOP = 0xFF5B88B8;
@@ -71,7 +66,7 @@ public final class RecolteScene
     public static void render(final GuiGraphics graphics, final Font font, final RecolteGame game, final Crate crate, final int x, final int y, final int width,
       final int height)
     {
-        render(graphics, font, game, crate, x, y, width, height, HINT);
+        render(graphics, font, game, crate, x, y, width, height, null);
     }
 
     /**
@@ -79,7 +74,7 @@ public final class RecolteScene
      * (where to cash the reserve).
      */
     public static void render(final GuiGraphics graphics, final Font font, final RecolteGame game, @Nullable final Crate crate, final int x, final int y,
-      final int width, final int height, final String hint)
+      final int width, final int height, @Nullable final String hint)
     {
         final RecolteSkins.Skin sk = RecolteSkins.of(crate);
         final double s = width / (double) W;

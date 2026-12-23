@@ -208,8 +208,8 @@ public final class HutBodies
     {
         if (building.getBuildingLevel() < 1)
         {
-            return y + Ui.banner(graphics, kit.font(), x, y, width, Ui.State.WAIT, "En construction", "le bâtiment doit être terminé") + 21;
+            return y + Ui.banner(graphics, kit.font(), x, y, width, Ui.State.WAIT, "En construction", "") + 21;
         }
-        return y + Ui.banner(graphics, kit.font(), x, y, width, Ui.State.WAIT, "Chargement", "le serveur répond dans un instant") + 21;
+        return y + Ui.banner(graphics, kit.font(), x, y, width, Ui.State.WAIT, "Chargement", "") + 21;
     }
 }

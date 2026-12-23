@@ -157,15 +157,15 @@ public final class HousingScreen extends ParchmentScreen
         final boolean manual = manual();
         if (building.getHiringMode() == HiringMode.LOCKED)
         {
-            top += Ui.banner(graphics, font, x, top, width, Ui.State.WAIT, places, "maison verrouillée : personne n'emménage");
+            top += Ui.banner(graphics, font, x, top, width, Ui.State.WAIT, places, "");
         }
         else if (residents.size() >= max)
         {
-            top += Ui.banner(graphics, font, x, top, width, Ui.State.OK, places, "maison pleine");
+            top += Ui.banner(graphics, font, x, top, width, Ui.State.OK, places, "");
         }
         else
         {
-            top += Ui.banner(graphics, font, x, top, width, Ui.State.WAIT, places, manual ? "choisis qui emménage ci-dessous" : "la ville la remplira d'elle-même");
+            top += Ui.banner(graphics, font, x, top, width, Ui.State.WAIT, places, "");
         }
         top += 19;
 
@@ -190,19 +190,20 @@ public final class HousingScreen extends ParchmentScreen
         graphics.enableScissor(x, top, x + width, bottom);
         int y = top - scroll;
 
-        Ui.label(graphics, font, "HABITENT ICI", x, y);
-        y += 11;
-        if (residents.isEmpty())
+        if (!residents.isEmpty())
         {
-            graphics.drawString(font, fit("Personne pour l'instant.", width - (2)), x + 2, y, Palette.MUTED, false);
-            y += 13;
+            Ui.label(graphics, font, "HABITENT ICI", x, y);
+            y += 11;
         }
         for (final ICitizenDataView citizen : residents)
         {
             y = resident(graphics, mouseX, my, x, y, width, citizen, manual, top, bottom);
         }
 
-        y = Ui.separator(graphics, x, y, width);
+        if (!residents.isEmpty())
+        {
+            y = Ui.separator(graphics, x, y, width);
+        }
         final List<ICitizenDataView> candidates = candidates();
         Ui.label(graphics, font, "POURRAIENT EMMÉNAGER", x, y);
         graphics.drawString(font, String.valueOf(candidates.size()), x + font.width("POURRAIENT EMMÉNAGER") + 6, y, Palette.INK, false);
@@ -256,11 +257,9 @@ public final class HousingScreen extends ParchmentScreen
         {
             addHit(ax, y + 5, actionW, 14, top, bottom, () -> moveOut(citizen));
         }
-        if (over)
+        if (over && manual && travelling)
         {
-            hint = !manual ? "L'attribution est automatique : passe-la en manuelle pour choisir."
-                     : travelling ? citizen.getName() + " est en voyage : attends son retour."
-                         : citizen.getName() + " quitte la maison et se retrouve sans logement.";
+            hint = citizen.getName() + " est en voyage : attends son retour.";
         }
 
         int textW = ax - x - 30;
@@ -314,11 +313,9 @@ public final class HousingScreen extends ParchmentScreen
             cx -= font.width(text) + 8;
             Ui.chip(graphics, font, cx, y + 7, text, Ui.State.OK);
         }
-        if (over)
+        if (over && manual && full)
         {
-            hint = !manual ? "L'attribution est automatique : passe-la en manuelle pour choisir."
-                     : full ? "La maison est pleine : fais partir quelqu'un ou améliore-la."
-                         : citizen.getName() + (home == null ? " emménage ici." : " déménage ici et libère son lit actuel.");
+            hint = "La maison est pleine : fais partir quelqu'un ou améliore-la.";
         }
 
         final int textW = cx - x - 30;
@@ -351,10 +348,10 @@ public final class HousingScreen extends ParchmentScreen
     {
         return switch (building.getHiringMode())
         {
-            case DEFAULT -> "Suit le réglage de la ville (" + (colony().isManualHousing() ? "manuelle" : "automatique") + "). Clique pour changer.";
-            case AUTO -> "La ville loge ici d'elle-même ses citoyens sans toit. Clique pour changer.";
-            case MANUAL -> "Toi seul choisis qui habite ici. Clique pour changer.";
-            case LOCKED -> "Plus personne n'emménage ; les habitants restent. Clique pour changer.";
+            case DEFAULT -> "Suit le réglage de la ville (" + (colony().isManualHousing() ? "manuelle" : "automatique") + ").";
+            case AUTO -> "La ville loge ici d'elle-même ses citoyens sans toit.";
+            case MANUAL -> "Toi seul choisis qui habite ici.";
+            case LOCKED -> "Plus personne n'emménage ; les habitants restent.";
         };
     }
 
