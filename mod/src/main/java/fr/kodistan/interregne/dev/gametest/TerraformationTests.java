@@ -362,7 +362,8 @@ public final class TerraformationTests
         {
             histoire(sc, s, s.joueur(), false);
         }
-        sc.faire(() -> {
+        // Comme pour la photo d'origine : les feuilles finissent de recalculer leur distance (ticks programmés) avant la comparaison
+        sc.attendre(20).faire(() -> {
             final int d = diff(origine, cliche(s));
             check(d == 0, d + " blocs différents du monde d'origine après 20 annulations : " + premiers(s, origine));
             check(s.level.getBlockEntity(nid) instanceof BeehiveBlockEntity, "le nid est revenu sans son entité");
@@ -374,7 +375,7 @@ public final class TerraformationTests
         {
             histoire(sc, s, s.joueur(), true);
         }
-        sc.faire(() -> {
+        sc.attendre(20).faire(() -> {
             final int d = diff(apres, cliche(s));
             check(d == 0, d + " blocs différents de l'état d'après les gestes après 20 rétablissements : " + premiers(s, apres));
             check(Terraformation.etat(s.joueur()).annulables() == 20 && Terraformation.etat(s.joueur()).retablissables() == 0,
