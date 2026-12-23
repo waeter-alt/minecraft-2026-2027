@@ -2,6 +2,7 @@ package fr.kodistan.interregne.client.admin;
 
 import fr.kodistan.interregne.admin.AdminAction;
 import fr.kodistan.interregne.admin.net.AdminJoueursPayload;
+import fr.kodistan.interregne.admin.net.AdminVillesPayload;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
 import fr.kodistan.interregne.economy.Wallet;
@@ -9,9 +10,12 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
+import java.util.List;
+
 /**
- * « Joueurs »: those online first, then the known members of the towns: their town, where they are, the gold they
- * carry and their Imperial Bank account, and a jump to them.
+ * « Joueurs »: one player chosen, and what the Intendance does to him (a jump to him or him brought over, his starter
+ * kit again, out of his town or into the chosen one, his wait after leaving lifted); then those online first, then the
+ * known members of the towns: their town, where they are, the gold they carry and their Imperial Bank account.
  */
 final class AdminJoueursPage extends AdminPage
 {
@@ -35,10 +39,13 @@ final class AdminJoueursPage extends AdminPage
             y += Ui.banner(g, s.font(), x, y, width, Ui.State.WAIT, "Aucun joueur", "ni en ligne, ni membre d'une ville.");
             return y + 14 + 4;
         }
+        final List<AdminJoueursPayload.JoueurRow> sorted = p.joueurs().stream().sorted((a, b) -> Boolean.compare(b.enLigne(), a.enLigne())).toList();
+        y = actions(g, mx, my, x, y, width, sorted) + 8;
         final long online = p.joueurs().stream().filter(AdminJoueursPayload.JoueurRow::enLigne).count();
-        y = s.note(g, online + " en ligne sur " + p.joueurs().size() + ". L'or compté est celui de l'inventaire.", x, y, width) + 4;
-        for (final AdminJoueursPayload.JoueurRow row : p.joueurs().stream()
-          .sorted((a, b) -> Boolean.compare(b.enLigne(), a.enLigne())).toList())
+        y = s.section(g, x, y, width, "Tous les joueurs");
+        y = s.note(g, online + " en ligne sur " + p.joueurs().size() + ". L'or compté est celui de l'inventaire. Clique un joueur pour le choisir.",
+          x, y, width) + 4;
+        for (final AdminJoueursPayload.JoueurRow row : sorted)
         {
             row(g, mx, my, x, y, width, row);
             y += ROW_H + 3;
@@ -46,10 +53,71 @@ final class AdminJoueursPage extends AdminPage
         return y + 2;
     }
 
+    /** The picker, then the actions on the player chosen. */
+    private int actions(final GuiGraphics g, final int mx, final int my, final int x, int y, final int width, final List<AdminJoueursPayload.JoueurRow> rows)
+    {
+        y = s.section(g, x, y, width, "Un joueur");
+        final AdminJoueursPayload.JoueurRow chosen = ClientAdmin.joueurChoisi();
+        if (chosen == null)
+        {
+            return y;
+        }
+        final List<String> names = rows.stream().map(r -> r.nom() + (r.enLigne() ? "" : " · hors ligne")).toList();
+        int current = -1;
+        for (int i = 0; i < rows.size(); i++)
+        {
+            if (rows.get(i).uuid().equals(chosen.uuid()))
+            {
+                current = i;
+            }
+        }
+        y = s.picker(g, mx, my, x, y, width, "Joueur : ", "joueur", names, current, i -> ClientAdmin.joueur = rows.get(i).uuid());
+
+        final String who = chosen.uuid().toString();
+        final String name = chosen.nom();
+        final boolean on = chosen.enLigne();
+        final String offline = name + " n'est pas en ligne.";
+        final AdminScreen.Flow flow = new AdminScreen.Flow(x, y, width);
+        s.button(g, mx, my, flow.place(s.buttonW("Y aller")), flow.y(), "Y aller", Ui.ButtonStyle.SECONDARY, on,
+          on ? "Te téléporte près de " + name + (chosen.lieu().startsWith("Arène") ? ", en spectateur." : ".") : offline,
+          () -> ClientAdmin.act(AdminAction.TP_JOUEUR, who, "", 0));
+        s.button(g, mx, my, flow.place(s.buttonW("Faire venir")), flow.y(), "Faire venir", Ui.ButtonStyle.SECONDARY, on,
+          on ? name + " arrive près de toi." : offline, () -> ClientAdmin.act(AdminAction.JOUEUR_FAIRE_VENIR, who, "", 0));
+        s.confirm(g, mx, my, flow.place(s.confirmW("Équipement de départ", "Confirmer")), flow.y(), "kit-" + who, "Équipement de départ", "Confirmer",
+          Ui.ButtonStyle.SECONDARY, on, on ? "Sceptre, outils en pierre, nourriture et torches, ajoutés à son inventaire." : offline,
+          () -> ClientAdmin.act(AdminAction.JOUEUR_KIT, who, "", 0));
+        if (!chosen.ville().isEmpty())
+        {
+            final String label = "Retirer de sa ville";
+            s.confirm(g, mx, my, flow.place(s.confirmW(label, "Confirmer")), flow.y(), "retirer-" + who, label, "Confirmer", Ui.ButtonStyle.DANGER, true,
+              "Quitte " + chosen.ville() + " tout de suite, sans préavis ni attente de 24 h. Refusé s'il en est le seul membre.",
+              () -> ClientAdmin.act(AdminAction.JOUEUR_RETIRER, who, "", 0));
+        }
+        else
+        {
+            final AdminVillesPayload.VilleRow town = ClientAdmin.villeChoisie();
+            final String full = town == null ? "" : "Ajouter à " + town.nom();
+            final String label = town != null && s.confirmW(full, "Confirmer") <= width ? full : "Ajouter à la ville choisie";
+            s.confirm(g, mx, my, flow.place(s.confirmW(label, "Confirmer")), flow.y(), "ajouter-" + who, label, "Confirmer", Ui.ButtonStyle.SECONDARY,
+              town != null, town == null ? "Aucune ville sur ce serveur." : "Rejoint " + town.nom() + " comme par une invitation acceptée. La ville se choisit dans l'onglet Villes.",
+              () -> ClientAdmin.act(AdminAction.JOUEUR_AJOUTER, String.valueOf(town.id()), who, 0));
+        }
+        if (chosen.attenteS() > 0)
+        {
+            final String label = "Lever l'attente · " + duree(chosen.attenteS());
+            s.button(g, mx, my, flow.place(s.buttonW(label)), flow.y(), label, Ui.ButtonStyle.SECONDARY, true,
+              name + " a quitté une ville : il peut tout de suite en fonder ou en rejoindre une.", () -> ClientAdmin.act(AdminAction.JOUEUR_ATTENTE, who, "", 0));
+        }
+        return flow.bottom();
+    }
+
     private void row(final GuiGraphics g, final int mx, final int my, final int x, final int y, final int width, final AdminJoueursPayload.JoueurRow row)
     {
-        Ui.card(g, x, y, width, ROW_H, false, false, !row.enLigne());
+        final boolean chosen = row.uuid().equals(ClientAdmin.joueur);
         final int bw = s.buttonW("Y aller");
+        final boolean overRow = s.over(mx, my, x, y, width - bw - 8, ROW_H);
+        Ui.card(g, x, y, width, ROW_H, chosen, overRow && !chosen, !row.enLigne());
+        s.addHit(x, y, width - bw - 8, ROW_H, () -> ClientAdmin.joueur = row.uuid());
         final int textW = width - bw - 16;
         if (row.enLigne())
         {

@@ -67,14 +67,16 @@ class AdminPayloadCodecTest
         final AdminResultPayload res = new AdminResultPayload(3, false, s(200));
         assertEquals(res, roundTrip(AdminResultPayload.STREAM_CODEC, res));
         final AdminVillesPayload villes = new AdminVillesPayload(times(AdminVillesPayload.MAX,
-          i -> new AdminVillesPayload.VilleRow(i, s(40), s(16), 5, Long.MAX_VALUE, 1_000_000_000L, 2_000_000_000L, 40, 300, true, 604800, 64, 8)));
+          i -> new AdminVillesPayload.VilleRow(i, s(40), s(16), 5, Long.MAX_VALUE, 1_000_000_000L, 2_000_000_000L, 40, 300, true, 604800, 64, 8, 300, 300,
+            times(AdminVillesPayload.VilleRow.MAX_GENS, j -> new AdminVillesPayload.Membre(UUID.randomUUID(), s(16))))));
         assertEquals(villes, roundTrip(AdminVillesPayload.STREAM_CODEC, villes));
         final AdminJoueursPayload joueurs = new AdminJoueursPayload(times(AdminJoueursPayload.MAX,
-          i -> new AdminJoueursPayload.JoueurRow(UUID.randomUUID(), s(16), s(40), i % 2 == 0, -1, 99_999_999L, true, s(24))));
+          i -> new AdminJoueursPayload.JoueurRow(UUID.randomUUID(), s(16), s(40), i % 2 == 0, -1, 99_999_999L, true, s(24), 86_400)));
         assertEquals(joueurs, roundTrip(AdminJoueursPayload.STREAM_CODEC, joueurs));
         final AdminGuerresPayload guerres = new AdminGuerresPayload(
           times(AdminGuerresPayload.MAX_GUERRES, i -> new AdminGuerresPayload.GuerreRow(i, i + 1, s(40), s(40), true, 3600, true, 900, 100, true)),
-          times(AdminGuerresPayload.MAX_BOUCLIERS, i -> new AdminGuerresPayload.BouclierRow(i, s(40), 604800)));
+          times(AdminGuerresPayload.MAX_BOUCLIERS, i -> new AdminGuerresPayload.BouclierRow(i, s(40), 604800)),
+          times(AdminGuerresPayload.MAX_ALLIANCES, i -> new AdminGuerresPayload.AllianceRow(i, i + 1, s(40), s(40))));
         assertEquals(guerres, roundTrip(AdminGuerresPayload.STREAM_CODEC, guerres));
         final AdminArenePayload arene = new AdminArenePayload(AdminArenePayload.MODE_AUTO, s(32), s(32), AdminArenePayload.STATUT_POSE, true,
           times(AdminArenePayload.MAX, i -> new AdminArenePayload.ArenaRow(s(32), s(40), true, 64)),
@@ -98,7 +100,7 @@ class AdminPayloadCodecTest
     {
         assertEquals(AdminActionPayload.ARG_MAX, new AdminActionPayload(0, "", "x".repeat(1000), 0).arg().length());
         assertEquals(AdminVillesPayload.MAX, new AdminVillesPayload(times(AdminVillesPayload.MAX + 10,
-          i -> new AdminVillesPayload.VilleRow(i, "v", "o", 0, 0, 0, 0, 0, 0, false, 0, 0, 2))).villes().size());
+          i -> new AdminVillesPayload.VilleRow(i, "v", "o", 0, 0, 0, 0, 0, 0, false, 0, 0, 2, 0, 0, java.util.List.of()))).villes().size());
     }
 
     @Test

@@ -348,6 +348,117 @@ public final class Diplomacy
         }
     }
 
+    /**
+     * /admin: {@code attacker} declares war on {@code defender}, free (no Influence, a war road built for nothing when
+     * they have none), with its notice or {@code immediate}ly open. A shield or an alliance does not stop it: the
+     * Intendance decides.
+     *
+     * @return null when done, or why not
+     */
+    @Nullable
+    public static String adminDeclare(final MinecraftServer server, final IColony attacker, final IColony defender, final boolean immediate)
+    {
+        final int me = attacker.getID();
+        final int you = defender.getID();
+        if (me == you)
+        {
+            return "Choisis deux villes différentes.";
+        }
+        final Wars wars = Wars.get(server);
+        if (wars.between(me, you))
+        {
+            return "Il y a déjà une guerre entre ces deux villes.";
+        }
+        final boolean wasAllied = Alliances.get(server).areAllied(me, you);
+        cutTies(server, me, you);
+        final long now = server.overworld().getGameTime();
+        wars.declare(me, you, immediate ? now - noticeTicks() - 1 : now);
+        if (RouteRegistry.get(server).roadBetween(me, you) < 0 && !WarRoad.building(me, you))
+        {
+            WarRoad.start(server.overworld(), attacker, defender, 0);
+        }
+        if (wasAllied)
+        {
+            fr.kodistan.interregne.admin.AdminJournal.alliance(attacker, defender, false);
+        }
+        if (immediate)
+        {
+            notifyMembers(server, defender, "§c" + attacker.getName() + " vous déclare la guerre§r : les assauts sont possibles dès maintenant.");
+            notifyMembers(server, attacker, "Guerre déclarée à " + defender.getName() + " : les assauts sont possibles dès maintenant.");
+        }
+        else
+        {
+            tell(server, attacker, defender, Alliances.WAR_OUT_NOTICE);
+        }
+        Alliances.broadcast(server, attacker, defender);
+        return null;
+    }
+
+    /** /admin: the notice of the war of {@code attacker} on {@code defender} is over now. */
+    @Nullable
+    public static String adminOpenNow(final MinecraftServer server, final IColony attacker, final IColony defender)
+    {
+        final Wars wars = Wars.get(server);
+        if (!wars.declaredBy(attacker.getID(), defender.getID()))
+        {
+            return "Aucune guerre de " + attacker.getName() + " contre " + defender.getName() + ".";
+        }
+        if (!wars.open(attacker.getID(), defender.getID(), server.overworld().getGameTime(), noticeTicks()))
+        {
+            return "Cette guerre est déjà ouverte.";
+        }
+        notifyMembers(server, defender, "§cLe préavis est levé§r : " + attacker.getName() + " peut vous attaquer dès maintenant.");
+        notifyMembers(server, attacker, "Le préavis est levé : vous pouvez attaquer " + defender.getName() + " dès maintenant.");
+        Alliances.broadcast(server, attacker, defender);
+        return null;
+    }
+
+    /**
+     * /admin: the two towns are allied at once, as if both had signed: Influence of a first signing and the alliance
+     * road, as a real signing gives (the /diplomatie command gives neither the Influence).
+     */
+    @Nullable
+    public static String adminAlly(final MinecraftServer server, final IColony a, final IColony b)
+    {
+        if (a.getID() == b.getID())
+        {
+            return "Choisis deux villes différentes.";
+        }
+        final Alliances alliances = Alliances.get(server);
+        if (alliances.areAllied(a.getID(), b.getID()))
+        {
+            return a.getName() + " et " + b.getName() + " sont déjà alliées.";
+        }
+        if (Wars.get(server).between(a.getID(), b.getID()))
+        {
+            return "Elles sont en guerre : finis d'abord la guerre.";
+        }
+        alliances.doPropose(a.getID(), b.getID());
+        alliances.doAccept(b.getID(), a.getID());
+        rewardIfAllied(server, alliances, a, b);
+        fr.kodistan.interregne.admin.AdminJournal.alliance(a, b, true);
+        tell(server, a, b, Alliances.ALLIED);
+        Alliances.broadcast(server, a, b);
+        return null;
+    }
+
+    /** /admin: the alliance of the two towns is broken, as when one of them breaks it (their road stays). */
+    @Nullable
+    public static String adminBreak(final MinecraftServer server, final IColony a, final IColony b)
+    {
+        final Alliances alliances = Alliances.get(server);
+        if (!alliances.doBreak(a.getID(), b.getID()))
+        {
+            return a.getName() + " et " + b.getName() + " ne sont pas alliées.";
+        }
+        AllyAid.get(server).forget(a.getID(), b.getID());
+        sendRecap(server, a, b, WarRecapPayload.BREAK, new long[Wars.STAT_COUNT], 0, 0, 0, 0, new int[2]);
+        fr.kodistan.interregne.admin.AdminJournal.alliance(a, b, false);
+        tell(server, a, b, Alliances.NONE);
+        Alliances.broadcast(server, a, b);
+        return null;
+    }
+
     /** How the Intendance closes a war from /admin. */
     public enum Issue
     {

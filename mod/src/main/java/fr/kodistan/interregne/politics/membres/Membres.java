@@ -362,6 +362,129 @@ public final class Membres
         return null;
     }
 
+    /**
+     * /admin: takes a player out of his town at once, with no notice and no 24 h wait. Refused for the last member (the
+     * town would be abandoned, open to looting) and during a war of the town.
+     */
+    @Nullable
+    public static String retirerParAdmin(final MinecraftServer server, final UUID cible)
+    {
+        final IColony ville = Membership.colonyOf(server, cible);
+        if (ville == null)
+        {
+            return "Ce joueur n'a pas de ville.";
+        }
+        if (Membership.members(ville).size() < 2)
+        {
+            return "Seul membre de " + ville.getName() + " : la ville serait abandonnée.";
+        }
+        if (guerre(server, ville.getID()))
+        {
+            return ville.getName() + " est en guerre : personne ne la quitte avant la paix.";
+        }
+        final String cibleNom = nom(ville, cible);
+        final List<ColonyPlayer> restants = autres(ville, cible);
+        final MembresData data = MembresData.get(server);
+        final MembresData.Preavis preavis = data.preavis(ville.getID());
+        if (preavis != null && preavis.cible().equals(cible))
+        {
+            data.preavis(ville.getID(), null);
+        }
+        retirerMembre(server, ville, cible);
+        avis(server, cible, new MembresAvisPayload(MembresAvisPayload.T_RENVOYE, null, "", "Tu ne fais plus partie de " + ville.getName(),
+          "Tu peux rejoindre une autre ville sans attendre.", false, "", ""));
+        final JoueursVus.Vu vu = JoueursVus.get(server).de(cible);
+        for (final ColonyPlayer reste : restants)
+        {
+            avis(server, reste.getID(), new MembresAvisPayload(MembresAvisPayload.T_PARTI, cible, cibleNom, cibleNom + " a quitté la ville",
+              "Une place est libre dans ta ville.", false, tex(vu), sig(vu)));
+        }
+        synchroniser(server, ville, cible);
+        apresChangement(server, ville, cible);
+        return null;
+    }
+
+    /** /admin: a player without a town joins this one at once, as an accepted invitation would make him. */
+    @Nullable
+    public static String ajouterParAdmin(final MinecraftServer server, final IColony ville, final UUID cible, final String cibleNom)
+    {
+        final IColony actuelle = Membership.colonyOf(server, cible);
+        if (actuelle != null)
+        {
+            return actuelle.getID() == ville.getID() ? cibleNom + " est déjà membre de " + ville.getName() + "." : cibleNom + " est membre de " + actuelle.getName()
+                                                                                                                   + " : retire-le d'abord.";
+        }
+        if (Abandon.abandonnee(ville))
+        {
+            return ville.getName() + " est abandonnée : elle se reprend depuis son hôtel de ville.";
+        }
+        final MembresData data = MembresData.get(server);
+        if (Membership.members(ville).size() >= data.places(ville.getID()))
+        {
+            return ville.getName() + " n'a plus de place : ajoute-lui une place d'abord.";
+        }
+        final IPermissions perms = ville.getPermissions();
+        final ServerPlayer enLigne = server.getPlayerList().getPlayer(cible);
+        if (perms.getPlayers().containsKey(cible))
+        {
+            perms.setPlayerRank(cible, perms.getRankOfficer(), server.overworld());
+        }
+        else
+        {
+            perms.addPlayer(cible, cibleNom, perms.getRankOfficer());
+        }
+        data.attendre(cible, 0);
+        data.purgerAttentes(now());
+        final Set<Integer> villesTouchees = new LinkedHashSet<>();
+        for (final MembresData.Invitation autre : data.retirerToutes(cible))
+        {
+            villesTouchees.add(autre.ville);
+        }
+        final JoueursVus.Vu vu = JoueursVus.get(server).de(cible);
+        for (final ColonyPlayer membre : Membership.members(ville))
+        {
+            if (!membre.getID().equals(cible))
+            {
+                avis(server, membre.getID(), new MembresAvisPayload(MembresAvisPayload.T_REJOINT, cible, cibleNom, cibleNom + " a rejoint ta ville",
+                  "Vous la dirigez à deux.", true, tex(vu), sig(vu)));
+            }
+        }
+        if (enLigne != null)
+        {
+            enLigne.sendSystemMessage(net.minecraft.network.chat.Component.literal("L'Intendance t'a ajouté à " + ville.getName() + "."));
+        }
+        rafraichirInvitations(server, cible);
+        for (final int v : villesTouchees)
+        {
+            final IColony touchee = colonie(server, v);
+            if (touchee != null)
+            {
+                synchroniser(server, touchee);
+            }
+        }
+        synchroniser(server, ville, cible);
+        apresChangement(server, ville, cible);
+        return null;
+    }
+
+    /** /admin: the 24 h wait after leaving a town is over for this player. */
+    public static boolean leverAttente(final MinecraftServer server, final UUID joueur)
+    {
+        final MembresData data = MembresData.get(server);
+        if (data.attenteFin(joueur) <= now())
+        {
+            return false;
+        }
+        data.attendre(joueur, 0);
+        data.purgerAttentes(now());
+        final ServerPlayer p = server.getPlayerList().getPlayer(joueur);
+        if (p != null)
+        {
+            envoyer(p, etat(server, joueur));
+        }
+        return true;
+    }
+
     /** The notice ran out (in peace): the member leaves, without any waiting time. */
     static void appliquerPreavis(final MinecraftServer server, final IColony ville, final MembresData.Preavis preavis)
     {

@@ -47,6 +47,12 @@ public final class AdminShots
         {
             shot(targets, "guerres", "bas");
             shot(targets, "guerres", "confirmer");
+            shot(targets, "guerres", "liste");
+        }
+        if (all || arg.equals("joueurs"))
+        {
+            shot(targets, "joueurs", "liste");
+            shot(targets, "joueurs", "bas");
         }
         if (all || arg.equals("donjons"))
         {

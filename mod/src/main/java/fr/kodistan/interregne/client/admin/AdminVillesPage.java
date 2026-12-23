@@ -37,7 +37,7 @@ final class AdminVillesPage extends AdminPage
             y += Ui.banner(g, s.font(), x, y, width, Ui.State.WAIT, "Aucune ville", "personne n'a encore fondé de ville sur ce serveur.");
             return y + 14 + 4;
         }
-        y = places(g, mx, my, x, y, width) + 6;
+        y = places(g, mx, my, x, y, width) + 8;
         y = s.note(g, p.villes().size() + (p.villes().size() > 1 ? " villes" : " ville")
           + ". Clique une ville pour la choisir dans les onglets Tests et Guerres.", x, y, width) + 4;
         for (final AdminVillesPayload.VilleRow row : p.villes())
@@ -71,8 +71,57 @@ final class AdminVillesPage extends AdminPage
         bx += figureW + 6;
         s.button(g, mx, my, bx, y, "+", Ui.ButtonStyle.SECONDARY, row.places() < Regles.PLACES_MAX, "Maximum atteint",
           () -> ClientAdmin.act(AdminAction.PLACES, id, "", 1));
-        return y + AdminScreen.BH;
+        y += AdminScreen.BH + 3;
+
+        // The town hall's level, one click
+        final int levelsW = s.segmentedW(LEVELS);
+        g.drawString(s.font(), s.fitText("Hôtel de ville", width - levelsW - 8), x, y + 3, Palette.MUTED, false);
+        s.segmented(g, mx, my, x + width - levelsW, y, LEVELS, row.thLevel() - 1, i -> ClientAdmin.act(AdminAction.NIVEAU_HDV, id, "", i + 1));
+        if (s.over(mx, my, x + width - levelsW, y, levelsW, AdminScreen.BH))
+        {
+            s.hint = "Débloque ce que ce niveau débloque. Le bâtiment garde son apparence.";
+        }
+        y += AdminScreen.BH + 3;
+
+        // Citizens: how many, and those who slow the town down
+        int cx = x;
+        final String people = row.citoyens() + (row.citoyens() > 1 ? " habitants" : " habitant");
+        g.drawString(s.font(), people, cx, y + 3, Palette.INK, false);
+        cx += s.font().width(people) + 8;
+        if (row.malades() > 0)
+        {
+            cx += Ui.chip(g, s.font(), cx, y + 1, row.malades() + (row.malades() > 1 ? " malades" : " malade"), Ui.State.BAD) + 3;
+        }
+        if (row.affames() > 0 && cx + s.font().width(row.affames() + " affamés") + 8 <= x + width)
+        {
+            Ui.chip(g, s.font(), cx, y + 1, row.affames() + (row.affames() > 1 ? " affamés" : " affamé"), Ui.State.WAIT);
+        }
+        y += AdminScreen.BH + 3;
+
+        // Members, each taken out in two clicks
+        final boolean alone = row.gens().size() < 2;
+        for (final AdminVillesPayload.Membre m : row.gens())
+        {
+            final int bw = s.confirmW("Retirer", "Confirmer");
+            final boolean owner = m.nom().equals(row.owner());
+            final String mark = owner ? "  propriétaire" : "";
+            final int textW = width - bw - 8;
+            final String shown = s.fitText(m.nom(), textW - s.font().width(mark));
+            g.drawString(s.font(), shown, x + 6, y + 3, Palette.INK, false);
+            if (owner && s.font().width(shown) + s.font().width(mark) + 6 <= textW)
+            {
+                g.drawString(s.font(), mark, x + 6 + s.font().width(shown), y + 3, Palette.MUTED, false);
+            }
+            final String who = m.uuid().toString();
+            s.confirm(g, mx, my, x + width - bw, y, "membre-" + who, "Retirer", "Confirmer", Ui.ButtonStyle.DANGER, !alone,
+              alone ? "Seul membre : la ville serait abandonnée." : "Quitte la ville tout de suite, sans préavis ni attente de 24 h.",
+              () -> ClientAdmin.act(AdminAction.JOUEUR_RETIRER, who, "", 0));
+            y += AdminScreen.BH + 2;
+        }
+        return s.note(g, "Pour ajouter un joueur : onglet Joueurs.", x, y + 1, width);
     }
+
+    private static final java.util.List<String> LEVELS = java.util.List.of("1", "2", "3", "4", "5");
 
     private void row(final GuiGraphics g, final int mx, final int my, final int x, final int y, final int width, final AdminVillesPayload.VilleRow row)
     {
