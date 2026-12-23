@@ -165,13 +165,13 @@ public final class PlacementOverlap
 
     /**
      * A building's box counts as a neighbour of a footprint for the plateau snapping when the horizontal gap between them is
-     * at most {@code terrain.Sol.MARGE} columns on both axes (as client.build.SolApercu).
+     * at most {@code terrain.Sol.MARGE_MAX} columns on both axes (as client.build.SolApercu): the widest slope reaches that far.
      */
     public static boolean voisin(final BoundingBox autre, final BoundingBox emprise)
     {
         final int dx = Math.max(0, Math.max(emprise.minX() - autre.maxX(), autre.minX() - emprise.maxX()));
         final int dz = Math.max(0, Math.max(emprise.minZ() - autre.maxZ(), autre.minZ() - emprise.maxZ()));
-        return Math.max(dx, dz) <= fr.kodistan.interregne.terrain.Sol.MARGE;
+        return Math.max(dx, dz) <= fr.kodistan.interregne.terrain.Sol.MARGE_MAX;
     }
 
     /**

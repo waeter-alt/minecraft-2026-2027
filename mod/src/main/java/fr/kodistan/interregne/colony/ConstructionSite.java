@@ -530,9 +530,12 @@ public final class ConstructionSite implements Site
         }
         final SolAuto.Etude etude;
         final Sol.Plan plan;
+        final long debut = System.nanoTime();
+        // The build tool's study, when it just refused nothing for this very placement: the ground is read once per placement
+        final boolean reprise = SolAuto.gardee(level, order.getStructurePack(), order.getStructurePath(), order.getLocation(), order.getRotationMirror());
         try
         {
-            etude = SolAuto.etudier(level, colony, handler.getBluePrint(), order.getStructurePack(), order.getStructurePath(), order.getLocation(),
+            etude = SolAuto.reprendre(level, colony, handler.getBluePrint(), order.getStructurePack(), order.getStructurePath(), order.getLocation(),
               order.getRotationMirror());
             plan = etude.plan();
         }
@@ -550,8 +553,10 @@ public final class ConstructionSite implements Site
             return;
         }
         terrassement = new Terrassier.Travail(level, plan.cibles(), plan.hauteur(), colony.getID(), order.getLocation());
-        InterregneMod.LOGGER.info("Sol automatique : {} en {}, P {}, {} blocs de sol, {} colonnes, {} blocs à poser", order.getStructurePath(),
-          order.getLocation(), plan.hauteur(), plan.blocs(), plan.cibles().size(), terrassement.total());
+        InterregneMod.LOGGER.info("Sol automatique : {} en {}, P {}, {} ({}), marge {}, pente {} %, {} blocs de sol, {} colonnes, {} blocs à poser, "
+                                    + "lu et planifié en {} ms", order.getStructurePath(), order.getLocation(), plan.hauteur(), etude.mode(),
+          reprise ? "étude de la baguette reprise" : "étude relue", plan.marge(), plan.pente(), plan.blocs(), plan.cibles().size(), terrassement.total(),
+          String.format(java.util.Locale.ROOT, "%.1f", (System.nanoTime() - debut) / 1e6));
         level.sendParticles(ParticleTypes.POOF, center.getX() + 0.5, plan.hauteur() + 1.5, center.getZ() + 0.5, 40, area.getXsize() / 4, 0.5,
           area.getZsize() / 4, 0.05);
         level.playSound(null, center, SoundEvents.GRAVEL_BREAK, SoundSource.BLOCKS, 1.0F, 0.7F);
