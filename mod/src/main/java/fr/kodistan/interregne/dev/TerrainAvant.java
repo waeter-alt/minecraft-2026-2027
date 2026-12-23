@@ -68,7 +68,8 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
       {"foret", "fundamentals/residence1.blueprint"},
       {"creux", "fundamentals/cook1.blueprint"},
       {"rive", "fundamentals/lumberjack1.blueprint"},
-      {"douce", "fundamentals/residence1.blueprint"},
+      // L'habitation de La Comté (butte d'herbe montée par le plan lui-même) : le fossé à son pied de la partie j3
+      {"douce", "fundamentals/house1.blueprint", "Shire"},
       {TerrainAccidente.RAIDE, "fundamentals/residence1.blueprint"},
       {TerrainAccidente.CREUX_BOISE, "fundamentals/residence1.blueprint"}};
     private static final long TIMEOUT = 30000;
@@ -78,7 +79,7 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
         HOTEL, POSES, CHANTIERS, FINI
     }
 
-    private record Pose(String spot, String path, BlockPos anchor, int sol, Blueprint plan)
+    private record Pose(String spot, String pack, String path, BlockPos anchor, int sol, Blueprint plan)
     {
     }
 
@@ -125,7 +126,7 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
         joueur.setGameMode(GameType.CREATIVE);
         joueur.moveTo(plat.getX() + 0.5, plat.getY() + 1, plat.getZ() + 0.5);
 
-        final Pose hotel = baguette(level, null, pose(level, "plat", TOWNHALL, plat));
+        final Pose hotel = baguette(level, null, pose(level, "plat", PACK, TOWNHALL, plat));
         if (hotel == null)
         {
             done = true;
@@ -133,7 +134,7 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
         }
         poses.add(hotel);
         lire(level, hotel);
-        new SurvivalHandler().handle(plan(level, TOWNHALL), PACK, TOWNHALL, false, level, joueur, hotel.anchor(), RotationMirror.NONE);
+        new SurvivalHandler().handle(plan(level, PACK, TOWNHALL), PACK, TOWNHALL, false, level, joueur, hotel.anchor(), RotationMirror.NONE);
         ((CreateColonyMessageInvoker) new CreateColonyMessage(hotel.anchor(), false, "Terrain accidenté", PACK, TOWNHALL)).interregne$execute(null, joueur);
         colony = IColonyManager.getInstance().getColonyByPosFromWorld(level, hotel.anchor());
         if (colony == null)
@@ -153,7 +154,7 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
                 lines.add("FAIL emplacement " + p[0] + " absent de " + TerrainAccidente.FILE);
                 continue;
             }
-            final Pose pose = pose(level, p[0], p[1], spot);
+            final Pose pose = pose(level, p[0], p.length > 2 ? p[2] : PACK, p[1], spot);
             if (pose != null)
             {
                 poses.add(pose);
@@ -163,12 +164,12 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
     }
 
     @Nullable
-    private Blueprint plan(final ServerLevel level, final String path)
+    private Blueprint plan(final ServerLevel level, final String pack, final String path)
     {
-        final Blueprint plan = StructurePacks.getBlueprint(PACK, path, true, level.registryAccess());
+        final Blueprint plan = StructurePacks.getBlueprint(pack, path, true, level.registryAccess());
         if (plan == null)
         {
-            lines.add("FAIL plan introuvable : " + PACK + " / " + path);
+            lines.add("FAIL plan introuvable : " + pack + " / " + path);
         }
         return plan;
     }
@@ -176,16 +177,16 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
     /** Le terrain d'avant cette pose, gardé pour (d) et (e). */
     private void lire(final ServerLevel level, final Pose pose)
     {
-        final fr.kodistan.interregne.terrain.SolAuto.Etude etude = fr.kodistan.interregne.terrain.SolAuto.etudier(level, colony, pose.plan(), PACK,
+        final fr.kodistan.interregne.terrain.SolAuto.Etude etude = fr.kodistan.interregne.terrain.SolAuto.etudier(level, colony, pose.plan(), pose.pack(),
           pose.path(), pose.anchor(), RotationMirror.NONE);
         avants.put(pose.spot(), ControleBati.avant(level, etude.emprise(), etude.hauteur(), ControleBati.TERRE_MARGE));
     }
 
     /** Où la baguette pose ce plan quand on vise le sol au centre de cet emplacement (rotation d'origine). */
     @Nullable
-    private Pose pose(final ServerLevel level, final String spot, final String path, final BlockPos centre)
+    private Pose pose(final ServerLevel level, final String spot, final String pack, final String path, final BlockPos centre)
     {
-        final Blueprint plan = plan(level, path);
+        final Blueprint plan = plan(level, pack, path);
         if (plan == null)
         {
             return null;
@@ -195,7 +196,7 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
         final int z = centre.getZ() - plan.getSizeZ() / 2 + offset.getZ();
         final int sol = Terrain.probe(level, x, z).ground();
         final BlockPos anchor = new BlockPos(x, sol + BlueprintTagUtils.getGroundAnchorOffset(plan, 1), z);
-        return new Pose(spot, path, anchor, sol, plan);
+        return new Pose(spot, pack, path, anchor, sol, plan);
     }
 
     /**
@@ -209,20 +210,20 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
         {
             return pose;
         }
-        final int p = fr.kodistan.interregne.terrain.SolAuto.hauteurConseillee(level, ville, pose.plan(), PACK, pose.path(), pose.anchor(),
+        final int p = fr.kodistan.interregne.terrain.SolAuto.hauteurConseillee(level, ville, pose.plan(), pose.pack(), pose.path(), pose.anchor(),
           RotationMirror.NONE);
         if (p == fr.kodistan.interregne.terrain.Sol.SANS_HAUTEUR)
         {
             return pose;
         }
         final int decalage = pose.anchor().getY() - pose.sol();
-        return new Pose(pose.spot(), pose.path(), pose.anchor().atY(p + decalage), p, pose.plan());
+        return new Pose(pose.spot(), pose.pack(), pose.path(), pose.anchor().atY(p + decalage), p, pose.plan());
     }
 
     /** Pour un refus du sol : P, la hauteur conseillée et les colonnes de l'emprise les plus profondes sous P. */
     private String diagnostic(final ServerLevel level, final Pose pose)
     {
-        final fr.kodistan.interregne.terrain.SolAuto.Etude etude = fr.kodistan.interregne.terrain.SolAuto.etudier(level, colony, pose.plan(), PACK,
+        final fr.kodistan.interregne.terrain.SolAuto.Etude etude = fr.kodistan.interregne.terrain.SolAuto.etudier(level, colony, pose.plan(), pose.pack(),
           pose.path(), pose.anchor(), RotationMirror.NONE);
         final fr.kodistan.interregne.terrain.Sol.Emprise e = etude.emprise();
         final List<String> pires = new ArrayList<>();
@@ -288,7 +289,7 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
                 poses.set(next++, pose);
                 recus.clear();
                 lire(level, pose);
-                new SurvivalHandler().handle(plan(level, pose.path()), PACK, pose.path(), false, level, joueur, pose.anchor(), RotationMirror.NONE);
+                new SurvivalHandler().handle(plan(level, pose.pack(), pose.path()), pose.pack(), pose.path(), false, level, joueur, pose.anchor(), RotationMirror.NONE);
                 final IBuilding building = colony.getBuildingManager().getBuilding(pose.anchor());
                 lines.add("pose " + pose.path() + " sur " + pose.spot() + " en " + pose.anchor().toShortString() + " (sol visé Y " + pose.sol() + ") : "
                             + (building == null ? "REFUSÉE" : "acceptée") + (recus.isEmpty() ? "" : ", reçu : " + recus));
@@ -367,6 +368,7 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
             finis++;
             nue += mesure.terreNue();
             out.add("MESURE " + pose.spot() + " : " + mesure.ligne());
+            out.add("MESURE " + pose.spot() + " : " + fosse(level, pose));
             poses(level, pose, shots, cuts);
         }
         final int acceptes = poses.size() - refus.size();
@@ -452,6 +454,47 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
         }
         final double oeil = pose.sol() + plan.getSizeY() * 0.3;
         cuts.add(look(name + "-coupe", cx, oeil, z0 + back, cx, oeil - 1, z0 - 1));
+    }
+
+    /**
+     * Le fossé au pied d'un plan qui monte lui-même son bord (butte de La Comté, partie j3) : colonnes qui touchent la boîte
+     * du plan dont le sol finit plus bas que le haut du sol que le plan pose sur sa colonne de bord voisine.
+     */
+    private static String fosse(final ServerLevel level, final Pose pose)
+    {
+        final fr.kodistan.interregne.terrain.Sol.Bords bords = fr.kodistan.interregne.terrain.RegleSol.bords(pose.plan(), pose.anchor(), RotationMirror.NONE);
+        final Blueprint plan = pose.plan();
+        final BlockPos o = pose.anchor().subtract(plan.getPrimaryBlockOffset());
+        final int x0 = o.getX();
+        final int z0 = o.getZ();
+        final int x1 = x0 + plan.getSizeX() - 1;
+        final int z1 = z0 + plan.getSizeZ() - 1;
+        int bord = 0;
+        int fosse = 0;
+        int max = 0;
+        for (int z = z0 - 1; z <= z1 + 1; z++)
+        {
+            for (int x = x0 - 1; x <= x1 + 1; x++)
+            {
+                if (x >= x0 && x <= x1 && z >= z0 && z <= z1)
+                {
+                    continue;
+                }
+                final int haut = bords.en(Math.max(x0, Math.min(x1, x)), Math.max(z0, Math.min(z1, z)));
+                if (haut == fr.kodistan.interregne.terrain.Sol.SANS_HAUTEUR)
+                {
+                    continue;
+                }
+                bord++;
+                final int sol = Terrain.probe(level, x, z).ground();
+                if (sol < haut)
+                {
+                    fosse++;
+                    max = Math.max(max, haut - sol);
+                }
+            }
+        }
+        return String.format(Locale.ROOT, "(g) fossé : %d colonnes au pied d'un bord de plan en butte, %d plus basses que ce bord (max -%d)", bord, fosse, max);
     }
 
     /** Vrai si cette colonne est dans la boîte d'un plan posé (2 blocs de marge) : la caméra n'y verrait qu'un mur. */
