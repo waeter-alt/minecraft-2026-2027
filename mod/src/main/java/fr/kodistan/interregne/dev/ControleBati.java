@@ -45,7 +45,7 @@ import java.util.Locale;
  *   bâtiment (le bloc de terrain sur lequel le plan est posé) : nombre et dépassement max ;</li>
  *   <li>(d) la plus haute marche créée au bord de l'emprise et dans la marge : entre deux colonnes voisines (au moins une hors
  *   de l'emprise au niveau max), dont l'une a changé et dont l'écart a grandi, l'écart final (une eau compte par sa surface) ;</li>
- *   <li>(e) les colonnes de la marge (au-delà de la marge plate) montées de plus de {@code ravinProfondeur} : le sol laisse
+ *   <li>(e) les colonnes de la marge (au-delà de la marge plate et du tablier) montées de plus de {@code ravinProfondeur} : le sol laisse
  *   un ravin plus profond plutôt que de le combler (un déblai, lui, peut descendre autant que le relief le demande) ;</li>
  *   <li>(f) les blocs de terre nue en surface ({@link #terreNue}) dans la boîte du plan, sauf là où le plan nomme lui-même de
  *   la terre, et sur le sol des {@value #TERRE_MARGE} colonnes autour (la plus large marge qu'un talus puisse prendre, pour
@@ -223,7 +223,8 @@ public final class ControleBati
                 {
                     continue;
                 }
-                if (e.distance(x, z) > 1 && ap - av > ravin)
+                // Le tablier se remplit jusqu'à la profondeur d'une faille (Sol.remblaiTablier) : seul le reste de la marge compte
+                if (e.distance(x, z) > 1 && !Sol.dansLeTablier(e, x, z) && ap - av > ravin)
                 {
                     trop++;
                     tropMax = Math.max(tropMax, ap - av);
@@ -369,6 +370,10 @@ public final class ControleBati
                 }
                 if (vide > 0)
                 {
+                    if (vide > 4)
+                    {
+                        exemple(exemples, "vide de " + vide + " sous " + (origine.getX() + x) + " " + (origine.getY() + bas) + " " + (origine.getZ() + z));
+                    }
                     colonnesVide++;
                     videMax = Math.max(videMax, vide);
                     videTotal += vide;

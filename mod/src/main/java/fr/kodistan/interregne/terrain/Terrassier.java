@@ -547,8 +547,74 @@ public final class Terrassier
             }
             // Une seule famille pour toute la face (partie j1 de la v1 : bandes verticales de grès dans la pierre)
             lieu.sable = murs == 0 ? null : 2 * sables > murs;
+            cibles = semelles(cibles);
             cibles = pied(lieu, cibles);
             abattage = new Abattage(lieu, cibles, ecrivain);
+        }
+
+        /**
+         * Une colonne de la plateforme déjà à P n'est pas dans le plan, donc sans semelle. Sur une voûte d'un bloc (une
+         * grotte juste sous le sol), le plan qui vide sa propre boîte au niveau du sol (sous un débord de toit) ouvrait la
+         * grotte sous le bâtiment : 17 blocs de vide à {@code creux24} (T9). Toute colonne à P, de sol naturel, posée sur
+         * du vide et prise entre deux colonnes de la plateforme (sur sa ligne ou sa colonne) reçoit donc la sienne.
+         */
+        private List<Sol.Cible> semelles(final List<Sol.Cible> cibles)
+        {
+            final int p = lieu.plateau;
+            final Set<Long> plate = new HashSet<>();
+            int minX = Integer.MAX_VALUE;
+            int minZ = Integer.MAX_VALUE;
+            int maxX = Integer.MIN_VALUE;
+            int maxZ = Integer.MIN_VALUE;
+            for (final Sol.Cible c : cibles)
+            {
+                if (c.nature() == Sol.Nature.PLATEFORME && c.cible() == p)
+                {
+                    plate.add(cle(c.x(), c.z()));
+                    minX = Math.min(minX, c.x());
+                    minZ = Math.min(minZ, c.z());
+                    maxX = Math.max(maxX, c.x());
+                    maxZ = Math.max(maxZ, c.z());
+                }
+            }
+            if (plate.isEmpty())
+            {
+                return cibles;
+            }
+            final List<Sol.Cible> out = new ArrayList<>(cibles);
+            final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            for (int z = minZ + 1; z < maxZ; z++)
+            {
+                for (int x = minX + 1; x < maxX; x++)
+                {
+                    if (colonnes.contains(cle(x, z)))
+                    {
+                        continue;
+                    }
+                    final boolean entre = plate(plate, x, z, -1, 0, minX, minZ, maxX, maxZ) && plate(plate, x, z, 1, 0, minX, minZ, maxX, maxZ)
+                                            || plate(plate, x, z, 0, -1, minX, minZ, maxX, maxZ) && plate(plate, x, z, 0, 1, minX, minZ, maxX, maxZ);
+                    if (!entre || !terreau(level.getBlockState(pos.set(x, p, z))) || !level.getBlockState(pos.set(x, p - 1, z)).isAir())
+                    {
+                        continue;
+                    }
+                    out.add(new Sol.Cible(x, z, p, p, Sol.Nature.PLATEFORME, false));
+                    colonnes.add(cle(x, z));
+                }
+            }
+            return out;
+        }
+
+        private static boolean plate(final Set<Long> plate, final int x, final int z, final int dx, final int dz, final int minX, final int minZ,
+          final int maxX, final int maxZ)
+        {
+            for (int cx = x + dx, cz = z + dz; cx >= minX && cz >= minZ && cx <= maxX && cz <= maxZ; cx += dx, cz += dz)
+            {
+                if (plate.contains(cle(cx, cz)))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private void terminer()

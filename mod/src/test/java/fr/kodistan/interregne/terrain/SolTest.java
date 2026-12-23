@@ -466,7 +466,8 @@ class SolTest
             {
                 continue;
             }
-            assertTrue(c.z() < -3 || c.z() > 12, "escarpement devant le bâtiment : " + c);
+            // Au bord extérieur (les 4 dernières colonnes de la marge), les lignes de niveau courbées peuvent arriver un bloc court
+            assertTrue(c.z() < -3 || c.z() > 12 || m.emprise.distance(c.x(), c.z()) >= plan.marge() - 4, "escarpement devant le bâtiment : " + c);
             boolean contreLaissee = false;
             for (final int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
             {
@@ -481,7 +482,9 @@ class SolTest
 
     /**
      * Sur chaque rangée devant le bâtiment (z de 0 à 9), de l'emprise au bord de la carte : le sol final va dans un seul
-     * sens, une marche d'un bloc au plus, et le replat entre l'emprise et l'ancienne marche (x de 11 à 14) a bougé.
+     * sens, une marche d'un bloc au plus, et le replat entre l'emprise et l'ancienne marche (x de 11 à 14) a bougé. Seule
+     * exception : au bord extérieur du talus (les 4 dernières colonnes de la marge), là où les lignes de niveau courbées
+     * arrivent un bloc trop court, un escarpement de 2 au plus contre la falaise laissée.
      */
     private static void rampeDevantLeBatiment(final Monde m, final Plan plan, final int sens)
     {
@@ -494,7 +497,10 @@ class SolTest
             {
                 final Cible c = f.get(cle(x, z));
                 final int y = c != null ? c.cible() : m.en(x, z).sol();
-                assertTrue((y - avant) * sens >= 0 && Math.abs(y - avant) <= 1, "marche de " + avant + " à " + y + " en " + x + "," + z);
+                final boolean bord = x - 9 >= plan.marge() - 4 && Math.abs(y - avant) <= 2
+                                       && (c != null && c.nature() == Nature.SOUTENEMENT
+                                             || f.get(cle(x - 1, z)) != null && f.get(cle(x - 1, z)).nature() == Nature.SOUTENEMENT);
+                assertTrue((y - avant) * sens >= 0 && (Math.abs(y - avant) <= 1 || bord), "marche de " + avant + " à " + y + " en " + x + "," + z);
                 if (x >= 11 && x <= 14 && y != 70)
                 {
                     replat++;
@@ -877,8 +883,55 @@ class SolTest
         assertNotEquals(Verdict.REFUS, plan.verdict());
         for (final Cible c : plan.cibles())
         {
-            assertTrue(c.x() < 11 || c.cible() == c.sol(), "vide comblé : " + c);
+            // Seul le tablier (une à trois colonnes) est rempli devant la façade ; au-delà, la falaise reste
+            assertTrue(c.x() < 11 || c.cible() == c.sol() || dansLeTablier(m.emprise, c.x(), c.z()) && c.cible() == 70, "vide comblé : " + c);
         }
+    }
+
+    @Test
+    void tablierRempliAuBordDUnTrou()
+    {
+        // Un trou de 20 sous P à 2 colonnes de l'emprise (creux24 de T9) : le tablier est rempli à P, la paroi recule d'autant
+        final Monde m = new Monde(new Emprise(0, 0, 9, 9), (x, z) -> x >= 11 ? 50 : 70);
+        final Plan plan = m.plan(70);
+        int remplies = 0;
+        for (int z = 0; z <= 9; z++)
+        {
+            final Cible c = cibleEn(plan, 11, z);
+            if (dansLeTablier(m.emprise, 11, z))
+            {
+                assertEquals(70, c.cible(), "tablier en 11," + z);
+                remplies++;
+            }
+        }
+        assertTrue(remplies >= 5, "tablier rempli sur " + remplies + " colonnes");
+        m.sansMarche(plan);
+        rejoueSiBouge(m, 70);
+    }
+
+    @Test
+    void gradinsNonParallelesSurPenteForte()
+    {
+        // Versant d'un bloc par colonne : les lignes de niveau du déblai ne longent plus le bâtiment
+        final Monde m = versant(1.0);
+        final int p = hauteurConseillee(m.carte(), m.emprise, null);
+        final Plan plan = m.plan(p);
+        final Map<Long, Cible> f = m.parColonne(plan);
+        for (final int niveau : new int[] {5, 6})
+        {
+            final Set<Integer> ou = new HashSet<>();
+            for (int z = 0; z <= 11; z++)
+            {
+                int x = 16;
+                while (x < 16 + MARGE_MAX && (f.containsKey(cle(x, z)) ? f.get(cle(x, z)).cible() : m.en(x, z).sol()) < p + niveau)
+                {
+                    x++;
+                }
+                ou.add(x);
+            }
+            assertTrue(ou.size() >= 3, "ligne de niveau " + niveau + " droite : " + ou);
+        }
+        m.sansMarche(plan);
     }
 
     @Test
@@ -892,7 +945,8 @@ class SolTest
         {
             if (m.emprise.distance(c.x(), c.z()) > 1)
             {
-                assertTrue(c.cible() - c.sol() <= R.ravinProfondeur(), "colonne de marge trop remontée : " + c);
+                assertTrue(c.cible() - c.sol() <= (dansLeTablier(m.emprise, c.x(), c.z()) ? remblaiTablier(R) : R.ravinProfondeur()),
+                  "colonne de marge trop remontée : " + c);
             }
             if (c.z() >= 2 && c.z() <= 7)
             {

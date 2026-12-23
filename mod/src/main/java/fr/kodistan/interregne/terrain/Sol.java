@@ -11,9 +11,12 @@ import java.util.List;
  *
  * <h2>Forme</h2>
  * <ul>
- *   <li><b>Plateforme</b> : l'emprise, la colonne qui la touche, et un tablier irrégulier d'une à trois colonnes, mis à P.</li>
+ *   <li><b>Plateforme</b> : l'emprise, la colonne qui la touche, et un tablier irrégulier d'une à trois colonnes, mis à P.
+ *   Le tablier est rempli jusqu'à {@link #remblaiTablier} (la profondeur d'une faille), le reste de la marge jusqu'à
+ *   {@code ravinProfondeur} seulement.</li>
  *   <li><b>Talus</b> : autour, une colonne n'est touchée que si son sol sort de {@code [P − e, P + e]}, où l'écart {@code e}
- *   croît avec la distance (comptée sur un rectangle aux coins arrondis, plus un bruit) à raison de {@code pente} blocs
+ *   croît avec la distance (comptée sur un rectangle aux coins arrondis, plus un bruit ; sur pente forte, comptée pas à
+ *   pas à un coût irrégulier, voir {@link #AVANCEE}) à raison de {@code pente} blocs
  *   par colonne. Deux colonnes voisines n'ont jamais plus d'un bloc d'écart permis de différence. Une marche que ce
  *   rapprochement laisse entre deux colonnes du talus (replat au pied d'une falaise à portée, ou au bord d'une chute) est
  *   raccordée en rampe ({@code rampe}) : le replat monte à la rencontre de la falaise rabotée, ou descend vers la chute
@@ -91,6 +94,21 @@ public final class Sol
     private static final double MONTEE_ONDULE = 8.0;
     /** Plus grande variation de l'ondulation entre deux colonnes voisines. */
     private static final double PENTE_ONDULE = ONDULE / PAS_ONDULE + ONDULE / 2 / MONTEE_ONDULE;
+    private static final int SEL_AVANCEE = 0x5017A6;
+    /**
+     * Sur une pente forte, l'ondulation ne peut plus agir (elle ferait des marches de 2) : la distance du talus y est
+     * comptée pas à pas, chaque colonne coûtant de 1 à {@code 1 − AVANCEE} selon un bruit de longueur d'onde
+     * {@link #PAS_AVANCEE}. Là où elle coûte moins, la marche est plus large : le replat avance, les lignes de niveau se
+     * courbent, et deux voisines restent à un bloc d'écart au plus (un pas ne coûte jamais plus d'une colonne).
+     */
+    private static final double AVANCEE = 0.6;
+    private static final int PAS_AVANCEE = 6;
+    /**
+     * L'avancée la plus grande, en colonnes : au-delà, la distance irrégulière suit la droite à ce retard près. Le bord
+     * extérieur du talus reste ainsi à la même distance partout (la pente retenue le rejoint sur chaque rangée) ; seules
+     * les premières lignes de niveau, celles qu'on voit devant le bâtiment, se courbent.
+     */
+    private static final double AVANCEE_MAX = 4;
     /** Rayon des coins arrondis du rectangle sur lequel le talus compte ses distances (plafonné au demi petit côté). */
     private static final double ARRONDI = 8;
     /** Part de l'anneau extérieur qui peut ne pas être au repos, en pour cent. */
@@ -486,6 +504,18 @@ public final class Sol
 
     private static final int[][] COTES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
+    /** Le plus grand remblai d'une colonne du tablier (ailleurs dans la marge : {@code ravinProfondeur}). */
+    public static int remblaiTablier(final Reglages reglages)
+    {
+        return Math.max(reglages.ravinProfondeur(), reglages.failleProfondeur());
+    }
+
+    /** La colonne est-elle dans le tablier irrégulier (ou plus près) de cette emprise : le même calcul que le plan. */
+    public static boolean dansLeTablier(final Emprise emprise, final int x, final int z)
+    {
+        return emprise.distance(x, z) <= 1 + 2.0 * Bruit.lisse(x, z, PAS_TABLIER, SEL_TABLIER);
+    }
+
     /**
      * Ce qui ne dépend que de la place : distances, écart permis avant la pente, tablier. Calculé une fois par plan.
      */
@@ -495,6 +525,10 @@ public final class Sol
         final double[] dist;
         /** Distance au rectangle arrondi, comptée à partir de la colonne qui touche l'emprise : ce que la pente multiplie. */
         final double[] loin;
+        /** Comme {@link #loin}, mais comptée pas à pas avec le coût irrégulier de {@link #AVANCEE}. */
+        final double[] avance;
+        /** Le coût d'un pas de {@link #avance} sur cette colonne, de {@code 1 − AVANCEE} à 1. */
+        final double[] cout;
         /** Décalage des lignes de niveau, en colonnes, avant dosage par la pente. */
         final double[] ondule;
         /** Bruit centré de l'écart permis, en blocs pour une pente nulle : il s'efface à mesure que la pente monte. */
@@ -537,6 +571,70 @@ public final class Sol
                 ordre[i] = i;
             }
             Arrays.sort(ordre, (a, b) -> Double.compare(dist[a], dist[b]));
+            cout = new double[n];
+            avance = avance(carte, loin, cout);
+        }
+
+        /** Distance pas à pas (huit voisines) depuis les colonnes où {@code loin} est nulle, au coût irrégulier. */
+        private static double[] avance(final Carte carte, final double[] loin, final double[] cout)
+        {
+            final int w = carte.largeur();
+            final int h = carte.profondeur();
+            final int n = w * h;
+            final double[] d = new double[n];
+            final java.util.PriorityQueue<double[]> file = new java.util.PriorityQueue<>((a, b) -> Double.compare(a[0], b[0]));
+            for (int i = 0; i < n; i++)
+            {
+                final float b = Bruit.lisse(carte.minX() + i % w, carte.minZ() + i / w, PAS_AVANCEE, SEL_AVANCEE);
+                cout[i] = 1 - AVANCEE * Math.max(0, Math.min(1, 2 * b - 0.4));
+                d[i] = loin[i] <= 0 ? 0 : Double.POSITIVE_INFINITY;
+                if (d[i] == 0)
+                {
+                    file.add(new double[] {0, i});
+                }
+            }
+            while (!file.isEmpty())
+            {
+                final double[] t = file.poll();
+                final int i = (int) t[1];
+                if (t[0] > d[i])
+                {
+                    continue;
+                }
+                for (int dz = -1; dz <= 1; dz++)
+                {
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        final int nx = i % w + dx;
+                        final int nz = i / w + dz;
+                        if (dx == 0 && dz == 0 || nx < 0 || nz < 0 || nx >= w || nz >= h)
+                        {
+                            continue;
+                        }
+                        final int j = nx + w * nz;
+                        final double v = d[i] + (dx != 0 && dz != 0 ? Math.sqrt(2) : 1) * (cout[i] + cout[j]) / 2;
+                        if (v < d[j])
+                        {
+                            d[j] = v;
+                            file.add(new double[] {v, j});
+                        }
+                    }
+                }
+            }
+            return d;
+        }
+
+        /** Part de l'ondulation (et de la distance droite) pour cette pente ; le reste va à la distance irrégulière. */
+        static double dosage(final int pente)
+        {
+            final double k = Math.max(0.01, pente / 100.0);
+            return Math.max(0, Math.min(1, (0.38 - 0.39 * k) / (k * PENTE_ONDULE)));
+        }
+
+        /** Combien l'écart permis gagne, par colonne de distance, en allant de i à sa voisine j : ce que la rampe doit suivre. */
+        double pas(final double dosage, final int i, final int j)
+        {
+            return dosage + (1 - dosage) * (cout[i] + cout[j]) / 2;
         }
 
         /** L'écart à P permis à cette colonne pour cette pente, jamais plus que son nombre de pas jusqu'à la plateforme. */
@@ -545,9 +643,9 @@ public final class Sol
             // Sans l'ondulation, les lignes de niveau longent le rectangle arrondi : de longs gradins droits parallèles au
             // bâtiment. Elle est dosée pour qu'entre deux voisines l'écart change de moins d'un bloc :
             // k (1 + f × PENTE_ONDULE) + 0,61 (1 − k) ≤ 0,99, donc pleine sur une pente douce, nulle vers un bloc par colonne.
-            final double k = Math.max(0.01, pente / 100.0);
-            final double f = Math.max(0, Math.min(1, (0.38 - 0.39 * k) / (k * PENTE_ONDULE)));
-            final double l = Math.max(0, loin[i] + f * ondule[i]);
+            final double f = dosage(pente);
+            // Ce que l'ondulation ne peut plus faire, la distance irrégulière le fait : même pente entre voisines (au plus 1)
+            final double l = Math.max(0, f * loin[i] + (1 - f) * Math.max(avance[i], loin[i] - AVANCEE_MAX) + f * ondule[i]);
             final int e = (int) Math.floor((pente * l + (100 - pente) * bruit[i]) / 100.0);
             return Math.max(0, Math.min(pas[i], e));
         }
@@ -584,7 +682,9 @@ public final class Sol
                     modifie[i] = p != c.sol() || c.a(EAU);
                 }
             }
-            else if (f.tablier[i] && c.terre() && !digues[i] && p - c.sol() <= reglages.ravinProfondeur() && !rive(cols, w, h, i))
+            // Le tablier est rempli jusqu'à la profondeur d'une faille, pas seulement d'un ravin : un bâtiment au bord d'un trou
+            // garde une à trois colonnes de sol devant sa façade au lieu d'une paroi à son pied (creux24 de T9)
+            else if (f.tablier[i] && c.terre() && !digues[i] && p - c.sol() <= remblaiTablier(reglages) && !rive(cols, w, h, i))
             {
                 plate[i] = true;
                 cible[i] = p;
@@ -863,6 +963,7 @@ public final class Sol
         final int[] serre = cible.clone();
         final double k = pente / 100.0;
         final double kd = k * Math.sqrt(2);
+        final double dosage = Forme.dosage(pente);
         boolean change = true;
         for (int tour = 0; change && tour < 4 * MARGE_MAX; tour++)
         {
@@ -885,7 +986,8 @@ public final class Sol
                             continue;
                         }
                         final int j = nx + w * nz;
-                        final double pas1 = dx != 0 && dz != 0 ? kd : k;
+                        // La rampe suit la pente de l'écart permis, distance irrégulière comprise : sinon l'écart la coupe
+                        final double pas1 = (dx != 0 && dz != 0 ? kd : k) * f.pas(dosage, i, j);
                         if (plafond[j] + pas1 < plafond[i])
                         {
                             plafond[i] = plafond[j] + pas1;
