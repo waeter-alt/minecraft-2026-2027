@@ -15,6 +15,7 @@ import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
 import fr.kodistan.interregne.client.catalogue.StylePacks;
 import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.terrain.Brosse;
+import fr.kodistan.interregne.terrain.Faconnage;
 import fr.kodistan.interregne.terrain.TerraEtatPayload;
 import fr.kodistan.interregne.walls.Terrain;
 import net.minecraft.client.Minecraft;
@@ -95,6 +96,8 @@ public final class TerraShots
     private static int ticks;
     /** Squares chosen for this session: plat, pente, mur, raide, eau. */
     private static final List<BlockPos> CARRES = new ArrayList<>();
+    /** The town whose shaping journal the squares are cleared from. */
+    private static int ville;
     @Nullable
     private static CatalogueIndex.Entry residence;
     @Nullable
@@ -112,6 +115,7 @@ public final class TerraShots
         {
             throw new IllegalStateException("terra : il faut une ville avec son hôtel de ville près du joueur (SandboxV2)");
         }
+        ville = colony.getID();
         choisir(colony);
         // The pack's index is read in the background: asked now, it is there when the first house is placed
         chargerResidence();
@@ -272,7 +276,9 @@ public final class TerraShots
 
     /**
      * On the server: the square cleared to its flat ground, then the slope of this profile built over it, grass on top. The
-     * flat ground is the lowest top of the square (the foot of a slope left by a previous run).
+     * flat ground is the lowest top of the square (the foot of a slope left by a previous run), read before the brush of
+     * earlier runs (the shaping journal's ground); the journal is then cleared there. Without that, each run's dig sank the flat
+     * square a little more while the journal kept the first ground, until the brush's limit stopped {@code terra-creuser}.
      */
     private static void preparer(final Profil profil)
     {
@@ -281,12 +287,15 @@ public final class TerraShots
         final BlockPos c = carre(profil);
         server.execute(() -> {
             final ServerLevel level = server.overworld();
+            final Faconnage journal = Faconnage.get(level);
             int sol = Integer.MAX_VALUE;
             for (int x = -R; x <= R; x++)
             {
                 for (int z = -R; z <= R; z++)
                 {
-                    sol = Math.min(sol, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.getX() + x, c.getZ() + z) - 1);
+                    final int haut = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.getX() + x, c.getZ() + z) - 1;
+                    sol = Math.min(sol, journal.origine(ville, c.getX() + x, c.getZ() + z, haut));
+                    journal.effacer(ville, c.getX() + x, c.getZ() + z);
                 }
             }
             final int z0 = c.getZ() - R;
@@ -299,6 +308,8 @@ public final class TerraShots
                 final int x = c.getX() + i;
                 final int h = hauteur(profil, i);
                 commande(server, "fill " + x + " " + (sol + 1) + " " + z0 + " " + x + " " + (sol + 48) + " " + z1 + " minecraft:air");
+                // Holes dug below the journal's ground by earlier runs filled back
+                commande(server, "fill " + x + " " + (sol - Brosse.LIMITE) + " " + z0 + " " + x + " " + (sol - 1) + " " + z1 + " minecraft:dirt");
                 commande(server, "fill " + x + " " + sol + " " + z0 + " " + x + " " + sol + " " + z1 + " minecraft:grass_block");
                 if (h >= 2)
                 {
