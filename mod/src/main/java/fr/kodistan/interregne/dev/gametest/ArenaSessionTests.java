@@ -173,6 +173,13 @@ public final class ArenaSessionTests
      */
     static ArenaDefinition openPlain(final GameTestHelper helper)
     {
+        // The frames of the return portals (real layout) must not stay over the spawns of a plain arena: they cap the Rage
+        final ArenaDefinition portes = Arenas.get("portes");
+        final ServerLevel level = portes == null ? null : ArenaImporter.level(helper.getLevel().getServer(), portes);
+        if (level != null)
+        {
+            fr.kodistan.interregne.arena.ArenaSafeZones.removeReturnPortals(level, portes, true);
+        }
         ArenaLayouts.override("portes", ArenaLayout.EMPTY);
         return open(helper);
     }
