@@ -23,7 +23,6 @@ import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import org.jetbrains.annotations.Nullable;
 
-import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Objects;
 
@@ -87,7 +86,9 @@ public final class Avis
         {
             return false;
         }
-        return !Bandeaux.visible() && !fr.kodistan.interregne.client.hud.ColonyBanner.enCours() && !fr.kodistan.interregne.client.rpg.niveau.MonteeNiveauHud.enCours();
+        // On the HUD the change of task holds the centre of the screen: the notice comes after it. Over a window nothing of it shows
+        return !Bandeaux.visible() && !fr.kodistan.interregne.client.hud.ColonyBanner.enCours() && !fr.kodistan.interregne.client.rpg.niveau.MonteeNiveauHud.enCours()
+                 && (mc.screen != null || !Bandeaux.occupe() && !fr.kodistan.interregne.client.zone.PanneauZone.enCours());
     }
 
     private static void avancer(final Minecraft mc)
@@ -185,35 +186,11 @@ public final class Avis
         dessiner(g, mc.font, g.guiWidth(), g.guiHeight(), a, (Util.getMillis() - debut) / 1000.0, mc.screen == null ? bordCarte() : 0);
     }
 
-    /**
-     * The tutorial card's right edge while it shows at the top left, 0 otherwise. Read from the card's last box
-     * (CarteHud keeps it private and is not ours to change).
-     */
+    /** The tutorial card's right edge while it shows at the top left, 0 otherwise. */
     private static int bordCarte()
     {
-        if (!ClientTutorial.actif())
-        {
-            return 0;
-        }
-        try
-        {
-            if (champCarte == null)
-            {
-                champCarte = Class.forName("fr.kodistan.interregne.client.tutorial.CarteHud").getDeclaredField("derniere");
-                champCarte.setAccessible(true);
-            }
-            final int[] box = (int[]) champCarte.get(null);
-            return box == null ? 0 : box[2];
-        }
-        catch (final ReflectiveOperationException | RuntimeException e)
-        {
-            // Its usual width: a third of the screen, 4 from the edge
-            return 4 + Math.min(150, Math.max(104, Minecraft.getInstance().getWindow().getGuiScaledWidth() / 3));
-        }
+        return ClientTutorial.actif() ? fr.kodistan.interregne.client.tutorial.CarteHud.bordDroit() : 0;
     }
-
-    @Nullable
-    private static Field champCarte;
 
     /** Where the toast goes: {x, y, w, h} once in, before its slide. Pure, for the layout's tests. */
     static int[] place(final int gw, final int gh, final int w, final int h, final int bord)

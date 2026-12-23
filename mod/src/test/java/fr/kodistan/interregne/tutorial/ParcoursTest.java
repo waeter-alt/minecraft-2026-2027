@@ -94,7 +94,7 @@ class ParcoursTest
     @Test
     void table()
     {
-        assertEquals(List.of("fonder", "diriger", "stock", "binome", "loger", "chemins", "or", "nourrir", "niveau2", "doleances", "garnison", "murailles", "caisses",
+        assertEquals(List.of("fonder", "diriger", "stock", "binome", "loger", "chemins", "terraformation", "or", "nourrir", "niveau2", "doleances", "garnison", "murailles", "caisses",
           "decoration", "fin",
           "ferme", "bucheron", "tour_de_garde", "taverne", "relais"), ids(Parcours.objectifs()));
         for (final Parcours.Objectif objectif : Parcours.objectifs())
@@ -106,7 +106,7 @@ class ParcoursTest
             assertFalse(objectif.raison().toLowerCase().contains("colonie"), objectif.id());
         }
         assertEquals(Set.of("townhall", "warehouse"), Parcours.fenetres());
-        assertEquals(Set.of("binome", "filons", "chemin", "soin", "recrutement", "muraille", "recolte", "decoration", "fin"), Parcours.actionsConnues());
+        assertEquals(Set.of("binome", "filons", "chemin", "terrassement", "soin", "recrutement", "muraille", "recolte", "decoration", "fin"), Parcours.actionsConnues());
         assertEquals(List.of("doleances", "garnison", "murailles", "caisses", "decoration"), o("fin").apres());
     }
 
@@ -164,8 +164,9 @@ class ParcoursTest
         assertEquals("binome", Parcours.suivi(ville.etat(), null).id());
         ville.agir(Parcours.INVITATION).payer();
         assertEquals("loger", Parcours.suivi(ville.etat(), null).id());
-        // As soon as the town has what level 2 costs, the card follows it (T1)
-        assertEquals("niveau2", Parcours.suivi(ville.etat(), Parcours.NOURRIR, true).id());
+        // The town has what level 2 costs, but the path and the gold are still to do: the card stays on them (decision 9.6)
+        assertEquals("loger", Parcours.suivi(ville.etat(), null, true).id());
+        assertEquals("nourrir", Parcours.suivi(ville.etat(), Parcours.NOURRIR, true).id());
         // « caisses » done early still counts, without being open
         ville.batir("depot_regional", 1).agir(Parcours.RECOLTE);
         assertEquals(List.of("caisses"), ville.payer());
@@ -181,7 +182,14 @@ class ParcoursTest
         }
         assertEquals(List.of("loger"), ville.payer());
         assertEquals("chemins", Parcours.suivi(ville.etat(), null).id());
+        assertEquals("chemins", Parcours.suivi(ville.etat(), null, true).id());
         ville.agir(Parcours.CHEMIN).payer();
+        // The step right after the path is not hidden by level 2 either
+        assertEquals("terraformation", Parcours.suivi(ville.etat(), null).id());
+        assertEquals("terraformation", Parcours.suivi(ville.etat(), null, true).id());
+        ville.agir(Parcours.TERRASSEMENT).payer();
+        // Binôme, path, terraforming and gold done: level 2 leads
+        assertEquals("niveau2", Parcours.suivi(ville.etat(), null, true).id());
         assertEquals("niveau2", Parcours.suivi(ville.etat(), null).id());
         ville.ameliorer("townhall", 2);
         assertEquals(List.of("niveau2"), ville.payer());
@@ -311,7 +319,8 @@ class ParcoursTest
         }
         ville.batir("banque_regionale", 1).batir("mine_couronnes", 1).agir(Parcours.FILONS).batir("chickenherder", 1).batir("cook", 1)
           .batir("depot_regional", 1).agir(Parcours.RECOLTE).ameliorer("townhall", 2).batir("barracks", 1).batir("combatacademy", 1)
-          .agir(Parcours.RECRUTEMENT).agir(Parcours.SOIN).agir(Parcours.CHEMIN).agir(Parcours.MURAILLE).agir(Parcours.DECORE);
+          .agir(Parcours.RECRUTEMENT).agir(Parcours.SOIN).agir(Parcours.CHEMIN).agir(Parcours.TERRASSEMENT).agir(Parcours.MURAILLE)
+          .agir(Parcours.DECORE);
         ville.payer();
         // No invitation sent: « binome » stays open, but the end does not wait for it
         assertFalse(ville.payes.contains(Parcours.BINOME));
@@ -332,7 +341,7 @@ class ParcoursTest
     @Test
     void binomeIsTheFirstOfSix()
     {
-        assertEquals(List.of("stock", "binome", "loger", "chemins", "or", "nourrir", "niveau2"),
+        assertEquals(List.of("stock", "binome", "loger", "chemins", "terraformation", "or", "nourrir", "niveau2"),
           Parcours.objectifs().stream().filter(x -> x.acte() == Parcours.Acte.NIVEAU_2).map(Parcours.Objectif::id).toList());
         assertEquals(List.of(Parcours.DIRIGER), o("binome").apres());
         assertEquals(Parcours.Tache.Type.ACTION, o("binome").taches().get(0).type());
@@ -383,7 +392,81 @@ class ParcoursTest
         saute.payer();
         assertEquals("doleances", Parcours.suivi(saute.etat(), null).id());
         assertEquals(List.of("chemins"), ville.agir(Parcours.CHEMIN).payer());
+        assertEquals("terraformation", Parcours.suivi(ville.etat(), null).id());
+    }
+
+    /** « Aplanis une zone » opens with the path, is paid by one gesture, and holds neither level 2 nor the end. */
+    @Test
+    void terraformationRightAfterThePath()
+    {
+        assertEquals(Parcours.Acte.NIVEAU_2, o("terraformation").acte());
+        assertEquals(List.of(Parcours.CHEMINS), o("terraformation").apres());
+        assertFalse(o("terraformation").facultatif());
+        final Ville ville = new Ville().fondee().agir(Parcours.INVITATION);
+        for (int i = 0; i < Parcours.HABITATIONS; i++)
+        {
+            ville.batir("residence", 0);
+        }
+        ville.payer();
+        assertFalse(Parcours.ouvert(o("terraformation"), ville.etat()));
+        ville.agir(Parcours.CHEMIN).payer();
+        assertTrue(Parcours.ouvert(o("terraformation"), ville.etat()));
+        assertEquals(List.of("terraformation"), ville.agir(Parcours.TERRASSEMENT).payer());
         assertEquals("or", Parcours.suivi(ville.etat(), null).id());
+        // Done before the path: paid all the same, never asked again
+        final Ville tot = new Ville().fondee();
+        assertEquals(List.of("terraformation"), tot.agir(Parcours.TERRASSEMENT).payer());
+        // Left undone, it does not come back before the end once level 2 is reached
+        final Ville saute = new Ville().fondee().agir(Parcours.CHEMIN).ameliorer("townhall", 2);
+        saute.payer();
+        assertTrue(Parcours.ouvert(o("terraformation"), saute.etat()));
+        assertEquals("doleances", Parcours.suivi(saute.etat(), null).id());
+        assertFalse(o("fin").apres().contains("terraformation"));
+    }
+
+    /**
+     * Level 2 bought before the binôme, the path or the gold: nothing is refused, what is left of act 2 stays open (and
+     * paid when done), and the card comes back to it once nothing else is left.
+     */
+    @Test
+    void level2BoughtEarlyLeavesAct2Doable()
+    {
+        final Ville ville = new Ville().fondee();
+        for (int i = 0; i < Parcours.HABITATIONS; i++)
+        {
+            ville.batir("residence", 0);
+        }
+        ville.batir("chickenherder", 1).batir("cook", 1).payer();
+        assertEquals("binome", Parcours.suivi(ville.etat(), null, true).id());
+        ville.ameliorer("townhall", 2);
+        assertEquals(List.of("niveau2"), ville.payer());
+        assertTrue(Parcours.ouvert(o("binome"), ville.etat()));
+        assertTrue(Parcours.ouvert(o("chemins"), ville.etat()));
+        assertTrue(Parcours.ouvert(o("or"), ville.etat()));
+        assertEquals("doleances", Parcours.suivi(ville.etat(), null).id());
+        assertEquals(List.of("chemins"), ville.agir(Parcours.CHEMIN).payer());
+        ville.agir(Parcours.SOIN).agir(Parcours.MURAILLE).agir(Parcours.DECORE).agir(Parcours.RECOLTE).agir(Parcours.RECRUTEMENT)
+          .batir("barracks", 1).batir("combatacademy", 1).batir("depot_regional", 1).payer();
+        ville.agir(Parcours.LUE).payer();
+        ville.batir("farmer", 1).batir("lumberjack", 1).batir("guardtower", 1).batir("tavern", 1).batir("relais_commercial", 1).payer();
+        // Nothing else left: the first of act 2 still open
+        assertEquals("binome", Parcours.suivi(ville.etat(), null).id());
+    }
+
+    /** No task says « même court » any more (a short trace cannot take a gate), and the wall says its offer. */
+    @Test
+    void texts()
+    {
+        for (final Parcours.Objectif objectif : Parcours.objectifs())
+        {
+            for (final Parcours.Tache tache : objectif.taches())
+            {
+                assertFalse(tache.texte().contains("même court"), tache.texte());
+                assertTrue(tache.texte().length() <= 25, tache.texte());
+            }
+        }
+        assertEquals("Offerte, quelle que soit sa taille : entoure toute ta ville.", o("murailles").raison());
+        assertEquals("Aplanis une zone", o("terraformation").taches().get(0).texte());
     }
 
     @Test

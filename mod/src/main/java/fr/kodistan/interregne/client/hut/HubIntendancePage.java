@@ -12,6 +12,8 @@ import fr.kodistan.interregne.network.IntendanceQuotePayload;
 import net.minecraft.util.FormattedCharSequence;
 import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 import fr.kodistan.interregne.client.tutorial.Anchors;
+import fr.kodistan.interregne.client.ui.FermetureEtape;
+import fr.kodistan.interregne.tutorial.Parcours;
 import fr.kodistan.interregne.client.ui.Icon;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
@@ -152,7 +154,14 @@ final class HubIntendancePage
             priceButton(graphics, x + pad, ty, settleW, 22, "Tout régler", gold, money, influence, ownInfluence, over);
             if (missing == null)
             {
-                hub.addHit(x + pad, ty, settleW, 22, () -> ClientIntendance.settle(hub.colony.getID(), action));
+                hub.addHit(x + pad, ty, settleW, 22, () -> {
+                    if (action == IntendanceActionPayload.SETTLE_GRIEVANCES)
+                    {
+                        // The tutorial's first care paid closes the hub; later payments leave it open
+                        FermetureEtape.armer(Parcours.SOIN);
+                    }
+                    ClientIntendance.settle(hub.colony.getID(), action);
+                });
                 if (action == IntendanceActionPayload.SETTLE_GRIEVANCES)
                 {
                     Anchors.mark(Anchors.HUB_GRIEVANCES_PAY, x + pad, ty, settleW, 22, hub.viewTop, hub.viewBottom);
@@ -339,7 +348,13 @@ final class HubIntendancePage
             Icon.of(row.sick() ? new ItemStack(Items.POTION) : new ItemStack(Items.BREAD)).draw(graphics, x + 3, y + 4, 16);
             // Its own button first, so a click on it pays rather than opening the sheet
             final int priceW = rowPay(graphics, mouseX, mouseY, x + width - 3, y + 3, payW, row.cost(), (row.sick() ? "les soins de " : "le repas de ") + row.name(),
-              () -> ClientIntendance.settle(hub.colony.getID(), row.sick() ? IntendanceActionPayload.CURE : IntendanceActionPayload.FEED, row.citizen()));
+              () -> {
+                  if (row.sick())
+                  {
+                      FermetureEtape.armer(Parcours.SOIN);
+                  }
+                  ClientIntendance.settle(hub.colony.getID(), row.sick() ? IntendanceActionPayload.CURE : IntendanceActionPayload.FEED, row.citizen());
+              });
             final int textW = width - 23 - priceW - 12;
             graphics.drawString(hub.font(), hub.fitText(row.name(), textW), x + 23, y + 4, Palette.INK, false);
             graphics.drawString(hub.font(), hub.fitText(row.sick() ? "malade, à soigner" : "affamé, à nourrir", textW), x + 23, y + 14, Palette.MUTED, false);

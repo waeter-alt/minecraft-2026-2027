@@ -93,7 +93,8 @@ public final class Secours
      */
     static void monde(final Parcours.Etat etat)
     {
-        if (progres(etat))
+        // The first frame in the world starts the clock: a player who just logged in is not stuck yet
+        if (progres(etat) || worldSince == 0)
         {
             worldSince = Util.getMillis();
         }

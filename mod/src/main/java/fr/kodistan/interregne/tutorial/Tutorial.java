@@ -284,24 +284,12 @@ public final class Tutorial
         {
             return;
         }
-        long founding = 0;
-        try
-        {
-            founding = Config.FOUNDING_TREASURY.get();
-        }
-        catch (final IllegalStateException e)
-        {
-            // Config not loaded: no figure
-        }
         final ServerPlayer owner = colony.getPermissions() == null || colony.getPermissions().getOwner() == null ? null
           : server.getPlayerList().getPlayer(colony.getPermissions().getOwner());
         if (owner != null && follows(server, owner))
         {
+            // The founding treasury is said with the reward of « fonder » (announce): one announcement, not two
             banner(owner, colony.getName(), "Ta ville est fondée", true);
-            if (founding > 0)
-            {
-                banner(owner, "+" + founding + " Couronnes", "au trésor de ta ville", false);
-            }
         }
     }
 
@@ -407,6 +395,15 @@ public final class Tutorial
     }
 
     /**
+     * Hook of {@code terrain.Terraformation}: a gesture of the terraforming tool was accepted (launched, or nothing to
+     * change on ground already flat: the player did what was asked, the step must never hold him).
+     */
+    public static void onTerrassement(final IColony colony, @Nullable final ServerPlayer player)
+    {
+        action(colony, player, Parcours.TERRASSEMENT);
+    }
+
+    /**
      * Hook of {@code IntendanceDesk}: a sick citizen was cured, and paid for.
      */
     public static void onSoin(final IColony colony, @Nullable final ServerPlayer player)
@@ -483,19 +480,9 @@ public final class Tutorial
         {
             return;
         }
-        final boolean premier = Parcours.RECRUTEMENT.equals(actionId) && !entry.actions().contains(actionId);
+        // No banner of its own for the first recruit any more (tuto-interface, consignes §2): the Académie closes by itself
+        // and « garnison » is paid at the same instant, one announcement says it
         data.act(entry, actionId);
-        if (premier)
-        {
-            // Tour 1, T12: the recruit happened inside the Académie's window, the player never saw him join
-            for (final ServerPlayer member : members(server, colony))
-            {
-                if (follows(server, member))
-                {
-                    banner(member, "Ton premier légionnaire !", "Il sort de l'académie.", false);
-                }
-            }
-        }
         advance(server, colony, player);
     }
 
@@ -895,7 +882,10 @@ public final class Tutorial
             }
             if (!Parcours.FIN.equals(objectif.id()))
             {
-                banner(player, "✓ " + objectif.titre(), TutorialRewards.ligne(objectif.id()), false);
+                // The client knows a paid objective by this « ✓ » and finds it by its title (client Bandeaux.montrer): it plays
+                // it as the change of task on the central plate. Neither is to change without changing the client
+                banner(player, "✓ " + objectif.titre(), Parcours.FONDER.equals(objectif.id()) ? TutorialRewards.ligneFondation(tresorDeFondation())
+                                                          : TutorialRewards.ligne(objectif.id()), false);
             }
             else
             {
@@ -910,6 +900,19 @@ public final class Tutorial
             {
                 banner(player, colony.getName(), "Ta ville tient debout !", true);
             }
+        }
+    }
+
+    /** The Couronnes a new town starts with, 0 when the config is not loaded. */
+    private static long tresorDeFondation()
+    {
+        try
+        {
+            return Config.FOUNDING_TREASURY.get();
+        }
+        catch (final IllegalStateException e)
+        {
+            return 0;
         }
     }
 
@@ -1096,7 +1099,7 @@ public final class Tutorial
                     final com.minecolonies.api.colony.ICitizenData malade = Doleance.tenir(server, colony, entry, presents);
                     if (malade != null)
                     {
-                        presents.forEach(player -> banner(player, malade.getName() + " est malade", "Hôtel de ville › Intendance", false));
+                        presents.forEach(player -> banner(player, malade.getName() + " est malade", "", false));
                     }
                     advance(server, colony, null);
                 }

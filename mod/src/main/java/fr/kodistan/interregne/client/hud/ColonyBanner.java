@@ -65,8 +65,13 @@ public final class ColonyBanner
     private static Style style;
     private static String name = "";
     private static long startedAt;
-    /** Shown while a tutorial banner was on screen or queued: it starts once they are done. */
+    /** Shown while a tutorial banner or the zone's sign was on screen or queued: it starts once they are done. */
     private static boolean attend;
+    /** Where this showing hangs once moved off the tutorial's card, {x, y} of its top left corner; it never jumps back. */
+    @Nullable
+    private static int[] accroche;
+    /** No free place on this screen: the quest card steps aside until the sign has gone. */
+    private static boolean carteCede;
 
     private ColonyBanner()
     {
@@ -85,6 +90,27 @@ public final class ColonyBanner
     public static boolean enCours()
     {
         return style != null && !attend && net.minecraft.Util.getMillis() - startedAt <= SLIDE_IN_MS + HOLD_MS + SLIDE_OUT_MS;
+    }
+
+    /** Whether the quest card is to step aside at this frame: the sign found no place clear of it. */
+    public static boolean carteCede()
+    {
+        return carteCede && (enCours() || DevOverrides.bannerCrate != null);
+    }
+
+    /** Where the sign was drawn at this frame, {x0, y0, x1, y1}, or null (the captures' check of the quest card). */
+    @Nullable
+    public static int[] boite()
+    {
+        return boite;
+    }
+
+    @Nullable
+    private static int[] boite;
+
+    private static boolean hautPris()
+    {
+        return fr.kodistan.interregne.client.tutorial.Bandeaux.occupe() || fr.kodistan.interregne.client.zone.PanneauZone.enCours();
     }
 
     /**
@@ -108,12 +134,15 @@ public final class ColonyBanner
         style = next;
         name = colonyName;
         startedAt = net.minecraft.Util.getMillis();
-        attend = fr.kodistan.interregne.client.tutorial.Bandeaux.occupe();
+        attend = hautPris();
+        accroche = null;
+        carteCede = false;
     }
 
     private static void render(final GuiGraphics graphics, final DeltaTracker delta)
     {
         final Minecraft minecraft = Minecraft.getInstance();
+        boite = null;
         if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen()
             || fr.kodistan.interregne.client.arena.ClientArena.inArena())
         {
@@ -134,12 +163,14 @@ public final class ColonyBanner
         {
             if (style == null)
             {
+                carteCede = false;
+                accroche = null;
                 return;
             }
             if (attend)
             {
-                // A tutorial banner holds the top of the screen: the sign comes after it
-                if (fr.kodistan.interregne.client.tutorial.Bandeaux.occupe())
+                // A tutorial banner or the zone's sign holds the top of the screen: the sign comes after it
+                if (hautPris())
                 {
                     return;
                 }
@@ -162,14 +193,51 @@ public final class ColonyBanner
         final int pixel = Math.max(1, (int) Math.round(window.getWidth() * SCREEN_SHARE / WIDTH));
         final float scale = (float) (pixel / window.getGuiScale());
 
+        // Never over the tutorial's quest card nor its central plate: beside them, under them, or the card steps aside
+        final int gw = window.getGuiScaledWidth();
+        final int w = (int) Math.ceil(WIDTH * scale);
+        final int h = (int) Math.ceil(shown.height() * scale);
+        final int centre = (gw - w) / 2;
+        int dx = 0;
+        int dy = 0;
+        if (!carteCede)
+        {
+            final int[] libre = fr.kodistan.interregne.client.tutorial.consigne.ConsigneMise.degager(fr.kodistan.interregne.client.tutorial.CarteHud.boites(),
+              accroche != null ? accroche[0] : centre, w, h, fr.kodistan.interregne.client.tutorial.CarteHud.droiteLibre(), window.getGuiScaledHeight());
+            if (libre == null)
+            {
+                carteCede = true;
+                accroche = null;
+            }
+            else if (libre[0] != centre || libre[1] != 0)
+            {
+                accroche = libre;
+            }
+            if (accroche != null)
+            {
+                dx = accroche[0] - centre;
+                dy = accroche[1];
+            }
+        }
+
+        boite = new int[] {centre + dx, dy, centre + dx + w, dy + (int) Math.ceil(shown.height() * scale * (1 - hidden))};
         final PoseStack pose = graphics.pose();
+        if (dy > 0)
+        {
+            // Hung under the card: it comes down from that line as it does from the top of the screen
+            graphics.enableScissor(0, dy, gw, window.getGuiScaledHeight());
+        }
         pose.pushPose();
-        pose.translate(window.getGuiScaledWidth() / 2.0F, 0, 0);
+        pose.translate(gw / 2.0F + dx, dy, 0);
         pose.scale(scale, scale, 1);
         final int top = (int) Math.round(-shown.height() * hidden);
         graphics.blit(shown.texture(), -WIDTH / 2, top, 0F, 0F, WIDTH, shown.height(), WIDTH, shown.height());
         drawName(graphics, minecraft.font, shown, text.toUpperCase(Locale.ROOT), top);
         pose.popPose();
+        if (dy > 0)
+        {
+            graphics.disableScissor();
+        }
     }
 
     /**

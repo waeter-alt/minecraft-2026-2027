@@ -15,6 +15,10 @@ public final class ClientWalls
 {
     private static final Map<String, WallSyncPayload> WALLS = new HashMap<>();
 
+    /** The towns that have had their free first wall; null until the server has said (then nothing is offered). */
+    @Nullable
+    private static java.util.Set<String> offersUsed;
+
     private ClientWalls()
     {
     }
@@ -27,6 +31,43 @@ public final class ClientWalls
             return;
         }
         WALLS.put(payload.colony(), payload);
+    }
+
+    public static void offers(final fr.kodistan.interregne.network.WallOfferPayload payload)
+    {
+        offersUsed = new java.util.HashSet<>(payload.used());
+    }
+
+    /**
+     * Whether this town's first wall is still to come, so the server will build it for nothing, whatever its length
+     * and its gates (creative or not): the planner shows « Offerte » in its button and never greys it for want of
+     * Couronnes. False until the server has said so, once the town has launched a wall (even torn down since), and
+     * while it has one: retouches, upgrades and later walls are paid. Known for every town from the login on, kept up
+     * to date when a first site starts and when a town is deleted or founded.
+     */
+    public static boolean premiereOfferte(final IColonyView colony)
+    {
+        return premiereOfferte(RegionalTreasury.keyOf(colony.getDimension(), colony.getID()));
+    }
+
+    /** Same, by the town's key ({@code RegionalTreasury.keyOf}). */
+    public static boolean premiereOfferte(final String key)
+    {
+        return offersUsed != null && !offersUsed.contains(key) && !WALLS.containsKey(key);
+    }
+
+    /**
+     * The server turned a wall order down: the planner writes why above its main button (it hides the chat) and stays
+     * open, even during the course's step; with the planner closed the reason goes to the chat as before.
+     */
+    public static void refus(final fr.kodistan.interregne.network.WallRefusPayload payload)
+    {
+        fr.kodistan.interregne.client.ui.FermetureEtape.desarmer();
+        final net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        if (!WallPlannerScreen.refus(payload.message()) && minecraft.player != null)
+        {
+            minecraft.player.displayClientMessage(net.minecraft.network.chat.Component.literal(payload.message()).withStyle(net.minecraft.ChatFormatting.RED), false);
+        }
     }
 
     @Nullable

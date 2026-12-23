@@ -24,6 +24,9 @@ import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.client.tutorial.Bandeaux;
 import fr.kodistan.interregne.client.tutorial.BubblePlacement.Box;
 import fr.kodistan.interregne.client.tutorial.Bulle;
+import fr.kodistan.interregne.client.tutorial.CarteHud;
+import fr.kodistan.interregne.client.tutorial.consigne.Changement;
+import fr.kodistan.interregne.client.tutorial.consigne.ConsigneMise;
 import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.client.tutorial.VisiteScreen;
 import fr.kodistan.interregne.client.tutorial.Conseil;
@@ -101,6 +104,16 @@ public final class TutoShots
     @Nullable
     private static TutorialSyncPayload force;
 
+    /** The card target being checked now, or null. */
+    @Nullable
+    private static String carteNom;
+    private static int carteTicks;
+    private static int carteControle;
+    /** What happens a few ticks after the card settled (an objective paid for real), or null. */
+    @Nullable
+    private static Runnable carteApres;
+    private static final String TERRAFORMATION = "terraformation";
+
     private TutoShots()
     {
     }
@@ -159,18 +172,18 @@ public final class TutoShots
             mc.setScreen(NomVilleScreen.pourUiShot("Bourg-Épine"));
         });
         // The card and the wand's gesture, in the world (request: commands=item replace entity @p hotbar.0 with structurize:sceptergold)
-        targets.add(new UiScenarios.Target("tuto-carte-fonder", SETTLE, () -> {
+        carte(targets, "tuto-carte-fonder", () -> {
             sansVille();
             mc.player.getInventory().selected = 0;
             mc.setScreen(null);
-        }));
+        });
 
         // Wand in the bar, not in hand: the card alone, no gesture
-        targets.add(new UiScenarios.Target("tuto-carte-explorer", SETTLE, () -> {
+        carte(targets, "tuto-carte-explorer", () -> {
             sansVille();
             mc.player.getInventory().selected = 4;
             mc.setScreen(null);
-        }));
+        });
         // Past the Empire's limit: the red message, then (long settled) its mark
         for (final boolean marque : new boolean[] {false, true})
         {
@@ -185,20 +198,34 @@ public final class TutoShots
         }
 
         // Founding too close to the imperial city: the card « sors de la cité », then the build mode's red line
-        targets.add(new UiScenarios.Target("tuto-carte-sortie", SETTLE, () -> {
+        carte(targets, "tuto-carte-sortie", () -> {
             sansVille();
             citeAutour();
             mc.player.getInventory().selected = 0;
             mc.setScreen(null);
-        }));
+        });
+        // The zone's sign and the town's sign with the card on screen: beside it, under it, or the card steps aside (scale 4)
+        carte(targets, "tuto-carte-zone", () -> {
+            sansVille();
+            citeAutour();
+            mc.player.getInventory().selected = 4;
+            mc.setScreen(null);
+            fr.kodistan.interregne.client.zone.PanneauZone.apercu(fr.kodistan.interregne.zone.ZoneImperiale.CITE);
+            UiScenarios.apresCapture(fr.kodistan.interregne.client.zone.PanneauZone::relacher);
+        });
+        carte(targets, "tuto-carte-enseigne", () -> {
+            etat(key, Map.of("townhall", List.of(1)), Set.of(), Set.of("townhall"), Set.of(Parcours.FONDER, Parcours.DIRIGER), Parcours.STOCK);
+            fr.kodistan.interregne.client.dev.DevOverrides.bannerCrate = "bois";
+            UiScenarios.apresCapture(() -> fr.kodistan.interregne.client.dev.DevOverrides.bannerCrate = null);
+        });
         // The free horse's card, at its first step: « Va chercher ton cheval »
-        targets.add(new UiScenarios.Target("tuto-carte-cheval", SETTLE, () -> {
+        carte(targets, "tuto-carte-cheval", () -> {
             sansVille();
             citeAutour();
             PremierChevalClient.receive(new PremierChevalPayload(PremierCheval.PARLER, mc.player.blockPosition().offset(20, 0, 0)));
             mc.player.getInventory().selected = 0;
             mc.setScreen(null);
-        }));
+        });
         target(targets, "tuto-pose-cite", "pose.fonder.choisir", List.of(), () -> {
             sansVille();
             citeAutour();
@@ -214,43 +241,175 @@ public final class TutoShots
             etat(key, Map.of("townhall", List.of(1)), Set.of(), Set.of("townhall"), Set.of(Parcours.FONDER, Parcours.DIRIGER), Parcours.STOCK);
             CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FUNDAMENTALS);
         });
-        targets.add(new UiScenarios.Target("tuto-carte-loger", SETTLE, () -> {
+        carte(targets, "tuto-carte-loger", () -> {
             loger(key, 2);
             mc.player.getInventory().selected = 4;
             mc.setScreen(null);
-        }));
-        target(targets, "tuto-pose-maisons", "pose.maisons", List.of(), () -> {
+        });
+        // No bubble for the houses: the dock (« Encore 4 : clique pour poser ») says what is left, a bubble covered the house
+        target(targets, "tuto-pose-maisons", null, List.of(), () -> {
             loger(key, 2);
+            // He placed his town hall and his warehouse: the build mode's first bubble is long read
+            appliquer(new TutorialSyncPayload(key, "Bourg-Épine", true, false, false, Map.of("townhall", List.of(1), "warehouse", List.of(1), "residence",
+              List.of(0, 0)), Set.of(), Set.of("townhall", "warehouse"), Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK),
+              Set.of(fr.kodistan.interregne.client.tutorial.conseils.Premieres.CONSTRUCTION), Parcours.LOGER, 0));
             construction("residence");
         });
         // After level 2 (tour 1, T3; bloc B): « Fais grandir ta ville », grievance, garrison, wall, crates, decoration
-        targets.add(new UiScenarios.Target("tuto-carte-grandir", SETTLE, () -> {
+        carte(targets, "tuto-carte-grandir", () -> {
             apres(key, Set.of(), Parcours.DOLEANCES);
             mc.setScreen(null);
-        }));
-        targets.add(new UiScenarios.Target("tuto-carte-chemin", SETTLE, () -> {
+        });
+        carte(targets, "tuto-carte-chemin", () -> {
             chemins(key);
             mc.setScreen(null);
-        }));
+        });
         // --- Bloc B: the binôme (mock-up carteTuto), then the three new objectives after level 2 ---
-        targets.add(new UiScenarios.Target("tuto-carte-binome", SETTLE, () -> {
+        carte(targets, "tuto-carte-binome", () -> {
             binome(key, false);
             mc.setScreen(null);
-        }));
-        targets.add(new UiScenarios.Target("tuto-carte-binome-seul", SETTLE, () -> {
+        });
+        carte(targets, "tuto-carte-binome-seul", () -> {
             binome(key, true);
             seul(colony);
             mc.setScreen(null);
-        }));
-        targets.add(new UiScenarios.Target("tuto-carte-murailles", SETTLE, () -> {
+        });
+        carte(targets, "tuto-carte-murailles", () -> {
             apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT), Parcours.MURAILLES);
             mc.setScreen(null);
-        }));
-        targets.add(new UiScenarios.Target("tuto-carte-fin", SETTLE, () -> {
+        });
+        carte(targets, "tuto-carte-fin", () -> {
             apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE, Parcours.DECORE), Parcours.FIN);
             fr.kodistan.interregne.client.rpg.classes.ClientClasses.forcer(null, false);
             mc.setScreen(null);
-        }));
+        });
+        // --- The hard states of the card (tuto-interface, lot A) ---
+        final Set<String> debut = Set.of(Parcours.FONDER, Parcours.DIRIGER);
+        carte(targets, "tuto-carte-diriger", () -> etat(key, Map.of("townhall", List.of(1)), Set.of(), Set.of(), Set.of(Parcours.FONDER), Parcours.DIRIGER));
+        carte(targets, "tuto-carte-stock", () -> etat(key, Map.of("townhall", List.of(1)), Set.of(), Set.of("townhall"), debut, Parcours.STOCK));
+        carte(targets, "tuto-carte-stock-chantier",
+          () -> etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(0)), Set.of(), Set.of("townhall"), debut, Parcours.STOCK));
+        carte(targets, "tuto-carte-stock-ouvrir",
+          () -> etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), Set.of("townhall"), debut, Parcours.STOCK));
+        final Map<String, List<Integer>> acte2 = Map.of("townhall", List.of(1), "warehouse", List.of(1), "residence", List.of(1, 1, 1, 1, 1));
+        final Set<String> ouverts = Set.of("townhall", "warehouse");
+        final Set<String> chemins = new java.util.HashSet<>(Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.BINOME, Parcours.LOGER, Parcours.CHEMINS));
+        final Set<String> gestes = new java.util.HashSet<>(Set.of(Parcours.INVITATION, Parcours.CHEMIN));
+        if (Parcours.byId(TERRAFORMATION) != null)
+        {
+            final Set<String> avant = Set.copyOf(chemins);
+            carte(targets, "tuto-carte-terraformation", () -> etat(key, acte2, Set.of(Parcours.INVITATION, Parcours.CHEMIN), ouverts, avant, TERRAFORMATION));
+            chemins.add(TERRAFORMATION);
+            gestes.add("terrassement");
+        }
+        carte(targets, "tuto-carte-or2", () -> {
+            final Map<String, List<Integer>> b = new HashMap<>(acte2);
+            b.put("banque_regionale", List.of(1));
+            etat(key, b, Set.copyOf(gestes), ouverts, Set.copyOf(chemins), Parcours.OR);
+        });
+        carte(targets, "tuto-carte-tout", () -> {
+            final Map<String, List<Integer>> b = new HashMap<>(acte2);
+            b.putAll(Map.of("banque_regionale", List.of(1), "mine_couronnes", List.of(1), "chickenherder", List.of(1), "cook", List.of(1)));
+            final Set<String> payes = new java.util.HashSet<>(chemins);
+            payes.addAll(Set.of(Parcours.OR, Parcours.NOURRIR));
+            final Set<String> faits = new java.util.HashSet<>(gestes);
+            faits.add(Parcours.FILONS);
+            etat(key, b, faits, ouverts, payes, Parcours.NIVEAU2);
+            CarteHud.forcerPret(true);
+        });
+        // Rich early, the binôme still to do: the upgrade is not the task yet, its dot only turns gold (decision 9.6)
+        carte(targets, "tuto-carte-pret-binome", () -> {
+            binome(key, false);
+            CarteHud.forcerPret(true);
+        });
+        carte(targets, "tuto-carte-garnison", () -> {
+            apres(key, Set.of(Parcours.SOIN), Parcours.GARNISON);
+            final Map<String, List<Integer>> b = new HashMap<>(force.batiments());
+            b.put("barracks", List.of(1));
+            b.put("combatacademy", List.of(1));
+            etat(key, b, force.actions(), force.ouverts(), force.payes(), Parcours.GARNISON);
+        });
+        carte(targets, "tuto-carte-relance", () -> {
+            binome(key, false);
+            CarteHud.forcerRelance(true);
+        });
+        carte(targets, "tuto-carte-relance-explorer", () -> {
+            sansVille();
+            mc.player.getInventory().selected = 4;
+            CarteHud.forcerRelance(true);
+        });
+        // The change of task at three instants: success and reward, the new task at the centre, the plate reaching the card
+        for (int i = 0; i < 3; i++)
+        {
+            final int instant = i;
+            carte(targets, "tuto-carte-seq-" + (i + 1), () -> {
+                binome(key, false);
+                final Changement.Sequence s = new Changement.Sequence("Ouvre ton entrepôt", fr.kodistan.interregne.tutorial.TutorialRewards.ligne(Parcours.STOCK),
+                  CarteHud.consigneDuMoment());
+                CarteHud.figer(s, instant == 0 ? 800 : instant == 1 ? Changement.debutAnnonce(s) + 900 : Changement.duree(s) - 60);
+            });
+        }
+        carte(targets, "tuto-carte-seq-sans", () -> {
+            etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), Set.of("townhall"), debut, Parcours.STOCK);
+            CarteHud.figer(new Changement.Sequence(null, null, CarteHud.consigneDuMoment()), 900);
+        });
+        // The same change for real, as the server triggers it: the warehouse opened, its objective paid (the « ✓ » banner's
+        // packet), the state moved on. Shot during the success, then during the new task's entry
+        for (final boolean tard : new boolean[] {false, true})
+        {
+            carte(targets, tard ? "tuto-carte-vrai-2" : "tuto-carte-vrai-1", tard ? SETTLE : 24, () -> {
+                etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), Set.of("townhall"), debut, Parcours.STOCK);
+                carteApres = () -> {
+                    binome(key, false);
+                    Bandeaux.montrer("✓ " + Parcours.byId(Parcours.STOCK).titre(), fr.kodistan.interregne.tutorial.TutorialRewards.ligne(Parcours.STOCK), false);
+                };
+            });
+        }
+        // A banner the server still sends while the card shows: it goes under the card, never over it
+        carte(targets, "tuto-carte-bandeau", () -> {
+            apres(key, Set.of(), Parcours.DOLEANCES);
+            carteApres = () -> Bandeaux.montrer("Aldric est malade", "", false);
+        });
+        // The card with a site's bar at the top
+        carte(targets, "tuto-carte-barre", () -> {
+            etat(key, Map.of("townhall", List.of(1)), Set.of(), Set.of("townhall"), debut, Parcours.STOCK);
+            CarteHud.forcerBarres(null);
+            MaquetteCarte.barre(true);
+            UiScenarios.apresCapture(() -> MaquetteCarte.barre(false));
+        });
+        // The card with the edge arrow and its label (the warehouse to open is off screen). UiShot's camera is fixed: the arrow
+        // cannot be brought to the bottom left corner here
+        carte(targets, "tuto-carte-fleche",
+          () -> etat(key, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(), Set.of("townhall"), debut, Parcours.STOCK));
+        // --- Lot D's new bubbles: the path launched, the terraforming, what comes next in a window that stays open ---
+        target(targets, "tuto-pose-chemin-lance", "pose.chemin.lance", List.of(new Clic(12, s -> {
+            etat(key, acte2, Set.of(Parcours.INVITATION, Parcours.CHEMIN), ouverts, Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.BINOME,
+              Parcours.LOGER, Parcours.CHEMINS), Parcours.CHEMINS);
+            force = ClientTutorial.state();
+        })), () -> {
+            chemins(key);
+            BuildMode.openPath();
+        });
+        if (Parcours.byId(TERRAFORMATION) != null)
+        {
+            final Set<String> avantTerra = Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.BINOME, Parcours.LOGER, Parcours.CHEMINS);
+            final Set<String> faitsAvant = Set.of(Parcours.INVITATION, Parcours.CHEMIN);
+            target(targets, "tuto-cat-terra", "cat.terra", List.of(new Clic(12, s -> clic(s, Anchors.category("GROUNDS")))), () -> {
+                etat(key, acte2, faitsAvant, ouverts, avantTerra, TERRAFORMATION);
+                CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
+            });
+            target(targets, "tuto-pose-terra", "pose.terra", List.of(), () -> {
+                etat(key, acte2, faitsAvant, ouverts, avantTerra, TERRAFORMATION);
+                BuildMode.openTerra();
+            });
+            target(targets, "tuto-pose-terra-fait", "pose.terra.fait", List.of(new Clic(12, s -> {
+                etat(key, acte2, Set.of(Parcours.INVITATION, Parcours.CHEMIN, "terrassement"), ouverts, avantTerra, TERRAFORMATION);
+                force = ClientTutorial.state();
+            })), () -> {
+                etat(key, acte2, faitsAvant, ouverts, avantTerra, TERRAFORMATION);
+                BuildMode.openTerra();
+            });
+        }
         target(targets, "tuto-cat-chemin", "cat.action.categorie", List.of(), () -> {
             chemins(key);
             CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
@@ -265,6 +424,9 @@ public final class TutoShots
         });
         target(targets, "tuto-cat-muraille", "cat.muraille", List.of(new Clic(12, s -> clic(s, Anchors.category("WALLS")))), () -> {
             apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT), Parcours.MURAILLES);
+            // The walls open at the town hall's level 2, where this step is; the test town's hall is at level 1
+            fr.kodistan.interregne.client.dev.DevOverrides.townHallLevel = 2;
+            UiScenarios.apresCapture(() -> fr.kodistan.interregne.client.dev.DevOverrides.townHallLevel = null);
             CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
         });
         target(targets, "tuto-cat-decoration", "cat.decoration.carte", List.of(new Clic(12, s -> clic(s, Anchors.category("DECORATION")))), () -> {
@@ -304,7 +466,8 @@ public final class TutoShots
                 apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE, Parcours.DECORE), Parcours.FIN);
                 ColonyHubScreen.open(hall);
             });
-            target(targets, "tuto-muraille-plan", "muraille.deux", List.of(), () -> {
+            // No bubble in the planner before « Bâtir » any more (lot D): its own thread of three steps speaks
+            target(targets, "tuto-muraille-plan", null, List.of(), () -> {
                 apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT), Parcours.MURAILLES);
                 mc.setScreen(new fr.kodistan.interregne.client.walls.WallPlannerScreen(hall));
             });
@@ -322,6 +485,32 @@ public final class TutoShots
                 final var p = warehouse.getPosition();
                 mc.player.connection.sendCommand("tp @s " + p.getX() + " " + (p.getY() + 1) + " " + p.getZ());
                 HutScreen.open(warehouse);
+            });
+        }
+        if (warehouse != null)
+        {
+            // Opened, its list already told: what comes next, in the window that stays open
+            target(targets, "tuto-entrepot-suite", "entrepot.suite", List.of(), () -> {
+                appliquer(new TutorialSyncPayload(key, "Bourg-Épine", true, false, false, Map.of("townhall", List.of(1), "warehouse", List.of(1)), Set.of(),
+                  Set.of("townhall", "warehouse"), Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK),
+                  Set.of(fr.kodistan.interregne.client.tutorial.conseils.Batiments.ID_ENTREPOT), Parcours.BINOME, 0));
+                ClientTutorial.setSuspended(false);
+                Conseils.oublier();
+                HutScreen.open(warehouse);
+            });
+        }
+        if (hall != null)
+        {
+            // An invitation sent: the Membres page stays open on « Envoyée » and says what comes next
+            target(targets, "tuto-membres-suite", "membres.suite", List.of(), () -> {
+                binome(key, true);
+                final var moi = new fr.kodistan.interregne.network.MembresEtatPayload.Membre(mc.player.getUUID(), mc.player.getGameProfile().getName(), true, "", "");
+                final var invite = new fr.kodistan.interregne.network.MembresEtatPayload.Sortie(java.util.UUID.nameUUIDFromBytes("Lucas".getBytes(StandardCharsets.UTF_8)),
+                  "Lucas", 3_600_000L, "", "");
+                fr.kodistan.interregne.client.hut.membres.ClientMembres.forcer(new fr.kodistan.interregne.network.MembresEtatPayload(colony.getID(), colony.getName(),
+                  List.of(moi), List.of(invite), null, 0, false, 0, false), List.of(), List.of());
+                ColonyHubScreen.open(hall);
+                fr.kodistan.interregne.client.hut.membres.MembresScreen.open(hall, mc.screen);
             });
         }
         final IBuildingView mine = types.get("mine_couronnes");
@@ -379,10 +568,110 @@ public final class TutoShots
         }));
     }
 
+    /**
+     * A target of the quest card, in the world: the made-up state, the card settled at once (no entry), then its automatic
+     * check under the target's name.
+     */
+    private static void carte(final List<UiScenarios.Target> targets, final String target, final Runnable etat)
+    {
+        carte(targets, target, SETTLE, etat);
+    }
+
+    private static void carte(final List<UiScenarios.Target> targets, final String target, final int attente, final Runnable etat)
+    {
+        targets.add(new UiScenarios.Target(target, attente, () -> {
+            final Minecraft mc = Minecraft.getInstance();
+            CarteHud.poser();
+            CarteHud.forcerPret(null);
+            // The test world's own boss bars would push every card down
+            CarteHud.forcerBarres(0);
+            // Nor the nudge of a player stuck: the captures of a same state follow each other for more than 40 s
+            CarteHud.forcerRelance(false);
+            Bandeaux.vider();
+            carteApres = null;
+            mc.setScreen(null);
+            etat.run();
+            mc.setScreen(null);
+            carteNom = target;
+            carteTicks = 0;
+            carteControle = Math.min(attente - 4, CHECK_AT + 20);
+        }, java.util.Objects::isNull));
+    }
+
+    /**
+     * The card's check: every word written on lines that fit, the card on the screen, no taller than the mock-ups promise,
+     * and no other box of the HUD (edge arrow, its label, gesture, banner) over it.
+     */
+    private static void controlerCarte(final Minecraft mc)
+    {
+        final int w = mc.getWindow().getGuiScaledWidth();
+        final int h = mc.getWindow().getGuiScaledHeight();
+        final List<String> out = new ArrayList<>();
+        out.add(carteNom + "_" + mc.getWindow().getWidth() + "x" + mc.getWindow().getHeight() + "_s" + (int) mc.getWindow().getGuiScale());
+        final CarteHud.Rendu r = CarteHud.dernierRendu();
+        final List<int[]> boites = CarteHud.boites();
+        if (r == null)
+        {
+            // A change of task: the central plate
+            if (boites.isEmpty() && (fr.kodistan.interregne.client.zone.PanneauZone.carteCede() || fr.kodistan.interregne.client.hud.ColonyBanner.carteCede()))
+            {
+                out.add("    carte effacée le temps de l'enseigne du haut (aucune place libre à cette taille)");
+            }
+            else if (boites.isEmpty())
+            {
+                out.add("    ! ni carte ni plaque à l'écran");
+            }
+            for (final int[] b : boites)
+            {
+                out.add((b[0] >= 0 && b[1] >= 0 && b[2] <= w && b[3] <= h ? "    plaque dans-ecran " : "    ! plaque hors de l'écran ") + java.util.Arrays.toString(b));
+            }
+        }
+        else
+        {
+            final int max = MaquetteCarte.lignesMax(ConsigneMise.Style.A, r.consigne(), r.relance());
+            final int[] b = r.boite();
+            out.add("    consigne « " + CarteHud.consigneAffichee() + " » · boîte " + java.util.Arrays.toString(b) + " · " + r.mise().lignes() + " ligne(s), " + max
+                    + " au plus");
+            final List<String> ecarts = ConsigneMise.controler(fr.kodistan.interregne.client.tutorial.consigne.ConsigneDessin.mesure(mc.font), r.mise(), r.place(), max);
+            ecarts.forEach(each -> out.add("    ! " + each));
+            if (ecarts.isEmpty())
+            {
+                out.add("    texte-entier");
+                out.add("    hauteur");
+            }
+            out.add(b[0] >= 0 && b[1] >= 0 && b[2] <= w && b[3] <= h - 50 ? "    dans-ecran" : "    ! carte hors de l'écran ou sur la barre d'objets");
+            boolean dessus = false;
+            for (final int[] o : r.autres())
+            {
+                if (o[0] < b[2] && b[0] < o[2] && o[1] < b[3] && b[1] < o[3])
+                {
+                    dessus = true;
+                    out.add("    ! une boîte du HUD recouvre la carte : " + java.util.Arrays.toString(o));
+                }
+            }
+            if (!dessus)
+            {
+                out.add("    rien-dessus (" + r.autres().size() + " boîte(s) du HUD à côté)");
+            }
+        }
+        final Path file = mc.gameDirectory.toPath().resolve("uishot").resolve("tuto-controle.txt");
+        try
+        {
+            Files.write(file, out, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        }
+        catch (final IOException e)
+        {
+            InterregneMod.LOGGER.warn("TutoShots : rapport de la carte non écrit", e);
+        }
+    }
+
     private static void target(final List<UiScenarios.Target> targets, final String target, @Nullable final String tip, final List<Clic> steps,
       final Runnable open)
     {
         targets.add(new UiScenarios.Target(target, SETTLE, () -> {
+            CarteHud.poser();
+            CarteHud.forcerPret(null);
+            carteNom = null;
             open.run();
             name = target;
             force = ClientTutorial.state();
@@ -532,6 +821,23 @@ public final class TutoShots
     @SubscribeEvent
     public static void onTick(final ClientTickEvent.Post event)
     {
+        if (carteNom != null)
+        {
+            if (force != null && ClientTutorial.state() != force)
+            {
+                ClientTutorial.apply(force);
+            }
+            if (++carteTicks == 6 && carteApres != null)
+            {
+                carteApres.run();
+                carteApres = null;
+            }
+            if (carteTicks == carteControle)
+            {
+                controlerCarte(Minecraft.getInstance());
+                carteNom = null;
+            }
+        }
         if (name == null)
         {
             return;

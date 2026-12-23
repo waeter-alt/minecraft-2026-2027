@@ -22,11 +22,11 @@ public final class WallLayout
     {
         OK,
         /**
-         * A hut or a player's block is in the way, or a gate does not fit there.
+         * A building of the town is in the way, a trade road would be cut, a ravine is too deep, or a gate does not fit there.
          */
         BLOCKED,
         /**
-         * Outside the colony, or terrain not loaded.
+         * Outside the town.
          */
         OUTSIDE
     }
@@ -112,10 +112,16 @@ public final class WallLayout
 
     /**
      * How much taller than the wall's nominal height the crest may climb above its own local ground to bridge a
-     * ravine with a ramp. Beyond that it is not worth it: the cells there are shown blocked ("trop profond")
-     * instead of building a very tall pier.
+     * ravine with a ramp: the hollow is filled in under the wall (see {@link #PILE}). Beyond that it is not worth it:
+     * the cells there are shown blocked ("trop profond") instead of building a very tall pier.
      */
-    private static final int PLAFOND = 12;
+    public static final int PLAFOND = 24;
+
+    /**
+     * Below this many blocks under the wall's own height, what holds the wall up is no longer masonry but earth: the
+     * ravine is filled in under the wall, as the terraforming fills a hollow under a building.
+     */
+    public static final int PILE = 4;
 
     private final List<Column> columns;
     private final List<Tower> towers;
@@ -124,10 +130,17 @@ public final class WallLayout
     private final List<WallTrace.Point> center;
     private final boolean closed;
     private final Set<Long> towerCells;
+    private final Set<Long> spared;
+    private final int ownGates;
+    private final int[] causes;
 
     private WallLayout(final List<Column> columns, final List<Tower> towers, final List<Gate> gates, final int length,
-      final List<WallTrace.Point> center, final boolean closed, final Set<Long> towerCells)
+      final List<WallTrace.Point> center, final boolean closed, final Set<Long> towerCells, final Set<Long> spared, final int ownGates,
+      final int[] causes)
     {
+        this.spared = spared;
+        this.ownGates = ownGates;
+        this.causes = causes;
         this.columns = columns;
         this.towers = towers;
         this.gates = gates;
@@ -189,12 +202,179 @@ public final class WallLayout
 
     public int cost(final WallLevels.Level level)
     {
-        int cost = length * level.perColumn() + towers.size() * level.perTower();
-        for (int i = 0; i < gates.size(); i++)
+        return length * level.perColumn() + towers.size() * level.perTower() + gatesCost(level);
+    }
+
+    /**
+     * What the gates cost: the first is free, each further one dearer. The gates a trace gets on its own where it
+     * crosses a trade road are not the player's choice: they cost nothing and take no rank.
+     */
+    public int gatesCost(final WallLevels.Level level)
+    {
+        int cost = 0;
+        for (int i = 0; i < ownGates; i++)
         {
             cost += level.gatePrice(i);
         }
         return cost;
+    }
+
+    /**
+     * The gates that count toward {@link WallLevels#MAX_GATES}: all but those standing on a trade road.
+     */
+    public int ownGates()
+    {
+        return ownGates;
+    }
+
+    /**
+     * A tower's cell the site leaves alone: inside a building's footprint or outside the town, while the tower's centre
+     * is free. The tower rises around it.
+     */
+    public boolean spared(final int x, final int z)
+    {
+        return spared.contains(key(x, z));
+    }
+
+    public static final int BATIMENT = 0;
+    public static final int ROUTE = 1;
+    public static final int RAVIN = 2;
+    public static final int HORS_VILLE = 3;
+    public static final int PORTE = 4;
+    public static final int TROP_DE_PORTES = 5;
+
+    /**
+     * Why parts of the wall cannot stand, counted by cause (indexes {@link #BATIMENT}, {@link #ROUTE}, {@link #RAVIN},
+     * {@link #HORS_VILLE}, {@link #PORTE}, {@link #TROP_DE_PORTES}): the planner and the server word their reason from it.
+     */
+    public int[] causes()
+    {
+        return causes.clone();
+    }
+
+    /**
+     * Whether a gate set on this cell still stands on a straight stretch of the trace, clear of the towers.
+     */
+    public boolean holds(final WallTrace.Point gate)
+    {
+        final int index = center.indexOf(gate);
+        return index >= 0 && direction(center, index, closed, towerCells) != null;
+    }
+
+    /**
+     * The nearest cell of the trace where a gatehouse fits, however far from {@code from}; null when the trace has none.
+     */
+    @Nullable
+    public WallTrace.Point nearestSpot(final WallTrace.Point from, final List<WallTrace.Point> others)
+    {
+        return spot(from, others, Integer.MAX_VALUE);
+    }
+
+    /**
+     * Where a gate goes on its own once the trace is finished: the middle of the longest straight stretch that takes
+     * one, or as near that middle as nothing is in the way. Null when no stretch takes a gate.
+     */
+    @Nullable
+    public static WallTrace.Point bestGate(final List<WallTrace.Point> points, final boolean closed, final List<WallTrace.Point> others,
+      final WallLevels.Level level, final Ground ground, final Claim claim)
+    {
+        if (points.size() < 2)
+        {
+            return null;
+        }
+        final WallLayout bare = of(points, closed, others, level, ground, claim);
+        final List<WallTrace.Point> center = bare.center;
+        final int n = center.size();
+        final boolean[] fits = new boolean[n];
+        for (int i = 0; i < n; i++)
+        {
+            fits[i] = direction(center, i, closed, bare.towerCells) != null && clearOf(center.get(i), others);
+        }
+        // Runs of cells a gate's centre may take, longest first
+        final List<int[]> runs = new ArrayList<>();
+        for (int i = 0; i < n; i++)
+        {
+            if (fits[i] && (i == 0 || !fits[i - 1]))
+            {
+                int end = i;
+                while (end + 1 < n && fits[end + 1])
+                {
+                    end++;
+                }
+                runs.add(new int[] {i, end});
+            }
+        }
+        runs.sort((a, b) -> Integer.compare(b[1] - b[0], a[1] - a[0]));
+        for (final int[] run : runs.subList(0, Math.min(runs.size(), 8)))
+        {
+            final int middle = (run[0] + run[1]) / 2;
+            for (int k = 0; k <= run[1] - run[0]; k++)
+            {
+                final int i = middle + ((k & 1) == 0 ? k / 2 : -(k + 1) / 2);
+                if (i < run[0] || i > run[1] || k > 24)
+                {
+                    continue;
+                }
+                final List<WallTrace.Point> with = new ArrayList<>(others);
+                with.add(center.get(i));
+                if (of(points, closed, with, level, ground, claim).gates().getLast().status() == Status.OK)
+                {
+                    return center.get(i);
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Where a tower set at {@code at} goes so that it does not stand on a trade road: {@code at} itself when no road
+     * is near, otherwise the nearest cell back along the stretch towards {@code from}, or further on past the road,
+     * that is clear of it by a tower and a gatehouse. {@code at} again when neither is found within a few blocks.
+     */
+    public static WallTrace.Point offRoad(final WallTrace.Point at, @Nullable final WallTrace.Point from, final java.util.function.LongPredicate onRoad)
+    {
+        if (from == null || from.equals(at) || roadFree(at, onRoad))
+        {
+            return at;
+        }
+        final List<WallTrace.Point> back = WallTrace.line(at, from);
+        for (int k = 1; k < Math.min(back.size() - ROAD_CLEAR, 2 * ROAD_CLEAR + 4); k++)
+        {
+            if (roadFree(back.get(k), onRoad))
+            {
+                return back.get(k);
+            }
+        }
+        final int reach = 2 * ROAD_CLEAR + 4;
+        final double length = Math.sqrt(at.distanceSq(from));
+        final WallTrace.Point beyond = new WallTrace.Point(at.x() + (int) Math.round((at.x() - from.x()) / length * reach),
+          at.z() + (int) Math.round((at.z() - from.z()) / length * reach));
+        for (final WallTrace.Point cell : WallTrace.line(at, beyond))
+        {
+            if (roadFree(cell, onRoad))
+            {
+                return cell;
+            }
+        }
+        return at;
+    }
+
+    /** A tower's half width and a gatehouse's, between a tower's centre and a road's centre line. */
+    private static final int ROAD_CLEAR = 8;
+
+    private static boolean roadFree(final WallTrace.Point at, final java.util.function.LongPredicate onRoad)
+    {
+        for (int dz = -ROAD_CLEAR; dz <= ROAD_CLEAR; dz++)
+        {
+            for (int dx = -ROAD_CLEAR; dx <= ROAD_CLEAR; dx++)
+            {
+                if (onRoad.test(WallRegistry.cell(at.x() + dx, at.z() + dz)))
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /**
@@ -204,8 +384,14 @@ public final class WallLayout
     @Nullable
     public WallTrace.Point gateSpot(final WallTrace.Point hover, final List<WallTrace.Point> others)
     {
+        return spot(hover, others, 10);
+    }
+
+    @Nullable
+    private WallTrace.Point spot(final WallTrace.Point hover, final List<WallTrace.Point> others, final int within)
+    {
         WallTrace.Point best = null;
-        int bestDistance = 10;
+        int bestDistance = within;
         for (int i = 0; i < center.size(); i++)
         {
             final WallTrace.Point cell = center.get(i);
@@ -311,6 +497,24 @@ public final class WallLayout
      * turrets may stand on the paving's edges. The road's walkable core (as wide as a gate's passage, dirt roads
      * included) is flagged: wall and towers there show red, so the road is only ever crossed at a gate.
      */
+    /**
+     * Whether a trade road's centre line passes within its paving's reach of this cell.
+     */
+    public static boolean nearRoad(final int x, final int z, final java.util.function.LongPredicate onRoad)
+    {
+        for (int dz = -ROAD_REACH; dz <= ROAD_REACH; dz++)
+        {
+            for (int dx = -ROAD_REACH; dx <= ROAD_REACH; dx++)
+            {
+                if (onRoad.test(WallRegistry.cell(x + dx, z + dz)))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     public static Terrain.Probe overRoad(final Terrain.Probe probe, final int x, final int z, final java.util.function.LongPredicate onRoad)
     {
         if (!probe.loaded())
@@ -374,12 +578,15 @@ public final class WallLayout
         // Towers first: their footprint is taken out of the wall
         final List<Tower> towers = new ArrayList<>();
         final Set<Long> towerCells = new HashSet<>();
+        final Set<Long> spared = new HashSet<>();
+        final int[] causes = new int[6];
+        final List<Boolean> grounded = new ArrayList<>();
         for (final WallTrace.Point point : points)
         {
             int low = Integer.MAX_VALUE;
             int high = Integer.MIN_VALUE;
-            int roof = Integer.MAX_VALUE;
             Status status = Status.OK;
+            boolean road = false;
             // Centred on the wall's axis, which runs half a block past the trace's cells
             for (int dx = 1 - half; dx <= level.towerSize() - half; dx++)
             {
@@ -393,25 +600,43 @@ public final class WallLayout
                     final int z = point.z() + dz;
                     towerCells.add(key(x, z));
                     final Terrain.Probe probe = ground.at(x, z);
-                    final Status cell = forgiving != null ? (probe.loaded() ? Status.OK : Status.OUTSIDE)
-                                          : onRoad(probe, statusOf(probe, ground, claim, x, z));
-                    if (cell == Status.OK)
+                    // A standing wall's tower is never questioned (forgiving): only a hut's own cell is left out of it
+                    final Status cell = forgiving == null ? statusOf(probe, claim, x, z) : forgiving.keep(x, z) ? Status.BLOCKED : Status.OK;
+                    if (cell != Status.OK)
+                    {
+                        // Only its centre condemns a tower: a cell of its rim in a building's footprint or past the
+                        // town's limit is left alone, the tower rises around it
+                        if (forgiving == null && (dx == 0 || dx == 1) && (dz == 0 || dz == 1))
+                        {
+                            status = worse(status, cell);
+                        }
+                        spared.add(key(x, z));
+                        continue;
+                    }
+                    // A road is another matter: no cell of a new tower may cut it
+                    road |= forgiving == null && probe.road();
+                    if (probe.loaded())
                     {
                         low = Math.min(low, probe.ground());
                         high = Math.max(high, probe.ground());
                     }
-                    else
-                    {
-                        roof = Math.min(roof, probe.ground());
-                    }
-                    status = worse(status, cell);
                 }
             }
+            if (status == Status.OK && road)
+            {
+                status = Status.BLOCKED;
+                causes[ROUTE]++;
+            }
+            else if (status != Status.OK)
+            {
+                causes[status == Status.BLOCKED ? BATIMENT : HORS_VILLE]++;
+            }
+            grounded.add(low != Integer.MAX_VALUE);
             if (low == Integer.MAX_VALUE)
             {
-                // Nothing free under it: shown where the roof is
-                low = roof;
-                high = roof;
+                // Nothing known under it (not loaded here): it takes the wall's heights below
+                low = 0;
+                high = 0;
             }
             towers.add(new Tower(point.x() + 1 - half, point.z() + 1 - half, level.towerSize(), low + 1, high + level.height() + level.towerExtra(), high + level.height(),
               status, Math.max(0, center.indexOf(point))));
@@ -487,34 +712,40 @@ public final class WallLayout
 
         // Each tower's walkway reads straight off the crest, so it always agrees with the wall beside it.
         // A single point has no centerline yet: its tower keeps its own heights.
-        towers.replaceAll(tower -> {
-            if (w.length == 0)
-            {
-                return tower;
-            }
+        for (int t = 0; t < towers.size() && w.length > 0; t++)
+        {
+            final Tower tower = towers.get(t);
             final int walk = w[Math.min(tower.index(), w.length - 1)];
-            return new Tower(tower.x(), tower.z(), tower.size(), tower.bottom(), Math.max(tower.top(), walk + level.towerExtra()), walk, tower.status(), tower.index());
-        });
+            final boolean known = grounded.get(t);
+            towers.set(t, new Tower(tower.x(), tower.z(), tower.size(), known ? tower.bottom() : walk - level.height() + 1,
+              known ? Math.max(tower.top(), walk + level.towerExtra()) : walk + level.towerExtra(), walk, tower.status(), tower.index()));
+        }
 
         // Gates next: their footprint is taken out of the wall too
         final int depth = level.thickness() / 2 + 1;
         final List<Gate> gates = new ArrayList<>();
         final Set<Long> gateCells = new HashSet<>();
         final Set<Integer> gateIndexes = new HashSet<>();
+        int ownGates = 0;
         for (final WallTrace.Point point : gatePoints)
         {
+            // A gate on a trade road is the road's: it takes none of the gates a wall may have
+            final boolean own = !ground.at(point.x(), point.z()).road();
+            ownGates += own ? 1 : 0;
             final int index = center.indexOf(point);
             final int[] u = index < 0 ? null : direction(center, index, closed, towerCells);
             if (u == null && forgiving != null)
             {
                 // A wall being improved never stops on a gate that no longer fits: the wall runs on, unbroken
+                ownGates -= own ? 1 : 0;
                 continue;
             }
             if (u == null)
             {
                 // No longer on a straight stretch of the trace: shown red where it was
-                gates.add(new Gate(point.x(), point.z(), 1, 0, depth, ground.at(point.x(), point.z()).ground(),
-                  ground.at(point.x(), point.z()).ground() + level.height(), Status.BLOCKED, Math.max(0, index)));
+                final int at = index >= 0 ? g[index] : ground.at(point.x(), point.z()).ground();
+                gates.add(new Gate(point.x(), point.z(), 1, 0, depth, at, at + level.height(), Status.BLOCKED, Math.max(0, index)));
+                causes[PORTE]++;
                 continue;
             }
             int floor = Integer.MAX_VALUE;
@@ -531,11 +762,7 @@ public final class WallLayout
                     final Terrain.Probe probe = ground.at(x, z);
                     if (forgiving == null)
                     {
-                        status = worse(status, statusOf(probe, ground, claim, x, z));
-                    }
-                    else if (!probe.loaded())
-                    {
-                        status = worse(status, Status.OUTSIDE);
+                        status = worse(status, statusOf(probe, claim, x, z));
                     }
                     if (Math.abs(along) <= PASSAGE_HALF && probe.loaded() && (!probe.blocked() || forgiving != null && !forgiving.keep(x, z)))
                     {
@@ -547,14 +774,20 @@ public final class WallLayout
             {
                 floor = g[index];
             }
-            // Past the most a wall may have (automatic gates where the trace crosses roads), a gate shows red
-            if (gates.size() >= WallLevels.MAX_GATES)
+            if (status != Status.OK)
+            {
+                causes[status == Status.BLOCKED ? BATIMENT : HORS_VILLE]++;
+            }
+            // Past the most a wall may have, a gate shows red
+            if (own && ownGates > WallLevels.MAX_GATES)
             {
                 if (forgiving != null)
                 {
+                    ownGates--;
                     continue;
                 }
                 status = Status.BLOCKED;
+                causes[TROP_DE_PORTES]++;
             }
             gates.add(new Gate(point.x(), point.z(), u[0], u[1], depth, floor, Math.max(floor + level.height(), w[index]), status, index));
         }
@@ -592,21 +825,27 @@ public final class WallLayout
                 }
                 continue;
             }
-            final Status status = forgiving != null ? Status.OUTSIDE : onRoad(probe, statusOf(probe, ground, claim, x, z));
+            // Not loaded here is no reason against a cell, forgiving or not: the server reads it
+            final Status status = forgiving != null ? Status.OK : onRoad(probe, statusOf(probe, claim, x, z));
             if (status != Status.OK)
             {
                 // Where it cannot stand, show the slice of wall that would cut through, at the crest
                 columns.put(cellKey, new Column(x, z, w[i] - level.height() + 1, w[i], status, i, 0, 0));
+                causes[status == Status.OUTSIDE ? HORS_VILLE : probe.blocked() ? BATIMENT : ROUTE]++;
                 continue;
             }
-            if (w[i] - g[i] > level.height() + PLAFOND)
+            // Not loaded here: the server will read it; drawn at the wall's own height meanwhile
+            final int bottom = probe.loaded() ? probe.ground() + 1 : w[i] - level.height() + 1;
+            if (forgiving == null && w[i] - g[i] > level.height() + PLAFOND)
             {
-                columns.put(cellKey, new Column(x, z, probe.ground() + 1, w[i], Status.BLOCKED, i, 0, 0));
+                columns.put(cellKey, new Column(x, z, bottom, w[i], Status.BLOCKED, i, 0, 0));
+                causes[RAVIN]++;
                 continue;
             }
-            columns.put(cellKey, new Column(x, z, probe.ground() + 1, w[i], status, i, 0, 0));
+            columns.put(cellKey, new Column(x, z, bottom, w[i], status, i, 0, 0));
         }
-        return new WallLayout(markRises(new ArrayList<>(columns.values()), w, center, closed), towers, gates, length, center, closed, towerCells);
+        return new WallLayout(markRises(new ArrayList<>(columns.values()), w, center, closed), towers, gates, length, center, closed, towerCells, spared,
+          ownGates, causes);
     }
 
     /**
@@ -843,11 +1082,6 @@ public final class WallLayout
     }
 
     /**
-     * Blocks kept clear between the wall and any building, so villagers can still walk round their huts.
-     */
-    public static final int MARGIN = 2;
-
-    /**
      * The cells around a trace where its own wall may stand: the ground there is read through the wall's blocks, the
      * same way in the planner and on the server.
      */
@@ -882,27 +1116,18 @@ public final class WallLayout
         return status == Status.OK && probe.road() ? Status.BLOCKED : status;
     }
 
-    private static Status statusOf(final Terrain.Probe probe, final Ground ground, final Claim claim, final int x, final int z)
+    /**
+     * Only two things stop a wall on a cell: the town's limit, and a building of the town (the ground reader flags its
+     * footprint, already one block wider than the building: no further margin). Ground the client has not loaded is
+     * no reason: the server reads it.
+     */
+    private static Status statusOf(final Terrain.Probe probe, final Claim claim, final int x, final int z)
     {
-        if (!probe.loaded() || !claim.contains(x, z))
+        if (!claim.contains(x, z))
         {
             return Status.OUTSIDE;
         }
-        if (probe.blocked())
-        {
-            return Status.BLOCKED;
-        }
-        for (int dx = -MARGIN; dx <= MARGIN; dx++)
-        {
-            for (int dz = -MARGIN; dz <= MARGIN; dz++)
-            {
-                if ((dx != 0 || dz != 0) && ground.at(x + dx, z + dz).blocked() && ground.at(x + dx, z + dz).loaded())
-                {
-                    return Status.BLOCKED;
-                }
-            }
-        }
-        return Status.OK;
+        return probe.blocked() ? Status.BLOCKED : Status.OK;
     }
 
     private static Status worse(final Status a, final Status b)

@@ -77,6 +77,9 @@ public final class WallPlanner
         cursor = null;
         border = java.util.List.of();
         PROBES.clear();
+        PLANS.clear();
+        boites = java.util.List.of();
+        emprises = (x, z) -> false;
     }
 
     public static boolean active()
@@ -95,15 +98,83 @@ public final class WallPlanner
         Terrain.Probe probe = PROBES.get(key);
         if (probe == null)
         {
-            probe = fr.kodistan.interregne.walls.WallLayout.overRoad(Terrain.probe(minecraft.level, x, z, FORGIVING ? WallPlanner::forgivable
-                                                                                                 : (FRESH || OWN.contains(key)) ? fr.kodistan.interregne.walls.WallBlocks::isWallBlock : null),
-              x, z, cell -> ClientRoads.at((int) (cell >> 32), (int) cell) != null);
+            final java.util.function.LongPredicate roads = cell -> ClientRoads.at((int) (cell >> 32), (int) cell) != null;
+            // An upgrade or a repair reads as the server's forgiving reader; a new or retraced wall by the town's rules
+            probe = FORGIVING ? fr.kodistan.interregne.walls.WallLayout.overRoad(Terrain.probe(minecraft.level, x, z, WallPlanner::forgivable), x, z, roads)
+                      : fr.kodistan.interregne.walls.WallGround.probe(minecraft.level, x, z, emprises, FRESH || OWN.contains(key), roads);
             if (probe.loaded())
             {
                 PROBES.put(key, probe);
             }
         }
         return probe;
+    }
+
+    /**
+     * The footprints of the town's buildings, where a wall may not go (see {@link fr.kodistan.interregne.walls.WallGround}).
+     */
+    private static fr.kodistan.interregne.terrain.SondeSol.Intouchable emprises = (x, z) -> false;
+    private static java.util.List<net.minecraft.world.level.levelgen.structure.BoundingBox> boites = java.util.List.of();
+    private static final Map<String, java.util.Optional<com.ldtteam.structurize.blueprints.v1.Blueprint>> PLANS = new HashMap<>();
+
+    /**
+     * Reads the town's buildings again, each box at its highest level as the server takes it (a building whose hut
+     * block is not loaded here is unknown: the server still refuses a wall through it, and says so). True when they
+     * changed: the terrain is then read again.
+     */
+    static boolean batiments(final com.minecolonies.api.colony.IColonyView colony)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        final java.util.List<net.minecraft.world.level.levelgen.structure.BoundingBox> found = new java.util.ArrayList<>();
+        final java.util.List<net.minecraft.world.level.levelgen.structure.BoundingBox> standing = new java.util.ArrayList<>();
+        if (minecraft.level != null)
+        {
+            final net.minecraft.world.level.levelgen.structure.BoundingBox everywhere = new net.minecraft.world.level.levelgen.structure.BoundingBox(
+              -30_000_000, minecraft.level.getMinBuildHeight(), -30_000_000, 30_000_000, minecraft.level.getMaxBuildHeight(), 30_000_000);
+            for (final com.minecolonies.api.colony.buildings.views.IBuildingView building : colony.getBuildings())
+            {
+                if (!(minecraft.level.getBlockEntity(building.getPosition()) instanceof com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding hut))
+                {
+                    continue;
+                }
+                final net.minecraft.util.Tuple<BlockPos, BlockPos> corners = hut.getSchematicCorners();
+                if (corners == null || corners.getA() == null || corners.getB() == null)
+                {
+                    continue;
+                }
+                final net.minecraft.world.level.levelgen.structure.BoundingBox current =
+                  net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(building.getPosition().offset(corners.getA()), building.getPosition().offset(corners.getB()));
+                standing.add(current);
+                found.add(building.getStructurePack() == null || building.getStructurePath() == null ? current
+                            : fr.kodistan.interregne.colony.PlacementOverlap.existingBox(minecraft.level, current, building.getBuildingLevel(), building.getBuildingMaxLevel(),
+                              building.getStructurePack(), building.getStructurePath(), building.getPosition(), building.getRotationMirror(), everywhere, WallPlanner::plan));
+            }
+        }
+        debout = standing;
+        if (found.equals(boites))
+        {
+            return false;
+        }
+        boites = found;
+        emprises = fr.kodistan.interregne.walls.WallGround.emprises(found);
+        PROBES.clear();
+        return true;
+    }
+
+    @Nullable
+    private static com.ldtteam.structurize.blueprints.v1.Blueprint plan(final String pack, final String path)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        return PLANS.computeIfAbsent(pack + "|" + path, key -> {
+            try
+            {
+                return java.util.Optional.ofNullable(com.ldtteam.structurize.storage.StructurePacks.getBlueprint(pack, path, true, minecraft.level.registryAccess()));
+            }
+            catch (final RuntimeException e)
+            {
+                return java.util.Optional.empty();
+            }
+        }).orElse(null);
     }
 
     /**
@@ -222,7 +293,7 @@ public final class WallPlanner
 
     private static void drawGhost(final RenderLevelStageEvent event)
     {
-        if (ghost == null && cursor == null && border.isEmpty())
+        if (ghost == null && cursor == null && border.isEmpty() && boites.isEmpty())
         {
             return;
         }
@@ -235,6 +306,7 @@ public final class WallPlanner
         final VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
 
         drawBorder(out, matrix);
+        drawEmprises(out, matrix);
         if (ghost != null)
         {
             final Map<Long, WallLayout.Column> byCell = new HashMap<>();
@@ -260,6 +332,12 @@ public final class WallPlanner
         if (cursor != null)
         {
             final Terrain.Probe probe = probe(cursor.x(), cursor.z());
+            if (!probe.loaded())
+            {
+                buffers.endBatch(RenderType.debugQuads());
+                pose.popPose();
+                return;
+            }
             final float y = probe.ground() + 1;
             box(out, matrix, cursor.x() - 0.1f, y, cursor.z() - 0.1f, cursor.x() + 1.1f, y + 0.25f, cursor.z() + 1.1f, cursorClosing ? CLOSING : CURSOR);
         }
@@ -267,8 +345,8 @@ public final class WallPlanner
         pose.popPose();
     }
 
-    private static final float[] BORDER = {0.62f, 1.0f, 0.86f, 0.55f};
-    private static final float BORDER_HEIGHT = 2.5f;
+    private static final float[] BORDER = {0.44f, 0.88f, 0.72f, 0.85f};
+    private static final float BORDER_HEIGHT = 5f;
 
     /**
      * The colony's limits: a low glowing curtain standing on the ground, fading upward, unlike anything the wall uses.
@@ -295,7 +373,7 @@ public final class WallPlanner
             out.addVertex(m, x1, y1, z1).setColor(BORDER[0], BORDER[1], BORDER[2], 0f);
             out.addVertex(m, x, y1, z).setColor(BORDER[0], BORDER[1], BORDER[2], 0f);
             // A bright line along the foot, readable from high up
-            final float w = 0.12f;
+            final float w = 0.5f;
             if (alongX)
             {
                 quad(out, m, BORDER, x, y0 + 0.01f, z - w, x, y0 + 0.01f, z + w, x1, y0 + 0.01f, z + w, x1, y0 + 0.01f, z - w);
@@ -305,6 +383,79 @@ public final class WallPlanner
                 quad(out, m, BORDER, x - w, y0 + 0.01f, z, x - w, y0 + 0.01f, z1, x + w, y0 + 0.01f, z1, x + w, y0 + 0.01f, z);
             }
         }
+    }
+
+    private static final float[] EMPRISE = {1.0f, 0.93f, 0.72f, 0.60f};
+
+    /**
+     * The footprints a wall may not enter, each as a low pale kerb on the ground: a building's room is wider than what
+     * stands today (it grows with its levels), and a wall refused "for nothing one can see" is the worst refusal.
+     */
+    private static void drawEmprises(final VertexConsumer out, final Matrix4f m)
+    {
+        for (final net.minecraft.world.level.levelgen.structure.BoundingBox box : boites)
+        {
+            final int x0 = box.minX() - 1;
+            final int z0 = box.minZ() - 1;
+            final int x1 = box.maxX() + 2;
+            final int z1 = box.maxZ() + 2;
+            for (int x = x0; x < x1; x++)
+            {
+                kerb(out, m, x, z0, x + 1, z0, probe(x, z0 - 1));
+                kerb(out, m, x, z1, x + 1, z1, probe(x, z1));
+            }
+            for (int z = z0; z < z1; z++)
+            {
+                kerb(out, m, x0, z, x0, z + 1, probe(x0 - 1, z));
+                kerb(out, m, x1, z, x1, z + 1, probe(x1, z));
+            }
+        }
+    }
+
+    private static void kerb(final VertexConsumer out, final Matrix4f m, final float ax, final float az, final float bx, final float bz, final Terrain.Probe outside)
+    {
+        if (!outside.loaded())
+        {
+            return;
+        }
+        final float y = outside.ground() + 1.03f;
+        final float w = 0.3f;
+        final boolean alongX = az == bz;
+        if (alongX)
+        {
+            quad(out, m, EMPRISE, ax, y, az - w, ax, y, az + w, bx, y, az + w, bx, y, az - w);
+        }
+        else
+        {
+            quad(out, m, EMPRISE, ax - w, y, az, ax - w, y, bz, ax + w, y, bz, ax + w, y, az);
+        }
+        out.addVertex(m, ax, y, az).setColor(EMPRISE[0], EMPRISE[1], EMPRISE[2], 0.35f);
+        out.addVertex(m, bx, y, bz).setColor(EMPRISE[0], EMPRISE[1], EMPRISE[2], 0.35f);
+        out.addVertex(m, bx, y + 1.2f, bz).setColor(EMPRISE[0], EMPRISE[1], EMPRISE[2], 0f);
+        out.addVertex(m, ax, y + 1.2f, az).setColor(EMPRISE[0], EMPRISE[1], EMPRISE[2], 0f);
+    }
+
+    private static java.util.List<net.minecraft.world.level.levelgen.structure.BoundingBox> debout = java.util.List.of();
+
+    /**
+     * Dev trials only: the ground read with the buildings' boxes as they stand today, not at their highest level, to
+     * measure what the choice between the two costs a wall.
+     */
+    static fr.kodistan.interregne.walls.WallLayout.Ground solBatimentsDebout()
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        final fr.kodistan.interregne.terrain.SondeSol.Intouchable now = fr.kodistan.interregne.walls.WallGround.emprises(debout);
+        final Map<Long, Terrain.Probe> memo = new HashMap<>();
+        return (x, z) -> memo.computeIfAbsent(key(x, z), k -> fr.kodistan.interregne.walls.WallGround.probe(minecraft.level, x, z, now, false,
+          cell -> ClientRoads.at((int) (cell >> 32), (int) cell) != null));
+    }
+
+    /**
+     * The town's buildings' boxes as last read (see {@link #batiments}).
+     */
+    static java.util.List<net.minecraft.world.level.levelgen.structure.BoundingBox> boites()
+    {
+        return boites;
     }
 
     /**

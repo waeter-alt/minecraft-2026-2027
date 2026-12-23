@@ -1142,9 +1142,12 @@ public final class CatalogueScreen extends ParchmentScreen
         {
             y += 14 + Ui.banner(graphics, font, x, y, width, Ui.State.WAIT, "Murailles", "aucune muraille") + 6;
         }
+        // The town's first wall is a gift (wall, towers and first gate; gates 2 to 5 are paid): said before the trace
+        final boolean offerte = wall == null && colony != null && ClientWalls.premiereOfferte(colony);
         final String about = "Pose des points au sol, vue du ciel : la muraille suit le relief entre eux. Elle peut rester ouverte, une tour se dresse "
-          + "sur chaque point et il lui faut au moins une porte (la première est offerte). Le prix dépend de sa longueur : "
-          + "il s'affiche dans la vue aérienne avant de valider.";
+          + "sur chaque point et il lui faut au moins une porte" + (offerte
+          ? ". Ta première muraille est offerte, quelle que soit sa taille : mur, tours et première porte."
+          : " (la première est offerte). Le prix dépend de sa longueur : il s'affiche dans la vue aérienne avant de valider.");
         for (final FormattedCharSequence line : font.split(Component.literal(about), width - 4))
         {
             if (y + 9 > y0 + h - 6)

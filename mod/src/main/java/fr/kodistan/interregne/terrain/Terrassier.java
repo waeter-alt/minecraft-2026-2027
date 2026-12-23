@@ -395,7 +395,7 @@ public final class Terrassier
     }
 
     /** La peau recopiée (arbitrage 17) : seulement les sols communs, sinon de la pierre. */
-    static BlockState filtre(final BlockState s)
+    public static BlockState filtre(final BlockState s)
     {
         if (s.is(BlockTags.DIRT) || s.is(BlockTags.SAND) || s.is(BlockTags.SNOW) || s.is(BlockTags.TERRACOTTA)
               || s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(Tags.Blocks.GRAVELS) || s.is(Tags.Blocks.SANDSTONE_BLOCKS))

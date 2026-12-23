@@ -11,6 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -55,7 +56,9 @@ public final class TutorialScreen extends ModuleScreen
             return y + 6;
         }
         final Parcours.Objectif current = ClientTutorial.suivi();
-        final String where = current == null ? "parcours terminé" : current.titre();
+        // The task of the moment, as the HUD writes it, rather than the objective's title
+        final Parcours.Tache tache = ClientTutorial.tache();
+        final String where = current == null ? "parcours terminé" : tache != null ? tache.texte() : current.titre();
         y += 14 + Ui.banner(graphics, font, x, y, width, state.passe() ? Ui.State.WAIT : Ui.State.OK, state.passe() ? "Tuto passé" : "Tuto en cours",
           state.passe() ? "rien ne s'affiche plus" : where);
         y += 5;
@@ -69,12 +72,12 @@ public final class TutorialScreen extends ModuleScreen
           state.passe() ? ClientTutorial::resume : ClientTutorial::skip);
         final int rx = stacked ? x : x + toggleW + 4;
         final int ry = stacked ? y + 16 : y;
-        button(graphics, mouseX, mouseY, rx, ry, Ui.fit(font, replay, width - 10), Ui.ButtonStyle.SECONDARY, true,
+        button(graphics, mouseX, mouseY, rx, ry, replay, Ui.ButtonStyle.SECONDARY, true,
           "Les conseils reviennent. Ce qui est construit reste construit.", () -> {
             ClientTutorial.replay();
             Conseils.oublier();
         });
-        button(graphics, mouseX, mouseY, x, ry + 16, Ui.fit(font, VISITE, width - 10), Ui.ButtonStyle.SECONDARY, true,
+        button(graphics, mouseX, mouseY, x, ry + 16, VISITE, Ui.ButtonStyle.SECONDARY, true,
           "Revoir à quoi servent l'Influence et tes réserves d'or.", () -> VisiteScreen.revoir(this));
         y = ry + 34;
         y = Ui.wrapped(graphics, font, Component.literal("Objectifs : pour toute la ville. Conseils : pour chaque joueur."),
@@ -96,23 +99,29 @@ public final class TutorialScreen extends ModuleScreen
         {
             final boolean done = Parcours.fait(objectif, etat);
             final boolean lit = objectif.equals(current);
-            if (lit)
-            {
-                Ui.plate(graphics, x, y, x + width, y + ROW_H, Palette.CARD_HOVER, Palette.SELECTED, Palette.CARD_HOVER);
-            }
-            graphics.drawString(font, done ? "✔" : "☐", x + 4, y + 3, done ? Palette.GREEN : lit ? Palette.INK : Palette.MUTED, false);
             final String status = done ? "fait" : lit ? "en cours" : objectif.facultatif() ? "à découvrir" : "";
             final int statusW = status.isEmpty() ? 0 : font.width(status) + 8;
-            final String label = objectif.titre();
-            final Component text = lit ? Component.literal(Ui.fitBold(font, label, width - 20 - statusW)).withStyle(ChatFormatting.BOLD)
-              : Component.literal(Ui.fit(font, label, width - 20 - statusW));
-            graphics.drawString(font, text, x + 16, y + 3, done ? Palette.MUTED : Palette.INK, false);
+            final Component text = lit ? Component.literal(objectif.titre()).withStyle(ChatFormatting.BOLD) : Component.literal(objectif.titre());
+            // A title too long for the row goes on a second line, never cut by « … » (GUI scale 4)
+            final List<FormattedCharSequence> lines = font.split(text, Math.max(40, width - 20 - statusW));
+            final int rowH = ROW_H + 10 * (lines.size() - 1);
+            if (lit)
+            {
+                Ui.plate(graphics, x, y, x + width, y + rowH, Palette.CARD_HOVER, Palette.SELECTED, Palette.CARD_HOVER);
+            }
+            graphics.drawString(font, done ? "✔" : "☐", x + 4, y + 3, done ? Palette.GREEN : lit ? Palette.INK : Palette.MUTED, false);
+            int ly = y + 3;
+            for (final FormattedCharSequence line : lines)
+            {
+                graphics.drawString(font, line, x + 16, ly, done ? Palette.MUTED : Palette.INK, false);
+                ly += 10;
+            }
             if (!status.isEmpty())
             {
                 graphics.drawString(font, status, x + width - 4 - font.width(status), y + 3,
                   done ? Palette.GREEN : lit ? Palette.SELECTED : Palette.AMBER_TEXT, false);
             }
-            y += ROW_H + 1;
+            y += rowH + 1;
         }
         return y + 2;
     }

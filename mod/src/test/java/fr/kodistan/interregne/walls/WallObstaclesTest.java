@@ -12,12 +12,11 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The wall laid out over terrain read by the real {@link Terrain#probe} (vanilla block states, a fake level): what
  * playtesters saw refused as "obstacles" (pumpkins, kelp, a puddle, a small step) must not make a single cell red,
- * while a block a player put there still does, with its margin.
+ * and neither does what a player put there outside any building (the wall replaces it; see {@link WallReglesTest}).
  */
 class WallObstaclesTest
 {
@@ -50,7 +49,9 @@ class WallObstaclesTest
     {
         final Map<Long, Terrain.Probe> memo = new HashMap<>();
         final var reader = level.reader();
-        final WallLayout.Ground ground = (x, z) -> memo.computeIfAbsent(((long) x << 32) | (z & 0xFFFFFFFFL), k -> Terrain.probe(reader, x, z));
+        final var emprises = WallGround.emprises(List.of());
+        final WallLayout.Ground ground = (x, z) -> memo.computeIfAbsent(((long) x << 32) | (z & 0xFFFFFFFFL),
+          k -> WallGround.probe(reader, x, z, emprises, false, cell -> false));
         return WallLayout.of(TRACE, false, List.of(), LEVEL, ground, (x, z) -> true);
     }
 
@@ -215,19 +216,20 @@ class WallObstaclesTest
     }
 
     /**
-     * What a player built stays an obstacle, and its margin with it: the margin is for huts, not for pumpkins.
+     * What a player left outside any building is no obstacle any more, and there is no margin round it: the wall takes
+     * its place. Only a building of the town stops a wall ({@link WallReglesTest}).
      */
     @Test
-    void aPlayersBlockStaysAnObstacleWithItsMargin()
+    void aPlayersBlockIsReplacedNotAnObstacle()
     {
         final FakeLevel level = meadow().set(0, GRASS + 1, 0, Blocks.OAK_PLANKS.defaultBlockState());
-        final long red = red(layout(level));
-        assertTrue(red >= 5, "a plank on the trace condemns at least its margin across the wall's width, got " + red);
-        assertTrue(red <= 5 * 5, "and no more than the 5x5 square, got " + red);
+        final WallLayout layout = layout(level);
+        assertEquals(0, red(layout));
+        assertEquals(1, tops(layout).size(), "and the crest does not step over it");
     }
 
     @Test
-    void aFarmStaysAnObstacle()
+    void aFarmPlotOutsideAnyBuildingIsReplaced()
     {
         final FakeLevel level = meadow();
         for (int x = -2; x <= 2; x++)
@@ -238,14 +240,14 @@ class WallObstaclesTest
                 level.set(x, GRASS + 1, z, Blocks.WHEAT.defaultBlockState());
             }
         }
-        assertTrue(red(layout(level)) >= 25);
+        assertEquals(0, red(layout(level)));
     }
 
     @Test
-    void aCarvedPumpkinIsAPlayersBlock()
+    void aCarvedPumpkinIsReplacedToo()
     {
         final FakeLevel level = meadow().set(0, GRASS + 1, 0, Blocks.CARVED_PUMPKIN.defaultBlockState());
-        assertTrue(red(layout(level)) > 0);
+        assertEquals(0, red(layout(level)));
     }
 
     /**
