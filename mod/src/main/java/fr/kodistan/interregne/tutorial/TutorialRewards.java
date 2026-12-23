@@ -56,19 +56,19 @@ public final class TutorialRewards
         REWARDS.put(Parcours.BINOME, coins(0));
         REWARDS.put(Parcours.OR, coins(15));
         REWARDS.put(Parcours.NOURRIR, new Reward(15, 0, Map.of("pierre", 1), 0, Map.of()));
-        REWARDS.put(Parcours.CAISSES, coins(15));
+        REWARDS.put(Parcours.CAISSES, coins(10));
         REWARDS.put(Parcours.NIVEAU2, new Reward(20, 0, Map.of("bois", 2, "pierre", 2), 0, Map.of()));
         REWARDS.put(Parcours.CHEMINS, coins(5));
         // As the path (decision 9.6), on top of the 170
         REWARDS.put(Parcours.TERRAFORMATION, coins(5));
         // Paid by the player on purpose: nothing given back (level 2 has just brought the 20 Couronnes the cure costs)
         REWARDS.put(Parcours.DOLEANCES, coins(0));
-        REWARDS.put(Parcours.GARNISON, coins(20));
+        REWARDS.put(Parcours.GARNISON, coins(15));
         REWARDS.put(Parcours.MURAILLES, coins(10));
         REWARDS.put(Parcours.DECORATION, coins(5));
         // Tuto n°2: the war act, on top of the 175
-        REWARDS.put(Parcours.DEFENSE, coins(0));
-        REWARDS.put(Parcours.VENGEANCE, coins(0));
+        REWARDS.put(Parcours.DEFENSE, coins(5));
+        REWARDS.put(Parcours.VENGEANCE, coins(5));
         REWARDS.put(Parcours.FIN, coins(5));
         REWARDS.put(Parcours.FERME, coins(5));
         REWARDS.put(Parcours.BUCHERON, coins(5));

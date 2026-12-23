@@ -53,9 +53,12 @@ class TutorialRewardsTest
         assertEquals(5, TutorialRewards.of(Parcours.DECORATION).couronnes());
         assertEquals(15, TutorialRewards.of(Parcours.OR).couronnes());
         assertEquals(20, TutorialRewards.of(Parcours.NIVEAU2).couronnes());
-        assertEquals(20, TutorialRewards.of(Parcours.GARNISON).couronnes());
+        assertEquals(15, TutorialRewards.of(Parcours.GARNISON).couronnes());
         assertEquals(5, TutorialRewards.of(Parcours.FIN).couronnes());
-        assertEquals(15, TutorialRewards.of(Parcours.CAISSES).couronnes());
+        assertEquals(10, TutorialRewards.of(Parcours.CAISSES).couronnes());
+        // tuto n°2 (la guerre contre la rivale) : 5 + 5, pris à la garnison et aux caisses ; le total reste 175
+        assertEquals(5, TutorialRewards.of(Parcours.DEFENSE).couronnes());
+        assertEquals(5, TutorialRewards.of(Parcours.VENGEANCE).couronnes());
         assertEquals("+10 Couronnes", TutorialRewards.ligne(Parcours.MURAILLES));
     }
 
