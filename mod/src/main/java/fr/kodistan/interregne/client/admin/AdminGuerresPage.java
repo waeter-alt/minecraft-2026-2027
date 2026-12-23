@@ -223,7 +223,7 @@ final class AdminGuerresPage extends AdminPage
         final String nextWhy = switch (next)
         {
             case GUERRE_OUVRIR -> "Les assauts deviennent possibles tout de suite.";
-            case ASSAUT_FINIR -> "Le chrono tombe à zéro : l'assaut se termine comme à la fin du temps, butin et ruines compris.";
+            case ASSAUT_FINIR -> "Le chrono tombe à zéro : assaut repoussé, l'attaquant perd la guerre. Butin et ruines restent.";
             default -> "Des troupes neuves aux portes de " + war.nomB() + " (4 légionnaires, 2 archers), sans marche.";
         };
         s.confirm(g, mx, my, flow.place(s.confirmW(step, "Confirmer")), flow.y(), key + "-etape", step, "Confirmer", Ui.ButtonStyle.SECONDARY, true, nextWhy,

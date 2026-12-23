@@ -138,7 +138,8 @@ public final class WarRules
      */
     public static boolean defenderWins(final int outcome)
     {
-        return outcome == fr.kodistan.interregne.network.WarRecapPayload.ABANDON || outcome == fr.kodistan.interregne.network.WarRecapPayload.REDDITION;
+        return outcome == fr.kodistan.interregne.network.WarRecapPayload.ABANDON || outcome == fr.kodistan.interregne.network.WarRecapPayload.REDDITION
+               || outcome == fr.kodistan.interregne.network.WarRecapPayload.REPOUSSE;
     }
 
     /**
@@ -147,6 +148,7 @@ public final class WarRules
      */
     public static int shielded(final int outcome, final int attacker, final int defender)
     {
-        return outcome == fr.kodistan.interregne.network.WarRecapPayload.REDDITION ? attacker : defender;
+        return outcome == fr.kodistan.interregne.network.WarRecapPayload.REDDITION || outcome == fr.kodistan.interregne.network.WarRecapPayload.REPOUSSE
+               ? attacker : defender;
     }
 }
