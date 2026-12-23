@@ -828,7 +828,7 @@ public final class JeuxTests
             expect(helper, 1, report.golds(), "gold hits");
             final boolean beats = score > record;
             expect(helper, beats ? 1 : 0, report.board().record() ? 1 : 0, "record flag");
-            final long prime = beats ? ArcheryScores.PRIME_PER_POINT * (score - record) : 0;
+            final long prime = beats ? ArcheryScores.prime(score, record) : 0;
             expect(helper, prime, report.board().prime(), "bonus");
             expect(helper, before + prime, everything(helper, p), "purse after the end");
             expect(helper, score, scores.bestOf(p.getUUID()), "score on the board");

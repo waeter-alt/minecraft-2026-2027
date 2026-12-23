@@ -35,6 +35,7 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.InteractionHand;
@@ -167,8 +168,8 @@ public final class AbandonTests
     {
         for (final MembresTests.Joueur j : joueurs)
         {
-            // Not messages of this feature: MineColonies' refusal to a stranger who breaks, the bank's withdrawal line (it predates us)
-            final List<net.minecraft.network.chat.Component> notres = j.chat.stream().filter(c -> !c.getString().contains("permission") && !c.getString().startsWith("⚖")).toList();
+            // Not messages of this feature: the refusal to a stranger who breaks (MineColonies' or our guard's), the bank's withdrawal line (it predates us)
+            final List<net.minecraft.network.chat.Component> notres = j.chat.stream().filter(c -> !c.getString().contains("permission") && !c.getString().equals(Abandon.REFUS_ABANDONNEE) && !c.getString().startsWith("⚖")).toList();
             if (!notres.isEmpty())
             {
                 throw new GameTestAssertException(j.getGameProfile().getName() + " a reçu un message dans le chat : " + notres.get(0).getString());
@@ -392,6 +393,45 @@ public final class AbandonTests
     }
 
     /** Our data written and read back as a restart does: same towns, same saved flags. */
+    /**
+     * The 5 s gap (pré-test 2026-12-22): a player removed from the abandoned town turns MineColonies' « fully abandoned »
+     * mode back on until the next check; a stranger who breaks a hut in that window is refused all the same.
+     */
+    @GameTest(template = "empty", batch = "abandon_trou", timeoutTicks = 300)
+    public static void casseRefuseeJusteApresLeDepart(final GameTestHelper helper)
+    {
+        debut();
+        final ServerLevel level = helper.getLevel();
+        final MembresTests.Joueur a = entre(helper);
+        final MembresTests.Joueur b = entre(helper);
+        IColony ville = null;
+        try
+        {
+            ville = ville(helper, a, "Abandon Trou", 3);
+            final IPermissions perms = ville.getPermissions();
+            ok(Membres.quitter(a) == null, "le dernier membre part");
+            ok(Abandon.abandonnee(ville), "la ville est abandonnée");
+            // MineColonies removes a player (a visitor given a rank, then taken off): its « fully abandoned » mode is back on, no check has run yet
+            perms.addPlayer(UUID.randomUUID(), "visiteur_de_passage", perms.getRankFriend());
+            perms.getPlayers().keySet().stream().filter(u -> !u.equals(perms.getOwner())).toList().forEach(perms::removePlayer);
+            final BlockPos hdv = helper.absolutePos(new BlockPos(2 + 18 * 3, 2, 2 + 18 * 3));
+            b.moveTo(hdv.getX() + 0.5, hdv.getY(), hdv.getZ() - 1.5, 0F, 0F);
+            final BlockState hutte = level.getBlockState(hdv);
+            final BlockPos bloc = hdv.offset(3, -1, 0);
+            level.setBlock(bloc, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+            final String droits = "BREAK_HUTS=" + perms.hasPermission(b, Action.BREAK_HUTS) + ", BREAK_BLOCKS=" + perms.hasPermission(b, Action.BREAK_BLOCKS);
+            ok(!b.gameMode.destroyBlock(bloc), "un inconnu casse un bloc juste après le départ du dernier membre (" + droits + ")");
+            ok(level.getBlockState(bloc).is(Blocks.STONE), "le bloc a disparu");
+            ok(!b.gameMode.destroyBlock(hdv), "un inconnu casse l'hôtel de ville juste après le départ du dernier membre (" + droits + ")");
+            egal(hutte.getBlock(), level.getBlockState(hdv).getBlock(), "l'hôtel de ville est toujours là");
+            helper.succeed();
+        }
+        finally
+        {
+            fin(helper, List.of(a, b), ville);
+        }
+    }
+
     @GameTest(template = "empty", batch = "abandon_redemarrage", timeoutTicks = 300)
     public static void redemarrage(final GameTestHelper helper)
     {
