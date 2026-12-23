@@ -436,6 +436,18 @@ public class Golem extends Monster {
         }
     }
 
+    /**
+     * /kill (la remise a zero du donjon) l'enleve tout de suite, comme le dragon de l'Ender ; vaincu au combat, il garde son effondrement. Dans une zone
+     * endormie, son corps attendrait le retour des joueurs pour s'effondrer devant eux, avec sa barre.
+     */
+    @Override
+    public void kill() {
+        super.kill();
+        if (!this.isRemoved()) {
+            this.remove(Entity.RemovalReason.KILLED);
+        }
+    }
+
     @Override
     public void remove(Entity.RemovalReason raison) {
         this.barre.removeAllPlayers();                         // jamais de barre fantome quand le boss meurt ou est supprime

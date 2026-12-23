@@ -48,6 +48,12 @@ public class GolemPiece extends PartEntity<Golem> {
         return !this.isInvulnerableTo(source) && getParent().blesserParPiece(source, montant, indice);
     }
 
+    /** Elle meurt avec le golem. Sans cela, @e[type=donjon:golem,distance=...] la compte encore pendant qu'il s'effondre, et le prend pour un boss vivant. */
+    @Override
+    public boolean isAlive() {
+        return super.isAlive() && getParent().isAlive();
+    }
+
     @Override
     public boolean is(Entity autre) {
         return this == autre || getParent() == autre;
