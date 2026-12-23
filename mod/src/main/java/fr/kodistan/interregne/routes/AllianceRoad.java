@@ -138,7 +138,7 @@ public final class AllianceRoad
         final long cost = Config.ALLIANCE_ROAD_COST.get();
         if (cost > 0 && !RegionalTreasury.get(server).spend(from, cost))
         {
-            return "Il faut " + cost + " couronnes au trésor régional pour tracer la route.";
+            return "Il faut " + cost + " couronnes au Trésor pour tracer la route.";
         }
         trace(server, from, to, endA, endB, from, cost);
         return null;

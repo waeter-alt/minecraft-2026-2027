@@ -267,7 +267,7 @@ public final class Alliances extends SavedData
         }
         return new DiplomacySyncPayload(colony.getID(), Garrison.available(server, colony, Garrison.LEGIONNAIRE), Garrison.available(server, colony, Garrison.ARCHERE),
           Config.WAR_DECLARATION_COST.get().intValue(), WarRules.tribute(Config.WAR_TRIBUTE_PERCENT.get(), RegionalTreasury.get(server).balance(colony), 0L), RegionalTreasury.get(server).balance(colony), AllyAid.price(), AllyAid.max(), entries,
-          Config.ALLIANCE_ROAD_COST.get(), Influence.get(server, colony.getID()));
+          Config.ALLIANCE_ROAD_COST.get(), Influence.get(server, colony.getID()), Config.WAR_ROAD_COST.get());
     }
 
     // Package-private moves for Diplomacy, which holds the rules.

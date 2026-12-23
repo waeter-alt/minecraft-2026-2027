@@ -132,7 +132,7 @@ final class HubIntendancePage
         final List<String> lacks = new ArrayList<>();
         if (priced && money < gold)
         {
-            lacks.add(Wallet.format(gold - money) + " Couronnes (trésor de la ville et ta bourse réunis)");
+            lacks.add(Wallet.format(gold - money) + " Couronnes (Trésor et ta bourse réunis)");
         }
         if (priced && ownInfluence < influence)
         {
@@ -167,7 +167,7 @@ final class HubIntendancePage
             }
             if (over)
             {
-                hub.hint = missing != null ? missing + "." : "Payé avec le trésor de la ville, complété par les couronnes sur toi.";
+                hub.hint = missing != null ? missing + "." : "Payé avec le Trésor, complété par les couronnes sur toi.";
             }
         }
 

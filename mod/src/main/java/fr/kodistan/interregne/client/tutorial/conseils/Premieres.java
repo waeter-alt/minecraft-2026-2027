@@ -29,7 +29,7 @@ public final class Premieres
 
     static final Map<String, Texte> BATIMENTS = Map.of(
       // BankBody « TRÉSOR » card; InstantBuilder pays a site from the regional treasury first
-      "banque_regionale", new Texte(Anchors.BANQUE_TRESOR, "Le trésor de ta ville : il paie tes chantiers."),
+      "banque_regionale", new Texte(Anchors.BANQUE_TRESOR, "Le Trésor : il paie tes chantiers."),
       // Caserne: 8 places per level, its towers shoot; GarrisonBody: guards are bought at the Académie
       "barracks", new Texte(Anchors.HUT_BODY, "Ta caserne loge tes gardes. On les recrute à l'académie."),
       // Tower: turret, places in the garrison

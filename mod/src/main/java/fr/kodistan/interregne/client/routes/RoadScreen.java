@@ -111,7 +111,7 @@ public final class RoadScreen extends CounterScreen
         final boolean enabled = afford && !state.underWay();
         final String price = state.cost() == 0 ? "gratuit" : Wallet.format(state.cost());
         final String label = state.underWay() ? "Travaux en cours" : "Améliorer au niveau " + next + " · " + price;
-        final String why = state.underWay() || afford ? null : "Le trésor régional et les couronnes sur toi comptent ensemble.";
+        final String why = state.underWay() || afford ? null : "Le Trésor et les couronnes sur toi comptent ensemble.";
         final int bw = width;
         final boolean over = Ui.inside(mouseX, mouseY, x, y, bw, 20);
         Ui.levelButton(graphics, font, x, y, bw, 20, label, next, enabled, over);
@@ -121,7 +121,7 @@ public final class RoadScreen extends CounterScreen
         }
         if (over && !state.underWay())
         {
-            hint = why == null ? "Payé avec le trésor régional d'abord, puis les couronnes sur toi. Durée : " + state.seconds() + " s." : why;
+            hint = why == null ? "Payé avec le Trésor d'abord, puis les couronnes sur toi. Durée : " + state.seconds() + " s." : why;
         }
         if (!afford && !state.underWay())
         {

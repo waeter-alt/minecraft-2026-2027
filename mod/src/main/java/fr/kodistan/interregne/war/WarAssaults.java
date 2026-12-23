@@ -2086,7 +2086,7 @@ public final class WarAssaults
         final TreasuryPayment payment = TreasuryPayment.pay(player, colony, cost);
         if (payment == null)
         {
-            player.sendSystemMessage(Component.literal("Il te faut " + Wallet.couronnes(cost, null) + " pour tout reconstruire (trésor régional : "
+            player.sendSystemMessage(Component.literal("Il te faut " + Wallet.couronnes(cost, null) + " pour tout reconstruire (Trésor : "
               + Wallet.format(RegionalTreasury.get(level.getServer()).balance(colony)) + ", sur toi : "
               + Wallet.format(Wallet.value(new PlayerMainInvWrapper(player.getInventory()))) + ")."));
             return;

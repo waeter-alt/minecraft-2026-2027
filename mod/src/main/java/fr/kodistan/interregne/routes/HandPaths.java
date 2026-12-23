@@ -90,7 +90,7 @@ public final class HandPaths
         final TreasuryPayment payment = TreasuryPayment.pay(player, colony, cost);
         if (payment == null)
         {
-            refuse(player, "Il te faut " + Wallet.couronnes(cost, null) + " pour ce chemin (trésor régional compris).");
+            refuse(player, "Il te faut " + Wallet.couronnes(cost, null) + " pour ce chemin (Trésor compris).");
             return;
         }
         final int seconds = HandPath.seconds(plan.length());

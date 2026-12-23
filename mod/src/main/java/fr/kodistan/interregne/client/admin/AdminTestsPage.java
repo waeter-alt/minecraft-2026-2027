@@ -208,7 +208,7 @@ final class AdminTestsPage extends AdminPage
         final AdminScreen.Flow flow = new AdminScreen.Flow(x, y, width);
         s.priced(g, mx, my, flow.place(s.pricedW("Donner", figure)), flow.y(), "don-couronnes", "Donner", AdminScreen.COIN, figure,
           ok(AdminAction.DON_COURONNES, amount), why(AdminAction.DON_COURONNES, amount,
-            "Au trésor de la ville. Ce qui dépasse la place du coffre est refusé."),
+            "Au Trésor. Ce qui dépasse la place du coffre est refusé."),
           () -> ClientAdmin.act(AdminAction.DON_COURONNES, target, "", amount));
         s.priced(g, mx, my, flow.place(s.pricedW("Donner", figure)), flow.y(), "don-influence", "Donner", AdminScreen.STAR, figure,
           ok(AdminAction.DON_INFLUENCE, amount), why(AdminAction.DON_INFLUENCE, amount, "Influence de la ville, notée au journal."),

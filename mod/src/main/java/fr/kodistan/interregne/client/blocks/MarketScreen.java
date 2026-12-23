@@ -241,8 +241,8 @@ public final class MarketScreen extends CounterScreen
         small(graphics, pays(), px, y + 1, Palette.MUTED);
         if (Ui.inside(mouseX, mouseY, px - 9, y - 1, paysW() + 9, 9))
         {
-            hint = state.cite() ? "Un achat prend l'or sur toi, puis ta Banque impériale, frais de retrait en plus. Le trésor régional n'est pas accepté."
-                     : "Un achat se paie avec le trésor de ta ville et ta bourse réunis.";
+            hint = state.cite() ? "Un achat prend l'or sur toi, puis ta Banque impériale, frais de retrait en plus. Le Trésor n'est pas accepté."
+                     : "Un achat se paie avec le Trésor et ta bourse réunis.";
         }
     }
 

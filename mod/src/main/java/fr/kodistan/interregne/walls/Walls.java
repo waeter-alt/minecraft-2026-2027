@@ -252,7 +252,7 @@ public final class Walls
         if (payment == null)
         {
             refuse(player, offered ? "Il te faut " + Wallet.couronnes(cost, null) + " pour les portes en plus (le mur et la première porte sont offerts) : retire des portes, ou reviens plus riche."
-                             : "Il te faut " + Wallet.couronnes(cost, null) + " pour ce chantier (trésor régional compris).");
+                             : "Il te faut " + Wallet.couronnes(cost, null) + " pour ce chantier (Trésor compris).");
             return;
         }
         if (offered && !player.isCreative())
@@ -667,7 +667,7 @@ public final class Walls
             if (refund > 0)
             {
                 RegionalTreasury.get(player.server).credit(colony, refund);
-                player.sendSystemMessage(Component.literal("Remboursé : " + Wallet.couronnes(refund, null) + " au trésor régional.").withStyle(ChatFormatting.GRAY));
+                player.sendSystemMessage(Component.literal("Remboursé : " + Wallet.couronnes(refund, null) + " au Trésor.").withStyle(ChatFormatting.GRAY));
             }
             // An empty wall tells the clients it is gone
             PacketDistributor.sendToAllPlayers(new WallsNetwork.DessinPayload(key, List.of(), List.of()));

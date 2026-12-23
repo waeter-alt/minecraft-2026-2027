@@ -184,7 +184,7 @@ public final class Diplomacy
         }
         if (alliances.areAllied(me, you))
         {
-            return "Vous êtes alliés : rompez l'alliance avant de déclarer la guerre.";
+            return "Ville alliée : romps l'alliance avant de déclarer la guerre.";
         }
         if (wars.between(me, you))
         {
@@ -236,7 +236,7 @@ public final class Diplomacy
         final RegionalTreasury treasury = RegionalTreasury.get(server);
         if (roadCost > 0 && !treasury.spend(colony, roadCost))
         {
-            return "Il faut " + roadCost + " couronnes au trésor de la ville pour la route de guerre.";
+            return "Il faut " + roadCost + " couronnes au Trésor pour la route de guerre.";
         }
         if (!Influence.trySpend(server, colony.getID(), cost, "déclaration de guerre"))
         {
@@ -304,7 +304,7 @@ public final class Diplomacy
         if (wait != 0)
         {
             return wait < 0 ? "Pas pour l'instant : la guerre n'est pas encore ouverte, ou les troupes de " + attacker.getName() + " sont en campagne."
-                            : "Repoussez un assaut, ou attendez encore " + (wait / 1200 + 1) + " min d'inaction de " + attacker.getName() + ".";
+                            : "Repousse un assaut, ou attends encore " + (wait / 1200 + 1) + " min d'inaction de " + attacker.getName() + ".";
         }
         if (WarMarches.marching(attacker.getID(), colony.getID()))
         {
@@ -383,7 +383,7 @@ public final class Diplomacy
         }
         if (immediate)
         {
-            notifyMembers(server, defender, "§c" + attacker.getName() + " vous déclare la guerre§r : les assauts sont possibles dès maintenant.");
+            notifyMembers(server, defender, "§c" + attacker.getName() + " te déclare la guerre§r : les assauts sont possibles dès maintenant.");
             notifyMembers(server, attacker, "Guerre déclarée à " + defender.getName() + " : les assauts sont possibles dès maintenant.");
         }
         else
@@ -407,8 +407,8 @@ public final class Diplomacy
         {
             return "Cette guerre est déjà ouverte.";
         }
-        notifyMembers(server, defender, "§cLe préavis est levé§r : " + attacker.getName() + " peut vous attaquer dès maintenant.");
-        notifyMembers(server, attacker, "Le préavis est levé : vous pouvez attaquer " + defender.getName() + " dès maintenant.");
+        notifyMembers(server, defender, "§cLe préavis est levé§r : " + attacker.getName() + " peut t'attaquer dès maintenant.");
+        notifyMembers(server, attacker, "Le préavis est levé : tu peux attaquer " + defender.getName() + " dès maintenant.");
         Alliances.broadcast(server, attacker, defender);
         return null;
     }
@@ -562,7 +562,7 @@ public final class Diplomacy
         // Tutorial n°2: the rival comes back once the town is rebuilt, whatever the shield says
         final String shieldNote = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, loser.getID(), winner.getID())
                                     ? winner.getName() + " reviendra quand ta ville sera reconstruite."
-                                    : "personne ne peut vous déclarer la guerre pendant " + minutes + " min.";
+                                    : "personne ne peut te déclarer la guerre pendant " + minutes + " min.";
         final String gain = influence > 0 ? "+" + influence + " d'Influence" : "";
         if (outcome == WarRecapPayload.REDDITION)
         {
@@ -615,7 +615,7 @@ public final class Diplomacy
         {
             case Alliances.SENT ->
             {
-                toOther = colony.getName() + " vous propose une alliance. Répondez-lui depuis la Diplomatie (touche G par défaut).";
+                toOther = colony.getName() + " te propose une alliance. Réponds-lui depuis la Diplomatie (touche G par défaut).";
                 toMe = null;
             }
             case Alliances.ALLIED ->
@@ -626,7 +626,7 @@ public final class Diplomacy
             case Alliances.WAR_OUT_NOTICE, Alliances.WAR_OUT ->
             {
                 final int minutes = (int) Math.ceil(Config.WAR_NOTICE_SECONDS.get() / 60.0);
-                toOther = "§c" + colony.getName() + " vous déclare la guerre§r : assauts possibles dans " + minutes + " min. Capituler : Diplomatie (touche G par défaut).";
+                toOther = "§c" + colony.getName() + " te déclare la guerre§r : assauts possibles dans " + minutes + " min. Capituler : Diplomatie (touche G par défaut).";
                 toMe = "Guerre déclarée à " + other.getName() + " : assauts possibles dans " + minutes + " min.";
             }
             default ->
@@ -673,7 +673,7 @@ public final class Diplomacy
             {
                 continue;
             }
-            notifyMembers(server, attacker, "§cLa guerre contre " + defender.getName() + " est ouverte§r : vous pouvez l'assaillir.");
+            notifyMembers(server, attacker, "§cLa guerre contre " + defender.getName() + " est ouverte§r : tu peux l'assaillir.");
             notifyMembers(server, defender, "§cLa guerre avec " + attacker.getName() + " est ouverte§r.");
             Alliances.broadcast(server, attacker, defender);
         }

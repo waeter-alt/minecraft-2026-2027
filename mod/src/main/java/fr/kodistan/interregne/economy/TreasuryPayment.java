@@ -75,9 +75,9 @@ public record TreasuryPayment(long fromTreasury, long fromPurse)
         }
         if (fromPurse == 0)
         {
-            return Wallet.couronnes(fromTreasury, null) + " du trésor régional";
+            return Wallet.couronnes(fromTreasury, null) + " du Trésor";
         }
-        return Wallet.format(fromTreasury) + " du trésor régional + " + Wallet.format(fromPurse) + " sur toi";
+        return Wallet.format(fromTreasury) + " du Trésor + " + Wallet.format(fromPurse) + " sur toi";
     }
 
     private static IItemHandler purse(final ServerPlayer player)

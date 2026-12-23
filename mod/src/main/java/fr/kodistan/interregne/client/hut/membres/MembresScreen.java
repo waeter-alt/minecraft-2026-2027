@@ -94,6 +94,12 @@ public final class MembresScreen extends ModuleScreen
         return ClientMembres.connu() && etat.villeId() == colonyId ? etat.membres().size() : -1;
     }
 
+    /** How many places this town has, for the same count. */
+    public static int places()
+    {
+        return ClientMembres.etat().places();
+    }
+
     @Override
     public void removed()
     {
@@ -255,7 +261,7 @@ public final class MembresScreen extends ModuleScreen
         final MembresEtatPayload e = ClientMembres.etat();
         final UUID moi = moi();
         final int n = e.membres().size();
-        graphics.drawString(font, n + " / 2 MEMBRES", x, y, Palette.MUTED, false);
+        graphics.drawString(font, n + " / " + e.places() + " MEMBRES", x, y, Palette.MUTED, false);
         int cy = y + 12;
         if (e.guerre())
         {

@@ -187,7 +187,7 @@ public final class InstantBuilder
         final TreasuryPayment payment = TreasuryPayment.pay(player, colony, cost);
         if (payment == null)
         {
-            player.sendSystemMessage(Component.literal("Il te faut " + Wallet.couronnes(cost, null) + " pour ce chantier (trésor régional : "
+            player.sendSystemMessage(Component.literal("Il te faut " + Wallet.couronnes(cost, null) + " pour ce chantier (Trésor : "
                                                          + Wallet.format(RegionalTreasury.get(level.getServer()).balance(colony)) + ", sur toi : "
                                                          + Wallet.format(Wallet.value(purse(player))) + ").")
                                        .withStyle(ChatFormatting.RED));
@@ -370,7 +370,7 @@ public final class InstantBuilder
             final TreasuryPayment payment = TreasuryPayment.pay(player, colony, cost);
             if (payment == null)
             {
-                player.sendSystemMessage(Component.literal("Il te faut " + Wallet.couronnes(cost, null) + " pour cette décoration de " + blocks + " blocs (trésor régional : "
+                player.sendSystemMessage(Component.literal("Il te faut " + Wallet.couronnes(cost, null) + " pour cette décoration de " + blocks + " blocs (Trésor : "
                                                              + Wallet.format(RegionalTreasury.get(level.getServer()).balance(colony)) + ", sur toi : "
                                                              + Wallet.format(Wallet.value(purse(player))) + ").")
                                            .withStyle(ChatFormatting.RED));
