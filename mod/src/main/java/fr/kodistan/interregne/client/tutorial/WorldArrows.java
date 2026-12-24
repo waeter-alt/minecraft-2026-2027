@@ -155,6 +155,11 @@ public final class WorldArrows
             return new AABB(Math.min(a.getX(), b.getX()), Math.min(a.getY(), b.getY()), Math.min(a.getZ(), b.getZ()),
               Math.max(a.getX(), b.getX()) + 1, Math.max(a.getY(), b.getY()) + 1, Math.max(a.getZ(), b.getZ()) + 1);
         }
+        if (target.equals(PremierChevalClient.cible()))
+        {
+            // A person, not a building: « 0 bloc » was said while he was out of reach (T3)
+            return new AABB(target);
+        }
         return new AABB(target.getX() - 3, target.getY(), target.getZ() - 3, target.getX() + 4, target.getY() + 6, target.getZ() + 4);
     }
 
@@ -182,7 +187,7 @@ public final class WorldArrows
             // « Parler » is on screen: the arrow would hide the dealer's face
             return true;
         }
-        if (minecraft.player != null && ClientTutorial.sortieCite() > 0)
+        if (minecraft.player != null && (ClientTutorial.sortieCite() > 0 || PremierChevalClient.cible() != null))
         {
             return false;
         }
@@ -214,7 +219,7 @@ public final class WorldArrows
             return;
         }
         final BlockPos repere = ClientTutorial.repere();
-        final BlockPos target = repere != null ? repere : ClientTutorial.cibleMonde();
+        final BlockPos target = repere != null ? repere : ClientTutorial.cibleFleche();
         if (target == null || cachee(target))
         {
             return;

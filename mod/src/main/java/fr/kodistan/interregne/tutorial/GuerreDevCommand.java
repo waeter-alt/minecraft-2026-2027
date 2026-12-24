@@ -64,7 +64,13 @@ public final class GuerreDevCommand
             data.pay(entry, objectif.id());
         }
         Tutorial.syncColony(player.server, colony);
-        source.sendSuccess(() -> Component.literal("Tuto : place à la guerre."), false);
+        final String pourquoi = Rivale.pourquoiPasDAssaut(player.server, colony);
+        if (pourquoi != null)
+        {
+            source.sendFailure(Component.literal(pourquoi));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal("Tuto : la rivale arrive."), false);
         return 1;
     }
 }

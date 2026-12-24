@@ -34,6 +34,7 @@ class FondationLimitesTest
           FondationLimites.refus(CITE, OW, 100 + 60, 0, List.of(), REGLES).phrase());
         assertEquals("Trop près d'une autre ville : éloigne-toi encore de 100 blocs.",
           FondationLimites.Refus.phrase(FondationLimites.Regle.VILLE, 100));
+        assertEquals("Trop près de la cité impériale : éloigne-toi encore de 1 bloc.", FondationLimites.Refus.phrase(FondationLimites.Regle.CITE, 1));
         assertEquals("Trop loin de la cité impériale : rapproche-toi de 3 blocs.", FondationLimites.Refus.phrase(FondationLimites.Regle.ROYAUME, 3));
     }
 

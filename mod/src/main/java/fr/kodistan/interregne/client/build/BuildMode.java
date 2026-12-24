@@ -181,6 +181,13 @@ public final class BuildMode
         {
             return;
         }
+        final int cite = minecraft.player.isCreative() ? 0 : ClientTutorial.sortieCite();
+        if (cite > 0)
+        {
+            // Nothing can be founded here: no style nor catalogue to go through before the refusal (T3)
+            minecraft.player.displayClientMessage(Component.literal("Trop près de la cité : éloigne-toi encore de " + cite + (cite > 1 ? " blocs." : " bloc.")), true);
+            return;
+        }
         if (ChoixStyle.doitChoisir())
         {
             minecraft.setScreen(StyleScreen.premierChoix(BuildMode::open));

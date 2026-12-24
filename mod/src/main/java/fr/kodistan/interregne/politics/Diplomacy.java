@@ -190,13 +190,18 @@ public final class Diplomacy
         {
             return "Il y a déjà une guerre entre ces deux villes.";
         }
-        final long shield = wars.shieldLeft(you, player.server.overworld().getGameTime());
+        // The tutorial's rival (tutorial.Rivale): free, no notice, no shield; the war road is still built and stays
+        final boolean tuto = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(player.server, me, you);
+        final String tropTot = tuto ? fr.kodistan.interregne.tutorial.Rivale.refusDeclaration(player.server, me) : null;
+        if (tropTot != null)
+        {
+            return tropTot;
+        }
+        final long shield = tuto ? 0L : wars.shieldLeft(you, player.server.overworld().getGameTime());
         if (shield > 0)
         {
             return other.getName() + " est sous bouclier encore " + (int) Math.ceil(shield / 1200.0) + " min.";
         }
-        // The tutorial's rival (tutorial.Rivale): free, no notice; the war road is still built and stays
-        final boolean tuto = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(player.server, me, you);
         // Sans route entre les deux colonies, la déclaration en trace une (payée par le trésor du déclarant).
         final boolean needsRoad = RouteRegistry.get(player.server).roadBetween(me, you) < 0 && !WarRoad.building(me, you);
         final long roadCost = needsRoad && !tuto ? Config.WAR_ROAD_COST.get() : 0L;
@@ -273,6 +278,11 @@ public final class Diplomacy
         {
             return "Seule la ville attaquée peut capituler.";
         }
+        if (fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, colony.getID(), attacker.getID()))
+        {
+            // It would come back 30 s after being paid: the act only ends with an assault repelled
+            return attacker.getName() + " refuse ta reddition : repousse son assaut.";
+        }
         final long tribute = WarRules.takeTribute(RegionalTreasury.get(server), colony, attacker, Config.WAR_TRIBUTE_PERCENT.get(), 0L);
         if (WarMarches.marching(attacker.getID(), colony.getID()))
         {
@@ -299,6 +309,10 @@ public final class Diplomacy
         if (!wars.declaredBy(attacker.getID(), colony.getID()))
         {
             return "Seule la ville attaquée peut exiger la reddition.";
+        }
+        if (fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, colony.getID(), attacker.getID()))
+        {
+            return attacker.getName() + " refuse de se rendre : repousse son assaut.";
         }
         final long wait = WarRules.surrenderWait(server, attacker.getID(), colony.getID());
         if (wait != 0)
@@ -336,7 +350,9 @@ public final class Diplomacy
         {
             WarMarches.recall(server, attacker, defender.getID());
         }
-        final long tribute = WarRules.takeTribute(RegionalTreasury.get(server), attacker, defender, Config.WAR_TRIBUTE_PERCENT.get(), Config.WAR_TREASURY_RESERVE.get());
+        // The tutorial's rival takes nothing: the player only tries again
+        final long tribute = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, attacker.getID(), defender.getID()) ? 0L
+          : WarRules.takeTribute(RegionalTreasury.get(server), attacker, defender, Config.WAR_TRIBUTE_PERCENT.get(), Config.WAR_TREASURY_RESERVE.get());
         settle(server, attacker, defender, WarRecapPayload.REPOUSSE,
           "§a" + defender.getName() + " repousse l'assaut§r de " + attacker.getName() + " et gagne la guerre"
             + (tribute > 0 ? " : " + tribute + " couronnes de tribut." : "."), tribute, engaged);
@@ -536,6 +552,7 @@ public final class Diplomacy
             case SANS_VAINQUEUR ->
             {
                 Wars.get(server).end(a, d);
+                fr.kodistan.interregne.tutorial.Rivale.onVengeanceManquee(server, attacker, defender);
                 Proclamations.announce(server, "La guerre entre " + attacker.getName() + " et " + defender.getName() + " est close par l'Intendance.");
                 Alliances.broadcast(server, attacker, defender);
             }
@@ -579,7 +596,14 @@ public final class Diplomacy
         final IColony winner = WarRules.defenderWins(outcome) ? defender : attacker;
         final IColony loser = winner == attacker ? defender : attacker;
         final long shieldTicks = Config.WAR_SHIELD_SECONDS.get() * 20L;
-        wars.shield(WarRules.shielded(outcome, attacker.getID(), defender.getID()), server.overworld().getGameTime() + shieldTicks);
+        // The tutorial's rival, winner or loser, never waits for a shield: neither the player's next war nor its own
+        final boolean rivalePerd = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, winner.getID(), loser.getID());
+        final boolean rivaleGagne = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, loser.getID(), winner.getID());
+        final int abri = WarRules.shielded(outcome, attacker.getID(), defender.getID());
+        if (!fr.kodistan.interregne.tutorial.Rivale.estRivale(server, abri))
+        {
+            wars.shield(abri, server.overworld().getGameTime() + shieldTicks);
+        }
         final long influence = victoryInfluence ? Config.WAR_VICTORY_INFLUENCE.get() : 0L;
         if (influence > 0)
         {
@@ -588,8 +612,8 @@ public final class Diplomacy
         Proclamations.announce(server, news);
         final int minutes = (int) Math.ceil(shieldTicks / 1200.0);
         // Tutorial n°2: the rival comes back once the town is rebuilt, whatever the shield says
-        final boolean tuto = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, loser.getID(), winner.getID());
-        final String shieldNote = tuto && loser == defender ? winner.getName() + " reviendra quand ta ville sera reconstruite."
+        final boolean tuto = rivaleGagne;
+        final String shieldNote = tuto && loser == defender ? "tes bâtiments se relèvent sans frais. Reparle au messager pour réessayer."
                                 : tuto ? "déclare-lui à nouveau la guerre."
                                 : "personne ne peut te déclarer la guerre pendant " + minutes + " min.";
         final String gain = influence > 0 ? "+" + influence + " d'Influence" : "";
@@ -610,9 +634,15 @@ public final class Diplomacy
         {
             notifyMembers(server, defender, "Guerre perdue contre " + attacker.getName() + " : " + shieldNote);
         }
+        if (outcome != WarRecapPayload.CONQUEST)
+        {
+            fr.kodistan.interregne.tutorial.Rivale.onVengeanceManquee(server, attacker, defender);
+        }
         Alliances.broadcast(server, attacker, defender);
         final long now = server.overworld().getGameTime();
-        sendRecap(server, winner, loser, outcome, tally, declaredAt < 0 ? 0 : now - declaredAt, tribute, influence, shieldTicks, aid);
+        // No shield line against the tutorial's rival: it comes back, or it is about to disappear
+        sendRecap(server, winner, loser, outcome, tally, declaredAt < 0 ? 0 : now - declaredAt, tribute, influence,
+          rivaleGagne ? WarRecapPayload.TUTO : rivalePerd ? 0L : shieldTicks, aid);
     }
 
     /**

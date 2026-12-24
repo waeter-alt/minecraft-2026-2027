@@ -105,8 +105,66 @@ public final class CarteHud
     @Nullable
     private static Integer barresForcees;
 
+    /** The objective and task the card (or the change of task) told last, see {@link #annoncee}. */
+    @Nullable
+    private static String dite;
+    /** The card settled on screen holds a task to act on: nothing opens nor spreads over it (G8). */
+    private static boolean aFaire;
+    /** The task of the moment is a wait, as {@link Cartes} wrote it at the last frame. */
+    private static boolean enAttente;
+
     private CarteHud()
     {
+    }
+
+    private static String etape()
+    {
+        final Parcours.Objectif suivi = ClientTutorial.suivi();
+        final Parcours.Tache tache = ClientTutorial.tache();
+        return (suivi == null ? "" : suivi.id()) + "|" + (tache == null ? "" : tache.cle() + tache.type());
+    }
+
+    /**
+     * Whether the task of the moment was told: the arrow, the frame and the gesture of a task never come before its words (T1).
+     */
+    static boolean annoncee()
+    {
+        return fr.kodistan.interregne.client.dev.TutoShots.enCours() || etape().equals(dite);
+    }
+
+    static boolean aFaire()
+    {
+        return aFaire;
+    }
+
+    static boolean chantierNiveau2()
+    {
+        final IBuildingView hall = ClientTutorial.building("townhall");
+        return hall != null && hall.getBuildingLevel() == 1 && hall.isBuilding();
+    }
+
+    /** Nothing to do now but wait: a site rises, the rival comes or fights. */
+    static boolean attente()
+    {
+        final Parcours.Tache tache = ClientTutorial.tache();
+        if (tache != null && tache.cle().equals(Parcours.REPOUSSE))
+        {
+            return GesteHud.cibleType() == null;
+        }
+        return enAttente;
+    }
+
+    private static void dire(@Nullable final Consigne montree, @Nullable final Consigne voulue)
+    {
+        if (montree == null || voulue != null && !montree.texte().equals(voulue.texte()))
+        {
+            return;
+        }
+        dite = etape();
+        if (Parcours.DOLEANCES.equals(ClientTutorial.suivi() == null ? null : ClientTutorial.suivi().id()))
+        {
+            ClientTutorial.marquerVu(fr.kodistan.interregne.tutorial.Tutorial.DOLEANCE_DITE);
+        }
     }
 
     // --- What the rest of the HUD may ask ---
@@ -179,6 +237,8 @@ public final class CarteHud
     static void oublier()
     {
         SUITE.oublier();
+        dite = null;
+        aFaire = false;
         figee = null;
         relanceForcee = null;
         texteAffiche = null;
@@ -240,6 +300,7 @@ public final class CarteHud
         fleches.clear();
         if (!ClientTutorial.actif())
         {
+            aFaire = false;
             SUITE.oublier();
             texteAffiche = null;
             return;
@@ -269,6 +330,7 @@ public final class CarteHud
         final Contexte ctx = contexte();
         // The level-up's banner and its points plate run under the card's right edge (integ-2): no box known, the card waits
         final Consigne consigne = Bandeaux.autreVisible() ? null : Cartes.consigne(ctx, CarteHud::categorie, CarteHud::icone);
+        enAttente = consigne != null ? consigne.attente() : enAttente && Bandeaux.autreVisible();
         final Place place = place(minecraft, width, height);
         final ConsigneMise.Mesure mesure = ConsigneDessin.mesure(font);
 
@@ -288,6 +350,9 @@ public final class CarteHud
         final ConsigneSuite.Vue vue = figee != null ? new ConsigneSuite.Vue(null, figee, figeeA, List.of())
                                         : SUITE.image(now, consigne, libre, visite, Parcours.OR);
         vue.sons().forEach(CarteHud::son);
+        dire(vue.carte() != null ? vue.carte() : vue.sequence() != null && vue.t() >= Changement.debutAnnonce(vue.sequence()) ? vue.sequence().nouvelle() : null, consigne);
+        aFaire = vue.carte() != null && !vue.carte().attente() || vue.sequence() != null && vue.sequence().nouvelle() != null
+                   && vue.t() >= Changement.debutAnnonce(vue.sequence()) && !vue.sequence().nouvelle().attente();
         if (vue.sequence() != null)
         {
             final Changement.Sequence s = vue.sequence();
@@ -336,7 +401,7 @@ public final class CarteHud
         }
 
         final BlockPos repere = ClientTutorial.repere();
-        final BlockPos cible = repere != null ? repere : ClientTutorial.cibleMonde();
+        final BlockPos cible = repere != null ? repere : ClientTutorial.cibleFleche();
         // Against its wall, or its gesture on screen: no edge arrow either (verif-t3, 010: « 1 bloc » beside « Ouvrir l'hôtel de ville »)
         if (cible != null && !WorldArrows.cachee(cible))
         {
@@ -366,7 +431,8 @@ public final class CarteHud
             }
             final String type = GesteHud.cibleType();
             final String sortie = libelleSortie(cible);
-            final String libelle = repere != null ? ClientTutorial.repereNom() + " · " + blocs(WorldArrows.distance(cible)) : sortie != null ? sortie
+            final boolean porte = repere == null && !cible.equals(ClientTutorial.cibleMonde());
+            final String libelle = porte ? "Porte · " + blocs(WorldArrows.distance(cible)) : repere != null ? ClientTutorial.repereNom() + " · " + blocs(WorldArrows.distance(cible)) : sortie != null ? sortie
               : (type == null ? "" : (Cartes.RIVALE.equals(type) ? ClientTutorial.nomRivale() : fr.kodistan.interregne.client.tutorial.conseils.Monde.titre(type)) + " · ")
                 + blocs(WorldArrows.distance(cible));
             edgeArrow(g, font, width, height, minecraft, WorldArrows.pointe(cible), libelle, !WorldArrows.cachee(cible), obstacles);
@@ -437,8 +503,7 @@ public final class CarteHud
         // Stuck in the world (40 s without the wand nor progress) while a building is to go into: the wand is offered too
         plus.put("caleMonde", ClientTutorial.cibleMonde() != null && Secours.caleMonde(true, Secours.depuisMonde()) ? "oui" : "non");
         plus.put("seul", seul() ? "oui" : "non");
-        final IBuildingView hall = ClientTutorial.building("townhall");
-        plus.put("chantierNiveau2", hall != null && hall.getBuildingLevel() == 1 && hall.isBuilding() ? "oui" : "non");
+        plus.put("chantierNiveau2", chantierNiveau2() ? "oui" : "non");
         if (!ClientTutorial.villeFondee() && minecraft.player != null && minecraft.level != null)
         {
             final String vise = GesteHud.vise(minecraft, null);
@@ -474,14 +539,15 @@ public final class CarteHud
             return ctx.avecFaits(faits);
         }
         final int sortie = ClientTutorial.sortieCite();
+        final String terrain = cible != null && cible.equals(ClientTutorial.terrain()) ? "oui" : "non";
         if (sortie > 0)
         {
-            return ctx.avecFaits(Map.of(Cartes.SORTIE, Integer.toString(sortie), "dansLesMurs", ClientTutorial.dansLesMurs() ? "oui" : "non",
+            return ctx.avecFaits(Map.of(Cartes.TERRAIN, terrain, Cartes.SORTIE, Integer.toString(sortie), "dansLesMurs", ClientTutorial.dansLesMurs() ? "oui" : "non",
               "fleche", cible != null && !WorldArrows.cachee(cible) ? "oui" : "non"));
         }
         if (type == null || cible == null)
         {
-            return ctx;
+            return ctx.avecFaits(Map.of(Cartes.TERRAIN, terrain));
         }
         // The same test as the world arrow and the edge arrow: the card names the arrow only while one is drawn
         return ctx.avecFaits(Map.of("cible", type, "distanceCible", Integer.toString(WorldArrows.distance(cible)), "fleche", WorldArrows.cachee(cible) ? "non" : "oui"));
@@ -612,6 +678,10 @@ public final class CarteHud
             return "Marchand de chevaux · " + blocs(WorldArrows.distance(cible));
         }
         final int sortie = ClientTutorial.sortieCite();
+        if (cible.equals(ClientTutorial.terrain()))
+        {
+            return "Terrain dégagé · " + blocs(WorldArrows.distance(cible));
+        }
         if (sortie <= 0)
         {
             return null;

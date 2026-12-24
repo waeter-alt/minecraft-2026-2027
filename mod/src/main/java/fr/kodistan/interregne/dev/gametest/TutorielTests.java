@@ -635,6 +635,9 @@ public final class TutorielTests
             Tutorial.handle(player, col.colony(), TutorialActionPayload.of(TutorialActionPayload.Kind.FIN_LUE));
             check(helper, !paid(helper, col, Parcours.FIN), "la fin attend aussi la doléance réglée");
             Tutorial.onSoin(col.colony(), player);
+            check(helper, !paid(helper, col, Parcours.DOLEANCES), "un soin payé avant que l'étape soit dite ne la valide pas");
+            Tutorial.handle(player, col.colony(), TutorialActionPayload.seen(Tutorial.DOLEANCE_DITE));
+            Tutorial.onSoin(col.colony(), player);
             Tutorial.handle(player, col.colony(), TutorialActionPayload.of(TutorialActionPayload.Kind.FIN_LUE));
             check(helper, !paid(helper, col, Parcours.FIN), "la fin attend aussi la guerre contre la rivale (tutoriel-2)");
             for (final String guerre : List.of(Parcours.REPOUSSE, Parcours.GUERRE, Parcours.ASSAUT, Parcours.CONQUETE))
@@ -821,6 +824,7 @@ public final class TutorielTests
         built(col, "mine_couronnes", 1);
         built(col, "banque_regionale", 1);
         Tutorial.onFilons(col.colony(), player);
+        Tutorial.handle(player, col.colony(), TutorialActionPayload.seen(Tutorial.DOLEANCE_DITE));
         Tutorial.onSoin(col.colony(), player);
         Tutorial.onDecoration(col.colony(), player);
         Tutorial.onMuraille(col.colony(), player);

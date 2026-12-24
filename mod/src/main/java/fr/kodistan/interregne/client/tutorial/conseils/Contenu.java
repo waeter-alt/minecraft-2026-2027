@@ -177,6 +177,8 @@ public final class Contenu
     private static Map<String, String> hub(final Screen screen)
     {
         final Map<String, String> faits = new HashMap<>();
+        // Time to look at the window he just opened before « Ferme, puis… » (G5)
+        faits.put("vientDOuvrir", fr.kodistan.interregne.client.tutorial.Conseils.depuisEcran() < 6000 ? "oui" : "non");
         faits.put("finIci", fr.kodistan.interregne.client.tutorial.CarteHud.finIci(screen) ? "oui" : "non");
         final IBuildingView hall = ClientTutorial.building("townhall");
         faits.put("chantier", hall != null && hall.isBuilding() ? "oui" : "non");

@@ -1,0 +1,60 @@
+package fr.kodistan.interregne.mixin;
+
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import com.minecolonies.api.colony.permissions.Action;
+import com.minecolonies.core.colony.Colony;
+import com.minecolonies.core.colony.permissions.ColonyPermissionEventHandler;
+import fr.kodistan.interregne.politics.WarRules;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.UseAnim;
+import net.neoforged.neoforge.common.util.TriState;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/**
+ * MineColonies forbids a stranger to eat or drink in a town, and throws him in the air (Lévitation, 10 s) after ten
+ * refusals: an attacker fell from there with 2.5 hearts left. Eating and drinking are free everywhere, and a player at war
+ * with the town is refused what stays forbidden without being thrown up.
+ */
+@Mixin(value = ColonyPermissionEventHandler.class, remap = false)
+public abstract class ProtectionEnGuerreMixin
+{
+    @Shadow
+    @Final
+    private Colony colony;
+
+    @Inject(method = "onPlayerInteract", at = @At("HEAD"), cancellable = true)
+    private void interregne$mangerPartout(final PlayerInteractEvent event, final CallbackInfo ci)
+    {
+        final UseAnim usage = event.getItemStack().getUseAnimation();
+        if (usage != UseAnim.EAT && usage != UseAnim.DRINK)
+        {
+            return;
+        }
+        if (event instanceof PlayerInteractEvent.RightClickItem)
+        {
+            ci.cancel();
+        }
+        else if (event instanceof PlayerInteractEvent.RightClickBlock clic && colony.isCoordInColony(clic.getLevel(), clic.getPos())
+                   && !colony.getPermissions().hasPermission(clic.getEntity(), Action.RIGHTCLICK_BLOCK))
+        {
+            // The block aimed at stays shut, the food is eaten
+            clic.setUseBlock(TriState.FALSE);
+            ci.cancel();
+        }
+    }
+
+    @WrapWithCondition(method = "cancelEvent(Lnet/neoforged/bus/api/Event;Lnet/minecraft/world/entity/Entity;Lcom/minecolonies/core/colony/Colony;Lcom/minecolonies/api/colony/permissions/Action;Lnet/minecraft/core/BlockPos;Ljava/util/function/Consumer;)V",
+      at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;addEffect(Lnet/minecraft/world/effect/MobEffectInstance;)Z"))
+    private boolean interregne$pasDeLevitationEnGuerre(final LivingEntity entity, final MobEffectInstance effect)
+    {
+        return !(entity instanceof Player player && WarRules.enGuerreContre(player, colony));
+    }
+}

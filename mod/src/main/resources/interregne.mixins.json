@@ -90,6 +90,7 @@
     "RaidManagerAccessor",
     "RaidManagerMixin",
     "AssaultTroopRaiderMixin",
+    "ProtectionEnGuerreMixin",
     "RaiderColonylessMixin",
     "RecruitmentInteractionMixin",
     "ReproductionManagerMixin",

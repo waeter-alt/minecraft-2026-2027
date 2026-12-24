@@ -80,7 +80,11 @@ public final class DiplomacyKey
             final IColony colony = playerColony(minecraft);
             if (colony instanceof IColonyView view && view.getTownHall() != null)
             {
-                ColonyHubScreen.openOn(view.getTownHall(), ColonyHubScreen.Page.DIPLOMACY);
+                // « Ouvre ton hôtel de ville » opened with G: its first page, not the diplomacy (G12)
+                final fr.kodistan.interregne.tutorial.Parcours.Objectif suivi =
+                  fr.kodistan.interregne.client.tutorial.ClientTutorial.actif() ? fr.kodistan.interregne.client.tutorial.ClientTutorial.suivi() : null;
+                ColonyHubScreen.openOn(view.getTownHall(), suivi != null && suivi.id().equals(fr.kodistan.interregne.tutorial.Parcours.DIRIGER)
+                                                             ? ColonyHubScreen.Page.OVERVIEW : ColonyHubScreen.Page.DIPLOMACY);
                 return;
             }
             // Curios opens its screen on the same default G: only our line, short (naif-3, 003)

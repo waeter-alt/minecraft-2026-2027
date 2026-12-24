@@ -62,7 +62,7 @@ public final class CatalogueIndex
         FOOD("Nourriture et cultures", Items.COOKED_CHICKEN, BuildingUnlocks.Group.FOOD),
         WOOD_STONE("Bois et pierre", Items.IRON_AXE, BuildingUnlocks.Group.WOOD_STONE),
         MINES("Mines et métal", Items.IRON_PICKAXE, BuildingUnlocks.Group.MINES),
-        SERVICES("Citoyens et services", Items.RED_BED, BuildingUnlocks.Group.SERVICES),
+        SERVICES("Habitants et services", Items.RED_BED, BuildingUnlocks.Group.SERVICES),
         ARMY("Armée", Items.IRON_SWORD, BuildingUnlocks.Group.ARMY),
         WALLS("Murailles", Items.STONE_BRICK_WALL, null),
         KNOWLEDGE("Savoir et magie", Items.BOOK, BuildingUnlocks.Group.KNOWLEDGE),
@@ -365,7 +365,7 @@ public final class CatalogueIndex
             final AbstractBlockHut<?> hut = huts.get(id);
             if (!BuildingUnlocks.known(id))
             {
-                InterregneMod.LOGGER.warn("L'Interregne: hut {} is not in the unlock table (BuildingUnlocks): shown under Citoyens et services, unlocked from level 1", id);
+                InterregneMod.LOGGER.warn("L'Interregne: hut {} is not in the unlock table (BuildingUnlocks): shown under Habitants et services, unlocked from level 1", id);
             }
             entries.add(new Entry(Need.of(BuildingUnlocks.groupOf(id)), hut, id, buildingName(id, hutName(hut)), Icon.of(hut), hutFolders.get(id),
               List.copyOf(variants), 0, buildingDesc(id)));

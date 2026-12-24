@@ -229,6 +229,7 @@ class ConseilsChoixTest
         final Contexte ctx = new E().bati("townhall", 1).ouvert("townhall").ctx(Parcours.STOCK);
         final Conseil but = Batiments.hub(visibles(avec(ctx, "chantier", "non", "peutAmeliorer", "non"), Anchors.HUB_UPGRADE, Anchors.HUB_UPGRADE_BUTTON));
         assertEquals(Batiments.ID_BUT, but.id());
+        assertNull(Batiments.hub(avec(ctx, "chantier", "non", "peutAmeliorer", "non", "vientDOuvrir", "oui")), "pas à peine la fenêtre ouverte (G5)");
         assertTrue(but.compris());
         // The hub stays open once « diriger » is done: the next thing to do, not the far goal, and nothing lit (critique B3)
         assertEquals("Ferme, puis construis un entrepôt.", but.texte());
@@ -246,6 +247,15 @@ class ConseilsChoixTest
         final Conseil ameliorer = Batiments.hub(visibles(avec(vu, "chantier", "non", "peutAmeliorer", "oui"), Anchors.HUB_UPGRADE, Anchors.HUB_UPGRADE_BUTTON));
         assertEquals(Anchors.HUB_UPGRADE_BUTTON, ameliorer.ancre());
         assertNull(ameliorer.texte());
+    }
+
+    /** A wait asks nothing: no « Ouvrir », not even the pale one (T2). */
+    @Test
+    void aucunGesteOuvrirPendantUneAttente()
+    {
+        final Contexte ctx = acte2().ctx(true);
+        assertNotNull(fr.kodistan.interregne.client.tutorial.conseils.Monde.geste(avec(ctx, "vise", "townhall", "cible", "townhall")));
+        assertNull(fr.kodistan.interregne.client.tutorial.conseils.Monde.geste(avec(ctx, "vise", "townhall", "attente", "oui")));
     }
 
     @Test
@@ -300,7 +310,7 @@ class ConseilsChoixTest
         assertEquals(Parcours.FILONS, pret.tache().cle());
         final Conseil jouer = Batiments.hutte(visibles(avec(pret, "hutte", "mine_couronnes"), Anchors.MINE_PLAY));
         assertEquals(Anchors.MINE_PLAY, jouer.ancre());
-        assertNull(jouer.texte());
+        assertEquals(Batiments.JEU_MINE, jouer.texte());
         final Conseil cash = Batiments.hutte(visibles(avec(pret, "hutte", "mine_couronnes"), Anchors.MINE_CASH));
         assertEquals(Anchors.MINE_CASH, cash.ancre());
         assertNull(cash.texte());
@@ -312,7 +322,7 @@ class ConseilsChoixTest
         final Contexte depot = acte2().bati("townhall", 2).bati("depot_regional", 1).ctx(Parcours.CAISSES);
         final Conseil recolter = Batiments.hutte(visibles(avec(depot, "hutte", "depot_regional"), Anchors.DEPOT_HARVEST));
         assertEquals(Anchors.DEPOT_HARVEST, recolter.ancre());
-        assertNull(recolter.texte());
+        assertEquals(Batiments.JEU_DEPOT, recolter.texte());
         assertNull(recolter.petit());
         final Contexte academie = acte2().bati("townhall", 2).bati("barracks", 1).bati("combatacademy", 1).ctx(Parcours.GARNISON);
         final Conseil recruter = Batiments.hutte(visibles(avec(academie, "hutte", "combatacademy"), Anchors.GARRISON_RECRUIT));
@@ -399,7 +409,7 @@ class ConseilsChoixTest
     private static E niveau2()
     {
         return acte2().bati("residence", 1, 1, 1, 1, 1).bati("banque_regionale", 1).bati("mine_couronnes", 1).action(Parcours.FILONS)
-          .bati("chickenherder", 1).bati("cook", 1).bati("townhall", 2);
+          .action(Parcours.TERRASSEMENT).action(Parcours.CHEMIN).bati("chickenherder", 1).bati("cook", 1).bati("townhall", 2);
     }
 
     private static E toutBati()
@@ -420,13 +430,12 @@ class ConseilsChoixTest
     }
 
     @Test
-    void guerreReconstruirePuisDiplomatieGuerreEtAssaut()
+    void guerreDiplomatieGuerreEtAssaut()
     {
         final String phase = fr.kodistan.interregne.client.tutorial.conseils.Cartes.RIVALE_PHASE;
-        // Lost: « Tout reconstruire », its overview tab from another page
+        // Lost: the town rises by itself, nothing to click
         final Contexte perdu = avec(guerre().ctx(true), phase, Integer.toString(fr.kodistan.interregne.network.RivaleSyncPayload.RECONSTRUIRE), "page", "CITIZENS");
-        assertEquals(Anchors.HUB_REBUILD, Batiments.hub(visibles(perdu, Anchors.HUB_REBUILD)).ancre());
-        assertEquals(Anchors.hubPage("OVERVIEW"), Batiments.hub(visibles(perdu, Anchors.hubPage("OVERVIEW"))).ancre());
+        assertNull(Batiments.hub(visibles(perdu, Anchors.HUB_REBUILD, Anchors.hubPage("OVERVIEW"))));
         // Its assault on the way: nothing in the hub
         assertNull(Batiments.hub(visibles(avec(guerre().ctx(true), phase, "1", "page", "OVERVIEW"), Anchors.HUB_REBUILD, Anchors.hubPage("DIPLOMACY"))));
 
@@ -487,7 +496,11 @@ class ConseilsChoixTest
     {
         final Contexte ctx = niveau2().ctx(true);
         assertEquals(Parcours.DOLEANCES, ctx.suivi().id());
-        final Contexte hub = avec(ctx, "chantier", "non", "peutAmeliorer", "non");
+        // Told first, framed after (T1)
+        final Conseil dite = Batiments.hub(visibles(avec(ctx, "chantier", "non", "peutAmeliorer", "non"), Anchors.hubPage("INTENDANCE"), Anchors.HUB_GRIEVANCES_PAY));
+        assertEquals(Batiments.DOLEANCE, dite.texte());
+        assertNull(dite.cible());
+        final Contexte hub = avec(niveau2().vu(fr.kodistan.interregne.tutorial.Tutorial.DOLEANCE_DITE).ctx(true), "chantier", "non", "peutAmeliorer", "non");
         assertEquals(Anchors.hubPage("INTENDANCE"), Batiments.hub(visibles(hub, Anchors.hubPage("INTENDANCE"))).ancre());
         final Conseil payer = Batiments.hub(visibles(hub, Anchors.hubPage("INTENDANCE"), Anchors.HUB_GRIEVANCES_PAY));
         assertEquals(Anchors.HUB_GRIEVANCES_PAY, payer.ancre());
@@ -571,7 +584,8 @@ class ConseilsChoixTest
     @Test
     void routeImperialeCadreSurSonBouton()
     {
-        final Contexte ctx = finAtteinte().bati("farmer", 1).bati("lumberjack", 1).bati("guardtower", 1).bati("tavern", 1).bati("relais_commercial", 1).ctx(true);
+        final Contexte ctx = finAtteinte().bati("farmer", 1).bati("lumberjack", 1).bati("guardtower", 1).bati("tavern", 1).bati("relais_commercial", 1)
+          .action(Parcours.LUE).ctx(true);
         assertEquals(Parcours.ROUTE_IMPERIALE, ctx.suivi().id());
         assertEquals(Anchors.RELAIS_ROUTE, Acte1.route(visibles(ctx, Anchors.RELAIS_ROUTE)).ancre());
         assertNull(Acte1.route(ctx));

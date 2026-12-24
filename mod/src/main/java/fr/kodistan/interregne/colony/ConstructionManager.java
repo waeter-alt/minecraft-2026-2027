@@ -2,8 +2,11 @@ package fr.kodistan.interregne.colony;
 
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.buildings.IBuilding;
+import com.minecolonies.api.colony.managers.interfaces.IColonyPackageManager;
+import com.minecolonies.api.colony.permissions.Action;
 import fr.kodistan.interregne.InterregneMod;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -149,7 +152,54 @@ public final class ConstructionManager
         if (site.building() != null)
         {
             site.building().markDirty();
+            syncAbsents(site.building().getColony());
         }
+    }
+
+    /**
+     * The town's managers standing outside it get its whole view again. MineColonies sends changes only to the players on
+     * the town's land, then forgets them: whoever was away (dead and back at the city, on the road) kept a copy where the
+     * site was still running, until he walked back in.
+     */
+    private static void syncAbsents(final IColony colony)
+    {
+        if (colony == null || colony.getWorld() == null || colony.getWorld().getServer() == null)
+        {
+            return;
+        }
+        final IColonyPackageManager views = colony.getPackageManager();
+        boolean absent = false;
+        for (final ServerPlayer player : colony.getWorld().getServer().getPlayerList().getPlayers())
+        {
+            final boolean present = player.isAlive() && player.level() == colony.getWorld() && colony.isCoordInColony(colony.getWorld(), player.blockPosition())
+                                      && views.getCloseSubscribers().contains(player);
+            if (!present && colony.getPermissions().hasPermission(player, Action.RECEIVE_MESSAGES_FAR_AWAY))
+            {
+                // Taken off first: after a death the set still holds the player's former body
+                views.removeImportantColonyPlayer(player);
+                views.addImportantColonyPlayer(player);
+                absent = true;
+            }
+        }
+        if (absent)
+        {
+            views.updateSubscribers();
+        }
+    }
+
+    /**
+     * Whether this building is being torn down: it takes no more orders.
+     */
+    public static boolean enDemolition(final IBuilding building)
+    {
+        for (final Site site : SITES)
+        {
+            if (site.building() == building && site instanceof DemolitionSite)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     @SubscribeEvent

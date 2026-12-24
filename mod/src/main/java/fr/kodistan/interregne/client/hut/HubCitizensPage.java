@@ -35,7 +35,7 @@ final class HubCitizensPage
         // Those with something to settle first
         citizens.sort(Comparator.<ICitizenDataView>comparingInt(c -> -(int) chips.get(c).stream().filter(ch -> ch.action() != null).count())
           .thenComparing(ICitizenDataView::getName));
-        Ui.label(graphics, hub.font(), citizens.size() + " / " + hub.colony.getCitizenCountLimit() + " CITOYENS", x, y);
+        Ui.label(graphics, hub.font(), citizens.size() + " / " + hub.colony.getCitizenCountLimit() + " HABITANTS", x, y);
         y += 12;
         for (final ICitizenDataView citizen : citizens)
         {

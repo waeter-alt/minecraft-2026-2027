@@ -34,6 +34,12 @@ public final class Batiments
     public static final String ACTION_INVITER = "binome.inviter";
     public static final String MEMBRES_ICI = "Invite ton binôme ici.";
 
+    public static final String DOLEANCE = "Règle une doléance : un habitant est malade.";
+    /** The timed games' rule, before they start (G6). */
+    public static final String JEU_MINE = "Clique sur le plus de pépites possible en " + fr.kodistan.interregne.economy.mine.MineTuning.GAME_SECONDS + " secondes.";
+    public static final String JEU_DEPOT = "Déplace la caisse avec la souris pour attraper ce qui tombe, pendant "
+      + fr.kodistan.interregne.region.DepotTuning.GAME_SECONDS + " secondes.";
+
     public static final String ID_BUT = "hub.but";
     public static final String ID_ENTREPOT = "entrepot.liste";
     public static final String ID_ENTREPOT_SUITE = "entrepot.suite";
@@ -77,6 +83,11 @@ public final class Batiments
         }
         if (action(ctx.tache(), Parcours.SOIN))
         {
+            if (!ctx.vu(fr.kodistan.interregne.tutorial.Tutorial.DOLEANCE_DITE))
+            {
+                // The hub was open when the step came: its words first, the frames after (T1)
+                return Conseil.lecture(fr.kodistan.interregne.tutorial.Tutorial.DOLEANCE_DITE, DOLEANCE);
+            }
             if (ctx.visible(Anchors.HUB_GRIEVANCES_PAY))
             {
                 return Conseil.cadre("hub.doleance", Anchors.HUB_GRIEVANCES_PAY);
@@ -88,7 +99,7 @@ public final class Batiments
         {
             return guerre;
         }
-        if (niveau1 && !ctx.fait(Parcours.NIVEAU2) && ctx.fait(Parcours.DIRIGER) && !ctx.vu(ID_BUT) && !dansLeHub(ctx.tache()))
+        if (niveau1 && !ctx.fait(Parcours.NIVEAU2) && ctx.fait(Parcours.DIRIGER) && !ctx.oui("vientDOuvrir") && !ctx.vu(ID_BUT) && !dansLeHub(ctx.tache()))
         {
             // Opening the hub was the step, and it stays open: what comes next, once. It points at nothing: lit, « Passer
             // au niveau 2 » was what the player kept in mind
@@ -99,7 +110,7 @@ public final class Batiments
     }
 
     /**
-     * The war act in the hub (tuto n°2): « Tout reconstruire » after a lost defence, then the rival's line of the Diplomatie
+     * The war act in the hub (tuto n°2): the rival's line of the Diplomatie
      * page, its war button and its « Lancer l'assaut » (again, its troops fallen). Frames only: each button says what it does,
      * and the line says who joins the assault. Its tab first when the hub is on another page.
      */
@@ -107,14 +118,6 @@ public final class Batiments
     static Conseil guerre(final Contexte ctx)
     {
         final Parcours.Tache tache = ctx.tache();
-        if (action(tache, Parcours.REPOUSSE) && ctx.nombre(Cartes.RIVALE_PHASE) == fr.kodistan.interregne.network.RivaleSyncPayload.RECONSTRUIRE)
-        {
-            if (ctx.visible(Anchors.HUB_REBUILD))
-            {
-                return Conseil.cadre("hub.reconstruire", Anchors.HUB_REBUILD);
-            }
-            return ctx.visible(PAGE_AMELIORER) && !"OVERVIEW".equals(ctx.fait("page", "")) ? Conseil.cadre("hub.page.reconstruire", PAGE_AMELIORER) : null;
-        }
         final String bouton = action(tache, Parcours.GUERRE) ? Anchors.DIPLO_WAR
           : action(tache, Parcours.ASSAUT) || action(tache, Parcours.CONQUETE) && ctx.oui(Cartes.RELANCER) ? Anchors.DIPLO_ASSAULT : null;
         if (bouton == null)
@@ -188,7 +191,7 @@ public final class Batiments
                     return Conseil.premiere(ID_ENTREPOT, Anchors.WAREHOUSE_LIST, ENTREPOT);
                 }
                 // Opened, the step is done and the window stays: what comes next, once, while the town heads for level 2
-                if (!ctx.vu(ID_ENTREPOT_SUITE) && ctx.etat().ouverts().contains("warehouse") && ctx.suivi() != null
+                if (!ctx.vu(ID_ENTREPOT_SUITE) && !ctx.fait(Parcours.NIVEAU2) && ctx.etat().ouverts().contains("warehouse") && ctx.suivi() != null
                       && ctx.suivi().acte() == Parcours.Acte.NIVEAU_2)
                 {
                     final String suite = suite(ctx);
@@ -211,7 +214,7 @@ public final class Batiments
                     }
                     if (ctx.visible(Anchors.MINE_PLAY))
                     {
-                        return Conseil.cadre("mine.jouer", Anchors.MINE_PLAY);
+                        return Conseil.sur("mine.jouer", Anchors.MINE_PLAY, JEU_MINE);
                     }
                     // In the game itself: no first-opening bubble over the nuggets (integ-2)
                     return null;
@@ -228,7 +231,7 @@ public final class Batiments
                     }
                     if (ctx.visible(Anchors.DEPOT_HARVEST))
                     {
-                        return Conseil.cadre("depot.recolter", Anchors.DEPOT_HARVEST);
+                        return Conseil.sur("depot.recolter", Anchors.DEPOT_HARVEST, JEU_DEPOT);
                     }
                     return null;
                 }

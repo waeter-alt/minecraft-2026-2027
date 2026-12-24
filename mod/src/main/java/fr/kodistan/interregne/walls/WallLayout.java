@@ -276,7 +276,7 @@ public final class WallLayout
 
     /**
      * Where a gate goes on its own once the trace is finished: the middle of the longest straight stretch that takes
-     * one, or as near that middle as nothing is in the way. Null when no stretch takes a gate.
+     * one on dry land, or as near that middle as nothing is in the way. Null when no stretch takes a gate.
      */
     @Nullable
     public static WallTrace.Point bestGate(final List<WallTrace.Point> points, final boolean closed, final List<WallTrace.Point> others,
@@ -309,25 +309,65 @@ public final class WallLayout
             }
         }
         runs.sort((a, b) -> Integer.compare(b[1] - b[0], a[1] - a[0]));
-        for (final int[] run : runs.subList(0, Math.min(runs.size(), 8)))
+        // First a gate one walks up to on both sides; failing that, at least one on dry land. Never one in the water: the
+        // player then sets it himself, knowing where he comes out
+        for (final boolean accessible : new boolean[] {true, false})
         {
-            final int middle = (run[0] + run[1]) / 2;
-            for (int k = 0; k <= run[1] - run[0]; k++)
+            for (final int[] run : runs)
             {
-                final int i = middle + ((k & 1) == 0 ? k / 2 : -(k + 1) / 2);
-                if (i < run[0] || i > run[1] || k > 24)
+                final int middle = (run[0] + run[1]) / 2;
+                for (int k = 0; k <= run[1] - run[0] + 1; k++)
                 {
-                    continue;
-                }
-                final List<WallTrace.Point> with = new ArrayList<>(others);
-                with.add(center.get(i));
-                if (of(points, closed, with, level, ground, claim).gates().getLast().status() == Status.OK)
-                {
-                    return center.get(i);
+                    final int i = middle + ((k & 1) == 0 ? k / 2 : -(k + 1) / 2);
+                    if (i < run[0] || i > run[1]
+                          || !auSec(center.get(i), direction(center, i, closed, bare.towerCells), level.thickness() / 2 + 1, accessible, ground))
+                    {
+                        continue;
+                    }
+                    final List<WallTrace.Point> with = new ArrayList<>(others);
+                    with.add(center.get(i));
+                    if (of(points, closed, with, level, ground, claim).gates().getLast().status() == Status.OK)
+                    {
+                        return center.get(i);
+                    }
                 }
             }
         }
         return null;
+    }
+
+    /** Blocks looked at in front of a gate and behind it: what one walks on to reach it. */
+    private static final int ABORDS = 6;
+
+    /**
+     * Whether a gate set here stands clear of buildings and of water, its way in and out included; {@code accessible}
+     * asks as well that this way be walked without a jump of two blocks.
+     */
+    private static boolean auSec(final WallTrace.Point at, final int[] u, final int depth, final boolean accessible, final Ground ground)
+    {
+        for (int along = -GATE_HALF; along <= GATE_HALF; along++)
+        {
+            final boolean passage = Math.abs(along) <= PASSAGE_HALF;
+            final int reach = passage ? depth + ABORDS : depth;
+            int previous = Integer.MIN_VALUE;
+            for (int across = -reach; across <= reach; across++)
+            {
+                final Terrain.Probe probe = ground.at(at.x() + along * u[0] - across * u[1], at.z() + along * u[1] + across * u[0]);
+                if (probe.water() || Math.abs(across) <= depth && probe.blocked())
+                {
+                    return false;
+                }
+                if (accessible && passage)
+                {
+                    if (!probe.loaded() || probe.blocked() || previous != Integer.MIN_VALUE && Math.abs(probe.ground() - previous) > 1)
+                    {
+                        return false;
+                    }
+                    previous = probe.ground();
+                }
+            }
+        }
+        return true;
     }
 
     /**

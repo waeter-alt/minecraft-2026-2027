@@ -90,6 +90,8 @@ public final class Tutorial
      */
     static final String DEPOT_QUEUE = "@depot";
 
+    /** The tip seen once the card, or the hub's bubble, told « Règle une doléance ». */
+    public static final String DOLEANCE_DITE = "doleance.dite";
     private static final Pattern TIP_ID = Pattern.compile("[a-z0-9_.:-]{1,64}");
 
     /** Each online player's reference town and state as last sent. */
@@ -408,6 +410,24 @@ public final class Tutorial
      */
     public static void onSoin(final IColony colony, @Nullable final ServerPlayer player)
     {
+        final MinecraftServer server = serverOf(colony);
+        if (server == null || !enabled())
+        {
+            return;
+        }
+        // Cured before « Règle une doléance » was told: not the step yet, another falls sick for it (Doleance.tenir)
+        if (!entry(server, colony).payes().contains(Parcours.NIVEAU2))
+        {
+            return;
+        }
+        if (player != null && follows(server, player))
+        {
+            final TutorialData.Player state = TutorialData.get(server).playerIfPresent(player.getUUID());
+            if (state == null || !state.vus().contains(DOLEANCE_DITE))
+            {
+                return;
+            }
+        }
         action(colony, player, Parcours.SOIN);
     }
 
@@ -418,6 +438,16 @@ public final class Tutorial
     public static void onGuerre(final IColony colony, @Nullable final ServerPlayer player, final String actionId)
     {
         action(colony, player, actionId);
+    }
+
+    /** Hook of {@code Rivale}: these actions no longer hold, the town has to do them again. */
+    public static void aRefaire(final IColony colony, final List<String> actionIds)
+    {
+        final MinecraftServer server = serverOf(colony);
+        if (server != null && TutorialData.get(server).desact(entry(server, colony), actionIds))
+        {
+            syncColony(server, colony);
+        }
     }
 
     /**
@@ -540,6 +570,7 @@ public final class Tutorial
             case OUVRIR -> ouvrir(server, player, colony, action.id());
             case FIN_LUE -> finLue(server, player, colony);
             case SEUL -> seul(server, player, colony);
+            case PRET -> Rivale.pret(player, colony);
         }
         if (colony != null && enabled())
         {
@@ -912,7 +943,12 @@ public final class Tutorial
             }
             else
             {
-                banner(player, "Tutoriel terminé", TutorialRewards.ligne(objectif.id()), false);
+                // « Tutoriel terminé » was said at the victory (fin below)
+                final String gain = TutorialRewards.ligne(objectif.id());
+                if (gain != null && !gain.isEmpty())
+                {
+                    banner(player, "Récompense", gain, false);
+                }
             }
             if (Parcours.DOLEANCES.equals(objectif.id()))
             {
@@ -921,7 +957,7 @@ public final class Tutorial
             }
             if (fin)
             {
-                banner(player, colony.getName(), "Ta ville tient debout !", true);
+                banner(player, "Tutoriel terminé", colony.getName() + " tient debout ! La suite est facultative.", true);
             }
         }
     }

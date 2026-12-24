@@ -301,6 +301,29 @@ class WallReglesTest
     }
 
     @Test
+    void theGateThatSetsItselfStandsOnDryLandWithAWayInAndOut()
+    {
+        final List<WallTrace.Point> north = List.of(p(0, 0), p(80, 0));
+        // A river across the middle of the wall, eleven blocks wide
+        final WallLayout.Ground river = (x, z) -> new Terrain.Probe(70, false, x >= 35 && x <= 45, true);
+        final WallTrace.Point dry = WallLayout.bestGate(north, false, List.of(), LEVEL, river, ALWAYS);
+        assertNotNull(dry);
+        assertTrue(dry.x() + WallLayout.GATE_HALF < 35 || dry.x() - WallLayout.GATE_HALF > 45, "on the bank, not in the river: " + dry);
+        // The west half runs along a moat, four blocks in front of the wall: the gate goes to the other half
+        final WallLayout.Ground moat = (x, z) -> new Terrain.Probe(70, false, x <= 50 && z >= 4 && z <= 8, true);
+        final WallTrace.Point open = WallLayout.bestGate(north, false, List.of(), LEVEL, moat, ALWAYS);
+        assertNotNull(open);
+        assertTrue(open.x() - WallLayout.PASSAGE_HALF > 50, "one walks out of it on dry land: " + open);
+        // A cliff in front of the west half: the same
+        final WallLayout.Ground cliff = (x, z) -> new Terrain.Probe(x <= 50 && z >= 4 ? 80 : 70, false, false, true);
+        final WallTrace.Point low = WallLayout.bestGate(north, false, List.of(), LEVEL, cliff, ALWAYS);
+        assertNotNull(low);
+        assertTrue(low.x() - WallLayout.PASSAGE_HALF > 50, "no cliff in front of it: " + low);
+        // Water everywhere: no gate sets itself, the player chooses
+        assertNull(WallLayout.bestGate(north, false, List.of(), LEVEL, (x, z) -> new Terrain.Probe(70, false, true, true), ALWAYS));
+    }
+
+    @Test
     void aGateWhoseStretchIsNoLongerStraightFindsTheNearestPlace()
     {
         final List<WallTrace.Point> square = List.of(p(0, 0), p(40, 0), p(40, 40), p(0, 40));

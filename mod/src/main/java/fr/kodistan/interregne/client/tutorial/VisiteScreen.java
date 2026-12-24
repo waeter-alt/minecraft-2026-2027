@@ -231,7 +231,8 @@ public final class VisiteScreen extends Screen
           ClientTutorial.etat().payes().contains(Parcours.OR),
           !mc.options.hideGui && InterregneHud.zone(InterregneHud.Compteur.OR) != null, mc.screen != null, Bandeaux.occupe(), ClientArena.inArena(),
           assaut(mc), combat,
-          player.isDeadOrDying() || player.isSpectator() || player.isFallFlying() || player.fallDistance > 2 || mc.options.keyAttack.isDown() || mc.options.keyUse.isDown());
+          player.isDeadOrDying() || player.isSpectator() || player.isFallFlying() || player.fallDistance > 2 || mc.options.keyAttack.isDown() || mc.options.keyUse.isDown(),
+          CarteHud.aFaire());
     }
 
     private static boolean ennemi(final LocalPlayer player)

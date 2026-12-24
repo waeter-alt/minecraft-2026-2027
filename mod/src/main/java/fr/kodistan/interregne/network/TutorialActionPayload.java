@@ -44,7 +44,11 @@ public record TutorialActionPayload(Kind kind, String id) implements CustomPacke
         /**
          * « Je joue seul »: the town's « binome » objective is done without an invitation.
          */
-        SEUL
+        SEUL,
+        /**
+         * « Je suis prêt », to the rival's messenger: its assault starts.
+         */
+        PRET
     }
 
     private static final int MAX_ID = 64;

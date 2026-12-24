@@ -296,7 +296,13 @@ public final class ClientTutorial
         {
             return "→ loge tes habitants";
         }
-        return nom.contains("pierre") && !payes.contains(Parcours.NOURRIR) ? "→ nourris tes habitants" : null;
+        if (nom.contains("pierre") && !payes.contains(Parcours.NOURRIR))
+        {
+            return "→ nourris tes habitants";
+        }
+        // Won already, but the town has nowhere to put it yet
+        final IBuildingView entrepot = building("warehouse");
+        return state.caisses() > 0 && (entrepot == null || entrepot.getBuildingLevel() == 0) ? "→ bâtis l'entrepôt" : null;
     }
 
     /**
@@ -382,6 +388,41 @@ public final class ClientTutorial
         return hotel != null && player != null && hotel.getPosition().distSqr(player.blockPosition()) > 120 * 120;
     }
 
+    /**
+     * What the arrow shows: {@link #cibleMonde}, or the gate to go through when the town's closed wall stands between (T5).
+     * Null until the card told the task (T1).
+     */
+    @Nullable
+    static BlockPos cibleFleche()
+    {
+        final BlockPos cible = CarteHud.annoncee() ? cibleMonde() : null;
+        final Minecraft minecraft = Minecraft.getInstance();
+        final IColonyView ville = cible == null ? null : colony();
+        final fr.kodistan.interregne.network.WallSyncPayload mur = ville == null ? null : fr.kodistan.interregne.client.walls.ClientWalls.of(ville);
+        if (mur == null || !mur.closed() || mur.level() < 1 || minecraft.player == null || minecraft.level == null)
+        {
+            return cible;
+        }
+        final fr.kodistan.interregne.walls.WallTrace.Point porte = PorteMuraille.porte(fr.kodistan.interregne.walls.WallTrace.unflat(mur.points()),
+          fr.kodistan.interregne.walls.WallTrace.unflat(mur.gates()), minecraft.player.getX(), minecraft.player.getZ(), cible.getX() + 0.5, cible.getZ() + 0.5);
+        return porte == null ? cible : auSol(porte.x(), porte.z());
+    }
+
+    private static BlockPos auSol(final int x, final int z)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        return new BlockPos(x, minecraft.level.hasChunk(x >> 4, z >> 4) ? minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z)
+                                 : minecraft.player.getBlockY(), z);
+    }
+
+    /** The clear ground the arrow leads to while the player looks for where to found (G3), or null. */
+    @Nullable
+    static BlockPos terrain()
+    {
+        final Parcours.Objectif suivi = actif() && !villeFondee() ? suivi() : null;
+        return suivi == null || !suivi.id().equals(Parcours.FONDER) || dansLesMurs() ? null : TerrainLibre.cible();
+    }
+
     public static BlockPos cibleMonde()
     {
         if (!actif())
@@ -393,6 +434,11 @@ public final class ClientTutorial
         {
             return PremierChevalClient.cible();
         }
+        final BlockPos terrain = terrain();
+        if (terrain != null)
+        {
+            return terrain;
+        }
         final BlockPos sortie = cibleSortie();
         if (sortie != null)
         {
@@ -403,6 +449,11 @@ public final class ClientTutorial
         {
             final RivaleSyncPayload rivale = RivaleSyncPayload.lastReceived;
             return rivale.pos() == 0L ? null : BlockPos.of(rivale.pos());
+        }
+        if (fr.kodistan.interregne.client.tutorial.conseils.Cartes.MESSAGER.equals(type))
+        {
+            final long messager = RivaleSyncPayload.lastReceived.messager();
+            return messager == 0L ? null : BlockPos.of(messager);
         }
         final IBuildingView view = type == null ? null : building(type);
         return view == null ? null : view.getPosition();

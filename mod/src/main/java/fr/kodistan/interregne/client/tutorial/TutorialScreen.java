@@ -41,6 +41,13 @@ public final class TutorialScreen extends ModuleScreen
         Minecraft.getInstance().setScreen(new TutorialScreen(townHall, parent));
     }
 
+    /** Escape leaves for the game, as it does from the hub this page belongs to (G12). */
+    @Override
+    public void onClose()
+    {
+        closeByCross();
+    }
+
     @Override
     protected int renderTop(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, int y, final int width)
     {
@@ -59,7 +66,7 @@ public final class TutorialScreen extends ModuleScreen
         // The task of the moment, as the HUD writes it, rather than the objective's title
         final Parcours.Tache tache = ClientTutorial.tache();
         // The end card followed, or nothing left: over, never « en cours » (naif-2, 186: « Tuto en cours · parcours terminé »)
-        final boolean termine = current == null || current.id().equals(Parcours.FIN);
+        final boolean termine = current == null || current.id().equals(Parcours.FIN) || Parcours.termine(ClientTutorial.etat().payes());
         final String where = termine ? "" : tache != null ? tache.texte() : current.titre();
         y += 14 + Ui.banner(graphics, font, x, y, width, state.passe() ? Ui.State.WAIT : Ui.State.OK,
           state.passe() ? "Tuto passé" : termine ? "Tutoriel terminé" : "Tuto en cours", state.passe() ? "" : where);
@@ -98,7 +105,7 @@ public final class TutorialScreen extends ModuleScreen
             final boolean done = Parcours.fait(objectif, etat);
             final boolean lit = objectif.equals(current);
             // Done: the green ✔ says it. The end card is no task in progress (the banner says « Tutoriel terminé »)
-            final String status = done ? "" : lit && !objectif.id().equals(Parcours.FIN) ? "en cours" : objectif.facultatif() ? "à découvrir" : "";
+            final String status = done ? "" : lit && !objectif.id().equals(Parcours.FIN) ? "en cours" : objectif.facultatif() ? "facultatif" : "";
             final int statusW = status.isEmpty() ? 0 : font.width(status) + 8;
             final Component text = lit ? Component.literal(objectif.titre()).withStyle(ChatFormatting.BOLD) : Component.literal(objectif.titre());
             // A title too long for the row goes on a second line, never cut by « … » (GUI scale 4)

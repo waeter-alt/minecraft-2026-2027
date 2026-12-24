@@ -96,7 +96,9 @@ public final class GesteHud
         {
             faits.put("baguette", baguette);
         }
-        final String cible = cibleType();
+        // Not the task's building before the card told the task (T1): the gesture stays pale
+        final String cible = CarteHud.annoncee() ? cibleType() : null;
+        faits.put("attente", CarteHud.attente() ? "oui" : "non");
         if (cible != null)
         {
             faits.put("cible", cible);
@@ -158,6 +160,12 @@ public final class GesteHud
         {
             return null;
         }
+        if (tache.cle().equals(Parcours.REPOUSSE) && ClientTutorial.phaseRivale() == fr.kodistan.interregne.network.RivaleSyncPayload.AUCUNE
+              && !ClientTutorial.loinDeChezSoi())
+        {
+            // The arrow only brings him home; there, nothing to open before the rival comes
+            return null;
+        }
         return switch (tache.type())
         {
             case OUVRIR -> tache.cle();
@@ -172,7 +180,7 @@ public final class GesteHud
                 default -> fr.kodistan.interregne.client.tutorial.conseils.Cartes.cibleGuerre(tache.cle(), ClientTutorial.phaseRivale(), tache.cle().equals(Parcours.CONQUETE) && ClientTutorial.relancer());
             };
             // Far from home (back from the rival's ruins), the arrow leads back to the town hall
-            case BATIR -> tache.nombre() == 1 && tache.niveau() > 1 ? tache.cle() : ClientTutorial.loinDeChezSoi() ? "townhall" : null;
+            case BATIR -> tache.nombre() == 1 && tache.niveau() > 1 && !CarteHud.chantierNiveau2() ? tache.cle() : ClientTutorial.loinDeChezSoi() ? "townhall" : null;
         };
     }
 

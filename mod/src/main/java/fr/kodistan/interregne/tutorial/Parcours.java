@@ -237,6 +237,12 @@ public final class Parcours
           List.of(DEFENSE), false));
         add(new Objectif(FIN, Acte.DEFENDRE, "Et maintenant ?", "Ta ville tient debout !",
           List.of(action(LUE, "Lis la suite")), List.of(VENGEANCE), false));
+        // The Relais and its road first (Duncan). After the wall: the road to the Empire starts at its gate (walls, then Relais, then road)
+        add(new Objectif(RELAIS, Acte.DECOUVRIR, "Construis un relais commercial", "",
+          List.of(batir("relais_commercial", 1, 1, "Construis un relais")), List.of(MURAILLES), true));
+        add(new Objectif(ROUTE_IMPERIALE, Acte.DECOUVRIR, "Ouvre la route impériale",
+          "Depuis ton Relais commercial : tes caravanes vendent et achètent des caisses à l'Empire.",
+          List.of(action(ROUTE, "Ouvre la route impériale")), List.of(RELAIS), true));
         add(new Objectif(FERME, Acte.DECOUVRIR, "Construis une ferme", "",
           List.of(batir("farmer", 1, 1, "Construis une ferme")), List.of(STOCK), true));
         add(new Objectif(BUCHERON, Acte.DECOUVRIR, "Construis un bûcheron", "",
@@ -245,12 +251,6 @@ public final class Parcours
           List.of(batir("guardtower", 1, 1, "Construis une tour")), List.of(NIVEAU2), true));
         add(new Objectif(TAVERNE, Acte.DECOUVRIR, "Construis une taverne", "",
           List.of(batir("tavern", 1, 1, "Construis une taverne")), List.of(NIVEAU2), true));
-        // After the wall: the road to the Empire starts at its gate (walls, then Relais, then road)
-        add(new Objectif(RELAIS, Acte.DECOUVRIR, "Construis un relais commercial", "",
-          List.of(batir("relais_commercial", 1, 1, "Construis un relais")), List.of(MURAILLES), true));
-        add(new Objectif(ROUTE_IMPERIALE, Acte.DECOUVRIR, "Ouvre la route impériale",
-          "Depuis ton Relais commercial : tes caravanes vendent et achètent des caisses à l'Empire.",
-          List.of(action(ROUTE, "Ouvre la route impériale")), List.of(RELAIS), true));
     }
 
     private Parcours()
@@ -498,36 +498,41 @@ public final class Parcours
         {
             return niveau2;
         }
-        // Level 2 reached: what was left of act 2 still counts, but the card never goes back to it (T3)
-        final boolean apresNiveau2 = niveau2 != null && fait(niveau2, etat);
-        final Objectif dernier = byId(dernierAvance);
-        if (dernier != null && !dernier.id().equals(FIN) && ouvert(dernier, etat) && !(apresNiveau2 && dernier.acte() == Acte.NIVEAU_2))
-        {
-            return dernier;
-        }
-        // The end card comes last of all, the « À découvrir » ones included: shown before them, it said « Et maintenant ? »
-        // while five tasks waited behind it, and the panel then vanished without a word (naif-2, 139-151, 185)
-        final List<Objectif> ouverts = ouverts(etat).stream().filter(o -> !o.id().equals(FIN)).toList();
-        for (final Objectif objectif : ouverts)
-        {
-            if (!objectif.facultatif() && !(apresNiveau2 && objectif.acte() == Acte.NIVEAU_2))
-            {
-                return objectif;
-            }
-        }
-        // Then an optional one: « binome », left undone, must not come back once level 2 is reached (block B)
-        for (final Objectif objectif : ouverts)
-        {
-            if (!(apresNiveau2 && objectif.acte() == Acte.NIVEAU_2))
-            {
-                return objectif;
-            }
-        }
-        // Act 2's leftovers (a path never traced) do not hold the end card back: they come after it, as before
+        // The rival beaten, the course is over: the end card says so at once, the optional ones come after it (T7)
         final Objectif fin = BY_ID.get(FIN);
         if (fin != null && ouvert(fin, etat))
         {
             return fin;
+        }
+        // The rival does not wait: its act is never hidden by a path or a binôme left undone
+        final List<Objectif> ouverts = ouverts(etat);
+        for (final Objectif objectif : ouverts)
+        {
+            if (objectif.acte() == Acte.GUERRE)
+            {
+                return objectif;
+            }
+        }
+        // Level 2 bought early: what is left of act 2 stays on the card (G14), save the binôme: a player alone may leave it
+        final boolean apresNiveau2 = niveau2 != null && fait(niveau2, etat);
+        final Objectif dernier = byId(dernierAvance);
+        if (dernier != null && ouvert(dernier, etat) && !(apresNiveau2 && dernier.id().equals(BINOME)))
+        {
+            return dernier;
+        }
+        for (final Objectif objectif : ouverts)
+        {
+            if (!objectif.facultatif() && !(apresNiveau2 && objectif.id().equals(BINOME)))
+            {
+                return objectif;
+            }
+        }
+        for (final Objectif objectif : ouverts)
+        {
+            if (objectif.facultatif())
+            {
+                return objectif;
+            }
         }
         return ouverts.isEmpty() ? null : ouverts.get(0);
     }

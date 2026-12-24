@@ -230,6 +230,13 @@ public final class WarRecapScreen extends ParchmentScreen
         final int rows = (tiles.size() + cols - 1) / cols;
         y += rows * (TILE_H + GAP) + 2;
 
+        if (recap.shieldTicks() == WarRecapPayload.TUTO)
+        {
+            Icon.of(Items.WHITE_BANNER).draw(g, x0 + 8, y, 16);
+            Ui.wrapped(g, font, Component.literal(recap.attacking()
+              ? "Ses défenseurs ont abattu tes troupes. Tu ne perds rien : déclare-lui à nouveau la guerre, et bats-toi à leurs côtés."
+              : "Ses soldats ont rasé ton hôtel de ville. Tu ne perds rien : ta ville se relève, puis reparle au messager."), x0 + 28, y, w - 36, Palette.INK, 9);
+        }
         // The defender's shield, under a white flag of truce
         if (recap.shieldTicks() > 0)
         {

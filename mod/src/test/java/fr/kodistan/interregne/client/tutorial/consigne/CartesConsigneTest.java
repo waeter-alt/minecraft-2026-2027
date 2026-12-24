@@ -175,7 +175,9 @@ class CartesConsigneTest
         final Consigne anneau = new E().fait(Cartes.SORTIE, "120").fait("dansLesMurs", "non").consigne(false);
         assertEquals("Éloigne-toi de la cité", anneau.texte());
         assertEquals("120 blocs", compteur(anneau));
-        assertEquals("Continue tout droit.", anneau.texteLong());
+        assertEquals("Toutes les directions conviennent.", anneau.texteLong());
+        assertEquals("Suis la flèche jusqu'au terrain dégagé.",
+          new E().fait(Cartes.SORTIE, "120").fait("dansLesMurs", "non").fait(Cartes.TERRAIN, "oui").consigne(false).texteLong());
         assertEquals("1 bloc", compteur(new E().fait(Cartes.SORTIE, "1").consigne(false)));
     }
 
@@ -449,14 +451,16 @@ class CartesConsigneTest
         assertEquals(2, c.get(0).total());
         assertEquals("Repousse l'assaut", c.get(0).texte());
         assertEquals("Rentre dans ta ville.", c.get(0).texteLong());
-        assertEquals("Sombreval attaque bientôt.", c.get(1).raison());
+        assertEquals("Parle au messager", c.get(1).texte());
+        assertEquals("Sombreval l'envoie.", c.get(1).raison());
         assertEquals("Hôtel de ville", c.get(1).cible().nom());
         // Under way: no arrow, the fight is at home
         assertEquals("Repousse l'assaut", c.get(2).texte());
         assertNull(c.get(2).cible());
-        assertEquals("Reconstruis ta ville", c.get(3).texte());
-        assertEquals(Cartes.RECONSTRUIRE, ou(c.get(3)));
-        assertEquals("Sombreval reviendra ensuite.", c.get(3).raison());
+        // Lost: the town rises by itself, nothing to do
+        assertEquals("Ta ville se relève…", c.get(3).texte());
+        assertTrue(c.get(3).attente());
+        assertNull(c.get(3).cible());
 
         assertEquals("Déclare la guerre", c.get(4).texte());
         assertEquals("Venge-toi de Sombreval.", c.get(4).raison());
@@ -471,11 +475,15 @@ class CartesConsigneTest
         assertEquals("Relance l'assaut", c.get(7).texte());
 
         // The world arrow: home for the hub, nothing during its assault, the rival's town hall to take it
-        assertEquals("townhall", Cartes.cibleGuerre(Parcours.REPOUSSE, 1, false));
+        assertEquals(Cartes.MESSAGER, Cartes.cibleGuerre(Parcours.REPOUSSE, 1, false));
+        assertNull(Cartes.cibleGuerre(Parcours.REPOUSSE, 3, false));
+        assertNull(Cartes.cibleGuerre(Parcours.REPOUSSE, 7, false));
+        assertEquals("combatacademy", Cartes.cibleGuerre(Parcours.REPOUSSE, 6, false));
         assertNull(Cartes.cibleGuerre(Parcours.REPOUSSE, 2, false));
         assertEquals("townhall", Cartes.cibleGuerre(Parcours.GUERRE, 4, false));
         assertEquals(Cartes.RIVALE, Cartes.cibleGuerre(Parcours.CONQUETE, 4, false));
         assertEquals("townhall", Cartes.cibleGuerre(Parcours.CONQUETE, 4, true));
+        assertEquals("Construis un entrepôt", Cartes.reussite(Parcours.byId(Parcours.STOCK)));
         assertEquals("Prends son hôtel de ville", Cartes.reussite(Parcours.byId(Parcours.VENGEANCE)));
     }
 
@@ -512,9 +520,17 @@ class CartesConsigneTest
     @Test
     void facultatifs()
     {
-        // Straight after the five, before the end card: the chapter is named (naif-2)
-        final E e = finAtteinte();
-        final Consigne ferme = e.consigne();
+        // The victory first ends the course; once read, the optional ones, the Relais and its road before the others (T7)
+        assertEquals("Tutoriel terminé", finAtteinte().consigne().texte());
+        final E e = finAtteinte().paye(Parcours.FIN);
+        final Consigne relais = e.consigne();
+        assertEquals("Construis un relais", relais.texte());
+        assertEquals("Facultatif", relais.chapitre());
+        assertEquals("Catalogue › Fondamentaux", ou(relais));
+        final Consigne route = e.bati("relais_commercial", 1).consigne();
+        assertEquals("Ouvre la route impériale", route.texte());
+        assertEquals(Cartes.ONGLET_EMPIRE, ou(route));
+        final Consigne ferme = e.action(Parcours.ROUTE).consigne();
         assertEquals("Construis une ferme", ferme.texte());
         assertEquals(Cartes.DECOUVRIR, ferme.chapitre());
         assertEquals(0, ferme.total());
@@ -522,12 +538,7 @@ class CartesConsigneTest
         final Consigne tour = e.bati("farmer", 1).bati("lumberjack", 1).consigne();
         assertEquals("Construis une tour", tour.texte());
         assertEquals("Catalogue › Armée", ou(tour));
-        final Consigne relais = e.bati("guardtower", 1).bati("tavern", 1).consigne();
-        assertEquals("Construis un relais", relais.texte());
-        assertEquals("Catalogue › Fondamentaux", ou(relais));
-        final Consigne route = e.bati("relais_commercial", 1).consigne();
-        assertEquals("Ouvre la route impériale", route.texte());
-        assertEquals(Cartes.ONGLET_EMPIRE, ou(route));
+        assertEquals("Construis une taverne", e.bati("guardtower", 1).consigne().texte());
     }
 
     // --- Every task of the table holds on the card ---
@@ -574,7 +585,9 @@ class CartesConsigneTest
         toutes.add(niveau2().action(Parcours.SOIN).action(Parcours.RECRUTEMENT).action(Parcours.MURAILLE).paye(Parcours.DOLEANCES, Parcours.GARNISON, Parcours.MURAILLES)
           .consigne());
         toutes.addAll(guerres());
-        final E apresFin = finAtteinte();
+        toutes.add(new E().fait(Cartes.SORTIE, "480").fait("dansLesMurs", "non").fait(Cartes.TERRAIN, "oui").consigne(false));
+        toutes.add(new E().fait(Cartes.TERRAIN, "oui").consigne(false));
+        final E apresFin = finAtteinte().paye(Parcours.FIN);
         toutes.add(apresFin.consigne());
         toutes.add(apresFin.bati("farmer", 1).bati("lumberjack", 1).consigne());
         toutes.add(apresFin.bati("guardtower", 1).bati("tavern", 1).consigne());

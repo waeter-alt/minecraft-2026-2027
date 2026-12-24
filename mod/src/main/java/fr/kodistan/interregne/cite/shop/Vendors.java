@@ -58,6 +58,8 @@ public final class Vendors
         NAMES.put("enfant", "Enfant");
         NAMES.put("courtisan", "Courtisan");
         NAMES.put("menestrel", "Ménestrel");
+        // The tutorial's war act (tutorial.Messager): never placed in the city
+        NAMES.put("messager", "Messager");
         NAMES.put("pretre", "Prêtre");
     }
 
@@ -87,7 +89,7 @@ public final class Vendors
      * {@link fr.kodistan.interregne.cite.foule.FouleSim#PEAUX_ENFANTS} (textures/entity/foule/), so its vendor skin is
      * never drawn and only answers the rule that every id has one.
      */
-    public static final Map<String, String> SKIN_ALIASES = Map.of("enfant", "passant", "marchand_chevaux", "colporteur", "palefrenier", "forgeron");
+    public static final Map<String, String> SKIN_ALIASES = Map.of("enfant", "passant", "messager", "portier_portails", "marchand_chevaux", "colporteur", "palefrenier", "forgeron");
 
     /**
      * The id of the skin this vendor wears: its own, or the one its alias names.

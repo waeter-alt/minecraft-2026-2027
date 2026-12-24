@@ -22,6 +22,13 @@ final class HubDiplomacyPage
     private int confirmBreak = -1;
     /** The colony whose « Guerre » was clicked once (a second click declares it). */
     private int confirmWar = -1;
+    /** The war just declared and when: « Abandonner » takes the place of « Confirmer », under a cursor that did not move. */
+    private int declaree = -1;
+    private long declareeA;
+    private static final long REPIT_MS = 2000;
+    /** The assault just launched and when: « Rappeler les troupes » takes the place of « Lancer l'assaut », the same way. */
+    private int lance = -1;
+    private long lanceA;
     /** The attacker whose « Capituler » was clicked once (a second click pays the tribute). */
     private int confirmCapitulate = -1;
     /** The attacker whose « Exiger la reddition » was clicked once (a second click ends the war). */
@@ -131,7 +138,8 @@ final class HubDiplomacyPage
         // Troops of ours out: the recall button gets that second line, so the march news stays readable.
         final boolean recall = (status == A_WAR_OUT || status == A_WAR_OUT_NOTICE) && campaign;
         // At war against us (notice or open): the tribute that ends it gets that second line.
-        final boolean surrender = status == A_WAR_IN_NOTICE || status == A_WAR_IN;
+        // The tutorial's rival takes no tribute and never surrenders: its assault is to repel.
+        final boolean surrender = (status == A_WAR_IN_NOTICE || status == A_WAR_IN) && !fr.kodistan.interregne.client.tutorial.ClientTutorial.estRivale(entry);
         // An ally: the contingent kept for it (Aide de clan) gets that second line, the trade road a third one.
         final boolean aid = status == A_ALLIED;
         // « Exiger la reddition » shares the line of « Capituler » when both fit, else it gets a line of its own
@@ -186,6 +194,11 @@ final class HubDiplomacyPage
             }
             case A_WAR_OUT_NOTICE, A_WAR_OUT ->
             {
+                if (rivale)
+                {
+                    // Giving up the tutorial's war would only bring « Déclare la guerre » back
+                    break;
+                }
                 primary = confirmBreak == id ? "Confirmer l'abandon" : "Abandonner";
                 primaryAction = DiplomacyActionPayload.MAKE_PEACE;
                 primaryStyle = Ui.ButtonStyle.DANGER;
@@ -197,7 +210,10 @@ final class HubDiplomacyPage
                     secondary = confirmWar == id ? "Confirmer" : "Guerre";
                     secondaryAction = DiplomacyActionPayload.DECLARE_WAR;
                     secondaryStyle = Ui.ButtonStyle.DANGER;
-                    secondaryEnabled = mayDeclare;
+                    final int phase = fr.kodistan.interregne.client.tutorial.ClientTutorial.phaseRivale();
+                    final boolean repoussee = phase == fr.kodistan.interregne.network.RivaleSyncPayload.VENGEANCE;
+                    secondaryEnabled = mayDeclare && repoussee;
+                    secondaryLack = repoussee ? null : "Repousse d'abord son assaut.";
                     break;
                 }
                 primary = "Proposer";
@@ -228,7 +244,13 @@ final class HubDiplomacyPage
             reserved += pw;
             final boolean twoClicks = status == A_ALLIED || status == A_WAR_OUT || status == A_WAR_OUT_NOTICE;
             final int action = primaryAction;
-            hub.seatButton(graphics, mouseX, mouseY, bx, by, pw, primary, primaryStyle, mayAct, () -> {
+            final boolean over = Ui.inside(mouseX, mouseY, bx, by, pw, Ui.BUTTON_H);
+            if (declaree == id && (!over || net.minecraft.Util.getMillis() - declareeA > REPIT_MS))
+            {
+                declaree = -1;
+            }
+            final boolean repit = declaree == id;
+            hub.seatButton(graphics, mouseX, mouseY, bx, by, pw, primary, primaryStyle, mayAct && !repit, () -> {
                 if (twoClicks && confirmBreak != id)
                 {
                     confirmBreak = id;
@@ -237,9 +259,9 @@ final class HubDiplomacyPage
                 confirmBreak = -1;
                 ClientDiplomacy.act(mine, action, id);
             });
-            if (action == DiplomacyActionPayload.MAKE_PEACE && mouseX >= bx && mouseX < bx + pw && mouseY >= by && mouseY < by + Ui.BUTTON_H)
+            if (action == DiplomacyActionPayload.MAKE_PEACE && over && !repit)
             {
-                hub.hint = "La guerre est perdue : l'adversaire gagne l'Influence de la victoire et un bouclier.";
+                hub.hint = "Si tu abandonnes, tu perds la guerre : l'adversaire gagne l'Influence de la victoire et un bouclier.";
             }
         }
         if (secondary != null)
@@ -263,6 +285,11 @@ final class HubDiplomacyPage
                     return;
                 }
                 confirmWar = -1;
+                if (declaring)
+                {
+                    declaree = id;
+                    declareeA = net.minecraft.Util.getMillis();
+                }
                 ClientDiplomacy.act(mine, action, id);
             };
             if (roadPrice == null)
@@ -333,7 +360,11 @@ final class HubDiplomacyPage
         {
             final String label = "Rappeler les troupes";
             final int rw = hub.font().width(label) + 16;
-            hub.seatButton(graphics, mouseX, mouseY, x + width - 4 - rw, y + 26, rw, label, Ui.ButtonStyle.SECONDARY, mayAct,
+            if (lance == id && (!Ui.inside(mouseX, mouseY, x + width - 4 - rw, y + 26, rw, Ui.BUTTON_H) || net.minecraft.Util.getMillis() - lanceA > REPIT_MS))
+            {
+                lance = -1;
+            }
+            hub.seatButton(graphics, mouseX, mouseY, x + width - 4 - rw, y + 26, rw, label, Ui.ButtonStyle.SECONDARY, mayAct && lance != id,
               () -> ClientDiplomacy.act(mine, DiplomacyActionPayload.RECALL_TROOPS, id));
         }
         else if (surrender)
@@ -773,6 +804,8 @@ final class HubDiplomacyPage
         hub.seatButton(graphics, mouseX, mouseY, x + width - lw - 4, y, lw, launch, Ui.ButtonStyle.DANGER, mayAct && (pick[0] + pick[1] > 0 || rivale) && !locked, () -> {
             ClientDiplomacy.act(mine, DiplomacyActionPayload.LAUNCH_ASSAULT, id, DiplomacyActionPayload.troops(pick[0], pick[1]));
             chosen.remove(id);
+            lance = id;
+            lanceA = net.minecraft.Util.getMillis();
         });
         if (rivale)
         {

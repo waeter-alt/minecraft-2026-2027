@@ -13,6 +13,7 @@ import com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding;
 import com.minecolonies.core.colony.workorders.WorkOrderBuilding;
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.garrison.Garrison;
 import fr.kodistan.interregne.colony.ConstructionManager;
 import fr.kodistan.interregne.colony.Fondation;
 import fr.kodistan.interregne.colony.FondationLimites;
@@ -78,7 +79,7 @@ public final class Rivale
     public static final int DISTANCE = 300;
     /** A member must be this close to his town centre for its rival to be built or to attack. */
     private static final int PRES = 160;
-    /** Delay between the warning and the first assault, and before an attack comes back. */
+    /** Delay before an attack comes back. */
     private static final int APPROCHE_TICKS = 30 * 20;
     /** Delay between the town hall taken and the town's deletion (the ruins' sweep runs meanwhile). */
     private static final int SUPPRESSION_TICKS = 45 * 20;
@@ -129,6 +130,29 @@ public final class Rivale
     {
         final RivaleData.Entree e = RivaleData.get(server).entreeSiPresente(ville);
         return e != null && e.rivale == rival && e.rivale >= 0 && e.phase != RivaleData.DETRUITE;
+    }
+
+    /** Why this town may not declare war on its rival yet, or null: its assault has to be repelled first. */
+    @Nullable
+    public static String refusDeclaration(final MinecraftServer server, final int ville)
+    {
+        final RivaleData.Entree e = RivaleData.get(server).entreeSiPresente(ville);
+        return e == null || e.phase == RivaleData.VENGEANCE ? null : "Repousse d'abord l'assaut de " + e.nom + ".";
+    }
+
+    /**
+     * {@code Diplomacy}: the war of {@code attacker} on {@code defender} ended without its town hall taken. Against the
+     * rival, the declaration and the assault are to do again: the card asks for them again.
+     */
+    public static void onVengeanceManquee(final MinecraftServer server, final IColony attacker, final IColony defender)
+    {
+        final RivaleData.Entree e = RivaleData.get(server).entreeSiPresente(attacker.getID());
+        if (e == null || e.rivale != defender.getID() || e.phase != RivaleData.VENGEANCE)
+        {
+            return;
+        }
+        Tutorial.aRefaire(attacker, List.of(Parcours.GUERRE, Parcours.ASSAUT));
+        relacher(server.overworld(), e);
     }
 
     /** Whether this town is somebody's tutorial rival. */
@@ -187,13 +211,17 @@ public final class Rivale
         }
         if (!repelled)
         {
-            // Cut short (restart, admin stop): it comes back
-            e.prochain = server.overworld().getGameTime() + APPROCHE_TICKS;
+            // Cut short (restart, admin stop): its messenger comes back
+            e.pret = false;
             data.changer();
             return;
         }
         // Defence won: the war ends without a shield on anyone, the player's turn
         Wars.get(server).end(attacker.getID(), defender.getID());
+        if (aDesRuines(server.overworld(), defender))
+        {
+            banniere(server, defender, "Assaut repoussé", "Tes bâtiments se relèvent, sans frais");
+        }
         e.phase = RivaleData.VENGEANCE;
         data.changer();
         Tutorial.onGuerre(defender, null, Parcours.REPOUSSE);
@@ -208,8 +236,9 @@ public final class Rivale
         final RivaleData.Entree perdue = data.entreeSiPresente(loser.getID());
         if (perdue != null && perdue.rivale == winner.getID() && perdue.phase == RivaleData.DEFENSE)
         {
-            // The player lost for real: the rival waits until his ruins are rebuilt (driver), then comes back
-            perdue.prochain = now + APPROCHE_TICKS;
+            // The player lost: his ruins rise again for free (driver), then the messenger comes back
+            perdue.pret = false;
+            perdue.prochain = 0;
             perdue.defaites++;
             data.changer();
             envoyer(server, loser, perdue);
@@ -221,6 +250,8 @@ public final class Rivale
             prise.phase = RivaleData.DETRUITE;
             prise.prochain = now + SUPPRESSION_TICKS;
             data.changer();
+            // Whatever the way here (an admin's war), a rival gone attacks no more: its assault counts as repelled
+            Tutorial.onGuerre(winner, null, Parcours.REPOUSSE);
             Tutorial.onGuerre(winner, null, Parcours.CONQUETE);
             envoyer(server, winner, prise);
         }
@@ -241,6 +272,7 @@ public final class Rivale
             Wars.get(server).end(ville.getID(), e.rivale);
             supprimer(server.overworld(), e);
         }
+        Messager.partir(server.overworld(), e);
         relacher(server.overworld(), e);
         e.phase = RivaleData.DETRUITE;
         data.changer();
@@ -302,11 +334,12 @@ public final class Rivale
             }
             piloter(server, level, ville, e);
         }
-        // Rivals whose town is gone
+        // Rivals whose town is gone, beaten ones included: MineColonies hands the id to the next town founded
         for (final RivaleData.Entree e : data.toutes())
         {
-            if (e.phase != RivaleData.DETRUITE && IColonyManager.getInstance().getColonyByWorld(e.ville, level) == null)
+            if (IColonyManager.getInstance().getColonyByWorld(e.ville, level) == null)
             {
+                Messager.partir(level, e);
                 if (e.rivale >= 0)
                 {
                     supprimer(level, e);
@@ -349,7 +382,7 @@ public final class Rivale
         {
             case RivaleData.A_BATIR ->
             {
-                if (!membreProche(server, ville))
+                if (membreProche(server, ville) == null)
                 {
                     return;
                 }
@@ -381,10 +414,10 @@ public final class Rivale
                 {
                     relacher(level, e);
                     e.phase = RivaleData.DEFENSE;
-                    e.prochain = now + APPROCHE_TICKS;
+                    e.pret = false;
+                    e.prochain = 0;
                     data.changer();
                     declarer(server, rival, ville);
-                    banniere(server, ville, "⚔ " + e.nom + " t'attaque", "");
                 }
                 envoyer(server, ville, e);
             }
@@ -404,25 +437,31 @@ public final class Rivale
                 {
                     return;
                 }
-                if (aDesRuines(level, ville))
+                if (e.aRelever)
                 {
-                    // Lost: it waits for the town to be rebuilt, then gives the player a moment
-                    if (e.prochain < now + APPROCHE_TICKS)
+                    relever(server, ville, e);
+                    if (e.aRelever)
                     {
-                        e.prochain = now + APPROCHE_TICKS;
-                        data.changer();
+                        return;
                     }
-                    return;
                 }
-                if (now < e.prochain || !membreProche(server, ville))
+                final ServerPlayer present = membreProche(server, ville);
+                if (present == null || now < e.prochain)
                 {
                     return;
                 }
-                attaquer(level, ville, rival, e);
+                if (e.pret)
+                {
+                    Messager.partir(level, e);
+                    attaquer(level, ville, rival, e);
+                    return;
+                }
+                Messager.presenter(level, ville, e, present);
             }
             case RivaleData.VENGEANCE ->
             {
                 envoyer(server, ville, e);
+                relever(server, ville, e);
                 if (colonie(level, e.rivale) == null)
                 {
                     e.rivale = -1;
@@ -838,6 +877,10 @@ public final class Rivale
             RivaleData.get(server).changer();
             return refus;
         }
+        // Whatever ends it, even a restart: its damage is put right, then he is asked again
+        e.pret = false;
+        e.aRelever = true;
+        RivaleData.get(server).changer();
         for (final AssaultTroop troop : WarAssaults.troopsOf(ville))
         {
             final var health = troop.getAttribute(Attributes.MAX_HEALTH);
@@ -893,7 +936,81 @@ public final class Rivale
         return false;
     }
 
-    private static boolean membreProche(final MinecraftServer server, final IColony ville)
+    /**
+     * The tutorial's war costs nothing: what its assaults brought down rises again by itself (Duncan, 2026-12-24). Only
+     * after its own assaults: the ruins of a real war are paid as ever.
+     */
+    private static void relever(final MinecraftServer server, final IColony ville, final RivaleData.Entree e)
+    {
+        final ServerPlayer present = e.aRelever ? membreProche(server, ville) : null;
+        if (present == null || WarAssaults.sweeping() || WarAssaults.hasAssault(ville))
+        {
+            return;
+        }
+        WarAssaults.rebuildFree(present, ville);
+        if (!aDesRuines(server.overworld(), ville))
+        {
+            e.aRelever = false;
+            RivaleData.get(server).changer();
+        }
+    }
+
+    /** Soldiers alive in this town. */
+    static int soldats(final IColony ville)
+    {
+        return Garrison.count(ville, Garrison.LEGIONNAIRE) + Garrison.count(ville, Garrison.ARCHERE);
+    }
+
+    /** « Je suis prêt », said to the messenger by a member of the town, with a soldier alive. */
+    public static void pret(final ServerPlayer player, @Nullable final IColony ville)
+    {
+        if (ville == null || !Membership.isMember(ville, player.getUUID()))
+        {
+            return;
+        }
+        final RivaleData.Entree e = RivaleData.get(player.server).entreeSiPresente(ville.getID());
+        if (e == null || e.phase != RivaleData.DEFENSE || e.messager == null || soldats(ville) == 0 || e.aRelever
+              || player.blockPosition().distSqr(e.messagerPos) > 16 * 16)
+        {
+            return;
+        }
+        e.pret = true;
+        e.prochain = 0;
+        RivaleData.get(player.server).changer();
+    }
+
+    /**
+     * Why the rival will not attack this town by itself, or null when its assault is on its way (test command).
+     */
+    @Nullable
+    public static String pourquoiPasDAssaut(final MinecraftServer server, final IColony ville)
+    {
+        final RivaleData.Entree e = RivaleData.get(server).entreeSiPresente(ville.getID());
+        if (Tutorial.entry(server, ville).horsTuto())
+        {
+            return "Cette ville est hors du tutoriel.";
+        }
+        if (e != null && e.phase == RivaleData.DETRUITE)
+        {
+            return "La rivale est déjà vaincue.";
+        }
+        if (e != null && e.phase == RivaleData.VENGEANCE)
+        {
+            return "Assaut déjà repoussé : déclare la guerre à " + e.nom + ".";
+        }
+        if (e == null && !doitCommencer(server, ville))
+        {
+            return "L'assaut n'est pas ouvert dans le tutoriel de cette ville.";
+        }
+        if (e != null && e.phase == RivaleData.DEFENSE && e.aRelever)
+        {
+            return "Ta ville se relève encore : la rivale attend.";
+        }
+        return membreProche(server, ville) != null ? null : "Rentre à moins de " + PRES + " blocs du centre de ta ville : la rivale t'y attend.";
+    }
+
+    @Nullable
+    private static ServerPlayer membreProche(final MinecraftServer server, final IColony ville)
     {
         final BlockPos c = ville.getCenter();
         for (final ServerPlayer player : server.getPlayerList().getPlayers())
@@ -901,10 +1018,10 @@ public final class Rivale
             if (player.level().dimension() == Level.OVERWORLD && Membership.isMember(ville, player.getUUID())
                   && player.blockPosition().distSqr(new BlockPos(c.getX(), player.getBlockY(), c.getZ())) < PRES * PRES)
             {
-                return true;
+                return player;
             }
         }
-        return false;
+        return null;
     }
 
     // --- Chunks and deletion ---
@@ -993,12 +1110,14 @@ public final class Rivale
         final int phase = switch (e.phase)
         {
             case RivaleData.DEFENSE -> WarAssaults.hasAssault(ville) ? RivaleSyncPayload.ASSAUT
-              : aDesRuines(level, ville) ? RivaleSyncPayload.RECONSTRUIRE : RivaleSyncPayload.APPROCHE;
+              : e.aRelever ? RivaleSyncPayload.RECONSTRUIRE
+              : e.pret || e.messager == null ? RivaleSyncPayload.EN_ROUTE
+              : soldats(ville) == 0 ? RivaleSyncPayload.SANS_SOLDAT : RivaleSyncPayload.APPROCHE;
             case RivaleData.VENGEANCE -> RivaleSyncPayload.VENGEANCE;
             case RivaleData.DETRUITE -> RivaleSyncPayload.DETRUITE;
-            default -> RivaleSyncPayload.APPROCHE;
+            default -> RivaleSyncPayload.EN_ROUTE;
         };
-        return new RivaleSyncPayload(e.nom, e.centre.asLong(), phase);
+        return new RivaleSyncPayload(e.nom, e.centre.asLong(), phase, e.messager == null ? 0L : e.messagerPos.asLong());
     }
 
     private static void envoyer(final MinecraftServer server, final IColony ville, final RivaleData.Entree e)

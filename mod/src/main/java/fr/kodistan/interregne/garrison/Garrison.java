@@ -151,7 +151,7 @@ public final class Garrison
         int best = 0;
         for (final IBuilding building : colony.getBuildingManager().getBuildings().values())
         {
-            if (building.getBuildingType().getRegistryName().getPath().equals(hut(kind)))
+            if (building.getBuildingType().getRegistryName().getPath().equals(hut(kind)) && !fr.kodistan.interregne.colony.ConstructionManager.enDemolition(building))
             {
                 best = Math.max(best, building.getBuildingLevel());
             }

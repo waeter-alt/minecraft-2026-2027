@@ -7,6 +7,7 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.Fondation;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.network.DiplomacyActionPayload;
+import fr.kodistan.interregne.network.TutorialActionPayload;
 import fr.kodistan.interregne.politics.Diplomacy;
 import fr.kodistan.interregne.politics.Influence;
 import fr.kodistan.interregne.politics.Wars;
@@ -19,6 +20,16 @@ import fr.kodistan.interregne.walls.WallRegistry;
 import fr.kodistan.interregne.war.AssaultTroop;
 import fr.kodistan.interregne.war.WarAssaults;
 import fr.kodistan.interregne.war.WarMarches;
+import fr.kodistan.interregne.warehouse.MagicNetwork;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.BlockHitResult;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -37,8 +48,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Revue du tuto (2026-12-24) : chaque test joue un défaut de l'acte « La guerre ». Il écrit ce qu'il voit au journal
- * (lignes « [revue] ») et réussit toujours : un constat, pas une règle.
+ * Revue du tuto (2026-12-24) : chaque test rejoue un défaut trouvé dans l'acte « La guerre » et vérifie qu'il est corrigé.
  */
 @GameTestHolder(InterregneMod.MODID)
 @PrefixGameTestTemplate(false)
@@ -51,10 +61,6 @@ public final class RevueTutoTests
     {
     }
 
-    private static void dire(final String quoi)
-    {
-        InterregneMod.LOGGER.info("[revue] {}", quoi);
-    }
 
     /** La rivale prête à être attaquée en représailles : défense gagnée, guerre déclarée. */
     private static RivaleData.Entree vengeance(final GameTestHelper helper, final Monde m)
@@ -76,9 +82,10 @@ public final class RevueTutoTests
             RegionalTreasury.get(m.server).credit(m.ville, 1000);
             final long avant = RegionalTreasury.get(m.server).balance(m.ville);
             Diplomacy.assaultRepelled(m.server, m.ville, rivale(m, e), true);
-            dire("vengeance repoussée : guerre en cours=" + Wars.get(m.server).between(m.ville.getID(), e.rivale) + ", actions=" + actions(m)
-                   + ", trésor " + avant + " -> " + RegionalTreasury.get(m.server).balance(m.ville));
-            dire("vengeance repoussée, on redéclare : " + Diplomacy.apply(m.joueur, m.ville, rivale(m, e), DiplomacyActionPayload.DECLARE_WAR));
+            helper.assertTrue(!Wars.get(m.server).between(m.ville.getID(), e.rivale), "la guerre dure après l'assaut repoussé");
+            helper.assertTrue(!actions(m).contains(Parcours.GUERRE) && !actions(m).contains(Parcours.ASSAUT), "la carte ne redemande pas la guerre : " + actions(m));
+            helper.assertTrue(RegionalTreasury.get(m.server).balance(m.ville) == avant, "la rivale a pris un tribut");
+            redeclarer(helper, m, e);
             helper.succeed();
             m.nettoyer.run();
         });
@@ -90,8 +97,10 @@ public final class RevueTutoTests
         final Monde m = monde(helper, "px");
         etape(helper, m, () -> {
             final RivaleData.Entree e = vengeance(helper, m);
-            dire("paix : " + Diplomacy.apply(m.joueur, m.ville, rivale(m, e), DiplomacyActionPayload.MAKE_PEACE));
-            dire("paix, on redéclare : " + Diplomacy.apply(m.joueur, m.ville, rivale(m, e), DiplomacyActionPayload.DECLARE_WAR));
+            final String paix = Diplomacy.apply(m.joueur, m.ville, rivale(m, e), DiplomacyActionPayload.MAKE_PEACE);
+            helper.assertTrue(paix == null, "paix refusée : " + paix);
+            helper.assertTrue(!actions(m).contains(Parcours.GUERRE), "la carte ne redemande pas la guerre après la paix");
+            redeclarer(helper, m, e);
             helper.succeed();
             m.nettoyer.run();
         });
@@ -108,16 +117,13 @@ public final class RevueTutoTests
             final IColony rival = rivale(m, e);
             Diplomacy.victory(m.server, rival, m.ville);
             final String refus = Diplomacy.apply(m.joueur, m.ville, rival, DiplomacyActionPayload.DECLARE_WAR);
-            dire("défense perdue, on déclare la guerre avant de reconstruire : " + refus);
-            final String marche = WarMarches.start(m.server, m.ville, rival, 0, 0);
-            dire("… départ sans aucun soldat à soi : " + marche);
-            WarMarches.recall(m.server, m.ville, rival.getID());
+            helper.assertTrue(refus != null && refus.contains("Repousse d'abord"), "riposte acceptée avant la défense : " + refus);
+            helper.assertTrue(!Wars.get(m.server).declaredBy(m.ville.getID(), rival.getID()), "guerre déclarée malgré le refus");
+            // Même par un autre chemin (guerre ouverte par l'Intendance), la rivale prise ne laisse rien d'infaisable
+            Diplomacy.adminDeclare(m.server, m.ville, rival, true);
             Diplomacy.victory(m.server, m.ville, rival);
-            dire("… hôtel de ville rival pris : phase=" + e.phase + " (DETRUITE=" + RivaleData.DETRUITE + "), actions=" + actions(m));
-            e.prochain = 0;
-            Rivale.etape(m.server, m.ville);
-            Rivale.etape(m.server, m.ville);
-            dire("… ensuite : rivale=" + e.rivale + ", phase=" + e.phase + ", « repousse » acquis=" + actions(m).contains(Parcours.REPOUSSE));
+            helper.assertTrue(e.phase == RivaleData.DETRUITE && actions(m).contains(Parcours.REPOUSSE) && actions(m).contains(Parcours.CONQUETE),
+              "rivale prise, phase " + e.phase + ", actions " + actions(m));
             helper.succeed();
             m.nettoyer.run();
         });
@@ -132,14 +138,14 @@ public final class RevueTutoTests
             helper.assertTrue(Rivale.fonder(m.level, m.ville, e), "la rivale n'a pas pu être fondée");
             e.phase = RivaleData.DEFENSE;
             final IColony rival = rivale(m, e);
-            dire("assaut : " + Rivale.attaquer(m.level, m.ville, rival, e));
+            final String assaut = Rivale.attaquer(m.level, m.ville, rival, e);
+            helper.assertTrue(assaut == null, "assaut refusé : " + assaut);
             RegionalTreasury.get(m.server).credit(m.ville, 1000);
             final long avant = RegionalTreasury.get(m.server).balance(m.ville);
-            dire("capituler : " + Diplomacy.apply(m.joueur, m.ville, rival, DiplomacyActionPayload.CAPITULATE));
-            dire("… trésor " + avant + " -> " + RegionalTreasury.get(m.server).balance(m.ville) + ", phase=" + e.phase);
-            e.prochain = 0;
-            Rivale.etape(m.server, m.ville);
-            dire("… 30 s après, nouvel assaut=" + WarAssaults.hasAssault(m.ville));
+            final String refus = Diplomacy.apply(m.joueur, m.ville, rival, DiplomacyActionPayload.CAPITULATE);
+            helper.assertTrue(refus != null, "capitulation acceptée devant la rivale");
+            helper.assertTrue(RegionalTreasury.get(m.server).balance(m.ville) == avant, "tribut payé à la rivale");
+            helper.assertTrue(WarAssaults.hasAssault(m.ville), "l'assaut s'est arrêté");
             helper.succeed();
             m.nettoyer.run();
         });
@@ -152,8 +158,7 @@ public final class RevueTutoTests
         etape(helper, m, () -> {
             Tutorial.onSoin(m.ville, m.joueur);
             final java.util.Set<String> payes = Tutorial.entry(m.server, m.ville).payes();
-            dire("soin payé avant tout : payés=" + payes + ", « doléance » payée=" + payes.contains(Parcours.DOLEANCES)
-                   + ", niveau 2 payé=" + payes.contains(Parcours.NIVEAU2));
+            helper.assertTrue(!payes.contains(Parcours.DOLEANCES), "un soin payé avant le niveau 2 valide l'étape : " + payes);
             helper.succeed();
             m.nettoyer.run();
         });
@@ -170,10 +175,101 @@ public final class RevueTutoTests
             IColonyManager.getInstance().deleteColonyByWorld(id, false, m.level);
             Rivale.piloter(m.server);
             final RivaleData.Entree reste = m.data().entreeSiPresente(id);
-            dire("ville supprimée après sa rivale : état gardé=" + (reste != null) + ", phase=" + (reste == null ? "aucune" : reste.phase));
+            helper.assertTrue(reste == null, "l'état de la rivale vaincue reste au numéro " + id);
             helper.succeed();
             m.nettoyer.run();
         });
+    }
+
+    @GameTest(template = "empty", batch = "revue_messager", timeoutTicks = 600)
+    public static void lAssautAttendLeMessagerEtUnSoldat(final GameTestHelper helper)
+    {
+        final Monde m = monde(helper, "pr");
+        etape(helper, m, () -> {
+            final RivaleData.Entree e = m.data().entree(m.ville.getID());
+            helper.assertTrue(Rivale.fonder(m.level, m.ville, e), "la rivale n'a pas pu être fondée");
+            e.phase = RivaleData.DEFENSE;
+            Rivale.etape(m.server, m.ville);
+            helper.assertTrue(e.messager != null, "pas de messager");
+            helper.assertTrue(m.level.getEntity(e.messager) != null, "le messager n'est pas dans le monde");
+            Rivale.etape(m.server, m.ville);
+            helper.assertTrue(!WarAssaults.hasAssault(m.ville), "assaut sans « Je suis prêt »");
+            // Aucun soldat : le serveur refuse aussi
+            m.joueur.setPos(e.messagerPos.getX() + 0.5, e.messagerPos.getY(), e.messagerPos.getZ() + 0.5);
+            Tutorial.handle(m.joueur, m.ville, TutorialActionPayload.of(TutorialActionPayload.Kind.PRET));
+            helper.assertTrue(!e.pret, "« Je suis prêt » accepté sans soldat");
+            e.pret = true;
+            final var messager = m.level.getEntity(e.messager);
+            Rivale.etape(m.server, m.ville);
+            helper.assertTrue(WarAssaults.hasAssault(m.ville), "pas d'assaut après « Je suis prêt »");
+            helper.assertTrue(e.messager == null && messager.isRemoved(), "le messager reste pendant l'assaut");
+            helper.succeed();
+            m.nettoyer.run();
+        });
+    }
+
+    @GameTest(template = "empty", batch = "revue_manger", timeoutTicks = 600)
+    public static void onMangeChezLEnnemi(final GameTestHelper helper)
+    {
+        final Monde m = monde(helper, "mg");
+        etape(helper, m, () -> {
+            final RivaleData.Entree e = vengeance(helper, m);
+            final IColony rival = rivale(m, e);
+            final BlockPos chez = rival.getCenter();
+            m.joueur.setPos(chez.getX() + 0.5, chez.getY() + 1, chez.getZ() + 0.5);
+            m.joueur.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BREAD));
+            final var manger = new PlayerInteractEvent.RightClickItem(m.joueur, InteractionHand.MAIN_HAND);
+            NeoForge.EVENT_BUS.post(manger);
+            helper.assertTrue(!manger.isCanceled(), "manger est refusé chez la rivale");
+            final var viser = new PlayerInteractEvent.RightClickBlock(m.joueur, InteractionHand.MAIN_HAND, chez,
+              new BlockHitResult(chez.getCenter(), Direction.UP, chez, false));
+            NeoForge.EVENT_BUS.post(viser);
+            helper.assertTrue(!viser.isCanceled() && viser.getUseBlock().isFalse(), "le bloc visé en mangeant s'ouvre, ou bloque le repas");
+            for (int i = 0; i < 30; i++)
+            {
+                NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(m.level, chez, m.level.getBlockState(chez), m.joueur));
+            }
+            helper.assertTrue(!m.joueur.hasEffect(MobEffects.LEVITATION), "l'attaquant est projeté en l'air");
+            final var casser = new BlockEvent.BreakEvent(m.level, chez, m.level.getBlockState(chez), m.joueur);
+            NeoForge.EVENT_BUS.post(casser);
+            helper.assertTrue(casser.isCanceled(), "la rivale n'est plus protégée");
+            helper.succeed();
+            m.nettoyer.run();
+        });
+    }
+
+    @GameTest(template = "empty", batch = "revue_quitter", timeoutTicks = 600)
+    public static void quitterAvecUnTransfertEnRoute(final GameTestHelper helper)
+    {
+        final Monde m = monde(helper, "qt");
+        etape(helper, m, () -> {
+            final BlockPos pos = helper.absolutePos(new BlockPos(6, 2, 6));
+            final var bloc = com.minecolonies.api.blocks.ModBlocks.blockHutWareHouse.defaultBlockState();
+            m.level.setBlock(pos, bloc, Block.UPDATE_ALL);
+            bloc.getBlock().setPlacedBy(m.level, pos, bloc, null, ItemStack.EMPTY);
+            final var hut = (com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding) m.level.getBlockEntity(pos);
+            final var hotel = m.ville.getBuildingManager().getTownHall();
+            hut.setStructurePack(com.ldtteam.structurize.storage.StructurePacks.getStructurePack(hotel.getStructurePack()));
+            final var entrepot = m.ville.getBuildingManager().addNewBuilding(hut, m.level);
+            entrepot.setBuildingLevel(1);
+            final var demandes = m.ville.getRequestManager();
+            demandes.createAndAssignRequest(hotel.getRequester(), new com.minecolonies.api.colony.requestsystem.requestable.deliveryman.Pickup(5));
+            helper.assertTrue(MagicNetwork.enRoute(m.ville) == 1, MagicNetwork.enRoute(m.ville) + " transfert en route, 1 attendu");
+            // L'arrêt plantait ici ; le transfert reprend au démarrage suivant
+            MagicNetwork.onServerStopping(null);
+            helper.assertTrue(MagicNetwork.enRoute(m.ville) == 0, "la file n'est pas vide après l'arrêt");
+            helper.assertTrue(MagicNetwork.reprendre(m.ville) == 1 && MagicNetwork.enRoute(m.ville) == 1, "le transfert n'est pas repris");
+            helper.assertTrue(MagicNetwork.reprendre(m.ville) == 0, "le transfert est repris deux fois");
+            helper.succeed();
+            m.nettoyer.run();
+        });
+    }
+
+    private static void redeclarer(final GameTestHelper helper, final Monde m, final RivaleData.Entree e)
+    {
+        final String refus = Diplomacy.apply(m.joueur, m.ville, rivale(m, e), DiplomacyActionPayload.DECLARE_WAR);
+        helper.assertTrue(refus == null, "guerre redéclarée refusée : " + refus);
+        helper.assertTrue(actions(m).contains(Parcours.GUERRE), "« guerre » pas recomptée");
     }
 
     // --- Set-up ---

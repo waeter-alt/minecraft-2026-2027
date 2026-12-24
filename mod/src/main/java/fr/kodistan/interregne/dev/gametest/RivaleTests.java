@@ -161,19 +161,19 @@ public final class RivaleTests
             // Cut short (a restart): the assault ends with no winner, the rival keeps its war and comes back
             WarAssaults.recall(rivale(m, e), m.ville.getID());
             helper.assertTrue(e.phase == RivaleData.DEFENSE, "un assaut écourté a changé la phase : " + e.phase);
-            e.prochain = 0;
+            e.pret = true;
             Rivale.etape(m.server, m.ville);
             helper.assertTrue(WarAssaults.hasAssault(m.ville), "après un assaut écourté, la rivale ne revient pas");
             // Lost for real: the town hall falls, a ruin stays
             WarAssaults.recall(rivale(m, e), m.ville.getID());
             Diplomacy.victory(m.server, rivale(m, e), m.ville);
             WarAssaults.debugMarkRuined(m.level, m.ville.getBuildingManager().getTownHall().getPosition());
-            e.prochain = 0;
+            helper.assertTrue(!e.pret, "la rivale revient sans attendre « Je suis prêt »");
+            e.pret = true;
             Rivale.etape(m.server, m.ville);
             helper.assertTrue(!WarAssaults.hasAssault(m.ville), "la rivale attaque une ville en ruines");
             helper.assertTrue(e.phase == RivaleData.DEFENSE, "une défaite a changé la phase : " + e.phase);
             WarAssaults.onRepairCompleted(m.level, m.ville, m.ville.getBuildingManager().getTownHall().getPosition());
-            e.prochain = 0;
             Rivale.etape(m.server, m.ville);
             helper.assertTrue(WarAssaults.hasAssault(m.ville), "la ville reconstruite, la rivale ne revient pas");
             helper.assertTrue(e.defaites == 1, e.defaites + " défaite(s) comptée(s)");

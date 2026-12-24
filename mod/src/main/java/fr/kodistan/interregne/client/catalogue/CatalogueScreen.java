@@ -345,6 +345,23 @@ public final class CatalogueScreen extends ParchmentScreen
     }
 
     /**
+     * The town's building of this type when the followed objective already has it, built or rising: nothing asks a second one.
+     */
+    @Nullable
+    private static com.minecolonies.api.colony.buildings.views.IBuildingView poseDuTuto(final CatalogueIndex.Entry entry)
+    {
+        final var suivi = ClientTutorial.actif() ? ClientTutorial.suivi() : null;
+        if (entry.hut() == null || suivi == null)
+        {
+            return null;
+        }
+        final boolean ouvrir = entry.buildingId().equals(ClientTutorial.aOuvrir());
+        final boolean pose = suivi.taches().stream().anyMatch(t -> t.type() == fr.kodistan.interregne.tutorial.Parcours.Tache.Type.BATIR
+                                                                    && t.cle().equals(entry.buildingId()) && ClientTutorial.placed(t.cle()) >= t.nombre());
+        return ouvrir || pose ? ClientTutorial.building(entry.buildingId()) : null;
+    }
+
+    /**
      * This colony's own copy of a building it may have only once, built or still a construction site; null when it has none.
      */
     @Nullable
@@ -980,7 +997,8 @@ public final class CatalogueScreen extends ParchmentScreen
             final CarteEtat state = etat(entry);
             final boolean done = state == CarteEtat.PLUS_POSABLE;
             // The status of a card no longer placeable; null when none is found (then the quota or lock text says why)
-            final var built = done ? bati(entry) : null;
+            // The one the tutorial sends into says so too, though another could be placed (T17)
+            final var built = done ? bati(entry) : poseDuTuto(entry);
             final boolean byLevel = state == CarteEtat.VERROUILLE && levelLocked(entry);
             final boolean capped = done && built == null && atQuota(entry);
             final boolean locked = state != CarteEtat.POSABLE;
@@ -1283,7 +1301,8 @@ public final class CatalogueScreen extends ParchmentScreen
             final int quotaLevel = atQuota(selected) ? HutQuotas.nextLevel(selected.buildingId(), townHallLevel) : 0;
             final String action = canPlace ? "Placer" : levelLocked(selected) ? "Niveau " + selected.unlockLevel() + " requis"
               : quotaLevel > 0 ? "Niveau " + quotaLevel + " requis" : quotaLevel < 0 ? "Maximum atteint" : "Verrouillé";
-            Ui.button(graphics, font, place[0], place[1], place[2], place[3], fit(action, place[2] - 6), Ui.ButtonStyle.PRIMARY, canPlace, hover);
+            Ui.button(graphics, font, place[0], place[1], place[2], place[3], fit(action, place[2] - 6),
+              poseDuTuto(selected) != null ? Ui.ButtonStyle.SECONDARY : Ui.ButtonStyle.PRIMARY, canPlace, hover);
             Anchors.mark(Anchors.CATALOGUE_PLACE, place[0], place[1], place[2], place[3]);
         }
         if (openButton != null)
@@ -1322,7 +1341,7 @@ public final class CatalogueScreen extends ParchmentScreen
                 {
                     break;
                 }
-                final int badge = Ui.levelBadge(graphics, font, x, y, "Niv. " + level, level);
+                final int badge = Ui.levelBadge(graphics, font, x, y, Integer.toString(level), level);
                 graphics.drawString(font, fit(look.name(), width - badge - 4), x + badge + 4, y + 2, wall != null && wall.level() == level ? Palette.GREEN : Palette.INK, false);
                 graphics.drawString(font, fit(look.height() + " blocs de haut", width), x, y + 13, Palette.MUTED, false);
                 y += 25;

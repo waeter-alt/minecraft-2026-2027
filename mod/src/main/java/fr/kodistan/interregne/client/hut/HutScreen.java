@@ -128,6 +128,12 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
     private boolean bodyOpened;
     private final BodyKit kit = new BodyKit(this);
 
+    /** How long a click is ignored while the cursor has not moved since the window opened. */
+    private static final long REPIT_MS = 1000;
+    private final long ouverteA = net.minecraft.Util.getMillis();
+    private final double curseurX = net.minecraft.client.Minecraft.getInstance().mouseHandler.xpos();
+    private final double curseurY = net.minecraft.client.Minecraft.getInstance().mouseHandler.ypos();
+
     private HutScreen(final IBuildingView building, @Nullable final Screen parent)
     {
         super(Component.literal(nameOf(building)), parent);
@@ -340,6 +346,12 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             body.mouseClicked(mouseX, mouseY, button);
             return true;
         }
+        // « Améliorer » comes up right where « Ouvrir » was: the second half of a double click must not pay
+        final net.minecraft.client.MouseHandler souris = net.minecraft.client.Minecraft.getInstance().mouseHandler;
+        if (net.minecraft.Util.getMillis() - ouverteA < REPIT_MS && Math.abs(souris.xpos() - curseurX) + Math.abs(souris.ypos() - curseurY) < 4)
+        {
+            return true;
+        }
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
@@ -370,6 +382,9 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         }
     }
 
+    /** Ticks since the town no longer has this building. */
+    private int absent;
+
     @Override
     public void tick()
     {
@@ -378,6 +393,13 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         if (fresh != null)
         {
             building = fresh;
+            absent = 0;
+        }
+        else if (++absent > 20)
+        {
+            // Torn down meanwhile (a second's grace: a full update of the town empties its list for a moment)
+            onClose();
+            return;
         }
         if (body != null)
         {
@@ -1137,6 +1159,10 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         }
         if (workers.isEmpty() && hasJobs() && !HutNav.isGuardSchool(building))
         {
+            if (Embauche.personneLibre(building.getColony()))
+            {
+                return new Banner(Ui.State.WAIT, "En attente", "aucun habitant libre : loges-en d'autres", null, null);
+            }
             return new Banner(Ui.State.BAD, "Bloqué", "aucun ouvrier : rien n'est produit", "Embaucher ›", this::hire);
         }
         // The slowest worker: sick or hungry, they still work, slowed down

@@ -70,11 +70,12 @@ public final class FondationLimites
 
         public static String phrase(final Regle regle, final int manque)
         {
+            final String blocs = manque + (manque == 1 ? " bloc" : " blocs");
             return switch (regle)
             {
-                case CITE -> "Trop près de la cité impériale : éloigne-toi encore de " + manque + " blocs.";
-                case VILLE -> "Trop près d'une autre ville : éloigne-toi encore de " + manque + " blocs.";
-                case ROYAUME -> "Trop loin de la cité impériale : rapproche-toi de " + manque + " blocs.";
+                case CITE -> "Trop près de la cité impériale : éloigne-toi encore de " + blocs + ".";
+                case VILLE -> "Trop près d'une autre ville : éloigne-toi encore de " + blocs + ".";
+                case ROYAUME -> "Trop loin de la cité impériale : rapproche-toi de " + blocs + ".";
             };
         }
     }

@@ -726,7 +726,7 @@ public final class Membres
         return true;
     }
 
-    private static boolean donjon(final Level level)
+    static boolean donjon(final Level level)
     {
         if (level.dimension() == Level.OVERWORLD)
         {

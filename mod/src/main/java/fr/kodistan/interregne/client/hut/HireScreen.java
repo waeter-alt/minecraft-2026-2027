@@ -491,7 +491,7 @@ public final class HireScreen extends ParchmentScreen
         return switch (mode)
         {
             case DEFAULT -> "Suit le réglage de la ville (" + (colonyManual ? "manuelle" : "automatique") + ").";
-            case AUTO -> "La ville place d'elle-même ses citoyens sans emploi ici.";
+            case AUTO -> "La ville place d'elle-même ses habitants sans emploi ici.";
             case MANUAL -> "Toi seul choisis qui travaille ici.";
             case LOCKED -> "Personne n'est placé ici.";
         };
