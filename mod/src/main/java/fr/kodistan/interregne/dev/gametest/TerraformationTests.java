@@ -387,6 +387,27 @@ public final class TerraformationTests
         jouer(s, sc);
     }
 
+    /** L'herbe meurt, la neige tombe, l'eau arrive sur un sol façonné : ce n'est pas du bâti, l'annulation rend tout. */
+    @GameTest(template = "empty", batch = "terra_annuler_nature", timeoutTicks = 1200)
+    public static void annulationMalgreLaNature(final GameTestHelper helper)
+    {
+        final Scene s = scene(helper, "terra_annuler_nature", R, R, (dx, dz) -> 0, false);
+        final Script sc = new Script();
+        geste(sc, s, s.joueur(), Brosse.Mode.ELEVER, 0, 9, new int[] {0, 0}, new int[] {0, 0});
+        sc.faire(() -> {
+            check(sol(s, 0, 0) > s.h && sol(s, 1, 0) > s.h && sol(s, 0, 1) > s.h, "mise en place : sol non monté");
+            s.level.setBlock(new BlockPos(s.x(0), sol(s, 0, 0), s.z(0)), Blocks.DIRT.defaultBlockState(), DRAPEAUX);
+            s.level.setBlock(new BlockPos(s.x(1), sol(s, 1, 0) + 1, s.z(0)), Blocks.SNOW.defaultBlockState(), DRAPEAUX);
+            s.level.setBlock(new BlockPos(s.x(0), sol(s, 0, 1) + 1, s.z(1)), Blocks.SHORT_GRASS.defaultBlockState(), DRAPEAUX);
+        });
+        histoire(sc, s, s.joueur(), false);
+        sc.faire(() -> {
+            check(Terraformation.etat(s.joueur()).gardees() == 0, "colonnes gardées sans raison : " + Terraformation.etat(s.joueur()));
+            check(sol(s, 0, 0) == s.h && sol(s, 1, 0) == s.h && sol(s, 0, 1) == s.h, "le sol n'est pas revenu");
+        });
+        jouer(s, sc);
+    }
+
     /**
      * Un geste, puis on bâtit dessus : un bâtiment, un chemin, un bloc de joueur. L'annulation garde ces colonnes telles
      * quelles et rend les autres.

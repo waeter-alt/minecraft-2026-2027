@@ -96,6 +96,8 @@ public final class TerraTool
     private static int gesteId;
     private static int villeGeste = -1;
     private static double planY;
+    /** Du point que la souris montre sur ce plan au centre du pinceau : sous un surplomb, le regard touche le plan sur la corniche. */
+    private static int decalageX, decalageZ;
     private static int visee = Brosse.SANS_VISEE;
     private static int envoyeX, envoyeZ;
     private static int depuisPasse;
@@ -324,7 +326,7 @@ public final class TerraTool
         }
         // La lèvre du trou, trop haute pour en être le fond, ou le plat que le pinceau partage avec lui : le trou l'attire
         final int sol = lire(defaut.getX(), defaut.getZ()).sol();
-        for (int k = 1; bordTrou == Brosse.SANS_VISEE && k <= Math.min(4, diametre / 2); k++)
+        for (int k = 1; bordTrou == Brosse.SANS_VISEE && k <= Math.min(6, diametre / 2); k++)
         {
             for (final Direction d : Direction.Plane.HORIZONTAL)
             {
@@ -394,7 +396,7 @@ public final class TerraTool
      * Appui sur le sol : ouvre un geste et envoie sa première passe. {@code bouton} 0 gauche, 1 droit ; le clic droit ne fait
      * quelque chose qu'en Élever (il creuse) ou avec Maj (Lisser). {@code maj} : Maj tenue à l'appui, le geste lisse jusqu'au bout.
      */
-    public static void appuyer(final int bouton, final boolean maj)
+    public static void appuyer(final int bouton, final boolean maj, @Nullable final Vec3[] rayonSouris)
     {
         final Minecraft mc = Minecraft.getInstance();
         if (tenu || cursor == null || mc.level == null || ClientTerra.occupe())
@@ -431,6 +433,14 @@ public final class TerraTool
             // Un trou se bouche à son bord : c'est à cette hauteur que la souris balaie, pas au fond
             planY = visee + 1.0;
         }
+        decalageX = 0;
+        decalageZ = 0;
+        final BlockPos montre = visee != Brosse.SANS_VISEE && mode == Brosse.Mode.ELEVER && !maj ? surLePlan(rayonSouris) : null;
+        if (montre != null)
+        {
+            decalageX = cursor.getX() - montre.getX();
+            decalageZ = cursor.getZ() - montre.getZ();
+        }
         apercuCle = "";
         effacerTrace();
         debutA = Util.getMillis();
@@ -450,16 +460,10 @@ public final class TerraTool
         {
             return;
         }
-        final Vec3[] rayon = AerialCamera.ray(fx, fy);
-        if (rayon != null && Math.abs(rayon[1].y - rayon[0].y) > 1e-6)
+        final BlockPos montre = surLePlan(AerialCamera.ray(fx, fy));
+        if (montre != null)
         {
-            final double t = (planY - rayon[0].y) / (rayon[1].y - rayon[0].y);
-            if (t > 0 && t <= 1)
-            {
-                final int x = Mth.floor(rayon[0].x + (rayon[1].x - rayon[0].x) * t);
-                final int z = Mth.floor(rayon[0].z + (rayon[1].z - rayon[0].z) * t);
-                cursor = new BlockPos(x, (int) planY - 1, z);
-            }
+            cursor = montre.offset(decalageX, 0, decalageZ);
         }
         if (cursor == null)
         {
@@ -470,6 +474,19 @@ public final class TerraTool
         {
             passe(false, cursor.getX(), cursor.getZ());
         }
+    }
+
+    /** La colonne où ce regard traverse le plan du geste, ou null. */
+    @Nullable
+    private static BlockPos surLePlan(@Nullable final Vec3[] rayon)
+    {
+        if (rayon == null || Math.abs(rayon[1].y - rayon[0].y) <= 1e-6)
+        {
+            return null;
+        }
+        final double t = (planY - rayon[0].y) / (rayon[1].y - rayon[0].y);
+        return t <= 0 || t > 1 ? null : new BlockPos(Mth.floor(rayon[0].x + (rayon[1].x - rayon[0].x) * t), (int) planY - 1,
+          Mth.floor(rayon[0].z + (rayon[1].z - rayon[0].z) * t));
     }
 
     /** Fin du geste : relâchement, Échap, écran fermé ou outil quitté. Sans effet hors geste. */
@@ -648,7 +665,7 @@ public final class TerraTool
     private static void histoire(final boolean retablir)
     {
         final int ville = ville();
-        if (ville < 0 || ClientTerra.occupe() || (retablir ? retablissables() : annulables()) == 0)
+        if (ville < 0 || (retablir ? retablissables() : annulables()) == 0)
         {
             return;
         }

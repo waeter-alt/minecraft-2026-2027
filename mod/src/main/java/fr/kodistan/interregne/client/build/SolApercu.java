@@ -65,14 +65,14 @@ public final class SolApercu
     }
 
     /** What the spot gives the core: the footprint at the maximum level, the untouchable columns, the neighbours' grounds. */
-    private record Contexte(Sol.Emprise emprise, SondeSol.Intouchable intouchable, int[] plateaux)
+    private record Contexte(Sol.Emprise emprise, SondeSol.Intouchable intouchable, List<Sol.Voisin> voisins)
     {
     }
 
     /**
      * The height P (the plan's ground layer) for the ghost at {@code ancre}, moved by the player's {@code decalage}: the
-     * advised height (the median, or a neighbour's ground within {@link Sol#AIMANT}) plus the offset, kept within
-     * {@code TERRA_DECALAGE} of the median too, so that the server, whichever of the two it holds to, accepts it.
+     * advised height (the median, a neighbour's ground within {@link Sol#AIMANT}, or what a close neighbour allows) plus the offset, kept
+     * within {@code TERRA_DECALAGE} of the span from the median to it.
      *
      * @return {@link Sol#SANS_HAUTEUR} when the footprint has no free column read: the caller keeps the aimed height
      */
@@ -88,8 +88,8 @@ public final class SolApercu
         }
         final Contexte ctx = contexte(level, emprisePlan, planRef, ancre, buildingId);
         final Sol.Carte lue = carte(level, ctx, Sol.PALIER);
-        final int mediane = Sol.hauteurConseillee(lue, ctx.emprise(), null);
-        final int conseillee = Sol.hauteurConseillee(lue, ctx.emprise(), ctx.plateaux());
+        final int mediane = Sol.hauteurConseillee(lue, ctx.emprise(), List.of());
+        final int conseillee = Sol.hauteurConseillee(lue, ctx.emprise(), ctx.voisins());
         final int retenue;
         if (mediane == Sol.SANS_HAUTEUR)
         {
@@ -98,7 +98,7 @@ public final class SolApercu
         else
         {
             final int borne = Config.TERRA_DECALAGE.get();
-            retenue = Mth.clamp(conseillee + decalage, mediane - borne, mediane + borne);
+            retenue = Mth.clamp(conseillee + decalage, Math.min(mediane, conseillee) - borne, Math.max(mediane, conseillee) + borne);
         }
         cleHauteur = cle;
         hauteurRetenue = retenue;
@@ -221,14 +221,14 @@ public final class SolApercu
             if (!hotelDeVille)
             {
                 // Out of any town: the spot is refused anyway (« Hors de ta ville »), nothing of the ground may be written
-                return new Contexte(emprise, RegleSol.intouchable(p -> false, List.of()), new int[0]);
+                return new Contexte(emprise, RegleSol.intouchable(p -> false, List.of()), List.of());
             }
             // The town hall founds the town, which does not exist yet: only another town's land is untouchable (arbitrage, 3)
             final Predicate<BlockPos> libre = p -> villes.getColonyView(level, p) == null;
-            return new Contexte(emprise, RegleSol.intouchable(libre, List.of()), new int[0]);
+            return new Contexte(emprise, RegleSol.intouchable(libre, List.of()), List.of());
         }
         final List<BoundingBox> boites = new ArrayList<>();
-        final List<Integer> plateaux = new ArrayList<>();
+        final List<Sol.Voisin> voisins = new ArrayList<>();
         for (final PlacementCheck.Voisin voisin : PlacementCheck.voisins(level, ville, placed, ancre))
         {
             boites.add(voisin.existing());
@@ -239,12 +239,11 @@ public final class SolApercu
                 final int p = plateau(level, voisin);
                 if (p != Sol.SANS_HAUTEUR)
                 {
-                    plateaux.add(p);
+                    voisins.add(new Sol.Voisin(RegleSol.emprise(b), p));
                 }
             }
         }
-        return new Contexte(emprise, RegleSol.intouchable(p -> ville.isCoordInColony(level, p), boites),
-          plateaux.stream().mapToInt(Integer::intValue).toArray());
+        return new Contexte(emprise, RegleSol.intouchable(p -> ville.isCoordInColony(level, p), boites), voisins);
     }
 
     /** A neighbour's ground layer: its hut block less the anchor height of its plan. */

@@ -59,6 +59,8 @@ public final class Terrassier
 
     private static final int SEMELLE = 3;
     private static final int SOUS_PEAU = 3;
+    private static final int LOIN_DE = 8;
+    private static final int LOIN_A = 24;
     private static final int PLANTE_MAX = 16;
     /** Hauteur de face habillée, au plus. */
     private static final int ESCARPEMENT_MAX = 24;
@@ -190,6 +192,8 @@ public final class Terrassier
         final Map<Long, Integer> origines = new HashMap<>();
         /** Peau lue ou posée par colonne ; de l'air pour « rien à en tirer » (eau, chunk absent, bloc de joueur). */
         final Map<Long, BlockState> peaux = new HashMap<>();
+        /** Peau du lieu au-delà d'une plaque de roche, par carré de 4 colonnes ({@link Terrassier#auLoin}). */
+        final Map<Long, java.util.Optional<BlockState>> loin = new HashMap<>();
         /** Colonnes dont une face est mise à nu par le recul du pied d'un escarpement : habillées elles aussi. */
         final Set<Long> escarpes = new HashSet<>();
         /** Vrai : face en grès ; faux : en roches ; null : selon la peau de la colonne. */
@@ -991,6 +995,14 @@ public final class Terrassier
             }
         }
         final Peau choisie = Peau.choisir(code, voisinage);
+        if (choisie == Peau.ROCHE)
+        {
+            final BlockState loin = auLoin(lieu, x, z);
+            if (loin != null)
+            {
+                return loin;
+            }
+        }
         if (choisie == code && sienne != null)
         {
             return propre(sienne);
@@ -1007,6 +1019,78 @@ public final class Terrassier
             }
         }
         return meilleur;
+    }
+
+    /**
+     * Autour d'une plaque de roche : la peau vivante la plus fréquente entre {@value #LOIN_DE} et {@value #LOIN_A} colonnes,
+     * si elle y est plus répandue que le reste. Le fond de pierre d'un trou comblé, une dalle au milieu d'un pré :
+     * leurs voisines proches sont en pierre, mais le lieu est en herbe. Null sur une montagne nue.
+     */
+    @Nullable
+    private static BlockState auLoin(final Lieu lieu, final int x, final int z)
+    {
+        return lieu.loin.computeIfAbsent(cle(x >> 2, z >> 2), k -> {
+            final Map<BlockState, Integer> vives = new HashMap<>();
+            int total = 0;
+            for (int dz = -LOIN_A; dz <= LOIN_A; dz += 4)
+            {
+                for (int dx = -LOIN_A; dx <= LOIN_A; dx += 4)
+                {
+                    final double d = Math.hypot(dx, dz);
+                    final BlockState v = d < LOIN_DE || d > LOIN_A ? Blocks.AIR.defaultBlockState() : surface(lieu, (x >> 2 << 2) + dx, (z >> 2 << 2) + dz);
+                    if (!v.isAir())
+                    {
+                        total++;
+                        if (code(v).vivante())
+                        {
+                            vives.merge(propre(v), 1, Integer::sum);
+                        }
+                    }
+                }
+            }
+            final int n = vives.values().stream().mapToInt(Integer::intValue).sum();
+            return 2 * n <= total ? java.util.Optional.<BlockState>empty()
+                     : vives.entrySet().stream()
+                         .max(Map.Entry.<BlockState, Integer>comparingByValue().thenComparing(e -> -Block.getId(e.getKey())))
+                         .map(Map.Entry::getKey);
+        }).orElse(null);
+    }
+
+    /** Rend sa peau à la pierre nue d'un lieu en herbe, là où le terrassement n'a rien eu à changer. */
+    static final class Verdure
+    {
+        private final Lieu lieu;
+
+        Verdure(final ServerLevel level)
+        {
+            lieu = new Lieu(level, Integer.MIN_VALUE, null);
+        }
+
+        /** @return vrai si la colonne, de sol naturel en {@code y}, a changé de peau */
+        boolean poser(final int x, final int y, final int z)
+        {
+            final ServerLevel level = lieu.level;
+            final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, y, z);
+            final BlockState s = level.getBlockState(pos);
+            if (code(s) != Peau.ROCHE || !terreau(s) || level.getBlockState(pos.setY(y + 1)).blocksMotion())
+            {
+                return false;
+            }
+            final BlockState peau = peau(lieu, x, z, s);
+            if (!code(peau).vivante())
+            {
+                return false;
+            }
+            level.setBlock(pos.setY(y), peau, DRAPEAUX);
+            for (int d = 1; d <= SOUS_PEAU; d++)
+            {
+                if (terreau(level.getBlockState(pos.setY(y - d))))
+                {
+                    level.setBlock(pos, sous(peau), DRAPEAUX);
+                }
+            }
+            return true;
+        }
     }
 
     /** Le bloc de surface d'une colonne voisine, ou de l'air s'il n'y a rien à en tirer. Lu une fois par travail. */

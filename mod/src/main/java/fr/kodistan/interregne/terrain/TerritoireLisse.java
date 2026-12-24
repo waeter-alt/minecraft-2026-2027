@@ -422,10 +422,13 @@ public final class TerritoireLisse
         private int abandonnes;
         private int balayes;
         private int passeBalai;
+        /** Plus un arbre à abattre : le sol peut bouger. */
+        private boolean abattu;
         private int rangee;
         private boolean prevenu;
         private int abattus;
         private int gardes;
+        private int verdis;
 
         private Chantier(final ServerLevel level, final Zone zone, final long debut)
         {
@@ -514,6 +517,12 @@ public final class TerritoireLisse
                     ecrire(tick, arret);
                     if (travail == null && file.isEmpty())
                     {
+                        if (!abattu)
+                        {
+                            abattu = true;
+                            aEcrire();
+                            break;
+                        }
                         phase = Phase.BALAYER;
                         aBalayer();
                     }
@@ -683,7 +692,8 @@ public final class TerritoireLisse
                     final int az = zone.minZ() + z;
                     if (arbre[i])
                     {
-                        if (!tuile(x, z).dansZone || dansBoite(zone.boites(), ax, az, 0) || Lissage.arbreGarde(ax, az, zone.cx(), zone.cz(), zone.rayon()))
+                        if (!tuile(x, z).dansZone || dansBoite(zone.boites(), ax, az, 0)
+                              || Lissage.arbreGarde(ax, az, zone.cx(), zone.cz(), zone.rayon()) && cible[i] == sol[i])
                         {
                             gardes++;
                         }
@@ -711,7 +721,16 @@ public final class TerritoireLisse
                     tuile(x, z).cibles.add(new Sol.Cible(ax, az, sol[i], cible[i], plat ? Sol.Nature.PLATEFORME : Sol.Nature.TALUS, false));
                 }
             }
-            spirale(t -> t.dansZone && !t.inconnue && (!t.cibles.isEmpty() || !t.arbres.isEmpty()));
+            aEcrire();
+        }
+
+        /**
+         * Toute la forêt d'abord, puis le sol : le remblai d'un chunk touchait les branches d'un arbre du chunk voisin pas
+         * encore abattu, elles passaient pour un arbre à part, et sa cime restait sortie de terre.
+         */
+        private void aEcrire()
+        {
+            spirale(t -> t.dansZone && !t.inconnue && !(abattu ? t.cibles : t.arbres).isEmpty());
         }
 
         private boolean lac(final int i)
@@ -744,6 +763,7 @@ public final class TerritoireLisse
         /** Retire ce qui flotte au-dessus du sol : feuilles sans tronc, lianes et neige que rien ne tient, bois sans pied. */
         private void balayer(final Tuile t, final int de, final int a)
         {
+            final Terrassier.Verdure verdure = new Terrassier.Verdure(level);
             for (int z = zone.minZ() + de; z <= zone.minZ() + a; z++)
             {
                 for (int x = zone.minX() + t.x0; x <= zone.minX() + t.x1; x++)
@@ -772,8 +792,13 @@ public final class TerritoireLisse
                             balayes++;
                         }
                     }
-                    if (passeBalai > 0 && libre[x - zone.minX() + largeur * (z - zone.minZ())])
+                    final int i = x - zone.minX() + largeur * (z - zone.minZ());
+                    if (passeBalai > 0 && libre[i])
                     {
+                        if (!grille.eau()[i] || !lac(i))
+                        {
+                            verdis += verdure.poser(x, cible[i], z) ? 1 : 0;
+                        }
                         enneiger(x, z);
                     }
                 }
@@ -815,9 +840,7 @@ public final class TerritoireLisse
                         continue;
                     }
                     ouvertes++;
-                    // Les arbres d'abord, puis le sol : une colonne donnée deux fois garde sa cible de sol
-                    final List<Sol.Cible> tout = new ArrayList<>(t.arbres);
-                    tout.addAll(t.cibles);
+                    final List<Sol.Cible> tout = new ArrayList<>(abattu ? t.cibles : t.arbres);
                     // Un bâtiment posé depuis le calcul a fait son propre sol
                     final IColony ville = IColonyManager.getInstance().getColonyByWorld(zone.ville(), level);
                     final List<BoundingBox> depuis = ville == null ? zone.boites() : boites(ville);
@@ -938,9 +961,9 @@ public final class TerritoireLisse
         {
             return String.format(Locale.ROOT,
               "ville %d, sol visé %d, colonnes lues %d, fixes %d, modifiées %d (montées %d, descendues %d, écart max %d), blocs %d, pieds d'arbre abattus %d "
-                + "gardés %d, blocs flottants balayés %d, chunks abandonnés %d, durée %d ticks, %d ticks > 50 ms, pire chunk lu %.1f ms en %s, max %.2f ms par tick "
+                + "gardés %d, blocs flottants balayés %d, colonnes de pierre nue remises en herbe %d, chunks abandonnés %d, durée %d ticks, %d ticks > 50 ms, pire chunk lu %.1f ms en %s, max %.2f ms par tick "
                 + "(lire %.1f, calcul %.1f, listes %.1f, écrire %.1f, balayer %.1f), fondateur prévenu %s",
-              zone.ville(), zone.hauteur(), lues, fixes, modifiees, montees, descendues, ecartMax, blocs, abattus, gardes, balayes, abandonnes, duree(), lents,
+              zone.ville(), zone.hauteur(), lues, fixes, modifiees, montees, descendues, ecartMax, blocs, abattus, gardes, balayes, verdis, abandonnes, duree(), lents,
               pireLecture / 1e6, pireTuile, maxMs(), maxParPhase[0] / 1e6, maxParPhase[1] / 1e6, maxParPhase[2] / 1e6, maxParPhase[3] / 1e6, maxParPhase[4] / 1e6,
               prevenu ? "oui" : "non");
         }

@@ -58,6 +58,8 @@ public final class Brosse
     public static final int TROU_MIN = 3;
     /** Le bord d'un trou se cherche jusque-là, en colonnes. */
     public static final int TROU_RAYON = 48;
+    /** Une eau plus grande que ça n'est pas un trou plein d'eau. */
+    private static final int MARE_MAX = 400;
     /** Un creux plus évasé que ça est un vallon : Élever y fait un relief, comme ailleurs. */
     private static final double TROU_PENTE = 1 / 6.0;
     /** Une faille (ouverte à ses deux bouts) : ses parois se cherchent jusque-là, et montent d'au moins 0,8 bloc par colonne. */
@@ -217,7 +219,7 @@ public final class Brosse
         final Geste g = new Geste(Mode.ELEVER, 1);
         g.lecture = lecture;
         final Col c = g.col(x, z);
-        return c.muette ? SANS_VISEE : g.bordDuTrou(c);
+        return c.muette ? SANS_VISEE : c.eau ? g.rebordDeMare(c) : g.bordDuTrou(c);
     }
 
     /** Bruit doux dans [0, 1], propre à la brosse, ancré sur les coordonnées du monde. */
@@ -482,7 +484,7 @@ public final class Brosse
                 }
                 else if (mode == Mode.ELEVER && sens > 0 && !centre.muette)
                 {
-                    visee = bordDuTrou(centre);
+                    visee = centre.eau ? rebordDeMare(centre) : bordDuTrou(centre);
                     trou = visee != SANS_VISEE;
                 }
             }
@@ -572,7 +574,7 @@ public final class Brosse
          */
         private void viser(final Col c)
         {
-            if (!c.modifiable || trou && c.s0 >= visee)
+            if (!c.modifiable || trou && c.s0 >= visee && !(c.eau && c.dessous))
             {
                 return;
             }
@@ -778,6 +780,56 @@ public final class Brosse
                     }
                 }
             }
+        }
+
+        /**
+         * Un trou plein d'eau (une étendue de {@value #MARE_MAX} colonnes au plus) : la hauteur de ses rives. Sa surface n'est pas
+         * un creux, donc Élever tenu y montait une butte au lieu de s'arrêter au bord. Sur une eau plus grande, une île monte ;
+         * dans un trou dont l'eau n'occupe que le fond, c'est le bord du trou.
+         */
+        private int rebordDeMare(final Col c)
+        {
+            final int bord = bordDuTrou(c);
+            if (bord != SANS_VISEE)
+            {
+                return bord;
+            }
+            final int[] compte = new int[TROU_MIN];
+            final ArrayDeque<Col> file = new ArrayDeque<>();
+            final Set<Col> vues = new HashSet<>();
+            file.add(c);
+            vues.add(c);
+            int nombre = 0;
+            while (!file.isEmpty())
+            {
+                final Col ici = file.poll();
+                if (++nombre > MARE_MAX)
+                {
+                    return SANS_VISEE;
+                }
+                for (final int[] d : COTES)
+                {
+                    final Col v = col(ici.x + d[0], ici.z + d[1]);
+                    if (v.muette || !vues.add(v))
+                    {
+                        continue;
+                    }
+                    if (v.eau)
+                    {
+                        file.add(v);
+                    }
+                    else if (v.h >= c.h && v.h - c.h < compte.length)
+                    {
+                        compte[v.h - c.h]++;
+                    }
+                }
+            }
+            int mieux = 0;
+            for (int k = 1; k < compte.length; k++)
+            {
+                mieux = compte[k] > compte[mieux] ? k : mieux;
+            }
+            return c.h + mieux;
         }
 
         /**

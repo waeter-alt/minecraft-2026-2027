@@ -130,6 +130,40 @@ class LissageTest
         assertEquals(77, c[C + 3 + L * C], "plat derrière la berge");
     }
 
+    /**
+     * Contre-visite 2 du 24/12, 250 -1250 : une crevasse en biais, noyée sur une moitié (plus de 150 colonnes, elle passait
+     * pour un lac), sèche sur l'autre, qui sort du territoire. Rien ne reste ouvert, et dehors elle redescend en rampe.
+     */
+    @Test
+    void uneCrevasseAMoitieNoyeeSeComble()
+    {
+        final Lissage.Grille g = new Lissage.Grille(L, L);
+        for (int i = 0; i < L * L; i++)
+        {
+            final int x = i % L;
+            final int z = i / L;
+            final boolean fente = z > 70 && Math.abs(x - 105 + (z - 70) / 4) <= 3;
+            g.lit()[i] = fente ? 40 : 63;
+            g.eau()[i] = fente && z < 125;
+            g.sol()[i] = g.eau()[i] ? 57 : g.lit()[i];
+        }
+        final int[] c = Lissage.cibles(g, C, C, 63, 32, 76);
+        for (int i = 0; i < L * L; i++)
+        {
+            final int x = i % L;
+            final int z = i / L;
+            final double d = Math.hypot(x - C, z - C);
+            if (d <= 75)
+            {
+                assertTrue(c[i] >= 62 && c[i] <= 63, "crevasse encore ouverte en " + x + "," + z + " : " + c[i]);
+            }
+            else if (i >= L)
+            {
+                assertTrue(Math.abs(x - 105 + (z - 70) / 4) > 2 || c[i - L] - c[i] <= 4, "mur au bout de la crevasse en " + x + "," + z);
+            }
+        }
+    }
+
     @Test
     void uneMareSeBoucheUnLacReste()
     {

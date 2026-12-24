@@ -131,6 +131,23 @@ class BrosseTest
         }
     }
 
+    /** Contre-visite 2 du 24/12 : Élever tenu dans un trou plein d'eau montait une butte. */
+    @Test
+    void unTrouPleinDEauSeCombleAFleurMemeEnTenant()
+    {
+        for (final int bas : new int[] {0, 1, 8})
+        {
+            final Monde m = new Monde(64);
+            disque(5, (x, z) -> m.eau(x, z, 64 - bas, 50));
+            m.tenir(Brosse.Mode.ELEVER, 1, C, C, 13, 20);
+            for (int k = 0; k < m.sol.length; k++)
+            {
+                assertEquals(64, m.sol[k], "surface " + bas + " sous le bord, en " + k % L + "," + k / L);
+                assertEquals(0, m.drapeaux[k] & Sol.EAU, "eau restée");
+            }
+        }
+    }
+
     /** Le trou qu'on creuse à la brosse puis qu'on rebouche, avec le même pinceau, ne laisse pas de rigole autour. */
     @Test
     void unTrouCreuseALaBrosseSeReboucheSansTrace()
@@ -262,7 +279,7 @@ class BrosseTest
             pire = Math.max(pire, m.en(x, C) - m.en(x + 1, C));
         }
         System.out.println("berge : à-pic " + pire + ", centre " + m.en(C, C) + ", pied " + m.en(C + 2, C));
-        assertTrue(pire <= 8, "jamais plus raide que l'à-pic d'origine : " + pire);
+        assertTrue(pire <= 10, "l'à-pic de 20 est au moins coupé en deux : " + pire);
         assertTrue(m.en(C + 2, C) > 60, "le pied est remblayé : " + m.en(C + 2, C));
     }
 

@@ -75,21 +75,21 @@ public final class SolAuto
         private final Sol.Carte carte;
         private final Sol.Emprise emprise;
         private final int hauteur;
-        private final int[] plateaux;
+        private final List<Sol.Voisin> voisins;
         private final boolean pourLEau;
         private final Sol.Mode mode;
         private final Sol.Bords bords;
         @Nullable
         private Sol.Plan plan;
 
-        Etude(final Sol.Carte carte, final Sol.Emprise emprise, final int hauteur, final int[] plateaux, final boolean pourLEau, final Sol.Mode mode,
+        Etude(final Sol.Carte carte, final Sol.Emprise emprise, final int hauteur, final List<Sol.Voisin> voisins, final boolean pourLEau, final Sol.Mode mode,
           final Sol.Bords bords)
         {
             this.bords = bords;
             this.carte = carte;
             this.emprise = emprise;
             this.hauteur = hauteur;
-            this.plateaux = plateaux;
+            this.voisins = voisins;
             this.pourLEau = pourLEau;
             this.mode = mode;
         }
@@ -105,7 +105,7 @@ public final class SolAuto
 
         public int conseillee()
         {
-            return Sol.hauteurConseillee(carte, emprise, plateaux);
+            return Sol.hauteurConseillee(carte, emprise, voisins);
         }
 
         public Sol.Carte carte()
@@ -121,11 +121,6 @@ public final class SolAuto
         public int hauteur()
         {
             return hauteur;
-        }
-
-        public int[] plateaux()
-        {
-            return plateaux;
         }
 
         public boolean pourLEau()
@@ -234,7 +229,7 @@ public final class SolAuto
                 carte = SondeSol.etendre(level, carte, emprise, marge, intouchable, pos);
             }
         }
-        return new Etude(carte, emprise, hauteur, plateaux(level, colony, pos, max), pourLEau(blueprint, hauteur, pos), mode, bords);
+        return new Etude(carte, emprise, hauteur, voisins(level, colony, pos, max), pourLEau(blueprint, hauteur, pos), mode, bords);
     }
 
     /** {@link Sol.Mode#ENTRETIEN} si un bâtiment de niveau 1 ou plus est déjà à cette position. */
@@ -300,28 +295,32 @@ public final class SolAuto
         return boites;
     }
 
-    /** Les plateaux P des bâtiments voisins ({@link PlacementOverlap#voisin}), comme le client les calcule. */
-    private static int[] plateaux(final Level level, @Nullable final IColony colony, final BlockPos sauf, final BoundingBox emprise)
+    /** Les emprises et plateaux P des bâtiments voisins ({@link PlacementOverlap#voisin}), comme le client les calcule. */
+    private static List<Sol.Voisin> voisins(final Level level, @Nullable final IColony colony, final BlockPos sauf, final BoundingBox emprise)
     {
         if (colony == null)
         {
-            return new int[0];
+            return List.of();
         }
-        final List<Integer> p = new ArrayList<>();
+        final List<Sol.Voisin> out = new ArrayList<>();
         for (final IBuilding b : colony.getBuildingManager().getBuildings().values())
         {
-            if (b.getPosition().equals(sauf) || b.getStructurePack() == null || b.getBlueprintPath() == null
-                  || !PlacementOverlap.voisin(PlacementOverlap.existingBox(level, b, emprise), emprise))
+            if (b.getPosition().equals(sauf) || b.getStructurePack() == null || b.getBlueprintPath() == null)
+            {
+                continue;
+            }
+            final BoundingBox boite = PlacementOverlap.existingBox(level, b, emprise);
+            if (!PlacementOverlap.voisin(boite, emprise))
             {
                 continue;
             }
             final int plateau = PlacementOverlap.plateau(level, b.getPosition(), b.getStructurePack(), b.getBlueprintPath());
             if (plateau != Integer.MIN_VALUE)
             {
-                p.add(plateau);
+                out.add(new Sol.Voisin(RegleSol.emprise(boite), plateau));
             }
         }
-        return p.stream().mapToInt(Integer::intValue).toArray();
+        return out;
     }
 
     private static BoundingBox boite(final Sol.Emprise e, final BlockPos pos)

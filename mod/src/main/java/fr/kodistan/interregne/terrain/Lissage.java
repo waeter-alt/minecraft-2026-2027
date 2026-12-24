@@ -12,6 +12,8 @@ import java.util.PriorityQueue;
  * <ol>
  *   <li>autour de l'hôtel de ville, un disque entièrement plat, à sa hauteur ;</li>
  *   <li>tout creux sec est bouché jusqu'à son bord, une mare de moins de {@link #MARE} colonnes aussi ;</li>
+ *   <li>une crevasse, sèche ou noyée, est comblée même si elle s'écoule quelque part ({@link #crevasses}, {@link #lacs}) ;
+ *   celle qui continue hors du territoire y redescend en rampe ;</li>
  *   <li>au-delà du disque, le relief est ramené dans un cône doux ({@link #pente}), puis rejoint le terrain d'origine au bout
  *   du territoire ;</li>
  *   <li>un lac, une rivière, la mer restent, et aucune berge ne passe sous leur surface ; là où le sol monte, il descend
@@ -32,6 +34,13 @@ public final class Lissage
     private static final int ABORDS = 12;
     /** Au-delà de cette distance d'une eau qui reste, sa berge est finie. */
     private static final int BERGE = 40;
+    /** Demi-largeur d'une crevasse : une vallée de 12 colonnes de large ou moins, à fond sec, est comblée. */
+    private static final int CREVASSE = 6;
+    /** Une eau où ce demi-carré ne tient nulle part est étroite ; encaissée d'au moins {@link #ENCAISSEE}, c'est une crevasse. */
+    private static final int ETROITE = 4;
+    private static final int ENCAISSEE = 3;
+    /** Longueur de la rampe où une crevasse comblée rejoint son fond, hors du territoire lissé. */
+    private static final int RAMPE = 12;
     private static final int[][] COTES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
     /**
@@ -80,26 +89,32 @@ public final class Lissage
         final int largeur = g.largeur();
         final int n = g.sol().length;
         final boolean[] lac = lacs(g);
-        final int[] plein = boucher(g, lac);
+        final int[] plein = crevasses(g, boucher(g, lac));
         final double[] but = new double[n];
         final boolean[] libre = new boolean[n];
+        final boolean[] rampe = new boolean[n];
         for (int i = 0; i < n; i++)
         {
             final double d = Math.hypot(i % largeur - cx, i / largeur - cz);
             libre[i] = d <= rayon && !g.fixe()[i] && !lac[i];
             final double p = pente(d, plat, rayon);
             but[i] = libre[i] ? Math.clamp(plein[i], hauteur - p, hauteur + p) : g.sol()[i];
+            if (d > rayon && d < rayon + RAMPE && !g.fixe()[i] && !lac[i] && plein[i] - g.sol()[i] >= ENCAISSEE)
+            {
+                rampe[i] = true;
+                but[i] = plein[i] - (plein[i] - g.sol()[i]) * (d - rayon) / RAMPE;
+            }
         }
         abords(g, but, libre);
         for (int passe = 0; passe < 3; passe++)
         {
             adoucir(g, but, libre, cx, cz, plat);
         }
-        berges(g, but, libre, lac);
+        berges(g, but, libre, lac, plein);
         final int[] out = new int[n];
         for (int i = 0; i < n; i++)
         {
-            out[i] = libre[i] ? (int) Math.round(but[i]) : g.sol()[i];
+            out[i] = libre[i] || rampe[i] ? (int) Math.round(but[i]) : g.sol()[i];
         }
         for (int i = 0; i < n; i++)
         {
@@ -136,7 +151,80 @@ public final class Lissage
         return out;
     }
 
-    /** Les eaux qui restent : d'au moins {@link #MARE} colonnes, ou qui sortent de la grille. */
+    /**
+     * Le terrain, vallées étroites comblées (fermeture : chaque colonne monte au plus bas des sommets de toutes les fenêtres
+     * qui la contiennent). Une pente régulière ou un creux large ne bougent pas. Une crevasse sèche se vidait dans l'eau de
+     * son autre bout, donc {@link #boucher} n'y voyait pas de trou (contre-visite 2 du 24/12, 250 -1250).
+     */
+    static int[] crevasses(final Grille g, final int[] plein)
+    {
+        final int[] ferme = glisser(g, glisser(g, plein, true), false);
+        final int[] out = plein.clone();
+        for (int i = 0; i < out.length; i++)
+        {
+            if (ferme[i] - plein[i] >= 2)
+            {
+                out[i] = ferme[i];
+            }
+        }
+        return out;
+    }
+
+    /** Le plus haut (ou le plus bas) de chaque carré de {@code 2 × CREVASSE + 1}, bords de la grille compris. */
+    private static int[] glisser(final Grille g, final int[] h, final boolean haut)
+    {
+        int[] de = h;
+        for (int axe = 0; axe < 2; axe++)
+        {
+            final int[] vers = new int[h.length];
+            for (int i = 0; i < h.length; i++)
+            {
+                int v = de[i];
+                for (int k = -CREVASSE; k <= CREVASSE; k++)
+                {
+                    final int j = voisine(g, i, axe == 0 ? new int[] {k, 0} : new int[] {0, k});
+                    if (j >= 0)
+                    {
+                        v = haut ? Math.max(v, de[j]) : Math.min(v, de[j]);
+                    }
+                }
+                vers[i] = v;
+            }
+            de = vers;
+        }
+        return de;
+    }
+
+    /** Vrai si cette étendue d'eau est le fond d'une crevasse : étroite partout, et ses rives bien au-dessus d'elle. */
+    private static boolean crevasse(final Grille g, final int[] eau, final int nombre)
+    {
+        int hautes = 0;
+        int rives = 0;
+        for (int k = 0; k < nombre; k++)
+        {
+            boolean large = true;
+            for (int dz = -ETROITE; dz <= ETROITE; dz++)
+            {
+                for (int dx = -ETROITE; dx <= ETROITE; dx++)
+                {
+                    final int v = voisine(g, eau[k], new int[] {dx, dz});
+                    large &= v >= 0 && g.eau()[v];
+                    if (v >= 0 && !g.eau()[v] && Math.max(Math.abs(dx), Math.abs(dz)) == ETROITE)
+                    {
+                        rives++;
+                        hautes += g.sol()[v] - g.sol()[eau[k]] >= ENCAISSEE ? 1 : 0;
+                    }
+                }
+            }
+            if (large)
+            {
+                return false;
+            }
+        }
+        return 2 * hautes > rives;
+    }
+
+    /** Les eaux qui restent : d'au moins {@link #MARE} colonnes, ou qui sortent de la grille, sauf le fond d'une crevasse. */
     static boolean[] lacs(final Grille g)
     {
         final int n = g.sol().length;
@@ -166,7 +254,8 @@ public final class Lissage
                     }
                 }
             }
-            for (int k = 0; k < fin && (sort || fin >= MARE); k++)
+            final boolean reste = (sort || fin >= MARE) && !crevasse(g, file, fin);
+            for (int k = 0; k < fin && reste; k++)
             {
                 lac[file[k]] = true;
             }
@@ -284,9 +373,10 @@ public final class Lissage
     /**
      * Au bord d'une eau qui reste, le sol ne monte que d'un bloc par colonne en s'en éloignant : rehaussé d'un coup, il
      * finissait en mur de terre de quinze blocs au-dessus de la rivière (contre-visite du 24/12). Une berge que le monde
-     * avait déjà plus haute garde sa hauteur.
+     * avait déjà plus haute garde sa hauteur. Une crevasse sèche près de l'eau se comble quand même, en pente deux fois plus
+     * raide.
      */
-    private static void berges(final Grille g, final double[] but, final boolean[] libre, final boolean[] lac)
+    private static void berges(final Grille g, final double[] but, final boolean[] libre, final boolean[] lac, final int[] plein)
     {
         final int n = but.length;
         final int[] pas = new int[n];
@@ -318,7 +408,8 @@ public final class Lissage
                     eau[v] = eau[i];
                     if (libre[v])
                     {
-                        but[v] = Math.min(but[v], Math.max(eau[v] + pas[v], g.sol()[v]));
+                        final int raide = plein[v] - g.sol()[v] >= ENCAISSEE ? 2 : 1;
+                        but[v] = Math.min(but[v], Math.max(eau[v] + raide * pas[v], g.sol()[v]));
                     }
                     file.add(v);
                 }

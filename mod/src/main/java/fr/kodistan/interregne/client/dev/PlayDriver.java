@@ -71,7 +71,7 @@ import java.util.Locale;
  * double Label                 (a double click: the button clicked, then the same spot again two ticks later)
  * scroll 3                     (mouse wheel down 3 notches on the open screen, up when negative)
  * waitnote 200 text            (like waitchat, from the start of the order before: a screen's answer to the click just made)
- * clickat x y                  (GUI coordinates)     type text     key 256 (GLFW key on the open screen)
+ * clickat x y                  (GUI coordinates)     type text     key 256 [2] (GLFW key on the open screen, 2 = with Ctrl)
  * press key.map                (a key binding whose name contains the text, as if tapped)
  * tape 66                      (that GLFW key pressed for real, whatever is bound to it)
  * use x y z [face]             (right-click that block's face, default up: opens huts, places the held block)
@@ -534,8 +534,10 @@ public final class PlayDriver
                 {
                     return "ERREUR aucun écran";
                 }
-                mc.screen.keyPressed(Integer.parseInt(a[0]), 0, 0);
-                mc.screen.keyReleased(Integer.parseInt(a[0]), 0, 0);
+                // key <code> [modifiers] : 2 is Ctrl, 1 is Shift, as GLFW hands them to the screen
+                final int mods = a.length > 1 ? Integer.parseInt(a[1]) : 0;
+                mc.screen.keyPressed(Integer.parseInt(a[0]), 0, mods);
+                mc.screen.keyReleased(Integer.parseInt(a[0]), 0, mods);
                 return "ok";
             case "escrevive":
                 escapeOnRevive = true;

@@ -20,6 +20,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -142,6 +143,8 @@ public final class Terraformation
         Ecriture ecriture;
         @Nullable
         Operation op;
+        /** Annulations et rétablissements reçus pendant {@link #op}. */
+        final Deque<TerraHistoirePayload> demandes = new ArrayDeque<>();
         /** Le plus récent en dernier. */
         final Deque<Histoire> annuler = new ArrayDeque<>();
         final Deque<Histoire> retablir = new ArrayDeque<>();
@@ -578,6 +581,11 @@ public final class Terraformation
         final Session s = session(player);
         if (s.op != null)
         {
+            // Des clics plus rapides que l'annulation : chacun compte
+            if (s.demandes.size() < Config.TERRA_BROSSE_ANNULATIONS.get())
+            {
+                s.demandes.add(p);
+            }
             return;
         }
         couper(s);
@@ -1080,6 +1088,11 @@ public final class Terraformation
             plafonner(s);
         }
         envoyer(s);
+        final TerraHistoirePayload suite = s.demandes.poll();
+        if (suite != null && s.joueur != null)
+        {
+            recevoirHistoire(s.joueur, suite);
+        }
     }
 
     /**
@@ -1132,6 +1145,21 @@ public final class Terraformation
         return ecrits;
     }
 
+    /**
+     * Ce que le geste a laissé, à ce que la nature en a fait près : l'herbe qui gagne ou meurt, une feuille qui recalcule sa
+     * distance ou tombe, une plante qui pousse, la neige, l'eau qui coule. Une égalité stricte gardait ces colonnes et
+     * accusait le joueur d'avoir construit dessus (contre-visite 2 du 24/12).
+     */
+    private static boolean memeMatiere(final BlockState la, final BlockState attendu)
+    {
+        return la.is(attendu.getBlock()) || la.is(BlockTags.DIRT) && attendu.is(BlockTags.DIRT) || leger(la) && leger(attendu);
+    }
+
+    private static boolean leger(final BlockState s)
+    {
+        return s.isAir() || !s.getFluidState().isEmpty() || !s.is(BlockTags.LOGS) && Terrain.clearable(s, () -> false);
+    }
+
     private static boolean conforme(final Operation op, final IntArrayList entrees)
     {
         final Histoire h = op.h;
@@ -1140,7 +1168,7 @@ public final class Terraformation
         {
             final int i = entrees.getInt(k);
             p.set(h.pos[i]);
-            if (h.level.getBlockState(p) != h.palette[op.retablir ? h.avant[i] : h.apres[i]])
+            if (!memeMatiere(h.level.getBlockState(p), h.palette[op.retablir ? h.avant[i] : h.apres[i]]))
             {
                 return false;
             }
@@ -1207,6 +1235,7 @@ public final class Terraformation
     /** Tout ce qui est commencé est fini d'un coup, puis l'historique est oublié. */
     private static void clore(final Session s)
     {
+        s.demandes.clear();
         couper(s);
         if (s.op != null)
         {

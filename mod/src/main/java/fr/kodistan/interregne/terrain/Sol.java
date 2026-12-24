@@ -352,6 +352,43 @@ public final class Sol
         return choisi;
     }
 
+    /** Un bâtiment voisin : son emprise au niveau max et son plateau P. */
+    public record Voisin(Emprise emprise, int plateau)
+    {
+        /** Colonnes entre les deux emprises (0 si elles se touchent). */
+        int ecart(final Emprise e)
+        {
+            final int dx = Math.max(emprise.minX() - e.maxX(), e.minX() - emprise.maxX());
+            final int dz = Math.max(emprise.minZ() - e.maxZ(), e.minZ() - emprise.maxZ());
+            return Math.max(0, Math.max(dx, dz) - 1);
+        }
+    }
+
+    /**
+     * La même hauteur, tenue assez près du plateau de chaque voisin pour que le sol le rejoigne à 45° au plus, deux colonnes
+     * plates devant lui : la terrasse d'un hôpital dressait un mur de cinq blocs devant la porte de la banque, à deux
+     * colonnes d'elle (contre-visite 2 du 24/12). Des voisins qui se contredisent : le plus proche gagne.
+     */
+    public static int hauteurConseillee(final Carte carte, final Emprise emprise, final List<Voisin> voisins)
+    {
+        final int seule = hauteurConseillee(carte, emprise, voisins.stream().mapToInt(Voisin::plateau).toArray());
+        if (seule == SANS_HAUTEUR)
+        {
+            return seule;
+        }
+        int bas = Integer.MIN_VALUE;
+        int haut = Integer.MAX_VALUE;
+        final List<Voisin> proches = new ArrayList<>(voisins);
+        proches.sort(java.util.Comparator.<Voisin>comparingInt(v -> v.ecart(emprise)).thenComparingInt(Voisin::plateau));
+        for (final Voisin v : proches)
+        {
+            final int permis = Math.max(0, v.ecart(emprise) - 2);
+            bas = Math.max(bas, Math.min(haut, v.plateau() - permis));
+            haut = Math.min(haut, Math.max(bas, v.plateau() + permis));
+        }
+        return Math.max(bas, Math.min(haut, seule));
+    }
+
     /**
      * La marge qu'il faut avoir lue pour décider du talus : 0 si la carte suffit, sinon le palier suivant (la carte doit
      * alors couvrir l'emprise + ce palier + 1, voir {@link SondeSol#lireParPaliers}). Le client et le serveur lisent par les
@@ -893,6 +930,7 @@ public final class Sol
                 }
             }
             remonteVersObstacles(cols, talus, plate, cible, modifie, w, h);
+            descendVersObstacles(cols, f, cible, modifie, w, h);
             combleCuvettes(cols, talus, laisse, cible, modifie, w, h);
         }
 
@@ -1134,6 +1172,59 @@ public final class Sol
                     remonte[i] = true;
                     change = true;
                 }
+            }
+        }
+    }
+
+    /**
+     * L'inverse pour un remblai : près du sol plus bas d'un voisin (l'anneau d'une colonne autour de lui, qu'on ne touche
+     * pas), le remblai, tablier compris, descend jusqu'à lui d'un bloc par colonne, sans passer sous le sol d'origine. Sans
+     * ça il s'arrêtait net contre l'anneau : un mur devant la porte du voisin.
+     */
+    private static void descendVersObstacles(final Colonne[] cols, final Forme f, final int[] cible, final boolean[] modifie, final int w, final int h)
+    {
+        final int n = w * h;
+        final int[] plafond = new int[n];
+        Arrays.fill(plafond, Integer.MAX_VALUE);
+        final java.util.PriorityQueue<int[]> file = new java.util.PriorityQueue<>(java.util.Comparator.<int[]>comparingInt(a -> a[1]).thenComparingInt(a -> a[0]));
+        for (int i = 0; i < n; i++)
+        {
+            if (cols[i].a(INTOUCHABLE) && !cols[i].a(BATI) && !cols[i].a(INCONNU) && !cols[i].a(EAU) && f.dist[i] > 1)
+            {
+                // Une colonne de plus à plat devant l'anneau, puis un bloc par colonne
+                plafond[i] = cols[i].sol() - 1;
+                file.add(new int[] {i, plafond[i]});
+            }
+        }
+        while (!file.isEmpty())
+        {
+            final int[] c = file.poll();
+            if (c[1] > plafond[c[0]])
+            {
+                continue;
+            }
+            for (final int[] d : COTES)
+            {
+                final int nx = c[0] % w + d[0];
+                final int nz = c[0] / w + d[1];
+                if (nx < 0 || nz < 0 || nx >= w || nz >= h)
+                {
+                    continue;
+                }
+                final int j = nx + w * nz;
+                if (f.dist[j] > 1 && !cols[j].fixe() && c[1] + 1 < plafond[j])
+                {
+                    plafond[j] = c[1] + 1;
+                    file.add(new int[] {j, plafond[j]});
+                }
+            }
+        }
+        for (int i = 0; i < n; i++)
+        {
+            if (f.dist[i] > 1 && !cols[i].fixe() && cible[i] > cols[i].sol() && !cols[i].a(EAU) && plafond[i] < cible[i])
+            {
+                cible[i] = Math.max(cols[i].sol(), plafond[i]);
+                modifie[i] = cible[i] != cols[i].sol();
             }
         }
     }
