@@ -76,6 +76,7 @@ public final class TerritoireLisse
     private static final int BALAYAGE = 64;
     /** Rangées de 16 colonnes balayées par tick : un chunk entier de forêt prenait 23 ms. */
     private static final int RANGEES = 6;
+    private static final int PASSES_MAX = 6;
 
     private static boolean force;
     private static boolean abonne;
@@ -311,6 +312,12 @@ public final class TerritoireLisse
         return boites;
     }
 
+    /** Vrai tant que la place nette de cette ville n'a pas commencé : le talus de l'hôtel de ville est alors son affaire. */
+    public static boolean attendue(final ServerLevel level, final int ville)
+    {
+        return actif(level.getServer()) && ATTENTES.stream().anyMatch(a -> a.ville() == ville && a.dimension() == level.dimension());
+    }
+
     /** Un lissage hors file, que l'appelant mène lui-même ({@link Chantier#finir}) : tests. */
     public static Chantier preparer(final ServerLevel level, final Zone zone)
     {
@@ -421,6 +428,7 @@ public final class TerritoireLisse
         private int blocs;
         private int abandonnes;
         private int balayes;
+        private int dejaBalayes;
         /** Le premier bloc dur vu d'en haut : le sol, ou la plus haute racine d'un palétuvier. */
         private final int[] pied;
         /** Colonnes dont les racines partent avec le palétuvier. */
@@ -551,9 +559,11 @@ public final class TerritoireLisse
                         }
                     }
                     while (arret && !file.isEmpty());
-                    // Deux fois : une feuille partie peut lâcher la liane d'une colonne déjà vue
-                    if (file.isEmpty() && ++passeBalai < 2)
+                    // Deux fois au moins, puis tant qu'il part quelque chose : une feuille ou un bois ôté lâche ce qu'il tenait
+                    // dans une colonne déjà vue
+                    if (file.isEmpty() && (++passeBalai < 2 || balayes > dejaBalayes && passeBalai < PASSES_MAX))
                     {
+                        dejaBalayes = balayes;
                         aBalayer();
                     }
                     if (file.isEmpty())
@@ -806,7 +816,7 @@ public final class TerritoireLisse
         {
             if (lacs == null)
             {
-                lacs = Lissage.lacs(grille);
+                lacs = Lissage.lacs(grille, zone.cx() - zone.minX(), zone.cz() - zone.minZ(), zone.hauteur(), zone.plat());
             }
             return lacs[i];
         }

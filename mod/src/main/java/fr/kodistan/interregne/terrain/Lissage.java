@@ -44,6 +44,7 @@ public final class Lissage
     private static final int COTE_LARGE = 2 * ETROITE + 1;
     /** Un bras plus petit n'est qu'un recoin de la rive. */
     private static final int BRAS = 30;
+    private static final int RECOIN = 3;
     /** Longueur de la rampe où une crevasse comblée rejoint son fond, hors du territoire lissé. */
     private static final int RAMPE = 12;
     private static final int[][] COTES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
@@ -93,7 +94,7 @@ public final class Lissage
     {
         final int largeur = g.largeur();
         final int n = g.sol().length;
-        final boolean[] lac = lacs(g);
+        final boolean[] lac = lacs(g, cx, cz, hauteur, plat);
         final int[] plein = crevasses(g, boucher(g, lac));
         final double[] but = new double[n];
         final boolean[] libre = new boolean[n];
@@ -279,9 +280,43 @@ public final class Lissage
     }
 
     /**
-     * Un bras étroit entre des rives hautes, sans autre issue que le lac ou la mer dont il vient, n'est pas du lac : c'est une
-     * faille où l'eau est entrée, elle restait ouverte à dix blocs de l'hôtel de ville (contre-visite 4). Une rivière, qui
-     * entre et sort, continue de passer.
+     * {@link #lacs(Grille)}, moins ce qu'il faut d'eau autour de l'hôtel de ville pour qu'une rive en pente en descende :
+     * fondé au bord d'un lac, il finissait sur un mur de neuf blocs qui plongeait dans l'eau.
+     */
+    static boolean[] lacs(final Grille g, final int cx, final int cz, final int hauteur, final int plat)
+    {
+        final boolean[] lac = lacs(g);
+        final int largeur = g.largeur();
+        final java.util.List<Integer> socle = new java.util.ArrayList<>();
+        for (int i = 0; i < lac.length; i++)
+        {
+            if (g.fixe()[i] && !g.construit()[i] && !g.eau()[i] && g.sol()[i] == hauteur && Math.hypot(i % largeur - cx, i / largeur - cz) <= plat)
+            {
+                socle.add(i);
+            }
+        }
+        for (int i = 0; i < lac.length; i++)
+        {
+            if (!lac[i] || g.fixe()[i] || g.sol()[i] >= hauteur || Math.hypot(i % largeur - cx, i / largeur - cz) > 2.0 * plat)
+            {
+                continue;
+            }
+            double d = Double.MAX_VALUE;
+            for (final int s : socle)
+            {
+                d = Math.min(d, Math.hypot(i % largeur - s % largeur, i / largeur - s / largeur));
+            }
+            // La largeur où la pente de berges() a rattrapé l'hôtel de ville
+            final double avant = d - 2;
+            lac[i] = avant > 0 && avant + avant * avant / BERGE >= hauteur - g.sol()[i];
+        }
+        return lac;
+    }
+
+    /**
+     * Un bras étroit entre des rives hautes, dont toutes les issues donnent sur la même eau, n'est pas du lac : c'est une
+     * faille où la mer est entrée, elle restait ouverte à dix blocs de l'hôtel de ville (contre-visite 4). Une rivière, qui
+     * relie deux eaux ou sort de la carte, continue de passer.
      */
     private static void bras(final Grille g, final boolean[] lac)
     {
@@ -301,6 +336,19 @@ public final class Lissage
                 if (v >= 0)
                 {
                     large[v] = true;
+                }
+            }
+        }
+        // Les recoins de la rive tiennent à l'eau large : sinon ils se touchent tout le long de la côte, et le bras a cent issues
+        for (int pas = 0; pas < RECOIN; pas++)
+        {
+            final boolean[] avant = large.clone();
+            for (int i = 0; i < n; i++)
+            {
+                for (final int[] c : lac[i] && !avant[i] ? COTES : new int[0][])
+                {
+                    final int v = voisine(g, i, c);
+                    large[i] |= v >= 0 && avant[v];
                 }
             }
         }
@@ -334,7 +382,8 @@ public final class Lissage
                     issues.add(file[k]);
                 }
             }
-            if (fin < BRAS || !uneSeule(g, issues) || !crevasse(g, file, fin))
+            // Sans aucune issue, c'est un fossé : bouché même entre des rives basses
+            if (!issues.isEmpty() && (fin < BRAS || !uneSeule(g, issues) && !memeEau(g, issues, large) || !crevasse(g, file, fin)))
             {
                 continue;
             }
@@ -343,6 +392,46 @@ public final class Lissage
                 lac[file[k]] = false;
             }
         }
+    }
+
+    /** Vrai si ces issues donnent toutes, sans passer par le bras, sur une seule étendue d'eau large. */
+    private static boolean memeEau(final Grille g, final ArrayDeque<Integer> issues, final boolean[] large)
+    {
+        final java.util.Set<Integer> reste = new java.util.HashSet<>();
+        for (final int i : issues)
+        {
+            for (final int[] c : COTES)
+            {
+                final int v = voisine(g, i, c);
+                if (v < 0)
+                {
+                    return false;
+                }
+                if (large[v])
+                {
+                    reste.add(v);
+                }
+            }
+        }
+        final boolean[] vue = new boolean[large.length];
+        final ArrayDeque<Integer> file = new ArrayDeque<>();
+        file.add(reste.iterator().next());
+        vue[file.peek()] = true;
+        while (!file.isEmpty() && !reste.isEmpty())
+        {
+            final int i = file.poll();
+            reste.remove(i);
+            for (final int[] c : COTES)
+            {
+                final int v = voisine(g, i, c);
+                if (v >= 0 && large[v] && !vue[v])
+                {
+                    vue[v] = true;
+                    file.add(v);
+                }
+            }
+        }
+        return reste.isEmpty();
     }
 
     /** Vrai si ces colonnes se touchent toutes de proche en proche, à une colonne d'écart près. */
