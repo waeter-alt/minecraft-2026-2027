@@ -59,6 +59,8 @@ public final class BuildModeScreen extends Screen
 
     private final List<Button> buttons = new ArrayList<>();
     private final List<int[]> panels = new ArrayList<>();
+    /** Those of {@link #panels} that let the mouse through. */
+    private final List<int[]> plaques = new ArrayList<>();
     private long lastFrame;
     private long lastSent;
     private boolean orbiting;
@@ -151,6 +153,7 @@ public final class BuildModeScreen extends Screen
         hideChecks = !BuildMode.placed() && overUi(mouseX, mouseY);
         buttons.clear();
         panels.clear();
+        plaques.clear();
         if (!BuildMode.forPath() && !BuildMode.forTerra())
         {
             fr.kodistan.interregne.client.colony.BuildingNames.draw(graphics, AerialCamera::ecran);
@@ -313,8 +316,11 @@ public final class BuildModeScreen extends Screen
         catalogueButton(graphics, mouseX, mouseY, PAD + 6, cy + 1, inner);
         y += headH + GAP;
 
+        // The dock already says this one, in red
+        final String enBas = BuildMode.worst() != Ui.State.BAD || BuildMode.forSupplies() && !BuildMode.placed() ? null : PlacementCheck.refus(BuildMode.checks());
         // Only what is wrong with the spot: when all is well the ghost's green ground says so
-        final List<PlacementCheck.Row> problems = hideChecks ? List.of() : BuildMode.checks().stream().filter(row -> row.state() != Ui.State.OK && !row.text().isEmpty()).toList();
+        final List<PlacementCheck.Row> problems = hideChecks ? List.of() : BuildMode.checks().stream()
+          .filter(row -> row.state() != Ui.State.OK && !row.text().isEmpty() && !row.text().equals(enBas)).toList();
         if (!problems.isEmpty())
         {
             // Each reason whole, on as many lines as it needs: « La caserne doit tenir d… » hid the end (naif-2, 100)
@@ -707,8 +713,11 @@ public final class BuildModeScreen extends Screen
         {
             graphics.drawString(font, lines.get(i), x + (w - font.width(lines.get(i))) / 2, top + (h - lines.size() * 10) / 2 + 1 + i * 10, color, false);
         }
-        panels.add(new int[] {x, top, w, h});
-        return new int[] {x, top, w, h};
+        // It only informs: a click there aims at the ground behind it
+        final int[] plaque = {x, top, w, h};
+        panels.add(plaque);
+        plaques.add(plaque);
+        return plaque;
     }
 
     /**
@@ -730,8 +739,11 @@ public final class BuildModeScreen extends Screen
         final float[] vert = BuildMode.couleur();
         lx = pastille(graphics, lx, ly, 0xFF000000 | (int) (vert[0] * 255) << 16 | (int) (vert[1] * 255) << 8 | (int) (vert[2] * 255), LEGENDE_COMBLE);
         pastille(graphics, lx + 6, ly, SolApercu.TERRE_ARGB, LEGENDE_CREUSE);
-        panels.add(new int[] {x, top, w, h});
-        return new int[] {x, top, w, h};
+        // It only informs: a click there aims at the ground behind it
+        final int[] plaque = {x, top, w, h};
+        panels.add(plaque);
+        plaques.add(plaque);
+        return plaque;
     }
 
     private static final String LEGENDE_COMBLE = "comblé";
@@ -1160,6 +1172,10 @@ public final class BuildModeScreen extends Screen
     {
         for (final int[] panel : panels)
         {
+            if (plaques.contains(panel))
+            {
+                continue;
+            }
             if (Ui.inside(mouseX, mouseY, panel[0], panel[1], panel[2], panel[3]))
             {
                 return true;

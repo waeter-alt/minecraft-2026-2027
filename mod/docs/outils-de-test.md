@@ -152,6 +152,7 @@ ONESHOT_SLOTS=1 bash ~/.claude/skills/oneshot/heavy.sh "banc fps" -- bash tools/
 - Variables : `MONDE`, `MODESTE=1` (distance 8, 3 Go, 4 cœurs : une approximation, la carte graphique reste celle de la machine), `DH=0`, `DHRAYON=128`, `SHADERS=1`, `COUPER="motif de jar"`, `PROFIL=1` (piles d'appels, lues par `python tools/fpsbanc/piles.py run/fps-banc/<nom> <mesure>`).
 - Scénarios : `tools/fpsbanc/*.txt`, un ordre par ligne (liste dans `client/dev/BancFps.java`).
 - `parcours` et `fondation` ne mesurent rien : ils jouent la pose à la souris (bâtiment unique, maison, pente ; hôtel de ville puis étapes du tuto avec `TUTO=true NEUF=1`, un joueur sans ville) et laissent une capture par étape, à regarder.
+- `refus` (prix, manque d'argent, un seul Échap, outil ouvert loin de la ville), `pose2` (côté de l'entrée, R, choix de culture annulé, vue dézoomée ; `STYLE=Fortress`) et `casino` : captures à regarder aussi. Ordres utiles : `ecrire <texte>` dans la fenêtre ouverte, `hutte <type>` ouvre l'écran d'une hutte de la ville, `etat` écrit l'écran et la vue dans `done.txt`.
 - Plusieurs passages sous un seul verrou : `bash tools/fps_lot.sh "DH=0 monde sans-dh" "PROFIL=1 pose apres-pose"`. Objets créés entre deux captures mémoire : `tools/fpsbanc/objets.py`.
 - `pose` et `parcours` visent l'emplacement 262 72 2835. Avec `Couronne_vacante` (celui d'un clone) il n'y a pas de ville autour : on mesure le fantôme et le sol, pas les fantômes voisins. Pour ceux-ci : `MONDE=<une save avec une ville à cet endroit>`.
 

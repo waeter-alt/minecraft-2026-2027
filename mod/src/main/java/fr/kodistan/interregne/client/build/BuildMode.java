@@ -149,6 +149,8 @@ public final class BuildMode
     private static long ordreA;
     private static int avantOrdre;
     private static boolean refuse;
+    /** The farm's crop window was closed without a choice: the ghost comes back once the hut is gone. */
+    private static boolean annulee;
     /** The screen of the tick before, to know which window has just closed over the view. */
     @Nullable
     private static net.minecraft.client.gui.screens.Screen avant;
@@ -593,9 +595,11 @@ public final class BuildMode
         }
         final RotationMirror rotation = RenderingCache.getOrCreateBlueprintPreviewData(key).getRotationMirror();
         final int next = Math.floorMod(variantIndex + step, variants.size());
+        final BlockPos milieu = milieu();
         if (load(variants.get(next), rotation))
         {
             variantIndex = next;
+            surface = milieu == null ? surface : centrer(milieu);
             applyPosition();
         }
     }
@@ -773,7 +777,7 @@ public final class BuildMode
         {
             if (hasBuilding() && !placed)
             {
-                surface = hit.getBlockPos();
+                surface = centrer(hit.getBlockPos());
                 applyPosition();
             }
         }
@@ -792,6 +796,7 @@ public final class BuildMode
         ordreA = Util.getMillis();
         avantOrdre = poses;
         refuse = false;
+        annulee = false;
         chantier = footprint();
         range = RenderingCache.removeBlueprint(key);
         encore = autre;
@@ -834,12 +839,19 @@ public final class BuildMode
      */
     static boolean refusRecu()
     {
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (annulee && regarde() && range != null && range.getPos() != null && minecraft.level != null && !apparu()
+              && !(minecraft.level.getBlockEntity(range.getPos()) instanceof com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding))
+        {
+            annulee = false;
+            reprendre(true);
+            return true;
+        }
         if (!refuse)
         {
             return false;
         }
         refuse = false;
-        final Minecraft minecraft = Minecraft.getInstance();
         if (!regarde() || range == null || apparu() || hut && minecraft.level != null && range.getPos() != null
               && minecraft.level.getBlockEntity(range.getPos()) instanceof com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding)
         {
@@ -898,10 +910,34 @@ public final class BuildMode
         }
         else if (hasBuilding())
         {
-            surface = hit.getBlockPos();
+            surface = centrer(hit.getBlockPos());
             applyPosition();
             placed = true;
         }
+    }
+
+    /** Where the ground block under the anchor goes for the middle of the footprint to be on this block. */
+    private static BlockPos centrer(final BlockPos milieu)
+    {
+        final Blueprint plan = RenderingCache.getOrCreateBlueprintPreviewData(key).getBlueprint();
+        if (plan == null)
+        {
+            // Not read yet: the mouse centres it on the next frame
+            return milieu;
+        }
+        final BlockPos ancre = plan.getPrimaryBlockOffset();
+        return milieu.offset(ancre.getX() - (plan.getSizeX() - 1) / 2, 0, ancre.getZ() - (plan.getSizeZ() - 1) / 2);
+    }
+
+    /** The reverse of {@link #centrer}: the block in the middle of the footprint, or null without a place. */
+    @Nullable
+    private static BlockPos milieu()
+    {
+        if (surface == null || !hasBuilding())
+        {
+            return null;
+        }
+        return surface.subtract(centrer(BlockPos.ZERO));
     }
 
     /** Sets the ghost down where it is, if it has a place. */
@@ -1011,9 +1047,12 @@ public final class BuildMode
     {
         if (hasBuilding())
         {
+            // Around its middle: about the hut block, it would jump off the spot chosen
+            final BlockPos milieu = milieu();
             RenderingCache.getOrCreateBlueprintPreviewData(key).rotate(rotation);
-            if (terra())
+            if (milieu != null)
             {
+                surface = centrer(milieu);
                 applyPosition();
             }
         }
@@ -1023,9 +1062,12 @@ public final class BuildMode
     {
         if (hasBuilding())
         {
+            // Around its middle: about the hut block, it would jump off the spot chosen
+            final BlockPos milieu = milieu();
             RenderingCache.getOrCreateBlueprintPreviewData(key).mirror();
-            if (terra())
+            if (milieu != null)
             {
+                surface = centrer(milieu);
                 applyPosition();
             }
         }
@@ -1278,6 +1320,7 @@ public final class BuildMode
             message = event.getMessage();
             messageAt = Util.getMillis();
             // Noted here: the next line, or a window opened meanwhile, must not hide it
+            annulee |= regarde() && fr.kodistan.interregne.colony.FarmChoice.ANNULEE.equals(message.getString());
             refuse |= regarde() && messageAt - ordreA < REFUS_MS && BuildModeScreen.refus(message);
         }
     }
@@ -1336,6 +1379,11 @@ public final class BuildMode
             if (!path && !terraOutil && footprint() != null && terra() && nouveauSol(SolApercu.plan()))
             {
                 SolApercu.dessinerFosse(event, placed);
+            }
+            final BoundingBox emprise = path || terraOutil || surface == null ? null : footprint();
+            if (emprise != null)
+            {
+                SolApercu.percer(event, emprise, surface.getY());
             }
             return;
         }

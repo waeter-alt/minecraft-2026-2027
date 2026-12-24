@@ -51,6 +51,7 @@ printf 'world=%s\nsize=%s\ndistance=%s\nsimulation=%s\ntuto=%s\nprofil=%s\n' "$C
 [ "${DH:-1}" = 1 ] && DHM=DEFAULT || DHM=DISABLED
 sed -i -E "s/^(\s*rendererMode = )\"[A-Z_]+\"/\1\"$DHM\"/" "$C/config/DistantHorizons.toml"
 [ -n "${DHRAYON:-}" ] && sed -i -E "s/^(\s*lodChunkRenderDistanceRadius = )[0-9]+/\1$DHRAYON/" "$C/config/DistantHorizons.toml"
+grep -q "^shaderPack=" "$C/config/iris.properties" || echo "shaderPack=" >> "$C/config/iris.properties"
 if [ "${SHADERS:-0}" = 1 ]; then sed -i "s/^enableShaders=.*/enableShaders=true/; s/^shaderPack=.*/shaderPack=$(cd $C/shaderpacks && ls Solas*.zip | head -1)/" "$C/config/iris.properties"
 else sed -i "s/^enableShaders=.*/enableShaders=false/" "$C/config/iris.properties"; fi
 sed -i "/^solo:$COPIE=/d" "$C/interregne-styles.txt" 2>/dev/null

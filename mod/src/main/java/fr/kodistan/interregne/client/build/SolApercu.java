@@ -738,6 +738,59 @@ public final class SolApercu
     }
 
     /**
+     * The ghost shows whole in a forest: over its footprint, what the screen holds in front of its volume (crowns, the ground's
+     * own surface) is pushed back in depth to the far side of that volume, so that the ghost Structurize draws next covers it.
+     * Nothing changes colour here, and the world stays as it is around the ghost.
+     *
+     * @param sol the ground block the building stands on
+     */
+    static void percer(final RenderLevelStageEvent event, final BoundingBox boite, final int sol)
+    {
+        final Vec3 camera = event.getCamera().getPosition();
+        // Just under the top of the ground: the plan's own ground layer wins over the real one, what lies below stays hidden
+        final float y0 = (float) (sol + 0.9 - camera.y);
+        final float y1 = (float) (boite.maxY() + 1 - camera.y);
+        final float x0 = (float) (boite.minX() - camera.x);
+        final float x1 = (float) (boite.maxX() + 1 - camera.x);
+        final float z0 = (float) (boite.minZ() - camera.z);
+        final float z1 = (float) (boite.maxZ() + 1 - camera.z);
+        if (y0 >= 0 || y1 <= y0)
+        {
+            return;
+        }
+        final Matrix4f m = event.getPoseStack().last().pose();
+        final RenderType type = Types.percee();
+        final com.mojang.blaze3d.vertex.BufferBuilder out = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(type.mode(), type.format());
+        // Only the faces turned away from the camera: one at most per pixel
+        quad(out, m, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1);
+        if (x0 < 0)
+        {
+            quad(out, m, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0);
+        }
+        if (x1 > 0)
+        {
+            quad(out, m, x1, y0, z0, x1, y0, z1, x1, y1, z1, x1, y1, z0);
+        }
+        if (z0 < 0)
+        {
+            quad(out, m, x0, y0, z0, x1, y0, z0, x1, y1, z0, x0, y1, z0);
+        }
+        if (z1 > 0)
+        {
+            quad(out, m, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1);
+        }
+        type.draw(out.buildOrThrow());
+    }
+
+    private static void quad(final com.mojang.blaze3d.vertex.BufferBuilder out, final Matrix4f m, final float... p)
+    {
+        for (int i = 0; i < 12; i += 3)
+        {
+            out.addVertex(m, p[i], p[i + 1], p[i + 2]).setColor(0xFFFFFFFF);
+        }
+    }
+
+    /**
      * The ghost's new ground out of its footprint, in the colour of its checks, stronger once the ghost is set down: the fills
      * and their sides (stage AFTER_TRANSLUCENT_BLOCKS, the pit is drawn before). The columns of a refusal that still exists (deep
      * water, lava, rift) are tinted red.
@@ -1257,6 +1310,8 @@ public final class SolApercu
         private static RenderType fosseProfondeur;
         @Nullable
         private static RenderType fosse;
+        @Nullable
+        private static RenderType percee;
 
         private Types()
         {
@@ -1315,6 +1370,22 @@ public final class SolApercu
                     .createCompositeState(false));
             }
             return fosseProfondeur;
+        }
+
+        /** Depth only, and only further away than what the screen holds ({@link SolApercu#percer}). */
+        static RenderType percee()
+        {
+            if (percee == null)
+            {
+                percee = create("interregne_sol_apercu_percee", com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR,
+                  com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, 1024, false, false, CompositeState.builder()
+                    .setShaderState(POSITION_COLOR_SHADER)
+                    .setCullState(NO_CULL)
+                    .setDepthTestState(GREATER_DEPTH_TEST)
+                    .setWriteMaskState(DEPTH_WRITE)
+                    .createCompositeState(false));
+            }
+            return percee;
         }
 
         /** The pit's second pass: opaque faces where they are the nearest of the pit. */
