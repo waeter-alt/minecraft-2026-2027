@@ -149,6 +149,8 @@ public final class BuildMode
     private static boolean encore;
     /** How long after the order a red line of the server is taken for its refusal. */
     private static final long REFUS_MS = 5000;
+    /** The second click of a double click on « Construire » would land on « Quitter », which takes its place. */
+    private static final long DOUBLE_CLIC_MS = 500;
     /** Past this without the building in the town, « Poser encore » is offered whatever the building. */
     private static final long SANS_NOUVELLE_MS = 3000;
     private static long ordreA;
@@ -822,6 +824,12 @@ public final class BuildMode
         return chantier != null;
     }
 
+    /** The order has only just left: a click now is still the one that sent it. */
+    static boolean vientDeCommander()
+    {
+        return regarde() && Util.getMillis() - ordreA < DOUBLE_CLIC_MS;
+    }
+
     /** Watching, and another of the same building may be placed: the ghost never comes back by itself, it would hide the site. */
     static boolean encore()
     {
@@ -1259,6 +1267,12 @@ public final class BuildMode
             }
         }
         return lignes;
+    }
+
+    /** Whether the ghost stands where the server would refuse it: the dock says why. */
+    public static boolean refuse()
+    {
+        return hasBuilding() && hasPosition() && worst() == Ui.State.BAD;
     }
 
     /**

@@ -193,6 +193,7 @@ class ConseilsChoixTest
         assertEquals(Anchors.BUILD_DOCK, valider.ancre(), "les deux boutons du dock");
         assertEquals("Bien placé ? Construis.", valider.texte());
         assertNull(Acte1.construction(avec(ctx, "pose", "oui", "batiment", "townhall")), "endroit refusé : rien ne pousse à construire");
+        assertNull(Acte1.construction(avec(ctx, "pose", "non", "refuse", "oui", "batiment", "townhall")), "endroit en rouge sous la souris");
     }
 
     @Test
@@ -391,7 +392,7 @@ class ConseilsChoixTest
         assertEquals(Anchors.card("mine_couronnes"),
           Acte1.catalogue(avec(cale, "categorie", "ECONOMY", "selection", "", "ouvrirCible", "mine_couronnes", "categorieOuvrir", "ECONOMY")).ancre());
         // Stuck: the category's frame says where
-        assertEquals("La mine : dans « Économie ».", Acte1.catalogue(avec(ctx, "categorie", "FOOD", "selection", "", "ouvrirCible", "mine_couronnes",
+        assertEquals("La mine, à ouvrir dans « Économie ».", Acte1.catalogue(avec(ctx, "categorie", "FOOD", "selection", "", "ouvrirCible", "mine_couronnes",
           "categorieOuvrir", "ECONOMY", "nomCible", "La mine", "nomCategorie", "Économie").cale(true)).texte());
     }
 

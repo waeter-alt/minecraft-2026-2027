@@ -568,7 +568,10 @@ public final class BuildModeScreen extends Screen
             lineW = Math.max(lineW, w);
             graphics.drawString(font, lines.get(i), left + (room - w) / 2, top + i * 10, KEYS_COLOR, true);
         }
-        panels.add(new int[] {left + (room - lineW) / 2, top, lineW, h});
+        // It only informs: the ghost follows the mouse under it, and a click there aims at the ground behind it
+        final int[] ligne = {left + (room - lineW) / 2, top, lineW, h};
+        panels.add(ligne);
+        plaques.add(ligne);
         // The tutorial's arrow, under the dock, hid « R tourner »
         Anchors.mark(Anchors.PAIR_SECOND, left + (room - lineW) / 2, top, lineW, h);
         return top - 3;
@@ -1089,7 +1092,7 @@ public final class BuildModeScreen extends Screen
             // Red for a refusal alone: the site started, done or paid is green, any other line (the town's region) neutral
             final boolean bon = bonneNouvelle(refusal);
             final boolean non = refus(refusal);
-            bubble(graphics, font.split(non ? refusal : Component.literal(refusal.getString()), room), left, PAD,
+            bubble(graphics, font.split(Component.literal(refusal.getString()), room), left, PAD,
               bon ? Palette.GREEN_SOFT : non ? Palette.RED_SOFT : Palette.AMBER_SOFT, bon ? Palette.GREEN : non ? Palette.RED : Palette.AMBER);
         }
     }
@@ -1371,6 +1374,10 @@ public final class BuildModeScreen extends Screen
     {
         if (button == 0)
         {
+            if (BuildMode.vientDeCommander())
+            {
+                return true;
+            }
             for (final Button b : buttons)
             {
                 if (Ui.inside(mouseX, mouseY, b.x, b.y, b.width, b.height))

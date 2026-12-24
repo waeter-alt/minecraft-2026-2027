@@ -98,7 +98,7 @@ public final class Acte1
             final String categorie = ctx.fait("categorieOuvrir", null);
             if (categorie != null && !categorie.equals(ctx.fait("categorie", "")))
             {
-                return ctx.cale() ? Conseil.sur("cat.ouvrir.categorie", Anchors.category(categorie), ouEst(ctx))
+                return ctx.cale() ? Conseil.sur("cat.ouvrir.categorie", Anchors.category(categorie), aOuvrir(ctx))
                          : Conseil.cadre("cat.ouvrir.categorie", Anchors.category(categorie));
             }
             return Conseil.cadre("cat.ouvrir.carte", Anchors.card(ouvrir));
@@ -193,6 +193,14 @@ public final class Acte1
         };
     }
 
+    /** The building stands already: « Entrepôt : dans … » read as one still to build (contre-visite 3). */
+    private static String aOuvrir(final Contexte ctx)
+    {
+        final String nom = ctx.fait("nomCible", null);
+        final String categorie = ctx.fait("nomCategorie", null);
+        return nom != null && categorie != null ? nom + ", à ouvrir dans « " + categorie + " »." : ETOILES;
+    }
+
     private static String ouEst(final Contexte ctx)
     {
         final String nom = ctx.fait("nomCible", null);
@@ -258,6 +266,11 @@ public final class Acte1
         if (action(tache, Parcours.DECORE) && pose && ctx.visible(Anchors.BUILD_CONFIRM))
         {
             return Conseil.cadre("pose.decoration.valider", Anchors.BUILD_CONFIRM);
+        }
+        if (ctx.oui("refuse"))
+        {
+            // « Choisis l'endroit, puis clique » over a spot in red
+            return null;
         }
         if (guide(ctx) && (batiment.isEmpty() || batiment.equals("townhall")))
         {
