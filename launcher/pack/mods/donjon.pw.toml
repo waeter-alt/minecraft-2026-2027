@@ -1,9 +1,9 @@
 name = "Donjons (mod de Luca)"
-filename = "donjon-4.46.0.jar"
+filename = "donjon-4.47.0.jar"
 side = "both"
 pin = true
 
 [download]
-url = "https://raw.githubusercontent.com/waeter-alt/minecraft-2026-2027/main/launcher/pack/files/donjon-4.46.0.jar"
+url = "https://raw.githubusercontent.com/waeter-alt/minecraft-2026-2027/main/launcher/pack/files/donjon-4.47.0.jar"
 hash-format = "sha512"
-hash = "e33c744e46861b2d5c8f93436f22ed19e5396891960271fde81094a33d59d0993216d1a3be706217c69960ea067b536b17772c7da577054bb1f20e26be134fea"
+hash = "db2df90470b890799ad96adcb0bc03749e26547581a9352edc7b5fcf68bb55bbd77cb17a1084474f5839d11fff2f22a7977569717a37856113e2fcc35f48959a"
