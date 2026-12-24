@@ -346,7 +346,8 @@ public final class ClientAdmin
             donjons = new AdminDonjonsPayload(List.of(
               new AdminDonjonsPayload.DonjonRow("donjon_1", "Donjon 1", "", false, List.of(), List.of()),
               new AdminDonjonsPayload.DonjonRow("donjon_2", "Donjon 2", "", false, List.of(), List.of()),
-              new AdminDonjonsPayload.DonjonRow("donjon_3", "Donjon 3", "", false, List.of(), List.of())));
+              new AdminDonjonsPayload.DonjonRow("donjon_3", "Donjon 3", "", false, List.of(), List.of()),
+              new AdminDonjonsPayload.DonjonRow("donjon_4", "Donjon 4", "", false, List.of(), List.of())));
             chantiers = new AdminChantiersPayload(-1, List.of());
             journal = new AdminJournalPayload(0, 0, AdminJournalPayload.FILTRE_TOUT, List.of());
             return;
@@ -413,7 +414,8 @@ public final class ClientAdmin
             List.of(new AdminDonjonsPayload.FileRow("Joueur_3", 95), new AdminDonjonsPayload.FileRow("Joueur_4", 40),
               new AdminDonjonsPayload.FileRow("Bartholomew_1987", 12)), List.of("Joueur_5", "Joueur_6", "Joueur_7")),
           new AdminDonjonsPayload.DonjonRow("donjon_2", "Donjon 2", "minecraft:overworld · 1200 64 -300", false, List.of(), List.of()),
-          new AdminDonjonsPayload.DonjonRow("donjon_3", "Donjon 3", "", false, List.of(), List.of())));
+          new AdminDonjonsPayload.DonjonRow("donjon_3", "Donjon 3", "", false, List.of(), List.of()),
+          new AdminDonjonsPayload.DonjonRow("donjon_4", "Donjon 4", "", false, List.of(), List.of())));
 
         chantiers = new AdminChantiersPayload(1, List.of(
           new AdminChantiersPayload.ChantierRow(0L, AdminChantiersPayload.BATIMENT, "Hôtel de ville", 3, 42, true),

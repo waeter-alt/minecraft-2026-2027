@@ -30,6 +30,9 @@
     "axis=x,portail=9": {
       "model": "interregne:block/portail_donjon"
     },
+    "axis=x,portail=10": {
+      "model": "interregne:block/portail_donjon"
+    },
     "axis=z,portail=0": {
       "model": "interregne:block/portail_arene",
       "y": 90
@@ -67,6 +70,10 @@
       "y": 90
     },
     "axis=z,portail=9": {
+      "model": "interregne:block/portail_donjon",
+      "y": 90
+    },
+    "axis=z,portail=10": {
       "model": "interregne:block/portail_donjon",
       "y": 90
     }

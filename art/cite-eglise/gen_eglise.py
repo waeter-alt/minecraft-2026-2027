@@ -192,7 +192,7 @@ def blockstate(b):
     if b["kind"] == "portail":
         v = {}
         for axis, y in (("x", 0), ("z", 90)):
-            for i in range(10):
+            for i in range(11):
                 model = mid("portail_arene" if i < 7 else "portail_donjon")
                 v[f"axis={axis},portail={i}"] = {"model": model} if y == 0 else {"model": model, "y": y}
         return {"variants": v}

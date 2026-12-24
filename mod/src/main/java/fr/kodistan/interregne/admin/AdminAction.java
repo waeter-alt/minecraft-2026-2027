@@ -16,7 +16,7 @@ public enum AdminAction
     TP_VILLE(2, 0, 0, true),
     /** cible = arena id. Puts the admin in spectator. */
     TP_ARENE(3, 0, 0, false),
-    /** cible = donjon_1…donjon_3. */
+    /** cible = donjon_1…donjon_4. */
     TP_DONJON(4, 0, 0, false),
     /** cible = UUID of a player online. */
     TP_JOUEUR(5, 0, 0, false),
@@ -49,9 +49,9 @@ public enum AdminAction
     BOUCLIER_POSER(20, 60, 7 * 24 * 3600, true),
     /** cible = town id. */
     BOUCLIER_RETIRER(21, 0, 0, true),
-    /** cible = donjon_1…donjon_3. */
+    /** cible = donjon_1…donjon_4. */
     DONJON_VIDER_FILE(22, 0, 0, false),
-    /** cible = donjon_1…donjon_3. */
+    /** cible = donjon_1…donjon_4. */
     DONJON_RAMENER(23, 0, 0, false),
     /** cible = title (1 to 60 characters), arg = text (0 to 180). Sent as a banner to every player. */
     ANNONCE(24, 0, 0, false),

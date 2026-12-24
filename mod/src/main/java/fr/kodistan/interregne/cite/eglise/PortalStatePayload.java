@@ -27,7 +27,7 @@ public record PortalStatePayload(int entity, List<Row> rows, String notice, bool
     public static final int CLOSED      = 4;
 
     /**
-     * @param dungeon whether it is one of the three dungeons (else the arena);
+     * @param dungeon whether it is one of the four dungeons (else the arena);
      * @param status  {@link #ACTIVE}, {@link #SOON}, {@link #UNAVAILABLE}, {@link #PREPARING} or {@link #CLOSED};
      * @param queue   how many people wait for a dungeon; for the arena, how many play in it;
      * @param mine    this player's place in its line (1 = next), 0 when not waiting for it;

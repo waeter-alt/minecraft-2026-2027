@@ -59,6 +59,13 @@ public final class CiteSpawns extends SavedData
         return current.containsKey(key);
     }
 
+    /** The entity a marker was brought to life as, null when it never was. */
+    @Nullable
+    public UUID entity(final String key)
+    {
+        return current.get(key);
+    }
+
     /**
      * Brings a marker to life at this world position; returns what it made, or null when it could not (unknown id).
      */

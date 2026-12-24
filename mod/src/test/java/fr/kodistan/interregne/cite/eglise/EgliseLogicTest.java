@@ -44,7 +44,7 @@ class EgliseLogicTest
             final List<String> warnings = new ArrayList<>();
             final Map<String, PortalConfig.Entry> config = PortalConfig.parse(JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)), warnings::add);
             assertEquals(List.of(), warnings, "the shipped file must read without a warning");
-            assertEquals(4, PortalDefs.all().size());
+            assertEquals(5, PortalDefs.all().size());
             assertEquals(PortalDefs.all().size(), config.size());
             for (final PortalDefs.Def def : PortalDefs.all())
             {
@@ -213,7 +213,7 @@ class EgliseLogicTest
     {
         final GroupPosts posts = new GroupPosts();
         assertFalse(posts.post(post(A, false, 8, 0), 0), "there are only seven arenas");
-        assertFalse(posts.post(post(A, true, 4, 0), 0), "and three dungeons");
+        assertFalse(posts.post(post(A, true, 5, 0), 0), "and four dungeons");
         assertFalse(posts.post(post(A, true, -1, 0), 0));
         for (int i = 0; i < GroupPosts.MAX_POSTS; i++)
         {

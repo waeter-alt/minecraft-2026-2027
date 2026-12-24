@@ -11,11 +11,11 @@ import java.util.List;
  */
 public record AdminDonjonsPayload(List<DonjonRow> donjons) implements CustomPacketPayload
 {
-    public static final int MAX       = 3;
+    public static final int MAX       = fr.kodistan.interregne.cite.eglise.PortalDefs.DUNGEONS;
     public static final int MAX_NOMS  = 64;
 
     /**
-     * @param defId       donjon_1…donjon_3
+     * @param defId       donjon_1…donjon_4
      * @param destination where the portal leads ("" when not set)
      * @param dediee      the destination is a dimension of its own, so "players inside" means something
      * @param file        the queue, in order

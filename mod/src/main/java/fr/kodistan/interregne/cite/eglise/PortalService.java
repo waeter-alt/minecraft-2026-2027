@@ -107,7 +107,7 @@ public final class PortalService
      * The arena the portal shows: the open one, else the one being placed, else the one that failed; null when none.
      */
     @Nullable
-    private static ArenaDefinition shownArena()
+    static ArenaDefinition shownArena()
     {
         final String id = switch (ArenaRuntime.status())
         {

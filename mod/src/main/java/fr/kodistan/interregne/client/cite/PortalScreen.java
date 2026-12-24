@@ -16,7 +16,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.List;
 
 /**
- * The portal keeper's window: what the four portals of the hall are, which ones are open, and a line to wait in for the
+ * The portal keeper's window: what the five portals of the hall are, which ones are open, and a line to wait in for the
  * closed dungeons. An open portal has an "Entrer" button; a closed dungeon "S'inscrire", then "Quitter" once you are in
  * its line. The arena row names the arena open now and how many play in it; while it is being placed it says "En
  * préparation", closed "Fermée", its button grey with the server's reason. A portal whose dimension is missing says
@@ -47,7 +47,7 @@ public final class PortalScreen extends PageScreen
 
     /**
      * UiShot (screen=portails): the arena with the longest name, open with 3 players; one dungeon open, one closed with
-     * a line you are in, one whose dimension is missing.
+     * a line you are in, two not open yet.
      */
     public static void openForUiShot()
     {
@@ -71,7 +71,8 @@ public final class PortalScreen extends PageScreen
           new PortalStatePayload.Row(0, name, false, arena, arena == PortalStatePayload.ACTIVE ? 3 : 0, 0, why),
           new PortalStatePayload.Row(7, "Donjon Suspendu", true, PortalStatePayload.ACTIVE, 0, 0, ""),
           new PortalStatePayload.Row(8, "Donjon de la Station", true, PortalStatePayload.PREPARING, 2, 1, ""),
-          new PortalStatePayload.Row(9, "Tour des Souffles", true, PortalStatePayload.SOON, 0, 0, "Tour des Souffles n'est pas encore ouvert."));
+          new PortalStatePayload.Row(9, "Tour des Souffles", true, PortalStatePayload.SOON, 0, 0, "Tour des Souffles n'est pas encore ouvert."),
+          new PortalStatePayload.Row(10, "Quatrième donjon", true, PortalStatePayload.SOON, 0, 0, "Quatrième donjon n'est pas encore ouvert."));
         final String notice = arena == PortalStatePayload.ACTIVE ? "" : why;
         Minecraft.getInstance().setScreen(new PortalScreen(new PortalStatePayload(-1, rows, notice, arena == PortalStatePayload.ACTIVE)));
     }

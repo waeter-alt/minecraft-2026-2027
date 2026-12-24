@@ -9,14 +9,14 @@ import net.minecraft.world.level.block.CandleBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * The portal hall, under the nave: a long vaulted room reached by a wide stair from the porch, with four gates set into
- * its two long walls (the arena of the day in red and gold, three dungeons in violet and black), a dais at the far end
+ * The portal hall, under the nave: a long vaulted room reached by a wide stair from the porch, with five gates set into
+ * its two long walls (the arena of the day in red and gold, four dungeons in violet and black), a dais at the far end
  * where the portal keeper stands before a giant gem, and floating books. Each gate is a stone frame around a
  * {@link PortalBlock} surface that carries its portal's index.
  *
  * <p>The hall is x 8…18 between the frames' planes (x 7 and x 19), z 6…38, floor at h {@value #FLOOR}, its ceiling the
  * nave's floor. Each wall has five bays between the jambs {@link #JAMBS}, counted from the dais. West wall: the arena
- * portal, a bay twice as wide over bays 2 and 3; east wall: dungeons 1 to 3 in bays 2 to 4. The other bays are niches
+ * portal, a bay twice as wide over bays 2 and 3; east wall: dungeons 1 to 4 in bays 2 to 5. The other bays are niches
  * (banner, brazier, benches) that keep the rhythm of the jambs and their lanterns.
  */
 final class SalleDesPortails
@@ -90,16 +90,27 @@ final class SalleDesPortails
         {
             niche(true, JAMBS[n]);
         }
-        for (final int n : new int[] {0, 4})
-        {
-            niche(false, JAMBS[n]);
-        }
+        niche(false, JAMBS[0]);
         arenaGate();
-        for (int i = 0; i < PortalDefs.DUNGEONS; i++)
+        for (final PortalDefs.Def def : PortalDefs.all())
         {
-            final PortalDefs.Def def = PortalDefs.byId("donjon_" + (i + 1));
-            gate(false, JAMBS[1 + i], def.index());
+            if (def.dungeon())
+            {
+                dungeonGate(def);
+            }
         }
+    }
+
+    /** Dungeon n's gate, alone: also drawn in the worlds made before the hall had it ({@link PortailsEnPlace}). */
+    void dungeonGate(final PortalDefs.Def def)
+    {
+        gate(false, jamb(def), def.index());
+    }
+
+    /** The first jamb of a dungeon's bay on the east wall: dungeon 1 in bay 2, and so on toward the stair. */
+    static int jamb(final PortalDefs.Def def)
+    {
+        return JAMBS[PortalDefs.all().indexOf(def)];
     }
 
     /**

@@ -101,7 +101,7 @@ public final class PortalConfig extends SimplePreparableReloadListener<Map<Strin
             final String id = e.getKey();
             if (PortalDefs.byId(id) == null)
             {
-                warn.accept(id + " n'est pas un portail de la salle (arene, donjon_1…donjon_3), ignoré");
+                warn.accept(id + " n'est pas un portail de la salle (arene, donjon_1…donjon_4), ignoré");
                 continue;
             }
             if (!e.getValue().isJsonObject())

@@ -252,7 +252,7 @@ public final class EgliseTests
             PortalService.onAction(new PortalActionPayload(keeper.getId(), PortalActionPayload.LEAVE, 0), from(near));
             expect(helper, 0, PortalService.QUEUES.size(D1), "leaving the line");
 
-            expect(helper, 4, PortalService.state(near, keeper.getId(), "", true).rows().size(), "the window lists the four portals");
+            expect(helper, 5, PortalService.state(near, keeper.getId(), "", true).rows().size(), "the window lists the five portals");
         }
         finally
         {
