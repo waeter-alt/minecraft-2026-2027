@@ -153,6 +153,14 @@ public final class RouteSite implements Site
         finish();
     }
 
+    /** Stops here: no further block, onDone never runs. */
+    void abandon()
+    {
+        finished = true;
+        FlyingBlocks.tickFlights(level, flights, age, true, FLIGHT_TICKS);
+        bossBar.removeAllPlayers();
+    }
+
     @Override
     public BlockPos anchor()
     {
