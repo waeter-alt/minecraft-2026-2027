@@ -1,9 +1,13 @@
 package fr.kodistan.interregne.client.arena;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaKitParts;
 import fr.kodistan.interregne.arena.entity.ArenaVendor;
+import fr.kodistan.interregne.client.cite.EtiquetteVendeur;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import software.bernie.geckolib.animatable.GeoReplacedEntity;
@@ -32,11 +36,10 @@ public class VendorRenderer extends GeoReplacedEntityRenderer<ArenaVendor, Vendo
         this.shadowRadius = 0.5F;
     }
 
-    /** Drawn by {@link fr.kodistan.interregne.client.cite.NomsVendeurs}, like the city's vendors. */
     @Override
-    public boolean shouldShowName(final ArenaVendor entity)
+    protected void renderNameTag(final ArenaVendor entity, final Component name, final PoseStack pose, final MultiBufferSource buffers, final int light, final float partialTick)
     {
-        return false;
+        EtiquetteVendeur.dessiner(entity, name, pose, buffers, partialTick);
     }
 
     public static final class Clerk implements GeoReplacedEntity
