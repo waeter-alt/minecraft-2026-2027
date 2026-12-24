@@ -569,6 +569,8 @@ public final class BuildModeScreen extends Screen
             graphics.drawString(font, lines.get(i), left + (room - w) / 2, top + i * 10, KEYS_COLOR, true);
         }
         panels.add(new int[] {left + (room - lineW) / 2, top, lineW, h});
+        // The tutorial's arrow, under the dock, hid « R tourner »
+        Anchors.mark(Anchors.PAIR_SECOND, left + (room - lineW) / 2, top, lineW, h);
         return top - 3;
     }
 

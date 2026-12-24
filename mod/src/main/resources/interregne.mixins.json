@@ -112,6 +112,7 @@
     "client.CantFoundColonyMixin",
     "client.FoundingCovenantMixin",
     "client.ParticularCascadesMixin",
+    "client.DistantHorizonsFonduMixin",
     "client.AbstractBlueprintManipulationWindowAccessor",
     "client.AbstractWindowModuleBuildingAccessor",
     "client.AbstractWindowModuleBuildingMixin",

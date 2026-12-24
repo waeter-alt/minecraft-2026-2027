@@ -250,12 +250,22 @@ public final class Acte1
                 return null;
             }
         }
+        if (ctx.visible(Anchors.BUILD_PATH_CONFIRM) || ctx.visible(Anchors.BUILD_PATH_HINT))
+        {
+            // A path traced outside its lesson: nothing to say about where to place a building
+            return null;
+        }
         if (action(tache, Parcours.DECORE) && pose && ctx.visible(Anchors.BUILD_CONFIRM))
         {
             return Conseil.cadre("pose.decoration.valider", Anchors.BUILD_CONFIRM);
         }
         if (guide(ctx) && (batiment.isEmpty() || batiment.equals("townhall")))
         {
+            if (pose && !ctx.visible(Anchors.BUILD_CONFIRM))
+            {
+                // The spot is refused: the grey button says why
+                return null;
+            }
             return pose ? Conseil.sur("pose.fonder.valider", Anchors.BUILD_DOCK, VALIDER)
                      : new Conseil("pose.fonder.choisir", null, POSER, null, false, false);
         }

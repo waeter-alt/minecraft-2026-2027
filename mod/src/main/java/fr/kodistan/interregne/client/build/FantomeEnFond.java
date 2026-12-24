@@ -10,11 +10,13 @@ import com.ldtteam.structurize.client.fakelevel.BlueprintBlockAccess;
 import com.ldtteam.structurize.api.RotationMirror;
 import com.ldtteam.structurize.storage.rendering.types.BlueprintPreviewData;
 import com.ldtteam.structurize.util.BlockInfo;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexBuffer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.logging.LogUtils;
 import fr.kodistan.interregne.InterregneMod;
 import it.unimi.dsi.fastutil.objects.Reference2ObjectArrayMap;
@@ -35,10 +37,12 @@ import net.minecraft.world.level.material.FluidState;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.slf4j.Logger;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -72,6 +76,9 @@ public final class FantomeEnFond
     /** Not drawn for this long: the player went on to another variant or side, the thread skips it. */
     private static final long OUBLI_NS = 500_000_000L;
 
+    /** Quads of the biggest ghosts, times six. */
+    private static final int INDICES = 1_500_000;
+
     private static long resteNs;
 
     /** What the renderer takes once ready. */
@@ -92,6 +99,9 @@ public final class FantomeEnFond
     private List<Entity> entites;
     private CompletableFuture<Map<RenderType, MeshData>> maillage;
     private Map<RenderType, ByteBufferBuilder> memoires;
+    /** The layers already on the graphics card, and those still to send; null while the blocks are meshed. */
+    private Map<RenderType, VertexBuffer> tampons;
+    private ArrayDeque<Map.Entry<RenderType, MeshData>> couches;
     private volatile long vuA;
 
     public FantomeEnFond(final BlueprintPreviewData apercu, final BlockPos coin)
@@ -105,6 +115,19 @@ public final class FantomeEnFond
         acces.setWorldPos(coin);
         acces.setSolidSubstitutionOverride(apercu.getSolidSubstitutionOverride());
         acces.setRenderBlocksNiceOverride(apercu.getRenderBlocksNice());
+    }
+
+    /**
+     * The game writes one table of indices for all its big meshes, and writes it whole again each time a bigger one comes:
+     * wide enough at once, on the way into the world, rather than when a castle's ghost shows.
+     */
+    @SubscribeEvent
+    public static void entree(final ClientPlayerNetworkEvent.LoggingIn event)
+    {
+        RenderSystem.recordRenderCall(() -> {
+            RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS).bind(INDICES);
+            VertexBuffer.unbind();
+        });
     }
 
     @SubscribeEvent
@@ -139,33 +162,61 @@ public final class FantomeEnFond
         {
             return null;
         }
-        try
+        if (tampons == null)
         {
-            if (maillage.join() == null)
+            final Map<RenderType, MeshData> pretes;
+            try
+            {
+                pretes = maillage.join();
+            }
+            catch (final RuntimeException e)
+            {
+                liberer();
+                throw e;
+            }
+            if (pretes == null)
             {
                 // Skipped while it was not shown, and shown again: the thread takes it back at the next frame
+                liberer();
                 maillage = null;
                 return null;
             }
-            final Map<RenderType, VertexBuffer> tampons = new Reference2ObjectArrayMap<>(RenderType.chunkBufferLayers().size());
-            maillage.join().forEach((type, mesh) -> {
-                final VertexBuffer tampon = new VertexBuffer(VertexBuffer.Usage.STATIC);
-                tampon.bind();
-                tampon.upload(mesh);
-                tampons.put(type, tampon);
-            });
-            VertexBuffer.unbind();
-            return new Pret(acces, entites, new ArrayList<>(objets.values()), tampons);
+            tampons = new Reference2ObjectArrayMap<>(RenderType.chunkBufferLayers().size());
+            couches = new ArrayDeque<>(pretes.entrySet());
         }
-        finally
+        // One layer at a time: sending a town hall whole showed up in the slowest frames
+        while (!couches.isEmpty())
         {
-            liberer();
+            if (resteNs <= 0)
+            {
+                return null;
+            }
+            final long debut = System.nanoTime();
+            final Map.Entry<RenderType, MeshData> couche = couches.poll();
+            final int indices = couche.getValue().drawState().indexCount();
+            final VertexBuffer tampon = new VertexBuffer(VertexBuffer.Usage.STATIC);
+            tampons.put(couche.getKey(), tampon);
+            tampon.bind();
+            tampon.upload(couche.getValue());
+            VertexBuffer.unbind();
+            final long duree = System.nanoTime() - debut;
+            resteNs -= duree;
+            LOGGER.debug("Ghost of {}: {} indices sent in {} ms", source.getName(), indices, duree / 1e6);
         }
+        liberer();
+        final Pret pret = new Pret(acces, entites, new ArrayList<>(objets.values()), tampons);
+        tampons = null;
+        return pret;
     }
 
     /** The work is dropped; its memory goes once the thread is done with it. */
     public void abandonner()
     {
+        if (tampons != null)
+        {
+            tampons.values().forEach(VertexBuffer::close);
+            tampons = null;
+        }
         if (maillage != null)
         {
             maillage.whenComplete((m, e) -> Minecraft.getInstance().execute(this::liberer));

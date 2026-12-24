@@ -58,13 +58,18 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import fr.kodistan.interregne.client.ClientCrateStock;
 import fr.kodistan.interregne.client.ClientTreasury;
+import fr.kodistan.interregne.region.Crate;
+import fr.kodistan.interregne.region.CrateRequirements;
+import fr.kodistan.interregne.region.CrateStores;
 import fr.kodistan.interregne.colony.BuildCosts;
 import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 import fr.kodistan.interregne.economy.Wallet;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -1181,25 +1186,76 @@ public final class BuildMode
         return checks;
     }
 
-    /** What the server will charge for this building (InstantBuilder), 0 when it is free; a decoration's price is the catalogue's. */
+    /** What the server will charge for this building or this decoration (InstantBuilder), 0 when it is free. */
     static int prix()
     {
-        final Minecraft minecraft = Minecraft.getInstance();
-        return !hut || supplies != null || buildingId.isEmpty() || !Config.INSTANT_BUILD.get() || minecraft.player == null || minecraft.player.isCreative() ? 0
-          : BuildCosts.forLevel(buildingId, 1);
+        if (gratuit())
+        {
+            return 0;
+        }
+        if (hut)
+        {
+            return buildingId.isEmpty() ? 0 : BuildCosts.forLevel(buildingId, 1);
+        }
+        final long blocs = blocs();
+        return blocs == 0 ? 0 : BuildCosts.forDecoration(blocs);
     }
 
-    /** The missing money comes last: a spot refused for itself says so first. */
+    private static boolean gratuit()
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        return supplies != null || path || terraOutil || !Config.INSTANT_BUILD.get() || minecraft.player == null || minecraft.player.isCreative();
+    }
+
+    /** The plan whose blocks were counted last: turning it does not change their number, its variant does. */
+    @Nullable
+    private static Blueprint compte;
+    private static long blocsComptes;
+
+    /** The blocks of the decoration, counted as the server does to price it; 0 while its plan loads. */
+    private static long blocs()
+    {
+        final Blueprint plan = RenderingCache.getOrCreateBlueprintPreviewData(key).getBlueprint();
+        if (plan == null)
+        {
+            return 0;
+        }
+        if (plan != compte)
+        {
+            compte = plan;
+            blocsComptes = plan.getBlockInfoAsList().stream().filter(info -> !info.getState().isAir()).count();
+        }
+        return blocsComptes;
+    }
+
+    /** The missing money, then the missing crates, come last: a spot refused for itself says so first. */
     private static List<PlacementCheck.Row> avecPrix(final List<PlacementCheck.Row> lignes)
     {
         final int prix = prix();
         final Minecraft minecraft = Minecraft.getInstance();
-        if (prix > 0 && minecraft.player != null)
+        if (prix <= 0 || minecraft.player == null)
         {
-            final long avoir = Wallet.value(new PlayerMainInvWrapper(minecraft.player.getInventory())) + ClientTreasury.of(ClientTutorial.colony());
-            if (avoir < prix)
+            return lignes;
+        }
+        final PlayerMainInvWrapper sac = new PlayerMainInvWrapper(minecraft.player.getInventory());
+        final long avoir = Wallet.value(sac) + ClientTreasury.of(ClientTutorial.colony());
+        if (avoir < prix)
+        {
+            lignes.add(new PlacementCheck.Row(Ui.State.BAD, "Il te faut " + Wallet.couronnes(prix, null) + " (tu en as " + Wallet.format(avoir) + ")"));
+        }
+        if (!hut)
+        {
+            final Map<Crate, Integer> manque = new EnumMap<>(Crate.class);
+            CrateRequirements.forDecoration(blocs()).forEach((caisse, nombre) -> {
+                final int la = CrateStores.count(sac, caisse) + ClientCrateStock.get(caisse);
+                if (la < nombre)
+                {
+                    manque.put(caisse, nombre - la);
+                }
+            });
+            if (!manque.isEmpty())
             {
-                lignes.add(new PlacementCheck.Row(Ui.State.BAD, "Il te faut " + Wallet.couronnes(prix, null) + " (tu en as " + Wallet.format(avoir) + ")"));
+                lignes.add(new PlacementCheck.Row(Ui.State.BAD, "Il te manque " + CrateRequirements.describe(manque)));
             }
         }
         return lignes;
@@ -1322,6 +1378,10 @@ public final class BuildMode
             // Noted here: the next line, or a window opened meanwhile, must not hide it
             annulee |= regarde() && fr.kodistan.interregne.colony.FarmChoice.ANNULEE.equals(message.getString());
             refuse |= regarde() && messageAt - ordreA < REFUS_MS && BuildModeScreen.refus(message);
+            if (path && BuildModeScreen.refus(message))
+            {
+                PathTool.refuse();
+            }
         }
     }
 
@@ -1383,7 +1443,9 @@ public final class BuildMode
             final BoundingBox emprise = path || terraOutil || surface == null ? null : footprint();
             if (emprise != null)
             {
-                SolApercu.percer(event, emprise, surface.getY());
+                // A pit is almost all under the ground: seen through it, or nothing of it shows
+                final boolean puits = !hut && supplies == null && surface.getY() - emprise.minY() > emprise.maxY() - surface.getY();
+                SolApercu.percer(event, emprise, puits ? emprise.minY() - 1 : surface.getY());
             }
             return;
         }

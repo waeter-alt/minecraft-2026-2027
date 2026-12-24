@@ -60,6 +60,7 @@ import java.util.UUID;
  * dire commande                 (sent as the player, without the slash)
  * ouvrir townhall [variante]    (the build mode with this building of the catalogue, as picked there)
  * camera yaw pitch distance     fermer       touche 257     clic x% y%       souris x% y%
+ * tresor 88                     (the town's treasury holds exactly this)
  * sansfantome                   (the same view without the ghost: the reference of the 10 % target)
  * mesure nom secondes geste     geste: fixe | souris rx% ry% tour_s | tourner ms | changer ms id,id,id | aller x y z
  * </pre>
@@ -291,7 +292,9 @@ public final class BancFps
             }
             case "hutte" -> hutte(mc, a[1]);
             case "etat" -> RAPPORT.add("etat " + (mc.screen == null ? "jeu" : mc.screen.getClass().getSimpleName()) + " vue_aerienne=" + AerialCamera.active()
-                                         + " pose=" + BuildMode.placed() + " pos=" + mc.player.blockPosition().toShortString() + " tuto=" + ClientTutorial.actif());
+                                         + " pose=" + BuildMode.placed() + " pos=" + mc.player.blockPosition().toShortString() + " tuto=" + ClientTutorial.actif()
+                                         + " tresor=" + fr.kodistan.interregne.client.ClientTreasury.of(ClientTutorial.colony()));
+            case "tresor" -> tresor(mc, Long.parseLong(a[1]));
             case "image" -> image(mc, a[1]);
             case "mesure" -> demarrer(mc, a);
             default -> throw new IOException("ordre inconnu : " + l);
@@ -300,8 +303,9 @@ public final class BancFps
 
     private static void ouvrir(final Minecraft mc, final String id, final int variante) throws IOException
     {
-        final CatalogueIndex.Entry entry = catalogue.stream().filter(e -> id.equals(e.buildingId())).findFirst()
-                                             .orElseThrow(() -> new IOException("pas au catalogue : " + id + " parmi " + catalogue.stream().map(CatalogueIndex.Entry::buildingId).toList()));
+        final CatalogueIndex.Entry entry = catalogue.stream()
+                                             .filter(e -> id.equals(e.buildingId()) || e.hut() == null && id.equalsIgnoreCase(e.name().replace(' ', '_'))).findFirst()
+                                             .orElseThrow(() -> new IOException("pas au catalogue : " + id + " parmi " + catalogue.stream().map(e -> e.hut() == null ? e.name().replace(' ', '_') : e.buildingId()).toList()));
         if (!BuildMode.begin(entry, variante))
         {
             throw new IOException("plan illisible : " + id);
@@ -320,6 +324,21 @@ public final class BancFps
             ville.getBuildings().stream()
               .filter(b -> b.getBuildingType().getRegistryName().getPath().equals(type)).findFirst().ifPresent(b -> b.openGui(false));
         }
+    }
+
+    /** The treasury of the player's town holds exactly this much. */
+    private static void tresor(final Minecraft mc, final long montant)
+    {
+        final var serveur = mc.getSingleplayerServer();
+        final var pos = mc.player.blockPosition();
+        serveur.execute(() -> {
+            final var ville = com.minecolonies.api.colony.IColonyManager.getInstance().getClosestColony(serveur.overworld(), pos);
+            final var tresors = fr.kodistan.interregne.economy.RegionalTreasury.get(serveur);
+            if (ville != null && tresors.spend(ville, tresors.balance(ville)))
+            {
+                tresors.credit(ville, montant);
+            }
+        });
     }
 
     private static void souris(final Minecraft mc, final double px, final double py)
