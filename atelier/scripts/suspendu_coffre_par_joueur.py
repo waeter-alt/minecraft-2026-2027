@@ -4,6 +4,7 @@
 # (suspendu_butin.py, a passer avant), que la remise a zero avance. Les coffres des cles ne changent pas : une cle pour le groupe.
 # Le contenu reste maintenant dans le coffre : si la remise a zero, lancee de loin, n'a pas pu l'enlever, le tick l'enleve des que la zone est chargee
 # (sinon il donnerait le grappin sans avoir vaincu le Rodeur). suspendu_ss1_boss_fin met #s4 a 2 avant de poser le coffre.
+# Dans un monde deja joue, un coffre pose avant cette retouche, encore plein, recoit la marque du tick.
 # Retouche le datapack d'un monde deja pose ; le relancer ne change rien.
 #   python atelier/scripts/suspendu_coffre_par_joueur.py "<monde>/datapacks/atelier"
 import sys
@@ -16,7 +17,9 @@ TOUR = "scoreboard players add suspendu butin 1"
 RODEUR = "run function atelier:suspendu_ss1_boss_fin"
 RANGER = [
     "# [claude-build] pas de coffre du grappin tant que le Rodeur n'est pas vaincu, meme si la remise a zero a ete lancee de loin",
-    f"execute unless score #s4 suspendu matches 2 if loaded {COFFRE} if block {COFFRE} donjon:coffre_racines run setblock {COFFRE} minecraft:air"]
+    f"execute unless score #s4 suspendu matches 2 if loaded {COFFRE} if block {COFFRE} donjon:coffre_racines run setblock {COFFRE} minecraft:air",
+    f"execute if score #s4 suspendu matches 2 if loaded {COFFRE} if block {COFFRE} donjon:coffre_racines if data block {COFFRE} Items[{{id:\"donjon:grappin\"}}] "
+    f"unless data block {COFFRE} NeoForgeData.par_joueur run data merge block {COFFRE} {{NeoForgeData:{{par_joueur:\"suspendu\"}}}}"]
 
 
 def main():

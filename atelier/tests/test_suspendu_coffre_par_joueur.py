@@ -50,6 +50,14 @@ class TestCoffreParJoueur(unittest.TestCase):
         self.assertEqual(["execute unless score #s4 suspendu matches 2 if loaded -19 -5 14 if block -19 -5 14 donjon:coffre_racines run setblock -19 -5 14 minecraft:air"], lignes)
         self.assertEqual(TICK.splitlines(), [l for l in self.lire("suspendu_tick").splitlines() if l in TICK.splitlines()])      # le reste du tick ne bouge pas
 
+    def test_un_coffre_deja_pose_recoit_la_marque(self):
+        """Dans un monde deja joue, le coffre a pu apparaitre avant la retouche : sans la marque, il ne donnerait qu'un seul grappin."""
+        scj.main()
+        lignes = [l for l in self.lire("suspendu_tick").splitlines() if "data merge block" in l]
+        self.assertEqual(['execute if score #s4 suspendu matches 2 if loaded -19 -5 14 if block -19 -5 14 donjon:coffre_racines '
+                          'if data block -19 -5 14 Items[{id:"donjon:grappin"}] unless data block -19 -5 14 NeoForgeData.par_joueur '
+                          'run data merge block -19 -5 14 {NeoForgeData:{par_joueur:"suspendu"}}'], lignes)
+
     def test_sans_les_tours_du_butin_le_script_refuse(self):
         """Le tour compte par la remise a zero rend le coffre a tous : sans lui, un joueur servi ne le serait plus jamais."""
         (self.d / "suspendu_reset.mcfunction").write_text("setblock -19 -5 14 minecraft:air\n", encoding="utf-8")
