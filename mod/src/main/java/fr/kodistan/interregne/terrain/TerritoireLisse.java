@@ -421,6 +421,10 @@ public final class TerritoireLisse
         private int blocs;
         private int abandonnes;
         private int balayes;
+        /** Le premier bloc dur vu d'en haut : le sol, ou la plus haute racine d'un palétuvier. */
+        private final int[] pied;
+        /** Colonnes dont les racines partent avec le palétuvier. */
+        private final boolean[] racine;
         private int passeBalai;
         /** Plus un arbre à abattre : le sol peut bouger. */
         private boolean abattu;
@@ -442,6 +446,8 @@ public final class TerritoireLisse
             sol = grille.sol();
             arbre = new boolean[n];
             creuse = new boolean[n];
+            pied = new int[n];
+            racine = new boolean[n];
             libre = new boolean[n];
             for (int cx = zone.minX() >> 4; cx <= zone.maxX() >> 4; cx++)
             {
@@ -520,6 +526,7 @@ public final class TerritoireLisse
                         if (!abattu)
                         {
                             abattu = true;
+                            deraciner();
                             aEcrire();
                             break;
                         }
@@ -637,6 +644,7 @@ public final class TerritoireLisse
                         continue;
                     }
                     sol[i] = col.sol();
+                    pied[i] = col.sol();
                     grille.lit()[i] = col.lit();
                     grille.eau()[i] = col.a(Sol.EAU) || col.a(Sol.LAVE);
                     arbre[i] = col.a(Sol.ARBRE);
@@ -654,9 +662,70 @@ public final class TerritoireLisse
                         // Rien de naturel dessous (un pont, une île bâtie) : le sol n'a pas à la rejoindre
                         grille.construit()[i] = sol[i] > level.getMinBuildHeight() && !level.getBlockState(pos.set(x, sol[i], z)).isAir();
                     }
+                    if (libre[i] && !Lissage.arbreGarde(x, z, zone.cx(), zone.cz(), zone.rayon()))
+                    {
+                        sousLesRacines(i, x, z);
+                    }
                     for (int d = 1; libre[i] && d <= GROTTE; d++)
                     {
                         creuse[i] |= level.getBlockState(pos.set(x, sol[i] - d, z)).isAir();
+                    }
+                }
+            }
+        }
+
+        /**
+         * Des racines de palétuvier ne sont pas du sol : changées en terre avec le reste, elles laissaient dans l'eau des piliers
+         * coiffés d'herbe (contre-visite 4). Le sol est dessous, ou la surface de l'eau où elles trempent.
+         */
+        private void sousLesRacines(final int i, final int x, final int z)
+        {
+            final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, pied[i], z);
+            int eau = Integer.MIN_VALUE;
+            int y = pied[i];
+            for (; y > level.getMinBuildHeight(); y--)
+            {
+                final var s = level.getBlockState(pos.setY(y));
+                if (eau == Integer.MIN_VALUE && s.getFluidState().is(net.minecraft.tags.FluidTags.WATER))
+                {
+                    eau = y;
+                }
+                if (!s.is(Blocks.MANGROVE_ROOTS) && s.getFluidState().isEmpty() && !Terrain.clearable(level, pos, s))
+                {
+                    break;
+                }
+            }
+            if (!level.getBlockState(pos.setY(pied[i])).is(Blocks.MANGROVE_ROOTS) || !Terrain.natural(level.getBlockState(pos.setY(y))))
+            {
+                return;
+            }
+            racine[i] = true;
+            grille.lit()[i] = y;
+            grille.eau()[i] = eau != Integer.MIN_VALUE;
+            sol[i] = Math.max(y, eau);
+        }
+
+        /** Les racines des palétuviers abattus partent, l'eau reprend sa place. */
+        private void deraciner()
+        {
+            final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            for (int i = 0; i < racine.length; i++)
+            {
+                final int x = zone.minX() + i % largeur;
+                final int z = zone.minZ() + i / largeur;
+                if (!racine[i] || !level.hasChunk(x >> 4, z >> 4) || Terrassier.occupe(level, x, z))
+                {
+                    continue;
+                }
+                if (level.getBlockState(pos.set(x, pied[i] + 1, z)).is(Blocks.MOSS_CARPET))
+                {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), Terrassier.DRAPEAUX);
+                }
+                for (int y = pied[i]; y > grille.lit()[i]; y--)
+                {
+                    if (level.getBlockState(pos.setY(y)).is(Blocks.MANGROVE_ROOTS))
+                    {
+                        level.setBlock(pos, (grille.eau()[i] && y <= sol[i] ? Blocks.WATER : Blocks.AIR).defaultBlockState(), Terrassier.DRAPEAUX);
                     }
                 }
             }
@@ -700,7 +769,7 @@ public final class TerritoireLisse
                         else
                         {
                             abattus++;
-                            tuile(x, z).arbres.add(new Sol.Cible(ax, az, sol[i], sol[i], Sol.Nature.TALUS, true));
+                            tuile(x, z).arbres.add(new Sol.Cible(ax, az, pied[i], pied[i], Sol.Nature.TALUS, true));
                         }
                     }
                     if (!libre[i])
@@ -768,8 +837,13 @@ public final class TerritoireLisse
             {
                 for (int x = zone.minX() + t.x0; x <= zone.minX() + t.x1; x++)
                 {
-                    if (dansBoite(zone.boites(), x, z, 0))
+                    if (dansBoite(zone.boites(), x, z, 1))
                     {
+                        delester(x, z);
+                        if (passeBalai > 0 && level.getBlockState(new BlockPos(x, zone.hauteur(), z)).is(Blocks.MANGROVE_ROOTS))
+                        {
+                            verdure.racines(x, zone.hauteur(), z);
+                        }
                         // La terrasse de l'hôtel de ville dessinait un rectangle vert dans la neige
                         final BlockPos dessus = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, new BlockPos(x, 0, z));
                         if (passeBalai > 0 && level.getBlockState(dessus.below()).is(Blocks.GRASS_BLOCK))
@@ -794,7 +868,10 @@ public final class TerritoireLisse
                         }
                         // Un bambou n'a ni tronc ni feuille : il restait seul, haut comme un arbre, au milieu de la place nette
                         if (etat.is(Blocks.BAMBOO) && !Lissage.arbreGarde(x, z, zone.cx(), zone.cz(), zone.rayon())
-                              || Foret.flotte(level, pos.immutable()))
+                              // Un tronc que l'abattage d'à côté a laissé sans feuilles ne se reconnaît plus comme un arbre
+                              || etat.is(net.minecraft.tags.BlockTags.LOGS) && arbre[x - zone.minX() + largeur * (z - zone.minZ())]
+                                   && !Lissage.arbreGarde(x, z, zone.cx(), zone.cz(), zone.rayon())
+                              || Foret.flotte(level, pos.immutable(), p -> dansBoite(zone.boites(), p.getX(), p.getZ(), 0)))
                         {
                             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Terrassier.DRAPEAUX);
                             balayes++;
@@ -809,6 +886,29 @@ public final class TerritoireLisse
                         }
                         enneiger(x, z);
                     }
+                }
+            }
+        }
+
+        /** Au-dessus de l'hôtel de ville, le feuillage que son arbre ne tient plus. */
+        private void delester(final int x, final int z)
+        {
+            final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, 0, z);
+            for (int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z); y > zone.hauteur(); y--)
+            {
+                final var etat = level.getBlockState(pos.setY(y));
+                if (etat.isAir())
+                {
+                    continue;
+                }
+                if (!Foret.feuille(etat) && !etat.is(Blocks.VINE) && !etat.is(Blocks.MANGROVE_PROPAGULE))
+                {
+                    return;
+                }
+                if (Foret.flotte(level, pos.immutable(), p -> dansBoite(zone.boites(), p.getX(), p.getZ(), 0)))
+                {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), Terrassier.DRAPEAUX);
+                    balayes++;
                 }
             }
         }

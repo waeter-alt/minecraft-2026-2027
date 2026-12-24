@@ -218,6 +218,18 @@ class BrosseTest
         assertEquals(67, m.en(C, C));
     }
 
+    /** Contre-visite 4 : un clic au fond d'un vallon plat montait une pyramide de 1 500 blocs. */
+    @Test
+    void unVallonAFondPlatNEstPasUnTrou()
+    {
+        final Monde m = new Monde(71);
+        disque(40, (x, z) -> m.met(x, z, 61 + Math.max(0, Math.min(10, ((int) Math.hypot(x - C, z - C) - 14) / 2))));
+        final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.ELEVER, 1);
+        m.passe(g, C, C, 7);
+        assertFalse(g.trou());
+        assertEquals(62, m.en(C, C));
+    }
+
     @Test
     void uneFailleOuverteAuxDeuxBoutsSeBouche()
     {

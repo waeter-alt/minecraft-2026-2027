@@ -199,6 +199,8 @@ public final class Terrassier
         /** Vrai : face en grès ; faux : en roches ; null : selon la peau de la colonne. */
         @Nullable
         Boolean sable;
+        /** L'outil du joueur : ce qu'il aplanit reverdit dès que le tiers des alentours est vivant, la moitié sinon. */
+        boolean outil;
 
         Lieu(final ServerLevel level, final int plateau, @Nullable final BlockPos ignore)
         {
@@ -361,6 +363,7 @@ public final class Terrassier
             this.ville = ville;
             this.ecrivain = ecrivain;
             lieu = new Lieu(level, plateau, ignore);
+            lieu.outil = ecrivain != null;
             int blocs = 0;
             for (final Sol.Cible c : cibles)
             {
@@ -1023,7 +1026,7 @@ public final class Terrassier
 
     /**
      * Autour d'une plaque de roche : la peau vivante la plus fréquente entre {@value #LOIN_DE} et {@value #LOIN_A} colonnes,
-     * si elle y est plus répandue que le reste. Le fond de pierre d'un trou comblé, une dalle au milieu d'un pré :
+     * si elle y est assez répandue ({@link Lieu#outil}). Le fond de pierre d'un trou comblé, une dalle au milieu d'un pré :
      * leurs voisines proches sont en pierre, mais le lieu est en herbe. Null sur une montagne nue.
      */
     @Nullable
@@ -1049,7 +1052,7 @@ public final class Terrassier
                 }
             }
             final int n = vives.values().stream().mapToInt(Integer::intValue).sum();
-            return 2 * n <= total ? java.util.Optional.<BlockState>empty()
+            return (lieu.outil ? 3 : 2) * n <= total ? java.util.Optional.<BlockState>empty()
                      : vives.entrySet().stream()
                          .max(Map.Entry.<BlockState, Integer>comparingByValue().thenComparing(e -> -Block.getId(e.getKey())))
                          .map(Map.Entry::getKey);
@@ -1074,6 +1077,7 @@ public final class Terrassier
         Verdure(final ServerLevel level, @Nullable final Ecrivain ecrivain)
         {
             lieu = new Lieu(level, Integer.MIN_VALUE, null);
+            lieu.outil = ecrivain != null;
             this.ecrivain = ecrivain;
         }
 
@@ -1238,7 +1242,7 @@ public final class Terrassier
         {
             return Peau.TERRE;
         }
-        if (s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(Tags.Blocks.STONES) || s.is(Tags.Blocks.SANDSTONE_BLOCKS))
+        if (s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(Tags.Blocks.STONES) || s.is(Tags.Blocks.SANDSTONE_BLOCKS) || s.is(Terrain.ROCHES_NATURELLES))
         {
             return Peau.ROCHE;
         }

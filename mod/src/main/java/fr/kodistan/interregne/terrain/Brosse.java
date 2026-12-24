@@ -60,8 +60,11 @@ public final class Brosse
     public static final int TROU_RAYON = 48;
     /** Une eau plus grande que ça n'est pas un trou plein d'eau. */
     private static final int MARE_MAX = 400;
-    /** Un creux plus évasé que ça est un vallon : Élever y fait un relief, comme ailleurs. */
-    private static final double TROU_PENTE = 1 / 6.0;
+    /**
+     * Un creux plus évasé que ça est un vallon : Élever y fait un relief, comme ailleurs. À un sixième, un clic au fond d'un
+     * vallon plat dressait une pyramide de 1 500 blocs jusqu'à la hauteur de ses pentes (contre-visite 4).
+     */
+    private static final double TROU_PENTE = 1 / 3.0;
     /** Une faille (ouverte à ses deux bouts) : ses parois se cherchent jusque-là, et montent d'au moins 0,8 bloc par colonne. */
     private static final int FAILLE_RAYON = 16;
     private static final double FAILLE_PENTE = 0.8;

@@ -220,6 +220,10 @@ public final class Terrain
           Blocks.BAMBOO_SAPLING, Blocks.AZALEA, Blocks.FLOWERING_AZALEA);
     }
 
+    /** Rocks other mods put in the ground (Create's scoria…): in no common tag, one at the bottom of a pit passed for a build. */
+    public static final net.minecraft.tags.TagKey<Block> ROCHES_NATURELLES = BlockTags.create(
+      net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("interregne", "roches_naturelles"));
+
     /**
      * Natural ground: soil, sand, stone, ice, snow, ores, fluids.
      */
@@ -234,7 +238,7 @@ public final class Terrain
                  || state.is(Blocks.MAGMA_BLOCK) || state.is(Blocks.OBSIDIAN) || state.is(Blocks.BEDROCK)
                  || state.is(Blocks.SUSPICIOUS_GRAVEL) || state.is(Blocks.SMOOTH_BASALT) || state.is(Blocks.MANGROVE_ROOTS)
                  || state.is(BlockTags.CORAL_BLOCKS) || state.is(Blocks.AMETHYST_BLOCK) || state.is(Blocks.BUDDING_AMETHYST)
-                 || state.is(Blocks.SCULK);
+                 || state.is(Blocks.SCULK) || state.is(ROCHES_NATURELLES);
     }
 
     /**

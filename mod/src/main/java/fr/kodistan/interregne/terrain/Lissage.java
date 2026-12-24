@@ -41,6 +41,9 @@ public final class Lissage
     /** Une eau où ce demi-carré ne tient nulle part est étroite ; encaissée d'au moins {@link #ENCAISSEE}, c'est une crevasse. */
     private static final int ETROITE = 4;
     private static final int ENCAISSEE = 3;
+    private static final int COTE_LARGE = 2 * ETROITE + 1;
+    /** Un bras plus petit n'est qu'un recoin de la rive. */
+    private static final int BRAS = 30;
     /** Longueur de la rampe où une crevasse comblée rejoint son fond, hors du territoire lissé. */
     private static final int RAMPE = 12;
     private static final int[][] COTES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
@@ -271,7 +274,100 @@ public final class Lissage
                 lac[file[k]] = true;
             }
         }
+        bras(g, lac);
         return lac;
+    }
+
+    /**
+     * Un bras étroit entre des rives hautes, sans autre issue que le lac ou la mer dont il vient, n'est pas du lac : c'est une
+     * faille où l'eau est entrée, elle restait ouverte à dix blocs de l'hôtel de ville (contre-visite 4). Une rivière, qui
+     * entre et sort, continue de passer.
+     */
+    private static void bras(final Grille g, final boolean[] lac)
+    {
+        final int n = lac.length;
+        final boolean[] large = new boolean[n];
+        for (int i = 0; i < n; i++)
+        {
+            boolean eau = lac[i];
+            for (int k = 0; eau && k < COTE_LARGE * COTE_LARGE; k++)
+            {
+                final int v = voisine(g, i, new int[] {k % COTE_LARGE - ETROITE, k / COTE_LARGE - ETROITE});
+                eau = v < 0 || lac[v];
+            }
+            for (int k = 0; eau && k < COTE_LARGE * COTE_LARGE; k++)
+            {
+                final int v = voisine(g, i, new int[] {k % COTE_LARGE - ETROITE, k / COTE_LARGE - ETROITE});
+                if (v >= 0)
+                {
+                    large[v] = true;
+                }
+            }
+        }
+        final boolean[] vue = new boolean[n];
+        for (int depart = 0; depart < n; depart++)
+        {
+            if (!lac[depart] || large[depart] || vue[depart])
+            {
+                continue;
+            }
+            final int[] file = new int[n];
+            int fin = 0;
+            file[fin++] = depart;
+            vue[depart] = true;
+            final ArrayDeque<Integer> issues = new ArrayDeque<>();
+            for (int k = 0; k < fin; k++)
+            {
+                boolean issue = false;
+                for (final int[] c : COTES)
+                {
+                    final int v = voisine(g, file[k], c);
+                    issue |= v < 0 || large[v];
+                    if (v >= 0 && lac[v] && !large[v] && !vue[v])
+                    {
+                        vue[v] = true;
+                        file[fin++] = v;
+                    }
+                }
+                if (issue)
+                {
+                    issues.add(file[k]);
+                }
+            }
+            if (fin < BRAS || !uneSeule(g, issues) || !crevasse(g, file, fin))
+            {
+                continue;
+            }
+            for (int k = 0; k < fin; k++)
+            {
+                lac[file[k]] = false;
+            }
+        }
+    }
+
+    /** Vrai si ces colonnes se touchent toutes de proche en proche, à une colonne d'écart près. */
+    private static boolean uneSeule(final Grille g, final ArrayDeque<Integer> colonnes)
+    {
+        final java.util.Set<Integer> reste = new java.util.HashSet<>(colonnes);
+        final ArrayDeque<Integer> file = new ArrayDeque<>();
+        if (!colonnes.isEmpty())
+        {
+            file.add(colonnes.peek());
+            reste.remove(colonnes.peek());
+        }
+        while (!file.isEmpty())
+        {
+            final int i = file.poll();
+            for (int k = 0; k < 25; k++)
+            {
+                final int v = voisine(g, i, new int[] {k % 5 - 2, k / 5 - 2});
+                if (v >= 0 && reste.remove(v))
+                {
+                    file.add(v);
+                }
+            }
+        }
+        return reste.isEmpty();
     }
 
     /** Le terrain, creux et mares remplis jusqu'à leur bord (inondation depuis le tour de la grille et les lacs). */

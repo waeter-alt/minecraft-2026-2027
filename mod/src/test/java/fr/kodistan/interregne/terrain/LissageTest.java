@@ -161,6 +161,28 @@ class LissageTest
         }
     }
 
+    /** Fondation en taïga, 2010 1555 : un bras de mer étroit restait ouvert au pied de l'hôtel de ville. Une rivière, elle, passe. */
+    @Test
+    void unBrasDeMerSeBoucheUneRivierePasse()
+    {
+        for (final boolean riviere : new boolean[] {false, true})
+        {
+            final Lissage.Grille g = new Lissage.Grille(L, L);
+            for (int i = 0; i < L * L; i++)
+            {
+                final int x = i % L - C;
+                final int z = i / L - C;
+                g.eau()[i] = x < -45 || z >= 15 && z <= 20 && (riviere || x < 10);
+                g.sol()[i] = g.eau()[i] ? 62 : 70;
+                g.lit()[i] = g.eau()[i] ? 57 : 70;
+            }
+            final int[] c = Lissage.cibles(g, C, C, 70, 32, 76);
+            final int milieu = C + 5 + L * (C + 17);
+            assertEquals(riviere ? 62 : 70, c[milieu]);
+            assertEquals(62, c[C - 60 + L * C]);
+        }
+    }
+
     private static void sansParoi(final Lissage.Grille g, final int h, final String nom)
     {
         final int[] c = Lissage.cibles(g, C, C, h, 32, 76);
