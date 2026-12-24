@@ -524,7 +524,7 @@ NAMES_FR = {
     "maingatecourtyard": "Cour de la grande porte", "maingatedock": "Quai de la grande porte",
     "warpedquarrycap": "Couvercle de carrière en bois biscornu", "wallseahorse": "Hippocampe mural", "wallsword": "Épée murale",
     "zenstatue": "Statue zen", "parkway": "Allée de parc", "cargo_hay": "Navire chargé de foin", "cargo_wood": "Navire chargé de bois",
-    "cornerguard": "Poste de garde d'angle", "cornerinside": "Coin intérieur", "netherportal": "Portail du Nether",
+    "cornerguard": "Poste de garde d'angle", "cornerinside": "Tour d'angle", "kelpsmoked": "Fumoir à varech", "kelpsmokeddual": "Double fumoir à varech", "netherportal": "Portail du Nether",
     "kelpfarmcombo": "Ferme à varech combinée", "kelpfarmdual": "Double ferme à varech", "housing/jungle": "Maison en bois exotique",
     "universitylibrary": "Bibliothèque universitaire", "townlibrary": "Bibliothèque municipale",
     "playermansion_invisible": "Manoir du seigneur (variante)", "marketplace": "Place du marché", "marketsquare": "Grand-place du marché",

@@ -359,8 +359,32 @@ public final class SiegeBannerFx
             }
             final int px = Mth.clamp(Math.round((sx + 1F) / 2F * w), margin, w - margin);
             final int py = Mth.clamp(Math.round((1F - sy) / 2F * h), margin, h - margin - 10);
-            drawMarker(g, mc, px, py, e, shown.progress, (int) Math.round(dist), fade);
+            final int demi = Math.max(5, mc.font.width((int) Math.round(dist) + " m") / 2 + 1);
+            final int[] libre = horsDe(fr.kodistan.interregne.client.tutorial.CarteHud.boites(), Mth.clamp(px, demi, w - demi), py, demi, h);
+            drawMarker(g, mc, libre[0], libre[1], e, shown.progress, (int) Math.round(dist), fade);
         }
+    }
+
+    /** The marker's place clear of the quest card: under it, or on its right when there is no room below. */
+    static int[] horsDe(final java.util.List<int[]> boites, final int x, final int y, final int demi, final int h)
+    {
+        int px = x;
+        int py = y;
+        for (final int[] b : boites)
+        {
+            if (px + demi > b[0] && px - demi < b[2] && py + 20 > b[1] && py - 10 < b[3])
+            {
+                if (b[3] + 12 + 24 <= h)
+                {
+                    py = b[3] + 12;
+                }
+                else
+                {
+                    px = b[2] + demi + 2;
+                }
+            }
+        }
+        return new int[] {px, py};
     }
 
     private static void drawMarker(final GuiGraphics g, final Minecraft mc, final int x, final int y, final SiegeBannerSyncPayload.Entry e,

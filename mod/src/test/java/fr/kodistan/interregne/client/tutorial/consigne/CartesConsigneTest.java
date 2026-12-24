@@ -271,9 +271,8 @@ class CartesConsigneTest
         final E e = acte2().action(Parcours.INVITATION).bati("residence", 1, 1, 1, 1, 1).paye(Parcours.BINOME, Parcours.LOGER);
         final Consigne terra = e.consigne();
         assertEquals("Aplanis une zone", terra.texte());
-        assertNull(terra.raison());
+        assertEquals("Carte « Terraformation ».", terra.raison());
         assertEquals("Catalogue › Aménagements", ou(terra));
-        assertEquals("Carte « Terraformation ».", terra.texteLong());
         final Consigne chemin = e.action(Parcours.TERRASSEMENT).paye(Parcours.TERRAFORMATION).consigne();
         assertEquals("Trace un chemin", chemin.texte());
         assertEquals("Même court, il compte.", chemin.raison());

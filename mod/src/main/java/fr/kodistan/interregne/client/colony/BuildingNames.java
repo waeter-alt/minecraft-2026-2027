@@ -97,6 +97,14 @@ public final class BuildingNames
      */
     public static void draw(final GuiGraphics graphics, final Function<Vec3, double[]> project)
     {
+        draw(graphics, project, graphics.guiHeight());
+    }
+
+    /**
+     * @param bas no name is written below this line of the screen: a line of help without a plate is there
+     */
+    public static void draw(final GuiGraphics graphics, final Function<Vec3, double[]> project, final int bas)
+    {
         final Minecraft mc = Minecraft.getInstance();
         refresh(mc);
         final var font = mc.font;
@@ -114,6 +122,10 @@ public final class BuildingNames
             }
             final double cx = f[0] * graphics.guiWidth();
             final double cy = f[1] * graphics.guiHeight();
+            if (bas < graphics.guiHeight() && cy + 9 * SCALE > bas)
+            {
+                continue;
+            }
             final double half = (label.width() / 2.0 + 3) * SCALE;
             boolean covered = false;
             for (final Object[] other : kept)

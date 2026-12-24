@@ -250,7 +250,9 @@ public final class RevueTutoTests
             final var hut = (com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding) m.level.getBlockEntity(pos);
             final var hotel = m.ville.getBuildingManager().getTownHall();
             hut.setStructurePack(com.ldtteam.structurize.storage.StructurePacks.getStructurePack(hotel.getStructurePack()));
-            final var entrepot = m.ville.getBuildingManager().addNewBuilding(hut, m.level);
+            // La pose l'a déjà inscrit : une seconde inscription rendrait null
+            m.ville.getBuildingManager().addNewBuilding(hut, m.level);
+            final var entrepot = m.ville.getBuildingManager().getBuilding(pos);
             entrepot.setBuildingLevel(1);
             final var demandes = m.ville.getRequestManager();
             demandes.createAndAssignRequest(hotel.getRequester(), new com.minecolonies.api.colony.requestsystem.requestable.deliveryman.Pickup(5));

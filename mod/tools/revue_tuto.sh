@@ -21,6 +21,11 @@ case "${1:-}" in
       [ -d "run/joueur/modeles/$nom" ] || cp -r "$3" "run/joueur/modeles/$nom"
       rm -f "run/joueur/modeles/$nom/session.lock"
       export JOUEUR_MONDE="$nom"
+      # Le jeu retient le style par dossier de monde : la suite porte un autre nom, le choix la suit (sinon redemandé, G4)
+      avant="$(basename "$3" | sed -E 's/_[0-9]{8}-[0-9]{6}$//')"
+      styles=run/joueur/interregne-styles.txt
+      style="$(sed -n "s/^solo:$avant=//p" "$styles" 2>/dev/null | tail -1 | tr -d '\r')"
+      [ -n "$style" ] && ! grep -q "^solo:$partie=" "$styles" && echo "solo:$partie=$style" >> "$styles"
     else
       export JOUEUR_MONDE=Couronne_vacante
     fi

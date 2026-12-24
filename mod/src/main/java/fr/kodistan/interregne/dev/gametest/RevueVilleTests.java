@@ -130,7 +130,9 @@ public final class RevueVilleTests
             }
             hut.setStructurePack(StructurePacks.getStructurePack("Minecolonies Original"));
             hut.setBlueprintPath("fundamentals/residence1.blueprint");
-            final IBuilding home = town.getBuildingManager().addNewBuilding(hut, level);
+            // Placing the hut already added it: adding it twice gives null
+            town.getBuildingManager().addNewBuilding(hut, level);
+            final IBuilding home = town.getBuildingManager().getBuilding(at);
             home.setBuildingLevel(1);
 
             InstantBuilder.completeDemolition(town, WorkOrderBuilding.create(WorkOrderType.REMOVE, home), home);

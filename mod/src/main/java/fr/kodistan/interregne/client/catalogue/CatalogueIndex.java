@@ -176,6 +176,12 @@ public final class CatalogueIndex
      */
     private static final Set<String> HIDDEN = Set.of("builder", "deliveryman", "barrackstower");
 
+    /**
+     * The Fortress author's layout templates (a dotted outline and four signs « 1 chunk », « 2 × 2 »), shipped among the
+     * decorations: nothing to decorate with.
+     */
+    private static final Set<String> GABARITS = Set.of("fullchunk", "halfchunk", "twowide", "twosquared", "threelong");
+
     private static final Map<String, CompletableFuture<List<Entry>>> CACHE = new ConcurrentHashMap<>();
     private static Map<String, JsonObject> names;
     private static Map<String, JsonObject> info;
@@ -346,6 +352,10 @@ public final class CatalogueIndex
                 continue;
             }
             final String base = blueprint.getFileName().replaceAll("\\d+$", "").toLowerCase(Locale.ROOT);
+            if (GABARITS.contains(base) && folder.endsWith("decorations/misc"))
+            {
+                continue;
+            }
             final JsonObject named = names().get(base);
             final JsonObject piece = decoPiece(pack, folder + "/" + base);
             if (piece == null && missing++ == 0)

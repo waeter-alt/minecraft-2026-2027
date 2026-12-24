@@ -269,10 +269,11 @@ public final class Cartes
                     case Parcours.TERRASSEMENT ->
                     {
                         texte = "Aplanis une zone";
-                        raison = null;
+                        // The card's name in the catalogue is another word: said at once, not in the nudge only
+                        raison = "Carte « Terraformation ».";
                         image = new Consigne.Icone(null, "GROUNDS");
                         ou = new Consigne.Ou("Catalogue › Aménagements", "GROUNDS");
-                        relance = "Carte « Terraformation ».";
+                        relance = null;
                     }
                     case Parcours.FILONS ->
                     {

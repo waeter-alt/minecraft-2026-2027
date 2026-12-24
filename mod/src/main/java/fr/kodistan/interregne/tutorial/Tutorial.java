@@ -939,7 +939,7 @@ public final class Tutorial
                 // The client knows a paid objective by this « ✓ » and finds it by its title (client Bandeaux.montrer): it plays
                 // it as the change of task on the central plate. Neither is to change without changing the client
                 banner(player, "✓ " + objectif.titre(), Parcours.FONDER.equals(objectif.id()) ? TutorialRewards.ligneFondation(tresorDeFondation())
-                                                          : TutorialRewards.ligne(objectif.id()), false);
+                                                          : TutorialRewards.ligne(objectif.id(), aUnEntrepot(colony)), false);
             }
             else
             {
@@ -1274,6 +1274,11 @@ public final class Tutorial
             return colony.getWorld().getServer();
         }
         return ServerLifecycleHooks.getCurrentServer();
+    }
+
+    private static boolean aUnEntrepot(final IColony colony)
+    {
+        return levels(colony, null).getOrDefault("warehouse", List.of()).stream().anyMatch(level -> level > 0);
     }
 
     private static Collection<IBuilding> buildings(final IColony colony)

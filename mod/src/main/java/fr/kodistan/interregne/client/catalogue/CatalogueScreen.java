@@ -1189,6 +1189,9 @@ public final class CatalogueScreen extends ParchmentScreen
         }
         else
         {
+            // Its drawing, large: the name alone does not say what it looks like
+            selected.icon().draw(graphics, x + (width - 40) / 2, y, 40);
+            y += 44;
             if (selected.about() != null)
             {
                 y = Ui.wrapped(graphics, font, Component.literal(selected.about()), x, y, width, Palette.MUTED, 9);

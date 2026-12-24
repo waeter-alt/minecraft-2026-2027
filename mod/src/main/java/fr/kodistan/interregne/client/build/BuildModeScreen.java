@@ -156,7 +156,7 @@ public final class BuildModeScreen extends Screen
         panels.clear();
         if (!BuildMode.forPath() && !BuildMode.forTerra())
         {
-            fr.kodistan.interregne.client.colony.BuildingNames.draw(graphics, AerialCamera::ecran);
+            fr.kodistan.interregne.client.colony.BuildingNames.draw(graphics, AerialCamera::ecran, ClientTutorial.actif() ? height - 26 : height);
         }
         final int right;
         if (panelOpen)

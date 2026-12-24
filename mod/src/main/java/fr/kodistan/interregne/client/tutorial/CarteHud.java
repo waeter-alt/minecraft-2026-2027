@@ -804,7 +804,8 @@ public final class CarteHud
             {
                 final boolean fits = side[1] >= EDGE_MARGIN / 2.0 && side[1] <= width - EDGE_MARGIN / 2.0 && side[2] >= EDGE_MARGIN / 2.0
                                      && side[2] <= height - EDGE_MARGIN / 2.0;
-                if (fits && (best == null || side[0] < best[0]))
+                // Out of this box is not into the next one: under the action bar line, « 281 blocs » was written on the hotbar
+                if (fits && (best == null || side[0] < best[0]) && libre(side, font.width(distance), width, height, box, obstacles))
                 {
                     best = side;
                 }
@@ -828,6 +829,21 @@ public final class CarteHud
             return true;
         }
         return false;
+    }
+
+    private static boolean libre(final double[] side, final int dw, final int width, final int height, final int[] box, final List<int[]> obstacles)
+    {
+        final float cx = (float) side[1];
+        final float cy = (float) Mth.clamp(side[2], EDGE_MARGIN, height - EDGE_MARGIN);
+        final int[] texte = label(cx, cy, Math.cos(side[3]), Math.sin(side[3]), dw, width, height);
+        for (final int[] autre : obstacles)
+        {
+            if (autre != box && (hits(arrowBox(cx, cy), autre) || hits(texte, autre)))
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
