@@ -183,6 +183,27 @@ class LissageTest
         }
     }
 
+    /** La faille de la taïga : elle s'ouvre deux fois sur la même mer, dont la côte est toute en dents. */
+    @Test
+    void uneFailleDeLaMerALaMerSeBouche()
+    {
+        final Lissage.Grille g = new Lissage.Grille(L, L);
+        for (int i = 0; i < L * L; i++)
+        {
+            final int x = i % L - C;
+            final int z = i / L - C;
+            final int cote = -40 + (Math.floorMod(z, 7) < 3 ? 3 : 0);
+            final boolean faille = Math.abs(z) >= 15 && Math.abs(z) <= 19 && x < 20 || x >= 15 && x < 20 && Math.abs(z) <= 19;
+            g.eau()[i] = x < cote || faille;
+            g.sol()[i] = g.eau()[i] ? 62 : x < cote + 3 ? 63 : 70;
+            g.lit()[i] = g.eau()[i] ? 57 : g.sol()[i];
+        }
+        final int[] c = Lissage.cibles(g, C, C, 70, 32, 76);
+        assertEquals(70, c[C + L * (C + 17)], "la faille reste ouverte");
+        assertEquals(70, c[C + 17 + L * C], "la faille reste ouverte au fond");
+        assertEquals(62, c[C - 60 + L * C], "la mer reste");
+    }
+
     private static void sansParoi(final Lissage.Grille g, final int h, final String nom)
     {
         final int[] c = Lissage.cibles(g, C, C, h, 32, 76);
@@ -278,6 +299,27 @@ class LissageTest
         final int[] c = Lissage.cibles(g, C, C, 70, 32, 76);
         assertEquals(70, c[C + 40 + L * C], "mare bouchée");
         assertEquals(69, c[C + L * (C + 50)], "lac gardé");
+    }
+
+    /** Fondé au bord d'un lac, l'hôtel de ville en descend par une rive, pas par un mur. */
+    @Test
+    void lHotelDeVilleAuBordDUnLacAUneRive()
+    {
+        final Lissage.Grille g = new Lissage.Grille(L, L);
+        for (int i = 0; i < L * L; i++)
+        {
+            final boolean hotel = Math.abs(i % L - C) <= 10 && Math.abs(i / L - C) <= 10;
+            g.eau()[i] = !hotel && i % L > C + 5;
+            g.sol()[i] = hotel ? 71 : g.eau()[i] ? 62 : 64;
+            g.lit()[i] = g.eau()[i] ? 55 : g.sol()[i];
+            g.fixe()[i] = hotel;
+        }
+        final int[] c = Lissage.cibles(g, C, C, 71, 32, 76);
+        for (int x = C; x < C + 40; x++)
+        {
+            assertTrue(Math.abs(c[x + L * C] - c[x + 1 + L * C]) <= 2, "mur au-dessus de l'eau en " + (x - C) + " : " + c[x + L * C] + " puis " + c[x + 1 + L * C]);
+        }
+        assertEquals(62, c[C + 30 + L * C], "le lac reste");
     }
 
     @Test

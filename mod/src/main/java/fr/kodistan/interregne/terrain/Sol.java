@@ -316,6 +316,42 @@ public final class Sol
         {
             return verdict == Verdict.REFUS;
         }
+
+        /**
+         * Ce plan sans son talus, sauf à {@code lisere} colonnes de la plateforme : pour l'hôtel de ville qu'on fonde, dont la
+         * place nette refait tout le tour. Le talus passait avant elle, et changeait en piliers de terre les racines des
+         * palétuviers. Un arbre du talus est encore abattu.
+         */
+        public List<Cible> socle(final int lisere)
+        {
+            int minX = Integer.MAX_VALUE;
+            int minZ = Integer.MAX_VALUE;
+            int maxX = Integer.MIN_VALUE;
+            int maxZ = Integer.MIN_VALUE;
+            for (final Cible c : cibles)
+            {
+                if (c.nature() == Nature.PLATEFORME)
+                {
+                    minX = Math.min(minX, c.x() - lisere);
+                    minZ = Math.min(minZ, c.z() - lisere);
+                    maxX = Math.max(maxX, c.x() + lisere);
+                    maxZ = Math.max(maxZ, c.z() + lisere);
+                }
+            }
+            final List<Cible> out = new ArrayList<>();
+            for (final Cible c : cibles)
+            {
+                if (c.nature() == Nature.DIGUE || c.x() >= minX && c.x() <= maxX && c.z() >= minZ && c.z() <= maxZ)
+                {
+                    out.add(c);
+                }
+                else if (c.abattage())
+                {
+                    out.add(new Cible(c.x(), c.z(), c.sol(), c.sol(), Nature.TALUS, true));
+                }
+            }
+            return out;
+        }
     }
 
     /**
