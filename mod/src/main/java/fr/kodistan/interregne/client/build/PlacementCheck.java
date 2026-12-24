@@ -313,7 +313,7 @@ final class PlacementCheck
         final BoundingBox placed = maxBox(level, box, anchor, plan);
         for (final Voisin voisin : voisins(level, colony, placed, anchor))
         {
-            if (placed.intersects(voisin.existing()))
+            if (PlacementOverlap.memesColonnes(placed, voisin.existing()))
             {
                 // A building its parent's plan put down (the warehouse's « Hutte du Livre ») is named by that parent: the
                 // player never placed it (naif-2, 057). The catalogue's name: the registry id read « Touche : warehouse » (integ-1)

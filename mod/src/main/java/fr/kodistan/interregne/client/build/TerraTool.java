@@ -18,6 +18,7 @@ import fr.kodistan.interregne.terrain.Sol;
 import fr.kodistan.interregne.terrain.TerraFinPayload;
 import fr.kodistan.interregne.terrain.TerraHistoirePayload;
 import fr.kodistan.interregne.terrain.TerraPassePayload;
+import fr.kodistan.interregne.walls.Terrain;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -274,10 +275,44 @@ public final class TerraTool
     /** La souris montre ce bloc du sol (hors geste : pendant un geste, c'est le plan du premier clic qui compte). */
     public static void aim(final BlockHitResult hit)
     {
-        if (!tenu)
+        if (tenu)
         {
-            cursor = hit.getBlockPos();
+            return;
         }
+        cursor = aCielOuvert(hit);
+    }
+
+    /**
+     * La colonne que le joueur montre. Au fond d'un trou, le regard finit sous un surplomb ou sur la paroi : le sol de cette
+     * colonne-là est le haut de la falaise, et Élever poussait la falaise en laissant le trou ouvert (écran 1 du 24/12). On
+     * revient donc le long du regard jusqu'à la première colonne que rien ne surplombe.
+     */
+    private static BlockPos aCielOuvert(final BlockHitResult hit)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        final BlockPos touche = hit.getBlockPos();
+        if (mc.level == null || !surplombe(mc.level, touche.getX(), touche.getZ(), touche.getY()))
+        {
+            return touche;
+        }
+        final Vec3 oeil = mc.gameRenderer.getMainCamera().getPosition();
+        final Vec3 pas = oeil.subtract(hit.getLocation()).normalize().scale(0.5);
+        Vec3 p = hit.getLocation();
+        for (double reste = oeil.distanceTo(p); reste > 1; reste -= 0.5)
+        {
+            p = p.add(pas);
+            final BlockPos ici = BlockPos.containing(p);
+            if (!surplombe(mc.level, ici.getX(), ici.getZ(), ici.getY()))
+            {
+                return ici;
+            }
+        }
+        return touche;
+    }
+
+    private static boolean surplombe(final Level level, final int x, final int z, final int y)
+    {
+        return Terrain.probe(level, x, z).ground() >= y + Brosse.TROU_MIN;
     }
 
     // --- Geste ---
@@ -693,7 +728,7 @@ public final class TerraTool
                 teinte = teinte(m, sens, a.visee(), k.sol(), k.cible());
                 alpha = 0.12f + 0.30f * k.poids();
             }
-            t.add(new float[] {k.x(), lue.sol() + 1.02f, k.z(), teinte[0], teinte[1], teinte[2], alpha});
+            t.add(new float[] {k.x(), dessus(m, sens, a.visee(), k, lue) + 1.02f, k.z(), teinte[0], teinte[1], teinte[2], alpha});
         }
         for (final Sol.Cible f : a.frange())
         {
@@ -719,7 +754,7 @@ public final class TerraTool
                                 | (masque.contains(((long) k.x() << 32) | ((k.z() + 1) & 0xFFFFFFFFL)) ? 0 : 8);
             if (cotes != 0)
             {
-                b.add(new float[] {k.x(), lue.sol() + 1.03f, k.z(), cotes});
+                b.add(new float[] {k.x(), dessus(m, sens, a.visee(), k, lue) + 1.03f, k.z(), cotes});
             }
         }
         teintes = t;
@@ -731,6 +766,16 @@ public final class TerraTool
         {
             raison = raisons[r.ordinal()] > raisons[raison.ordinal()] ? r : raison;
         }
+    }
+
+    /**
+     * Où dessiner la colonne. Un trou qu'Élever va combler se montre comblé, à la hauteur de son bord : dessiné au fond, l'aperçu
+     * se voyait à travers la roche, posé en apparence sur le terrain d'à côté.
+     */
+    private static int dessus(final Brosse.Mode m, final int sens, final int visee, final Brosse.Case k, final Sol.Colonne lue)
+    {
+        final boolean trou = m == Brosse.Mode.ELEVER && sens > 0 && visee != Brosse.SANS_VISEE && k.raison() == Brosse.Raison.AUCUNE;
+        return trou ? Math.max(lue.sol(), visee) : lue.sol();
     }
 
     private static final float[] MONTE = {0.35f, 0.85f, 0.35f};
