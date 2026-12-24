@@ -216,6 +216,11 @@ public final class Acte1
     @Nullable
     public static Conseil construction(final Contexte ctx)
     {
+        if (ctx.oui("regarde"))
+        {
+            // He watches his building go up, as long as he likes: the dock says how to leave, the next step waits for that
+            return null;
+        }
         final boolean pose = ctx.oui("pose");
         final String batiment = ctx.fait("batiment", "");
         if (ctx.oui("caserneDeborde"))

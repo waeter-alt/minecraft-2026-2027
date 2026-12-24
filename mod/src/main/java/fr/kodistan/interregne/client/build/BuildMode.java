@@ -126,6 +126,20 @@ public final class BuildMode
     private static boolean hauteurFixe;
     /** The ghost is set down: it no longer follows the mouse and waits to be confirmed. */
     private static boolean placed;
+    /**
+     * Where the last order was given, while the player watches the building rise: no ghost over it. The view only ends by his
+     * own action (retour R7 de Duncan). Null the rest of the time.
+     */
+    @Nullable
+    private static BoundingBox chantier;
+    /** The ghost put aside meanwhile: it comes back when the mouse leaves the site, or if the server refuses. */
+    @Nullable
+    private static BlueprintPreviewData range;
+    /** Another of the same building may follow: the ghost comes back by itself once the mouse leaves the site. */
+    private static boolean encore;
+    /** The screen of the tick before, to know which window has just closed over the view. */
+    @Nullable
+    private static net.minecraft.client.gui.screens.Screen avant;
     /** A building's placement order left during this session (the tutorial's « Valider » is then done). */
     private static boolean ordered;
     @Nullable
@@ -133,7 +147,13 @@ public final class BuildMode
     private static long messageAt;
 
     private static List<PlacementCheck.Row> checks = List.of();
-    private static String checksKey = "";
+    /** What the checks shown are of. */
+    private record Etat(BoundingBox box, int variante, String batiment, RotationMirror rotation, int sol)
+    {
+    }
+
+    @Nullable
+    private static Etat checksKey;
     private static long checksAt;
 
     /**
@@ -195,6 +215,8 @@ public final class BuildMode
     public static boolean begin(final CatalogueIndex.Entry entry, final int variant)
     {
         final List<CatalogueIndex.Ref> refs = entry.variants();
+        chantier = null;
+        range = null;
         key = KEY;
         supplies = null;
         path = false;
@@ -218,7 +240,7 @@ public final class BuildMode
         ordered = false;
         message = null;
         checks = List.of();
-        checksKey = "";
+        checksKey = null;
         return true;
     }
 
@@ -247,6 +269,8 @@ public final class BuildMode
         terraOutil = false;
         TerraTool.reset();
         RenderingCache.removeBlueprint(KEY);
+        chantier = null;
+        range = null;
         key = SUPPLIES_KEY;
         supplies = window;
         pack = null;
@@ -257,7 +281,7 @@ public final class BuildMode
         hut = false;
         message = null;
         checks = List.of();
-        checksKey = "";
+        checksKey = null;
         if (!back)
         {
             surface = null;
@@ -323,6 +347,8 @@ public final class BuildMode
      */
     public static void beginPath()
     {
+        chantier = null;
+        range = null;
         key = KEY;
         supplies = null;
         switching = false;
@@ -339,7 +365,7 @@ public final class BuildMode
         placed = false;
         message = null;
         checks = List.of();
-        checksKey = "";
+        checksKey = null;
         PathTool.reset();
         terraOutil = false;
         TerraTool.reset();
@@ -510,6 +536,8 @@ public final class BuildMode
      */
     public static boolean showForUiShot(final CatalogueIndex.Ref ref, final String label, final BlockPos ground, final RotationMirror rotation)
     {
+        chantier = null;
+        range = null;
         key = KEY;
         supplies = null;
         switching = false;
@@ -534,7 +562,7 @@ public final class BuildMode
         ordered = false;
         message = null;
         checks = List.of();
-        checksKey = "";
+        checksKey = null;
         applyPosition();
         return true;
     }
@@ -687,6 +715,8 @@ public final class BuildMode
             RenderingCache.removeBlueprint(SUPPLIES_KEY);
             supplies = null;
         }
+        chantier = null;
+        range = null;
         key = KEY;
         switching = false;
         path = false;
@@ -720,11 +750,81 @@ public final class BuildMode
         {
             TerraTool.aim(hit);
         }
-        else if (hasBuilding() && !placed)
+        else
         {
-            surface = hit.getBlockPos();
-            applyPosition();
+            if (quitteLeChantier(hit))
+            {
+                reprendre(false);
+            }
+            if (hasBuilding() && !placed)
+            {
+                surface = hit.getBlockPos();
+                applyPosition();
+            }
         }
+    }
+
+    // --- Watching the building rise ---
+
+    /**
+     * The order has left: the view stays where it is, without the ghost, over the building going up.
+     *
+     * @param autre whether another of the same building may follow: its ghost comes back once the mouse leaves the site
+     */
+    static void regarder(final boolean autre)
+    {
+        chantier = footprint();
+        range = RenderingCache.removeBlueprint(key);
+        encore = autre;
+        placed = false;
+        decalage = 0;
+        checks = List.of();
+        checksKey = null;
+        SolApercu.vider();
+        if (chantier == null)
+        {
+            // The starting camp: its plan is gone with its window
+            chantier = new BoundingBox(0, 0, 0, 0, 0, 0);
+        }
+    }
+
+    /** The player is watching what he has just ordered go up. */
+    public static boolean regarde()
+    {
+        return chantier != null;
+    }
+
+    /** A block around the site too: the ghost does not come back for a tremor of the mouse. */
+    private static boolean quitteLeChantier(final BlockHitResult hit)
+    {
+        final BlockPos pos = hit.getBlockPos();
+        return chantier != null && encore && range != null
+                 && (pos.getX() < chantier.minX() - 1 || pos.getX() > chantier.maxX() + 1 || pos.getZ() < chantier.minZ() - 1 || pos.getZ() > chantier.maxZ() + 1);
+    }
+
+    /**
+     * The ghost comes back.
+     *
+     * @param pose set down where it was (the server refused the order), or following the mouse
+     */
+    static void reprendre(final boolean pose)
+    {
+        if (range != null)
+        {
+            RenderingCache.queue(key, range);
+            placed = pose && surface != null;
+        }
+        chantier = null;
+        range = null;
+    }
+
+    /**
+     * To call by a window the server opened over the view (the town's name, the farm's crop) when the player is done with it:
+     * back to the building going up, or to the game when he came from there.
+     */
+    public static void fermerFenetre()
+    {
+        Minecraft.getInstance().setScreen(on && regarde() ? new BuildModeScreen(buildingId) : null);
     }
 
     /**
@@ -894,9 +994,43 @@ public final class BuildMode
     // --- Checks ---
 
     /**
+     * Once a frame, before {@link #checks}: the ground under the ghost follows it.
+     *
+     * @param jusquAuBout whether to wait for the ground of this very spot (the order is about to leave)
+     */
+    static void suivreSol(final boolean jusquAuBout)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        final BoundingBox box = path || terraOutil ? null : footprint();
+        if (box == null || minecraft.level == null || !terra())
+        {
+            SolApercu.vider();
+            return;
+        }
+        final BlueprintPreviewData data = RenderingCache.getOrCreateBlueprintPreviewData(key);
+        final PlacementCheck.Plan plan = new PlacementCheck.Plan(pack, subPath(data.getBlueprint()), data.getRotationMirror());
+        if (jusquAuBout)
+        {
+            SolApercu.terminer(minecraft.level, box, plan, data.getPos(), anchorHeight, buildingId);
+        }
+        else
+        {
+            SolApercu.actualiser(minecraft.level, box, plan, data.getPos(), anchorHeight, buildingId);
+        }
+    }
+
+    /**
      * What the client can tell of the spot (colony, free ground, uniqueness, the ground to prepare), made again when the ghost moved or now and then.
      */
     static List<PlacementCheck.Row> checks()
+    {
+        return checks(false);
+    }
+
+    /**
+     * @param commande whether the order is about to leave: every neighbour's plan is waited for
+     */
+    static List<PlacementCheck.Row> checks(final boolean commande)
     {
         final Minecraft minecraft = Minecraft.getInstance();
         if (path)
@@ -916,24 +1050,19 @@ public final class BuildMode
             return List.of();
         }
         final BlueprintPreviewData data = RenderingCache.getOrCreateBlueprintPreviewData(key);
-        final String stamp = box + "|" + variantIndex + "|" + buildingId + "|" + data.getRotationMirror();
+        final Etat stamp = new Etat(box, variantIndex, buildingId, data.getRotationMirror(), SolApercu.version());
         final long now = Util.getMillis();
         if (!stamp.equals(checksKey) || now - checksAt > CHECK_EVERY_MS)
         {
             checksKey = stamp;
             checksAt = now;
             final PlacementCheck.Plan plan = new PlacementCheck.Plan(pack, subPath(data.getBlueprint()), data.getRotationMirror());
-            if (terra())
-            {
-                SolApercu.actualiser(minecraft.level, box, plan, data.getPos(), anchorHeight, buildingId);
-            }
-            else
-            {
-                SolApercu.vider();
-            }
-            checks = supplies != null && minecraft.player != null
+            if (!PlacementCheck.complet(commande, () -> checks = supplies != null && minecraft.player != null
               ? PlacementCheck.ofSupplies(minecraft.level, isCamp(), data.getPos(), data.getBlueprint(), minecraft.player)
-              : PlacementCheck.of(minecraft.level, box, data.getPos(), buildingId, hut, plan, terra() ? SolApercu.plan() : null);
+              : PlacementCheck.of(minecraft.level, box, data.getPos(), buildingId, hut, plan, terra() ? SolApercu.plan() : null)))
+            {
+                checksKey = null;
+            }
         }
         return checks;
     }
@@ -1000,7 +1129,9 @@ public final class BuildMode
             {
                 return false;
             }
-            end();
+            HighlightManager.clearHighlightsForKey(SUPPLIES_HIGHLIGHTS);
+            supplies = null;
+            key = KEY;
             return true;
         }
         final BlueprintPreviewData data = RenderingCache.getOrCreateBlueprintPreviewData(key);
@@ -1066,6 +1197,12 @@ public final class BuildMode
         final Minecraft minecraft = Minecraft.getInstance();
         // Choosing another style puts MineColonies' window over the mode: it comes back, or the screen closes and the mode ends
         final boolean choosing = switching && minecraft.screen != null;
+        if (minecraft.screen == null && regarde() && avant instanceof ParchmentScreen && minecraft.player != null && minecraft.level != null)
+        {
+            // A window the server had opened over the view has closed: the player did not ask to leave the view
+            fermerFenetre();
+        }
+        avant = minecraft.screen;
         if (minecraft.player == null || minecraft.level == null
               || !(minecraft.screen instanceof BuildModeScreen || minecraft.screen instanceof ParchmentScreen || choosing))
         {
@@ -1158,7 +1295,7 @@ public final class BuildMode
                     continue;
                 }
                 // Over the pit's floor (P + 1.04): the rim is never under it
-                final float y = (nouveauSol ? sol.hauteur() + 1 : minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z)) + 0.08f;
+                final float y = (nouveauSol && surface != null ? surface.getY() + 1 : minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z)) + 0.08f;
                 if (x == box.minX())
                 {
                     flat(out, matrix, x, z, x + LISERE, z + 1, y, rgb, edge);

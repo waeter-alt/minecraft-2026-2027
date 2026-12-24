@@ -4,6 +4,7 @@
   "package": "fr.kodistan.interregne.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "BlueprintCachesMixin",
     "MontureCabrageMixin",
     "MontureLienMixin",
     "MontureSecondeChanceMixin",
@@ -116,6 +117,8 @@
     "client.AbstractWindowModuleBuildingMixin",
     "client.BOWindowMixin",
     "client.BossHealthOverlayAccessor",
+    "client.BlockEntityRenderDispatcherMixin",
+    "client.BlueprintRendererMixin",
     "client.ColonyBlueprintRendererMixin",
     "client.ColonyBorderRendererMixin",
     "client.CameraMixin",

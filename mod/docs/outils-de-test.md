@@ -139,6 +139,19 @@ bash tools/cite_test_world.sh Cite_perf_apres                   # foule hors ent
 
 `--foule-entites` (script) et `-Pinterregne.fouleEntites=true` (Gradle, runs `server` et `client`) remettent l'ancienne foule en entités, marcheurs qui se promènent compris, et coupent l'envoi de la foule aux clients. Jamais pour un monde publié. Les deux mondes `Cite_perf_*` sont jetables : on les supprime de `run/server/` et `run/client/saves/` après la mesure.
 
+## 3 quater. Banc de fluidité : FPS ressentis, outil de pose et jeu normal
+
+`tools/fps_banc.sh` joue un trajet fixe dans une copie du monde, client caché, et mesure le temps réel entre deux images : FPS moyen, 1 % le plus lent, pire à-coup. Un passage = une minute de mesure environ, plus le lancement. Aucun autre Minecraft ne doit tourner (le script refuse) ; un build pendant le passage écrit `POLLUE` à côté du résultat.
+
+```bash
+ONESHOT_SLOTS=1 bash ~/.claude/skills/oneshot/heavy.sh "banc fps" -- bash tools/fps_banc.sh pose apres-pose
+ONESHOT_SLOTS=1 bash ~/.claude/skills/oneshot/heavy.sh "banc fps" -- bash tools/fps_banc.sh monde apres-monde
+```
+
+- Sans `heavy.sh` : `bash tools/fps_banc.sh pose`. Résultats : `run/fps-banc/<nom>/mesures.csv` et les captures.
+- Variables : `MONDE`, `MODESTE=1` (distance 8, 3 Go, 4 cœurs : une approximation, la carte graphique reste celle de la machine), `DH=0`, `SHADERS=1`, `COUPER="motif de jar"`, `PROFIL=1` (piles d'appels, lues par `python tools/fpsbanc/piles.py run/fps-banc/<nom> <mesure>`).
+- Scénarios : `tools/fpsbanc/*.txt`, un ordre par ligne (liste dans `client/dev/BancFps.java`).
+
 ## 3 ter. Arènes : RouteShot et PlayDriver
 
 Les deux ouvrent le monde `Arene Hub` (installé par `./gradlew syncEnv`), depuis `mod/`, client caché et muet, toujours sous le verrou machine (`heavy.sh`) quand un agent les lance. `SOLAS=1` active le shader Solas le temps du client (`run/client/config/iris.properties`, remis ensuite) : sans lui les shaders sont coupés dans le client de test, et un effet visuel n'est pas prouvé pour les joueurs.

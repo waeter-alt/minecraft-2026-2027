@@ -1,6 +1,6 @@
 package fr.kodistan.interregne.client.build;
 
-import fr.kodistan.interregne.client.build.PlacementClose.Outcome;
+import fr.kodistan.interregne.client.build.PlacementClose.Suite;
 import fr.kodistan.interregne.colony.UniqueHuts;
 import org.junit.jupiter.api.Test;
 
@@ -10,80 +10,68 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 class PlacementCloseTest
 {
+    /** R7 : plus rien ne ferme la vue à la place du joueur ; il n'y a que « le fantôme revient » ou « on regarde ». */
     @Test
-    void outsideTheTutorialEveryUniqueBuildingCloses()
+    void aucuneSuiteNeFermeLaVue()
+    {
+        assertEquals(java.util.List.of(Suite.REGARDER, Suite.ENCORE), java.util.List.of(Suite.values()), "une suite qui ferme la vue a été ajoutée : Duncan n'en veut pas (R7)");
+    }
+
+    @Test
+    void unBatimentUniqueSeRegardeSansFantome()
     {
         assertEquals(7, UniqueHuts.ids().size(), "la liste des bâtiments uniques a changé : relire ce test");
         for (final String id : UniqueHuts.ids())
         {
-            final Outcome expected = PlacementClose.TOWN_HALL.equals(id) ? Outcome.FOUNDING : Outcome.CLOSE;
-            assertEquals(expected, PlacementClose.after(id, null, 1, 0), id);
+            assertEquals(Suite.REGARDER, PlacementClose.apres(id, null, 1, 0), id);
         }
+        assertEquals(Suite.REGARDER, PlacementClose.apres("townhall", "townhall", 1, 0), "la fondation");
+        assertEquals(Suite.REGARDER, PlacementClose.apres("depot_regional", "lumberjack", 1, 0), "pendant une autre étape");
     }
 
     @Test
-    void outsideTheTutorialOtherBuildingsStay()
+    void lesAutresBatimentsSEnchainent()
     {
         for (final String id : new String[] {"residence", "lumberjack", "farmer", "cook", "mine_couronnes"})
         {
             assertTrue(!UniqueHuts.isUnique(id), id + " est devenu unique : relire ce test");
-            assertEquals(Outcome.STAY, PlacementClose.after(id, null, 1, 0), id);
-            assertEquals(Outcome.STAY, PlacementClose.after(id, null, 1, 3), id);
+            assertEquals(Suite.ENCORE, PlacementClose.apres(id, null, 1, 0), id);
+            assertEquals(Suite.ENCORE, PlacementClose.apres(id, null, 1, 3), id);
+        }
+        assertEquals(Suite.ENCORE, PlacementClose.apres("residence", "lumberjack", 1, 0), "pendant une autre étape");
+    }
+
+    @Test
+    void leBatimentDeLEtapeSeRegarde()
+    {
+        for (final String id : new String[] {"lumberjack", "farmer", "warehouse"})
+        {
+            assertEquals(Suite.REGARDER, PlacementClose.apres(id, id, 1, 0), id);
         }
     }
 
     @Test
-    void theTownHallNeverArmsTheDelay()
-    {
-        assertEquals(Outcome.FOUNDING, PlacementClose.after("townhall", null, 1, 0));
-        assertEquals(Outcome.FOUNDING, PlacementClose.after("townhall", "townhall", 1, 0));
-    }
-
-    @Test
-    void theStepsBuildingCloses()
-    {
-        assertEquals(Outcome.CLOSE, PlacementClose.after("lumberjack", "lumberjack", 1, 0));
-        assertEquals(Outcome.CLOSE, PlacementClose.after("farmer", "farmer", 1, 0));
-        assertEquals(Outcome.CLOSE, PlacementClose.after("warehouse", "warehouse", 1, 0));
-    }
-
-    @Test
-    void theHabitationsStayOpenUntilTheFifth()
+    void lesHabitationsSEnchainentJusquALaCinquieme()
     {
         for (int placed = 0; placed < 4; placed++)
         {
-            assertEquals(Outcome.STAY, PlacementClose.after("residence", "residence", 5, placed), "habitation n° " + (placed + 1));
+            assertEquals(Suite.ENCORE, PlacementClose.apres("residence", "residence", 5, placed), "habitation n° " + (placed + 1));
         }
-        assertEquals(Outcome.CLOSE, PlacementClose.after("residence", "residence", 5, 4), "5e habitation");
+        assertEquals(Suite.REGARDER, PlacementClose.apres("residence", "residence", 5, 4), "5e habitation");
         // Already more than asked (a 6th while the 5 are being built): nothing left to place
-        assertEquals(Outcome.CLOSE, PlacementClose.after("residence", "residence", 5, 7));
+        assertEquals(Suite.REGARDER, PlacementClose.apres("residence", "residence", 5, 7));
     }
 
     @Test
-    void anotherBuildingDuringAStepFollowsTheGeneralRule()
+    void lesDecorationsSEnchainentSaufLaPremiereDuTuto()
     {
-        assertEquals(Outcome.STAY, PlacementClose.after("residence", "lumberjack", 1, 0));
-        assertEquals(Outcome.CLOSE, PlacementClose.after("depot_regional", "lumberjack", 1, 0));
-    }
-
-    @Test
-    void noBuildingStays()
-    {
-        assertEquals(Outcome.STAY, PlacementClose.after(null, "lumberjack", 1, 0));
-        assertEquals(Outcome.STAY, PlacementClose.after("", null, 1, 0));
-    }
-
-    /** Tuto-interface: the first decoration of the tutorial closes the mode; outside that step they are placed in a row. */
-    @Test
-    void aPlanWithoutHutClosesOnlyWhileTheTutorialWaitsForTheDecoration()
-    {
-        assertEquals(Outcome.CLOSE, PlacementClose.after(null, null, 1, 0, true));
-        assertEquals(Outcome.CLOSE, PlacementClose.after("", null, 1, 0, true));
-        assertEquals(Outcome.STAY, PlacementClose.after(null, null, 1, 0, false));
+        assertEquals(Suite.ENCORE, PlacementClose.apres(null, "lumberjack", 1, 0));
+        assertEquals(Suite.ENCORE, PlacementClose.apres("", null, 1, 0, false));
+        assertEquals(Suite.REGARDER, PlacementClose.apres(null, null, 1, 0, true));
+        assertEquals(Suite.REGARDER, PlacementClose.apres("", null, 1, 0, true));
         // A hut placed meanwhile keeps its own rule
-        assertEquals(Outcome.STAY, PlacementClose.after("residence", null, 1, 0, true));
-        assertEquals(Outcome.STAY, PlacementClose.after("residence", "residence", 5, 1, true));
-        assertEquals(Outcome.FOUNDING, PlacementClose.after(PlacementClose.TOWN_HALL, null, 1, 0, true));
+        assertEquals(Suite.ENCORE, PlacementClose.apres("residence", null, 1, 0, true));
+        assertEquals(Suite.ENCORE, PlacementClose.apres("residence", "residence", 5, 1, true));
     }
 
     @Test

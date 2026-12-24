@@ -45,10 +45,8 @@ public final class BuildModeScreen extends Screen
     private static final long SEND_COOLDOWN_MS = 700;
     /** Under this height the shortcuts start folded: the other cards come first. */
     private static final int HELP_MIN_HEIGHT = 330;
-    /** After « Valider », the mode closes once the building shows in the colony, or after this without a refusal. */
-    private static final long CLOSE_WAIT_MS = 2000;
-    /** A refusal keeps the mode open; past this, a building that finally shows no longer closes it. */
-    private static final long CLOSE_GIVE_UP_MS = 5000;
+    /** How long after the order a red line of the server is taken for its refusal. */
+    private static final long REFUS_MS = 5000;
 
     /** Whether the column of cards is open; kept from one visit to the next. */
     private static boolean panelOpen = true;
@@ -68,15 +66,13 @@ public final class BuildModeScreen extends Screen
     /** The catalogue's building being placed ({@code "lumberjack"}), or null when not known (a path, the camp, a hut set by hand). */
     @Nullable
     private final String building;
-    /** When « Valider » armed the closing ({@link PlacementClose.Outcome#CLOSE}), or 0. */
-    private long closeArmedAt;
-    /** Where the tutorial's first decoration was ordered: the world arrow shows it once the mode has closed. */
-    @Nullable
-    private net.minecraft.core.BlockPos closeRepere;
+    /** When the last order left, while a refusal of the server may still answer it, or 0. */
+    private long ordreA;
     /** How many of the building the colony had placed before the order. */
-    private int closeBaseline;
-    /** The server answered by chat since the order: a refusal, the mode stays open to show it. */
-    private boolean closeRefused;
+    private int avantOrdre;
+    /** Where the tutorial's first decoration was ordered: the world arrow shows it once the player leaves the view. */
+    @Nullable
+    private net.minecraft.core.BlockPos repere;
     /** This frame, the y the dock stands on: over the line of keys while the tutorial runs. */
     private int bottom;
     /** This frame, the checks card is left out (see render). */
@@ -91,7 +87,7 @@ public final class BuildModeScreen extends Screen
     }
 
     /**
-     * @param building the catalogue's building being placed, for the closing after « Valider » (Duncan's points 2, 3, 10)
+     * @param building the catalogue's building being placed, for what follows « Construire » ({@link PlacementClose})
      */
     public BuildModeScreen(@Nullable final String building)
     {
@@ -136,6 +132,11 @@ public final class BuildModeScreen extends Screen
     {
         BuildMode.end();
         super.onClose();
+        if (repere != null)
+        {
+            ClientTutorial.reperer(repere, "Ta décoration", 10_000);
+            repere = null;
+        }
     }
 
     // --- Frame ---
@@ -147,6 +148,7 @@ public final class BuildModeScreen extends Screen
         final double seconds = Math.min(0.1, (now - lastFrame) / 1000.0);
         lastFrame = now;
         steer(seconds);
+        BuildMode.suivreSol(false);
         BuildMode.checks();
 
         // Checks of a ghost that follows the mouse say nothing while the mouse is on the panels (last frame's): the ghost stays
@@ -267,7 +269,7 @@ public final class BuildModeScreen extends Screen
         int y = PAD;
 
         // What is being placed
-        final int variants = BuildMode.variantCount();
+        final int variants = BuildMode.regarde() ? 1 : BuildMode.variantCount();
         final boolean supplies = BuildMode.forSupplies();
         final boolean path = BuildMode.forPath();
         final boolean terra = BuildMode.forTerra();
@@ -486,6 +488,10 @@ public final class BuildModeScreen extends Screen
             rows.add(new String[] {"Ctrl Z", "Annuler"});
             rows.add(new String[] {"Ctrl Y", "Rétablir"});
         }
+        else if (BuildMode.regarde())
+        {
+            // Watching the building rise: only the view's keys
+        }
         else if (BuildMode.placed())
         {
             rows.add(new String[] {"Clic gauche", "Reprendre en main"});
@@ -497,11 +503,11 @@ public final class BuildModeScreen extends Screen
         {
             rows.add(new String[] {"Clic gauche", "Poser"});
         }
-        if (!BuildMode.forPath() && !terra)
+        if (!BuildMode.forPath() && !terra && !BuildMode.regarde())
         {
             rows.add(new String[] {"R F", "Tourner, retourner"});
         }
-        if (BuildMode.variantCount() > 1)
+        if (BuildMode.variantCount() > 1 && !BuildMode.regarde())
         {
             rows.add(new String[] {"Tab", "Autre variante"});
         }
@@ -549,7 +555,7 @@ public final class BuildModeScreen extends Screen
         }
         final String keys = keyName(minecraft.options.keyUp) + keyName(minecraft.options.keyLeft) + keyName(minecraft.options.keyDown)
                               + keyName(minecraft.options.keyRight);
-        final String text = keysLine(keys);
+        final String text = keysLine(keys, !BuildMode.regarde());
         final int room = width - PAD - left;
         final List<FormattedCharSequence> lines = font.split(Component.literal(text), room);
         final int h = lines.size() * 10;
@@ -565,10 +571,14 @@ public final class BuildModeScreen extends Screen
         return top - 3;
     }
 
-    /** The keys line: {@code keys} are the four movement keys as the player has them (ZQSD on AZERTY). */
-    static String keysLine(final String keys)
+    /**
+     * The keys line: {@code keys} are the four movement keys as the player has them (ZQSD on AZERTY).
+     *
+     * @param fantome whether there is a ghost to turn
+     */
+    static String keysLine(final String keys, final boolean fantome)
     {
-        return keys + " bouger · Molette zoomer · Clic molette pivoter · R tourner";
+        return keys + " bouger · Molette zoomer · Clic molette pivoter" + (fantome ? " · R tourner" : "");
     }
 
     private static final int KEYS_COLOR = 0xFFE6DCC4;
@@ -585,6 +595,20 @@ public final class BuildModeScreen extends Screen
         if (BuildMode.forTerra())
         {
             renderTerraDock(graphics, left, centre, y);
+            return;
+        }
+        if (BuildMode.regarde())
+        {
+            final String reste = dockSerie();
+            if (reste != null)
+            {
+                renderHintPlate(graphics, left, centre, y, reste, Palette.INK);
+                return;
+            }
+            // The view stays as long as the player likes: the one way out is written where « Construire » was
+            final String quitter = "Quitter (Échap)";
+            final int w = Math.min(width - PAD - left, Math.max(120, font.width(quitter) + 24));
+            button(graphics, mouseX, mouseY, centre - w / 2, y, w, DOCK_H, quitter, Ui.ButtonStyle.SECONDARY, true, this::onClose);
             return;
         }
         if (!BuildMode.placed())
@@ -1138,9 +1162,9 @@ public final class BuildModeScreen extends Screen
     }
 
     /**
-     * The player validated: the order goes out, and the ghost goes back to following the mouse for the next one. When
-     * {@link PlacementClose} says so, the mode then closes ({@link #tick}). The path and the terraforming tool never close,
-     * not even on the tutorial's first gesture: they are tools one keeps using.
+     * The player validated: the order goes out and the view stays, without the ghost, over the building going up. He leaves
+     * it himself, by Escape or the dock's button (retour R7 de Duncan). {@link PlacementClose} says whether the ghost comes
+     * back for a next one.
      */
     private void confirm()
     {
@@ -1150,42 +1174,41 @@ public final class BuildModeScreen extends Screen
             return;
         }
         final boolean forBuilding = !BuildMode.forPath() && !BuildMode.forTerra() && !BuildMode.forSupplies();
-        if (forBuilding && PlacementCheck.refus(BuildMode.checks()) != null)
+        if (forBuilding)
+        {
+            BuildMode.suivreSol(true);
+        }
+        if (forBuilding && PlacementCheck.refus(BuildMode.checks(true)) != null)
         {
             // The grey button says why; Entrée does not send it either
             return;
         }
         final int before = forBuilding ? ClientTutorial.placed(building) : 0;
-        final PlacementClose.Outcome outcome = forBuilding ? closeRule(before) : PlacementClose.Outcome.STAY;
+        final boolean camp = BuildMode.forSupplies();
+        final PlacementClose.Suite suite = forBuilding ? suite(before) : PlacementClose.Suite.REGARDER;
         final net.minecraft.core.BlockPos ici = forBuilding && (building == null || building.isEmpty()) ? BuildMode.surface() : null;
         if (BuildMode.send())
         {
-            if (!BuildMode.active())
-            {
-                // The starting camp is placed: there is nothing left to place
-                if (minecraft.screen == this)
-                {
-                    minecraft.setScreen(null);
-                }
-                return;
-            }
             lastSent = now;
             BuildMode.clearMessage();
-            BuildMode.pickUp();
-            if (outcome == PlacementClose.Outcome.CLOSE)
+            if (forBuilding || camp)
             {
-                closeArmedAt = now;
-                closeBaseline = before;
-                closeRefused = false;
-                closeRepere = ici;
+                BuildMode.regarder(suite == PlacementClose.Suite.ENCORE);
+                ordreA = now;
+                avantOrdre = before;
+                repere = ici != null && PlacementClose.decorationDemandee.getAsBoolean() ? ici : repere;
+            }
+            else
+            {
+                BuildMode.pickUp();
             }
         }
     }
 
     /**
-     * What « Valider » leads to for this building: the tutorial's placing step, if any, then the general rule.
+     * What follows the order of this building: the tutorial's placing step, if any, then the general rule.
      */
-    private PlacementClose.Outcome closeRule(final int before)
+    private PlacementClose.Suite suite(final int before)
     {
         String stepBuilding = null;
         int count = 1;
@@ -1195,13 +1218,12 @@ public final class BuildModeScreen extends Screen
             stepBuilding = tache.cle();
             count = tache.nombre();
         }
-        return PlacementClose.after(building, stepBuilding, count, before);
+        return PlacementClose.apres(building, stepBuilding, count, before);
     }
 
     /**
-     * The closing armed by « Valider »: as soon as the colony shows the new building, or after {@link #CLOSE_WAIT_MS}
-     * without a refusal by chat. Only this very screen closes: another one that replaced it (the founding window, the
-     * farm's crop choice) is never touched, the closing is dropped ({@link #removed}).
+     * The server refused the order (a red line by chat, nothing built): the ghost comes back where it was set down, to be
+     * moved, under the refusal.
      */
     @Override
     public void tick()
@@ -1212,35 +1234,29 @@ public final class BuildModeScreen extends Screen
             final var window = minecraft.getWindow();
             TerraTool.tick(minecraft.mouseHandler.xpos() / Math.max(1, window.getScreenWidth()), minecraft.mouseHandler.ypos() / Math.max(1, window.getScreenHeight()));
         }
-        if (closeArmedAt == 0)
+        if (ordreA == 0)
         {
             return;
         }
-        if (minecraft == null || minecraft.screen != this)
+        if (!BuildMode.regarde() || building != null && ClientTutorial.placed(building) > avantOrdre || Util.getMillis() - ordreA > REFUS_MS)
         {
-            closeArmedAt = 0;
+            ordreA = 0;
             return;
         }
-        final Component said = BuildMode.recentMessage();
-        if (said != null && !siteStarted(said.getString()) && !bonneNouvelle(said))
+        final Component dit = BuildMode.recentMessage();
+        if (dit != null && refus(dit))
         {
-            closeRefused = true;
+            ordreA = 0;
+            repere = null;
+            BuildMode.reprendre(true);
         }
-        final long elapsed = Util.getMillis() - closeArmedAt;
-        final boolean shows = building != null && ClientTutorial.placed(building) > closeBaseline;
-        if (shows || !closeRefused && elapsed >= CLOSE_WAIT_MS)
-        {
-            closeArmedAt = 0;
-            if (closeRepere != null)
-            {
-                ClientTutorial.reperer(closeRepere, "Ta décoration", 10_000);
-            }
-            minecraft.setScreen(null);
-        }
-        else if (elapsed >= CLOSE_GIVE_UP_MS)
-        {
-            closeArmedAt = 0;
-        }
+    }
+
+    /** Our refusals are written in red: another player's chat or news of the town is not one. */
+    static boolean refus(final Component ligne)
+    {
+        final var couleur = ligne.getStyle().getColor();
+        return couleur != null && couleur.getValue() == ChatFormatting.RED.getColor() && !siteStarted(ligne.getString()) && !bonneNouvelle(ligne);
     }
 
     /**
@@ -1267,7 +1283,6 @@ public final class BuildModeScreen extends Screen
     @Override
     public void removed()
     {
-        closeArmedAt = 0;
         TerraTool.relacher();
         super.removed();
     }

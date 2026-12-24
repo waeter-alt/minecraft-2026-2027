@@ -1,0 +1,23 @@
+# Jeu normal dans Couronne_vacante, hors outil de pose : ~1 min de mesure. Fontaine de la cité en 56 1968, ville en 256 2813.
+mode spectator
+tp 56 82 2030 180 5
+attendre 240
+image cite_place
+mesure cite_immobile 5 fixe
+mesure cite_marche 10 aller 56 82 1975
+tp 56 125 1979 -90 15
+attendre 120
+image cite_haut
+mesure cite_vue_haute 5 fixe
+tp 200 120 2500 0 25
+attendre 200
+image route
+mesure survol_route 10 aller 256 110 2750
+tp 262 74 2835 180 5
+attendre 160
+image ville
+mesure ville_immobile 5 fixe
+mesure ville_marche 8 aller 262 74 2790
+tp 400 120 2900 -90 25
+attendre 200
+mesure terres_neuves 15 aller 760 120 2900
