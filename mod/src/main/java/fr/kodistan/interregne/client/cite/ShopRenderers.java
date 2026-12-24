@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -111,6 +112,12 @@ public final class ShopRenderers
         protected boolean shouldShowName(final ShopkeeperEntity entity)
         {
             return !entity.anonyme() && super.shouldShowName(entity);
+        }
+
+        @Override
+        protected void renderNameTag(final ShopkeeperEntity entity, final Component name, final PoseStack pose, final MultiBufferSource buffers, final int light, final float partialTick)
+        {
+            EtiquetteVendeur.dessiner(entity, name, pose, buffers, partialTick);
         }
 
         @Override
