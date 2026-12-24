@@ -32,6 +32,13 @@ public class VendorRenderer extends GeoReplacedEntityRenderer<ArenaVendor, Vendo
         this.shadowRadius = 0.5F;
     }
 
+    /** Drawn by {@link fr.kodistan.interregne.client.cite.NomsVendeurs}, like the city's vendors. */
+    @Override
+    public boolean shouldShowName(final ArenaVendor entity)
+    {
+        return false;
+    }
+
     public static final class Clerk implements GeoReplacedEntity
     {
         private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("animation.guichetier.idle");

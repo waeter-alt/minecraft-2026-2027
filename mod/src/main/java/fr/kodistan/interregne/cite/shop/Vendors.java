@@ -101,6 +101,26 @@ public final class Vendors
     {
     }
 
+    /**
+     * What a vendor offers, in two or three words, for those whose name does not say it: written under the name.
+     */
+    private static final Map<String, String> VENTES = Map.of(
+      "mage", "Bâtons et robes",
+      "marchand_bazar", "Sacs à dos et outils",
+      "colporteur", "Vivres et lanternes",
+      "forgeron", "Outils et réparations",
+      "maitre_archer", "Arcs et arbalètes",
+      "maitre_du_tir", "Stand de tir",
+      "commissaire_priseur", "Hôtel des ventes",
+      "commis_entrepots", "Caisses de marchandises",
+      "crieur_marche", "Prix des caisses");
+
+    /** The line under the vendor's name, empty when the name is enough. */
+    public static String vente(final String id)
+    {
+        return VENTES.getOrDefault(id, "");
+    }
+
     public static boolean walks(final String id)
     {
         return WALKERS.contains(id);

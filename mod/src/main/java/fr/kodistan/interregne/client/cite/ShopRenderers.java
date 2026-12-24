@@ -6,6 +6,7 @@ import fr.kodistan.interregne.cite.kit.KitBlockEntities;
 import fr.kodistan.interregne.cite.kit.KitEntities;
 import fr.kodistan.interregne.cite.shop.ShopEntities;
 import fr.kodistan.interregne.cite.shop.ShopkeeperEntity;
+import fr.kodistan.interregne.client.cite.editeur.PnjEditorMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelLayers;
@@ -106,11 +107,11 @@ public final class ShopRenderers
             super.render(entity, yaw, partialTick, pose, buffers, light);
         }
 
-        /** A named mob shows its name under the crosshair even when it is not always visible: not the crowd. */
+        /** The names are drawn by {@link NomsVendeurs}; the NPC editor keeps the plain ones, its own labels sit just above. */
         @Override
         protected boolean shouldShowName(final ShopkeeperEntity entity)
         {
-            return !entity.anonyme() && super.shouldShowName(entity);
+            return PnjEditorMode.actif() && !entity.anonyme() && super.shouldShowName(entity);
         }
 
         @Override
