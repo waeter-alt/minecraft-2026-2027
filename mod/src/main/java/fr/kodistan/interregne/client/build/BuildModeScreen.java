@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.client.build;
 
+import fr.kodistan.interregne.client.dev.PlayDriver;
 import com.mojang.blaze3d.platform.InputConstants;
 import fr.kodistan.interregne.client.camera.AerialCamera;
 import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
@@ -649,13 +650,26 @@ public final class BuildModeScreen extends Screen
         final int blocs = BuildMode.forSupplies() ? 0 : BuildMode.blocsAAplanir();
         final String confirm = BuildMode.forSupplies() ? (BuildMode.isCamp() ? "Poser le camp" : "Poser le navire")
           : blocs > 0 ? "Aplanir et construire" : "Construire";
+        final int prix = BuildMode.prix();
+        final String figure = Integer.toString(prix);
+        final int prixW = prix == 0 ? 0 : 8 + 12 + font.width(figure);
         final String cancel = "Reprendre";
-        final int[] at = dockLayout(left, y, 84, font.width(cancel) + 16, Math.max(150, font.width(confirm) + 40), font.width(confirm) + 16);
+        final int[] at = dockLayout(left, y, 84, font.width(cancel) + 16, Math.max(150, font.width(confirm) + prixW + 40), font.width(confirm) + prixW + 16);
         button(graphics, mouseX, mouseY, at[0], at[1], at[2], DOCK_H, cancel, Ui.ButtonStyle.SECONDARY, true, BuildMode::pickUp);
         final int cx = at[3];
         final int confirmW = at[4];
         final boolean hover = Ui.inside(mouseX, mouseY, cx, y, confirmW, DOCK_H);
-        Ui.solidButton(graphics, font, cx, y, confirmW, DOCK_H, confirm, state, hover);
+        Ui.solidButton(graphics, font, cx, y, confirmW, DOCK_H, prix == 0 ? confirm : "", state, hover);
+        if (prix > 0)
+        {
+            // The price inside the button, as the path's
+            PlayDriver.seen(confirm, cx, y, confirmW, DOCK_H, true);
+            final int texteX = cx + (confirmW - font.width(confirm) - prixW) / 2;
+            final int texteY = y + (DOCK_H - 8) / 2;
+            graphics.drawString(font, confirm, texteX, texteY, Palette.WHITE, false);
+            Ui.coin(graphics, texteX + font.width(confirm) + 8, texteY - 1, 9);
+            graphics.drawString(font, figure, texteX + font.width(confirm) + 20, texteY, Palette.WHITE, false);
+        }
         add(cx, y, confirmW, DOCK_H, this::confirm);
         Anchors.mark(Anchors.BUILD_CONFIRM, cx, y, confirmW, DOCK_H);
         // Reprendre and the validation, side by side or stacked; the plate goes over both
@@ -1361,6 +1375,15 @@ public final class BuildModeScreen extends Screen
                     if (ray != null && BuildMode.hitsGhost(ray[0], ray[1]))
                     {
                         BuildMode.pickUp();
+                    }
+                    else if (BuildMode.worst() == Ui.State.BAD)
+                    {
+                        // The spot is refused: a click elsewhere tries that one, without « Reprendre » first
+                        final BlockHitResult hit = AerialCamera.pick(mouseX / (double) width, mouseY / (double) height, BuildMode.aimsAtWater());
+                        if (hit != null)
+                        {
+                            BuildMode.setDown(hit);
+                        }
                     }
                 }
                 else

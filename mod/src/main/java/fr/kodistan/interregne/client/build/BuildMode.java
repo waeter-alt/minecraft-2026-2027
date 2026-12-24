@@ -42,6 +42,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -57,6 +58,10 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import fr.kodistan.interregne.client.ClientTreasury;
+import fr.kodistan.interregne.colony.BuildCosts;
+import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
+import fr.kodistan.interregne.economy.Wallet;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
@@ -491,6 +496,9 @@ public final class BuildMode
         final BlueprintPreviewData data = RenderingCache.getOrCreateBlueprintPreviewData(key);
         data.setBlueprint(blueprint);
         data.setRotationMirror(rotation);
+        // What the building will look like: the plan's placeholders show the ground that will be there, not their own dotted blocks
+        data.setRenderBlocksNice(true);
+        data.setSolidSubstitutionOverride(Blocks.GRASS_BLOCK.defaultBlockState());
         pack = ref.pack();
         anchorHeight = BlueprintTagUtils.getGroundAnchorOffset(blueprint, 1);
         return true;
@@ -604,8 +612,9 @@ public final class BuildMode
 
     public static boolean hasBuilding()
     {
-        if (path || terraOutil)
+        if (path || terraOutil || chantier != null)
         {
+            // Watching a site: the ghost is put aside, a click or a key must not wake an empty one (Escape would then only drop it)
             return false;
         }
         if (supplies != null)
@@ -666,9 +675,11 @@ public final class BuildMode
         savedHideGui = minecraft.options.hideGui;
         minecraft.options.hideGui = true;
         final BlockPos player = minecraft.player.blockPosition();
+        // Only the ground around the player is loaded: farther, the view flies over a hole and the ghost has nothing to stand on
+        final double charge = Math.max(48, minecraft.options.getEffectiveRenderDistance() * 16 - 64);
         if (!ClientTutorial.guide())
         {
-            AerialCamera.start(player, minecraft.player.getYRot(), RANGE);
+            AerialCamera.start(player, minecraft.player.getYRot(), Math.min(RANGE, charge));
             return;
         }
         // During the tutorial the mode always opens the same way: north at the top, over the town hall (over the player
@@ -676,13 +687,14 @@ public final class BuildMode
         // turned at every opening and the player lost where he had built (naif-3, 084, 107, 142)
         final IColonyView town = ClientTutorial.colony();
         final IBuildingView hall = town == null ? null : town.getTownHall();
-        if (hall == null)
+        final double loin = hall == null ? 0 : Math.sqrt(hall.getPosition().atY(0).distSqr(player.atY(0)));
+        if (hall == null || loin > charge)
         {
-            AerialCamera.start(player, NORD, RANGE);
+            AerialCamera.start(player, NORD, Math.min(RANGE, charge));
             return;
         }
         final BlockPos centre = hall.getPosition();
-        AerialCamera.start(centre, NORD, centre, RANGE);
+        AerialCamera.start(centre, NORD, player, Math.min(RANGE + loin, charge));
         AerialCamera.standBackAtLeast(vueVille(centre, town.getBuildings().stream().map(IBuildingView::getPosition).toList()));
     }
 
@@ -1119,12 +1131,36 @@ public final class BuildMode
             final PlacementCheck.Plan plan = new PlacementCheck.Plan(pack, subPath(data.getBlueprint()), data.getRotationMirror());
             if (!PlacementCheck.complet(commande, () -> checks = supplies != null && minecraft.player != null
               ? PlacementCheck.ofSupplies(minecraft.level, isCamp(), data.getPos(), data.getBlueprint(), minecraft.player)
-              : PlacementCheck.of(minecraft.level, box, data.getPos(), buildingId, hut, plan, terra() ? SolApercu.plan() : null)))
+              : avecPrix(PlacementCheck.of(minecraft.level, box, data.getPos(), buildingId, hut, plan, terra() ? SolApercu.plan() : null))))
             {
                 checksKey = null;
             }
         }
         return checks;
+    }
+
+    /** What the server will charge for this building (InstantBuilder), 0 when it is free; a decoration's price is the catalogue's. */
+    static int prix()
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        return !hut || supplies != null || buildingId.isEmpty() || !Config.INSTANT_BUILD.get() || minecraft.player == null || minecraft.player.isCreative() ? 0
+          : BuildCosts.forLevel(buildingId, 1);
+    }
+
+    /** The missing money comes last: a spot refused for itself says so first. */
+    private static List<PlacementCheck.Row> avecPrix(final List<PlacementCheck.Row> lignes)
+    {
+        final int prix = prix();
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (prix > 0 && minecraft.player != null)
+        {
+            final long avoir = Wallet.value(new PlayerMainInvWrapper(minecraft.player.getInventory())) + ClientTreasury.of(ClientTutorial.colony());
+            if (avoir < prix)
+            {
+                lignes.add(new PlacementCheck.Row(Ui.State.BAD, "Il te faut " + Wallet.couronnes(prix, null) + " (tu en as " + Wallet.format(avoir) + ")"));
+            }
+        }
+        return lignes;
     }
 
     /**
