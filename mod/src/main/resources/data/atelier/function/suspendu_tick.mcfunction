@@ -14,6 +14,7 @@ execute in interregne:donjon_1 run execute if score #s4 suspendu matches 0 posit
 execute in interregne:donjon_1 run execute if score #s4 suspendu matches 1 unless entity @e[distance=0..,tag=suspendu_ss1m] run function atelier:suspendu_ss1_boss_fin
 # [claude-build] pas de coffre du grappin tant que le Rodeur n'est pas vaincu, meme si la remise a zero a ete lancee de loin
 execute in interregne:donjon_1 run execute unless score #s4 suspendu matches 2 if loaded -19 -5 14 if block -19 -5 14 donjon:coffre_racines run setblock -19 -5 14 minecraft:air
+execute in interregne:donjon_1 run execute if score #s4 suspendu matches 2 if loaded -19 -5 14 if block -19 -5 14 donjon:coffre_racines if data block -19 -5 14 Items[{id:"donjon:grappin"}] unless data block -19 -5 14 NeoForgeData.par_joueur run data merge block -19 -5 14 {NeoForgeData:{par_joueur:"suspendu"}}
 execute in interregne:donjon_1 run execute if score #mt suspendu matches 1.. run function atelier:suspendu_mus_cadre
 execute in interregne:donjon_1 run execute if score #mt suspendu matches 0 if score #mok suspendu matches 0 if block 3 14 -40 minecraft:stone_button[powered=true] run function atelier:suspendu_mus_start
 execute in interregne:donjon_1 run execute if block 3 14 -37 minecraft:note_block[note=6] run function atelier:suspendu_mus_pad1
