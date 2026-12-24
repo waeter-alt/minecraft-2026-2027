@@ -1,4 +1,4 @@
-# À jouer avec TUTO=true NEUF=1 (sans NEUF, le joueur du monde de test a déjà une ville au tuto fini).
+# À jouer avec TUTO=true NEUF=1 : sans NEUF, le joueur du monde de test a déjà une ville au tuto fini, et sans le tuto les boutons sont plus bas (92 au lieu de 85.6).
 # Fondation de l'hôtel de ville dans un monde neuf : la vue reste, le nom se donne par-dessus, Échap sort.
 mode creative
 dire spreadplayers 262 3900 0 40 false @s
@@ -13,7 +13,7 @@ attendre 80
 clic 50 40
 attendre 20
 image 01_hotel_pose
-clic 75 92
+clic 75 85.6
 attendre 60
 etat
 image 02_apres_construire
@@ -31,16 +31,21 @@ touche 256
 attendre 60
 etat
 image 05_sortie_le_tuto_continue
+hutte townhall
+attendre 60
+image 05b_hotel_ouvert
+touche 256
+attendre 60
 # L'étape du tuto après la fondation : l'entrepôt, puis la série des habitations (« Encore … »)
 ouvrir warehouse
 attendre 40
 camera 180 58 60
-souris 40 66
+souris 28 55
 attendre 60
-clic 40 66
+clic 28 55
 attendre 20
 image 06_entrepot_pose
-clic 75 92
+clic 75 85.6
 attendre 200
 etat
 image 07_entrepot_construit
@@ -48,6 +53,11 @@ touche 256
 attendre 100
 etat
 image 08_sortie_le_tuto_continue
+hutte warehouse
+attendre 60
+image 08b_entrepot_ouvert
+touche 256
+attendre 60
 ouvrir residence
 attendre 40
 camera 180 58 60
@@ -56,11 +66,11 @@ attendre 60
 clic 66 40
 attendre 20
 image 09_habitation_posee
-clic 75 92
+clic 75 85.6
 attendre 100
 etat
 image 10_habitation_en_chantier
-clic 74 92
+clic 74 85.6
 souris 36 40
 attendre 60
 image 11_encore

@@ -289,6 +289,7 @@ public final class BancFps
                 souris(mc, Double.parseDouble(a[1]), Double.parseDouble(a[2]));
                 SimulatedMouse.click(mc.screen, DevOverrides.hover[0], DevOverrides.hover[1]);
             }
+            case "hutte" -> hutte(mc, a[1]);
             case "etat" -> RAPPORT.add("etat " + (mc.screen == null ? "jeu" : mc.screen.getClass().getSimpleName()) + " vue_aerienne=" + AerialCamera.active()
                                          + " pose=" + BuildMode.placed() + " pos=" + mc.player.blockPosition().toShortString() + " tuto=" + ClientTutorial.actif());
             case "image" -> image(mc, a[1]);
@@ -306,6 +307,19 @@ public final class BancFps
             throw new IOException("plan illisible : " + id);
         }
         mc.setScreen(new BuildModeScreen(entry.hut() != null ? entry.buildingId() : null));
+    }
+
+    /**
+     * Opens the window of the town's first building of this type, as a click on it does.
+     */
+    private static void hutte(final Minecraft mc, final String type)
+    {
+        final var ville = com.minecolonies.api.colony.IColonyManager.getInstance().getClosestColonyView(mc.level, mc.player.blockPosition());
+        if (ville != null)
+        {
+            ville.getBuildings().stream()
+              .filter(b -> b.getBuildingType().getRegistryName().getPath().equals(type)).findFirst().ifPresent(b -> b.openGui(false));
+        }
     }
 
     private static void souris(final Minecraft mc, final double px, final double py)
