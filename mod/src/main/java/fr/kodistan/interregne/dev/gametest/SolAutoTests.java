@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.dev.gametest;
 
 import fr.kodistan.interregne.terrain.AncreSol;
+import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import com.ldtteam.structurize.api.RotationMirror;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
 import com.ldtteam.structurize.operations.PlaceStructureOperation;
