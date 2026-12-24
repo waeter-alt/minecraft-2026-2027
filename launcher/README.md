@@ -18,7 +18,7 @@ Contenu de ce dossier :
 
 | Chemin | Rôle |
 |---|---|
-| `pack/` | Le modpack au format packwiz (MC 1.21.1, NeoForge 21.1.216, 61 mods et 1 shaderpack). **C'est ce dossier qu'on publie.** |
+| `pack/` | Le modpack au format packwiz (MC 1.21.1, NeoForge 21.1.268, 71 mods et 1 shaderpack). **C'est ce dossier qu'on publie.** |
 | `prism-instance/` | Le modèle d'instance Prism : `instance.cfg`, `mmc-pack.json`, `minecraft/options.txt`. |
 | `scripts/` | `prepare-instance.ps1`, `make-zip.ps1`, `publish-jar.ps1` et `refresh-index.ps1`. |
 | `MISSING_MODS.md` | Ce qui n'est pas sur Modrinth (MineColonies & co.) et les actions à prévoir. |
