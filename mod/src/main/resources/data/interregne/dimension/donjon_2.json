@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:overworld",
+  "type": "interregne:donjon",
   "generator": {
     "type": "minecraft:flat",
     "settings": {
