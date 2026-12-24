@@ -43,6 +43,8 @@ public final class RegleBrosse
     }
 
     private static final int[][] COTES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    /** Largeur d'un bassin de bâtiment, en colonnes. */
+    private static final int BASSIN = 8;
 
     private RegleBrosse()
     {
@@ -96,7 +98,7 @@ public final class RegleBrosse
                     dansUnPlan = true;
                 }
             }
-            if (interdit == 0 && dansUnPlan && (construit || sonde.water() || sol.is(Blocks.DIRT_PATH) || contre(level, x, z)))
+            if (interdit == 0 && dansUnPlan && (construit || sonde.water() && bassin(level, x, z) || sol.is(Blocks.DIRT_PATH) || contre(level, x, z)))
             {
                 interdit = Sol.INTOUCHABLE | Brosse.Raison.BATIMENT.drapeau();
             }
@@ -151,6 +153,34 @@ public final class RegleBrosse
         return true;
     }
 
+    /**
+     * Cette eau est au bâtiment : en la suivant tout droit, on bute sur une construction (bassin, douves, rigole d'un champ).
+     * Une mare du terrain, dans le même lot, se bouche comme ailleurs.
+     */
+    private static boolean bassin(final Level level, final int x, final int z)
+    {
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (final int[] d : COTES)
+        {
+            for (int k = 1; k <= BASSIN; k++)
+            {
+                final int vx = x + k * d[0];
+                final int vz = z + k * d[1];
+                final Terrain.Probe v = Terrain.probe(level, vx, vz);
+                if (v.loaded() && v.water())
+                {
+                    continue;
+                }
+                if (v.loaded() && construit(level, vx, vz, v, level.getBlockState(pos.set(vx, v.ground(), vz))))
+                {
+                    return true;
+                }
+                break;
+            }
+        }
+        return false;
+    }
+
     /** Un bloc construit touche cette colonne : creuser ici déchausserait son mur. */
     private static boolean contre(final Level level, final int x, final int z)
     {
@@ -162,7 +192,7 @@ public final class RegleBrosse
             {
                 continue;
             }
-            if (v.water() || construit(level, x + d[0], z + d[1], v, level.getBlockState(pos.set(x + d[0], v.ground(), z + d[1]))))
+            if (v.water() ? bassin(level, x + d[0], z + d[1]) : construit(level, x + d[0], z + d[1], v, level.getBlockState(pos.set(x + d[0], v.ground(), z + d[1]))))
             {
                 return true;
             }

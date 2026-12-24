@@ -1059,11 +1059,73 @@ public final class Terrassier
     /** Rend sa peau à la pierre nue d'un lieu en herbe, là où le terrassement n'a rien eu à changer. */
     static final class Verdure
     {
+        /** Les racines d'un palétuvier descendent au plus jusque-là. */
+        private static final int RACINES = 12;
         private final Lieu lieu;
 
         Verdure(final ServerLevel level)
         {
             lieu = new Lieu(level, Integer.MIN_VALUE, null);
+        }
+
+        /**
+         * Les racines d'un palétuvier abattu passent pour du sol : elles restaient plantées dans la terrasse, creuses dessous,
+         * ou laissaient un puits d'une colonne quand l'abattage les emportait.
+         *
+         * @return vrai si la colonne en avait en {@code y}, ou y était restée vide ; elle est pleine, avec la peau du lieu
+         */
+        boolean racines(final int x, final int y, final int z)
+        {
+            final ServerLevel level = lieu.level;
+            final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, y, z);
+            if (!racine(level.getBlockState(pos)) && !puits(level, x, y, z))
+            {
+                return false;
+            }
+            final BlockState voisine = peau(lieu, x, z, null);
+            final BlockState peau = code(voisine) == Peau.AUTRE || code(voisine) == Peau.ROCHE ? Blocks.GRASS_BLOCK.defaultBlockState() : voisine;
+            level.setBlock(pos, peau, DRAPEAUX);
+            for (int d = 1; d <= RACINES; d++)
+            {
+                final BlockState s = level.getBlockState(pos.setY(y - d));
+                if (!s.isAir() && !racine(s) && s.getFluidState().isEmpty() && !liane(s))
+                {
+                    break;
+                }
+                level.setBlock(pos, sous(peau), DRAPEAUX);
+            }
+            if (level.getBlockState(pos.setY(y + 1)).is(Blocks.MOSS_CARPET))
+            {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), DRAPEAUX);
+            }
+            return true;
+        }
+
+        /** Rien en {@code y} alors que le sol tient sur trois côtés au moins. */
+        private static boolean puits(final ServerLevel level, final int x, final int y, final int z)
+        {
+            final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, y, z);
+            final BlockState s = level.getBlockState(pos);
+            if (!s.isAir() && !liane(s) || occupe(level, x, z))
+            {
+                return false;
+            }
+            int pleins = 0;
+            for (final net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL)
+            {
+                pleins += Terrain.natural(level.getBlockState(pos.set(x + d.getStepX(), y, z + d.getStepZ()))) ? 1 : 0;
+            }
+            return pleins >= 3;
+        }
+
+        private static boolean liane(final BlockState s)
+        {
+            return s.is(Blocks.VINE);
+        }
+
+        private static boolean racine(final BlockState s)
+        {
+            return s.is(Blocks.MANGROVE_ROOTS) || s.is(Blocks.MUDDY_MANGROVE_ROOTS);
         }
 
         /** @return vrai si la colonne, de sol naturel en {@code y}, a changé de peau */

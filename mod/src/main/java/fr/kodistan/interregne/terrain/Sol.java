@@ -1187,12 +1187,30 @@ public final class Sol
         final int[] plafond = new int[n];
         Arrays.fill(plafond, Integer.MAX_VALUE);
         final java.util.PriorityQueue<int[]> file = new java.util.PriorityQueue<>(java.util.Comparator.<int[]>comparingInt(a -> a[1]).thenComparingInt(a -> a[0]));
+        // Seules partent les colonnes remblayées contre un obstacle : le fond d'un gouffre, au milieu du lot d'à côté,
+        // retenait sinon tout le remblai à cinquante blocs à la ronde
         for (int i = 0; i < n; i++)
         {
-            if (cols[i].a(INTOUCHABLE) && !cols[i].a(BATI) && !cols[i].a(INCONNU) && !cols[i].a(EAU) && f.dist[i] > 1)
+            if (f.dist[i] <= 1 || cols[i].fixe() || cols[i].a(EAU) || cible[i] <= cols[i].sol())
             {
-                // Une colonne de plus à plat devant l'anneau, puis un bloc par colonne
-                plafond[i] = cols[i].sol() - 1;
+                continue;
+            }
+            for (final int[] d : COTES)
+            {
+                final int nx = i % w + d[0];
+                final int nz = i / w + d[1];
+                if (nx < 0 || nz < 0 || nx >= w || nz >= h)
+                {
+                    continue;
+                }
+                final Colonne o = cols[nx + w * nz];
+                if (o.a(INTOUCHABLE) && !o.a(BATI) && !o.a(INCONNU) && !o.a(EAU))
+                {
+                    plafond[i] = Math.min(plafond[i], Math.max(o.sol(), cols[i].sol()));
+                }
+            }
+            if (plafond[i] != Integer.MAX_VALUE)
+            {
                 file.add(new int[] {i, plafond[i]});
             }
         }

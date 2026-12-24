@@ -786,7 +786,9 @@ public final class TerritoireLisse
                         {
                             break;
                         }
-                        if (Foret.flotte(level, pos.immutable()))
+                        // Un bambou n'a ni tronc ni feuille : il restait seul, haut comme un arbre, au milieu de la place nette
+                        if (etat.is(Blocks.BAMBOO) && !Lissage.arbreGarde(x, z, zone.cx(), zone.cz(), zone.rayon())
+                              || Foret.flotte(level, pos.immutable()))
                         {
                             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Terrassier.DRAPEAUX);
                             balayes++;
@@ -797,7 +799,7 @@ public final class TerritoireLisse
                     {
                         if (!grille.eau()[i] || !lac(i))
                         {
-                            verdis += verdure.poser(x, cible[i], z) ? 1 : 0;
+                            verdis += verdure.racines(x, cible[i], z) || verdure.poser(x, cible[i], z) ? 1 : 0;
                         }
                         enneiger(x, z);
                     }

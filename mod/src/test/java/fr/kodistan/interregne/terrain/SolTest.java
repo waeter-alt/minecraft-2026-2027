@@ -204,6 +204,26 @@ class SolTest
         assertTrue(plan.cibles().isEmpty());
     }
 
+    /** Le lot d'à côté contient un gouffre : son fond ne retient pas le remblai, qui descend en pente et pas en mur. */
+    @Test
+    void unGouffreChezLeVoisinNArretePasLeRemblai()
+    {
+        final Monde m = new Monde(new Emprise(0, 0, 14, 14), (x, z) -> 67);
+        for (int z = 30; z < m.minZ + m.h; z++)
+        {
+            for (int x = m.minX; x < m.minX + m.w; x++)
+            {
+                m.poser(x, z, new Colonne(x > 3 && x < 9 && z > 31 ? 20 : 67, 20, INTOUCHABLE));
+            }
+        }
+        m.appliquer(m.plan(71));
+        for (int z = 14; z < 29; z++)
+        {
+            final int marche = m.en(7, z).sol() - m.en(7, z + 1).sol();
+            assertTrue(marche <= 1, "marche de " + marche + " en z " + z);
+        }
+    }
+
     /** Contre-visite 2 du 24/12 : la terrasse de l'hôpital murait la porte de la banque, à deux colonnes d'elle. */
     @Test
     void leSolRejointCeluiDuVoisinSansMur()

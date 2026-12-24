@@ -436,7 +436,7 @@ public final class BuildModeScreen extends Screen
         if (beside >= 0)
         {
             final int listH = Math.min(full - 14, height - 2 * PAD);
-            card(graphics, beside, height - PAD - listH, w, listH);
+            card(graphics, beside, PAD, w, listH);
         }
         Anchors.mark(Anchors.BUILD_KEYS, PAD, y, w, h);
         final boolean hover = Ui.inside(mouseX, mouseY, PAD, y, w, 18);
@@ -446,7 +446,7 @@ public final class BuildModeScreen extends Screen
         if (open)
         {
             final int left = show ? PAD : beside;
-            int ry = show ? y + 6 + 14 : height - PAD - Math.min(full - 14, height - 2 * PAD) + 6;
+            int ry = show ? y + 6 + 14 : PAD + 6;
             for (int i = 0; i < rows.size(); i++)
             {
                 final int caps = keycaps(graphics, left + 6, ry, rows.get(i)[0]);
