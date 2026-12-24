@@ -145,7 +145,7 @@ class Palais:
     def sol(self):
         for x in range(50):
             for z in range(60):
-                self.put(x, 99, z, 'minecraft:stone')
+                self.put(x, 99, z, 'minecraft:deepslate_bricks')
                 bord = min(x, z, 59 - z)
                 axe = 44 <= x
                 m = I + 'pierre_noire' if bord == 0 or (axe and x == 44) else 'minecraft:polished_deepslate' if axe else ('minecraft:deepslate_tiles' if (x // 3 + z // 3) % 2 else 'minecraft:deepslate_bricks')
@@ -180,7 +180,7 @@ class Palais:
             for y in range(101, 103 + h + demi + 3):
                 e = x - (50 - demi); top = 102 + h + e
                 if e >= 0 and y <= top:
-                    for zz in range(z - 1, 60): self.put(x, y, zz, AIR)
+                    for zz in range(z - 3, 60): self.put(x, y, zz, AIR)
                 elif y <= top + 2 + (2 if e < 0 else 0):
                     self.put(x, y, z, NERV if e < -1 or y > top + 1 else 'minecraft:chiseled_deepslate')
                     if e == -1 or y == top + 1: self.put(x, y, z + 1, NERV)
@@ -198,7 +198,7 @@ class Palais:
         # masses pleines puis évidées
         self.box(28, 49, 84, F, 1, 58, MUR, True)
         # --- salle du trône x30..69 z12..44, voûte
-        self.box(28, 49, F, 146, 10, 44, mi, True); self.box(30, 49, F, 146, 45, 46, mi); self.box(28, 49, F, 130, 47, 57, mi, True); self.box(36, 49, F, 116, 1, 11, mi, True); self.box(30, 49, F, 146, 10, 11, mi)
+        self.box(28, 49, F, 146, 10, 44, mi, True); self.box(30, 49, F, 146, 45, 46, mi); self.box(36, 49, F, 116, 1, 11, mi, True); self.box(30, 49, F, 146, 10, 11, mi)
         for z in range(12, 45):
             for x in range(30, 50):
                 h = 128 + int(14 * math.sqrt(max(0, 1 - ((49.5 - x) / 20.5) ** 2)))
@@ -221,10 +221,10 @@ class Palais:
                 y = a + (3 if z < 15 else 2 if z < 16 else 1)
                 if z not in (15, 16, 18): self.put(x, y, z, 'minecraft:red_carpet')
         if gradin:   # le degré des stèles, de part et d'autre du trône
-            self.box(34, 46, a, a + 1, 12, 14, 'minecraft:polished_blackstone'); self.box(34, 46, a + 2, a + 4, 12, 14, AIR)
-            for x in range(34, 47): self.put(x, a + 1, 14, esc('polished_blackstone_stairs', 'north'))
+            self.box(32, 46, a, a + 1, 12, 14, 'minecraft:polished_blackstone'); self.box(32, 46, a + 2, a + 4, 12, 14, AIR)
+            for x in range(32, 47): self.put(x, a + 1, 14, esc('polished_blackstone_stairs', 'north'))
         # anneau : huit piliers, trois hauteurs
-        for px, pz, h in ((38, 41, 14), (34, 35, 17), (34, 27, 20), (38, 21, 23)):
+        for px, pz, h in ((36, 41, 14), (33, 35, 17), (33, 27, 20), (36, 21, 23)):
             for x in range(px - 1, px + 2):
                 for z in range(pz - 1, pz + 2):
                     c = x != px and z != pz
@@ -236,7 +236,7 @@ class Palais:
                     self.put(x, a, z, esc('polished_blackstone_stairs', d))
                     self.put(x, a + h, z, esc('polished_blackstone_stairs', d, True))
             self.put(px, a + h + 1, pz, dalle('polished_blackstone_slab'))
-            for dx, dz in ((1, 1), (1, -1), (-1, 1), (-1, -1)): self.put(px + dx, a + h + 1, pz + dz, etat('chain', axis='y', waterlogged='false')); self.put(px + dx, a + h + 2, pz + dz, OR)
+            for dx, dz in ((1, 1), (1, -1), (-1, 1), (-1, -1)): self.put(px + dx, a + h + 1, pz + dz, MURET); self.put(px + dx, a + h + 2, pz + dz, etat('lightning_rod', facing='up', powered='false', waterlogged='false'))
         # baies latérales, étroites et hautes ; grande verrière au-dessus du trône
         if vitraux:
             for z in (20, 28, 36):
@@ -279,7 +279,7 @@ class Palais:
                 self.put(x, 117, z, 'minecraft:dark_oak_planks')
                 c = bruit(x // 2, 0, z // 2, 5)
                 self.put(x, 118, z, etat(('blue' if c < .3 else 'lime' if c < .6 else 'green' if c < .85 else 'brown') + '_carpet'))
-        for x in (31, 34): self.box(x, x + 1, 117, 119, 55, 55, 'minecraft:bookshelf')
+        self.box(30, 30, 117, 120, 51, 54, 'minecraft:bookshelf')
         for x in (36, 41): self.put(x, 125, 52, etat('lantern', hanging='true', waterlogged='false')); self.put(x, 126, 52, etat('chain', axis='y', waterlogged='false'))
         # --- Trésor sous la salle du trône : x38..61 z20..41, sol 89
         self.box(38, 49, 90, 99, 20, 41, AIR); self.box(38, 49, 89, 89, 20, 41, 'minecraft:polished_blackstone_bricks')
@@ -329,7 +329,7 @@ class Palais:
         for x in (42, 43):
             for y in (90, 91, 92): self.put(x, y, 19, AIR)
         for y in (a, a + 1, a + 2):
-            for z in (10, 11): self.put(57, y, z, AIR); self.put(56, y, z, AIR)
+            self.put(57, y, 10, AIR); self.put(56, y, 10, AIR)
         self.sym = True
 
     def coffre(self): return (57.5, 103, 4.5)
@@ -423,6 +423,7 @@ def couronne():
             X, Z = round(x + nx), round(z + nz)
             if int(d) % 4 == 0:
                 for y in range(101, 139): p.put(X, y, Z, NERV if y < 137 else MURET, True)
+    p.box(43, 49, 117, 138, 2, 9, AIR); p.box(42, 42, 116, 139, 2, 7, NERV); p.box(42, 49, 139, 139, 2, 7, NERV)   # la verrière du trône reste à l'air libre
     # entre-deux des lames de façade : le grand mur du portail
     p.tour(40, 59, 48, 57, 101, 152, lambda y: 0 if y < 146 else 1, nerv=0)
     for x in range(40, 50):

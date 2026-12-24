@@ -255,7 +255,7 @@ class Maillage:
                 P = P / 16 * ech @ RY.T + np.array(pos)
                 u0, v0, u1, v1 = fa['uv']; UV = [(u0, v0), (u0, v1), (u1, v1), (u1, v0)]
                 n = int(fa.get('rotation', 0)) // 90; UV = UV[n:] + UV[:n]
-                self.quads(P, [self.a.uv(k, a / tw, b / th) for a, b in UV], em=4 if any(l in e.get('name', '') for l in lumi) else 0)
+                self.quads(P, [self.a.uv(k, a / tw, b / th) for a, b in UV], em=.9 if any(l in e.get('name', '') for l in lumi) and '_or' not in e['name'] else 0)
 
     def skin(self, pos, rot=180, ref='minecraft:entity/player/wide/steve', ech=0.9375):
         """Un joueur debout (1,8 bloc) ; rot 0 = regarde le sud (+z)."""

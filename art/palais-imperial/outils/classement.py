@@ -90,12 +90,12 @@ def fmt(n): return f'{n:,}'.replace(',', ' ')
 
 def place(i):
     """1re à gauche du trône, 2e à droite, puis en s'éloignant."""
-    return (-1 if i % 2 == 0 else 1) * (3.95 + 2.12 * (i // 2))
+    return (-1 if i % 2 == 0 else 1) * (4.5 + 2.55 * (i // 2))
 
 
 def steles(m, vals, y0=105.0, z=-236.9):
     for i, val in enumerate(vals):
-        v = V[i]; h = 3.7 + 6.0 * val / vals[0]; x = place(i); W, D = 1.62, .8; P = 40; pre = i == 0
+        v = V[i]; h = 5.4 + 7.6 * val / vals[0]; x = place(i); W, D = 2.2, 1.0; P = 30; pre = i == 0
         k = f'st{i}'; H = round((h - .35) * P); w = round(W * P); im = pierre(w, H, (54, 51, 62) if not pre else (62, 56, 62), i + 3)
         cadre(im, 0, 0, w - 1, H - 1, ORC if i < 3 else (128, 122, 132), 2)
         # de bas en haut : nom et influence, rang, bannière
@@ -109,8 +109,8 @@ def steles(m, vals, y0=105.0, z=-236.9):
         else: l = mots
         for j, q in enumerate(l): texte(im, w // 2, yb + (6 if len(l) == 1 else 3) + j * 10, q, CREME, 1, (0, 0, 0), True)
         texte(im, w // 2, H - 15, fmt(val), ORC, 1, (0, 0, 0), True)
-        n = str(i + 1); kk = 3; texte(im, w // 2, yb - 29, n, ORC if i < 3 else (214, 208, 216), kk, (14, 12, 18), True)
-        by1 = yb - 35; by0 = 8; lb = min(w - 12, (by1 - by0) // 2); hb = lb * 2; by0 = 8
+        n = str(i + 1); kk = 4
+        by0 = 8; lb = min(w - 14, (yb - 40 - by0) // 2); hb = lb * 2; texte(im, w // 2 + 1, by0 + hb + 7, n, ORC if i < 3 else (214, 208, 216), kk, (14, 12, 18), True)
         im.paste(banniere(v).resize((lb, hb), 0), ((w - lb) // 2, by0)); d.rectangle(((w - lb) // 2 - 2, by0 - 3, (w + lb) // 2 + 1, by0 - 1), fill=ORC + (255,))
         face(m, k, im, x - W / 2, x + W / 2, y0 + .35, y0 + h, z + D / 2 + .001)
         c = m.a.ajoute('st_cote', pierre(32, 128, (46, 44, 53), 9)) and 'st_cote'
@@ -118,7 +118,7 @@ def steles(m, vals, y0=105.0, z=-236.9):
         m.boite((x - W / 2 - .14, y0, z - D / 2 - .14), (x + W / 2 + .14, y0 + .35, z + D / 2 + .14), c)
         or_ = m.a.bloc('interregne:block/mat_or_poli')
         if pre:
-            m.boite((x - W / 2 - .06, y0 + h, z - D / 2 - .06), (x + W / 2 + .06, y0 + h + .14, z + D / 2 + .06), or_, em=.2); couronne(m, x, y0 + h + .2, z, .66, 1.0)
+            m.boite((x - W / 2 - .06, y0 + h, z - D / 2 - .06), (x + W / 2 + .06, y0 + h + .14, z + D / 2 + .06), or_, em=.2); couronne(m, x, y0 + h + .2, z, .95, 1.5)
         else:
             for t, e in ((0, 0), (1, .22), (2, .44), (3, .62)): m.boite((x - W / 2 + e, y0 + h + t * .14, z - D / 2 + e * .5), (x + W / 2 - e, y0 + h + t * .14 + .14, z + D / 2 - e * .5), c if t < 3 or i > 2 else or_)
 
@@ -143,7 +143,7 @@ def tableau(m, vals, cx=0.0, y0=115.2, z=-237.95):
     couronne(m, cx, y0 + Ht + .1, z + .9, .9, 1.3)
 
 
-def grande_banniere(m, v, y1=133.5, l=6.2, h=17.5, z=-236.6):
+def grande_banniere(m, v, y1=135.5, l=7.0, h=17.5, z=-236.6):
     """La bannière de la première, immense, suspendue au-dessus du trône."""
     or_ = m.a.bloc('interregne:block/mat_or_poli'); im = banniere(v).resize((160, 320), 0); H = h
     a = np.asarray(im).copy(); N = 8     # bas en pointes
