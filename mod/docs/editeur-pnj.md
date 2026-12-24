@@ -36,6 +36,8 @@ Chaque PNJ de la cité porte la clé de son marqueur (`interregne_cite`). Une re
 2. le fichier du serveur : `<dossier du jeu>/interregne/cite-pnj-positions.json` ;
 3. les données du monde (SavedData `interregne_cite_pnj_positions`).
 
+Dans une cité déjà générée (donc verrouillée), un PNJ jamais retouché dans ce monde prend la place livrée au chargement, une seule fois (`ShopkeeperEntity.prendrePlaceLivree`) ; une retouche faite en jeu, ou une remise à l'origine, reste prioritaire.
+
 Chaque enregistrement écrit dans le monde et dans le fichier du serveur. **En dev** (client, serveur et GameTests lancés par Gradle), `build.gradle` passe la propriété `interregne.depot` = le dossier `mod/`, et l'enregistrement écrit **aussi directement dans le fichier livré du dépôt**. Le prochain `runServer` (donc une régénération par `tools/cite_test_world.sh`) reprend les retouches sans copie à la main. Pour partager avec Luca : commiter `pnj-positions.json` comme n'importe quel changement. Dans un jar de prod (pas de propriété), rien n'est écrit dans un dépôt.
 
 « Origine » enregistrée (Origine puis Entrée : quand la place et l'orientation en attente sont celles du plan, Entrée envoie une remise à l'origine et non un écart nul ; sur un PNJ jamais édité, elle ne fait rien), ou Ctrl+Z jusqu'à l'état d'avant toute retouche, retire la ligne du fichier livré et laisse dans le monde et le fichier du serveur une marque « origine », pour qu'une ancienne retouche du jar ne revienne pas à la prochaine régénération de ce monde.
