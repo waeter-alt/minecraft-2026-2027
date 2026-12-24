@@ -224,7 +224,9 @@ public final class RevueTutoTests
             final var viser = new PlayerInteractEvent.RightClickBlock(m.joueur, InteractionHand.MAIN_HAND, chez,
               new BlockHitResult(chez.getCenter(), Direction.UP, chez, false));
             NeoForge.EVENT_BUS.post(viser);
-            helper.assertTrue(!viser.isCanceled() && viser.getUseBlock().isFalse(), "le bloc visé en mangeant s'ouvre, ou bloque le repas");
+            helper.assertTrue(!viser.isCanceled() && viser.getUseBlock().isFalse(), "le bloc visé en mangeant s'ouvre, ou bloque le repas : refusé "
+              + viser.isCanceled() + ", bloc " + viser.getUseBlock() + ", rang " + rival.getPermissions().getRank(m.joueur).getName() + ", sur ses terres "
+              + rival.isCoordInColony(m.level, chez) + ", " + m.level.getBlockState(chez));
             for (int i = 0; i < 30; i++)
             {
                 NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(m.level, chez, m.level.getBlockState(chez), m.joueur));
