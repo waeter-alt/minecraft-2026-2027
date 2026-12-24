@@ -4,7 +4,7 @@
 #   ONESHOT_SLOTS=1 bash ~/.claude/skills/oneshot/heavy.sh "banc fps" -- bash tools/fps_banc.sh pose [nom]
 # Scénarios : tools/fpsbanc/*.txt (ordres : client/dev/BancFps.java). Résultats : run/fps-banc/<nom>/mesures.csv,
 # une capture par ordre « image », les piles d'appels avec PROFIL=1.
-# Variables : MONDE (source, copiée à chaque passage), DISTANCE, SIMULATION, TAILLE, SHADERS=1, DH=0, DHRAYON=128, TUTO=true, PROFIL=1,
+# Variables : MONDE (source, copiée à chaque passage), DISTANCE, SIMULATION, TAILLE, SHADERS=1, DH=0, DHRAYON=128, TUTO=true, NEUF=1 (joueur sans ville), PROFIL=1,
 #   MODESTE=1 (distance 8, 3 Go, 4 cœurs), COUPER="motif de jar…" (mods retirés le temps du passage), JVM="-D…"
 set -u
 cd "$(dirname "$0")/.."
@@ -36,6 +36,11 @@ trap remettre EXIT
 echo "Client caché : mesure de fluidité ($NOM)" > "$FLAG"
 rm -rf "$C/saves/$COPIE" "$C/fpsbanc" "$OUT"; mkdir -p "$C/fpsbanc" "$OUT"
 cp -r "$C/saves/$MONDE" "$C/saves/$COPIE"
+# Un joueur sans ville ni progression, comme à la première connexion : dans la copie seulement
+if [ "${NEUF:-0}" = 1 ]; then
+  ( cd "$C/saves/$COPIE" && rm -rf minecolonies playerdata advancements stats data/minecolonies_colony_manager.dat data/interregne_tuto.dat \
+      data/interregne_membres.dat data/interregne_regions.dat data/interregne_influence.dat data/interregne_regional_treasury.dat )
+fi
 cp "tools/fpsbanc/$SCRIPT.txt" "$C/fpsbanc/script.txt"
 if [ "${MODESTE:-0}" = 1 ]; then
   DISTANCE="${DISTANCE:-8}"; SIMULATION="${SIMULATION:-6}"
