@@ -39,7 +39,11 @@ public class VendorRenderer extends GeoReplacedEntityRenderer<ArenaVendor, Vendo
     @Override
     protected void renderNameTag(final ArenaVendor entity, final Component name, final PoseStack pose, final MultiBufferSource buffers, final int light, final float partialTick)
     {
+        // Above the feather of the hat, which would cross the letters.
+        pose.pushPose();
+        pose.translate(0.0F, 0.3F, 0.0F);
         EtiquetteVendeur.dessiner(entity, name, pose, buffers, partialTick);
+        pose.popPose();
     }
 
     public static final class Clerk implements GeoReplacedEntity
