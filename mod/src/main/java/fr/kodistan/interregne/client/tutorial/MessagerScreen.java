@@ -38,7 +38,7 @@ public final class MessagerScreen extends ParchmentScreen
     {
         super.init();
         w = Math.min(w, LARGEUR);
-        h = Math.min(h, HAUTEUR);
+        h = Math.min(h, HAUTEUR + (message.equipe() ? 14 : 0));
         x0 = (width - w) / 2;
         y0 = (height - h) / 2;
     }
@@ -69,6 +69,10 @@ public final class MessagerScreen extends ParchmentScreen
     {
         int y = Ui.wrapped(g, font, Component.literal(message.rivale() + " va attaquer ta ville. Tiens-toi près de tes soldats : si ton hôtel de ville tombe, la bataille est perdue."),
           x0 + 12, y0 + 28, w - 24, Palette.INK, 10);
+        if (message.equipe())
+        {
+            y = Ui.wrapped(g, font, Component.literal("Il te remet une épée et une armure en fer."), x0 + 12, y + 2, w - 24, Palette.INK, 10);
+        }
         if (!pret())
         {
             Ui.wrapped(g, font, Component.literal("Il te faut un soldat : recrute-le à l'académie."), x0 + 12, y + 2, w - 24, Palette.RED, 10);

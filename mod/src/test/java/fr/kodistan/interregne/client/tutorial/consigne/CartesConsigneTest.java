@@ -381,10 +381,13 @@ class CartesConsigneTest
         assertNull(academie.raison());
         assertEquals("Catalogue › Armée", ou(academie));
         final Consigne recruter = g.bati("combatacademy", 1).fait("cible", "combatacademy").fait("distanceCible", "13").consigne();
-        assertEquals("Recrute un légionnaire", recruter.texte());
-        assertEquals("3/3", compteur(recruter));
-        assertNull(recruter.raison());
+        assertEquals("Recrute 3 soldats", recruter.texte());
+        assertEquals("0/3", compteur(recruter));
+        assertEquals("Les deux derniers sont offerts.", recruter.raison());
         assertEquals("Suis la flèche, ou ouvre-la depuis la baguette.", recruter.texteLong());
+        final Consigne encore = g.action(Parcours.recrue(1)).consigne();
+        assertEquals("1/3", compteur(encore));
+        assertNull(encore.raison());
 
         final E m = g.action(Parcours.RECRUTEMENT).paye(Parcours.GARNISON);
         final Consigne muraille = m.consigne();

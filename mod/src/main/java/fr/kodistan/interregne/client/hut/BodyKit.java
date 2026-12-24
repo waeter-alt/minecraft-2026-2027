@@ -331,7 +331,7 @@ public final class BodyKit
         }
         boolean showHave = !payable;
         String verb = fullVerb;
-        String figure = showHave ? Wallet.format(have) + " / " + Wallet.format(cost) : Wallet.format(cost);
+        String figure = cost <= 0 ? "Offert" : showHave ? Wallet.format(have) + " / " + Wallet.format(cost) : Wallet.format(cost);
         while (font().width(Component.literal(verb).withStyle(ChatFormatting.BOLD)) + (verb.isEmpty() ? 0 : 12) + ColonyHubScreen.PRICE_ICON + 3 + font().width(figure)
           > width - 12)
         {

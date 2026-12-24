@@ -164,6 +164,12 @@ public final class Garrison
         return level <= 0 ? 0 : PRICE[Math.min(level, PRICE.length) - 1];
     }
 
+    /** What this town pays for its next guard of that level. */
+    public static long price(final IColony colony, final int level)
+    {
+        return fr.kodistan.interregne.tutorial.Tutorial.recrueOfferte(colony) ? 0 : price(level);
+    }
+
     /**
      * Places in all guard and barracks towers. A tower's places are shared by its kinds.
      */
@@ -249,7 +255,7 @@ public final class Garrison
         {
             return "Plus de place dans la garnison : construis une tour de garde ou agrandis la caserne.";
         }
-        final TreasuryPayment payment = TreasuryPayment.pay(player, colony, price(level));
+        final TreasuryPayment payment = TreasuryPayment.pay(player, colony, price(colony, level));
         if (payment == null)
         {
             return "Pas assez de couronnes.";

@@ -381,11 +381,28 @@ public final class Tutorial
     }
 
     /**
-     * Hook of {@code Garrison.buy}, after a guard was really enlisted and paid: the town's first recruit.
+     * Hook of {@code Garrison.buy}, after a guard was really enlisted: {@link Parcours#RECRUES} of them tick the task.
      */
     public static void onRecrutement(final IColony colony, @Nullable final ServerPlayer player)
     {
-        action(colony, player, Parcours.RECRUTEMENT);
+        final MinecraftServer server = serverOf(colony);
+        if (server != null)
+        {
+            action(colony, player, Parcours.recrue(Parcours.recrues(entry(server, colony).actions()) + 1));
+        }
+    }
+
+    /** Whether this town's next recruit is on the tutorial: the first is paid, the others of the task are not. */
+    public static boolean recrueOfferte(final IColony colony)
+    {
+        final MinecraftServer server = serverOf(colony);
+        if (server == null || !enabled())
+        {
+            return false;
+        }
+        final TutorialData.Colony entry = entry(server, colony);
+        final int recrues = Parcours.recrues(entry.actions());
+        return !entry.horsTuto() && recrues > 0 && recrues < Parcours.RECRUES;
     }
 
     /**

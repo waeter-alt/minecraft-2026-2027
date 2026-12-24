@@ -25,6 +25,7 @@ import fr.kodistan.interregne.network.TutorialActionPayload;
 import fr.kodistan.interregne.network.TutorialSyncPayload;
 import fr.kodistan.interregne.region.Crate;
 import fr.kodistan.interregne.region.RegionData;
+import fr.kodistan.interregne.tutorial.Messager;
 import fr.kodistan.interregne.tutorial.Parcours;
 import fr.kodistan.interregne.tutorial.Tutorial;
 import fr.kodistan.interregne.tutorial.TutorialData;
@@ -591,7 +592,7 @@ public final class TutorielTests
         check(helper, noSchool != null, "sans académie, l'achat est refusé");
         built(col, "combatacademy", 1);
         check(helper, !paid(helper, col, Parcours.GARNISON), "pas encore de légionnaire");
-        Tutorial.onRecrutement(col.colony(), player);
+        recruter(col, player);
         check(helper, paid(helper, col, Parcours.GARNISON), "caserne, académie et recrutement");
         expect(helper, before + reward(Parcours.GARNISON), balance(helper, col), "récompense de « garnison », même avant le niveau 2");
         cleanUp(helper, col);
@@ -620,7 +621,7 @@ public final class TutorielTests
             finish(WorkOrderType.UPGRADE, townhall, 2);
             built(col, "barracks", 1);
             built(col, "combatacademy", 1);
-            Tutorial.onRecrutement(col.colony(), player);
+            recruter(col, player);
             Tutorial.handle(player, col.colony(), TutorialActionPayload.of(TutorialActionPayload.Kind.FIN_LUE));
             check(helper, !paid(helper, col, Parcours.FIN), "la fin attend aussi « caisses », ouvert après le niveau 2");
             built(col, "depot_regional", 1);
@@ -832,6 +833,50 @@ public final class TutorielTests
         helper.succeed();
     }
 
+    private static void recruter(final Col col, final ServerPlayer player)
+    {
+        for (int i = 0; i < Parcours.RECRUES; i++)
+        {
+            Tutorial.onRecrutement(col.colony(), player);
+        }
+    }
+
+    /** « Recrute 3 soldats »: the first is paid, the next two are on the tutorial, the fourth is paid again. */
+    @GameTest(template = "empty")
+    public static void troisRecruesDontDeuxOffertes(final GameTestHelper helper)
+    {
+        final Col col = town(helper, 9737);
+        final ServerPlayer player = player(helper, "tuto-9737");
+        fondee(col, player);
+        final long prix = fr.kodistan.interregne.garrison.Garrison.price(1);
+        for (int i = 0; i <= Parcours.RECRUES; i++)
+        {
+            final boolean faite = entry(helper, col).actions().contains(Parcours.RECRUTEMENT);
+            check(helper, faite == (i == Parcours.RECRUES), "étape faite après " + i + " recrue(s) : " + faite);
+            expect(helper, i == 1 || i == 2 ? 0L : prix, fr.kodistan.interregne.garrison.Garrison.price(col.colony(), 1), "prix de la recrue " + (i + 1));
+            Tutorial.onRecrutement(col.colony(), player);
+        }
+        cleanUp(helper, col);
+        helper.succeed();
+    }
+
+    /** The messenger's iron sword and armour: once per player, worn at once, never in place of what he wears. */
+    @GameTest(template = "empty")
+    public static void leMessagerEquipeUneSeuleFois(final GameTestHelper helper)
+    {
+        final ServerPlayer player = player(helper, "tuto-equipe");
+        final var tete = net.minecraft.world.entity.EquipmentSlot.HEAD;
+        final var torse = net.minecraft.world.entity.EquipmentSlot.CHEST;
+        player.setItemSlot(tete, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLDEN_HELMET));
+        check(helper, Messager.equiper(player), "rien remis la première fois");
+        check(helper, player.getItemBySlot(torse).is(net.minecraft.world.item.Items.IRON_CHESTPLATE), "le plastron n'est pas porté");
+        check(helper, player.getItemBySlot(tete).is(net.minecraft.world.item.Items.GOLDEN_HELMET), "son casque a été remplacé");
+        check(helper, player.getInventory().countItem(net.minecraft.world.item.Items.IRON_HELMET) == 1, "le casque offert est perdu");
+        check(helper, player.getInventory().countItem(net.minecraft.world.item.Items.IRON_SWORD) == 1, "pas d'épée");
+        check(helper, !Messager.equiper(player), "équipé deux fois");
+        helper.succeed();
+    }
+
     // --- Order, early, second player, reload ---
 
     /**
@@ -847,7 +892,7 @@ public final class TutorielTests
         final IBuilding townhall = built(col, "townhall", 1);
         built(col, "barracks", 1);
         built(col, "combatacademy", 1);
-        Tutorial.onRecrutement(col.colony(), player);
+        recruter(col, player);
         townhall.setBuildingLevel(2);
         finish(WorkOrderType.UPGRADE, townhall, 2);
         built(col, "depot_regional", 1);
@@ -1120,7 +1165,7 @@ public final class TutorielTests
         ouvrir(player, col, "townhall");
         Tutorial.onRecolte(col.colony(), player, true);
         Tutorial.onFilons(col.colony(), player);
-        Tutorial.onRecrutement(col.colony(), player);
+        recruter(col, player);
         final TutorialData.Colony entry = entry(helper, col);
         check(helper, entry.horsTuto(), "reste hors tuto");
         check(helper, entry.payes().isEmpty() && entry.actions().isEmpty(), "rien de payé ni d'action, obtenu " + entry.payes() + entry.actions());

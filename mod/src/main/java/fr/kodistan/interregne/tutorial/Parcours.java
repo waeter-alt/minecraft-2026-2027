@@ -179,6 +179,8 @@ public final class Parcours
 
     /** Habitations the « loger » objective asks, placed. */
     public static final int HABITATIONS = 5;
+    /** Soldiers of {@link #RECRUTEMENT}, of either kind: the first is paid, the others are free (Duncan, 2026-12-24). */
+    public static final int RECRUES = 3;
 
     private static final List<Objectif> OBJECTIFS = new ArrayList<>();
     private static final Map<String, Objectif> BY_ID = new LinkedHashMap<>();
@@ -219,7 +221,7 @@ public final class Parcours
           List.of(action(SOIN, "Règle une doléance")), List.of(NIVEAU2), false));
         add(new Objectif(GARNISON, Acte.DEFENDRE, "Défends ta ville", "",
           List.of(batir("barracks", 1, 1, "Construis la caserne"), batir("combatacademy", 1, 1, "Construis l'académie"),
-            action(RECRUTEMENT, "Recrute un légionnaire")), List.of(NIVEAU2), false));
+            action(RECRUTEMENT, "Recrute " + RECRUES + " soldats")), List.of(NIVEAU2), false));
         // The town's first trace is free (wall, towers and first gate, walls.WallRegistry): said before he traces, so that
         // he surrounds his whole town instead of the shortest wall that passes (critique B8)
         add(new Objectif(MURAILLES, Acte.DEFENDRE, "Dresse une muraille", "Offerte, quelle que soit sa taille : entoure toute ta ville.",
@@ -388,6 +390,25 @@ public final class Parcours
             return objectif != null && etat.poses(tache.cle()) == 0 && objectif.aDesTachesDeVille() && villeAtteinte(objectif, etat);
         }
         return objectif != null && etat.payes().contains(objectif.id()) || tacheDeVilleFaite(tache, etat);
+    }
+
+    /** The town's action its {@code n}-th recruit of the tutorial ticks: the last one is the task itself. */
+    public static String recrue(final int n)
+    {
+        return n >= RECRUES ? RECRUTEMENT : RECRUTEMENT + "." + n;
+    }
+
+    /** Recruits of the tutorial so far, dead or alive, {@link #RECRUES} at most. */
+    public static int recrues(final Set<String> actions)
+    {
+        for (int n = RECRUES; n > 0; n--)
+        {
+            if (actions.contains(recrue(n)))
+            {
+                return n;
+            }
+        }
+        return 0;
     }
 
     /**

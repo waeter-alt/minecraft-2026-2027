@@ -9,7 +9,13 @@ import fr.kodistan.interregne.network.MessagerPayload;
 import fr.kodistan.interregne.politics.Membership;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -23,6 +29,7 @@ import org.jetbrains.annotations.Nullable;
 public final class Messager implements ShopBehaviour
 {
     public static final String VENDOR = "messager";
+    private static final String EQUIPE = "interregne_messager_equipe";
 
     @Override
     public boolean interact(final ServerPlayer player, final ShopkeeperEntity vendor)
@@ -31,7 +38,38 @@ public final class Messager implements ShopBehaviour
         final IColony ville = e == null ? null : IColonyManager.getInstance().getColonyByWorld(e.ville, player.serverLevel());
         if (ville != null && Membership.isMember(ville, player.getUUID()))
         {
-            PacketDistributor.sendToPlayer(player, new MessagerPayload(e.nom, Rivale.soldats(ville)));
+            PacketDistributor.sendToPlayer(player, new MessagerPayload(e.nom, Rivale.soldats(ville), equiper(player)));
+        }
+        return true;
+    }
+
+    /**
+     * Hands the player an iron sword and armour, once in his life: his starter kit has a stone sword and no armour, and no
+     * step of the tutorial makes him any. What he already wears stays on him.
+     *
+     * @return whether he got them now
+     */
+    public static boolean equiper(final ServerPlayer player)
+    {
+        final CompoundTag garde = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        if (garde.getBoolean(EQUIPE))
+        {
+            return false;
+        }
+        garde.putBoolean(EQUIPE, true);
+        player.getPersistentData().put(Player.PERSISTED_NBT_TAG, garde);
+        for (final Item item : new Item[] {Items.IRON_SWORD, Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS})
+        {
+            final ItemStack stack = new ItemStack(item);
+            final EquipmentSlot place = player.getEquipmentSlotForItem(stack);
+            if (place.isArmor() && player.getItemBySlot(place).isEmpty())
+            {
+                player.setItemSlot(place, stack);
+            }
+            else if (!player.getInventory().add(stack))
+            {
+                player.drop(stack, false);
+            }
         }
         return true;
     }

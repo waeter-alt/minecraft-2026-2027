@@ -11,8 +11,9 @@ import net.minecraft.resources.ResourceLocation;
  *
  * @param rivale  the rival's name
  * @param soldats soldiers alive in the player's town: without one, « Je suis prêt » stays grey
+ * @param equipe  whether he has just handed this player his sword and armour
  */
-public record MessagerPayload(String rivale, int soldats) implements CustomPacketPayload
+public record MessagerPayload(String rivale, int soldats, boolean equipe) implements CustomPacketPayload
 {
     public static final Type<MessagerPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "tutorial_messager"));
 
@@ -20,8 +21,9 @@ public record MessagerPayload(String rivale, int soldats) implements CustomPacke
       (buf, p) -> {
           buf.writeUtf(p.rivale(), 128);
           buf.writeVarInt(p.soldats());
+          buf.writeBoolean(p.equipe());
       },
-      buf -> new MessagerPayload(buf.readUtf(128), buf.readVarInt()));
+      buf -> new MessagerPayload(buf.readUtf(128), buf.readVarInt(), buf.readBoolean()));
 
     @Override
     public Type<? extends CustomPacketPayload> type()

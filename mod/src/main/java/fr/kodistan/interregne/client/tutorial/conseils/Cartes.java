@@ -290,8 +290,10 @@ public final class Cartes
                     }
                     case Parcours.RECRUTEMENT ->
                     {
-                        texte = "Recrute un légionnaire";
-                        raison = null;
+                        texte = "Recrute " + Parcours.RECRUES + " soldats";
+                        final int recrues = Parcours.recrues(etat.actions());
+                        compteur = new Consigne.Compteur(recrues, Parcours.RECRUES);
+                        raison = recrues > 0 ? null : "Les deux derniers sont offerts.";
                         image = icone.apply("combatacademy");
                         relance = loin;
                     }
@@ -589,7 +591,7 @@ public final class Cartes
             case Parcours.OR -> "Ramasse l'or de la mine";
             case Parcours.NOURRIR -> "Construis le restaurant";
             case Parcours.NIVEAU2 -> "Améliore l'hôtel de ville";
-            case Parcours.GARNISON -> "Recrute un légionnaire";
+            case Parcours.GARNISON -> "Recrute " + Parcours.RECRUES + " soldats";
             case Parcours.CAISSES -> "Récolte les caisses";
             case Parcours.DECORATION -> "Construis une décoration";
             case Parcours.TOUR -> "Construis une tour";
