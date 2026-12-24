@@ -90,7 +90,7 @@ La file : ordre d'arrivée, **une file par joueur** (s'inscrire ailleurs le dép
 
 ### Brancher le donjon 4 (quand la PR de Luca arrive)
 
-1. **Le donjon** : l'ajouter à `DONJONS` dans `mod/tools/donjons_datapack.py` (id `donjon_4`, son générateur, ses retouches) et lancer le script ; créer `dimension/donjon_4.json` sur le modèle de `donjon_2.json`.
+1. **Le donjon** : l'ajouter à `DONJONS` dans `mod/tools/donjons_datapack.py` (id `donjon_4`, son générateur, ses retouches) et lancer le script ; créer `dimension/donjon_4.json` avec un type de dimension listé dans `sans_perte.json` (sinon on y perd son or et ses sacs en mourant).
 2. **L'arrivée** : une ligne `new Instance("donjon_4", …)` dans `DonjonInstances.ALL` (point d'arrivée de Luca, portail de retour derrière).
 3. **Le portail** : dans `cite_portails.json`, le vrai nom et la même destination que l'étape 2. Portail, texte, fenêtre du portier et tablette suivent seuls.
 
