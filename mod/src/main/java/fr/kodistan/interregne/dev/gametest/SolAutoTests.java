@@ -497,8 +497,9 @@ public final class SolAutoTests
             // correction doit seulement y rhabiller le sol du plan
             check(brutApres.sol().getOrDefault("dirt", 0) < brutAvant.sol().getOrDefault("dirt", 0) && brutApres.nues() < brutAvant.nues(),
               "déblai brut, la correction doit rhabiller le sol du plan : " + brutAvant + " → " + brutApres);
-            check(chaineAvant.surface().getOrDefault("dirt", 0) > 0 && chaineApres.surface().getOrDefault("grass_block", 0) > 0,
-              "la cause doit se voir : terre avant, herbe après : " + chaineAvant + " → " + chaineApres);
+            // Derrière le terrassier, la terre nue était le fond du fossé que le plan creusait autour de lui, posé un bloc trop
+            // bas : à sa vraie hauteur (AncreSol), même l'ancien placeur n'en laisse plus. La cause se voit au déblai brut
+            check(chaineApres.surface().getOrDefault("grass_block", 0) > 0, "le sol du plan est de l'herbe : " + chaineAvant + " → " + chaineApres);
             check(chaineApres.nues() == 0 && m.terreNue() == 0, "chantier, après correction : " + chaineApres + " ; " + m.ligne());
             check(m.absents() == 0, "contrôle : " + m.ligne());
             helper.succeed();

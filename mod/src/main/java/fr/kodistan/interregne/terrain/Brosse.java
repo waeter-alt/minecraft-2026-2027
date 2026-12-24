@@ -44,7 +44,7 @@ public final class Brosse
     public static final int FONDU_MIN = 2;
     public static final int FONDU_MAX = 8;
     /** Élever, Creuser : colonnes hors du disque que l'élargissement du dôme peut toucher. */
-    public static final int JUPE = 12;
+    public static final int JUPE = 8;
     /** Marche au-delà de laquelle le dôme s'élargit. */
     private static final int MARCHE = 2;
     /** Blocs dont le pied d'un à-pic se remblaie au plus par passe d'Élever. */
