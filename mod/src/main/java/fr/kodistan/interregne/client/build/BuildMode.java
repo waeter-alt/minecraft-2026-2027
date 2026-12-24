@@ -804,7 +804,7 @@ public final class BuildMode
     static boolean encore()
     {
         // Nothing came of the order, though no refusal was recognised: the ghost can still be had back
-        return chantier != null && range != null && (encore || hut && !apparu() && Util.getMillis() - ordreA > SANS_NOUVELLE_MS);
+        return chantier != null && range != null && (encore || hut && !PlacementClose.TOWN_HALL.equals(buildingId) && !apparu() && Util.getMillis() - ordreA > SANS_NOUVELLE_MS);
     }
 
     /** The town shows the building ordered. */

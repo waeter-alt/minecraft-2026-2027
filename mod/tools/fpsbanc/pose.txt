@@ -26,3 +26,9 @@ attendre 20
 image pose_reference
 mesure reference_immobile 5 fixe
 mesure reference_souris 8 souris 18 22 6
+# L'entrepôt encore : la référence est ainsi encadrée, la chauffe du jeu (Distant Horizons, code compilé) ne compte pas contre l'outil
+ouvrir warehouse
+souris 60 50
+attendre 60
+mesure entrepot_immobile_2 5 fixe
+mesure entrepot_souris_2 8 souris 18 22 6

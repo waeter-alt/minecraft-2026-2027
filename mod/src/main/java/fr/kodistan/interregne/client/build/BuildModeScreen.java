@@ -1058,10 +1058,11 @@ public final class BuildModeScreen extends Screen
         final Component refusal = BuildMode.recentMessage();
         if (refusal != null)
         {
-            // The server's good news (site started, done, paid) is not a refusal: green, not the red plate
+            // Red for a refusal alone: the site started, done or paid is green, any other line (the town's region) neutral
             final boolean bon = bonneNouvelle(refusal);
-            bubble(graphics, font.split(bon ? Component.literal(refusal.getString()) : refusal, room), left, PAD,
-              bon ? Palette.GREEN_SOFT : Palette.RED_SOFT, bon ? Palette.GREEN : Palette.RED);
+            final boolean non = refus(refusal);
+            bubble(graphics, font.split(non ? refusal : Component.literal(refusal.getString()), room), left, PAD,
+              bon ? Palette.GREEN_SOFT : non ? Palette.RED_SOFT : Palette.AMBER_SOFT, bon ? Palette.GREEN : non ? Palette.RED : Palette.AMBER);
         }
     }
 

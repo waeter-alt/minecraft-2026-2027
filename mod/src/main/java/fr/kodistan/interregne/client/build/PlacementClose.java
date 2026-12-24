@@ -62,8 +62,8 @@ public final class PlacementClose
             // The habitations: the ghost comes back until the last one asked
             return placedOfType + 1 < Math.max(1, tutoCount) ? Suite.ENCORE : Suite.REGARDER;
         }
-        // Outside the step: a colony has only one of a unique building, there is no next one to place
-        return UniqueHuts.isUnique(buildingId) ? Suite.REGARDER : Suite.ENCORE;
+        // Outside the step: a colony has only one town hall, and one of a unique building, there is no next one to place
+        return TOWN_HALL.equals(buildingId) || UniqueHuts.isUnique(buildingId) ? Suite.REGARDER : Suite.ENCORE;
     }
 
     /**

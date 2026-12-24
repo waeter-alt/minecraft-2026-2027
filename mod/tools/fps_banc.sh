@@ -4,7 +4,7 @@
 #   ONESHOT_SLOTS=1 bash ~/.claude/skills/oneshot/heavy.sh "banc fps" -- bash tools/fps_banc.sh pose [nom]
 # Scénarios : tools/fpsbanc/*.txt (ordres : client/dev/BancFps.java). Résultats : run/fps-banc/<nom>/mesures.csv,
 # une capture par ordre « image », les piles d'appels avec PROFIL=1.
-# Variables : MONDE (source, copiée à chaque passage), DISTANCE, SIMULATION, TAILLE, SHADERS=1, DH=0, TUTO=true, PROFIL=1,
+# Variables : MONDE (source, copiée à chaque passage), DISTANCE, SIMULATION, TAILLE, SHADERS=1, DH=0, DHRAYON=128, TUTO=true, PROFIL=1,
 #   MODESTE=1 (distance 8, 3 Go, 4 cœurs), COUPER="motif de jar…" (mods retirés le temps du passage), JVM="-D…"
 set -u
 cd "$(dirname "$0")/.."
@@ -45,6 +45,7 @@ printf 'world=%s\nsize=%s\ndistance=%s\nsimulation=%s\ntuto=%s\nprofil=%s\n' "$C
   "${SIMULATION:-12}" "${TUTO:-false}" "$([ "${PROFIL:-0}" = 1 ] && echo true || echo false)" > "$C/fpsbanc/request.properties"
 [ "${DH:-1}" = 1 ] && DHM=DEFAULT || DHM=DISABLED
 sed -i -E "s/^(\s*rendererMode = )\"[A-Z_]+\"/\1\"$DHM\"/" "$C/config/DistantHorizons.toml"
+[ -n "${DHRAYON:-}" ] && sed -i -E "s/^(\s*lodChunkRenderDistanceRadius = )[0-9]+/\1$DHRAYON/" "$C/config/DistantHorizons.toml"
 if [ "${SHADERS:-0}" = 1 ]; then sed -i "s/^enableShaders=.*/enableShaders=true/; s/^shaderPack=.*/shaderPack=$(cd $C/shaderpacks && ls Solas*.zip | head -1)/" "$C/config/iris.properties"
 else sed -i "s/^enableShaders=.*/enableShaders=false/" "$C/config/iris.properties"; fi
 sed -i "/^solo:$COPIE=/d" "$C/interregne-styles.txt" 2>/dev/null

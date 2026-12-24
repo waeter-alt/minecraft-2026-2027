@@ -3,6 +3,7 @@ package fr.kodistan.interregne.client.cite;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.Vec3;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -17,6 +18,8 @@ public final class CasinoVisible
 {
     /** The largest of them, a table and its lamp, reaches this far from its block. */
     private static final int PORTEE = 4;
+    /** From the street, a machine behind a building's windows is not drawn past this many blocks: only the hall's lights are seen. */
+    private static final int DEPUIS_LA_RUE = 24;
     private static final MethodHandle INSTANCE;
     private static final MethodHandle VISIBLE;
 
@@ -66,6 +69,12 @@ public final class CasinoVisible
         {
             final Object rendu = (Object) INSTANCE.invokeExact();
             final BlockPos p = objet.getBlockPos();
+            final Vec3 oeil = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            if (oeil.distanceToSqr(Vec3.atCenterOf(p)) > DEPUIS_LA_RUE * DEPUIS_LA_RUE && !objet.getLevel().canSeeSky(p.above())
+                  && objet.getLevel().canSeeSky(BlockPos.containing(oeil)))
+            {
+                return true;
+            }
             return rendu != null && !(boolean) VISIBLE.invokeExact(rendu, (double) (p.getX() - PORTEE), (double) (p.getY() - 1), (double) (p.getZ() - PORTEE),
               (double) (p.getX() + 1 + PORTEE), (double) (p.getY() + 1 + PORTEE), (double) (p.getZ() + 1 + PORTEE));
         }

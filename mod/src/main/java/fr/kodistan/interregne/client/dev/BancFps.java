@@ -278,13 +278,19 @@ public final class BancFps
                     mc.screen.keyPressed(Integer.parseInt(a[1]), 0, 0);
                 }
             }
+            case "ecrire" -> {
+                if (mc.screen != null)
+                {
+                    l.substring(7).chars().forEach(c -> mc.screen.charTyped((char) c, 0));
+                }
+            }
             case "souris" -> souris(mc, Double.parseDouble(a[1]), Double.parseDouble(a[2]));
             case "clic" -> {
                 souris(mc, Double.parseDouble(a[1]), Double.parseDouble(a[2]));
                 SimulatedMouse.click(mc.screen, DevOverrides.hover[0], DevOverrides.hover[1]);
             }
             case "etat" -> RAPPORT.add("etat " + (mc.screen == null ? "jeu" : mc.screen.getClass().getSimpleName()) + " vue_aerienne=" + AerialCamera.active()
-                                         + " pose=" + BuildMode.placed() + " pos=" + mc.player.blockPosition().toShortString());
+                                         + " pose=" + BuildMode.placed() + " pos=" + mc.player.blockPosition().toShortString() + " tuto=" + ClientTutorial.actif());
             case "image" -> image(mc, a[1]);
             case "mesure" -> demarrer(mc, a);
             default -> throw new IOException("ordre inconnu : " + l);

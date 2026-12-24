@@ -1,5 +1,7 @@
 # Fondation de l'hôtel de ville dans un monde neuf : la vue reste, le nom se donne par-dessus, Échap sort.
 mode creative
+# Dans un monde déjà joué, le tuto du joueur peut être passé
+dire tuto reprendre
 dire spreadplayers 262 3900 0 40 false @s
 attendre 300
 dire give @s structurize:sceptergold
@@ -16,13 +18,54 @@ clic 75 92
 attendre 60
 etat
 image 02_apres_construire
+ecrire Essai
+attendre 5
+image 02b_nom_ecrit
 touche 257
 attendre 60
 etat
 image 03_apres_le_nom
-attendre 200
-image 04_plus_tard
-touche 256
-attendre 20
+attendre 300
 etat
-image 05_sortie
+image 04_hotel_construit
+touche 256
+attendre 60
+etat
+image 05_sortie_le_tuto_continue
+# L'étape du tuto après la fondation : l'entrepôt, puis la série des habitations (« Encore … »)
+ouvrir warehouse
+attendre 40
+camera 180 58 60
+souris 40 66
+attendre 60
+clic 40 66
+attendre 20
+image 06_entrepot_pose
+clic 75 92
+attendre 200
+etat
+image 07_entrepot_construit
+touche 256
+attendre 100
+etat
+image 08_sortie_le_tuto_continue
+ouvrir residence
+attendre 40
+camera 180 58 60
+souris 66 40
+attendre 60
+clic 66 40
+attendre 20
+image 09_habitation_posee
+clic 75 92
+attendre 100
+etat
+image 10_habitation_en_chantier
+clic 74 92
+souris 36 40
+attendre 60
+image 11_encore
+touche 256
+attendre 60
+etat
+image 12_sortie
