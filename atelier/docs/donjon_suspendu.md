@@ -87,6 +87,7 @@ Quatre moments sont mis en scène, sans mod (datapack seul) : **l'apparition du 
 
 - Remise à zéro de la salle : `/function atelier:suspendu_reset` (monstres et mini-boss des sous-sols, coffre du grappin retiré, coffre de la clé jaune remis, **leviers du sous-sol 2 relevés et leurs ancrages retirés, coffre de la clé rouge remis**, portes refermées, clés retirées). Reposer tout le donjon : `/scoreboard players set #suspendu atelier 0` puis `/reload`.
 - Le combat et les portes sont gérés par des fonctions de datapack (`suspendu_tick`, `suspendu_s1_debut`, `suspendu_s1_fin`, `suspendu_ouvrir_p1`…), sans bloc de commande.
+- On peut quitter le jeu en plein combat : au retour, la salle attend d'être toute chargée, monstres compris, avant de se dire gagnée (`scripts/suspendu_combats_retour.py`). Si une salle à combat s'agrandit, agrandir aussi sa zone dans ce script.
 - Les fonctions des portes sont `suspendu_ouvrir_p1`… (porte bleue de la petite salle du sous-sol : `suspendu_ouvrir_pm1`), qui lancent la cinématique puis `suspendu_p1_lever`, `_glisse` et `_fin`.
 - Pour combattre les monstres il faut être en **survie** (le monde l'est par défaut). Le coffre du grappin donne l'objet `donjon:grappin` : le mod de `mod/` doit donc être chargé (le client du dépôt le fait). Ce coffre donne un grappin **à chaque joueur**, une fois par partie (`scripts/suspendu_coffre_par_joueur.py`, marque `par_joueur` du mod) ; les clés restent communes au groupe.
 
