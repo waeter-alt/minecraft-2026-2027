@@ -78,6 +78,10 @@ file = "config/particular-common.toml"
 hash = "b7de211ece2532797292aa52e091b95b9b14049d87d7ff5f9ff5565b64df2330"
 
 [[files]]
+file = "config/shouldersurfing-client.toml"
+hash = "ce72b1ff3967a95a3b70018e5de3748ce1f3b272685d1e951c15a61e3c2c2c49"
+
+[[files]]
 file = "config/spell_engine/hud_config.json"
 hash = "c65a253cac2640328ae5712e74c6ab660940236370757f71a70c42599a6f5be1"
 
