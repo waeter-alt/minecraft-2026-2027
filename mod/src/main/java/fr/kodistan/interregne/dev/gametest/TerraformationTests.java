@@ -408,6 +408,46 @@ public final class TerraformationTests
         jouer(s, sc);
     }
 
+    /** Un tronc d'acacia oblique d'un cran en montant : c'est un arbre, pas un poteau de joueur. */
+    @GameTest(template = "empty", batch = "terra_acacia", timeoutTicks = 200)
+    public static void unAcaciaPencheEstUnArbre(final GameTestHelper helper)
+    {
+        final Scene s = scene(helper, "terra_acacia", R, R, (dx, dz) -> 0, false);
+        final BlockPos pied = new BlockPos(s.x(0), s.h + 1, s.z(0));
+        for (int k = 0; k < 8; k++)
+        {
+            s.level.setBlock(pied.offset(k < 4 ? 0 : k - 3, k, 0), Blocks.ACACIA_LOG.defaultBlockState(), DRAPEAUX);
+        }
+        s.level.setBlock(pied.offset(4, 8, 0), Blocks.ACACIA_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE, 1), DRAPEAUX);
+        final BlockPos poteau = pied.offset(0, 0, 6);
+        s.level.setBlock(poteau, Blocks.ACACIA_LOG.defaultBlockState(), DRAPEAUX);
+        check(fr.kodistan.interregne.walls.Terrain.treeLog(s.level, pied), "l'acacia passe pour une construction");
+        check(!fr.kodistan.interregne.walls.Terrain.treeLog(s.level, poteau), "un poteau seul passe pour un arbre");
+        jouer(s, new Script());
+    }
+
+    /** Une dalle de pierre au ras d'un pré, déjà à la hauteur visée : Aplanir lui rend son herbe, Annuler sa pierre. */
+    @GameTest(template = "empty", batch = "terra_dalle", timeoutTicks = 1200)
+    public static void aplanirRendLHerbeALaDalle(final GameTestHelper helper)
+    {
+        final Scene s = scene(helper, "terra_dalle", R, R, (dx, dz) -> 0, false);
+        final Script sc = new Script();
+        sc.faire(() -> {
+            for (int dx = -2; dx <= 2; dx++)
+            {
+                for (int dz = -2; dz <= 2; dz++)
+                {
+                    s.level.setBlock(new BlockPos(s.x(dx), s.h, s.z(dz)), Blocks.STONE.defaultBlockState(), DRAPEAUX);
+                }
+            }
+        });
+        geste(sc, s, s.joueur(), Brosse.Mode.APLANIR, 0, 9, new int[] {0, 0}, new int[] {0, 0});
+        sc.faire(() -> check(s.level.getBlockState(new BlockPos(s.x(1), s.h, s.z(1))).is(Blocks.GRASS_BLOCK), "la dalle est restée en pierre"));
+        histoire(sc, s, s.joueur(), false);
+        sc.faire(() -> check(s.level.getBlockState(new BlockPos(s.x(1), s.h, s.z(1))).is(Blocks.STONE), "Annuler n'a pas rendu la pierre"));
+        jouer(s, sc);
+    }
+
     /**
      * Un geste, puis on bâtit dessus : un bâtiment, un chemin, un bloc de joueur. L'annulation garde ces colonnes telles
      * quelles et rend les autres.

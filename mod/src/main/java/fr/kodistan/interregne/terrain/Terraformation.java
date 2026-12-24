@@ -14,6 +14,7 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -84,6 +85,8 @@ public final class Terraformation
     public static final long TEMPS_PAR_TICK = 6_000_000L;
     /** Les écritures se font par lots de cette taille, l'échéance revue entre deux lots. */
     private static final int LOT_ECRITS = 256;
+    /** Ce que coûte une colonne de pierre remise en herbe, en blocs écrits : le voisinage lu compris. */
+    private static final int DALLE = 32;
     public static final int PLAFOND_JOUEUR = 600_000;
     public static final int PLAFOND_SERVEUR = 3_000_000;
 
@@ -189,6 +192,8 @@ public final class Terraformation
         final Journal journal = new Journal();
         final Long2ObjectOpenHashMap<int[]> faconnageAvant = new Long2ObjectOpenHashMap<>();
         final Long2ObjectOpenHashMap<Sol.Colonne> cache = new Long2ObjectOpenHashMap<>();
+        /** Colonnes dont la peau est faite, par une passe ou par {@link #dalles}. */
+        final LongOpenHashSet verdies = new LongOpenHashSet();
         boolean premiere = true;
 
         Geste(final int id, final ServerLevel level, final IColony colony, final Brosse.Geste brosse)
@@ -206,9 +211,14 @@ public final class Terraformation
     {
         final ArrayDeque<Terrassier.Abattage> arbres = new ArrayDeque<>();
         final Terrassier.Travail travail;
+        /** Colonnes déjà à la bonne hauteur, dont la pierre nue redevient de l'herbe si le lieu est en herbe. */
+        final ArrayDeque<BlockPos> dalles;
+        private final Terrassier.Verdure verdure;
 
-        Ecriture(final Geste g, final List<Sol.Cible> cibles)
+        Ecriture(final Geste g, final List<Sol.Cible> cibles, final ArrayDeque<BlockPos> dalles)
         {
+            this.dalles = dalles;
+            verdure = new Terrassier.Verdure(g.level, (pos, avant, apres, entite) -> g.journal.ecrit(pos, avant, apres, entite, SOL));
             final List<Sol.Cible> sol = new ArrayList<>(cibles.size());
             for (final Sol.Cible c : cibles)
             {
@@ -245,12 +255,17 @@ public final class Terraformation
             {
                 n += travail.pousser(max - n);
             }
+            while (n < max && travail.fini() && !dalles.isEmpty())
+            {
+                final BlockPos p = dalles.poll();
+                n += verdure.poser(p.getX(), p.getY(), p.getZ()) ? DALLE : 1;
+            }
             return n;
         }
 
         boolean fini()
         {
-            return arbres.isEmpty() && travail.fini();
+            return arbres.isEmpty() && travail.fini() && dalles.isEmpty();
         }
 
         void finir()
@@ -897,13 +912,37 @@ public final class Terraformation
         }
         s.bloque = passe.bloquee();
         s.raison = passe.raison();
-        if (!passe.cibles().isEmpty())
+        final ArrayDeque<BlockPos> dalles = dalles(g, passe, r.x(), r.z(), d);
+        if (!passe.cibles().isEmpty() || !dalles.isEmpty())
         {
             noter(g, passe.cibles());
-            s.ecriture = new Ecriture(g, passe.cibles());
+            s.ecriture = new Ecriture(g, passe.cibles(), dalles);
         }
         envoyer(s);
         return true;
+    }
+
+    /** Sous le pinceau d'Aplanir ou de Lisser, les colonnes que la passe laisse à leur hauteur. Une fois par geste chacune. */
+    private static ArrayDeque<BlockPos> dalles(final Geste g, final Brosse.Passe passe, final int cx, final int cz, final int d)
+    {
+        final ArrayDeque<BlockPos> dalles = new ArrayDeque<>();
+        if (g.brosse.mode() == Brosse.Mode.ELEVER)
+        {
+            return dalles;
+        }
+        passe.cibles().forEach(c -> g.verdies.add(cle(c.x(), c.z())));
+        passe.interdites().forEach(p -> g.verdies.add(cle(p.x(), p.z())));
+        for (int z = cz - d / 2; z <= cz + d / 2; z++)
+        {
+            for (int x = cx - d / 2; x <= cx + d / 2; x++)
+            {
+                if (Brosse.poids(cx, cz, x, z, d) > 0 && g.brosse.connue(x, z) && g.verdies.add(cle(x, z)))
+                {
+                    dalles.add(new BlockPos(x, g.brosse.sol(x, z, 0), z));
+                }
+            }
+        }
+        return dalles;
     }
 
     /** Le journal de façonnage, colonne par colonne, à chaque passe : l'entrée d'avant le geste est gardée pour l'annulation. */

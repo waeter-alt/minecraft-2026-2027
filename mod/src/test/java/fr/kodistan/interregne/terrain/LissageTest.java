@@ -109,6 +109,80 @@ class LissageTest
         return false;
     }
 
+    /**
+     * Contre-visite 3 : la limite des berges s'arrêtait à 40 colonnes de l'eau et taillait un gouffre à parois droites à côté
+     * de l'hôtel de ville. Rien de ce que le lissage remonte ou creuse ne fait une paroi, sur tous les mondes.
+     */
+    @Test
+    void aucuneParoiFabriquee()
+    {
+        for (int graine = 0; graine < 20; graine++)
+        {
+            sansParoi(monde(graine), monde(graine).sol()[C + L * C], "graine " + graine);
+        }
+        for (final int eau : new int[] {20, 35, 45, 60})
+        {
+            // Une montagne à pic, 48 blocs au-dessus d'un bras de mer
+            final Lissage.Grille g = new Lissage.Grille(L, L);
+            for (int i = 0; i < L * L; i++)
+            {
+                final int x = i % L;
+                final int z = i / L;
+                final double d = Math.hypot(x - C, z - C);
+                g.eau()[i] = x > C + eau && z < C + 20;
+                g.sol()[i] = g.eau()[i] ? 62 : (int) Math.max(64 + 5 * Bruit.lisse(x, z, 9, eau), 110 - Math.max(0, d - 9) * 4);
+                g.lit()[i] = g.eau()[i] ? 50 : g.sol()[i];
+            }
+            sansParoi(g, 110, "mer à " + eau);
+        }
+    }
+
+    /** Fondation en jungle, 900 -900 : une rivière tombait dans un puits de 40 blocs, qui passait pour du lac. */
+    @Test
+    void unPuitsOuTombeUneRiviereSeBouche()
+    {
+        final Lissage.Grille g = new Lissage.Grille(L, L);
+        for (int i = 0; i < L * L; i++)
+        {
+            final int x = i % L - C;
+            final int z = i / L - C;
+            final boolean puits = Math.hypot(x + 20, z - 30) <= 4;
+            g.eau()[i] = x < -24 || puits;
+            g.sol()[i] = puits ? 25 + (x + 20 < 0 ? 30 : 0) : x < -24 ? 62 : 66;
+            g.lit()[i] = g.eau()[i] ? g.sol()[i] - 5 : g.sol()[i];
+        }
+        final int[] c = Lissage.cibles(g, C, C, 66, 32, 76);
+        for (int i = 0; i < L * L; i++)
+        {
+            if (Math.hypot(i % L - C, i / L - C) <= 76)
+            {
+                assertTrue(c[i] >= 62, "puits ouvert en " + (i % L - C) + " " + (i / L - C) + " : " + c[i]);
+            }
+        }
+    }
+
+    private static void sansParoi(final Lissage.Grille g, final int h, final String nom)
+    {
+        final int[] c = Lissage.cibles(g, C, C, h, 32, 76);
+        final boolean[] lac = Lissage.lacs(g);
+        for (int i = L; i < L * L - L; i++)
+        {
+            for (final int v : i % L == 0 || i % L == L - 1 ? new int[0] : new int[] {i - 1, i + 1, i - L, i + L})
+            {
+                // La rive tient l'eau du lac, même au-dessus d'un creux
+                final boolean rive = lac[i - 1] || lac[i + 1] || lac[i - L] || lac[i + L];
+                if (c[i] > g.sol()[i] && !rive)
+                {
+                    assertTrue(c[i] - c[v] <= Lissage.PAROI + 1, nom + " : paroi remontée de " + (c[i] - c[v]) + " en " + (i % L - C) + " " + (i / L - C));
+                }
+                if (c[i] < g.sol()[i])
+                {
+                    assertTrue(c[v] - c[i] <= Lissage.PAROI + 1, nom + " : paroi creusée de " + (c[v] - c[i]) + " en " + (i % L - C) + " " + (i / L - C));
+                }
+            }
+        }
+    }
+
     /** Contre-visite du 24/12 : la ville fondée 15 blocs au-dessus d'une rivière finissait en mur de terre à pic sur l'eau. */
     @Test
     void unSolRehausseDescendEnPenteVersLaRiviere()

@@ -284,6 +284,28 @@ public final class Terrain
     }
 
     /**
+     * An acacia's trunk leans: its next log is one step aside. Moves the cursor onto it.
+     */
+    private static boolean bend(final Function<BlockPos, BlockState> blocks, final BlockPos.MutableBlockPos cursor)
+    {
+        final BlockState log = blocks.apply(cursor);
+        if (log == null)
+        {
+            return false;
+        }
+        for (final BlockPos aside : BlockPos.betweenClosed(cursor.offset(-1, 1, -1), cursor.offset(1, 1, 1)))
+        {
+            final BlockState state = blocks.apply(aside);
+            if (state != null && state.is(BlockTags.LOGS) && state.is(log.getBlock()))
+            {
+                cursor.set(aside);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Same, reading blocks through the given function; a block it cannot tell (null) counts as natural leaves, so
      * a tree at the edge of what is known is still a tree.
      */
@@ -294,11 +316,18 @@ public final class Terrain
         while (climbed < TREE_HEIGHT)
         {
             final BlockState above = blocks.apply(cursor.above());
-            if (above == null || !above.is(BlockTags.LOGS))
+            if (above == null)
             {
                 break;
             }
-            cursor.move(0, 1, 0);
+            if (above.is(BlockTags.LOGS))
+            {
+                cursor.move(0, 1, 0);
+            }
+            else if (!bend(blocks, cursor))
+            {
+                break;
+            }
             climbed++;
         }
         final BlockPos top = cursor.immutable();

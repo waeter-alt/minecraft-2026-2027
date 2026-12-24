@@ -1062,10 +1062,28 @@ public final class Terrassier
         /** Les racines d'un palétuvier descendent au plus jusque-là. */
         private static final int RACINES = 12;
         private final Lieu lieu;
+        @Nullable
+        private final Ecrivain ecrivain;
 
         Verdure(final ServerLevel level)
         {
+            this(level, null);
+        }
+
+        /** @param ecrivain prévenu de chaque bloc changé par {@link #poser} (l'annulation de l'outil) */
+        Verdure(final ServerLevel level, @Nullable final Ecrivain ecrivain)
+        {
             lieu = new Lieu(level, Integer.MIN_VALUE, null);
+            this.ecrivain = ecrivain;
+        }
+
+        private void changer(final BlockPos pos, final BlockState neuf)
+        {
+            final BlockState avant = lieu.level.getBlockState(pos);
+            if (lieu.level.setBlock(pos, neuf, DRAPEAUX) && ecrivain != null)
+            {
+                ecrivain.ecrit(pos.immutable(), avant, neuf, null);
+            }
         }
 
         /**
@@ -1143,12 +1161,12 @@ public final class Terrassier
             {
                 return false;
             }
-            level.setBlock(pos.setY(y), peau, DRAPEAUX);
+            changer(pos.setY(y), peau);
             for (int d = 1; d <= SOUS_PEAU; d++)
             {
                 if (terreau(level.getBlockState(pos.setY(y - d))))
                 {
-                    level.setBlock(pos, sous(peau), DRAPEAUX);
+                    changer(pos, sous(peau));
                 }
             }
             return true;

@@ -770,6 +770,12 @@ public final class TerritoireLisse
                 {
                     if (dansBoite(zone.boites(), x, z, 0))
                     {
+                        // La terrasse de l'hôtel de ville dessinait un rectangle vert dans la neige
+                        final BlockPos dessus = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, new BlockPos(x, 0, z));
+                        if (passeBalai > 0 && level.getBlockState(dessus.below()).is(Blocks.GRASS_BLOCK))
+                        {
+                            enneiger(x, z);
+                        }
                         continue;
                     }
                     final int sommet = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
@@ -875,11 +881,17 @@ public final class TerritoireLisse
             }
         }
 
+        /**
+         * À {@code marge} colonnes de l'emprise ou moins, comptées pas à pas : le coin n'en est pas. Personne ne remplissait
+         * celui de l'hôtel de ville, il restait un puits de 34 blocs.
+         */
         private boolean dansBoite(final List<BoundingBox> boites, final int x, final int z, final int marge)
         {
             for (final BoundingBox b : boites)
             {
-                if (x >= b.minX() - marge && x <= b.maxX() + marge && z >= b.minZ() - marge && z <= b.maxZ() + marge)
+                final int dx = Math.max(0, Math.max(b.minX() - x, x - b.maxX()));
+                final int dz = Math.max(0, Math.max(b.minZ() - z, z - b.maxZ()));
+                if (dx + dz <= marge)
                 {
                     return true;
                 }
