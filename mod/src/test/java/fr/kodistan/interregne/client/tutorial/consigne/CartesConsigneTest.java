@@ -442,6 +442,7 @@ class CartesConsigneTest
         c.add(vengeance.action(Parcours.GUERRE).consigne());
         c.add(vengeance.action(Parcours.ASSAUT).fait("cible", Cartes.RIVALE).fait("distanceCible", "305").fait(Cartes.RELANCER, "non").consigne());
         c.add(vengeance.fait(Cartes.RELANCER, "oui").consigne());
+        c.add(vengeance.fait(Cartes.RELANCER, "non").fait(Cartes.ATTENDU, "oui").consigne());
         return c;
     }
 
@@ -475,6 +476,8 @@ class CartesConsigneTest
         assertEquals("Sombreval · 305 blocs", c.get(6).cible().texte());
         assertNull(c.get(6).ou());
         assertEquals("Relance l'assaut", c.get(7).texte());
+        assertEquals("Prends son hôtel de ville", c.get(8).texte());
+        assertEquals("Tes troupes t'attendent devant Sombreval.", c.get(8).raison());
 
         // The world arrow: home for the hub, nothing during its assault, the rival's town hall to take it
         assertEquals(Cartes.MESSAGER, Cartes.cibleGuerre(Parcours.REPOUSSE, 1, false));
@@ -501,12 +504,15 @@ class CartesConsigneTest
     {
         final Consigne c = toutFait().consigne();
         assertEquals("Tutoriel terminé", c.texte());
-        assertEquals(3, c.pas().size());
+        assertEquals(2, c.pas().size(), "sans autre ville, pas d'alliés à trouver");
+        assertTrue(c.pas().stream().noneMatch(p -> p.texte().contains("alliés")));
         assertTrue(c.pas().stream().allMatch(p -> p.etat() == Consigne.Etat.IDEE));
+        assertEquals(Cartes.ALLIES, toutFait().fait(Cartes.AUTRE_VILLE, "oui").consigne().pas().get(1).texte());
+        assertTrue(ConsigneMise.calculer(POLICE, Style.A, c, new Place(388, 252, 0, 347), false).blocs().stream().noneMatch(b -> b.genre() == ConsigneMise.Genre.PIED));
         assertEquals(Cartes.FIN_NOTE, c.note());
-        assertEquals(4, toutFait().fait("classe", "non").consigne().pas().size());
+        assertEquals(4, toutFait().fait("classe", "non").fait(Cartes.AUTRE_VILLE, "oui").consigne().pas().size());
         // Seven lines at Duncan's scale 4, the class line included: title, four ideas, the note on two
-        final Consigne classe = toutFait().fait("classe", "non").consigne();
+        final Consigne classe = toutFait().fait("classe", "non").fait(Cartes.AUTRE_VILLE, "oui").consigne();
         int lignes = 0;
         for (final ConsigneMise.Bloc b : ConsigneMise.calculer(POLICE, Style.A, classe, new Place(388, 252, 0, 347), false).blocs())
         {
@@ -528,6 +534,8 @@ class CartesConsigneTest
         final Consigne relais = e.consigne();
         assertEquals("Construis un relais", relais.texte());
         assertEquals("Facultatif", relais.chapitre());
+        assertTrue(ConsigneMise.calculer(POLICE, Style.A, relais, new Place(388, 252, 0, 347), false).blocs().stream()
+          .anyMatch(b -> b.genre() == ConsigneMise.Genre.PIED && b.lignes().contains("Facultatif")), "écrit sur la carte, pas seulement su");
         assertEquals("Catalogue › Fondamentaux", ou(relais));
         final Consigne route = e.bati("relais_commercial", 1).consigne();
         assertEquals("Ouvre la route impériale", route.texte());

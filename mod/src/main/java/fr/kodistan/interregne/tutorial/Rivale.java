@@ -200,6 +200,35 @@ public final class Rivale
         }
     }
 
+    /** Blocks from the rival's centre at which a member of the town sets off the assault that waits for him. */
+    public static final int DEVANT = 110;
+
+    /** Whether a living member of the town stands before the rival. */
+    public static boolean joueurDevant(final MinecraftServer server, final IColony ville, final IColony rival)
+    {
+        final BlockPos centre = rival.getCenter();
+        for (final ServerPlayer player : server.getPlayerList().getPlayers())
+        {
+            if (player.isAlive() && !player.isSpectator() && player.serverLevel() == server.overworld()
+                  && ville.getPermissions().isColonyMember(player)
+                  && Math.hypot(player.getX() - centre.getX(), player.getZ() - centre.getZ()) <= DEVANT)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** {@code WarMarches}: troops came home without a fight (called back, server stopped): the card asks for the assault again. */
+    public static void onRetour(final MinecraftServer server, final IColony ville, final int rival)
+    {
+        final RivaleData.Entree e = RivaleData.get(server).entreeSiPresente(ville.getID());
+        if (e != null && e.rivale == rival && e.phase == RivaleData.VENGEANCE)
+        {
+            Tutorial.aRefaire(ville, List.of(Parcours.ASSAUT));
+        }
+    }
+
     /** {@code WarAssaults.end}: an assault ended (not after a town's deletion). */
     public static void onAssautFini(final MinecraftServer server, final IColony attacker, final IColony defender, final boolean repelled)
     {

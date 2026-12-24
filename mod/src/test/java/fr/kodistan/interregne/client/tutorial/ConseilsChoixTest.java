@@ -226,24 +226,10 @@ class ConseilsChoixTest
     // --- Town hall and buildings ---
 
     @Test
-    void hubDitLaSuiteUneFoisPuisAmeliorer()
+    void hubSansBulleTantQueLeNiveau2NEstPasPossible()
     {
-        final Contexte ctx = new E().bati("townhall", 1).ouvert("townhall").ctx(Parcours.STOCK);
-        final Conseil but = Batiments.hub(visibles(avec(ctx, "chantier", "non", "peutAmeliorer", "non"), Anchors.HUB_UPGRADE, Anchors.HUB_UPGRADE_BUTTON));
-        assertEquals(Batiments.ID_BUT, but.id());
-        assertNull(Batiments.hub(avec(ctx, "chantier", "non", "peutAmeliorer", "non", "vientDOuvrir", "oui")), "pas à peine la fenêtre ouverte (G5)");
-        assertTrue(but.compris());
-        // The hub stays open once « diriger » is done: the next thing to do, not the far goal, and nothing lit (critique B3)
-        assertEquals("Ferme, puis construis un entrepôt.", but.texte());
-        assertNull(but.cible());
-        assertFalse(but.texte().contains("niveau 2"));
-        // Not before the server knows the hub was opened, nor while only the warehouse's site is awaited
-        assertNull(Batiments.hub(visibles(avec(new E().bati("townhall", 1).ctx(true), "chantier", "non", "peutAmeliorer", "non"), Anchors.HUB_UPGRADE)));
-        assertNull(Batiments.hub(visibles(avec(new E().bati("townhall", 1).ouvert("townhall").bati("warehouse", 0).ctx(Parcours.STOCK),
-          "chantier", "non", "peutAmeliorer", "non"), Anchors.HUB_UPGRADE)));
-        // The binôme is invited in the hub itself: never « Ferme » then (its tool not drawn, no frame either)
-        assertNull(Batiments.hub(avec(acte2().ctx(true), "chantier", "non", "peutAmeliorer", "non")));
-        final Contexte vu = new E().bati("townhall", 1).ouvert("townhall").vu(Batiments.ID_BUT).ctx(Parcours.STOCK);
+        final Contexte vu = new E().bati("townhall", 1).ouvert("townhall").ctx(Parcours.STOCK);
+        // The card says « Construis un entrepôt » once the window closes: no bubble over the hub (G5)
         assertNull(Batiments.hub(visibles(avec(vu, "chantier", "non", "peutAmeliorer", "non"), Anchors.HUB_UPGRADE, Anchors.HUB_UPGRADE_BUTTON)));
         // The crates are there (8.7): frame on Améliorer, without sentence
         final Conseil ameliorer = Batiments.hub(visibles(avec(vu, "chantier", "non", "peutAmeliorer", "oui"), Anchors.HUB_UPGRADE, Anchors.HUB_UPGRADE_BUTTON));
@@ -368,7 +354,7 @@ class ConseilsChoixTest
     @Test
     void hubOuvertSurUneAutrePageEclaireLaPage()
     {
-        final Contexte ctx = new E().bati("townhall", 1).ouvert("townhall").vu(Batiments.ID_BUT).ctx(Parcours.STOCK);
+        final Contexte ctx = new E().bati("townhall", 1).ouvert("townhall").ctx(Parcours.STOCK);
         final Conseil page = Batiments.hub(visibles(avec(ctx, "chantier", "non", "peutAmeliorer", "oui"), Anchors.hubPage("OVERVIEW")));
         assertEquals(Anchors.hubPage("OVERVIEW"), page.ancre());
         assertNull(page.texte());
@@ -461,7 +447,7 @@ class ConseilsChoixTest
     @Test
     void binomeHubPuisBulleAvecJeJoueSeul()
     {
-        final Contexte ctx = acte2().vu(Batiments.ID_BUT).ctx(true);
+        final Contexte ctx = acte2().ctx(true);
         final Conseil hub = Batiments.hub(visibles(avec(ctx, "chantier", "non", "peutAmeliorer", "non"), Anchors.HUB_TOOL_MEMBERS, Anchors.HUB_UPGRADE));
         assertEquals(Anchors.HUB_TOOL_MEMBERS, hub.ancre());
         assertNull(hub.texte());

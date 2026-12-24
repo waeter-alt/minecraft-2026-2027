@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.dev.gametest;
 
+import com.ldtteam.structurize.blueprints.v1.Blueprint;
 import com.ldtteam.structurize.storage.StructurePacks;
 import com.minecolonies.api.blocks.ModBlocks;
 import com.minecolonies.api.colony.IColony;
@@ -10,9 +11,11 @@ import com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding;
 import com.minecolonies.core.colony.workorders.WorkOrderBuilding;
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.colony.DemolitionSite;
 import fr.kodistan.interregne.colony.InstantBuilder;
 import fr.kodistan.interregne.politics.Wars;
 import fr.kodistan.interregne.pvp.VueAerienne;
+import fr.kodistan.interregne.terrain.AncreSol;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -23,6 +26,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.Vec3;
@@ -40,6 +44,52 @@ public final class RevueVilleTests
 {
     private RevueVilleTests()
     {
+    }
+
+    /** G10: the plan as the game reads it (BlueprintUtilMixin) has its sign in French. */
+    @GameTest(template = "empty", batch = "revue_ville_plans")
+    public static void theWarehousesSignIsInFrench(final GameTestHelper helper)
+    {
+        final Blueprint plan = StructurePacks.getBlueprint("Fortress", "craftsmanship/storage/altwarehouse1.blueprint", helper.getLevel().registryAccess());
+        helper.assertTrue(plan != null, "plan de l'entrepôt introuvable");
+        final String blocs = java.util.Arrays.deepToString(plan.getTileEntities());
+        helper.assertTrue(blocs.contains("Entrepôt"), "le panneau de l'entrepôt n'est pas traduit");
+        helper.assertFalse(blocs.contains("Warehouse"), "un panneau « Warehouse » est resté");
+        helper.succeed();
+    }
+
+    /** T14: after a demolition the plan's ground layer is earth again, and nothing is put above it. In the air, clear of the other tests. */
+    @GameTest(template = "empty", batch = "revue_ville_plans")
+    public static void aDemolishedBuildingLeavesNoPit(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final Blueprint plan = StructurePacks.getBlueprint("Minecolonies Original", "fundamentals/residence1.blueprint", level.registryAccess());
+        helper.assertTrue(plan != null, "plan de l'habitation introuvable");
+        final BlockPos ancre = helper.absolutePos(new BlockPos(6, 90, 6));
+        final BlockPos origine = ancre.subtract(plan.getPrimaryBlockOffset());
+        final BlockPos fin = origine.offset(plan.getSizeX() - 1, plan.getSizeY() - 1, plan.getSizeZ() - 1);
+        final int sol = ancre.getY() - AncreSol.decalage(plan);
+        int combles = 0;
+        int auDessus = 0;
+        try
+        {
+            DemolitionSite.reboucher(level, ancre, plan);
+        }
+        finally
+        {
+            for (final BlockPos pos : BlockPos.betweenClosed(origine, fin))
+            {
+                if (!level.getBlockState(pos).isAir())
+                {
+                    combles += pos.getY() == sol ? 1 : 0;
+                    auDessus += pos.getY() > sol ? 1 : 0;
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                }
+            }
+        }
+        helper.assertTrue(combles > plan.getSizeX() * plan.getSizeZ() / 2, "le sol du plan n'est pas rebouché : " + combles + " blocs");
+        helper.assertTrue(auDessus == 0, auDessus + " blocs posés au-dessus du sol");
+        helper.succeed();
     }
 
     private static ServerPlayer player(final GameTestHelper helper, final String name)

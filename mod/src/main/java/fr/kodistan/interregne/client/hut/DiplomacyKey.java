@@ -5,6 +5,7 @@ import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.IColonyView;
 import com.mojang.blaze3d.platform.InputConstants;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -17,8 +18,8 @@ import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * The key that opens the player's colony hub on its Diplomacy tab from anywhere (G by default): an attacker far from
- * home can give up a war, a besieged defender can capitulate, without walking back to a building of their colony.
+ * The key that opens the player's colony hub from anywhere (G by default), on its Diplomacy tab unless another page is of
+ * more use ({@link PageTouche}): an attacker far from home can give up a war, a besieged defender can capitulate, without walking back to a building of their colony.
  * Not K: that is the Skill Tree of the RPG mods (Puffish Skills).
  */
 public final class DiplomacyKey
@@ -75,16 +76,26 @@ public final class DiplomacyKey
             }
         }
 
+        private static boolean attendu(final IColonyView view)
+        {
+            final fr.kodistan.interregne.network.DiplomacySyncPayload sync = ClientDiplomacy.of(view.getID());
+            return sync != null && sync.entries().stream().anyMatch(e -> e.status() >= fr.kodistan.interregne.politics.Alliances.WAR_OUT_NOTICE
+              || e.status() == fr.kodistan.interregne.politics.Alliances.RECEIVED);
+        }
+
         private static void open(final Minecraft minecraft)
         {
             final IColony colony = playerColony(minecraft);
             if (colony instanceof IColonyView view && view.getTownHall() != null)
             {
-                // « Ouvre ton hôtel de ville » opened with G: its first page, not the diplomacy (G12)
-                final fr.kodistan.interregne.tutorial.Parcours.Objectif suivi =
-                  fr.kodistan.interregne.client.tutorial.ClientTutorial.actif() ? fr.kodistan.interregne.client.tutorial.ClientTutorial.suivi() : null;
-                ColonyHubScreen.openOn(view.getTownHall(), suivi != null && suivi.id().equals(fr.kodistan.interregne.tutorial.Parcours.DIRIGER)
-                                                             ? ColonyHubScreen.Page.OVERVIEW : ColonyHubScreen.Page.DIPLOMACY);
+                final boolean tuto = ClientTutorial.actif();
+                switch (PageTouche.de(tuto ? ClientTutorial.suivi() : null, tuto ? ClientTutorial.tache() : null, attendu(view), ClientTutorial.autreVille(view)))
+                {
+                    case MEMBRES -> fr.kodistan.interregne.client.hut.membres.MembresScreen.open(view.getTownHall(), null);
+                    case INTENDANCE -> ColonyHubScreen.openOn(view.getTownHall(), ColonyHubScreen.Page.INTENDANCE);
+                    case DIPLOMATIE -> ColonyHubScreen.openOn(view.getTownHall(), ColonyHubScreen.Page.DIPLOMACY);
+                    case ENSEMBLE -> ColonyHubScreen.openOn(view.getTownHall(), ColonyHubScreen.Page.OVERVIEW);
+                }
                 return;
             }
             // Curios opens its screen on the same default G: only our line, short (naif-3, 003)

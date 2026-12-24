@@ -49,8 +49,10 @@ public final class Cartes
     // (ClientTutorial.guide), without a line to say it: nobody found them by it
     public static final List<String> FIN = List.of(
       "Vise le niveau 3.",
-      "Trouve des alliés : touche G.",
       "Cité impériale : boutiques, arène.");
+    /** One more idea, when there is a town to ally with (fact {@link #AUTRE_VILLE}); the tutorial's rival is none. */
+    public static final String ALLIES = "Trouve des alliés : touche G.";
+    public static final String AUTRE_VILLE = "autreVille";
     public static final String FIN_NOTE = "D'autres idées : hôtel de ville › Tutoriel.";
     // --- The war act (tuto n°2): the rival town, as the server says it (network.RivaleSyncPayload) ---
     /** The world arrow's target type for the rival's town hall (not a building of the player's town). */
@@ -63,6 +65,8 @@ public final class Cartes
     public static final String MESSAGER = "messager";
     /** Fact: « oui » when the town is at war with it and has no troops out (an assault lost): « Lance l'assaut » again. */
     public static final String RELANCER = "relancer";
+    /** The troops wait before the rival for the player: the assault starts when he gets there. */
+    public static final String ATTENDU = "attendu";
     public static final String DIPLOMATIE = "Hôtel de ville › Diplomatie";
     public static final String RECONSTRUIRE = "Hôtel de ville › Tout reconstruire";
     public static final String CHAPITRE_GUERRE = "La guerre";
@@ -190,11 +194,15 @@ public final class Cartes
         {
             final List<Consigne.Pas> idees = new ArrayList<>();
             FIN.forEach(each -> idees.add(new Consigne.Pas(each, Consigne.Etat.IDEE)));
+            if (ctx.oui(AUTRE_VILLE))
+            {
+                idees.add(1, new Consigne.Pas(ALLIES, Consigne.Etat.IDEE));
+            }
             if ("non".equals(ctx.fait("classe", null)))
             {
                 idees.add(new Consigne.Pas(CLASSE, Consigne.Etat.IDEE));
             }
-            return new Consigne(ET_MAINTENANT, null, null, null, null, idees, null, null, FIN_NOTE, GRANDIR, 0, 0, false, false);
+            return new Consigne(ET_MAINTENANT, null, null, null, null, idees, null, null, FIN_NOTE, "", 0, 0, false, false);
         }
         final Chapitre ch = chapitre(suivi, ctx);
         if (!ctx.ville())
@@ -511,7 +519,7 @@ public final class Cartes
                     return new Consigne("Relance l'assaut", "Des renforts se joignent à toi.", null, epee, null, pas, vers, diplomatie, null, ch.nom(), ch.faites(),
                       ch.total(), false, ch.pret());
                 }
-                return new Consigne("Prends son hôtel de ville", "Tes troupes l'attaquent en dernier : protège-les jusque-là.", null, epee, null, pas, vers, null, null, ch.nom(),
+                return new Consigne("Prends son hôtel de ville", ctx.oui(ATTENDU) ? "Tes troupes t'attendent devant" + (nom.isEmpty() ? "" : " " + nom) + "." : "Tes troupes l'attaquent en dernier.", null, epee, null, pas, vers, null, null, ch.nom(),
                   ch.faites(), ch.total(), false, ch.pret());
             }
         }

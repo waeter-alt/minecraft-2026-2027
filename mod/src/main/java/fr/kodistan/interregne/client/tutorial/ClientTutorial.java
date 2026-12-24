@@ -387,7 +387,6 @@ public final class ClientTutorial
      * Where the player must go in now (the world arrow): the building whose window the followed task opens, the building of
      * an action (Dépôt, Mine, Académie), the building to upgrade. Null for a task done from the catalogue, or nothing known.
      */
-    @Nullable
     /** Whether the player stands more than 120 blocks from his town hall (a building task has nothing to point at there). */
     static boolean loinDeChezSoi()
     {
@@ -419,8 +418,17 @@ public final class ClientTutorial
     private static BlockPos auSol(final int x, final int z)
     {
         final Minecraft minecraft = Minecraft.getInstance();
-        return new BlockPos(x, minecraft.level.hasChunk(x >> 4, z >> 4) ? minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z)
+        return new BlockPos(x, charge(minecraft.level, x, z) ? minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z)
                                  : minecraft.player.getBlockY(), z);
+    }
+
+    /**
+     * Whether this column is really known to the client. {@code ClientLevel.hasChunk} always says yes, and a chunk that is
+     * not there is flat at the world's bottom: the arrow pointed under the ground, at a « clear ground » nobody had seen (G3).
+     */
+    static boolean charge(final net.minecraft.client.multiplayer.ClientLevel level, final int x, final int z)
+    {
+        return level.getChunkSource().hasChunk(x >> 4, z >> 4);
     }
 
     /** The clear ground the arrow leads to while the player looks for where to found (G3), or null. */
@@ -496,6 +504,13 @@ public final class ClientTutorial
         return entry.x() == pos.getX() && entry.z() == pos.getZ() || !rivale.nom().isEmpty() && rivale.nom().equals(entry.name());
     }
 
+    /** Whether the server has another town than this one, the tutorial's rival left out: somebody to ally with. */
+    public static boolean autreVille(@Nullable final IColonyView ville)
+    {
+        final fr.kodistan.interregne.network.DiplomacySyncPayload sync = ville == null ? null : fr.kodistan.interregne.client.hut.ClientDiplomacy.of(ville.getID());
+        return sync != null && sync.entries().stream().anyMatch(each -> !estRivale(each));
+    }
+
     /**
      * The rival's line on the diplomacy page of this town, as the client last received it, or null.
      */
@@ -515,6 +530,14 @@ public final class ClientTutorial
             }
         }
         return null;
+    }
+
+    /** Where the troops sent against the rival are ({@code DiplomacySyncPayload.CAMPAIGN_*}). */
+    private static int campagneRivale()
+    {
+        final IColonyView colony = colony();
+        final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry = colony == null ? null : ligneRivale(colony.getID());
+        return entry == null ? fr.kodistan.interregne.network.DiplomacySyncPayload.CAMPAIGN_NONE : entry.campaign();
     }
 
     /**
@@ -541,6 +564,8 @@ public final class ClientTutorial
         if (tache != null && tache.type() == Parcours.Tache.Type.ACTION && tache.cle().equals(Parcours.CONQUETE))
         {
             faits.put(fr.kodistan.interregne.client.tutorial.conseils.Cartes.RELANCER, relancer() ? "oui" : "non");
+            faits.put(fr.kodistan.interregne.client.tutorial.conseils.Cartes.ATTENDU,
+              campagneRivale() == fr.kodistan.interregne.network.DiplomacySyncPayload.CAMPAIGN_MARCHING ? "oui" : "non");
         }
         return faits;
     }
@@ -596,7 +621,8 @@ public final class ClientTutorial
         {
             return 0;
         }
-        return ClientFondation.resteAvantCite(minecraft.level, minecraft.player.getX(), minecraft.player.getZ());
+        return FondationLimites.resteAvantCite(ClientMusic.cityZone(), minecraft.level.dimension().location().toString(), minecraft.player.getX(),
+          minecraft.player.getZ(), FondationLimites.avecMarge(ClientFondation.limites()));
     }
 
     /**
@@ -624,10 +650,8 @@ public final class ClientTutorial
             return null;
         }
         final FondationLimites.Point p = FondationLimites.sortie(zone, minecraft.player.getX(), minecraft.player.getZ(),
-          ClientFondation.limites().citeExclusion());
-        final int y = minecraft.level.hasChunk(p.x() >> 4, p.z() >> 4)
-                      ? minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, p.x(), p.z()) : minecraft.player.getBlockY();
-        return new BlockPos(p.x(), y, p.z());
+          FondationLimites.avecMarge(ClientFondation.limites()).citeExclusion());
+        return auSol(p.x(), p.z());
     }
 
     // --- What the player did ---

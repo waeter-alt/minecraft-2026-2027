@@ -301,6 +301,31 @@ class WallReglesTest
     }
 
     @Test
+    void laPorteVaSurLeCheminPuisDuCoteDeLaRivale()
+    {
+        final List<WallTrace.Point> carre = List.of(p(0, 0), p(60, 0), p(60, 40), p(0, 40));
+        final double[] sud = {10, 90};
+        final WallTrace.Point rivale = WallLayout.bestGate(carre, true, List.of(), LEVEL, flat(), ALWAYS, null, sud);
+        assertNotNull(rivale);
+        assertEquals(40, rivale.z(), "le pan sud, face à la rivale");
+        // Towards the west, a shorter side: it still faces the rival
+        final WallTrace.Point ouest = WallLayout.bestGate(carre, true, List.of(), LEVEL, flat(), ALWAYS, null, new double[] {-1, 0});
+        assertNotNull(ouest);
+        assertEquals(0, ouest.x());
+        // Water all along the south side, no way out there: another side, never no gate
+        final WallLayout.Ground douve = (x, z) -> new Terrain.Probe(70, false, z >= 44 && z <= 48, true);
+        final WallTrace.Point ailleurs = WallLayout.bestGate(carre, true, List.of(), LEVEL, douve, ALWAYS, null, sud);
+        assertNotNull(ailleurs);
+        assertTrue(ailleurs.z() < 40, "pas au bord de l'eau : " + ailleurs);
+        // A path three wide across the north side: the gate stands on its middle, whatever the rival's side
+        final WallTrace.Point surChemin = WallLayout.bestGate(carre, true, List.of(), LEVEL, flat(), ALWAYS, (x, z) -> x >= 14 && x <= 16 && z < 20, sud);
+        assertEquals(p(15, 0), surChemin);
+        // One that only runs along the wall, or stops at it, cuts nothing
+        assertEquals(40, WallLayout.bestGate(carre, true, List.of(), LEVEL, flat(), ALWAYS, (x, z) -> x >= 10 && x <= 50 && z >= 4 && z <= 6, sud).z());
+        assertEquals(40, WallLayout.bestGate(carre, true, List.of(), LEVEL, flat(), ALWAYS, (x, z) -> x >= 14 && x <= 16 && z >= 1 && z < 20, sud).z());
+    }
+
+    @Test
     void theGateThatSetsItselfStandsOnDryLandWithAWayInAndOut()
     {
         final List<WallTrace.Point> north = List.of(p(0, 0), p(80, 0));

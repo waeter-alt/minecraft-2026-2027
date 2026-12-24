@@ -153,7 +153,7 @@ public final class MaquetteCarte
           null, new Ou("Catalogue › Murailles", "WALLS"), null, ACTE3, 2, 5, false, false), false, false));
         out.add(new Cas("fin", new Consigne("Ta ville tient debout !", null, null, null, null,
           List.of(new Pas("Vise le niveau 3.", Etat.IDEE), new Pas("Trouve des alliés : touche G.", Etat.IDEE),
-            new Pas("Cité impériale : boutiques, arène.", Etat.IDEE)), null, null, "D'autres idées : hôtel de ville › Tutoriel.", ACTE3, 0, 0,
+            new Pas("Cité impériale : boutiques, arène.", Etat.IDEE)), null, null, "D'autres idées : hôtel de ville › Tutoriel.", "", 0, 0,
           false, false), false, false));
         // The longest task of the course, with everything a card can carry
         out.add(new Cas("longue", new Consigne("Construis l'académie de combat", "Des soldats protègent tes habitants.", null, academie, null,

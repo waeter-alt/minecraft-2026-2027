@@ -72,14 +72,16 @@ public final class TutorialScreen extends ModuleScreen
           state.passe() ? "Tuto passé" : termine ? "Tutoriel terminé" : "Tuto en cours", state.passe() ? "" : where);
         y += 5;
 
+        // Over: nothing left to pass (T7)
+        final boolean bascule = state.passe() || !termine;
         // Side by side when they fit, one under the other otherwise: never cut
         final String toggle = state.passe() ? "Reprendre le tuto" : "Passer le tuto";
         final String replay = "Revoir les conseils";
-        final boolean stacked = buttonWidth(toggle) + 4 + buttonWidth(replay) > width;
-        final int toggleW = button(graphics, mouseX, mouseY, x, y, toggle, state.passe() ? Ui.ButtonStyle.PRIMARY : Ui.ButtonStyle.SECONDARY, true,
+        final boolean stacked = bascule && buttonWidth(toggle) + 4 + buttonWidth(replay) > width;
+        final int toggleW = !bascule ? 0 : button(graphics, mouseX, mouseY, x, y, toggle, state.passe() ? Ui.ButtonStyle.PRIMARY : Ui.ButtonStyle.SECONDARY, true,
           state.passe() ? null : "La ville avance quand même.",
           state.passe() ? ClientTutorial::resume : ClientTutorial::skip);
-        final int rx = stacked ? x : x + toggleW + 4;
+        final int rx = stacked || !bascule ? x : x + toggleW + 4;
         final int ry = stacked ? y + 16 : y;
         button(graphics, mouseX, mouseY, rx, ry, replay, Ui.ButtonStyle.SECONDARY, true, null, () -> {
             ClientTutorial.replay();

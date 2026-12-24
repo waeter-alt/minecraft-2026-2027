@@ -736,6 +736,12 @@ public final class Diplomacy
             {
                 continue;
             }
+            // The tutorial's cards tell its war: « La guerre est ouverte » just before « Déclare la guerre » reads as a contradiction
+            if (fr.kodistan.interregne.tutorial.Rivale.estRivale(server, war[0]) || fr.kodistan.interregne.tutorial.Rivale.estRivale(server, war[1]))
+            {
+                Alliances.broadcast(server, attacker, defender);
+                continue;
+            }
             notifyMembers(server, attacker, "§cLa guerre contre " + defender.getName() + " est ouverte§r : tu peux l'assaillir.");
             notifyMembers(server, defender, "§cLa guerre avec " + attacker.getName() + " est ouverte§r.");
             Alliances.broadcast(server, attacker, defender);

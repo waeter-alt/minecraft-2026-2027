@@ -19,6 +19,45 @@ class TerrainLibreTest
         assertTrue(TerrainLibre.convient(sol, trouve.getX(), trouve.getZ()));
     }
 
+    /** Crowns 5 blocks wide every 12 blocks: a wood, though most columns see the grass between them (G3). */
+    @Test
+    void pasDansUnBois()
+    {
+        final TerrainLibre.Sol bois = (x, z) -> Math.floorMod(x, 12) < 5 && Math.floorMod(z, 12) < 5 ? TerrainLibre.ARBRE : 64;
+        assertNull(TerrainLibre.chercher(bois, 0, 0));
+        // One tree alone does not spoil a meadow
+        assertTrue(TerrainLibre.convient((x, z) -> Math.abs(x - 6) < 3 && Math.abs(z) < 3 ? TerrainLibre.ARBRE : 64, 0, 0));
+    }
+
+    /** A meadow across the river to the east, another a little farther to the west on dry land. */
+    @Test
+    void plutotQueDeTraverserLEau()
+    {
+        final TerrainLibre.Sol sol = (x, z) -> x >= 40 || x <= -56 ? 64 : x > 6 ? TerrainLibre.EAU : Math.floorMod(x, 8) * 4;
+        assertTrue(TerrainLibre.chercher(sol, 0, 0).getX() < 0);
+    }
+
+    /** The town hall lands a few blocks off: the rules hold around the centre too (G10). */
+    @Test
+    void uneMargeAvecLaLimite()
+    {
+        final TerrainLibre.Sol sol = new TerrainLibre.Sol()
+        {
+            @Override
+            public int hauteur(final int x, final int z)
+            {
+                return 64;
+            }
+
+            @Override
+            public boolean permis(final int x, final int z)
+            {
+                return x >= 0;
+            }
+        };
+        assertTrue(TerrainLibre.chercher(sol, -20, 0).getX() >= 24);
+    }
+
     @Test
     void rienSurUnePenteNiDansLEau()
     {

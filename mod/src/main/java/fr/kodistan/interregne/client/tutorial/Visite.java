@@ -44,7 +44,7 @@ public final class Visite
      * @param assaut     an assault of his town runs
      * @param combat     he gave or took a blow lately, or an enemy is on him
      * @param occupe     dead, falling, gliding, or a mouse button held
-     * @param etape      the card holds a task to do now: the visit waits for a pause (a site rising, between two tasks)
+     * @param etape      {@link #attend}: the visit waits for a pause (a site rising, between two tasks)
      */
     public record Moment(boolean tuto, boolean vue, boolean or, boolean compteurs, boolean ecran, boolean bandeau, boolean arene, boolean assaut,
                          boolean combat, boolean occupe, boolean etape)
@@ -66,6 +66,12 @@ public final class Visite
         {
             return arene || assaut || combat;
         }
+    }
+
+    /** The card holds a task to do now, or the war act is followed: its messenger comes in the pauses of the card (G8). */
+    static boolean attend(final boolean aFaire, @org.jetbrains.annotations.Nullable final fr.kodistan.interregne.tutorial.Parcours.Objectif suivi)
+    {
+        return aFaire || suivi != null && suivi.acte() == fr.kodistan.interregne.tutorial.Parcours.Acte.GUERRE;
     }
 
     private int calme;

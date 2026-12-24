@@ -168,9 +168,9 @@ public final class WarMarches
         {
             fr.kodistan.interregne.tutorial.Rivale.onDepart(server, attacker, defender);
         }
-        if (legion.isEmpty() && bows.isEmpty())
+        if (tuto)
         {
-            Diplomacy.notifyMembers(server, attacker, "⚔ Les renforts marchent sur " + defender.getName() + ".");
+            Diplomacy.notifyMembers(server, attacker, "⚔ Tes troupes t'attendent devant " + defender.getName() + ".");
         }
         else
         {
@@ -200,6 +200,17 @@ public final class WarMarches
             {
                 it.remove();
                 sendHome(level, march, attacker, "⚔ La guerre est finie : les troupes en marche rentrent à la garnison.");
+                continue;
+            }
+            if (fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, march.attacker, march.defender))
+            {
+                // The tutorial's assault waits for the player: fought without him, he would win a war he never saw
+                if (check && fr.kodistan.interregne.tutorial.Rivale.joueurDevant(server, attacker, defender))
+                {
+                    it.remove();
+                    march.path = new BlockPos[] {defender.getCenter()};
+                    arrive(level, march, attacker, defender);
+                }
                 continue;
             }
             if (march.path == null)
@@ -309,6 +320,7 @@ public final class WarMarches
         {
             return;
         }
+        fr.kodistan.interregne.tutorial.Rivale.onRetour(level.getServer(), attacker, march.defender);
         int homeless = 0;
         for (final int troopLevel : march.legion)
         {

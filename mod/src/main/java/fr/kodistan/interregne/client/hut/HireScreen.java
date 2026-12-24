@@ -352,7 +352,10 @@ public final class HireScreen extends ParchmentScreen
         }
         else
         {
-            addHit(bx, y + 5, fireW, 14, top, bottom, () -> module.removeCitizen(citizen));
+            addHit(bx, y + 5, fireW, 14, top, bottom, () -> {
+                module.removeCitizen(citizen);
+                repit.armer();
+            });
         }
         if (module instanceof WorkerBuildingModuleView && building instanceof AbstractBuildingView view)
         {
@@ -470,6 +473,8 @@ public final class HireScreen extends ParchmentScreen
             }
         }
         module.addCitizen(citizen);
+        // The hired one's « Renvoyer » comes up under the cursor
+        repit.armer();
     }
 
     // --- Hiring mode: workplaces cannot be locked ---
@@ -484,6 +489,8 @@ public final class HireScreen extends ParchmentScreen
             case LOCKED -> "verrouillée";
         };
     }
+
+    private final fr.kodistan.interregne.client.ui.Repit repit = new fr.kodistan.interregne.client.ui.Repit();
 
     private String modeHint(final HiringMode mode)
     {
@@ -520,6 +527,10 @@ public final class HireScreen extends ParchmentScreen
     @Override
     protected boolean clicked(final double mouseX, final double mouseY)
     {
+        if (repit.retient())
+        {
+            return true;
+        }
         for (final Hit hit : List.copyOf(hits))
         {
             if (Ui.inside(mouseX, mouseY, hit.x(), hit.y(), hit.width(), hit.height()))

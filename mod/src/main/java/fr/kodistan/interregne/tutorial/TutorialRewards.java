@@ -107,7 +107,7 @@ public final class TutorialRewards
     }
 
     /**
-     * The banner line under an objective's title: « +15 Couronnes, +1 caisse de bois ».
+     * The banner line under an objective's title: « +15 Couronnes, +1 caisse de bois à l'entrepôt ».
      */
     public static String ligne(final String objectifId)
     {
@@ -128,9 +128,9 @@ public final class TutorialRewards
         }
         reward.caissesEntrepot().entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e ->
           add(text, "+" + e.getValue() + (e.getValue() > 1 ? " caisses de " : " caisse de ") + e.getKey()));
-        if (!entrepot && !reward.caissesEntrepot().isEmpty())
+        if (!reward.caissesEntrepot().isEmpty())
         {
-            text.append(" (à l'entrepôt, une fois bâti)");
+            text.append(entrepot ? " à l'entrepôt" : " (à l'entrepôt, une fois bâti)");
         }
         if (reward.caissesRegionDepot() > 0)
         {

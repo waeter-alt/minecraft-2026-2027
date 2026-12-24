@@ -86,9 +86,9 @@ public final class PanneauZone
             // The town's sign holds the top of the screen
             joue = null;
         }
-        if (joue == Panneau.VASTE && enVille(mc))
+        if ((joue == Panneau.VASTE || joue == Panneau.DOMAINE) && enVille(mc))
         {
-            // A town's land is not the wide world, wherever the reading of the zone started (back from a death, a login)
+            // A town's land is neither the wide world nor the domain, wherever the reading of the zone started (back from a death, a login)
             joue = null;
         }
         final Panneau ici = ClientMusic.dansLePalais() ? Panneau.PALAIS : Panneau.de(ClientMusic.zoneImperiale());

@@ -18,7 +18,7 @@ import java.util.List;
  * @param cible     the building the arrow points at, or null
  * @param ou        where to do it when no arrow shows it (« Catalogue › Fondamentaux »), or null
  * @param note      a small line at the bottom (« Un ami a déjà une ville ? … »), or null
- * @param chapitre  the chapter's short name (« Vers le niveau 2 »)
+ * @param chapitre  the chapter's short name (« Vers le niveau 2 », « Facultatif »), empty for none
  * @param faites    the chapter's objectives done
  * @param total     the chapter's objectives; 0 hides the dots
  * @param attente   nothing to do but wait (« Entrepôt en chantier… »): pale, no verb

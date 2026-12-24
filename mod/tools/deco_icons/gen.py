@@ -102,6 +102,9 @@ RULES = [
 ]
 RULES = [(re.compile(rx), [sprite(p) for p in parts]) for rx, parts in RULES]
 # Words that name a size, a material or a variant, never what the piece is
+# Seen from above, nothing but a grey stone roof: an item says it better
+FORCED_ITEMS = {("fortress", "kelpfarmdual"): "minecraft:seagrass", ("fortress", "kelpsmoked"): "minecraft:dried_kelp",
+                ("fortress", "kelpsmokeddual"): "minecraft:smoker"}
 GENERIC_ITEMS = re.compile(r"stairs|slab|structure_void|stone_bricks|cobblestone$|^minecraft:stone$|planks|bricks$|_wall$|dirt|gravel|sand$")
 
 COLOURS = {"white": (240, 240, 240), "lightgray": (170, 170, 170), "gray": (110, 110, 110), "black": (40, 40, 40), "brown": (130, 85, 50),
@@ -647,8 +650,12 @@ for style, pack_name in sorted(styles().items()):
         else:
             name = french_name(folder, base, named)
             colour = colour_word(base)
+            if (style, base) in FORCED_ITEMS:
+                item = FORCED_ITEMS[(style, base)]
+                used_items.add(item)
+                kind = "item"
             for rx, cands in RULES:
-                if rx.search(base):
+                if item is None and rx.search(base):
                     for c in cands:
                         if c not in used_sprites:
                             used_sprites.add(c)

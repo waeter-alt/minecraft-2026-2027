@@ -128,17 +128,14 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
     private boolean bodyOpened;
     private final BodyKit kit = new BodyKit(this);
 
-    /** How long a click is ignored while the cursor has not moved since the window opened. */
-    private static final long REPIT_MS = 1000;
-    private final long ouverteA = net.minecraft.Util.getMillis();
-    private final double curseurX = net.minecraft.client.Minecraft.getInstance().mouseHandler.xpos();
-    private final double curseurY = net.minecraft.client.Minecraft.getInstance().mouseHandler.ypos();
+    private final fr.kodistan.interregne.client.ui.Repit repit = new fr.kodistan.interregne.client.ui.Repit();
 
     private HutScreen(final IBuildingView building, @Nullable final Screen parent)
     {
         super(Component.literal(nameOf(building)), parent);
         this.building = building;
         this.body = HutBodies.of(building);
+        repit.armer();
     }
 
     // --- What the building's own body may use (see BodyKit.Host) ---
@@ -347,8 +344,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             return true;
         }
         // « Améliorer » comes up right where « Ouvrir » was: the second half of a double click must not pay
-        final net.minecraft.client.MouseHandler souris = net.minecraft.client.Minecraft.getInstance().mouseHandler;
-        if (net.minecraft.Util.getMillis() - ouverteA < REPIT_MS && Math.abs(souris.xpos() - curseurX) + Math.abs(souris.ypos() - curseurY) < 4)
+        if (repit.retient())
         {
             return true;
         }
@@ -1189,6 +1185,13 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         {
             final String missing = requests.get(0).getShortDisplayString().getString();
             return new Banner(Ui.State.WAIT, "En attente", "il manque " + missing, null, null);
+        }
+        for (final Worker worker : workers)
+        {
+            if (worker.citizen().getHappiness() < CitizenBits.MALHEUREUX)
+            {
+                return new Banner(Ui.State.WAIT, "Moral bas", worker.citizen().getName() + " est malheureux : le bonus de niveau est réduit", null, null);
+            }
         }
         return new Banner(Ui.State.OK, "Tout va bien", "", null, null);
     }

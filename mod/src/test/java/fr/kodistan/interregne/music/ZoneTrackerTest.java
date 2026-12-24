@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.music;
 
 import fr.kodistan.interregne.zone.DetecteurZone;
+import fr.kodistan.interregne.zone.ZoneImperiale;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -114,6 +115,31 @@ class ZoneTrackerTest
         at(500, 500, true);
         assertEquals(0, tracker.holdLeft());
         assertTrue(tracker.silencesVanilla());
+    }
+
+    /** A town founded one block past the domain's limit spreads into it: « Domaine impérial » showed five blocks from its town hall. */
+    @Test
+    void aTownInTheDomainIsTheTowns()
+    {
+        assertEquals(MusicSource.DOMAINE, domaine(350, false));
+        assertEquals(ZoneImperiale.DOMAINE, tracker.zone());
+        for (int i = 0; i <= DetecteurZone.DELAI_DOMAINE; i++)
+        {
+            domaine(350, true);
+        }
+        assertEquals(ZoneImperiale.VASTE_MONDE, tracker.zone());
+        assertEquals(MusicSource.COLONY, domaine(350, true));
+        for (int i = 0; i <= DetecteurZone.DELAI_DOMAINE; i++)
+        {
+            domaine(350, false);
+        }
+        assertEquals(ZoneImperiale.DOMAINE, tracker.zone(), "out of the town, still in the domain");
+        assertEquals(MusicSource.CITY, domaine(50, true), "the city stays the city");
+    }
+
+    private MusicSource domaine(final double x, final boolean inColony)
+    {
+        return tracker.update(CITY, OVERWORLD, x, 0, inColony, true, true, false, false, false, 300, true);
     }
 
     @Test

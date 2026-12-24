@@ -109,6 +109,8 @@ public final class RivaleTests
             helper.assertTrue(marche == null, "départ sans soldat refusé : " + marche);
             helper.assertTrue(actions(m).contains(Parcours.ASSAUT), "« assaut » pas compté");
             WarMarches.recall(m.server, m.ville, rival.getID());
+            helper.assertTrue(!actions(m).contains(Parcours.ASSAUT), "troupes rappelées, et la carte ne redemande pas l'assaut");
+            helper.assertTrue(WarMarches.start(m.server, m.ville, rival, 0, 0) == null, "second départ refusé");
             // In play the march takes a while and the player is there; here, the rally ring (up to 120 blocks out of the
             // rival) has to be loaded for entities first, or the offered troops vanish as soon as spawned
             final int rx = rival.getCenter().getX() >> 4;
@@ -126,9 +128,14 @@ public final class RivaleTests
         }));
         helper.runAfterDelay(940, () -> etape(helper, m, () -> {
             final IColony rival = rivale(m, e);
-            final String assaut = WarAssaults.launch(m.level, m.ville, rival, null, List.of(), List.of(), Rivale.ralliementAttaque(m.level, m.ville, rival), true,
-              Rivale.RENFORTS_LEGION, Rivale.RENFORTS_ARCHERES);
-            helper.assertTrue(assaut == null, "assaut des renforts refusé : " + assaut);
+            helper.assertTrue(!WarAssaults.hasAssault(rival) && WarMarches.marching(m.ville.getID(), rival.getID()),
+              "les troupes n'ont pas attendu le joueur");
+            final BlockPos devant = rival.getCenter();
+            m.joueur.teleportTo(m.level, devant.getX() + 80.5, devant.getY() + 30, devant.getZ() + 0.5, 0, 0);
+        }));
+        helper.runAfterDelay(970, () -> etape(helper, m, () -> {
+            final IColony rival = rivale(m, e);
+            helper.assertTrue(WarAssaults.hasAssault(rival), "le joueur est devant la rivale, et l'assaut ne part pas");
             final int renforts = Rivale.RENFORTS_LEGION.size() + Rivale.RENFORTS_ARCHERES.size();
             helper.assertTrue(WarAssaults.troopsOf(rival).size() == renforts, WarAssaults.troopsOf(rival).size() + " renforts sur le terrain");
             WarAssaults.recall(m.ville, rival.getID());
@@ -139,7 +146,7 @@ public final class RivaleTests
             e.prochain = 0;
             Rivale.etape(m.server, m.ville);
         }));
-        helper.runAfterDelay(950, () -> etape(helper, m, () -> {
+        helper.runAfterDelay(980, () -> etape(helper, m, () -> {
             helper.assertTrue(e.rivale < 0 && IColonyManager.getInstance().getColonyByPosFromWorld(m.level, m.hotelRival[0]) == null,
               "la rivale existe encore comme ville");
             helper.assertTrue(!m.level.getBlockState(m.hotelRival[0]).isAir(), "les ruines n'ont pas gardé le bloc de l'hôtel de ville");

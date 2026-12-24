@@ -21,7 +21,6 @@ import org.jetbrains.annotations.Nullable;
 public final class Batiments
 {
     /** The hub once « diriger » is done by opening it: « Ferme, puis construis un entrepôt. ». */
-    public static final String FERME_PUIS = "Ferme, puis ";
     /** A window left open after its step: « Ensuite : construis 5 habitations. ». */
     public static final String ENSUITE   = "Ensuite : ";
     public static final String ENTREPOT  = "Prends ce qu'il te faut.";
@@ -40,7 +39,6 @@ public final class Batiments
     public static final String JEU_DEPOT = "Déplace la caisse avec la souris pour attraper ce qui tombe, pendant "
       + fr.kodistan.interregne.region.DepotTuning.GAME_SECONDS + " secondes.";
 
-    public static final String ID_BUT = "hub.but";
     public static final String ID_ENTREPOT = "entrepot.liste";
     public static final String ID_ENTREPOT_SUITE = "entrepot.suite";
     public static final String ID_MEMBRES_SUITE = "membres.suite";
@@ -94,19 +92,8 @@ public final class Batiments
             }
             return ctx.visible(PAGE_INTENDANCE) ? Conseil.cadre("hub.page.intendance", PAGE_INTENDANCE) : null;
         }
-        final Conseil guerre = guerre(ctx);
-        if (guerre != null)
-        {
-            return guerre;
-        }
-        if (niveau1 && !ctx.fait(Parcours.NIVEAU2) && ctx.fait(Parcours.DIRIGER) && !ctx.oui("vientDOuvrir") && !ctx.vu(ID_BUT) && !dansLeHub(ctx.tache()))
-        {
-            // Opening the hub was the step, and it stays open: what comes next, once. It points at nothing: lit, « Passer
-            // au niveau 2 » was what the player kept in mind
-            final String suite = suite(ctx);
-            return suite == null ? null : new Conseil(ID_BUT, null, FERME_PUIS + minuscule(suite) + ".", null, true, false);
-        }
-        return null;
+        // Nothing about the next task when the hub was only to be opened: the card says it once the window closes (G5)
+        return guerre(ctx);
     }
 
     /**
@@ -129,13 +116,6 @@ public final class Batiments
             return Conseil.cadre(bouton.equals(Anchors.DIPLO_WAR) ? "diplomatie.guerre" : "diplomatie.assaut", bouton);
         }
         return ctx.visible(PAGE_DIPLOMATIE) && !"DIPLOMACY".equals(ctx.fait("page", "")) ? Conseil.cadre("hub.page.diplomatie", PAGE_DIPLOMATIE) : null;
-    }
-
-    /** A task done in the hub itself: its own frame leads there, « Ferme » would send the player away. */
-    private static boolean dansLeHub(@Nullable final Parcours.Tache tache)
-    {
-        return action(tache, Parcours.INVITATION) || action(tache, Parcours.SOIN) || action(tache, Parcours.GUERRE) || action(tache, Parcours.ASSAUT)
-          || tache != null && tache.type() == Parcours.Tache.Type.BATIR && tache.cle().equals("townhall");
     }
 
     /**

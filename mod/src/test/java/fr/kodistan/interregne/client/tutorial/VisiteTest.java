@@ -39,6 +39,17 @@ class VisiteTest
         assertTrue(visite.tick(CALME));
     }
 
+    /** The war act runs through the card's pauses: the messenger's arrival must not be cut (G8). */
+    @Test
+    void neverDuringTheWarAct()
+    {
+        assertTrue(Visite.attend(false, fr.kodistan.interregne.tutorial.Parcours.byId(fr.kodistan.interregne.tutorial.Parcours.DEFENSE)));
+        assertTrue(Visite.attend(false, fr.kodistan.interregne.tutorial.Parcours.byId(fr.kodistan.interregne.tutorial.Parcours.VENGEANCE)));
+        assertTrue(Visite.attend(true, null));
+        assertFalse(Visite.attend(false, fr.kodistan.interregne.tutorial.Parcours.byId(fr.kodistan.interregne.tutorial.Parcours.GARNISON)));
+        assertFalse(Visite.attend(false, null));
+    }
+
     @Test
     void neverOpensWhenSeenPassedOrBeforeTheFirstGold()
     {

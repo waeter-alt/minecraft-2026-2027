@@ -685,18 +685,21 @@ public final class WarAssaults
         return false;
     }
 
-    /** Pushes the assault's deadline back after progress, never past {@link #CLOCK_CAP} from now. */
-    private static void addTime(final Assault assault, final long ticks)
+    /** Pushes the assault's deadline back after progress, never past {@link #CLOCK_CAP} from now; returns what was added. */
+    private static long addTime(final Assault assault, final long ticks)
     {
         if (assault.defender.getWorld() instanceof ServerLevel level)
         {
             if (fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(level.getServer(), assault.defender.getID(), assault.attacker.getID()))
             {
                 // Tutorial n°2: the rival's attack keeps a clock that only goes down, « hold to the end » stays true
-                return;
+                return 0;
             }
-            assault.deadline = Math.min(level.getGameTime() + CLOCK_CAP, assault.deadline + ticks);
+            final long before = assault.deadline;
+            assault.deadline = Math.max(before, Math.min(level.getGameTime() + CLOCK_CAP, before + ticks));
+            return assault.deadline - before;
         }
+        return 0;
     }
 
     /** Shared aggro: the troops of this assault near the one that got hit turn on whoever hit it, unless already busy. */
@@ -812,7 +815,7 @@ public final class WarAssaults
         }
         if (left <= 0)
         {
-            addTime(assault, CLOCK_PER_STRUCTURE);
+            final long gagne = addTime(assault, CLOCK_PER_STRUCTURE);
             if (isWall)
             {
                 breachWall(assault, hut);
@@ -820,6 +823,11 @@ public final class WarAssaults
             else
             {
                 destroyBuilding(assault, hut);
+            }
+            if (gagne >= 20 && !assault.townHallTaken)
+            {
+                // The clock going up without a word reads as a bug
+                announce(assault, "Assaut prolongé de " + gagne / 1200 + ":" + String.format(java.util.Locale.ROOT, "%02d", gagne / 20 % 60) + ".");
             }
         }
         return showEffects;

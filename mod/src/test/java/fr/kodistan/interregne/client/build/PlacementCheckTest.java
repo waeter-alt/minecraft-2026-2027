@@ -49,6 +49,15 @@ class PlacementCheckTest
         assertEquals(null, PlacementCheck.refus(rows.subList(0, 2)));
     }
 
+    /** « Touche : Entrepôt » over free grass: the room kept for its last level, which nothing showed. */
+    @Test
+    void leRefusDitQuandCEstLaPlaceGardee()
+    {
+        assertEquals("Entrepôt", PlacementCheck.touche("Entrepôt", true, true));
+        assertEquals("Entrepôt (place gardée pour l'agrandir)", PlacementCheck.touche("Entrepôt", false, true));
+        assertEquals("Entrepôt, une fois agrandi", PlacementCheck.touche("Entrepôt", false, false));
+    }
+
     @Test
     void theLevelPlateSaysOneBlockInTheSingular()
     {

@@ -149,12 +149,6 @@ public final class Conseils
         return base.cale(cale(screen));
     }
 
-    /** How long the screen has been open, in ms. */
-    public static long depuisEcran()
-    {
-        return Secours.depuisEcran();
-    }
-
     private static boolean cale(final Screen screen)
     {
         final long depuis = Secours.depuisEcran();
@@ -466,7 +460,7 @@ public final class Conseils
         final Anchors.Rect prix = screen instanceof fr.kodistan.interregne.client.hut.ColonyHubScreen ? Anchors.all().get(Anchors.HUB_UPGRADE) : null;
         if (prix != null)
         {
-            // « Ferme, puis… » landed on the level 2's price (G5)
+            // A bubble landed on the level 2's price (G5)
             out.add(new Box(prix.x(), prix.y(), prix.width(), prix.height()));
         }
         if (screen instanceof fr.kodistan.interregne.client.catalogue.StyleScreen styles)

@@ -460,7 +460,7 @@ public final class ColonyHubScreen extends ParchmentScreen
         viewTop = top;
         viewBottom = bottom;
         final int my = Ui.inside(mouseX, mouseY, x, top, width, bottom - top) ? mouseY : Integer.MIN_VALUE;
-        graphics.enableScissor(x, top, x + width, bottom);
+        graphics.enableScissor(x, top - 3, x + width, bottom);
         int y = top - scroll;
         if (notice != null && Util.getMillis() < noticeUntil)
         {

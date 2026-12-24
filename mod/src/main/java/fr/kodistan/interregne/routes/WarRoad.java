@@ -114,6 +114,11 @@ public final class WarRoad
         {
             RegionalTreasury.get(level.getServer()).credit(declarer, paid);
         }
+        if (fr.kodistan.interregne.tutorial.Rivale.estRivale(level.getServer(), b) || fr.kodistan.interregne.tutorial.Rivale.estRivale(level.getServer(), a))
+        {
+            // The tutorial's troops take no road
+            return;
+        }
         tell(level, a, "Aucune route de guerre possible jusqu'à l'ennemi" + (paid > 0 ? " : " + paid + " couronnes rendues au Trésor." : ".")
           + " Les troupes partiront sans route.");
     }
