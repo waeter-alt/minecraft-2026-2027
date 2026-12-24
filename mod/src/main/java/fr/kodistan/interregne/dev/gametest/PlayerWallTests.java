@@ -297,15 +297,10 @@ public final class PlayerWallTests
         final ServerLevel level = helper.getLevel();
         final MinecraftServer server = level.getServer();
         floor(helper, -24, 90);
-        // The test world boxes each test in barriers, and a barrier is no natural block: a troop meeting the box on its
-        // way stopped the clock with no wall of the player's in sight (naturalTerrainIsNeverPierced, 2026-12-23)
-        for (final BlockPos pos : BlockPos.betweenClosed(helper.absolutePos(new BlockPos(-24, 2, -24)), helper.absolutePos(new BlockPos(90, 10, 90))))
-        {
-            if (level.getBlockState(pos).is(Blocks.BARRIER))
-            {
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-            }
-        }
+        // Nothing but the floor and this test's wall: the barriers around each test and what the tests run before left on
+        // this ground (planks, construction tape) are no natural blocks. A stuck troop wanders up to 40 blocks off, and
+        // stopped the clock on them with no wall of the player's in sight (naturalTerrainIsNeverPierced)
+        clear(helper);
         final ServerPlayer pa = player(helper, "mur_a_" + tag, new BlockPos(-20, 2, -20));
         final ServerPlayer pd = player(helper, "mur_d_" + tag, new BlockPos(30, 2, 20));
         final IColony a = AdminTests.town(helper, pa, "Assaillant " + tag + NEXT.incrementAndGet(), new BlockPos(-20, 2, -20));
@@ -370,6 +365,7 @@ public final class PlayerWallTests
             }
             ArenaSessionTests.leave(pa);
             ArenaSessionTests.leave(pd);
+            clear(helper);
             for (int dx = -FORCE; dx <= FORCE; dx++)
             {
                 for (int dz = -FORCE; dz <= FORCE; dz++)
@@ -390,6 +386,19 @@ public final class PlayerWallTests
             }
         }));
         return fx;
+    }
+
+    /** Takes away everything standing on the floor of {@link #fixture}. */
+    private static void clear(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        for (final BlockPos pos : BlockPos.betweenClosed(helper.absolutePos(new BlockPos(-24, 2, -24)), helper.absolutePos(new BlockPos(90, 24, 90))))
+        {
+            if (!level.getBlockState(pos).isAir())
+            {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+            }
+        }
     }
 
     private static int missing(final ServerLevel level, final List<BlockPos> ring, final Block wall)
