@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.mixin.client;
 
 import fr.kodistan.interregne.client.dev.ArrierePlan;
+import fr.kodistan.interregne.client.dev.BancFps;
 import fr.kodistan.interregne.client.dev.JoueurDirect;
 import fr.kodistan.interregne.client.dev.JoueurHorloge;
 import fr.kodistan.interregne.client.dev.PlayDriver;
@@ -42,8 +43,9 @@ public abstract class MinecraftArrierePlanMixin
     @Inject(method = "getFramerateLimit", at = @At("RETURN"), cancellable = true)
     private void interregne$fpsMax(final CallbackInfoReturnable<Integer> cir)
     {
-        if (PlayDriver.mesureFps())
+        if (PlayDriver.mesureFps() || BancFps.mesure())
         {
+            // 260 is vanilla's « unlimited »: the real frame rate is what is measured
             cir.setReturnValue(260);
         }
         else if (ShaderBench.isMeasuring())

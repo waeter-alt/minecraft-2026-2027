@@ -517,27 +517,32 @@ public final class InterregneHud
     private static void keycap(final GuiGraphics graphics, final Font font, final int x, final int y, final int width, final String key)
     {
         final int height = 12;
-        graphics.fill(x + 1, y, x + width - 1, y + height, 0xFF1E1E1E);
-        graphics.fill(x, y + 1, x + width, y + height - 1, 0xFF1E1E1E);
-        graphics.fill(x + 1, y + 1, x + width - 1, y + height - 3, 0xFFD6D6D6);
-        graphics.fill(x + 1, y + height - 3, x + width - 1, y + height - 1, 0xFF8C8C8C);
-        graphics.fill(x + 1, y + 1, x + width - 1, y + 2, 0xFFF4F4F4);
+        graphics.drawManaged(() -> {
+            graphics.fill(x + 1, y, x + width - 1, y + height, 0xFF1E1E1E);
+            graphics.fill(x, y + 1, x + width, y + height - 1, 0xFF1E1E1E);
+            graphics.fill(x + 1, y + 1, x + width - 1, y + height - 3, 0xFFD6D6D6);
+            graphics.fill(x + 1, y + height - 3, x + width - 1, y + height - 1, 0xFF8C8C8C);
+            graphics.fill(x + 1, y + 1, x + width - 1, y + 2, 0xFFF4F4F4);
+        });
         graphics.drawString(font, key, x + (width - font.width(key) + 1) / 2, y + 2, 0xFF2A2A2A, false);
     }
 
     /**
-     * A plate with pixel-rounded corners (radius 2), a dark outline and a light top edge.
+     * A plate with pixel-rounded corners (radius 2), a dark outline and a light top edge. Its eight rectangles leave in one draw:
+     * each on its own, the plates of the HUD and of a screen took up to a tenth of the frame.
      */
     public static void roundedPlate(final GuiGraphics graphics, final int left, final int top, final int right, final int bottom, final int fill, final int edge, final int light)
     {
-        graphics.fill(left + 2, top, right - 2, top + 1, edge);
-        graphics.fill(left + 1, top + 1, right - 1, top + 2, edge);
-        graphics.fill(left, top + 2, right, bottom - 2, edge);
-        graphics.fill(left + 1, bottom - 2, right - 1, bottom - 1, edge);
-        graphics.fill(left + 2, bottom - 1, right - 2, bottom, edge);
+        graphics.drawManaged(() -> {
+            graphics.fill(left + 2, top, right - 2, top + 1, edge);
+            graphics.fill(left + 1, top + 1, right - 1, top + 2, edge);
+            graphics.fill(left, top + 2, right, bottom - 2, edge);
+            graphics.fill(left + 1, bottom - 2, right - 1, bottom - 1, edge);
+            graphics.fill(left + 2, bottom - 1, right - 2, bottom, edge);
 
-        graphics.fill(left + 2, top + 1, right - 2, top + 2, light);
-        graphics.fill(left + 1, top + 2, right - 1, bottom - 2, fill);
-        graphics.fill(left + 2, bottom - 2, right - 2, bottom - 1, fill);
+            graphics.fill(left + 2, top + 1, right - 2, top + 2, light);
+            graphics.fill(left + 1, top + 2, right - 1, bottom - 2, fill);
+            graphics.fill(left + 2, bottom - 2, right - 2, bottom - 1, fill);
+        });
     }
 }

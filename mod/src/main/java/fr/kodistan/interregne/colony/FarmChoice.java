@@ -29,7 +29,11 @@ import java.util.UUID;
  */
 public final class FarmChoice
 {
-    private record Pending(IColony colony, IServerWorkOrder order)
+    /** The line that says the choice was cancelled: the build mode takes the ghost back on it. */
+    public static final String ANNULEE = "Construction de la ferme annulée.";
+
+    /** @param neuve whether the hut was put down by this very order, so that cancelling takes it away again */
+    private record Pending(IColony colony, IServerWorkOrder order, boolean neuve)
     {
     }
 
@@ -61,10 +65,16 @@ public final class FarmChoice
         {
             return false;
         }
-        PENDING.put(player.getUUID(), new Pending(colony, order));
+        PENDING.put(player.getUUID(), new Pending(colony, order, false));
         PacketDistributor.sendToPlayer(player, new OpenFarmCropPayload(order.getLocation(), Farms.cropOf(player.server, building).id(),
           order.getWorkOrderType() == WorkOrderType.UPGRADE));
         return true;
+    }
+
+    /** The order just asked for comes from placing the hut (BuildNow), not from a hut already standing. */
+    static void neuve(final ServerPlayer player, final IBuilding farm)
+    {
+        PENDING.computeIfPresent(player.getUUID(), (id, p) -> p.order().getLocation().equals(farm.getPosition()) ? new Pending(p.colony(), p.order(), true) : p);
     }
 
     public static void onChoice(final FarmCropPayload payload, final IPayloadContext context)
@@ -82,7 +92,14 @@ public final class FarmChoice
             final Farms.Crop crop = Farms.Crop.byId(payload.crop());
             if (crop == null)
             {
-                player.sendSystemMessage(Component.literal("Construction de la ferme annulée.").withStyle(ChatFormatting.GRAY));
+                final IBuilding posee = pending.neuve() ? pending.colony().getBuildingManager().getBuilding(payload.hut()) : null;
+                if (posee != null && posee.getBuildingLevel() == 0)
+                {
+                    // Nothing was paid nor built: the hut and its fences would only hold the spot
+                    posee.destroy();
+                    pending.colony().getWorld().removeBlock(payload.hut(), false);
+                }
+                player.sendSystemMessage(Component.literal(ANNULEE).withStyle(ChatFormatting.GRAY));
                 return;
             }
             final IBuilding farm = pending.colony().getBuildingManager().getBuilding(payload.hut());

@@ -6,19 +6,20 @@ import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.IColonyView;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexBuffer;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.terrain.RegleSol;
 import fr.kodistan.interregne.terrain.Sol;
 import fr.kodistan.interregne.terrain.SondeSol;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
+import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -29,44 +30,295 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.function.Predicate;
 
 /**
  * The ground under the ghost of a building placed from the catalogue: the height it is set at and the plan of the ground the
  * server will prepare (terrain/Sol), worked out as the server works it out — same footprint at the maximum level
  * ({@link PlacementCheck#maxBox}), same rule of what may not be touched ({@link RegleSol}), with the buildings the client sees.
- * The columns read are kept {@link #VIE_MS}: the ghost does not jump while the mouse moves, and a changed world shows soon.
+ * The columns read are kept and read again a few at a time, each about every {@link #VIE_MS}: the ghost does not jump while the
+ * mouse moves, and a changed world shows soon.
  */
 public final class SolApercu
 {
     private static final long VIE_MS = 600;
     private static final float[] MUR = {0.55f, 0.55f, 0.58f};
 
-    /** Columns read, without the caller's « intouchable » (it depends on the spot): only the world's ground. */
-    private static final Map<Long, Sol.Colonne> LUES = new HashMap<>();
-    private static long luesA;
+    /**
+     * The ground's plan is worked out on this thread, never on the one that draws: on a slope it takes 5 to 30 ms, and it was
+     * worked out again at every block the ghost moved (a fifth of the frame time, in jolts). {@link Sol} is a pure core: it only
+     * sees the columns and settings handed to it. The world itself is only read by the drawing thread ({@link #avancer}).
+     */
+    private static final ExecutorService FIL = Executors.newSingleThreadExecutor(tache -> {
+        final Thread fil = new Thread(tache, "Interregne-sol-apercu");
+        fil.setDaemon(true);
+        fil.setPriority(Thread.NORM_PRIORITY - 1);
+        return fil;
+    });
+    /** Time given each frame to the columns a new spot needs, then to reading again those already shown. */
+    private static final long LECTURE_NS = 1_500_000;
+    private static final long RELECTURE_NS = 250_000;
+    /** A column read longer ago than this is read again before it serves a new plan; those shown are read again all the time. */
+    private static final long AGE_MAX_MS = 3000;
+    /** Past this many columns kept, the oldest go (a long slide over the town). */
+    private static final int LUES_MAX = 60_000;
+
+    /** A column of the world as read, without the caller's « intouchable » (it depends on the spot), and when. */
+    private static final class Lue
+    {
+        private Sol.Colonne colonne;
+        private long quand;
+    }
+
+    private static final Long2ObjectOpenHashMap<Lue> LUES = new Long2ObjectOpenHashMap<>();
     private static WeakReference<Level> monde = new WeakReference<>(null);
 
-    private static String cleHauteur = "";
+    private record CleHauteur(int minX, int minZ, int maxX, int maxZ, PlacementCheck.Plan plan, String batiment, int decalage)
+    {
+    }
+
+    /** What the plan of a spot depends on, the world aside. */
+    private record Cle(BoundingBox emprise, PlacementCheck.Plan plan, String batiment, BlockPos ancre, int ancreHauteur)
+    {
+    }
+
+    @Nullable
+    private static CleHauteur cleHauteur;
     private static int hauteurRetenue;
-    private static String clePlan = "";
-    private static long planA;
+    /** The spot the published plan is of. */
+    @Nullable
+    private static Cle clePlan;
+    /** The columns or the neighbours changed since the published plan: it is worked out again. */
+    private static boolean perime;
+    private static long contexteA;
+    /** Counts the published plans: whoever shows one knows when to look again ({@link #version}). */
+    private static int version;
+    private static boolean hauteurProvisoire;
     @Nullable
     private static Sol.Plan plan;
     @Nullable
     private static Sol.Carte carte;
+    @Nullable
+    private static Contexte contexteDuPlan;
     private static Map<Long, Sol.Cible> modifiees = Map.of();
     /** The ghost's own box (its present level): the dig under it is drawn in the ghost's colour, not in earth's. */
     @Nullable
     private static BoundingBox fantome;
+    /** The plan being worked out, or null. One at a time, carried through even if the ghost moves on: else a ghost kept moving would never have one. */
+    @Nullable
+    private static Travail travail;
+    /** Where the reading again of the shown columns stands. */
+    private static int relu;
 
     private SolApercu()
     {
     }
 
-    /** What the spot gives the core: the footprint at the maximum level, the untouchable columns, the neighbours' grounds. */
-    private record Contexte(Sol.Emprise emprise, SondeSol.Intouchable intouchable, int[] plateaux)
+    /**
+     * What the spot gives the core: the footprint at the maximum level, the untouchable columns, the neighbours' grounds.
+     * {@code boites} and {@code ville} tell whether two readings of the same spot differ.
+     */
+    private record Contexte(Sol.Emprise emprise, SondeSol.Intouchable intouchable, int[] plateaux, List<BoundingBox> boites, int ville)
     {
+        boolean pareil(final Contexte autre)
+        {
+            return emprise.equals(autre.emprise) && ville == autre.ville && boites.equals(autre.boites) && java.util.Arrays.equals(plateaux, autre.plateaux);
+        }
+    }
+
+    /** What the thread answers: a wider margin to read, or the plan. */
+    private record Reponse(int marge, @Nullable Sol.Plan plan, Map<Long, Sol.Cible> parColonne)
+    {
+    }
+
+    /** A plan on its way: columns read (drawing thread, within {@link #LECTURE_NS} a frame), then the core (its own thread), by steps. */
+    private static final class Travail
+    {
+        private final Cle cle;
+        private final Contexte ctx;
+        private final int p;
+        private final Sol.Reglages reglages;
+        private final Sol.Bords bords;
+        private final boolean pourLEau;
+        private int tours;
+        @Nullable
+        private Lecture lecture;
+        @Nullable
+        private Sol.Carte lue;
+        @Nullable
+        private Future<Reponse> calcul;
+
+        private Travail(final Level level, final Cle cle)
+        {
+            this.cle = cle;
+            ctx = contexte(level, cle.emprise(), cle.plan(), cle.ancre(), cle.batiment());
+            p = cle.ancre().getY() - cle.ancreHauteur();
+            reglages = Sol.Reglages.config();
+            bords = bords(level, cle.plan(), cle.ancre());
+            pourLEau = pourLEau(level, cle.plan(), cle.ancreHauteur());
+            lecture = new Lecture(ctx, Sol.PALIER);
+        }
+
+        /**
+         * Goes on as far as it can now.
+         *
+         * @param jusquAuBout whether to wait for the core and read without limit (the order is about to leave)
+         * @return the answer once the plan is ready, else null
+         */
+        @Nullable
+        private Reponse avancer(final Level level, final boolean jusquAuBout)
+        {
+            while (true)
+            {
+                if (lecture != null)
+                {
+                    if (!lecture.avancer(level, jusquAuBout ? Long.MAX_VALUE : LECTURE_NS))
+                    {
+                        return null;
+                    }
+                    lue = lecture.carte();
+                    lecture = null;
+                    final Sol.Carte c = lue;
+                    final boolean dernier = tours >= Sol.MARGE_MAX / Sol.PALIER;
+                    calcul = FIL.submit(() -> calculer(c, dernier));
+                }
+                if (calcul == null || !jusquAuBout && !calcul.isDone())
+                {
+                    return null;
+                }
+                final Reponse reponse;
+                try
+                {
+                    reponse = calcul.get();
+                }
+                catch (final InterruptedException e)
+                {
+                    Thread.currentThread().interrupt();
+                    return null;
+                }
+                catch (final ExecutionException e)
+                {
+                    throw new IllegalStateException("aperçu du sol", e.getCause());
+                }
+                calcul = null;
+                if (reponse.plan() != null)
+                {
+                    return reponse;
+                }
+                tours++;
+                lecture = new Lecture(ctx, reponse.marge());
+            }
+        }
+
+        /** On {@link #FIL}: by steps, as the server reads ({@link SondeSol#lireParPaliers}), a spot on flat ground needs only the first. */
+        private Reponse calculer(final Sol.Carte c, final boolean dernier)
+        {
+            if (!dernier)
+            {
+                final int marge = Sol.margeALire(c, ctx.emprise(), p, reglages, bords);
+                if (marge > 0)
+                {
+                    return new Reponse(marge, null, Map.of());
+                }
+            }
+            final Sol.Plan nouveau = pourLEau ? new Sol.Plan(Sol.Verdict.OK, "", p, 0, 0, List.of())
+              : Sol.plan(c, ctx.emprise(), p, reglages, Sol.Mode.POSE, bords);
+            final Map<Long, Sol.Cible> parColonne = new HashMap<>(nouveau.cibles().size() * 2);
+            for (final Sol.Cible cible : nouveau.cibles())
+            {
+                parColonne.put(BlockPos.asLong(cible.x(), 0, cible.z()), cible);
+            }
+            return new Reponse(0, nouveau, parColonne);
+        }
+    }
+
+    /** The map of the footprint and {@code marge} + 1 columns around, filled a slice at a time. */
+    private static final class Lecture
+    {
+        private final Contexte ctx;
+        private final int minX;
+        private final int minZ;
+        private final int largeur;
+        private final int profondeur;
+        private final Sol.Colonne[] colonnes;
+        private int i;
+
+        private Lecture(final Contexte ctx, final int marge)
+        {
+            this.ctx = ctx;
+            final Sol.Emprise e = ctx.emprise();
+            final int bord = marge + 1;
+            minX = e.minX() - bord;
+            minZ = e.minZ() - bord;
+            largeur = e.maxX() + bord - minX + 1;
+            profondeur = e.maxZ() + bord - minZ + 1;
+            colonnes = new Sol.Colonne[largeur * profondeur];
+        }
+
+        /** @return whether the whole map is read */
+        private boolean avancer(final Level level, final long budget)
+        {
+            final long debut = System.nanoTime();
+            final long maintenant = net.minecraft.Util.getMillis();
+            for (; i < colonnes.length; i++)
+            {
+                if ((i & 63) == 63 && System.nanoTime() - debut > budget)
+                {
+                    return false;
+                }
+                final int x = minX + i % largeur;
+                final int z = minZ + i / largeur;
+                Sol.Colonne c = colonne(level, x, z, maintenant);
+                if (!c.a(Sol.INCONNU) && !c.a(Sol.INTOUCHABLE) && ctx.intouchable().test(x, z))
+                {
+                    c = new Sol.Colonne(c.sol(), c.lit(), c.drapeaux() | Sol.INTOUCHABLE);
+                }
+                colonnes[i] = c;
+            }
+            return true;
+        }
+
+        private Sol.Carte carte()
+        {
+            return new Sol.Carte(minX, minZ, largeur, profondeur, colonnes);
+        }
+    }
+
+    /** A column of the world, from those read less than {@link #AGE_MAX_MS} ago, or read now. */
+    private static Sol.Colonne colonne(final Level level, final int x, final int z, final long maintenant)
+    {
+        final Lue gardee = LUES.get(BlockPos.asLong(x, 0, z));
+        return gardee != null && maintenant - gardee.quand <= AGE_MAX_MS ? gardee.colonne : relire(level, x, z, gardee, maintenant);
+    }
+
+    private static Sol.Colonne relire(final Level level, final int x, final int z, @Nullable final Lue gardee, final long maintenant)
+    {
+        final Sol.Colonne c = SondeSol.lire(level, x, z, x, z, (a, b) -> false, null).en(x, z);
+        if (c.a(Sol.INCONNU))
+        {
+            return gardee == null ? c : gardee.colonne;
+        }
+        if (gardee == null)
+        {
+            final Lue nouvelle = new Lue();
+            nouvelle.colonne = c;
+            nouvelle.quand = maintenant;
+            LUES.put(BlockPos.asLong(x, 0, z), nouvelle);
+            return c;
+        }
+        if (!c.equals(gardee.colonne))
+        {
+            // The world changed under a ghost that does not move: its height and its plan are worked out again
+            cleHauteur = null;
+            perime = true;
+            gardee.colonne = c;
+        }
+        gardee.quand = maintenant;
+        return gardee.colonne;
     }
 
     /**
@@ -77,17 +329,20 @@ public final class SolApercu
      * @return {@link Sol#SANS_HAUTEUR} when the footprint has no free column read: the caller keeps the aimed height
      */
     static int hauteurConseillee(final Level level, final BoundingBox emprisePlan, final PlacementCheck.Plan planRef, final BlockPos ancre,
-      final String buildingId, final int decalage)
+      final String buildingId, final int decalage, final boolean jusquAuBout)
     {
         frais(level);
-        final String cle = emprisePlan.minX() + "," + emprisePlan.minZ() + "," + emprisePlan.maxX() + "," + emprisePlan.maxZ() + "|" + planRef + "|"
-                             + buildingId + "|" + decalage;
+        final CleHauteur cle = new CleHauteur(emprisePlan.minX(), emprisePlan.minZ(), emprisePlan.maxX(), emprisePlan.maxZ(), planRef, buildingId, decalage);
         if (cle.equals(cleHauteur))
         {
             return hauteurRetenue;
         }
-        final Contexte ctx = contexte(level, emprisePlan, planRef, ancre, buildingId);
-        final Sol.Carte lue = carte(level, ctx, Sol.PALIER);
+        final Contexte[] lu = new Contexte[1];
+        final boolean complet = PlacementCheck.complet(jusquAuBout, () -> lu[0] = contexte(level, emprisePlan, planRef, ancre, buildingId));
+        final Contexte ctx = lu[0];
+        final Lecture lecture = new Lecture(ctx, 0);
+        lecture.avancer(level, Long.MAX_VALUE);
+        final Sol.Carte lue = lecture.carte();
         final int mediane = Sol.hauteurConseillee(lue, ctx.emprise(), null);
         final int conseillee = Sol.hauteurConseillee(lue, ctx.emprise(), ctx.plateaux());
         final int retenue;
@@ -100,45 +355,151 @@ public final class SolApercu
             final int borne = Config.TERRA_DECALAGE.get();
             retenue = Mth.clamp(conseillee + decalage, mediane - borne, mediane + borne);
         }
-        cleHauteur = cle;
+        // A neighbour's plan is still being read: its ground may draw the height, asked again at the next frame
+        cleHauteur = complet ? cle : null;
+        hauteurProvisoire = !complet;
         hauteurRetenue = retenue;
         return retenue;
     }
 
     /**
-     * Works the ground's plan out again for the ghost where it stands ({@code ancre}, {@code ancreHauteur} blocks over its
-     * ground layer), when it moved or the columns read grew old.
+     * To call each frame while a building from the catalogue is being placed: takes the plan in when it is ready, and has the
+     * ghost's ground worked out where it stands ({@code ancre}, {@code ancreHauteur} blocks over its ground layer) when it
+     * moved or the world changed under it.
      */
     static void actualiser(final Level level, final BoundingBox emprisePlan, final PlacementCheck.Plan planRef, final BlockPos ancre, final int ancreHauteur,
       final String buildingId)
     {
         frais(level);
-        final String cle = emprisePlan + "|" + planRef + "|" + buildingId + "|" + ancre;
+        avancer(level, new Cle(emprisePlan, planRef, buildingId, ancre, ancreHauteur), false);
+    }
+
+    /**
+     * The plan of this very spot, waited for: the order is about to leave, the verdict and the ground shown must be its own.
+     */
+    static void terminer(final Level level, final BoundingBox emprisePlan, final PlacementCheck.Plan planRef, final BlockPos ancre, final int ancreHauteur,
+      final String buildingId)
+    {
+        frais(level);
+        final Cle cle = new Cle(emprisePlan, planRef, buildingId, ancre, ancreHauteur);
+        for (int i = 0; i < 3 && (!cle.equals(clePlan) || perime); i++)
+        {
+            avancer(level, cle, true);
+        }
+    }
+
+    private static void avancer(final Level level, final Cle cle, final boolean jusquAuBout)
+    {
         final long maintenant = net.minecraft.Util.getMillis();
-        if (cle.equals(clePlan) && plan != null && maintenant - planA <= VIE_MS)
+        if (travail != null)
+        {
+            final Travail t = travail;
+            final Reponse reponse = t.avancer(level, jusquAuBout);
+            if (reponse == null)
+            {
+                return;
+            }
+            travail = null;
+            clePlan = t.cle;
+            plan = reponse.plan();
+            carte = t.lue;
+            contexteDuPlan = t.ctx;
+            contexteA = maintenant;
+            modifiees = reponse.parColonne();
+            fantome = t.cle.emprise();
+            version++;
+        }
+        if (cle.equals(clePlan) && !perime)
+        {
+            entretenir(level, cle, maintenant);
+        }
+        if (!cle.equals(clePlan) || perime)
+        {
+            final Travail[] nouveau = new Travail[1];
+            if (!PlacementCheck.complet(jusquAuBout, () -> nouveau[0] = new Travail(level, cle)))
+            {
+                return;
+            }
+            perime = false;
+            travail = nouveau[0];
+            final Reponse vide = jusquAuBout ? null : travail.avancer(level, false);
+            if (vide != null)
+            {
+                // Ready within the frame: taken in at the next one, by the way above
+                travail.calcul = java.util.concurrent.CompletableFuture.completedFuture(vide);
+            }
+        }
+    }
+
+    /**
+     * The ghost stands still: the shown columns are read again a few at a time, the neighbours and the town now and then. Only a
+     * real change has the plan worked out again.
+     */
+    private static void entretenir(final Level level, final Cle cle, final long maintenant)
+    {
+        final Sol.Carte c = carte;
+        if (c == null)
         {
             return;
         }
-        planA = maintenant;
-        final Contexte ctx = contexte(level, emprisePlan, planRef, ancre, buildingId);
-        final int p = ancre.getY() - ancreHauteur;
-        final Sol.Reglages reglages = Sol.Reglages.config();
-        final Sol.Bords bords = bords(level, planRef, ancre);
-        final Sol.Carte lue = parPaliers(level, ctx, p, reglages, bords);
-        final Sol.Plan nouveau = pourLEau(level, planRef, ancreHauteur)
-          ? new Sol.Plan(Sol.Verdict.OK, "", p, 0, 0, java.util.List.of())
-          : Sol.plan(lue, ctx.emprise(), p, reglages, Sol.Mode.POSE, bords);
-        final Map<Long, Sol.Cible> parColonne = new HashMap<>();
-        for (final Sol.Cible cible : nouveau.cibles())
+        final long debut = System.nanoTime();
+        for (int k = 0; k < c.colonnes().length; k++)
         {
-            parColonne.put(BlockPos.asLong(cible.x(), 0, cible.z()), cible);
+            if ((k & 15) == 15 && System.nanoTime() - debut > RELECTURE_NS)
+            {
+                break;
+            }
+            relu = (relu + 1) % c.colonnes().length;
+            final int x = c.minX() + relu % c.largeur();
+            final int z = c.minZ() + relu / c.largeur();
+            final Lue gardee = LUES.get(BlockPos.asLong(x, 0, z));
+            if (gardee != null && maintenant - gardee.quand < VIE_MS)
+            {
+                continue;
+            }
+            relire(level, x, z, gardee, maintenant);
+            if (gardee == null && LUES.containsKey(BlockPos.asLong(x, 0, z)))
+            {
+                // Its chunk has come in
+                perime = true;
+            }
         }
-        clePlan = cle;
-        plan = nouveau;
-        carte = lue;
-        modifiees = parColonne;
-        fantome = emprisePlan;
+        if (maintenant - contexteA > VIE_MS)
+        {
+            contexteA = maintenant;
+            final Contexte[] lu = new Contexte[1];
+            if (!PlacementCheck.complet(false, () -> lu[0] = contexte(level, cle.emprise(), cle.plan(), cle.ancre(), cle.batiment())))
+            {
+                return;
+            }
+            final Contexte ctx = lu[0];
+            if (contexteDuPlan == null || !ctx.pareil(contexteDuPlan))
+            {
+                cleHauteur = null;
+                perime = true;
+            }
+        }
     }
+
+    /** Whether the last height advised lacked a neighbour's plan, still being read. */
+    static boolean hauteurProvisoire()
+    {
+        return hauteurProvisoire;
+    }
+
+    static int version()
+    {
+        return version;
+    }
+
+    private record PlanLu(PlacementCheck.Plan plan, int ancreHauteur)
+    {
+    }
+
+    /** What is read in the plan's file, block by block: once per plan, not at every move. Emptied with the world ({@link #frais}). */
+    private static final Map<PlanLu, Boolean> POUR_L_EAU = new HashMap<>();
+    /** The banks of a plan whose anchor would be at the origin. */
+    private static final Map<PlacementCheck.Plan, Sol.Bords> BORDS = new HashMap<>();
 
     /**
      * A plan made for water ({@link RegleSol#pourLEau}, the server's own rule): no ground is prepared, the button says
@@ -150,8 +511,19 @@ public final class SolApercu
         {
             return false;
         }
+        final PlanLu cle = new PlanLu(planRef, ancreHauteur);
+        final Boolean su = POUR_L_EAU.get(cle);
+        if (su != null)
+        {
+            return su;
+        }
         final Blueprint blueprint = PlacementCheck.lire(level, planRef.pack(), planRef.path());
-        return blueprint != null && RegleSol.pourLEau(blueprint, blueprint.getPrimaryBlockOffset().getY() - ancreHauteur);
+        final boolean eau = blueprint != null && RegleSol.pourLEau(blueprint, blueprint.getPrimaryBlockOffset().getY() - ancreHauteur);
+        if (blueprint != null)
+        {
+            POUR_L_EAU.put(cle, eau);
+        }
+        return eau;
     }
 
     /**
@@ -164,8 +536,30 @@ public final class SolApercu
         {
             return Sol.Bords.AUCUN;
         }
-        final Blueprint blueprint = PlacementCheck.lire(level, planRef.pack(), planRef.path());
-        return blueprint == null ? Sol.Bords.AUCUN : RegleSol.bords(blueprint, ancre, planRef.rotation());
+        Sol.Bords origine = BORDS.get(planRef);
+        if (origine == null)
+        {
+            final Blueprint blueprint = PlacementCheck.lire(level, planRef.pack(), planRef.path());
+            if (blueprint == null)
+            {
+                return Sol.Bords.AUCUN;
+            }
+            origine = RegleSol.bords(blueprint, BlockPos.ZERO, planRef.rotation());
+            BORDS.put(planRef, origine);
+        }
+        if (origine.haut().length == 0)
+        {
+            return Sol.Bords.AUCUN;
+        }
+        final int[] haut = origine.haut().clone();
+        for (int i = 0; i < haut.length; i++)
+        {
+            if (haut[i] != Sol.SANS_HAUTEUR)
+            {
+                haut[i] += ancre.getY();
+            }
+        }
+        return new Sol.Bords(origine.minX() + ancre.getX(), origine.minZ() + ancre.getZ(), origine.largeur(), origine.profondeur(), haut);
     }
 
     /** The plan of the ghost's ground, or null when no building from the catalogue is being placed. */
@@ -184,26 +578,40 @@ public final class SolApercu
     /** Nothing is being placed that the ground follows: the camp, a decoration, a path, the end of the mode. */
     static void vider()
     {
+        if (plan == null && travail == null && cleHauteur == null)
+        {
+            return;
+        }
         plan = null;
         carte = null;
+        contexteDuPlan = null;
         fantome = null;
         modifiees = Map.of();
-        clePlan = "";
-        cleHauteur = "";
+        clePlan = null;
+        cleHauteur = null;
+        perime = false;
+        travail = null;
+        version++;
     }
 
     /**
-     * Drops the columns read when they are older than {@link #VIE_MS} or of another world.
+     * Drops the columns read of another world, and all of them past {@link #LUES_MAX}.
      */
     private static void frais(final Level level)
     {
-        final long maintenant = net.minecraft.Util.getMillis();
-        if (monde.get() != level || maintenant - luesA > VIE_MS)
+        if (monde.get() != level)
+        {
+            monde = new WeakReference<>(level);
+            LUES.clear();
+            POUR_L_EAU.clear();
+            BORDS.clear();
+            cleHauteur = null;
+            clePlan = null;
+            travail = null;
+        }
+        else if (LUES.size() > LUES_MAX)
         {
             LUES.clear();
-            luesA = maintenant;
-            monde = new WeakReference<>(level);
-            cleHauteur = "";
         }
     }
 
@@ -221,18 +629,23 @@ public final class SolApercu
             if (!hotelDeVille)
             {
                 // Out of any town: the spot is refused anyway (« Hors de ta ville »), nothing of the ground may be written
-                return new Contexte(emprise, RegleSol.intouchable(p -> false, List.of()), new int[0]);
+                return new Contexte(emprise, RegleSol.intouchable(p -> false, List.of()), new int[0], List.of(), -1);
             }
             // The town hall founds the town, which does not exist yet: only another town's land is untouchable (arbitrage, 3)
             final Predicate<BlockPos> libre = p -> villes.getColonyView(level, p) == null;
-            return new Contexte(emprise, RegleSol.intouchable(libre, List.of()), new int[0]);
+            return new Contexte(emprise, RegleSol.intouchable(parChunk(libre), List.of()), new int[0], List.of(), -2);
         }
         final List<BoundingBox> boites = new ArrayList<>();
         final List<Integer> plateaux = new ArrayList<>();
         for (final PlacementCheck.Voisin voisin : PlacementCheck.voisins(level, ville, placed, ancre))
         {
-            boites.add(voisin.existing());
             final BoundingBox b = voisin.existing();
+            // One block more than the margin: a neighbour's box is untouchable one block around it
+            if (b.maxX() + 1 >= emprise.minX() - Sol.MARGE_MAX - 1 && b.minX() - 1 <= emprise.maxX() + Sol.MARGE_MAX + 1
+                  && b.maxZ() + 1 >= emprise.minZ() - Sol.MARGE_MAX - 1 && b.minZ() - 1 <= emprise.maxZ() + Sol.MARGE_MAX + 1)
+            {
+                boites.add(b);
+            }
             if (b.maxX() >= emprise.minX() - Sol.MARGE_MAX && b.minX() <= emprise.maxX() + Sol.MARGE_MAX && b.maxZ() >= emprise.minZ() - Sol.MARGE_MAX
                   && b.minZ() <= emprise.maxZ() + Sol.MARGE_MAX)
             {
@@ -243,8 +656,24 @@ public final class SolApercu
                 }
             }
         }
-        return new Contexte(emprise, RegleSol.intouchable(p -> ville.isCoordInColony(level, p), boites),
-          plateaux.stream().mapToInt(Integer::intValue).toArray());
+        return new Contexte(emprise, RegleSol.intouchable(parChunk(p -> ville.isCoordInColony(level, p)), boites),
+          plateaux.stream().mapToInt(Integer::intValue).toArray(), boites, ville.getID());
+    }
+
+    /** A town's land goes by whole chunks: asked once per chunk of the spot, not once per column. */
+    private static Predicate<BlockPos> parChunk(final Predicate<BlockPos> dansLaVille)
+    {
+        final Long2BooleanOpenHashMap chunks = new Long2BooleanOpenHashMap();
+        return p -> {
+            final long chunk = net.minecraft.world.level.ChunkPos.asLong(p);
+            if (chunks.containsKey(chunk))
+            {
+                return chunks.get(chunk);
+            }
+            final boolean oui = dansLaVille.test(p);
+            chunks.put(chunk, oui);
+            return oui;
+        };
     }
 
     /** A neighbour's ground layer: its hut block less the anchor height of its plan. */
@@ -257,55 +686,6 @@ public final class SolApercu
         }
         final Blueprint plan = PlacementCheck.lire(level, building.getStructurePack(), building.getStructurePath());
         return plan == null ? Sol.SANS_HAUTEUR : building.getPosition().getY() - AncreSol.decalage(plan);
-    }
-
-    /**
-     * The map read by steps, as the server reads it ({@link SondeSol#lireParPaliers}): the footprint and {@link Sol#PALIER} + 1
-     * first, then the next step as long as the core asks for it. A spot on flat ground reads only the first step.
-     */
-    private static Sol.Carte parPaliers(final Level level, final Contexte ctx, final int hauteur, final Sol.Reglages reglages, final Sol.Bords bords)
-    {
-        Sol.Carte lue = carte(level, ctx, Sol.PALIER);
-        for (int marge = Sol.margeALire(lue, ctx.emprise(), hauteur, reglages, bords), tours = 0; marge > 0 && tours < Sol.MARGE_MAX / Sol.PALIER;
-             marge = Sol.margeALire(lue, ctx.emprise(), hauteur, reglages, bords), tours++)
-        {
-            lue = carte(level, ctx, marge);
-        }
-        return lue;
-    }
-
-    /** The map of the footprint and {@code marge} + 1 columns around, from the columns read, with this spot's untouchable ones. */
-    private static Sol.Carte carte(final Level level, final Contexte ctx, final int marge)
-    {
-        final Sol.Emprise e = ctx.emprise();
-        final int bord = marge + 1;
-        final int minX = e.minX() - bord;
-        final int minZ = e.minZ() - bord;
-        final int maxX = e.maxX() + bord;
-        final int maxZ = e.maxZ() + bord;
-        final int largeur = maxX - minX + 1;
-        final Sol.Colonne[] colonnes = new Sol.Colonne[largeur * (maxZ - minZ + 1)];
-        for (int z = minZ; z <= maxZ; z++)
-        {
-            for (int x = minX; x <= maxX; x++)
-            {
-                Sol.Colonne c = LUES.get(BlockPos.asLong(x, 0, z));
-                if (c == null)
-                {
-                    c = SondeSol.lire(level, x, z, x, z, (a, b) -> false, null).en(x, z);
-                    if (!c.a(Sol.INCONNU))
-                    {
-                        LUES.put(BlockPos.asLong(x, 0, z), c);
-                    }
-                }
-                if (!c.a(Sol.INCONNU) && !c.a(Sol.INTOUCHABLE) && ctx.intouchable().test(x, z))
-                {
-                    c = new Sol.Colonne(c.sol(), c.lit(), c.drapeaux() | Sol.INTOUCHABLE);
-                }
-                colonnes[(x - minX) + largeur * (z - minZ)] = c;
-            }
-        }
-        return new Sol.Carte(minX, minZ, largeur, maxZ - minZ + 1, colonnes);
     }
 
     // --- Drawing ---
@@ -355,6 +735,59 @@ public final class SolApercu
         }
         final boolean fosse = !v1 || dev("sansterrain");
         dessiner(event, p.cibles(), BuildMode.couleur(), pose ? 0.45f : 0.3f, carte, fantome, fosse ? Creux.FOSSE : Creux.TRAVERS, false);
+    }
+
+    /**
+     * The ghost shows whole in a forest: over its footprint, what the screen holds in front of its volume (crowns, the ground's
+     * own surface) is pushed back in depth to the far side of that volume, so that the ghost Structurize draws next covers it.
+     * Nothing changes colour here, and the world stays as it is around the ghost.
+     *
+     * @param sol the ground block the building stands on
+     */
+    static void percer(final RenderLevelStageEvent event, final BoundingBox boite, final int sol)
+    {
+        final Vec3 camera = event.getCamera().getPosition();
+        // Just under the top of the ground: the plan's own ground layer wins over the real one, what lies below stays hidden
+        final float y0 = (float) (sol + 0.9 - camera.y);
+        final float y1 = (float) (boite.maxY() + 1 - camera.y);
+        final float x0 = (float) (boite.minX() - camera.x);
+        final float x1 = (float) (boite.maxX() + 1 - camera.x);
+        final float z0 = (float) (boite.minZ() - camera.z);
+        final float z1 = (float) (boite.maxZ() + 1 - camera.z);
+        if (y0 >= 0 || y1 <= y0)
+        {
+            return;
+        }
+        final Matrix4f m = event.getPoseStack().last().pose();
+        final RenderType type = Types.percee();
+        final com.mojang.blaze3d.vertex.BufferBuilder out = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(type.mode(), type.format());
+        // Only the faces turned away from the camera: one at most per pixel
+        quad(out, m, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1);
+        if (x0 < 0)
+        {
+            quad(out, m, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0);
+        }
+        if (x1 > 0)
+        {
+            quad(out, m, x1, y0, z0, x1, y0, z1, x1, y1, z1, x1, y1, z0);
+        }
+        if (z0 < 0)
+        {
+            quad(out, m, x0, y0, z0, x1, y0, z0, x1, y1, z0, x0, y1, z0);
+        }
+        if (z1 > 0)
+        {
+            quad(out, m, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1);
+        }
+        type.draw(out.buildOrThrow());
+    }
+
+    private static void quad(final com.mojang.blaze3d.vertex.BufferBuilder out, final Matrix4f m, final float... p)
+    {
+        for (int i = 0; i < 12; i += 3)
+        {
+            out.addVertex(m, p[i], p[i + 1], p[i + 2]).setColor(0xFFFFFFFF);
+        }
     }
 
     /**
@@ -442,7 +875,6 @@ public final class SolApercu
         pose.pushPose();
         pose.translate(-camera.x, -camera.y, -camera.z);
         final Matrix4f matrix = pose.last().pose();
-        final MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         if (creux == Creux.FOSSE && TRAVERS.n > 0)
         {
             journal();
@@ -451,20 +883,18 @@ public final class SolApercu
             // the pit: the pit replaces the ground, near faces over far ones. Drawn now, not through the frame's buffers: those
             // were drawn later in the frame, after Structurize's ghost and in another order (the depth of the pit showed only
             // at the translucent blocks, its colour never: raide16, T6), so the ground still covered the ghost
-            maintenant(Types.fosseProfondeur(), matrix);
+            TRAVERS.dessiner(Types.fosseProfondeur(), matrix, true);
             sonder("fosse_profondeur");
-            maintenant(Types.fosse(), matrix);
+            TRAVERS.dessiner(Types.fosse(), matrix, true);
             sonder("fosse_couleur");
         }
-        else if (creux == Creux.TRAVERS && TRAVERS.n > 0)
+        else if (creux == Creux.TRAVERS)
         {
-            TRAVERS.vers(buffers.getBuffer(Types.travers()), matrix, -1f);
-            buffers.endBatch(Types.travers());
+            TRAVERS.dessiner(Types.travers(), matrix, false);
         }
-        if (plein && VISIBLE.n > 0)
+        if (plein)
         {
-            VISIBLE.vers(buffers.getBuffer(Types.visible()), matrix, -1f);
-            buffers.endBatch(Types.visible());
+            VISIBLE.dessiner(Types.visible(), matrix, false);
         }
         pose.popPose();
     }
@@ -594,18 +1024,6 @@ public final class SolApercu
         }
     }
 
-    /** The pit's faces drawn at once with this type, out of any buffer the frame flushes later. */
-    private static void maintenant(final RenderType type, final Matrix4f matrix)
-    {
-        final com.mojang.blaze3d.vertex.BufferBuilder builder = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(type.mode(), type.format());
-        TRAVERS.vers(builder, matrix, 1f);
-        final com.mojang.blaze3d.vertex.MeshData mesh = builder.build();
-        if (mesh != null)
-        {
-            type.draw(mesh);
-        }
-    }
-
     /** The columns that cause a refusal, red over their present ground. */
     private static void dessinerFautives(final RenderLevelStageEvent event, final Sol.Plan p)
     {
@@ -615,27 +1033,40 @@ public final class SolApercu
         {
             return;
         }
-        final Maillage rouge = new Maillage();
-        for (final Sol.Point point : p.fautives())
+        if (p != rougePour)
         {
-            final int x = point.x();
-            final int z = point.z();
-            final int sol = solLu(minecraft.level, c, new HashMap<>(), x, z);
-            if (sol == Sol.SANS_HAUTEUR)
-            {
-                continue;
-            }
-            final float y = sol + 1.05f;
-            rouge.quad(x, y, z, x, y, z + 1, x + 1, y, z + 1, x + 1, y, z, ROUGE, 0.55f);
+            rougePour = p;
+            maillerFautives(minecraft.level, p, c);
         }
         final Vec3 camera = event.getCamera().getPosition();
         final PoseStack pose = event.getPoseStack();
         pose.pushPose();
         pose.translate(-camera.x, -camera.y, -camera.z);
-        final MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
-        rouge.vers(buffers.getBuffer(Types.visible()), pose.last().pose(), -1f);
-        buffers.endBatch(Types.visible());
+        ROUGES.dessiner(Types.visible(), pose.last().pose(), false);
         pose.popPose();
+    }
+
+    private static final Maillage ROUGES = new Maillage();
+    /** The refusal {@link #ROUGES} is of. */
+    @Nullable
+    private static Sol.Plan rougePour;
+
+    private static void maillerFautives(final Level level, final Sol.Plan p, @Nullable final Sol.Carte c)
+    {
+        ROUGES.vider();
+        final Map<Long, Integer> solsLus = new HashMap<>();
+        for (final Sol.Point point : p.fautives())
+        {
+            final int x = point.x();
+            final int z = point.z();
+            final int sol = solLu(level, c, solsLus, x, z);
+            if (sol == Sol.SANS_HAUTEUR)
+            {
+                continue;
+            }
+            final float y = sol + 1.05f;
+            ROUGES.quad(x, y, z, x, y, z + 1, x + 1, y, z + 1, x + 1, y, z, ROUGE, 0.55f);
+        }
     }
 
     /**
@@ -645,8 +1076,8 @@ public final class SolApercu
     private static void mailler(final Level level, final List<Sol.Cible> cibles, final float[] teinte, @Nullable final Sol.Carte lue,
       @Nullable final BoundingBox boite, final boolean v1)
     {
-        VISIBLE.n = 0;
-        TRAVERS.n = 0;
+        VISIBLE.vider();
+        TRAVERS.vider();
         final Map<Long, Sol.Cible> par = new HashMap<>();
         for (final Sol.Cible cible : cibles)
         {
@@ -751,15 +1182,8 @@ public final class SolApercu
                 return cible.cible();
             }
         }
-        Sol.Colonne c = carte != null && carte.contient(x, z) ? carte.en(x, z) : LUES.get(BlockPos.asLong(x, 0, z));
-        if (c == null && level.hasChunk(x >> 4, z >> 4))
-        {
-            c = SondeSol.lire(level, x, z, x, z, (a, b) -> false, null).en(x, z);
-            if (!c.a(Sol.INCONNU))
-            {
-                LUES.put(BlockPos.asLong(x, 0, z), c);
-            }
-        }
+        final Sol.Colonne c = carte != null && carte.contient(x, z) ? carte.en(x, z)
+          : level.hasChunk(x >> 4, z >> 4) ? colonne(level, x, z, net.minecraft.Util.getMillis()) : null;
         if (c != null && !c.a(Sol.INCONNU))
         {
             return c.sol();
@@ -781,11 +1205,25 @@ public final class SolApercu
         });
     }
 
-    /** Quads kept as plain numbers (position, colour), sent again each frame without being worked out. */
+    /** Quads sent to the graphics card once, when they change, then only drawn: a slope is thousands of them at every frame. */
     private static final class Maillage
     {
         private float[] v = new float[7 * 4 * 256];
         private int n;
+        /** With each vertex's own alpha, and with all of them opaque (the pit); null until drawn that way. */
+        @Nullable
+        private VertexBuffer voile;
+        @Nullable
+        private VertexBuffer opaque;
+        private boolean voileEnvoye;
+        private boolean opaqueEnvoye;
+
+        void vider()
+        {
+            n = 0;
+            voileEnvoye = false;
+            opaqueEnvoye = false;
+        }
 
         void quad(final float x0, final float y0, final float z0, final float x1, final float y1, final float z1, final float x2, final float y2,
           final float z2, final float x3, final float y3, final float z3, final float[] rgb, final float a)
@@ -811,13 +1249,53 @@ public final class SolApercu
             v[n++] = a;
         }
 
-        /** @param alpha the alpha of every vertex, or a negative number to keep each one's own */
-        void vers(final VertexConsumer out, final Matrix4f matrix, final float alpha)
+        void dessiner(final RenderType type, final Matrix4f matrix, final boolean plein)
         {
-            for (int i = 0; i < n; i += 7)
+            if (n == 0)
             {
-                out.addVertex(matrix, v[i], v[i + 1], v[i + 2]).setColor(v[i + 3], v[i + 4], v[i + 5], alpha < 0 ? v[i + 6] : alpha);
+                return;
             }
+            final VertexBuffer buffer;
+            if (plein)
+            {
+                opaque = opaque == null ? new VertexBuffer(VertexBuffer.Usage.DYNAMIC) : opaque;
+                buffer = opaque;
+            }
+            else
+            {
+                voile = voile == null ? new VertexBuffer(VertexBuffer.Usage.DYNAMIC) : voile;
+                buffer = voile;
+            }
+            type.setupRenderState();
+            buffer.bind();
+            if (!(plein ? opaqueEnvoye : voileEnvoye))
+            {
+                buffer.upload(mesh(type, plein));
+                opaqueEnvoye |= plein;
+                voileEnvoye |= !plein;
+            }
+            // From the first vertex, so that the card's plain floats keep the hundredth of a block far from the world's centre
+            final Matrix4f vue = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(matrix).translate(v[0], v[1], v[2]);
+            buffer.drawWithShader(vue, RenderSystem.getProjectionMatrix(), RenderSystem.getShader());
+            VertexBuffer.unbind();
+            type.clearRenderState();
+        }
+
+        /** Lowest quads first: from above, the far ones before the near ones they show through. */
+        private com.mojang.blaze3d.vertex.MeshData mesh(final RenderType type, final boolean plein)
+        {
+            final Integer[] ordre = new Integer[n / 28];
+            java.util.Arrays.setAll(ordre, q -> q);
+            java.util.Arrays.sort(ordre, java.util.Comparator.comparingDouble(q -> v[q * 28 + 1] + v[q * 28 + 8] + v[q * 28 + 15] + v[q * 28 + 22]));
+            final com.mojang.blaze3d.vertex.BufferBuilder out = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(type.mode(), type.format());
+            for (final int q : ordre)
+            {
+                for (int i = q * 28; i < q * 28 + 28; i += 7)
+                {
+                    out.addVertex(v[i] - v[0], v[i + 1] - v[1], v[i + 2] - v[2]).setColor(v[i + 3], v[i + 4], v[i + 5], plein ? 1f : v[i + 6]);
+                }
+            }
+            return out.buildOrThrow();
         }
     }
 
@@ -832,6 +1310,8 @@ public final class SolApercu
         private static RenderType fosseProfondeur;
         @Nullable
         private static RenderType fosse;
+        @Nullable
+        private static RenderType percee;
 
         private Types()
         {
@@ -890,6 +1370,22 @@ public final class SolApercu
                     .createCompositeState(false));
             }
             return fosseProfondeur;
+        }
+
+        /** Depth only, and only further away than what the screen holds ({@link SolApercu#percer}). */
+        static RenderType percee()
+        {
+            if (percee == null)
+            {
+                percee = create("interregne_sol_apercu_percee", com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR,
+                  com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, 1024, false, false, CompositeState.builder()
+                    .setShaderState(POSITION_COLOR_SHADER)
+                    .setCullState(NO_CULL)
+                    .setDepthTestState(GREATER_DEPTH_TEST)
+                    .setWriteMaskState(DEPTH_WRITE)
+                    .createCompositeState(false));
+            }
+            return percee;
         }
 
         /** The pit's second pass: opaque faces where they are the nearest of the pit. */

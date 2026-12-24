@@ -1,0 +1,83 @@
+# TUTO=true NEUF=1 : clic au sol pendant un chantier puis un seul Échap, prix, fantôme de la ferme, outil ouvert loin de la ville. Pour voir le refus d'argent, monter costPerLevel à 900 dans run/client/config/interregne-server.toml le temps du passage.
+mode creative
+dire spreadplayers 262 3900 0 40 false @s
+attendre 300
+dire give @s structurize:sceptergold
+attendre 10
+ouvrir townhall
+attendre 30
+camera 180 58 60
+souris 50 40
+attendre 80
+clic 50 40
+attendre 20
+image 01_hotel_pose
+clic 75 85.6
+attendre 60
+etat
+image 02_apres_construire
+ecrire Essai
+attendre 5
+image 02b_nom_ecrit
+touche 257
+attendre 60
+etat
+image 03_apres_le_nom
+souris 60 50
+clic 60 50
+attendre 200
+image 01_clic_pendant_chantier
+touche 256
+attendre 40
+etat
+image 02_un_seul_echap
+mode survival
+attendre 20
+ouvrir warehouse
+attendre 40
+camera 180 58 60
+souris 28 55
+attendre 60
+clic 28 55
+attendre 20
+image 03_prix_dans_le_bouton
+dire clear @s
+attendre 60
+image 04_sans_argent
+clic 75 85.6
+attendre 20
+etat
+clic 70 45
+attendre 20
+image 05_clic_ailleurs
+touche 256
+touche 256
+attendre 20
+ouvrir farmer
+attendre 60
+camera 180 58 45
+souris 60 45
+attendre 60
+image 06_ferme_en_survie
+mode creative
+attendre 40
+image 07_ferme
+clic 60 45
+attendre 20
+image 08_ferme_posee
+clic 75 85.6
+attendre 60
+touche 257
+attendre 300
+image 09_ferme_batie
+touche 256
+attendre 40
+touche 256
+attendre 40
+etat
+dire tp @s 1300 120 3900
+attendre 200
+ouvrir warehouse
+attendre 100
+image 10_loin_de_la_ville
+etat

@@ -117,6 +117,8 @@ public final class Contenu
     {
         final Map<String, String> faits = new HashMap<>();
         faits.put("pose", BuildMode.placed() ? "oui" : "non");
+        faits.put("refuse", BuildMode.refuse() ? "oui" : "non");
+        faits.put("regarde", BuildMode.regarde() ? "oui" : "non");
         final Object building = read(screen, BuildModeScreen.class, "building");
         final String type = building instanceof String s ? s : "";
         faits.put("batiment", type);

@@ -1,0 +1,18 @@
+# À-coup d'un gros fantôme (PROFIL=1) : le grand fantôme de l'hôtel de ville voisin apparaît pendant la première mesure, il est prêt pour la seconde
+mode creative
+tp 262 72 2835 180 20
+attendre 200
+dire give @s structurize:sceptergold
+attendre 10
+souris 92 62
+ouvrir warehouse
+camera 180 58 60
+souris 92 62
+attendre 200
+image avant
+mesure voisin_apparait 8 souris 35 20 6
+image apres
+mesure voisin_present 8 souris 35 20 6
+sansfantome
+attendre 20
+mesure reference 8 souris 35 20 6

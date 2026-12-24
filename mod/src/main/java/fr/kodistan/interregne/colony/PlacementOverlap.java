@@ -238,11 +238,32 @@ public final class PlacementOverlap
         ANCRES_SOL.clear();
     }
 
+    /** As {@link #BOITES}, for the plans the build mode reads. */
+    private static final Map<Forme, BoundingBox> BOITES_LUES = new ConcurrentHashMap<>();
+
+    /** The build mode changed worlds. */
+    public static void oublierBoitesLues()
+    {
+        BOITES_LUES.clear();
+    }
+
     private static Boite boite(final Level world, final Chargeur chargeur)
     {
         return (pack, path, pos, rotMir) -> {
-            final Blueprint plan = chargeur.charger(pack, path);
-            return plan == null ? null : box(ColonyUtils.calculateCorners(pos, world, plan, rotMir));
+            final Forme forme = new Forme(pack, path, rotMir);
+            BoundingBox boite = BOITES_LUES.get(forme);
+            if (boite == null)
+            {
+                final Blueprint plan = chargeur.charger(pack, path);
+                if (plan == null)
+                {
+                    return null;
+                }
+                // Kept: calculateCorners turns the whole plan, and two houses of one plan facing two ways had it turned twice a check
+                boite = box(ColonyUtils.calculateCorners(BlockPos.ZERO, world, plan, rotMir));
+                BOITES_LUES.put(forme, boite);
+            }
+            return boite.moved(pos.getX(), pos.getY(), pos.getZ());
         };
     }
 
