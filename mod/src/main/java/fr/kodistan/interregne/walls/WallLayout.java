@@ -311,21 +311,25 @@ public final class WallLayout
         runs.sort((a, b) -> Integer.compare(b[1] - b[0], a[1] - a[0]));
         // First a gate one walks up to on both sides; failing that, at least one on dry land. Never one in the water: the
         // player then sets it himself, knowing where he comes out
+        int essais = 0;
         for (final boolean accessible : new boolean[] {true, false})
         {
             for (final int[] run : runs)
             {
+                int essaisIci = 0;
                 final int middle = (run[0] + run[1]) / 2;
                 for (int k = 0; k <= run[1] - run[0] + 1; k++)
                 {
                     final int i = middle + ((k & 1) == 0 ? k / 2 : -(k + 1) / 2);
                     if (i < run[0] || i > run[1]
-                          || !auSec(center.get(i), direction(center, i, closed, bare.towerCells), level.thickness() / 2 + 1, accessible, ground))
+                          || essaisIci >= ESSAIS_PAR_TRONCON || essais >= ESSAIS || !auSec(center.get(i), direction(center, i, closed, bare.towerCells), level.thickness() / 2 + 1, accessible, ground))
                     {
                         continue;
                     }
                     final List<WallTrace.Point> with = new ArrayList<>(others);
                     with.add(center.get(i));
+                    essaisIci++;
+                    essais++;
                     if (of(points, closed, with, level, ground, claim).gates().getLast().status() == Status.OK)
                     {
                         return center.get(i);
@@ -335,6 +339,10 @@ public final class WallLayout
         }
         return null;
     }
+
+    /** Whole layouts worked out to find a gate: in all, and on one run. Each reads the entire wall, on the drawing thread. */
+    private static final int ESSAIS = 48;
+    private static final int ESSAIS_PAR_TRONCON = 8;
 
     /** Blocks looked at in front of a gate and behind it: what one walks on to reach it. */
     private static final int ABORDS = 6;

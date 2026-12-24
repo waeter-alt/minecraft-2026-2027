@@ -384,6 +384,7 @@ public final class Rivale
             {
                 if (membreProche(server, ville) == null)
                 {
+                    envoyer(server, ville, e);
                     return;
                 }
                 if (e.rivale < 0)
@@ -417,7 +418,6 @@ public final class Rivale
                     e.pret = false;
                     e.prochain = 0;
                     data.changer();
-                    declarer(server, rival, ville);
                 }
                 envoyer(server, ville, e);
             }
@@ -1101,13 +1101,17 @@ public final class Rivale
     // --- Client ---
 
     /** What the town's members see of their rival. */
-    static RivaleSyncPayload etat(final ServerLevel level, final IColony ville, @Nullable final RivaleData.Entree e)
+    public static RivaleSyncPayload etat(final ServerLevel level, final IColony ville, @Nullable final RivaleData.Entree e)
     {
         if (e == null || e.nom.isEmpty())
         {
             return RivaleSyncPayload.VIDE;
         }
-        final int phase = switch (e.phase)
+        final boolean attend = e.phase == RivaleData.A_BATIR
+                                 || e.phase == RivaleData.DEFENSE && !WarAssaults.hasAssault(ville) && (e.aRelever || e.pret || e.messager == null);
+        final int phase = attend && membreProche(level.getServer(), ville) == null
+          // Nothing moves until a member stands in the town: the card and its arrow bring him home
+          ? RivaleSyncPayload.AUCUNE : switch (e.phase)
         {
             case RivaleData.DEFENSE -> WarAssaults.hasAssault(ville) ? RivaleSyncPayload.ASSAUT
               : e.aRelever ? RivaleSyncPayload.RECONSTRUIRE

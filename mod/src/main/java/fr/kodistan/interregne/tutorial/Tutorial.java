@@ -685,13 +685,13 @@ public final class Tutorial
                 changed = true;
                 pay(server, colony, entry, objectif.id());
                 announce(server, colony, objectif);
-                if (Parcours.NIVEAU2.equals(objectif.id()))
-                {
-                    // The grievance to settle is there as soon as it is asked, not at the next round (naif-1b, 094-099: up
-                    // to 5 s with « Règle une doléance » on screen and nobody sick)
-                    doleance(server, colony, entry);
-                }
             }
+        }
+        if (changed)
+        {
+            // The grievance to settle is there as soon as it is asked, not at the next round (naif-1b, 094-099: up
+            // to 5 s with « Règle une doléance » on screen and nobody sick)
+            doleance(server, colony, entry);
         }
         if (Parcours.termine(entry.payes()))
         {
@@ -978,12 +978,24 @@ public final class Tutorial
     /** Keeps « Règle une doléance » doable ({@link Doleance}) and tells who just fell sick. */
     private static void doleance(final MinecraftServer server, final IColony colony, final TutorialData.Colony entry)
     {
-        final List<ServerPlayer> presents = members(server, colony).stream().filter(player -> follows(server, player)).toList();
+        final List<ServerPlayer> presents = members(server, colony).stream().filter(player -> follows(server, player) && suitDoleance(server, colony, player)).toList();
         final com.minecolonies.api.colony.ICitizenData malade = Doleance.tenir(server, colony, entry, presents);
         if (malade != null)
         {
             presents.forEach(player -> banner(player, malade.getName() + " est malade", "", false));
         }
+    }
+
+    /**
+     * Whether this player's card is at « Règle une doléance ». Level 2 bought early, what is left of act 2 comes first: a cure
+     * paid meanwhile would not count, and one citizen after another would fall sick (Fable's review, T1).
+     */
+    public static boolean suitDoleance(final MinecraftServer server, final IColony colony, final ServerPlayer player)
+    {
+        final TutorialData.Colony entry = entry(server, colony);
+        final Parcours.Etat etat = etat(server, colony, player);
+        final Parcours.Objectif suivi = Parcours.suivi(etat, suivi(TutorialData.get(server).player(player.getUUID()), entry, etat));
+        return suivi != null && suivi.id().equals(Parcours.DOLEANCES);
     }
 
     static void banner(final ServerPlayer player, final String titre, final String sousTitre, final boolean grand)

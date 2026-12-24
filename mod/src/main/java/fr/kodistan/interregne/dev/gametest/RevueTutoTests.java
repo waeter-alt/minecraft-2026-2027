@@ -181,6 +181,30 @@ public final class RevueTutoTests
         });
     }
 
+    @GameTest(template = "empty", batch = "revue_loin", timeoutTicks = 600)
+    public static void laCarteRameneQuiEstLoin(final GameTestHelper helper)
+    {
+        final Monde m = monde(helper, "ln");
+        etape(helper, m, () -> {
+            final RivaleData.Entree e = m.data().entree(m.ville.getID());
+            helper.assertTrue(Rivale.fonder(m.level, m.ville, e), "la rivale n'a pas pu être fondée");
+            for (final int phase : new int[] {RivaleData.A_BATIR, RivaleData.DEFENSE})
+            {
+                e.phase = phase;
+                final var chez = m.ville.getCenter();
+                m.joueur.setPos(chez.getX() + 0.5, chez.getY(), chez.getZ() + 0.5);
+                final int pres = Rivale.etat(m.level, m.ville, e).phase();
+                helper.assertTrue(pres == fr.kodistan.interregne.network.RivaleSyncPayload.EN_ROUTE, "chez lui, la rivale est en route : " + pres);
+                m.joueur.setPos(chez.getX() + 400, chez.getY(), chez.getZ());
+                final int loin = Rivale.etat(m.level, m.ville, e).phase();
+                helper.assertTrue(loin == fr.kodistan.interregne.network.RivaleSyncPayload.AUCUNE, "loin de sa ville, la carte ne le ramène pas : " + loin);
+            }
+            helper.assertTrue(!Wars.get(m.server).between(m.ville.getID(), e.rivale), "en guerre avant « Je suis prêt »");
+            helper.succeed();
+            m.nettoyer.run();
+        });
+    }
+
     @GameTest(template = "empty", batch = "revue_messager", timeoutTicks = 600)
     public static void lAssautAttendLeMessagerEtUnSoldat(final GameTestHelper helper)
     {

@@ -25,6 +25,7 @@ public abstract class MangerFaceAUneHutteMixin
             return true;
         }
         event.setUseBlock(TriState.FALSE);
+        event.setUseItem(TriState.FALSE);
         return false;
     }
 }

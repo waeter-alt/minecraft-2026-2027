@@ -600,7 +600,7 @@ public final class Diplomacy
         final boolean rivalePerd = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, winner.getID(), loser.getID());
         final boolean rivaleGagne = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, loser.getID(), winner.getID());
         final int abri = WarRules.shielded(outcome, attacker.getID(), defender.getID());
-        if (!fr.kodistan.interregne.tutorial.Rivale.estRivale(server, abri))
+        if (!rivaleGagne && !fr.kodistan.interregne.tutorial.Rivale.estRivale(server, abri))
         {
             wars.shield(abri, server.overworld().getGameTime() + shieldTicks);
         }

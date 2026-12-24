@@ -50,7 +50,7 @@
   "barracks": {"name": "Caserne", "desc": "Le quartier général de la défense, avec ses quatre Tours de caserne."},
   "barrackstower": {"name": "Tour de caserne", "desc": "Loge plusieurs gardes. Vient avec la Caserne."},
   "archery": {"name": "Archerie", "desc": "Entraîne les gardes archers pour qu'ils tirent mieux."},
-  "combatacademy": {"name": "Académie de combat", "desc": "Entraîne les gardes chevaliers à l'épée."},
+  "combatacademy": {"name": "Académie de combat", "desc": "Entraîne les légionnaires à l'épée."},
   "school": {"name": "École", "desc": "Instruit les ENFANTS : ils deviennent des adultes plus intelligents."},
   "library": {"name": "Bibliothèque", "desc": "Les ADULTES y étudient pour gagner en intelligence et mieux travailler."},
   "mysticalsite": {"name": "Site mystique", "desc": "Ne produit rien : il rend toute la ville plus heureuse."}

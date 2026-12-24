@@ -49,6 +49,8 @@ public abstract class ProtectionEnGuerreMixin
         {
             // The block aimed at stays shut, the food is eaten
             clic.setUseBlock(TriState.FALSE);
+            // Nor used on that block: a water bottle turns earth into mud, a carrot is planted
+            clic.setUseItem(TriState.FALSE);
             ci.cancel();
         }
     }

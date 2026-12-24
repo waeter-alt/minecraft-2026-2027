@@ -799,6 +799,39 @@ public final class TutorielTests
         helper.succeed();
     }
 
+    /** Level 2 bought early: nobody falls sick for « Règle une doléance » before the card is there, what is left of act 2 comes first. */
+    @GameTest(template = "empty")
+    public static void pasDeMaladeAvantLaDoleance(final GameTestHelper helper)
+    {
+        final Col col = town(helper, 9736);
+        final ServerPlayer player = player(helper, "tuto-9736");
+        final var server = helper.getLevel().getServer();
+        final IBuilding townhall = fondee(col, player);
+        townhall.setBuildingLevel(2);
+        finish(WorkOrderType.UPGRADE, townhall, 2);
+        check(helper, paid(helper, col, Parcours.NIVEAU2), "niveau 2 payé");
+        check(helper, !Tutorial.suitDoleance(server, col.colony(), player), "un malade alors que la carte est encore aux habitations");
+        built(col, "warehouse", 1);
+        ouvrir(player, col, "warehouse");
+        ouvrir(player, col, "townhall");
+        for (int i = 0; i < Parcours.HABITATIONS; i++)
+        {
+            built(col, "residence", 1);
+        }
+        for (final String type : List.of("mine_couronnes", "banque_regionale", "chickenherder", "cook", "depot_regional"))
+        {
+            built(col, type, 1);
+        }
+        Tutorial.onFilons(col.colony(), player);
+        Tutorial.onRecolte(col.colony(), player, true);
+        Tutorial.onTerrassement(col.colony(), player);
+        Tutorial.onChemin(col.colony(), player);
+        check(helper, Tutorial.suitDoleance(server, col.colony(), player), "personne à soigner une fois l'acte 2 fini, la carte suit « "
+          + Parcours.suivi(etat(helper, col, player), "").id() + " »");
+        cleanUp(helper, col);
+        helper.succeed();
+    }
+
     // --- Order, early, second player, reload ---
 
     /**
