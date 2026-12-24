@@ -261,6 +261,19 @@ public final class ConstructionManager
         SITES.clear();
     }
 
+    /** Drops the road sites under way, unfinished and unrecorded: a GameTest leaves none to the tests after it. */
+    public static void abandonRoads()
+    {
+        SITES.removeIf(site -> {
+            if (site instanceof RouteSite road)
+            {
+                road.abandon();
+                return true;
+            }
+            return false;
+        });
+    }
+
     /**
      * A flying block saved to disk means the server died mid-flight: drop it, its block was already placed or is lost.
      */

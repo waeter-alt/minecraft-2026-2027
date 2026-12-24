@@ -10,6 +10,8 @@
     "MontureLienMixin",
     "MontureSecondeChanceMixin",
     "MontureSiffletMixin",
+    "GameTestInfoMixin",
+    "GameTestRunnerMixin",
     "GuardDiseaseMixin",
     "CitizenDiseaseAccessor",
     "GuardSleepMixin",
