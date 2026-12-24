@@ -79,8 +79,7 @@ public final class ZoneTracker
                               final boolean inArena, final boolean arenaReady, final int exclusion, final boolean domainReady,
                               final int dungeon, final boolean dungeonReady, final boolean palaceReady)
     {
-        // A town founded at the domain's limit spreads into it: its land is the town's, not the Empire's
-        final ZoneImperiale zone = zones.update(city, dimension, x, z, inColony ? 0 : exclusion);
+        final ZoneImperiale zone = zones.update(city, dimension, x, z, exclusion);
         final boolean inPalace = palais.update(city, dimension, x, z);
         final MusicSource next;
         if (minigame)

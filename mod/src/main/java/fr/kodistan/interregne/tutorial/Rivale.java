@@ -839,17 +839,29 @@ public final class Rivale
     private static void muraille(final ServerLevel level, final IColony ville, final IColony rival, final double[] f)
     {
         final BlockPos c = rival.getCenter();
-        final int r = 46;
-        final List<WallTrace.Point> points = List.of(new WallTrace.Point(c.getX() - r, c.getZ() - r), new WallTrace.Point(c.getX() + r, c.getZ() - r),
-          new WallTrace.Point(c.getX() + r, c.getZ() + r), new WallTrace.Point(c.getX() - r, c.getZ() + r));
-        final WallLayout layout = WallLayout.of(points, true, List.of(), WallLevels.of(1), (x, z) -> Terrain.probe(level, x, z), (x, z) -> true);
-        final WallTrace.Point porte = porte(layout, c.getX(), c.getZ(), r, f);
-        if (porte == null)
+        // Its huts copy the player's: a large barracks reaches past the smallest square, which then crossed it and was refused
+        int r = 46;
+        for (final IBuilding b : rival.getBuildingManager().getBuildings().values())
         {
-            InterregneMod.LOGGER.warn("Rivale du tuto : pas de porte possible pour la muraille de {}", rival.getName());
-            return;
+            final BlockPos p = b.getCorners().getA();
+            final BlockPos q = b.getCorners().getB();
+            for (final int d : new int[] {p.getX() - c.getX(), q.getX() - c.getX(), p.getZ() - c.getZ(), q.getZ() - c.getZ()})
+            {
+                r = Math.max(r, Math.abs(d) + WallLevels.WIDTH);
+            }
         }
-        Walls.build(proprietaire(level, ville), rival, new WallBuildPayload(rival.getID(), WallTrace.flat(points), WallTrace.flat(List.of(porte)), true, 1));
+        final int large = r + 12;
+        for (; r <= large && WallRegistry.get(level.getServer()).of(rival) == null; r += 4)
+        {
+            final List<WallTrace.Point> points = List.of(new WallTrace.Point(c.getX() - r, c.getZ() - r), new WallTrace.Point(c.getX() + r, c.getZ() - r),
+              new WallTrace.Point(c.getX() + r, c.getZ() + r), new WallTrace.Point(c.getX() - r, c.getZ() + r));
+            final WallLayout layout = WallLayout.of(points, true, List.of(), WallLevels.of(1), (x, z) -> Terrain.probe(level, x, z), (x, z) -> true);
+            final WallTrace.Point porte = porte(layout, c.getX(), c.getZ(), r, f);
+            if (porte != null)
+            {
+                Walls.build(proprietaire(level, ville), rival, new WallBuildPayload(rival.getID(), WallTrace.flat(points), WallTrace.flat(List.of(porte)), true, 1));
+            }
+        }
         if (WallRegistry.get(level.getServer()).of(rival) == null)
         {
             InterregneMod.LOGGER.warn("Rivale du tuto : muraille refusée pour {}", rival.getName());

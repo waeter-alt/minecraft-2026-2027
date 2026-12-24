@@ -52,7 +52,8 @@ public final class RevueVilleTests
     {
         final Blueprint plan = StructurePacks.getBlueprint("Fortress", "craftsmanship/storage/altwarehouse1.blueprint", helper.getLevel().registryAccess());
         helper.assertTrue(plan != null, "plan de l'entrepôt introuvable");
-        final String blocs = java.util.Arrays.deepToString(plan.getTileEntities());
+        // MineColonies' racks carry an « inWarehouse » tag, which is no sign
+        final String blocs = java.util.Arrays.deepToString(plan.getTileEntities()).replace("inWarehouse", "");
         helper.assertTrue(blocs.contains("Entrepôt"), "le panneau de l'entrepôt n'est pas traduit");
         helper.assertFalse(blocs.contains("Warehouse"), "un panneau « Warehouse » est resté");
         helper.succeed();
