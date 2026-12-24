@@ -59,6 +59,8 @@ public final class Terrassier
 
     private static final int SEMELLE = 3;
     private static final int SOUS_PEAU = 3;
+    private static final int LOIN_DE = 8;
+    private static final int LOIN_A = 24;
     private static final int PLANTE_MAX = 16;
     /** Hauteur de face habillée, au plus. */
     private static final int ESCARPEMENT_MAX = 24;
@@ -190,11 +192,15 @@ public final class Terrassier
         final Map<Long, Integer> origines = new HashMap<>();
         /** Peau lue ou posée par colonne ; de l'air pour « rien à en tirer » (eau, chunk absent, bloc de joueur). */
         final Map<Long, BlockState> peaux = new HashMap<>();
+        /** Peau du lieu au-delà d'une plaque de roche, par carré de 4 colonnes ({@link Terrassier#auLoin}). */
+        final Map<Long, java.util.Optional<BlockState>> loin = new HashMap<>();
         /** Colonnes dont une face est mise à nu par le recul du pied d'un escarpement : habillées elles aussi. */
         final Set<Long> escarpes = new HashSet<>();
         /** Vrai : face en grès ; faux : en roches ; null : selon la peau de la colonne. */
         @Nullable
         Boolean sable;
+        /** L'outil du joueur : ce qu'il aplanit reverdit dès que le tiers des alentours est vivant, la moitié sinon. */
+        boolean outil;
 
         Lieu(final ServerLevel level, final int plateau, @Nullable final BlockPos ignore)
         {
@@ -357,6 +363,7 @@ public final class Terrassier
             this.ville = ville;
             this.ecrivain = ecrivain;
             lieu = new Lieu(level, plateau, ignore);
+            lieu.outil = ecrivain != null;
             int blocs = 0;
             for (final Sol.Cible c : cibles)
             {
@@ -991,6 +998,14 @@ public final class Terrassier
             }
         }
         final Peau choisie = Peau.choisir(code, voisinage);
+        if (choisie == Peau.ROCHE)
+        {
+            final BlockState loin = auLoin(lieu, x, z);
+            if (loin != null)
+            {
+                return loin;
+            }
+        }
         if (choisie == code && sienne != null)
         {
             return propre(sienne);
@@ -1007,6 +1022,159 @@ public final class Terrassier
             }
         }
         return meilleur;
+    }
+
+    /**
+     * Autour d'une plaque de roche : la peau vivante la plus fréquente entre {@value #LOIN_DE} et {@value #LOIN_A} colonnes,
+     * si elle y est assez répandue ({@link Lieu#outil}). Le fond de pierre d'un trou comblé, une dalle au milieu d'un pré :
+     * leurs voisines proches sont en pierre, mais le lieu est en herbe. Null sur une montagne nue.
+     */
+    @Nullable
+    private static BlockState auLoin(final Lieu lieu, final int x, final int z)
+    {
+        return lieu.loin.computeIfAbsent(cle(x >> 2, z >> 2), k -> {
+            final Map<BlockState, Integer> vives = new HashMap<>();
+            int total = 0;
+            for (int dz = -LOIN_A; dz <= LOIN_A; dz += 4)
+            {
+                for (int dx = -LOIN_A; dx <= LOIN_A; dx += 4)
+                {
+                    final double d = Math.hypot(dx, dz);
+                    final BlockState v = d < LOIN_DE || d > LOIN_A ? Blocks.AIR.defaultBlockState() : surface(lieu, (x >> 2 << 2) + dx, (z >> 2 << 2) + dz);
+                    if (!v.isAir())
+                    {
+                        total++;
+                        if (code(v).vivante())
+                        {
+                            vives.merge(propre(v), 1, Integer::sum);
+                        }
+                    }
+                }
+            }
+            final int n = vives.values().stream().mapToInt(Integer::intValue).sum();
+            return (lieu.outil ? 3 : 2) * n <= total ? java.util.Optional.<BlockState>empty()
+                     : vives.entrySet().stream()
+                         .max(Map.Entry.<BlockState, Integer>comparingByValue().thenComparing(e -> -Block.getId(e.getKey())))
+                         .map(Map.Entry::getKey);
+        }).orElse(null);
+    }
+
+    /** Rend sa peau à la pierre nue d'un lieu en herbe, là où le terrassement n'a rien eu à changer. */
+    static final class Verdure
+    {
+        /** Les racines d'un palétuvier descendent au plus jusque-là. */
+        private static final int RACINES = 12;
+        private final Lieu lieu;
+        @Nullable
+        private final Ecrivain ecrivain;
+
+        Verdure(final ServerLevel level)
+        {
+            this(level, null);
+        }
+
+        /** @param ecrivain prévenu de chaque bloc changé par {@link #poser} (l'annulation de l'outil) */
+        Verdure(final ServerLevel level, @Nullable final Ecrivain ecrivain)
+        {
+            lieu = new Lieu(level, Integer.MIN_VALUE, null);
+            lieu.outil = ecrivain != null;
+            this.ecrivain = ecrivain;
+        }
+
+        private void changer(final BlockPos pos, final BlockState neuf)
+        {
+            final BlockState avant = lieu.level.getBlockState(pos);
+            if (lieu.level.setBlock(pos, neuf, DRAPEAUX) && ecrivain != null)
+            {
+                ecrivain.ecrit(pos.immutable(), avant, neuf, null);
+            }
+        }
+
+        /**
+         * Les racines d'un palétuvier abattu passent pour du sol : elles restaient plantées dans la terrasse, creuses dessous,
+         * ou laissaient un puits d'une colonne quand l'abattage les emportait.
+         *
+         * @return vrai si la colonne en avait en {@code y}, ou y était restée vide ; elle est pleine, avec la peau du lieu
+         */
+        boolean racines(final int x, final int y, final int z)
+        {
+            final ServerLevel level = lieu.level;
+            final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, y, z);
+            if (!racine(level.getBlockState(pos)) && !puits(level, x, y, z))
+            {
+                return false;
+            }
+            final BlockState voisine = peau(lieu, x, z, null);
+            final BlockState peau = code(voisine) == Peau.AUTRE || code(voisine) == Peau.ROCHE ? Blocks.GRASS_BLOCK.defaultBlockState() : voisine;
+            level.setBlock(pos, peau, DRAPEAUX);
+            for (int d = 1; d <= RACINES; d++)
+            {
+                final BlockState s = level.getBlockState(pos.setY(y - d));
+                if (!s.isAir() && !racine(s) && s.getFluidState().isEmpty() && !liane(s))
+                {
+                    break;
+                }
+                level.setBlock(pos, sous(peau), DRAPEAUX);
+            }
+            if (level.getBlockState(pos.setY(y + 1)).is(Blocks.MOSS_CARPET))
+            {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), DRAPEAUX);
+            }
+            return true;
+        }
+
+        /** Rien en {@code y} alors que le sol tient sur trois côtés au moins. */
+        private static boolean puits(final ServerLevel level, final int x, final int y, final int z)
+        {
+            final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, y, z);
+            final BlockState s = level.getBlockState(pos);
+            if (!s.isAir() && !liane(s) || occupe(level, x, z))
+            {
+                return false;
+            }
+            int pleins = 0;
+            for (final net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL)
+            {
+                pleins += Terrain.natural(level.getBlockState(pos.set(x + d.getStepX(), y, z + d.getStepZ()))) ? 1 : 0;
+            }
+            return pleins >= 3;
+        }
+
+        private static boolean liane(final BlockState s)
+        {
+            return s.is(Blocks.VINE);
+        }
+
+        private static boolean racine(final BlockState s)
+        {
+            return s.is(Blocks.MANGROVE_ROOTS) || s.is(Blocks.MUDDY_MANGROVE_ROOTS);
+        }
+
+        /** @return vrai si la colonne, de sol naturel en {@code y}, a changé de peau */
+        boolean poser(final int x, final int y, final int z)
+        {
+            final ServerLevel level = lieu.level;
+            final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, y, z);
+            final BlockState s = level.getBlockState(pos);
+            if (code(s) != Peau.ROCHE || !terreau(s) || level.getBlockState(pos.setY(y + 1)).blocksMotion())
+            {
+                return false;
+            }
+            final BlockState peau = peau(lieu, x, z, s);
+            if (!code(peau).vivante())
+            {
+                return false;
+            }
+            changer(pos.setY(y), peau);
+            for (int d = 1; d <= SOUS_PEAU; d++)
+            {
+                if (terreau(level.getBlockState(pos.setY(y - d))))
+                {
+                    changer(pos, sous(peau));
+                }
+            }
+            return true;
+        }
     }
 
     /** Le bloc de surface d'une colonne voisine, ou de l'air s'il n'y a rien à en tirer. Lu une fois par travail. */
@@ -1074,7 +1242,7 @@ public final class Terrassier
         {
             return Peau.TERRE;
         }
-        if (s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(Tags.Blocks.STONES) || s.is(Tags.Blocks.SANDSTONE_BLOCKS))
+        if (s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(Tags.Blocks.STONES) || s.is(Tags.Blocks.SANDSTONE_BLOCKS) || s.is(Terrain.ROCHES_NATURELLES))
         {
             return Peau.ROCHE;
         }

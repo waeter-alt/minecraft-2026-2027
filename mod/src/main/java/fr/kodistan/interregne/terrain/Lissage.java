@@ -12,6 +12,8 @@ import java.util.PriorityQueue;
  * <ol>
  *   <li>autour de l'hôtel de ville, un disque entièrement plat, à sa hauteur ;</li>
  *   <li>tout creux sec est bouché jusqu'à son bord, une mare de moins de {@link #MARE} colonnes aussi ;</li>
+ *   <li>une crevasse, sèche ou noyée, est comblée même si elle s'écoule quelque part ({@link #crevasses}, {@link #lacs}) ;
+ *   celle qui continue hors du territoire y redescend en rampe ;</li>
  *   <li>au-delà du disque, le relief est ramené dans un cône doux ({@link #pente}), puis rejoint le terrain d'origine au bout
  *   du territoire ;</li>
  *   <li>un lac, une rivière, la mer restent, et aucune berge ne passe sous leur surface ; là où le sol monte, il descend
@@ -30,8 +32,20 @@ public final class Lissage
     private static final double PENTE = 0.35;
     /** Autour d'une construction qui reste (un village), le sol la rejoint à 45° au plus sur cette distance. */
     private static final int ABORDS = 12;
-    /** Au-delà de cette distance d'une eau qui reste, sa berge est finie. */
-    private static final int BERGE = 40;
+    /** Une berge monte d'un bloc par colonne au bord de l'eau, puis de plus en plus vite : à cette distance, de trois. */
+    private static final double BERGE = 30;
+    /** Ce que le lissage remonte ou creuse ne dépasse jamais sa voisine de plus que ça : pas de paroi fabriquée. */
+    static final int PAROI = 2;
+    /** Demi-largeur d'une crevasse : une vallée de 12 colonnes de large ou moins, à fond sec, est comblée. */
+    private static final int CREVASSE = 6;
+    /** Une eau où ce demi-carré ne tient nulle part est étroite ; encaissée d'au moins {@link #ENCAISSEE}, c'est une crevasse. */
+    private static final int ETROITE = 4;
+    private static final int ENCAISSEE = 3;
+    private static final int COTE_LARGE = 2 * ETROITE + 1;
+    /** Un bras plus petit n'est qu'un recoin de la rive. */
+    private static final int BRAS = 30;
+    /** Longueur de la rampe où une crevasse comblée rejoint son fond, hors du territoire lissé. */
+    private static final int RAMPE = 12;
     private static final int[][] COTES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
     /**
@@ -80,15 +94,21 @@ public final class Lissage
         final int largeur = g.largeur();
         final int n = g.sol().length;
         final boolean[] lac = lacs(g);
-        final int[] plein = boucher(g, lac);
+        final int[] plein = crevasses(g, boucher(g, lac));
         final double[] but = new double[n];
         final boolean[] libre = new boolean[n];
+        final boolean[] rampe = new boolean[n];
         for (int i = 0; i < n; i++)
         {
             final double d = Math.hypot(i % largeur - cx, i / largeur - cz);
             libre[i] = d <= rayon && !g.fixe()[i] && !lac[i];
             final double p = pente(d, plat, rayon);
             but[i] = libre[i] ? Math.clamp(plein[i], hauteur - p, hauteur + p) : g.sol()[i];
+            if (d > rayon && d < rayon + RAMPE && !g.fixe()[i] && !lac[i] && plein[i] - g.sol()[i] >= ENCAISSEE)
+            {
+                rampe[i] = true;
+                but[i] = plein[i] - (plein[i] - g.sol()[i]) * (d - rayon) / RAMPE;
+            }
         }
         abords(g, but, libre);
         for (int passe = 0; passe < 3; passe++)
@@ -96,10 +116,17 @@ public final class Lissage
             adoucir(g, but, libre, cx, cz, plat);
         }
         berges(g, but, libre, lac);
+        final boolean[] mobile = new boolean[n];
+        for (int i = 0; i < n; i++)
+        {
+            mobile[i] = libre[i] || rampe[i];
+        }
+        parois(g, but, mobile, 1);
+        parois(g, but, mobile, -1);
         final int[] out = new int[n];
         for (int i = 0; i < n; i++)
         {
-            out[i] = libre[i] ? (int) Math.round(but[i]) : g.sol()[i];
+            out[i] = libre[i] || rampe[i] ? (int) Math.round(but[i]) : g.sol()[i];
         }
         for (int i = 0; i < n; i++)
         {
@@ -136,7 +163,82 @@ public final class Lissage
         return out;
     }
 
-    /** Les eaux qui restent : d'au moins {@link #MARE} colonnes, ou qui sortent de la grille. */
+    /**
+     * Le terrain, vallées étroites comblées (fermeture : chaque colonne monte au plus bas des sommets de toutes les fenêtres
+     * qui la contiennent). Une pente régulière ou un creux large ne bougent pas. Une crevasse sèche se vidait dans l'eau de
+     * son autre bout, donc {@link #boucher} n'y voyait pas de trou (contre-visite 2 du 24/12, 250 -1250).
+     */
+    static int[] crevasses(final Grille g, final int[] plein)
+    {
+        final int[] ferme = glisser(g, glisser(g, plein, true), false);
+        final int[] out = plein.clone();
+        for (int i = 0; i < out.length; i++)
+        {
+            if (ferme[i] - plein[i] >= 2)
+            {
+                out[i] = ferme[i];
+            }
+        }
+        return out;
+    }
+
+    /** Le plus haut (ou le plus bas) de chaque carré de {@code 2 × CREVASSE + 1}, bords de la grille compris. */
+    private static int[] glisser(final Grille g, final int[] h, final boolean haut)
+    {
+        int[] de = h;
+        for (int axe = 0; axe < 2; axe++)
+        {
+            final int[] vers = new int[h.length];
+            for (int i = 0; i < h.length; i++)
+            {
+                int v = de[i];
+                for (int k = -CREVASSE; k <= CREVASSE; k++)
+                {
+                    final int j = voisine(g, i, axe == 0 ? new int[] {k, 0} : new int[] {0, k});
+                    if (j >= 0)
+                    {
+                        v = haut ? Math.max(v, de[j]) : Math.min(v, de[j]);
+                    }
+                }
+                vers[i] = v;
+            }
+            de = vers;
+        }
+        return de;
+    }
+
+    /** Vrai si cette étendue d'eau est le fond d'une crevasse : étroite partout, et ses rives bien au-dessus d'elle. */
+    private static boolean crevasse(final Grille g, final int[] eau, final int nombre)
+    {
+        int hautes = 0;
+        int rives = 0;
+        for (int k = 0; k < nombre; k++)
+        {
+            boolean large = true;
+            for (int dz = -ETROITE; dz <= ETROITE; dz++)
+            {
+                for (int dx = -ETROITE; dx <= ETROITE; dx++)
+                {
+                    final int v = voisine(g, eau[k], new int[] {dx, dz});
+                    large &= v >= 0 && g.eau()[v];
+                    if (v >= 0 && !g.eau()[v] && Math.max(Math.abs(dx), Math.abs(dz)) == ETROITE)
+                    {
+                        rives++;
+                        hautes += g.sol()[v] - g.sol()[eau[k]] >= ENCAISSEE ? 1 : 0;
+                    }
+                }
+            }
+            if (large)
+            {
+                return false;
+            }
+        }
+        return 2 * hautes > rives;
+    }
+
+    /**
+     * Les eaux qui restent : d'au moins {@link #MARE} colonnes, ou qui sortent de la grille, sauf le fond d'une crevasse. Un lac
+     * n'a qu'un niveau : une rivière qui tombe dans un gouffre le faisait passer pour du lac, et il restait ouvert. */
     static boolean[] lacs(final Grille g)
     {
         final int n = g.sol().length;
@@ -159,19 +261,113 @@ public final class Lissage
                 {
                     final int v = voisine(g, file[k], c);
                     sort |= v < 0;
-                    if (v >= 0 && g.eau()[v] && !vue[v])
+                    if (v >= 0 && g.eau()[v] && !vue[v] && g.sol()[v] == g.sol()[depart])
                     {
                         vue[v] = true;
                         file[fin++] = v;
                     }
                 }
             }
-            for (int k = 0; k < fin && (sort || fin >= MARE); k++)
+            final boolean reste = (sort || fin >= MARE) && !crevasse(g, file, fin);
+            for (int k = 0; k < fin && reste; k++)
             {
                 lac[file[k]] = true;
             }
         }
+        bras(g, lac);
         return lac;
+    }
+
+    /**
+     * Un bras étroit entre des rives hautes, sans autre issue que le lac ou la mer dont il vient, n'est pas du lac : c'est une
+     * faille où l'eau est entrée, elle restait ouverte à dix blocs de l'hôtel de ville (contre-visite 4). Une rivière, qui
+     * entre et sort, continue de passer.
+     */
+    private static void bras(final Grille g, final boolean[] lac)
+    {
+        final int n = lac.length;
+        final boolean[] large = new boolean[n];
+        for (int i = 0; i < n; i++)
+        {
+            boolean eau = lac[i];
+            for (int k = 0; eau && k < COTE_LARGE * COTE_LARGE; k++)
+            {
+                final int v = voisine(g, i, new int[] {k % COTE_LARGE - ETROITE, k / COTE_LARGE - ETROITE});
+                eau = v < 0 || lac[v];
+            }
+            for (int k = 0; eau && k < COTE_LARGE * COTE_LARGE; k++)
+            {
+                final int v = voisine(g, i, new int[] {k % COTE_LARGE - ETROITE, k / COTE_LARGE - ETROITE});
+                if (v >= 0)
+                {
+                    large[v] = true;
+                }
+            }
+        }
+        final boolean[] vue = new boolean[n];
+        for (int depart = 0; depart < n; depart++)
+        {
+            if (!lac[depart] || large[depart] || vue[depart])
+            {
+                continue;
+            }
+            final int[] file = new int[n];
+            int fin = 0;
+            file[fin++] = depart;
+            vue[depart] = true;
+            final ArrayDeque<Integer> issues = new ArrayDeque<>();
+            for (int k = 0; k < fin; k++)
+            {
+                boolean issue = false;
+                for (final int[] c : COTES)
+                {
+                    final int v = voisine(g, file[k], c);
+                    issue |= v < 0 || large[v];
+                    if (v >= 0 && lac[v] && !large[v] && !vue[v])
+                    {
+                        vue[v] = true;
+                        file[fin++] = v;
+                    }
+                }
+                if (issue)
+                {
+                    issues.add(file[k]);
+                }
+            }
+            if (fin < BRAS || !uneSeule(g, issues) || !crevasse(g, file, fin))
+            {
+                continue;
+            }
+            for (int k = 0; k < fin; k++)
+            {
+                lac[file[k]] = false;
+            }
+        }
+    }
+
+    /** Vrai si ces colonnes se touchent toutes de proche en proche, à une colonne d'écart près. */
+    private static boolean uneSeule(final Grille g, final ArrayDeque<Integer> colonnes)
+    {
+        final java.util.Set<Integer> reste = new java.util.HashSet<>(colonnes);
+        final ArrayDeque<Integer> file = new ArrayDeque<>();
+        if (!colonnes.isEmpty())
+        {
+            file.add(colonnes.peek());
+            reste.remove(colonnes.peek());
+        }
+        while (!file.isEmpty())
+        {
+            final int i = file.poll();
+            for (int k = 0; k < 25; k++)
+            {
+                final int v = voisine(g, i, new int[] {k % 5 - 2, k / 5 - 2});
+                if (v >= 0 && reste.remove(v))
+                {
+                    file.add(v);
+                }
+            }
+        }
+        return reste.isEmpty();
     }
 
     /** Le terrain, creux et mares remplis jusqu'à leur bord (inondation depuis le tour de la grille et les lacs). */
@@ -282,45 +478,89 @@ public final class Lissage
     }
 
     /**
-     * Au bord d'une eau qui reste, le sol ne monte que d'un bloc par colonne en s'en éloignant : rehaussé d'un coup, il
-     * finissait en mur de terre de quinze blocs au-dessus de la rivière (contre-visite du 24/12). Une berge que le monde
-     * avait déjà plus haute garde sa hauteur.
+     * Au bord d'une eau qui reste, le sol monte doucement en s'en éloignant : rehaussé d'un coup, il finissait en mur de
+     * terre de quinze blocs au-dessus de la rivière (contre-visite du 24/12). Une berge que le monde avait déjà plus haute
+     * garde sa hauteur. La limite n'a pas de fin : arrêtée net à quarante colonnes, elle taillait un gouffre à parois droites
+     * à côté de l'hôtel de ville (contre-visite 3).
      */
     private static void berges(final Grille g, final double[] but, final boolean[] libre, final boolean[] lac)
     {
         final int n = but.length;
-        final int[] pas = new int[n];
-        final int[] eau = new int[n];
-        Arrays.fill(pas, -1);
-        final ArrayDeque<Integer> file = new ArrayDeque<>();
+        final double[] cap = new double[n];
+        final int[] rive = new int[n];
+        Arrays.fill(cap, Double.MAX_VALUE);
+        final PriorityQueue<double[]> file = new PriorityQueue<>(Comparator.<double[]>comparingDouble(a -> a[1]).thenComparingDouble(a -> a[0]));
         for (int i = 0; i < n; i++)
         {
             if (lac[i])
             {
-                pas[i] = 0;
-                eau[i] = g.sol()[i];
-                file.add(i);
+                cap[i] = g.sol()[i];
+                rive[i] = i;
+                file.add(new double[] {i, cap[i]});
             }
+        }
+        final int largeur = g.largeur();
+        while (!file.isEmpty())
+        {
+            final double[] tete = file.poll();
+            final int i = (int) tete[0];
+            if (tete[1] > cap[i])
+            {
+                continue;
+            }
+            for (int k = 0; k < 9; k++)
+            {
+                final int v = voisine(g, i, new int[] {k % 3 - 1, k / 3 - 1});
+                if (v < 0 || lac[v])
+                {
+                    continue;
+                }
+                final double d = Math.hypot(v % largeur - rive[i] % largeur, v / largeur - rive[i] / largeur);
+                final double c = g.sol()[rive[i]] + d + d * d / BERGE;
+                if (c < cap[v])
+                {
+                    cap[v] = c;
+                    rive[v] = rive[i];
+                    file.add(new double[] {v, c});
+                }
+            }
+        }
+        for (int i = 0; i < n; i++)
+        {
+            if (libre[i])
+            {
+                but[i] = Math.min(but[i], Math.max(cap[i], g.sol()[i]));
+            }
+        }
+    }
+
+    /**
+     * Aucune paroi fabriquée : une colonne remontée (sens 1) ne dépasse sa voisine que de {@link #PAROI}, une colonne creusée
+     * (sens -1) n'est sous elle que d'autant. Les falaises du monde restent.
+     */
+    private static void parois(final Grille g, final double[] but, final boolean[] mobile, final int sens)
+    {
+        final PriorityQueue<double[]> file = new PriorityQueue<>(Comparator.<double[]>comparingDouble(a -> a[1]).thenComparingDouble(a -> a[0]));
+        for (int i = 0; i < but.length; i++)
+        {
+            file.add(new double[] {i, sens * but[i]});
         }
         while (!file.isEmpty())
         {
-            final int i = file.poll();
-            if (pas[i] >= BERGE)
+            final double[] tete = file.poll();
+            final int i = (int) tete[0];
+            if (tete[1] > sens * but[i])
             {
                 continue;
             }
             for (final int[] c : COTES)
             {
                 final int v = voisine(g, i, c);
-                if (v >= 0 && pas[v] < 0)
+                final double max = tete[1] + PAROI;
+                if (v >= 0 && mobile[v] && sens * but[v] > max && sens * but[v] > sens * g.sol()[v])
                 {
-                    pas[v] = pas[i] + 1;
-                    eau[v] = eau[i];
-                    if (libre[v])
-                    {
-                        but[v] = Math.min(but[v], Math.max(eau[v] + pas[v], g.sol()[v]));
-                    }
-                    file.add(v);
+                    but[v] = sens * Math.max(max, sens * g.sol()[v]);
+                    file.add(new double[] {v, sens * but[v]});
                 }
             }
         }

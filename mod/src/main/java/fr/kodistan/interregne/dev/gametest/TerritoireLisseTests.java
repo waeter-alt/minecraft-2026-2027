@@ -96,6 +96,47 @@ public final class TerritoireLisseTests
         }
     }
 
+    /** Un palétuvier les pieds dans un lac : ses racines partent avec lui, l'eau reprend leur place, aucun pilier de terre. */
+    @GameTest(template = "empty", batch = "territoire_mangrove", timeoutTicks = 100)
+    public static void lesRacinesDePaletuvierNeSontPasDuSol(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos o = helper.absolutePos(new BlockPos(1, BAS, 1));
+        final int h = o.getY();
+        try
+        {
+            terrain(level, o, (dx, dz) -> dx >= 4 && dx <= 19 && Math.abs(dz) <= 8 ? h - 4 : h);
+            for (final BlockPos p : BlockPos.betweenClosed(o.offset(4, -3, -8), o.offset(19, -1, 8)))
+            {
+                level.setBlock(p, Blocks.WATER.defaultBlockState(), DRAPEAUX);
+            }
+            final BlockState racine = Blocks.MANGROVE_ROOTS.defaultBlockState();
+            for (final int[] r : new int[][] {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}})
+            {
+                for (int y = -3; y <= 3; y++)
+                {
+                    level.setBlock(o.offset(11 + r[0], y, r[1]), racine.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, y < 0), DRAPEAUX);
+                }
+            }
+            for (int y = 4; y <= 8; y++)
+            {
+                level.setBlock(o.offset(11, y, 0), Blocks.MANGROVE_LOG.defaultBlockState(), DRAPEAUX);
+            }
+            level.setBlock(o.offset(11, 9, 0), Blocks.MANGROVE_LEAVES.defaultBlockState(), DRAPEAUX);
+            final TerritoireLisse.Chantier c = lisser(level, o, o.getX(), o.getZ(), h, 14, 24);
+            for (final BlockPos p : BlockPos.betweenClosed(o.offset(8, -3, -4), o.offset(14, 10, 4)))
+            {
+                final BlockState s = level.getBlockState(p);
+                check(p.getY() < h ? s.is(Blocks.WATER) : s.isAir(), s + " à la place du palétuvier en " + p.subtract(o).toShortString() + " ; " + c.ligne());
+            }
+            helper.succeed();
+        }
+        finally
+        {
+            vider(level, o);
+        }
+    }
+
     /** Une vraie forêt serrée (chênes, chênes noirs, champignon géant) : plus un bloc d'arbre près du centre, celle d'après entière. */
     @GameTest(template = "empty", batch = "territoire_arbres", timeoutTicks = 100)
     public static void aucunArbreNiRienQuiFlotte(final GameTestHelper helper)

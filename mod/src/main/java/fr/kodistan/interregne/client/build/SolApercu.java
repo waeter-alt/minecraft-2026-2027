@@ -122,11 +122,11 @@ public final class SolApercu
      * What the spot gives the core: the footprint at the maximum level, the untouchable columns, the neighbours' grounds.
      * {@code boites} and {@code ville} tell whether two readings of the same spot differ.
      */
-    private record Contexte(Sol.Emprise emprise, SondeSol.Intouchable intouchable, int[] plateaux, List<BoundingBox> boites, int ville)
+    private record Contexte(Sol.Emprise emprise, SondeSol.Intouchable intouchable, List<Sol.Voisin> voisins, List<BoundingBox> boites, int ville)
     {
         boolean pareil(final Contexte autre)
         {
-            return emprise.equals(autre.emprise) && ville == autre.ville && boites.equals(autre.boites) && java.util.Arrays.equals(plateaux, autre.plateaux);
+            return emprise.equals(autre.emprise) && ville == autre.ville && boites.equals(autre.boites) && voisins.equals(autre.voisins);
         }
     }
 
@@ -323,8 +323,8 @@ public final class SolApercu
 
     /**
      * The height P (the plan's ground layer) for the ghost at {@code ancre}, moved by the player's {@code decalage}: the
-     * advised height (the median, or a neighbour's ground within {@link Sol#AIMANT}) plus the offset, kept within
-     * {@code TERRA_DECALAGE} of the median too, so that the server, whichever of the two it holds to, accepts it.
+     * advised height (the median, a neighbour's ground within {@link Sol#AIMANT}, or what a close neighbour allows) plus the offset, kept
+     * within {@code TERRA_DECALAGE} of the span from the median to it.
      *
      * @return {@link Sol#SANS_HAUTEUR} when the footprint has no free column read: the caller keeps the aimed height
      */
@@ -343,8 +343,8 @@ public final class SolApercu
         final Lecture lecture = new Lecture(ctx, 0);
         lecture.avancer(level, Long.MAX_VALUE);
         final Sol.Carte lue = lecture.carte();
-        final int mediane = Sol.hauteurConseillee(lue, ctx.emprise(), null);
-        final int conseillee = Sol.hauteurConseillee(lue, ctx.emprise(), ctx.plateaux());
+        final int mediane = Sol.hauteurConseillee(lue, ctx.emprise(), List.of());
+        final int conseillee = Sol.hauteurConseillee(lue, ctx.emprise(), ctx.voisins());
         final int retenue;
         if (mediane == Sol.SANS_HAUTEUR)
         {
@@ -353,7 +353,7 @@ public final class SolApercu
         else
         {
             final int borne = Config.TERRA_DECALAGE.get();
-            retenue = Mth.clamp(conseillee + decalage, mediane - borne, mediane + borne);
+            retenue = Mth.clamp(conseillee + decalage, Math.min(mediane, conseillee) - borne, Math.max(mediane, conseillee) + borne);
         }
         // A neighbour's plan is still being read: its ground may draw the height, asked again at the next frame
         cleHauteur = complet ? cle : null;
@@ -629,14 +629,14 @@ public final class SolApercu
             if (!hotelDeVille)
             {
                 // Out of any town: the spot is refused anyway (« Hors de ta ville »), nothing of the ground may be written
-                return new Contexte(emprise, RegleSol.intouchable(p -> false, List.of()), new int[0], List.of(), -1);
+                return new Contexte(emprise, RegleSol.intouchable(p -> false, List.of()), List.of(), List.of(), -1);
             }
             // The town hall founds the town, which does not exist yet: only another town's land is untouchable (arbitrage, 3)
             final Predicate<BlockPos> libre = p -> villes.getColonyView(level, p) == null;
-            return new Contexte(emprise, RegleSol.intouchable(parChunk(libre), List.of()), new int[0], List.of(), -2);
+            return new Contexte(emprise, RegleSol.intouchable(parChunk(libre), List.of()), List.of(), List.of(), -2);
         }
         final List<BoundingBox> boites = new ArrayList<>();
-        final List<Integer> plateaux = new ArrayList<>();
+        final List<Sol.Voisin> voisins = new ArrayList<>();
         for (final PlacementCheck.Voisin voisin : PlacementCheck.voisins(level, ville, placed, ancre))
         {
             final BoundingBox b = voisin.existing();
@@ -652,12 +652,12 @@ public final class SolApercu
                 final int p = plateau(level, voisin);
                 if (p != Sol.SANS_HAUTEUR)
                 {
-                    plateaux.add(p);
+                    voisins.add(new Sol.Voisin(RegleSol.emprise(b), p));
                 }
             }
         }
         return new Contexte(emprise, RegleSol.intouchable(parChunk(p -> ville.isCoordInColony(level, p)), boites),
-          plateaux.stream().mapToInt(Integer::intValue).toArray(), boites, ville.getID());
+          voisins, boites, ville.getID());
     }
 
     /** A town's land goes by whole chunks: asked once per chunk of the spot, not once per column. */

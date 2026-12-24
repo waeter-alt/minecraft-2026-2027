@@ -421,11 +421,18 @@ public final class TerritoireLisse
         private int blocs;
         private int abandonnes;
         private int balayes;
+        /** Le premier bloc dur vu d'en haut : le sol, ou la plus haute racine d'un palétuvier. */
+        private final int[] pied;
+        /** Colonnes dont les racines partent avec le palétuvier. */
+        private final boolean[] racine;
         private int passeBalai;
+        /** Plus un arbre à abattre : le sol peut bouger. */
+        private boolean abattu;
         private int rangee;
         private boolean prevenu;
         private int abattus;
         private int gardes;
+        private int verdis;
 
         private Chantier(final ServerLevel level, final Zone zone, final long debut)
         {
@@ -439,6 +446,8 @@ public final class TerritoireLisse
             sol = grille.sol();
             arbre = new boolean[n];
             creuse = new boolean[n];
+            pied = new int[n];
+            racine = new boolean[n];
             libre = new boolean[n];
             for (int cx = zone.minX() >> 4; cx <= zone.maxX() >> 4; cx++)
             {
@@ -514,6 +523,13 @@ public final class TerritoireLisse
                     ecrire(tick, arret);
                     if (travail == null && file.isEmpty())
                     {
+                        if (!abattu)
+                        {
+                            abattu = true;
+                            deraciner();
+                            aEcrire();
+                            break;
+                        }
                         phase = Phase.BALAYER;
                         aBalayer();
                     }
@@ -628,6 +644,7 @@ public final class TerritoireLisse
                         continue;
                     }
                     sol[i] = col.sol();
+                    pied[i] = col.sol();
                     grille.lit()[i] = col.lit();
                     grille.eau()[i] = col.a(Sol.EAU) || col.a(Sol.LAVE);
                     arbre[i] = col.a(Sol.ARBRE);
@@ -645,9 +662,70 @@ public final class TerritoireLisse
                         // Rien de naturel dessous (un pont, une île bâtie) : le sol n'a pas à la rejoindre
                         grille.construit()[i] = sol[i] > level.getMinBuildHeight() && !level.getBlockState(pos.set(x, sol[i], z)).isAir();
                     }
+                    if (libre[i] && !Lissage.arbreGarde(x, z, zone.cx(), zone.cz(), zone.rayon()))
+                    {
+                        sousLesRacines(i, x, z);
+                    }
                     for (int d = 1; libre[i] && d <= GROTTE; d++)
                     {
                         creuse[i] |= level.getBlockState(pos.set(x, sol[i] - d, z)).isAir();
+                    }
+                }
+            }
+        }
+
+        /**
+         * Des racines de palétuvier ne sont pas du sol : changées en terre avec le reste, elles laissaient dans l'eau des piliers
+         * coiffés d'herbe (contre-visite 4). Le sol est dessous, ou la surface de l'eau où elles trempent.
+         */
+        private void sousLesRacines(final int i, final int x, final int z)
+        {
+            final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, pied[i], z);
+            int eau = Integer.MIN_VALUE;
+            int y = pied[i];
+            for (; y > level.getMinBuildHeight(); y--)
+            {
+                final var s = level.getBlockState(pos.setY(y));
+                if (eau == Integer.MIN_VALUE && s.getFluidState().is(net.minecraft.tags.FluidTags.WATER))
+                {
+                    eau = y;
+                }
+                if (!s.is(Blocks.MANGROVE_ROOTS) && s.getFluidState().isEmpty() && !Terrain.clearable(level, pos, s))
+                {
+                    break;
+                }
+            }
+            if (!level.getBlockState(pos.setY(pied[i])).is(Blocks.MANGROVE_ROOTS) || !Terrain.natural(level.getBlockState(pos.setY(y))))
+            {
+                return;
+            }
+            racine[i] = true;
+            grille.lit()[i] = y;
+            grille.eau()[i] = eau != Integer.MIN_VALUE;
+            sol[i] = Math.max(y, eau);
+        }
+
+        /** Les racines des palétuviers abattus partent, l'eau reprend sa place. */
+        private void deraciner()
+        {
+            final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            for (int i = 0; i < racine.length; i++)
+            {
+                final int x = zone.minX() + i % largeur;
+                final int z = zone.minZ() + i / largeur;
+                if (!racine[i] || !level.hasChunk(x >> 4, z >> 4) || Terrassier.occupe(level, x, z))
+                {
+                    continue;
+                }
+                if (level.getBlockState(pos.set(x, pied[i] + 1, z)).is(Blocks.MOSS_CARPET))
+                {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), Terrassier.DRAPEAUX);
+                }
+                for (int y = pied[i]; y > grille.lit()[i]; y--)
+                {
+                    if (level.getBlockState(pos.setY(y)).is(Blocks.MANGROVE_ROOTS))
+                    {
+                        level.setBlock(pos, (grille.eau()[i] && y <= sol[i] ? Blocks.WATER : Blocks.AIR).defaultBlockState(), Terrassier.DRAPEAUX);
                     }
                 }
             }
@@ -683,14 +761,15 @@ public final class TerritoireLisse
                     final int az = zone.minZ() + z;
                     if (arbre[i])
                     {
-                        if (!tuile(x, z).dansZone || dansBoite(zone.boites(), ax, az, 0) || Lissage.arbreGarde(ax, az, zone.cx(), zone.cz(), zone.rayon()))
+                        if (!tuile(x, z).dansZone || dansBoite(zone.boites(), ax, az, 0)
+                              || Lissage.arbreGarde(ax, az, zone.cx(), zone.cz(), zone.rayon()) && cible[i] == sol[i])
                         {
                             gardes++;
                         }
                         else
                         {
                             abattus++;
-                            tuile(x, z).arbres.add(new Sol.Cible(ax, az, sol[i], sol[i], Sol.Nature.TALUS, true));
+                            tuile(x, z).arbres.add(new Sol.Cible(ax, az, pied[i], pied[i], Sol.Nature.TALUS, true));
                         }
                     }
                     if (!libre[i])
@@ -711,7 +790,16 @@ public final class TerritoireLisse
                     tuile(x, z).cibles.add(new Sol.Cible(ax, az, sol[i], cible[i], plat ? Sol.Nature.PLATEFORME : Sol.Nature.TALUS, false));
                 }
             }
-            spirale(t -> t.dansZone && !t.inconnue && (!t.cibles.isEmpty() || !t.arbres.isEmpty()));
+            aEcrire();
+        }
+
+        /**
+         * Toute la forêt d'abord, puis le sol : le remblai d'un chunk touchait les branches d'un arbre du chunk voisin pas
+         * encore abattu, elles passaient pour un arbre à part, et sa cime restait sortie de terre.
+         */
+        private void aEcrire()
+        {
+            spirale(t -> t.dansZone && !t.inconnue && !(abattu ? t.cibles : t.arbres).isEmpty());
         }
 
         private boolean lac(final int i)
@@ -744,12 +832,24 @@ public final class TerritoireLisse
         /** Retire ce qui flotte au-dessus du sol : feuilles sans tronc, lianes et neige que rien ne tient, bois sans pied. */
         private void balayer(final Tuile t, final int de, final int a)
         {
+            final Terrassier.Verdure verdure = new Terrassier.Verdure(level);
             for (int z = zone.minZ() + de; z <= zone.minZ() + a; z++)
             {
                 for (int x = zone.minX() + t.x0; x <= zone.minX() + t.x1; x++)
                 {
-                    if (dansBoite(zone.boites(), x, z, 0))
+                    if (dansBoite(zone.boites(), x, z, 1))
                     {
+                        delester(x, z);
+                        if (passeBalai > 0 && level.getBlockState(new BlockPos(x, zone.hauteur(), z)).is(Blocks.MANGROVE_ROOTS))
+                        {
+                            verdure.racines(x, zone.hauteur(), z);
+                        }
+                        // La terrasse de l'hôtel de ville dessinait un rectangle vert dans la neige
+                        final BlockPos dessus = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, new BlockPos(x, 0, z));
+                        if (passeBalai > 0 && level.getBlockState(dessus.below()).is(Blocks.GRASS_BLOCK))
+                        {
+                            enneiger(x, z);
+                        }
                         continue;
                     }
                     final int sommet = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
@@ -766,16 +866,49 @@ public final class TerritoireLisse
                         {
                             break;
                         }
-                        if (Foret.flotte(level, pos.immutable()))
+                        // Un bambou n'a ni tronc ni feuille : il restait seul, haut comme un arbre, au milieu de la place nette
+                        if (etat.is(Blocks.BAMBOO) && !Lissage.arbreGarde(x, z, zone.cx(), zone.cz(), zone.rayon())
+                              // Un tronc que l'abattage d'à côté a laissé sans feuilles ne se reconnaît plus comme un arbre
+                              || etat.is(net.minecraft.tags.BlockTags.LOGS) && arbre[x - zone.minX() + largeur * (z - zone.minZ())]
+                                   && !Lissage.arbreGarde(x, z, zone.cx(), zone.cz(), zone.rayon())
+                              || Foret.flotte(level, pos.immutable(), p -> dansBoite(zone.boites(), p.getX(), p.getZ(), 0)))
                         {
                             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Terrassier.DRAPEAUX);
                             balayes++;
                         }
                     }
-                    if (passeBalai > 0 && libre[x - zone.minX() + largeur * (z - zone.minZ())])
+                    final int i = x - zone.minX() + largeur * (z - zone.minZ());
+                    if (passeBalai > 0 && libre[i])
                     {
+                        if (!grille.eau()[i] || !lac(i))
+                        {
+                            verdis += verdure.racines(x, cible[i], z) || verdure.poser(x, cible[i], z) ? 1 : 0;
+                        }
                         enneiger(x, z);
                     }
+                }
+            }
+        }
+
+        /** Au-dessus de l'hôtel de ville, le feuillage que son arbre ne tient plus. */
+        private void delester(final int x, final int z)
+        {
+            final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, 0, z);
+            for (int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z); y > zone.hauteur(); y--)
+            {
+                final var etat = level.getBlockState(pos.setY(y));
+                if (etat.isAir())
+                {
+                    continue;
+                }
+                if (!Foret.feuille(etat) && !etat.is(Blocks.VINE) && !etat.is(Blocks.MANGROVE_PROPAGULE))
+                {
+                    return;
+                }
+                if (Foret.flotte(level, pos.immutable(), p -> dansBoite(zone.boites(), p.getX(), p.getZ(), 0)))
+                {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), Terrassier.DRAPEAUX);
+                    balayes++;
                 }
             }
         }
@@ -815,9 +948,7 @@ public final class TerritoireLisse
                         continue;
                     }
                     ouvertes++;
-                    // Les arbres d'abord, puis le sol : une colonne donnée deux fois garde sa cible de sol
-                    final List<Sol.Cible> tout = new ArrayList<>(t.arbres);
-                    tout.addAll(t.cibles);
+                    final List<Sol.Cible> tout = new ArrayList<>(abattu ? t.cibles : t.arbres);
                     // Un bâtiment posé depuis le calcul a fait son propre sol
                     final IColony ville = IColonyManager.getInstance().getColonyByWorld(zone.ville(), level);
                     final List<BoundingBox> depuis = ville == null ? zone.boites() : boites(ville);
@@ -850,11 +981,17 @@ public final class TerritoireLisse
             }
         }
 
+        /**
+         * À {@code marge} colonnes de l'emprise ou moins, comptées pas à pas : le coin n'en est pas. Personne ne remplissait
+         * celui de l'hôtel de ville, il restait un puits de 34 blocs.
+         */
         private boolean dansBoite(final List<BoundingBox> boites, final int x, final int z, final int marge)
         {
             for (final BoundingBox b : boites)
             {
-                if (x >= b.minX() - marge && x <= b.maxX() + marge && z >= b.minZ() - marge && z <= b.maxZ() + marge)
+                final int dx = Math.max(0, Math.max(b.minX() - x, x - b.maxX()));
+                final int dz = Math.max(0, Math.max(b.minZ() - z, z - b.maxZ()));
+                if (dx + dz <= marge)
                 {
                     return true;
                 }
@@ -938,9 +1075,9 @@ public final class TerritoireLisse
         {
             return String.format(Locale.ROOT,
               "ville %d, sol visé %d, colonnes lues %d, fixes %d, modifiées %d (montées %d, descendues %d, écart max %d), blocs %d, pieds d'arbre abattus %d "
-                + "gardés %d, blocs flottants balayés %d, chunks abandonnés %d, durée %d ticks, %d ticks > 50 ms, pire chunk lu %.1f ms en %s, max %.2f ms par tick "
+                + "gardés %d, blocs flottants balayés %d, colonnes de pierre nue remises en herbe %d, chunks abandonnés %d, durée %d ticks, %d ticks > 50 ms, pire chunk lu %.1f ms en %s, max %.2f ms par tick "
                 + "(lire %.1f, calcul %.1f, listes %.1f, écrire %.1f, balayer %.1f), fondateur prévenu %s",
-              zone.ville(), zone.hauteur(), lues, fixes, modifiees, montees, descendues, ecartMax, blocs, abattus, gardes, balayes, abandonnes, duree(), lents,
+              zone.ville(), zone.hauteur(), lues, fixes, modifiees, montees, descendues, ecartMax, blocs, abattus, gardes, balayes, verdis, abandonnes, duree(), lents,
               pireLecture / 1e6, pireTuile, maxMs(), maxParPhase[0] / 1e6, maxParPhase[1] / 1e6, maxParPhase[2] / 1e6, maxParPhase[3] / 1e6, maxParPhase[4] / 1e6,
               prevenu ? "oui" : "non");
         }

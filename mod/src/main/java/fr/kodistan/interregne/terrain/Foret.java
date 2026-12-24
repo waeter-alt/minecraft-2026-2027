@@ -340,7 +340,17 @@ public final class Foret
      */
     public static boolean flotte(final ServerLevel level, final BlockPos pos)
     {
+        return flotte(level, pos, p -> false);
+    }
+
+    /** @param bati vrai pour un bloc d'un bâtiment : ses poutres ne tiennent pas le feuillage d'un arbre abattu à côté */
+    public static boolean flotte(final ServerLevel level, final BlockPos pos, final java.util.function.Predicate<BlockPos> bati)
+    {
         final BlockState s = etat(level, pos);
+        if (s.is(Blocks.MANGROVE_PROPAGULE))
+        {
+            return s.getValue(net.minecraft.world.level.block.MangrovePropaguleBlock.HANGING) && !(etat(level, pos.above()).getBlock() instanceof LeavesBlock);
+        }
         if (s.getBlock() instanceof VineBlock)
         {
             return !liane(level, pos, s, LongSet.of(), LongSet.of());
@@ -375,7 +385,7 @@ public final class Foret
                     continue;
                 }
                 final BlockState vs = etat(level, pres);
-                if (chapeau ? vs.is(Blocks.MUSHROOM_STEM) : vs.is(BlockTags.LOGS))
+                if (chapeau ? vs.is(Blocks.MUSHROOM_STEM) : vs.is(BlockTags.LOGS) && !bati.test(pres))
                 {
                     return false;
                 }
