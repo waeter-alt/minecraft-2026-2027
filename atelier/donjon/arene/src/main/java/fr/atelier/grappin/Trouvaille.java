@@ -11,6 +11,7 @@
 // Un coffre par joueur (demande de Luca, 2026-12-23, pour le grappin) : {NeoForgeData:{par_joueur:"suspendu"}} a cote des Items. Chacun a sa scene et son
 // exemplaire du contenu, une fois par tour du donjon (le meme tour et la meme liste que le butin : Butin.dejaServi), un par un ou tous ensemble. Le contenu
 // reste dans le coffre et n'en sort que par la scene : ni accroupi, ni en cassant le coffre (sauf en creatif). Deja servi, on voit un coffre vide.
+// La liste des servis (NeoForgeData.par_joueur_pris, du tour par_joueur_tour) s'ecrit a la fin de la scene : un datapack peut l'y attendre.
 package fr.atelier.grappin;
 
 import java.util.ArrayList;
@@ -60,6 +61,8 @@ public final class Trouvaille {
 
     /** La marque d'un coffre par joueur ; sa valeur est le groupe du donjon dans l'objectif « butin ». */
     static final String PAR_JOUEUR = "par_joueur";
+    /** L'etiquette (/tag) du joueur pendant sa scene : un datapack l'exclut de ses cinematiques avec tag=!donjon_trouvaille. */
+    static final String EN_SCENE = "donjon_trouvaille";
 
     /** Une trouvaille en cours : qui, quel coffre, depuis quand, ou le joueur est fige et ce qu'il va recevoir. */
     static final class EnCours {
@@ -201,6 +204,7 @@ public final class Trouvaille {
         float versCoffre = (float) (Mth.atan2(centre.z - joueur.getZ(), centre.x - joueur.getX()) * Mth.RAD_TO_DEG) - 90.0F;
         EnCours e = new EnCours(joueur, coffre, joueur.position(), Mth.wrapDegrees(versCoffre));
         EN_COURS.put(joueur.getUUID(), e);
+        joueur.addTag(EN_SCENE);
         joueur.closeContainer();
         figer(e, e.versCoffre, 20.0F);
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(joueur, new TrouvaillePayload(joueur.getId(), pos, montre.copyWithCount(1), TrouvaillePayload.DEBUT));
@@ -280,6 +284,7 @@ public final class Trouvaille {
     static void finir(EnCours e) {
         EN_COURS.remove(e.joueur.getUUID());
         ServerPlayer joueur = e.joueur;
+        joueur.removeTag(EN_SCENE);
         ServerLevel niveau = joueur.serverLevel();
         boolean vivant = joueur.isAlive();
         if (vivant && niveau.getBlockEntity(e.coffre) == e.entite) {
@@ -328,6 +333,18 @@ public final class Trouvaille {
         if (evenement.getEntity() instanceof ServerPlayer joueur && enCours(joueur)) {
             evenement.setCanceled(true);
         }
+    }
+
+    /** Un arret brutal du serveur en pleine scene a sauve l'etiquette avec le joueur. */
+    @SubscribeEvent
+    static void arrivee(PlayerEvent.PlayerLoggedInEvent evenement) {
+        evenement.getEntity().removeTag(EN_SCENE);
+    }
+
+    /** Une reapparition recopie les etiquettes du mort, dont la scene n'est peut-etre pas encore finie. */
+    @SubscribeEvent
+    static void reapparition(PlayerEvent.PlayerRespawnEvent evenement) {
+        evenement.getEntity().removeTag(EN_SCENE);
     }
 
     @SubscribeEvent

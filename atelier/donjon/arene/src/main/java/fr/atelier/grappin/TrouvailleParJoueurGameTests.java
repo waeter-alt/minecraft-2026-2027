@@ -15,6 +15,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -88,6 +89,10 @@ public final class TrouvailleParJoueurGameTests {
 
     private static void verifier(GameTestHelper aide, ServerPlayer j, int attendus) {
         aide.assertTrue(grappins(j) == attendus, j.getGameProfile().getName() + " a " + grappins(j) + " grappin(s) au lieu de " + attendus);
+    }
+
+    private static boolean enScene(ServerPlayer j) {
+        return j.getTags().contains("donjon_trouvaille");
     }
 
     // ------------------------------------------------------------------ un grappin par joueur
@@ -287,6 +292,69 @@ public final class TrouvailleParJoueurGameTests {
                     .thenIdle(SCENE).thenExecute(() -> verifier(aide, b, 1));
         }
         suite.thenSucceed();
+    }
+
+    /** Le casier de la cape (donjon 2), tel que son datapack s'en sert : la marque est mise apres coup sur un casier deja plein ; la liste des servis,
+     *  qui y fait venir le levier du Sas, s'ecrit a la fin de la scene ; l'etiquette du joueur, qui le garde des cinematiques, dure autant qu'elle. */
+    @GameTest(template = "vide", timeoutTicks = 400)
+    public static void parJoueurCasierDeLaCape(GameTestHelper aide) {
+        BlockPos p = aide.absolutePos(COFFRE);
+        String ici = p.getX() + " " + p.getY() + " " + p.getZ();
+        commande(aide, "setblock " + ici + " donjon:casier[facing=north,couleur=orange]{Items:[{Slot:13b,id:\"donjon:cape_lestee\",count:1}]}");
+        commande(aide, "data merge block " + ici + " {NeoForgeData:{par_joueur:\"essai_casier\"}}");
+        var casier = (BaseContainerBlockEntity) aide.getBlockEntity(COFFRE);
+        ServerPlayer a = joueur(aide, "Cape_A"), b = joueur(aide, "Cape_B");
+        Consumer<int[]> bilan = v -> {
+            int servis = casier.getPersistentData().getList("par_joueur_pris", Tag.TAG_STRING).size();
+            int ca = a.getInventory().countItem(casier.getItem(13).getItem()), cb = b.getInventory().countItem(casier.getItem(13).getItem());
+            aide.assertTrue(ca == v[0] && cb == v[1] && servis == v[2], "capes " + ca + " et " + cb + ", " + servis + " servi(s), au lieu de " + v[0] + ", " + v[1] + " et " + v[2]);
+        };
+        aide.startSequence()
+                .thenExecute(() -> clic(aide, a))
+                .thenIdle(30).thenExecute(() -> {
+                    clic(aide, b, COFFRE.above());
+                    bilan.accept(new int[] {0, 0, 0});
+                    aide.assertTrue(enScene(a) && enScene(b), "pas d'etiquette pendant la scene : une cinematique du datapack la couperait");
+                })
+                .thenIdle(SCENE - 30).thenExecute(() -> {
+                    bilan.accept(new int[] {1, 0, 1});
+                    aide.assertTrue(!enScene(a) && enScene(b), "l'etiquette ne suit pas la scene de chacun");
+                })
+                .thenIdle(30).thenExecute(() -> {
+                    bilan.accept(new int[] {1, 1, 2});
+                    clic(aide, a);
+                    aide.assertTrue(!Trouvaille.enCours(a) && !enScene(a) && !enScene(b), "un joueur deja servi rejoue la scene ou garde l'etiquette");
+                    a.closeContainer();
+                }).thenSucceed();
+    }
+
+    /** L'etiquette part avec la scene, quelle que soit sa fin (mort, deconnexion) ; restee apres un arret brutal du serveur ou recopiee
+     *  par une reapparition, elle part au retour du joueur. */
+    @GameTest(template = "vide", timeoutTicks = 200)
+    public static void etiquetteDeLaScene(GameTestHelper aide) {
+        poser(aide, "donjon:coffre_racines", "");
+        ServerPlayer a = joueur(aide, "Etiquette_A");
+        aide.startSequence()
+                .thenExecute(() -> {
+                    clic(aide, a);
+                    aide.assertTrue(enScene(a), "pas d'etiquette pendant la scene d'un coffre sans marque");
+                    a.setHealth(0);
+                })
+                .thenIdle(3).thenExecute(() -> {
+                    aide.assertTrue(!enScene(a), "l'etiquette reste apres la mort");
+                    a.setHealth(a.getMaxHealth());
+                    clic(aide, a);
+                })
+                .thenIdle(10).thenExecute(() -> {
+                    Trouvaille.depart(new PlayerEvent.PlayerLoggedOutEvent(a));
+                    aide.assertTrue(!enScene(a), "l'etiquette reste apres une deconnexion");
+                    a.addTag("donjon_trouvaille");
+                    NeoForge.EVENT_BUS.post(new PlayerEvent.PlayerLoggedInEvent(a));
+                    aide.assertTrue(!enScene(a), "l'etiquette sauvee par un arret brutal reste au retour du joueur");
+                    a.addTag("donjon_trouvaille");
+                    NeoForge.EVENT_BUS.post(new PlayerEvent.PlayerRespawnEvent(a, false));
+                    aide.assertTrue(!enScene(a), "l'etiquette recopiee du mort reste apres la reapparition");
+                }).thenSucceed();
     }
 
     /** Sac plein : l'objet tombe aux pieds du joueur, reserve a lui (sinon un autre le ramasse et le joueur, compte comme servi, reste sans grappin). */
