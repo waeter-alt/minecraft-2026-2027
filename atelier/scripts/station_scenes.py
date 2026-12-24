@@ -107,6 +107,8 @@ def fonctions():
                   "execute unless score #libre cine matches 0 run scoreboard players set #attente station 1"]
         if nom == "depart":
             lignes.insert(1, "scoreboard players set #dep station 1")
+        if nom == "levier_sas":                      # elle a pu attendre au casier (voir station_tick) : on ne montre pas un levier deja tire
+            lignes[1:1] = ["scoreboard players set #sclev station 0", "execute if score #sasp station matches 1 run return 0"]
         if nom in ETAPES:
             lignes += [f"scoreboard players set #etape station {ETAPES[nom]}", "scoreboard players set #calme station 0"]
         f[f"station_scene_{nom}"] = "\n".join(lignes) + "\n"

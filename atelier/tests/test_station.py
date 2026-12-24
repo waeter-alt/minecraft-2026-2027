@@ -1214,9 +1214,16 @@ class TestUneCapeParJoueur(unittest.TestCase):
         self.assertIn("scoreboard players set #cape station 0", reset)
         self.assertIn("scoreboard players add station butin 1", reset)       # le tour que lit la marque : le mod oublie ses servis lui aussi
 
+    def test_la_scene_du_levier_attend_ceux_qui_prennent_leur_cape(self):
+        """Le mod étiquette donjon_trouvaille un joueur pendant sa scène devant le casier. Une seule ligne attend, et seulement la scène du levier."""
+        centre = ds.txt(tuple(v + 0.5 for v in INFOS["casier"]))
+        attend = [l for t in F.values() for l in t.splitlines() if "tag=donjon_trouvaille" in l]
+        self.assertEqual(attend, [f"execute if score #sclev station matches 1 positioned {centre} if entity @a[tag=donjon_trouvaille,distance=..8] "
+                                  "run schedule function atelier:station_scene_levier_sas 20t"])
+        self.assertIn("scoreboard players set #sclev station 0", lignes("station_reset"))
+
     def test_aucune_cinematique_n_arrache_un_joueur_a_sa_cape(self):
-        """La scène du levier part dès le premier servi : un autre joueur peut être en pleine scène devant le casier (le mod le tient en place et
-        lui met l'étiquette donjon_trouvaille). Aucune cinématique ne le prend : elle le passerait en spectateur."""
+        """Celle du Sas, par exemple, si le premier servi court au levier pendant la scène d'un autre : elle le passerait en spectateur."""
         debuts = [n for n in F if n.startswith("station_cine_debut_")]
         self.assertGreater(len(debuts), 15)
         for n in debuts:
@@ -1234,18 +1241,19 @@ class PetitMonde:
     """Juste assez de Minecraft pour exécuter les vraies lignes du datapack autour du casier et du levier du Sas : scores, blocs, NBT, fonctions
     programmées. Une ligne qu'il ne sait pas lire est une erreur. Le mod, lui, est imité (`servis`) : ce qu'il fait à la fin de la scène."""
     CASIER, LEVIER = ds.txt(INFOS["casier"]), ds.txt(INFOS["levier_sas"])
-    SUJET = (CASIER, LEVIER, "#cape ", "#vest ", "#sasp ", "station_scene_levier_sas", "station butin")
+    SUJET = (CASIER, LEVIER, "#cape ", "#vest ", "#sasp ", "#sclev ", "station_scene_levier_sas", "station_cine_debut_levier_sas", "station butin")
 
     def __init__(self):
         self.scores, self.blocs, self.nbt, self.prevues, self.appels, self.capes = {}, {}, {}, {}, [], {}
         self.loin = set()                                                # les cases trop loin des joueurs, donc pas chargées
         self.commandes = {}                                              # les données de chaque setblock, lues une seule fois comme dans une vraie fonction
+        self.scenes = {}                                                 # les scènes du mod en cours devant le casier (voir ouvre)
 
     def fonction(self, nom):
         self.appels.append(nom)
         for ligne in lignes(nom):
-            if any(m in ligne for m in self.SUJET):
-                self.lance(ligne)
+            if any(m in ligne for m in self.SUJET) and self.lance(ligne) == "return":
+                return
 
     def tick(self, n=1):
         for _ in range(n):
@@ -1254,6 +1262,21 @@ class PetitMonde:
             for nom in [nom for nom, reste in self.prevues.items() if reste <= 0]:
                 del self.prevues[nom]
                 self.fonction(nom)
+            self.mod()
+
+    def ouvre(self, joueur, survit=True):
+        """Un joueur pas encore servi clique le casier : sa scène commence, et le mod l'étiquette donjon_trouvaille jusqu'à la fin, 100 ticks plus tard."""
+        self.scenes[joueur] = [0, self.nbt[self.CASIER], survit]
+
+    def mod(self):
+        """La fin du tick, côté mod : les scènes avancent. Joueur mort ou casier remplacé entre-temps : pas de cape."""
+        for j, scene in list(self.scenes.items()):
+            t, casier, survit = scene
+            scene[0] += 1
+            if t >= 100:
+                del self.scenes[j]
+                if survit and self.nbt[self.CASIER] is casier:
+                    self.servis(j)
 
     def lance(self, ligne):
         mots = ligne.split(" ")
@@ -1278,6 +1301,9 @@ class PetitMonde:
                     bas, points, haut = mots[5].partition("..")
                     v, n = self.scores.get((mots[2], mots[3]), 0), 6
                     vrai = int(bas or -2 ** 31) <= v <= int((haut if points else bas) or 2 ** 31)
+                elif mots[1] == "entity":
+                    self.assert_(mots[2] == "@a[tag=donjon_trouvaille,distance=..8]", ligne)
+                    vrai, n = bool(self.scenes), 3
                 elif mots[1] == "loaded":
                     vrai, n = " ".join(mots[2:5]) not in self.loin, 5
                 elif mots[1] == "block":
@@ -1294,6 +1320,8 @@ class PetitMonde:
                     return
                 mots = mots[n:]
             mots = mots[1:]
+        if mots[0] == "return":
+            return "return"
         if mots[0] == "function":
             self.fonction(mots[1].split(":")[1])
         elif mots[:3] == ["scoreboard", "players", "set"]:
@@ -1361,7 +1389,7 @@ class TestTroisJoueursAuCasier(unittest.TestCase):
     def verifie(self, m, tours=1):
         self.assertEqual(m.capes, {"a": tours, "b": tours, "c": tours})
         self.assertEqual(m.appels.count("station_cape_prise"), tours)
-        self.assertEqual(m.appels.count("station_scene_levier_sas"), tours)
+        self.assertEqual(m.appels.count("station_cine_debut_levier_sas"), tours)
         self.assertTrue(m.blocs[m.LEVIER].startswith("donjon:levier_station["))
 
     def test_servis_un_par_un(self):
@@ -1380,6 +1408,76 @@ class TestTroisJoueursAuCasier(unittest.TestCase):
         m.servis("a", "b", "c")
         m.tick(30)
         self.verifie(m)
+
+    def attend_la_scene(self, m, au_plus=400):
+        """Avance jusqu'à la scène du levier ; renvoie les ticks passés."""
+        for n in range(1, au_plus):
+            m.tick()
+            if "station_cine_debut_levier_sas" in m.appels:
+                return n
+        self.fail("la scène du levier n'est jamais partie")
+
+    def test_seul_la_scene_du_levier_part_une_seconde_apres_la_cape(self):
+        """Rien ne change en solo : le levier dès la cape, sa scène une seconde après (le temps de rendre la vue au joueur, Luca, 16/12)."""
+        m = self.monde()
+        m.ouvre("a")
+        m.tick(101)                                                      # la scène du mod finit : sa cape
+        self.assertEqual(m.capes, {"a": 1})
+        m.tick()
+        self.assertEqual(m.appels.count("station_cape_prise"), 1)
+        self.assertEqual(self.attend_la_scene(m), 19)
+
+    def test_la_scene_du_levier_attend_que_tout_le_monde_ait_sa_cape(self):
+        """À trois, chacun ouvre le casier à quelques secondes d'écart. Partie dès le premier servi, la scène arrachait les autres à la leur pendant
+        un quart de seconde, et ils ne la voyaient pas (vu sur le serveur d'essai, 24/12). Même un clic juste avant qu'elle parte la retient."""
+        for ecart in (15, 40, 80, 105, 115, 119):
+            m = self.monde()
+            for j in "abc":
+                m.tick(ecart if m.capes or m.scenes else 0)
+                m.ouvre(j)
+            while m.scenes:
+                self.assertNotIn("station_cine_debut_levier_sas", m.appels, ecart)
+                self.assertEqual(m.blocs[m.LEVIER].startswith("donjon:levier_station["), "station_cape_prise" in m.appels)      # le levier, lui, n'attend pas
+                m.tick()
+            self.assertIn(self.attend_la_scene(m), (19, 20), ecart)
+            m.tick(100)
+            self.verifie(m)
+
+    def test_le_levier_tire_pendant_l_attente_annule_sa_scene(self):
+        """Le premier servi peut courir au levier pendant que les autres prennent leur cape : on ne montre plus un levier déjà tiré."""
+        m = self.monde()
+        m.ouvre("a")
+        m.tick(60)
+        m.ouvre("b")
+        m.tick(60)
+        self.assertEqual(m.capes, {"a": 1})
+        m.blocs[m.LEVIER] = m.blocs[m.LEVIER].replace("powered=false", "powered=true")
+        m.tick(200)
+        self.assertEqual(m.appels.count("station_levier_sas"), 1)
+        self.assertNotIn("station_cine_debut_levier_sas", m.appels)
+
+    def test_un_retardataire_ne_rejoue_pas_la_scene(self):
+        m = self.monde()
+        m.servis("a")
+        m.tick(30)
+        m.ouvre("b")
+        m.tick(200)
+        self.assertEqual(m.capes, {"a": 1, "b": 1})
+        self.assertEqual(m.appels.count("station_cine_debut_levier_sas"), 1)
+
+    def test_une_remise_a_zero_pendant_l_attente_oublie_la_scene(self):
+        m = self.monde()
+        m.ouvre("a")
+        m.tick(60)
+        m.ouvre("b")
+        m.tick(60)
+        m.fonction("station_reset")
+        m.tick(100)
+        m.scores["#vest", "station"] = 1
+        m.ouvre("c", survit=False)                                       # le mod ne donne rien à un joueur mort en pleine scène : toujours pas de levier
+        m.tick(200)
+        self.assertEqual(m.blocs[m.LEVIER], "minecraft:air")
+        self.assertNotIn("station_cine_debut_levier_sas", m.appels)
 
     def test_un_deuxieme_clic_ne_donne_rien(self):
         m = self.monde()
