@@ -62,7 +62,7 @@ import java.util.function.Predicate;
  * (the slope at midnight): the outline before any click; {@code terra-aplanir} (a gesture done, the outline over its
  * result), {@code terra-aplanir-cible} (a gesture still held: the ring at the height aimed at), {@code terra-lisser} (on the
  * slope's eastern cliff), {@code terra-elever}, {@code terra-creuser} (left and right button held three seconds on the flat),
- * {@code terra-bloque} (half of the brush over deep water: red columns, and the red outline of a pass the server refused), {@code terra-shaders} (the slope by day under Solas, turned off after the capture);</li>
+ * {@code terra-bloque} (the brush at the edge of deep water, and the red outline of a pass the server refused, forced), {@code terra-shaders} (the slope by day under Solas, turned off after the capture);</li>
  * <li>{@code aerienne-jour}, {@code aerienne-nuit}, {@code aerienne-nuit-pluie}: the same framing over the town, at noon, at
  * midnight, at midnight under a thunderstorm; {@code temoin-nuit-pluie}: the same scene seen from the same place outside the
  * aerial view (spectator). These last ones go last: they leave rain behind, which takes five seconds to stop, and the witness

@@ -22,6 +22,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SnowyDirtBlock;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.loading.FMLEnvironment;
@@ -771,7 +772,27 @@ public final class TerritoireLisse
                             balayes++;
                         }
                     }
+                    if (passeBalai > 0 && libre[x - zone.minX() + largeur * (z - zone.minZ())])
+                    {
+                        enneiger(x, z);
+                    }
                 }
+            }
+        }
+
+        /** Là où le biome a de la neige au sol, l'ombre des arbres abattus n'en avait pas : un damier d'herbe et de neige. */
+        private void enneiger(final int x, final int z)
+        {
+            final BlockPos p = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, new BlockPos(x, 0, z));
+            if (!level.getBlockState(p).isAir() || !level.getBiome(p).value().shouldSnow(level, p))
+            {
+                return;
+            }
+            level.setBlock(p, Blocks.SNOW.defaultBlockState(), Terrassier.DRAPEAUX);
+            final var sol = level.getBlockState(p.below());
+            if (sol.hasProperty(SnowyDirtBlock.SNOWY))
+            {
+                level.setBlock(p.below(), sol.setValue(SnowyDirtBlock.SNOWY, true), Terrassier.DRAPEAUX);
             }
         }
 

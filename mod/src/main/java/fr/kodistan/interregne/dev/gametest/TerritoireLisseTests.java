@@ -151,13 +151,13 @@ public final class TerritoireLisseTests
      * seuls, étalés sur les ticks. Les chunks que le monde de GameTest n'a pas chargés sont abandonnés au bout de 60 s : le
      * fondateur n'est alors pas prévenu, puisque ce serait faux.
      */
-    @GameTest(template = "empty", batch = "territoire_ville", timeoutTicks = 2400)
+    @GameTest(template = "empty", batch = "territoire_ville", timeoutTicks = 4000)
     public static void villeFondeePlaceNette(final GameTestHelper helper)
     {
         final ServerLevel level = helper.getLevel();
         final BlockPos o = helper.absolutePos(new BlockPos(1, BAS, 1));
         final int h = o.getY();
-        terrain(level, o, (dx, dz) -> dx > 14 ? h - 8 : dx < -14 ? h + 6 : h);
+        terrain(level, o, (dx, dz) -> dx > 14 ? h - 8 : dx < -8 ? h + 6 : h);
         garder(level, o, true);
         final ServerPlayer proprio = ArenaSessionTests.join(helper, new GameProfile(UUID.randomUUID(), "territoire"));
         proprio.teleportTo(level, o.getX() + 0.5, h + 1, o.getZ() + 0.5, 0, 0);
@@ -183,34 +183,38 @@ public final class TerritoireLisseTests
             vider(level, o);
         };
         final boolean[] arrete = {false};
+        final java.util.concurrent.CompletableFuture<?>[] lumiere = {null};
         helper.onEachTick(() -> {
+            if (arrete[0])
+            {
+                // 60 000 blocs changés : la lumière en retard ferait tomber les tests d'éclairage qui suivent (la salle de tir)
+                if (lumiere[0] != null && lumiere[0].isDone())
+                {
+                    helper.succeed();
+                }
+                return;
+            }
             final TerritoireLisse.Chantier c = TerritoireLisse.de(ville.getID());
-            if (arrete[0] || c == null || !c.fini())
+            if (c == null || !c.fini())
             {
                 return;
             }
             arrete[0] = true;
             try
             {
-                final StringBuilder coupe = new StringBuilder();
-                for (int dx = -R; dx <= R; dx++)
-                {
-                    final Terrain.Probe p = Terrain.probe(level, o.getX() + dx, o.getZ());
-                    coupe.append(p.ground() - h).append(p.blocked() ? "b " : " ");
-                }
-                InterregneMod.LOGGER.info("[TerritoireLisseTests] coupe est-ouest après la fondation : {}", coupe);
-                for (final int dx : new int[] {-22, -18, 18, 22})
+                // Plus loin à l'ouest, le sol du monde de test, 13 blocs plus bas et qui n'est pas naturel, attire le terrain à lui
+                for (final int dx : new int[] {-14, -11, 18, 22})
                 {
                     check(sol(level, o, dx, 0) == h, "pas plat à " + dx + " blocs de l'hôtel de ville : " + (sol(level, o, dx, 0) - h) + " ; " + c.ligne());
                 }
                 check(c.prevenu() == (c.abandonnes() == 0), "message au fondateur faux ; " + c.ligne());
                 check(c.duree() > 1, "travaux faits d'un coup, pas étalés ; " + c.ligne());
-                helper.succeed();
             }
             finally
             {
                 fin.run();
             }
+            lumiere[0] = level.getChunkSource().getLightEngine().waitForPendingTasks(o.getX() >> 4, o.getZ() >> 4);
         });
     }
 

@@ -176,9 +176,15 @@ public final class TerraformationTests
     {
         final int[] i = {0};
         final boolean[] fini = {false};
+        final java.util.concurrent.CompletableFuture<?>[] lumiere = {null};
         s.helper.onEachTick(() -> {
             if (fini[0])
             {
+                // La lumière en retard ferait tomber les tests d'éclairage qui suivent (la salle de tir)
+                if (lumiere[0] != null && lumiere[0].isDone())
+                {
+                    s.helper.succeed();
+                }
                 return;
             }
             try
@@ -198,7 +204,7 @@ public final class TerraformationTests
             {
                 fini[0] = true;
                 nettoyer(s);
-                s.helper.succeed();
+                lumiere[0] = s.level.getChunkSource().getLightEngine().waitForPendingTasks(s.o.getX() >> 4, s.o.getZ() >> 4);
             }
         });
     }
@@ -270,7 +276,7 @@ public final class TerraformationTests
     // A1 : temps réel
 
     /** Une passe du pinceau 9 est écrite dans le monde en 2 ticks ; une du pinceau 21, en 5. */
-    @GameTest(template = "empty", batch = "terra_temps_reel", timeoutTicks = 400)
+    @GameTest(template = "empty", batch = "terra_temps_reel", timeoutTicks = 1200)
     public static void passeEcriteEnDeuxTicks(final GameTestHelper helper)
     {
         final Scene s = scene(helper, "terra_temps_reel", R, R, (dx, dz) -> 0, false);
@@ -385,7 +391,7 @@ public final class TerraformationTests
      * Un geste, puis on bâtit dessus : un bâtiment, un chemin, un bloc de joueur. L'annulation garde ces colonnes telles
      * quelles et rend les autres.
      */
-    @GameTest(template = "empty", batch = "terra_annuler_garde", timeoutTicks = 600)
+    @GameTest(template = "empty", batch = "terra_annuler_garde", timeoutTicks = 1200)
     public static void annulationGardeLesColonnesBaties(final GameTestHelper helper)
     {
         final Scene s = scene(helper, "terra_annuler_garde", R, R, (dx, dz) -> 0, false);
@@ -436,7 +442,7 @@ public final class TerraformationTests
     // A6 : une règle par test
 
     /** Un centre hors de la ville : la passe est ignorée, rien n'est empilé. */
-    @GameTest(template = "empty", batch = "terra_hors_ville", timeoutTicks = 300)
+    @GameTest(template = "empty", batch = "terra_hors_ville", timeoutTicks = 1200)
     public static void horsVilleIgnore(final GameTestHelper helper)
     {
         final Scene s = scene(helper, "terra_hors_ville", R, R, (dx, dz) -> 0, false);
@@ -454,7 +460,7 @@ public final class TerraformationTests
     }
 
     /** Un bloc de joueur posé sur le sol : sa colonne ne bouge pas, les voisines montent. */
-    @GameTest(template = "empty", batch = "terra_bloc_joueur", timeoutTicks = 300)
+    @GameTest(template = "empty", batch = "terra_bloc_joueur", timeoutTicks = 1200)
     public static void blocDeJoueurIntact(final GameTestHelper helper)
     {
         final Scene s = scene(helper, "terra_bloc_joueur", R, R, (dx, dz) -> 0, false);
@@ -471,7 +477,7 @@ public final class TerraformationTests
     }
 
     /** Un bassin de 4 de fond se comble, et l'eau ne déborde nulle part. */
-    @GameTest(template = "empty", batch = "terra_eau_profonde", timeoutTicks = 300)
+    @GameTest(template = "empty", batch = "terra_eau_profonde", timeoutTicks = 1200)
     public static void bassinComble(final GameTestHelper helper)
     {
         final Scene s = scene(helper, "terra_eau_profonde", R, R, (dx, dz) -> 0, false);
@@ -517,7 +523,7 @@ public final class TerraformationTests
     }
 
     /** « Boucher un trou gênant » : 10 blocs de fond (le plus que la scène permet), un geste, à fleur et plein jusqu'en bas. */
-    @GameTest(template = "empty", batch = "terra_trou", timeoutTicks = 300)
+    @GameTest(template = "empty", batch = "terra_trou", timeoutTicks = 1200)
     public static void trouBoucheEnUnGeste(final GameTestHelper helper)
     {
         final Scene s = scene(helper, "terra_trou", R, R, (dx, dz) -> dx * dx + dz * dz <= 25 ? -10 : 0, false);
@@ -540,7 +546,7 @@ public final class TerraformationTests
     }
 
     /** Une montagne faite à l'outil, tenue longtemps, redevient plate avec Aplanir ; aucune colonne ne reste dressée. */
-    @GameTest(template = "empty", batch = "terra_montagne", timeoutTicks = 900)
+    @GameTest(template = "empty", batch = "terra_montagne", timeoutTicks = 1200)
     public static void montagneRaideAplanie(final GameTestHelper helper)
     {
         final Scene s = scene(helper, "terra_montagne", R, R, (dx, dz) -> 0, false);
@@ -574,7 +580,7 @@ public final class TerraformationTests
      * Un bâtiment debout : ses blocs et la colonne qui les touche ne bougent pas, sa cour et le terrain que son niveau
      * suivant prendra, si ; en chantier, tout son plan est interdit.
      */
-    @GameTest(template = "empty", batch = "terra_emprise", timeoutTicks = 400)
+    @GameTest(template = "empty", batch = "terra_emprise", timeoutTicks = 1200)
     public static void batimentIntactCourLibre(final GameTestHelper helper)
     {
         final Scene s = scene(helper, "terra_emprise", R, R, (dx, dz) -> 0, false);
@@ -606,7 +612,7 @@ public final class TerraformationTests
     }
 
     /** Les colonnes d'un terrassement en cours (un chantier) sont intouchables pour la brosse. */
-    @GameTest(template = "empty", batch = "terra_chantier", timeoutTicks = 300)
+    @GameTest(template = "empty", batch = "terra_chantier", timeoutTicks = 1200)
     public static void colonneDeChantierIntacte(final GameTestHelper helper)
     {
         final Scene s = scene(helper, "terra_chantier", R, R, (dx, dz) -> 0, false);
@@ -625,7 +631,7 @@ public final class TerraformationTests
     }
 
     /** Herbes et fleurs retirées sans rien lâcher ; une vache et le joueur posés sur le pinceau finissent sur le nouveau sol. */
-    @GameTest(template = "empty", batch = "terra_vivants", timeoutTicks = 400)
+    @GameTest(template = "empty", batch = "terra_vivants", timeoutTicks = 1200)
     public static void aucunObjetEtPersonneEnseveli(final GameTestHelper helper)
     {
         final Scene s = scene(helper, "terra_vivants", R, R, (dx, dz) -> 0, false);
@@ -662,7 +668,7 @@ public final class TerraformationTests
     // A6 / A7 : façonnage, limite, bit bloque
 
     /** Un geste coupé par une déconnexion : ce qui était commencé est écrit, l'historique part ; revenu, le joueur continue. */
-    @GameTest(template = "empty", batch = "terra_deconnexion", timeoutTicks = 600)
+    @GameTest(template = "empty", batch = "terra_deconnexion", timeoutTicks = 1200)
     public static void gesteCoupeParUneDeconnexion(final GameTestHelper helper)
     {
         final Scene s = scene(helper, "terra_deconnexion", R, R, (dx, dz) -> 0, false);
@@ -695,7 +701,7 @@ public final class TerraformationTests
     }
 
     /** Rien à changer sous le pinceau : le bit {@code bloque} est levé avec la vraie raison. */
-    @GameTest(template = "empty", batch = "terra_bloque", timeoutTicks = 300)
+    @GameTest(template = "empty", batch = "terra_bloque", timeoutTicks = 1200)
     public static void interditAnnonceAvecSaRaison(final GameTestHelper helper)
     {
         final Scene s = scene(helper, "terra_bloque", R, R, (dx, dz) -> 0, false);
@@ -719,7 +725,7 @@ public final class TerraformationTests
     // E1 : tuto
 
     /** La première passe acceptée valide l'étape du tuto, même sur un sol déjà plat où elle ne change rien. */
-    @GameTest(template = "empty", batch = "terra_tuto", timeoutTicks = 300)
+    @GameTest(template = "empty", batch = "terra_tuto", timeoutTicks = 1200)
     public static void tutoValideALaPremierePasse(final GameTestHelper helper)
     {
         final Scene s = scene(helper, "terra_tuto", R, R, (dx, dz) -> 0, true);
@@ -737,14 +743,14 @@ public final class TerraformationTests
     // A6 : charge
 
     /** Le plus gros pinceau tenu 30 s par deux joueurs sur de l'herbe : temps maximal d'un tick de l'outil dans le journal du serveur. */
-    @GameTest(template = "empty", batch = "terra_tenu_herbe", timeoutTicks = 1400)
+    @GameTest(template = "empty", batch = "terra_tenu_herbe", timeoutTicks = 4000)
     public static void pinceau21TenuTrenteSecondesSurHerbe(final GameTestHelper helper)
     {
         tenu(helper, "terra_tenu_herbe", false);
     }
 
     /** Le même, en forêt : les arbres abattus passent par le même budget. */
-    @GameTest(template = "empty", batch = "terra_tenu_foret", timeoutTicks = 1400)
+    @GameTest(template = "empty", batch = "terra_tenu_foret", timeoutTicks = 4000)
     public static void pinceau21TenuTrenteSecondesEnForet(final GameTestHelper helper)
     {
         tenu(helper, "terra_tenu_foret", true);
