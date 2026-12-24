@@ -231,7 +231,9 @@ public final class RevueTutoTests
             {
                 NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(m.level, chez, m.level.getBlockState(chez), m.joueur));
             }
-            helper.assertTrue(!m.joueur.hasEffect(MobEffects.LEVITATION), "l'attaquant est projeté en l'air");
+            helper.assertTrue(!m.joueur.hasEffect(MobEffects.LEVITATION), "l'attaquant est projeté en l'air : " + m.joueur.getEffect(MobEffects.LEVITATION)
+              + ", en guerre " + fr.kodistan.interregne.politics.WarRules.enGuerreContre(m.joueur, rival) + ", déclarée " + Wars.get(m.server).between(m.ville.getID(), rival.getID())
+              + ", membre " + m.ville.getPermissions().isColonyMember(m.joueur) + ", serveur " + (m.joueur.getServer() != null));
             final var casser = new BlockEvent.BreakEvent(m.level, chez, m.level.getBlockState(chez), m.joueur);
             NeoForge.EVENT_BUS.post(casser);
             helper.assertTrue(casser.isCanceled(), "la rivale n'est plus protégée");

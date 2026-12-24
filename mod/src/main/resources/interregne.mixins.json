@@ -91,6 +91,7 @@
     "RaidManagerAccessor",
     "RaidManagerMixin",
     "AssaultTroopRaiderMixin",
+    "MangerFaceAUneHutteMixin",
     "ProtectionEnGuerreMixin",
     "RaiderColonylessMixin",
     "RecruitmentInteractionMixin",

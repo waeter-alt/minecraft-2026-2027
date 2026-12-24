@@ -226,6 +226,8 @@ public final class Walls
         final WallLayout layout = WallLayout.of(points, closed, gates, look, reader, claim, keep);
         if (layout.blocked() > 0 && !forgiving)
         {
+            InterregneMod.LOGGER.info("Muraille refusée : causes {}, tracé {} → {}, portes {} → {}", java.util.Arrays.toString(layout.causes()), trace, points, userGates,
+              layout.gates());
             refuse(player, raison(layout.causes()));
             return;
         }

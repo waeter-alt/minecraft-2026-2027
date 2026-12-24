@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.mixin;
 
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.permissions.Action;
 import com.minecolonies.core.colony.Colony;
 import com.minecolonies.core.colony.permissions.ColonyPermissionEventHandler;
@@ -65,6 +66,8 @@ public abstract class ProtectionEnGuerreMixin
       at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;addEffect(Lnet/minecraft/world/effect/MobEffectInstance;)Z"))
     private boolean interregne$pasDeLevitationEnGuerre(final LivingEntity entity, final MobEffectInstance effect)
     {
-        return !(entity instanceof Player player && WarRules.enGuerreContre(player, colony));
+        // The town he stands in, not this handler's: a town hall struck wakes the handler of every town, his own included
+        final IColony ici = com.minecolonies.api.colony.IColonyManager.getInstance().getColonyByPosFromWorld(entity.level(), entity.blockPosition());
+        return !(ici != null && entity instanceof Player player && WarRules.enGuerreContre(player, ici));
     }
 }
