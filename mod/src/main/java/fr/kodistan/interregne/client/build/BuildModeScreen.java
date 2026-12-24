@@ -960,7 +960,7 @@ public final class BuildModeScreen extends Screen
         // Taille   [−] 7 [+]
         graphics.drawString(font, "Taille", x, cy + 3, Palette.MUTED, false);
         final String valeur = Integer.toString(TerraTool.diametre());
-        final int valeurW = Math.max(font.width("21"), font.width(valeur)) + 8;
+        final int valeurW = Math.max(font.width("33"), font.width(valeur)) + 8;
         final int plusX = x + inner - 14;
         final int valeurX = plusX - TOGGLE_GAP - valeurW;
         final int moinsX = valeurX - TOGGLE_GAP - 14;
@@ -1005,7 +1005,8 @@ public final class BuildModeScreen extends Screen
         {
             return;
         }
-        final String text = TerraTool.hachuree() ? "Hachuré rouge : la brosse n'y touche pas (bâtiment, eau, hors de ta ville)"
+        final String refus = TerraTool.refus();
+        final String text = refus != null ? refus
           : TerraTool.mode() == Brosse.Mode.ELEVER ? "Élever : clic gauche · Creuser : clic droit"
             : terraIcones ? MODE_NAMES[modeIndex(TerraTool.mode())] : null;
         if (text != null)

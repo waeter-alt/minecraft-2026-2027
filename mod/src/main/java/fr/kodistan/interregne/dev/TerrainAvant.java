@@ -1,8 +1,8 @@
 package fr.kodistan.interregne.dev;
 
+import fr.kodistan.interregne.terrain.AncreSol;
 import com.ldtteam.structurize.api.RotationMirror;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
-import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import com.ldtteam.structurize.storage.StructurePacks;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
@@ -195,7 +195,7 @@ final class TerrainAvant implements ScenarioRunner.WithoutColony
         final int x = centre.getX() - plan.getSizeX() / 2 + offset.getX();
         final int z = centre.getZ() - plan.getSizeZ() / 2 + offset.getZ();
         final int sol = Terrain.probe(level, x, z).ground();
-        final BlockPos anchor = new BlockPos(x, sol + BlueprintTagUtils.getGroundAnchorOffset(plan, 1), z);
+        final BlockPos anchor = new BlockPos(x, sol + AncreSol.decalage(plan), z);
         return new Pose(spot, pack, path, anchor, sol, plan);
     }
 

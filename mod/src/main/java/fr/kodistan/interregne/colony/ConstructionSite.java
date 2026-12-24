@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.colony;
 
+import fr.kodistan.interregne.terrain.AncreSol;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
 import com.ldtteam.structurize.operations.PlaceStructureOperation;
 import com.ldtteam.structurize.placement.StructurePlacer;
@@ -16,7 +17,6 @@ import fr.kodistan.interregne.terrain.Sol;
 import fr.kodistan.interregne.terrain.SolAuto;
 import fr.kodistan.interregne.terrain.Terrassier;
 import fr.kodistan.interregne.walls.Terrain;
-import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -129,7 +129,7 @@ public final class ConstructionSite implements Site
         this.operation = new PlaceStructureOperation(new StructurePlacer(handler), player);
         this.expected = Math.max(1, countChanges(level, order.getLocation(), handler.getBluePrint()));
         this.durationTicks = durationSeconds(colony, order) * 20;
-        this.plateau = order.getLocation().getY() - BlueprintTagUtils.getGroundAnchorOffset(blueprint, 1);
+        this.plateau = order.getLocation().getY() - AncreSol.decalage(blueprint);
         this.area = areaOf(order, blueprint);
 
         final boolean leveled = order instanceof WorkOrderBuilding && order.getWorkOrderType() != WorkOrderType.REPAIR;

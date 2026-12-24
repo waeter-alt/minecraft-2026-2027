@@ -3,32 +3,37 @@ package fr.kodistan.interregne.client.build;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.IColonyView;
+import com.minecolonies.api.colony.buildings.views.IBuildingView;
+import com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.client.camera.AerialCamera;
 import fr.kodistan.interregne.client.colony.VilleJoueur;
 import fr.kodistan.interregne.terrain.Brosse;
-import fr.kodistan.interregne.terrain.RegleSol;
+import fr.kodistan.interregne.client.music.ClientMusic;
+import fr.kodistan.interregne.music.CityZone;
+import fr.kodistan.interregne.terrain.RegleBrosse;
 import fr.kodistan.interregne.terrain.Sol;
-import fr.kodistan.interregne.terrain.SondeSol;
 import fr.kodistan.interregne.terrain.TerraFinPayload;
 import fr.kodistan.interregne.terrain.TerraHistoirePayload;
 import fr.kodistan.interregne.terrain.TerraPassePayload;
+import fr.kodistan.interregne.walls.Terrain;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.util.Tuple;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
@@ -56,8 +61,8 @@ import java.util.Set;
  *   la brosse ne touchera pas hachurées de rouge (trait du bord rouge si aucune ne peut changer) ; pour Aplanir, un anneau à la hauteur visée. Rouge une demi-seconde quand le
  *   serveur dit que la passe n'a rien pu changer.</li>
  * </ul>
- * Le sol d'origine n'est connu que du serveur : ici l'aperçu part du sol actuel, la limite verticale ne se voit qu'au bit
- * {@code bloque} renvoyé.
+ * L'interdit vient de {@link RegleBrosse}, la même classe que le serveur : ce qui est hachuré est ce qu'il refusera, avec sa
+ * raison ({@link #refus}).
  */
 public final class TerraTool
 {
@@ -73,13 +78,16 @@ public final class TerraTool
     /** Les bâtiments voisins (leur emprise est intouchable) sont relus à ce rythme, ou quand le curseur s'éloigne. */
     private static final long VOISINS_MS = 2000;
     private static final int VOISINS_PORTEE = 96;
-    /** Colonne éloignée où l'on fixe la hauteur visée d'Aplanir dans un geste d'aperçu (voir {@link #geste}). */
-    private static final int LOIN = 1 << 24;
 
     private static Brosse.Mode mode = Brosse.Mode.APLANIR;
     private static int diametre = 7;
     @Nullable
     private static BlockPos cursor;
+    /** La colonne sous la souris elle-même : celle qu'on creuse. {@link #cursor} peut être celle du trou devant elle. */
+    @Nullable
+    private static BlockPos montree;
+    private static String viseeCle = "";
+    private static long viseeA;
 
     // Le geste en cours
     private static boolean tenu;
@@ -98,7 +106,8 @@ public final class TerraTool
     // Ce qui est lu du monde
     private static final Map<Long, Sol.Colonne> LUES = new HashMap<>();
     private static long luesA;
-    private static SondeSol.Intouchable intouchable = (x, z) -> true;
+    private static List<RegleBrosse.Batiment> batiments = List.of();
+    private static RegleBrosse.Terres terres = (x, z) -> Brosse.Raison.HORS_VILLE;
     private static long voisinsA;
     private static int voisinsX, voisinsZ;
 
@@ -115,6 +124,8 @@ public final class TerraTool
     private static List<float[]> hachures = List.of();
     /** Aucune colonne sous le pinceau ne peut changer : le trait du bord est rouge avant même le clic. */
     private static boolean toutInterdit;
+    /** Pourquoi : la raison la plus fréquente sous le pinceau. */
+    private static Brosse.Raison raison = Brosse.Raison.AUCUNE;
 
     // Ce que le geste a changé (partie j2 : un Aplanir ou un Lisser d'un bloc ne se voyait pas, le joueur doutait que ça marche).
     // Le sol de chaque colonne avant la première passe qui l'approche, puis les colonnes dont le sol a bougé, surlignées
@@ -124,7 +135,7 @@ public final class TerraTool
     /** Au-delà, les colonnes de plus sont ignorées : un très long geste garde un surlignage partiel plutôt que de ralentir. */
     private static final int TRACE_MAX = 8000;
     /** Le talus d'une passe déborde du pinceau : la trace prend ces colonnes de plus autour. */
-    private static final int TRACE_MARGE = 4;
+    private static final int TRACE_MARGE = Brosse.debord();
     private static final Map<Long, Integer> AVANT = new HashMap<>();
     /** {x, y, z} : une colonne dont le sol a bougé depuis le début du geste. */
     private static List<float[]> changees = List.of();
@@ -234,25 +245,147 @@ public final class TerraTool
         return !hachures.isEmpty();
     }
 
-    /** Hauteur visée d'Aplanir : celle du geste tenu, sinon celle que prendrait un clic ici ; {@link Brosse#SANS_VISEE} sinon. */
+    /** Pourquoi des colonnes sont hachurées sous le pinceau, ou pourquoi le serveur vient de refuser ; null sinon. */
+    @Nullable
+    public static String refus()
+    {
+        final Brosse.Raison r = ClientTerra.bloque() ? ClientTerra.raison() : hachuree() ? raison : Brosse.Raison.AUCUNE;
+        return switch (r)
+        {
+            case AUCUNE -> null;
+            case BATIMENT -> "En rouge : un bâtiment";
+            case CHANTIER -> "En rouge : un chantier en cours";
+            case CONSTRUCTION -> "En rouge : une construction (route, mur, bloc posé)";
+            case AUTRE_VILLE -> "En rouge : une autre ville";
+            case HORS_VILLE -> "Hors de ta ville";
+            case CITE -> "En rouge : la cité impériale";
+            case MONDE -> "En rouge : la limite du monde";
+        };
+    }
+
+    /**
+     * Hauteur visée d'Aplanir, ou le bord du trou qu'Élever bouche : celle du geste tenu, sinon celle que prendrait un clic
+     * ici ; {@link Brosse#SANS_VISEE} sinon.
+     */
     public static int visee()
     {
         if (tenu)
         {
             // Partie j3 (056) : un geste Lisser ou Élever affichait « Sol mis à 74 », la hauteur du premier clic
-            return mode == Brosse.Mode.APLANIR && !lisser ? visee : Brosse.SANS_VISEE;
+            return lisser ? Brosse.SANS_VISEE : visee;
         }
         final Brosse.Apercu a = apercu;
-        return mode == Brosse.Mode.APLANIR && a != null && !Screen.hasShiftDown() ? a.visee() : Brosse.SANS_VISEE;
+        return a != null && !Screen.hasShiftDown() ? a.visee() : Brosse.SANS_VISEE;
     }
 
     /** La souris montre ce bloc du sol (hors geste : pendant un geste, c'est le plan du premier clic qui compte). */
     public static void aim(final BlockHitResult hit)
     {
-        if (!tenu)
+        if (tenu)
         {
-            cursor = hit.getBlockPos();
+            return;
         }
+        montree = aCielOuvert(hit);
+        if (mode != Brosse.Mode.ELEVER || Screen.hasShiftDown())
+        {
+            cursor = montree;
+            return;
+        }
+        final Vec3 oeil = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        final String cle = BlockPos.containing(oeil) + "|" + BlockPos.containing(hit.getLocation()) + "|" + hit.getDirection();
+        final long now = Util.getMillis();
+        if (cursor == null || !cle.equals(viseeCle) || now - viseeA > APERCU_MS)
+        {
+            viseeCle = cle;
+            viseeA = now;
+            cursor = dansLeTrou(hit, oeil, montree);
+        }
+    }
+
+    /**
+     * Le trou que le joueur montre pour le boucher. Vu de haut, la moitié de ce qu'on voit d'un trou est sa paroi du fond, et
+     * elle appartient à la colonne d'à côté, déjà au niveau du bord : Élever faisait pousser une tour derrière le trou. On
+     * prend donc la colonne devant la paroi, puis on ramène le pinceau sous la souris à la hauteur du bord, là où le couvercle
+     * se dessine et où le geste tenu balaiera.
+     */
+    private static BlockPos dansLeTrou(final BlockHitResult hit, final Vec3 oeil, final BlockPos defaut)
+    {
+        final Level level = Minecraft.getInstance().level;
+        if (level == null)
+        {
+            return defaut;
+        }
+        BlockPos fond = defaut;
+        int bordTrou = Brosse.trou(TerraTool::lire, defaut.getX(), defaut.getZ());
+        if (bordTrou == Brosse.SANS_VISEE && hit.getDirection().getAxis().isHorizontal())
+        {
+            fond = hit.getBlockPos().relative(hit.getDirection());
+            bordTrou = Brosse.trou(TerraTool::lire, fond.getX(), fond.getZ());
+        }
+        // La lèvre du trou, trop haute pour en être le fond, ou le plat que le pinceau partage avec lui : le trou l'attire
+        final int sol = lire(defaut.getX(), defaut.getZ()).sol();
+        for (int k = 1; bordTrou == Brosse.SANS_VISEE && k <= Math.min(4, diametre / 2); k++)
+        {
+            for (final Direction d : Direction.Plane.HORIZONTAL)
+            {
+                final BlockPos pres = defaut.relative(d, k);
+                final int b = Brosse.trou(TerraTool::lire, pres.getX(), pres.getZ());
+                if (b != Brosse.SANS_VISEE && sol <= b)
+                {
+                    fond = pres;
+                    bordTrou = b;
+                    break;
+                }
+            }
+        }
+        if (bordTrou == Brosse.SANS_VISEE)
+        {
+            return defaut;
+        }
+        final Vec3 fin = hit.getLocation();
+        final double t = (bordTrou + 1.0 - oeil.y) / (fin.y - oeil.y);
+        if (oeil.y > bordTrou + 1.0 && t > 0 && t < 1)
+        {
+            final BlockPos couvercle = BlockPos.containing(oeil.lerp(fin, t));
+            if (Brosse.trou(TerraTool::lire, couvercle.getX(), couvercle.getZ()) == bordTrou)
+            {
+                return couvercle;
+            }
+        }
+        return fond;
+    }
+
+    /**
+     * La colonne que le joueur montre. Au fond d'un trou, le regard finit sous un surplomb ou sur la paroi : le sol de cette
+     * colonne-là est le haut de la falaise, et Élever poussait la falaise en laissant le trou ouvert (écran 1 du 24/12). On
+     * revient donc le long du regard jusqu'à la première colonne que rien ne surplombe.
+     */
+    private static BlockPos aCielOuvert(final BlockHitResult hit)
+    {
+        final Minecraft mc = Minecraft.getInstance();
+        final BlockPos touche = hit.getBlockPos();
+        if (mc.level == null || !surplombe(mc.level, touche.getX(), touche.getZ(), touche.getY()))
+        {
+            return touche;
+        }
+        final Vec3 oeil = mc.gameRenderer.getMainCamera().getPosition();
+        final Vec3 pas = oeil.subtract(hit.getLocation()).normalize().scale(0.5);
+        Vec3 p = hit.getLocation();
+        for (double reste = oeil.distanceTo(p); reste > 1; reste -= 0.5)
+        {
+            p = p.add(pas);
+            final BlockPos ici = BlockPos.containing(p);
+            if (!surplombe(mc.level, ici.getX(), ici.getZ(), ici.getY()))
+            {
+                return ici;
+            }
+        }
+        return touche;
+    }
+
+    private static boolean surplombe(final Level level, final int x, final int z, final int y)
+    {
+        return Terrain.probe(level, x, z).ground() >= y + Brosse.TROU_MIN;
     }
 
     // --- Geste ---
@@ -272,6 +405,10 @@ public final class TerraTool
         {
             return;
         }
+        if (bouton == 1 && montree != null)
+        {
+            cursor = montree;
+        }
         final IColonyView ville = villeEn(mc.level, cursor);
         if (ville == null)
         {
@@ -285,8 +422,15 @@ public final class TerraTool
         villeGeste = ville.getID();
         derniereVille = villeGeste;
         planY = cursor.getY() + 1.0;
-        final Sol.Colonne lue = lire(cursor.getX(), cursor.getZ());
-        visee = lue.a(Sol.INCONNU) ? cursor.getY() : lue.sol();
+        LUES.clear();
+        // La même simulation que la première passe du serveur : même hauteur visée, même bord de trou
+        voisins(mc.level, cursor, Util.getMillis());
+        visee = new Brosse.Geste(maj ? Brosse.Mode.LISSER : mode, bouton == 1 ? -1 : 1).apercu(TerraTool::lire, cursor.getX(), cursor.getZ(), diametre).visee();
+        if (!maj && mode == Brosse.Mode.ELEVER && visee != Brosse.SANS_VISEE)
+        {
+            // Un trou se bouche à son bord : c'est à cette hauteur que la souris balaie, pas au fond
+            planY = visee + 1.0;
+        }
         apercuCle = "";
         effacerTrace();
         debutA = Util.getMillis();
@@ -522,7 +666,7 @@ public final class TerraTool
         return ville != null && ville.isCoordInColony(level, pos) ? ville : null;
     }
 
-    /** Une colonne telle que le serveur la lit (même {@link SondeSol}, même règle d'intouchable), gardée quelques centaines de ms. */
+    /** Une colonne telle que le serveur la lit (même {@link RegleBrosse}), gardée quelques centaines de ms. */
     private static Sol.Colonne lire(final int x, final int z)
     {
         final Level level = Minecraft.getInstance().level;
@@ -536,8 +680,7 @@ public final class TerraTool
         {
             return connue;
         }
-        final SondeSol.Intouchable regle = intouchable;
-        final Sol.Colonne lue = SondeSol.lire(level, x, z, x, z, regle, null).en(x, z);
+        final Sol.Colonne lue = RegleBrosse.lire(level, x, z, batiments, terres);
         LUES.put(cle, lue);
         return lue;
     }
@@ -555,46 +698,47 @@ public final class TerraTool
         final IColonyView ville = IColonyManager.getInstance().getClosestColonyView(level, centre);
         if (ville == null)
         {
-            intouchable = (x, z) -> true;
+            batiments = List.of();
+            terres = (x, z) -> Brosse.Raison.HORS_VILLE;
         }
         else
         {
-            intouchable = RegleSol.intouchable(p -> ville.isCoordInColony(level, p), emprises(level, ville, centre));
+            batiments = batiments(level, ville, centre);
+            final CityZone cite = ClientMusic.cityZone();
+            final String dimension = level.dimension().location().toString();
+            terres = RegleBrosse.terres(level, ville.getID(),
+              (x, z) -> cite != null && cite.contains(dimension, x + 0.5, z + 0.5, false) ? Brosse.Raison.CITE : Brosse.Raison.AUCUNE);
         }
         LUES.clear();
     }
 
-    /**
-     * Les boîtes des bâtiments de la ville près de {@code centre}, au niveau max comme le serveur les garde
-     * ({@code Terraformation.boite}) : élargies d'un bloc par {@link RegleSol#intouchable}, elles sont intouchables.
-     */
-    public static List<BoundingBox> emprises(final Level level, final IColonyView ville, final BlockPos centre)
+    /** Les bâtiments de la ville près de {@code centre}, à leur niveau actuel, comme le serveur les prend. */
+    private static List<RegleBrosse.Batiment> batiments(final Level level, final IColonyView ville, final BlockPos centre)
     {
-        final BoundingBox pres = new BoundingBox(centre.getX() - VOISINS_PORTEE, level.getMinBuildHeight(), centre.getZ() - VOISINS_PORTEE,
-          centre.getX() + VOISINS_PORTEE, level.getMaxBuildHeight(), centre.getZ() + VOISINS_PORTEE);
-        final List<BoundingBox> boites = new ArrayList<>();
-        for (final PlacementCheck.Voisin voisin : PlacementCheck.voisins(level, ville, pres, null))
+        final List<RegleBrosse.Batiment> out = new ArrayList<>();
+        for (final IBuildingView b : ville.getBuildings())
         {
-            boites.add(voisin.existing());
+            final BlockPos p = b.getPosition();
+            if (Math.abs(p.getX() - centre.getX()) > VOISINS_PORTEE || Math.abs(p.getZ() - centre.getZ()) > VOISINS_PORTEE
+                  || !(level.getBlockEntity(p) instanceof AbstractTileEntityColonyBuilding hutte))
+            {
+                continue;
+            }
+            final Tuple<BlockPos, BlockPos> coins = hutte.getSchematicCorners();
+            if (coins != null && coins.getA() != null && coins.getB() != null)
+            {
+                out.add(new RegleBrosse.Batiment(PlacementCheck.footprint(p, coins.getA(), coins.getB()), b.getBuildingLevel() == 0 || b.hasWorkOrder()));
+            }
         }
-        return boites;
+        return out;
     }
 
     // --- Aperçu ---
 
-    /**
-     * Le geste que l'aperçu simule. Pendant un Aplanir tenu, sa hauteur visée doit rester celle du premier clic : une passe à
-     * blanc sur un sol plat à cette hauteur, très loin d'ici, la fixe sans rien toucher près du curseur.
-     */
+    /** Le geste que l'aperçu simule : celui qui est tenu garde la hauteur de son premier clic. */
     private static Brosse.Geste geste(final Brosse.Mode m, final int sens)
     {
-        final Brosse.Geste g = new Brosse.Geste(m, sens, Config.TERRA_BROSSE_LIMITE.get(), (x, z, sol) -> sol);
-        if (tenu && m == Brosse.Mode.APLANIR && visee != Brosse.SANS_VISEE)
-        {
-            final Sol.Colonne plat = new Sol.Colonne(visee, visee, 0);
-            g.passe((x, z) -> plat, LOIN, LOIN, Brosse.MIN);
-        }
-        return g;
+        return tenu ? Brosse.Geste.enCours(m, sens, visee) : new Brosse.Geste(m, sens);
     }
 
     private static void refaire(final Level level)
@@ -632,6 +776,7 @@ public final class TerraTool
         final List<float[]> t = new ArrayList<>();
         final List<float[]> h = new ArrayList<>();
         boolean libre = false;
+        final int[] raisons = new int[Brosse.Raison.values().length];
         final Set<Long> masque = new HashSet<>();
         for (final Brosse.Case k : a.masque())
         {
@@ -646,8 +791,10 @@ public final class TerraTool
             }
             final float[] teinte;
             final float alpha;
-            if (dehors || k.etat() != Brosse.Etat.LIBRE)
+            final Brosse.Raison pourquoi = dehors ? Brosse.Raison.HORS_VILLE : k.raison();
+            if (pourquoi != Brosse.Raison.AUCUNE)
             {
+                raisons[pourquoi.ordinal()]++;
                 teinte = ROUGE;
                 alpha = 0.18f;
                 h.add(new float[] {k.x(), lue.sol() + 1.025f, k.z()});
@@ -655,10 +802,10 @@ public final class TerraTool
             else
             {
                 libre = true;
-                teinte = teinte(m, sens, a.visee(), k.sol());
+                teinte = teinte(m, sens, a.visee(), k.sol(), k.cible());
                 alpha = 0.12f + 0.30f * k.poids();
             }
-            t.add(new float[] {k.x(), lue.sol() + 1.02f, k.z(), teinte[0], teinte[1], teinte[2], alpha});
+            t.add(new float[] {k.x(), dessus(m, sens, a.visee(), k, lue) + 1.02f, k.z(), teinte[0], teinte[1], teinte[2], alpha});
         }
         for (final Sol.Cible f : a.frange())
         {
@@ -684,13 +831,28 @@ public final class TerraTool
                                 | (masque.contains(((long) k.x() << 32) | ((k.z() + 1) & 0xFFFFFFFFL)) ? 0 : 8);
             if (cotes != 0)
             {
-                b.add(new float[] {k.x(), lue.sol() + 1.03f, k.z(), cotes});
+                b.add(new float[] {k.x(), dessus(m, sens, a.visee(), k, lue) + 1.03f, k.z(), cotes});
             }
         }
         teintes = t;
         bord = b;
         hachures = h;
         toutInterdit = !libre && !a.masque().isEmpty();
+        raison = Brosse.Raison.AUCUNE;
+        for (final Brosse.Raison r : Brosse.Raison.values())
+        {
+            raison = raisons[r.ordinal()] > raisons[raison.ordinal()] ? r : raison;
+        }
+    }
+
+    /**
+     * Où dessiner la colonne. Un trou qu'Élever va combler se montre comblé, à la hauteur de son bord : dessiné au fond, l'aperçu
+     * se voyait à travers la roche, posé en apparence sur le terrain d'à côté.
+     */
+    private static int dessus(final Brosse.Mode m, final int sens, final int visee, final Brosse.Case k, final Sol.Colonne lue)
+    {
+        final boolean trou = m == Brosse.Mode.ELEVER && sens > 0 && visee != Brosse.SANS_VISEE && k.raison() == Brosse.Raison.AUCUNE;
+        return trou ? Math.max(lue.sol(), visee) : lue.sol();
     }
 
     private static final float[] MONTE = {0.35f, 0.85f, 0.35f};
@@ -703,12 +865,12 @@ public final class TerraTool
     private static final float[] TRACE = {1.00f, 0.82f, 0.20f};
 
     /** Aplanir : brun là où le sol est au-dessus de la hauteur visée (il descendra), vert au-dessous ; Élever vert, Creuser brun. */
-    private static float[] teinte(final Brosse.Mode m, final int sens, final int visee, final int sol)
+    private static float[] teinte(final Brosse.Mode m, final int sens, final int visee, final int sol, final int cible)
     {
         return switch (m)
         {
             case APLANIR -> visee == Brosse.SANS_VISEE || sol == visee ? NEUTRE : sol > visee ? DESCEND : MONTE;
-            case ELEVER -> sens < 0 ? DESCEND : MONTE;
+            case ELEVER -> visee != Brosse.SANS_VISEE && cible == sol ? NEUTRE : sens < 0 ? DESCEND : MONTE;
             case LISSER -> LISSE;
         };
     }
@@ -850,6 +1012,6 @@ public final class TerraTool
     {
         final Brosse.Apercu a = apercu;
         return a == null ? "aucun aperçu" : "masque " + a.masque().size() + ", frange " + a.frange().size() + ", visée " + (a.visee() == Brosse.SANS_VISEE ? "-" : a.visee())
-                                              + ", bloquées " + a.masque().stream().filter(k -> k.etat() != Brosse.Etat.LIBRE).count() + ", tenu " + tenu;
+                                              + ", bloquées " + a.masque().stream().filter(k -> !k.libre()).count() + ", tenu " + tenu;
     }
 }

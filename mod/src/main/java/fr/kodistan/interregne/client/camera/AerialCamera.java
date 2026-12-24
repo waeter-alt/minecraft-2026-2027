@@ -39,6 +39,8 @@ public final class AerialCamera
     private static final double MIN_CLEARANCE = 5;
     /** The ground is sampled on a square this many blocks either side of the focus. */
     private static final int SAMPLE = 2;
+    /** Radius of the ring that tells a pit from low ground. */
+    private static final int RIM = 14;
     /** How many blocks of foliage a mouse ray goes through before giving up. */
     private static final int FOLIAGE_PASSES = 24;
 
@@ -209,7 +211,27 @@ public final class AerialCamera
                 }
             }
         }
-        return best;
+        return Math.max(best, pitRim(minecraft.level, x, z));
+    }
+
+    /**
+     * The lowest ground on a ring around the column. Higher than the ground below only in a pit: digging under the focus took
+     * the view down into the hole with it.
+     */
+    private static double pitRim(final Level level, final int x, final int z)
+    {
+        double lowest = Double.MAX_VALUE;
+        for (int i = 0; i < 8; i++)
+        {
+            final int bx = x + (int) Math.round(RIM * Math.cos(i * Math.PI / 4));
+            final int bz = z + (int) Math.round(RIM * Math.sin(i * Math.PI / 4));
+            if (!level.hasChunk(bx >> 4, bz >> 4))
+            {
+                return -Double.MAX_VALUE;
+            }
+            lowest = Math.min(lowest, level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz));
+        }
+        return lowest;
     }
 
     /**

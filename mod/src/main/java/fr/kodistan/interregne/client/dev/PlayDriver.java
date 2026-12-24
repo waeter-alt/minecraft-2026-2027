@@ -87,6 +87,8 @@ import java.util.Locale;
  *                              (button down at x1 y1 on the open screen, the mouse slid to x2 y2 over that many ticks, then up:
  *                               the terraforming brush; with a name, six images nom-1 to nom-6 taken during the gesture)
  * maintenir x y ticks [droit] [nom]   (the same without moving)
+ * survol x y                   (the mouse moved there and left there, no button; « survol » alone lets it go)
+ * fps 200                      (frame rate over that many ticks, average and mean of the slowest 1 %; the background cap is lifted meanwhile)
  * waitent 3000 text            (until an entity whose type id or shown name contains text is in the client's world: a caravan coming into view)
  * </pre>
  */
@@ -120,6 +122,10 @@ public final class PlayDriver
     /** The forced mouse before « glisser » took it over, given back at the end. */
     private static int[]   avantGlisser;
     private static long    ticks;
+    /** « fps » : the length of each frame, in ns, while it measures. */
+    private static final List<Long> IMAGES = new ArrayList<>();
+    private static boolean mesure;
+    private static long    derniereImage;
 
     private PlayDriver()
     {
@@ -146,6 +152,12 @@ public final class PlayDriver
             }
         }
         return active;
+    }
+
+    /** « fps » at work: the background client must not hold its frame rate down. */
+    public static boolean mesureFps()
+    {
+        return mesure;
     }
 
     private static Path dir()
@@ -183,6 +195,15 @@ public final class PlayDriver
     @SubscribeEvent
     public static void onFrame(final RenderFrameEvent.Pre event)
     {
+        if (mesure)
+        {
+            final long t = System.nanoTime();
+            if (derniereImage != 0)
+            {
+                IMAGES.add(t - derniereImage);
+            }
+            derniereImage = t;
+        }
         if (escapeOnRevive && !ArenaDeathCamera.active())
         {
             escapeOnRevive = false;
@@ -439,6 +460,30 @@ public final class PlayDriver
                     click(screen, doubleAt[0], doubleAt[1]);
                 }
                 return "ok (" + doubleAt[0] + "," + doubleAt[1] + ") ×2";
+            }
+            case "survol":
+                // The mouse stays there (forced), as a hand resting on the desk: what the hover shows can be photographed; « survol » alone lets go
+                DevOverrides.hover = a.length < 2 ? null : new int[] {Integer.parseInt(a[0]), Integer.parseInt(a[1])};
+                return "ok";
+            case "fps":
+            {
+                if (waited == 0)
+                {
+                    IMAGES.clear();
+                    derniereImage = 0;
+                    mesure = true;
+                    mc.options.enableVsync().set(false);
+                }
+                if (waited < Integer.parseInt(a[0]))
+                {
+                    return null;
+                }
+                mesure = false;
+                final List<Long> tri = IMAGES.stream().sorted(Comparator.reverseOrder()).toList();
+                final int pire = Math.max(1, tri.size() / 100);
+                return String.format(Locale.ROOT, "%d images, moyenne %.1f fps, 1 %% bas %.1f fps, pire image %.1f ms", tri.size(),
+                  1e9 / tri.stream().mapToLong(Long::longValue).average().orElse(1e9), 1e9 / tri.stream().limit(pire).mapToLong(Long::longValue).average().orElse(1e9),
+                  tri.isEmpty() ? 0 : tri.get(0) / 1e6);
             }
             case "glisser":
                 return glisser(mc, Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3]), Integer.parseInt(a[4]),

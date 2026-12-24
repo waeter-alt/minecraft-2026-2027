@@ -1,8 +1,8 @@
 package fr.kodistan.interregne.dev;
 
+import fr.kodistan.interregne.terrain.AncreSol;
 import com.ldtteam.structurize.api.RotationMirror;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
-import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import com.ldtteam.structurize.storage.StructurePackMeta;
 import com.ldtteam.structurize.storage.StructurePacks;
 import com.minecolonies.api.blocks.ModBlocks;
@@ -201,7 +201,7 @@ public final class FarmGalleryScenario implements ScenarioRunner.WithoutColony
                 return;
             }
             final Blueprint top = FarmFieldScenario.blueprint(level, pack.getName(), variant, 5);
-            final int anchorDy = BlueprintTagUtils.getGroundAnchorOffset(top, 1);
+            final int anchorDy = AncreSol.decalage(top);
             final BlockPos probe = new BlockPos(0, GROUND_Y + anchorDy, 0);
             final Tuple<BlockPos, BlockPos> corners = ColonyUtils.calculateCorners(probe, level, top, RotationMirror.NONE);
             final int minDx = Math.min(corners.getA().getX(), corners.getB().getX());

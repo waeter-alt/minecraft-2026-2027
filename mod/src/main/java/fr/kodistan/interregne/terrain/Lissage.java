@@ -1,273 +1,376 @@
 package fr.kodistan.interregne.terrain;
 
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.PriorityQueue;
+
 /**
- * Lissage léger du premier territoire, à la fondation (conception D, arbitrage 28 à 31). Noyau pur : aucune classe
- * Minecraft, tout passe en tableaux indexés {@code x + largeur * z}.
- *
- * <p>Consigne de Duncan : « pas un truc trop agressif […] mais suffisamment pour simplifier la vie du joueur ». Donc :
- * trous et fentes étroites comblés (8 blocs au plus), puis petites bosses rabotées (flou 3×3 en 2 passes, ±2 au plus).
- * Une pente régulière ne bouge pas, une falaise non plus.
- *
- * <p>Ce que l'appelant (TerritoireLisse) fournit à {@link #cibles(int[], boolean[], boolean[], int[], int[], int, int, int, int)} :
- * <ul>
- *   <li>{@code sol} : Y du plus haut bloc de sol ; sur l'eau, Y de la surface de l'eau.</li>
- *   <li>{@code fixe} : colonnes lues jamais écrites, qui servent de bord : lave, intouchable, emprise des bâtiments
- *   élargie de 10, grotte (air dans les 4 cases sous le sol), chunk non chargé. Les colonnes du bord de la grille sont
- *   toujours fixes.</li>
- *   <li>{@code ancre} (ou {@code null}) : tronc d'un arbre gardé et bloc non naturel. Fixes, élargies de 2 (arbitrage 30).</li>
- *   <li>{@code eau} (ou {@code null}) : Y de la surface de l'eau, {@link #AUCUNE} ailleurs. Une colonne d'eau est fixe ;
- *   une voisine n'a jamais de cible sous la surface + 1, et une berge déjà plus basse n'est jamais abaissée (arbitrage 29).</li>
- *   <li>{@code airFlanc} (ou {@code null}) : Y le plus haut d'une case d'air souterraine (sous le sol de sa propre colonne)
- *   qui touche le flanc de la colonne, {@link #AUCUNE} sinon. Une colonne à combler qui a de l'air à son flanc sous le
- *   niveau du comblement est laissée : c'est une entrée de grotte (arbitrage 28).</li>
- * </ul>
- * Lissage lui-même rend fixes : l'eau, les ancres élargies, un trou plus profond que {@code combleMax} (ravin) et une
- * falaise (écart de 4 ou plus dans le voisinage 3×3 après comblement, élargie d'une colonne).
+ * Le terrain d'une ville qu'on fonde. Noyau pur : des hauteurs en entrée, des hauteurs en sortie, aucune classe Minecraft.
+ * <p>
+ * Demande de Duncan (24/12/2026) : « on devait faire place nette », trous bouchés, terrain plat. Donc :
+ * <ol>
+ *   <li>autour de l'hôtel de ville, un disque entièrement plat, à sa hauteur ;</li>
+ *   <li>tout creux sec est bouché jusqu'à son bord, une mare de moins de {@link #MARE} colonnes aussi ;</li>
+ *   <li>au-delà du disque, le relief est ramené dans un cône doux ({@link #pente}), puis rejoint le terrain d'origine au bout
+ *   du territoire ;</li>
+ *   <li>un lac, une rivière, la mer restent, et aucune berge ne passe sous leur surface ; là où le sol monte, il descend
+ *   vers l'eau en pente ({@link #berges}), même dans le disque plat.</li>
+ * </ol>
+ * Ne bouge jamais : ce que l'appelant marque {@link Grille#fixe}.
  */
 public final class Lissage
 {
-    /** Pas d'eau, pas d'air au flanc. */
-    public static final int AUCUNE = Integer.MIN_VALUE;
+    /** Une étendue d'eau plus petite que ça, d'un seul tenant, est une mare : bouchée. */
+    public static final int MARE = 150;
+    /** Un creux plus vaste que ça est une vallée : seul le cône la rattrape. */
+    private static final int VALLEE = 2500;
+    /** Largeur de la fin du territoire, où le terrain d'origine revient. */
+    private static final int RACCORD = 22;
+    private static final double PENTE = 0.35;
+    /** Autour d'une construction qui reste (un village), le sol la rejoint à 45° au plus sur cette distance. */
+    private static final int ABORDS = 12;
+    /** Au-delà de cette distance d'une eau qui reste, sa berge est finie. */
+    private static final int BERGE = 40;
+    private static final int[][] COTES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
-    /** Écart dans le 3×3 à partir duquel c'est une falaise (conception D). */
-    static final int FALAISE = 4;
-    /** Élargissement autour d'un arbre gardé ou d'un bloc non naturel (arbitrage 30). */
-    static final int ELARGI = 2;
-    /** Largeur de chaque côté d'un « pont » : une fente de 5 colonnes au plus se comble. */
-    private static final int PONT = 3;
-    private static final int[][] AXES = { { 1, 0 }, { 0, 1 }, { 1, 1 }, { 1, -1 } };
+    /**
+     * Une grille de colonnes, rangée par z puis x.
+     *
+     * @param sol       hauteur du sol, ou de la surface de l'eau
+     * @param lit       fond sous l'eau, égal au sol ailleurs
+     * @param eau       eau ou lave en surface
+     * @param fixe      colonne qui ne bougera pas
+     * @param construit parmi les fixes, celles d'une construction : le sol autour la rejoint
+     */
+    public record Grille(int largeur, int profondeur, int[] sol, int[] lit, boolean[] eau, boolean[] fixe, boolean[] construit)
+    {
+        public Grille(final int largeur, final int profondeur)
+        {
+            this(largeur, profondeur, new int[largeur * profondeur], new int[largeur * profondeur], new boolean[largeur * profondeur],
+              new boolean[largeur * profondeur], new boolean[largeur * profondeur]);
+        }
+    }
 
     private Lissage()
     {
     }
 
-    /** Forme courte : ni ancre, ni eau, ni air au flanc ; comblement 8, écart 2. */
-    public static int[] cibles(int[] sol, boolean[] fixe, int largeur, int profondeur)
+    /** Écart permis à la hauteur de l'hôtel de ville, à cette distance de lui. */
+    static double pente(final double distance, final int plat, final int rayon)
     {
-        return cibles(sol, fixe, null, null, null, largeur, profondeur, 8, 2);
-    }
-
-    /**
-     * Hauteur cible de chaque colonne (égale à {@code sol} quand rien ne change). Même entrée, même sortie.
-     *
-     * @param combleMax {@code Config.TERRA_COMBLE_MAX} (8)
-     * @param ecartMax  écart maximal à la hauteur après comblement (2)
-     */
-    public static int[] cibles(int[] sol, boolean[] fixe, boolean[] ancre, int[] eau, int[] airFlanc,
-                               int largeur, int profondeur, int combleMax, int ecartMax)
-    {
-        int n = largeur * profondeur;
-        if (sol.length != n || fixe.length != n)
-            throw new IllegalArgumentException("Tableaux de taille " + sol.length + "/" + fixe.length + " pour " + n);
-
-        boolean[] bloque = new boolean[n];
-        for (int z = 0; z < profondeur; z++)
-            for (int x = 0; x < largeur; x++)
-            {
-                int i = x + largeur * z;
-                bloque[i] = fixe[i] || x == 0 || z == 0 || x == largeur - 1 || z == profondeur - 1
-                        || (eau != null && eau[i] != AUCUNE);
-            }
-        if (ancre != null)
-            marquerAutour(ancre, bloque, largeur, profondeur, ELARGI);
-
-        // 1. Trous et fentes : le plus haut des 4 ponts (x, z, deux diagonales), si le trou n'est pas un ravin.
-        int[] h1 = sol.clone();
-        for (int z = 0; z < profondeur; z++)
-            for (int x = 0; x < largeur; x++)
-            {
-                int i = x + largeur * z;
-                if (bloque[i])
-                    continue;
-                int pont = sol[i];
-                for (int[] axe : AXES)
-                {
-                    int a = maxCote(sol, largeur, profondeur, x, z, -axe[0], -axe[1]);
-                    int b = maxCote(sol, largeur, profondeur, x, z, axe[0], axe[1]);
-                    if (a != AUCUNE && b != AUCUNE)
-                        pont = Math.max(pont, Math.min(a, b));
-                }
-                if (pont == sol[i])
-                    continue;
-                if (pont - sol[i] > combleMax || (airFlanc != null && airFlanc[i] != AUCUNE && airFlanc[i] < pont))
-                    bloque[i] = true;
-                else
-                    h1[i] = pont;
-            }
-
-        // Falaise : jugée après comblement, pour qu'une fente comblée n'en soit plus une.
-        boolean[] falaise = new boolean[n];
-        for (int z = 0; z < profondeur; z++)
-            for (int x = 0; x < largeur; x++)
-            {
-                int i = x + largeur * z;
-                for (int dz = -1; dz <= 1 && !falaise[i]; dz++)
-                    for (int dx = -1; dx <= 1; dx++)
-                    {
-                        int vx = x + dx, vz = z + dz;
-                        if (vx < 0 || vz < 0 || vx >= largeur || vz >= profondeur)
-                            continue;
-                        if (Math.abs(h1[vx + largeur * vz] - h1[i]) >= FALAISE)
-                        {
-                            falaise[i] = true;
-                            break;
-                        }
-                    }
-            }
-        marquerAutour(falaise, bloque, largeur, profondeur, 1);
-
-        // 2. Flou 3×3 (poids 4, 2, 1), deux passes ; les colonnes bloquées gardent leur hauteur et servent de bord.
-        double[] h = new double[n];
-        for (int i = 0; i < n; i++)
-            h[i] = bloque[i] ? sol[i] : h1[i];
-        for (int passe = 0; passe < 2; passe++)
+        if (distance <= plat)
         {
-            double[] suivant = h.clone();
-            for (int z = 1; z < profondeur - 1; z++)
-                for (int x = 1; x < largeur - 1; x++)
-                {
-                    int i = x + largeur * z;
-                    if (bloque[i])
-                        continue;
-                    double somme = 0;
-                    for (int dz = -1; dz <= 1; dz++)
-                        for (int dx = -1; dx <= 1; dx++)
-                            somme += h[(x + dx) + largeur * (z + dz)] * poids(dx, dz);
-                    suivant[i] = somme / 16.0;
-                }
-            h = suivant;
+            return 0;
         }
-
-        // 3. Arrondi, borné à ±ecartMax autour de h1, puis la règle de la rive.
-        int[] cible = sol.clone();
-        for (int z = 0; z < profondeur; z++)
-            for (int x = 0; x < largeur; x++)
-            {
-                int i = x + largeur * z;
-                if (bloque[i])
-                    continue;
-                int c = (int) Math.round(h[i]);
-                c = Math.max(h1[i] - ecartMax, Math.min(h1[i] + ecartMax, c));
-                if (eau != null)
-                {
-                    int rive = rive(eau, largeur, profondeur, x, z);
-                    if (rive != AUCUNE)
-                        c = Math.max(c, Math.min(h1[i], rive + 1));
-                }
-                cible[i] = c;
-            }
-        sansMarche(sol, cible, largeur, profondeur);
-        return cible;
+        final double fin = Math.max(0, distance - (rayon - RACCORD));
+        return PENTE * (distance - plat) + 0.12 * fin * fin;
     }
 
     /**
-     * Passe finale : aucune marche de plus d'un bloc qui n'existait pas. Une colonne modifiée dont l'écart avec une de ses
-     * 4 voisines dépasserait {@code max(1, écart d'avant)} reprend son sol d'origine ; on recommence jusqu'à ce que plus
-     * rien ne change (une colonne remise peut en gêner une autre). Les comblements et rabotages d'une seule colonne restent.
+     * Les hauteurs voulues.
+     *
+     * @param cx,cz   le centre, dans la grille
+     * @param hauteur celle du sol de l'hôtel de ville
+     * @param plat    rayon du disque plat
+     * @param rayon   au-delà, plus rien ne bouge
      */
-    static void sansMarche(int[] sol, int[] cible, int largeur, int profondeur)
+    public static int[] cibles(final Grille g, final int cx, final int cz, final int hauteur, final int plat, final int rayon)
     {
-        java.util.ArrayDeque<Integer> file = new java.util.ArrayDeque<>();
-        for (int i = 0; i < sol.length; i++)
-            if (cible[i] != sol[i])
-                file.add(i);
+        final int largeur = g.largeur();
+        final int n = g.sol().length;
+        final boolean[] lac = lacs(g);
+        final int[] plein = boucher(g, lac);
+        final double[] but = new double[n];
+        final boolean[] libre = new boolean[n];
+        for (int i = 0; i < n; i++)
+        {
+            final double d = Math.hypot(i % largeur - cx, i / largeur - cz);
+            libre[i] = d <= rayon && !g.fixe()[i] && !lac[i];
+            final double p = pente(d, plat, rayon);
+            but[i] = libre[i] ? Math.clamp(plein[i], hauteur - p, hauteur + p) : g.sol()[i];
+        }
+        abords(g, but, libre);
+        for (int passe = 0; passe < 3; passe++)
+        {
+            adoucir(g, but, libre, cx, cz, plat);
+        }
+        berges(g, but, libre, lac);
+        final int[] out = new int[n];
+        for (int i = 0; i < n; i++)
+        {
+            out[i] = libre[i] ? (int) Math.round(but[i]) : g.sol()[i];
+        }
+        for (int i = 0; i < n; i++)
+        {
+            for (final int[] c : libre[i] ? COTES : new int[0][])
+            {
+                final int v = voisine(g, i, c);
+                if (v >= 0 && g.eau()[v] && !libre[v])
+                {
+                    out[i] = Math.max(out[i], g.sol()[v]);
+                }
+            }
+        }
+        // Une colonne seule plus haute ou plus basse que ses quatre voisines : elle les rejoint
+        for (int i = 0; i < n; i++)
+        {
+            int min = Integer.MAX_VALUE;
+            int max = Integer.MIN_VALUE;
+            boolean rive = false;
+            for (final int[] c : COTES)
+            {
+                final int v = voisine(g, i, c);
+                if (v >= 0)
+                {
+                    min = Math.min(min, out[v]);
+                    max = Math.max(max, out[v]);
+                    rive |= g.eau()[v] && !libre[v];
+                }
+            }
+            if (libre[i] && !rive && max != Integer.MIN_VALUE)
+            {
+                out[i] = Math.clamp(out[i], min, max);
+            }
+        }
+        return out;
+    }
+
+    /** Les eaux qui restent : d'au moins {@link #MARE} colonnes, ou qui sortent de la grille. */
+    static boolean[] lacs(final Grille g)
+    {
+        final int n = g.sol().length;
+        final boolean[] lac = new boolean[n];
+        final boolean[] vue = new boolean[n];
+        for (int depart = 0; depart < n; depart++)
+        {
+            if (!g.eau()[depart] || vue[depart])
+            {
+                continue;
+            }
+            final int[] file = new int[n];
+            int fin = 0;
+            boolean sort = false;
+            file[fin++] = depart;
+            vue[depart] = true;
+            for (int k = 0; k < fin; k++)
+            {
+                for (final int[] c : COTES)
+                {
+                    final int v = voisine(g, file[k], c);
+                    sort |= v < 0;
+                    if (v >= 0 && g.eau()[v] && !vue[v])
+                    {
+                        vue[v] = true;
+                        file[fin++] = v;
+                    }
+                }
+            }
+            for (int k = 0; k < fin && (sort || fin >= MARE); k++)
+            {
+                lac[file[k]] = true;
+            }
+        }
+        return lac;
+    }
+
+    /** Le terrain, creux et mares remplis jusqu'à leur bord (inondation depuis le tour de la grille et les lacs). */
+    static int[] boucher(final Grille g, final boolean[] lac)
+    {
+        final int n = g.sol().length;
+        final int[] plein = new int[n];
+        final boolean[] vue = new boolean[n];
+        final PriorityQueue<int[]> file = new PriorityQueue<>(Comparator.<int[]>comparingInt(a -> a[1]).thenComparingInt(a -> a[0]));
+        for (int i = 0; i < n; i++)
+        {
+            final int x = i % g.largeur();
+            final int z = i / g.largeur();
+            if (lac[i] || x == 0 || z == 0 || x == g.largeur() - 1 || z == g.profondeur() - 1)
+            {
+                vue[i] = true;
+                plein[i] = g.sol()[i];
+                file.add(new int[] {i, plein[i]});
+            }
+        }
         while (!file.isEmpty())
         {
-            int i = file.poll();
-            if (cible[i] == sol[i])
-                continue;
-            int x = i % largeur, z = i / largeur;
-            boolean tenable = true;
-            for (int[] d : COTES)
+            final int[] c = file.poll();
+            for (final int[] d : COTES)
             {
-                int vx = x + d[0], vz = z + d[1];
-                if (vx < 0 || vz < 0 || vx >= largeur || vz >= profondeur)
-                    continue;
-                int v = vx + largeur * vz;
-                if (Math.abs(cible[i] - cible[v]) > Math.max(1, Math.abs(sol[i] - sol[v])))
+                final int v = voisine(g, c[0], d);
+                if (v >= 0 && !vue[v])
                 {
-                    tenable = false;
-                    break;
+                    vue[v] = true;
+                    plein[v] = Math.max(g.sol()[v], c[1]);
+                    file.add(new int[] {v, plein[v]});
                 }
             }
-            if (tenable)
-                continue;
-            cible[i] = sol[i];
-            for (int[] d : COTES)
+        }
+        // Une vallée fermée par la grille n'est pas un trou
+        final boolean[] faite = new boolean[n];
+        for (int depart = 0; depart < n; depart++)
+        {
+            if (faite[depart] || plein[depart] == g.sol()[depart])
             {
-                int vx = x + d[0], vz = z + d[1];
-                if (vx >= 0 && vz >= 0 && vx < largeur && vz < profondeur && cible[vx + largeur * vz] != sol[vx + largeur * vz])
-                    file.add(vx + largeur * vz);
+                continue;
+            }
+            final ArrayDeque<Integer> a = new ArrayDeque<>();
+            final ArrayDeque<Integer> creux = new ArrayDeque<>();
+            a.add(depart);
+            faite[depart] = true;
+            while (!a.isEmpty())
+            {
+                final int i = a.poll();
+                creux.add(i);
+                for (final int[] d : COTES)
+                {
+                    final int v = voisine(g, i, d);
+                    if (v >= 0 && !faite[v] && plein[v] != g.sol()[v])
+                    {
+                        faite[v] = true;
+                        a.add(v);
+                    }
+                }
+            }
+            if (creux.size() > VALLEE)
+            {
+                creux.forEach(i -> plein[i] = g.sol()[i]);
+            }
+        }
+        return plein;
+    }
+
+    /** Près d'une construction qui reste, le sol monte ou descend vers elle d'un bloc par colonne au plus. */
+    private static void abords(final Grille g, final double[] but, final boolean[] libre)
+    {
+        final int n = but.length;
+        final int[] pas = new int[n];
+        final int[] vers = new int[n];
+        Arrays.fill(pas, -1);
+        final ArrayDeque<Integer> file = new ArrayDeque<>();
+        for (int i = 0; i < n; i++)
+        {
+            if (g.construit()[i])
+            {
+                pas[i] = 0;
+                vers[i] = g.sol()[i];
+                file.add(i);
+            }
+        }
+        while (!file.isEmpty())
+        {
+            final int i = file.poll();
+            if (pas[i] >= ABORDS)
+            {
+                continue;
+            }
+            for (final int[] c : COTES)
+            {
+                final int v = voisine(g, i, c);
+                if (v >= 0 && pas[v] < 0)
+                {
+                    pas[v] = pas[i] + 1;
+                    vers[v] = vers[i];
+                    if (libre[v])
+                    {
+                        but[v] = Math.clamp(but[v], vers[v] - (pas[v] - 1), vers[v] + (pas[v] - 1));
+                    }
+                    file.add(v);
+                }
             }
         }
     }
-
-    private static final int[][] COTES = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
 
     /**
-     * Arbre gardé ou abattu à la fondation (arbitrage 31) : rasé jusqu'à {@code rase} blocs de l'hôtel de ville, sauf
-     * un arbre sur six ; gardé au-delà de {@code bois} ; entre les deux, une lisière progressive dont le rayon ondule de
-     * ±6 blocs (grille de 16). Déterministe par position.
+     * Au bord d'une eau qui reste, le sol ne monte que d'un bloc par colonne en s'en éloignant : rehaussé d'un coup, il
+     * finissait en mur de terre de quinze blocs au-dessus de la rivière (contre-visite du 24/12). Une berge que le monde
+     * avait déjà plus haute garde sa hauteur.
      */
-    public static boolean arbreGarde(int x, int z, int cx, int cz, int rase, int bois)
+    private static void berges(final Grille g, final double[] but, final boolean[] libre, final boolean[] lac)
     {
-        double r = Math.sqrt((double) (x - cx) * (x - cx) + (double) (z - cz) * (z - cz))
-                + 6.0 * (2.0 * Bruit.lisse(x, z, 16, SEL_LISIERE) - 1.0);
-        float tirage = Bruit.grain(x, z, SEL_ARBRE);
-        if (r >= bois)
-            return true;
-        if (r <= rase)
-            return tirage < 1f / 6f;
-        return tirage < (r - rase) / (bois - rase);
-    }
-
-    private static final int SEL_LISIERE = 0x4C15;
-    private static final int SEL_ARBRE = 0xA7B2;
-
-    private static int poids(int dx, int dz)
-    {
-        return dx == 0 && dz == 0 ? 4 : dx == 0 || dz == 0 ? 2 : 1;
-    }
-
-    /** Le plus haut des {@link #PONT} sols d'un côté, {@link #AUCUNE} si ce côté sort de la grille. */
-    private static int maxCote(int[] sol, int largeur, int profondeur, int x, int z, int dx, int dz)
-    {
-        int max = AUCUNE;
-        for (int k = 1; k <= PONT; k++)
+        final int n = but.length;
+        final int[] pas = new int[n];
+        final int[] eau = new int[n];
+        Arrays.fill(pas, -1);
+        final ArrayDeque<Integer> file = new ArrayDeque<>();
+        for (int i = 0; i < n; i++)
         {
-            int vx = x + dx * k, vz = z + dz * k;
-            if (vx < 0 || vz < 0 || vx >= largeur || vz >= profondeur)
-                break;
-            max = Math.max(max, sol[vx + largeur * vz]);
+            if (lac[i])
+            {
+                pas[i] = 0;
+                eau[i] = g.sol()[i];
+                file.add(i);
+            }
         }
-        return max;
+        while (!file.isEmpty())
+        {
+            final int i = file.poll();
+            if (pas[i] >= BERGE)
+            {
+                continue;
+            }
+            for (final int[] c : COTES)
+            {
+                final int v = voisine(g, i, c);
+                if (v >= 0 && pas[v] < 0)
+                {
+                    pas[v] = pas[i] + 1;
+                    eau[v] = eau[i];
+                    if (libre[v])
+                    {
+                        but[v] = Math.min(but[v], Math.max(eau[v] + pas[v], g.sol()[v]));
+                    }
+                    file.add(v);
+                }
+            }
+        }
     }
 
-    /** La plus haute surface d'eau dans le voisinage 3×3, {@link #AUCUNE} sinon. */
-    private static int rive(int[] eau, int largeur, int profondeur, int x, int z)
+    private static void adoucir(final Grille g, final double[] but, final boolean[] libre, final int cx, final int cz, final int plat)
     {
-        int haut = AUCUNE;
-        for (int dz = -1; dz <= 1; dz++)
-            for (int dx = -1; dx <= 1; dx++)
+        final double[] avant = but.clone();
+        for (int i = 0; i < but.length; i++)
+        {
+            final int x = i % g.largeur();
+            final int z = i / g.largeur();
+            if (!libre[i] || Math.hypot(x - cx, z - cz) <= plat)
             {
-                int vx = x + dx, vz = z + dz;
-                if (vx >= 0 && vz >= 0 && vx < largeur && vz < profondeur)
-                    haut = Math.max(haut, eau[vx + largeur * vz]);
+                continue;
             }
-        return haut;
+            double somme = 0;
+            int nombre = 0;
+            boolean pres = false;
+            for (int dz = -1; dz <= 1; dz++)
+            {
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    if (x + dx < 0 || z + dz < 0 || x + dx >= g.largeur() || z + dz >= g.profondeur())
+                    {
+                        continue;
+                    }
+                    final int v = i + dx + g.largeur() * dz;
+                    pres |= g.construit()[v];
+                    somme += avant[v];
+                    nombre++;
+                }
+            }
+            if (!pres)
+            {
+                but[i] = somme / nombre;
+            }
+        }
     }
 
-    /** Marque dans {@code sortie} chaque colonne à {@code rayon} ou moins (carré) d'une colonne vraie de {@code source}. */
-    private static void marquerAutour(boolean[] source, boolean[] sortie, int largeur, int profondeur, int rayon)
+    private static int voisine(final Grille g, final int i, final int[] c)
     {
-        for (int z = 0; z < profondeur; z++)
-            for (int x = 0; x < largeur; x++)
-            {
-                if (!source[x + largeur * z])
-                    continue;
-                for (int vz = Math.max(0, z - rayon); vz <= Math.min(profondeur - 1, z + rayon); vz++)
-                    for (int vx = Math.max(0, x - rayon); vx <= Math.min(largeur - 1, x + rayon); vx++)
-                        sortie[vx + largeur * vz] = true;
-            }
+        final int x = i % g.largeur() + c[0];
+        final int z = i / g.largeur() + c[1];
+        return x < 0 || z < 0 || x >= g.largeur() || z >= g.profondeur() ? -1 : x + g.largeur() * z;
+    }
+
+    /** Vrai si l'arbre dont le pied est là reste : au-delà du rayon, dont le bord ondule pour ne pas dessiner un cercle. */
+    public static boolean arbreGarde(final int x, final int z, final int cx, final int cz, final int rayon)
+    {
+        return Math.hypot(x - cx, z - cz) > rayon + 6 * (2 * Bruit.lisse(x, z, 9, 0xA4B) - 1);
     }
 }

@@ -2,7 +2,6 @@ package fr.kodistan.interregne.terrain;
 
 import com.ldtteam.structurize.api.RotationMirror;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
-import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.buildings.IBuilding;
@@ -213,7 +212,7 @@ public final class SolAuto
     public static Etude etudier(final ServerLevel level, @Nullable final IColony colony, final Blueprint blueprint, final String pack, final String path,
       final BlockPos pos, final RotationMirror rotMir)
     {
-        final int hauteur = pos.getY() - BlueprintTagUtils.getGroundAnchorOffset(blueprint, 1);
+        final int hauteur = pos.getY() - AncreSol.decalage(blueprint);
         final BoundingBox max = PlacementOverlap.maxLevelBox(level, blueprint, pack, path, pos, rotMir);
         final Sol.Emprise emprise = RegleSol.emprise(max);
         final List<BoundingBox> voisines = boites(level, colony, pos, max);
