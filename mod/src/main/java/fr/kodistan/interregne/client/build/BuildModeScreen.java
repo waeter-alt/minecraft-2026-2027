@@ -45,8 +45,6 @@ public final class BuildModeScreen extends Screen
     private static final long SEND_COOLDOWN_MS = 700;
     /** Under this height the shortcuts start folded: the other cards come first. */
     private static final int HELP_MIN_HEIGHT = 330;
-    /** How long after the order a red line of the server is taken for its refusal. */
-    private static final long REFUS_MS = 5000;
 
     /** Whether the column of cards is open; kept from one visit to the next. */
     private static boolean panelOpen = true;
@@ -66,10 +64,6 @@ public final class BuildModeScreen extends Screen
     /** The catalogue's building being placed ({@code "lumberjack"}), or null when not known (a path, the camp, a hut set by hand). */
     @Nullable
     private final String building;
-    /** When the last order left, while a refusal of the server may still answer it, or 0. */
-    private long ordreA;
-    /** How many of the building the colony had placed before the order. */
-    private int avantOrdre;
     /** Where the tutorial's first decoration was ordered: the world arrow shows it once the player leaves the view. */
     @Nullable
     private net.minecraft.core.BlockPos repere;
@@ -599,16 +593,21 @@ public final class BuildModeScreen extends Screen
         }
         if (BuildMode.regarde())
         {
-            final String reste = dockSerie();
-            if (reste != null)
-            {
-                renderHintPlate(graphics, left, centre, y, reste, Palette.INK);
-                return;
-            }
-            // The view stays as long as the player likes: the one way out is written where « Construire » was
+            // The view stays as long as the player likes: the way out is written where « Construire » was
             final String quitter = "Quitter (Échap)";
-            final int w = Math.min(width - PAD - left, Math.max(120, font.width(quitter) + 24));
-            button(graphics, mouseX, mouseY, centre - w / 2, y, w, DOCK_H, quitter, Ui.ButtonStyle.SECONDARY, true, this::onClose);
+            final String reste = dockSerie();
+            final String encore = !BuildMode.encore() ? null : reste != null ? reste : "Poser encore";
+            final int place = width - PAD - left;
+            final int wq = Math.min(encore == null ? place : (place - GAP) / 2, Math.max(encore == null ? 120 : 0, font.width(quitter) + 24));
+            final int we = encore == null ? 0 : Math.min((place - GAP) / 2, Math.max(80, font.width(encore) + 24));
+            final int total = wq + (encore == null ? 0 : GAP + we);
+            final int x = Mth.clamp(centre - total / 2, left, Math.max(left, width - PAD - total));
+            button(graphics, mouseX, mouseY, x, y, wq, DOCK_H, quitter, Ui.ButtonStyle.SECONDARY, true, this::onClose);
+            if (encore != null)
+            {
+                button(graphics, mouseX, mouseY, x + wq + GAP, y, we, DOCK_H, encore, reste != null ? Ui.ButtonStyle.PRIMARY : Ui.ButtonStyle.SECONDARY, true,
+                  () -> BuildMode.reprendre(false));
+            }
             return;
         }
         if (!BuildMode.placed())
@@ -1193,9 +1192,12 @@ public final class BuildModeScreen extends Screen
             BuildMode.clearMessage();
             if (forBuilding || camp)
             {
-                BuildMode.regarder(suite == PlacementClose.Suite.ENCORE);
-                ordreA = now;
-                avantOrdre = before;
+                BuildMode.regarder(suite == PlacementClose.Suite.ENCORE, before);
+                if (minecraft.screen != this)
+                {
+                    // MineColonies' camp window closes the screen on its way out: the view is the player's to leave
+                    minecraft.setScreen(this);
+                }
                 repere = ici != null && PlacementClose.decorationDemandee.getAsBoolean() ? ici : repere;
             }
             else
@@ -1222,8 +1224,7 @@ public final class BuildModeScreen extends Screen
     }
 
     /**
-     * The server refused the order (a red line by chat, nothing built): the ghost comes back where it was set down, to be
-     * moved, under the refusal.
+     * The brush, and the server's refusal of the last order ({@link BuildMode#refusRecu}).
      */
     @Override
     public void tick()
@@ -1234,21 +1235,9 @@ public final class BuildModeScreen extends Screen
             final var window = minecraft.getWindow();
             TerraTool.tick(minecraft.mouseHandler.xpos() / Math.max(1, window.getScreenWidth()), minecraft.mouseHandler.ypos() / Math.max(1, window.getScreenHeight()));
         }
-        if (ordreA == 0)
+        if (BuildMode.refusRecu())
         {
-            return;
-        }
-        if (!BuildMode.regarde() || building != null && ClientTutorial.placed(building) > avantOrdre || Util.getMillis() - ordreA > REFUS_MS)
-        {
-            ordreA = 0;
-            return;
-        }
-        final Component dit = BuildMode.recentMessage();
-        if (dit != null && refus(dit))
-        {
-            ordreA = 0;
             repere = null;
-            BuildMode.reprendre(true);
         }
     }
 
@@ -1376,7 +1365,15 @@ public final class BuildModeScreen extends Screen
                 else
                 {
                     final BlockHitResult hit = AerialCamera.pick(mouseX / (double) width, mouseY / (double) height, BuildMode.aimsAtWater());
-                    if (hit != null)
+                    if (hit != null && BuildMode.encore())
+                    {
+                        // A click on the ground beside the site asks for the next one, as « Poser encore »
+                        if (!BuildMode.surLeChantier(hit.getBlockPos()))
+                        {
+                            BuildMode.reprendre(false);
+                        }
+                    }
+                    else if (hit != null)
                     {
                         BuildMode.setDown(hit);
                     }

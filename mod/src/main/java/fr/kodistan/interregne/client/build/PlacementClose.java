@@ -20,7 +20,7 @@ public final class PlacementClose
     {
         /** The ghost is gone: there is no other one to place. */
         REGARDER,
-        /** The ghost comes back as soon as the mouse leaves the site, for the next one. */
+        /** Another may follow: « Poser encore » brings the ghost back. */
         ENCORE
     }
 

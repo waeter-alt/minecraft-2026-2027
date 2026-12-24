@@ -1,6 +1,6 @@
 # Fondation de l'hôtel de ville dans un monde neuf : la vue reste, le nom se donne par-dessus, Échap sort.
 mode creative
-tp 262 72 2835 180 20
+dire spreadplayers 262 3900 0 40 false @s
 attendre 300
 dire give @s structurize:sceptergold
 attendre 10

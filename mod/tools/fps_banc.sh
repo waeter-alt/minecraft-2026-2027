@@ -14,7 +14,13 @@ C=run/client; OUT="run/fps-banc/$NOM"
 [ -f "$C/saves/$MONDE/level.dat" ] || { echo "Monde absent : $C/saves/$MONDE (./gradlew syncEnv)"; exit 1; }
 # Client ou serveur Minecraft (pas les démons Gradle)
 jeux() { powershell.exe -NoProfile -NonInteractive -Command "(Get-CimInstance Win32_Process -Filter \"name='java.exe' or name='javaw.exe'\" | Where-Object { \$_.CommandLine -match 'modlauncher|forgeclient|forgeserver|DevLaunch|gametest' } | Measure-Object).Count" | tr -d '\r'; }
-[ "$(jeux)" = 0 ] || { echo "Un autre Minecraft tourne : mesure refusée"; exit 3; }
+joueur() { powershell.exe -NoProfile -NonInteractive -Command "(Get-CimInstance Win32_Process -Filter \"name='java.exe' or name='javaw.exe'\" | Where-Object { \$_.CommandLine -match 'mc-jouer' -and \$_.CommandLine -match 'forgeclient|DevLaunch|modlauncher' } | Measure-Object).Count" | tr -d '\r'; }
+[ "$(joueur)" = 0 ] || { echo "Quelqu'un joue depuis mc-jouer : passage refusé"; exit 3; }
+# Un scénario qui mesure attend d'être seul (un serveur de test à côté fausse tout) ; des images seules n'en ont pas besoin
+if grep -q '^mesure' "tools/fpsbanc/$SCRIPT.txt"; then
+  for i in $(seq 60); do [ "$(jeux)" = 0 ] && break; [ "$i" = 1 ] && echo "Un autre Minecraft tourne : j'attends (15 min au plus)"; sleep 15; done
+  [ "$(jeux)" = 0 ] || { echo "Un autre Minecraft tourne toujours : mesure refusée"; exit 3; }
+fi
 ROOT="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"; FLAG="$ROOT/.claude/testing.flag"
 SAUVE="$(mktemp -d)"
 cp "$C/options.txt" "$SAUVE/"; cp "$C/config/DistantHorizons.toml" "$C/config/iris.properties" "$SAUVE/"

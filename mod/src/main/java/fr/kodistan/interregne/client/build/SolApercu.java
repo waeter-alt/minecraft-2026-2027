@@ -97,6 +97,7 @@ public final class SolApercu
     private static long contexteA;
     /** Counts the published plans: whoever shows one knows when to look again ({@link #version}). */
     private static int version;
+    private static boolean hauteurProvisoire;
     @Nullable
     private static Sol.Plan plan;
     @Nullable
@@ -328,7 +329,7 @@ public final class SolApercu
      * @return {@link Sol#SANS_HAUTEUR} when the footprint has no free column read: the caller keeps the aimed height
      */
     static int hauteurConseillee(final Level level, final BoundingBox emprisePlan, final PlacementCheck.Plan planRef, final BlockPos ancre,
-      final String buildingId, final int decalage)
+      final String buildingId, final int decalage, final boolean jusquAuBout)
     {
         frais(level);
         final CleHauteur cle = new CleHauteur(emprisePlan.minX(), emprisePlan.minZ(), emprisePlan.maxX(), emprisePlan.maxZ(), planRef, buildingId, decalage);
@@ -337,7 +338,7 @@ public final class SolApercu
             return hauteurRetenue;
         }
         final Contexte[] lu = new Contexte[1];
-        final boolean complet = PlacementCheck.complet(false, () -> lu[0] = contexte(level, emprisePlan, planRef, ancre, buildingId));
+        final boolean complet = PlacementCheck.complet(jusquAuBout, () -> lu[0] = contexte(level, emprisePlan, planRef, ancre, buildingId));
         final Contexte ctx = lu[0];
         final Lecture lecture = new Lecture(ctx, 0);
         lecture.avancer(level, Long.MAX_VALUE);
@@ -354,8 +355,9 @@ public final class SolApercu
             final int borne = Config.TERRA_DECALAGE.get();
             retenue = Mth.clamp(conseillee + decalage, mediane - borne, mediane + borne);
         }
-        // A neighbour's plan is still being read: its ground may draw the height, asked again at the next move
+        // A neighbour's plan is still being read: its ground may draw the height, asked again at the next frame
         cleHauteur = complet ? cle : null;
+        hauteurProvisoire = !complet;
         hauteurRetenue = retenue;
         return retenue;
     }
@@ -479,10 +481,10 @@ public final class SolApercu
         }
     }
 
-    /** Whether the plan published is the one of the ghost where it stands now. */
-    static boolean aJour(final BoundingBox emprisePlan, final BlockPos ancre)
+    /** Whether the last height advised lacked a neighbour's plan, still being read. */
+    static boolean hauteurProvisoire()
     {
-        return clePlan != null && clePlan.ancre().equals(ancre) && clePlan.emprise().equals(emprisePlan);
+        return hauteurProvisoire;
     }
 
     static int version()

@@ -141,7 +141,7 @@ bash tools/cite_test_world.sh Cite_perf_apres                   # foule hors ent
 
 ## 3 quater. Banc de fluidité : FPS ressentis, outil de pose et jeu normal
 
-`tools/fps_banc.sh` joue un trajet fixe dans une copie du monde, client caché, et mesure le temps réel entre deux images : FPS moyen, 1 % le plus lent, pire à-coup. Un passage = une minute de mesure environ, plus le lancement. Aucun autre Minecraft ne doit tourner (le script refuse) ; un build pendant le passage écrit `POLLUE` à côté du résultat.
+`tools/fps_banc.sh` joue un trajet fixe dans une copie du monde, client caché, et mesure le temps réel entre deux images : FPS moyen, 1 % le plus lent, pire à-coup. Un passage = une minute de mesure environ, plus le lancement. Aucun autre Minecraft ne doit tourner (le script attend, puis refuse ; un parcours sans mesure n'attend pas) ; un build pendant le passage écrit `POLLUE` à côté du résultat.
 
 ```bash
 ONESHOT_SLOTS=1 bash ~/.claude/skills/oneshot/heavy.sh "banc fps" -- bash tools/fps_banc.sh pose apres-pose
@@ -151,6 +151,9 @@ ONESHOT_SLOTS=1 bash ~/.claude/skills/oneshot/heavy.sh "banc fps" -- bash tools/
 - Sans `heavy.sh` : `bash tools/fps_banc.sh pose`. Résultats : `run/fps-banc/<nom>/mesures.csv` et les captures.
 - Variables : `MONDE`, `MODESTE=1` (distance 8, 3 Go, 4 cœurs : une approximation, la carte graphique reste celle de la machine), `DH=0`, `SHADERS=1`, `COUPER="motif de jar"`, `PROFIL=1` (piles d'appels, lues par `python tools/fpsbanc/piles.py run/fps-banc/<nom> <mesure>`).
 - Scénarios : `tools/fpsbanc/*.txt`, un ordre par ligne (liste dans `client/dev/BancFps.java`).
+- `parcours` et `fondation` ne mesurent rien : ils jouent la pose à la souris (bâtiment unique, maison, pente ; hôtel de ville, `TUTO=true` pour le tuto) et laissent une capture par étape, à regarder.
+- Plusieurs passages sous un seul verrou : `bash tools/fps_lot.sh "DH=0 monde sans-dh" "PROFIL=1 pose apres-pose"`. Objets créés entre deux captures mémoire : `tools/fpsbanc/objets.py`.
+- `pose` et `parcours` visent l'emplacement 262 72 2835. Avec `Couronne_vacante` (celui d'un clone) il n'y a pas de ville autour : on mesure le fantôme et le sol, pas les fantômes voisins. Pour ceux-ci : `MONDE=<une save avec une ville à cet endroit>`.
 
 ## 3 ter. Arènes : RouteShot et PlayDriver
 

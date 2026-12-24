@@ -29,6 +29,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.lang.ref.WeakReference;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -56,13 +57,11 @@ public abstract class BlueprintRendererMixin
     private boolean interregne$sansFond;
     /** The plan, turned as it was when this mesh was last drawn. */
     @Unique
-    private int interregne$plan;
-    @Unique
     private RotationMirror interregne$rotation;
     @Unique
     private BlockPos interregne$ancre;
     @Unique
-    private static WeakReference<BlueprintRendererMixin> interregne$dernier = new WeakReference<>(null);
+    private static final Map<Integer, WeakReference<BlueprintRendererMixin>> INTERREGNE$DERNIERS = new HashMap<>();
 
     @Shadow
     private void renderBlockLayer(final RenderType type, final Matrix4f mv, final Matrix4f p, final Vector3f pos, final BlueprintPreviewData data, final Minecraft mc)
@@ -109,10 +108,14 @@ public abstract class BlueprintRendererMixin
             }
             interregne$travail = null;
         }
-        interregne$plan = plan.hashCode();
         interregne$rotation = plan.getRotationMirror();
         interregne$ancre = plan.getPrimaryBlockOffset();
-        interregne$dernier = new WeakReference<>((BlueprintRendererMixin) (Object) this);
+        final WeakReference<BlueprintRendererMixin> dernier = INTERREGNE$DERNIERS.get(plan.hashCode());
+        if (dernier == null || dernier.get() != (Object) this)
+        {
+            INTERREGNE$DERNIERS.values().removeIf(r -> r.get() == null);
+            INTERREGNE$DERNIERS.put(plan.hashCode(), new WeakReference<>((BlueprintRendererMixin) (Object) this));
+        }
     }
 
     @Inject(method = "close", at = @At("HEAD"))
@@ -128,8 +131,9 @@ public abstract class BlueprintRendererMixin
     @Unique
     private void interregne$enAttendant(final BlueprintPreviewData data, final BlockPos pos, final RenderLevelStageEvent ctx)
     {
-        final BlueprintRendererMixin ancien = interregne$dernier.get();
-        if (ancien == null || ancien.vertexBuffers == null || ancien.interregne$plan != data.getBlueprint().hashCode())
+        final WeakReference<BlueprintRendererMixin> dernier = INTERREGNE$DERNIERS.get(data.getBlueprint().hashCode());
+        final BlueprintRendererMixin ancien = dernier == null ? null : dernier.get();
+        if (ancien == null || ancien.vertexBuffers == null)
         {
             return;
         }

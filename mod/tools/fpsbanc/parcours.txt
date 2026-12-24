@@ -41,21 +41,29 @@ attendre 30
 etat
 image 06_maison_apres_construire
 souris 45 65
+attendre 160
+etat
+image 07_maison_toujours_en_vue
+souris 74 92
+attendre 5
+image 07b_survol_poser_encore
+clic 74 92
+souris 45 65
 attendre 40
 etat
-image 07_maison_fantome_revient
+image 07c_maison_fantome_revient
 touche 82
 attendre 1
 image 08_rotation_tout_de_suite
 attendre 40
 image 09_rotation_faite
-souris 68 70
-attendre 40
-clic 68 70
+touche 82
+attendre 20
+clic 45 65
 attendre 10
 image 10_pente_posee
 clic 75 92
-attendre 200
+attendre 240
 etat
 image 11_pente_construite
 touche 256

@@ -67,6 +67,11 @@ public final class FantomeEnFond
         return t;
     });
 
+    /** Grown on demand: the chunks' own sizes reserve 10 MB per ghost, and variants are flicked through. */
+    private static final int MEMOIRE = 64 * 1024;
+    /** Not drawn for this long: the player went on to another variant or side, the thread skips it. */
+    private static final long OUBLI_NS = 500_000_000L;
+
     private static long resteNs;
 
     /** What the renderer takes once ready. */
@@ -87,6 +92,7 @@ public final class FantomeEnFond
     private List<Entity> entites;
     private CompletableFuture<Map<RenderType, MeshData>> maillage;
     private Map<RenderType, ByteBufferBuilder> memoires;
+    private volatile long vuA;
 
     public FantomeEnFond(final BlueprintPreviewData apercu, final BlockPos coin)
     {
@@ -121,6 +127,7 @@ public final class FantomeEnFond
      */
     public Pret avancer()
     {
+        vuA = System.nanoTime();
         if (maillage == null)
         {
             final long debut = System.nanoTime();
@@ -134,6 +141,12 @@ public final class FantomeEnFond
         }
         try
         {
+            if (maillage.join() == null)
+            {
+                // Skipped while it was not shown, and shown again: the thread takes it back at the next frame
+                maillage = null;
+                return null;
+            }
             final Map<RenderType, VertexBuffer> tampons = new Reference2ObjectArrayMap<>(RenderType.chunkBufferLayers().size());
             maillage.join().forEach((type, mesh) -> {
                 final VertexBuffer tampon = new VertexBuffer(VertexBuffer.Usage.STATIC);
@@ -241,7 +254,7 @@ public final class FantomeEnFond
         for (final RenderType type : RenderType.chunkBufferLayers())
         {
             // Opened on the frame's thread: Iris picks the vertex format there
-            final ByteBufferBuilder memoire = new ByteBufferBuilder(type.bufferSize());
+            final ByteBufferBuilder memoire = new ByteBufferBuilder(MEMOIRE);
             memoires.put(type, memoire);
             tampons.put(type, new BufferBuilder(memoire, type.mode(), type.format()));
         }
@@ -268,6 +281,10 @@ public final class FantomeEnFond
 
     private Map<RenderType, MeshData> mailler(final Map<RenderType, BufferBuilder> tampons)
     {
+        if (System.nanoTime() - vuA > OUBLI_NS)
+        {
+            return null;
+        }
         final BlockRenderDispatcher rendu = Minecraft.getInstance().getBlockRenderer();
         final RandomSource hasard = RandomSource.create();
         final PoseStack pose = new PoseStack();
