@@ -39,4 +39,3 @@ execute in interregne:donjon_1 run fill 112 29 100 142 29 121 minecraft:grass_bl
 execute in interregne:donjon_1 run fill 143 29 -86 173 29 -56 minecraft:grass_block
 execute in interregne:donjon_1 run fill 143 29 -55 173 29 -25 minecraft:grass_block
 execute in interregne:donjon_1 run fill 143 29 -24 173 29 6 minecraft:grass_block
-execute in interregne:donjon_1 run schedule function atelier:suspendu_pose_2_9 2t
