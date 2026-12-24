@@ -1303,22 +1303,6 @@ public final class Config
       .comment("How far the player may raise or lower the advised ground height of a building (Ctrl up/down), in blocks")
       .defineInRange("decalage", 2, 0, 16);
 
-    public static final ModConfigSpec.IntValue TERRA_PINCEAU_PETIT = BUILDER
-      .comment("Terraforming tool: small brush side, in blocks")
-      .defineInRange("pinceauPetit", 3, 1, 63);
-
-    public static final ModConfigSpec.IntValue TERRA_PINCEAU_MOYEN = BUILDER
-      .comment("Terraforming tool: medium brush side, in blocks")
-      .defineInRange("pinceauMoyen", 7, 1, 63);
-
-    public static final ModConfigSpec.IntValue TERRA_PINCEAU_GRAND = BUILDER
-      .comment("Terraforming tool: large brush side, in blocks")
-      .defineInRange("pinceauGrand", 15, 1, 63);
-
-    public static final ModConfigSpec.IntValue TERRA_LIMITE = BUILDER
-      .comment("Terraforming tool: how far a column may move from its original ground, in blocks")
-      .defineInRange("limite", 4, 1, 32);
-
     public static final ModConfigSpec.IntValue TERRA_PENTE_CENTIEMES = BUILDER
       .comment("Ground under a building: gentle slope of the banks around the platform, in hundredths of a block per column (40 = 1 block every 2.5 columns); a steeper relief raises it up to 100")
       .defineInRange("penteCentiemes", 40, 10, 100);
@@ -1351,31 +1335,24 @@ public final class Config
 
     public static final ModConfigSpec.IntValue TERRA_BROSSE_MAX = BUILDER
       .comment("Terraforming brush: largest diameter, in blocks (odd)")
-      .defineInRange("brosseMax", 21, 1, 63);
-
-    public static final ModConfigSpec.IntValue TERRA_BROSSE_LIMITE = BUILDER
-      .comment("Terraforming brush: how far a column may move from its original ground, in blocks")
-      .defineInRange("brosseLimite", 12, 1, 64);
+      // Renommé de « brosseMax » (21) : une config déjà écrite aurait gardé 21
+      .defineInRange("brosseTailleMax", 33, 3, 33);
 
     public static final ModConfigSpec.IntValue TERRA_BROSSE_ANNULATIONS = BUILDER
       .comment("Terraforming brush: strokes a player can undo")
       .defineInRange("brosseAnnulations", 32, 1, 256);
 
     public static final ModConfigSpec.BooleanValue TERRA_TERRITOIRE = BUILDER
-      .comment("Smooth the first territory lightly when a town hall is founded (terrain/TerritoireLisse)")
+      .comment("Clear the first territory when a town hall is founded: flat ground, holes filled, no tree (terrain/TerritoireLisse)")
       .define("territoire", true);
 
-    public static final ModConfigSpec.IntValue TERRA_COMBLE_MAX = BUILDER
-      .comment("Territory smoothing: deepest hole or crack filled, in blocks")
-      .defineInRange("combleMax", 8, 0, 64);
+    public static final ModConfigSpec.IntValue TERRA_TERRITOIRE_PLAT = BUILDER
+      .comment("First territory: radius around the town hall made entirely flat, in blocks")
+      .defineInRange("territoirePlat", 32, 0, 64);
 
-    public static final ModConfigSpec.IntValue TERRA_RASE = BUILDER
-      .comment("Territory smoothing: trees felled up to this distance from the town hall, in blocks (one in six kept)")
-      .defineInRange("rase", 48, 0, 256);
-
-    public static final ModConfigSpec.IntValue TERRA_BOIS = BUILDER
-      .comment("Territory smoothing: beyond this distance from the town hall every tree is kept; between rase and bois, a thinning edge")
-      .defineInRange("bois", 72, 0, 256);
+    public static final ModConfigSpec.IntValue TERRA_TERRITOIRE_RAYON = BUILDER
+      .comment("First territory: up to this distance from the town hall the trees are felled and the relief eased, in blocks")
+      .defineInRange("territoireRayon", 76, 24, 80);
 
     static
     {

@@ -8,7 +8,6 @@ import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding;
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
-import fr.kodistan.interregne.colony.PlacementOverlap;
 import fr.kodistan.interregne.terrain.Brosse;
 import fr.kodistan.interregne.terrain.Faconnage;
 import fr.kodistan.interregne.terrain.Sol;
@@ -175,8 +174,6 @@ public final class TerraformationTests
 
     private static void jouer(final Scene s, final Script script)
     {
-        // Les plans des bâtiments se lisent sur un autre fil : les délais comptés en ticks partent d'une ville prête
-        script.etapes.add(0, () -> Terraformation.plansPrets(s.level, s.ville));
         final int[] i = {0};
         final boolean[] fini = {false};
         s.helper.onEachTick(() -> {
@@ -254,9 +251,9 @@ public final class TerraformationTests
         {
             final boolean debut = k == 0;
             final int[] c = centres[k];
-            sc.faire(() -> passe(s, j, id, debut, mode, bouton, d, s.x(c[0]), s.z(c[1]))).attendre(1);
+            sc.faire(() -> passe(s, j == null ? s.joueur() : j, id, debut, mode, bouton, d, s.x(c[0]), s.z(c[1]))).attendre(1);
         }
-        return sc.faire(() -> Terraformation.recevoirFin(j, new TerraFinPayload(id))).jusqua(() -> !Terraformation.actif(j));
+        return sc.faire(() -> Terraformation.recevoirFin(j == null ? s.joueur() : j, new TerraFinPayload(id))).jusqua(() -> !Terraformation.actif(j == null ? s.joueur() : j));
     }
 
     private static Script histoire(final Script sc, final Scene s, final ServerPlayer j, final boolean retablir)
@@ -408,8 +405,7 @@ public final class TerraformationTests
             s.level.setBlock(chemin, Blocks.DIRT_PATH.defaultBlockState(), Block.UPDATE_ALL);
             s.level.setBlock(new BlockPos(s.x(-3), sol(s, -3, -3) + 1, s.z(-3)), Blocks.OAK_PLANKS.defaultBlockState(), Block.UPDATE_ALL);
             final IBuilding maison = hutte(s.level, s.ville, new BlockPos(s.x(9), sol(s, 9, 0) + 1, s.z(0)), MAISON);
-            boite[0] = PlacementOverlap.existingBox(s.level, maison, new BoundingBox(s.x(-R), s.level.getMinBuildHeight(), s.z(-R), s.x(R),
-              s.level.getMaxBuildHeight(), s.z(R)));
+            boite[0] = BoundingBox.fromCorners(maison.getCorners().getA(), maison.getCorners().getB());
             // Témoin de la maison : la colonne au bord de son emprise élargie d'un bloc, montée par le geste
             temoin[0] = boite[0].minX() - 1 - s.o.getX();
             check(boite[0].minZ() - 1 <= s.z(0) && boite[0].maxZ() + 1 >= s.z(0) && sol(s, temoin[0], 0) > h,
@@ -474,57 +470,137 @@ public final class TerraformationTests
         jouer(s, sc);
     }
 
-    /** Un bassin de 4 de fond dans le pinceau : ni comblé ni creusé. */
+    /** Un bassin de 4 de fond se comble, et l'eau ne déborde nulle part. */
     @GameTest(template = "empty", batch = "terra_eau_profonde", timeoutTicks = 300)
-    public static void eauProfondeLaissee(final GameTestHelper helper)
+    public static void bassinComble(final GameTestHelper helper)
     {
         final Scene s = scene(helper, "terra_eau_profonde", R, R, (dx, dz) -> 0, false);
-        for (int dx = 1; dx <= 3; dx++)
+        for (int dx = -3; dx <= 3; dx++)
         {
-            for (int dz = -1; dz <= 1; dz++)
+            for (int dz = -3; dz <= 3; dz++)
             {
-                for (int y = s.h - 3; y <= s.h; y++)
+                for (int y = s.h - 4; y <= s.h - 1; y++)
                 {
                     s.level.setBlock(new BlockPos(s.x(dx), y, s.z(dz)), Blocks.WATER.defaultBlockState(), DRAPEAUX);
                 }
+                s.level.setBlock(new BlockPos(s.x(dx), s.h, s.z(dz)), Blocks.AIR.defaultBlockState(), DRAPEAUX);
             }
         }
         final Script sc = new Script();
-        geste(sc, s, s.joueur(), Brosse.Mode.ELEVER, 0, 9, new int[] {0, 0}, new int[] {0, 0});
-        geste(sc, s, s.joueur(), Brosse.Mode.ELEVER, 1, 9, new int[] {2, 0}, new int[] {2, 0});
-        sc.faire(() -> {
-            for (int dx = 1; dx <= 3; dx++)
+        // La moitié d'abord : l'eau qui reste doit tenir
+        geste(sc, s, s.joueur(), Brosse.Mode.APLANIR, 0, 7, new int[] {-6, 0}, new int[] {-3, 0});
+        sc.attendre(30).faire(() -> check(horsBassin(s) == 0, horsBassin(s) + " blocs d'eau hors du bassin"));
+        geste(sc, s, s.joueur(), Brosse.Mode.APLANIR, 0, 13, new int[] {-8, 0}, new int[] {0, 0});
+        sc.attendre(30).faire(() -> {
+            for (int dx = -4; dx <= 4; dx++)
             {
-                for (int dz = -1; dz <= 1; dz++)
+                for (int dz = -4; dz <= 4; dz++)
                 {
-                    final BlockPos p = new BlockPos(s.x(dx), s.h, s.z(dz));
-                    check(s.level.getBlockState(p).is(Blocks.WATER) && s.level.getBlockState(p.below(3)).is(Blocks.WATER)
-                            && s.level.getBlockState(p.above()).isAir(), "eau profonde touchée en " + dx + "," + dz);
+                    check(sol(s, dx, dz) == s.h && s.level.getFluidState(new BlockPos(s.x(dx), s.h - 2, s.z(dz))).isEmpty(),
+                      "bassin pas comblé en " + dx + "," + dz + " : sol " + (sol(s, dx, dz) - s.h));
+                }
+            }
+            check(horsBassin(s) == 0, horsBassin(s) + " blocs d'eau hors du bassin");
+        });
+        jouer(s, sc);
+    }
+
+    private static int horsBassin(final Scene s)
+    {
+        int n = 0;
+        for (final BlockPos p : BlockPos.betweenClosed(s.x(-R), s.h - 8, s.z(-R), s.x(R), s.h + 4, s.z(R)))
+        {
+            final boolean dedans = Math.abs(p.getX() - s.x(0)) <= 3 && Math.abs(p.getZ() - s.z(0)) <= 3 && p.getY() < s.h;
+            n += !dedans && !s.level.getFluidState(p).isEmpty() ? 1 : 0;
+        }
+        return n;
+    }
+
+    /** « Boucher un trou gênant » : 10 blocs de fond (le plus que la scène permet), un geste, à fleur et plein jusqu'en bas. */
+    @GameTest(template = "empty", batch = "terra_trou", timeoutTicks = 300)
+    public static void trouBoucheEnUnGeste(final GameTestHelper helper)
+    {
+        final Scene s = scene(helper, "terra_trou", R, R, (dx, dz) -> dx * dx + dz * dz <= 25 ? -10 : 0, false);
+        final Script sc = new Script();
+        geste(sc, s, s.joueur(), Brosse.Mode.ELEVER, 0, 13, new int[] {0, 0}, new int[] {3, 0}, new int[] {-3, 1}, new int[] {0, -3});
+        sc.faire(() -> {
+            for (int dx = -10; dx <= 10; dx++)
+            {
+                for (int dz = -10; dz <= 10; dz++)
+                {
+                    check(sol(s, dx, dz) == s.h, "pas à fleur en " + dx + "," + dz + " : " + (sol(s, dx, dz) - s.h));
+                    for (int y = s.h - 10; y < s.h; y++)
+                    {
+                        check(!s.level.getBlockState(new BlockPos(s.x(dx), y, s.z(dz))).isAir(), "vide sous le trou bouché");
+                    }
                 }
             }
         });
         jouer(s, sc);
     }
 
-    /** L'emprise d'une maison (au niveau max, + 1) reste telle quelle ; la colonne libre d'à côté monte. */
-    @GameTest(template = "empty", batch = "terra_emprise", timeoutTicks = 300)
-    public static void empriseDeBatimentIntacte(final GameTestHelper helper)
+    /** Une montagne faite à l'outil, tenue longtemps, redevient plate avec Aplanir ; aucune colonne ne reste dressée. */
+    @GameTest(template = "empty", batch = "terra_montagne", timeoutTicks = 900)
+    public static void montagneRaideAplanie(final GameTestHelper helper)
+    {
+        final Scene s = scene(helper, "terra_montagne", R, R, (dx, dz) -> 0, false);
+        final Script sc = new Script();
+        final int[][] tenu = new int[26][];
+        java.util.Arrays.fill(tenu, new int[] {0, 0});
+        geste(sc, s, s.joueur(), Brosse.Mode.ELEVER, 0, 7, tenu);
+        sc.faire(() -> check(sol(s, 0, 0) >= s.h + 13, "aucune limite de hauteur attendue : + " + (sol(s, 0, 0) - s.h)));
+        final List<int[]> balayage = new ArrayList<>();
+        for (int dz = -16; dz <= 16; dz += 8)
+        {
+            for (int dx = -16; dx <= 16; dx += 8)
+            {
+                balayage.add(new int[] {dx, dz});
+            }
+        }
+        geste(sc, s, s.joueur(), Brosse.Mode.APLANIR, 0, 13, balayage.toArray(new int[0][]));
+        sc.faire(() -> {
+            for (int dx = -16; dx <= 16; dx++)
+            {
+                for (int dz = -16; dz <= 16; dz++)
+                {
+                    check(sol(s, dx, dz) == s.h, "pas plat en " + dx + "," + dz + " : " + (sol(s, dx, dz) - s.h));
+                }
+            }
+        });
+        jouer(s, sc);
+    }
+
+    /**
+     * Un bâtiment debout : ses blocs et la colonne qui les touche ne bougent pas, sa cour et le terrain que son niveau
+     * suivant prendra, si ; en chantier, tout son plan est interdit.
+     */
+    @GameTest(template = "empty", batch = "terra_emprise", timeoutTicks = 400)
+    public static void batimentIntactCourLibre(final GameTestHelper helper)
     {
         final Scene s = scene(helper, "terra_emprise", R, R, (dx, dz) -> 0, false);
         final int h = s.h;
         final IBuilding maison = hutte(s.level, s.ville, s.o.atY(h + 1), MAISON);
-        final BoundingBox boite = PlacementOverlap.existingBox(s.level, maison, new BoundingBox(s.x(-R), s.level.getMinBuildHeight(), s.z(-R), s.x(R),
-          s.level.getMaxBuildHeight(), s.z(R)));
-        check(boite.getXSpan() >= 5 && boite.maxX() + 10 < s.x(R), "mise en place : boîte de la maison " + boite);
-        final int cx = boite.maxX() + 1 - s.o.getX();
+        final BoundingBox boite = BoundingBox.fromCorners(maison.getCorners().getA(), maison.getCorners().getB());
+        final int bord = boite.maxX() - s.o.getX();
+        check(bord >= 2 && bord + 6 < R, "mise en place : boîte de la maison " + boite);
         final Script sc = new Script();
-        geste(sc, s, s.joueur(), Brosse.Mode.ELEVER, 0, 15, new int[] {cx, 0}, new int[] {cx, 0});
+        // Niveau 0 : en chantier
+        geste(sc, s, s.joueur(), Brosse.Mode.ELEVER, 0, 9, new int[] {bord + 2, 0}, new int[] {bord + 2, 0});
         sc.faire(() -> {
-            for (final int x : new int[] {boite.maxX(), boite.maxX() + 1})
+            check(sol(s, bord, 0) == h, "le plan d'un bâtiment en chantier a bougé");
+            check(sol(s, bord + 2, 0) == h + 1, "le terrain à côté du chantier n'est pas monté : " + (sol(s, bord + 2, 0) - h));
+        });
+        histoire(sc, s, s.joueur(), false);
+        sc.faire(() -> maison.setBuildingLevel(1));
+        geste(sc, s, s.joueur(), Brosse.Mode.ELEVER, 0, 15, new int[] {0, 0}, new int[] {0, 0});
+        sc.faire(() -> {
+            for (final int[] c : new int[][] {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}})
             {
-                check(Terrain.probe(s.level, x, s.z(0)).ground() == h, "colonne " + x + " de l'emprise (+1) touchée");
+                check(s.level.getBlockState(new BlockPos(s.x(c[0]), h, s.z(c[1]))).is(Blocks.GRASS_BLOCK) && sol(s, c[0], c[1]) <= h + 1,
+                  "la colonne " + c[0] + "," + c[1] + " du bâtiment a bougé");
             }
-            check(sol(s, cx + 3, 0) == h + 1, "la colonne libre n'est pas montée");
+            check(s.level.getBlockState(s.o.atY(h + 1)).is(ModBlocks.blockHutHome), "la hutte a disparu");
+            check(sol(s, 2, 2) == h + 1, "la cour du bâtiment n'est pas à la brosse");
         });
         jouer(s, sc);
     }
@@ -585,19 +661,16 @@ public final class TerraformationTests
     // ---------------------------------------------------------------------------------------------------------------
     // A6 / A7 : façonnage, limite, bit bloque
 
-    /**
-     * Un geste coupé par une déconnexion : ce qui était commencé est écrit, le remblai est noté façonné ; revenu, le joueur
-     * ne dépasse pas le sol d'origine + 12, et le journal garde ce sol d'origine.
-     */
+    /** Un geste coupé par une déconnexion : ce qui était commencé est écrit, l'historique part ; revenu, le joueur continue. */
     @GameTest(template = "empty", batch = "terra_deconnexion", timeoutTicks = 600)
-    public static void faconnageEtLimiteMalgreDeconnexion(final GameTestHelper helper)
+    public static void gesteCoupeParUneDeconnexion(final GameTestHelper helper)
     {
         final Scene s = scene(helper, "terra_deconnexion", R, R, (dx, dz) -> 0, false);
         final int h = s.h;
         final GameProfile profil = s.joueur().getGameProfile();
         final int premier = prochainGeste++;
         final Script sc = new Script();
-        for (int k = 0; k < 20; k++)
+        for (int k = 0; k < 10; k++)
         {
             final boolean debut = k == 0;
             sc.faire(() -> passe(s, s.joueur(), premier, debut, Brosse.Mode.ELEVER, 0, 3, s.x(0), s.z(0))).attendre(1);
@@ -611,44 +684,33 @@ public final class TerraformationTests
             coupe[0] = sol(s, 0, 0);
             check(coupe[0] > h + 2, "mise en place : le centre n'est monté que de " + (coupe[0] - h));
             check(Faconnage.get(s.level).estFaconne(new BlockPos(s.x(0), coupe[0], s.z(0))), "le remblai d'un geste coupé n'est pas noté façonné");
-            check(Faconnage.get(s.level).origine(s.ville.getID(), s.x(0), s.z(0), -999) == h, "sol d'origine du journal faux");
             check(Terraformation.etat(s.joueur()).annulables() == 0, "l'historique a survécu à la déconnexion");
             final ServerPlayer revenu = ArenaSessionTests.join(helper, profil);
             revenu.moveTo(s.o.getX() + 0.5, h + 30, s.o.getZ() + 0.5);
             s.joueurs.set(0, revenu);
         });
-        final int second = prochainGeste++;
-        for (int k = 0; k < 60; k++)
-        {
-            final boolean debut = k == 0;
-            sc.faire(() -> passe(s, s.joueur(), second, debut, Brosse.Mode.ELEVER, 0, 3, s.x(0), s.z(0))).attendre(1);
-        }
-        sc.faire(() -> Terraformation.recevoirFin(s.joueur(), new TerraFinPayload(second))).jusqua(() -> !Terraformation.actif(s.joueur()))
-          .faire(() -> {
-              check(sol(s, 0, 0) == h + 12, "le centre est à origine + " + (sol(s, 0, 0) - h) + " au lieu de + 12");
-              check(Faconnage.get(s.level).origine(s.ville.getID(), s.x(0), s.z(0), -999) == h, "le journal a perdu le sol d'origine");
-          });
+        geste(sc, s, null, Brosse.Mode.ELEVER, 0, 3, new int[] {0, 0}, new int[] {0, 0}, new int[] {0, 0});
+        sc.faire(() -> check(sol(s, 0, 0) > coupe[0], "le joueur revenu ne peut plus rien changer"));
         jouer(s, sc);
     }
 
-    /** Un pinceau 3 tenu atteint origine + 12 et s'y arrête : les passes suivantes portent le bit {@code bloque}, sans message. */
-    @GameTest(template = "empty", batch = "terra_bloque", timeoutTicks = 400)
-    public static void limiteEtBitBloque(final GameTestHelper helper)
+    /** Rien à changer sous le pinceau : le bit {@code bloque} est levé avec la vraie raison. */
+    @GameTest(template = "empty", batch = "terra_bloque", timeoutTicks = 300)
+    public static void interditAnnonceAvecSaRaison(final GameTestHelper helper)
     {
         final Scene s = scene(helper, "terra_bloque", R, R, (dx, dz) -> 0, false);
-        final int h = s.h;
-        final int id = prochainGeste++;
-        final boolean[] vuBloque = {false};
-        final Script sc = new Script();
-        for (int k = 0; k < 60; k++)
+        for (int dx = -8; dx <= 8; dx++)
         {
-            final boolean debut = k == 0;
-            sc.faire(() -> passe(s, s.joueur(), id, debut, Brosse.Mode.ELEVER, 0, 3, s.x(0), s.z(0))).attendre(1)
-              .faire(() -> vuBloque[0] |= sol(s, 0, 0) == h + 12 && Terraformation.etat(s.joueur()).bloque());
+            for (int dz = -8; dz <= 8; dz++)
+            {
+                s.level.setBlock(new BlockPos(s.x(dx), s.h, s.z(dz)), Blocks.OAK_PLANKS.defaultBlockState(), DRAPEAUX);
+            }
         }
-        sc.faire(() -> {
-            check(sol(s, 0, 0) == h + 12, "le centre est à + " + (sol(s, 0, 0) - h) + " au lieu de + 12");
-            check(vuBloque[0], "le bit bloque n'a jamais été levé à la limite");
+        final int id = prochainGeste++;
+        final Script sc = new Script();
+        sc.faire(() -> passe(s, s.joueur(), id, true, Brosse.Mode.APLANIR, 0, 3, s.x(0), s.z(0))).attendre(3).faire(() -> {
+            check(Terraformation.etat(s.joueur()).bloque(), "le bit bloque n'est pas levé");
+            check(Terraformation.etat(s.joueur()).raison() == Brosse.Raison.CONSTRUCTION.ordinal(), "raison " + Terraformation.etat(s.joueur()).raison());
         }).faire(() -> Terraformation.recevoirFin(s.joueur(), new TerraFinPayload(id))).jusqua(() -> !Terraformation.actif(s.joueur()));
         jouer(s, sc);
     }
@@ -717,8 +779,7 @@ public final class TerraformationTests
         final int idB = prochainGeste++;
         final int duree = 600;
         final Script sc = new Script();
-        // Le premier geste lit les plans des bâtiments, comme au démarrage du serveur : ces ticks-là sont mesurés aussi
-        sc.attendre(5).faire(Terraformation::remettreMesure).faire(Terraformation::oublierPlans);
+        sc.attendre(5).faire(Terraformation::remettreMesure);
         for (int t = 0; t < duree; t++)
         {
             final boolean debut = t == 0;
@@ -907,6 +968,7 @@ public final class TerraformationTests
         }
         b.setStructurePack(PACK);
         b.setBlueprintPath(chemin);
+        ((com.minecolonies.core.colony.buildings.AbstractBuilding) b).calculateCorners();
         return b;
     }
 

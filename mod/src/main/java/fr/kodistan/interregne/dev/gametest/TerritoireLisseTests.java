@@ -9,10 +9,13 @@ import com.minecolonies.api.eventbus.events.colony.ColonyCreatedModEvent;
 import com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding;
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
-import fr.kodistan.interregne.terrain.Lissage;
+import fr.kodistan.interregne.terrain.Foret;
 import fr.kodistan.interregne.terrain.TerritoireLisse;
 import fr.kodistan.interregne.walls.Terrain;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.data.worldgen.features.TreeFeatures;
+import net.minecraft.util.RandomSource;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -22,7 +25,6 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -31,12 +33,10 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Le premier territoire lissé à la fondation (chantier terraformation, T8 ; conception G et arbitrage 28 à 33) : bosse
- * rabotée, fente comblée ; falaise, eau, grotte et entrée de galerie intactes ; arbre du centre abattu entier, arbre de la
- * forêt gardé avec son sol ; une seule fois par endroit ; et la vraie chaîne (ville fondée → hôtel de ville → lissage →
- * message au fondateur). Chaque test fabrique son terrain (le monde de GameTest est vide), dans son propre lot car il
- * déborde de sa boîte, et le retire à la fin. Les tests sans ville mènent le lissage eux-mêmes
- * ({@link TerritoireLisse#preparer}), d'un coup.
+ * Place nette à la fondation : autour de l'hôtel de ville, sol plat et plein, trous et mares bouchés, aucun arbre ni rien qui
+ * flotte ; la forêt au-delà intacte ; et la vraie chaîne (ville fondée → hôtel de ville → travaux → message au fondateur).
+ * Chaque test fabrique son terrain (le monde de GameTest est vide), dans son propre lot car il déborde de sa boîte, et le
+ * retire à la fin.
  */
 @GameTestHolder(InterregneMod.MODID)
 @PrefixGameTestTemplate(false)
@@ -45,8 +45,6 @@ public final class TerritoireLisseTests
     /** Demi-côté du terrain fabriqué. */
     private static final int R = 26;
     private static final int BAS = 12;
-    /** Demi-côté du carré de la bosse du test de la ville. */
-    private static final int CARRE = 7;
     private static final int HAUT = 30;
     private static final int DRAPEAUX = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
@@ -54,30 +52,42 @@ public final class TerritoireLisseTests
     {
     }
 
-    /** Une bosse d'une colonne (+2) est rabotée ; une fente de 3 de large et 4 de profondeur est comblée au ras du sol. */
-    @GameTest(template = "empty", batch = "territoire_bosse", timeoutTicks = 100)
-    public static void bosseRaboteeFenteComblee(final GameTestHelper helper)
+    /** Bosses, fosse de 9, mare et grotte affleurante : tout le disque finit au même niveau, plein dessous et sans eau. */
+    @GameTest(template = "empty", batch = "territoire_plat", timeoutTicks = 100)
+    public static void placeNettePlateEtPleine(final GameTestHelper helper)
     {
         final ServerLevel level = helper.getLevel();
         final BlockPos o = helper.absolutePos(new BlockPos(1, BAS, 1));
         final int h = o.getY();
         try
         {
-            terrain(level, o, (dx, dz) -> dx == -10 && dz == -10 ? h + 2 : dx >= 4 && dx <= 6 && Math.abs(dz) <= 10 ? h - 4 : h);
-            final TerritoireLisse.Chantier c = lisser(level, o, o.getX(), o.getZ(), false);
-            final int bosse = sol(level, o, -10, -10);
-            check(bosse <= h + 1, "bosse non rabotée : Y " + bosse + " pour un sol à " + h + " ; " + c.ligne());
-            for (int dz = -10; dz <= 10; dz++)
+            terrain(level, o, (dx, dz) -> Math.abs(dx - 8) <= 2 && Math.abs(dz) <= 3 ? h - 9 : dx < -8 ? h + (-8 - dx) / 2 : h + (dx * 7 + dz * 3 & 1));
+            for (final BlockPos p : BlockPos.betweenClosed(o.offset(-4, -1, 6), o.offset(0, 0, 10)))
             {
-                for (int dx = 4; dx <= 6; dx++)
+                level.setBlock(p, p.getY() == h ? Blocks.AIR.defaultBlockState() : Blocks.WATER.defaultBlockState(), DRAPEAUX);
+                level.setBlock(p.atY(h + 1), Blocks.AIR.defaultBlockState(), DRAPEAUX);
+            }
+            for (final BlockPos p : BlockPos.betweenClosed(o.offset(-4, -2, -8), o.offset(0, -1, -5)))
+            {
+                level.setBlock(p, Blocks.AIR.defaultBlockState(), DRAPEAUX);
+            }
+            final TerritoireLisse.Chantier c = lisser(level, o, o.getX(), o.getZ(), h, 14, 24);
+            for (int dx = -14; dx <= 14; dx++)
+            {
+                for (int dz = -14; dz <= 14; dz++)
                 {
-                    final int y = sol(level, o, dx, dz);
-                    check(y == h, "fente non comblée en " + dx + "," + dz + " : Y " + y + " pour " + h + " ; " + c.ligne());
+                    if (dx * dx + dz * dz > 14 * 14)
+                    {
+                        continue;
+                    }
+                    check(sol(level, o, dx, dz) == h, "pas plat en " + dx + "," + dz + " : " + (sol(level, o, dx, dz) - h) + " ; " + c.ligne());
+                    for (int y = h - 3; y <= h; y++)
+                    {
+                        final BlockState s = level.getBlockState(new BlockPos(o.getX() + dx, y, o.getZ() + dz));
+                        check(!s.isAir() && s.getFluidState().isEmpty(), "vide ou eau sous la place en " + dx + "," + (y - h) + "," + dz);
+                    }
                 }
             }
-            // Comblée par de la terre sous l'herbe, pas de vide dessous
-            check(level.getBlockState(o.offset(5, h - 1 - o.getY(), 0)).is(BlockTags.DIRT), "pas de terre sous la fente comblée");
-            check(!level.getBlockState(o.offset(5, h - 4 - o.getY(), 0)).isAir(), "vide sous la fente comblée");
             helper.succeed();
         }
         finally
@@ -86,208 +96,69 @@ public final class TerritoireLisseTests
         }
     }
 
-    /**
-     * Falaise de 8, mare, grotte juste sous une bosse, et une fosse dont la paroi ouvre sur une galerie : rien de tout ça
-     * ne bouge, l'eau ne coule pas.
-     */
-    @GameTest(template = "empty", batch = "territoire_intact", timeoutTicks = 100)
-    public static void falaiseEauGrotteIntactes(final GameTestHelper helper)
-    {
-        final ServerLevel level = helper.getLevel();
-        final BlockPos o = helper.absolutePos(new BlockPos(1, BAS, 1));
-        final int h = o.getY();
-        try
-        {
-            terrain(level, o, (dx, dz) -> {
-                if (dx >= 12)
-                {
-                    return h + 8;
-                }
-                if (dx == -12 && dz == 12)
-                {
-                    return h + 2;
-                }
-                if (dz >= -18 && dz <= -16 && dx >= -10 && dx <= 0)
-                {
-                    return h - 4;
-                }
-                return h;
-            });
-            // Mare de 5 × 5, surface au ras du sol
-            for (int dx = -14; dx <= -10; dx++)
-            {
-                for (int dz = -4; dz <= 0; dz++)
-                {
-                    level.setBlock(o.offset(dx, 0, dz), Blocks.WATER.defaultBlockState(), DRAPEAUX);
-                    level.setBlock(o.offset(dx, -1, dz), Blocks.WATER.defaultBlockState(), DRAPEAUX);
-                }
-            }
-            // Grotte sous la bosse de (-12, 12)
-            final BlockPos grotte = o.offset(-12, 0, 12);
-            level.setBlock(grotte, Blocks.AIR.defaultBlockState(), DRAPEAUX);
-            level.setBlock(grotte.below(), Blocks.AIR.defaultBlockState(), DRAPEAUX);
-            // Galerie qui part de la paroi nord de la fosse, à 2 sous le sol, sur 4 blocs
-            final BlockPos galerie = o.offset(-5, -2, -19);
-            for (int k = 0; k < 4; k++)
-            {
-                level.setBlock(galerie.north(k), Blocks.AIR.defaultBlockState(), DRAPEAUX);
-                level.setBlock(galerie.north(k).above(), Blocks.AIR.defaultBlockState(), DRAPEAUX);
-            }
-
-            final TerritoireLisse.Chantier c = lisser(level, o, o.getX(), o.getZ(), false);
-            helper.runAfterDelay(40, () -> {
-              try
-              {
-                for (int dz = -20; dz <= 20; dz++)
-                {
-                    check(sol(level, o, 12, dz) == h + 8, "haut de falaise changé en 12," + dz + " ; " + c.ligne());
-                    check(sol(level, o, 11, dz) == h, "pied de falaise changé en 11," + dz + " ; " + c.ligne());
-                }
-                for (int dx = -14; dx <= -10; dx++)
-                {
-                    for (int dz = -4; dz <= 0; dz++)
-                    {
-                        check(level.getBlockState(o.offset(dx, 0, dz)).is(Blocks.WATER), "eau disparue en " + dx + "," + dz);
-                    }
-                }
-                check(level.getBlockState(o.offset(-15, 1, -2)).isAir() && level.getBlockState(o.offset(-9, 1, -2)).isAir(),
-                  "de l'eau a coulé hors de la mare");
-                check(sol(level, o, -12, 12) == h + 2, "la bosse sur la grotte a bougé : Y " + sol(level, o, -12, 12));
-                check(level.getBlockState(grotte).isAir() && level.getBlockState(grotte.below()).isAir(), "grotte comblée");
-                for (int k = 0; k < 4; k++)
-                {
-                    check(level.getBlockState(galerie.north(k)).isAir(), "galerie bouchée à " + k);
-                }
-                check(sol(level, o, -5, -18) < h - 1, "l'entrée de la galerie a été comblée : Y " + sol(level, o, -5, -18) + " ; " + c.ligne());
-                helper.succeed();
-              }
-              finally
-              {
-                  vider(level, o);
-              }
-            });
-        }
-        catch (final RuntimeException e)
-        {
-            vider(level, o);
-            throw e;
-        }
-    }
-
-    /**
-     * Centre à 60 blocs à l'ouest du terrain : un arbre à moins de 42 blocs du centre (hors de la part gardée) est abattu
-     * entier, feuilles comprises ; un arbre à plus de 79 blocs est gardé, et la petite bosse à son pied ne bouge pas.
-     */
+    /** Une vraie forêt serrée (chênes, chênes noirs, champignon géant) : plus un bloc d'arbre près du centre, celle d'après entière. */
     @GameTest(template = "empty", batch = "territoire_arbres", timeoutTicks = 100)
-    public static void arbreDuCentreAbattuForetGardee(final GameTestHelper helper)
+    public static void aucunArbreNiRienQuiFlotte(final GameTestHelper helper)
     {
         final ServerLevel level = helper.getLevel();
         final BlockPos o = helper.absolutePos(new BlockPos(1, BAS, 1));
         final int h = o.getY();
-        final int cx = o.getX() - 60;
-        final int cz = o.getZ();
         try
         {
-            int[] rase = null;
-            int[] foret = null;
-            for (int dz = -R + 4; dz <= R - 4 && (rase == null || foret == null); dz++)
+            terrain(level, o, (dx, dz) -> h);
+            int poses = 0;
+            for (int dz = -21; dz <= 21; dz += 6)
             {
-                for (int dx = -R + 4; dx <= R - 4; dx++)
+                for (int dx = -21; dx <= 21; dx += 6)
                 {
-                    final int x = o.getX() + dx;
-                    final int z = o.getZ() + dz;
-                    final double r = Math.hypot(x - cx, z - cz);
-                    if (rase == null && r <= 42 && !Lissage.arbreGarde(x, z, cx, cz, 48, 72))
-                    {
-                        rase = new int[] {dx, dz};
-                    }
-                    if (foret == null && r >= 79 && Lissage.arbreGarde(x, z, cx, cz, 48, 72))
-                    {
-                        foret = new int[] {dx, dz};
-                    }
+                    final var quoi = (dx + dz) % 4 == 0 ? TreeFeatures.DARK_OAK : (dx + dz) % 4 == 2 ? TreeFeatures.OAK : TreeFeatures.HUGE_RED_MUSHROOM;
+                    final BlockPos pied = o.offset(dx, 1, dz);
+                    poses += level.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE).getOrThrow(quoi)
+                      .place(level, level.getChunkSource().getGenerator(), RandomSource.create(pied.asLong()), pied) ? 1 : 0;
                 }
             }
-            check(rase != null && foret != null, "mise en place : aucun emplacement d'arbre trouvé");
-            final int[] bosse = {foret[0] + 1, foret[1]};
-            terrain(level, o, (dx, dz) -> dx == bosse[0] && dz == bosse[1] ? h + 1 : h);
-            final BlockPos piedRase = o.offset(rase[0], 1, rase[1]);
-            final BlockPos piedForet = o.offset(foret[0], 1, foret[1]);
-            arbre(level, piedRase);
-            arbre(level, piedForet);
-            // Comme sous un vrai arbre : de la terre nue sous le tronc
-            level.setBlock(piedRase.below(), Blocks.DIRT.defaultBlockState(), DRAPEAUX);
-            int arbreRase = 0;
-            for (final BlockPos at : BlockPos.betweenClosed(piedRase.offset(-3, 0, -3), piedRase.offset(3, 8, 3)))
+            check(poses > 40, "mise en place : " + poses + " arbres seulement");
+            // Des restes d'un ancien abattage, qui flottent déjà
+            level.setBlock(o.offset(3, 14, 0), Blocks.OAK_LEAVES.defaultBlockState(), DRAPEAUX);
+            level.setBlock(o.offset(4, 14, 0), Blocks.OAK_LOG.defaultBlockState(), DRAPEAUX);
+            final TerritoireLisse.Chantier c = lisser(level, o, o.getX() - R, o.getZ(), h, 14, 30);
+            int flottants = 0;
+            int gardes = 0;
+            for (final BlockPos p : BlockPos.betweenClosed(o.offset(-R, 1, -R), o.offset(R, HAUT - 1, R)))
             {
-                arbreRase += level.getBlockState(at).isAir() ? 0 : 1;
+                final BlockState s = level.getBlockState(p);
+                if (s.isAir())
+                {
+                    continue;
+                }
+                flottants += Foret.flotte(level, p.immutable()) ? 1 : 0;
+                gardes += s.is(BlockTags.LOGS) ? 1 : 0;
+                // Le bord du rayon ondule de 6 et une couronne déborde de 6
+                check(Math.hypot(p.getX() - (o.getX() - R), p.getZ() - o.getZ()) > 18, s + " encore près du centre en " + p.toShortString() + " ; " + c.ligne());
             }
-
-            final TerritoireLisse.Chantier c = lisser(level, o, cx, cz, false);
-            // Le vrai compte de l'abattage (bûches, feuilles, souche recouverte) à la place du forfait de 100 par arbre
-            check(c.blocs() == arbreRase + 1, "blocs comptés " + c.blocs() + " pour un arbre de " + arbreRase + " blocs et sa souche ; " + c.ligne());
-            check(level.getBlockState(piedRase.below()).is(Blocks.GRASS_BLOCK), "souche de l'arbre abattu pas recouverte d'herbe : "
-              + level.getBlockState(piedRase.below()));
-            for (final BlockPos at : BlockPos.betweenClosed(piedRase.offset(-3, -1, -3), piedRase.offset(3, 8, 3)))
-            {
-                final BlockState s = level.getBlockState(at);
-                check(!s.is(BlockTags.LOGS) && !(s.getBlock() instanceof LeavesBlock), "arbre du centre pas abattu entier : " + s + " en "
-                  + at.toShortString() + " ; " + c.ligne());
-            }
-            for (int dy = 0; dy < 5; dy++)
-            {
-                check(level.getBlockState(piedForet.above(dy)).is(Blocks.OAK_LOG), "arbre de la forêt touché à " + dy + " ; " + c.ligne());
-            }
-            check(sol(level, o, bosse[0], bosse[1]) == h + 1, "le sol au pied de l'arbre gardé a bougé ; " + c.ligne());
-            check(c.abattus()[0] == 1 && c.gardes()[2] == 1, "bilan des arbres faux : " + c.ligne());
+            check(flottants == 0, flottants + " blocs flottent ; " + c.ligne());
+            check(gardes > 20, "la forêt au-delà du rayon a disparu ; " + c.ligne());
             helper.succeed();
         }
         finally
         {
-            vider(level, o);
-        }
-    }
-
-    /** Un endroit lissé ne l'est plus une seconde fois : une bosse refaite après le premier lissage reste. */
-    @GameTest(template = "empty", batch = "territoire_unique", timeoutTicks = 100)
-    public static void uneSeuleFoisParEndroit(final GameTestHelper helper)
-    {
-        final ServerLevel level = helper.getLevel();
-        final BlockPos o = helper.absolutePos(new BlockPos(1, BAS, 1));
-        final int h = o.getY();
-        try
-        {
-            TerritoireLisse.oublier(level, o.getX() - R, o.getZ() - R, o.getX() + R, o.getZ() + R);
-            terrain(level, o, (dx, dz) -> dx == 0 && dz == 0 ? h + 2 : h);
-            lisser(level, o, o.getX(), o.getZ(), true);
-            check(sol(level, o, 0, 0) <= h + 1, "première fois : bosse non rabotée");
-            terrain(level, o, (dx, dz) -> dx == 3 && dz == 3 ? h + 2 : h);
-            final TerritoireLisse.Chantier c = lisser(level, o, o.getX(), o.getZ(), true);
-            check(sol(level, o, 3, 3) == h + 2 && c.modifiees() == 0, "seconde fois : le terrain a encore bougé ; " + c.ligne());
-            helper.succeed();
-        }
-        finally
-        {
-            TerritoireLisse.oublier(level, o.getX() - R, o.getZ() - R, o.getX() + R, o.getZ() + R);
             vider(level, o);
         }
     }
 
     /**
-     * La vraie chaîne : une ville fondée (événement de MineColonies), son hôtel de ville enregistré, le lissage part tout
-     * seul, étalé sur les ticks, rabote une bosse près de l'hôtel de ville et prévient le fondateur. Les chunks du
-     * territoire que le monde de GameTest n'a pas chargés sont abandonnés au bout de 60 s.
+     * La vraie chaîne : une ville fondée (événement de MineColonies), son hôtel de ville enregistré, les travaux partent tout
+     * seuls, étalés sur les ticks. Les chunks que le monde de GameTest n'a pas chargés sont abandonnés au bout de 60 s : le
+     * fondateur n'est alors pas prévenu, puisque ce serait faux.
      */
     @GameTest(template = "empty", batch = "territoire_ville", timeoutTicks = 2400)
-    public static void villeFondeeLisseEtPrevient(final GameTestHelper helper)
+    public static void villeFondeePlaceNette(final GameTestHelper helper)
     {
         final ServerLevel level = helper.getLevel();
         final BlockPos o = helper.absolutePos(new BlockPos(1, BAS, 1));
         final int h = o.getY();
-        terrain(level, o, R, (dx, dz) -> h);
-        // La bosse sur un carré à part, hors de l'emprise de l'hôtel de ville au niveau max + 25 (laissée au sol automatique)
-        final BlockPos carre = o.offset(44, 0, 0);
-        terrain(level, carre, CARRE, (dx, dz) -> dx == 0 && dz == 0 ? h + 2 : h);
-        garder(level, carre, true);
+        terrain(level, o, (dx, dz) -> dx > 14 ? h - 8 : dx < -14 ? h + 6 : h);
+        garder(level, o, true);
         final ServerPlayer proprio = ArenaSessionTests.join(helper, new GameProfile(UUID.randomUUID(), "territoire"));
         proprio.teleportTo(level, o.getX() + 0.5, h + 1, o.getZ() + 0.5, 0, 0);
         final IColony ville;
@@ -298,9 +169,8 @@ public final class TerritoireLisseTests
         catch (final RuntimeException e)
         {
             ArenaSessionTests.leave(proprio);
-            garder(level, carre, false);
-            vider(level, o, R);
-            vider(level, carre, CARRE);
+            garder(level, o, false);
+            vider(level, o);
             throw e;
         }
         TerritoireLisse.forcer(true);
@@ -309,38 +179,48 @@ public final class TerritoireLisseTests
             TerritoireLisse.forcer(false);
             IColonyManager.getInstance().deleteColonyByWorld(ville.getID(), false, level);
             ArenaSessionTests.leave(proprio);
-            garder(level, carre, false);
-            vider(level, o, R);
-            vider(level, carre, CARRE);
+            garder(level, o, false);
+            vider(level, o);
         };
+        final boolean[] arrete = {false};
         helper.onEachTick(() -> {
             final TerritoireLisse.Chantier c = TerritoireLisse.de(ville.getID());
-            if (c == null || !c.fini())
+            if (arrete[0] || c == null || !c.fini())
             {
                 return;
             }
+            arrete[0] = true;
             try
             {
-                check(sol(level, carre, 0, 0) <= h + 1, "bosse près de l'hôtel de ville non rabotée ; " + c.ligne());
-                check(c.prevenu(), "fondateur pas prévenu ; " + c.ligne());
-                check(c.duree() > 1, "lissage fait d'un coup, pas étalé ; " + c.ligne());
+                final StringBuilder coupe = new StringBuilder();
+                for (int dx = -R; dx <= R; dx++)
+                {
+                    final Terrain.Probe p = Terrain.probe(level, o.getX() + dx, o.getZ());
+                    coupe.append(p.ground() - h).append(p.blocked() ? "b " : " ");
+                }
+                InterregneMod.LOGGER.info("[TerritoireLisseTests] coupe est-ouest après la fondation : {}", coupe);
+                for (final int dx : new int[] {-22, -18, 18, 22})
+                {
+                    check(sol(level, o, dx, 0) == h, "pas plat à " + dx + " blocs de l'hôtel de ville : " + (sol(level, o, dx, 0) - h) + " ; " + c.ligne());
+                }
+                check(c.prevenu() == (c.abandonnes() == 0), "message au fondateur faux ; " + c.ligne());
+                check(c.duree() > 1, "travaux faits d'un coup, pas étalés ; " + c.ligne());
                 helper.succeed();
             }
-            catch (final GameTestAssertException e)
+            finally
             {
                 fin.run();
-                throw e;
             }
-            fin.run();
         });
     }
 
     // ---------------------------------------------------------------------------------------------------------------
 
-    private static TerritoireLisse.Chantier lisser(final ServerLevel level, final BlockPos o, final int cx, final int cz, final boolean unique)
+    private static TerritoireLisse.Chantier lisser(final ServerLevel level, final BlockPos o, final int cx, final int cz, final int h, final int plat,
+      final int rayon)
     {
-        final TerritoireLisse.Zone zone = new TerritoireLisse.Zone(cx, cz, o.getX() - R, o.getZ() - R, o.getX() + R, o.getZ() + R, (x, z) -> true,
-          List.of(), 48, 72, 8, unique, null, -1);
+        final TerritoireLisse.Zone zone = new TerritoireLisse.Zone(cx, cz, h, o.getX() - R, o.getZ() - R, o.getX() + R, o.getZ() + R, (x, z) -> true,
+          List.of(), plat, rayon, null, -1);
         final TerritoireLisse.Chantier c = TerritoireLisse.preparer(level, zone);
         c.finir(level.getServer().getTickCount(), false);
         return c;
@@ -349,9 +229,9 @@ public final class TerritoireLisseTests
     /** Les chunks du carré restent chargés pendant le test (le lissage abandonne un chunk non chargé). */
     private static void garder(final ServerLevel level, final BlockPos carre, final boolean oui)
     {
-        for (int cx = (carre.getX() - CARRE) >> 4; cx <= (carre.getX() + CARRE) >> 4; cx++)
+        for (int cx = (carre.getX() - R) >> 4; cx <= (carre.getX() + R) >> 4; cx++)
         {
-            for (int cz = (carre.getZ() - CARRE) >> 4; cz <= (carre.getZ() + CARRE) >> 4; cz++)
+            for (int cz = (carre.getZ() - R) >> 4; cz <= (carre.getZ() + R) >> 4; cz++)
             {
                 level.setChunkForced(cx, cz, oui);
             }
@@ -383,6 +263,11 @@ public final class TerritoireLisseTests
             for (int dz = -r; dz <= r; dz++)
             {
                 final int h = hauteur.at(dx, dz);
+                // Une île laissée très haut par un autre test cacherait ce terrain
+                for (int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, o.getX() + dx, o.getZ() + dz); y >= o.getY() + HAUT; y--)
+                {
+                    level.setBlock(pos.set(o.getX() + dx, y, o.getZ() + dz), Blocks.AIR.defaultBlockState(), DRAPEAUX);
+                }
                 for (int y = o.getY() - BAS; y < o.getY() + HAUT; y++)
                 {
                     final Block b = y > h ? Blocks.AIR : y == h ? Blocks.GRASS_BLOCK : y >= h - 3 ? Blocks.DIRT : Blocks.STONE;
@@ -416,24 +301,6 @@ public final class TerritoireLisseTests
                         level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
                     }
                 }
-            }
-        }
-    }
-
-    /** Un chêne : tronc de 5, couronne de rayon 2 (feuilles naturelles). */
-    private static void arbre(final ServerLevel level, final BlockPos pied)
-    {
-        final BlockState feuille = Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1);
-        for (int dy = 0; dy < 5; dy++)
-        {
-            level.setBlock(pied.above(dy), Blocks.OAK_LOG.defaultBlockState(), DRAPEAUX);
-        }
-        final BlockPos centre = pied.above(5);
-        for (final BlockPos at : BlockPos.betweenClosed(centre.offset(-2, -2, -2), centre.offset(2, 2, 2)))
-        {
-            if (at.distSqr(centre) <= 5 && level.getBlockState(at).isAir())
-            {
-                level.setBlock(at, feuille, DRAPEAUX);
             }
         }
     }

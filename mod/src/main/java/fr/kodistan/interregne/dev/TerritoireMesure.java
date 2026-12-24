@@ -48,7 +48,8 @@ import java.util.UUID;
  * nue en surface ({@link ControleBati#terreNue}) sur tout le territoire avant et après, et plus haute marche créée.
  * <p>
  * Commande de dev {@code /territoire_mesure} (client de captures) : même fondation avec le premier joueur connecté, puis le
- * lissage fini d'un coup, pour photographier avant et après dans un seul lancement.
+ * lissage fini d'un coup, pour photographier avant et après dans un seul lancement. {@code /fonder_ici} : la même fondation
+ * là où se tient le joueur, le territoire préparé à son rythme normal.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 final class TerritoireMesure implements ScenarioRunner.WithoutColony
@@ -100,9 +101,12 @@ final class TerritoireMesure implements ScenarioRunner.WithoutColony
     /** La ville fondée sur l'emplacement plat par ce joueur, comme à la baguette (rotation d'origine, Medieval Spruce). */
     static IColony fonder(final ServerLevel level, final ServerPlayer joueur) throws IOException
     {
-        final Map<String, BlockPos> spots = TerrainAccidente.read(level.getServer());
+        return fonder(level, joueur, TerrainAccidente.read(level.getServer()).get("plat"));
+    }
+
+    static IColony fonder(final ServerLevel level, final ServerPlayer joueur, @Nullable final BlockPos plat) throws IOException
+    {
         StructurePacks.waitUntilFinishedLoading();
-        final BlockPos plat = spots.get("plat");
         final Blueprint plan = StructurePacks.getBlueprint(TerrainAvant.PACK, TOWNHALL, true, level.registryAccess());
         if (plat == null || plan == null)
         {
@@ -331,6 +335,21 @@ final class TerritoireMesure implements ScenarioRunner.WithoutColony
         {
             return;
         }
+        // La fondation telle qu'un joueur la vit, là où il se tient : rien n'est forcé ni fini d'un coup
+        event.getDispatcher().register(Commands.literal("fonder_ici").requires(s -> s.hasPermission(4)).executes(ctx -> {
+            final ServerPlayer joueur = ctx.getSource().getPlayerOrException();
+            try
+            {
+                final BlockPos hdv = fonder(joueur.serverLevel(), joueur, joueur.blockPosition().below()).getBuildingManager().getTownHall().getPosition();
+                ctx.getSource().sendSuccess(() -> Component.literal("Ville fondée en " + hdv.toShortString()), false);
+                return 1;
+            }
+            catch (final IOException | IllegalStateException e)
+            {
+                ctx.getSource().sendFailure(Component.literal("Échec : " + e.getMessage()));
+                return 0;
+            }
+        }));
         event.getDispatcher().register(Commands.literal("territoire_mesure").requires(s -> s.hasPermission(4)).executes(ctx -> {
             final MinecraftServer server = ctx.getSource().getServer();
             final List<ServerPlayer> joueurs = server.getPlayerList().getPlayers();

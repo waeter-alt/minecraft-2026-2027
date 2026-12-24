@@ -4,6 +4,7 @@ import fr.kodistan.interregne.walls.Terrain;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -144,13 +145,13 @@ public final class SondeSol
             return new Sol.Colonne(y, lit, Sol.EAU | dur);
         }
         int drapeaux = dur;
-        if (sonde.blocked() || sol.is(Blocks.DIRT_PATH))
+        if (sonde.blocked() && !(level instanceof Level monde && RegleBrosse.rocher(monde, x, y, z, sol)))
         {
             drapeaux |= Sol.BATI;
         }
         pos.setY(y + 1);
         final BlockState dessus = level.getBlockState(pos);
-        if (dessus.is(BlockTags.LOGS) && Terrain.treeLog(level, pos.immutable()))
+        if (dessus.is(Blocks.MUSHROOM_STEM) || dessus.is(BlockTags.LOGS) && Terrain.treeLog(level, pos.immutable()))
         {
             drapeaux |= Sol.ARBRE;
         }
