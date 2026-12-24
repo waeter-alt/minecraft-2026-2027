@@ -44,9 +44,11 @@ public final class Brosse
     public static final int FONDU_MIN = 2;
     public static final int FONDU_MAX = 8;
     /** Élever, Creuser : colonnes hors du disque que l'élargissement du dôme peut toucher. */
-    public static final int JUPE = 8;
+    public static final int JUPE = 12;
     /** Marche au-delà de laquelle le dôme s'élargit. */
     private static final int MARCHE = 2;
+    /** Blocs dont le pied d'un à-pic se remblaie au plus par passe d'Élever. */
+    private static final int REMBLAI = 3;
     /** Blocs par passe au centre : un clic bref déplace exactement un bloc, rester appuyé continue, puis accélère. */
     public static final double FORCE_CLIC = 1.0;
     public static final double FORCE_TENUE = 0.4;
@@ -207,6 +209,15 @@ public final class Brosse
     public static Apercu apercu(final Sol.Carte carte, final Mode mode, final int sens, final int cx, final int cz, final int diametre)
     {
         return new Geste(mode, sens).apercu(carte::en, cx, cz, diametre);
+    }
+
+    /** Le bord du trou où se tient cette colonne, {@link #SANS_VISEE} si ce n'en est pas un : la hauteur à laquelle Élever le bouche. */
+    public static int trou(final Lecture lecture, final int x, final int z)
+    {
+        final Geste g = new Geste(Mode.ELEVER, 1);
+        g.lecture = lecture;
+        final Col c = g.col(x, z);
+        return c.muette ? SANS_VISEE : g.bordDuTrou(c);
     }
 
     /** Bruit doux dans [0, 1], propre à la brosse, ancré sur les coordonnées du monde. */
@@ -516,11 +527,11 @@ public final class Brosse
             else if (mode == Mode.ELEVER)
             {
                 elever();
-                elargir();
+                elargir(d);
             }
             else if (mode == Mode.LISSER)
             {
-                lisser();
+                lisser(d);
             }
             raboter();
             endiguer();
@@ -567,7 +578,8 @@ public final class Brosse
             }
             final int ecart = visee - c.s0;
             int but = visee;
-            if (c.bord > 0)
+            // La lèvre d'un trou se comble avec lui, sinon une rigole d'un ou deux blocs dessine encore son tour
+            if (c.bord > 0 && !(trou && ecart < TROU_MIN))
             {
                 final int large = Math.clamp(Math.abs(ecart), FONDU_MIN, FONDU_MAX);
                 but = c.s0 + (int) Math.round(ecart * Math.max(0, 1 - c.bord / large));
@@ -635,25 +647,36 @@ public final class Brosse
         }
 
         /** Le dôme s'élargit là où il ferait une marche de plus de {@value #MARCHE} blocs, sans jamais rien retirer. */
-        private void elargir()
+        private void elargir(final int diametre)
         {
+            // Un petit pinceau tenu au bord d'un ravin ne doit pas en remblayer tout le versant
+            final int jupe = Math.min(JUPE, diametre + 3);
             final ArrayDeque<Col> file = new ArrayDeque<>(changees);
             while (!file.isEmpty())
             {
                 final Col c = file.poll();
-                if (c.rang >= JUPE)
+                if (c.rang >= jupe)
                 {
                     continue;
                 }
                 for (final int[] d : HUIT)
                 {
                     final Col v = col(c.x + d[0], c.z + d[1]);
-                    if (!v.modifiable || v.dessous || v.eau && sens < 0)
+                    // Sous le pinceau, le poids seul décide, sauf pour remblayer le pied d'un à-pic
+                    final boolean remblai = sens > 0 && passes > 1;
+                    if (!v.modifiable || v.dessous && !remblai || v.eau && sens < 0)
                     {
                         continue;
                     }
                     final boolean cote = d[0] == 0 || d[1] == 0;
-                    final int besoin = c.h - sens * Math.max(cote ? MARCHE : MARCHE + 1, Math.abs(c.avant - v.avant));
+                    final int pente = cote ? MARCHE : MARCHE + 1;
+                    int besoin = c.h - sens * Math.max(pente, Math.abs(c.avant - v.avant));
+                    if (remblai)
+                    {
+                        // Au bord d'un à-pic, garder la marche d'origine ferait monter un mur de terre : tenu, le pied se
+                        // remblaie de quelques blocs par passe jusqu'à redevenir une pente
+                        besoin = Math.max(besoin, Math.min(c.h - pente, v.avant + REMBLAI));
+                    }
                     if (sens > 0 ? v.h >= besoin : v.h <= besoin)
                     {
                         continue;
@@ -665,9 +688,13 @@ public final class Brosse
             }
         }
 
-        /** Vers la moyenne du voisinage (5 × 5), lue avant la passe : le résultat ne dépend pas de l'ordre des colonnes. */
-        private void lisser()
+        /** Vers la moyenne du voisinage, lue avant la passe : le résultat ne dépend pas de l'ordre des colonnes. */
+        private void lisser(final int diametre)
         {
+            // Trop petit, le voisinage ne voit d'une berge raide qu'un plan incliné, égal à sa propre moyenne : rien ne
+            // bougeait. Il grandit donc avec le pinceau, une colonne sur deux quand il est large
+            final int saut = diametre >= 17 ? 2 : 1;
+            final int rayon = Math.clamp(diametre / 4, 2, 6) / saut * saut;
             final List<int[]> voulus = new ArrayList<>();
             for (int i = 0; i < masque.size(); i++)
             {
@@ -680,23 +707,24 @@ public final class Brosse
                 double somme = 0;
                 double poids = 0;
                 int rive = Integer.MIN_VALUE;
-                for (int dz = -2; dz <= 2; dz++)
+                for (int dz = -rayon; dz <= rayon; dz += saut)
                 {
-                    for (int dx = -2; dx <= 2; dx++)
+                    for (int dx = -rayon; dx <= rayon; dx += saut)
                     {
                         final Col v = col(c.x + dx, c.z + dz);
                         if (v.muette)
                         {
                             continue;
                         }
-                        final double p = 1.0 / (1 + dx * dx + dz * dz);
+                        final double p = 1.0 / (1 + (dx * dx + dz * dz) * 4.0 / (rayon * rayon));
                         somme += v.avant * p;
                         poids += p;
-                        if (v.eau && Math.abs(dx) <= 1 && Math.abs(dz) <= 1)
-                        {
-                            rive = Math.max(rive, v.avant);
-                        }
                     }
+                }
+                for (final int[] v8 : HUIT)
+                {
+                    final Col v = col(c.x + v8[0], c.z + v8[1]);
+                    rive = v.eau && !v.muette ? Math.max(rive, v.avant) : rive;
                 }
                 final double ecart = somme / poids - c.avant;
                 if (Math.abs(ecart) <= 0.5 || c.acc < 1 - 1e-9)
@@ -775,7 +803,7 @@ public final class Brosse
                 final int bord = debordement(c);
                 if (bord != SANS_VISEE && bord >= c.h + TROU_MIN)
                 {
-                    return bord;
+                    return margelle(c, bord);
                 }
             }
             int faille = SANS_VISEE;
@@ -847,6 +875,45 @@ public final class Brosse
                 }
             }
             return SANS_VISEE;
+        }
+
+        /**
+         * La hauteur la plus courante du tour de ce trou, à deux blocs près au-dessus de son point de débordement : bouché à ce
+         * seul point, un trou dont un côté est un bloc plus bas gardait une marche sur tous les autres.
+         */
+        private int margelle(final Col depart, final int bord)
+        {
+            final int[] compte = new int[TROU_MIN];
+            final ArrayDeque<Col> file = new ArrayDeque<>();
+            final Set<Col> vues = new HashSet<>();
+            file.add(depart);
+            vues.add(depart);
+            while (!file.isEmpty())
+            {
+                final Col c = file.poll();
+                for (final int[] d : COTES)
+                {
+                    final Col v = col(c.x + 2 * d[0], c.z + 2 * d[1]);
+                    if (v.muette || !vues.add(v))
+                    {
+                        continue;
+                    }
+                    if (v.h < bord)
+                    {
+                        file.add(v);
+                    }
+                    else if (v.h - bord < compte.length)
+                    {
+                        compte[v.h - bord]++;
+                    }
+                }
+            }
+            int mieux = 0;
+            for (int k = 1; k < compte.length; k++)
+            {
+                mieux = compte[k] > compte[mieux] ? k : mieux;
+            }
+            return bord + mieux;
         }
 
         private void deplacer(final Col c, final int hauteur)

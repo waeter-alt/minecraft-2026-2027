@@ -1,8 +1,8 @@
 package fr.kodistan.interregne.dev;
 
+import fr.kodistan.interregne.terrain.AncreSol;
 import com.ldtteam.structurize.api.RotationMirror;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
-import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import com.ldtteam.structurize.storage.StructurePacks;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
@@ -118,7 +118,7 @@ final class TerritoireMesure implements ScenarioRunner.WithoutColony
         final int x = plat.getX() - plan.getSizeX() / 2 + offset.getX();
         final int z = plat.getZ() - plan.getSizeZ() / 2 + offset.getZ();
         final int sol = Terrain.probe(level, x, z).ground();
-        final BlockPos anchor = new BlockPos(x, sol + BlueprintTagUtils.getGroundAnchorOffset(plan, 1), z);
+        final BlockPos anchor = new BlockPos(x, sol + AncreSol.decalage(plan), z);
         new SurvivalHandler().handle(plan, TerrainAvant.PACK, TOWNHALL, false, level, joueur, anchor, RotationMirror.NONE);
         ((CreateColonyMessageInvoker) new CreateColonyMessage(anchor, false, "Territoire lissé", TerrainAvant.PACK, TOWNHALL)).interregne$execute(null, joueur);
         final IColony colony = IColonyManager.getInstance().getColonyByPosFromWorld(level, anchor);

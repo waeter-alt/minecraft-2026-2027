@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.colony;
 
+import fr.kodistan.interregne.terrain.AncreSol;
 import com.ldtteam.structurize.api.RotationMirror;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
 import com.ldtteam.structurize.storage.StructurePacks;
@@ -218,7 +219,7 @@ public final class PlacementOverlap
     public static int plateau(final BlockPos pos, final String pack, final String path, final Chargeur chargeur)
     {
         final Blueprint plan = chargeur.charger(pack, path);
-        return plan == null ? Integer.MIN_VALUE : pos.getY() - com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils.getGroundAnchorOffset(plan, 1);
+        return plan == null ? Integer.MIN_VALUE : pos.getY() - AncreSol.decalage(plan);
     }
 
     /** {@link #plateau(BlockPos, String, String, Chargeur)} server side, each plan read once. */
@@ -226,7 +227,7 @@ public final class PlacementOverlap
     {
         return ANCRES_SOL.computeIfAbsent(new Forme(pack, path, RotationMirror.NONE), f -> {
             final Blueprint plan = load(world, pack, path);
-            return plan == null ? Optional.empty() : Optional.of(com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils.getGroundAnchorOffset(plan, 1));
+            return plan == null ? Optional.empty() : Optional.of(AncreSol.decalage(plan));
         }).map(offset -> pos.getY() - offset).orElse(Integer.MIN_VALUE);
     }
 

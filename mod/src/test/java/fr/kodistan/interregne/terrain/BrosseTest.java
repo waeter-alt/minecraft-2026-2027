@@ -131,6 +131,42 @@ class BrosseTest
         }
     }
 
+    /** Le trou qu'on creuse à la brosse puis qu'on rebouche, avec le même pinceau, ne laisse pas de rigole autour. */
+    @Test
+    void unTrouCreuseALaBrosseSeReboucheSansTrace()
+    {
+        final Monde m = new Monde(70);
+        m.tenir(Brosse.Mode.ELEVER, -1, C, C, 7, 22);
+        assertTrue(m.en(C, C) < 62);
+        final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.ELEVER, 1);
+        for (final int[] d : new int[][] {{0, 0}, {4, 0}, {-4, 0}, {0, 4}, {0, -4}})
+        {
+            m.passe(g, C + d[0], C + d[1], 7);
+        }
+        for (final int h : m.sol)
+        {
+            assertEquals(70, h);
+        }
+    }
+
+    @Test
+    void unTrouSeBoucheAuNiveauDeSonTourPasDeSonPointLePlusBas()
+    {
+        final Monde m = new Monde(70);
+        for (int z = 0; z < L; z++)
+        {
+            for (int x = C + 5; x < L; x++)
+            {
+                m.met(x, z, 69);
+            }
+        }
+        disque(5, (x, z) -> m.met(x, z, 55));
+        final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.ELEVER, 1);
+        m.passe(g, C, C, 13);
+        assertEquals(70, g.visee());
+        assertEquals(70, m.en(C - 3, C));
+    }
+
     /** La fosse de l'écran 1 de Duncan : un cône de 44 de large et 50 de fond, une route au bord, le clic sur le flanc. */
     @Test
     void uneGrandeFosseSeBoucheMemeDepuisSonFlanc()
@@ -204,6 +240,58 @@ class BrosseTest
             m.passe(g, C, C, 9);
         }
         assertTrue(m.en(C, C) >= 64 + 60, "aucune limite de hauteur");
+    }
+
+    /** Contre-visite du 24/12 : 3 s d'appui sur une corniche dressaient une tour de terre à pic. */
+    @Test
+    void unAppuiLongAuBordDUnAPicRedevientUnePente()
+    {
+        final Monde m = new Monde(64);
+        for (int z = 0; z < L; z++)
+        {
+            for (int x = C + 2; x < L; x++)
+            {
+                m.met(x, z, 44);
+            }
+        }
+        m.tenir(Brosse.Mode.ELEVER, 1, C, C, 7, 15);
+        assertTrue(m.en(C, C) >= 70, "le sol a monté");
+        int pire = 0;
+        for (int x = C; x < C + 12; x++)
+        {
+            pire = Math.max(pire, m.en(x, C) - m.en(x + 1, C));
+        }
+        System.out.println("berge : à-pic " + pire + ", centre " + m.en(C, C) + ", pied " + m.en(C + 2, C));
+        assertTrue(pire <= 8, "jamais plus raide que l'à-pic d'origine : " + pire);
+        assertTrue(m.en(C + 2, C) > 60, "le pied est remblayé : " + m.en(C + 2, C));
+    }
+
+    @Test
+    void lisserAdouciVraimentUneBergeRaide()
+    {
+        final Monde m = new Monde(64);
+        for (int z = 0; z < L; z++)
+        {
+            for (int x = 0; x < L; x++)
+            {
+                m.met(x, z, 64 + Math.clamp(2 * (x - C), 0, 14));
+            }
+        }
+        final int[] avant = m.sol.clone();
+        m.tenir(Brosse.Mode.LISSER, 1, C + 3, C, 15, 10);
+        int bouge = 0;
+        int pire = 0;
+        for (int k = 0; k < avant.length; k++)
+        {
+            bouge += Math.abs(m.sol[k] - avant[k]);
+        }
+        for (int x = C - 5; x < C + 12; x++)
+        {
+            pire = Math.max(pire, Math.abs(m.en(x, C) - m.en(x + 1, C)));
+        }
+        System.out.println("berge : " + bouge + " blocs, marche " + pire);
+        assertTrue(bouge >= 150, "deux secondes d'appui se voient : " + bouge);
+        assertTrue(pire <= 2, "pas de marche : " + pire);
     }
 
     @Test

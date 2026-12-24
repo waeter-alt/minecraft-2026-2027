@@ -75,7 +75,7 @@ class LissageTest
                     }
                     final int[] v = {c[i - 1], c[i + 1], c[i - L], c[i + L]};
                     final boolean rive = lac[i - 1] || lac[i + 1] || lac[i - L] || lac[i + L];
-                    if (d <= 32 && !rive)
+                    if (d <= 32 && !presDuLac(lac, x, z, h - 72))
                     {
                         assertEquals(h, c[i], "graine " + graine + ", plat à " + (int) d + " blocs du centre");
                     }
@@ -92,6 +92,42 @@ class LissageTest
                 }
             }
         }
+    }
+
+    private static boolean presDuLac(final boolean[] lac, final int x, final int z, final int pas)
+    {
+        for (int dz = -pas - 1; dz <= pas + 1; dz++)
+        {
+            for (int dx = -pas - 1; dx <= pas + 1; dx++)
+            {
+                if (Math.abs(dx) + Math.abs(dz) <= pas + 1 && x + dx >= 0 && z + dz >= 0 && x + dx < L && z + dz < L && lac[x + dx + L * (z + dz)])
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Contre-visite du 24/12 : la ville fondée 15 blocs au-dessus d'une rivière finissait en mur de terre à pic sur l'eau. */
+    @Test
+    void unSolRehausseDescendEnPenteVersLaRiviere()
+    {
+        final Lissage.Grille g = new Lissage.Grille(L, L);
+        for (int i = 0; i < L * L; i++)
+        {
+            final int x = i % L;
+            g.eau()[i] = x < C - 14;
+            g.sol()[i] = x < C - 14 ? 61 : x < C ? 63 : 77;
+            g.lit()[i] = x < C - 14 ? 50 : g.sol()[i];
+        }
+        final int[] c = Lissage.cibles(g, C, C, 77, 32, 76);
+        for (int x = C - 15; x < C + 30; x++)
+        {
+            final int marche = c[x + 1 + L * C] - c[x + L * C];
+            assertTrue(marche >= 0 && marche <= 2, "marche de " + marche + " en " + (x - C));
+        }
+        assertEquals(77, c[C + 3 + L * C], "plat derrière la berge");
     }
 
     @Test

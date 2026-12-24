@@ -25,6 +25,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
@@ -82,6 +83,11 @@ public final class TerraTool
     private static int diametre = 7;
     @Nullable
     private static BlockPos cursor;
+    /** La colonne sous la souris elle-même : celle qu'on creuse. {@link #cursor} peut être celle du trou devant elle. */
+    @Nullable
+    private static BlockPos montree;
+    private static String viseeCle = "";
+    private static long viseeA;
 
     // Le geste en cours
     private static boolean tenu;
@@ -279,7 +285,74 @@ public final class TerraTool
         {
             return;
         }
-        cursor = aCielOuvert(hit);
+        montree = aCielOuvert(hit);
+        if (mode != Brosse.Mode.ELEVER || Screen.hasShiftDown())
+        {
+            cursor = montree;
+            return;
+        }
+        final Vec3 oeil = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        final String cle = BlockPos.containing(oeil) + "|" + BlockPos.containing(hit.getLocation()) + "|" + hit.getDirection();
+        final long now = Util.getMillis();
+        if (cursor == null || !cle.equals(viseeCle) || now - viseeA > APERCU_MS)
+        {
+            viseeCle = cle;
+            viseeA = now;
+            cursor = dansLeTrou(hit, oeil, montree);
+        }
+    }
+
+    /**
+     * Le trou que le joueur montre pour le boucher. Vu de haut, la moitié de ce qu'on voit d'un trou est sa paroi du fond, et
+     * elle appartient à la colonne d'à côté, déjà au niveau du bord : Élever faisait pousser une tour derrière le trou. On
+     * prend donc la colonne devant la paroi, puis on ramène le pinceau sous la souris à la hauteur du bord, là où le couvercle
+     * se dessine et où le geste tenu balaiera.
+     */
+    private static BlockPos dansLeTrou(final BlockHitResult hit, final Vec3 oeil, final BlockPos defaut)
+    {
+        final Level level = Minecraft.getInstance().level;
+        if (level == null)
+        {
+            return defaut;
+        }
+        BlockPos fond = defaut;
+        int bordTrou = Brosse.trou(TerraTool::lire, defaut.getX(), defaut.getZ());
+        if (bordTrou == Brosse.SANS_VISEE && hit.getDirection().getAxis().isHorizontal())
+        {
+            fond = hit.getBlockPos().relative(hit.getDirection());
+            bordTrou = Brosse.trou(TerraTool::lire, fond.getX(), fond.getZ());
+        }
+        // La lèvre du trou, trop haute pour en être le fond, ou le plat que le pinceau partage avec lui : le trou l'attire
+        final int sol = lire(defaut.getX(), defaut.getZ()).sol();
+        for (int k = 1; bordTrou == Brosse.SANS_VISEE && k <= Math.min(4, diametre / 2); k++)
+        {
+            for (final Direction d : Direction.Plane.HORIZONTAL)
+            {
+                final BlockPos pres = defaut.relative(d, k);
+                final int b = Brosse.trou(TerraTool::lire, pres.getX(), pres.getZ());
+                if (b != Brosse.SANS_VISEE && sol <= b)
+                {
+                    fond = pres;
+                    bordTrou = b;
+                    break;
+                }
+            }
+        }
+        if (bordTrou == Brosse.SANS_VISEE)
+        {
+            return defaut;
+        }
+        final Vec3 fin = hit.getLocation();
+        final double t = (bordTrou + 1.0 - oeil.y) / (fin.y - oeil.y);
+        if (oeil.y > bordTrou + 1.0 && t > 0 && t < 1)
+        {
+            final BlockPos couvercle = BlockPos.containing(oeil.lerp(fin, t));
+            if (Brosse.trou(TerraTool::lire, couvercle.getX(), couvercle.getZ()) == bordTrou)
+            {
+                return couvercle;
+            }
+        }
+        return fond;
     }
 
     /**
@@ -331,6 +404,10 @@ public final class TerraTool
         if (bouton == 1 && !maj && mode != Brosse.Mode.ELEVER)
         {
             return;
+        }
+        if (bouton == 1 && montree != null)
+        {
+            cursor = montree;
         }
         final IColonyView ville = villeEn(mc.level, cursor);
         if (ville == null)

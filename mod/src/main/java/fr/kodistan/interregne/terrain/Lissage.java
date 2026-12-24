@@ -14,7 +14,8 @@ import java.util.PriorityQueue;
  *   <li>tout creux sec est bouché jusqu'à son bord, une mare de moins de {@link #MARE} colonnes aussi ;</li>
  *   <li>au-delà du disque, le relief est ramené dans un cône doux ({@link #pente}), puis rejoint le terrain d'origine au bout
  *   du territoire ;</li>
- *   <li>un lac, une rivière, la mer restent, et aucune berge ne passe sous leur surface.</li>
+ *   <li>un lac, une rivière, la mer restent, et aucune berge ne passe sous leur surface ; là où le sol monte, il descend
+ *   vers l'eau en pente ({@link #berges}), même dans le disque plat.</li>
  * </ol>
  * Ne bouge jamais : ce que l'appelant marque {@link Grille#fixe}.
  */
@@ -29,6 +30,8 @@ public final class Lissage
     private static final double PENTE = 0.35;
     /** Autour d'une construction qui reste (un village), le sol la rejoint à 45° au plus sur cette distance. */
     private static final int ABORDS = 12;
+    /** Au-delà de cette distance d'une eau qui reste, sa berge est finie. */
+    private static final int BERGE = 40;
     private static final int[][] COTES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
     /**
@@ -92,6 +95,7 @@ public final class Lissage
         {
             adoucir(g, but, libre, cx, cz, plat);
         }
+        berges(g, but, libre, lac);
         final int[] out = new int[n];
         for (int i = 0; i < n; i++)
         {
@@ -270,6 +274,51 @@ public final class Lissage
                     if (libre[v])
                     {
                         but[v] = Math.clamp(but[v], vers[v] - (pas[v] - 1), vers[v] + (pas[v] - 1));
+                    }
+                    file.add(v);
+                }
+            }
+        }
+    }
+
+    /**
+     * Au bord d'une eau qui reste, le sol ne monte que d'un bloc par colonne en s'en éloignant : rehaussé d'un coup, il
+     * finissait en mur de terre de quinze blocs au-dessus de la rivière (contre-visite du 24/12). Une berge que le monde
+     * avait déjà plus haute garde sa hauteur.
+     */
+    private static void berges(final Grille g, final double[] but, final boolean[] libre, final boolean[] lac)
+    {
+        final int n = but.length;
+        final int[] pas = new int[n];
+        final int[] eau = new int[n];
+        Arrays.fill(pas, -1);
+        final ArrayDeque<Integer> file = new ArrayDeque<>();
+        for (int i = 0; i < n; i++)
+        {
+            if (lac[i])
+            {
+                pas[i] = 0;
+                eau[i] = g.sol()[i];
+                file.add(i);
+            }
+        }
+        while (!file.isEmpty())
+        {
+            final int i = file.poll();
+            if (pas[i] >= BERGE)
+            {
+                continue;
+            }
+            for (final int[] c : COTES)
+            {
+                final int v = voisine(g, i, c);
+                if (v >= 0 && pas[v] < 0)
+                {
+                    pas[v] = pas[i] + 1;
+                    eau[v] = eau[i];
+                    if (libre[v])
+                    {
+                        but[v] = Math.min(but[v], Math.max(eau[v] + pas[v], g.sol()[v]));
                     }
                     file.add(v);
                 }

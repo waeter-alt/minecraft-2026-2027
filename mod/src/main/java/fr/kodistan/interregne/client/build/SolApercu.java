@@ -1,7 +1,7 @@
 package fr.kodistan.interregne.client.build;
 
+import fr.kodistan.interregne.terrain.AncreSol;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
-import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.IColonyView;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -256,7 +256,7 @@ public final class SolApercu
             return Sol.SANS_HAUTEUR;
         }
         final Blueprint plan = PlacementCheck.lire(level, building.getStructurePack(), building.getStructurePath());
-        return plan == null ? Sol.SANS_HAUTEUR : building.getPosition().getY() - BlueprintTagUtils.getGroundAnchorOffset(plan, 1);
+        return plan == null ? Sol.SANS_HAUTEUR : building.getPosition().getY() - AncreSol.decalage(plan);
     }
 
     /**

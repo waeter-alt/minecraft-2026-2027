@@ -2,7 +2,6 @@ package fr.kodistan.interregne.terrain;
 
 import com.ldtteam.structurize.api.RotationMirror;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
-import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
@@ -79,7 +78,7 @@ public final class RegleSol
         final BlockState[] palette = plan.getPalette();
         final short[][][] structure = plan.getStructure();
         final BlockPos primaire = plan.getPrimaryBlockOffset();
-        final int couche = primaire.getY() - BlueprintTagUtils.getGroundAnchorOffset(plan, 1);
+        final int couche = primaire.getY() - AncreSol.decalage(plan);
         final int sy = structure.length;
         if (sy == 0 || couche < 0 || couche >= sy - 1)
         {
