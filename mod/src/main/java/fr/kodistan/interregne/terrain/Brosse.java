@@ -90,7 +90,7 @@ public final class Brosse
     /** Pourquoi une colonne ne bouge pas. Portée par {@link Sol.Colonne#drapeaux} ({@link #drapeau}), à côté de l'interdiction. */
     public enum Raison
     {
-        AUCUNE, BATIMENT, CHANTIER, CONSTRUCTION, AUTRE_VILLE, HORS_VILLE, CITE, MONDE;
+        AUCUNE, BATIMENT, CHANTIER, CONSTRUCTION, AUTRE_VILLE, HORS_VILLE, CITE, MONDE, ABORDS;
 
         private static final int BIT = 16;
 
@@ -471,7 +471,7 @@ public final class Brosse
                 else if (c.tenue && c.h == c.avant)
                 {
                     bloq.add(new Pos(c.x, c.z));
-                    raison = raison == Raison.AUCUNE ? Raison.BATIMENT : raison;
+                    raison = raison == Raison.AUCUNE ? Raison.ABORDS : raison;
                 }
             }
             final Passe passe = new Passe(cibles, bloq, interdites, masque.size(), raison);
@@ -500,7 +500,7 @@ public final class Brosse
             for (final Col c : g.masque)
             {
                 final Raison r = !c.modifiable ? c.raison : c.bloquee && c.h == c.avant ? Raison.MONDE
-                                     : c.tenue && c.h == c.avant ? Raison.BATIMENT : Raison.AUCUNE;
+                                     : c.tenue && c.h == c.avant ? Raison.ABORDS : Raison.AUCUNE;
                 cases.add(new Case(c.x, c.z, (float) c.w, c.avant, c.h, r));
             }
             final List<Sol.Cible> frange = new ArrayList<>();
@@ -1034,8 +1034,10 @@ public final class Brosse
         private void deplacer(final Col c, final int voulue)
         {
             // Près d'un bâtiment, le sol s'en éloigne à 45° au plus ; s'en rapprocher est toujours permis
-            final boolean loin = mode == Mode.ELEVER && c.ecart >= RegleBrosse.ABORDS_ELEVER;
-            final int hauteur = loin ? voulue : Math.clamp(voulue, Math.min(c.bas, c.h), Math.max(c.haut, c.h));
+            // Élever et Creuser ont plus de marge en s'éloignant ; libérés d'un coup, ils dressaient une aiguille (contre-visite 8)
+            final int marge = mode == Mode.ELEVER && c.ecart >= RegleBrosse.ABORDS_ELEVER ? 2 * (c.ecart - RegleBrosse.ABORDS_ELEVER + 1) : 0;
+            final int hauteur = c.ecart == Integer.MAX_VALUE ? voulue
+                                  : Math.clamp(voulue, Math.min(c.bas - marge, c.h), Math.max(c.haut + marge, c.h));
             if (hauteur != voulue && hauteur == c.h)
             {
                 c.tenue = true;

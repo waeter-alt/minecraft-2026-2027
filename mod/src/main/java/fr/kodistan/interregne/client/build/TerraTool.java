@@ -258,9 +258,20 @@ public final class TerraTool
     public static String refus()
     {
         final Brosse.Raison r = ClientTerra.bloque() ? ClientTerra.raison() : hachuree() ? raison : Brosse.Raison.AUCUNE;
+        if (r != Brosse.Raison.AUCUNE && r != Brosse.Raison.HORS_VILLE && !hachuree())
+        {
+            // Le serveur refuse sans que rien ne soit hachuré : ne pas envoyer le joueur chercher du rouge
+            return switch (r)
+            {
+                case ABORDS -> "Trop près d'un bâtiment";
+                case MONDE -> "Limite du monde";
+                default -> null;
+            };
+        }
         return switch (r)
         {
             case AUCUNE -> null;
+            case ABORDS -> "En rouge : trop près d'un bâtiment";
             case BATIMENT -> "En rouge : un bâtiment";
             case CHANTIER -> "En rouge : un chantier en cours";
             case CONSTRUCTION -> "En rouge : une construction (route, mur, bloc posé)";

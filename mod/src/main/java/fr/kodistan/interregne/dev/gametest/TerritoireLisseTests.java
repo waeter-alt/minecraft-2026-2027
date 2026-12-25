@@ -248,6 +248,81 @@ public final class TerritoireLisseTests
         }
     }
 
+    /** Contre-visite 8 : la branche du voisin prenait la cime d'un tronc, dont le bas restait debout sur une butte. */
+    @GameTest(template = "empty", batch = "territoire_tronc", timeoutTicks = 100)
+    public static void unTroncGardeSaCimeMalgreLaBrancheDuVoisin(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos o = helper.absolutePos(new BlockPos(1, BAS, 1));
+        final int h = o.getY();
+        try
+        {
+            terrain(level, o, (dx, dz) -> dx >= 2 ? h + 3 : h);
+            for (int y = 1; y <= 9; y++)
+            {
+                level.setBlock(o.offset(0, y, 0), Blocks.DARK_OAK_LOG.defaultBlockState(), DRAPEAUX);
+                if (y >= 4)
+                {
+                    level.setBlock(o.offset(2, y, 0), Blocks.DARK_OAK_LOG.defaultBlockState(), DRAPEAUX);
+                }
+            }
+            level.setBlock(o.offset(1, 6, 0), Blocks.DARK_OAK_LOG.defaultBlockState(), DRAPEAUX);
+            for (int dx = -2; dx <= 4; dx++)
+            {
+                level.setBlock(o.offset(dx, 10, 0), Blocks.DARK_OAK_LEAVES.defaultBlockState(), DRAPEAUX);
+            }
+            final var voisin = Foret.arbre(level, o.offset(2, 4, 0));
+            final var arbre = Foret.arbre(level, o.offset(0, 1, 0));
+            for (int y = 1; y <= 9; y++)
+            {
+                check(!voisin.bois().contains(o.offset(0, y, 0).asLong()), "le voisin prend le tronc à " + y);
+                check(arbre.bois().contains(o.offset(0, y, 0).asLong()), "le tronc perd son bois à " + y);
+            }
+            helper.succeed();
+        }
+        finally
+        {
+            vider(level, o);
+        }
+    }
+
+    /** Contre-visite 8 : refaite au-dessus d'une grotte, la pente n'avait qu'un bloc d'épaisseur et se voyait percée. */
+    @GameTest(template = "empty", batch = "territoire_peau", timeoutTicks = 100)
+    public static void unePenteSurUneGrotteNEstPasPercee(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos o = helper.absolutePos(new BlockPos(1, BAS, 1));
+        final int h = o.getY();
+        try
+        {
+            terrain(level, o, (dx, dz) -> dx > 16 ? h + 12 : h);
+            for (int dx = 17; dx <= 26; dx++)
+            {
+                for (int y = 1; y <= 9; y++)
+                {
+                    level.setBlock(o.offset(dx, y, 0), Blocks.AIR.defaultBlockState(), DRAPEAUX);
+                }
+            }
+            lisser(level, o, o.getX(), o.getZ(), h, 10, 28);
+            for (int dx = 11; dx <= 26; dx++)
+            {
+                final int ici = sol(level, o, dx, 0);
+                for (final int[] d : new int[][] {{-1, 0}, {0, 1}, {0, -1}})
+                {
+                    for (int y = sol(level, o, dx + d[0], d[1]) + 1; y < ici; y++)
+                    {
+                        check(!level.getBlockState(new BlockPos(o.getX() + dx, y, o.getZ())).isAir(), "trou dans la pente à " + dx + ", " + (y - h));
+                    }
+                }
+            }
+            helper.succeed();
+        }
+        finally
+        {
+            vider(level, o);
+        }
+    }
+
     /** Contre-visite 6 : autour d'une cabane de marais sur pilotis, le sol remonté laissait une cuvette de cinq blocs. */
     @GameTest(template = "empty", batch = "territoire_pilotis", timeoutTicks = 100)
     public static void cabaneSurPilotisSansCuvette(final GameTestHelper helper)

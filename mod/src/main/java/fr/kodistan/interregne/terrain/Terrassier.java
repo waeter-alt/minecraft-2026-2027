@@ -58,6 +58,8 @@ public final class Terrassier
     public static final int PAR_TICK = 3000;
 
     private static final int SEMELLE = 3;
+    /** Même chose, plus mince, sous une pente refaite. */
+    private static final int SEMELLE_TALUS = 2;
     private static final int SOUS_PEAU = 3;
     private static final int LOIN_DE = 8;
     private static final int LOIN_A = 24;
@@ -859,6 +861,14 @@ public final class Terrassier
             if (vide && (plateforme || peauFinale.getBlock() instanceof FallingBlock) && ecrivable(level, pos, ignore))
             {
                 ecrit.put(y, Blocks.STONE.defaultBlockState());
+            }
+        }
+        // Une pente descend de deux ou trois blocs par colonne : une peau d'un bloc sur une grotte s'y voyait percée (contre-visite 8)
+        for (int y = cible - 1; refaite && y >= cible - SEMELLE_TALUS; y--)
+        {
+            if (etat(level, ecrit, pos.setY(y)).isAir() && ecrivable(level, pos, ignore))
+            {
+                ecrit.put(y, sous(peau));
             }
         }
         if (refaite)
