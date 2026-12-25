@@ -797,10 +797,13 @@ public final class Rivale
 
     /**
      * Posts the rival's defenders, back to {@link #DEFENSEURS} at every assault. Called as the player's troops arrive.
+     *
+     * @param assaillants where those troops gather: uneven ground may send them to the far side, and the guards posted on
+     *                    the player's side never met anyone (verif12)
      */
-    public static void garnir(final ServerLevel level, final IColony ville, final IColony rival)
+    public static void garnir(final ServerLevel level, final IColony rival, final BlockPos assaillants)
     {
-        final double[] f = front(ville, rival);
+        final double[] f = vers(rival.getCenter(), assaillants);
         final BlockPos devant = rival.getCenter().offset((int) Math.round(f[0] * DEFENSEURS_DEVANT), 0, (int) Math.round(f[1] * DEFENSEURS_DEVANT));
         final BlockPos poste = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, devant);
         for (int i = Garrison.count(rival, Garrison.LEGIONNAIRE); i < DEFENSEURS; i++)
@@ -834,8 +837,13 @@ public final class Rivale
     /** Unit vector from the rival towards the player's town. */
     private static double[] front(final IColony ville, final IColony rival)
     {
-        final double dx = ville.getCenter().getX() - rival.getCenter().getX();
-        final double dz = ville.getCenter().getZ() - rival.getCenter().getZ();
+        return vers(rival.getCenter(), ville.getCenter());
+    }
+
+    private static double[] vers(final BlockPos de, final BlockPos a)
+    {
+        final double dx = a.getX() - de.getX();
+        final double dz = a.getZ() - de.getZ();
         final double n = Math.max(1, Math.sqrt(dx * dx + dz * dz));
         return new double[] {dx / n, dz / n};
     }

@@ -36,7 +36,8 @@ public abstract class ProtectionEnGuerreMixin
     private void interregne$mangerPartout(final PlayerInteractEvent event, final CallbackInfo ci)
     {
         final UseAnim usage = event.getItemStack().getUseAnimation();
-        if (usage != UseAnim.EAT && usage != UseAnim.DRINK)
+        // A thrown potion counts as a drink for the game: it is a weapon, and stays refused
+        if (usage != UseAnim.EAT && usage != UseAnim.DRINK || event.getItemStack().getItem() instanceof net.minecraft.world.item.ThrowablePotionItem)
         {
             return;
         }
