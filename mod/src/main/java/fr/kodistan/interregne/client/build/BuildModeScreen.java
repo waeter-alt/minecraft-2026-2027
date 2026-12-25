@@ -1285,6 +1285,8 @@ public final class BuildModeScreen extends Screen
         final Vec3 vise = auSol((x0 + x1) / 2, (y0 + y1) / 2, centre.y);
         if (vise == null)
         {
+            // The camera is lower than the middle of the building
+            AerialCamera.zoom(1 + seconds);
             return;
         }
         final double dx = centre.x - vise.x;

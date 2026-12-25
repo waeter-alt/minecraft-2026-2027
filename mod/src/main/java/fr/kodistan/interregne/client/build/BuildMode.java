@@ -861,6 +861,10 @@ public final class BuildMode
     /** The player has moved the view: it is his. */
     static void vueAuJoueur()
     {
+        if (aMontrer > 0)
+        {
+            AerialCamera.glisser(0, 0);
+        }
         aMontrer = 0;
     }
 

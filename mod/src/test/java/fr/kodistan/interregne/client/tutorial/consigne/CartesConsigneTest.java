@@ -239,6 +239,15 @@ class CartesConsigneTest
     }
 
     @Test
+    void horsDeSaVilleLaCarteNeProposePasLaBaguette()
+    {
+        final E dehors = new E().bati("townhall", 1).ouvert("townhall").paye(Parcours.FONDER, Parcours.DIRIGER).fait("horsDeSaVille", "oui")
+          .fait("cible", "townhall").fait("distanceCible", "300");
+        assertEquals("Suis la flèche.", dehors.consigne().texteLong());
+        assertEquals("Suis la flèche.", dehors.bati("warehouse", 1).fait("cible", "warehouse").consigne().texteLong());
+    }
+
+    @Test
     void binomeGardeSonOuMalgreLaFleche()
     {
         final Consigne c = acte2().fait("cible", "townhall").fait("distanceCible", "9").consigne();

@@ -205,7 +205,10 @@ public final class Cartes
         final String cible = ctx.fait("cible", null);
         final Consigne.Cible vers = cible == null ? null
           : new Consigne.Cible(RIVALE.equals(cible) ? ctx.fait(RIVALE_NOM, "Ville rivale") : Monde.titre(cible), ctx.nombre("distanceCible"));
-        final String loin = cible == null ? null : "oui".equals(ctx.fait("horsDeSaVille", null)) ? "Suis la flèche."
+        // Out of the town the wand stays closed: only the arrow, which leads back
+        final boolean dehors = ctx.oui("horsDeSaVille");
+        final String baguette = dehors ? "Suis la flèche." : BAGUETTE;
+        final String loin = cible == null ? null : dehors ? "Suis la flèche."
           : "Suis la flèche, ou ouvre-" + Monde.pronom(cible) + " depuis la baguette.";
         final List<Consigne.Pas> pas = pas(suivi, t, etat);
         if (chantier(t, etat))
@@ -339,7 +342,7 @@ public final class Cartes
                 }
                 final Categorie c = categorie.apply(t.cle());
                 final String rayon = c == null ? null : c.nom();
-                relance = suivi.facultatif() ? null : BAGUETTE;
+                relance = suivi.facultatif() ? null : baguette;
                 switch (t.cle())
                 {
                     case "warehouse" -> texte = "Construis un entrepôt";
@@ -357,7 +360,7 @@ public final class Cartes
                         texte = "Construis la banque";
                         final boolean mine = etat.poses("mine_couronnes") > 0;
                         raison = mine ? "Sans elle, impossible de ramasser l'or de la mine." : raison;
-                        relance = mine ? null : BAGUETTE;
+                        relance = mine ? null : baguette;
                     }
                     case "mine_couronnes" ->
                     {
