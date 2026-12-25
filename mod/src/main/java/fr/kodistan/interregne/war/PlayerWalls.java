@@ -380,11 +380,37 @@ public final class PlayerWalls
     /** Records a block a fallen building or a breach is about to lose (the sweep removes it), to be put back later. */
     static void recordSwept(final ServerLevel level, final IColony defender, final BlockPos pos, final int kind, final BlockPos hut, final int buildingLevel)
     {
+        recordSwept(level, defender, pos, kind, hut, buildingLevel, false);
+    }
+
+    /**
+     * @param contenu whether a chest goes into the record with what it holds, emptied here: it comes back full, and nothing
+     *                falls on the ground meanwhile (the tutorial's defeat costs nothing)
+     */
+    static void recordSwept(final ServerLevel level, final IColony defender, final BlockPos pos, final int kind, final BlockPos hut, final int buildingLevel,
+      final boolean contenu)
+    {
         final BlockState state = level.getBlockState(pos);
-        if (!state.isAir())
+        if (state.isAir())
         {
-            WarRuinsData.get(level).addBroken(RegionalTreasury.keyOf(defender), record(level, pos, state, kind, hut.asLong(), buildingLevel));
+            return;
         }
+        WarRuinsData.Broken block = record(level, pos, state, kind, hut.asLong(), buildingLevel);
+        if (contenu && coffre(level, pos))
+        {
+            final BlockEntity be = level.getBlockEntity(pos);
+            block = new WarRuinsData.Broken(block.pos(), block.state(), be.saveWithId(level.registryAccess()), kind, hut.asLong(), buildingLevel);
+            net.minecraft.world.Clearable.tryClear(be);
+            be.setChanged();
+        }
+        WarRuinsData.get(level).addBroken(RegionalTreasury.keyOf(defender), block);
+    }
+
+    /** A chest, a barrel, a furnace: not the town's own racks, which stay standing. */
+    static boolean coffre(final ServerLevel level, final BlockPos pos)
+    {
+        return level.getBlockEntity(pos) instanceof net.minecraft.world.Container
+                 && !(level.getBlockEntity(pos) instanceof com.minecolonies.api.tileentities.AbstractTileEntityRack);
     }
 
     private static WarRuinsData.Broken record(final ServerLevel level, final BlockPos pos, final BlockState state, final int kind, final long hut,
@@ -438,12 +464,13 @@ public final class PlayerWalls
         {
             final BlockPos pos = BlockPos.of(todo.get(i).pos());
             final BlockState now = level.getBlockState(pos);
+            final CompoundTag entity = todo.get(i).entity();
             if (!now.isAir() && !now.canBeReplaced())
             {
+                rendre(level, pos, states.get(i), entity);
                 continue;
             }
             level.setBlock(pos, states.get(i), UPDATE);
-            final CompoundTag entity = todo.get(i).entity();
             final BlockEntity be = entity == null ? null : level.getBlockEntity(pos);
             if (be != null)
             {
@@ -455,6 +482,26 @@ public final class PlayerWalls
         // A building rebuilt at another level keeps none of the old one's blocks: they are forgotten with the rest
         data.removeBroken(key, kind == WarRuinsData.BUILDING ? all : todo);
         return restored;
+    }
+
+    /** A recorded chest whose spot is taken: into the plan's own chest there if it is the same block, else at its feet. */
+    private static void rendre(final ServerLevel level, final BlockPos pos, final BlockState avant, @Nullable final CompoundTag entity)
+    {
+        if (entity == null || !entity.contains("Items"))
+        {
+            return;
+        }
+        if (level.getBlockState(pos).is(avant.getBlock()) && level.getBlockEntity(pos) instanceof final net.minecraft.world.Container la && la.isEmpty())
+        {
+            level.getBlockEntity(pos).loadWithComponents(entity, level.registryAccess());
+            level.getBlockEntity(pos).setChanged();
+            return;
+        }
+        final BlockEntity be = BlockEntity.loadStatic(pos, avant, entity.copy(), level.registryAccess());
+        if (be instanceof final net.minecraft.world.Container contenu)
+        {
+            net.minecraft.world.Containers.dropContents(level, pos.above(), contenu);
+        }
     }
 
     /** How many pierced blocks of this colony wait to be put back. */

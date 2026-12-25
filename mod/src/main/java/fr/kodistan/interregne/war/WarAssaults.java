@@ -1345,11 +1345,11 @@ public final class WarAssaults
             final boolean epargne = sansPillage(assault, level.getServer());
             for (final BlockPos pos : cachedFootprint(assault, level, building, hut))
             {
-                if (pos.getY() != minY && level.random.nextFloat() >= RUIN_SURVIVAL_CHANCE && !(epargne && contient(level, pos)))
+                if (pos.getY() != minY && level.random.nextFloat() >= RUIN_SURVIVAL_CHANCE && !(epargne && contient(level, pos)) || epargne && PlayerWalls.coffre(level, pos))
                 {
                     toSweep.add(pos);
                     // What the blueprint does not hold (the players' own additions) comes back after the rebuild
-                    PlayerWalls.recordSwept(level, assault.defender, pos, WarRuinsData.BUILDING, hut, building.getBuildingLevel());
+                    PlayerWalls.recordSwept(level, assault.defender, pos, WarRuinsData.BUILDING, hut, building.getBuildingLevel(), epargne);
                 }
             }
             if (!toSweep.isEmpty())

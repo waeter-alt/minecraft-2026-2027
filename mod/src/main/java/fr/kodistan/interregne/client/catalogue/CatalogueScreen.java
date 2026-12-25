@@ -236,7 +236,9 @@ public final class CatalogueScreen extends ParchmentScreen
     @Nullable
     private IColonyView colonyView()
     {
-        return minecraft == null || minecraft.level == null ? null : IColonyManager.getInstance().getClosestColonyView(minecraft.level, anchor);
+        final IColonyView proche = minecraft == null || minecraft.level == null ? null : IColonyManager.getInstance().getClosestColonyView(minecraft.level, anchor);
+        // The client keeps the view of the town he has just abandoned: the catalogue still said « Bâti » and offered no town hall
+        return proche != null && fr.kodistan.interregne.politics.membres.Abandon.vue(proche.getID()) ? null : proche;
     }
 
     private int readTownHallLevel()

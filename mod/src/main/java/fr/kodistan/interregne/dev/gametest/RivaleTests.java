@@ -201,6 +201,10 @@ public final class RivaleTests
             // Cut short (a restart): the assault ends with no winner, the rival keeps its war and comes back
             WarAssaults.recall(rivale(m, e), m.ville.getID());
             helper.assertTrue(e.phase == RivaleData.DEFENSE, "un assaut écourté a changé la phase : " + e.phase);
+            // Its assault over, the rival is still at war: seen from above, he is safe from monsters all the same
+            helper.assertTrue(Wars.get(m.server).declaredBy(e.rivale, m.ville.getID()), "la rivale n'est plus en guerre");
+            fr.kodistan.interregne.pvp.VueAerienne.signaler(m.joueur, true);
+            helper.assertTrue(fr.kodistan.interregne.pvp.VueAerienne.protege(m.joueur), "pas protégé en vue aérienne, la rivale au loin");
             e.pret = true;
             Rivale.etape(m.server, m.ville);
             helper.assertTrue(WarAssaults.hasAssault(m.ville), "après un assaut écourté, la rivale ne revient pas");
@@ -233,6 +237,7 @@ public final class RivaleTests
         final IBuilding hotel = m.ville.getBuildingManager().getTownHall();
         final BlockPos hut = hotel.getPosition();
         final List<BlockPos> caisses = new ArrayList<>();
+        final BlockPos coffre = hut.offset(0, 2, -2);
         etape(helper, m, () -> {
             helper.assertTrue(Rivale.fonder(m.level, m.ville, e), "la rivale n'a pas pu être fondée");
             e.phase = RivaleData.DEFENSE;
@@ -250,8 +255,12 @@ public final class RivaleTests
                     m.level.setBlock(hut.offset(dx, 3, dz), Blocks.OAK_PLANKS.defaultBlockState(), Block.UPDATE_ALL);
                 }
             }
+            m.level.setBlock(coffre, Blocks.CHEST.defaultBlockState(), Block.UPDATE_ALL);
+            ((net.minecraft.world.Container) m.level.getBlockEntity(coffre)).setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 5));
             final String refus = Rivale.attaquer(m.level, m.ville, rivale(m, e), e);
             helper.assertTrue(refus == null, "assaut refusé : " + refus);
+            fr.kodistan.interregne.pvp.VueAerienne.signaler(m.joueur, true);
+            helper.assertFalse(fr.kodistan.interregne.pvp.VueAerienne.protege(m.joueur), "protégé en vue aérienne pendant l'assaut");
             WarAssaults.debugFell(m.ville, hut);
         });
         helper.runAfterDelay(100, () -> etape(helper, m, () -> {
@@ -269,6 +278,20 @@ public final class RivaleTests
                 final var items = m.level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, caisse, null);
                 helper.assertTrue(items != null && items.getStackInSlot(0).getCount() == 16, "le stock est perdu en " + caisse);
             }
+            helper.assertTrue(m.level.getBlockState(coffre).isAir(), "le coffre du joueur est resté debout");
+            WarAssaults.onRepairCompleted(m.level, m.ville, hut);
+            helper.assertTrue(m.level.getBlockEntity(coffre) instanceof net.minecraft.world.Container rendu && rendu.getItem(0).getCount() == 5,
+              "le coffre du joueur n'est pas revenu avec son contenu");
+            helper.assertTrue(m.level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(hut).inflate(8)).isEmpty(),
+              "des objets sont tombés au sol");
+            // Left standing, they would spill their bread in the next test's plot, which counts what lies on its ground
+            for (final BlockPos caisse : caisses)
+            {
+                m.level.removeBlockEntity(caisse);
+                m.level.setBlock(caisse, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            }
+            m.level.removeBlockEntity(coffre);
+            m.level.setBlock(coffre, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             helper.succeed();
             m.nettoyer.run();
         }));
@@ -339,6 +362,9 @@ public final class RivaleTests
             Wars.get(server).removeColony(ville.getID());
             TutorialData.get(server).forget(RegionalTreasury.keyOf(ville));
             IColonyManager.getInstance().deleteColonyByWorld(ville.getID(), false, level);
+            // What the assaults broke must not lie in the next test's plot (terra_vivants counted it as its own)
+            level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(joueur.blockPosition()).inflate(64))
+              .forEach(net.minecraft.world.entity.Entity::discard);
             ArenaSessionTests.leave(joueur);
             for (int dx = -FORCE; dx <= FORCE; dx++)
             {

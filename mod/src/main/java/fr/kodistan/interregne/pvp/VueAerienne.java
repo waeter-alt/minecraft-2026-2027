@@ -94,6 +94,12 @@ public final class VueAerienne
         }
     }
 
+    private static boolean ouverte(final ServerPlayer player)
+    {
+        final Vue vue = VUES.get(player.getUUID());
+        return vue != null && now(player) - vue.vue() <= SILENCE;
+    }
+
     public static boolean protege(final ServerPlayer player)
     {
         final Vue vue = VUES.get(player.getUUID());
@@ -113,7 +119,9 @@ public final class VueAerienne
         {
             return false;
         }
-        return Wars.get(player.server).all().stream().anyMatch(war -> war.attacker() == ville.getID() || war.defender() == ville.getID())
+        // The tutorial's rival is at war from its arrival to its fall: only its assaults count
+        return Wars.get(player.server).all().stream().anyMatch(war -> (war.attacker() == ville.getID() || war.defender() == ville.getID())
+                     && !fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(player.server, ville.getID(), war.attacker() == ville.getID() ? war.defender() : war.attacker()))
                  || WarAssaults.running().stream().anyMatch(pair -> pair[0].getID() == ville.getID() || pair[1].getID() == ville.getID());
     }
 
@@ -139,7 +147,10 @@ public final class VueAerienne
     @SubscribeEvent
     public static void onDamaged(final LivingDamageEvent.Post event)
     {
-        if (event.getEntity() instanceof ServerPlayer player && event.getSource().getEntity() != null && event.getNewDamage() > 0)
+        // A monster already on him when he opened the view must not keep the protection away blow after blow (verif9: a zombie
+        // killed him from ten hearts): what it does with the view open does not count
+        if (event.getEntity() instanceof ServerPlayer player && event.getSource().getEntity() != null && event.getNewDamage() > 0
+              && !(monstre(event.getSource().getEntity()) && ouverte(player)))
         {
             COUPS.put(player.getUUID(), now(player));
         }
