@@ -120,7 +120,8 @@ public final class CropChoiceScreen extends PageScreen
     {
         answered = true;
         PacketDistributor.sendToServer(new FarmCropPayload(farm.hut(), crop.id()));
-        minecraft.setScreen(null);
+        // Chosen over the build mode's view: back to the farm going up
+        fr.kodistan.interregne.client.build.BuildMode.fermerFenetre();
     }
 
     @Override

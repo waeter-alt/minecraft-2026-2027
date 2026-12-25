@@ -7,22 +7,21 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 
 /**
- * What the build mode does once « Valider la construction » sent a building (conception tutoriel-1b, 2.7; Duncan's points
- * 2, 3 and 10). Pure rule, without Minecraft: {@code PlacementCloseTest}.
+ * What the build mode shows once « Construire » sent a building. The view from above always stays, over the building going up:
+ * only the player leaves it (retour R7 de Duncan, which replaces the closing by itself of his points 2, 3 and 10). Pure rule,
+ * without Minecraft: {@code PlacementCloseTest}.
  */
 public final class PlacementClose
 {
-    /** The town hall: MineColonies' founding window answers the order, and closes the mode itself. */
+    /** The town hall: MineColonies' founding window answers the order, then gives the view back. */
     public static final String TOWN_HALL = "townhall";
 
-    public enum Outcome
+    public enum Suite
     {
-        /** The mode closes (once the building shows, or after a short wait without refusal). */
-        CLOSE,
-        /** The ghost goes back to following the mouse, for the next one: the behaviour before the tutorial. */
-        STAY,
-        /** The town hall: nothing is armed, the founding window that replaces the mode does the closing. */
-        FOUNDING
+        /** The ghost is gone: there is no other one to place. */
+        REGARDER,
+        /** Another may follow: « Poser encore » brings the ghost back. */
+        ENCORE
     }
 
     /**
@@ -41,34 +40,30 @@ public final class PlacementClose
      * @param tutoCount        how many of it the step asks for (5 for the habitations, 1 otherwise)
      * @param placedOfType     how many of this building the colony had placed before this one
      */
-    public static Outcome after(@Nullable final String buildingId, @Nullable final String tutoStepBuilding, final int tutoCount, final int placedOfType)
+    public static Suite apres(@Nullable final String buildingId, @Nullable final String tutoStepBuilding, final int tutoCount, final int placedOfType)
     {
-        return after(buildingId, tutoStepBuilding, tutoCount, placedOfType, decorationDemandee.getAsBoolean());
+        return apres(buildingId, tutoStepBuilding, tutoCount, placedOfType, decorationDemandee.getAsBoolean());
     }
 
     /**
-     * @param decoration whether the tutorial waits for the town's first decoration: a plan without hut then closes the
-     *                   mode, the player has nothing left to do there for the step (Duncan's window rule, tuto-interface)
+     * @param decoration whether the tutorial waits for the town's first decoration: there is then no next one, the
+     *                   player has nothing left to place for the step
      */
-    public static Outcome after(@Nullable final String buildingId, @Nullable final String tutoStepBuilding, final int tutoCount, final int placedOfType,
+    public static Suite apres(@Nullable final String buildingId, @Nullable final String tutoStepBuilding, final int tutoCount, final int placedOfType,
       final boolean decoration)
     {
         if (buildingId == null || buildingId.isEmpty())
         {
-            // Outside that step, decorations are placed in a row as before
-            return decoration ? Outcome.CLOSE : Outcome.STAY;
-        }
-        if (TOWN_HALL.equals(buildingId))
-        {
-            return Outcome.FOUNDING;
+            // Outside that step, decorations are placed in a row
+            return decoration ? Suite.REGARDER : Suite.ENCORE;
         }
         if (buildingId.equals(tutoStepBuilding))
         {
-            // The habitations: the screen stays open between two, and closes with the last one asked
-            return placedOfType + 1 < Math.max(1, tutoCount) ? Outcome.STAY : Outcome.CLOSE;
+            // The habitations: the ghost comes back until the last one asked
+            return placedOfType + 1 < Math.max(1, tutoCount) ? Suite.ENCORE : Suite.REGARDER;
         }
-        // Outside the step: a colony has only one of a unique building, there is no next one to place
-        return UniqueHuts.isUnique(buildingId) ? Outcome.CLOSE : Outcome.STAY;
+        // Outside the step: a colony has only one town hall, and one of a unique building, there is no next one to place
+        return TOWN_HALL.equals(buildingId) || UniqueHuts.isUnique(buildingId) ? Suite.REGARDER : Suite.ENCORE;
     }
 
     /**

@@ -187,6 +187,39 @@ public final class TerritoireLisseTests
         }
     }
 
+    /** Contre-visite 5 : des bambous restaient collés à l'hôtel de ville, dans l'emprise de son plan. */
+    @GameTest(template = "empty", batch = "territoire_bambou", timeoutTicks = 100)
+    public static void aucunBambouContreLHotelDeVille(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos o = helper.absolutePos(new BlockPos(1, BAS, 1));
+        final int h = o.getY();
+        try
+        {
+            terrain(level, o, (dx, dz) -> h);
+            for (final int dx : new int[] {-4, 9, 14})
+            {
+                for (int y = 1; y <= 12; y++)
+                {
+                    level.setBlock(o.offset(dx, y, 0), Blocks.BAMBOO.defaultBlockState(), DRAPEAUX);
+                }
+            }
+            final TerritoireLisse.Zone zone = new TerritoireLisse.Zone(o.getX(), o.getZ(), h, o.getX() - R, o.getZ() - R, o.getX() + R, o.getZ() + R,
+              (x, z) -> true, List.of(new net.minecraft.world.level.levelgen.structure.BoundingBox(o.getX() - 10, h, o.getZ() - 10, o.getX() + 10, h + 20, o.getZ() + 10)),
+              14, 30, null, -1);
+            TerritoireLisse.preparer(level, zone).finir(level.getServer().getTickCount(), false);
+            for (final BlockPos p : BlockPos.betweenClosed(o.offset(-14, 1, 0), o.offset(14, 13, 0)))
+            {
+                check(!level.getBlockState(p).is(Blocks.BAMBOO), "bambou resté en " + (p.getX() - o.getX()));
+            }
+            helper.succeed();
+        }
+        finally
+        {
+            vider(level, o);
+        }
+    }
+
     /**
      * La vraie chaîne : une ville fondée (événement de MineColonies), son hôtel de ville enregistré, les travaux partent tout
      * seuls, étalés sur les ticks. Les chunks que le monde de GameTest n'a pas chargés sont abandonnés au bout de 60 s : le
@@ -225,6 +258,16 @@ public final class TerritoireLisseTests
         };
         final boolean[] arrete = {false};
         final java.util.concurrent.CompletableFuture<?>[] lumiere = {null};
+        // The runner's own timeout runs no clean-up: the town left standing then refused the tests next to it (six at once)
+        helper.runAfterDelay(3900, () -> {
+            if (arrete[0])
+            {
+                return;
+            }
+            final TerritoireLisse.Chantier c = TerritoireLisse.de(ville.getID());
+            fin.run();
+            helper.fail("lissage pas fini : " + (c == null ? "pas commencé" : c.ligne()));
+        });
         helper.onEachTick(() -> {
             if (arrete[0])
             {

@@ -1,0 +1,34 @@
+# Outil de pose dans la ville de Duncan (hôtel de ville en 256 72 2813), créatif, vue aérienne : ~1 min de mesure
+mode creative
+tp 262 72 2835 180 20
+attendre 200
+dire give @s structurize:sceptergold
+attendre 10
+ouvrir warehouse
+attendre 20
+camera 180 58 60
+souris 60 50
+attendre 60
+etat
+image pose_entrepot
+mesure entrepot_immobile 5 fixe
+mesure entrepot_souris 8 souris 18 22 6
+mesure entrepot_tourne 5 tourner 700
+mesure change_batiment 8 changer 1300 barracks,residence,warehouse,library,cook
+ouvrir barracks
+souris 60 45
+attendre 40
+image pose_caserne
+mesure caserne_immobile 5 fixe
+mesure caserne_souris 8 souris 18 22 6
+sansfantome
+attendre 20
+image pose_reference
+mesure reference_immobile 5 fixe
+mesure reference_souris 8 souris 18 22 6
+# L'entrepôt encore : la référence est ainsi encadrée, la chauffe du jeu (Distant Horizons, code compilé) ne compte pas contre l'outil
+ouvrir warehouse
+souris 60 50
+attendre 60
+mesure entrepot_immobile_2 5 fixe
+mesure entrepot_souris_2 8 souris 18 22 6

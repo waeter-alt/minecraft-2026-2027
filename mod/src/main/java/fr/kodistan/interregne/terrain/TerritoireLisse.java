@@ -721,6 +721,7 @@ public final class TerritoireLisse
             racine[i] = true;
             grille.lit()[i] = y;
             grille.eau()[i] = eau != Integer.MIN_VALUE;
+            grille.marais()[i] = grille.eau()[i] && eau - y <= FLAQUE && marais(pos.setY(eau));
             sol[i] = Math.max(y, eau);
         }
 

@@ -88,6 +88,14 @@ final class PathClicks
         open = false;
     }
 
+    /** Runs already set down come back as they were. */
+    void restore(final List<BlockPos> trace)
+    {
+        points.clear();
+        points.addAll(trace);
+        open = false;
+    }
+
     static boolean same(final BlockPos a, final BlockPos b)
     {
         return a.getX() == b.getX() && a.getZ() == b.getZ();

@@ -1,6 +1,8 @@
 package fr.kodistan.interregne.cite.shop;
 
+import fr.kodistan.interregne.cite.editeur.PnjEcarts;
 import fr.kodistan.interregne.cite.editeur.PnjEditeur;
+import fr.kodistan.interregne.cite.editeur.PnjPositions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
@@ -11,6 +13,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.InteractionHand;
@@ -27,6 +30,7 @@ import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * A vendor of the imperial city: stands where the city's "pnj" layer put it, cannot be hurt, pushed or led away, stays
@@ -204,6 +208,10 @@ public class ShopkeeperEntity extends PathfinderMob
             // An NPC saved before the editor: the client learns its key all the same
             entityData.set(CLE, getPersistentData().getString(fr.kodistan.interregne.cite.CiteSpawns.TAG));
         }
+        if (!level().isClientSide && tickCount == 1)
+        {
+            prendrePlaceLivree();
+        }
         final float lacet = entityData.get(LACET);
         // An edited NPC keeps the way it was turned: LookAtPlayerGoal turns the head only, and the body no longer follows
         // it (a walking passer-by turns while it walks, and faces its yaw again once it stops)
@@ -214,6 +222,25 @@ public class ShopkeeperEntity extends PathfinderMob
             yBodyRot = lacet;
             yBodyRotO = lacet;
             yHeadRot = Mth.rotateIfNecessary(yHeadRot, lacet, getMaxHeadYRot());
+        }
+    }
+
+    /**
+     * A city that already stands is locked against generation, the only other reader of the shipped places: an NPC nobody
+     * moved in this world takes there the place shipped since, once (it then counts as edited).
+     */
+    private void prendrePlaceLivree()
+    {
+        final Vec3 base = citeBase();
+        if (base == null || edited())
+        {
+            return;
+        }
+        final PnjEcarts.Ecart ecart = PnjPositions.lookup(level().getServer(), citeKey());
+        if (ecart != null)
+        {
+            place(base.x + ecart.dx(), base.y + ecart.dy(), base.z + ecart.dz(), ecart.lacet(), true);
+            NeoForge.EVENT_BUS.post(new PnjPositions.Changed((ServerLevel) level(), citeKey()));
         }
     }
 

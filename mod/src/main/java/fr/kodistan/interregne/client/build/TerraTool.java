@@ -752,7 +752,11 @@ public final class TerraTool
         }
         else
         {
-            batiments = batiments(level, ville, centre);
+            if (!PlacementCheck.complet(false, () -> batiments = batiments(level, ville, centre)))
+            {
+                // Le plan d'un voisin se lit encore en fond : sa hauteur est redemandée à l'image suivante
+                voisinsA = 0;
+            }
             final CityZone cite = ClientMusic.cityZone();
             final String dimension = level.dimension().location().toString();
             terres = RegleBrosse.terres(level, ville.getID(),
