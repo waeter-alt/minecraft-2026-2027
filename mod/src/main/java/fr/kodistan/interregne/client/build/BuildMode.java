@@ -881,8 +881,8 @@ public final class BuildMode
         }
         BoundingBox murs = null;
         final BlockPos coin = new BlockPos(lot.minX(), lot.maxY() - plan.getSizeY() + 1, lot.minZ());
-        // From two blocks over the ground: no path, no flower
-        for (final BlockPos pos : BlockPos.betweenClosed(0, Math.max(0, sol + 2 - coin.getY()), 0, plan.getSizeX() - 1, plan.getSizeY() - 1, plan.getSizeZ() - 1))
+        // From three blocks over the ground: no path, no flower, no garden lamp
+        for (final BlockPos pos : BlockPos.betweenClosed(0, Math.max(0, sol + 3 - coin.getY()), 0, plan.getSizeX() - 1, plan.getSizeY() - 1, plan.getSizeZ() - 1))
         {
             final var state = plan.getBlockState(pos);
             if (state != null && !state.isAir() && !(state.getBlock() instanceof com.ldtteam.structurize.blocks.schematic.BlockSubstitution))
