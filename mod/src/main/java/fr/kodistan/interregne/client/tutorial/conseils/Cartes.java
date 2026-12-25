@@ -598,7 +598,7 @@ public final class Cartes
         if (ctx.fait(VOISINE, null) != null && !ctx.oui(TERRAIN))
         {
             final int reste = ctx.nombre(VOISINE);
-            return new Consigne("Éloigne-toi de l'autre ville", null, "Toutes les directions conviennent, sauf vers elle.", baguette,
+            return new Consigne("Éloigne-toi de la ville", null, "Toutes les directions conviennent, sauf vers elle.", baguette,
               new Consigne.Compteur(reste, 0, reste > 1 ? "blocs" : "bloc"), List.of(), null, null, AMI, ch.nom(), ch.faites(), ch.total(), false, false);
         }
         return new Consigne("Trouve où fonder ta ville", ctx.oui(TERRAIN) ? "Suis la flèche ou choisis ailleurs, puis ouvre la baguette." : "Puis ouvre la baguette de ton inventaire.",

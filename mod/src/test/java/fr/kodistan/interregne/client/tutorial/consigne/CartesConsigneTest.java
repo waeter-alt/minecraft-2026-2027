@@ -189,7 +189,7 @@ class CartesConsigneTest
     void presDUneAutreVilleLaCarteDitDeSEloigner()
     {
         final Consigne c = new E().fait(Cartes.VOISINE, "640").consigne(false);
-        assertEquals("Éloigne-toi de l'autre ville", c.texte());
+        assertEquals("Éloigne-toi de la ville", c.texte());
         assertEquals("640 blocs", compteur(c));
         assertEquals("Trouve où fonder ta ville", new E().fait(Cartes.VOISINE, "20").fait(Cartes.TERRAIN, "oui").consigne(false).texte());
     }
