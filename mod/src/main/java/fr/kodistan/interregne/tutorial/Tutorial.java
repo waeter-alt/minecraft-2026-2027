@@ -1218,7 +1218,8 @@ public final class Tutorial
     public static boolean checkWand(final ServerPlayer player, final long now)
     {
         // In an arena the inventory is put away and the kit is all he carries: a wand there would only fall to the floor (TUT-03)
-        if (!enabled() || player.isSpectator() || player.getServer() == null || fr.kodistan.interregne.arena.ArenaDimensions.isArena(player.level()))
+        // Dead, he carries nothing yet: his things come back with him, and one more wand came with them after 10 s
+        if (!enabled() || player.isSpectator() || player.isDeadOrDying() || player.getServer() == null || fr.kodistan.interregne.arena.ArenaDimensions.isArena(player.level()))
         {
             WAND_MISSING.remove(player.getUUID());
             return false;

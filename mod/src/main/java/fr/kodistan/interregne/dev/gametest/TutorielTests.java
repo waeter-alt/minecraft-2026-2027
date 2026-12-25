@@ -1070,6 +1070,9 @@ public final class TutorielTests
         Tutorial.resetWand(player);
         player.getInventory().clearContent();
         final long t0 = 1_000_000L;
+        player.setHealth(0);
+        check(helper, !Tutorial.checkWand(player, t0 - 400) && !Tutorial.checkWand(player, t0 - 100), "donnée à un mort");
+        player.setHealth(player.getMaxHealth());
         check(helper, !Tutorial.checkWand(player, t0), "pas tout de suite");
         check(helper, !Tutorial.checkWand(player, t0 + 100), "pas avant 10 s");
         check(helper, Tutorial.checkWand(player, t0 + 200), "redonnée après 10 s");

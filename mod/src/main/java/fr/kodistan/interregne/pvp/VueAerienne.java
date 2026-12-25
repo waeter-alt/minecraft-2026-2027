@@ -16,7 +16,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
@@ -29,19 +28,16 @@ import java.util.UUID;
 
 /**
  * Monsters leave alone a player who looks at his town from above: he cannot see them (T16, two deaths while placing a
- * building). The client only says the view is open; the server grants nothing to a player who moves, has just taken a
- * blow, is at war (Duncan's rules, 2026-12-24), or stands outside the Overworld. Other players, soldiers, falls, lava or drowning always hurt.
+ * building). The client only says the view is open; a monster stops at once, even one already
+ * striking (Duncan, 2026-12-25); the server grants nothing to a player who walks, is at war, or stands outside the Overworld. Other players, soldiers, falls, lava or drowning always hurt.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class VueAerienne
 {
     /** The view is closed when the client has not said it is open for this long. */
     static final long SILENCE = 40;
-    /**
-     * After a blow taken before the view opened, or a move: opening the view is no way out of a fight. Short: with five
-     * seconds, renewed at each blow, a zombie already on him killed him (verif10).
-     */
-    static final long APRES_COUP = 40;
+    /** After walking: the view is open on a player who stands still. */
+    static final long APRES_PAS = 40;
     /** Blocks a player may drift (a current, a push, a blow) between two signals of his client, a second apart. */
     static final double DERIVE = 3;
     private static final double AUTOUR = 32;
@@ -51,16 +47,16 @@ public final class VueAerienne
     }
 
     private static final Map<UUID, Vue>  VUES  = new HashMap<>();
-    private static final Map<UUID, Long> COUPS = new HashMap<>();
+    private static final Map<UUID, Long> PAS   = new HashMap<>();
 
     private VueAerienne()
     {
     }
 
-    /** The rule alone: view told open lately, no blow lately, standing still, at peace. */
-    static boolean regle(final long depuisSignal, final long depuisCoup, final double derive, final boolean enGuerre)
+    /** The rule alone: view told open lately, standing still, at peace. */
+    static boolean regle(final long depuisSignal, final long depuisPas, final double derive, final boolean enGuerre)
     {
-        return depuisSignal <= SILENCE && depuisCoup >= APRES_COUP && derive <= DERIVE && !enGuerre;
+        return depuisSignal <= SILENCE && depuisPas >= APRES_PAS && derive <= DERIVE && !enGuerre;
     }
 
     public static void recevoir(final VueAeriennePayload payload, final IPayloadContext context)
@@ -83,7 +79,7 @@ public final class VueAerienne
         final boolean suite = avant != null && now - avant.vue() <= SILENCE;
         if (suite && avant.ancre().distanceTo(player.position()) > DERIVE)
         {
-            COUPS.put(player.getUUID(), now);
+            PAS.put(player.getUUID(), now);
         }
         VUES.put(player.getUUID(), new Vue(player.position(), now));
         if (protege(player))
@@ -96,12 +92,6 @@ public final class VueAerienne
         }
     }
 
-    private static boolean ouverte(final ServerPlayer player)
-    {
-        final Vue vue = VUES.get(player.getUUID());
-        return vue != null && now(player) - vue.vue() <= SILENCE;
-    }
-
     public static boolean protege(final ServerPlayer player)
     {
         final Vue vue = VUES.get(player.getUUID());
@@ -110,8 +100,8 @@ public final class VueAerienne
             return false;
         }
         final long now = now(player);
-        final Long coup = COUPS.get(player.getUUID());
-        return regle(now - vue.vue(), coup == null ? Long.MAX_VALUE : now - coup, vue.ancre().distanceTo(player.position()), false) && !enGuerre(player);
+        final Long pas = PAS.get(player.getUUID());
+        return regle(now - vue.vue(), pas == null ? Long.MAX_VALUE : now - pas, vue.ancre().distanceTo(player.position()), false) && !enGuerre(player);
     }
 
     private static boolean enGuerre(final ServerPlayer player)
@@ -141,18 +131,6 @@ public final class VueAerienne
     }
 
     @SubscribeEvent
-    public static void onDamaged(final LivingDamageEvent.Post event)
-    {
-        // A monster already on him when he opened the view must not keep the protection away blow after blow (verif9: a zombie
-        // killed him from ten hearts): what it does with the view open does not count
-        if (event.getEntity() instanceof ServerPlayer player && event.getSource().getEntity() != null && event.getNewDamage() > 0
-              && !(monstre(event.getSource().getEntity()) && ouverte(player)))
-        {
-            COUPS.put(player.getUUID(), now(player));
-        }
-    }
-
-    @SubscribeEvent
     public static void onTarget(final LivingChangeTargetEvent event)
     {
         if (event.getNewAboutToBeSetTarget() instanceof ServerPlayer player && monstre(event.getEntity()) && protege(player))
@@ -165,14 +143,14 @@ public final class VueAerienne
     public static void onLogout(final PlayerEvent.PlayerLoggedOutEvent event)
     {
         VUES.remove(event.getEntity().getUUID());
-        COUPS.remove(event.getEntity().getUUID());
+        PAS.remove(event.getEntity().getUUID());
     }
 
     @SubscribeEvent
     public static void onServerStopped(final ServerStoppedEvent event)
     {
         VUES.clear();
-        COUPS.clear();
+        PAS.clear();
     }
 
     private static long now(final ServerPlayer player)

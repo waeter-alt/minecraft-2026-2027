@@ -152,6 +152,12 @@ public final class RevueVilleTests
             helper.assertFalse(VueAerienne.protege(player), "protégé sans vue aérienne");
             VueAerienne.signaler(player, true);
             helper.assertTrue(VueAerienne.protege(player), "pas protégé en vue aérienne");
+            VueAerienne.signaler(player, false);
+            player.setHealth(player.getMaxHealth() - 4);
+            NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post(player,
+              new net.neoforged.neoforge.common.damagesource.DamageContainer(player.damageSources().mobAttack(net.minecraft.world.entity.EntityType.ZOMBIE.create(player.serverLevel())), 4)));
+            VueAerienne.signaler(player, true);
+            helper.assertTrue(VueAerienne.protege(player), "pas protégé juste après un coup");
             final Zombie zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new BlockPos(3, 2, 3));
             zombie.setTarget(player);
             helper.assertTrue(zombie.getTarget() == null, "le zombie prend pour cible un joueur en vue aérienne");
