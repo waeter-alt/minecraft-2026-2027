@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * The guards of the tutorial's rival fight the player who storms it, and he may strike them: MineColonies asks these rights
- * before either. A hostile rank would give them too, but any rank makes the player a member of the rival (isColonyMember).
+ * before either. Walking over an item is allowed as well: each refusal wrote « Tu n'as pas le droit » in the chat. A hostile rank would give them too, but any rank makes the player a member of the rival (isColonyMember).
  */
 @Mixin(value = Permissions.class, remap = false)
 public abstract class GardesRivalePermissionsMixin
@@ -26,7 +26,8 @@ public abstract class GardesRivalePermissionsMixin
     @Inject(method = "hasPermission(Lnet/minecraft/world/entity/player/Player;Lcom/minecolonies/api/colony/permissions/Action;)Z", at = @At("HEAD"), cancellable = true)
     private void interregne$assautDeLaRivale(final Player player, final Action action, final CallbackInfoReturnable<Boolean> cir)
     {
-        if ((action == Action.GUARDS_ATTACK || action == Action.ATTACK_CITIZEN || action == Action.HURT_CITIZEN)
+        if ((action == Action.GUARDS_ATTACK || action == Action.ATTACK_CITIZEN || action == Action.HURT_CITIZEN
+               || action == Action.PICKUP_ITEM)
               && WarAssaults.affronteLaRivale(player, colony))
         {
             cir.setReturnValue(true);

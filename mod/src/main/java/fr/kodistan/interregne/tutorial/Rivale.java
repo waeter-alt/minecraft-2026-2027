@@ -103,14 +103,12 @@ public final class Rivale
     /** Troops offered to the player's assault on it, on top of his own. */
     public static final List<Integer> RENFORTS_LEGION = Collections.nCopies(6, 2);
     public static final List<Integer> RENFORTS_ARCHERES = Collections.nCopies(3, 2);
-    /** Legionnaires waiting for the player's assault, between its gate and its town hall: somebody to fight. */
-    public static final int DEFENSEURS = 4;
     /**
-     * Recruits, half a real guard: an assault troop has some 12 health and deals 2, and a guard of the first level (24 health,
-     * 5 damage) cut the nine offered troops down in ten seconds.
+     * Legionnaires waiting for the player's assault, between its gate and its town hall: guards of the first level without
+     * armour (GarrisonStats). Measured on 60 simulated fights (2026-12-25): the nine offered troops lose alone and win with a
+     * player who fights; with weaker guards they won without him, with an armour and a turret they lost with him.
      */
-    public static final double DEFENSEUR_VIE = 12;
-    public static final double DEFENSEUR_DEGATS = 2.5;
+    public static final int DEFENSEURS = 4;
     /** How far in front of its town hall they stand. */
     private static final int DEFENSEURS_DEVANT = 20;
     /** Chunk radius forced around the rival while the player's troops may fight there. */
