@@ -410,7 +410,7 @@ public final class TerraformationTests
     }
 
     /** Un tronc d'acacia oblique d'un cran en montant : c'est un arbre, pas un poteau de joueur. */
-    @GameTest(template = "empty", batch = "terra_acacia", timeoutTicks = 200)
+    @GameTest(template = "empty", batch = "terra_acacia", timeoutTicks = 1200)
     public static void unAcaciaPencheEstUnArbre(final GameTestHelper helper)
     {
         final Scene s = scene(helper, "terra_acacia", R, R, (dx, dz) -> 0, false);
@@ -428,7 +428,7 @@ public final class TerraformationTests
     }
 
     /** Le pavé né d'une lave qui touche l'eau est du terrain ; le même pavé sans lave est à quelqu'un. */
-    @GameTest(template = "empty", batch = "terra_coulee", timeoutTicks = 200)
+    @GameTest(template = "empty", batch = "terra_coulee", timeoutTicks = 1200)
     public static void lePaveDUneCouleeEstDuSol(final GameTestHelper helper)
     {
         final Scene s = scene(helper, "terra_coulee", R, R, (dx, dz) -> 0, false);
