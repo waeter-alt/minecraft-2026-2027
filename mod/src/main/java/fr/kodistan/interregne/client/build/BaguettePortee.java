@@ -1,7 +1,7 @@
 package fr.kodistan.interregne.client.build;
 
-import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
+import com.minecolonies.api.colony.IColonyView;
 import com.minecolonies.api.colony.permissions.Action;
 import com.minecolonies.api.util.ColonyUtils;
 import fr.kodistan.interregne.client.colony.ClientFondation;
@@ -74,7 +74,8 @@ public final class BaguettePortee
     {
         final Minecraft minecraft = Minecraft.getInstance();
         final int id = proprietaire(x, z);
-        final IColony colony = id == 0 ? null : IColonyManager.getInstance().getColonyByWorld(id, minecraft.level);
+        // Not getColonyByWorld: it only answers on the server
+        final IColonyView colony = id == 0 ? null : IColonyManager.getInstance().getColonyView(id, minecraft.level.dimension());
         return colony != null && colony.getPermissions().hasPermission(minecraft.player, Action.PLACE_BLOCKS);
     }
 

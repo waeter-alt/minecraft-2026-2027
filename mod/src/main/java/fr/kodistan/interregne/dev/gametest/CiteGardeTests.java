@@ -561,6 +561,40 @@ public final class CiteGardeTests
         });
     }
 
+    /**
+     * In another town the build wand used in the air is not refused as an interaction: the client says itself why it stays
+     * closed. A potion still is.
+     */
+    @GameTest(template = "empty")
+    public static void theWandIsNotAnInteractionInAnotherTown(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos centre = helper.absolutePos(BlockPos.ZERO);
+        final IColony colony = IColonyManager.getInstance().createColony(level, centre, net.neoforged.neoforge.common.util.FakePlayerFactory.get(level,
+          new GameProfile(UUID.randomUUID(), "maire_test")), "Ville d'essai", PACK);
+        try
+        {
+            check(IColonyManager.getInstance().getColonyByPosFromWorld(level, centre) == colony, "la ville d'essai ne tient pas son propre centre");
+            final ServerPlayer etranger = joueur(level, "etranger_baguette");
+            etranger.moveTo(centre.getX() + 0.5, centre.getY() + 2, centre.getZ() + 0.5);
+            check(refuse(etranger, new ItemStack(net.minecraft.world.item.Items.SPLASH_POTION)), "témoin : une potion doit être refusée chez une autre ville");
+            check(!refuse(etranger, new ItemStack(com.ldtteam.structurize.items.ModItems.buildTool.get())), "la baguette est encore refusée par MineColonies");
+        }
+        finally
+        {
+            IColonyManager.getInstance().deleteColonyByDimension(colony.getID(), false, level.dimension());
+        }
+        helper.succeed();
+    }
+
+    private static boolean refuse(final ServerPlayer player, final ItemStack enMain)
+    {
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, enMain);
+        final var event = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem(player, net.minecraft.world.InteractionHand.MAIN_HAND);
+        NeoForge.EVENT_BUS.post(event);
+        return event.isCanceled();
+    }
+
     // --- Founding (B) ---
 
     @GameTest(template = "empty")
