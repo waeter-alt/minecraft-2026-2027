@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.client.tutorial;
 
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
+import fr.kodistan.interregne.client.build.BaguettePortee;
 import fr.kodistan.interregne.client.tutorial.conseils.Monde;
 import fr.kodistan.interregne.tutorial.Parcours;
 import net.minecraft.Util;
@@ -92,7 +93,8 @@ public final class GesteHud
     {
         final Map<String, String> faits = new HashMap<>();
         final String baguette = baguette(minecraft);
-        if (baguette != null)
+        // No gesture for a wand that would stay closed here
+        if (baguette != null && BaguettePortee.refus() == null)
         {
             faits.put("baguette", baguette);
         }

@@ -223,6 +223,10 @@ public final class BuildMode
         {
             return;
         }
+        if (!on && !BaguettePortee.ouvre())
+        {
+            return;
+        }
         if (ChoixStyle.doitChoisir())
         {
             minecraft.setScreen(StyleScreen.premierChoix(BuildMode::open));
@@ -330,6 +334,10 @@ public final class BuildMode
     {
         final Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null)
+        {
+            return;
+        }
+        if (!on && !BaguettePortee.ouvre())
         {
             return;
         }
@@ -692,6 +700,7 @@ public final class BuildMode
         if (!ClientTutorial.guide())
         {
             AerialCamera.start(player, minecraft.player.getYRot(), Math.min(RANGE, charge));
+            retenir();
             return;
         }
         // During the tutorial the mode always opens the same way: north at the top, over the town hall (over the player
@@ -703,11 +712,23 @@ public final class BuildMode
         if (hall == null || loin > charge)
         {
             AerialCamera.start(player, NORD, Math.min(RANGE, charge));
+            retenir();
             return;
         }
         final BlockPos centre = hall.getPosition();
         AerialCamera.start(centre, NORD, player, Math.min(RANGE + loin, charge));
         AerialCamera.standBackAtLeast(vueVille(centre, town.getBuildings().stream().map(IBuildingView::getPosition).toList()));
+        retenir();
+    }
+
+    /** The view stays over the player's town, or from its edge it would still fly over the neighbour's. Free without a town, or for an admin. */
+    private static void retenir()
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (fr.kodistan.interregne.client.colony.VilleJoueur.aUneVille() && !minecraft.player.isCreative())
+        {
+            AerialCamera.retenir(BaguettePortee::constructible);
+        }
     }
 
     /** The camera's yaw looking north: north at the top of the screen. */

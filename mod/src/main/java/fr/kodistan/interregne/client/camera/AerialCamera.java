@@ -58,6 +58,9 @@ public final class AerialCamera
     private static final Matrix4f PROJECTION = new Matrix4f();
     private static final Matrix4f VIEW = new Matrix4f();
     private static boolean matrices;
+    /** Where the focus may go, on top of the range ({@link #retenir}); null for anywhere. */
+    @Nullable
+    private static Terres terres;
     /** What is left of a slide the game asked for ({@link #glisser}). */
     private static double glisseX;
     private static double glisseZ;
@@ -91,11 +94,26 @@ public final class AerialCamera
         matrices = false;
         glisseX = 0;
         glisseZ = 0;
+        terres = null;
+    }
+
+    /** The columns the focus may stand over. */
+    @FunctionalInterface
+    public interface Terres
+    {
+        boolean permet(double x, double z);
+    }
+
+    /** Until the camera stops or starts again, keeps the focus over these lands; one that is already out of them moves freely. */
+    public static void retenir(final Terres ou)
+    {
+        terres = ou;
     }
 
     public static void stop()
     {
         active = false;
+        terres = null;
         matrices = false;
         maxDistance = MAX_DISTANCE;
         distance = Math.min(distance, MAX_DISTANCE);
@@ -177,6 +195,8 @@ public final class AerialCamera
         {
             glisser(0, 0);
         }
+        final double avantX = focusX;
+        final double avantZ = focusZ;
         final double part = Math.min(1, seconds * 6);
         focusX += glisseX * part;
         focusZ += glisseZ * part;
@@ -191,6 +211,19 @@ public final class AerialCamera
         {
             focusX = anchorX + dx * range / far;
             focusZ = anchorZ + dz * range / far;
+        }
+        if (terres != null && !terres.permet(focusX, focusZ) && terres.permet(avantX, avantZ))
+        {
+            // Along the border when one of the two directions stays inside, else no farther
+            if (terres.permet(focusX, avantZ))
+            {
+                focusZ = avantZ;
+            }
+            else
+            {
+                focusZ = terres.permet(avantX, focusZ) ? focusZ : avantZ;
+                focusX = avantX;
+            }
         }
         final double ground = groundAround((int) Math.floor(focusX), (int) Math.floor(focusZ));
         if (!Double.isNaN(ground))
