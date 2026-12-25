@@ -10,6 +10,7 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -64,7 +65,9 @@ public final class AerialCamera
     /** What is left of a slide the game asked for ({@link #glisser}). */
     private static double glisseX;
     private static double glisseZ;
-    private static boolean hauteurTenue;
+    @Nullable
+    private static BoundingBox chantier;
+    private static int solChantier;
 
     private AerialCamera()
     {
@@ -180,10 +183,11 @@ public final class AerialCamera
         distance = Mth.clamp(distance * factor, MIN_DISTANCE, maxDistance);
     }
 
-    /** For the next {@link #move} only: the view keeps its height, whatever is built under it. */
-    public static void tenirHauteur(final boolean tenue)
+    /** For the next {@link #move} only: on this lot the ground is at {@code sol}, whatever is being built on it. */
+    public static void chantier(@Nullable final BoundingBox lot, final int sol)
     {
-        hauteurTenue = tenue;
+        chantier = lot;
+        solChantier = sol;
     }
 
     /** Slides the focus by this much over about half a second; the player's own keys put an end to it. */
@@ -232,8 +236,8 @@ public final class AerialCamera
                 focusX = avantX;
             }
         }
-        final double ground = hauteurTenue ? Double.NaN : groundAround((int) Math.floor(focusX), (int) Math.floor(focusZ));
-        hauteurTenue = false;
+        final double ground = groundAround((int) Math.floor(focusX), (int) Math.floor(focusZ));
+        chantier = null;
         if (!Double.isNaN(ground))
         {
             // Up quickly so the ground never swallows the view, down slowly so a hole does not drop it
@@ -262,7 +266,8 @@ public final class AerialCamera
                 if (minecraft.level.hasChunk(bx >> 4, bz >> 4))
                 {
                     // MOTION_BLOCKING is one of the heightmaps the server sends to clients
-                    final int ground = minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
+                    final boolean bati = chantier != null && bx >= chantier.minX() && bx <= chantier.maxX() && bz >= chantier.minZ() && bz <= chantier.maxZ();
+                    final int ground = bati ? solChantier : minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
                     if (ground > minecraft.level.getMinBuildHeight() && (Double.isNaN(best) || ground > best))
                     {
                         best = ground;

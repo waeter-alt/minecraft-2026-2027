@@ -155,7 +155,7 @@ public final class BuildModeScreen extends Screen
         final double seconds = Math.min(0.1, (now - lastFrame) / 1000.0);
         lastFrame = now;
         montrerLeChantier(seconds);
-        AerialCamera.tenirHauteur(BuildMode.vuePosee());
+        BuildMode.tenirLaVue();
         steer(seconds);
         BuildMode.suivreSol(false);
         BuildMode.checks();
@@ -1281,9 +1281,10 @@ public final class BuildModeScreen extends Screen
         {
             return;
         }
-        final double x0 = colonne + MARGE_CHANTIER;
+        // Folded, the column is only a line at the top
+        final double x0 = (panelOpen ? colonne : 0) + MARGE_CHANTIER;
         final double x1 = width - MARGE_CHANTIER;
-        final double y0 = 2 * MARGE_CHANTIER;
+        final double y0 = panelOpen ? 2 * MARGE_CHANTIER : PAD + 18 + MARGE_CHANTIER;
         final double y1 = bottom - DOCK_H - MARGE_CHANTIER;
         Vec3 centre = Vec3.ZERO;
         for (final Vec3 coin : coins)
@@ -1536,18 +1537,11 @@ public final class BuildModeScreen extends Screen
                         }
                     }
                 }
-                else
+                else if (!BuildMode.regarde())
                 {
+                    // Watching the building rise, a click on the ground does nothing: only the buttons end it
                     final BlockHitResult hit = AerialCamera.pick(mouseX / (double) width, mouseY / (double) height, BuildMode.aimsAtWater());
-                    if (hit != null && BuildMode.encore())
-                    {
-                        // A click on the ground beside the site asks for the next one, as « Poser encore »
-                        if (!BuildMode.surLeChantier(hit.getBlockPos()))
-                        {
-                            BuildMode.reprendre(false);
-                        }
-                    }
-                    else if (hit != null)
+                    if (hit != null)
                     {
                         BuildMode.setDown(hit);
                     }

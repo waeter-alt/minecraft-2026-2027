@@ -873,20 +873,20 @@ public final class BuildMode
         vueTouchee = true;
     }
 
-    /** The view stands still over the building going up: it does not climb with the roof. */
-    static boolean vuePosee()
+    /** The view does not climb with the walls and the roof going up, whoever holds it. */
+    static void tenirLaVue()
     {
-        return regarde() && aMontrer <= 0 && !vueTouchee;
+        AerialCamera.chantier(surface == null ? null : chantier, surface == null ? 0 : surface.getY() + 1);
     }
 
     /**
      * The box of the walls and roofs, in the world: the lot is as large and as high as the last level needs, a lawn at first.
-     * The whole lot for a quarry or a farm's field, whose shed is not the site: a university stands on 18 % of its lot, a farm's
-     * shed on 3 to 6 %.
+     * The whole lot, no higher than the walls, for a quarry or a field, whose shed is not the site: a university stands on 18 %
+     * of its lot, a farm's shed on 3 to 6 %.
      */
     private static BoundingBox murs(final BoundingBox lot, final int sol, final Blueprint plan)
     {
-        if (plan.getSizeX() != lot.getXSpan() || plan.getSizeZ() != lot.getZSpan() || buildingId.contains("quarry"))
+        if (plan.getSizeX() != lot.getXSpan() || plan.getSizeZ() != lot.getZSpan())
         {
             return lot;
         }
@@ -902,7 +902,13 @@ public final class BuildMode
                 murs = murs == null ? new BoundingBox(ici) : murs.encapsulate(ici);
             }
         }
-        return murs == null || murs.getXSpan() * murs.getZSpan() * 10 < lot.getXSpan() * lot.getZSpan() ? lot : murs;
+        if (murs == null)
+        {
+            return lot;
+        }
+        final boolean champ = buildingId.contains("quarry") || buildingId.equals("farmer") || buildingId.equals("plantation");
+        return champ || murs.getXSpan() * murs.getZSpan() * 10 < lot.getXSpan() * lot.getZSpan()
+                 ? new BoundingBox(lot.minX(), lot.minY(), lot.minZ(), lot.maxX(), murs.maxY(), lot.maxZ()) : murs;
     }
 
     /** The corners of the building going up, from its ground up (a quarry's pit does not count), or null without a plan. */
@@ -1028,8 +1034,11 @@ public final class BuildMode
      */
     public static void fermerFenetre()
     {
-        // Behind the window the view stood still
-        aMontrer = MONTRER_S;
+        if (!vueTouchee)
+        {
+            // Behind the window the view stood still
+            aMontrer = MONTRER_S;
+        }
         Minecraft.getInstance().setScreen(on ? new BuildModeScreen(buildingId) : null);
     }
 
