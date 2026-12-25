@@ -2,6 +2,7 @@ package fr.kodistan.interregne.terrain;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -499,5 +500,48 @@ class BrosseTest
             }
             assertEquals(a.visee(), g.visee());
         }
+    }
+
+    /** Contre-visite 5 : appuyer à côté du trou puis glisser dedans poussait un pic. */
+    @Test
+    void eleverQuiGlisseDansUnTrouLeBouche()
+    {
+        final Monde m = new Monde(64);
+        disque(8, (x, z) -> m.met(x, z, 52));
+        final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.ELEVER, 1);
+        m.passe(g, C - 12, C, 5);
+        for (int k = 0; k < 40; k++)
+        {
+            m.passe(g, C, C, 21);
+        }
+        disque(6, (x, z) -> assertEquals(64, m.en(x, z), "le trou n'est pas à fleur"));
+    }
+
+    /** Contre-visite 5 : aplanir depuis un talus enterrait le bâtiment d'à côté jusqu'au toit. */
+    @Test
+    void aplanirNEnterrePasLeBatimentVoisin()
+    {
+        final Monde m = new Monde(64);
+        for (int z = 0; z < L; z++)
+        {
+            for (int x = 0; x < C - 8; x++)
+            {
+                m.met(x, z, 70);
+            }
+        }
+        final List<RegleBrosse.Batiment> maison = List.of(new RegleBrosse.Batiment(new net.minecraft.world.level.levelgen.structure.BoundingBox(C, 60, C - 5, C + 10, 80, C + 5), false, 64));
+        final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.APLANIR, 1);
+        for (int x = C - 14; x <= C; x++)
+        {
+            for (final Sol.Cible c : g.passe(Brosse.Lecture.pres(m::lire, maison), x, C, 13).cibles())
+            {
+                m.met(c.x(), c.z(), c.cible());
+            }
+        }
+        for (int d = 1; d <= 6; d++)
+        {
+            assertTrue(m.en(C - d, C) <= 64 + d - 1, "à " + d + " du mur : " + m.en(C - d, C));
+        }
+        assertEquals(70, m.en(C - 12, C), "loin du mur, le geste garde sa hauteur");
     }
 }

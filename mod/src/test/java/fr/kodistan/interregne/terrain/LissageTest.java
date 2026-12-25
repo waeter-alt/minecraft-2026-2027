@@ -340,4 +340,25 @@ class LissageTest
             assertTrue(Math.abs(c[x + L * C] - c[x + 1 + L * C]) <= 2, "marche contre la maison en " + (x - C));
         }
     }
+
+    /** Contre-visite 5 : l'eau d'un marais restait à dix blocs de l'hôtel de ville. */
+    @Test
+    void lesFlaquesDUnMaraisSeBouchentAutourDeLHotelDeVille()
+    {
+        final Lissage.Grille g = new Lissage.Grille(L, L);
+        for (int i = 0; i < L * L; i++)
+        {
+            final boolean eau = i % L % 7 != 0 && i / L % 9 != 0;
+            g.sol()[i] = eau ? 62 : 63;
+            g.lit()[i] = eau ? 60 : 63;
+            g.eau()[i] = eau;
+            g.marais()[i] = eau;
+        }
+        final boolean[] lac = Lissage.lacs(g, L / 2, L / 2, 63, 20);
+        for (int i = 0; i < L * L; i++)
+        {
+            final double d = Math.hypot(i % L - L / 2, i / L - L / 2);
+            assertTrue(d > 30 || !lac[i], "flaque gardée à " + d);
+        }
+    }
 }

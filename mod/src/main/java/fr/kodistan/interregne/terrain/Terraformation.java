@@ -888,7 +888,7 @@ public final class Terraformation
         final long t1 = System.nanoTime();
         tLecture += t1 - t0;
         final int[] lus = {0};
-        final Brosse.Passe passe = g.brosse.passe((x, z) -> {
+        final Brosse.Passe passe = g.brosse.passe(Brosse.Lecture.pres((x, z) -> {
             final Sol.Colonne c = g.cache.remove(cle(x, z));
             if (c != null)
             {
@@ -899,7 +899,7 @@ public final class Terraformation
             final Sol.Colonne lue = g.regle.lire(x, z);
             tFrange += System.nanoTime() - t;
             return lue;
-        }, r.x(), r.z(), d);
+        }, g.regle.batiments), r.x(), r.z(), d);
         nFrange += lus[0];
         g.cache.clear();
         tBrosse += System.nanoTime() - t1;
@@ -1338,7 +1338,9 @@ public final class Terraformation
                 if (b.getCorners() != null && b.getCorners().getA() != null && b.getCorners().getB() != null)
                 {
                     batiments.add(new RegleBrosse.Batiment(BoundingBox.fromCorners(b.getCorners().getA(), b.getCorners().getB()),
-                      b.getBuildingLevel() == 0 || ConstructionManager.siteLevel(b) != null));
+                      b.getBuildingLevel() == 0 || ConstructionManager.siteLevel(b) != null,
+                      b.getStructurePack() == null || b.getBlueprintPath() == null ? Integer.MIN_VALUE
+                        : fr.kodistan.interregne.colony.PlacementOverlap.plateau(level, b.getPosition(), b.getStructurePack(), b.getBlueprintPath())));
                 }
             }
             terres = RegleBrosse.terres(level, colony.getID(),

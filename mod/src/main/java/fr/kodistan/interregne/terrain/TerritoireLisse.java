@@ -77,6 +77,8 @@ public final class TerritoireLisse
     /** Rangées de 16 colonnes balayées par tick : un chunk entier de forêt prenait 23 ms. */
     private static final int RANGEES = 6;
     private static final int PASSES_MAX = 6;
+    /** L'eau d'un marais jusqu'à cette profondeur est une flaque à combler. */
+    private static final int FLAQUE = 4;
 
     private static boolean force;
     private static boolean abonne;
@@ -657,6 +659,7 @@ public final class TerritoireLisse
                     pied[i] = col.sol();
                     grille.lit()[i] = col.lit();
                     grille.eau()[i] = col.a(Sol.EAU) || col.a(Sol.LAVE);
+                    grille.marais()[i] = col.a(Sol.EAU) && col.sol() - col.lit() <= FLAQUE && marais(pos.set(x, col.sol(), z));
                     arbre[i] = col.a(Sol.ARBRE);
                     libre[i] = t.dansZone && !col.a(Sol.INTOUCHABLE) && !col.a(Sol.BATI) && !dansBoite(zone.boites(), x, z, 1);
                     grille.fixe()[i] = !libre[i];
@@ -682,6 +685,12 @@ public final class TerritoireLisse
                     }
                 }
             }
+        }
+
+        private boolean marais(final BlockPos pos)
+        {
+            final var biome = level.getBiome(pos);
+            return biome.is(net.minecraft.world.level.biome.Biomes.SWAMP) || biome.is(net.minecraft.world.level.biome.Biomes.MANGROVE_SWAMP);
         }
 
         /**
@@ -900,7 +909,7 @@ public final class TerritoireLisse
             }
         }
 
-        /** Au-dessus de l'hôtel de ville, le feuillage que son arbre ne tient plus. */
+        /** Au-dessus de l'hôtel de ville, le feuillage que son arbre ne tient plus ; autour, dans son emprise, les bambous. */
         private void delester(final int x, final int z)
         {
             final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, 0, z);
@@ -909,6 +918,13 @@ public final class TerritoireLisse
                 final var etat = level.getBlockState(pos.setY(y));
                 if (etat.isAir())
                 {
+                    continue;
+                }
+                // Un bambou au pied du mur, dans l'emprise du plan : ni le chantier ni l'abattage ne le retiraient
+                if (etat.is(Blocks.BAMBOO))
+                {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), Terrassier.DRAPEAUX);
+                    balayes++;
                     continue;
                 }
                 if (!Foret.feuille(etat) && !etat.is(Blocks.VINE) && !etat.is(Blocks.MANGROVE_PROPAGULE))

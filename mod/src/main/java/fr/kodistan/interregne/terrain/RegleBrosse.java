@@ -27,13 +27,44 @@ import java.util.List;
  */
 public final class RegleBrosse
 {
-    /** Un bâtiment de la ville : son plan au niveau actuel, et s'il est en chantier. */
-    public record Batiment(BoundingBox boite, boolean chantier)
+    /**
+     * Un bâtiment de la ville : son plan au niveau actuel, et s'il est en chantier.
+     *
+     * @param sol la hauteur de son sol, {@link Integer#MIN_VALUE} si son plan ne se lit pas
+     */
+    public record Batiment(BoundingBox boite, boolean chantier, int sol)
     {
+        int ecart(final int x, final int z)
+        {
+            return Math.max(0, Math.max(Math.max(boite.minX() - x, x - boite.maxX()), Math.max(boite.minZ() - z, z - boite.maxZ())));
+        }
+
         boolean contient(final int x, final int z)
         {
             return x >= boite.minX() - 1 && x <= boite.maxX() + 1 && z >= boite.minZ() - 1 && z <= boite.maxZ() + 1;
         }
+    }
+
+    /**
+     * Le sol rejoint celui du bâtiment le plus proche à 45° au plus : Aplanir d'un talus voisin enterrait le Relais
+     * jusqu'au toit, une tranchée contre ses murs (contre-visite 5).
+     */
+    @org.jetbrains.annotations.Nullable
+    static int[] abords(final List<Batiment> batiments, final int x, final int z)
+    {
+        Batiment proche = null;
+        int ecart = ABORDS;
+        for (final Batiment b : batiments)
+        {
+            final int e = b.sol() == Integer.MIN_VALUE ? ABORDS : b.ecart(x, z);
+            if (e < ecart)
+            {
+                ecart = e;
+                proche = b;
+            }
+        }
+        final int pente = Math.max(0, ecart - 1);
+        return proche == null ? null : new int[] {proche.sol() - pente, proche.sol() + pente};
     }
 
     /** À qui est cette colonne : {@link Brosse.Raison#AUCUNE} si la brosse peut y aller. */
@@ -47,6 +78,8 @@ public final class RegleBrosse
     /** Largeur d'un bassin de bâtiment, en colonnes. */
     private static final int BASSIN = 8;
     private static final int COULEE = 3;
+    /** Plus loin d'un bâtiment, la brosse est libre : Duncan refuse toute pente imposée (R6). */
+    private static final int ABORDS = 8;
 
     private RegleBrosse()
     {

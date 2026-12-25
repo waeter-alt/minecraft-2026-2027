@@ -10,6 +10,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.client.camera.AerialCamera;
 import fr.kodistan.interregne.client.colony.VilleJoueur;
+import fr.kodistan.interregne.terrain.AncreSol;
 import fr.kodistan.interregne.terrain.Brosse;
 import fr.kodistan.interregne.client.music.ClientMusic;
 import fr.kodistan.interregne.music.CityZone;
@@ -96,6 +97,8 @@ public final class TerraTool
     private static int gesteId;
     private static int villeGeste = -1;
     private static double planY;
+    /** Le sol sous l'appui, comme le geste du serveur le retient. */
+    private static int depart;
     /** Du point que la souris montre sur ce plan au centre du pinceau : sous un surplomb, le regard touche le plan sur la corniche. */
     private static int decalageX, decalageZ;
     private static int visee = Brosse.SANS_VISEE;
@@ -428,9 +431,10 @@ public final class TerraTool
         derniereVille = villeGeste;
         planY = cursor.getY() + 1.0;
         LUES.clear();
+        depart = lire(cursor.getX(), cursor.getZ()).sol();
         // La même simulation que la première passe du serveur : même hauteur visée, même bord de trou
         voisins(mc.level, cursor, Util.getMillis());
-        visee = new Brosse.Geste(maj ? Brosse.Mode.LISSER : mode, bouton == 1 ? -1 : 1).apercu(TerraTool::lire, cursor.getX(), cursor.getZ(), diametre).visee();
+        visee = new Brosse.Geste(maj ? Brosse.Mode.LISSER : mode, bouton == 1 ? -1 : 1).apercu(lecture(), cursor.getX(), cursor.getZ(), diametre).visee();
         if (!maj && mode == Brosse.Mode.ELEVER && visee != Brosse.SANS_VISEE)
         {
             // Un trou se bouche à son bord : c'est à cette hauteur que la souris balaie, pas au fond
@@ -471,6 +475,12 @@ public final class TerraTool
         if (cursor == null)
         {
             return;
+        }
+        if (mode == Brosse.Mode.ELEVER && !lisser && bouton == 0 && visee == Brosse.SANS_VISEE
+              && lire(cursor.getX(), cursor.getZ()).sol() <= depart - Brosse.TROU_MIN)
+        {
+            // Glissé dans un trou : le serveur se met à le boucher, l'aperçu aussi
+            visee = Brosse.trou(TerraTool::lire, cursor.getX(), cursor.getZ());
         }
         depuisPasse++;
         if (cursor.getX() != envoyeX || cursor.getZ() != envoyeZ || depuisPasse >= CADENCE)
@@ -712,6 +722,18 @@ public final class TerraTool
         return lue;
     }
 
+    private static Brosse.Lecture lecture()
+    {
+        return Brosse.Lecture.pres(TerraTool::lire, batiments);
+    }
+
+    /** Le sol d'un bâtiment, comme le serveur le calcule. */
+    private static int plateau(final Level level, final IBuildingView b)
+    {
+        final var plan = b.getStructurePack() == null || b.getStructurePath() == null ? null : PlacementCheck.lire(level, b.getStructurePack(), b.getStructurePath());
+        return plan == null ? Integer.MIN_VALUE : b.getPosition().getY() - AncreSol.decalage(plan);
+    }
+
     /** La ville sous le curseur et l'emprise de ses bâtiments, relues de temps en temps : ce que la brosse ne touche pas. */
     private static void voisins(final Level level, final BlockPos centre, final long now)
     {
@@ -754,7 +776,8 @@ public final class TerraTool
             final Tuple<BlockPos, BlockPos> coins = hutte.getSchematicCorners();
             if (coins != null && coins.getA() != null && coins.getB() != null)
             {
-                out.add(new RegleBrosse.Batiment(PlacementCheck.footprint(p, coins.getA(), coins.getB()), b.getBuildingLevel() == 0 || b.hasWorkOrder()));
+                out.add(new RegleBrosse.Batiment(PlacementCheck.footprint(p, coins.getA(), coins.getB()), b.getBuildingLevel() == 0 || b.hasWorkOrder(),
+                  plateau(level, b)));
             }
         }
         return out;
@@ -797,7 +820,7 @@ public final class TerraTool
             LUES.clear();
             luesA = now;
         }
-        final Brosse.Apercu a = geste(m, sens).apercu(TerraTool::lire, c.getX(), c.getZ(), diametre);
+        final Brosse.Apercu a = geste(m, sens).apercu(lecture(), c.getX(), c.getZ(), diametre);
         apercu = a;
         final boolean dehors = villeEn(level, c) == null;
         final List<float[]> t = new ArrayList<>();

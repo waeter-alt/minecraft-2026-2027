@@ -57,13 +57,14 @@ public final class Lissage
      * @param eau       eau ou lave en surface
      * @param fixe      colonne qui ne bougera pas
      * @param construit parmi les fixes, celles d'une construction : le sol autour la rejoint
+     * @param marais    eau peu profonde d'un marais
      */
-    public record Grille(int largeur, int profondeur, int[] sol, int[] lit, boolean[] eau, boolean[] fixe, boolean[] construit)
+    public record Grille(int largeur, int profondeur, int[] sol, int[] lit, boolean[] eau, boolean[] fixe, boolean[] construit, boolean[] marais)
     {
         public Grille(final int largeur, final int profondeur)
         {
             this(largeur, profondeur, new int[largeur * profondeur], new int[largeur * profondeur], new boolean[largeur * profondeur],
-              new boolean[largeur * profondeur], new boolean[largeur * profondeur]);
+              new boolean[largeur * profondeur], new boolean[largeur * profondeur], new boolean[largeur * profondeur]);
         }
     }
 
@@ -281,7 +282,8 @@ public final class Lissage
 
     /**
      * {@link #lacs(Grille)}, moins ce qu'il faut d'eau autour de l'hôtel de ville pour qu'une rive en pente en descende :
-     * fondé au bord d'un lac, il finissait sur un mur de neuf blocs qui plongeait dans l'eau.
+     * fondé au bord d'un lac, il finissait sur un mur de neuf blocs qui plongeait dans l'eau. Et moins les flaques d'un marais
+     * jusqu'à une fois et demie le disque plat : le sol restait mité, on n'y bâtissait rien (contre-visite 5).
      */
     static boolean[] lacs(final Grille g, final int cx, final int cz, final int hauteur, final int plat)
     {
@@ -297,6 +299,10 @@ public final class Lissage
         }
         for (int i = 0; i < lac.length; i++)
         {
+            if (g.marais()[i] && !g.fixe()[i] && Math.hypot(i % largeur - cx, i / largeur - cz) <= 1.5 * plat)
+            {
+                lac[i] = false;
+            }
             if (!lac[i] || g.fixe()[i] || g.sol()[i] >= hauteur || Math.hypot(i % largeur - cx, i / largeur - cz) > 2.0 * plat)
             {
                 continue;
