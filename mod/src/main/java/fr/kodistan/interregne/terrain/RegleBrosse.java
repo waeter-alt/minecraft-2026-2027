@@ -30,13 +30,16 @@ public final class RegleBrosse
     /**
      * Un bâtiment de la ville : son plan au niveau actuel, et s'il est en chantier.
      *
-     * @param sol la hauteur de son sol, {@link Integer#MIN_VALUE} si son plan ne se lit pas
+     * @param sol  la hauteur de son sol, {@link Integer#MIN_VALUE} si son plan ne se lit pas
+     * @param murs ce qui est vraiment bâti dans son emprise ; null : toute l'emprise
      */
-    public record Batiment(BoundingBox boite, boolean chantier, int sol)
+    public record Batiment(BoundingBox boite, boolean chantier, int sol, @org.jetbrains.annotations.Nullable Murs murs)
     {
+        /** Colonnes jusqu'à ses murs, pas jusqu'au bord de sa cour : Élever refusait l'herbe nue devant le Relais (contre-visite 6). */
         int ecart(final int x, final int z)
         {
-            return Math.max(0, Math.max(Math.max(boite.minX() - x, x - boite.maxX()), Math.max(boite.minZ() - z, z - boite.maxZ())));
+            final int boiteA = Math.max(0, Math.max(Math.max(boite.minX() - x, x - boite.maxX()), Math.max(boite.minZ() - z, z - boite.maxZ())));
+            return murs == null || boiteA >= ABORDS ? boiteA : murs.ecart(x, z);
         }
 
         boolean contient(final int x, final int z)
@@ -45,8 +48,77 @@ public final class RegleBrosse
         }
     }
 
+    /** Les colonnes bâties d'une emprise, lues au premier besoin, et la distance à la plus proche. */
+    public static final class Murs
+    {
+        private final Level level;
+        private final int x0, z0, largeur, profondeur;
+        private int[] ecarts;
+
+        public Murs(final Level level, final BoundingBox boite)
+        {
+            this.level = level;
+            x0 = boite.minX() - ABORDS;
+            z0 = boite.minZ() - ABORDS;
+            largeur = boite.maxX() + ABORDS - x0 + 1;
+            profondeur = boite.maxZ() + ABORDS - z0 + 1;
+        }
+
+        int ecart(final int x, final int z)
+        {
+            if (x < x0 || z < z0 || x >= x0 + largeur || z >= z0 + profondeur)
+            {
+                return ABORDS;
+            }
+            if (ecarts == null)
+            {
+                ecarts = mesurer();
+            }
+            return ecarts[x - x0 + largeur * (z - z0)];
+        }
+
+        private int[] mesurer()
+        {
+            final int[] d = new int[largeur * profondeur];
+            java.util.Arrays.fill(d, ABORDS);
+            final java.util.ArrayDeque<Integer> file = new java.util.ArrayDeque<>();
+            final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            for (int z = ABORDS; z < profondeur - ABORDS; z++)
+            {
+                for (int x = ABORDS; x < largeur - ABORDS; x++)
+                {
+                    if (!level.hasChunk((x0 + x) >> 4, (z0 + z) >> 4))
+                    {
+                        continue;
+                    }
+                    final Terrain.Probe v = Terrain.probe(level, x0 + x, z0 + z);
+                    if (construit(level, x0 + x, z0 + z, v, level.getBlockState(pos.set(x0 + x, v.ground(), z0 + z))))
+                    {
+                        d[x + largeur * z] = 0;
+                        file.add(x + largeur * z);
+                    }
+                }
+            }
+            while (!file.isEmpty())
+            {
+                final int i = file.poll();
+                for (int k = 0; k < 9; k++)
+                {
+                    final int x = i % largeur + k % 3 - 1;
+                    final int z = i / largeur + k / 3 - 1;
+                    if (x >= 0 && z >= 0 && x < largeur && z < profondeur && d[x + largeur * z] > d[i] + 1)
+                    {
+                        d[x + largeur * z] = d[i] + 1;
+                        file.add(x + largeur * z);
+                    }
+                }
+            }
+            return d;
+        }
+    }
+
     /**
-     * Le sol rejoint celui du bâtiment le plus proche à 45° au plus : Aplanir d'un talus voisin enterrait le Relais
+     * Le sol rejoint celui du bâtiment le plus proche à 45° au plus, deux colonnes plates devant ses murs : Aplanir d'un talus voisin enterrait le Relais
      * jusqu'au toit, une tranchée contre ses murs (contre-visite 5).
      */
     @org.jetbrains.annotations.Nullable
@@ -63,7 +135,7 @@ public final class RegleBrosse
                 proche = b;
             }
         }
-        final int pente = Math.max(0, ecart - 1);
+        final int pente = Math.max(0, ecart - 2);
         return proche == null ? null : new int[] {proche.sol() - pente, proche.sol() + pente};
     }
 

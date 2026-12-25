@@ -780,8 +780,9 @@ public final class TerraTool
             final Tuple<BlockPos, BlockPos> coins = hutte.getSchematicCorners();
             if (coins != null && coins.getA() != null && coins.getB() != null)
             {
-                out.add(new RegleBrosse.Batiment(PlacementCheck.footprint(p, coins.getA(), coins.getB()), b.getBuildingLevel() == 0 || b.hasWorkOrder(),
-                  plateau(level, b)));
+                final net.minecraft.world.level.levelgen.structure.BoundingBox boite = PlacementCheck.footprint(p, coins.getA(), coins.getB());
+                out.add(new RegleBrosse.Batiment(boite, b.getBuildingLevel() == 0 || b.hasWorkOrder(),
+                  plateau(level, b), new RegleBrosse.Murs(level, boite)));
             }
         }
         return out;

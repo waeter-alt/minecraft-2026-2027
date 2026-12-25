@@ -1337,10 +1337,12 @@ public final class Terraformation
             {
                 if (b.getCorners() != null && b.getCorners().getA() != null && b.getCorners().getB() != null)
                 {
-                    batiments.add(new RegleBrosse.Batiment(BoundingBox.fromCorners(b.getCorners().getA(), b.getCorners().getB()),
+                    final BoundingBox boite = BoundingBox.fromCorners(b.getCorners().getA(), b.getCorners().getB());
+                    batiments.add(new RegleBrosse.Batiment(boite,
                       b.getBuildingLevel() == 0 || ConstructionManager.siteLevel(b) != null,
                       b.getStructurePack() == null || b.getBlueprintPath() == null ? Integer.MIN_VALUE
-                        : fr.kodistan.interregne.colony.PlacementOverlap.plateau(level, b.getPosition(), b.getStructurePack(), b.getBlueprintPath())));
+                        : fr.kodistan.interregne.colony.PlacementOverlap.plateau(level, b.getPosition(), b.getStructurePack(), b.getBlueprintPath()),
+                      new RegleBrosse.Murs(level, boite)));
                 }
             }
             terres = RegleBrosse.terres(level, colony.getID(),

@@ -31,7 +31,11 @@ public final class Lissage
     private static final int RACCORD = 22;
     private static final double PENTE = 0.35;
     /** Autour d'une construction qui reste (un village), le sol la rejoint à 45° au plus sur cette distance. */
-    private static final int ABORDS = 12;
+    private static final int ABORDS = 20;
+    /** Colonnes où, au-delà de {@link #SOCLE}, la pente du monde reprend ses droits près d'une construction. */
+    private static final int DOUX = 12;
+    /** Demi-largeur du sol de l'hôtel de ville. */
+    private static final int SOCLE = 14;
     /** Une berge monte d'un bloc par colonne au bord de l'eau, puis de plus en plus vite : à cette distance, de trois. */
     private static final double BERGE = 30;
     /** Ce que le lissage remonte ou creuse ne dépasse jamais sa voisine de plus que ça : pas de paroi fabriquée. */
@@ -112,7 +116,7 @@ public final class Lissage
                 but[i] = plein[i] - (plein[i] - g.sol()[i]) * (d - rayon) / RAMPE;
             }
         }
-        abords(g, but, libre);
+        abords(g, but, libre, plein, cx, cz);
         for (int passe = 0; passe < 3; passe++)
         {
             adoucir(g, but, libre, cx, cz, plat);
@@ -531,8 +535,12 @@ public final class Lissage
         return plein;
     }
 
-    /** Près d'une construction qui reste, le sol monte ou descend vers elle d'un bloc par colonne au plus. */
-    private static void abords(final Grille g, final double[] but, final boolean[] libre)
+    /**
+     * Près d'une construction qui reste, le sol monte ou descend vers elle d'un bloc par colonne au plus, et reprend peu à peu
+     * sa pente d'origine : remblayé autour d'elles, les tentes d'un avant-poste finissaient au fond d'une fosse (contre-visite
+     * 6). Au pied de l'hôtel de ville, son sol à lui l'emporte.
+     */
+    private static void abords(final Grille g, final double[] but, final boolean[] libre, final int[] plein, final int cx, final int cz)
     {
         final int n = but.length;
         final int[] pas = new int[n];
@@ -564,6 +572,9 @@ public final class Lissage
                     vers[v] = vers[i];
                     if (libre[v])
                     {
+                        final double loin = Math.min(1, pas[v] / (double) ABORDS);
+                        final double hotel = Math.clamp((Math.hypot(v % g.largeur() - cx, v / g.largeur() - cz) - SOCLE) / DOUX, 0, 1);
+                        but[v] += (plein[v] - but[v]) * (1 - loin * loin * (3 - 2 * loin)) * hotel;
                         but[v] = Math.clamp(but[v], vers[v] - (pas[v] - 1), vers[v] + (pas[v] - 1));
                     }
                     file.add(v);

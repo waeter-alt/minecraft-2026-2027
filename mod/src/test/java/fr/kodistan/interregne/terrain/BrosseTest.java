@@ -529,7 +529,7 @@ class BrosseTest
                 m.met(x, z, 70);
             }
         }
-        final List<RegleBrosse.Batiment> maison = List.of(new RegleBrosse.Batiment(new net.minecraft.world.level.levelgen.structure.BoundingBox(C, 60, C - 5, C + 10, 80, C + 5), false, 64));
+        final List<RegleBrosse.Batiment> maison = List.of(new RegleBrosse.Batiment(new net.minecraft.world.level.levelgen.structure.BoundingBox(C, 60, C - 5, C + 10, 80, C + 5), false, 64, null));
         final Brosse.Geste g = new Brosse.Geste(Brosse.Mode.APLANIR, 1);
         for (int x = C - 14; x <= C; x++)
         {

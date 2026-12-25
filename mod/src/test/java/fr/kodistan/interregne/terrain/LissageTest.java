@@ -341,6 +341,30 @@ class LissageTest
         }
     }
 
+    /** Contre-visite 6 : sur une pente douce, une tente finissait au fond d'un entonnoir. Côté hôtel de ville, le sol monte vers le plat. */
+    @Test
+    void uneTenteSurUnePenteDouceNeFinitPasDansUneFosse()
+    {
+        final Lissage.Grille g = new Lissage.Grille(L, L);
+        for (int i = 0; i < L * L; i++)
+        {
+            g.sol()[i] = 80 - (i % L - C) / 4;
+            g.lit()[i] = g.sol()[i];
+            final boolean tente = Math.abs(i % L - C - 28) <= 2 && Math.abs(i / L - C) <= 2;
+            g.fixe()[i] = tente;
+            g.construit()[i] = tente;
+        }
+        final int[] c = Lissage.cibles(g, C, C, 80, 32, 76);
+        for (int d = 1; d <= 8; d++)
+        {
+            for (final int v : new int[] {C + 28 + L * (C - 2 - d), C + 28 + L * (C + 2 + d), C + 30 + d + L * C})
+            {
+                assertTrue(Math.abs(c[v] - 73) <= 4, "à " + d + " de la tente : " + c[v]);
+            }
+        }
+        assertEquals(80, c[C + 10 + L * C], "plat devant l'hôtel de ville");
+    }
+
     /** Contre-visite 5 : l'eau d'un marais restait à dix blocs de l'hôtel de ville. */
     @Test
     void lesFlaquesDUnMaraisSeBouchentAutourDeLHotelDeVille()

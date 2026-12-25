@@ -78,7 +78,7 @@ public final class TerritoireLisse
     private static final int RANGEES = 6;
     private static final int PASSES_MAX = 6;
     /** L'eau d'un marais jusqu'à cette profondeur est une flaque à combler. */
-    private static final int FLAQUE = 4;
+    private static final int FLAQUE = 12;
 
     private static boolean force;
     private static boolean abonne;
@@ -887,7 +887,8 @@ public final class TerritoireLisse
                             break;
                         }
                         // Un bambou n'a ni tronc ni feuille : il restait seul, haut comme un arbre, au milieu de la place nette
-                        if (etat.is(Blocks.BAMBOO) && !Lissage.arbreGarde(x, z, zone.cx(), zone.cz(), zone.rayon())
+                        if (etat.is(Blocks.LILY_PAD) && level.getFluidState(pos.below()).isEmpty()
+                              || etat.is(Blocks.BAMBOO) && !Lissage.arbreGarde(x, z, zone.cx(), zone.cz(), zone.rayon())
                               // Un tronc que l'abattage d'à côté a laissé sans feuilles ne se reconnaît plus comme un arbre
                               || etat.is(net.minecraft.tags.BlockTags.LOGS) && arbre[x - zone.minX() + largeur * (z - zone.minZ())]
                                    && !Lissage.arbreGarde(x, z, zone.cx(), zone.cz(), zone.rayon())
