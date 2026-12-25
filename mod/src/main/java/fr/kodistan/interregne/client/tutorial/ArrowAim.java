@@ -65,4 +65,15 @@ public final class ArrowAim
         final double horizontal = Math.sqrt(dx * dx + dz * dz);
         return horizontal <= NEAR_HORIZONTAL && Math.abs(dy) <= NEAR_VERTICAL || underRoof && horizontal <= ROOF_HORIZONTAL;
     }
+
+    static String blocs(final int blocs)
+    {
+        return blocs + (blocs > 1 ? " blocs" : " bloc");
+    }
+
+    /** « Pont-levis · 0 bloc » said nothing: there, the name alone. */
+    static String nomEtBlocs(final String nom, final int blocs)
+    {
+        return blocs == 0 ? nom : nom + " · " + blocs(blocs);
+    }
 }

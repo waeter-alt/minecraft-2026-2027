@@ -113,10 +113,9 @@ public final class SiegeBanners
         final float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
         BY_DEFENDER.put(defender.getID(), new Banner(attacker, defender, spot, yaw));
         dirty = true;
-        final String where = " (" + spot.getX() + ", " + spot.getY() + ", " + spot.getZ() + ")";
-        Diplomacy.notifyMembers(level.getServer(), attacker, "⚑ Ton étendard de siège est planté devant " + defender.getName() + where
-          + " : tes combattants tombés y réapparaissent tant qu'il tient.");
-        Diplomacy.notifyMembers(level.getServer(), defender, "⚑ " + attacker.getName() + " plante son étendard de siège devant la ville" + where
+        Diplomacy.notifyMembers(level.getServer(), attacker, "⚑ Ton étendard de siège est planté devant " + defender.getName()
+          + " : si tu tombes, tu y réapparais tant qu'il tient.");
+        Diplomacy.notifyMembers(level.getServer(), defender, "⚑ " + attacker.getName() + " plante son étendard de siège devant la ville"
           + " : tiens son cercle pour l'abattre.");
     }
 
@@ -369,7 +368,7 @@ public final class SiegeBanners
         final IColony defender = colony(level, banner.defender);
         if (attacker != null)
         {
-            Diplomacy.notifyMembers(server, attacker, "§c⚑ Ton étendard de siège est tombé§r : tes combattants réapparaîtront chez toi.");
+            Diplomacy.notifyMembers(server, attacker, "§c⚑ Ton étendard de siège est tombé§r : si tu tombes, tu réapparais chez toi.");
         }
         if (defender != null)
         {

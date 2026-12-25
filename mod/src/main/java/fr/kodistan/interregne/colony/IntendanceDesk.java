@@ -213,7 +213,7 @@ public final class IntendanceDesk
         }
         if (!hungry.isEmpty())
         {
-            done.add(hungry.size() + (hungry.size() == 1 ? " citoyen nourri" : " citoyens nourris"));
+            done.add(hungry.size() + (hungry.size() == 1 ? " habitant nourri" : " habitants nourris"));
         }
         report(colony, player, String.join(", ", done), gold);
         if (!sick.isEmpty())

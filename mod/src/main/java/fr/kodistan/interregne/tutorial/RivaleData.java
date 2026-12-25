@@ -40,6 +40,14 @@ public final class RivaleData extends SavedData
         public int phase = A_BATIR;
         /** Game time of the next step (assault, deletion…), 0 for at once. */
         public long prochain;
+        /** « Je suis prêt » said to the messenger: the assault starts at the next pass. */
+        public boolean pret;
+        /** Its last assault left damage that the driver still has to put right, for free. */
+        public boolean aRelever;
+        /** The messenger standing in the town, and where. */
+        @Nullable
+        public java.util.UUID messager;
+        public BlockPos messagerPos = BlockPos.ZERO;
         /** Times the rival took the player's town hall: each one makes its next attack smaller. */
         public int defaites;
         /** Chunks forced around the rival (x, z pairs), to forget when it is gone. */
@@ -115,6 +123,13 @@ public final class RivaleData extends SavedData
             t.putInt("phase", e.phase);
             t.putLong("prochain", e.prochain);
             t.putInt("defaites", e.defaites);
+            t.putBoolean("pret", e.pret);
+            t.putBoolean("aRelever", e.aRelever);
+            if (e.messager != null)
+            {
+                t.putUUID("messager", e.messager);
+                t.putLong("messagerPos", e.messagerPos.asLong());
+            }
             final long[] flat = new long[e.forces.size() * 2];
             for (int i = 0; i < e.forces.size(); i++)
             {
@@ -142,6 +157,13 @@ public final class RivaleData extends SavedData
             e.phase = t.getInt("phase");
             e.prochain = t.getLong("prochain");
             e.defaites = t.getInt("defaites");
+            e.pret = t.getBoolean("pret");
+            e.aRelever = t.getBoolean("aRelever");
+            if (t.hasUUID("messager"))
+            {
+                e.messager = t.getUUID("messager");
+                e.messagerPos = BlockPos.of(t.getLong("messagerPos"));
+            }
             final long[] flat = t.getLongArray("forces");
             for (int j = 0; j + 1 < flat.length; j += 2)
             {

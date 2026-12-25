@@ -144,8 +144,10 @@ class TutorialRewardsTest
     @Test
     void bannerLine()
     {
-        assertEquals("+15 Couronnes, +1 caisse de bois", TutorialRewards.ligne(Parcours.LOGER));
-        assertEquals("+20 Couronnes, +2 caisses de bois, +2 caisses de pierre", TutorialRewards.ligne(Parcours.NIVEAU2));
+        assertEquals("+15 Couronnes, +1 caisse de bois à l'entrepôt", TutorialRewards.ligne(Parcours.LOGER));
+        assertEquals("+20 Couronnes, +2 caisses de bois, +2 caisses de pierre à l'entrepôt", TutorialRewards.ligne(Parcours.NIVEAU2));
+        assertEquals("+15 Couronnes, +1 caisse de bois (à l'entrepôt, une fois bâti)", TutorialRewards.ligne(Parcours.LOGER, false));
+        assertEquals("+10 Couronnes", TutorialRewards.ligne(Parcours.MURAILLES, false), "rien à dire sans caisse");
     }
 
     private static List<List<String>> permutations(final List<String> items)

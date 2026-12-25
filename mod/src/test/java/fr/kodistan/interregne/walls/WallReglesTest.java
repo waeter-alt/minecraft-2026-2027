@@ -301,6 +301,213 @@ class WallReglesTest
     }
 
     @Test
+    void laPorteVaSurLeCheminPuisDuCoteDeLaRivale()
+    {
+        final List<WallTrace.Point> carre = List.of(p(0, 0), p(60, 0), p(60, 40), p(0, 40));
+        final double[] sud = {10, 90};
+        final WallTrace.Point rivale = WallLayout.bestGate(carre, true, List.of(), LEVEL, flat(), ALWAYS, null, sud);
+        assertNotNull(rivale);
+        assertEquals(40, rivale.z(), "le pan sud, face à la rivale");
+        // Towards the west, a shorter side: it still faces the rival
+        final WallTrace.Point ouest = WallLayout.bestGate(carre, true, List.of(), LEVEL, flat(), ALWAYS, null, new double[] {-1, 0});
+        assertNotNull(ouest);
+        assertEquals(0, ouest.x());
+        // Water all along the south side, no way out there: another side, never no gate
+        final WallLayout.Ground douve = (x, z) -> new Terrain.Probe(70, false, z >= 44 && z <= 48, true);
+        final WallTrace.Point ailleurs = WallLayout.bestGate(carre, true, List.of(), LEVEL, douve, ALWAYS, null, sud);
+        assertNotNull(ailleurs);
+        assertTrue(ailleurs.z() < 40, "pas au bord de l'eau : " + ailleurs);
+        // A path three wide across the north side: the gate stands on its middle, whatever the rival's side
+        final WallTrace.Point surChemin = WallLayout.bestGate(carre, true, List.of(), LEVEL, flat(), ALWAYS, (x, z) -> x >= 14 && x <= 16 && z < 20, sud);
+        assertEquals(p(15, 0), surChemin);
+        // One that only runs along the wall, or stops at it, cuts nothing
+        assertEquals(40, WallLayout.bestGate(carre, true, List.of(), LEVEL, flat(), ALWAYS, (x, z) -> x >= 10 && x <= 50 && z >= 4 && z <= 6, sud).z());
+        assertEquals(40, WallLayout.bestGate(carre, true, List.of(), LEVEL, flat(), ALWAYS, (x, z) -> x >= 14 && x <= 16 && z >= 1 && z < 20, sud).z());
+    }
+
+    /** Rises by one every two blocks from this distance on, four in all: no step of two, but four blocks across a gatehouse. */
+    private static int pente(final int distance, final int depuis)
+    {
+        return Math.max(0, Math.min(4, (distance - depuis + 1) / 2));
+    }
+
+    @Test
+    void laPorteNeDebouchePasContreUnTalus()
+    {
+        // verif2: the passage is dug down to its lowest ground, and the slope it goes through ends up as a bank at the exit
+        final List<WallTrace.Point> carre = List.of(p(0, 0), p(60, 0), p(60, 40), p(0, 40));
+        final double[] sud = {0, 1};
+        final WallLayout.Ground talus = (x, z) -> new Terrain.Probe(65 + pente(z, 36), false, false, true);
+        final WallTrace.Point gate = WallLayout.bestGate(carre, true, List.of(), LEVEL, talus, ALWAYS, null, sud);
+        assertNotNull(gate);
+        assertTrue(gate.z() < 36, "another side, not against the bank: " + gate);
+        // A path the player laid there does not make it walkable
+        final WallTrace.Point chemin = WallLayout.bestGate(carre, true, List.of(), LEVEL, talus, ALWAYS, (x, z) -> x >= 14 && x <= 16 && z > 20, sud);
+        assertNotNull(chemin);
+        assertTrue(chemin.z() < 36, "not on a path that runs into the bank: " + chemin);
+        // A bank ten blocks past the gate is as much in the way
+        final WallLayout.Ground loin = (x, z) -> new Terrain.Probe(z >= 53 ? 68 : 65, false, false, true);
+        assertTrue(WallLayout.bestGate(carre, true, List.of(), LEVEL, loin, ALWAYS, null, sud).z() < 40);
+        // Slopes on every side, the east one the gentlest: the gate goes where there is the least to dig
+        final WallLayout.Ground partout = (x, z) -> new Terrain.Probe(65 + (x > 56 && z > 5 && z < 35 ? Math.min(2, (x - 56) / 2)
+          : Math.max(pente(z, 36), Math.max(pente(-z, -4), pente(-x, -4)))), false, false, true);
+        final WallTrace.Point moindre = WallLayout.bestGate(carre, true, List.of(), LEVEL, partout, ALWAYS, null, sud);
+        assertNotNull(moindre);
+        assertEquals(60, moindre.x(), "the side with the least to dig");
+    }
+
+    /** A square wall built in a world whose ground rises all round it: a bank stands against the way out. */
+    private record Talus(FakeLevel level, WallLayout layout, Set<Long> cells)
+    {
+    }
+
+    private static Talus talus()
+    {
+        final FakeLevel level = new FakeLevel();
+        for (int x = -45; x <= 45; x++)
+        {
+            for (int z = -45; z <= 45; z++)
+            {
+                final int sol = GRASS + pente(Math.max(Math.abs(x), Math.abs(z)), 16);
+                for (int y = GRASS - 6; y < sol; y++)
+                {
+                    level.set(x, y, z, Blocks.DIRT.defaultBlockState());
+                }
+                level.set(x, sol, z, Blocks.GRASS_BLOCK.defaultBlockState());
+            }
+        }
+        final LevelReader reader = level.reader();
+        final List<WallTrace.Point> carre = List.of(p(-20, -20), p(20, -20), p(20, 20), p(-20, 20));
+        final WallLayout.Ground ground = ground(reader, List.of());
+        final WallTrace.Point at = WallLayout.bestGate(carre, true, List.of(), LEVEL, ground, ALWAYS);
+        assertNotNull(at, "a bank all round leaves a gate all the same");
+        final WallLayout layout = WallLayout.of(carre, true, List.of(at), LEVEL, ground, ALWAYS);
+        final List<WallBlocks.Step> mur = WallBlocks.of(reader, layout, 1, ground);
+        final Set<Long> cells = new HashSet<>();
+        mur.forEach(step -> cells.add(WallRegistry.cell(step.pos().getX(), step.pos().getZ())));
+        mur.forEach(step -> level.set(step.pos().getX(), step.pos().getY(), step.pos().getZ(), step.state()));
+        return new Talus(level, layout, cells);
+    }
+
+    private static boolean touche(final List<WallBlocks.Step> steps, final int x, final int z)
+    {
+        return steps.stream().anyMatch(step -> step.pos().getX() == x && step.pos().getZ() == z);
+    }
+
+    @Test
+    void lesAbordsLaissentCeQuUnJoueurAPose()
+    {
+        final Talus talus = talus();
+        final FakeLevel level = talus.level();
+        final LevelReader reader = level.reader();
+        final java.util.function.BiPredicate<Integer, Integer> libre = (x, z) -> !talus.cells().contains(WallRegistry.cell(x, z));
+        final BlockPos creuse = WallApproach.steps(reader, talus.layout(), libre).getFirst().pos();
+        final int x = creuse.getX();
+        final int z = creuse.getZ();
+        final int sol = Terrain.probe(reader, x, z).ground();
+        for (final net.minecraft.world.level.block.Block bloc : List.of(Blocks.CHEST, Blocks.OAK_FENCE, Blocks.OAK_STAIRS, Blocks.LANTERN, Blocks.TORCH,
+          Blocks.OAK_SIGN, Blocks.WHITE_CARPET, Blocks.RAIL, Blocks.OAK_PLANKS))
+        {
+            level.set(x, sol + 1, z, bloc.defaultBlockState());
+            assertFalse(touche(WallApproach.steps(reader, talus.layout(), libre), x, z), "on the ground: " + bloc);
+            level.set(x, sol + 1, z, Blocks.AIR.defaultBlockState());
+        }
+        // Buried, where the digging would reach it
+        final BlockState terre = reader.getBlockState(new BlockPos(x, sol - 1, z));
+        level.set(x, sol - 1, z, Blocks.CHEST.defaultBlockState());
+        assertFalse(touche(WallApproach.steps(reader, talus.layout(), libre), x, z), "a buried chest");
+        level.set(x, sol - 1, z, terre);
+        // Grass and trees are no one's
+        level.set(x, sol + 1, z, Blocks.SHORT_GRASS.defaultBlockState());
+        assertTrue(touche(WallApproach.steps(reader, talus.layout(), libre), x, z), "grass");
+        level.set(x, sol + 1, z, Blocks.OAK_LOG.defaultBlockState());
+        level.set(x, sol + 2, z, Blocks.OAK_LOG.defaultBlockState());
+        level.set(x, sol + 3, z, Blocks.OAK_LEAVES.defaultBlockState());
+        final List<WallBlocks.Step> arbre = WallApproach.steps(reader, talus.layout(), libre);
+        for (int y = sol + 1; y <= sol + 3; y++)
+        {
+            final BlockPos tronc = new BlockPos(x, y, z);
+            assertTrue(arbre.stream().anyMatch(step -> step.pos().equals(tronc) && step.state().isAir()), "a tree is felled: " + tronc);
+        }
+    }
+
+    @Test
+    void lesAbordsNeTouchentPasLesTerresDAutrui()
+    {
+        final Talus talus = talus();
+        final LevelReader reader = talus.level().reader();
+        final java.util.function.BiPredicate<Integer, Integer> libre = (x, z) -> !talus.cells().contains(WallRegistry.cell(x, z));
+        final List<WallBlocks.Step> tout = WallApproach.steps(reader, talus.layout(), libre);
+        for (final WallBlocks.Step step : tout)
+        {
+            final int x = step.pos().getX();
+            final int z = step.pos().getZ();
+            assertFalse(touche(WallApproach.steps(reader, talus.layout(), (a, b) -> libre.test(a, b) && !(a == x && b == z)), x, z), "not ours: " + step.pos());
+        }
+        // The other town begins at the wall: nothing is dug on its side
+        final List<WallBlocks.Step> chezSoi = WallApproach.steps(reader, talus.layout(), (x, z) -> libre.test(x, z) && Math.abs(x) <= 20 && Math.abs(z) <= 20);
+        assertTrue(chezSoi.stream().allMatch(step -> Math.abs(step.pos().getX()) <= 20 && Math.abs(step.pos().getZ()) <= 20));
+    }
+
+    @Test
+    void leChantierOuvreLePassageDevantLaPorte()
+    {
+        final Talus talus = talus();
+        final FakeLevel level = talus.level();
+        final LevelReader reader = level.reader();
+        final WallLayout layout = talus.layout();
+        final Set<Long> cells = talus.cells();
+        final java.util.function.BiPredicate<Integer, Integer> libre = (x, z) -> !cells.contains(WallRegistry.cell(x, z));
+
+        final List<WallBlocks.Step> abords = WallApproach.steps(reader, layout, libre);
+        assertFalse(abords.isEmpty(), "the bank against the exit is dug");
+        assertTrue(abords.size() < 150, "and only it: " + abords.size());
+        assertTrue(abords.stream().noneMatch(step -> cells.contains(WallRegistry.cell(step.pos().getX(), step.pos().getZ()))), "never in the wall");
+        abords.forEach(step -> level.set(step.pos().getX(), step.pos().getY(), step.pos().getZ(), step.state()));
+
+        final WallLayout.Gate gate = layout.gates().getFirst();
+        for (final int side : new int[] {-1, 1})
+        {
+            int avant = gate.floor();
+            for (int k = 1; k <= 5; k++)
+            {
+                final int across = side * (gate.depth() + k);
+                final Terrain.Probe sol = Terrain.probe(reader, gate.x() - across * gate.uz(), gate.z() + across * gate.ux());
+                assertFalse(sol.blocked());
+                assertTrue(Math.abs(sol.ground() - avant) <= 1, "a step of " + (sol.ground() - avant) + " at " + across);
+                assertTrue(reader.getBlockState(new BlockPos(gate.x() - across * gate.uz(), sol.ground(), gate.z() + across * gate.ux())).is(Blocks.GRASS_BLOCK));
+                avant = sol.ground();
+            }
+        }
+        assertTrue(WallApproach.steps(reader, layout, libre).isEmpty(), "built again, nothing more is dug");
+        // A building against the exit: the site touches nothing there
+        assertTrue(WallApproach.steps(reader, layout, (x, z) -> false).isEmpty());
+    }
+
+    @Test
+    void theGateThatSetsItselfStandsOnDryLandWithAWayInAndOut()
+    {
+        final List<WallTrace.Point> north = List.of(p(0, 0), p(80, 0));
+        // A river across the middle of the wall, eleven blocks wide
+        final WallLayout.Ground river = (x, z) -> new Terrain.Probe(70, false, x >= 35 && x <= 45, true);
+        final WallTrace.Point dry = WallLayout.bestGate(north, false, List.of(), LEVEL, river, ALWAYS);
+        assertNotNull(dry);
+        assertTrue(dry.x() + WallLayout.GATE_HALF < 35 || dry.x() - WallLayout.GATE_HALF > 45, "on the bank, not in the river: " + dry);
+        // The west half runs along a moat, four blocks in front of the wall: the gate goes to the other half
+        final WallLayout.Ground moat = (x, z) -> new Terrain.Probe(70, false, x <= 50 && z >= 4 && z <= 8, true);
+        final WallTrace.Point open = WallLayout.bestGate(north, false, List.of(), LEVEL, moat, ALWAYS);
+        assertNotNull(open);
+        assertTrue(open.x() - WallLayout.PASSAGE_HALF > 50, "one walks out of it on dry land: " + open);
+        // A cliff in front of the west half: the same
+        final WallLayout.Ground cliff = (x, z) -> new Terrain.Probe(x <= 50 && z >= 4 ? 80 : 70, false, false, true);
+        final WallTrace.Point low = WallLayout.bestGate(north, false, List.of(), LEVEL, cliff, ALWAYS);
+        assertNotNull(low);
+        assertTrue(low.x() - WallLayout.PASSAGE_HALF > 50, "no cliff in front of it: " + low);
+        // Water everywhere: no gate sets itself, the player chooses
+        assertNull(WallLayout.bestGate(north, false, List.of(), LEVEL, (x, z) -> new Terrain.Probe(70, false, true, true), ALWAYS));
+    }
+
+    @Test
     void aGateWhoseStretchIsNoLongerStraightFindsTheNearestPlace()
     {
         final List<WallTrace.Point> square = List.of(p(0, 0), p(40, 0), p(40, 40), p(0, 40));

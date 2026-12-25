@@ -186,6 +186,12 @@ public final class TutorialData extends SavedData
         return changed(colony.actions.add(actionId));
     }
 
+    /** Takes actions back: the war on the rival was lost, it is to declare again. */
+    public boolean desact(final Colony colony, final java.util.Collection<String> actionIds)
+    {
+        return changed(colony.actions.removeAll(actionIds));
+    }
+
     /**
      * Mark an objective paid. False when it already was: the reward must not be paid twice.
      */

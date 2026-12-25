@@ -86,6 +86,11 @@ public final class PanneauZone
             // The town's sign holds the top of the screen
             joue = null;
         }
+        if ((joue == Panneau.VASTE || joue == Panneau.DOMAINE) && enVille(mc))
+        {
+            // A town's land is neither the wide world nor the domain, wherever the reading of the zone started (back from a death, a login)
+            joue = null;
+        }
         final Panneau ici = ClientMusic.dansLePalais() ? Panneau.PALAIS : Panneau.de(ClientMusic.zoneImperiale());
         if (ici == vue)
         {
@@ -102,6 +107,12 @@ public final class PanneauZone
             accroche = null;
             carteCede = false;
         }
+    }
+
+    private static boolean enVille(final Minecraft mc)
+    {
+        return mc.player != null && mc.level != null
+                 && com.minecolonies.api.colony.IColonyManager.getInstance().getIColony(mc.level, mc.player.blockPosition()) != null;
     }
 
     /** Whether the sign is on screen now: the tutorial's banners and its change of task wait for it, as it waits for them. */

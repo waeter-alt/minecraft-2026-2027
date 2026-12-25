@@ -46,6 +46,30 @@ class ConsigneSuiteTest
         assertFalse(s.occupe());
     }
 
+    /** « Tutoriel terminé » on the big banner, then again on the plate (verif3, 436-437). */
+    @Test
+    void laCarteDeFinNEstPasAnnoncee()
+    {
+        final Consigne fin = new Consigne("Tutoriel terminé", null, null, null, null, List.of(new Consigne.Pas("Vise le niveau 3", Consigne.Etat.IDEE)), null, null, null, "", 0, 0,
+          false, false);
+        final ConsigneSuite s = posee(OUVRIR);
+        s.reussite("vengeance", "Prends son hôtel de ville", "");
+        // The big banner first
+        final ConsigneSuite.Vue attente = s.image(1000, fin, false, false, "or");
+        assertNull(attente.carte());
+        assertNull(attente.sequence());
+        final ConsigneSuite.Vue succes = s.image(5000, fin, true, false, "or");
+        assertEquals("Prends son hôtel de ville", succes.sequence().reussite());
+        assertNull(succes.sequence().nouvelle());
+        assertEquals(fin, s.image(5000 + Changement.duree(succes.sequence()), fin, true, false, "or").carte());
+        // Without a success to tell: hidden under the banner, then the card at its place
+        final ConsigneSuite seule = posee(OUVRIR);
+        assertNull(seule.image(1000, fin, false, false, "or").carte());
+        final ConsigneSuite.Vue posee = seule.image(5000, fin, true, false, "or");
+        assertEquals(fin, posee.carte());
+        assertNull(posee.sequence());
+    }
+
     @Test
     void uneLigneDAttentePrendLaPlaceSansEntree()
     {

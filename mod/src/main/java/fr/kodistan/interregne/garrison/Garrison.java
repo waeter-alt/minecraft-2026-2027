@@ -151,7 +151,7 @@ public final class Garrison
         int best = 0;
         for (final IBuilding building : colony.getBuildingManager().getBuildings().values())
         {
-            if (building.getBuildingType().getRegistryName().getPath().equals(hut(kind)))
+            if (building.getBuildingType().getRegistryName().getPath().equals(hut(kind)) && !fr.kodistan.interregne.colony.ConstructionManager.enDemolition(building))
             {
                 best = Math.max(best, building.getBuildingLevel());
             }
@@ -162,6 +162,12 @@ public final class Garrison
     public static long price(final int level)
     {
         return level <= 0 ? 0 : PRICE[Math.min(level, PRICE.length) - 1];
+    }
+
+    /** What this town pays for its next guard of that level. */
+    public static long price(final IColony colony, final int level)
+    {
+        return fr.kodistan.interregne.tutorial.Tutorial.recrueOfferte(colony) ? 0 : price(level);
     }
 
     /**
@@ -249,7 +255,7 @@ public final class Garrison
         {
             return "Plus de place dans la garnison : construis une tour de garde ou agrandis la caserne.";
         }
-        final TreasuryPayment payment = TreasuryPayment.pay(player, colony, price(level));
+        final TreasuryPayment payment = TreasuryPayment.pay(player, colony, price(colony, level));
         if (payment == null)
         {
             return "Pas assez de couronnes.";

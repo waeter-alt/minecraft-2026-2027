@@ -131,6 +131,16 @@ public final class InterregneHud
         return ZONES.get(compteur);
     }
 
+    /** Where the key tabs of the right edge were drawn last, {left, top, right, bottom}, or null without any. */
+    @Nullable
+    private static int[] onglets;
+
+    @Nullable
+    public static int[] onglets()
+    {
+        return onglets;
+    }
+
     private static void zone(final Compteur compteur, final float scale, final int x, final int y, final int width, final int height)
     {
         final int x0 = (int) Math.floor(x * scale);
@@ -168,15 +178,6 @@ public final class InterregneHud
     public static void setInfluence(final long value, final long delta, final int colony)
     {
         influenceColony = colony;
-        setInfluence(value, delta);
-    }
-
-    /**
-     * Same, keeping the colony already known. Only until {@code PoliticsNetwork} passes the colony.
-     */
-    @Deprecated(forRemoval = true)
-    public static void setInfluence(final long value, final long delta)
-    {
         influence = value;
         if (delta != 0)
         {
@@ -399,6 +400,7 @@ public final class InterregneHud
     private static void renderKeyHints(final GuiGraphics graphics, final DeltaTracker delta)
     {
         final Minecraft minecraft = Minecraft.getInstance();
+        onglets = null;
         if (minecraft.player == null || minecraft.options.hideGui || minecraft.getDebugOverlay().showDebugScreen()
             || fr.kodistan.interregne.client.arena.ClientArena.inArena())
         {
@@ -444,6 +446,8 @@ public final class InterregneHud
         final int height = 20;
         final int left = screenRight - width;
         int top = middle - (keys.length * height + (keys.length - 1) * TAB_GAP) / 2;
+        onglets = new int[] {(int) Math.floor(left * scale), (int) Math.floor(top * scale), graphics.guiWidth(),
+          (int) Math.ceil((top + keys.length * height + (keys.length - 1) * TAB_GAP) * scale)};
         for (int i = 0; i < keys.length; i++)
         {
             // Two pixels past the edge: the right rounded corners fall off-screen and the tab looks glued to the border

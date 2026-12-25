@@ -128,11 +128,14 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
     private boolean bodyOpened;
     private final BodyKit kit = new BodyKit(this);
 
+    private final fr.kodistan.interregne.client.ui.Repit repit = new fr.kodistan.interregne.client.ui.Repit();
+
     private HutScreen(final IBuildingView building, @Nullable final Screen parent)
     {
         super(Component.literal(nameOf(building)), parent);
         this.building = building;
         this.body = HutBodies.of(building);
+        repit.armer();
     }
 
     // --- What the building's own body may use (see BodyKit.Host) ---
@@ -340,6 +343,11 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
             body.mouseClicked(mouseX, mouseY, button);
             return true;
         }
+        // « Améliorer » comes up right where « Ouvrir » was: the second half of a double click must not pay
+        if (repit.retient())
+        {
+            return true;
+        }
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
@@ -370,6 +378,9 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         }
     }
 
+    /** Ticks since the town no longer has this building. */
+    private int absent;
+
     @Override
     public void tick()
     {
@@ -378,6 +389,13 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         if (fresh != null)
         {
             building = fresh;
+            absent = 0;
+        }
+        else if (++absent > 20)
+        {
+            // Torn down meanwhile (a second's grace: a full update of the town empties its list for a moment)
+            onClose();
+            return;
         }
         if (body != null)
         {
@@ -1137,6 +1155,10 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         }
         if (workers.isEmpty() && hasJobs() && !HutNav.isGuardSchool(building))
         {
+            if (Embauche.personneLibre(building.getColony()))
+            {
+                return new Banner(Ui.State.WAIT, "En attente", "aucun habitant libre : loges-en d'autres", null, null);
+            }
             return new Banner(Ui.State.BAD, "Bloqué", "aucun ouvrier : rien n'est produit", "Embaucher ›", this::hire);
         }
         // The slowest worker: sick or hungry, they still work, slowed down
@@ -1163,6 +1185,13 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         {
             final String missing = requests.get(0).getShortDisplayString().getString();
             return new Banner(Ui.State.WAIT, "En attente", "il manque " + missing, null, null);
+        }
+        for (final Worker worker : workers)
+        {
+            if (worker.citizen().getHappiness() < CitizenBits.MALHEUREUX)
+            {
+                return new Banner(Ui.State.WAIT, "Moral bas", worker.citizen().getName() + " est malheureux : le bonus de niveau est réduit", null, null);
+            }
         }
         return new Banner(Ui.State.OK, "Tout va bien", "", null, null);
     }

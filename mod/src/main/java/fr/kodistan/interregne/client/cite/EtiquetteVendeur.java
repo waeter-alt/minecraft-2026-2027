@@ -2,6 +2,8 @@ package fr.kodistan.interregne.client.cite;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import fr.kodistan.interregne.client.tutorial.WorldArrows;
+import fr.kodistan.interregne.client.tutorial.ZonesReservees;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.LightTexture;
@@ -39,6 +41,10 @@ public final class EtiquetteVendeur
         {
             return;
         }
+        if (surUnTexte(mc, entity.getPosition(partiel).add(at.x, at.y + 0.5, at.z), mc.font.width(nom)))
+        {
+            return;
+        }
         pose.pushPose();
         pose.translate(at.x, at.y + 0.5, at.z);
         pose.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
@@ -54,5 +60,22 @@ public final class EtiquetteVendeur
         mc.font.drawInBatch(nom, x, 0, TEXTE_CACHE, false, matrix, buffers, Font.DisplayMode.SEE_THROUGH, 0, LightTexture.FULL_BRIGHT);
         mc.font.drawInBatch(nom, x, 0, TEXTE, false, matrix, buffers, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
         pose.popPose();
+    }
+
+    /** « Messager » was written across the hearts and the food (G9): over a text of the HUD, neither can be read. */
+    private static boolean surUnTexte(final Minecraft mc, final Vec3 at, final int largeur)
+    {
+        final double[] ecran = mc.screen != null || mc.options.hideGui ? null : WorldArrows.ecran(at);
+        if (ecran == null)
+        {
+            return false;
+        }
+        final int w = mc.getWindow().getGuiScaledWidth();
+        final int h = mc.getWindow().getGuiScaledHeight();
+        final double pixel = WorldArrows.parBloc(at) * h * 0.025;
+        final double x = ecran[0] * w;
+        final double y = ecran[1] * h;
+        final int[] boite = {(int) (x - largeur * pixel / 2), (int) (y - pixel), (int) (x + largeur * pixel / 2), (int) (y + 9 * pixel)};
+        return !ZonesReservees.libre(boite, ZonesReservees.occupees(mc, w, h));
     }
 }

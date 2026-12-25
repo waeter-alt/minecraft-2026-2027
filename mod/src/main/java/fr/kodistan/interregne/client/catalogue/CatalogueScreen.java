@@ -236,7 +236,9 @@ public final class CatalogueScreen extends ParchmentScreen
     @Nullable
     private IColonyView colonyView()
     {
-        return BaguettePortee.villeDe(anchor);
+        final IColonyView ville = BaguettePortee.villeDe(anchor);
+        // The client keeps the view of the town he has just abandoned: the catalogue still said « Bâti » and offered no town hall
+        return ville != null && fr.kodistan.interregne.politics.membres.Abandon.vue(ville.getID()) ? null : ville;
     }
 
     private int readTownHallLevel()
@@ -345,6 +347,23 @@ public final class CatalogueScreen extends ParchmentScreen
     }
 
     /**
+     * The town's building of this type when the followed objective already has it, built or rising: nothing asks a second one.
+     */
+    @Nullable
+    private static com.minecolonies.api.colony.buildings.views.IBuildingView poseDuTuto(final CatalogueIndex.Entry entry)
+    {
+        final var suivi = ClientTutorial.actif() ? ClientTutorial.suivi() : null;
+        if (entry.hut() == null || suivi == null)
+        {
+            return null;
+        }
+        final boolean ouvrir = entry.buildingId().equals(ClientTutorial.aOuvrir());
+        final boolean pose = suivi.taches().stream().anyMatch(t -> t.type() == fr.kodistan.interregne.tutorial.Parcours.Tache.Type.BATIR
+                                                                    && t.cle().equals(entry.buildingId()) && ClientTutorial.placed(t.cle()) >= t.nombre());
+        return ouvrir || pose ? ClientTutorial.building(entry.buildingId()) : null;
+    }
+
+    /**
      * This colony's own copy of a building it may have only once, built or still a construction site; null when it has none.
      */
     @Nullable
@@ -371,11 +390,11 @@ public final class CatalogueScreen extends ParchmentScreen
 
     /**
      * The buildings an open objective of the tutorial asks and the town has not placed yet: their cards and categories wear a
-     * golden star (conception 3, « Repères permanents »).
+     * golden star (conception 3, « Repères permanents »). Once placed, even while its site runs, a building loses it.
      */
     private static java.util.Set<String> stars()
     {
-        return avecOuvrir(ClientTutorial.demandes());
+        return ClientTutorial.demandes();
     }
 
     /**
@@ -385,24 +404,8 @@ public final class CatalogueScreen extends ParchmentScreen
     private static java.util.Set<String> suivies()
     {
         final fr.kodistan.interregne.tutorial.Parcours.Tache tache = ClientTutorial.tache();
-        final java.util.Set<String> du = tache != null && tache.type() == fr.kodistan.interregne.tutorial.Parcours.Tache.Type.BATIR
-                                           && ClientTutorial.demandesSuivies().contains(tache.cle()) ? java.util.Set.of(tache.cle()) : java.util.Set.of();
-        return avecOuvrir(du);
-    }
-
-    /**
-     * The building the followed task opens (to harvest, recruit, upgrade…) is starred too: its card offers « Ouvrir ».
-     */
-    private static java.util.Set<String> avecOuvrir(final java.util.Set<String> types)
-    {
-        final String ouvrir = ClientTutorial.aOuvrir();
-        if (ouvrir == null)
-        {
-            return types;
-        }
-        final java.util.Set<String> all = new java.util.LinkedHashSet<>(types);
-        all.add(ouvrir);
-        return all;
+        return tache != null && tache.type() == fr.kodistan.interregne.tutorial.Parcours.Tache.Type.BATIR
+                 && ClientTutorial.demandesSuivies().contains(tache.cle()) ? java.util.Set.of(tache.cle()) : java.util.Set.of();
     }
 
     private static boolean starred(final CatalogueIndex.Entry entry, final java.util.Set<String> stars)
@@ -663,7 +666,8 @@ public final class CatalogueScreen extends ParchmentScreen
             final int[] cell = categoryRect(i);
             final boolean on = each == need && !fresh;
             Ui.navItem(graphics, font, cell[0], cell[1], cell[2], Icon.of(each.icon()), rail() ? railLabel(each) : each.label(), on,
-              inside(mouseX, mouseY, cell[0], cell[1], cell[2], cell[3]));
+              // In a rail, hovering writes the name over the list beside it: not for the category that list already shows
+              inside(mouseX, mouseY, cell[0], cell[1], cell[2], cell[3]) && !(on && rail()));
             Anchors.mark(Anchors.category(each.name()), cell[0], cell[1], cell[2], cell[3]);
             nav = nav == null ? cell.clone() : union(nav, cell);
             if (starred(each, stars))
@@ -930,9 +934,11 @@ public final class CatalogueScreen extends ParchmentScreen
         if (!starShown)
         {
             starShown = true;
+            // The building the followed task opens is already placed, hence without a star: its card comes into view all the same
+            final String ouvrir = ClientTutorial.aOuvrir();
             for (int i = 0; i < list.size(); i++)
             {
-                if (starred(list.get(i), stars))
+                if (starred(list.get(i), stars) || ouvrir != null && ouvrir.equals(list.get(i).buildingId()))
                 {
                     grid.reveal(i, list.size());
                     break;
@@ -980,7 +986,8 @@ public final class CatalogueScreen extends ParchmentScreen
             final CarteEtat state = etat(entry);
             final boolean done = state == CarteEtat.PLUS_POSABLE;
             // The status of a card no longer placeable; null when none is found (then the quota or lock text says why)
-            final var built = done ? bati(entry) : null;
+            // The one the tutorial sends into says so too, though another could be placed (T17)
+            final var built = done ? bati(entry) : poseDuTuto(entry);
             final boolean byLevel = state == CarteEtat.VERROUILLE && levelLocked(entry);
             final boolean capped = done && built == null && atQuota(entry);
             final boolean locked = state != CarteEtat.POSABLE;
@@ -1171,6 +1178,9 @@ public final class CatalogueScreen extends ParchmentScreen
         }
         else
         {
+            // Its drawing, large: the name alone does not say what it looks like
+            selected.icon().draw(graphics, x + (width - 40) / 2, y, 40);
+            y += 44;
             if (selected.about() != null)
             {
                 y = Ui.wrapped(graphics, font, Component.literal(selected.about()), x, y, width, Palette.MUTED, 9);
@@ -1283,7 +1293,8 @@ public final class CatalogueScreen extends ParchmentScreen
             final int quotaLevel = atQuota(selected) ? HutQuotas.nextLevel(selected.buildingId(), townHallLevel) : 0;
             final String action = canPlace ? "Placer" : levelLocked(selected) ? "Niveau " + selected.unlockLevel() + " requis"
               : quotaLevel > 0 ? "Niveau " + quotaLevel + " requis" : quotaLevel < 0 ? "Maximum atteint" : "Verrouillé";
-            Ui.button(graphics, font, place[0], place[1], place[2], place[3], fit(action, place[2] - 6), Ui.ButtonStyle.PRIMARY, canPlace, hover);
+            Ui.button(graphics, font, place[0], place[1], place[2], place[3], fit(action, place[2] - 6),
+              poseDuTuto(selected) != null ? Ui.ButtonStyle.SECONDARY : Ui.ButtonStyle.PRIMARY, canPlace, hover);
             Anchors.mark(Anchors.CATALOGUE_PLACE, place[0], place[1], place[2], place[3]);
         }
         if (openButton != null)
@@ -1322,7 +1333,7 @@ public final class CatalogueScreen extends ParchmentScreen
                 {
                     break;
                 }
-                final int badge = Ui.levelBadge(graphics, font, x, y, "Niv. " + level, level);
+                final int badge = Ui.levelBadge(graphics, font, x, y, Integer.toString(level), level);
                 graphics.drawString(font, fit(look.name(), width - badge - 4), x + badge + 4, y + 2, wall != null && wall.level() == level ? Palette.GREEN : Palette.INK, false);
                 graphics.drawString(font, fit(look.height() + " blocs de haut", width), x, y + 13, Palette.MUTED, false);
                 y += 25;

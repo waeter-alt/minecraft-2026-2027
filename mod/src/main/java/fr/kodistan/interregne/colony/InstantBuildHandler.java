@@ -237,7 +237,7 @@ public class InstantBuildHandler extends CreativeStructureHandler
     }
 
     /** The skin the ground around wears (grass, sand, snow…), read on the columns up to 4 away, grass when nothing says. */
-    private static BlockState peau(final Level level, final BlockPos pos, final Map<Long, BlockState> peaux)
+    static BlockState peau(final Level level, final BlockPos pos, final Map<Long, BlockState> peaux)
     {
         final long cle = (long) (pos.getX() >> 2) << 32 | (pos.getZ() >> 2) & 0xFFFFFFFFL;
         final BlockState deja = peaux.get(cle);

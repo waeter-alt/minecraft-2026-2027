@@ -16,6 +16,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.core.BlockPos;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.util.GeckoLibUtil;
@@ -137,6 +138,61 @@ public abstract class AssaultTroop extends AbstractEntityMinecoloniesRaider impl
             return false;
         }
         return true;
+    }
+
+    /** Neither moved, fought nor battered this long: it lost its way (see {@link WarAssaults}). */
+    public static final int BLOQUE = 20 * 20;
+    private Vec3 dernierPas;
+    private int immobile;
+    private int blocages;
+
+    private BlockPos posteDe;
+    private Vec3 poste;
+
+    /** Put twice in a row on its way to this building without a blow: it strikes from where it has just been set down. */
+    public void poster(final BlockPos hut)
+    {
+        posteDe = hut;
+        poste = position();
+    }
+
+    /** Whether it strikes that building from here, however far the wall it aims at (set down inside, door shut, it never got out). */
+    public boolean frappeDIci(final BlockPos hut)
+    {
+        return hut.equals(posteDe) && position().distanceToSqr(poste) < 9.0D;
+    }
+
+    /** It just struck its target: it is where it must be. */
+    public void avance()
+    {
+        immobile = 0;
+        blocages = 0;
+    }
+
+    /**
+     * Counts {@code ticks} more without progress. A corridor being cut through a player's wall does not count.
+     *
+     * @return 0 while all goes well, otherwise how many times in a row the troop had to be put back on its way
+     */
+    public int blocages(final int ticks)
+    {
+        if (keepsChasing(getTarget()) || dernierPas == null || position().distanceToSqr(dernierPas) > 16.0D)
+        {
+            dernierPas = position();
+            immobile = 0;
+            return 0;
+        }
+        if (!breaker.holdsTeleport())
+        {
+            immobile += ticks;
+        }
+        if (immobile < BLOQUE)
+        {
+            return 0;
+        }
+        immobile = 0;
+        dernierPas = null;
+        return ++blocages;
     }
 
     /** A foe recently given up on as out of reach (see {@link #keepsChasing}). */

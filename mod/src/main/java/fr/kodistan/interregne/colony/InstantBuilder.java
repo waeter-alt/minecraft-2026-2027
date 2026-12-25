@@ -4,6 +4,7 @@ import com.ldtteam.structurize.blockentities.interfaces.IBlueprintDataProviderBE
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
 import com.ldtteam.structurize.storage.StructurePacks;
 import com.minecolonies.api.IMinecoloniesAPI;
+import com.minecolonies.api.blocks.AbstractBlockHut;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.api.colony.buildings.workerbuildings.ITownHall;
@@ -128,6 +129,18 @@ public final class InstantBuilder
                 player.sendSystemMessage(Component.literal(barracksRefusal).withStyle(ChatFormatting.RED));
             }
             return true;
+        }
+        if (order instanceof WorkOrderBuilding && order.getWorkOrderType() == WorkOrderType.REMOVE)
+        {
+            final String refusal = refusDemolition(colony, colony.getBuildingManager().getBuilding(order.getLocation()));
+            if (refusal != null)
+            {
+                if (player != null)
+                {
+                    player.sendSystemMessage(Component.literal(refusal).withStyle(ChatFormatting.RED));
+                }
+                return true;
+            }
         }
         if (order instanceof WorkOrderBuilding && order.getWorkOrderType() != WorkOrderType.REPAIR && order.getWorkOrderType() != WorkOrderType.REMOVE)
         {
@@ -312,9 +325,25 @@ public final class InstantBuilder
     }
 
     /**
-     * Finish a demolition, mirroring what a builder does once a building is taken down.
+     * Why this building may not be torn down, or null: the town hall is the town itself, and an assault's target must not
+     * vanish under the attacker.
      */
-    static void completeDemolition(final IColony colony, final IServerWorkOrder order, @Nullable final IBuilding building)
+    @Nullable
+    public static String refusDemolition(final IColony colony, @Nullable final IBuilding building)
+    {
+        if (building instanceof ITownHall)
+        {
+            return "L'hôtel de ville ne se démolit pas.";
+        }
+        return fr.kodistan.interregne.war.WarAssaults.hasAssault(colony) ? "Impossible de démolir pendant un assaut." : null;
+    }
+
+    /**
+     * Finish a demolition: the building leaves the town, with its hut block and those of the buildings its plan held.
+     * MineColonies only flags it as torn down and keeps its level, so everything that reads the town's buildings
+     * (tutorial, catalogue, recruiting) went on taking bare ground for a finished building.
+     */
+    public static void completeDemolition(final IColony colony, final IServerWorkOrder order, @Nullable final IBuilding building)
     {
         if (building != null)
         {
@@ -322,16 +351,41 @@ public final class InstantBuilder
             {
                 FarmFields.forget((ServerLevel) colony.getWorld(), building.getPosition());
             }
-            building.setDeconstructed();
             if (order instanceof WorkOrderBuilding workOrderBuilding)
             {
                 IMinecoloniesAPI.getInstance().getEventBus().post(new BuildingConstructionModEvent(building, workOrderBuilding));
             }
-            building.markDirty();
         }
         if (order instanceof AbstractWorkOrder abstractOrder)
         {
             abstractOrder.onCompleted(colony, null);
+        }
+        if (building != null)
+        {
+            retirer((ServerLevel) colony.getWorld(), colony, building);
+        }
+    }
+
+    private static void retirer(final ServerLevel level, final IColony colony, final IBuilding building)
+    {
+        final List<BlockPos> huts = new ArrayList<>();
+        huts.add(building.getPosition());
+        for (int i = 0; i < huts.size(); i++)
+        {
+            final IBuilding each = colony.getBuildingManager().getBuilding(huts.get(i));
+            if (each != null)
+            {
+                each.getChildren().stream().filter(child -> !huts.contains(child)).forEach(huts::add);
+            }
+        }
+        // Takes the children along, frees the residents and workers, drops what the hut block held
+        building.destroy();
+        for (final BlockPos hut : huts)
+        {
+            if (level.getBlockState(hut).getBlock() instanceof AbstractBlockHut<?>)
+            {
+                level.destroyBlock(hut, false);
+            }
         }
     }
 

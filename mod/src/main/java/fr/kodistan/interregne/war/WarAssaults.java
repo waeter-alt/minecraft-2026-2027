@@ -167,10 +167,14 @@ public final class WarAssaults
         // hands this out first (see WallBreach), so no légionnaire or archer ever reaches a building target while
         // it's still standing.
         WallBreach wallBreach;
+        /** Where that wall was opened, once it is: the way in for a troop that lost its way (see {@link #debloquer}). */
+        BlockPos breche;
         // Troops that came out of the attacker's garrison, by entity id: the living ones go back to it when the
         // assault ends, the dead ones are lost.
         final Map<Integer, Marched> marched = new HashMap<>();
         int sent;
+        /** Troops on the field that no garrison sent (the tutorial's reinforcements, its rival's own): for the tally only. */
+        int sansGarnison;
         int destroyed;
         long loot;
         /** The part of {@link #loot} taken from the defender's mines' stock, which the per-assault loot cap leaves out. */
@@ -400,6 +404,10 @@ public final class WarAssaults
                 assault.marched.put(troop.getId(), new Marched(kind, troop.getTroopLevel()));
                 assault.sent++;
             }
+            else
+            {
+                assault.sansGarnison++;
+            }
         }
     }
 
@@ -607,6 +615,91 @@ public final class WarAssaults
         return best;
     }
 
+    /**
+     * Whether this player is storming the tutorial's rival right now: its guards and he may hurt each other, which MineColonies
+     * forbids between a town's citizens and any player while that town is raided.
+     */
+    public static boolean affronteLaRivale(@Nullable final Player player, final IColony defender)
+    {
+        final Assault assault = BY_DEFENDER.isEmpty() || player == null ? null : BY_DEFENDER.get(defender.getID());
+        // The assault's own server, not the player's: in solo the client's copy of the player comes here too and has none, and a
+        // refusal on that side fills the chat with « Tu n'as pas le droit »
+        return assault != null && assault.defender.getWorld() instanceof ServerLevel level && assault.defender.getDimension() == defender.getDimension()
+                 && fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(level.getServer(), assault.attacker.getID(), defender.getID())
+                 && assault.attacker.getPermissions().isColonyMember(player);
+    }
+
+    /**
+     * The troops and the players of one assaulting side do not hurt each other: a sword's sweep killed the player's own
+     * soldiers, and the others turned on him.
+     */
+    @SubscribeEvent
+    public static void onFriendlyFire(final net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent event)
+    {
+        if (BY_DEFENDER.isEmpty() || !(event.getSource().getEntity() instanceof LivingEntity from) || from == event.getEntity())
+        {
+            return;
+        }
+        if (event.getEntity() instanceof AssaultTroop troop && memeCamp(troop, from) || from instanceof AssaultTroop other && memeCamp(other, event.getEntity()))
+        {
+            event.setCanceled(true);
+        }
+    }
+
+    private static boolean memeCamp(final AssaultTroop troop, final LivingEntity other)
+    {
+        final Assault assault = BY_DEFENDER.get(colonyOf(troop));
+        if (assault == null || assault.attacker == assault.defender)
+        {
+            return false;
+        }
+        return other instanceof AssaultTroop second ? colonyOf(second) == colonyOf(troop)
+                 : other instanceof Player player && (assault.attacker.getPermissions().isColonyMember(player) || allie(assault, player));
+    }
+
+    /** A member of a town allied to the attacker, come to help. */
+    private static boolean allie(final Assault assault, final Player player)
+    {
+        final net.minecraft.server.MinecraftServer server = player.getServer();
+        if (server == null || assault.defender.getPermissions().isColonyMember(player))
+        {
+            return false;
+        }
+        final fr.kodistan.interregne.politics.Alliances alliances = fr.kodistan.interregne.politics.Alliances.get(server);
+        return com.minecolonies.api.colony.IColonyManager.getInstance().getAllColonies().stream()
+                 .anyMatch(each -> each.getPermissions().isColonyMember(player) && alliances.areAllied(assault.attacker.getID(), each.getID()));
+    }
+
+    /**
+     * Where a troop walks to next on its way to {@code hut}: the hut itself, or the corner of the building that stands in
+     * between. The pathfinder gives up on a building as wide as a town hall and its walls: the whole band stood in front of
+     * it, its target right behind.
+     */
+    static BlockPos etape(final AssaultTroop troop, final BlockPos hut)
+    {
+        final Assault assault = BY_DEFENDER.get(colonyOf(troop));
+        if (assault == null || hut.equals(assault.wallBreach == null ? null : assault.wallBreach.center()))
+        {
+            return hut;
+        }
+        final List<int[]> boites = new ArrayList<>();
+        for (final IBuilding building : assault.defender.getBuildingManager().getBuildings().values())
+        {
+            if (!building.getPosition().equals(hut) && building.getBuildingLevel() > 0)
+            {
+                final Tuple<BlockPos, BlockPos> c = building.getCorners();
+                boites.add(new int[] {Math.min(c.getA().getX(), c.getB().getX()), Math.min(c.getA().getZ(), c.getB().getZ()),
+                  Math.max(c.getA().getX(), c.getB().getX()), Math.max(c.getA().getZ(), c.getB().getZ())});
+            }
+        }
+        final int[] coin = Contournement.etape(boites, troop.getBlockX(), troop.getBlockZ(), hut.getX(), hut.getZ());
+        if (coin == null || !(troop.level() instanceof ServerLevel level) || !level.isLoaded(new BlockPos(coin[0], hut.getY(), coin[1])))
+        {
+            return hut;
+        }
+        return level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(coin[0], 0, coin[1]));
+    }
+
     /** A guard of {@code colony}, alive or not (a dying guard is already dead to isAlive). */
     private static boolean isGuardOf(final IColony colony, final AbstractEntityCitizen citizen)
     {
@@ -679,18 +772,84 @@ public final class WarAssaults
         return false;
     }
 
-    /** Pushes the assault's deadline back after progress, never past {@link #CLOCK_CAP} from now. */
-    private static void addTime(final Assault assault, final long ticks)
+    /**
+     * Puts a troop that neither moves, fights nor batters back on its way. MineColonies' own stuck handler waits two minutes,
+     * and every try at a player's wall starts that wait again: a légionnaire stood 11 minutes on the edge of a ravine, and
+     * the assault ended on the clock. First back to the breach (the rally point while the wall stands: nobody jumps a wall
+     * still up), then, if it stalls there too with the wall open, in front of the building the band is on.
+     */
+    private static void debloquer(final Assault assault, final ServerLevel level)
+    {
+        for (final int id : assault.troopIds)
+        {
+            if (!(level.getEntity(id) instanceof AssaultTroop troop) || !troop.isAlive())
+            {
+                continue;
+            }
+            final BlockPos cible = assignedTarget(troop);
+            if (cible == null || isCaptureTarget(troop, cible))
+            {
+                continue;
+            }
+            if (attendSonTour(assault, troop, cible, level.getGameTime()))
+            {
+                troop.avance();
+                continue;
+            }
+            final int blocages = troop.blocages(20);
+            if (blocages == 0)
+            {
+                continue;
+            }
+            BlockPos vers = assault.breche != null ? assault.breche : assault.rallyPoint;
+            // Already past the breach: sent back there, it would only walk the same way to the same dead end
+            final boolean dedans = assault.breche != null
+                                     && troop.blockPosition().distSqr(assault.defender.getCenter()) < assault.breche.distSqr(assault.defender.getCenter());
+            if ((blocages > 1 || dedans) && assault.wallBreach == null)
+            {
+                final IBuilding building = assault.defender.getBuildingManager().getBuilding(cible);
+                if (building != null)
+                {
+                    vers = siegeSpot(level, building, cible, vers, occupiedStands(troop)).stand();
+                }
+            }
+            final BlockPos at = BlockPosUtil.findAround(level, vers, 6, 4, BlockPosUtil.SOLID_AIR_POS_SELECTOR);
+            if (at == null)
+            {
+                continue;
+            }
+            InterregneMod.LOGGER.info("[war] troupe {} bloquée en {}, remise en {}", id, troop.blockPosition().toShortString(), at.toShortString());
+            troop.getNavigation().stop();
+            troop.teleportTo(at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D);
+            if (blocages > 1 && assault.wallBreach == null)
+            {
+                troop.poster(cible);
+            }
+        }
+    }
+
+    /** Right by a target the others are battering: it waits for a place, it is not lost. */
+    private static boolean attendSonTour(final Assault assault, final AssaultTroop troop, final BlockPos cible, final long now)
+    {
+        final Long coup = assault.lastEffectTick.get(cible);
+        return coup != null && now - coup < 200 && troop.blockPosition().distSqr(cible) < 24 * 24;
+    }
+
+    /** Pushes the assault's deadline back after progress, never past {@link #CLOCK_CAP} from now; returns what was added. */
+    private static long addTime(final Assault assault, final long ticks)
     {
         if (assault.defender.getWorld() instanceof ServerLevel level)
         {
             if (fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(level.getServer(), assault.defender.getID(), assault.attacker.getID()))
             {
                 // Tutorial n°2: the rival's attack keeps a clock that only goes down, « hold to the end » stays true
-                return;
+                return 0;
             }
-            assault.deadline = Math.min(level.getGameTime() + CLOCK_CAP, assault.deadline + ticks);
+            final long before = assault.deadline;
+            assault.deadline = Math.max(before, Math.min(level.getGameTime() + CLOCK_CAP, before + ticks));
+            return assault.deadline - before;
         }
+        return 0;
     }
 
     /** Shared aggro: the troops of this assault near the one that got hit turn on whoever hit it, unless already busy. */
@@ -770,6 +929,7 @@ public final class WarAssaults
         {
             return false;
         }
+        troop.avance();
         final boolean isWall = assault.wallBreach != null && hut.equals(assault.wallBreach.center());
         // The wall can be breached under fire; a building can't lose structure while a guard fights near it.
         if (!isWall && assault.defender.getWorld() instanceof ServerLevel held && guardHolds(assault, held, hut))
@@ -806,7 +966,7 @@ public final class WarAssaults
         }
         if (left <= 0)
         {
-            addTime(assault, CLOCK_PER_STRUCTURE);
+            final long gagne = addTime(assault, CLOCK_PER_STRUCTURE);
             if (isWall)
             {
                 breachWall(assault, hut);
@@ -814,6 +974,11 @@ public final class WarAssaults
             else
             {
                 destroyBuilding(assault, hut);
+            }
+            if (gagne >= 20 && !assault.townHallTaken)
+            {
+                // The clock going up without a word reads as a bug
+                announce(assault, "Assaut prolongé de " + gagne / 1200 + ":" + String.format(java.util.Locale.ROOT, "%02d", gagne / 20 % 60) + ".");
             }
         }
         return showEffects;
@@ -1021,7 +1186,7 @@ public final class WarAssaults
         }
         level.playSound(null, hut, net.minecraft.world.level.block.SoundType.STONE.getBreakSound(),
           net.minecraft.sounds.SoundSource.HOSTILE, 3.0F, 0.6F);
-        announce(assault, "§cLa muraille est percée§r.");
+        announceParCamp(assault, "§aLa muraille de " + assault.defender.getName() + " est percée§r.", "§cLa muraille est percée§r.");
         removeBar(assault, hut);
         assault.structure.remove(hut);
         assault.spTotal.remove(hut);
@@ -1030,6 +1195,7 @@ public final class WarAssaults
         assault.crackSamples.remove(hut);
         assault.lastEffectTick.remove(hut);
         assault.wallBreach = null;
+        assault.breche = breach.center();
         // Flagged for "Tout reconstruire" ({@link #onRebuildAll}) — the player's own wall-planner "Réparer" button
         // already fixes it without this flag (it just replays the unchanged trace), but the flag is what lets the
         // town hall screen show it needs fixing at all, and what lets one click cover it alongside ruined buildings.
@@ -1114,6 +1280,10 @@ public final class WarAssaults
      */
     private static long takeLoot(final Assault assault, final net.minecraft.server.MinecraftServer server)
     {
+        if (sansPillage(assault, server))
+        {
+            return 0;
+        }
         final RegionalTreasury treasury = RegionalTreasury.get(server);
         long loot = Math.min(Config.WAR_LOOT_PER_BUILDING.get(), Config.WAR_LOOT_PER_ASSAULT.get() - (assault.loot - assault.pillaged));
         if (assault.attacker != assault.defender)
@@ -1126,6 +1296,31 @@ public final class WarAssaults
         }
         treasury.credit(assault.attacker, loot);
         return loot;
+    }
+
+    /** The tutorial's rival takes nothing from the town it attacks (Duncan, 2026-12-24); real wars keep their losses. */
+    private static boolean sansPillage(final Assault assault, final MinecraftServer server)
+    {
+        return fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, assault.defender.getID(), assault.attacker.getID());
+    }
+
+    /** A rack, a chest, a furnace: what holds items. */
+    private static boolean contient(final ServerLevel level, final BlockPos pos)
+    {
+        return level.getBlockEntity(pos) instanceof net.minecraft.world.Container
+                 || level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, pos, null) != null;
+    }
+
+    /** Tests: brings a building of the attacked town down at once, as its last blow does. */
+    public static void debugFell(final IColony defender, final BlockPos hut)
+    {
+        destroyBuilding(BY_DEFENDER.get(defender.getID()), hut);
+    }
+
+    /** Whether buildings are still falling: a site opened now would lose blocks to it. */
+    public static boolean sweeping()
+    {
+        return !PENDING_SWEEPS.isEmpty();
     }
 
     /** Sweeps the structure, pays the loot, moves the troops on to their next target. */
@@ -1145,13 +1340,16 @@ public final class WarAssaults
             // cached footprint (nothing's moved since it was scanned): the actual block removal only happens a
             // few at a time, below, so a big building falling never stalls a single tick.
             final List<BlockPos> toSweep = new ArrayList<>();
+            // The tutorial's defeat costs nothing: the stock stays in its racks, which the rebuild leaves as they are (verif8:
+            // the warehouse came back empty, without a word)
+            final boolean epargne = sansPillage(assault, level.getServer());
             for (final BlockPos pos : cachedFootprint(assault, level, building, hut))
             {
-                if (pos.getY() != minY && level.random.nextFloat() >= RUIN_SURVIVAL_CHANCE)
+                if (pos.getY() != minY && level.random.nextFloat() >= RUIN_SURVIVAL_CHANCE && !(epargne && contient(level, pos)) || epargne && PlayerWalls.coffre(level, pos))
                 {
                     toSweep.add(pos);
                     // What the blueprint does not hold (the players' own additions) comes back after the rebuild
-                    PlayerWalls.recordSwept(level, assault.defender, pos, WarRuinsData.BUILDING, hut, building.getBuildingLevel());
+                    PlayerWalls.recordSwept(level, assault.defender, pos, WarRuinsData.BUILDING, hut, building.getBuildingLevel(), epargne);
                 }
             }
             if (!toSweep.isEmpty())
@@ -1166,24 +1364,28 @@ public final class WarAssaults
             }
             assault.loot += loot;
             // The gold left in a mine falls with it, apart from the treasury's loot
-            final long pillaged = building instanceof BuildingMineCouronnes mine ? MinePillage.pillage(level, assault.attacker, mine) : 0;
+            final boolean sansPillage = sansPillage(assault, level.getServer());
+            final long pillaged = !sansPillage && building instanceof BuildingMineCouronnes mine ? MinePillage.pillage(level, assault.attacker, mine) : 0;
             assault.loot += pillaged;
             assault.pillaged += pillaged;
             // The Dépôt's reserve falls with it too, in crates: loot and pillaged (Couronnes) stay as they are. Only the
             // active Dépôt (the one whose position is saved), so that a spare one falling takes nothing twice.
             final RegionData regions = RegionData.get(level.getServer());
-            final RegionData.Comptoir depot = building instanceof BuildingDepotRegional ? regions.existingComptoir(assault.defender) : null;
+            final RegionData.Comptoir depot = !sansPillage && building instanceof BuildingDepotRegional ? regions.existingComptoir(assault.defender) : null;
             final String depotLine = depot != null && hut.equals(depot.pos)
               ? DepotPillage.describe(DepotPillage.pillage(level.getServer(), assault.defender, assault.attacker), assault.attacker.getName())
               : "";
             // One deep crash reads "building coming down" from anywhere in the colony.
             level.playSound(null, hut, net.minecraft.world.level.block.SoundType.STONE.getBreakSound(),
               net.minecraft.sounds.SoundSource.HOSTILE, 3.0F, 0.6F);
-            announce(assault, Component.literal("§c").append(Component.translatableEscape(building.getBuildingDisplayName()))
-              .append(Component.literal("§r en ruines" + (loot > 0 ? " — butin " + loot + " couronnes"
-                : pillaged > 0 || !depotLine.isEmpty() ? "" : " — rien à piller")
+            // In the tutorial neither side has anything to take from the other
+            final boolean tuto = sansPillage || fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(level.getServer(), assault.attacker.getID(), assault.defender.getID());
+            final Component suite = Component.literal("§r en ruines" + (loot > 0 ? " — butin " + loot + " couronnes"
+                : tuto || pillaged > 0 || !depotLine.isEmpty() ? "" : " — rien à piller")
                 + (pillaged > 0 ? " — or de la mine pillé : " + pillaged + " couronnes" : "")
-                + (depotLine.isEmpty() ? "" : " — " + depotLine) + ".")));
+                + (depotLine.isEmpty() ? "" : " — " + depotLine) + ".");
+            final Component nom = Component.translatableEscape(building.getBuildingDisplayName());
+            announceParCamp(assault, Component.literal("§a").append(nom).append(suite), Component.literal("§c").append(nom).append(suite));
         }
         removeBar(assault, hut);
         WarRuinsData.get(level).markRuined(hut);
@@ -1630,6 +1832,7 @@ public final class WarAssaults
                     if (level.getGameTime() % 20 == 0)
                     {
                         updateClock(assault, level, left);
+                        debloquer(assault, level);
                     }
                     if (level.getGameTime() % PRESENCE_STEP == 0)
                     {
@@ -1765,7 +1968,7 @@ public final class WarAssaults
         assault.clock.setName(Component.literal("⚔ Assaut sur " + assault.defender.getName() + " — "
           + seconds / 60 + ":" + String.format(java.util.Locale.ROOT, "%02d", seconds % 60)
           + (taking ? " · prise des ruines " + Math.round(assault.capture.progress() * 100) + " %" : "")
-          + (wallPaused(assault, level.getGameTime()) ? " · chrono arrêté : mur en cours de percée" : "")));
+          + (wallPaused(assault, level.getGameTime()) ? " · arrêté (mur attaqué)" : "")));
         assault.clock.setProgress(Mth.clamp((float) left / CLOCK_CAP, 0.0F, 1.0F));
         for (final ServerPlayer player : level.getServer().getPlayerList().getPlayers())
         {
@@ -2037,6 +2240,17 @@ public final class WarAssaults
      */
     public static void rebuildAll(final ServerPlayer player, final IColony colony)
     {
+        rebuildAll(player, colony, false);
+    }
+
+    /** {@link #rebuildAll} without a price nor a word: called again and again until nothing is in ruins. */
+    public static void rebuildFree(final ServerPlayer player, final IColony colony)
+    {
+        rebuildAll(player, colony, true);
+    }
+
+    private static void rebuildAll(final ServerPlayer player, final IColony colony, final boolean gratuit)
+    {
         final ServerLevel level = player.serverLevel();
         // The town stands as the assault found it (as its garrison, see Garrison#buy): a breach rebuilt in 30 s would
         // leave the troops pushing on a wall the assault thinks open
@@ -2065,7 +2279,10 @@ public final class WarAssaults
             final String refused = fr.kodistan.interregne.garrison.CaserneRules.refusal(colony, b);
             if (refused != null)
             {
-                player.sendSystemMessage(Component.literal(refused).withStyle(net.minecraft.ChatFormatting.RED));
+                if (!gratuit)
+                {
+                    player.sendSystemMessage(Component.literal(refused).withStyle(net.minecraft.ChatFormatting.RED));
+                }
                 continue;
             }
             targets.add(b);
@@ -2075,14 +2292,14 @@ public final class WarAssaults
         final int pierced = PlayerWalls.pierced(level, colony);
         if (targets.isEmpty() && !wallDamaged && pierced == 0)
         {
-            if (underway || wallBroken)
+            if (!gratuit && (underway || wallBroken))
             {
                 player.sendSystemMessage(Component.literal("La reconstruction est déjà en cours."));
             }
             return;
         }
         final long wallPrice = wallDamaged ? Walls.repairPrice(level, colony) : 0;
-        final long cost = player.isCreative() ? 0 : (long) targets.size() * BuildCosts.forRepair() + wallPrice + PlayerWalls.piercedPrice(pierced);
+        final long cost = gratuit || player.isCreative() ? 0 : (long) targets.size() * BuildCosts.forRepair() + wallPrice + PlayerWalls.piercedPrice(pierced);
         final TreasuryPayment payment = TreasuryPayment.pay(player, colony, cost);
         if (payment == null)
         {
@@ -2548,7 +2765,10 @@ public final class WarAssaults
         }
         if (gone < 0)
         {
-            announce(assault, line);
+            // Good news for one side, bad for the other; a plain line (recall, truce) stays plain
+            final String nu = net.minecraft.ChatFormatting.stripFormatting(line);
+            final boolean issue = line.startsWith("§");
+            announceParCamp(assault, issue ? (repelled ? "§c" : "§a") + nu : line, issue ? (repelled ? "§a" : "§c") + nu : line);
         }
         // With a colony gone the caller tells the other one; an attacker still there hears only about its troops
         if (assault.sent > 0 && assault.attacker.getID() != gone && world != null)
@@ -2560,7 +2780,8 @@ public final class WarAssaults
         // No war record nor sync for a colony that is gone: its war is closed by the caller
         if (gone < 0 && assault.defender.getWorld() instanceof ServerLevel level)
         {
-            Wars.get(level.getServer()).record(assault.attacker.getID(), assault.defender.getID(), assault.sent, lost + homeless,
+            Wars.get(level.getServer()).record(assault.attacker.getID(), assault.defender.getID(), assault.sent + assault.sansGarnison,
+              lost + homeless + Math.max(0, assault.troopsDead - lost),
               assault.destroyed, assault.loot, assault.fallen);
             Wars.get(level.getServer()).finishAssault(assault.attacker.getID(), assault.defender.getID(), level.getGameTime(), repelled);
             // No blow struck, no Influence (Duncan, 2026-12-22): two complicit towns could otherwise farm it by letting the
@@ -2587,6 +2808,31 @@ public final class WarAssaults
     private static void announce(final Assault assault, final String line)
     {
         announce(assault, Component.literal(line));
+    }
+
+    /** The same news, good for one side and bad for the other. */
+    private static void announceParCamp(final Assault assault, final String attaque, final String defense)
+    {
+        announceParCamp(assault, Component.literal(attaque), Component.literal(defense));
+    }
+
+    private static void announceParCamp(final Assault assault, final Component attaque, final Component defense)
+    {
+        if (assault.defender.getWorld() instanceof ServerLevel level)
+        {
+            for (final ServerPlayer player : level.getServer().getPlayerList().getPlayers())
+            {
+                if (assault.defender.getPermissions().isColonyMember(player))
+                {
+                    player.sendSystemMessage(defense);
+                }
+                else if (player.getUUID().equals(assault.commander) || assault.attacker.getPermissions().isColonyMember(player))
+                {
+                    player.sendSystemMessage(attaque);
+                }
+            }
+        }
+        InterregneMod.LOGGER.info("[war] {}", defense);
     }
 
     /** To the commander and the online members of both colonies. */

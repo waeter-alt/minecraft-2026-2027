@@ -21,6 +21,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class BuildingUnlocksTest
 {
+    /** « Armée, commerce, murailles »: what the tutorial's card and the town hall's window promise for level 2 (T13). */
+    @Test
+    void level2OpensTheArmyTheTradeAndTheWalls()
+    {
+        for (final String id : List.of("barracks", "combatacademy", "relais_commercial"))
+        {
+            assertEquals(2, BuildingUnlocks.levelOf(id), id);
+        }
+        assertNotNull(BuildingUnlocks.wallRefusal(1));
+        assertNull(BuildingUnlocks.wallRefusal(2));
+    }
+
     @Test
     void everyHutIsListedOnce()
     {

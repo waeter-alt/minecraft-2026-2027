@@ -93,6 +93,7 @@ final class AchatScreen extends EcranEcurie
     {
         page = vers;
         page();
+        repit.armer();
     }
 
     private void choisir(final Race r)

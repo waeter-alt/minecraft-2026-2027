@@ -175,8 +175,42 @@ class CartesConsigneTest
         final Consigne anneau = new E().fait(Cartes.SORTIE, "120").fait("dansLesMurs", "non").consigne(false);
         assertEquals("Éloigne-toi de la cité", anneau.texte());
         assertEquals("120 blocs", compteur(anneau));
-        assertEquals("Continue tout droit.", anneau.texteLong());
+        assertEquals("Toutes les directions conviennent.", anneau.texteLong());
+        assertEquals("Suis la flèche jusqu'au terrain dégagé.",
+          new E().fait(Cartes.SORTIE, "120").fait("dansLesMurs", "non").fait(Cartes.TERRAIN, "oui").consigne(false).texteLong());
+        // The arrow writes its own distance: « 3 blocs » beside « 135 blocs » (G3)
+        assertNull(new E().fait(Cartes.SORTIE, "3").fait(Cartes.TERRAIN, "oui").consigne(false).compteur());
+        assertEquals("Suis la flèche, ou fonde ici : baguette en main, clic droit.", new E().fait(Cartes.TERRAIN, "oui").consigne(false).texteLong());
         assertEquals("1 bloc", compteur(new E().fait(Cartes.SORTIE, "1").consigne(false)));
+    }
+
+    /** He left his town: until the wait is over, the card neither sends him away nor points at the ground (verif11). */
+    @Test
+    void apresUnAbandonLaCarteDitDAttendre()
+    {
+        final Consigne c = new E().fait(Cartes.ATTENTE, "23 h 59").fait(Cartes.VOISINE, "640").fait(Cartes.TERRAIN, "oui").consigne(false);
+        assertEquals("Attends avant de refonder", c.texte());
+        assertEquals("Encore 23 h 59, car tu as quitté ta ville.", c.raison());
+        assertNull(c.compteur());
+    }
+
+    /** Two players start at the same time: the second one's town must stand 900 blocks from the first one's. */
+    @Test
+    void presDUneAutreVilleLaCarteDitDeSEloigner()
+    {
+        final Consigne c = new E().fait(Cartes.VOISINE, "640").consigne(false);
+        assertEquals("Éloigne-toi de la ville", c.texte());
+        assertEquals("640 blocs", compteur(c));
+        assertEquals("Trouve où fonder ta ville", new E().fait(Cartes.VOISINE, "20").fait(Cartes.TERRAIN, "oui").consigne(false).texte());
+    }
+
+    @Test
+    void auFondDUnRavinDAbordRemonter()
+    {
+        final Consigne c = acte2().fait(Cartes.ENFONCE, "oui").consigne();
+        assertEquals("Invite ton binôme", c.texte());
+        assertEquals("Remonte d'abord : creuse un escalier.", c.raison());
+        assertNull(c.texteLong());
     }
 
     @Test
@@ -282,9 +316,8 @@ class CartesConsigneTest
         final E e = acte2().action(Parcours.INVITATION).bati("residence", 1, 1, 1, 1, 1).paye(Parcours.BINOME, Parcours.LOGER);
         final Consigne terra = e.consigne();
         assertEquals("Aplanis une zone", terra.texte());
-        assertNull(terra.raison());
+        assertEquals("Carte « Terraformation ».", terra.raison());
         assertEquals("Catalogue › Aménagements", ou(terra));
-        assertEquals("Carte « Terraformation ».", terra.texteLong());
         final Consigne chemin = e.action(Parcours.TERRASSEMENT).paye(Parcours.TERRAFORMATION).consigne();
         assertEquals("Trace un chemin", chemin.texte());
         assertEquals("Même court, il compte.", chemin.raison());
@@ -393,10 +426,13 @@ class CartesConsigneTest
         assertNull(academie.raison());
         assertEquals("Catalogue › Armée", ou(academie));
         final Consigne recruter = g.bati("combatacademy", 1).fait("cible", "combatacademy").fait("distanceCible", "13").consigne();
-        assertEquals("Recrute un légionnaire", recruter.texte());
-        assertEquals("3/3", compteur(recruter));
-        assertNull(recruter.raison());
+        assertEquals("Recrute 3 soldats", recruter.texte());
+        assertEquals("0/3", compteur(recruter));
+        assertEquals("Les deux derniers sont offerts.", recruter.raison());
         assertEquals("Suis la flèche, ou ouvre-la depuis la baguette.", recruter.texteLong());
+        final Consigne encore = g.action(Parcours.recrue(1)).consigne();
+        assertEquals("1/3", compteur(encore));
+        assertNull(encore.raison());
 
         final E m = g.action(Parcours.RECRUTEMENT).paye(Parcours.GARNISON);
         final Consigne muraille = m.consigne();
@@ -451,6 +487,7 @@ class CartesConsigneTest
         c.add(vengeance.action(Parcours.GUERRE).consigne());
         c.add(vengeance.action(Parcours.ASSAUT).fait("cible", Cartes.RIVALE).fait("distanceCible", "305").fait(Cartes.RELANCER, "non").consigne());
         c.add(vengeance.fait(Cartes.RELANCER, "oui").consigne());
+        c.add(vengeance.fait(Cartes.RELANCER, "non").fait(Cartes.ATTENDU, "oui").consigne());
         return c;
     }
 
@@ -462,14 +499,16 @@ class CartesConsigneTest
         assertEquals(2, c.get(0).total());
         assertEquals("Repousse l'assaut", c.get(0).texte());
         assertEquals("Rentre dans ta ville.", c.get(0).texteLong());
-        assertEquals("Sombreval attaque bientôt.", c.get(1).raison());
+        assertEquals("Parle au messager", c.get(1).texte());
+        assertEquals("Sombreval l'envoie.", c.get(1).raison());
         assertEquals("Hôtel de ville", c.get(1).cible().nom());
         // Under way: no arrow, the fight is at home
         assertEquals("Repousse l'assaut", c.get(2).texte());
         assertNull(c.get(2).cible());
-        assertEquals("Reconstruis ta ville", c.get(3).texte());
-        assertEquals(Cartes.RECONSTRUIRE, ou(c.get(3)));
-        assertEquals("Sombreval reviendra ensuite.", c.get(3).raison());
+        // Lost: the town rises by itself, nothing to do
+        assertEquals("Ta ville se relève…", c.get(3).texte());
+        assertTrue(c.get(3).attente());
+        assertNull(c.get(3).cible());
 
         assertEquals("Déclare la guerre", c.get(4).texte());
         assertEquals("Venge-toi de Sombreval.", c.get(4).raison());
@@ -482,13 +521,19 @@ class CartesConsigneTest
         assertEquals("Sombreval · 305 blocs", c.get(6).cible().texte());
         assertNull(c.get(6).ou());
         assertEquals("Relance l'assaut", c.get(7).texte());
+        assertEquals("Prends son hôtel de ville", c.get(8).texte());
+        assertEquals("Tes troupes t'attendent devant Sombreval.", c.get(8).raison());
 
         // The world arrow: home for the hub, nothing during its assault, the rival's town hall to take it
-        assertEquals("townhall", Cartes.cibleGuerre(Parcours.REPOUSSE, 1, false));
+        assertEquals(Cartes.MESSAGER, Cartes.cibleGuerre(Parcours.REPOUSSE, 1, false));
+        assertNull(Cartes.cibleGuerre(Parcours.REPOUSSE, 3, false));
+        assertNull(Cartes.cibleGuerre(Parcours.REPOUSSE, 7, false));
+        assertEquals("combatacademy", Cartes.cibleGuerre(Parcours.REPOUSSE, 6, false));
         assertNull(Cartes.cibleGuerre(Parcours.REPOUSSE, 2, false));
         assertEquals("townhall", Cartes.cibleGuerre(Parcours.GUERRE, 4, false));
         assertEquals(Cartes.RIVALE, Cartes.cibleGuerre(Parcours.CONQUETE, 4, false));
         assertEquals("townhall", Cartes.cibleGuerre(Parcours.CONQUETE, 4, true));
+        assertEquals("Construis un entrepôt", Cartes.reussite(Parcours.byId(Parcours.STOCK)));
         assertEquals("Prends son hôtel de ville", Cartes.reussite(Parcours.byId(Parcours.VENGEANCE)));
     }
 
@@ -504,12 +549,15 @@ class CartesConsigneTest
     {
         final Consigne c = toutFait().consigne();
         assertEquals("Tutoriel terminé", c.texte());
-        assertEquals(3, c.pas().size());
+        assertEquals(2, c.pas().size(), "sans autre ville, pas d'alliés à trouver");
+        assertTrue(c.pas().stream().noneMatch(p -> p.texte().contains("alliés")));
         assertTrue(c.pas().stream().allMatch(p -> p.etat() == Consigne.Etat.IDEE));
+        assertEquals(Cartes.ALLIES, toutFait().fait(Cartes.AUTRE_VILLE, "oui").consigne().pas().get(1).texte());
+        assertTrue(ConsigneMise.calculer(POLICE, Style.A, c, new Place(388, 252, 0, 347), false).blocs().stream().noneMatch(b -> b.genre() == ConsigneMise.Genre.PIED));
         assertEquals(Cartes.FIN_NOTE, c.note());
-        assertEquals(4, toutFait().fait("classe", "non").consigne().pas().size());
+        assertEquals(4, toutFait().fait("classe", "non").fait(Cartes.AUTRE_VILLE, "oui").consigne().pas().size());
         // Seven lines at Duncan's scale 4, the class line included: title, four ideas, the note on two
-        final Consigne classe = toutFait().fait("classe", "non").consigne();
+        final Consigne classe = toutFait().fait("classe", "non").fait(Cartes.AUTRE_VILLE, "oui").consigne();
         int lignes = 0;
         for (final ConsigneMise.Bloc b : ConsigneMise.calculer(POLICE, Style.A, classe, new Place(388, 252, 0, 347), false).blocs())
         {
@@ -525,9 +573,19 @@ class CartesConsigneTest
     @Test
     void facultatifs()
     {
-        // Straight after the five, before the end card: the chapter is named (naif-2)
-        final E e = finAtteinte();
-        final Consigne ferme = e.consigne();
+        // The victory first ends the course; once read, the optional ones, the Relais and its road before the others (T7)
+        assertEquals("Tutoriel terminé", finAtteinte().consigne().texte());
+        final E e = finAtteinte().paye(Parcours.FIN);
+        final Consigne relais = e.consigne();
+        assertEquals("Construis un relais", relais.texte());
+        assertEquals("Facultatif", relais.chapitre());
+        assertTrue(ConsigneMise.calculer(POLICE, Style.A, relais, new Place(388, 252, 0, 347), false).blocs().stream()
+          .anyMatch(b -> b.genre() == ConsigneMise.Genre.PIED && b.lignes().contains("Facultatif")), "écrit sur la carte, pas seulement su");
+        assertEquals("Catalogue › Fondamentaux", ou(relais));
+        final Consigne route = e.bati("relais_commercial", 1).consigne();
+        assertEquals("Ouvre la route impériale", route.texte());
+        assertEquals(Cartes.ONGLET_EMPIRE, ou(route));
+        final Consigne ferme = e.action(Parcours.ROUTE).consigne();
         assertEquals("Construis une ferme", ferme.texte());
         assertEquals(Cartes.DECOUVRIR, ferme.chapitre());
         assertEquals(0, ferme.total());
@@ -535,12 +593,7 @@ class CartesConsigneTest
         final Consigne tour = e.bati("farmer", 1).bati("lumberjack", 1).consigne();
         assertEquals("Construis une tour", tour.texte());
         assertEquals("Catalogue › Armée", ou(tour));
-        final Consigne relais = e.bati("guardtower", 1).bati("tavern", 1).consigne();
-        assertEquals("Construis un relais", relais.texte());
-        assertEquals("Catalogue › Fondamentaux", ou(relais));
-        final Consigne route = e.bati("relais_commercial", 1).consigne();
-        assertEquals("Ouvre la route impériale", route.texte());
-        assertEquals(Cartes.ONGLET_EMPIRE, ou(route));
+        assertEquals("Construis une taverne", e.bati("guardtower", 1).consigne().texte());
     }
 
     // --- Every task of the table holds on the card ---
@@ -567,6 +620,7 @@ class CartesConsigneTest
         }
         toutes.add(new E().fait(Cartes.SORTIE, "480").fait("dansLesMurs", "oui").consigne(false));
         toutes.add(new E().fait(Cartes.SORTIE, "2480").fait("dansLesMurs", "non").consigne(false));
+        toutes.add(new E().fait(Cartes.VOISINE, "640").consigne(false));
         toutes.add(new E().fait("horsEmpire", "oui").consigne(false));
         toutes.add(new E().bati("townhall", 0).consigne());
         toutes.add(new E().bati("townhall", 1).paye(Parcours.FONDER).consigne());
@@ -587,7 +641,10 @@ class CartesConsigneTest
         toutes.add(niveau2().action(Parcours.SOIN).action(Parcours.RECRUTEMENT).action(Parcours.MURAILLE).paye(Parcours.DOLEANCES, Parcours.GARNISON, Parcours.MURAILLES)
           .consigne());
         toutes.addAll(guerres());
-        final E apresFin = finAtteinte();
+        toutes.add(acte2().fait(Cartes.ENFONCE, "oui").consigne());
+        toutes.add(new E().fait(Cartes.SORTIE, "480").fait("dansLesMurs", "non").fait(Cartes.TERRAIN, "oui").consigne(false));
+        toutes.add(new E().fait(Cartes.TERRAIN, "oui").consigne(false));
+        final E apresFin = finAtteinte().paye(Parcours.FIN);
         toutes.add(apresFin.consigne());
         toutes.add(apresFin.bati("farmer", 1).bati("lumberjack", 1).consigne());
         toutes.add(apresFin.bati("guardtower", 1).bati("tavern", 1).consigne());

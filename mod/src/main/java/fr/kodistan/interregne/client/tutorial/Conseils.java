@@ -457,6 +457,12 @@ public final class Conseils
                 out.add(Box.of(b));
             }
         }
+        final Anchors.Rect prix = screen instanceof fr.kodistan.interregne.client.hut.ColonyHubScreen ? Anchors.all().get(Anchors.HUB_UPGRADE) : null;
+        if (prix != null)
+        {
+            // A bubble landed on the level 2's price (G5)
+            out.add(new Box(prix.x(), prix.y(), prix.width(), prix.height()));
+        }
         if (screen instanceof fr.kodistan.interregne.client.catalogue.StyleScreen styles)
         {
             for (final int[] b : styles.occupied())

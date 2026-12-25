@@ -304,7 +304,13 @@ public final class ClientTutorial
         {
             return "→ loge tes habitants";
         }
-        return nom.contains("pierre") && !payes.contains(Parcours.NOURRIR) ? "→ nourris tes habitants" : null;
+        if (nom.contains("pierre") && !payes.contains(Parcours.NOURRIR))
+        {
+            return "→ nourris tes habitants";
+        }
+        // Won already, but the town has nowhere to put it yet
+        final IBuildingView entrepot = building("warehouse");
+        return state.caisses() > 0 && (entrepot == null || entrepot.getBuildingLevel() == 0) ? "→ bâtis l'entrepôt" : null;
     }
 
     /**
@@ -381,13 +387,144 @@ public final class ClientTutorial
      * Where the player must go in now (the world arrow): the building whose window the followed task opens, the building of
      * an action (Dépôt, Mine, Académie), the building to upgrade. Null for a task done from the catalogue, or nothing known.
      */
-    @Nullable
     /** Whether the player stands more than 120 blocks from his town hall (a building task has nothing to point at there). */
     static boolean loinDeChezSoi()
     {
         final IBuildingView hotel = building("townhall");
         final net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
         return hotel != null && player != null && hotel.getPosition().distSqr(player.blockPosition()) > 120 * 120;
+    }
+
+    /**
+     * What the arrow shows: {@link #cibleMonde}, or the gate to go through when the town's closed wall stands between (T5).
+     * Null until the card told the task (T1).
+     */
+    @Nullable
+    static BlockPos cibleFleche()
+    {
+        etapeRoute = null;
+        final BlockPos cible = CarteHud.annoncee() ? cibleMonde() : null;
+        final Minecraft minecraft = Minecraft.getInstance();
+        final IColonyView ville = cible == null ? null : colony();
+        final fr.kodistan.interregne.network.WallSyncPayload mur = ville == null ? null : fr.kodistan.interregne.client.walls.ClientWalls.of(ville);
+        if (mur == null || !mur.closed() || mur.level() < 1 || minecraft.player == null || minecraft.level == null)
+        {
+            return parLaRoute(cible);
+        }
+        final fr.kodistan.interregne.walls.WallTrace.Point porte = PorteMuraille.porte(fr.kodistan.interregne.walls.WallTrace.unflat(mur.points()),
+          fr.kodistan.interregne.walls.WallTrace.unflat(mur.gates()), minecraft.player.getX(), minecraft.player.getZ(), cible.getX() + 0.5, cible.getZ() + 0.5);
+        return porte == null ? parLaRoute(cible) : auSol(porte.x(), porte.z());
+    }
+
+    @Nullable
+    private static BlockPos etapeRoute;
+
+    /** Whether the arrow shows a step of the war road, not its goal. */
+    static boolean surLaRoute(final BlockPos cible)
+    {
+        return cible.equals(etapeRoute);
+    }
+
+    /** To the rival's town, the next steps of the road that leads there, once built: straight on, the arrow left it for the woods. */
+    @Nullable
+    private static BlockPos parLaRoute(@Nullable final BlockPos cible)
+    {
+        final IColonyView ville = colony();
+        final net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
+        if (cible == null || ville == null || player == null || !fr.kodistan.interregne.client.tutorial.conseils.Cartes.RIVALE.equals(GesteHud.cibleType()))
+        {
+            return cible;
+        }
+        for (final fr.kodistan.interregne.client.walls.ClientRoads.Ligne each : fr.kodistan.interregne.client.walls.ClientRoads.lignes())
+        {
+            final int i = each.a() == ville.getID() || each.b() == ville.getID()
+                            ? RouteGuide.etape(each.x(), each.z(), player.getX(), player.getZ(), cible.getX(), cible.getZ()) : -1;
+            if (i >= 0)
+            {
+                etapeRoute = auSol(each.x()[i], each.z()[i]);
+                return etapeRoute;
+            }
+        }
+        return cible;
+    }
+
+    /** Whether the arrow's goal is the rival's messenger. */
+    static boolean estMessager(final BlockPos cible)
+    {
+        return fr.kodistan.interregne.client.tutorial.conseils.Cartes.MESSAGER.equals(GesteHud.cibleType()) && cible.equals(cibleMonde());
+    }
+
+    private static BlockPos auSol(final int x, final int z)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        return new BlockPos(x, charge(minecraft.level, x, z) ? minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z)
+                                 : minecraft.player.getBlockY(), z);
+    }
+
+    /**
+     * Whether this column is really known to the client. {@code ClientLevel.hasChunk} always says yes, and a chunk that is
+     * not there is flat at the world's bottom: the arrow pointed under the ground, at a « clear ground » nobody had seen (G3).
+     */
+    static boolean charge(final net.minecraft.client.multiplayer.ClientLevel level, final int x, final int z)
+    {
+        return level.getChunkSource().hasChunk(x >> 4, z >> 4);
+    }
+
+    private static long     reliefLu;
+    private static BlockPos reliefCible;
+    private static boolean  enfonce;
+
+    /** Whether he stands at the bottom of a ravine or in a cave, this goal far above ({@link Relief}). */
+    static boolean enfonce(final BlockPos cible)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || minecraft.level == null)
+        {
+            return false;
+        }
+        final long now = net.minecraft.Util.getMillis();
+        if (now - reliefLu >= 500 || !cible.equals(reliefCible))
+        {
+            reliefLu = now;
+            reliefCible = cible;
+            final BlockPos ici = minecraft.player.blockPosition();
+            final int[] autour = new int[8];
+            for (int i = 0; i < 8; i++)
+            {
+                autour[i] = solSousLesArbres(ici.getX() + (int) Math.round(Math.cos(i * Math.PI / 4) * 10), ici.getZ() + (int) Math.round(Math.sin(i * Math.PI / 4) * 10));
+            }
+            enfonce = Relief.enfonce(ici.getY(), cible.getY(), autour);
+        }
+        return enfonce;
+    }
+
+    private static int solSousLesArbres(final int x, final int z)
+    {
+        final net.minecraft.client.multiplayer.ClientLevel level = Minecraft.getInstance().level;
+        if (!charge(level, x, z))
+        {
+            return Integer.MIN_VALUE;
+        }
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1, z);
+        for (int i = 0; i < 40; i++)
+        {
+            final net.minecraft.world.level.block.state.BlockState etat = level.getBlockState(pos);
+            if (!etat.is(net.minecraft.tags.BlockTags.LEAVES) && !etat.is(net.minecraft.tags.BlockTags.LOGS) && etat.blocksMotion())
+            {
+                break;
+            }
+            pos.move(net.minecraft.core.Direction.DOWN);
+        }
+        return pos.getY() + 1;
+    }
+
+    /** The clear ground the arrow leads to while the player looks for where to found (G3), or null. */
+    @Nullable
+    static BlockPos terrain()
+    {
+        final Parcours.Objectif suivi = actif() && !villeFondee() ? suivi() : null;
+        return suivi == null || !suivi.id().equals(Parcours.FONDER) || dansLesMurs() || fr.kodistan.interregne.client.hut.membres.ClientMembres.attente() > 0
+                 ? null : TerrainLibre.cible();
     }
 
     public static BlockPos cibleMonde()
@@ -401,6 +538,11 @@ public final class ClientTutorial
         {
             return PremierChevalClient.cible();
         }
+        final BlockPos terrain = terrain();
+        if (terrain != null)
+        {
+            return terrain;
+        }
         final BlockPos sortie = cibleSortie();
         if (sortie != null)
         {
@@ -411,6 +553,12 @@ public final class ClientTutorial
         {
             final RivaleSyncPayload rivale = RivaleSyncPayload.lastReceived;
             return rivale.pos() == 0L ? null : BlockPos.of(rivale.pos());
+        }
+        if (fr.kodistan.interregne.client.tutorial.conseils.Cartes.MESSAGER.equals(type))
+        {
+            final long messager = RivaleSyncPayload.lastReceived.messager();
+            // His head, as the dealer's
+            return messager == 0L ? null : BlockPos.of(messager).above();
         }
         final IBuildingView view = type == null ? null : building(type);
         return view == null ? null : view.getPosition();
@@ -432,17 +580,18 @@ public final class ClientTutorial
     }
 
     /**
-     * Whether this line of the diplomacy page is the town's rival: same town hall column (or same name).
+     * Whether this line of the diplomacy page is the town's rival, in whatever phase.
      */
     public static boolean estRivale(final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry)
     {
-        final RivaleSyncPayload rivale = RivaleSyncPayload.lastReceived;
-        if (rivale.phase() == RivaleSyncPayload.AUCUNE || rivale.pos() == 0L)
-        {
-            return false;
-        }
-        final BlockPos pos = BlockPos.of(rivale.pos());
-        return entry.x() == pos.getX() && entry.z() == pos.getZ() || !rivale.nom().isEmpty() && rivale.nom().equals(entry.name());
+        return RivaleSyncPayload.lastReceived.designe(entry.x(), entry.z(), entry.name());
+    }
+
+    /** Whether the server has another town than this one, the tutorial's rival left out: somebody to ally with. */
+    public static boolean autreVille(@Nullable final IColonyView ville)
+    {
+        final fr.kodistan.interregne.network.DiplomacySyncPayload sync = ville == null ? null : fr.kodistan.interregne.client.hut.ClientDiplomacy.of(ville.getID());
+        return sync != null && sync.entries().stream().anyMatch(each -> !estRivale(each));
     }
 
     /**
@@ -464,6 +613,14 @@ public final class ClientTutorial
             }
         }
         return null;
+    }
+
+    /** Where the troops sent against the rival are ({@code DiplomacySyncPayload.CAMPAIGN_*}). */
+    private static int campagneRivale()
+    {
+        final IColonyView colony = colony();
+        final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry = colony == null ? null : ligneRivale(colony.getID());
+        return entry == null ? fr.kodistan.interregne.network.DiplomacySyncPayload.CAMPAIGN_NONE : entry.campaign();
     }
 
     /**
@@ -490,6 +647,8 @@ public final class ClientTutorial
         if (tache != null && tache.type() == Parcours.Tache.Type.ACTION && tache.cle().equals(Parcours.CONQUETE))
         {
             faits.put(fr.kodistan.interregne.client.tutorial.conseils.Cartes.RELANCER, relancer() ? "oui" : "non");
+            faits.put(fr.kodistan.interregne.client.tutorial.conseils.Cartes.ATTENDU,
+              campagneRivale() == fr.kodistan.interregne.network.DiplomacySyncPayload.CAMPAIGN_MARCHING ? "oui" : "non");
         }
         return faits;
     }
@@ -545,7 +704,8 @@ public final class ClientTutorial
         {
             return 0;
         }
-        return ClientFondation.resteAvantCite(minecraft.level, minecraft.player.getX(), minecraft.player.getZ());
+        return FondationLimites.resteAvantCite(ClientMusic.cityZone(), minecraft.level.dimension().location().toString(), minecraft.player.getX(),
+          minecraft.player.getZ(), FondationLimites.avecMarge(ClientFondation.limites()));
     }
 
     /**
@@ -573,10 +733,8 @@ public final class ClientTutorial
             return null;
         }
         final FondationLimites.Point p = FondationLimites.sortie(zone, minecraft.player.getX(), minecraft.player.getZ(),
-          ClientFondation.limites().citeExclusion());
-        final int y = minecraft.level.hasChunk(p.x() >> 4, p.z() >> 4)
-                      ? minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, p.x(), p.z()) : minecraft.player.getBlockY();
-        return new BlockPos(p.x(), y, p.z());
+          FondationLimites.avecMarge(ClientFondation.limites()).citeExclusion());
+        return auSol(p.x(), p.z());
     }
 
     // --- What the player did ---

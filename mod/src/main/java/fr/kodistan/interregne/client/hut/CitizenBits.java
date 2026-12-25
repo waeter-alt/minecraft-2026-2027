@@ -280,7 +280,7 @@ public final class CitizenBits
             chips.add(new Chip(others == 1 ? "1 doléance" : others + " doléances", Palette.AMBER_SOFT, Palette.AMBER_TEXT, settle, null));
         }
         final double happiness = citizen.getHappiness();
-        if (happiness < 4)
+        if (happiness < MALHEUREUX)
         {
             final long share = Math.max(1, Math.round(happinessShare(happiness) * 100));
             chips.add(new Chip("Malheureux", Palette.RED_SOFT, Palette.RED, null,
@@ -300,6 +300,9 @@ public final class CitizenBits
     }
 
     /** The bonus share, or full when the server settings have not reached this client yet. */
+    /** Under this happiness a citizen is « Malheureux » : his chip and his building's banner say so. */
+    static final double MALHEUREUX = 4;
+
     private static double happinessShare(final double happiness)
     {
         try

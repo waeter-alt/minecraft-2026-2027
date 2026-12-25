@@ -47,6 +47,9 @@ abstract class EcranEcurie extends Screen
     static final int OR_FONCE = 0xFFB07A10;
     static final int PAILLE   = 0xFFC9A877;
 
+    /** Armed at each change of page: the next page's button sits where the clicked one was. */
+    final fr.kodistan.interregne.client.ui.Repit repit = new fr.kodistan.interregne.client.ui.Repit();
+
     static final String[] TAPIS = {"red:rouge", "orange:orange", "yellow:jaune", "lime:vert clair", "green:vert", "cyan:turquoise", "light_blue:bleu clair", "blue:bleu",
       "purple:violet", "magenta:magenta", "pink:rose", "brown:marron", "white:blanc", "light_gray:gris clair", "gray:gris", "black:noir"};
 
@@ -208,6 +211,10 @@ abstract class EcranEcurie extends Screen
         if (button != 0)
         {
             return false;
+        }
+        if (repit.retient())
+        {
+            return true;
         }
         for (int i = zonesVues.size() - 1; i >= 0; i--)
         {

@@ -231,6 +231,13 @@ public final class BuildMode
         {
             return;
         }
+        final int cite = minecraft.player.isCreative() ? 0 : ClientTutorial.sortieCite();
+        if (cite > 0)
+        {
+            // Nothing can be founded here: no style nor catalogue to go through before the refusal (T3)
+            minecraft.player.displayClientMessage(Component.literal("Trop près de la cité : éloigne-toi encore de " + cite + (cite > 1 ? " blocs." : " bloc.")), true);
+            return;
+        }
         if (!on && !BaguettePortee.ouvre())
         {
             return;
@@ -1668,6 +1675,11 @@ public final class BuildMode
                 }
             }
         }
+        final BoundingBox gene = supplies == null ? PlacementCheck.gene() : null;
+        if (gene != null)
+        {
+            contour(out, matrix, minecraft.level, gene, COLORS[2], edge);
+        }
         buffers.endBatch(RenderType.debugQuads());
         pose.popPose();
         if (nouveauSol || sol != null && sol.refus())
@@ -1675,6 +1687,39 @@ public final class BuildMode
             SolApercu.dessiner(event, placed);
         }
         face(event, box, minecraft);
+    }
+
+    /** The edge of a building's room on the ground, as the footprint's own rim. */
+    private static void contour(final VertexConsumer out, final Matrix4f matrix, final net.minecraft.world.level.Level level, final BoundingBox b,
+      final float[] rgb, final float alpha)
+    {
+        for (int x = b.minX(); x <= b.maxX(); x++)
+        {
+            for (int z = b.minZ(); z <= b.maxZ(); z += x == b.minX() || x == b.maxX() ? 1 : Math.max(1, b.maxZ() - b.minZ()))
+            {
+                if (!level.hasChunk(x >> 4, z >> 4))
+                {
+                    continue;
+                }
+                final float y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) + 0.08f;
+                if (x == b.minX())
+                {
+                    flat(out, matrix, x, z, x + LISERE, z + 1, y, rgb, alpha);
+                }
+                if (x == b.maxX())
+                {
+                    flat(out, matrix, x + 1 - LISERE, z, x + 1, z + 1, y, rgb, alpha);
+                }
+                if (z == b.minZ())
+                {
+                    flat(out, matrix, x, z, x + 1, z + LISERE, y, rgb, alpha);
+                }
+                if (z == b.maxZ())
+                {
+                    flat(out, matrix, x, z + 1 - LISERE, x + 1, z + 1, y, rgb, alpha);
+                }
+            }
+        }
     }
 
     /** Dev switch {@code journal}: the depth probe of the pit, at every stage ({@link SolApercu#sonder}). */

@@ -170,7 +170,8 @@ public final class BuildModeScreen extends Screen
         {
             fr.kodistan.interregne.client.colony.BuildingNames.draw(graphics,
               // The name of the building going up would hide it
-              at -> BuildMode.surLeChantier(net.minecraft.core.BlockPos.containing(at)) ? null : AerialCamera.ecran(at));
+              at -> BuildMode.surLeChantier(net.minecraft.core.BlockPos.containing(at)) ? null : AerialCamera.ecran(at),
+              ClientTutorial.actif() ? height - 26 : height);
         }
         final int right;
         if (panelOpen)
@@ -987,7 +988,7 @@ public final class BuildModeScreen extends Screen
         final int deplaces = TerraTool.deplaces();
         if (deplaces >= 0)
         {
-            return deplaces == 0 ? "Rien n'a bougé" : deplaces + (deplaces > 1 ? " blocs déplacés" : " bloc déplacé");
+            return deplaces == 0 ? "Rien à déplacer ici" : deplaces + (deplaces > 1 ? " blocs déplacés" : " bloc déplacé");
         }
         return "";
     }

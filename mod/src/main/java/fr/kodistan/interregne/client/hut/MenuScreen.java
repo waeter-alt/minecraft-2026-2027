@@ -147,7 +147,7 @@ public final class MenuScreen extends ModuleScreen
         else if (!fine)
         {
             y += Ui.banner(graphics, font, x, y, width, Ui.State.WAIT, menu.size() + (menu.size() > 1 ? " plats" : " plat"),
-              "sans plat de niveau 2 ou plus, les citoyens mangent moins bien");
+              "sans plat de niveau 2 ou plus, les habitants mangent moins bien");
         }
         else
         {

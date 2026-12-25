@@ -35,6 +35,17 @@ class ParcoursTest
             return this;
         }
 
+        /** What is left of act 2 once the warehouse is done, level 2 aside. */
+        Ville acte2()
+        {
+            for (int i = 0; i < Parcours.HABITATIONS; i++)
+            {
+                batir("residence", 1);
+            }
+            return agir(Parcours.INVITATION).agir(Parcours.TERRASSEMENT).agir(Parcours.CHEMIN).batir("banque_regionale", 1).batir("mine_couronnes", 1)
+              .agir(Parcours.FILONS).batir("chickenherder", 1).batir("cook", 1);
+        }
+
         Ville ameliorer(final String type, final int level)
         {
             batiments.put(type, new ArrayList<>(List.of(level)));
@@ -96,7 +107,7 @@ class ParcoursTest
     {
         assertEquals(List.of("fonder", "diriger", "stock", "binome", "loger", "terraformation", "chemins", "or", "nourrir", "niveau2", "doleances", "garnison", "murailles", "caisses",
           "decoration", "defense", "vengeance", "fin",
-          "ferme", "bucheron", "tour_de_garde", "taverne", "relais", "route_imperiale"), ids(Parcours.objectifs()));
+          "relais", "route_imperiale", "ferme", "bucheron", "tour_de_garde", "taverne"), ids(Parcours.objectifs()));
         for (final Parcours.Objectif objectif : Parcours.objectifs())
         {
             assertFalse(objectif.taches().isEmpty(), objectif.id());
@@ -208,6 +219,9 @@ class ParcoursTest
         ville.payer();
         assertTrue(Parcours.ouvert(o("caisses"), ville.etat()));
         assertEquals(Parcours.Acte.DEFENDRE, o("caisses").acte());
+        // Level 2 bought early: act 2's leftovers stay on the card (G14)
+        assertEquals("loger", Parcours.suivi(ville.etat(), null).id());
+        ville.acte2().payer();
         assertEquals("doleances", Parcours.suivi(ville.etat(), null).id());
         assertEquals(List.of("doleances"), ville.agir(Parcours.SOIN).payer());
         // garnison → murailles → caisses → decoration → fin
@@ -233,16 +247,17 @@ class ParcoursTest
         assertEquals(Parcours.CONQUETE, Parcours.tache(o("vengeance"), ville.etat()).cle());
         assertEquals(List.of(), ville.payer());
         assertEquals(List.of("vengeance"), ville.agir(Parcours.CONQUETE).payer());
-        // The end card waits for the « À découvrir » ones (naif-2: « Et maintenant ? » with five tasks behind it)
-        assertTrue(Parcours.ouvert(o("fin"), ville.etat()));
-        assertEquals("ferme", Parcours.suivi(ville.etat(), null).id());
-        assertEquals("ferme", Parcours.suivi(ville.etat(), "fin").id());
-        ville.batir("farmer", 1).batir("lumberjack", 1).batir("guardtower", 1).batir("tavern", 1).payer();
+        // The victory ends the course at once, whatever was followed; the optional ones come after it (T7)
+        assertEquals("fin", Parcours.suivi(ville.etat(), null).id());
+        assertEquals("fin", Parcours.suivi(ville.etat(), "ferme").id());
+        assertEquals(List.of("fin"), ville.agir(Parcours.LUE).payer());
         assertEquals("relais", Parcours.suivi(ville.etat(), null).id());
         ville.batir("relais_commercial", 1).payer();
         assertEquals("route_imperiale", Parcours.suivi(ville.etat(), null).id());
         assertEquals(List.of("route_imperiale"), ville.agir(Parcours.ROUTE).payer());
-        assertEquals("fin", Parcours.suivi(ville.etat(), null).id());
+        assertEquals("ferme", Parcours.suivi(ville.etat(), null).id());
+        ville.batir("farmer", 1).batir("lumberjack", 1).batir("guardtower", 1).batir("tavern", 1).payer();
+        assertNull(Parcours.suivi(ville.etat(), null));
     }
 
     @Test
@@ -353,15 +368,15 @@ class ParcoursTest
         // No invitation sent: « binome » stays open, but the end does not wait for it
         assertFalse(ville.payes.contains(Parcours.BINOME));
         assertTrue(Parcours.ouvert(o("fin"), ville.etat()));
-        // The optional ones first, the end card once they are built (naif-2); « binome » is never followed again after level 2
-        assertEquals("ferme", Parcours.suivi(ville.etat(), null).id());
-        ville.batir("farmer", 1).batir("lumberjack", 1).batir("guardtower", 1).batir("tavern", 1).batir("relais_commercial", 1).agir(Parcours.ROUTE).payer();
         assertEquals("fin", Parcours.suivi(ville.etat(), null).id());
         assertFalse(Parcours.termine(ville.payes));
         ville.agir(Parcours.LUE);
         assertEquals(List.of("fin"), ville.payer());
         assertTrue(Parcours.termine(ville.payes));
+        assertEquals("relais", Parcours.suivi(ville.etat(), null).id());
         ville.agir(Parcours.INVITATION).payer();
+        assertEquals("relais", Parcours.suivi(ville.etat(), null).id());
+        ville.batir("farmer", 1).batir("lumberjack", 1).batir("guardtower", 1).batir("tavern", 1).batir("relais_commercial", 1).agir(Parcours.ROUTE).payer();
         assertNull(Parcours.suivi(ville.etat(), null));
     }
 
@@ -399,7 +414,7 @@ class ParcoursTest
         assertEquals(List.of("murailles"), ville.agir(Parcours.MURAILLE).payer());
         ville.ameliorer("townhall", 2).payer();
         assertFalse(Parcours.ouvert(o("murailles"), ville.etat()));
-        assertEquals("doleances", Parcours.suivi(ville.etat(), null).id());
+        assertEquals("loger", Parcours.suivi(ville.etat(), null).id());
     }
 
     /** Walls, then the Relais, then the road to the Empire: none of the last two holds the end. */
@@ -419,7 +434,7 @@ class ParcoursTest
         assertTrue(Parcours.ouvert(o("route_imperiale"), ville.etat()));
     }
 
-    /** The path comes right after the terraforming, before level 2; left undone, it neither comes back after it nor holds the end. */
+    /** The path comes right after the terraforming, before level 2; left undone, it no longer blocks the war nor holds the end. */
     @Test
     void cheminsRightAfterTheTerraforming()
     {
@@ -438,7 +453,7 @@ class ParcoursTest
         assertEquals("chemins", Parcours.suivi(ville.etat(), null).id());
         final Ville saute = new Ville().fondee().ameliorer("townhall", 2);
         saute.payer();
-        assertEquals("doleances", Parcours.suivi(saute.etat(), null).id());
+        assertEquals("loger", Parcours.suivi(saute.etat(), null).id());
         assertEquals(List.of("chemins"), ville.agir(Parcours.CHEMIN).payer());
         assertEquals("or", Parcours.suivi(ville.etat(), null).id());
     }
@@ -465,7 +480,7 @@ class ParcoursTest
         // Done before the houses: paid all the same, never asked again
         final Ville tot = new Ville().fondee();
         assertEquals(List.of("terraformation"), tot.agir(Parcours.TERRASSEMENT).payer());
-        // Left undone, it does not come back before the end once level 2 is reached
+        // Left undone, it stays on the card once level 2 is reached (G14), and does not hold the end
         final Ville saute = new Ville().fondee();
         for (int i = 0; i < Parcours.HABITATIONS; i++)
         {
@@ -474,13 +489,13 @@ class ParcoursTest
         saute.ameliorer("townhall", 2);
         saute.payer();
         assertTrue(Parcours.ouvert(o("terraformation"), saute.etat()));
-        assertEquals("doleances", Parcours.suivi(saute.etat(), null).id());
+        assertEquals("terraformation", Parcours.suivi(saute.etat(), null).id());
         assertFalse(o("fin").apres().contains("terraformation"));
     }
 
     /**
      * Level 2 bought before the binôme, the path or the gold: nothing is refused, what is left of act 2 stays open (and
-     * paid when done), and the card comes back to it once nothing else is left.
+     * paid when done), and the card goes on with it (G14).
      */
     @Test
     void level2BoughtEarlyLeavesAct2Doable()
@@ -497,16 +512,37 @@ class ParcoursTest
         assertTrue(Parcours.ouvert(o("binome"), ville.etat()));
         assertTrue(Parcours.ouvert(o("terraformation"), ville.etat()));
         assertTrue(Parcours.ouvert(o("or"), ville.etat()));
-        assertEquals("doleances", Parcours.suivi(ville.etat(), null).id());
+        assertEquals("terraformation", Parcours.suivi(ville.etat(), null).id());
         assertEquals(List.of("chemins"), ville.agir(Parcours.CHEMIN).payer());
         ville.agir(Parcours.SOIN).agir(Parcours.MURAILLE).agir(Parcours.DECORE).agir(Parcours.RECOLTE).agir(Parcours.RECRUTEMENT)
           .batir("barracks", 1).batir("combatacademy", 1).batir("depot_regional", 1).payer();
+        // The rival's assault is never hidden by what was left
+        assertEquals("defense", Parcours.suivi(ville.etat(), "terraformation").id());
         ville.agir(Parcours.REPOUSSE).payer();
         ville.agir(Parcours.GUERRE).agir(Parcours.ASSAUT).agir(Parcours.CONQUETE).payer();
         ville.agir(Parcours.LUE).payer();
         ville.batir("farmer", 1).batir("lumberjack", 1).batir("guardtower", 1).batir("tavern", 1).batir("relais_commercial", 1).agir(Parcours.ROUTE).payer();
-        // Nothing else left: the first of act 2 still open
+        assertEquals("terraformation", Parcours.suivi(ville.etat(), null).id());
+        ville.agir(Parcours.TERRASSEMENT).batir("banque_regionale", 1).batir("mine_couronnes", 1).agir(Parcours.FILONS).payer();
+        // Nothing else left: the binôme
         assertEquals("binome", Parcours.suivi(ville.etat(), null).id());
+    }
+
+    /** A player alone who leaves the binôme aside after level 2: it hides neither the grievance, the wall, the decoration nor the war. */
+    @Test
+    void theBinomeLeftAsideHidesNothing()
+    {
+        final Ville ville = new Ville().fondee().acte2();
+        ville.actions.remove(Parcours.INVITATION);
+        ville.ameliorer("townhall", 2).payer();
+        assertTrue(Parcours.ouvert(o("binome"), ville.etat()));
+        assertEquals("doleances", Parcours.suivi(ville.etat(), "binome").id());
+        ville.agir(Parcours.SOIN).batir("barracks", 1).batir("combatacademy", 1).agir(Parcours.RECRUTEMENT).payer();
+        assertEquals("murailles", Parcours.suivi(ville.etat(), null).id());
+        ville.agir(Parcours.MURAILLE).batir("depot_regional", 1).agir(Parcours.RECOLTE).payer();
+        assertEquals("decoration", Parcours.suivi(ville.etat(), null).id());
+        ville.agir(Parcours.DECORE).payer();
+        assertEquals("defense", Parcours.suivi(ville.etat(), null).id());
     }
 
     /** No task says « même court » any more (a short trace cannot take a gate), and the wall says its offer. */

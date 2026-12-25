@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class VisiteTest
 {
-    private static final Visite.Moment CALME = new Visite.Moment(true, false, true, true, false, false, false, false, false, false);
+    private static final Visite.Moment CALME = new Visite.Moment(true, false, true, true, false, false, false, false, false, false, false);
 
     private static boolean ouvre(final Visite visite, final Visite.Moment moment, final int ticks)
     {
@@ -39,25 +39,38 @@ class VisiteTest
         assertTrue(visite.tick(CALME));
     }
 
+    /** The war act runs through the card's pauses: the messenger's arrival must not be cut (G8). */
+    @Test
+    void neverDuringTheWarAct()
+    {
+        assertTrue(Visite.attend(false, fr.kodistan.interregne.tutorial.Parcours.byId(fr.kodistan.interregne.tutorial.Parcours.DEFENSE)));
+        assertTrue(Visite.attend(false, fr.kodistan.interregne.tutorial.Parcours.byId(fr.kodistan.interregne.tutorial.Parcours.VENGEANCE)));
+        assertTrue(Visite.attend(true, null));
+        assertFalse(Visite.attend(false, fr.kodistan.interregne.tutorial.Parcours.byId(fr.kodistan.interregne.tutorial.Parcours.GARNISON)));
+        assertFalse(Visite.attend(false, null));
+    }
+
     @Test
     void neverOpensWhenSeenPassedOrBeforeTheFirstGold()
     {
-        assertFalse(ouvre(new Visite(), new Visite.Moment(true, true, true, true, false, false, false, false, false, false), 1000), "déjà vue");
-        assertFalse(ouvre(new Visite(), new Visite.Moment(false, false, true, true, false, false, false, false, false, false), 1000), "tuto passé");
-        assertFalse(ouvre(new Visite(), new Visite.Moment(true, false, false, true, false, false, false, false, false, false), 1000), "pas encore d'or");
+        assertFalse(ouvre(new Visite(), new Visite.Moment(true, true, true, true, false, false, false, false, false, false, false), 1000), "déjà vue");
+        assertFalse(ouvre(new Visite(), new Visite.Moment(false, false, true, true, false, false, false, false, false, false, false), 1000), "tuto passé");
+        assertFalse(ouvre(new Visite(), new Visite.Moment(true, false, false, true, false, false, false, false, false, false, false), 1000), "pas encore d'or");
     }
 
     @Test
     void waitsForEachThingInTheWayThenOpens()
     {
         final List<Visite.Moment> genes = List.of(
-          new Visite.Moment(true, false, true, false, false, false, false, false, false, false),
-          new Visite.Moment(true, false, true, true, true, false, false, false, false, false),
-          new Visite.Moment(true, false, true, true, false, true, false, false, false, false),
-          new Visite.Moment(true, false, true, true, false, false, true, false, false, false),
-          new Visite.Moment(true, false, true, true, false, false, false, true, false, false),
-          new Visite.Moment(true, false, true, true, false, false, false, false, true, false),
-          new Visite.Moment(true, false, true, true, false, false, false, false, false, true));
+          new Visite.Moment(true, false, true, false, false, false, false, false, false, false, false),
+          new Visite.Moment(true, false, true, true, true, false, false, false, false, false, false),
+          new Visite.Moment(true, false, true, true, false, true, false, false, false, false, false),
+          new Visite.Moment(true, false, true, true, false, false, true, false, false, false, false),
+          new Visite.Moment(true, false, true, true, false, false, false, true, false, false, false),
+          new Visite.Moment(true, false, true, true, false, false, false, false, true, false, false),
+          new Visite.Moment(true, false, true, true, false, false, false, false, false, true, false),
+          // A task to do on the card (G8)
+          new Visite.Moment(true, false, true, true, false, false, false, false, false, false, true));
         for (final Visite.Moment gene : genes)
         {
             final Visite visite = new Visite();
@@ -72,9 +85,9 @@ class VisiteTest
     void aBlowAnAssaultOrAnArenaClosesIt()
     {
         assertFalse(CALME.danger());
-        assertTrue(new Visite.Moment(true, false, true, true, true, false, true, false, false, false).danger());
-        assertTrue(new Visite.Moment(true, false, true, true, true, false, false, true, false, false).danger());
-        assertTrue(new Visite.Moment(true, false, true, true, true, false, false, false, true, false).danger());
+        assertTrue(new Visite.Moment(true, false, true, true, true, false, true, false, false, false, false).danger());
+        assertTrue(new Visite.Moment(true, false, true, true, true, false, false, true, false, false, false).danger());
+        assertTrue(new Visite.Moment(true, false, true, true, true, false, false, false, true, false, false).danger());
     }
 
     @Test
@@ -99,7 +112,7 @@ class VisiteTest
     {
         final List<Visite.Etape> etapes = Visite.etapes(0.02);
         assertEquals(Visite.NOMBRE, etapes.size());
-        assertEquals(List.of(Compteur.INFLUENCE, Compteur.INFLUENCE, Compteur.OR, Compteur.REGIONALE, Compteur.BOURSE, Compteur.IMPERIALE),
+        assertEquals(List.of(Compteur.INFLUENCE, Compteur.REGIONALE, Compteur.BOURSE, Compteur.IMPERIALE),
           etapes.stream().map(Visite.Etape::compteur).toList());
         assertTrue(etapes.stream().allMatch(e -> e.texte().chars().filter(c -> c == '.').count() <= 2), "deux phrases au plus");
     }
@@ -107,8 +120,8 @@ class VisiteTest
     @Test
     void theFeeIsTheConfigs()
     {
-        assertTrue(Visite.etapes(0.02).get(5).texte().contains("2\u00a0%"));
-        assertTrue(Visite.etapes(0.025).get(5).texte().contains("2,5\u00a0%"));
-        assertTrue(Visite.etapes(0).get(5).texte().contains("sans frais"));
+        assertTrue(Visite.etapes(0.02).get(3).texte().contains("2\u00a0%"));
+        assertTrue(Visite.etapes(0.025).get(3).texte().contains("2,5\u00a0%"));
+        assertTrue(Visite.etapes(0).get(3).texte().contains("sans frais"));
     }
 }

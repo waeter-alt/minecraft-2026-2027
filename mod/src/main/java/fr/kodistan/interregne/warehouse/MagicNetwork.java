@@ -16,6 +16,8 @@ import com.minecolonies.api.util.IItemHandlerCapProvider;
 import com.minecolonies.api.util.InventoryUtils;
 import com.minecolonies.api.util.ItemStackUtils;
 import com.minecolonies.core.colony.buildings.modules.WorkerBuildingModule;
+import com.minecolonies.core.colony.requestsystem.management.IStandardRequestManager;
+import com.minecolonies.core.colony.requestsystem.resolvers.DeliverymenRequestResolver;
 import com.minecolonies.core.tileentities.TileEntityWareHouse;
 import fr.kodistan.interregne.economy.CoinItem;
 import fr.kodistan.interregne.Config;
@@ -30,6 +32,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -181,14 +184,63 @@ public final class MagicNetwork
     @SubscribeEvent
     public static void onServerStopping(final ServerStoppingEvent event)
     {
-        // Unfinished transfers are still IN_PROGRESS requests: hand them back so they get resolved again next start
-        for (final Iterator<Transfer> it = QUEUE.iterator(); it.hasNext(); )
-        {
-            finish(it.next(), false);
-            it.remove();
-        }
+        // Unfinished transfers are saved as IN_PROGRESS requests and queued again at the next start (reprendre). Failing them
+        // here made MineColonies assign them again at once, into this very queue: the game crashed on quitting.
+        QUEUE.clear();
         ROTA.clear();
         CIRCLES.clear();
+    }
+
+    @SubscribeEvent
+    public static void onServerStarted(final ServerStartedEvent event)
+    {
+        QUEUE.clear();
+        if (!enabled())
+        {
+            return;
+        }
+        for (final IColony colony : IColonyManager.getInstance().getAllColonies())
+        {
+            try
+            {
+                reprendre(colony);
+            }
+            catch (final RuntimeException e)
+            {
+                InterregneMod.LOGGER.error("Magic network: transfers of {} not resumed", colony.getName(), e);
+            }
+        }
+    }
+
+    /**
+     * Queues again the transfers a stop (or a crash) left on the way: nothing but this queue would ever move them.
+     *
+     * @return how many
+     */
+    public static int reprendre(final IColony colony)
+    {
+        if (!(colony.getRequestManager() instanceof IStandardRequestManager manager))
+        {
+            return 0;
+        }
+        int repris = 0;
+        for (final IRequest<?> request : List.copyOf(manager.getRequestIdentitiesDataStore().getIdentities().values()))
+        {
+            if (request.getState() == RequestState.IN_PROGRESS && (request.getRequest() instanceof Delivery || request.getRequest() instanceof Pickup)
+                  && QUEUE.stream().noneMatch(t -> t.token.equals(request.getId()))
+                  && manager.getResolverForRequest(request.getId()) instanceof DeliverymenRequestResolver<?> resolver)
+            {
+                schedule(manager, request, resolver.getLocation().getInDimensionLocation());
+                repris++;
+            }
+        }
+        return repris;
+    }
+
+    /** Transfers of this town on the way (GameTests). */
+    public static int enRoute(final IColony colony)
+    {
+        return (int) QUEUE.stream().filter(t -> t.colony.getID() == colony.getID()).count();
     }
 
     /**

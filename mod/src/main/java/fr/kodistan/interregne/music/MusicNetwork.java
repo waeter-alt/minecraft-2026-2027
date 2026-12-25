@@ -18,6 +18,8 @@ public final class MusicNetwork
         // Beside the city's zone it is measured from: the founding rules (colony/Fondation)
         Net.toClient(r, fr.kodistan.interregne.colony.FondationPayload.TYPE, fr.kodistan.interregne.colony.FondationPayload.STREAM_CODEC,
           p -> fr.kodistan.interregne.client.colony.ClientFondation.set(p));
+        Net.toClient(r, fr.kodistan.interregne.colony.StructuresPayload.TYPE, fr.kodistan.interregne.colony.StructuresPayload.STREAM_CODEC,
+          p -> fr.kodistan.interregne.client.colony.ClientFondation.structures(p));
     }
 
     private MusicNetwork()
