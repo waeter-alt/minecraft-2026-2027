@@ -31,7 +31,9 @@ public final class Lissage
     private static final int RACCORD = 22;
     private static final double PENTE = 0.35;
     /** Autour d'une construction qui reste (un village), le sol la rejoint à 45° au plus sur cette distance. */
-    private static final int ABORDS = 20;
+    private static final int ABORDS = 12;
+    /** Et reprend peu à peu la pente du monde sur celle-ci. */
+    private static final int REPRISE = 16;
     /** Colonnes où, au-delà de {@link #SOCLE}, la pente du monde reprend ses droits près d'une construction. */
     private static final int DOUX = 12;
     /** Demi-largeur du sol de l'hôtel de ville. */
@@ -559,7 +561,7 @@ public final class Lissage
         while (!file.isEmpty())
         {
             final int i = file.poll();
-            if (pas[i] >= ABORDS)
+            if (pas[i] >= REPRISE)
             {
                 continue;
             }
@@ -572,10 +574,13 @@ public final class Lissage
                     vers[v] = vers[i];
                     if (libre[v])
                     {
-                        final double loin = Math.min(1, pas[v] / (double) ABORDS);
+                        final double loin = Math.min(1, pas[v] / (double) REPRISE);
                         final double hotel = Math.clamp((Math.hypot(v % g.largeur() - cx, v / g.largeur() - cz) - SOCLE) / DOUX, 0, 1);
                         but[v] += (plein[v] - but[v]) * (1 - loin * loin * (3 - 2 * loin)) * hotel;
-                        but[v] = Math.clamp(but[v], vers[v] - (pas[v] - 1), vers[v] + (pas[v] - 1));
+                        if (pas[v] <= ABORDS)
+                        {
+                            but[v] = Math.clamp(but[v], vers[v] - (pas[v] - 1), vers[v] + (pas[v] - 1));
+                        }
                     }
                     file.add(v);
                 }

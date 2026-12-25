@@ -118,7 +118,7 @@ public final class RegleBrosse
     }
 
     /**
-     * Le sol rejoint celui du bâtiment le plus proche à 45° au plus, deux colonnes plates devant ses murs : Aplanir d'un talus voisin enterrait le Relais
+     * Le sol rejoint celui du bâtiment le plus proche à 45° au plus : Aplanir d'un talus voisin enterrait le Relais
      * jusqu'au toit, une tranchée contre ses murs (contre-visite 5).
      */
     @org.jetbrains.annotations.Nullable
@@ -135,7 +135,7 @@ public final class RegleBrosse
                 proche = b;
             }
         }
-        final int pente = Math.max(0, ecart - 2);
+        final int pente = Math.max(0, ecart - 1);
         return proche == null ? null : new int[] {proche.sol() - pente, proche.sol() + pente};
     }
 
