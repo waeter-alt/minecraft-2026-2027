@@ -201,10 +201,9 @@ public final class RivaleTests
             // Cut short (a restart): the assault ends with no winner, the rival keeps its war and comes back
             WarAssaults.recall(rivale(m, e), m.ville.getID());
             helper.assertTrue(e.phase == RivaleData.DEFENSE, "un assaut écourté a changé la phase : " + e.phase);
-            // Its assault over, the rival is still at war: seen from above, he is safe from monsters all the same
+            // Its assault over, the rival is still at war, and he may leave his town all the same
             helper.assertTrue(Wars.get(m.server).declaredBy(e.rivale, m.ville.getID()), "la rivale n'est plus en guerre");
-            fr.kodistan.interregne.pvp.VueAerienne.signaler(m.joueur, true);
-            helper.assertTrue(fr.kodistan.interregne.pvp.VueAerienne.protege(m.joueur), "pas protégé en vue aérienne, la rivale au loin");
+            helper.assertFalse(fr.kodistan.interregne.politics.membres.Membres.guerre(m.server, m.ville.getID()), "la rivale au loin empêche de quitter la ville");
             e.pret = true;
             Rivale.etape(m.server, m.ville);
             helper.assertTrue(WarAssaults.hasAssault(m.ville), "après un assaut écourté, la rivale ne revient pas");
@@ -261,6 +260,7 @@ public final class RivaleTests
             helper.assertTrue(refus == null, "assaut refusé : " + refus);
             fr.kodistan.interregne.pvp.VueAerienne.signaler(m.joueur, true);
             helper.assertFalse(fr.kodistan.interregne.pvp.VueAerienne.protege(m.joueur), "protégé en vue aérienne pendant l'assaut");
+            helper.assertTrue(fr.kodistan.interregne.politics.membres.Membres.guerre(m.server, m.ville.getID()), "on quitte sa ville en plein assaut");
             WarAssaults.debugFell(m.ville, hut);
         });
         helper.runAfterDelay(100, () -> etape(helper, m, () -> {

@@ -137,6 +137,9 @@ public final class Abandon
         perms.setPermission(hostile, Action.GUARDS_ATTACK, false);
         pasEntierementAbandonnee(perms);
 
+        // Its rival goes with it; forgotten, so that whoever claims the town meets one of his own
+        fr.kodistan.interregne.tutorial.Rivale.abandonner(server, ville);
+        fr.kodistan.interregne.tutorial.RivaleData.get(server).oublier(id);
         ColonyGone.endRelations(server, id, i -> Membres.colonie(server, i), nom + " est abandonnée : la guerre prend fin.");
 
         final MembresData data = MembresData.get(server);

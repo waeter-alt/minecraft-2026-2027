@@ -67,7 +67,7 @@ public final class MessagerScreen extends ParchmentScreen
     @Override
     protected void renderContent(final GuiGraphics g, final int mouseX, final int mouseY)
     {
-        int y = Ui.wrapped(g, font, Component.literal(message.rivale() + " va attaquer ta ville. Tiens-toi près de tes soldats : si ton hôtel de ville tombe, la bataille est perdue."),
+        int y = Ui.wrapped(g, font, Component.literal(message.rivale() + " va attaquer ta ville. Défends ton hôtel de ville : s'il tombe, la bataille est perdue."),
           x0 + 12, y0 + 28, w - 24, Palette.INK, 10);
         if (message.equipe())
         {

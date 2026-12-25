@@ -29,17 +29,20 @@ import java.util.UUID;
 
 /**
  * Monsters leave alone a player who looks at his town from above: he cannot see them (T16, two deaths while placing a
- * building). The client only says the view is open; the server grants nothing to a player who moves, has just taken or
- * given a blow, is at war, or stands outside the Overworld. Other players, soldiers, falls, lava or drowning always hurt.
+ * building). The client only says the view is open; the server grants nothing to a player who moves, has just taken a
+ * blow, is at war (Duncan's rules, 2026-12-24), or stands outside the Overworld. Other players, soldiers, falls, lava or drowning always hurt.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class VueAerienne
 {
     /** The view is closed when the client has not said it is open for this long. */
     static final long SILENCE = 40;
-    /** After a blow taken or given, or a move: opening the view is no way out of a fight. */
-    static final long APRES_COUP = 100;
-    /** Blocks a player may drift (a current, a push) with the view open. */
+    /**
+     * After a blow taken before the view opened, or a move: opening the view is no way out of a fight. Short: with five
+     * seconds, renewed at each blow, a zombie already on him killed him (verif10).
+     */
+    static final long APRES_COUP = 40;
+    /** Blocks a player may drift (a current, a push, a blow) between two signals of his client, a second apart. */
     static final double DERIVE = 3;
     private static final double AUTOUR = 32;
 
@@ -82,8 +85,7 @@ public final class VueAerienne
         {
             COUPS.put(player.getUUID(), now);
         }
-        final boolean reste = suite && avant.ancre().distanceTo(player.position()) <= DERIVE;
-        VUES.put(player.getUUID(), new Vue(reste ? avant.ancre() : player.position(), now));
+        VUES.put(player.getUUID(), new Vue(player.position(), now));
         if (protege(player))
         {
             // Those already after him give up
@@ -119,9 +121,7 @@ public final class VueAerienne
         {
             return false;
         }
-        // The tutorial's rival is at war from its arrival to its fall: only its assaults count
-        return Wars.get(player.server).all().stream().anyMatch(war -> (war.attacker() == ville.getID() || war.defender() == ville.getID())
-                     && !fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(player.server, ville.getID(), war.attacker() == ville.getID() ? war.defender() : war.attacker()))
+        return Wars.get(player.server).all().stream().anyMatch(war -> war.attacker() == ville.getID() || war.defender() == ville.getID())
                  || WarAssaults.running().stream().anyMatch(pair -> pair[0].getID() == ville.getID() || pair[1].getID() == ville.getID());
     }
 
@@ -134,10 +134,6 @@ public final class VueAerienne
     @SubscribeEvent
     public static void onIncomingDamage(final LivingIncomingDamageEvent event)
     {
-        if (event.getSource().getEntity() instanceof ServerPlayer striker && striker != event.getEntity())
-        {
-            COUPS.put(striker.getUUID(), now(striker));
-        }
         if (event.getEntity() instanceof ServerPlayer player && monstre(event.getSource().getEntity()) && protege(player))
         {
             event.setCanceled(true);

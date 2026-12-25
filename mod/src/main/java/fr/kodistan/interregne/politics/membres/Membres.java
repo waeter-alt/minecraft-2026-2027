@@ -931,10 +931,15 @@ public final class Membres
         PacketDistributor.sendToPlayer(player, payload);
     }
 
-    /** The town is on one side of a declared war (notice included). */
+    /**
+     * The town is on one side of a declared war (notice included). The tutorial's rival counts only while an assault runs:
+     * nothing but its fall ends that war, and a player who skipped it could never leave his town (verif10).
+     */
     public static boolean guerre(final MinecraftServer server, final int ville)
     {
-        return Wars.get(server).all().stream().anyMatch(w -> w.attacker() == ville || w.defender() == ville);
+        return Wars.get(server).all().stream().anyMatch(w -> (w.attacker() == ville || w.defender() == ville)
+                     && !fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, ville, w.attacker() == ville ? w.defender() : w.attacker()))
+                 || fr.kodistan.interregne.war.WarAssaults.running().stream().anyMatch(pair -> pair[0].getID() == ville || pair[1].getID() == ville);
     }
 
     @Nullable

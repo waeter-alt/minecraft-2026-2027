@@ -89,8 +89,9 @@ public final class ClicMurs
     @Nullable
     private static net.minecraft.world.entity.Entity personne(final Level level, final Player player)
     {
-        // Only the wand opens what stands behind him: with bread in hand, he eats
-        if (!(player.getMainHandItem().getItem() instanceof ItemBuildTool))
+        // With bread, a block or a bow in hand, the click past the vanilla reach stays theirs
+        final var main = player.getMainHandItem();
+        if (!main.isEmpty() && !(main.getItem() instanceof ItemBuildTool) && !(main.getItem() instanceof net.minecraft.world.item.TieredItem))
         {
             return null;
         }
