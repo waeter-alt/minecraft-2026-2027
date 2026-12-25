@@ -66,7 +66,9 @@ public final class BuildModeScreen extends Screen
     private static final int MARGE_CHANTIER = 16;
     private static final int PAS_CHANTIER = 40;
     /** The least the building going up takes of the free picture, across or up. */
-    private static final double PART_CHANTIER = 0.5;
+    private static final double PART_CHANTIER = 0.7;
+    /** The view is getting nearer to the site: it goes on to the middle of it. */
+    private boolean approche;
     private long lastFrame;
     private long lastSent;
     private boolean orbiting;
@@ -1270,6 +1272,7 @@ public final class BuildModeScreen extends Screen
     {
         if (!BuildMode.montre(seconds) || bottom == 0)
         {
+            approche = false;
             return;
         }
         final List<Vec3> coins = BuildMode.coinsDuChantier();
@@ -1298,6 +1301,7 @@ public final class BuildModeScreen extends Screen
         if (tropLoin(coins, x1 - x0, y1 - y0))
         {
             // A small building seen from high above: nearer, and in the middle so that it stays in view on the way
+            approche = true;
             AerialCamera.zoom(1 - seconds);
             AerialCamera.glisser(dx, dz);
             return;
@@ -1312,7 +1316,7 @@ public final class BuildModeScreen extends Screen
         {
             AerialCamera.zoom(1 + seconds);
         }
-        AerialCamera.glisser(dx * Math.abs(part), dz * Math.abs(part));
+        AerialCamera.glisser(dx * (approche ? 1 : Math.abs(part)), dz * (approche ? 1 : Math.abs(part)));
     }
 
     /** Whether the building takes less than {@link #PART_CHANTIER} of the free picture ({@code large} by {@code haut}), both ways. */
