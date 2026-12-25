@@ -87,6 +87,7 @@
     "ItemStackHandlerMixin",
     "ItemStackMixin",
     "MobAiRegistryMixin",
+    "PickupBlockMessageMixin",
     "PlayerListAccessor",
     "PlayerTeamColorMixin",
     "NewBobberEntityMixin",

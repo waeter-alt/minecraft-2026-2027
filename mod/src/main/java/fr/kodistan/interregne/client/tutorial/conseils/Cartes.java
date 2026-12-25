@@ -403,6 +403,13 @@ public final class Cartes
                 ou = rayon == null ? null : new Consigne.Ou("Catalogue › " + rayon, c.id());
             }
         }
+        if (dehors && vers != null && !Parcours.INVITATION.equals(t.cle()) && !Parcours.SOIN.equals(t.cle()))
+        {
+            // At once, and without the way through a catalogue that does not open here
+            raison = "Suis la flèche.";
+            relance = null;
+            ou = null;
+        }
         return new Consigne(texte, raison, relance, image, compteur, pas, vers, ou, null, ch.nom(), ch.faites(), ch.total(), false, ch.pret());
     }
 

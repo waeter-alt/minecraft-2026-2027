@@ -65,6 +65,8 @@ public final class BuildModeScreen extends Screen
     /** The room left around the site when the view goes to it. */
     private static final int MARGE_CHANTIER = 16;
     private static final int PAS_CHANTIER = 40;
+    /** The least the building going up takes of the free picture, across or up. */
+    private static final double PART_CHANTIER = 0.5;
     private long lastFrame;
     private long lastSent;
     private boolean orbiting;
@@ -163,7 +165,9 @@ public final class BuildModeScreen extends Screen
         plaques.clear();
         if (!BuildMode.forPath() && !BuildMode.forTerra())
         {
-            fr.kodistan.interregne.client.colony.BuildingNames.draw(graphics, AerialCamera::ecran);
+            fr.kodistan.interregne.client.colony.BuildingNames.draw(graphics,
+              // The name of the building going up would hide it
+              at -> BuildMode.surLeChantier(net.minecraft.core.BlockPos.containing(at)) ? null : AerialCamera.ecran(at));
         }
         final int right;
         if (panelOpen)
@@ -1291,6 +1295,13 @@ public final class BuildModeScreen extends Screen
         }
         final double dx = centre.x - vise.x;
         final double dz = centre.z - vise.z;
+        if (tropLoin(coins, x1 - x0, y1 - y0))
+        {
+            // A small building seen from high above: nearer, and in the middle so that it stays in view on the way
+            AerialCamera.zoom(1 - seconds);
+            AerialCamera.glisser(dx, dz);
+            return;
+        }
         // The camera slid by that much, or the corners the other way: the same picture
         final double part = partSuffisante(p -> coins.stream().allMatch(coin ->
         {
@@ -1302,6 +1313,28 @@ public final class BuildModeScreen extends Screen
             AerialCamera.zoom(1 + seconds);
         }
         AerialCamera.glisser(dx * Math.abs(part), dz * Math.abs(part));
+    }
+
+    /** Whether the building takes less than {@link #PART_CHANTIER} of the free picture ({@code large} by {@code haut}), both ways. */
+    private boolean tropLoin(final List<Vec3> coins, final double large, final double haut)
+    {
+        double minX = Double.MAX_VALUE;
+        double maxX = -Double.MAX_VALUE;
+        double minY = Double.MAX_VALUE;
+        double maxY = -Double.MAX_VALUE;
+        for (final Vec3 coin : coins)
+        {
+            final double[] at = AerialCamera.ecran(coin);
+            if (at == null)
+            {
+                return false;
+            }
+            minX = Math.min(minX, at[0] * width);
+            maxX = Math.max(maxX, at[0] * width);
+            minY = Math.min(minY, at[1] * height);
+            maxY = Math.max(maxY, at[1] * height);
+        }
+        return Math.max((maxX - minX) / large, (maxY - minY) / haut) < PART_CHANTIER;
     }
 
     /** The smallest part of the way (0..1) that is enough, or -1 when even the whole of it is not. */

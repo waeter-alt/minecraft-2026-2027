@@ -170,6 +170,8 @@ public final class GesteHud
                 case Parcours.RECRUTEMENT -> "combatacademy";
                 // The binôme is invited from the town hall's Membres page
                 case Parcours.INVITATION, Parcours.SOIN -> "townhall";
+                // Done with the wand, which opens in the town only
+                case Parcours.CHEMIN, Parcours.TERRASSEMENT, Parcours.MURAILLE, Parcours.DECORE -> horsDeSaVille() ? "townhall" : null;
                 // The war act: its own hub page, the rival's town hall, or nothing during its assault
                 default -> fr.kodistan.interregne.client.tutorial.conseils.Cartes.cibleGuerre(tache.cle(), ClientTutorial.phaseRivale(), tache.cle().equals(Parcours.CONQUETE) && ClientTutorial.relancer());
             };

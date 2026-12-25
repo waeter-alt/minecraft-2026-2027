@@ -243,8 +243,12 @@ class CartesConsigneTest
     {
         final E dehors = new E().bati("townhall", 1).ouvert("townhall").paye(Parcours.FONDER, Parcours.DIRIGER).fait("horsDeSaVille", "oui")
           .fait("cible", "townhall").fait("distanceCible", "300");
-        assertEquals("Suis la flèche.", dehors.consigne().texteLong());
-        assertEquals("Suis la flèche.", dehors.bati("warehouse", 1).fait("cible", "warehouse").consigne().texteLong());
+        for (final Consigne c : List.of(dehors.consigne(), dehors.bati("warehouse", 1).fait("cible", "warehouse").consigne()))
+        {
+            assertEquals("Suis la flèche.", c.raison());
+            assertNull(c.texteLong());
+            assertNull(c.ou());
+        }
     }
 
     @Test
