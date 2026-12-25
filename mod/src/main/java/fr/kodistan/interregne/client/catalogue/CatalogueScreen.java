@@ -2,7 +2,6 @@ package fr.kodistan.interregne.client.catalogue;
 
 import com.ldtteam.structurize.storage.StructurePackMeta;
 import com.ldtteam.structurize.storage.StructurePacks;
-import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.IColonyView;
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import fr.kodistan.interregne.client.ClientTreasury;
@@ -29,6 +28,7 @@ import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.client.build.BuildMode;
 import fr.kodistan.interregne.client.build.BuildModeScreen;
 import fr.kodistan.interregne.client.build.PathCard;
+import fr.kodistan.interregne.client.build.BaguettePortee;
 import fr.kodistan.interregne.network.WallSyncPayload;
 import fr.kodistan.interregne.tutorial.TutorialSpeed;
 import fr.kodistan.interregne.region.Crate;
@@ -236,7 +236,7 @@ public final class CatalogueScreen extends ParchmentScreen
     @Nullable
     private IColonyView colonyView()
     {
-        return minecraft == null || minecraft.level == null ? null : IColonyManager.getInstance().getClosestColonyView(minecraft.level, anchor);
+        return BaguettePortee.villeDe(anchor);
     }
 
     private int readTownHallLevel()

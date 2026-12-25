@@ -937,15 +937,23 @@ public final class SolAutoTests
             final Sol.Plan sol = etude.plan();
             check(sol.verdict() == Sol.Verdict.APLANIR, "pente douce : " + sol.verdict() + " " + sol.raison());
             check(SolAuto.refus(level, null, plan, PACK, HOTEL, ancre, RotationMirror.NONE) == null, "la baguette refuse le sol de l'hôtel de ville");
-            // « Un autre endroit » a rendu le bloc au joueur : la nouvelle pose le reprend, un seul, et rien d'autre
+            // La baguette pose sans prendre de bloc : y renoncer n'en rend aucun, même inventaire plein
             final ServerPlayer joueur = joueur(level, "solauto_hotel", new ArrayList<>());
             joueur.moveTo(o.getX() + 0.5, o.getY() + 60, o.getZ() + 0.5);
             final net.minecraft.world.item.Item bloc = plan.getBlockState(plan.getPrimaryBlockOffset()).getBlock().asItem();
-            joueur.getInventory().add(new net.minecraft.world.item.ItemStack(bloc, 2));
+            for (int i = 0; i < 36; i++)
+            {
+                joueur.getInventory().setItem(i, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIRT, 64));
+            }
             new SurvivalHandler().handle(plan, PACK, HOTEL, false, level, joueur, ancre, RotationMirror.NONE);
             check(level.getBlockState(ancre).getBlock().asItem() == bloc, "la baguette n'a pas posé l'hôtel de ville");
-            check(joueur.getInventory().countItem(bloc) == 1, "blocs d'hôtel de ville gardés : " + joueur.getInventory().countItem(bloc) + " au lieu de 1");
-            level.setBlock(ancre, Blocks.AIR.defaultBlockState(), DRAPEAUX);
+            renoncer(joueur, ancre);
+            check(level.getBlockState(ancre).isAir(), "renoncer laisse l'hôtel de ville posé");
+            joueur.getInventory().clearContent();
+            new SurvivalHandler().handle(plan, PACK, HOTEL, false, level, joueur, ancre, RotationMirror.NONE);
+            check(level.getBlockState(ancre).getBlock().asItem() == bloc, "la seconde pose n'a pas posé l'hôtel de ville");
+            renoncer(joueur, ancre);
+            check(level.getBlockState(ancre).isAir() && joueur.getInventory().countItem(bloc) == 0, "renoncer donne un bloc d'hôtel de ville");
             Terrassier.appliquer(level, sol.cibles(), sol.hauteur(), -1, ancre);
             poser(level, plan, ancre);
             solPlein(level, emprise, sol.hauteur());
@@ -961,6 +969,22 @@ public final class SolAutoTests
 
     // ---------------------------------------------------------------------------------------------------------------
     // Outils
+
+    /** Ce que le serveur fait quand le joueur renonce à fonder. */
+    private static void renoncer(final ServerPlayer joueur, final BlockPos ancre)
+    {
+        try
+        {
+            final var message = com.minecolonies.core.network.messages.server.PickupBlockMessage.class;
+            final var recu = message.getDeclaredMethod("onExecute", net.neoforged.neoforge.network.handling.IPayloadContext.class, ServerPlayer.class);
+            recu.setAccessible(true);
+            recu.invoke(new com.minecolonies.core.network.messages.server.PickupBlockMessage(ancre), null, joueur);
+        }
+        catch (final ReflectiveOperationException e)
+        {
+            throw new IllegalStateException(e);
+        }
+    }
 
     private static void refuse(final ServerLevel level, final ServerPlayer joueur, final List<String> recus, final BlockPos o, final String raison,
       final int decalage)
