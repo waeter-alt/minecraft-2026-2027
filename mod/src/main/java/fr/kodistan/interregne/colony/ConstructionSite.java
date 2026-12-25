@@ -9,6 +9,7 @@ import com.minecolonies.api.colony.workorders.IServerWorkOrder;
 import com.minecolonies.api.colony.workorders.WorkOrderType;
 import com.minecolonies.core.colony.workorders.AbstractWorkOrder;
 import com.minecolonies.core.colony.workorders.WorkOrderBuilding;
+import com.minecolonies.core.colony.workorders.WorkOrderDecoration;
 import com.mojang.math.Transformation;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
@@ -102,6 +103,10 @@ public final class ConstructionSite implements Site
     /** Le sol automatique en cours, posé avant le premier bloc du plan (chantier terraformation). */
     @Nullable
     private Terrassier.Travail            terrassement;
+
+    /** The trees on a decoration's plan, felled before its first block. */
+    @Nullable
+    private Terrassier.Abattage           abattage;
 
     private int        age;
     private int        placed;
@@ -228,6 +233,16 @@ public final class ConstructionSite implements Site
             {
                 return false;
             }
+            solFini();
+        }
+        if (abattage != null)
+        {
+            abattage.avancer(Terrassier.PAR_TICK);
+            if (!abattage.fini())
+            {
+                return false;
+            }
+            abattage = null;
             solFini();
         }
         age++;
@@ -519,6 +534,12 @@ public final class ConstructionSite implements Site
      */
     private void preparerSol(final BlockPos center)
     {
+        if (order instanceof WorkOrderDecoration && order.getWorkOrderType() == WorkOrderType.BUILD)
+        {
+            final List<Sol.Cible> arbres = ArbresEmprise.aAbattre(level, handler.getBluePrint(), order.getLocation());
+            abattage = arbres.isEmpty() ? null : new Terrassier.Abattage(level, arbres, null);
+            return;
+        }
         if (!(order instanceof WorkOrderBuilding) || order.getWorkOrderType() == WorkOrderType.REPAIR || order.getWorkOrderType() == WorkOrderType.REMOVE)
         {
             return;

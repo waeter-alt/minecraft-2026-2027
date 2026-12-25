@@ -92,7 +92,7 @@ public final class DonjonRemiseAZeroTests
             int z0 = Integer.MAX_VALUE;
             int x1 = Integer.MIN_VALUE;
             int z1 = Integer.MIN_VALUE;
-            for (final String line : lines(server, instance, "pose"))
+            for (final String line : lines(server, instance, "chunks"))
             {
                 final Matcher m = ZONE.matcher(line);
                 if (m.find())

@@ -213,6 +213,12 @@ public abstract class SurvivalHandlerMixin
       final RotationMirror rotMir,
       final CallbackInfo ci)
     {
+        // The placement above took no block: giving the founding up gives none back (PickupBlockMessageMixin)
+        if (blueprint != null && blueprint.getBlockState(blueprint.getPrimaryBlockOffset()).getBlock() instanceof BlockHutTownHall hotel
+              && world.getBlockState(blockPos).is(hotel) && world.getBlockEntity(blockPos) != null)
+        {
+            world.getBlockEntity(blockPos).getPersistentData().putBoolean(Fondation.POSE_SANS_BLOC, true);
+        }
         BuildNow.afterPlacement(world, player, blockPos);
     }
 }

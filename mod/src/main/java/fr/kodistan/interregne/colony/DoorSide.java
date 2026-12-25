@@ -85,7 +85,48 @@ public final class DoorSide
     {
         final Box box = new Box(grid);
         final Result door = door(box);
-        return door != null ? door : passage(box);
+        Result found = door != null ? door : passage(box);
+        if (found == null)
+        {
+            // A hut shut in by fences or battlements: rather the way over them than no side at all
+            box.enjambe = true;
+            found = passage(box);
+        }
+        return found == null || found.rule() == Rule.FACADE || !box.fenced(found) ? found : gate(box, found);
+    }
+
+    /**
+     * The door gives onto a yard and its fence stands straight ahead: the entrance is where a body walking from the door leaves
+     * the box, by the gate. The door's own side when no way out is found.
+     */
+    private static Result gate(final Box box, final Result door)
+    {
+        final BlockPos from = door.cell();
+        final int start = box.index(from.getX(), from.getY(), from.getZ());
+        final boolean[] seen = new boolean[box.sx * box.sy * box.sz];
+        final ArrayDeque<Integer> queue = new ArrayDeque<>();
+        seen[start] = true;
+        queue.add(start);
+        while (!queue.isEmpty())
+        {
+            final BlockPos c = box.pos(queue.poll());
+            for (final Direction d : SIDES)
+            {
+                final int nx = c.getX() + d.getStepX();
+                final int nz = c.getZ() + d.getStepZ();
+                if (nx < 0 || nx >= box.sx || nz < 0 || nz >= box.sz)
+                {
+                    return new Result(d, c, door.rule());
+                }
+                final int n = box.move(c.getX(), c.getY(), c.getZ(), nx, nz);
+                if (n >= 0 && !seen[n])
+                {
+                    seen[n] = true;
+                    queue.add(n);
+                }
+            }
+        }
+        return door;
     }
 
     /**
@@ -306,6 +347,8 @@ public final class DoorSide
         final int sz;
         /** Highest non-empty block of each column, -1 for none; MIN_VALUE until read. */
         private final int[] top;
+        /** Whether a body may step over a fence. */
+        boolean enjambe;
 
         Box(final BlockGrid grid)
         {
@@ -426,10 +469,36 @@ public final class DoorSide
             return true;
         }
 
+        /** A fence or a low wall: nobody steps over it. */
+        boolean fence(final int x, final int y, final int z)
+        {
+            if (!inside(x, y, z))
+            {
+                return false;
+            }
+            final String name = grid.name(x, y, z);
+            return name.endsWith("_fence") || name.endsWith("_wall");
+        }
+
+        /** A fence stands straight ahead of the door, before the edge of the box. */
+        boolean fenced(final Result door)
+        {
+            final Direction d = door.side();
+            final BlockPos c = door.cell();
+            for (int x = c.getX() + d.getStepX(), z = c.getZ() + d.getStepZ(); x >= 0 && x < sx && z >= 0 && z < sz; x += d.getStepX(), z += d.getStepZ())
+            {
+                if (fence(x, c.getY(), z) || fence(x, c.getY() - 1, z))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         /** Where a body standing at x, y, z ends up stepping into column nx, nz: one block up, level, or dropping; -1 if it cannot. */
         int move(final int x, final int y, final int z, final int nx, final int nz)
         {
-            if (y + 2 < sy && y + 1 < sy - 1 && passable(x, y + 2, z) && !passable(nx, y, nz) && walkable(nx, y + 1, nz))
+            if (y + 2 < sy && y + 1 < sy - 1 && passable(x, y + 2, z) && !passable(nx, y, nz) && (enjambe || !fence(nx, y, nz)) && walkable(nx, y + 1, nz))
             {
                 return index(nx, y + 1, nz);
             }

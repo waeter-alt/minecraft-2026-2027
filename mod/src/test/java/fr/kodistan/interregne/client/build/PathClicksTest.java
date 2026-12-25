@@ -99,4 +99,18 @@ class PathClicksTest
         }
         assertEquals(HandPath.MAX_POINTS, clicks.points().size());
     }
+
+    @Test
+    void aRefusedPathComesBackAsItWas()
+    {
+        final PathClicks clicks = new PathClicks();
+        clicks.click(at(0, 0));
+        clicks.click(at(10, 0));
+        final List<BlockPos> envoye = List.copyOf(clicks.points());
+        clicks.clear();
+        clicks.restore(envoye);
+        assertEquals(List.of(at(0, 0), at(10, 0)), clicks.points());
+        assertFalse(clicks.open(), "rien ne suit la souris");
+        assertTrue(clicks.undo());
+    }
 }

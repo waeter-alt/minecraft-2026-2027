@@ -2,7 +2,6 @@ package fr.kodistan.interregne.client.catalogue;
 
 import com.ldtteam.structurize.storage.StructurePackMeta;
 import com.ldtteam.structurize.storage.StructurePacks;
-import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.colony.IColonyView;
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import fr.kodistan.interregne.client.ClientTreasury;
@@ -29,6 +28,7 @@ import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.client.build.BuildMode;
 import fr.kodistan.interregne.client.build.BuildModeScreen;
 import fr.kodistan.interregne.client.build.PathCard;
+import fr.kodistan.interregne.client.build.BaguettePortee;
 import fr.kodistan.interregne.network.WallSyncPayload;
 import fr.kodistan.interregne.tutorial.TutorialSpeed;
 import fr.kodistan.interregne.region.Crate;
@@ -236,7 +236,7 @@ public final class CatalogueScreen extends ParchmentScreen
     @Nullable
     private IColonyView colonyView()
     {
-        return minecraft == null || minecraft.level == null ? null : IColonyManager.getInstance().getClosestColonyView(minecraft.level, anchor);
+        return BaguettePortee.villeDe(anchor);
     }
 
     private int readTownHallLevel()
@@ -1228,7 +1228,7 @@ public final class CatalogueScreen extends ParchmentScreen
         // The course's first constructions go faster: the card says so, as the site will
         final int seconds = selected.hut() != null
           ? TutorialSpeed.apply(BuildCosts.secondsForLevel(1), ClientTutorial.isAccelerated(selected.buildingId(), 1))
-          : BuildCosts.secondsForFlat();
+          : TutorialSpeed.apply(BuildCosts.secondsForFlat(), ClientTutorial.decorationAcceleree());
         graphics.drawString(font, "⌛ " + BuildCosts.formatSeconds(seconds), x, y + 1, Palette.INK, false);
         y += 11;
         Anchors.mark(Anchors.CATALOGUE_PRICE, x - 2, priceTop, width + 4, y - priceTop);

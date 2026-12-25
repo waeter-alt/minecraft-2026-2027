@@ -58,6 +58,11 @@ final class PathTool
     private static String stamp = "";
     private static long stampAt;
 
+    /** The line of the last path sent, kept as long as the server may refuse it. */
+    private static List<BlockPos> envoye = List.of();
+    private static long envoyeA;
+    private static final long REPONSE_MS = 5000;
+
     private PathTool()
     {
     }
@@ -65,6 +70,7 @@ final class PathTool
     static void reset()
     {
         CLICKS.clear();
+        envoye = List.of();
         cursor = null;
         columns = List.of();
         pointHeights = new float[0];
@@ -268,8 +274,22 @@ final class PathTool
             flat.add(point.getZ());
         }
         PacketDistributor.sendToServer(new HandPathPayload(colony.getID(), flat));
+        final List<BlockPos> trace = List.copyOf(POINTS);
         clear();
+        envoye = trace;
+        envoyeA = Util.getMillis();
         return true;
+    }
+
+    /** The server refused the path just sent: its line comes back, unless another one was started meanwhile. */
+    static void refuse()
+    {
+        if (!envoye.isEmpty() && POINTS.isEmpty() && Util.getMillis() - envoyeA < REPONSE_MS)
+        {
+            CLICKS.restore(envoye);
+            stamp = "";
+        }
+        envoye = List.of();
     }
 
     // --- Drawing ---

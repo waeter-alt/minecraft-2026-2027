@@ -104,6 +104,42 @@ class DonjonsDatapackTest
         }
     }
 
+    /** The pose runs at once before the first player comes in: a step that schedules another one would freeze the game later. */
+    @Test
+    void laPoseSeJoueDUneTraite() throws IOException
+    {
+        final Path data = modDir().resolve("src/main/resources/data");
+        for (final String id : List.of("donjon_1", "donjon_2"))
+        {
+            final List<String> templates = new ArrayList<>();
+            final List<String> schedules = new ArrayList<>();
+            String cleared = "";
+            for (final String list : List.of("chunks", "terrain", "pose"))
+            {
+                final Matcher m = Pattern.compile("\"atelier:(\\w+)\"").matcher(Files.readString(data.resolve("interregne/tags/function/" + id + "_" + list + ".json")));
+                while (m.find())
+                {
+                    final String text = Files.readString(data.resolve("atelier/function/" + m.group(1) + ".mcfunction"));
+                    assertEquals(list.equals("chunks"), text.contains(" forceload add "), m.group(1) + " : les chunks se chargent dans la liste « chunks »");
+                    cleared += list.equals("chunks") ? text : "";
+                    text.lines().filter(l -> l.contains(" place template ")).forEach(l -> templates.add(list));
+                    text.lines().filter(l -> l.contains(" schedule function ")).forEach(schedules::add);
+                }
+            }
+            assertTrue(!templates.isEmpty() && templates.stream().allMatch("pose"::equals), id + " : les gabarits sont dans la liste « pose » : " + templates);
+            assertTrue(schedules.size() == 1 && schedules.get(0).contains("_pose_fin "), id + " : seule la fin se programme : " + schedules);
+            // A step left in level.dat by a pose cut before this one would fill the dungeon with stone afterwards
+            final String prefix = id.equals("donjon_1") ? "suspendu_pose" : "station_pose";
+            try (Stream<Path> files = Files.list(data.resolve("atelier/function")))
+            {
+                for (final String step : files.map(f -> f.getFileName().toString().replace(".mcfunction", "")).filter(f -> f.startsWith(prefix)).toList())
+                {
+                    assertTrue(cleared.lines().anyMatch(l -> l.endsWith("run schedule clear atelier:" + step)), step + " n'est pas annulée au début de la pose");
+                }
+            }
+        }
+    }
+
     /**
      * Before a reset, {@link DonjonInstances} loads the dungeon's zone: the one the pose loads, and no block the reset touches
      * is out of it, where its commands would do nothing.
@@ -114,7 +150,7 @@ class DonjonsDatapackTest
         for (final DonjonInstances.Instance instance : DonjonInstances.all())
         {
             final List<ChunkPos> loaded = new ArrayList<>();
-            for (final String line : commands(instance, "pose"))
+            for (final String line : commands(instance, "chunks"))
             {
                 final Matcher m = Pattern.compile(" run forceload add (-?\\d+) (-?\\d+) (-?\\d+) (-?\\d+)").matcher(line);
                 if (m.find())
