@@ -349,42 +349,99 @@ public final class WallLayout
             {
                 final List<WallTrace.Point> with = new ArrayList<>(others);
                 with.add(center.get(i));
-                if (auSec(center.get(i), direction(center, i, closed, bare.towerCells), level.thickness() / 2 + 1, false, ground)
+                if (praticable(bare, i, level, ground)
                       && of(points, closed, with, level, ground, claim).gates().getLast().status() == Status.OK)
                 {
                     return center.get(i);
                 }
             }
         }
-        // First a gate one walks up to on both sides; failing that, at least one on dry land. Never one in the water: the
-        // player then sets it himself, knowing where he comes out
+        // First a gate one walks through, from the middle of each run outwards
         int essais = 0;
-        for (final boolean accessible : new boolean[] {true, false})
+        final List<Integer> auSec = new ArrayList<>();
+        for (final int[] run : runs)
         {
-            for (final int[] run : runs)
+            int essaisIci = 0;
+            final int middle = (run[0] + run[1]) / 2;
+            for (int k = 0; k <= run[1] - run[0] + 1; k++)
             {
-                int essaisIci = 0;
-                final int middle = (run[0] + run[1]) / 2;
-                for (int k = 0; k <= run[1] - run[0] + 1; k++)
+                final int i = middle + ((k & 1) == 0 ? k / 2 : -(k + 1) / 2);
+                if (i < run[0] || i > run[1] || !auSec(center.get(i), direction(center, i, closed, bare.towerCells), level.thickness() / 2 + 1, ground))
                 {
-                    final int i = middle + ((k & 1) == 0 ? k / 2 : -(k + 1) / 2);
-                    if (i < run[0] || i > run[1]
-                          || essaisIci >= ESSAIS_PAR_TRONCON || essais >= ESSAIS || !auSec(center.get(i), direction(center, i, closed, bare.towerCells), level.thickness() / 2 + 1, accessible, ground))
-                    {
-                        continue;
-                    }
-                    final List<WallTrace.Point> with = new ArrayList<>(others);
-                    with.add(center.get(i));
-                    essaisIci++;
-                    essais++;
-                    if (of(points, closed, with, level, ground, claim).gates().getLast().status() == Status.OK)
-                    {
-                        return center.get(i);
-                    }
+                    continue;
+                }
+                auSec.add(i);
+                if (essaisIci >= ESSAIS_PAR_TRONCON || essais >= ESSAIS || !praticable(bare, i, level, ground))
+                {
+                    continue;
+                }
+                essaisIci++;
+                essais++;
+                if (prend(points, closed, others, level, ground, claim, center.get(i)))
+                {
+                    return center.get(i);
                 }
             }
         }
+        // Failing that, on dry land, where the site has the least to dig to open the way (see WallApproach). Never one in the
+        // water: the player then sets it himself, knowing where he comes out
+        final Map<Integer, Integer> travaux = new HashMap<>();
+        for (final int i : auSec)
+        {
+            final int[] u = direction(center, i, closed, bare.towerCells);
+            final int depth = level.thickness() / 2 + 1;
+            travaux.put(i, WallApproach.travaux(center.get(i), u, depth, bare.dehors(center.get(i), u, depth), ground));
+        }
+        auSec.sort(java.util.Comparator.comparing(travaux::get));
+        for (final int i : auSec.subList(0, Math.min(auSec.size(), ESSAIS)))
+        {
+            if (prend(points, closed, others, level, ground, claim, center.get(i)))
+            {
+                return center.get(i);
+            }
+        }
         return null;
+    }
+
+    /** Whether the whole wall, laid out with this gate, takes it. */
+    private static boolean prend(final List<WallTrace.Point> points, final boolean closed, final List<WallTrace.Point> others, final WallLevels.Level level,
+      final Ground ground, final Claim claim, final WallTrace.Point gate)
+    {
+        final List<WallTrace.Point> with = new ArrayList<>(others);
+        with.add(gate);
+        return of(points, closed, with, level, ground, claim).gates().getLast().status() == Status.OK;
+    }
+
+    /** Whether a gate at this index stands on dry land and is walked through from the town to the country. */
+    private static boolean praticable(final WallLayout bare, final int i, final WallLevels.Level level, final Ground ground)
+    {
+        final WallTrace.Point at = bare.center.get(i);
+        final int[] u = direction(bare.center, i, bare.closed, bare.towerCells);
+        final int depth = level.thickness() / 2 + 1;
+        return auSec(at, u, depth, ground) && WallApproach.franchissable(at, u, depth, bare.dehors(at, u, depth), ground);
+    }
+
+    /**
+     * Which side of the wall looks outside at this gate, as {@code across} counts it: -1 or 1, 0 for an open trace.
+     */
+    int dehors(final WallTrace.Point at, final int[] u, final int depth)
+    {
+        return !closed ? 0 : enclos(at.x() - (depth + 1) * u[1], at.z() + (depth + 1) * u[0]) ? -1 : 1;
+    }
+
+    private boolean enclos(final int x, final int z)
+    {
+        boolean in = false;
+        for (int i = 0, j = center.size() - 1; i < center.size(); j = i++)
+        {
+            final WallTrace.Point a = center.get(i);
+            final WallTrace.Point b = center.get(j);
+            if (a.z() > z != b.z() > z && x < (b.x() - a.x()) * (double) (z - a.z()) / (b.z() - a.z()) + a.x())
+            {
+                in = !in;
+            }
+        }
+        return in;
     }
 
     /** 0 for a stretch that faces this direction, 1 for one it only skims, 2 for one that turns its back on it. */
@@ -450,30 +507,19 @@ public final class WallLayout
     private static final int ABORDS = 6;
 
     /**
-     * Whether a gate set here stands clear of buildings and of water, its way in and out included; {@code accessible}
-     * asks as well that this way be walked without a jump of two blocks.
+     * Whether a gate set here stands clear of buildings and of water, its way in and out included.
      */
-    private static boolean auSec(final WallTrace.Point at, final int[] u, final int depth, final boolean accessible, final Ground ground)
+    private static boolean auSec(final WallTrace.Point at, final int[] u, final int depth, final Ground ground)
     {
         for (int along = -GATE_HALF; along <= GATE_HALF; along++)
         {
-            final boolean passage = Math.abs(along) <= PASSAGE_HALF;
-            final int reach = passage ? depth + ABORDS : depth;
-            int previous = Integer.MIN_VALUE;
+            final int reach = Math.abs(along) <= PASSAGE_HALF ? depth + ABORDS : depth;
             for (int across = -reach; across <= reach; across++)
             {
                 final Terrain.Probe probe = ground.at(at.x() + along * u[0] - across * u[1], at.z() + along * u[1] + across * u[0]);
                 if (probe.water() || Math.abs(across) <= depth && probe.blocked())
                 {
                     return false;
-                }
-                if (accessible && passage)
-                {
-                    if (!probe.loaded() || probe.blocked() || previous != Integer.MIN_VALUE && Math.abs(probe.ground() - previous) > 1)
-                    {
-                        return false;
-                    }
-                    previous = probe.ground();
                 }
             }
         }

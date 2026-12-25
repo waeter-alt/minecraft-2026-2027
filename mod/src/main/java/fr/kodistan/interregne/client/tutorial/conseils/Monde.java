@@ -61,6 +61,11 @@ public final class Monde
         {
             return null;
         }
+        // Far from home there is nothing to place (« Prendre la baguette », 245 blocks away)
+        if (ctx.oui("loin"))
+        {
+            return null;
+        }
         final boolean aBatir = !ctx.ville() || ctx.batirAuCatalogue();
         if (!aBatir)
         {

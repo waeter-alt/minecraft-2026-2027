@@ -9,19 +9,25 @@ import org.jetbrains.annotations.Nullable;
  */
 enum PageTouche
 {
-    MEMBRES, INTENDANCE, DIPLOMATIE, ENSEMBLE;
+    MEMBRES, INTENDANCE, DIPLOMATIE, SOLDATS, ENSEMBLE;
 
     /**
      * @param suivi the objective the tutorial follows, null without the tutorial
      * @param tache its task of the moment
+     * @param aOuvrir the building type its card sends to, or null
      * @param attendu a war, or a proposal to answer: the chat says « touche G », whatever the tutorial asks
      * @param autreVille there is a town besides the tutorial's rival
      */
-    static PageTouche de(@Nullable final Parcours.Objectif suivi, @Nullable final Parcours.Tache tache, final boolean attendu, final boolean autreVille)
+    static PageTouche de(@Nullable final Parcours.Objectif suivi, @Nullable final Parcours.Tache tache, @Nullable final String aOuvrir, final boolean attendu, final boolean autreVille)
     {
         if (attendu)
         {
             return DIPLOMATIE;
+        }
+        // Soldiers are recruited in the academy's own window: the hub says nothing of them
+        if (suivi != null && "combatacademy".equals(aOuvrir))
+        {
+            return SOLDATS;
         }
         if (suivi == null || suivi.facultatif() || suivi.id().equals(Parcours.FIN))
         {

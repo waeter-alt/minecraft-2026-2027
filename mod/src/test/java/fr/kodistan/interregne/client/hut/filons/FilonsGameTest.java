@@ -81,6 +81,7 @@ class FilonsGameTest
         game.start();
         run(game, 1);
         assertEquals(100, game.accuracy(), "100 % before the first shot");
+        assertEquals("—", game.precision(), "but nothing to show the player yet");
         final FilonsGame.Target target = game.targets().get(0);
         game.shoot(target.yaw, target.pitch);
         // Up above the rock face, where no nugget ever is
@@ -88,6 +89,7 @@ class FilonsGameTest
         assertEquals(2, game.shots());
         assertEquals(1, game.hits());
         assertEquals(50, game.accuracy());
+        assertEquals("50 %", game.precision());
     }
 
     @Test

@@ -70,10 +70,24 @@ public final class WorldArrows
      * Null behind the camera.
      */
     @org.jetbrains.annotations.Nullable
-    static double[] ecran(final Vec3 at)
+    public static double[] ecran(final Vec3 at)
     {
         final org.joml.Vector4f p = VERS_ECRAN.transform(new org.joml.Vector4f((float) (at.x - oeil.x), (float) (at.y - oeil.y), (float) (at.z - oeil.z), 1));
         return p.w <= 0.01f ? null : new double[] {(p.x / p.w + 1) / 2, (1 - p.y / p.w) / 2};
+    }
+
+    /** The share of the screen's height one block takes at this point, 0 behind the camera. */
+    public static double parBloc(final Vec3 at)
+    {
+        final org.joml.Vector4f p = VERS_ECRAN.transform(new org.joml.Vector4f((float) (at.x - oeil.x), (float) (at.y - oeil.y), (float) (at.z - oeil.z), 1));
+        final double vertical = Math.sqrt(VERS_ECRAN.m01() * VERS_ECRAN.m01() + VERS_ECRAN.m11() * VERS_ECRAN.m11() + VERS_ECRAN.m21() * VERS_ECRAN.m21());
+        return p.w <= 0.01f ? 0 : vertical / (2 * p.w);
+    }
+
+    /** How tall the arrow is on the screen, as a share of its height. */
+    static double hauteurDessinee(final BlockPos target)
+    {
+        return HEIGHT * echelle(target, pointe(target)) * parBloc(pointeDessinee(target));
     }
 
     /** Where the arrow's tip is really drawn: far away it grows, and floats higher ({@link #LIFT}). */
@@ -246,7 +260,14 @@ public final class WorldArrows
     @SubscribeEvent
     public static void onRender(final RenderLevelStageEvent event)
     {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || !ClientTutorial.actif())
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS)
+        {
+            return;
+        }
+        // Without an arrow too: the vendors' names ask where they fall
+        event.getProjectionMatrix().mul(event.getModelViewMatrix(), VERS_ECRAN);
+        oeil = event.getCamera().getPosition();
+        if (!ClientTutorial.actif())
         {
             return;
         }
@@ -259,8 +280,6 @@ public final class WorldArrows
         final Vec3 tip = pointe(target);
         final Vec3 camera = event.getCamera().getPosition();
         final float scale = echelle(target, tip);
-        event.getProjectionMatrix().mul(event.getModelViewMatrix(), VERS_ECRAN);
-        oeil = camera;
         final float time = (net.minecraft.Util.getMillis() % 100_000L) / 1000f;
         final float bob = 0.25f * scale * (float) Math.sin(time * 3f);
 

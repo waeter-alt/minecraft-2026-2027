@@ -966,7 +966,7 @@ public final class BuildModeScreen extends Screen
         final int deplaces = TerraTool.deplaces();
         if (deplaces >= 0)
         {
-            return deplaces == 0 ? "Rien n'a bougé" : deplaces + (deplaces > 1 ? " blocs déplacés" : " bloc déplacé");
+            return deplaces == 0 ? "Rien à déplacer ici" : deplaces + (deplaces > 1 ? " blocs déplacés" : " bloc déplacé");
         }
         return "";
     }

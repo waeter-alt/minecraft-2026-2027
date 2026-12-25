@@ -355,6 +355,31 @@ public final class Walls
                             .thenComparing(Comparator.comparingInt((WallBlocks.Step step) -> step.pos().getY()).reversed()));
             steps.addAll(0, removals);
         }
+        // The way in and out of the gates, once the wall stands. Kept out of the blocks the wall owns: the ground stays opened
+        // when the wall comes down, and what was remembered of it no longer holds
+        final Set<Long> mur = new HashSet<>();
+        for (final Set<Long> blocs : List.of(placed, old == null ? Set.<Long>of() : java.util.Arrays.stream(old.placed()).boxed().collect(java.util.stream.Collectors.toSet())))
+        {
+            blocs.forEach(packed -> mur.add(WallRegistry.cell(BlockPos.getX(packed), BlockPos.getZ(packed))));
+        }
+        final fr.kodistan.interregne.terrain.SondeSol.Intouchable emprises = emprises(level, colony);
+        final java.util.function.LongPredicate roads = fr.kodistan.interregne.routes.RouteRegistry.get(level.getServer())::onRoad;
+        final Set<Long> abords = new HashSet<>();
+        for (final WallLayout.Gate gate : layout.gates())
+        {
+            for (int d = -20; d <= 20; d += 10)
+            {
+                abords.add(WallRegistry.cell(gate.x() + d, gate.z()));
+                abords.add(WallRegistry.cell(gate.x(), gate.z() + d));
+            }
+        }
+        charger(level, abords);
+        for (final WallBlocks.Step step : WallApproach.steps(level, layout, (x, z) -> !mur.contains(WallRegistry.cell(x, z)) && !emprises.test(x, z)
+                                                                                      && !WallLayout.nearRoad(x, z, roads)))
+        {
+            ground.remove(WallRegistry.cell(step.pos().getX(), step.pos().getZ()));
+            steps.add(step);
+        }
 
         // A retouch that changes a stretch takes the time of that stretch
         final int seconds = fr.kodistan.interregne.tutorial.TutorialSpeed.seconds(colony, fr.kodistan.interregne.tutorial.Parcours.MURAILLES, old == null || planned == 0 ? seconds(layout)

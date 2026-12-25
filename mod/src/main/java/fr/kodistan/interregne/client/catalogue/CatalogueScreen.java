@@ -388,11 +388,11 @@ public final class CatalogueScreen extends ParchmentScreen
 
     /**
      * The buildings an open objective of the tutorial asks and the town has not placed yet: their cards and categories wear a
-     * golden star (conception 3, « Repères permanents »).
+     * golden star (conception 3, « Repères permanents »). Once placed, even while its site runs, a building loses it.
      */
     private static java.util.Set<String> stars()
     {
-        return avecOuvrir(ClientTutorial.demandes());
+        return ClientTutorial.demandes();
     }
 
     /**
@@ -402,24 +402,8 @@ public final class CatalogueScreen extends ParchmentScreen
     private static java.util.Set<String> suivies()
     {
         final fr.kodistan.interregne.tutorial.Parcours.Tache tache = ClientTutorial.tache();
-        final java.util.Set<String> du = tache != null && tache.type() == fr.kodistan.interregne.tutorial.Parcours.Tache.Type.BATIR
-                                           && ClientTutorial.demandesSuivies().contains(tache.cle()) ? java.util.Set.of(tache.cle()) : java.util.Set.of();
-        return avecOuvrir(du);
-    }
-
-    /**
-     * The building the followed task opens (to harvest, recruit, upgrade…) is starred too: its card offers « Ouvrir ».
-     */
-    private static java.util.Set<String> avecOuvrir(final java.util.Set<String> types)
-    {
-        final String ouvrir = ClientTutorial.aOuvrir();
-        if (ouvrir == null)
-        {
-            return types;
-        }
-        final java.util.Set<String> all = new java.util.LinkedHashSet<>(types);
-        all.add(ouvrir);
-        return all;
+        return tache != null && tache.type() == fr.kodistan.interregne.tutorial.Parcours.Tache.Type.BATIR
+                 && ClientTutorial.demandesSuivies().contains(tache.cle()) ? java.util.Set.of(tache.cle()) : java.util.Set.of();
     }
 
     private static boolean starred(final CatalogueIndex.Entry entry, final java.util.Set<String> stars)
@@ -947,9 +931,11 @@ public final class CatalogueScreen extends ParchmentScreen
         if (!starShown)
         {
             starShown = true;
+            // The building the followed task opens is already placed, hence without a star: its card comes into view all the same
+            final String ouvrir = ClientTutorial.aOuvrir();
             for (int i = 0; i < list.size(); i++)
             {
-                if (starred(list.get(i), stars))
+                if (starred(list.get(i), stars) || ouvrir != null && ouvrir.equals(list.get(i).buildingId()))
                 {
                     grid.reveal(i, list.size());
                     break;

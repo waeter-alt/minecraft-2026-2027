@@ -690,7 +690,9 @@ public final class Diplomacy
             {
                 final int minutes = (int) Math.ceil(Config.WAR_NOTICE_SECONDS.get() / 60.0);
                 toOther = "§c" + colony.getName() + " te déclare la guerre§r : assauts possibles dans " + minutes + " min. Capituler : Diplomatie (touche G par défaut).";
-                toMe = "Guerre déclarée à " + other.getName() + " : assauts possibles dans " + minutes + " min.";
+                // The tutorial's rival is assaulted at once
+                toMe = "Guerre déclarée à " + other.getName()
+                         + (fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, colony.getID(), other.getID()) ? "." : " : assauts possibles dans " + minutes + " min.");
             }
             default ->
             {

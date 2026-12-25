@@ -14,8 +14,9 @@ import java.nio.file.Path;
 
 /**
  * A player's own settings for Les filons, kept on their computer whatever mine they are edited from: Valorant sensitivity
- * and DPI (none set = aim with the normal cursor), and their record. One entry per Minecraft account, in
+ * and DPI (none set = aim with the normal cursor). One entry per Minecraft account, in
  * {@code <game dir>/interregne/filons.json}: outside {@code config/}, so the shared test environment never copies it.
+ * The record belongs to the game being played ({@link FilonsRecords}).
  */
 public final class FilonsSettings
 {
@@ -28,6 +29,8 @@ public final class FilonsSettings
     public static final int MAX_DPI = 32_000;
 
     private static JsonObject all;
+    /** The single-player game the record in memory was read for. */
+    private static java.lang.ref.WeakReference<net.minecraft.client.server.IntegratedServer> played = new java.lang.ref.WeakReference<>(null);
 
     private FilonsSettings()
     {
@@ -124,7 +127,7 @@ public final class FilonsSettings
 
     public static int record()
     {
-        return (int) Math.max(0, number("record"));
+        return FilonsRecords.of(recordsFile(), recordKey());
     }
 
     public static void setSensitivity(final double sensitivity)
@@ -151,8 +154,29 @@ public final class FilonsSettings
 
     public static void setRecord(final int record)
     {
-        mine().addProperty("record", record);
-        save();
+        FilonsRecords.set(recordsFile(), recordKey(), record);
+    }
+
+    /**
+     * Alone, the record lives in the world's own folder: a new world starts without one, whatever its name. On a server, on
+     * the player's computer.
+     */
+    private static Path recordsFile()
+    {
+        final net.minecraft.client.server.IntegratedServer solo = Minecraft.getInstance().getSingleplayerServer();
+        if (solo != played.get())
+        {
+            played = new java.lang.ref.WeakReference<>(solo);
+            FilonsRecords.forget();
+        }
+        return solo != null ? solo.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("interregne-filons.json")
+                 : file().resolveSibling("filons-records.json");
+    }
+
+    private static String recordKey()
+    {
+        final net.minecraft.client.multiplayer.ServerData server = Minecraft.getInstance().getCurrentServer();
+        return FilonsRecords.key(player(), Minecraft.getInstance().getSingleplayerServer() != null || server == null ? null : server.ip);
     }
 
     /**

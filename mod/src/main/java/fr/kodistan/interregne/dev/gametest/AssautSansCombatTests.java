@@ -91,6 +91,36 @@ public final class AssautSansCombatTests
         }, true);
     }
 
+    /** A troop standing still without a foe nor a wall to hit is put back on its way, again and again until it strikes. */
+    @GameTest(template = "empty", batch = "assaut_troupe_bloquee", timeoutTicks = 300)
+    public static void aStuckTroopIsNoticed(final GameTestHelper helper)
+    {
+        scenario(helper, "bl", (attacker, defender, town) -> {
+            final AssaultTroop troop = WarAssaults.troopsOf(town).get(0);
+            troop.setTarget(null);
+            helper.assertTrue(secondesAvantBlocage(troop) == AssaultTroop.BLOQUE / 20 + 1, "troupe immobile non repérée à temps");
+            troop.avance();
+            troop.blocages(20);
+            for (int i = 0; i < 40; i++)
+            {
+                troop.setPos(troop.getX() + 0.5D, troop.getY(), troop.getZ());
+                helper.assertTrue(troop.blocages(20) == 0, "troupe en marche prise pour bloquée");
+            }
+        }, false);
+    }
+
+    private static int secondesAvantBlocage(final AssaultTroop troop)
+    {
+        for (int i = 1; i < 100; i++)
+        {
+            if (troop.blocages(20) > 0)
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     /** Two players of the two sides trading a blow is combat too, without any troop touched. */
     @GameTest(template = "empty", batch = "assaut_sans_combat_joueur", timeoutTicks = 300)
     public static void aPlayerHitMakesItCombat(final GameTestHelper helper)

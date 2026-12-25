@@ -139,6 +139,45 @@ public abstract class AssaultTroop extends AbstractEntityMinecoloniesRaider impl
         return true;
     }
 
+    /** Neither moved, fought nor battered this long: it lost its way (see {@link WarAssaults}). */
+    public static final int BLOQUE = 20 * 20;
+    private Vec3 dernierPas;
+    private int immobile;
+    private int blocages;
+
+    /** It just struck its target: it is where it must be. */
+    public void avance()
+    {
+        immobile = 0;
+        blocages = 0;
+    }
+
+    /**
+     * Counts {@code ticks} more without progress. A corridor being cut through a player's wall does not count.
+     *
+     * @return 0 while all goes well, otherwise how many times in a row the troop had to be put back on its way
+     */
+    public int blocages(final int ticks)
+    {
+        if (keepsChasing(getTarget()) || dernierPas == null || position().distanceToSqr(dernierPas) > 16.0D)
+        {
+            dernierPas = position();
+            immobile = 0;
+            return 0;
+        }
+        if (!breaker.holdsTeleport())
+        {
+            immobile += ticks;
+        }
+        if (immobile < BLOQUE)
+        {
+            return 0;
+        }
+        immobile = 0;
+        dernierPas = null;
+        return ++blocages;
+    }
+
     /** A foe recently given up on as out of reach (see {@link #keepsChasing}). */
     public boolean shuns(final Entity entity)
     {

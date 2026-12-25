@@ -79,6 +79,16 @@ final class PlaceFleche
         return mieux;
     }
 
+    /**
+     * Whether this box hides an arrow seen in the world, tip at (px, py) and {@code haut} tall above it: its tip, or more than
+     * half of it (under the card, only the very tip came out: G9).
+     */
+    static boolean couverte(final double px, final double py, final double haut, final int[] box)
+    {
+        return px > box[0] - 4 && px < box[2] + 4
+                 && (py > box[1] - 4 && py < box[3] + 4 || Math.min(py, box[3]) - Math.max(py - haut, box[1]) > haut / 2);
+    }
+
     /** An edge arrow's label, on the side it comes from. */
     static int[] texte(final float cx, final float cy, final double cos, final double sin, final int dw, final int width, final int height)
     {

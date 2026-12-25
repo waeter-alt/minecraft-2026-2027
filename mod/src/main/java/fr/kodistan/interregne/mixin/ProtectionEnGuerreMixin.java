@@ -68,6 +68,11 @@ public abstract class ProtectionEnGuerreMixin
       at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;addEffect(Lnet/minecraft/world/effect/MobEffectInstance;)Z"))
     private boolean interregne$pasDeLevitationEnGuerre(final LivingEntity entity, final MobEffectInstance effect)
     {
+        // Solo : client and server share the event bus, and an effect the client gives itself never ends (nobody removes it)
+        if (entity.level().isClientSide)
+        {
+            return false;
+        }
         // The town he stands in, not this handler's: a town hall struck wakes the handler of every town, his own included
         final IColony ici = com.minecolonies.api.colony.IColonyManager.getInstance().getColonyByPosFromWorld(entity.level(), entity.blockPosition());
         return !(ici != null && entity instanceof Player player && WarRules.enGuerreContre(player, ici));

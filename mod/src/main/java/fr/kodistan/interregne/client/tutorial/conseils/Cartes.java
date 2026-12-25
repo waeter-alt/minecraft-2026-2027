@@ -23,6 +23,9 @@ public final class Cartes
     public static final String SORTIE = "sortieCite";
     /** Fact: « oui » when the arrow leads to a clear, free ground to found on ({@code TerrainLibre}). */
     public static final String TERRAIN = "terrain";
+    /** The player is down in a ravine or a cave, the arrow's goal far above. */
+    public static final String ENFONCE = "enfonce";
+    static final String REMONTER = "Remonte d'abord : creuse un escalier.";
     /**
      * Fact: the step of the free horse (ecurie.PremierCheval: 1 talk to the dealer, 2 choose, 3 ride), while still in the city.
      * With it, {@code marchand} (« oui » when the crosshair is on him) and {@code sifflet} (the key that calls the horse).
@@ -179,6 +182,15 @@ public final class Cartes
      */
     @Nullable
     public static Consigne consigne(final Contexte ctx, final Function<String, Categorie> categorie, final Function<String, Consigne.Icone> icone)
+    {
+        final Consigne c = laTache(ctx, categorie, icone);
+        // The arrow goes through the rock: first the way up
+        return c == null || c.attente() || !ctx.oui(ENFONCE) ? c
+          : new Consigne(c.texte(), REMONTER, null, c.icone(), c.compteur(), c.pas(), c.cible(), c.ou(), c.note(), c.chapitre(), c.faites(), c.total(), false, c.pret());
+    }
+
+    @Nullable
+    private static Consigne laTache(final Contexte ctx, final Function<String, Categorie> categorie, final Function<String, Consigne.Icone> icone)
     {
         final Parcours.Etat etat = ctx.etat();
         final Parcours.Objectif suivi = suiviEffectif(ctx.suivi(), etat);
@@ -574,14 +586,15 @@ public final class Cartes
             final boolean murs = ctx.oui("dansLesMurs");
             return new Consigne(murs ? "Sors de la cité" : "Éloigne-toi de la cité", SORTIE_RAISON,
               murs ? "Sors par le pont-levis, au sud." : ctx.oui(TERRAIN) ? "Suis la flèche jusqu'au terrain dégagé." : "Toutes les directions conviennent.", baguette,
-              murs ? null : new Consigne.Compteur(reste, 0, reste > 1 ? "blocs" : "bloc"), List.of(), null, null, AMI, ch.nom(), ch.faites(), ch.total(), false, false);
+              murs || ctx.oui(TERRAIN) ? null : new Consigne.Compteur(reste, 0, reste > 1 ? "blocs" : "bloc"), List.of(), null, null, AMI, ch.nom(), ch.faites(), ch.total(), false, false);
         }
         if ("nom".equals(ctx.fait("vise", null)))
         {
             return new Consigne("Nomme ta ville", null, "Clic droit sur le bloc posé.", icone.apply("townhall"), null, List.of(), null, null, null, ch.nom(),
               ch.faites(), ch.total(), false, false);
         }
-        return new Consigne("Trouve où fonder ta ville", ctx.oui(TERRAIN) ? "Suis la flèche ou choisis ailleurs, puis ouvre la baguette." : "Puis ouvre la baguette de ton inventaire.", "L'endroit te plaît ? Baguette en main, clic droit.", baguette,
+        return new Consigne("Trouve où fonder ta ville", ctx.oui(TERRAIN) ? "Suis la flèche ou choisis ailleurs, puis ouvre la baguette." : "Puis ouvre la baguette de ton inventaire.",
+          ctx.oui(TERRAIN) ? "Suis la flèche, ou fonde ici : baguette en main, clic droit." : "L'endroit te plaît ? Baguette en main, clic droit.", baguette,
           null, List.of(), null, null, AMI, ch.nom(), ch.faites(), ch.total(), false, false);
     }
 

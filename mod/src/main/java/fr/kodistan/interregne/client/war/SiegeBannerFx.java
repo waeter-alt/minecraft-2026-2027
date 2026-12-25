@@ -3,6 +3,8 @@ package fr.kodistan.interregne.client.war;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.tutorial.CarteHud;
+import fr.kodistan.interregne.client.tutorial.ZonesReservees;
 import fr.kodistan.interregne.network.SiegeBannerSyncPayload;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -361,42 +363,11 @@ public final class SiegeBannerFx
             final int px = Mth.clamp(Math.round((sx + 1F) / 2F * w), margin, w - margin);
             final int py = Mth.clamp(Math.round((1F - sy) / 2F * h), margin, h - margin - 10);
             final int demi = Math.max(5, mc.font.width((int) Math.round(dist) + " m") / 2 + 1);
-            final int[] libre = horsDe(aEviter(), Mth.clamp(px, demi, w - demi), py, demi, h);
+            final java.util.List<int[]> zones = ZonesReservees.toutes(mc, w, h);
+            zones.addAll(CarteHud.fleches());
+            final int[] libre = ZonesReservees.place(Mth.clamp(px, demi, w - demi), py, new int[] {demi, 10, demi, 20}, w, h, zones);
             drawMarker(g, mc, libre[0], libre[1], e, shown.progress, (int) Math.round(dist), fade);
         }
-    }
-
-    private static java.util.List<int[]> aEviter()
-    {
-        final java.util.List<int[]> boites = new java.util.ArrayList<>(fr.kodistan.interregne.client.tutorial.CarteHud.boites());
-        final int[] onglets = fr.kodistan.interregne.client.hud.InterregneHud.onglets();
-        if (onglets != null)
-        {
-            boites.add(onglets);
-        }
-        return boites;
-    }
-
-    /** The marker's place clear of the quest card: under it, or on its right when there is no room below. */
-    static int[] horsDe(final java.util.List<int[]> boites, final int x, final int y, final int demi, final int h)
-    {
-        int px = x;
-        int py = y;
-        for (final int[] b : boites)
-        {
-            if (px + demi > b[0] && px - demi < b[2] && py + 20 > b[1] && py - 10 < b[3])
-            {
-                if (b[3] + 12 + 24 <= h)
-                {
-                    py = b[3] + 12;
-                }
-                else
-                {
-                    px = b[2] + demi + 2;
-                }
-            }
-        }
-        return new int[] {px, py};
     }
 
     private static void drawMarker(final GuiGraphics g, final Minecraft mc, final int x, final int y, final SiegeBannerSyncPayload.Entry e,

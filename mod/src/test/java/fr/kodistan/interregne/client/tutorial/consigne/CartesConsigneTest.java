@@ -178,7 +178,19 @@ class CartesConsigneTest
         assertEquals("Toutes les directions conviennent.", anneau.texteLong());
         assertEquals("Suis la flèche jusqu'au terrain dégagé.",
           new E().fait(Cartes.SORTIE, "120").fait("dansLesMurs", "non").fait(Cartes.TERRAIN, "oui").consigne(false).texteLong());
+        // The arrow writes its own distance: « 3 blocs » beside « 135 blocs » (G3)
+        assertNull(new E().fait(Cartes.SORTIE, "3").fait(Cartes.TERRAIN, "oui").consigne(false).compteur());
+        assertEquals("Suis la flèche, ou fonde ici : baguette en main, clic droit.", new E().fait(Cartes.TERRAIN, "oui").consigne(false).texteLong());
         assertEquals("1 bloc", compteur(new E().fait(Cartes.SORTIE, "1").consigne(false)));
+    }
+
+    @Test
+    void auFondDUnRavinDAbordRemonter()
+    {
+        final Consigne c = acte2().fait(Cartes.ENFONCE, "oui").consigne();
+        assertEquals("Invite ton binôme", c.texte());
+        assertEquals("Remonte d'abord : creuse un escalier.", c.raison());
+        assertNull(c.texteLong());
     }
 
     @Test
@@ -595,6 +607,7 @@ class CartesConsigneTest
         toutes.add(niveau2().action(Parcours.SOIN).action(Parcours.RECRUTEMENT).action(Parcours.MURAILLE).paye(Parcours.DOLEANCES, Parcours.GARNISON, Parcours.MURAILLES)
           .consigne());
         toutes.addAll(guerres());
+        toutes.add(acte2().fait(Cartes.ENFONCE, "oui").consigne());
         toutes.add(new E().fait(Cartes.SORTIE, "480").fait("dansLesMurs", "non").fait(Cartes.TERRAIN, "oui").consigne(false));
         toutes.add(new E().fait(Cartes.TERRAIN, "oui").consigne(false));
         final E apresFin = finAtteinte().paye(Parcours.FIN);

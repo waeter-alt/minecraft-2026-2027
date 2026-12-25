@@ -58,6 +58,28 @@ class TerrainLibreTest
         assertTrue(TerrainLibre.chercher(sol, -20, 0).getX() >= 24);
     }
 
+    /** The advised ground was the stone floor of a quarry, in a wooden fort (G3). */
+    @Test
+    void niCarriereNiCuvette()
+    {
+        assertNull(TerrainLibre.chercher((x, z) -> TerrainLibre.BATI, 0, 0));
+        final TerrainLibre.Sol trou = (x, z) -> Math.abs(x) <= 18 && Math.abs(z) <= 18 ? 60 : 70;
+        assertEquals(TerrainLibre.Avis.NON, TerrainLibre.avis(trou, 0, 0));
+        // A slope on one side only: a valley's edge is fine
+        assertEquals(TerrainLibre.Avis.OUI, TerrainLibre.avis((x, z) -> x > 18 ? 70 : 60, 0, 0));
+    }
+
+    /** The arrow vanished 70 blocks from its goal, traded for the clearing he was crossing (G3). */
+    @Test
+    void leTerrainMontreReste()
+    {
+        assertEquals(TerrainLibre.Avis.INCONNU, TerrainLibre.avis((x, z) -> x > 8 ? TerrainLibre.INUTILISABLE : 64, 0, 0));
+        assertTrue(!TerrainLibre.aChanger(TerrainLibre.Avis.INCONNU, 70));
+        assertTrue(!TerrainLibre.aChanger(TerrainLibre.Avis.OUI, 135));
+        assertTrue(TerrainLibre.aChanger(TerrainLibre.Avis.NON, 70));
+        assertTrue(TerrainLibre.aChanger(TerrainLibre.Avis.OUI, 201));
+    }
+
     @Test
     void rienSurUnePenteNiDansLEau()
     {

@@ -178,15 +178,6 @@ public final class InterregneHud
     public static void setInfluence(final long value, final long delta, final int colony)
     {
         influenceColony = colony;
-        setInfluence(value, delta);
-    }
-
-    /**
-     * Same, keeping the colony already known. Only until {@code PoliticsNetwork} passes the colony.
-     */
-    @Deprecated(forRemoval = true)
-    public static void setInfluence(final long value, final long delta)
-    {
         influence = value;
         if (delta != 0)
         {

@@ -167,6 +167,8 @@ public final class WarAssaults
         // hands this out first (see WallBreach), so no légionnaire or archer ever reaches a building target while
         // it's still standing.
         WallBreach wallBreach;
+        /** Where that wall was opened, once it is: the way in for a troop that lost its way (see {@link #debloquer}). */
+        BlockPos breche;
         // Troops that came out of the attacker's garrison, by entity id: the living ones go back to it when the
         // assault ends, the dead ones are lost.
         final Map<Integer, Marched> marched = new HashMap<>();
@@ -685,6 +687,50 @@ public final class WarAssaults
         return false;
     }
 
+    /**
+     * Puts a troop that neither moves, fights nor batters back on its way. MineColonies' own stuck handler waits two minutes,
+     * and every try at a player's wall starts that wait again: a légionnaire stood 11 minutes on the edge of a ravine, and
+     * the assault ended on the clock. First back to the breach (the rally point while the wall stands: nobody jumps a wall
+     * still up), then, if it stalls there too with the wall open, in front of the building the band is on.
+     */
+    private static void debloquer(final Assault assault, final ServerLevel level)
+    {
+        for (final int id : assault.troopIds)
+        {
+            if (!(level.getEntity(id) instanceof AssaultTroop troop) || !troop.isAlive())
+            {
+                continue;
+            }
+            final BlockPos cible = assignedTarget(troop);
+            if (cible == null || isCaptureTarget(troop, cible))
+            {
+                continue;
+            }
+            final int blocages = troop.blocages(20);
+            if (blocages == 0)
+            {
+                continue;
+            }
+            BlockPos vers = assault.breche != null ? assault.breche : assault.rallyPoint;
+            if (blocages > 1 && assault.wallBreach == null)
+            {
+                final IBuilding building = assault.defender.getBuildingManager().getBuilding(cible);
+                if (building != null)
+                {
+                    vers = siegeSpot(level, building, cible, vers, occupiedStands(troop)).stand();
+                }
+            }
+            final BlockPos at = BlockPosUtil.findAround(level, vers, 6, 4, BlockPosUtil.SOLID_AIR_POS_SELECTOR);
+            if (at == null)
+            {
+                continue;
+            }
+            InterregneMod.LOGGER.info("[war] troupe {} bloquée en {}, remise en {}", id, troop.blockPosition().toShortString(), at.toShortString());
+            troop.getNavigation().stop();
+            troop.teleportTo(at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D);
+        }
+    }
+
     /** Pushes the assault's deadline back after progress, never past {@link #CLOCK_CAP} from now; returns what was added. */
     private static long addTime(final Assault assault, final long ticks)
     {
@@ -779,6 +825,7 @@ public final class WarAssaults
         {
             return false;
         }
+        troop.avance();
         final boolean isWall = assault.wallBreach != null && hut.equals(assault.wallBreach.center());
         // The wall can be breached under fire; a building can't lose structure while a guard fights near it.
         if (!isWall && assault.defender.getWorld() instanceof ServerLevel held && guardHolds(assault, held, hut))
@@ -1035,7 +1082,7 @@ public final class WarAssaults
         }
         level.playSound(null, hut, net.minecraft.world.level.block.SoundType.STONE.getBreakSound(),
           net.minecraft.sounds.SoundSource.HOSTILE, 3.0F, 0.6F);
-        announce(assault, "§cLa muraille est percée§r.");
+        announceParCamp(assault, "§aLa muraille de " + assault.defender.getName() + " est percée§r.", "§cLa muraille est percée§r.");
         removeBar(assault, hut);
         assault.structure.remove(hut);
         assault.spTotal.remove(hut);
@@ -1044,6 +1091,7 @@ public final class WarAssaults
         assault.crackSamples.remove(hut);
         assault.lastEffectTick.remove(hut);
         assault.wallBreach = null;
+        assault.breche = breach.center();
         // Flagged for "Tout reconstruire" ({@link #onRebuildAll}) — the player's own wall-planner "Réparer" button
         // already fixes it without this flag (it just replays the unchanged trace), but the flag is what lets the
         // town hall screen show it needs fixing at all, and what lets one click cover it alongside ruined buildings.
@@ -1661,6 +1709,7 @@ public final class WarAssaults
                     if (level.getGameTime() % 20 == 0)
                     {
                         updateClock(assault, level, left);
+                        debloquer(assault, level);
                     }
                     if (level.getGameTime() % PRESENCE_STEP == 0)
                     {
@@ -2633,6 +2682,26 @@ public final class WarAssaults
     private static void announce(final Assault assault, final String line)
     {
         announce(assault, Component.literal(line));
+    }
+
+    /** The same news, good for one side and bad for the other. */
+    private static void announceParCamp(final Assault assault, final String attaque, final String defense)
+    {
+        if (assault.defender.getWorld() instanceof ServerLevel level)
+        {
+            for (final ServerPlayer player : level.getServer().getPlayerList().getPlayers())
+            {
+                if (assault.defender.getPermissions().isColonyMember(player))
+                {
+                    player.sendSystemMessage(Component.literal(defense));
+                }
+                else if (player.getUUID().equals(assault.commander) || assault.attacker.getPermissions().isColonyMember(player))
+                {
+                    player.sendSystemMessage(Component.literal(attaque));
+                }
+            }
+        }
+        InterregneMod.LOGGER.info("[war] {}", defense);
     }
 
     /** To the commander and the online members of both colonies. */

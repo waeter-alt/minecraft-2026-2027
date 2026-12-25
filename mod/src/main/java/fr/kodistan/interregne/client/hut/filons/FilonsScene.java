@@ -167,7 +167,7 @@ public final class FilonsScene
             graphics.fill(bx, by, bx + (int) Math.round(full * game.left()), by + bh, FilonsGame.GOLD);
         }
 
-        final String precision = "Précision " + game.accuracy() + " %";
+        final String precision = "Précision " + game.precision();
         final String record = "Record " + game.record();
         final int row2 = row1 + 11;
         graphics.drawString(font, precision, x + pad, row2, MUTED, true);
@@ -192,7 +192,7 @@ public final class FilonsScene
         final List<FormattedCharSequence> lines = new ArrayList<>();
         final String recordLine = game.newRecord() ? "Nouveau record !" : "Record : " + game.record();
         lines.addAll(font.split(Component.literal(recordLine), width - 12));
-        final List<FormattedCharSequence> rest = font.split(Component.literal("Précision " + game.accuracy() + " %  ·  bonus +" + game.bonusPercent() + " %"), width - 12);
+        final List<FormattedCharSequence> rest = font.split(Component.literal((game.shots() == 0 ? "" : "Précision " + game.precision() + "  ·  ") + "bonus +" + game.bonusPercent() + " %"), width - 12);
 
         final int bigH = Math.round(9 * scale);
         final int total = bigH + 6 + lines.size() * 11 + rest.size() * 10;

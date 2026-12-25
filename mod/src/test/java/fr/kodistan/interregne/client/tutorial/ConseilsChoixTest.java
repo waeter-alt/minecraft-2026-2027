@@ -349,6 +349,7 @@ class ConseilsChoixTest
         assertNull(Monde.geste(avec(neuf().ctx(false), "baguette", "3", "caleMonde", "oui")));
         // The warehouse's step keeps its gesture
         assertEquals(Monde.PRENDRE, Monde.geste(avec(new E().bati("townhall", 1).ctx(Parcours.STOCK), "baguette", "3")).texte());
+        assertNull(Monde.geste(avec(new E().bati("townhall", 1).ctx(Parcours.STOCK), "baguette", "3", "loin", "oui")), "à 245 blocs de chez soi");
     }
 
     @Test

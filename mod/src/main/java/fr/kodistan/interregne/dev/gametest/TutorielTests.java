@@ -868,7 +868,15 @@ public final class TutorielTests
         final var tete = net.minecraft.world.entity.EquipmentSlot.HEAD;
         final var torse = net.minecraft.world.entity.EquipmentSlot.CHEST;
         player.setItemSlot(tete, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLDEN_HELMET));
+        // A full hotbar: the sword takes the place of the stone one, which goes to the bag
+        for (int i = 0; i < 9; i++)
+        {
+            player.getInventory().setItem(i, new net.minecraft.world.item.ItemStack(i == 1 ? net.minecraft.world.item.Items.STONE_SWORD : net.minecraft.world.item.Items.STONE_PICKAXE));
+        }
         check(helper, Messager.equiper(player), "rien remis la première fois");
+        check(helper, player.getInventory().getItem(1).is(net.minecraft.world.item.Items.IRON_SWORD), "l'épée n'est pas dans la barre");
+        check(helper, player.getInventory().countItem(net.minecraft.world.item.Items.STONE_SWORD) == 1, "l'épée en pierre est perdue");
+        check(helper, player.getInventory().countItem(net.minecraft.world.item.Items.STONE_PICKAXE) == 8, "un outil est perdu");
         check(helper, player.getItemBySlot(torse).is(net.minecraft.world.item.Items.IRON_CHESTPLATE), "le plastron n'est pas porté");
         check(helper, player.getItemBySlot(tete).is(net.minecraft.world.item.Items.GOLDEN_HELMET), "son casque a été remplacé");
         check(helper, player.getInventory().countItem(net.minecraft.world.item.Items.IRON_HELMET) == 1, "le casque offert est perdu");

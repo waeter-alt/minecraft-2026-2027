@@ -8,6 +8,7 @@ import fr.kodistan.interregne.arena.ArenaDimensions;
 import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.economy.CoinItem;
 import fr.kodistan.interregne.economy.Wallet;
+import fr.kodistan.interregne.ecurie.Montures;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -270,7 +271,9 @@ public final class DeathRule
         final Component summary = SUMMARIES.remove(event.getEntity().getUUID());
         if (summary != null)
         {
-            event.getEntity().sendSystemMessage(summary);
+            final Component cheval = event.getEntity() instanceof ServerPlayer player ? Montures.apresLaMort(player) : null;
+            event.getEntity().sendSystemMessage(cheval == null ? summary : summary.copy().append(
+              Component.literal("\n  ").append(cheval).withStyle(style -> style.withBold(false).withColor(ChatFormatting.GREEN))));
         }
     }
 

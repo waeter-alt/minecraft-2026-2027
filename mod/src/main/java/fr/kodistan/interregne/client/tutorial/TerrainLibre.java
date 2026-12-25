@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.jetbrains.annotations.Nullable;
@@ -20,10 +21,12 @@ import java.lang.ref.WeakReference;
  */
 final class TerrainLibre
 {
-    /** A chunk not received yet, or a forbidden spot: no ground there at all. */
+    /** A chunk not received yet: nothing known. */
     static final int INUTILISABLE = Integer.MIN_VALUE;
     static final int EAU = INUTILISABLE + 1;
     static final int ARBRE = INUTILISABLE + 2;
+    /** Not the ground nature left: planks, a quarry's stone, the inside of a structure of the world. */
+    static final int BATI = INUTILISABLE + 3;
     static final int RAYON = 144;
     private static final int PAS = 8;
     /** Half the side of the ground wanted. */
@@ -35,6 +38,9 @@ final class TerrainLibre
     /** Of the ground wanted: a lone tree or two, a puddle. */
     private static final int ARBRES_MAX = COTE * COTE * 8 / 100;
     private static final int EAU_MAX = COTE * COTE * 2 / 100;
+    private static final int BATI_MAX = EAU_MAX;
+    /** How far out the ground around is looked at: higher than the ground wanted on most sides, it is a hollow. */
+    private static final int BORD = DEMI + 8;
     /** What a block of the way through water, or under trees, counts more than one in the open. */
     private static final double COUT_EAU = 3;
     private static final double COUT_ARBRE = 1;
@@ -44,10 +50,19 @@ final class TerrainLibre
     /** Reached: no arrow any more until he walks this far away. */
     private static final int ARRIVE = 12;
     private static final int REPARTI = 150;
+    /** The ground shown is given up this far from it: he went another way. */
+    private static final int LACHE = 200;
+
+    enum Avis
+    {
+        OUI, NON,
+        /** Part of it is out of the loaded chunks. */
+        INCONNU
+    }
 
     interface Sol
     {
-        /** The ground's height, or {@link #EAU}, {@link #ARBRE}, {@link #INUTILISABLE}. */
+        /** The ground's height, or {@link #EAU}, {@link #ARBRE}, {@link #BATI}, {@link #INUTILISABLE}. */
         int hauteur(int x, int z);
 
         /** Whether the rules let a town be founded here. */
@@ -111,11 +126,11 @@ final class TerrainLibre
                     return ClientFondation.refus(level, x, z) == null;
                 }
             };
-            final BlockPos vu = chercher(sol, ici.getX(), ici.getZ());
-            // The one shown stays unless another is much closer: the arrow must not jump about while he walks
-            if (vu == null || cible == null || !convient(sol, cible.getX(), cible.getZ()) || plat(vu, ici) < plat(cible, ici) / 2)
+            final Avis avis = cible == null ? Avis.NON : avis(sol, cible.getX(), cible.getZ());
+            if (aChanger(avis, cible == null ? 0 : plat(cible, ici)))
             {
-                cible = vu;
+                final BlockPos vu = chercher(sol, ici.getX(), ici.getZ());
+                cible = vu != null || avis == Avis.NON ? vu : cible;
             }
         }
         if (cible != null && plat(cible, ici) < ARRIVE)
@@ -124,6 +139,15 @@ final class TerrainLibre
             cible = null;
         }
         return cible;
+    }
+
+    /**
+     * The ground shown stays until it proves bad or is left far behind. Traded for a nearer one, it was given up for the clearing
+     * he was crossing, « reached » at once: no arrow any more for 150 blocks (G3).
+     */
+    static boolean aChanger(final Avis avis, final double distance)
+    {
+        return avis == Avis.NON || distance > LACHE;
     }
 
     private static double plat(final BlockPos a, final BlockPos b)
@@ -139,7 +163,13 @@ final class TerrainLibre
         }
         final int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
         final BlockState haut = level.getBlockState(new BlockPos(x, y - 1, z));
-        return !haut.getFluidState().isEmpty() ? EAU : haut.is(BlockTags.LEAVES) || haut.is(BlockTags.LOGS) ? ARBRE : y;
+        return !haut.getFluidState().isEmpty() ? EAU : haut.is(BlockTags.LEAVES) || haut.is(BlockTags.LOGS) ? ARBRE
+                 : !naturel(haut) || ClientFondation.dansUneStructure(x, z) ? BATI : y;
+    }
+
+    private static boolean naturel(final BlockState haut)
+    {
+        return haut.is(BlockTags.DIRT) || haut.is(BlockTags.SAND) || haut.is(BlockTags.SNOW) || haut.is(BlockTags.TERRACOTTA) || haut.is(Blocks.GRAVEL) || haut.is(Blocks.CLAY);
     }
 
     /** The suitable ground around (x, z) with the shortest and easiest way, its centre, or null. */
@@ -172,7 +202,7 @@ final class TerrainLibre
     /** Every column of the search read once: the grounds looked at overlap a lot. */
     private static Sol lire(final Sol sol, final int x, final int z)
     {
-        final int bord = RAYON + DEMI;
+        final int bord = RAYON + BORD;
         final int n = 2 * bord / MAILLE + 1;
         final int[] lu = new int[n * n];
         for (int i = 0; i < n; i++)
@@ -221,6 +251,13 @@ final class TerrainLibre
 
     static boolean convient(final Sol sol, final int x, final int z)
     {
+        return avis(sol, x, z) == Avis.OUI;
+    }
+
+    static Avis avis(final Sol sol, final int x, final int z)
+    {
+        boolean inconnu = false;
+        int bati = 0;
         int bas = Integer.MAX_VALUE;
         int haut = Integer.MIN_VALUE;
         int arbres = 0;
@@ -230,11 +267,12 @@ final class TerrainLibre
             for (int dz = -DEMI; dz <= DEMI; dz += MAILLE)
             {
                 final int y = sol.hauteur(x + dx, z + dz);
-                if (y == INUTILISABLE || y == EAU && ++eau > EAU_MAX || y == ARBRE && ++arbres > ARBRES_MAX)
+                if (y == EAU && ++eau > EAU_MAX || y == ARBRE && ++arbres > ARBRES_MAX || y == BATI && ++bati > BATI_MAX)
                 {
-                    return false;
+                    return Avis.NON;
                 }
-                if (y == EAU || y == ARBRE)
+                inconnu |= y == INUTILISABLE;
+                if (y <= BATI)
                 {
                     continue;
                 }
@@ -242,10 +280,33 @@ final class TerrainLibre
                 haut = Math.max(haut, y);
                 if (haut - bas > DENIVELE)
                 {
-                    return false;
+                    return Avis.NON;
                 }
             }
         }
-        return sol.permis(x, z) && sol.permis(x - MARGE, z) && sol.permis(x + MARGE, z) && sol.permis(x, z - MARGE) && sol.permis(x, z + MARGE);
+        if (!sol.permis(x, z) || !sol.permis(x - MARGE, z) || !sol.permis(x + MARGE, z) || !sol.permis(x, z - MARGE) || !sol.permis(x, z + MARGE))
+        {
+            return Avis.NON;
+        }
+        return inconnu ? Avis.INCONNU : cuvette(sol, x, z, haut) ? Avis.NON : Avis.OUI;
+    }
+
+    /** Whether the ground just around stands higher on most sides: a quarry's bottom, a hole. */
+    private static boolean cuvette(final Sol sol, final int x, final int z, final int haut)
+    {
+        int connus = 0;
+        int parois = 0;
+        for (int d = -BORD; d <= BORD; d += 2 * MAILLE)
+        {
+            for (final int y : new int[] {sol.hauteur(x + d, z - BORD), sol.hauteur(x + d, z + BORD), sol.hauteur(x - BORD, z + d), sol.hauteur(x + BORD, z + d)})
+            {
+                if (y > BATI)
+                {
+                    connus++;
+                    parois += y > haut + DENIVELE ? 1 : 0;
+                }
+            }
+        }
+        return parois * 2 > connus;
     }
 }

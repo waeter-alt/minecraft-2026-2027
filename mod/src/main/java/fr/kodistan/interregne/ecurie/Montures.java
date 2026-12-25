@@ -751,6 +751,24 @@ public final class Montures
         return null;
     }
 
+    /** What became of their horse, for a player who wakes after a death; null without one. */
+    @Nullable
+    public static Component apresLaMort(final ServerPlayer player)
+    {
+        final Monture monture = disponible() ? EcurieData.get(player.server).de(player.getUUID()).active() : null;
+        if (monture == null)
+        {
+            return null;
+        }
+        if (monture.reste(maintenant(player.server)) > 0)
+        {
+            return Component.literal(seRepose(monture, player.server));
+        }
+        // During an assault the whistle is refused
+        return interdit(player) != null ? Component.literal(monture.nom() + " est sauf.")
+                 : Component.literal(monture.nom() + " est sauf : siffle-le, touche ").append(Component.keybind("key.icys-better-horses.call")).append(".");
+    }
+
     private static String seRepose(final Monture monture, final MinecraftServer server)
     {
         return monture.nom() + " se repose encore : " + Ecuries.duree((monture.reste(maintenant(server)) + 19) / 20) + ".";

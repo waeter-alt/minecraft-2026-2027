@@ -358,6 +358,14 @@ public final class FilonsGame
     }
 
     /**
+     * Precision as the player reads it: nothing to measure before a shot.
+     */
+    public String precision()
+    {
+        return shots == 0 ? "—" : accuracy() + " %";
+    }
+
+    /**
      * The bonus this game would give, as the server works it out ({@link MineTuning#bonusPercent}).
      */
     public int bonusPercent()

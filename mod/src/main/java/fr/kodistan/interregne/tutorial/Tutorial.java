@@ -1264,9 +1264,15 @@ public final class Tutorial
         WAND_MISSING.remove(player.getUUID());
     }
 
+    /** The build wand, AIR without its mod. */
+    static Item baguette()
+    {
+        return BuiltInRegistries.ITEM.get(WAND);
+    }
+
     static boolean hasWand(final ServerPlayer player)
     {
-        final Item wand = BuiltInRegistries.ITEM.get(WAND);
+        final Item wand = baguette();
         if (wand == Items.AIR)
         {
             return true;

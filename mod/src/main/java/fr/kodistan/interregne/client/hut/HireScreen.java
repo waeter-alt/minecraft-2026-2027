@@ -433,8 +433,13 @@ public final class HireScreen extends ParchmentScreen
 
         final int textW = cx - x - 30;
         graphics.drawString(font, Component.literal(fit(citizen.getName(), textW)).withStyle(ChatFormatting.BOLD), x + 24, y + 3, Palette.INK, false);
-        graphics.drawString(font, fit((current == null ? "Sans emploi" : current) + " · " + home(citizen), textW), x + 24, y + 13,
-          current == null ? Palette.GREEN : Palette.MUTED, false);
+        final List<String> lines = LigneCandidat.de(current, home(citizen), showEmployed);
+        final String line = lines.stream().filter(each -> font.width(each) <= textW).findFirst().orElse(lines.getLast());
+        graphics.drawString(font, fit(line, textW), x + 24, y + 13, current == null ? Palette.GREEN : Palette.MUTED, false);
+        if (!line.equals(lines.getFirst()) && Ui.inside(mouseX, mouseY, x + 24, y + 3, textW, 19))
+        {
+            hint = lines.getFirst();
+        }
         return y + ROW_H;
     }
 

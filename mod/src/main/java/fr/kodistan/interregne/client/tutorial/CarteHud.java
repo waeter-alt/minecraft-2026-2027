@@ -184,6 +184,12 @@ public final class CarteHud
         return out;
     }
 
+    /** The boxes of the arrow and its label at this frame. */
+    public static List<int[]> fleches()
+    {
+        return fleches;
+    }
+
     /** The central plate of a change of task at this frame, or null. */
     @Nullable
     static int[] boitePlaque()
@@ -402,52 +408,36 @@ public final class CarteHud
         // Against its wall, or its gesture on screen: no edge arrow either (verif-t3, 010: « 1 bloc » beside « Ouvrir l'hôtel de ville »)
         if (cible != null && !WorldArrows.cachee(cible))
         {
-            // Never over the card nor the central plate (P9)
-            final List<int[]> obstacles = new ArrayList<>(boites());
-            // Nor on the names over the roofs, nor the G tab
-            obstacles.addAll(fr.kodistan.interregne.client.colony.BuildingNames.boites());
-            if (InterregneHud.onglets() != null)
-            {
-                obstacles.add(InterregneHud.onglets());
-            }
-            // Never on the hearts, the food or the hotbar (naif-5b, 033, 105, 114)
-            obstacles.add(barreBox(width, height));
-            // Nor on the action bar line, where the city's games write their timer and score (j2-capitale, 102-115)
-            obstacles.add(new int[] {width / 2 - 160, height - 82, width / 2 + 160, height - 54});
-            // Nor on the counters of the top right corner (UiShot: « Marchand de chevaux · 16 blocs » ran into the gold)
-            for (final InterregneHud.Compteur each : InterregneHud.Compteur.values())
-            {
-                final int[] zone = InterregneHud.zone(each);
-                if (zone != null && zone[2] > 0)
-                {
-                    obstacles.add(new int[] {zone[0], zone[1], zone[0] + zone[2], zone[1] + zone[3]});
-                }
-            }
-            // Never under a banner (T10)
-            for (final int[] each : new int[][] {Bandeaux.boitePetit(), Bandeaux.boiteGrand(), LimiteHud.boite(), GesteHud.boite()})
-            {
-                if (each != null)
-                {
-                    obstacles.add(each);
-                }
-            }
+            final List<int[]> occupees = ZonesReservees.occupees(minecraft, width, height);
+            final List<int[]> obstacles = ZonesReservees.toutes(minecraft, width, height);
             final String type = GesteHud.cibleType();
             final String sortie = libelleSortie(cible);
             final boolean porte = repere == null && !cible.equals(ClientTutorial.cibleMonde());
-            final String libelle = porte ? "Porte · " + blocs(WorldArrows.distance(cible)) : repere != null ? ClientTutorial.repereNom() + " · " + blocs(WorldArrows.distance(cible)) : sortie != null ? sortie
-              : (type == null ? "" : (Cartes.RIVALE.equals(type) ? ClientTutorial.nomRivale() : fr.kodistan.interregne.client.tutorial.conseils.Monde.titre(type)) + " · ")
-                + blocs(WorldArrows.distance(cible));
-            // The dealer's own name floats over his head: under the arrow, the distance is enough
-            final String court = cible.equals(PremierChevalClient.cible()) && WorldArrows.distance(cible) < 32 ? blocs(WorldArrows.distance(cible)) : libelle;
-            if (cible.equals(PremierChevalClient.cible()))
+            final String libelle = porte ? nomEtBlocs("Porte", WorldArrows.distance(cible)) : repere != null ? nomEtBlocs(ClientTutorial.repereNom(), WorldArrows.distance(cible))
+              : sortie != null ? sortie : type == null ? blocs(WorldArrows.distance(cible))
+                : nomEtBlocs(Cartes.RIVALE.equals(type) ? ClientTutorial.nomRivale() : fr.kodistan.interregne.client.tutorial.conseils.Monde.titre(type), WorldArrows.distance(cible));
+            // Somebody whose own name floats over his head: close by, the distance is enough, and his name stays readable
+            final int distance = WorldArrows.distance(cible);
+            final BlockPos tete = cible.equals(PremierChevalClient.cible()) ? cible
+                                    : Cartes.MESSAGER.equals(type) && cible.equals(ClientTutorial.cibleMonde()) ? cible.above() : null;
+            final boolean nomme = tete != null && distance < 32;
+            final String court = nomme ? blocs(distance) : libelle;
+            boolean enVue = false;
+            if (nomme)
             {
-                final double[] nom = WorldArrows.ecran(new Vec3(cible.getX() + 0.5, cible.getY() + 1.35, cible.getZ() + 0.5));
+                final double[] nom = WorldArrows.ecran(new Vec3(tete.getX() + 0.5, tete.getY() + 1.35, tete.getZ() + 0.5));
                 if (nom != null)
                 {
                     obstacles.add(new int[] {(int) (nom[0] * width) - 40, (int) (nom[1] * height) - 6, (int) (nom[0] * width) + 40, (int) (nom[1] * height) + 6});
                 }
+                enVue = surEcran(WorldArrows.ecran(Vec3.atCenterOf(tete)));
             }
-            edgeArrow(g, font, width, height, minecraft, WorldArrows.pointeDessinee(cible), libelle, court, obstacles);
+            // He is right there on screen: an arrow at its edge, for a tip just above it, was drawn over his face (G9)
+            if (!enVue || surEcran(WorldArrows.ecran(WorldArrows.pointeDessinee(cible))))
+            {
+                edgeArrow(g, font, width, height, minecraft, WorldArrows.pointeDessinee(cible), WorldArrows.hauteurDessinee(cible) * height, libelle, court,
+                  occupees, obstacles);
+            }
         }
         if (rendu != null)
         {
@@ -563,7 +553,7 @@ public final class CarteHud
             return ctx.avecFaits(Map.of(Cartes.TERRAIN, terrain));
         }
         // The same test as the world arrow and the edge arrow: the card names the arrow only while one is drawn
-        return ctx.avecFaits(Map.of("cible", type, "distanceCible", Integer.toString(WorldArrows.distance(cible)), "fleche", WorldArrows.cachee(cible) ? "non" : "oui"));
+        return ctx.avecFaits(Map.of(Cartes.ENFONCE, ClientTutorial.enfonce(cible) ? "oui" : "non", "cible", type, "distanceCible", Integer.toString(WorldArrows.distance(cible)), "fleche", WorldArrows.cachee(cible) ? "non" : "oui"));
     }
 
     /**
@@ -688,23 +678,33 @@ public final class CarteHud
     {
         if (PremierChevalClient.cible() != null)
         {
-            return "Marchand de chevaux · " + blocs(WorldArrows.distance(cible));
+            return nomEtBlocs("Marchand de chevaux", WorldArrows.distance(cible));
         }
         final int sortie = ClientTutorial.sortieCite();
         if (cible.equals(ClientTutorial.terrain()))
         {
-            return "Terrain dégagé · " + blocs(WorldArrows.distance(cible));
+            return nomEtBlocs("Terrain dégagé", WorldArrows.distance(cible));
         }
         if (sortie <= 0)
         {
             return null;
         }
-        return ClientTutorial.dansLesMurs() ? "Pont-levis · " + blocs(WorldArrows.distance(cible)) : blocs(sortie);
+        return ClientTutorial.dansLesMurs() ? nomEtBlocs("Pont-levis", WorldArrows.distance(cible)) : blocs(sortie);
     }
 
-    static String blocs(final int blocs)
+    private static boolean surEcran(@Nullable final double[] ecran)
     {
-        return blocs + (blocs > 1 ? " blocs" : " bloc");
+        return ecran != null && ecran[0] > 0.02 && ecran[0] < 0.98 && ecran[1] > 0.02 && ecran[1] < 0.98;
+    }
+
+    private static String blocs(final int blocs)
+    {
+        return ArrowAim.blocs(blocs);
+    }
+
+    private static String nomEtBlocs(final String nom, final int blocs)
+    {
+        return ArrowAim.nomEtBlocs(nom, blocs);
     }
 
     /**
@@ -713,22 +713,34 @@ public final class CarteHud
      * small arrow beside the box of the HUD that hides it.
      */
     private static void edgeArrow(final GuiGraphics graphics, final Font font, final int width, final int height, final Minecraft minecraft, final Vec3 target,
-      final String distance, final String court, final List<int[]> obstacles)
+      final double haut, final String distance, final String court, final List<int[]> occupees, final List<int[]> obstacles)
     {
         final double[] ecran = WorldArrows.ecran(target);
-        if (ecran != null && ecran[0] > 0.02 && ecran[0] < 0.98 && ecran[1] > 0.02 && ecran[1] < 0.98)
+        if (surEcran(ecran))
         {
             final double px = ecran[0] * width;
             final double py = ecran[1] * height;
             // Under the card or a banner, the world arrow does not show: another points at it. Over the bottom of the screen
             // its body stands clear: a second one, sideways, said « turn right » of a goal straight ahead (G9)
-            for (final int[] box : obstacles)
+            for (final int[] box : occupees)
             {
-                if (box[3] < height - 60 && px > box[0] - 4 && px < box[2] + 4 && py > box[1] - 4 && py < box[3] + 4)
+                if (box[3] >= height - 60 || !PlaceFleche.couverte(px, py, haut, box))
+                {
+                    continue;
+                }
+                if (py < box[3])
                 {
                     versLaBoite(graphics, font, width, height, px, py, box, distance, obstacles);
                     return;
                 }
+                // Only its tip comes out below: the same arrow again, whole, under the box
+                final float cy = box[3] + PlaceFleche.FLECHE / 2f + 9;
+                if (PlaceFleche.libre(PlaceFleche.boite((float) px, cy), obstacles))
+                {
+                    pointe(graphics, (float) px, cy, Math.PI / 2);
+                    obstacles.add(PlaceFleche.boite((float) px, cy));
+                }
+                break;
             }
             final int[] label = PlaceFleche.sous(px, py, font.width(court), width, height, obstacles);
             if (label != null)
@@ -788,13 +800,18 @@ public final class CarteHud
     private static void petiteFleche(final GuiGraphics graphics, final Font font, final int width, final int height, final float cx, final float cy, final double angle,
       final String distance)
     {
+        pointe(graphics, cx, cy, angle);
+        etiquette(graphics, font, PlaceFleche.texte(cx, cy, Math.cos(angle), Math.sin(angle), font.width(distance), width, height), distance);
+    }
+
+    private static void pointe(final GuiGraphics graphics, final float cx, final float cy, final double angle)
+    {
         final double cos = Math.cos(angle);
         final double sin = Math.sin(angle);
         final float bounce = 2 * (0.5f + 0.5f * Mth.sin(Util.getMillis() / 160f));
         Dessin.fleche(graphics, cx + (float) cos * bounce, cy + (float) sin * bounce, PlaceFleche.FLECHE + 4, (float) angle, HALO, HALO);
         Dessin.fleche(graphics, cx + (float) cos * bounce, cy + (float) sin * bounce, PlaceFleche.FLECHE, (float) angle, Dessin.GOLD, Dessin.GOLD_EDGE);
         fleches.add(PlaceFleche.boite(cx, cy));
-        etiquette(graphics, font, PlaceFleche.texte(cx, cy, cos, sin, font.width(distance), width, height), distance);
     }
 
     private static void etiquette(final GuiGraphics graphics, final Font font, final int[] label, final String distance)
@@ -802,14 +819,6 @@ public final class CarteHud
         graphics.fill(label[0], label[1], label[2], label[3], HALO);
         graphics.drawString(font, distance, label[0] + 2, label[1] + 2, Dessin.GOLD, false);
         fleches.add(label);
-    }
-
-    /**
-     * The vanilla hotbar with the hearts, armour and food rows above it ({@code left, top, right, bottom}).
-     */
-    private static int[] barreBox(final int width, final int height)
-    {
-        return new int[] {width / 2 - 91, height - 50, width / 2 + 91, height};
     }
 
     private static boolean hits(final int[] a, final int[] box)

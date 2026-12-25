@@ -8,14 +8,18 @@ import fr.kodistan.interregne.cite.shop.ShopkeeperEntity;
 import fr.kodistan.interregne.network.MessagerPayload;
 import fr.kodistan.interregne.politics.Membership;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.Tiers;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -66,12 +70,65 @@ public final class Messager implements ShopBehaviour
             {
                 player.setItemSlot(place, stack);
             }
-            else if (!player.getInventory().add(stack))
+            else if (item == Items.IRON_SWORD)
             {
-                player.drop(stack, false);
+                epee(player, stack);
+            }
+            else
+            {
+                ranger(player, stack);
             }
         }
         return true;
+    }
+
+    /** Into the hotbar, in place of what is missed the least there, which goes to the bag. */
+    private static void epee(final ServerPlayer player, final ItemStack epee)
+    {
+        final Inventory sac = player.getInventory();
+        final int[] rangs = new int[Inventory.getSelectionSize()];
+        for (int i = 0; i < rangs.length; i++)
+        {
+            rangs[i] = rang(sac.getItem(i));
+        }
+        final int place = PlaceDansLaBarre.pour(rangs);
+        if (place < 0)
+        {
+            ranger(player, epee);
+            return;
+        }
+        final ItemStack avant = sac.getItem(place);
+        sac.setItem(place, epee);
+        if (!avant.isEmpty())
+        {
+            ranger(player, avant);
+        }
+    }
+
+    private static int rang(final ItemStack stack)
+    {
+        if (stack.isEmpty())
+        {
+            return PlaceDansLaBarre.VIDE;
+        }
+        if (stack.getItem() instanceof SwordItem sword)
+        {
+            return stack.isEnchanted() || sword.getTier().getAttackDamageBonus() >= Tiers.IRON.getAttackDamageBonus() ? PlaceDansLaBarre.INTOUCHABLE
+                     : PlaceDansLaBarre.MOINS_BONNE;
+        }
+        if (stack.is(Tutorial.baguette()))
+        {
+            return PlaceDansLaBarre.INTOUCHABLE;
+        }
+        return stack.isDamageableItem() || stack.has(DataComponents.FOOD) ? PlaceDansLaBarre.UTILE : PlaceDansLaBarre.DIVERS;
+    }
+
+    private static void ranger(final ServerPlayer player, final ItemStack stack)
+    {
+        if (!player.getInventory().add(stack))
+        {
+            player.drop(stack, false);
+        }
     }
 
     @Nullable

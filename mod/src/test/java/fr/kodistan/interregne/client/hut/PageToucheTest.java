@@ -10,7 +10,7 @@ class PageToucheTest
     private static PageTouche page(final String id, final boolean guerre, final boolean autreVille)
     {
         final Parcours.Objectif o = Parcours.byId(id);
-        return PageTouche.de(o, o.taches().isEmpty() ? null : o.taches().get(0), guerre, autreVille);
+        return PageTouche.de(o, o.taches().isEmpty() ? null : o.taches().get(0), null, guerre, autreVille);
     }
 
     @Test
@@ -24,11 +24,22 @@ class PageToucheTest
         assertEquals(PageTouche.ENSEMBLE, page(Parcours.STOCK, false, false));
     }
 
+    /** « Recrute 3 soldats » opened the hub, where nothing speaks of soldiers (G12); the messenger may ask for one too. */
+    @Test
+    void lesSoldatsSontALAcademie()
+    {
+        final Parcours.Objectif garnison = Parcours.byId(Parcours.GARNISON);
+        assertEquals(PageTouche.SOLDATS, PageTouche.de(garnison, garnison.taches().get(garnison.taches().size() - 1), "combatacademy", false, false));
+        final Parcours.Objectif defense = Parcours.byId(Parcours.DEFENSE);
+        assertEquals(PageTouche.SOLDATS, PageTouche.de(defense, defense.taches().get(0), "combatacademy", false, false));
+        assertEquals(PageTouche.DIPLOMATIE, PageTouche.de(garnison, garnison.taches().get(0), "combatacademy", true, false));
+    }
+
     @Test
     void horsTutoLaDiplomatieSaufSansAutreVille()
     {
-        assertEquals(PageTouche.DIPLOMATIE, PageTouche.de(null, null, false, true));
-        assertEquals(PageTouche.ENSEMBLE, PageTouche.de(null, null, false, false));
+        assertEquals(PageTouche.DIPLOMATIE, PageTouche.de(null, null, null, false, true));
+        assertEquals(PageTouche.ENSEMBLE, PageTouche.de(null, null, null, false, false));
         assertEquals(PageTouche.DIPLOMATIE, page(Parcours.FIN, false, true));
         assertEquals(PageTouche.ENSEMBLE, page(Parcours.RELAIS, false, false));
     }
@@ -37,6 +48,6 @@ class PageToucheTest
     void enGuerreToujoursLaDiplomatie()
     {
         assertEquals(PageTouche.DIPLOMATIE, page(Parcours.STOCK, true, true));
-        assertEquals(PageTouche.DIPLOMATIE, PageTouche.de(null, null, true, false));
+        assertEquals(PageTouche.DIPLOMATIE, PageTouche.de(null, null, null, true, false));
     }
 }

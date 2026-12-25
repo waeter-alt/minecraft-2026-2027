@@ -89,11 +89,24 @@ public final class DiplomacyKey
             if (colony instanceof IColonyView view && view.getTownHall() != null)
             {
                 final boolean tuto = ClientTutorial.actif();
-                switch (PageTouche.de(tuto ? ClientTutorial.suivi() : null, tuto ? ClientTutorial.tache() : null, attendu(view), ClientTutorial.autreVille(view)))
+                switch (PageTouche.de(tuto ? ClientTutorial.suivi() : null, tuto ? ClientTutorial.tache() : null, tuto ? ClientTutorial.aOuvrir() : null,
+                  attendu(view), ClientTutorial.autreVille(view)))
                 {
                     case MEMBRES -> fr.kodistan.interregne.client.hut.membres.MembresScreen.open(view.getTownHall(), null);
                     case INTENDANCE -> ColonyHubScreen.openOn(view.getTownHall(), ColonyHubScreen.Page.INTENDANCE);
                     case DIPLOMATIE -> ColonyHubScreen.openOn(view.getTownHall(), ColonyHubScreen.Page.DIPLOMACY);
+                    case SOLDATS ->
+                    {
+                        final com.minecolonies.api.colony.buildings.views.IBuildingView academie = ClientTutorial.building("combatacademy");
+                        if (academie != null && academie.getBuildingLevel() > 0)
+                        {
+                            academie.openGui(false);
+                        }
+                        else
+                        {
+                            ColonyHubScreen.openOn(view.getTownHall(), ColonyHubScreen.Page.OVERVIEW);
+                        }
+                    }
                     case ENSEMBLE -> ColonyHubScreen.openOn(view.getTownHall(), ColonyHubScreen.Page.OVERVIEW);
                 }
                 return;

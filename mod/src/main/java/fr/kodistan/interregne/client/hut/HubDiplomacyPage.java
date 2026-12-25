@@ -349,7 +349,7 @@ final class HubDiplomacyPage
                             : "Guerre ouverte";
             if (entry.campaign() == fr.kodistan.interregne.network.DiplomacySyncPayload.CAMPAIGN_MARCHING)
             {
-                detail = attacker ? "Tes troupes marchent sur elle" : "Ses troupes marchent sur toi";
+                detail = attacker ? (rivale ? "Tes troupes t'attendent devant elle" : "Tes troupes marchent sur elle") : "Ses troupes marchent sur toi";
             }
             else if (entry.campaign() == fr.kodistan.interregne.network.DiplomacySyncPayload.CAMPAIGN_ASSAULTING)
             {

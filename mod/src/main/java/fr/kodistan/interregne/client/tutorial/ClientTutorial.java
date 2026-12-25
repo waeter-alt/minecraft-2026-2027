@@ -431,6 +431,54 @@ public final class ClientTutorial
         return level.getChunkSource().hasChunk(x >> 4, z >> 4);
     }
 
+    private static long     reliefLu;
+    private static BlockPos reliefCible;
+    private static boolean  enfonce;
+
+    /** Whether he stands at the bottom of a ravine or in a cave, this goal far above ({@link Relief}). */
+    static boolean enfonce(final BlockPos cible)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || minecraft.level == null)
+        {
+            return false;
+        }
+        final long now = net.minecraft.Util.getMillis();
+        if (now - reliefLu >= 500 || !cible.equals(reliefCible))
+        {
+            reliefLu = now;
+            reliefCible = cible;
+            final BlockPos ici = minecraft.player.blockPosition();
+            final int[] autour = new int[8];
+            for (int i = 0; i < 8; i++)
+            {
+                autour[i] = solSousLesArbres(ici.getX() + (int) Math.round(Math.cos(i * Math.PI / 4) * 10), ici.getZ() + (int) Math.round(Math.sin(i * Math.PI / 4) * 10));
+            }
+            enfonce = Relief.enfonce(ici.getY(), cible.getY(), autour);
+        }
+        return enfonce;
+    }
+
+    private static int solSousLesArbres(final int x, final int z)
+    {
+        final net.minecraft.client.multiplayer.ClientLevel level = Minecraft.getInstance().level;
+        if (!charge(level, x, z))
+        {
+            return Integer.MIN_VALUE;
+        }
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1, z);
+        for (int i = 0; i < 40; i++)
+        {
+            final net.minecraft.world.level.block.state.BlockState etat = level.getBlockState(pos);
+            if (!etat.is(net.minecraft.tags.BlockTags.LEAVES) && !etat.is(net.minecraft.tags.BlockTags.LOGS) && etat.blocksMotion())
+            {
+                break;
+            }
+            pos.move(net.minecraft.core.Direction.DOWN);
+        }
+        return pos.getY() + 1;
+    }
+
     /** The clear ground the arrow leads to while the player looks for where to found (G3), or null. */
     @Nullable
     static BlockPos terrain()
