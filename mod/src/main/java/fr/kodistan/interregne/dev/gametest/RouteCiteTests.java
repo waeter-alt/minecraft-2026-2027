@@ -14,6 +14,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -106,5 +107,36 @@ public final class RouteCiteTests
             }
             helper.succeed();
         });
+    }
+
+    /**
+     * An end moved to the bridge stands on its ground even when nobody is near: read on an unloaded chunk, the height is
+     * the bottom of the world, and no imperial road ever found a way there.
+     */
+    @GameTest(template = "empty", batch = "routeCite", timeoutTicks = 200)
+    public static void anEndMovedToAnUnloadedBridgeStandsOnItsGround(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final Empire empire = Empire.get(level.getServer());
+        final CityZone avant = empire.cityZone();
+        final BlockPos loin = helper.absolutePos(new BlockPos(1, 1, 1)).offset(6000, 0, 6000);
+        empire.setCityZone(CityZone.square(OW, loin.getX(), loin.getZ(), 2));
+        final int[] pont = RouteCite.bridgeEnd(empire.cityZone(), CiteGarde.marge());
+        final boolean charge = level.hasChunk(pont[0] >> 4, pont[1] >> 4);
+        final BlockPos moved = RouteCite.horsDesTerres(level, loin);
+        empire.setCityZone(avant);
+        if (charge)
+        {
+            helper.fail("set-up: the bridge's end must lie in a chunk not loaded yet");
+            return;
+        }
+        level.getChunk(pont[0] >> 4, pont[1] >> 4);
+        final int sol = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pont[0], pont[1]) - 1;
+        if (moved.getY() != sol)
+        {
+            helper.fail("the end must stand on the ground, at " + sol + ", got " + moved.toShortString());
+            return;
+        }
+        helper.succeed();
     }
 }

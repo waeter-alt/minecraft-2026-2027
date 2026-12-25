@@ -242,6 +242,8 @@ public final class RouteCite
             return at;
         }
         final int[] out = bridgeEnd(zone, marge);
+        // On an unloaded chunk getHeight answers the bottom of the world: no road would ever reach that end
+        level.getChunk(out[0] >> 4, out[1] >> 4);
         final int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, out[0], out[1]) - 1;
         return new BlockPos(out[0], y, out[1]);
     }
