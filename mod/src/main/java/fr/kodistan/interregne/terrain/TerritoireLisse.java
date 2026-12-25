@@ -79,6 +79,8 @@ public final class TerritoireLisse
     private static final int PASSES_MAX = 6;
     /** L'eau d'un marais jusqu'à cette profondeur est une flaque à combler. */
     private static final int FLAQUE = 12;
+    /** Le plancher d'une cabane sur pilotis est à moins de blocs que cela de son sol. */
+    private static final int PILOTIS = 9;
 
     private static boolean force;
     private static boolean abonne;
@@ -435,6 +437,9 @@ public final class TerritoireLisse
         private final int[] pied;
         /** Colonnes dont les racines partent avec le palétuvier. */
         private final boolean[] racine;
+        /** Le bas de ce qui est bâti au-dessus du sol d'un marais ; 0 ailleurs. */
+        private final int[] dessous;
+        private final boolean[] pilotis;
         private int passeBalai;
         /** Plus un arbre à abattre : le sol peut bouger. */
         private boolean abattu;
@@ -458,6 +463,8 @@ public final class TerritoireLisse
             creuse = new boolean[n];
             pied = new int[n];
             racine = new boolean[n];
+            dessous = new int[n];
+            pilotis = new boolean[n];
             libre = new boolean[n];
             for (int cx = zone.minX() >> 4; cx <= zone.maxX() >> 4; cx++)
             {
@@ -506,6 +513,7 @@ public final class TerritoireLisse
                     }
                     if (file.isEmpty())
                     {
+                        pilotis();
                         phase = Phase.CALCUL;
                     }
                 }
@@ -537,6 +545,7 @@ public final class TerritoireLisse
                         {
                             abattu = true;
                             deraciner();
+                            sousLesPilotis();
                             aEcrire();
                             break;
                         }
@@ -674,6 +683,10 @@ public final class TerritoireLisse
                         sol[i] = Terrain.through(level, x, z, null).ground();
                         // Rien de naturel dessous (un pont, une île bâtie) : le sol n'a pas à la rejoindre
                         grille.construit()[i] = sol[i] > level.getMinBuildHeight() && !level.getBlockState(pos.set(x, sol[i], z)).isAir();
+                        if (grille.construit()[i] && marais(pos))
+                        {
+                            dessous[i] = dessous(x, z, sol[i]);
+                        }
                     }
                     if (libre[i] && !Lissage.arbreGarde(x, z, zone.cx(), zone.cz(), zone.rayon()))
                     {
@@ -723,6 +736,94 @@ public final class TerritoireLisse
             grille.eau()[i] = eau != Integer.MIN_VALUE;
             grille.marais()[i] = grille.eau()[i] && eau - y <= FLAQUE && marais(pos.setY(eau));
             sol[i] = Math.max(y, eau);
+        }
+
+        /** La hauteur du premier bloc bâti au-dessus du sol. */
+        private int dessous(final int x, final int z, final int depuis)
+        {
+            final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, depuis, z);
+            for (int y = depuis + 1; y <= depuis + PILOTIS; y++)
+            {
+                final var s = level.getBlockState(pos.setY(y));
+                if (s.getFluidState().isEmpty() && !Terrain.clearable(level, pos, s))
+                {
+                    return y;
+                }
+            }
+            return 0;
+        }
+
+        /**
+         * Une cabane de marais sur ses pilotis : le sol rejoint son plancher, pas le fond du marais. Tout autour remblayé, elle
+         * restait dans une cuvette sèche de cinq blocs (contre-visite 6).
+         */
+        private void pilotis()
+        {
+            final boolean[] vue = new boolean[dessous.length];
+            for (int depart = 0; depart < dessous.length; depart++)
+            {
+                if (dessous[depart] == 0 || vue[depart])
+                {
+                    continue;
+                }
+                final List<Integer> bati = new ArrayList<>(List.of(depart));
+                vue[depart] = true;
+                int plancher = Integer.MAX_VALUE;
+                int enLAir = 0;
+                for (int k = 0; k < bati.size(); k++)
+                {
+                    final int i = bati.get(k);
+                    if (dessous[i] > sol[i] + 1)
+                    {
+                        enLAir++;
+                        plancher = Math.min(plancher, dessous[i]);
+                    }
+                    final int x = i % largeur;
+                    for (final int v : new int[] {x > 0 ? i - 1 : -1, x < largeur - 1 ? i + 1 : -1, i - largeur, i + largeur})
+                    {
+                        if (v >= 0 && v < dessous.length && dessous[v] != 0 && !vue[v])
+                        {
+                            vue[v] = true;
+                            bati.add(v);
+                        }
+                    }
+                }
+                if (enLAir * 4 >= bati.size() * 3)
+                {
+                    for (final int i : bati)
+                    {
+                        pilotis[i] = true;
+                        sol[i] = Math.max(sol[i], plancher - 1);
+                    }
+                }
+            }
+        }
+
+        private void sousLesPilotis()
+        {
+            final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            for (int i = 0; i < pilotis.length; i++)
+            {
+                final int x = zone.minX() + i % largeur;
+                final int z = zone.minZ() + i / largeur;
+                if (!pilotis[i] || !level.hasChunk(x >> 4, z >> 4))
+                {
+                    continue;
+                }
+                for (int y = sol[i]; y > level.getMinBuildHeight(); y--)
+                {
+                    final var s = level.getBlockState(pos.set(x, y, z));
+                    if (Terrain.natural(s) && !Terrain.clearable(level, pos, s) && s.getFluidState().isEmpty())
+                    {
+                        break;
+                    }
+                    if (Terrain.clearable(level, pos, s) || !s.getFluidState().isEmpty())
+                    {
+                        level.setBlock(pos, (y == sol[i] && level.getBlockState(pos.above()).isAir() ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState(),
+                          Terrassier.DRAPEAUX);
+                    }
+                }
+            }
         }
 
         /** Les racines des palétuviers abattus partent, l'eau reprend sa place. */

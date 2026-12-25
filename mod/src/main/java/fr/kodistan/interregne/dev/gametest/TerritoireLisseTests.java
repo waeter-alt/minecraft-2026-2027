@@ -220,6 +220,51 @@ public final class TerritoireLisseTests
         }
     }
 
+    /** Contre-visite 6 : autour d'une cabane de marais sur pilotis, le sol remonté laissait une cuvette de cinq blocs. */
+    @GameTest(template = "empty", batch = "territoire_pilotis", timeoutTicks = 100)
+    public static void cabaneSurPilotisSansCuvette(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos o = helper.absolutePos(new BlockPos(1, BAS, 1));
+        final int h = o.getY();
+        final var avant = level.getBiome(o.offset(19, 0, 0));
+        final var marais = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME)
+                             .getHolderOrThrow(net.minecraft.world.level.biome.Biomes.SWAMP);
+        try
+        {
+            terrain(level, o, (dx, dz) -> dx > 9 ? h - 5 : h);
+            net.minecraft.server.commands.FillBiomeCommand.fill(level, o.offset(10, -8, -9), o.offset(27, 6, 9), marais);
+            for (int dx = 17; dx <= 22; dx++)
+            {
+                for (int dz = -3; dz <= 3; dz++)
+                {
+                    level.setBlock(o.offset(dx, -1, dz), Blocks.SPRUCE_PLANKS.defaultBlockState(), DRAPEAUX);
+                    level.setBlock(o.offset(dx, 2, dz), Blocks.SPRUCE_PLANKS.defaultBlockState(), DRAPEAUX);
+                    for (int y = -4; y < -1 && (dx == 17 || dx == 22) && Math.abs(dz) == 3; y++)
+                    {
+                        level.setBlock(o.offset(dx, y, dz), Blocks.OAK_LOG.defaultBlockState(), DRAPEAUX);
+                    }
+                }
+            }
+            lisser(level, o, o.getX(), o.getZ(), h, 14, 30).finir(level.getServer().getTickCount(), false);
+            for (int dx = 9; dx <= 16; dx++)
+            {
+                check(sol(level, o, dx, 0) >= h - 2, "cuvette devant la cabane, à " + dx + " : " + (sol(level, o, dx, 0) - h));
+            }
+            for (int y = -5; y <= -2; y++)
+            {
+                check(!level.getBlockState(o.offset(19, y, 0)).isAir(), "vide resté sous le plancher, à " + y);
+            }
+            check(level.getBlockState(o.offset(19, -1, 0)).is(Blocks.SPRUCE_PLANKS), "le plancher a disparu");
+            helper.succeed();
+        }
+        finally
+        {
+            net.minecraft.server.commands.FillBiomeCommand.fill(level, o.offset(10, -8, -9), o.offset(27, 6, 9), avant);
+            vider(level, o);
+        }
+    }
+
     /**
      * La vraie chaîne : une ville fondée (événement de MineColonies), son hôtel de ville enregistré, les travaux partent tout
      * seuls, étalés sur les ticks. Les chunks que le monde de GameTest n'a pas chargés sont abandonnés au bout de 60 s : le

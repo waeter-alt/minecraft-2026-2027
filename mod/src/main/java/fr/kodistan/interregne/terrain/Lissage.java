@@ -576,7 +576,9 @@ public final class Lissage
                     {
                         final double loin = Math.min(1, pas[v] / (double) REPRISE);
                         final double hotel = Math.clamp((Math.hypot(v % g.largeur() - cx, v / g.largeur() - cz) - SOCLE) / DOUX, 0, 1);
-                        but[v] += (plein[v] - but[v]) * (1 - loin * loin * (3 - 2 * loin)) * hotel;
+                        // Le monde plus bas que la construction ne creuse pas un fossé devant elle
+                        final double monde = Math.max(plein[v], Math.min(but[v], vers[v]));
+                        but[v] += (monde - but[v]) * (1 - loin * loin * (3 - 2 * loin)) * hotel;
                         if (pas[v] <= ABORDS)
                         {
                             but[v] = Math.clamp(but[v], vers[v] - (pas[v] - 1), vers[v] + (pas[v] - 1));
