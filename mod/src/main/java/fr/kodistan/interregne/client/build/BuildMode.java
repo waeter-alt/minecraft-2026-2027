@@ -151,6 +151,7 @@ public final class BuildMode
     /** How long the view follows the site by itself, once ordered: the ground levelled under it moves the camera too. */
     private static final double MONTRER_S = 3;
     private static double aMontrer;
+    private static int videAuDessus;
     /** How long after the order a red line of the server is taken for its refusal. */
     private static final long REFUS_MS = 5000;
     /** The second click of a double click on « Construire » would land on « Quitter », which takes its place. */
@@ -837,6 +838,7 @@ public final class BuildMode
         chantier = footprint();
         aMontrer = MONTRER_S;
         range = RenderingCache.removeBlueprint(key);
+        videAuDessus = range == null || range.getBlueprint() == null ? 0 : videAuDessus(range.getBlueprint());
         encore = autre;
         placed = false;
         checks = List.of();
@@ -862,7 +864,24 @@ public final class BuildMode
         aMontrer = 0;
     }
 
-    /** The corners of the site being watched, from its ground up (a quarry's pit does not count), or null without a plan. */
+    /** The empty layers at the top of a plan: all the levels have the size of the last one. */
+    private static int videAuDessus(final com.ldtteam.structurize.blueprints.v1.Blueprint plan)
+    {
+        for (int y = plan.getSizeY() - 1; y > 0; y--)
+        {
+            for (final BlockPos pos : BlockPos.betweenClosed(0, y, 0, plan.getSizeX() - 1, y, plan.getSizeZ() - 1))
+            {
+                final var state = plan.getBlockState(pos);
+                if (state != null && !state.isAir() && !(state.getBlock() instanceof com.ldtteam.structurize.blocks.schematic.BlockSubstitution))
+                {
+                    return plan.getSizeY() - 1 - y;
+                }
+            }
+        }
+        return 0;
+    }
+
+    /** The corners of the building going up, from its ground up (a quarry's pit does not count), or null without a plan. */
     @Nullable
     static List<Vec3> coinsDuChantier()
     {
@@ -870,7 +889,7 @@ public final class BuildMode
         {
             return null;
         }
-        final double haut = Math.max(surface.getY(), chantier.maxY()) + 1;
+        final double haut = Math.max(surface.getY(), chantier.maxY() - videAuDessus) + 1;
         final List<Vec3> coins = new ArrayList<>();
         for (final double y : new double[] {surface.getY(), haut})
         {
