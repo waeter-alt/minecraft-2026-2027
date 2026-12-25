@@ -1,7 +1,7 @@
 package fr.kodistan.interregne.tutorial;
 
+import fr.kodistan.interregne.terrain.AncreSol;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
-import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import com.ldtteam.structurize.storage.StructurePacks;
 import com.minecolonies.api.IMinecoloniesAPI;
 import com.minecolonies.api.colony.IColony;
@@ -623,7 +623,7 @@ public final class Rivale
         final int z = site.getZ() - plan.getSizeZ() / 2 + offset.getZ();
         level.getChunk(x >> 4, z >> 4);
         final int ground = Terrain.probe(level, site.getX(), site.getZ()).ground();
-        return new BlockPos(x, ground + BlueprintTagUtils.getGroundAnchorOffset(plan, 1), z);
+        return new BlockPos(x, ground + AncreSol.decalage(plan), z);
     }
 
     /** A blueprint path at another level: « …/townhall2.blueprint » to « …/townhall1.blueprint ». */

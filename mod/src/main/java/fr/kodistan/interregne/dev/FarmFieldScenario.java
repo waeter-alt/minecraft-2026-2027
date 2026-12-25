@@ -1,8 +1,8 @@
 package fr.kodistan.interregne.dev;
 
+import fr.kodistan.interregne.terrain.AncreSol;
 import com.ldtteam.structurize.api.RotationMirror;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
-import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import com.ldtteam.structurize.blueprints.v1.BlueprintUtil;
 import com.ldtteam.structurize.storage.StructurePackMeta;
 import com.ldtteam.structurize.storage.StructurePacks;
@@ -670,7 +670,7 @@ public class FarmFieldScenario implements Scenario
     private static BlockPos findSpot(final ServerLevel level, final IColony colony, final Blueprint blueprint, final List<AABB> taken)
     {
         // Where a player's build tool puts the hut (BuildMode.load): the plan's groundlevel layer on the ground block
-        final int anchorHeight = BlueprintTagUtils.getGroundAnchorOffset(blueprint, 1);
+        final int anchorHeight = AncreSol.decalage(blueprint);
         final BlockPos c = colony.getCenter();
         for (int r = 16; r <= 110; r += 4)
         {

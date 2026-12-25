@@ -453,21 +453,29 @@ public final class BuildModeScreen extends Screen
         final boolean show = open && y + full <= height - PAD;
         final int h = show ? full : 6 + 12 + 6 - 4;
         card(graphics, PAD, y, w, h);
+        // No room below (the brush's card is tall): the list opens beside, else the click did nothing
+        final int beside = open && !show ? PAD + w + GAP : -1;
+        if (beside >= 0)
+        {
+            final int listH = Math.min(full - 14, height - 2 * PAD);
+            card(graphics, beside, PAD, w, listH);
+        }
         Anchors.mark(Anchors.BUILD_KEYS, PAD, y, w, h);
         final boolean hover = Ui.inside(mouseX, mouseY, PAD, y, w, 18);
         graphics.drawString(font, "Raccourcis", PAD + 6, y + 6, hover ? Palette.INK : Palette.MUTED, false);
-        graphics.drawString(font, show ? "v" : ">", PAD + w - 6 - font.width(">"), y + 6, hover ? Palette.INK : Palette.MUTED, false);
+        graphics.drawString(font, open ? "v" : ">", PAD + w - 6 - font.width(">"), y + 6, hover ? Palette.INK : Palette.MUTED, false);
         add(PAD, y, w, 18, () -> helpOpen = !open);
-        if (show)
+        if (open)
         {
-            int ry = y + 6 + 14;
+            final int left = show ? PAD : beside;
+            int ry = show ? y + 6 + 14 : PAD + 6;
             for (int i = 0; i < rows.size(); i++)
             {
-                final int caps = keycaps(graphics, PAD + 6, ry, rows.get(i)[0]);
+                final int caps = keycaps(graphics, left + 6, ry, rows.get(i)[0]);
                 final List<FormattedCharSequence> lines = texts.get(i);
                 for (int l = 0; l < lines.size(); l++)
                 {
-                    graphics.drawString(font, lines.get(l), PAD + 6 + caps + 4, ry + 2 + l * 10, Palette.INK, false);
+                    graphics.drawString(font, lines.get(l), left + 6 + caps + 4, ry + 2 + l * 10, Palette.INK, false);
                 }
                 ry += ROW + (Math.max(1, lines.size()) - 1) * 10;
             }
@@ -973,7 +981,7 @@ public final class BuildModeScreen extends Screen
         final int gardees = ClientTerra.gardees();
         if (gardees > 0)
         {
-            return gardees + (gardees > 1 ? " colonnes gardées" : " colonne gardée") + " : on a construit dessus";
+            return gardees + (gardees > 1 ? " colonnes gardées" : " colonne gardée") + " : modifiée" + (gardees > 1 ? "s" : "") + " depuis";
         }
         // Partie j2 : un geste d'un bloc ne se voyait pas
         final int deplaces = TerraTool.deplaces();
@@ -1035,7 +1043,7 @@ public final class BuildModeScreen extends Screen
         // Taille   [−] 7 [+]
         graphics.drawString(font, "Taille", x, cy + 3, Palette.MUTED, false);
         final String valeur = Integer.toString(TerraTool.diametre());
-        final int valeurW = Math.max(font.width("21"), font.width(valeur)) + 8;
+        final int valeurW = Math.max(font.width("33"), font.width(valeur)) + 8;
         final int plusX = x + inner - 14;
         final int valeurX = plusX - TOGGLE_GAP - valeurW;
         final int moinsX = valeurX - TOGGLE_GAP - 14;
@@ -1046,15 +1054,14 @@ public final class BuildModeScreen extends Screen
         fr.kodistan.interregne.client.dev.PlayDriver.seen("Plus grand", plusX, cy + 1, 14, 12, true);
         cy += TOGGLE_H + TOGGLE_GAP;
 
-        // Annuler   Rétablir
-        final boolean libre = !TerraTool.occupe();
+        // Annuler   Rétablir : clickable while one runs, the server takes them in turn
         final int half = (inner - TOGGLE_GAP) / 2;
         final int annulables = TerraTool.annulables();
         final int retablissables = TerraTool.retablissables();
         button(graphics, mouseX, mouseY, x, cy, half, TOGGLE_H, "Annuler", Ui.ButtonStyle.SECONDARY,
-          libre && annulables > 0, TerraTool::annuler);
+          annulables > 0, TerraTool::annuler);
         button(graphics, mouseX, mouseY, x + half + TOGGLE_GAP, cy, inner - half - TOGGLE_GAP, TOGGLE_H, "Rétablir",
-          Ui.ButtonStyle.SECONDARY, libre && retablissables > 0, TerraTool::retablir);
+          Ui.ButtonStyle.SECONDARY, retablissables > 0, TerraTool::retablir);
         cy += TOGGLE_H + TOGGLE_GAP;
 
         for (final FormattedCharSequence line : layout.etat())
@@ -1080,7 +1087,8 @@ public final class BuildModeScreen extends Screen
         {
             return;
         }
-        final String text = TerraTool.hachuree() ? "Hachuré rouge : la brosse n'y touche pas (bâtiment, eau, hors de ta ville)"
+        final String refus = TerraTool.refus();
+        final String text = refus != null ? refus
           : TerraTool.mode() == Brosse.Mode.ELEVER ? "Élever : clic gauche · Creuser : clic droit"
             : terraIcones ? MODE_NAMES[modeIndex(TerraTool.mode())] : null;
         if (text != null)
@@ -1442,9 +1450,10 @@ public final class BuildModeScreen extends Screen
      * The brush's keys: Ctrl+Z undoes, Ctrl+Y and Ctrl+Shift+Z redo (read by the letter, so AZERTY's Z works), 1 2 3 pick the
      * mode, the up and down arrows and the keypad's + and − change the size. True when the key was the tool's.
      */
-    private boolean terraKey(final int keyCode, final int scanCode)
+    private boolean terraKey(final int keyCode, final int scanCode, final int modifiers)
     {
-        if (hasControlDown() && toucheZ(keyCode, scanCode))
+        final boolean ctrl = hasControlDown() || (modifiers & (net.minecraft.client.Minecraft.ON_OSX ? GLFW.GLFW_MOD_SUPER : GLFW.GLFW_MOD_CONTROL)) != 0;
+        if (ctrl && toucheZ(keyCode, scanCode))
         {
             if (hasShiftDown())
             {
@@ -1456,7 +1465,7 @@ public final class BuildModeScreen extends Screen
             }
             return true;
         }
-        if (hasControlDown() && touche(keyCode, scanCode, "y", GLFW.GLFW_KEY_Y))
+        if (ctrl && touche(keyCode, scanCode, "y", GLFW.GLFW_KEY_Y))
         {
             TerraTool.retablir();
             return true;
@@ -1517,7 +1526,7 @@ public final class BuildModeScreen extends Screen
                 if (BuildMode.forTerra())
                 {
                     // Shift is read now only: held for the whole gesture or not at all
-                    TerraTool.appuyer(0, hasShiftDown());
+                    TerraTool.appuyer(0, hasShiftDown(), AerialCamera.ray(mouseX / (double) width, mouseY / (double) height));
                 }
                 else if (BuildMode.placed())
                 {
@@ -1556,7 +1565,7 @@ public final class BuildModeScreen extends Screen
                 // The right button digs here: the catalogue is behind its button and Escape
                 if (!overUi(mouseX, mouseY))
                 {
-                    TerraTool.appuyer(1, hasShiftDown());
+                    TerraTool.appuyer(1, hasShiftDown(), AerialCamera.ray(mouseX / (double) width, mouseY / (double) height));
                 }
             }
             else if (!BuildMode.forSupplies())
@@ -1680,7 +1689,7 @@ public final class BuildModeScreen extends Screen
             {
             }
         }
-        if (BuildMode.forTerra() && terraKey(keyCode, scanCode))
+        if (BuildMode.forTerra() && terraKey(keyCode, scanCode, modifiers))
         {
             return true;
         }

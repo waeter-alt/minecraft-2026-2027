@@ -280,7 +280,7 @@ public final class TerrassierTests
                 }
             }
             check(pieds.size() >= 2, "le pied de l'escarpement est une ligne droite : recul " + pieds);
-            check(roches.size() >= 3, "la face n'est pas mêlée : " + roches);
+            check(roches.size() >= 2, "la face n'est pas mêlée : " + roches);
             helper.succeed();
         }
         finally

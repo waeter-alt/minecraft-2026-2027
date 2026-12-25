@@ -1,0 +1,219 @@
+Ancient Athens|military/barrackstowerlower	4
+Ancient Athens|military/lighthouse	5
+Cavern|megahall/chickenherder	7
+Cavern|megahall/cook	2
+Cavern|megahall/cowboy	7
+Cavern|megahall/dyer	8
+Cavern|megahall/lumberjack	8
+Cavern|megahall/netherworker	4
+Cavern|megahall/rabbithutch	7
+Cavern|megahall/sawmill	8
+Cavern|megahall/shepherd	7
+Cavern|megahall/swineherder	7
+Colonial|fundamentals/althouse	3
+Colonial|luxury/altbakery	5
+Colonial|luxury/cookery	3
+Colonial|military/altguardtower	3
+Dark Oak Treehouse|carpentry/fletcher	5
+Dark Oak Treehouse|education/library	5
+Dark Oak Treehouse|education/school	5
+Dark Oak Treehouse|fundamentals/builder	5
+Dark Oak Treehouse|fundamentals/cook	5
+Dark Oak Treehouse|fundamentals/lumberjack	5
+Dark Oak Treehouse|fundamentals/residence	5
+Dark Oak Treehouse|fundamentals/tavern	5
+Dark Oak Treehouse|horticulture/composter	5
+Dark Oak Treehouse|horticulture/farmer	5
+Dark Oak Treehouse|horticulture/florist	5
+Dark Oak Treehouse|husbandry/beekeeper	5
+Dark Oak Treehouse|husbandry/chickenherder	5
+Dark Oak Treehouse|husbandry/cowboy	5
+Dark Oak Treehouse|husbandry/rabbithutch	5
+Dark Oak Treehouse|husbandry/shepherd	5
+Dark Oak Treehouse|husbandry/swineherder	5
+Dark Oak Treehouse|luxury/alchemist	5
+Dark Oak Treehouse|luxury/baker	7
+Dark Oak Treehouse|luxury/concretemixer	5
+Dark Oak Treehouse|luxury/dyer	5
+Dark Oak Treehouse|luxury/glassblower	5
+Dark Oak Treehouse|masonry/crusher	5
+Dark Oak Treehouse|masonry/stonemason	5
+Dark Oak Treehouse|masonry/stonesmeltery	5
+Dark Oak Treehouse|metallurgy/blacksmith	5
+Dark Oak Treehouse|metallurgy/mechanic	5
+Dark Oak Treehouse|metallurgy/smeltery	5
+Dark Oak Treehouse|military/archery	6
+Dark Oak Treehouse|military/combatacademy	6
+Dark Oak Treehouse|military/guardtower	5
+Dark Oak Treehouse|mystic/mysticalsite	5
+Dark Oak Treehouse|storage/deliveryman	5
+Dark Oak Treehouse|storage/warehouse	5
+Desert Oasis|masonry/sifter	5
+Fortress|fundamentals/mineguard	2
+Incan|education/university	8
+Incan|husbandry/rabbithutch	0
+Jungle Treehouse|carpentry/sawmill	9
+Jungle Treehouse|education/library	12
+Jungle Treehouse|education/school	5
+Jungle Treehouse|education/university	9
+Jungle Treehouse|fundamentals/altresidence	3
+Jungle Treehouse|fundamentals/builder	9
+Jungle Treehouse|fundamentals/cook	9
+Jungle Treehouse|fundamentals/hospital	5
+Jungle Treehouse|fundamentals/lumberjack	9
+Jungle Treehouse|fundamentals/residence	5
+Jungle Treehouse|horticulture/composter	9
+Jungle Treehouse|horticulture/farmer	9
+Jungle Treehouse|horticulture/florist	5
+Jungle Treehouse|husbandry/chickenherder	9
+Jungle Treehouse|husbandry/cowboy	9
+Jungle Treehouse|husbandry/shepherd	8
+Jungle Treehouse|husbandry/swineherder	9
+Jungle Treehouse|luxury/cookery	2
+Jungle Treehouse|luxury/dyeralt	9
+Jungle Treehouse|luxury/glassblower	9
+Jungle Treehouse|masonry/crusher	9
+Jungle Treehouse|masonry/sifter	10
+Jungle Treehouse|masonry/stonemason	9
+Jungle Treehouse|masonry/stonesmeltery	9
+Jungle Treehouse|metallurgy/blacksmith	9
+Jungle Treehouse|metallurgy/smeltery	5
+Jungle Treehouse|military/archery	9
+Jungle Treehouse|military/barracks	12
+Jungle Treehouse|military/combatacademy	9
+Jungle Treehouse|military/guardalt	5
+Jungle Treehouse|military/guardtower	9
+Jungle Treehouse|storage/deliveryman	5
+Jungle Treehouse|storage/warehouse	9
+Medieval Birch|carpentry/altsawmill	3
+Medieval Birch|education/library	2
+Medieval Birch|education/school	3
+Medieval Birch|fundamentals/altcook	2
+Medieval Birch|fundamentals/alttownhall	2
+Medieval Birch|fundamentals/hospital	3
+Medieval Birch|fundamentals/townhall	2
+Medieval Birch|horticulture/composter	4
+Medieval Birch|horticulture/florist	2
+Medieval Birch|horticulture/plantation	5
+Medieval Birch|husbandry/altchickenherder	2
+Medieval Birch|husbandry/chickenherder	3
+Medieval Birch|husbandry/rabbithutch	2
+Medieval Birch|husbandry/shepherd	2
+Medieval Birch|luxury/concretemixer	2
+Medieval Birch|military/barracks	5
+Medieval Birch|mystic/graveyard	4
+Medieval Birch|mystic/mysticalsite	3
+Medieval Birch|storage/altwarehouse	3
+Medieval Dark Oak|carpentry/altsawmill	3
+Medieval Dark Oak|education/library	3
+Medieval Dark Oak|education/school	3
+Medieval Dark Oak|fundamentals/altcook	2
+Medieval Dark Oak|fundamentals/altresidence	2
+Medieval Dark Oak|fundamentals/alttownhall	3
+Medieval Dark Oak|fundamentals/cook	2
+Medieval Dark Oak|fundamentals/hospital	3
+Medieval Dark Oak|fundamentals/residence	2
+Medieval Dark Oak|fundamentals/townhall	2
+Medieval Dark Oak|horticulture/composter	4
+Medieval Dark Oak|horticulture/florist	2
+Medieval Dark Oak|horticulture/plantation	5
+Medieval Dark Oak|husbandry/altchickenherder	2
+Medieval Dark Oak|husbandry/chickenherder	3
+Medieval Dark Oak|husbandry/rabbithutch	2
+Medieval Dark Oak|husbandry/shepherd	2
+Medieval Dark Oak|luxury/concretemixer	2
+Medieval Dark Oak|military/barracks	5
+Medieval Dark Oak|mystic/graveyard	4
+Medieval Dark Oak|mystic/mysticalsite	3
+Medieval Dark Oak|storage/altwarehouse	3
+Medieval Oak|carpentry/altsawmill	3
+Medieval Oak|education/altlibrary	3
+Medieval Oak|education/library	6
+Medieval Oak|education/school	3
+Medieval Oak|education/university	2
+Medieval Oak|fundamentals/altcook	2
+Medieval Oak|fundamentals/alttownhall	3
+Medieval Oak|fundamentals/grachtenpand	3
+Medieval Oak|fundamentals/hospital	3
+Medieval Oak|fundamentals/townhall	2
+Medieval Oak|horticulture/composter	4
+Medieval Oak|horticulture/florist	2
+Medieval Oak|horticulture/plantation	5
+Medieval Oak|husbandry/altchickenherder	2
+Medieval Oak|husbandry/chickenherder	3
+Medieval Oak|husbandry/rabbithutch	2
+Medieval Oak|husbandry/shepherd	2
+Medieval Oak|luxury/concretemixer	2
+Medieval Oak|metallurgy/altblacksmith	2
+Medieval Oak|military/barracks	5
+Medieval Oak|mystic/graveyard	4
+Medieval Oak|mystic/mysticalsite	3
+Medieval Oak|storage/altwarehouse	3
+Medieval Spruce|carpentry/altsawmill	3
+Medieval Spruce|education/altlibrary	3
+Medieval Spruce|education/library	3
+Medieval Spruce|education/school	3
+Medieval Spruce|education/university	2
+Medieval Spruce|fundamentals/altcook	2
+Medieval Spruce|fundamentals/altresidence	2
+Medieval Spruce|fundamentals/alttownhall	6
+Medieval Spruce|fundamentals/hospital	3
+Medieval Spruce|fundamentals/townhall	2
+Medieval Spruce|horticulture/composter	4
+Medieval Spruce|horticulture/florist	2
+Medieval Spruce|horticulture/plantation	5
+Medieval Spruce|husbandry/altchickenherder	2
+Medieval Spruce|husbandry/chickenherder	3
+Medieval Spruce|husbandry/rabbithutch	2
+Medieval Spruce|husbandry/shepherd	2
+Medieval Spruce|luxury/concretemixer	2
+Medieval Spruce|mystic/graveyard	4
+Medieval Spruce|mystic/mysticalsite	3
+Medieval Spruce|storage/altwarehouse	3
+Minecolonies Original|fundamentals/townhall	2
+Minecolonies Original|metallurgy/blacksmith	2
+Nordic Spruce|education/school	0
+Nordic Spruce|education/university	6
+Nordic Spruce|horticulture/plantation	0
+Nordic Spruce|husbandry/beekeeper	6
+Nordic Spruce|masonry/crusher	6
+Nordic Spruce|mystic/enchanter	6
+Space Wars|carpentry/sawmill	2
+Space Wars|education/university	10
+Space Wars|fundamentals/lumberjack	3
+Space Wars|husbandry/cowboy	3
+Space Wars|husbandry/swineherder	0
+Space Wars|masonry/crusher	4
+Space Wars|masonry/sifter	3
+Space Wars|metallurgy/blacksmith	6
+Space Wars|military/archery	3
+Space Wars|military/combatacademy	3
+Space Wars|mystic/enchanter	8
+Stalactite Caves|education/library	3
+Stalactite Caves|education/school	3
+Stalactite Caves|education/university	3
+Stalactite Caves|fundamentals/cook	3
+Stalactite Caves|fundamentals/residence	3
+Stalactite Caves|fundamentals/tavern	6
+Stalactite Caves|husbandry/chickenherder	2
+Stalactite Caves|husbandry/cowboy	2
+Stalactite Caves|husbandry/rabbithutch	2
+Stalactite Caves|husbandry/shepherd	2
+Stalactite Caves|husbandry/swineherder	2
+Stalactite Caves|luxury/baker	2
+Stalactite Caves|military/barrackstower	3
+Stalactite Caves|military/guardtower	4
+Stalactite Caves|mystic/enchanter	2
+Stalactite Caves|storage/warehouse	7
+Urban Birch|fundamentals/cook	2
+Urban Birch|fundamentals/hospital	2
+Urban Birch|fundamentals/townhall	2
+Urban Birch|masonry/crusher	4
+Urban Birch|masonry/sifter	3
+Urban Birch|masonry/stonesmeltery	2
+Warped Netherlands|husbandry/fisherman	5
+Warped Netherlands|masonry/crusher	5
+Warped Netherlands|masonry/stonemason	9
+Warped Netherlands|military/barracks	9
+Warped Netherlands|military/barrackstower	3
+Warped Netherlands|mystic/mysticalsite	2

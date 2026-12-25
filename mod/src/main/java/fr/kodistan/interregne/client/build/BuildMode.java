@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.client.build;
 
+import fr.kodistan.interregne.terrain.AncreSol;
 import com.ldtteam.structurize.api.RotationMirror;
 import com.ldtteam.structurize.api.constants.Constants;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
@@ -529,7 +530,7 @@ public final class BuildMode
         data.setRenderBlocksNice(true);
         data.setSolidSubstitutionOverride(Blocks.GRASS_BLOCK.defaultBlockState());
         pack = ref.pack();
-        anchorHeight = BlueprintTagUtils.getGroundAnchorOffset(blueprint, 1);
+        anchorHeight = AncreSol.decalage(blueprint);
         return true;
     }
 
