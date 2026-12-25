@@ -204,6 +204,12 @@ public final class Messager implements ShopBehaviour
         {
             return enVue;
         }
+        // Then on any side, still in sight: behind the town hall's fence, two blocks away, the player had to find the way round
+        final BlockPos autour = autour(level, ville, joueur.blockPosition(), 3, 10, ordre, joueur);
+        if (autour != null)
+        {
+            return autour;
+        }
         final BlockPos pres = autour(level, ville, joueur.blockPosition(), 3, 10, ordre, null);
         return pres != null ? pres : autour(level, ville, ville.getCenter(), 6, 24, ordre, null);
     }

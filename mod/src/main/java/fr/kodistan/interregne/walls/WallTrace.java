@@ -292,6 +292,27 @@ public final class WallTrace
         return cells;
     }
 
+    /** Whether a footprint meets a wall along this trace, in its whole thickness. */
+    public static boolean touche(final List<Point> points, final boolean closed, final int minX, final int minZ, final int maxX, final int maxZ)
+    {
+        final int demi = WallLevels.WIDTH / 2;
+        for (int i = 0; i < points.size(); i++)
+        {
+            if (i + 1 >= points.size() && !(closed && points.size() > 2))
+            {
+                break;
+            }
+            for (final Point p : line(points.get(i), points.get((i + 1) % points.size())))
+            {
+                if (p.x >= minX - demi && p.x <= maxX + demi && p.z >= minZ - demi && p.z <= maxZ + demi)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /**
      * Points as flat x, z pairs, for the network.
      */

@@ -356,6 +356,12 @@ final class PlacementCheck
                   PlacementOverlap.memesColonnes(box, voisin.existing()));
             }
         }
+        final var mur = fr.kodistan.interregne.client.walls.ClientWalls.of(colony);
+        if (mur != null && fr.kodistan.interregne.walls.WallTrace.touche(fr.kodistan.interregne.walls.WallTrace.unflat(mur.points()), mur.closed(),
+          placed.minX(), placed.minZ(), placed.maxX(), placed.maxZ()))
+        {
+            return "ta muraille";
+        }
         return null;
     }
 

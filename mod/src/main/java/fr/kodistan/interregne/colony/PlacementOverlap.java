@@ -72,6 +72,12 @@ public final class PlacementOverlap
                   .withStyle(ChatFormatting.RED);
             }
         }
+        // A depot put on a wall still being built left a hole in it, open for good
+        final var mur = world.getServer() == null ? null : fr.kodistan.interregne.walls.WallRegistry.get(world.getServer()).of(colony);
+        if (mur != null && fr.kodistan.interregne.walls.WallTrace.touche(mur.points(), mur.closed(), placed.minX(), placed.minZ(), placed.maxX(), placed.maxZ()))
+        {
+            return Component.literal("Impossible de construire ici : l'emprise touche ta muraille.").withStyle(ChatFormatting.RED);
+        }
         return null;
     }
 
