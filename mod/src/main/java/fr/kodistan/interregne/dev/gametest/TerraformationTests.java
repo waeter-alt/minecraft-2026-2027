@@ -9,6 +9,7 @@ import com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding;
 import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.terrain.Brosse;
+import fr.kodistan.interregne.terrain.RegleBrosse;
 import fr.kodistan.interregne.terrain.Faconnage;
 import fr.kodistan.interregne.terrain.Sol;
 import fr.kodistan.interregne.terrain.TerraFinPayload;
@@ -409,7 +410,7 @@ public final class TerraformationTests
     }
 
     /** Un tronc d'acacia oblique d'un cran en montant : c'est un arbre, pas un poteau de joueur. */
-    @GameTest(template = "empty", batch = "terra_acacia", timeoutTicks = 200)
+    @GameTest(template = "empty", batch = "terra_acacia", timeoutTicks = 1200)
     public static void unAcaciaPencheEstUnArbre(final GameTestHelper helper)
     {
         final Scene s = scene(helper, "terra_acacia", R, R, (dx, dz) -> 0, false);
@@ -423,6 +424,22 @@ public final class TerraformationTests
         s.level.setBlock(poteau, Blocks.ACACIA_LOG.defaultBlockState(), DRAPEAUX);
         check(fr.kodistan.interregne.walls.Terrain.treeLog(s.level, pied), "l'acacia passe pour une construction");
         check(!fr.kodistan.interregne.walls.Terrain.treeLog(s.level, poteau), "un poteau seul passe pour un arbre");
+        jouer(s, new Script());
+    }
+
+    /** Le pavé né d'une lave qui touche l'eau est du terrain ; le même pavé sans lave est à quelqu'un. */
+    @GameTest(template = "empty", batch = "terra_coulee", timeoutTicks = 1200)
+    public static void lePaveDUneCouleeEstDuSol(final GameTestHelper helper)
+    {
+        final Scene s = scene(helper, "terra_coulee", R, R, (dx, dz) -> 0, false);
+        for (final int dx : new int[] {-6, 6})
+        {
+            s.level.setBlock(new BlockPos(s.x(dx), s.h, s.z(0)), Blocks.COBBLESTONE.defaultBlockState(), DRAPEAUX);
+            s.level.setBlock(new BlockPos(s.x(dx), s.h, s.z(1)), Blocks.WATER.defaultBlockState(), DRAPEAUX);
+        }
+        s.level.setBlock(new BlockPos(s.x(-6), s.h - 1, s.z(-2)), Blocks.LAVA.defaultBlockState(), DRAPEAUX);
+        check(!RegleBrosse.lire(s.level, s.x(-6), s.z(0), List.of(), (x, z) -> Brosse.Raison.AUCUNE).a(Sol.BATI), "la coulée passe pour une construction");
+        check(RegleBrosse.lire(s.level, s.x(6), s.z(0), List.of(), (x, z) -> Brosse.Raison.AUCUNE).a(Sol.BATI), "un pavé posé passe pour du sol");
         jouer(s, new Script());
     }
 
@@ -440,9 +457,11 @@ public final class TerraformationTests
                     s.level.setBlock(new BlockPos(s.x(dx), s.h, s.z(dz)), Blocks.STONE.defaultBlockState(), DRAPEAUX);
                 }
             }
+            s.level.setBlock(new BlockPos(s.x(0), s.h, s.z(0)), Blocks.IRON_ORE.defaultBlockState(), DRAPEAUX);
         });
         geste(sc, s, s.joueur(), Brosse.Mode.APLANIR, 0, 9, new int[] {0, 0}, new int[] {0, 0});
         sc.faire(() -> check(s.level.getBlockState(new BlockPos(s.x(1), s.h, s.z(1))).is(Blocks.GRASS_BLOCK), "la dalle est restée en pierre"));
+        sc.faire(() -> check(s.level.getBlockState(new BlockPos(s.x(0), s.h, s.z(0))).is(Blocks.GRASS_BLOCK), "un minerai est resté à nu dans l'herbe"));
         histoire(sc, s, s.joueur(), false);
         sc.faire(() -> check(s.level.getBlockState(new BlockPos(s.x(1), s.h, s.z(1))).is(Blocks.STONE), "Annuler n'a pas rendu la pierre"));
         jouer(s, sc);

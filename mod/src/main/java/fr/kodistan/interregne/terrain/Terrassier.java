@@ -1156,7 +1156,7 @@ public final class Terrassier
             final ServerLevel level = lieu.level;
             final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, y, z);
             final BlockState s = level.getBlockState(pos);
-            if (code(s) != Peau.ROCHE || !terreau(s) || level.getBlockState(pos.setY(y + 1)).blocksMotion())
+            if (code(s) != Peau.ROCHE || level.getBlockState(pos.setY(y + 1)).blocksMotion())
             {
                 return false;
             }
@@ -1242,7 +1242,8 @@ public final class Terrassier
         {
             return Peau.TERRE;
         }
-        if (s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(Tags.Blocks.STONES) || s.is(Tags.Blocks.SANDSTONE_BLOCKS) || s.is(Terrain.ROCHES_NATURELLES))
+        if (s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(Tags.Blocks.STONES) || s.is(Tags.Blocks.SANDSTONE_BLOCKS) || s.is(Terrain.ROCHES_NATURELLES)
+              || s.is(Tags.Blocks.ORES))
         {
             return Peau.ROCHE;
         }
@@ -1259,6 +1260,11 @@ public final class Terrassier
         if (s.is(Blocks.GRASS_BLOCK) || s.is(Blocks.MYCELIUM) || s.is(Blocks.PODZOL))
         {
             return s.getBlock().defaultBlockState();
+        }
+        // Monter une colonne ne fabrique pas de minerai
+        if (s.is(Tags.Blocks.ORES) || s.is(Blocks.RAW_IRON_BLOCK) || s.is(Blocks.RAW_COPPER_BLOCK))
+        {
+            return Blocks.STONE.defaultBlockState();
         }
         return s;
     }

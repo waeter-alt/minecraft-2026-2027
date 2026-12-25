@@ -139,6 +139,8 @@ public final class TerraTool
     /** Le talus d'une passe déborde du pinceau : la trace prend ces colonnes de plus autour. */
     private static final int TRACE_MARGE = Brosse.debord();
     private static final Map<Long, Integer> AVANT = new HashMap<>();
+    /** Parmi elles, le fond de celles qui étaient sous l'eau. */
+    private static final Map<Long, Integer> LITS = new HashMap<>();
     /** {x, y, z} : une colonne dont le sol a bougé depuis le début du geste. */
     private static List<float[]> changees = List.of();
     private static int deplaces;
@@ -178,6 +180,7 @@ public final class TerraTool
     private static void effacerTrace()
     {
         AVANT.clear();
+        LITS.clear();
         changees = List.of();
         deplaces = 0;
         finA = 0;
@@ -546,6 +549,10 @@ public final class TerraTool
                     if (!lue.a(Sol.INCONNU))
                     {
                         AVANT.put(cle, lue.sol());
+                        if (lue.a(Sol.EAU))
+                        {
+                            LITS.put(cle, lue.lit());
+                        }
                     }
                 }
             }
@@ -576,11 +583,14 @@ public final class TerraTool
             final int x = (int) (e.getKey() >> 32);
             final int z = (int) (long) e.getKey();
             final Sol.Colonne lue = lire(x, z);
-            if (lue.a(Sol.INCONNU) || lue.sol() == e.getValue())
+            // Une mare bouchée à ras garde sa hauteur : c'est depuis son fond que la terre est montée
+            final Integer lit = lue.a(Sol.EAU) ? null : LITS.get(e.getKey());
+            final int avant = lit == null ? e.getValue() : lit;
+            if (lue.a(Sol.INCONNU) || lue.sol() == avant)
             {
                 continue;
             }
-            total += Math.abs(lue.sol() - e.getValue());
+            total += Math.abs(lue.sol() - avant);
             c.add(new float[] {x, lue.sol() + 1.035f, z});
         }
         changees = c;

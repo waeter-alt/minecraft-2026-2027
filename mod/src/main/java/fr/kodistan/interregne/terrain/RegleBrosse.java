@@ -7,6 +7,7 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 import java.util.List;
@@ -45,6 +46,7 @@ public final class RegleBrosse
     private static final int[][] COTES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
     /** Largeur d'un bassin de bâtiment, en colonnes. */
     private static final int BASSIN = 8;
+    private static final int COULEE = 3;
 
     private RegleBrosse()
     {
@@ -135,9 +137,13 @@ public final class RegleBrosse
         return sonde.blocked() && !rocher(level, x, sonde.ground(), z, sol) || level.getBlockState(new BlockPos(x, sonde.ground() + 1, z)).hasBlockEntity();
     }
 
-    /** Un rocher de taïga : du pavé moussu sans rien d'autre de construit autour (une route ou un mur en mêle toujours plusieurs). */
+    /** Du pavé que le monde a fait. Un rocher de taïga : du pavé moussu sans rien d'autre de construit autour (une route ou un mur en mêle toujours plusieurs). */
     static boolean rocher(final Level level, final int x, final int y, final int z, final BlockState sol)
     {
+        if (sol.is(Blocks.COBBLESTONE) || sol.is(Blocks.OBSIDIAN))
+        {
+            return refroidi(level, x, y, z);
+        }
         if (!sol.is(Blocks.MOSSY_COBBLESTONE))
         {
             return false;
@@ -151,6 +157,23 @@ public final class RegleBrosse
             }
         }
         return true;
+    }
+
+    /**
+     * Du pavé ou de l'obsidienne né d'une lave qui touche une eau : les deux coulent encore tout près. Pris pour une
+     * construction, il gardait ouvert un gouffre de vingt-quatre blocs autour de lui à la fondation (24/12, -1356 1516).
+     */
+    private static boolean refroidi(final Level level, final int x, final int y, final int z)
+    {
+        boolean eau = false;
+        boolean lave = false;
+        for (final BlockPos p : BlockPos.betweenClosed(x - COULEE, y - COULEE, z - COULEE, x + COULEE, y + COULEE, z + COULEE))
+        {
+            final FluidState f = level.getFluidState(p);
+            eau |= f.is(FluidTags.WATER);
+            lave |= f.is(FluidTags.LAVA);
+        }
+        return eau && lave;
     }
 
     /**
