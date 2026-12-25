@@ -69,6 +69,7 @@ import fr.kodistan.interregne.economy.Wallet;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -816,6 +817,27 @@ public final class BuildMode
             // The starting camp: its plan is gone with its window
             chantier = new BoundingBox(0, 0, 0, 0, 0, 0);
         }
+    }
+
+    /** The corners of the site being watched, from its ground up (a quarry's pit does not count), or null without a plan. */
+    @Nullable
+    static List<Vec3> coinsDuChantier()
+    {
+        if (chantier == null || range == null || surface == null)
+        {
+            return null;
+        }
+        final double haut = Math.max(surface.getY(), chantier.maxY()) + 1;
+        final List<Vec3> coins = new ArrayList<>();
+        for (final double y : new double[] {surface.getY(), haut})
+        {
+            for (final int x : new int[] {chantier.minX(), chantier.maxX() + 1})
+            {
+                coins.add(new Vec3(x, y, chantier.minZ()));
+                coins.add(new Vec3(x, y, chantier.maxZ() + 1));
+            }
+        }
+        return coins;
     }
 
     /** The player is watching what he has just ordered go up. */

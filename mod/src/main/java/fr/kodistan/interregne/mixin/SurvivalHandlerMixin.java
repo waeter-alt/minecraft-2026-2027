@@ -213,6 +213,12 @@ public abstract class SurvivalHandlerMixin
       final RotationMirror rotMir,
       final CallbackInfo ci)
     {
+        // The founding window's « another spot » picks the block up into the inventory, and the placement above takes none back
+        if (blueprint != null && blueprint.getBlockState(blueprint.getPrimaryBlockOffset()).getBlock() instanceof BlockHutTownHall hotel
+              && world.getBlockState(blockPos).is(hotel))
+        {
+            player.getInventory().clearOrCountMatchingItems(stack -> stack.is(hotel.asItem()), 1, player.inventoryMenu.getCraftSlots());
+        }
         BuildNow.afterPlacement(world, player, blockPos);
     }
 }

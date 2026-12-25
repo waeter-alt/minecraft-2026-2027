@@ -937,6 +937,15 @@ public final class SolAutoTests
             final Sol.Plan sol = etude.plan();
             check(sol.verdict() == Sol.Verdict.APLANIR, "pente douce : " + sol.verdict() + " " + sol.raison());
             check(SolAuto.refus(level, null, plan, PACK, HOTEL, ancre, RotationMirror.NONE) == null, "la baguette refuse le sol de l'hôtel de ville");
+            // « Un autre endroit » a rendu le bloc au joueur : la nouvelle pose le reprend, un seul, et rien d'autre
+            final ServerPlayer joueur = joueur(level, "solauto_hotel", new ArrayList<>());
+            joueur.moveTo(o.getX() + 0.5, o.getY() + 60, o.getZ() + 0.5);
+            final net.minecraft.world.item.Item bloc = plan.getBlockState(plan.getPrimaryBlockOffset()).getBlock().asItem();
+            joueur.getInventory().add(new net.minecraft.world.item.ItemStack(bloc, 2));
+            new SurvivalHandler().handle(plan, PACK, HOTEL, false, level, joueur, ancre, RotationMirror.NONE);
+            check(level.getBlockState(ancre).getBlock().asItem() == bloc, "la baguette n'a pas posé l'hôtel de ville");
+            check(joueur.getInventory().countItem(bloc) == 1, "blocs d'hôtel de ville gardés : " + joueur.getInventory().countItem(bloc) + " au lieu de 1");
+            level.setBlock(ancre, Blocks.AIR.defaultBlockState(), DRAPEAUX);
             Terrassier.appliquer(level, sol.cibles(), sol.hauteur(), -1, ancre);
             poser(level, plan, ancre);
             solPlein(level, emprise, sol.hauteur());
