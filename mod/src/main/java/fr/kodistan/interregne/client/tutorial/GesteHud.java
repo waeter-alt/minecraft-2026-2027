@@ -178,7 +178,7 @@ public final class GesteHud
         };
     }
 
-    private static boolean horsDeSaVille()
+    static boolean horsDeSaVille()
     {
         return ClientTutorial.villeFondee() && BaguettePortee.refus() != null;
     }
