@@ -173,9 +173,14 @@ public final class GesteHud
                 // The war act: its own hub page, the rival's town hall, or nothing during its assault
                 default -> fr.kodistan.interregne.client.tutorial.conseils.Cartes.cibleGuerre(tache.cle(), ClientTutorial.phaseRivale(), tache.cle().equals(Parcours.CONQUETE) && ClientTutorial.relancer());
             };
-            // Far from home (back from the rival's ruins), the arrow leads back to the town hall
-            case BATIR -> tache.nombre() == 1 && tache.niveau() > 1 ? tache.cle() : ClientTutorial.loinDeChezSoi() ? "townhall" : null;
+            // Far from home (back from the rival's ruins), or where the wand stays closed: the arrow leads back to the town hall
+            case BATIR -> tache.nombre() == 1 && tache.niveau() > 1 ? tache.cle() : ClientTutorial.loinDeChezSoi() || horsDeSaVille() ? "townhall" : null;
         };
+    }
+
+    private static boolean horsDeSaVille()
+    {
+        return ClientTutorial.villeFondee() && BaguettePortee.refus() != null;
     }
 
     /**

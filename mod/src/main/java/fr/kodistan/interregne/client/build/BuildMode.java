@@ -288,6 +288,10 @@ public final class BuildMode
             minecraft.player.displayClientMessage(Component.translatable("structurize.gui.missing.pos"), false);
             return;
         }
+        if (!on && !BaguettePortee.ouvre())
+        {
+            return;
+        }
         final boolean back = switching && supplies != null;
         switching = false;
         path = false;
@@ -724,11 +728,9 @@ public final class BuildMode
     /** The view stays over the player's town, or from its edge it would still fly over the neighbour's. Free without a town, or for an admin. */
     private static void retenir()
     {
-        final Minecraft minecraft = Minecraft.getInstance();
-        if (fr.kodistan.interregne.client.colony.VilleJoueur.aUneVille() && !minecraft.player.isCreative())
-        {
-            AerialCamera.retenir(BaguettePortee::constructible);
-        }
+        // Asked at each move: the town may be founded while the view is open
+        AerialCamera.retenir((x, z) -> !fr.kodistan.interregne.client.colony.VilleJoueur.aUneVille()
+          || Minecraft.getInstance().player.isCreative() || BaguettePortee.constructible(x, z));
     }
 
     /** The camera's yaw looking north: north at the top of the screen. */
