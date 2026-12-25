@@ -266,7 +266,7 @@ public final class SolAutoTests
         {
             final Blueprint plan = StructurePacks.getBlueprint("Minecolonies Original", CARRIERE, true, level.registryAccess());
             check(plan != null, "plan du puits introuvable");
-            final BlockPos origine = new BlockPos(o.getX(), h - BlueprintTagUtils.getGroundAnchorOffset(plan, 1), o.getZ());
+            final BlockPos origine = new BlockPos(o.getX(), h - AncreSol.decalage(plan), o.getZ());
             final BoundingBox arbre = grandArbre(level, new BlockPos(o.getX() + 5, h + 1, o.getZ() + 5));
             level.setBlock(rondin, Blocks.SPRUCE_LOG.defaultBlockState(), Block.UPDATE_ALL);
             final List<Sol.Cible> cibles = ArbresEmprise.aAbattre(level, plan, origine.offset(plan.getPrimaryBlockOffset()));

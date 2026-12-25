@@ -90,7 +90,7 @@ public final class Brosse
     /** Pourquoi une colonne ne bouge pas. Portée par {@link Sol.Colonne#drapeaux} ({@link #drapeau}), à côté de l'interdiction. */
     public enum Raison
     {
-        AUCUNE, BATIMENT, CHANTIER, CONSTRUCTION, AUTRE_VILLE, HORS_VILLE, CITE, MONDE;
+        AUCUNE, BATIMENT, CHANTIER, CONSTRUCTION, AUTRE_VILLE, HORS_VILLE, CITE, MONDE, ABORDS;
 
         private static final int BIT = 16;
 
@@ -111,9 +111,35 @@ public final class Brosse
     }
 
     /** D'où le geste lit une colonne, une seule fois ({@code carte::en} pour une {@link Sol.Carte}). */
+    @FunctionalInterface
     public interface Lecture
     {
         Sol.Colonne en(int x, int z);
+
+        /** Entre quelles hauteurs un geste peut mener cette colonne, et à quel écart du bâtiment : {bas, haut, écart}, null si rien ne la tient ({@link RegleBrosse#abords}). */
+        default int[] abords(final int x, final int z)
+        {
+            return null;
+        }
+
+        /** Cette lecture, tenue par ces bâtiments. */
+        static Lecture pres(final Lecture lecture, final List<RegleBrosse.Batiment> batiments)
+        {
+            return new Lecture()
+            {
+                @Override
+                public Sol.Colonne en(final int x, final int z)
+                {
+                    return lecture.en(x, z);
+                }
+
+                @Override
+                public int[] abords(final int x, final int z)
+                {
+                    return RegleBrosse.abords(batiments, x, z);
+                }
+            };
+        }
     }
 
     public record Pos(int x, int z)
@@ -290,9 +316,15 @@ public final class Brosse
         /** Rang de l'élargissement : 0 sous le pinceau. */
         int rang;
         boolean listee, bloquee, dessous, digue;
+        /** Un bâtiment à côté a arrêté cette colonne pendant la passe. */
+        boolean tenue;
+        final int bas, haut, ecart;
 
-        Col(final int x, final int z, final Sol.Colonne lue)
+        Col(final int x, final int z, final Sol.Colonne lue, final int[] abords)
         {
+            this.bas = abords == null ? Integer.MIN_VALUE : abords[0];
+            this.haut = abords == null ? Integer.MAX_VALUE : abords[1];
+            this.ecart = abords == null ? Integer.MAX_VALUE : abords[2];
             this.x = x;
             this.z = z;
             this.s0 = lue.sol();
@@ -307,6 +339,9 @@ public final class Brosse
 
         Col(final Col c)
         {
+            this.bas = c.bas;
+            this.haut = c.haut;
+            this.ecart = c.ecart;
             this.x = c.x;
             this.z = c.z;
             this.s0 = c.s0;
@@ -334,6 +369,8 @@ public final class Brosse
         private int visee = SANS_VISEE;
         /** Élever dans un trou : {@link #visee} est son bord. */
         private boolean trou;
+        /** Le sol sous le premier appui. */
+        private int depart;
         private int passes;
 
         private Lecture lecture;
@@ -431,6 +468,11 @@ public final class Brosse
                     interdites.add(new Pos(c.x, c.z));
                     raison = raison == Raison.AUCUNE ? c.raison : raison;
                 }
+                else if (c.tenue && c.h == c.avant)
+                {
+                    bloq.add(new Pos(c.x, c.z));
+                    raison = raison == Raison.AUCUNE ? Raison.ABORDS : raison;
+                }
             }
             final Passe passe = new Passe(cibles, bloq, interdites, masque.size(), raison);
             oublier();
@@ -450,13 +492,15 @@ public final class Brosse
             }
             g.visee = visee;
             g.trou = trou;
+            g.depart = depart;
             g.passes = passes;
             g.essai = true;
             g.jouer(lecture, cx, cz, diametre);
             final List<Case> cases = new ArrayList<>(g.masque.size());
             for (final Col c : g.masque)
             {
-                final Raison r = !c.modifiable ? c.raison : c.bloquee && c.h == c.avant ? Raison.MONDE : Raison.AUCUNE;
+                final Raison r = !c.modifiable ? c.raison : c.bloquee && c.h == c.avant ? Raison.MONDE
+                                     : c.tenue && c.h == c.avant ? Raison.ABORDS : Raison.AUCUNE;
                 cases.add(new Case(c.x, c.z, (float) c.w, c.avant, c.h, r));
             }
             final List<Sol.Cible> frange = new ArrayList<>();
@@ -481,11 +525,22 @@ public final class Brosse
             if (passes == 1)
             {
                 final Col centre = col(cx, cz);
+                depart = centre.h;
                 if (mode == Mode.APLANIR)
                 {
                     visee = solSous(centre, cx, cz, d / 2);
                 }
                 else if (mode == Mode.ELEVER && sens > 0 && !centre.muette)
+                {
+                    visee = centre.eau ? rebordDeMare(centre) : bordDuTrou(centre);
+                    trou = visee != SANS_VISEE;
+                }
+            }
+            else if (mode == Mode.ELEVER && sens > 0 && !trou && !essai)
+            {
+                // Appuyé à côté du trou puis glissé dedans : on le bouche, au lieu d'y pousser un pic (contre-visite 5)
+                final Col centre = col(cx, cz);
+                if (!centre.muette && centre.h <= depart - TROU_MIN)
                 {
                     visee = centre.eau ? rebordDeMare(centre) : bordDuTrou(centre);
                     trou = visee != SANS_VISEE;
@@ -687,7 +742,12 @@ public final class Brosse
                         continue;
                     }
                     v.rang = Math.min(v.rang, c.rang + 1);
+                    final int sol = v.h;
                     deplacer(v, besoin);
+                    if (v.h == sol)
+                    {
+                        continue;
+                    }
                     file.add(v);
                 }
             }
@@ -971,8 +1031,21 @@ public final class Brosse
             return bord + mieux;
         }
 
-        private void deplacer(final Col c, final int hauteur)
+        private void deplacer(final Col c, final int voulue)
         {
+            // Près d'un bâtiment, le sol s'en éloigne à 45° au plus ; s'en rapprocher est toujours permis
+            // Élever et Creuser ont plus de marge en s'éloignant ; libérés d'un coup, ils dressaient une aiguille (contre-visite 8)
+            final int marge = mode == Mode.ELEVER && c.ecart >= RegleBrosse.ABORDS_ELEVER ? 2 * (c.ecart - RegleBrosse.ABORDS_ELEVER + 1) : 0;
+            final int hauteur = c.ecart == Integer.MAX_VALUE ? voulue
+                                  : Math.clamp(voulue, Math.min(c.bas - marge, c.h), Math.max(c.haut + marge, c.h));
+            if (hauteur != voulue && hauteur == c.h)
+            {
+                c.tenue = true;
+                if (!c.eau)
+                {
+                    return;
+                }
+            }
             final int h = Math.clamp(hauteur, Math.min(BAS, c.h), Math.max(HAUT, c.h));
             if (h != hauteur && h == c.h)
             {
@@ -1004,7 +1077,7 @@ public final class Brosse
             if (c == null)
             {
                 final Sol.Colonne lue = lecture.en(x, z);
-                c = new Col(x, z, lue == null ? Sol.Colonne.HORS : lue);
+                c = new Col(x, z, lue == null ? Sol.Colonne.HORS : lue, lecture.abords(x, z));
                 carte.put(cle, c);
             }
             if (c.vue != passes)
@@ -1016,6 +1089,7 @@ public final class Brosse
                 c.w = 0;
                 c.listee = false;
                 c.bloquee = false;
+                c.tenue = false;
                 c.dessous = false;
                 c.digue = false;
             }

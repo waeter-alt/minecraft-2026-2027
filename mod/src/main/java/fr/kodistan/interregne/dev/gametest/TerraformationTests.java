@@ -186,11 +186,8 @@ public final class TerraformationTests
                 {
                     s.helper.succeed();
                 }
-                else if (lumiere[0] != null)
-                {
-                    // Le serveur de test joue 1200 ticks en une seconde : sans cette pause, le délai passe avant la lumière
-                    java.util.concurrent.locks.LockSupport.parkNanos(5_000_000L);
-                }
+                // The test server ticks far faster than real time: 1200 empty ticks went by before the light was done
+                java.util.concurrent.locks.LockSupport.parkNanos(5_000_000L);
                 return;
             }
             try

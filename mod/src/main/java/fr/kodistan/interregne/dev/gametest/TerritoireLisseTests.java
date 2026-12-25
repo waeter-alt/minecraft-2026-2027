@@ -187,6 +187,187 @@ public final class TerritoireLisseTests
         }
     }
 
+    /** Contre-visite 5 : des bambous restaient collés à l'hôtel de ville, dans l'emprise de son plan. */
+    @GameTest(template = "empty", batch = "territoire_bambou", timeoutTicks = 100)
+    public static void aucunBambouContreLHotelDeVille(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos o = helper.absolutePos(new BlockPos(1, BAS, 1));
+        final int h = o.getY();
+        try
+        {
+            terrain(level, o, (dx, dz) -> h);
+            for (final int dx : new int[] {-4, 9, 14})
+            {
+                for (int y = 1; y <= 12; y++)
+                {
+                    level.setBlock(o.offset(dx, y, 0), Blocks.BAMBOO.defaultBlockState(), DRAPEAUX);
+                }
+            }
+            final TerritoireLisse.Zone zone = new TerritoireLisse.Zone(o.getX(), o.getZ(), h, o.getX() - R, o.getZ() - R, o.getX() + R, o.getZ() + R,
+              (x, z) -> true, List.of(new net.minecraft.world.level.levelgen.structure.BoundingBox(o.getX() - 10, h, o.getZ() - 10, o.getX() + 10, h + 20, o.getZ() + 10)),
+              14, 30, null, -1);
+            TerritoireLisse.preparer(level, zone).finir(level.getServer().getTickCount(), false);
+            for (final BlockPos p : BlockPos.betweenClosed(o.offset(-14, 1, 0), o.offset(14, 13, 0)))
+            {
+                check(!level.getBlockState(p).is(Blocks.BAMBOO), "bambou resté en " + (p.getX() - o.getX()));
+            }
+            helper.succeed();
+        }
+        finally
+        {
+            vider(level, o);
+        }
+    }
+
+    /** Contre-visite 7 : la fondation remplissait de terre la rigole d'un potager et la fontaine d'un village. */
+    @GameTest(template = "empty", batch = "territoire_potager", timeoutTicks = 100)
+    public static void leauDUnPotagerReste(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos o = helper.absolutePos(new BlockPos(1, BAS, 1));
+        final int h = o.getY();
+        try
+        {
+            terrain(level, o, (dx, dz) -> h);
+            for (int dx = 12; dx <= 16; dx++)
+            {
+                for (int dz = -4; dz <= 4; dz++)
+                {
+                    level.setBlock(o.offset(dx, 0, dz), dx == 14 && Math.abs(dz) < 4 ? Blocks.WATER.defaultBlockState() : Blocks.FARMLAND.defaultBlockState(), DRAPEAUX);
+                }
+            }
+            lisser(level, o, o.getX(), o.getZ(), h, 14, 30).finir(level.getServer().getTickCount(), false);
+            check(level.getBlockState(o.offset(14, 0, 0)).is(Blocks.WATER), "la rigole du potager est comblée");
+            check(level.getBlockState(o.offset(13, 0, 0)).is(Blocks.FARMLAND), "le potager est entamé");
+            helper.succeed();
+        }
+        finally
+        {
+            vider(level, o);
+        }
+    }
+
+    /** Contre-visite 8 : la branche du voisin prenait la cime d'un tronc, dont le bas restait debout sur une butte. */
+    @GameTest(template = "empty", batch = "territoire_tronc", timeoutTicks = 100)
+    public static void unTroncGardeSaCimeMalgreLaBrancheDuVoisin(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos o = helper.absolutePos(new BlockPos(1, BAS, 1));
+        final int h = o.getY();
+        try
+        {
+            terrain(level, o, (dx, dz) -> dx >= 2 ? h + 3 : h);
+            for (int y = 1; y <= 9; y++)
+            {
+                level.setBlock(o.offset(0, y, 0), Blocks.DARK_OAK_LOG.defaultBlockState(), DRAPEAUX);
+                if (y >= 4)
+                {
+                    level.setBlock(o.offset(2, y, 0), Blocks.DARK_OAK_LOG.defaultBlockState(), DRAPEAUX);
+                }
+            }
+            level.setBlock(o.offset(1, 6, 0), Blocks.DARK_OAK_LOG.defaultBlockState(), DRAPEAUX);
+            for (int dx = -2; dx <= 4; dx++)
+            {
+                level.setBlock(o.offset(dx, 10, 0), Blocks.DARK_OAK_LEAVES.defaultBlockState(), DRAPEAUX);
+            }
+            final var voisin = Foret.arbre(level, o.offset(2, 4, 0));
+            final var arbre = Foret.arbre(level, o.offset(0, 1, 0));
+            for (int y = 1; y <= 9; y++)
+            {
+                check(!voisin.bois().contains(o.offset(0, y, 0).asLong()), "le voisin prend le tronc à " + y);
+                check(arbre.bois().contains(o.offset(0, y, 0).asLong()), "le tronc perd son bois à " + y);
+            }
+            helper.succeed();
+        }
+        finally
+        {
+            vider(level, o);
+        }
+    }
+
+    /** Contre-visite 8 : refaite au-dessus d'une grotte, la pente n'avait qu'un bloc d'épaisseur et se voyait percée. */
+    @GameTest(template = "empty", batch = "territoire_peau", timeoutTicks = 100)
+    public static void unePenteSurUneGrotteNEstPasPercee(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos o = helper.absolutePos(new BlockPos(1, BAS, 1));
+        final int h = o.getY();
+        try
+        {
+            terrain(level, o, (dx, dz) -> dx > 16 ? h + 12 : h);
+            for (int dx = 17; dx <= 26; dx++)
+            {
+                for (int y = 1; y <= 9; y++)
+                {
+                    level.setBlock(o.offset(dx, y, 0), Blocks.AIR.defaultBlockState(), DRAPEAUX);
+                }
+            }
+            lisser(level, o, o.getX(), o.getZ(), h, 10, 28);
+            for (int dx = 11; dx <= 26; dx++)
+            {
+                final int ici = sol(level, o, dx, 0);
+                for (final int[] d : new int[][] {{-1, 0}, {0, 1}, {0, -1}})
+                {
+                    for (int y = sol(level, o, dx + d[0], d[1]) + 1; y < ici; y++)
+                    {
+                        check(!level.getBlockState(new BlockPos(o.getX() + dx, y, o.getZ())).isAir(), "trou dans la pente à " + dx + ", " + (y - h));
+                    }
+                }
+            }
+            helper.succeed();
+        }
+        finally
+        {
+            vider(level, o);
+        }
+    }
+
+    /** Contre-visite 6 : autour d'une cabane de marais sur pilotis, le sol remonté laissait une cuvette de cinq blocs. */
+    @GameTest(template = "empty", batch = "territoire_pilotis", timeoutTicks = 100)
+    public static void cabaneSurPilotisSansCuvette(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos o = helper.absolutePos(new BlockPos(1, BAS, 1));
+        final int h = o.getY();
+        final var avant = level.getBiome(o.offset(19, 0, 0));
+        final var marais = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME)
+                             .getHolderOrThrow(net.minecraft.world.level.biome.Biomes.SWAMP);
+        try
+        {
+            terrain(level, o, (dx, dz) -> dx > 9 ? h - 5 : h);
+            net.minecraft.server.commands.FillBiomeCommand.fill(level, o.offset(10, -8, -9), o.offset(27, 6, 9), marais);
+            for (int dx = 17; dx <= 22; dx++)
+            {
+                for (int dz = -3; dz <= 3; dz++)
+                {
+                    level.setBlock(o.offset(dx, -1, dz), Blocks.SPRUCE_PLANKS.defaultBlockState(), DRAPEAUX);
+                    level.setBlock(o.offset(dx, 2, dz), Blocks.SPRUCE_PLANKS.defaultBlockState(), DRAPEAUX);
+                    for (int y = dx == 17 && dz == 3 ? -3 : -4; y < -1 && (dx == 17 || dx == 22) && Math.abs(dz) == 3; y++)
+                    {
+                        level.setBlock(o.offset(dx, y, dz), Blocks.OAK_LOG.defaultBlockState(), DRAPEAUX);
+                    }
+                }
+            }
+            lisser(level, o, o.getX(), o.getZ(), h, 14, 30).finir(level.getServer().getTickCount(), false);
+            for (int dx = 9; dx <= 16; dx++)
+            {
+                check(sol(level, o, dx, 0) >= h - 2, "cuvette devant la cabane, à " + dx + " : " + (sol(level, o, dx, 0) - h));
+            }
+            for (int y = -5; y <= -2; y++)
+            {
+                check(!level.getBlockState(o.offset(19, y, 0)).isAir(), "vide resté sous le plancher, à " + y);
+            }
+            check(level.getBlockState(o.offset(19, -1, 0)).is(Blocks.SPRUCE_PLANKS), "le plancher a disparu");
+            helper.succeed();
+        }
+        finally
+        {
+            net.minecraft.server.commands.FillBiomeCommand.fill(level, o.offset(10, -8, -9), o.offset(27, 6, 9), avant);
+            vider(level, o);
+        }
+    }
+
     /**
      * La vraie chaîne : une ville fondée (événement de MineColonies), son hôtel de ville enregistré, les travaux partent tout
      * seuls, étalés sur les ticks. Les chunks que le monde de GameTest n'a pas chargés sont abandonnés au bout de 60 s : le
@@ -225,6 +406,16 @@ public final class TerritoireLisseTests
         };
         final boolean[] arrete = {false};
         final java.util.concurrent.CompletableFuture<?>[] lumiere = {null};
+        // The runner's own timeout runs no clean-up: the town left standing then refused the tests next to it (six at once)
+        helper.runAfterDelay(3900, () -> {
+            if (arrete[0])
+            {
+                return;
+            }
+            final TerritoireLisse.Chantier c = TerritoireLisse.de(ville.getID());
+            fin.run();
+            helper.fail("lissage pas fini : " + (c == null ? "pas commencé" : c.ligne()));
+        });
         helper.onEachTick(() -> {
             if (arrete[0])
             {

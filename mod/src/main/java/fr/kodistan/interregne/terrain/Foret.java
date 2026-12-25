@@ -103,7 +103,8 @@ public final class Foret
 
     /**
      * Le bois qui touche ce pied, partagé entre les arbres qui se touchent : chaque bloc revient au pied le plus proche par
-     * le bois.
+     * le bois, et un tronc debout garde toute sa colonne : la branche du voisin qui le touchait lui prenait sa cime, et le bas
+     * passait ensuite pour un poteau (contre-visite 8).
      */
     private static void tronc(final ServerLevel level, final BlockPos pied, final Block essence, final boolean champignon, final LongSet bois)
     {
@@ -151,12 +152,19 @@ public final class Foret
                 }
             }
         }
-        final LongOpenHashSet vus = new LongOpenHashSet(pieds);
-        final LongOpenHashSet miens = new LongOpenHashSet(nos);
+        final LongOpenHashSet vus = new LongOpenHashSet();
+        final LongOpenHashSet miens = new LongOpenHashSet();
         file.clear();
         for (final long p : pieds)
         {
-            file.enqueue(p);
+            for (BlockPos b = BlockPos.of(p); tout.contains(b.asLong()) && vus.add(b.asLong()); b = b.above())
+            {
+                if (nos.contains(p))
+                {
+                    miens.add(b.asLong());
+                }
+                file.enqueue(b.asLong());
+            }
         }
         while (!file.isEmpty())
         {
