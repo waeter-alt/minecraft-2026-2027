@@ -39,4 +39,3 @@ execute in interregne:donjon_1 run fill -74 27 69 -44 28 99 minecraft:dirt
 execute in interregne:donjon_1 run fill -74 27 100 -44 28 121 minecraft:dirt
 execute in interregne:donjon_1 run fill -43 27 -86 -13 28 -56 minecraft:dirt
 execute in interregne:donjon_1 run fill -43 27 -55 -13 28 -25 minecraft:dirt
-execute in interregne:donjon_1 run schedule function atelier:suspendu_pose_2_6 2t

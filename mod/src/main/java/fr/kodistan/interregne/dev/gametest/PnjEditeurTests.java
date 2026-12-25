@@ -356,6 +356,57 @@ public final class PnjEditeurTests
         helper.succeed();
     }
 
+    /**
+     * A city already standing: an NPC nobody moved takes the shipped place on its first tick, once; one put back on its
+     * marker in this world stays there. In its own batch: the sources redirected here are shared by every test.
+     */
+    @GameTest(template = "empty", batch = "pnj_place_livree")
+    public static void placeLivreeAuChargement(final GameTestHelper helper) throws IOException
+    {
+        final ServerLevel level = helper.getLevel();
+        final Path serveur = Files.createTempFile("pnj-serveur", ".json");
+        Files.delete(serveur);
+        PnjPositions.rediriger(serveur, null, Map.of(CLE, PnjEcarts.Ecart.of(-0.5, 0, 3, 90)));
+        final PnjPositions monde = PnjPositions.get(level.getServer());
+        try
+        {
+            monde.oublier();
+            final Vec3 base = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(5, 2, 5)));
+            final ShopkeeperEntity livre = charge(level, base);
+            if (!near(livre.position(), base.add(-0.5, 0, 3)) || !livre.edited() || !sameYaw(livre.lacet(), 90))
+            {
+                helper.fail("an NPC never moved should take the shipped place: at " + livre.position() + ", marker " + base);
+                return;
+            }
+            monde.put(CLE, PnjEcarts.Ecart.ORIGINE);
+            final ShopkeeperEntity remis = charge(level, base);
+            if (!near(remis.position(), base) || remis.edited())
+            {
+                helper.fail("an NPC put back on its marker in this world should stay there: at " + remis.position());
+                return;
+            }
+        }
+        finally
+        {
+            monde.oublier();
+            PnjPositions.restaurer();
+            Files.deleteIfExists(serveur);
+        }
+        helper.succeed();
+    }
+
+    /** An unmoved NPC on its marker, after its first tick in the world. */
+    private static ShopkeeperEntity charge(final ServerLevel level, final Vec3 base)
+    {
+        final ShopkeeperEntity keeper = ShopEntities.VENDEUR.get().create(level);
+        keeper.setCite(CLE, base.x, base.y, base.z, 0);
+        keeper.moveTo(base.x, base.y, base.z, 0, 0);
+        keeper.setNoGravity(true);
+        keeper.tickCount = 1;
+        keeper.tick();
+        return keeper;
+    }
+
     private static void fail(final GameTestHelper helper, final Runnable cleanup, final String message)
     {
         cleanup.run();

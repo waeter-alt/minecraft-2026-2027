@@ -17,6 +17,12 @@ mod/src/main/resources/data/atelier/ en le transformant :
     du donjon n'a déjà aucune apparition naturelle (biome interregne:donjon) ;
   - les tags minecraft:load et minecraft:tick deviennent interregne:donjon_N_charger et donjon_N_tick : c'est le mod qui
     les lance (DonjonInstances), seulement dans le monde de la cité, au lieu de les lancer dans tous les mondes ;
+  - la pose de Luca avance par « schedule », une étape tous les 2 ticks : le serveur se figeait dans la première minute
+    d'un monde neuf, sous les yeux des joueurs. Ses étapes deviennent des listes que le mod joue d'une traite avant
+    l'entrée du premier joueur : interregne:donjon_N_chunks (le chargement), interregne:donjon_N_terrain (les « fill » du
+    terrain, sans effet dans une dimension vierge, donc joués seulement pour reprendre une pose coupée) et
+    interregne:donjon_N_pose (les gabarits). Seules la remise à zéro et la fin passent encore par « schedule » (voir
+    enchainer_pose) ;
   - la fonction de pose de Luca qui ne pose qu'une fois (charger_<donjon>) n'est pas reprise : le mod pose le donjon et
     note la fin de la pose (score #donjon_N interregne_donjons), ce qui reprend une pose coupée par un arrêt du serveur.
 
@@ -156,6 +162,33 @@ def transformer_fonction(texte, dimension, marque_fin_pose=None):
     return "\n".join(lignes) + "\n"
 
 
+def enchainer_pose(fonctions, prefixe):
+    """Les étapes de la pose dans l'ordre, sans les « schedule » qui les reliaient ; renvoie ({nom: texte}, [noms]).
+
+    La dernière étape gardait, après son gabarit, le ménage des objets au sol et la remise à zéro : ils ont besoin du monde
+    qui tourne (entités chargées, eau des gabarits réveillée peu à peu par le mod), ils partent donc dans
+    <prefixe>_pose_fin, 6 s après le démarrage."""
+    textes, ordre, nom = {}, [], f"{prefixe}_pose"
+    suite = re.compile(rf"schedule function atelier:({prefixe}_pose\w*) \d+t")
+    while True:
+        lignes = (fonctions / f"{nom}.mcfunction").read_text(encoding="utf-8").splitlines()
+        suivantes = [m.group(1) for m in map(suite.fullmatch, lignes) if m]
+        assert len(suivantes) == 1, f"{nom} : une seule suite attendue, trouvé {suivantes}"
+        ordre.append(nom)
+        menage = next((i for i, l in enumerate(lignes) if l == "kill @e[type=item]"), None)
+        if menage is not None:
+            fin = f"{prefixe}_pose_fin"
+            textes[nom] = "\n".join(lignes[:menage] + [f"schedule function atelier:{fin} 120t"]) + "\n"
+            textes[fin] = "\n".join(["# [interregne] Fin de la pose : ménage et remise à zéro, une fois le monde lancé.", *lignes[menage:]]) + "\n"
+            # Un monde coupé pendant la pose garde dans level.dat l'étape programmée d'alors (c'est le cas du monde publié
+            # Couronne_vacante) : jouée après coup, elle recouvrirait le donjon de pierre
+            annuler = [f"schedule clear atelier:{n}" for n in sorted(f.stem for f in fonctions.glob(f"{prefixe}_pose*.mcfunction")) + [fin]]
+            textes[ordre[0]] += "\n".join(annuler) + "\n"
+            return textes, ordre
+        textes[nom] = "\n".join(l for l in lignes if not suite.fullmatch(l)) + "\n"
+        nom = suivantes[0]
+
+
 def generer(tmp, donjon):
     """Lance le générateur et les retouches de Luca dans la copie temporaire ; renvoie le dossier du datapack obtenu."""
     scripts = tmp / "atelier/scripts"
@@ -181,6 +214,9 @@ def installer(pack, donjon):
     # La dernière étape de la pose est celle qui décharge le gabarit (forceload remove)
     fin_pose = [f.stem for f in fonctions.glob(f"{prefixe}_pose*.mcfunction") if "forceload remove" in f.read_text(encoding="utf-8")]
     assert len(fin_pose) == 1, f"{donjon['nom']} : fin de la pose introuvable ({fin_pose})"
+    textes_pose, etapes = enchainer_pose(fonctions, prefixe)
+    for nom, texte in textes_pose.items():
+        (fonctions / f"{nom}.mcfunction").write_text(texte, encoding="utf-8", newline="\n")
     for source in pack.rglob("*"):
         if source.is_dir():
             continue
@@ -200,7 +236,12 @@ def installer(pack, donjon):
     etiquettes.mkdir(parents=True, exist_ok=True)
     for nom, valeurs in ((f"{donjon['id']}_charger", charger), (f"{donjon['id']}_tick", tags["tick"])):
         (etiquettes / f"{nom}.json").write_text(json.dumps({"values": valeurs}, indent=2) + "\n", encoding="utf-8", newline="\n")
-    (etiquettes / f"{donjon['id']}_pose.json").write_text(json.dumps({"values": [f"atelier:{prefixe}_pose"]}, indent=2) + "\n", encoding="utf-8", newline="\n")
+    terrain = [e for e in etapes[1:] if " fill " in f" {textes_pose[e]}".replace("\n", " ")]
+    gabarits = [e for e in etapes[1:] if e not in terrain]
+    assert all("place template" not in textes_pose[e] for e in terrain) and etapes[1:] == terrain + gabarits, f"{donjon['nom']} : terrain et gabarits mêlés"
+    for nom, valeurs in (("chunks", etapes[:1]), ("terrain", terrain), ("pose", gabarits)):
+        (etiquettes / f"{donjon['id']}_{nom}.json").write_text(
+            json.dumps({"values": [f"atelier:{e}" for e in valeurs]}, indent=2) + "\n", encoding="utf-8", newline="\n")
     (etiquettes / f"{donjon['id']}_reset.json").write_text(json.dumps({"values": [f"atelier:{prefixe}_reset"]}, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 

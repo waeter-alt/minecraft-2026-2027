@@ -30,7 +30,9 @@ import org.lwjgl.glfw.GLFW;
  * The same window says why a spot is refused, in one plain sentence, with « Choisir un autre endroit »: the town hall's
  * block is picked up (MineColonies' {@link PickupBlockMessage}) and the build mode takes it again, following the mouse.
  * <p>
- * Closing it leaves the town hall's block in place: a right click on it asks the server again and this window comes back.
+ * It opens over the build mode's view and gives it back once the town is founded: the player watches his town hall go up.
+ * Closed over the view, it gives the ghost back where it was set down; closed in the game, it leaves the block in place: a right
+ * click on it asks the server again and this window comes back.
  */
 public final class NomVilleScreen extends ParchmentScreen
 {
@@ -235,6 +237,24 @@ public final class NomVilleScreen extends ParchmentScreen
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
+    /** Closed without an answer: out of the build mode's view too, nothing goes up there. */
+    @Override
+    public void onClose()
+    {
+        if (BuildMode.active())
+        {
+            // Opened over the view: only Escape in the view itself leaves it (retour R7 de Duncan)
+            if (fondation() && BuildMode.renoncer())
+            {
+                new PickupBlockMessage(pos).sendToServer();
+                return;
+            }
+            autreEndroit();
+            return;
+        }
+        super.onClose();
+    }
+
     private void fonder()
     {
         final String nom = nom();
@@ -247,7 +267,7 @@ public final class NomVilleScreen extends ParchmentScreen
         envoye = true;
         new CreateColonyMessage(pos, false, nom, pack == null ? "" : pack, chemin).sendToServer();
         minecraft.level.playSound(minecraft.player, minecraft.player.blockPosition(), SoundEvents.CAMPFIRE_CRACKLE, SoundSource.AMBIENT, 2.5F, 0.8F);
-        onClose();
+        BuildMode.fermerFenetre();
     }
 
     private void autreEndroit()
@@ -258,7 +278,10 @@ public final class NomVilleScreen extends ParchmentScreen
         }
         final Block block = minecraft.level.getBlockState(pos).getBlock();
         new PickupBlockMessage(pos).sendToServer();
-        onClose();
+        if (!BuildMode.active())
+        {
+            onClose();
+        }
         if (block instanceof AbstractBlockHut<?>)
         {
             BuildMode.openFor(block, pos, false);

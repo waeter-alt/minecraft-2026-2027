@@ -6,6 +6,12 @@
     "dz": 12.0,
     "lacet": -180.0
   },
+  "sud_apothicaire/apothicaire/passante#client-1": {
+    "dx": -0.5,
+    "dy": 0.0,
+    "dz": 3.0,
+    "lacet": 90.0
+  },
   "sud_atelier_armes/atelier_d_armes/armurier": {
     "dx": -3.5,
     "dy": 0.0,
@@ -17,6 +23,12 @@
     "dy": 0.0,
     "dz": -4.0,
     "lacet": -45.0
+  },
+  "sud_bijouterie/bijouterie/courtisan#client-1": {
+    "dx": 0.5,
+    "dy": 0.0,
+    "dz": 2.5,
+    "lacet": -90.0
   },
   "sud_enchanteur/enchanteur/enchanteur": {
     "dx": 1.0,

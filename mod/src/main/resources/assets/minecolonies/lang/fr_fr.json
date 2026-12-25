@@ -1,4 +1,5 @@
 {
+  "com.minecolonies.core.gui.supplies.place": "Poser",
   "com.minecolonies.coremod.colonysizechange": "Votre ville s'agrandit : toutes les terres dans un rayon de %1$d chunk(s) sont désormais à vous.",
   "tile.blockhut.messagetoofarfromtownhall": "Vous ne pouvez pas poser de bâtiment hors des terres de votre ville ! Agrandissez-la en améliorant l'Hôtel de ville ou en construisant et améliorant des tours de garde et des casernes.",
   "block.minecolonies.blockhutbarracks": "Caserne",

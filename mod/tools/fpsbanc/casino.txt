@@ -1,0 +1,17 @@
+# Le casino de la cité, rien à mesurer : ses machines et ses tables se voient de l'intérieur et du pas de la porte
+mode spectator
+tp 10.5 81 2003.5 0 10
+attendre 240
+image casino_sud
+tp 10.5 81 2003.5 90 10
+attendre 40
+image casino_ouest
+tp 10.5 81 2003.5 180 10
+attendre 40
+image casino_nord
+tp 10.5 81 2003.5 270 10
+attendre 40
+image casino_est
+tp 56 82 2030 120 5
+attendre 80
+image casino_depuis_la_place

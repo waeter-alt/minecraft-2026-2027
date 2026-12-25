@@ -98,7 +98,7 @@ public final class Acte1
             final String categorie = ctx.fait("categorieOuvrir", null);
             if (categorie != null && !categorie.equals(ctx.fait("categorie", "")))
             {
-                return ctx.cale() ? Conseil.sur("cat.ouvrir.categorie", Anchors.category(categorie), ouEst(ctx))
+                return ctx.cale() ? Conseil.sur("cat.ouvrir.categorie", Anchors.category(categorie), aOuvrir(ctx))
                          : Conseil.cadre("cat.ouvrir.categorie", Anchors.category(categorie));
             }
             return Conseil.cadre("cat.ouvrir.carte", Anchors.card(ouvrir));
@@ -193,6 +193,14 @@ public final class Acte1
         };
     }
 
+    /** The building stands already: « Entrepôt : dans … » read as one still to build (contre-visite 3). */
+    private static String aOuvrir(final Contexte ctx)
+    {
+        final String nom = ctx.fait("nomCible", null);
+        final String categorie = ctx.fait("nomCategorie", null);
+        return nom != null && categorie != null ? nom + ", à ouvrir dans « " + categorie + " »." : ETOILES;
+    }
+
     private static String ouEst(final Contexte ctx)
     {
         final String nom = ctx.fait("nomCible", null);
@@ -216,6 +224,11 @@ public final class Acte1
     @Nullable
     public static Conseil construction(final Contexte ctx)
     {
+        if (ctx.oui("regarde"))
+        {
+            // He watches his building go up, as long as he likes: the dock says how to leave, the next step waits for that
+            return null;
+        }
         final boolean pose = ctx.oui("pose");
         final String batiment = ctx.fait("batiment", "");
         if (ctx.oui("caserneDeborde"))
@@ -245,12 +258,27 @@ public final class Acte1
                 return null;
             }
         }
+        if (ctx.visible(Anchors.BUILD_PATH_CONFIRM) || ctx.visible(Anchors.BUILD_PATH_HINT))
+        {
+            // A path traced outside its lesson: nothing to say about where to place a building
+            return null;
+        }
         if (action(tache, Parcours.DECORE) && pose && ctx.visible(Anchors.BUILD_CONFIRM))
         {
             return Conseil.cadre("pose.decoration.valider", Anchors.BUILD_CONFIRM);
         }
+        if (ctx.oui("refuse"))
+        {
+            // « Choisis l'endroit, puis clique » over a spot in red
+            return null;
+        }
         if (guide(ctx) && (batiment.isEmpty() || batiment.equals("townhall")))
         {
+            if (pose && !ctx.visible(Anchors.BUILD_CONFIRM))
+            {
+                // The spot is refused: the grey button says why
+                return null;
+            }
             return pose ? Conseil.sur("pose.fonder.valider", Anchors.BUILD_DOCK, VALIDER)
                      : new Conseil("pose.fonder.choisir", null, POSER, null, false, false);
         }
