@@ -365,6 +365,28 @@ class LissageTest
         assertEquals(80, c[C + 10 + L * C], "plat devant l'hôtel de ville");
     }
 
+    /** Contre-visite 7 : une anse étroite de la mer restait devant l'hôtel de ville ; un ruisseau qui traverse, lui, reste. */
+    @Test
+    void uneAnseEtroiteSeCombleEtUnRuisseauReste()
+    {
+        for (final boolean ruisseau : new boolean[] {false, true})
+        {
+            final Lissage.Grille g = new Lissage.Grille(L, L);
+            for (int i = 0; i < L * L; i++)
+            {
+                final int x = i % L - C;
+                final int z = i / L - C;
+                final boolean eau = z > 30 || Math.abs(x) <= 1 && z > 15 || ruisseau && Math.abs(z - 16) <= 1;
+                g.sol()[i] = eau ? 62 : 63;
+                g.lit()[i] = eau ? 58 : 63;
+                g.eau()[i] = eau;
+            }
+            final boolean[] lac = Lissage.lacs(g, C, C, 63, 32);
+            assertEquals(ruisseau, lac[C + L * (C + 20)], "anse, avec ruisseau : " + ruisseau);
+            assertTrue(lac[C + L * (C + 50)], "la mer reste");
+        }
+    }
+
     /** Contre-visite 5 : l'eau d'un marais restait à dix blocs de l'hôtel de ville. */
     @Test
     void lesFlaquesDUnMaraisSeBouchentAutourDeLHotelDeVille()

@@ -220,6 +220,34 @@ public final class TerritoireLisseTests
         }
     }
 
+    /** Contre-visite 7 : la fondation remplissait de terre la rigole d'un potager et la fontaine d'un village. */
+    @GameTest(template = "empty", batch = "territoire_potager", timeoutTicks = 100)
+    public static void leauDUnPotagerReste(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos o = helper.absolutePos(new BlockPos(1, BAS, 1));
+        final int h = o.getY();
+        try
+        {
+            terrain(level, o, (dx, dz) -> h);
+            for (int dx = 12; dx <= 16; dx++)
+            {
+                for (int dz = -4; dz <= 4; dz++)
+                {
+                    level.setBlock(o.offset(dx, 0, dz), dx == 14 && Math.abs(dz) < 4 ? Blocks.WATER.defaultBlockState() : Blocks.FARMLAND.defaultBlockState(), DRAPEAUX);
+                }
+            }
+            lisser(level, o, o.getX(), o.getZ(), h, 14, 30).finir(level.getServer().getTickCount(), false);
+            check(level.getBlockState(o.offset(14, 0, 0)).is(Blocks.WATER), "la rigole du potager est comblée");
+            check(level.getBlockState(o.offset(13, 0, 0)).is(Blocks.FARMLAND), "le potager est entamé");
+            helper.succeed();
+        }
+        finally
+        {
+            vider(level, o);
+        }
+    }
+
     /** Contre-visite 6 : autour d'une cabane de marais sur pilotis, le sol remonté laissait une cuvette de cinq blocs. */
     @GameTest(template = "empty", batch = "territoire_pilotis", timeoutTicks = 100)
     public static void cabaneSurPilotisSansCuvette(final GameTestHelper helper)

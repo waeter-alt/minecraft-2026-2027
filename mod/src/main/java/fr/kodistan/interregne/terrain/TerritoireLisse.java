@@ -81,6 +81,8 @@ public final class TerritoireLisse
     private static final int FLAQUE = 12;
     /** Le plancher d'une cabane sur pilotis est à moins de blocs que cela de son sol. */
     private static final int PILOTIS = 9;
+    /** Une eau plus grande, même entourée de bâti, est un étang. */
+    private static final int BASSIN = 64;
 
     private static boolean force;
     private static boolean abonne;
@@ -513,6 +515,7 @@ public final class TerritoireLisse
                     }
                     if (file.isEmpty())
                     {
+                        bassins();
                         pilotis();
                         phase = Phase.CALCUL;
                     }
@@ -800,6 +803,56 @@ public final class TerritoireLisse
             }
         }
 
+        /** L'eau d'une fontaine ou d'un potager est à la construction qui l'entoure : comblée, le potager séchait (contre-visite 7). */
+        private void bassins()
+        {
+            final boolean[] vue = new boolean[sol.length];
+            for (int depart = 0; depart < sol.length; depart++)
+            {
+                if (!grille.eau()[depart] || vue[depart])
+                {
+                    continue;
+                }
+                final List<Integer> eau = new ArrayList<>(List.of(depart));
+                vue[depart] = true;
+                int bord = 0;
+                int bati = 0;
+                for (int k = 0; k < eau.size(); k++)
+                {
+                    final int i = eau.get(k);
+                    final int x = i % largeur;
+                    for (final int v : new int[] {x > 0 ? i - 1 : -1, x < largeur - 1 ? i + 1 : -1, i - largeur, i + largeur})
+                    {
+                        if (v < 0 || v >= sol.length)
+                        {
+                            continue;
+                        }
+                        if (!grille.eau()[v])
+                        {
+                            bord++;
+                            bati += grille.construit()[v] ? 1 : 0;
+                        }
+                        else if (!vue[v])
+                        {
+                            vue[v] = true;
+                            eau.add(v);
+                        }
+                    }
+                }
+                if (eau.size() <= BASSIN && bati * 2 >= bord)
+                {
+                    for (final int i : eau)
+                    {
+                        grille.eau()[i] = false;
+                        grille.marais()[i] = false;
+                        grille.construit()[i] = true;
+                        grille.fixe()[i] = true;
+                        libre[i] = false;
+                    }
+                }
+            }
+        }
+
         private void sousLesPilotis()
         {
             final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -1025,7 +1078,7 @@ public final class TerritoireLisse
                     continue;
                 }
                 // Un bambou au pied du mur, dans l'emprise du plan : ni le chantier ni l'abattage ne le retiraient
-                if (etat.is(Blocks.BAMBOO))
+                if (etat.is(Blocks.BAMBOO) || etat.is(Blocks.LILY_PAD) && level.getFluidState(pos.below()).isEmpty())
                 {
                     level.setBlock(pos, Blocks.AIR.defaultBlockState(), Terrassier.DRAPEAUX);
                     balayes++;

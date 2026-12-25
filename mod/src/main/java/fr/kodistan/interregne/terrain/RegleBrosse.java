@@ -136,7 +136,7 @@ public final class RegleBrosse
             }
         }
         final int pente = Math.max(0, ecart - 1);
-        return proche == null ? null : new int[] {proche.sol() - pente, proche.sol() + pente};
+        return proche == null ? null : new int[] {proche.sol() - pente, proche.sol() + pente, ecart};
     }
 
     /** À qui est cette colonne : {@link Brosse.Raison#AUCUNE} si la brosse peut y aller. */
@@ -150,8 +150,13 @@ public final class RegleBrosse
     /** Largeur d'un bassin de bâtiment, en colonnes. */
     private static final int BASSIN = 8;
     private static final int COULEE = 3;
-    /** Plus loin d'un bâtiment, la brosse est libre : Duncan refuse toute pente imposée (R6). */
-    private static final int ABORDS = 8;
+    /**
+     * Plus loin d'un bâtiment, la brosse est libre : Duncan refuse toute pente imposée (R6). À huit colonnes, Aplanir laissait
+     * une paroi de terre au-dessus du Relais (contre-visite 7).
+     */
+    private static final int ABORDS = 16;
+    /** Pour Élever et Creuser, qui n'avancent que d'un bloc à la fois là où l'on vise. */
+    static final int ABORDS_ELEVER = 8;
 
     private RegleBrosse()
     {

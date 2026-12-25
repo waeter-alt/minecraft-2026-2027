@@ -116,7 +116,7 @@ public final class Brosse
     {
         Sol.Colonne en(int x, int z);
 
-        /** Entre quelles hauteurs {bas, haut} un geste peut mener cette colonne, null si rien ne la tient ({@link RegleBrosse#abords}). */
+        /** Entre quelles hauteurs un geste peut mener cette colonne, et à quel écart du bâtiment : {bas, haut, écart}, null si rien ne la tient ({@link RegleBrosse#abords}). */
         default int[] abords(final int x, final int z)
         {
             return null;
@@ -318,12 +318,13 @@ public final class Brosse
         boolean listee, bloquee, dessous, digue;
         /** Un bâtiment à côté a arrêté cette colonne pendant la passe. */
         boolean tenue;
-        final int bas, haut;
+        final int bas, haut, ecart;
 
         Col(final int x, final int z, final Sol.Colonne lue, final int[] abords)
         {
             this.bas = abords == null ? Integer.MIN_VALUE : abords[0];
             this.haut = abords == null ? Integer.MAX_VALUE : abords[1];
+            this.ecart = abords == null ? Integer.MAX_VALUE : abords[2];
             this.x = x;
             this.z = z;
             this.s0 = lue.sol();
@@ -340,6 +341,7 @@ public final class Brosse
         {
             this.bas = c.bas;
             this.haut = c.haut;
+            this.ecart = c.ecart;
             this.x = c.x;
             this.z = c.z;
             this.s0 = c.s0;
@@ -1032,7 +1034,8 @@ public final class Brosse
         private void deplacer(final Col c, final int voulue)
         {
             // Près d'un bâtiment, le sol s'en éloigne à 45° au plus ; s'en rapprocher est toujours permis
-            final int hauteur = Math.clamp(voulue, Math.min(c.bas, c.h), Math.max(c.haut, c.h));
+            final boolean loin = mode == Mode.ELEVER && c.ecart >= RegleBrosse.ABORDS_ELEVER;
+            final int hauteur = loin ? voulue : Math.clamp(voulue, Math.min(c.bas, c.h), Math.max(c.haut, c.h));
             if (hauteur != voulue && hauteur == c.h)
             {
                 c.tenue = true;

@@ -38,6 +38,7 @@ public final class Lissage
     private static final int DOUX = 12;
     /** Demi-largeur du sol de l'hôtel de ville. */
     private static final int SOCLE = 14;
+    private static final int PIED = 8;
     /** Une berge monte d'un bloc par colonne au bord de l'eau, puis de plus en plus vite : à cette distance, de trois. */
     private static final double BERGE = 30;
     /** Ce que le lissage remonte ou creuse ne dépasse jamais sa voisine de plus que ça : pas de paroi fabriquée. */
@@ -51,6 +52,8 @@ public final class Lissage
     /** Un bras plus petit n'est qu'un recoin de la rive. */
     private static final int BRAS = 30;
     private static final int RECOIN = 3;
+    /** Les deux bouts d'un cours d'eau sont plus loin l'un de l'autre que cela. */
+    private static final int ISSUE = 8;
     /** Longueur de la rampe où une crevasse comblée rejoint son fond, hors du territoire lissé. */
     private static final int RAMPE = 12;
     private static final int[][] COTES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
@@ -303,6 +306,7 @@ public final class Lissage
                 socle.add(i);
             }
         }
+        anses(g, lac, cx, cz, plat);
         for (int i = 0; i < lac.length; i++)
         {
             if (g.marais()[i] && !g.fixe()[i] && Math.hypot(i % largeur - cx, i / largeur - cz) <= 1.5 * plat)
@@ -323,6 +327,70 @@ public final class Lissage
             lac[i] = avant > 0 && avant + avant * avant / BERGE >= hauteur - g.sol()[i];
         }
         return lac;
+    }
+
+    /**
+     * Une anse de moins de cinq blocs de large, sans issue, au milieu du plat, se comble : une flaque restait devant l'hôtel de
+     * ville (contre-visite 7). Un cours d'eau qui passe garde ses deux bouts, donc son lit.
+     */
+    private static void anses(final Grille g, final boolean[] lac, final int cx, final int cz, final int plat)
+    {
+        final int n = lac.length;
+        final int largeur = g.largeur();
+        final boolean[] large = new boolean[n];
+        for (int i = 0; i < n; i++)
+        {
+            boolean eau = lac[i];
+            for (int k = 0; eau && k < 25; k++)
+            {
+                final int v = voisine(g, i, new int[] {k % 5 - 2, k / 5 - 2});
+                eau = v < 0 || lac[v];
+            }
+            for (int k = 0; eau && k < 25; k++)
+            {
+                final int v = voisine(g, i, new int[] {k % 5 - 2, k / 5 - 2});
+                if (v >= 0)
+                {
+                    large[v] = true;
+                }
+            }
+        }
+        final boolean[] vue = new boolean[n];
+        for (int depart = 0; depart < n; depart++)
+        {
+            if (!lac[depart] || large[depart] || vue[depart] || Math.hypot(depart % largeur - cx, depart / largeur - cz) > plat)
+            {
+                continue;
+            }
+            final java.util.List<Integer> anse = new java.util.ArrayList<>(java.util.List.of(depart));
+            vue[depart] = true;
+            int x0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z0 = Integer.MAX_VALUE, z1 = Integer.MIN_VALUE;
+            for (int k = 0; k < anse.size(); k++)
+            {
+                for (final int[] c : COTES)
+                {
+                    final int v = voisine(g, anse.get(k), c);
+                    if (v < 0 || !lac[v] || vue[v])
+                    {
+                        continue;
+                    }
+                    if (large[v] || Math.hypot(v % largeur - cx, v / largeur - cz) > plat)
+                    {
+                        x0 = Math.min(x0, v % largeur);
+                        x1 = Math.max(x1, v % largeur);
+                        z0 = Math.min(z0, v / largeur);
+                        z1 = Math.max(z1, v / largeur);
+                        continue;
+                    }
+                    vue[v] = true;
+                    anse.add(v);
+                }
+            }
+            if (x0 > x1 || x1 - x0 <= ISSUE && z1 - z0 <= ISSUE)
+            {
+                anse.forEach(i -> lac[i] = false);
+            }
+        }
     }
 
     /**
@@ -578,7 +646,10 @@ public final class Lissage
                         final double hotel = Math.clamp((Math.hypot(v % g.largeur() - cx, v / g.largeur() - cz) - SOCLE) / DOUX, 0, 1);
                         // Le monde plus bas que la construction ne creuse pas un fossé devant elle
                         final double monde = Math.max(plein[v], Math.min(but[v], vers[v]));
-                        but[v] += (monde - but[v]) * (1 - loin * loin * (3 - 2 * loin)) * hotel;
+                        // Tout près d'elle, la pente du monde l'emporte jusqu'au pied de l'hôtel de ville
+                        final double pres = Math.clamp((pas[v] - 3) / 7.0, 0, 1);
+                        final double socle = Math.clamp((Math.max(Math.abs(v % g.largeur() - cx), Math.abs(v / g.largeur() - cz)) - PIED) / 3.0, 0, 1);
+                        but[v] += (monde - but[v]) * Math.max((1 - loin * loin * (3 - 2 * loin)) * hotel, (1 - pres * pres * (3 - 2 * pres)) * socle);
                         if (pas[v] <= ABORDS)
                         {
                             but[v] = Math.clamp(but[v], vers[v] - (pas[v] - 1), vers[v] + (pas[v] - 1));
