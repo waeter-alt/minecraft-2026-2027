@@ -240,7 +240,7 @@ public final class TerritoireLisseTests
                 {
                     level.setBlock(o.offset(dx, -1, dz), Blocks.SPRUCE_PLANKS.defaultBlockState(), DRAPEAUX);
                     level.setBlock(o.offset(dx, 2, dz), Blocks.SPRUCE_PLANKS.defaultBlockState(), DRAPEAUX);
-                    for (int y = -4; y < -1 && (dx == 17 || dx == 22) && Math.abs(dz) == 3; y++)
+                    for (int y = dx == 17 && dz == 3 ? -3 : -4; y < -1 && (dx == 17 || dx == 22) && Math.abs(dz) == 3; y++)
                     {
                         level.setBlock(o.offset(dx, y, dz), Blocks.OAK_LOG.defaultBlockState(), DRAPEAUX);
                     }

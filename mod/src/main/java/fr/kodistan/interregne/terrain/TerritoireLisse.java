@@ -768,15 +768,13 @@ public final class TerritoireLisse
                 }
                 final List<Integer> bati = new ArrayList<>(List.of(depart));
                 vue[depart] = true;
-                int plancher = Integer.MAX_VALUE;
-                int enLAir = 0;
+                final List<Integer> enLAir = new ArrayList<>();
                 for (int k = 0; k < bati.size(); k++)
                 {
                     final int i = bati.get(k);
                     if (dessous[i] > sol[i] + 1)
                     {
-                        enLAir++;
-                        plancher = Math.min(plancher, dessous[i]);
+                        enLAir.add(dessous[i]);
                     }
                     final int x = i % largeur;
                     for (final int v : new int[] {x > 0 ? i - 1 : -1, x < largeur - 1 ? i + 1 : -1, i - largeur, i + largeur})
@@ -788,8 +786,11 @@ public final class TerritoireLisse
                         }
                     }
                 }
-                if (enLAir * 4 >= bati.size() * 3)
+                if (enLAir.size() * 4 >= bati.size() * 3)
                 {
+                    // Un poteau qui flotte est plus bas que le plancher, le bord du toit plus haut
+                    enLAir.sort(null);
+                    final int plancher = enLAir.get(enLAir.size() / 4);
                     for (final int i : bati)
                     {
                         pilotis[i] = true;
