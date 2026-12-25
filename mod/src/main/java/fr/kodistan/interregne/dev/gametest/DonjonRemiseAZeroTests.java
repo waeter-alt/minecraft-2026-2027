@@ -21,6 +21,9 @@ import net.minecraft.world.entity.monster.Husk;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.scores.ReadOnlyScoreInfo;
+import net.minecraft.world.scores.ScoreHolder;
+import net.minecraft.world.scores.Scoreboard;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -42,7 +45,7 @@ import java.util.stream.StreamSupport;
  * The next group finds Luca's dungeon as his reset leaves it, from the moment it arrives: the blocks, what the lockers
  * hold, no monster of the group before, no door twice. The dungeon's zone unloads once everybody has left, and a command
  * does nothing to an unloaded block: the same run with the zone kept loaded tells the reset itself from the loading
- * around it.
+ * around it. Nothing is reset around somebody who is still in it, dead or not.
  */
 @GameTestHolder(InterregneMod.MODID)
 @PrefixGameTestTemplate(false)
@@ -52,6 +55,7 @@ public final class DonjonRemiseAZeroTests
     private static final String UNLOADED = "donjon_remise_a_zero";
     private static final String KEPT_LOADED = "donjon_remise_a_zero_chargee";
     private static final String INTERRUPTED = "donjon_remise_a_zero_interrompue";
+    private static final String DEAD = "donjon_remise_a_zero_groupe_mort";
 
     /** The ticks of a GameTest server do not wait for each other, and chunks take their time. */
     private static final int TIMEOUT = 200_000;
@@ -74,9 +78,10 @@ public final class DonjonRemiseAZeroTests
      * @param from     the first chunk of the zone his pose loads, {@code to} the last one;
      * @param blocks   the blocks his reset sets (for a fill, two corners);
      * @param doors    the entities it summons again, by tag;
-     * @param monsters a tag whose entities it kills.
+     * @param monsters a tag whose entities it kills;
+     * @param loot     who counts its resets for the loot chests: they give again when this score goes up.
      */
-    private record Script(ChunkPos from, ChunkPos to, List<BlockPos> blocks, Map<String, BlockPos> doors, String monsters)
+    private record Script(ChunkPos from, ChunkPos to, List<BlockPos> blocks, Map<String, BlockPos> doors, String monsters, String loot)
     {
         private static final String RUN = "^execute in \\S+ run ";
         private static final String POS = "(-?\\d+) (-?\\d+) (-?\\d+)";
@@ -85,6 +90,7 @@ public final class DonjonRemiseAZeroTests
         private static final Pattern FILL = Pattern.compile(RUN + "fill " + POS + " " + POS);
         private static final Pattern SUMMON = Pattern.compile(RUN + "summon \\S+ (\\S+) (\\S+) (\\S+) \\{Tags:\\[\"(\\w+)\"");
         private static final Pattern KILL = Pattern.compile(RUN + "kill @e\\[distance=0\\.\\.,tag=(\\w+)]");
+        private static final Pattern LOOT = Pattern.compile(RUN + "scoreboard players add (\\S+) butin 1");
 
         static Script read(final MinecraftServer server, final DonjonInstances.Instance instance)
         {
@@ -106,12 +112,14 @@ public final class DonjonRemiseAZeroTests
             final List<BlockPos> blocks = new ArrayList<>();
             final Map<String, BlockPos> doors = new LinkedHashMap<>();
             String monsters = null;
+            String loot = null;
             for (final String line : lines(server, instance, "reset"))
             {
                 final Matcher set = SET.matcher(line);
                 final Matcher fill = FILL.matcher(line);
                 final Matcher summon = SUMMON.matcher(line);
                 final Matcher kill = KILL.matcher(line);
+                final Matcher turn = LOOT.matcher(line);
                 if (set.find())
                 {
                     blocks.add(new BlockPos(number(set, 1), number(set, 2), number(set, 3)));
@@ -130,12 +138,17 @@ public final class DonjonRemiseAZeroTests
                 {
                     monsters = kill.group(1);
                 }
+                else if (turn.find())
+                {
+                    loot = turn.group(1);
+                }
             }
-            if (x0 > x1 || blocks.size() < 20 || monsters == null)
+            if (x0 > x1 || blocks.size() < 20 || monsters == null || loot == null)
             {
-                throw new GameTestAssertException(instance.id() + " : pose ou remise à zéro pas reconnue (" + blocks.size() + " blocs, monstres " + monsters + ")");
+                throw new GameTestAssertException(instance.id() + " : pose ou remise à zéro pas reconnue (" + blocks.size() + " blocs, monstres " + monsters
+                                                    + ", butin " + loot + ")");
             }
-            return new Script(new ChunkPos(x0, z0), new ChunkPos(x1, z1), blocks, doors, monsters);
+            return new Script(new ChunkPos(x0, z0), new ChunkPos(x1, z1), blocks, doors, monsters, loot);
         }
 
         private static int number(final Matcher m, final int group)
@@ -206,9 +219,11 @@ public final class DonjonRemiseAZeroTests
         {
             final ServerPlayer player = DonjonPortailTests.inPortal(helper);
             TIDY.add(() -> {
-                if (player.server.getPlayerList().getPlayer(player.getUUID()) == player)
+                // Another object after a death
+                final ServerPlayer last = player.server.getPlayerList().getPlayer(player.getUUID());
+                if (last != null)
                 {
-                    ArenaSessionTests.leave(player);
+                    ArenaSessionTests.leave(last);
                 }
             });
             return player;
@@ -316,6 +331,13 @@ public final class DonjonRemiseAZeroTests
                                  + seen(bad.getFirst()) + " au lieu de " + reference.get(bad.getFirst()));
         }
 
+        int loot()
+        {
+            final Scoreboard scores = dungeon.getServer().getScoreboard();
+            final ReadOnlyScoreInfo turn = scores.getPlayerScoreInfo(ScoreHolder.forNameOnly(script.loot()), scores.getObjective("butin"));
+            return turn == null ? 0 : turn.value();
+        }
+
         long tagged(final String tag, final boolean alive)
         {
             return StreamSupport.stream(dungeon.getAllEntities().spliterator(), false).filter(e -> e.isAlive() == alive && e.getTags().contains(tag)).count();
@@ -403,6 +425,71 @@ public final class DonjonRemiseAZeroTests
           .thenSucceed();
     }
 
+    /**
+     * A whole group dies at once, as at a boss. Their respawn screens open, they are still in the dungeon: whoever comes in joins
+     * them, nothing is reset, the loot they took does not come back. It does for the next group, once they are all out: by the
+     * way back, or disconnected, dead or not.
+     */
+    private static void deadGroup(final GameTestHelper helper, final String id, final BlockPos stray)
+    {
+        final Trial trial = Trial.start(helper, id, stray);
+        final Map<BlockPos, String> played = new LinkedHashMap<>();
+        final List<Integer> loot = new ArrayList<>();
+        final List<ServerPlayer> group = new ArrayList<>();
+        final List<ServerPlayer> next = new ArrayList<>();
+        final List<String> wrong = new ArrayList<>();
+        helper.startSequence()
+          .thenWaitUntil(trial::waitLoaded)
+          .thenExecute(() -> {
+              for (int i = 0; i < 2; i++)
+              {
+                  final ServerPlayer player = trial.inPortal();
+                  trial.use(player);
+                  trial.check(trial.inside(player), "le groupe n'entre pas tout de suite");
+                  player.hasChangedDimension();
+                  group.add(player);
+              }
+              trial.play();
+              played.putAll(trial.blocks());
+              loot.add(trial.loot());
+              group.forEach(player -> DonjonPortailTests.die(helper, player));
+              trial.check(trial.dungeon().players().isEmpty(), "le jeu compte encore les morts dans le donjon : l'essai ne montre rien");
+
+              final ServerPlayer late = trial.inPortal();
+              trial.use(late);
+              if (!trial.inside(late))
+              {
+                  wrong.add("celui qui entre pendant que le groupe est mort attend une remise à zéro");
+              }
+              next.add(late);
+          })
+          .thenIdle(20)
+          .thenExecute(() -> {
+              group.replaceAll(DonjonPortailTests::respawn);
+              if (!group.stream().allMatch(trial::inside))
+              {
+                  wrong.add("le groupe mort réapparaît hors du donjon");
+              }
+              if (trial.loot() != loot.getFirst())
+              {
+                  wrong.add("le butin déjà pris revient");
+              }
+              wrong.addAll(trial.differences(played));
+              trial.check(wrong.isEmpty(), String.join(" ; ", wrong));
+
+              trial.use(next.removeFirst());
+              trial.use(group.getFirst());
+              DonjonPortailTests.die(helper, group.getLast());
+              ArenaSessionTests.leave(group.getLast());
+              next.add(trial.inPortal());
+              trial.use(next.getFirst());
+              trial.check(!trial.inside(next.getFirst()), "tout le groupe est parti, le suivant entre sans attendre la remise à zéro");
+          })
+          .thenWaitUntil(() -> trial.check(wrong.isEmpty() && trial.inside(next.getFirst()), "le groupe suivant n'arrive pas"))
+          .thenExecute(() -> trial.check(trial.loot() == loot.getFirst() + 1, "le butin ne revient pas pour le groupe suivant"))
+          .thenSucceed();
+    }
+
     // ---------------------------------------------------------------------------------------------------------------
     // The tests
 
@@ -464,6 +551,18 @@ public final class DonjonRemiseAZeroTests
           .thenSucceed();
     }
 
+    @GameTest(template = "empty", batch = DEAD, timeoutTicks = TIMEOUT)
+    public static void donjon1ResteAuGroupeMortEnsemble(final GameTestHelper helper)
+    {
+        deadGroup(helper, "donjon_1", STRAY_1);
+    }
+
+    @GameTest(template = "empty", batch = DEAD, timeoutTicks = TIMEOUT)
+    public static void donjon2ResteAuGroupeMortEnsemble(final GameTestHelper helper)
+    {
+        deadGroup(helper, "donjon_2", STRAY_2);
+    }
+
     @AfterBatch(batch = UNLOADED)
     public static void tidyUnloaded(final ServerLevel level)
     {
@@ -472,6 +571,12 @@ public final class DonjonRemiseAZeroTests
 
     @AfterBatch(batch = KEPT_LOADED)
     public static void tidyKeptLoaded(final ServerLevel level)
+    {
+        tidy();
+    }
+
+    @AfterBatch(batch = DEAD)
+    public static void tidyDead(final ServerLevel level)
     {
         tidy();
     }

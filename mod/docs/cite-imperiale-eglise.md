@@ -72,11 +72,13 @@ Dans la salle : le portail d'arène occupe une **grande baie** sur les travées 
 | Le portail est… | Clic droit sur la surface | Marcher dedans |
 |---|---|---|
 | ouvert | téléporte, et sort de toute file | téléporte |
-| en préparation (donjon de Luca en cours de pose) | s'inscrit dans sa file ; un deuxième clic en sort | s'inscrit (jamais ne sort, et pas plus d'une fois par 3 s) |
+| en préparation (donjon de Luca en cours de pose, ou remis à neuf pour le groupe suivant) | s'inscrit dans sa file ; un deuxième clic en sort | s'inscrit (jamais ne sort, et pas plus d'une fois par 3 s) |
 | sans destination (« Bientôt ») | « pas encore ouvert », aucune inscription (une file qui ne s'ouvrirait jamais) | idem |
 | ouvert mais sa dimension n'existe pas | message d'erreur, rien ne bouge, pas d'inscription | idem |
 
 La file : ordre d'arrivée, **une file par joueur** (s'inscrire ailleurs le déplace), 64 places par portail, expiration après 30 minutes, vidée à la déconnexion et au redémarrage du serveur. Toutes les secondes, un portail qui vient de recevoir sa destination **envoie dans l'ordre tous ceux qui l'attendent** (message « s'ouvre : tu y es envoyé »).
+
+**Un donjon neuf pour chaque groupe** (`DonjonInstances`) : quand plus personne n'est dans un donjon de Luca, le premier qui se présente à son portail le fait remettre à zéro, coffres et boss compris. Il attend dans la file que la zone du donjon se recharge, en général quelques secondes. **Une mort n'en fait pas sortir** (choix de Luca, 2026-12-25) : on réapparaît au point donné par le donjon, sinon à son entrée, et rien n'est remis à zéro, même quand tout le groupe meurt ensemble. En sortant, chacun retrouve son point de réapparition d'avant. Un joueur déconnecté ne compte plus comme présent.
 
 **Le portier** (`portier_portails`, comportement spécial du vendeur, skin fait par `art/cite-eglise/gen_portier.py`) : un clic droit ouvre sa fenêtre, qui explique le principe et liste les quatre portails (arène : Ouverte · n joueurs / En préparation / Fermée ; donjons : Ouvert / Fermé · n en file / ta place), avec le bouton « Entrer », « S'inscrire » ou « Quitter ». Chaque clic est contrôlé par le serveur : le portier doit être là et à moins de 6 blocs.
 

@@ -29,6 +29,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.ScoreHolder;
 import net.minecraft.world.scores.Scoreboard;
@@ -39,6 +41,7 @@ import net.minecraft.world.ticks.TickContainerAccess;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerRespawnPositionEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
@@ -60,6 +63,8 @@ import java.util.Set;
  *   <li>Its tick functions only while a player is in it.</li>
  *   <li>The first one in after the last one left finds it reset (Luca's {@code _reset}): each group gets a fresh run. Its
  *       zone has unloaded by then: the group waits a moment in its portal's line while it loads ({@link #prepare}).</li>
+ *   <li>A death does not lead out (Luca, 2026-12-25): back at the point the dungeon gave, else at its entrance. It is the same
+ *       run: nothing is reset, even when the whole group is dead at once.</li>
  *   <li>A portal at the entrance, behind where one arrives, leads back in front of the hall's portal one came through;
  *       the respawn point the dungeon gave (its checkpoints) is given back as it was before going in.</li>
  * </ul>
@@ -346,13 +351,22 @@ public final class DonjonInstances
     // --- a fresh dungeon for each group ------------------------------------------------------------------------
 
     /**
+     * Whether nobody is in the dungeon. The level's own list loses a dead player after a second, while they still look at their
+     * respawn screen: a whole group dead at once would leave it empty.
+     */
+    private static boolean empty(final ServerLevel level)
+    {
+        return level.getServer().getPlayerList().getPlayers().stream().noneMatch(player -> player.level() == level);
+    }
+
+    /**
      * Whether a player can go in now. The first one in after the last one left asks for the reset by this very question, and
      * waits in line until it is done ({@link #preparing}).
      */
     public static boolean ready(final MinecraftServer server, final Instance instance)
     {
         final ServerLevel level = server.getLevel(instance.dimension());
-        if (level == null || !level.players().isEmpty() || score(server, instance.holder() + "_utilise") == 0)
+        if (level == null || !empty(level) || score(server, instance.holder() + "_utilise") == 0)
         {
             return true;
         }
@@ -376,7 +390,7 @@ public final class DonjonInstances
         {
             final Preparation preparation = PREPARATIONS.get(instance);
             final ServerLevel level = server.getLevel(instance.dimension());
-            if (!level.players().isEmpty())
+            if (!empty(level))
             {
                 // Somebody is back in it (a reconnection, an admin's teleport): their run goes on, and the line joins them
                 PREPARATIONS.remove(instance);
@@ -518,8 +532,8 @@ public final class DonjonInstances
     }
 
     /**
-     * Out of the dungeons, by the way back, an admin, a /tp or a death: the respawn point is the one from before, if the
-     * dungeon had moved it into itself.
+     * Out of the dungeons, by the way back, an admin or a /tp: the respawn point is the one from before, if the dungeon had
+     * moved it into itself.
      */
     public static void giveBackRespawn(final ServerPlayer player)
     {
@@ -563,6 +577,30 @@ public final class DonjonInstances
                 player.displayClientMessage(Component.literal("Le portail derrière toi te ramène à la salle des portails."), true);
             }
         }
+    }
+
+    /**
+     * A death in a dungeon that gave no point (the Station never does), or whose point is blocked: back at its entrance, as in
+     * Luca's own worlds, where it is the world's spawn. In the city, the run of a player alone would be over, and the dungeon
+     * reset for their return.
+     */
+    @SubscribeEvent
+    public static void onRespawnPosition(final PlayerRespawnPositionEvent event)
+    {
+        if (!(event.getEntity() instanceof final ServerPlayer player))
+        {
+            return;
+        }
+        final Instance instance = byDimension(player.level().dimension());
+        if (instance == null || event.getDimensionTransition().newLevel() == player.level())
+        {
+            return;
+        }
+        final PortalConfig.Destination entrance = instance.arrival();
+        event.setDimensionTransition(new DimensionTransition(player.serverLevel(), new Vec3(entrance.x(), entrance.y(), entrance.z()), Vec3.ZERO,
+          entrance.yaw(), 0f, DimensionTransition.DO_NOTHING));
+        // The game forgets a blocked point: on the way out, giveBackRespawn would no longer know that the dungeon had moved it
+        event.setCopyOriginalSpawnPosition(true);
     }
 
     @SubscribeEvent
