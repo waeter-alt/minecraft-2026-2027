@@ -89,6 +89,11 @@ public final class ClicMurs
     @Nullable
     private static net.minecraft.world.entity.Entity personne(final Level level, final Player player)
     {
+        // Only the wand opens what stands behind him: with bread in hand, he eats
+        if (!(player.getMainHandItem().getItem() instanceof ItemBuildTool))
+        {
+            return null;
+        }
         final Vec3 eye = player.getEyePosition();
         final Vec3 vue = player.getViewVector(1f).scale(PARLER);
         final HitResult mur = level.clip(new ClipContext(eye, eye.add(vue), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));

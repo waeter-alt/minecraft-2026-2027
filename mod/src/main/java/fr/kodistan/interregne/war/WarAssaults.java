@@ -1304,6 +1304,19 @@ public final class WarAssaults
         return fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, assault.defender.getID(), assault.attacker.getID());
     }
 
+    /** A rack, a chest, a furnace: what holds items. */
+    private static boolean contient(final ServerLevel level, final BlockPos pos)
+    {
+        return level.getBlockEntity(pos) instanceof net.minecraft.world.Container
+                 || level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, pos, null) != null;
+    }
+
+    /** Tests: brings a building of the attacked town down at once, as its last blow does. */
+    public static void debugFell(final IColony defender, final BlockPos hut)
+    {
+        destroyBuilding(BY_DEFENDER.get(defender.getID()), hut);
+    }
+
     /** Whether buildings are still falling: a site opened now would lose blocks to it. */
     public static boolean sweeping()
     {
@@ -1327,9 +1340,12 @@ public final class WarAssaults
             // cached footprint (nothing's moved since it was scanned): the actual block removal only happens a
             // few at a time, below, so a big building falling never stalls a single tick.
             final List<BlockPos> toSweep = new ArrayList<>();
+            // The tutorial's defeat costs nothing: the stock stays in its racks, which the rebuild leaves as they are (verif8:
+            // the warehouse came back empty, without a word)
+            final boolean epargne = sansPillage(assault, level.getServer());
             for (final BlockPos pos : cachedFootprint(assault, level, building, hut))
             {
-                if (pos.getY() != minY && level.random.nextFloat() >= RUIN_SURVIVAL_CHANCE)
+                if (pos.getY() != minY && level.random.nextFloat() >= RUIN_SURVIVAL_CHANCE && !(epargne && contient(level, pos)))
                 {
                     toSweep.add(pos);
                     // What the blueprint does not hold (the players' own additions) comes back after the rebuild
@@ -1952,7 +1968,7 @@ public final class WarAssaults
         assault.clock.setName(Component.literal("⚔ Assaut sur " + assault.defender.getName() + " — "
           + seconds / 60 + ":" + String.format(java.util.Locale.ROOT, "%02d", seconds % 60)
           + (taking ? " · prise des ruines " + Math.round(assault.capture.progress() * 100) + " %" : "")
-          + (wallPaused(assault, level.getGameTime()) ? " · chrono arrêté" : "")));
+          + (wallPaused(assault, level.getGameTime()) ? " · arrêté (mur attaqué)" : "")));
         assault.clock.setProgress(Mth.clamp((float) left / CLOCK_CAP, 0.0F, 1.0F));
         for (final ServerPlayer player : level.getServer().getPlayerList().getPlayers())
         {

@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.dev.gametest;
 
+import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.mojang.authlib.GameProfile;
@@ -221,6 +222,56 @@ public final class RivaleTests
             helper.succeed();
             m.nettoyer.run();
         });
+    }
+
+    /** The tutorial's defeat takes nothing: what a building held is still there once it has fallen (verif8). */
+    @GameTest(template = "empty", batch = "tuto_rivale_stock", timeoutTicks = 600)
+    public static void leStockResteQuandLaRivaleRaseUnBatiment(final GameTestHelper helper)
+    {
+        final Monde m = monde(helper, "st");
+        final RivaleData.Entree e = m.data().entree(m.ville.getID());
+        final IBuilding hotel = m.ville.getBuildingManager().getTownHall();
+        final BlockPos hut = hotel.getPosition();
+        final List<BlockPos> caisses = new ArrayList<>();
+        etape(helper, m, () -> {
+            helper.assertTrue(Rivale.fonder(m.level, m.ville, e), "la rivale n'a pas pu être fondée");
+            e.phase = RivaleData.DEFENSE;
+            hotel.setCorners(hut.offset(-3, -1, -3), hut.offset(3, 5, 3));
+            for (int dx = -2; dx <= 2; dx++)
+            {
+                final BlockPos caisse = hut.offset(dx, 3, 2);
+                m.level.setBlock(caisse, com.minecolonies.api.blocks.ModBlocks.blockRack.defaultBlockState(), Block.UPDATE_ALL);
+                final var items = m.level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, caisse, null);
+                helper.assertTrue(items != null, "une caisse sans contenu");
+                items.insertItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD, 16), false);
+                caisses.add(caisse);
+                for (int dz = -2; dz <= 0; dz++)
+                {
+                    m.level.setBlock(hut.offset(dx, 3, dz), Blocks.OAK_PLANKS.defaultBlockState(), Block.UPDATE_ALL);
+                }
+            }
+            final String refus = Rivale.attaquer(m.level, m.ville, rivale(m, e), e);
+            helper.assertTrue(refus == null, "assaut refusé : " + refus);
+            WarAssaults.debugFell(m.ville, hut);
+        });
+        helper.runAfterDelay(100, () -> etape(helper, m, () -> {
+            int planches = 0;
+            for (int dx = -2; dx <= 2; dx++)
+            {
+                for (int dz = -2; dz <= 0; dz++)
+                {
+                    planches += m.level.getBlockState(hut.offset(dx, 3, dz)).is(Blocks.OAK_PLANKS) ? 1 : 0;
+                }
+            }
+            helper.assertTrue(planches < 15, "le bâtiment n'est pas tombé");
+            for (final BlockPos caisse : caisses)
+            {
+                final var items = m.level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, caisse, null);
+                helper.assertTrue(items != null && items.getStackInSlot(0).getCount() == 16, "le stock est perdu en " + caisse);
+            }
+            helper.succeed();
+            m.nettoyer.run();
+        }));
     }
 
     // --- Set-up ---
