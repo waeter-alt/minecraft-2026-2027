@@ -151,7 +151,8 @@ public final class BuildMode
     /** How long the view follows the site by itself, once ordered: the ground levelled under it moves the camera too. */
     private static final double MONTRER_S = 3;
     private static double aMontrer;
-    private static int videAuDessus;
+    @Nullable
+    private static BoundingBox murs;
     /** How long after the order a red line of the server is taken for its refusal. */
     private static final long REFUS_MS = 5000;
     /** The second click of a double click on « Construire » would land on « Quitter », which takes its place. */
@@ -838,7 +839,7 @@ public final class BuildMode
         chantier = footprint();
         aMontrer = MONTRER_S;
         range = RenderingCache.removeBlueprint(key);
-        videAuDessus = range == null || range.getBlueprint() == null ? 0 : videAuDessus(range.getBlueprint());
+        murs = chantier == null || range == null || range.getBlueprint() == null ? null : murs(chantier, surface == null ? chantier.minY() : surface.getY(), range.getBlueprint());
         encore = autre;
         placed = false;
         checks = List.of();
@@ -868,39 +869,47 @@ public final class BuildMode
         aMontrer = 0;
     }
 
-    /** The empty layers at the top of a plan: all the levels have the size of the last one. */
-    private static int videAuDessus(final com.ldtteam.structurize.blueprints.v1.Blueprint plan)
+    /**
+     * The box of the walls and roofs, in the world: the lot is as large and as high as the last level needs, a lawn at first.
+     * The whole lot when what stands on it is a shed (a quarry), or nothing.
+     */
+    private static BoundingBox murs(final BoundingBox lot, final int sol, final Blueprint plan)
     {
-        for (int y = plan.getSizeY() - 1; y > 0; y--)
+        if (plan.getSizeX() != lot.getXSpan() || plan.getSizeZ() != lot.getZSpan())
         {
-            for (final BlockPos pos : BlockPos.betweenClosed(0, y, 0, plan.getSizeX() - 1, y, plan.getSizeZ() - 1))
+            return lot;
+        }
+        BoundingBox murs = null;
+        final BlockPos coin = new BlockPos(lot.minX(), lot.maxY() - plan.getSizeY() + 1, lot.minZ());
+        // From two blocks over the ground: no path, no flower
+        for (final BlockPos pos : BlockPos.betweenClosed(0, Math.max(0, sol + 2 - coin.getY()), 0, plan.getSizeX() - 1, plan.getSizeY() - 1, plan.getSizeZ() - 1))
+        {
+            final var state = plan.getBlockState(pos);
+            if (state != null && !state.isAir() && !(state.getBlock() instanceof com.ldtteam.structurize.blocks.schematic.BlockSubstitution))
             {
-                final var state = plan.getBlockState(pos);
-                if (state != null && !state.isAir() && !(state.getBlock() instanceof com.ldtteam.structurize.blocks.schematic.BlockSubstitution))
-                {
-                    return plan.getSizeY() - 1 - y;
-                }
+                final BlockPos ici = pos.offset(coin);
+                murs = murs == null ? new BoundingBox(ici) : murs.encapsulate(ici);
             }
         }
-        return 0;
+        return murs == null || murs.getXSpan() * murs.getZSpan() * 5 < lot.getXSpan() * lot.getZSpan() ? lot : murs;
     }
 
     /** The corners of the building going up, from its ground up (a quarry's pit does not count), or null without a plan. */
     @Nullable
     static List<Vec3> coinsDuChantier()
     {
-        if (chantier == null || range == null || surface == null)
+        if (chantier == null || range == null || surface == null || murs == null)
         {
             return null;
         }
-        final double haut = Math.max(surface.getY(), chantier.maxY() - videAuDessus) + 1;
+        final double haut = Math.max(surface.getY(), murs.maxY()) + 1;
         final List<Vec3> coins = new ArrayList<>();
         for (final double y : new double[] {surface.getY(), haut})
         {
-            for (final int x : new int[] {chantier.minX(), chantier.maxX() + 1})
+            for (final int x : new int[] {murs.minX(), murs.maxX() + 1})
             {
-                coins.add(new Vec3(x, y, chantier.minZ()));
-                coins.add(new Vec3(x, y, chantier.maxZ() + 1));
+                coins.add(new Vec3(x, y, murs.minZ()));
+                coins.add(new Vec3(x, y, murs.maxZ() + 1));
             }
         }
         return coins;

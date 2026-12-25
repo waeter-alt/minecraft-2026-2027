@@ -210,8 +210,8 @@ public final class WorldArrows
     public static void onRender(final RenderLevelStageEvent event)
     {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || !ClientTutorial.actif()
-              // Huge from the sky, over the building going up
-              || fr.kodistan.interregne.client.build.BuildMode.regarde())
+              // Huge from the sky, over the town and the building going up
+              || fr.kodistan.interregne.client.build.BuildMode.active())
         {
             return;
         }
