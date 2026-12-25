@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.network;
 
 import fr.kodistan.interregne.InterregneMod;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -59,6 +60,15 @@ public record RivaleSyncPayload(String nom, long pos, int phase, long messager) 
     public RivaleSyncPayload
     {
         nom = nom == null ? "" : nom;
+    }
+
+    /**
+     * Whether a town of the diplomacy page is this rival: same town hall column (or same name), in every phase. It is
+     * {@link #AUCUNE} as well while the rival stands and no member is near the town.
+     */
+    public boolean designe(final int x, final int z, final String ville)
+    {
+        return pos != 0L && (x == BlockPos.getX(pos) && z == BlockPos.getZ(pos) || !nom.isEmpty() && nom.equals(ville));
     }
 
     public static void deliver(final RivaleSyncPayload payload)

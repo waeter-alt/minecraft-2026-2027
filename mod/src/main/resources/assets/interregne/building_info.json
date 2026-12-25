@@ -13,7 +13,7 @@
   "fisherman": {"name": "Pêcheur", "desc": "Pêche du poisson.", "flow": [["fishing_rod"], ["cod", "salmon"]]},
   "farmer": {"name": "Ferme", "desc": "Cultive UNE culture, choisie avant la construction. Une autre culture ? Une autre ferme.", "flow": [["wheat_seeds"], ["wheat"]]},
   "beekeeper": {"name": "Rucher", "desc": "Élève des abeilles.", "flow": [["bee_spawn_egg"], ["honey_bottle", "honeycomb"]]},
-  "cook": {"name": "Restaurant", "desc": "Là où tes habitants MANGENT. Le cuisinier cuit les aliments crus, sans combustible. À construire tôt.", "flow": [["beef", "potato"], ["cooked_beef", "baked_potato"]]},
+  "cook": {"name": "Restaurant", "desc": "Là où tes habitants mangent. Le cuisinier cuit les aliments crus, sans combustible. À construire tôt.", "flow": [["beef", "potato"], ["cooked_beef", "baked_potato"]]},
   "kitchen": {"name": "Cuisine", "desc": "Prépare des plats élaborés, servis ensuite au Restaurant : ils nourrissent 4 fois plus et rendent heureux.", "flow": [["mutton", "potato"], ["minecolonies:lamb_stew", "minecolonies:hand_pie"]]},
   "baker": {"name": "Boulangerie", "desc": "Fait du pain, des gâteaux et des biscuits avec le blé de la ferme.", "flow": [["wheat"], ["bread", "cake", "cookie"]]},
   "plantation": {"desc": "Récolte les parcelles posées à côté : bambou, canne à sucre, cactus, cacao, lianes…", "flow": [["iron_hoe"], ["bamboo", "sugar_cane", "cactus"]]},
@@ -51,7 +51,7 @@
   "barrackstower": {"name": "Tour de caserne", "desc": "Loge plusieurs gardes. Vient avec la Caserne."},
   "archery": {"name": "Archerie", "desc": "Entraîne les gardes archers pour qu'ils tirent mieux."},
   "combatacademy": {"name": "Académie de combat", "desc": "Entraîne les légionnaires à l'épée."},
-  "school": {"name": "École", "desc": "Instruit les ENFANTS : ils deviennent des adultes plus intelligents."},
-  "library": {"name": "Bibliothèque", "desc": "Les ADULTES y étudient pour gagner en intelligence et mieux travailler."},
+  "school": {"name": "École", "desc": "Instruit les enfants : ils deviennent des adultes plus intelligents."},
+  "library": {"name": "Bibliothèque", "desc": "Les adultes y étudient pour gagner en intelligence et mieux travailler."},
   "mysticalsite": {"name": "Site mystique", "desc": "Ne produit rien : il rend toute la ville plus heureuse."}
 }

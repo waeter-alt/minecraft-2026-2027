@@ -53,6 +53,21 @@ public final class RivaleTests
     {
     }
 
+    /** A finished barracks for the rival: this test's town has none to copy. */
+    private static void caserne(final GameTestHelper helper, final Monde m, final IColony rival)
+    {
+        final BlockPos pos = m.level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, rival.getCenter().offset(-20, 0, -20));
+        final var bloc = com.minecolonies.api.blocks.ModBlocks.blockHutBarracks.defaultBlockState();
+        m.level.setBlock(pos, bloc, net.minecraft.world.level.block.Block.UPDATE_ALL);
+        bloc.getBlock().setPlacedBy(m.level, pos, bloc, null, net.minecraft.world.item.ItemStack.EMPTY);
+        final var hut = (com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding) m.level.getBlockEntity(pos);
+        hut.setStructurePack(com.ldtteam.structurize.storage.StructurePacks.getStructurePack(rival.getBuildingManager().getTownHall().getStructurePack()));
+        rival.getBuildingManager().addNewBuilding(hut, m.level);
+        final var caserne = rival.getBuildingManager().getBuilding(pos);
+        helper.assertTrue(caserne != null, "caserne de la rivale non inscrite");
+        caserne.setBuildingLevel(1);
+    }
+
     @GameTest(template = "empty", batch = "tuto_rivale", timeoutTicks = 2400)
     public static void laRivaleAttaqueEstRepousseePuisTombe(final GameTestHelper helper)
     {
@@ -130,6 +145,7 @@ public final class RivaleTests
             final IColony rival = rivale(m, e);
             helper.assertTrue(!WarAssaults.hasAssault(rival) && WarMarches.marching(m.ville.getID(), rival.getID()),
               "les troupes n'ont pas attendu le joueur");
+            caserne(helper, m, rival);
             final BlockPos devant = rival.getCenter();
             m.joueur.teleportTo(m.level, devant.getX() + 80.5, devant.getY() + 30, devant.getZ() + 0.5, 0, 0);
         }));
@@ -138,7 +154,23 @@ public final class RivaleTests
             helper.assertTrue(WarAssaults.hasAssault(rival), "le joueur est devant la rivale, et l'assaut ne part pas");
             final int renforts = Rivale.RENFORTS_LEGION.size() + Rivale.RENFORTS_ARCHERES.size();
             helper.assertTrue(WarAssaults.troopsOf(rival).size() == renforts, WarAssaults.troopsOf(rival).size() + " renforts sur le terrain");
+            // Somebody to fight: posted at the assault, and MineColonies' ban on blows between them and the player is lifted
+            final List<com.minecolonies.api.entity.citizen.AbstractEntityCitizen> gardes = rival.getCitizenManager().getCitizens().stream()
+              .flatMap(c -> c.getEntity().stream()).toList();
+            helper.assertTrue(gardes.size() == Rivale.DEFENSEURS, gardes.size() + " défenseurs chez la rivale");
+            final var garde = gardes.get(0);
+            helper.assertTrue(com.minecolonies.core.entity.ai.workers.guard.AbstractEntityAIGuard.isAttackableTarget(garde, m.joueur),
+              "les gardes ignorent le joueur");
+            final var coup = new net.neoforged.neoforge.event.entity.player.AttackEntityEvent(m.joueur, garde);
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(coup);
+            helper.assertTrue(!coup.isCanceled(), "frapper un garde est refusé");
+            garde.invulnerableTime = 0;
+            final float vie = garde.getHealth();
+            garde.hurt(m.level.damageSources().playerAttack(m.joueur), 6);
+            helper.assertTrue(garde.getHealth() < vie, "le coup du joueur ne blesse pas le garde");
             WarAssaults.recall(m.ville, rival.getID());
+            helper.assertTrue(!com.minecolonies.core.entity.ai.workers.guard.AbstractEntityAIGuard.isAttackableTarget(garde, m.joueur),
+              "les gardes attaquent encore hors de l'assaut");
             Diplomacy.victory(m.server, m.ville, rival);
             helper.assertTrue(e.phase == RivaleData.DETRUITE, "phase " + e.phase + " après la prise");
             helper.assertTrue(actions(m).contains(Parcours.CONQUETE), "« conquete » pas comptée");

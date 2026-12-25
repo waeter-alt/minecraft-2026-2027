@@ -278,6 +278,7 @@ public final class WarMarches
         {
             final BlockPos near = fr.kodistan.interregne.tutorial.Rivale.ralliementAttaque(level, attacker, defender);
             rally = near != null ? near : rally;
+            fr.kodistan.interregne.tutorial.Rivale.garnir(level, attacker, defender);
         }
         final String refusal = WarAssaults.launch(level, attacker, defender, null, march.legion, march.archers, rally, true,
           tuto ? fr.kodistan.interregne.tutorial.Rivale.RENFORTS_LEGION : List.of(), tuto ? fr.kodistan.interregne.tutorial.Rivale.RENFORTS_ARCHERES : List.of());

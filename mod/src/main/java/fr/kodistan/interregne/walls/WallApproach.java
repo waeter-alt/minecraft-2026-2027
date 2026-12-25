@@ -208,14 +208,15 @@ final class WallApproach
      * The earthwork in front of the gates and behind them, read on the ground as it stands: nothing where one already
      * walks, so that building the same wall again changes nothing more.
      *
-     * @param libre whether the site may touch this cell (no building, no road, no part of a wall)
+     * @param libre whether the site may touch this cell (nobody else's land, no building, no road, no part of a wall)
      */
     static List<WallBlocks.Step> steps(final LevelReader level, final WallLayout layout, final BiPredicate<Integer, Integer> libre)
     {
         final List<WallBlocks.Step> steps = new ArrayList<>();
         final WallLayout.Ground sol = (x, z) -> {
             final Terrain.Probe probe = Terrain.probe(level, x, z);
-            return probe.loaded() && !libre.test(x, z) ? new Terrain.Probe(probe.ground(), true, probe.water(), true) : probe;
+            return probe.loaded() && !probe.blocked() && (!libre.test(x, z) || pose(level, x, probe.ground(), z))
+                     ? new Terrain.Probe(probe.ground(), true, probe.water(), true) : probe;
         };
         // A trunk or low leaves stop a walker as well
         final WallLayout.Ground degage = (x, z) -> {
@@ -282,6 +283,30 @@ final class WallApproach
         return false;
     }
 
+    /**
+     * Whether somebody put a block in what the site could dig or clear of this column. The probe alone does not tell: it
+     * sees neither what stops no one (a torch, a sign, a carpet) nor what lies under the ground.
+     */
+    private static boolean pose(final LevelReader level, final int x, final int ground, final int z)
+    {
+        for (int y = dessus(level, x, ground, z); y > Math.max(ground - LIMITE, level.getMinBuildHeight()); y--)
+        {
+            final BlockPos pos = new BlockPos(x, y, z);
+            final BlockState state = level.getBlockState(pos);
+            if (!Terrain.natural(state) && !Terrain.clearable(level, pos, state))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The highest block cleared in this column: two above the heightmap, which does not count the grass and flowers. */
+    private static int dessus(final LevelReader level, final int x, final int ground, final int z)
+    {
+        return Math.max(ground, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z)) + 2;
+    }
+
     private static boolean encombre(final LevelReader level, final int x, final int ground, final int z)
     {
         for (int y = ground + 1; y <= ground + 2; y++)
@@ -303,9 +328,7 @@ final class WallApproach
     {
         if (cible != ground || encombre(level, x, ground, z))
         {
-            final int top = Math.max(ground, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z));
-            // Two higher: the grass and flowers the heightmap does not count
-            for (int y = top + 2; y > cible; y--)
+            for (int y = dessus(level, x, ground, z); y > cible; y--)
             {
                 final BlockPos pos = new BlockPos(x, y, z);
                 if (!level.getBlockState(pos).isAir())

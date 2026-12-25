@@ -356,8 +356,12 @@ class WallReglesTest
         assertEquals(60, moindre.x(), "the side with the least to dig");
     }
 
-    @Test
-    void leChantierOuvreLePassageDevantLaPorte()
+    /** A square wall built in a world whose ground rises all round it: a bank stands against the way out. */
+    private record Talus(FakeLevel level, WallLayout layout, Set<Long> cells)
+    {
+    }
+
+    private static Talus talus()
     {
         final FakeLevel level = new FakeLevel();
         for (int x = -45; x <= 45; x++)
@@ -382,6 +386,77 @@ class WallReglesTest
         final Set<Long> cells = new HashSet<>();
         mur.forEach(step -> cells.add(WallRegistry.cell(step.pos().getX(), step.pos().getZ())));
         mur.forEach(step -> level.set(step.pos().getX(), step.pos().getY(), step.pos().getZ(), step.state()));
+        return new Talus(level, layout, cells);
+    }
+
+    private static boolean touche(final List<WallBlocks.Step> steps, final int x, final int z)
+    {
+        return steps.stream().anyMatch(step -> step.pos().getX() == x && step.pos().getZ() == z);
+    }
+
+    @Test
+    void lesAbordsLaissentCeQuUnJoueurAPose()
+    {
+        final Talus talus = talus();
+        final FakeLevel level = talus.level();
+        final LevelReader reader = level.reader();
+        final java.util.function.BiPredicate<Integer, Integer> libre = (x, z) -> !talus.cells().contains(WallRegistry.cell(x, z));
+        final BlockPos creuse = WallApproach.steps(reader, talus.layout(), libre).getFirst().pos();
+        final int x = creuse.getX();
+        final int z = creuse.getZ();
+        final int sol = Terrain.probe(reader, x, z).ground();
+        for (final net.minecraft.world.level.block.Block bloc : List.of(Blocks.CHEST, Blocks.OAK_FENCE, Blocks.OAK_STAIRS, Blocks.LANTERN, Blocks.TORCH,
+          Blocks.OAK_SIGN, Blocks.WHITE_CARPET, Blocks.RAIL, Blocks.OAK_PLANKS))
+        {
+            level.set(x, sol + 1, z, bloc.defaultBlockState());
+            assertFalse(touche(WallApproach.steps(reader, talus.layout(), libre), x, z), "on the ground: " + bloc);
+            level.set(x, sol + 1, z, Blocks.AIR.defaultBlockState());
+        }
+        // Buried, where the digging would reach it
+        final BlockState terre = reader.getBlockState(new BlockPos(x, sol - 1, z));
+        level.set(x, sol - 1, z, Blocks.CHEST.defaultBlockState());
+        assertFalse(touche(WallApproach.steps(reader, talus.layout(), libre), x, z), "a buried chest");
+        level.set(x, sol - 1, z, terre);
+        // Grass and trees are no one's
+        level.set(x, sol + 1, z, Blocks.SHORT_GRASS.defaultBlockState());
+        assertTrue(touche(WallApproach.steps(reader, talus.layout(), libre), x, z), "grass");
+        level.set(x, sol + 1, z, Blocks.OAK_LOG.defaultBlockState());
+        level.set(x, sol + 2, z, Blocks.OAK_LOG.defaultBlockState());
+        level.set(x, sol + 3, z, Blocks.OAK_LEAVES.defaultBlockState());
+        final List<WallBlocks.Step> arbre = WallApproach.steps(reader, talus.layout(), libre);
+        for (int y = sol + 1; y <= sol + 3; y++)
+        {
+            final BlockPos tronc = new BlockPos(x, y, z);
+            assertTrue(arbre.stream().anyMatch(step -> step.pos().equals(tronc) && step.state().isAir()), "a tree is felled: " + tronc);
+        }
+    }
+
+    @Test
+    void lesAbordsNeTouchentPasLesTerresDAutrui()
+    {
+        final Talus talus = talus();
+        final LevelReader reader = talus.level().reader();
+        final java.util.function.BiPredicate<Integer, Integer> libre = (x, z) -> !talus.cells().contains(WallRegistry.cell(x, z));
+        final List<WallBlocks.Step> tout = WallApproach.steps(reader, talus.layout(), libre);
+        for (final WallBlocks.Step step : tout)
+        {
+            final int x = step.pos().getX();
+            final int z = step.pos().getZ();
+            assertFalse(touche(WallApproach.steps(reader, talus.layout(), (a, b) -> libre.test(a, b) && !(a == x && b == z)), x, z), "not ours: " + step.pos());
+        }
+        // The other town begins at the wall: nothing is dug on its side
+        final List<WallBlocks.Step> chezSoi = WallApproach.steps(reader, talus.layout(), (x, z) -> libre.test(x, z) && Math.abs(x) <= 20 && Math.abs(z) <= 20);
+        assertTrue(chezSoi.stream().allMatch(step -> Math.abs(step.pos().getX()) <= 20 && Math.abs(step.pos().getZ()) <= 20));
+    }
+
+    @Test
+    void leChantierOuvreLePassageDevantLaPorte()
+    {
+        final Talus talus = talus();
+        final FakeLevel level = talus.level();
+        final LevelReader reader = level.reader();
+        final WallLayout layout = talus.layout();
+        final Set<Long> cells = talus.cells();
         final java.util.function.BiPredicate<Integer, Integer> libre = (x, z) -> !cells.contains(WallRegistry.cell(x, z));
 
         final List<WallBlocks.Step> abords = WallApproach.steps(reader, layout, libre);

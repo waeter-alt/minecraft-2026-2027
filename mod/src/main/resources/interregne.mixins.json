@@ -12,6 +12,8 @@
     "MontureSiffletMixin",
     "GameTestInfoMixin",
     "GameTestRunnerMixin",
+    "GardesRivalePermissionsMixin",
+    "GardesRivaleDegatsMixin",
     "GuardDiseaseMixin",
     "CitizenDiseaseAccessor",
     "GuardSleepMixin",

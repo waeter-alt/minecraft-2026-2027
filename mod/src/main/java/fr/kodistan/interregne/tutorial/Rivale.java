@@ -103,6 +103,10 @@ public final class Rivale
     /** Troops offered to the player's assault on it, on top of his own. */
     public static final List<Integer> RENFORTS_LEGION = Collections.nCopies(6, 2);
     public static final List<Integer> RENFORTS_ARCHERES = Collections.nCopies(3, 2);
+    /** Legionnaires waiting for the player's assault, between its gate and its town hall: somebody to fight. */
+    public static final int DEFENSEURS = 4;
+    /** How far in front of its town hall they stand. */
+    private static final int DEFENSEURS_DEVANT = 20;
     /** Chunk radius forced around the rival while the player's troops may fight there. */
     private static final int RAYON_FORCE = 4;
 
@@ -768,6 +772,42 @@ public final class Rivale
         }
         ATTENTE.remove(rival.getID());
         return true;
+    }
+
+    /**
+     * Posts the rival's defenders, back to {@link #DEFENSEURS} at every assault. Called as the player's troops arrive.
+     */
+    public static void garnir(final ServerLevel level, final IColony ville, final IColony rival)
+    {
+        final double[] f = front(ville, rival);
+        final BlockPos devant = rival.getCenter().offset((int) Math.round(f[0] * DEFENSEURS_DEVANT), 0, (int) Math.round(f[1] * DEFENSEURS_DEVANT));
+        final BlockPos poste = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, devant);
+        for (int i = Garrison.count(rival, Garrison.LEGIONNAIRE); i < DEFENSEURS; i++)
+        {
+            final com.minecolonies.api.colony.ICitizenData garde = Garrison.enlistGuest(level.getServer(), rival, Garrison.LEGIONNAIRE, 1);
+            if (garde == null)
+            {
+                InterregneMod.LOGGER.warn("Rivale du tuto : {} n'a pas de caserne, aucun défenseur", rival.getName());
+                return;
+            }
+            if (garde.getWorkBuilding() instanceof com.minecolonies.core.colony.buildings.AbstractBuildingGuards tour)
+            {
+                tour.setGuardPos(poste);
+                tour.getSetting(com.minecolonies.core.colony.buildings.AbstractBuildingGuards.GUARD_TASK)
+                  .set(com.minecolonies.core.colony.buildings.modules.settings.GuardTaskSetting.GUARD);
+            }
+        }
+        int rang = 0;
+        for (final com.minecolonies.api.colony.ICitizenData garde : rival.getCitizenManager().getCitizens())
+        {
+            final BlockPos place = com.minecolonies.api.util.BlockPosUtil.findAround(level, poste.offset(rang % 2 * 3, 0, rang / 2 * 3), 6, 4,
+              com.minecolonies.api.util.BlockPosUtil.SOLID_AIR_POS_SELECTOR);
+            rang++;
+            if (place != null)
+            {
+                garde.getEntity().ifPresent(e -> e.teleportTo(place.getX() + 0.5D, place.getY(), place.getZ() + 0.5D));
+            }
+        }
     }
 
     /** Unit vector from the rival towards the player's town. */

@@ -364,6 +364,10 @@ public final class Walls
         }
         final fr.kodistan.interregne.terrain.SondeSol.Intouchable emprises = emprises(level, colony);
         final java.util.function.LongPredicate roads = fr.kodistan.interregne.routes.RouteRegistry.get(level.getServer())::onRoad;
+        // The town's land and nobody's, as for the terrain brush: never another town's, never the imperial city's
+        final fr.kodistan.interregne.terrain.RegleBrosse.Terres terres = fr.kodistan.interregne.terrain.RegleBrosse.terres(level, colony.getID(),
+          (x, z) -> fr.kodistan.interregne.cite.CiteGarde.chunkProtege(level, x >> 4, z >> 4) ? fr.kodistan.interregne.terrain.Brosse.Raison.CITE
+                      : fr.kodistan.interregne.terrain.Brosse.Raison.AUCUNE);
         final Set<Long> abords = new HashSet<>();
         for (final WallLayout.Gate gate : layout.gates())
         {
@@ -375,7 +379,8 @@ public final class Walls
         }
         charger(level, abords);
         for (final WallBlocks.Step step : WallApproach.steps(level, layout, (x, z) -> !mur.contains(WallRegistry.cell(x, z)) && !emprises.test(x, z)
-                                                                                      && !WallLayout.nearRoad(x, z, roads)))
+                                                                                      && !WallLayout.nearRoad(x, z, roads)
+                                                                                      && terres.de(x, z) == fr.kodistan.interregne.terrain.Brosse.Raison.AUCUNE))
         {
             ground.remove(WallRegistry.cell(step.pos().getX(), step.pos().getZ()));
             steps.add(step);

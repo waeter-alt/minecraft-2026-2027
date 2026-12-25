@@ -75,6 +75,9 @@ public abstract class ProtectionEnGuerreMixin
         }
         // The town he stands in, not this handler's: a town hall struck wakes the handler of every town, his own included
         final IColony ici = com.minecolonies.api.colony.IColonyManager.getInstance().getColonyByPosFromWorld(entity.level(), entity.blockPosition());
-        return !(ici != null && entity instanceof Player player && WarRules.enGuerreContre(player, ici));
+        // Under assault, nobody is thrown up: an ally who came to help is no intruder either
+        return !(ici != null && entity instanceof Player player
+                   && (WarRules.enGuerreContre(player, ici) || fr.kodistan.interregne.war.WarAssaults.hasAssault(ici)
+                         || player.getServer() != null && fr.kodistan.interregne.tutorial.Rivale.estRivale(player.getServer(), ici.getID())));
     }
 }

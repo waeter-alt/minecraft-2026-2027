@@ -539,17 +539,11 @@ public final class ClientTutorial
     }
 
     /**
-     * Whether this line of the diplomacy page is the town's rival: same town hall column (or same name).
+     * Whether this line of the diplomacy page is the town's rival, in whatever phase.
      */
     public static boolean estRivale(final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry)
     {
-        final RivaleSyncPayload rivale = RivaleSyncPayload.lastReceived;
-        if (rivale.phase() == RivaleSyncPayload.AUCUNE || rivale.pos() == 0L)
-        {
-            return false;
-        }
-        final BlockPos pos = BlockPos.of(rivale.pos());
-        return entry.x() == pos.getX() && entry.z() == pos.getZ() || !rivale.nom().isEmpty() && rivale.nom().equals(entry.name());
+        return RivaleSyncPayload.lastReceived.designe(entry.x(), entry.z(), entry.name());
     }
 
     /** Whether the server has another town than this one, the tutorial's rival left out: somebody to ally with. */

@@ -615,6 +615,18 @@ public final class WarAssaults
         return best;
     }
 
+    /**
+     * Whether this player is storming the tutorial's rival right now: its guards and he may hurt each other, which MineColonies
+     * forbids between a town's citizens and any player while that town is raided.
+     */
+    public static boolean affronteLaRivale(@Nullable final Player player, final IColony defender)
+    {
+        final Assault assault = BY_DEFENDER.isEmpty() || player == null ? null : BY_DEFENDER.get(defender.getID());
+        return assault != null && player.getServer() != null && assault.defender.getDimension() == defender.getDimension()
+                 && fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(player.getServer(), assault.attacker.getID(), defender.getID())
+                 && assault.attacker.getPermissions().isColonyMember(player);
+    }
+
     /** A guard of {@code colony}, alive or not (a dying guard is already dead to isAlive). */
     private static boolean isGuardOf(final IColony colony, final AbstractEntityCitizen citizen)
     {
@@ -706,6 +718,11 @@ public final class WarAssaults
             {
                 continue;
             }
+            if (attendSonTour(assault, troop, cible, level.getGameTime()))
+            {
+                troop.avance();
+                continue;
+            }
             final int blocages = troop.blocages(20);
             if (blocages == 0)
             {
@@ -729,6 +746,13 @@ public final class WarAssaults
             troop.getNavigation().stop();
             troop.teleportTo(at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D);
         }
+    }
+
+    /** Right by a target the others are battering: it waits for a place, it is not lost. */
+    private static boolean attendSonTour(final Assault assault, final AssaultTroop troop, final BlockPos cible, final long now)
+    {
+        final Long coup = assault.lastEffectTick.get(cible);
+        return coup != null && now - coup < 200 && troop.blockPosition().distSqr(cible) < 24 * 24;
     }
 
     /** Pushes the assault's deadline back after progress, never past {@link #CLOCK_CAP} from now; returns what was added. */
