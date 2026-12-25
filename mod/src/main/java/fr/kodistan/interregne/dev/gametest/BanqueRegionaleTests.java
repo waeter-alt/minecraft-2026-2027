@@ -12,6 +12,7 @@ import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.network.OpenRegionalBankPayload;
 import fr.kodistan.interregne.network.RegionalBankActionPayload;
+import fr.kodistan.interregne.network.TreasurySyncPayload;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -19,6 +20,7 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -240,5 +242,42 @@ public final class BanqueRegionaleTests
             fin(helper, ville);
             throw e;
         }
+    }
+
+    /** Named officer in the middle of a session, a player receives the treasury at once, not at its next change. */
+    @GameTest(template = "empty", batch = "banque_regionale_nouveau_membre", timeoutTicks = 200)
+    public static void nouveauMembreRecoitLeTresor(final GameTestHelper helper)
+    {
+        final Ville ville = ville(helper, "Banque Membre");
+        final MembresTests.Joueur luca = entre(helper);
+        RegionalTreasury.get(luca.server).credit(ville.colony(), 500);
+        helper.startSequence()
+          .thenIdle(45)
+          .thenExecute(() -> {
+              ok(tresorsRecus(luca, ville.colony()).isEmpty(), "sans droit dans la ville, il ne reçoit rien");
+              ville.colony().getPermissions().addPlayer(luca.getGameProfile(), ville.colony().getPermissions().getRankOfficer());
+          })
+          .thenIdle(45)
+          .thenExecute(() -> {
+              final List<Long> recus = tresorsRecus(luca, ville.colony());
+              ok(recus.equals(List.of(500L)), "nommé officier, il reçoit le Trésor une seule fois : " + recus);
+              luca.server.getPlayerList().remove(luca);
+              fin(helper, ville);
+          })
+          .thenSucceed();
+    }
+
+    private static List<Long> tresorsRecus(final ServerPlayer player, final IColony colony)
+    {
+        final List<Long> soldes = new ArrayList<>();
+        for (final Object message : ((EmbeddedChannel) player.connection.getConnection().channel()).outboundMessages())
+        {
+            if (message instanceof ClientboundCustomPayloadPacket packet && packet.payload() instanceof TreasurySyncPayload tresor
+                  && tresor.colonyKey().equals(RegionalTreasury.keyOf(colony)))
+            {
+                soldes.add(tresor.balance());
+            }
+        }
+        return soldes;
     }
 }
