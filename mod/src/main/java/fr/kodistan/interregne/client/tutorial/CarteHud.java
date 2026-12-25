@@ -437,6 +437,8 @@ public final class CarteHud
         // Stuck in the world (40 s without the wand nor progress) while a building is to go into: the wand is offered too
         plus.put("caleMonde", ClientTutorial.cibleMonde() != null && Secours.caleMonde(true, Secours.depuisMonde()) ? "oui" : "non");
         plus.put("seul", seul() ? "oui" : "non");
+        // Out of the town the wand stays closed: the card does not offer it
+        plus.put("horsDeSaVille", GesteHud.horsDeSaVille() ? "oui" : "non");
         final IBuildingView hall = ClientTutorial.building("townhall");
         plus.put("chantierNiveau2", hall != null && hall.getBuildingLevel() == 1 && hall.isBuilding() ? "oui" : "non");
         if (!ClientTutorial.villeFondee() && minecraft.player != null && minecraft.level != null)

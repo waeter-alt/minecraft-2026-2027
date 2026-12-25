@@ -33,6 +33,9 @@ import java.util.List;
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class Fondation
 {
+    /** On a town hall put down by the wand, which takes no block from the player. */
+    public static final String POSE_SANS_BLOC = "interregne_pose_sans_bloc";
+
     private static boolean subscribed;
 
     private Fondation()
