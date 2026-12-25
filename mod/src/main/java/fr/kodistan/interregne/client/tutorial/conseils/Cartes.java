@@ -205,7 +205,8 @@ public final class Cartes
         final String cible = ctx.fait("cible", null);
         final Consigne.Cible vers = cible == null ? null
           : new Consigne.Cible(RIVALE.equals(cible) ? ctx.fait(RIVALE_NOM, "Ville rivale") : Monde.titre(cible), ctx.nombre("distanceCible"));
-        final String loin = cible == null ? null : "Suis la flèche, ou ouvre-" + Monde.pronom(cible) + " depuis la baguette.";
+        final String loin = cible == null ? null : "oui".equals(ctx.fait("horsDeSaVille", null)) ? "Suis la flèche."
+          : "Suis la flèche, ou ouvre-" + Monde.pronom(cible) + " depuis la baguette.";
         final List<Consigne.Pas> pas = pas(suivi, t, etat);
         if (chantier(t, etat))
         {

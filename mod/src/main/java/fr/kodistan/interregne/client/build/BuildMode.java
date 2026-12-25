@@ -148,6 +148,9 @@ public final class BuildMode
     private static BlueprintPreviewData range;
     /** Another of the same building may follow, when the player asks for it. */
     private static boolean encore;
+    /** How long the view follows the site by itself, once ordered: the ground levelled under it moves the camera too. */
+    private static final double MONTRER_S = 3;
+    private static double aMontrer;
     /** How long after the order a red line of the server is taken for its refusal. */
     private static final long REFUS_MS = 5000;
     /** The second click of a double click on « Construire » would land on « Quitter », which takes its place. */
@@ -725,12 +728,15 @@ public final class BuildMode
         retenir();
     }
 
-    /** The view stays over the player's town, or from its edge it would still fly over the neighbour's. Free without a town, or for an admin. */
+    /**
+     * The view stays over the player's town, or from its edge it would still fly over the neighbour's; without a town, it goes
+     * anywhere but over another's. Free for an admin.
+     */
     private static void retenir()
     {
         // Asked at each move: the town may be founded while the view is open
-        AerialCamera.retenir((x, z) -> !fr.kodistan.interregne.client.colony.VilleJoueur.aUneVille()
-          || Minecraft.getInstance().player.isCreative() || BaguettePortee.constructible(x, z));
+        AerialCamera.retenir((x, z) -> Minecraft.getInstance().player.isCreative()
+          || (fr.kodistan.interregne.client.colony.VilleJoueur.aUneVille() ? BaguettePortee.constructible(x, z) : BaguettePortee.survolable(x, z)));
     }
 
     /** The camera's yaw looking north: north at the top of the screen. */
@@ -829,6 +835,7 @@ public final class BuildMode
         refuse = false;
         annulee = false;
         chantier = footprint();
+        aMontrer = MONTRER_S;
         range = RenderingCache.removeBlueprint(key);
         encore = autre;
         placed = false;
@@ -840,6 +847,19 @@ public final class BuildMode
             // The starting camp: its plan is gone with its window
             chantier = new BoundingBox(0, 0, 0, 0, 0, 0);
         }
+    }
+
+    /** Whether the view still goes to the site by itself, for this frame of {@code seconds}. */
+    static boolean montre(final double seconds)
+    {
+        aMontrer = regarde() ? aMontrer - seconds : 0;
+        return aMontrer > 0;
+    }
+
+    /** The player has moved the view: it is his. */
+    static void vueAuJoueur()
+    {
+        aMontrer = 0;
     }
 
     /** The corners of the site being watched, from its ground up (a quarry's pit does not count), or null without a plan. */
@@ -947,12 +967,26 @@ public final class BuildMode
         range = null;
     }
 
+    /** The order is given up from the window it opened: the ghost comes back where it was set down. False when there is none. */
+    public static boolean renoncer()
+    {
+        if (!on || !regarde() || range == null)
+        {
+            return false;
+        }
+        reprendre(true);
+        fermerFenetre();
+        return true;
+    }
+
     /**
      * To call by a window the server opened over the view (the town's name, the farm's crop) when the player is done with it:
      * back to the building going up, or to the game when he came from there.
      */
     public static void fermerFenetre()
     {
+        // Behind the window the view stood still
+        aMontrer = MONTRER_S;
         Minecraft.getInstance().setScreen(on ? new BuildModeScreen(buildingId) : null);
     }
 

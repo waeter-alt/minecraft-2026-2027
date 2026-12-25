@@ -9,19 +9,18 @@ class CadrageChantierTest
     @Test
     void unChantierEnVueNeBougePas()
     {
-        assertEquals(0, BuildModeScreen.ramener(100, 200, 50, 300));
+        assertEquals(0, BuildModeScreen.partSuffisante(part -> true));
     }
 
     @Test
     void unChantierSousLesBoutonsRemonteJusteAssez()
     {
-        assertEquals(-60, BuildModeScreen.ramener(260, 360, 50, 300));
-        assertEquals(30, BuildModeScreen.ramener(20, 120, 50, 300));
+        assertEquals(0.5, BuildModeScreen.partSuffisante(part -> part >= 0.48));
     }
 
     @Test
-    void unChantierTropGrandEstCentre()
+    void unChantierTropGrandLeDit()
     {
-        assertEquals(-25, BuildModeScreen.ramener(0, 400, 50, 300));
+        assertEquals(-1, BuildModeScreen.partSuffisante(part -> false));
     }
 }

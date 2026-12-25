@@ -80,6 +80,36 @@ public final class BaguettePortee
         return false;
     }
 
+    /**
+     * The town the wand works for from {@code at}: the one he stands in when he may build there (an admin may anywhere), else
+     * his own, or null. Never merely the closest: a player without a town who had once crossed another's saw « Bâti » on the
+     * town hall, wherever he went, and could not found his own.
+     */
+    @Nullable
+    public static IColonyView villeDe(final BlockPos at)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null || minecraft.player == null)
+        {
+            return null;
+        }
+        if (minecraft.player.isCreative() || droit(at.getX(), at.getZ()))
+        {
+            final IColonyView ici = ville(at.getX(), at.getZ());
+            if (ici != null)
+            {
+                return ici;
+            }
+        }
+        return VilleJoueur.ville() instanceof final IColonyView sienne ? sienne : null;
+    }
+
+    /** Whether a player without a town may look at this column from above: not at another town. */
+    static boolean survolable(final double x, final double z)
+    {
+        return ville((int) Math.floor(x), (int) Math.floor(z)) == null;
+    }
+
     private static boolean droit(final int x, final int z)
     {
         final IColonyView colony = ville(x, z);
