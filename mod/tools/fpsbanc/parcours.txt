@@ -1,0 +1,71 @@
+# Parcours joué à la souris dans la ville de Duncan : poser, regarder, reposer en pente, sortir. Des images, pas des mesures.
+mode creative
+tp 262 72 2835 180 20
+attendre 200
+dire give @s structurize:sceptergold
+attendre 10
+ouvrir barracks
+attendre 30
+camera 180 58 60
+souris 62 40
+attendre 60
+clic 62 40
+attendre 20
+image 01_unique_pose
+souris 75 92
+attendre 10
+clic 75 92
+attendre 10
+etat
+image 02_unique_apres_construire
+souris 30 40
+attendre 200
+etat
+image 03_unique_souris_ailleurs
+souris 63 92
+attendre 5
+image 04_survol_quitter
+touche 256
+attendre 20
+etat
+image 05_sortie_echap
+ouvrir residence
+attendre 20
+camera 180 58 60
+souris 35 45
+attendre 60
+clic 35 45
+attendre 10
+clic 75 92
+attendre 30
+etat
+image 06_maison_apres_construire
+souris 45 65
+attendre 160
+etat
+image 07_maison_toujours_en_vue
+souris 74 92
+attendre 5
+image 07b_survol_poser_encore
+clic 74 92
+souris 45 65
+attendre 40
+etat
+image 07c_maison_fantome_revient
+touche 82
+attendre 1
+image 08_rotation_tout_de_suite
+attendre 40
+image 09_rotation_faite
+touche 82
+attendre 20
+clic 45 65
+attendre 10
+image 10_pente_posee
+clic 75 92
+attendre 240
+etat
+image 11_pente_construite
+touche 256
+attendre 20
+etat

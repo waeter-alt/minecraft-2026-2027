@@ -28,7 +28,7 @@ public final class EcoBuildOrderTests
 
     // ---- building orders ----
 
-    private static Object lenient(final Class<?> type)
+    static Object lenient(final Class<?> type)
     {
         if (type == boolean.class)
         {

@@ -1172,8 +1172,10 @@ public final class ArenaPiegeTests
     // ---------------------------------------------------------------------------------------------------------------
     // The Surge: everyone faster, the roof's traps (retours 2, point 5)
 
+    /** Without the Speed a beacon left within reach by another test gives at any tick: the Surge's own is an attribute. */
     private static double speed(final ServerPlayer player)
     {
+        player.removeEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED);
         return player.getAttribute(Attributes.MOVEMENT_SPEED).getValue();
     }
 

@@ -6,6 +6,7 @@ import fr.kodistan.interregne.politics.Empire;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -16,13 +17,19 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.ScoreHolder;
 import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.world.scores.criteria.ObjectiveCriteria;
+import net.minecraft.world.ticks.LevelChunkTicks;
+import net.minecraft.world.ticks.ScheduledTick;
+import net.minecraft.world.ticks.TickContainerAccess;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -31,14 +38,16 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * Luca's dungeons on the city's server, each in a dimension of its own (interregne:donjon_1, donjon_2) at the very
  * coordinates of his world. His datapack is in the mod (data/atelier, written by mod/tools/donjons_datapack.py): every
  * command already runs in its dungeon's dimension; this class decides when it runs.
  * <ul>
- *   <li>Only in a world with the city: its load functions at each start, then the pose, once, until its last step marks
- *       {@code #donjon_N interregne_donjons}; a pose cut by a stop starts again at the next one.</li>
+ *   <li>Only in a world with the city: its load functions at each start, then the pose, once, all of it before the
+ *       first player comes in (some seconds of loading; over ticks, it froze the game for as long). Its last step, a few
+ *       seconds later, marks {@code #donjon_N interregne_donjons}; a pose cut by a stop starts again at the next one.</li>
  *   <li>Its tick functions only while a player is in it.</li>
  *   <li>The first one in after the last one left finds it reset (Luca's {@code _reset}): each group gets a fresh run.</li>
  *   <li>A portal at the entrance, behind where one arrives, leads back in front of the hall's portal one came through;
@@ -89,6 +98,12 @@ public final class DonjonInstances
         Direction.Axis.X),
       new Instance("donjon_2", dim("donjon_2"), new PortalConfig.Destination(dim("donjon_2").location(), -0.5, 47, 3.5, 180f), new BlockPos(-2, 47, 7),
         Direction.Axis.X));
+
+    /** What the dungeons' flat dimensions are generated with (data/interregne/dimension/donjon_N.json): the lowest ground is at {@link #GROUND}. */
+    private static final Set<Block> GENERATED = Set.of(Blocks.BEDROCK, Blocks.STONE, Blocks.DIRT, Blocks.GRASS_BLOCK);
+    private static final int GROUND = 29;
+    private static final int FLUIDS_PER_TICK = 3000;
+    private static final int BLOCKS_PER_TICK = 100;
 
     private static boolean started;
 
@@ -175,6 +190,58 @@ public final class DonjonInstances
         }
     }
 
+    /**
+     * Whether the loaded ground of the dungeon is still as generated. If not, a pose was cut: its terrain has to be laid
+     * again before the templates. Read from the sections' palettes, block by block would cost as much as laying it.
+     */
+    private static boolean untouched(final ServerLevel level)
+    {
+        for (final long packed : level.getForcedChunks())
+        {
+            final LevelChunk chunk = level.getChunk(ChunkPos.getX(packed), ChunkPos.getZ(packed));
+            for (int i = 0; i < chunk.getSectionsCount(); i++)
+            {
+                final boolean underground = SectionPos.sectionToBlockCoord(chunk.getSectionYFromSectionIndex(i), 15) < GROUND;
+                if (chunk.getSection(i).maybeHas(state -> state.isAir() ? underground : !GENERATED.contains(state.getBlock())))
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * What the templates woke up (240,000 blocks of water in the Station, and its Create pipes) all ran in the first
+     * ticks, which froze them: spread over the ticks before the pose's last step (_pose_fin, 120 ticks).
+     */
+    private static void spreadTicks(final ServerLevel level)
+    {
+        int fluids = 0;
+        int blocks = 0;
+        for (final long packed : level.getForcedChunks())
+        {
+            final LevelChunk chunk = level.getChunk(ChunkPos.getX(packed), ChunkPos.getZ(packed));
+            fluids = spread(chunk.getFluidTicks(), fluids, FLUIDS_PER_TICK);
+            blocks = spread(chunk.getBlockTicks(), blocks, BLOCKS_PER_TICK);
+        }
+    }
+
+    private static <T> int spread(final TickContainerAccess<T> container, final int before, final int perTick)
+    {
+        int count = before;
+        if (container instanceof final LevelChunkTicks<T> ticks)
+        {
+            final List<ScheduledTick<T>> pending = ticks.getAll().sorted(ScheduledTick.DRAIN_ORDER).toList();
+            ticks.removeIf(tick -> true);
+            for (final ScheduledTick<T> tick : pending)
+            {
+                ticks.schedule(new ScheduledTick<>(tick.type(), tick.pos(), tick.triggerTick() + count++ / perTick, tick.priority(), tick.subTickOrder()));
+            }
+        }
+        return count;
+    }
+
     private static boolean hasCity(final MinecraftServer server)
     {
         final var zone = Empire.get(server).cityZone();
@@ -200,8 +267,17 @@ public final class DonjonInstances
             run(server, instance, "charger");
             if (!posed(server, instance))
             {
-                InterregneMod.LOGGER.info("Donjons : pose de {} dans {} (une à deux minutes, une seule fois)", instance.id(), instance.dimension().location());
+                final long start = System.nanoTime();
+                run(server, instance, "chunks");
+                final boolean resumed = !untouched(server.getLevel(instance.dimension()));
+                if (resumed)
+                {
+                    run(server, instance, "terrain");
+                }
                 run(server, instance, "pose");
+                spreadTicks(server.getLevel(instance.dimension()));
+                InterregneMod.LOGGER.info("Donjons : {} posé en {} ms, une seule fois par monde{}", instance.id(), (System.nanoTime() - start) / 1_000_000,
+                  resumed ? " (terrain refait : une pose avait été coupée)" : "");
             }
         }
     }

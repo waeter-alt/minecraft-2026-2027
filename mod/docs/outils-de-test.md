@@ -139,6 +139,24 @@ bash tools/cite_test_world.sh Cite_perf_apres                   # foule hors ent
 
 `--foule-entites` (script) et `-Pinterregne.fouleEntites=true` (Gradle, runs `server` et `client`) remettent l'ancienne foule en entités, marcheurs qui se promènent compris, et coupent l'envoi de la foule aux clients. Jamais pour un monde publié. Les deux mondes `Cite_perf_*` sont jetables : on les supprime de `run/server/` et `run/client/saves/` après la mesure.
 
+## 3 quater. Banc de fluidité : FPS ressentis, outil de pose et jeu normal
+
+`tools/fps_banc.sh` joue un trajet fixe dans une copie du monde, client caché, et mesure le temps réel entre deux images : FPS moyen, 1 % le plus lent, pire à-coup. Un passage = une minute de mesure environ, plus le lancement. Aucun autre Minecraft ne doit tourner (le script attend, puis refuse ; un parcours sans mesure n'attend pas) ; un build pendant le passage écrit `POLLUE` à côté du résultat.
+
+```bash
+ONESHOT_SLOTS=1 bash ~/.claude/skills/oneshot/heavy.sh "banc fps" -- bash tools/fps_banc.sh pose apres-pose
+ONESHOT_SLOTS=1 bash ~/.claude/skills/oneshot/heavy.sh "banc fps" -- bash tools/fps_banc.sh monde apres-monde
+```
+
+- Scénario `amenagement` : une carrière avec un trésor trop maigre (ordre `tresor N`), elle doit être refusée puis payée. Scénario `acoup` : l'entrepôt déplacé pendant qu'un gros fantôme voisin apparaît.
+- Sans `heavy.sh` : `bash tools/fps_banc.sh pose`. Résultats : `run/fps-banc/<nom>/mesures.csv` et les captures.
+- Variables : `MONDE`, `MODESTE=1` (distance 8, 3 Go, 4 cœurs : une approximation, la carte graphique reste celle de la machine), `DH=0`, `DHRAYON=128`, `SHADERS=1`, `COUPER="motif de jar"`, `PROFIL=1` (piles d'appels, lues par `python tools/fpsbanc/piles.py run/fps-banc/<nom> <mesure>`).
+- Scénarios : `tools/fpsbanc/*.txt`, un ordre par ligne (liste dans `client/dev/BancFps.java`).
+- `parcours` et `fondation` ne mesurent rien : ils jouent la pose à la souris (bâtiment unique, maison, pente ; hôtel de ville puis étapes du tuto avec `TUTO=true NEUF=1`, un joueur sans ville) et laissent une capture par étape, à regarder.
+- `refus` (prix, manque d'argent, un seul Échap, outil ouvert loin de la ville), `pose2` (côté de l'entrée, R, choix de culture annulé, vue dézoomée ; `STYLE=Fortress`) et `casino` : captures à regarder aussi. Ordres utiles : `ecrire <texte>` dans la fenêtre ouverte, `hutte <type>` ouvre l'écran d'une hutte de la ville, `etat` écrit l'écran et la vue dans `done.txt`.
+- Plusieurs passages sous un seul verrou : `bash tools/fps_lot.sh "DH=0 monde sans-dh" "PROFIL=1 pose apres-pose"`. Objets créés entre deux captures mémoire : `tools/fpsbanc/objets.py`.
+- `pose` et `parcours` visent l'emplacement 262 72 2835. Avec `Couronne_vacante` (celui d'un clone) il n'y a pas de ville autour : on mesure le fantôme et le sol, pas les fantômes voisins. Pour ceux-ci : `MONDE=<une save avec une ville à cet endroit>`.
+
 ## 3 ter. Arènes : RouteShot et PlayDriver
 
 Les deux ouvrent le monde `Arene Hub` (installé par `./gradlew syncEnv`), depuis `mod/`, client caché et muet, toujours sous le verrou machine (`heavy.sh`) quand un agent les lance. `SOLAS=1` active le shader Solas le temps du client (`run/client/config/iris.properties`, remis ensuite) : sans lui les shaders sont coupés dans le client de test, et un effet visuel n'est pas prouvé pour les joueurs.

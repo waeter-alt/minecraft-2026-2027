@@ -828,7 +828,9 @@ public final class FarmFieldTests
                     at.setWithOffset(hut, x, y, z);
                     if (!level.getBlockState(at).isAir())
                     {
-                        level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                        // No shape update: the crops popped as items, some in chunks whose entities were not loaded yet, missed below
+                        // and found on the ground by whichever test came next (the walls')
+                        level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                     }
                 }
             }

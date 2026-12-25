@@ -1,0 +1,72 @@
+# STYLE=Fortress TUTO=true NEUF=1 : côté de l'entrée, R autour du milieu, vue dézoomée, choix de culture annulé.
+mode creative
+dire spreadplayers 262 3900 0 40 false @s
+attendre 300
+dire give @s structurize:sceptergold
+attendre 10
+ouvrir townhall
+attendre 30
+camera 180 58 60
+souris 50 40
+attendre 80
+clic 50 40
+attendre 20
+image 01_entree_fantome
+clic 75 85.6
+attendre 200
+ecrire Essai
+attendre 5
+touche 257
+attendre 300
+image 02_entree_batie
+touche 256
+attendre 40
+ouvrir residence
+attendre 60
+camera 180 58 60
+souris 25 55
+attendre 60
+image 03_avant_R
+touche 82
+attendre 20
+image 04_apres_R
+clic 25 55
+attendre 20
+touche 82
+attendre 20
+image 05_pose_apres_R
+touche 256
+touche 256
+attendre 20
+ouvrir farmer
+attendre 60
+camera 180 58 45
+souris 25 45
+attendre 60
+clic 25 45
+attendre 20
+image 06_ferme_posee
+clic 75 85.6
+attendre 60
+image 07_choix_culture
+touche 256
+attendre 60
+image 08_choix_annule
+etat
+touche 256
+touche 256
+attendre 20
+ouvrir warehouse
+attendre 40
+camera 180 58 40
+souris 70 43
+attendre 60
+image 09_avant_dezoom
+camera 180 58 110
+souris 70 43
+attendre 2
+image 10_dezoom_2
+attendre 20
+image 11_dezoom_1s
+attendre 100
+image 12_dezoom_6s
