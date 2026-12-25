@@ -78,7 +78,7 @@ public final class TerritoireLisse
     private static final int RANGEES = 6;
     private static final int PASSES_MAX = 6;
     /** L'eau d'un marais jusqu'à cette profondeur est une flaque à combler. */
-    private static final int FLAQUE = 12;
+    private static final int FLAQUE = 24;
     /** Le plancher d'une cabane sur pilotis est à moins de blocs que cela de son sol. */
     private static final int PILOTIS = 9;
     /** Une eau plus grande, même entourée de bâti, est un étang. */
