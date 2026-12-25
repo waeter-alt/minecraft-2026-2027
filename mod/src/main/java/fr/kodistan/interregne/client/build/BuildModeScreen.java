@@ -61,6 +61,8 @@ public final class BuildModeScreen extends Screen
     private final List<int[]> panels = new ArrayList<>();
     /** Those of {@link #panels} that let the mouse through. */
     private final List<int[]> plaques = new ArrayList<>();
+    /** The room left around the site when the view goes to it. */
+    private static final int MARGE_CHANTIER = 16;
     private long lastFrame;
     private long lastSent;
     private boolean orbiting;
@@ -72,6 +74,8 @@ public final class BuildModeScreen extends Screen
     private net.minecraft.core.BlockPos repere;
     /** This frame, the y the dock stands on: over the line of keys while the tutorial runs. */
     private int bottom;
+    /** This frame, the x where the cards end. */
+    private int colonne;
     /** This frame, the checks card is left out (see render). */
     private boolean hideChecks;
     /** This frame, the name of the terraforming mode under the mouse when the modes show as icons, drawn last. */
@@ -167,6 +171,7 @@ public final class BuildModeScreen extends Screen
         {
             right = renderTab(graphics, mouseX, mouseY);
         }
+        colonne = right;
         bottom = renderKeysLine(graphics, right);
         renderDock(graphics, mouseX, mouseY, right);
         renderMessages(graphics, right);
@@ -874,6 +879,8 @@ public final class BuildModeScreen extends Screen
         else
         {
             Ui.plate(graphics, cx, y, cx + confirmW, y + DOCK_H, Palette.PAPER_DARK, Palette.EDGE, Palette.PAPER_DARK);
+            // A click on the grey button must not start a run on the ground behind it
+            panels.add(new int[] {cx, y, confirmW, DOCK_H});
         }
         final int textY = y + (DOCK_H - 8) / 2;
         final int startX = cx + (confirmW - (font.width(label) + 8 + priceW)) / 2;
@@ -1237,6 +1244,7 @@ public final class BuildModeScreen extends Screen
             if (forBuilding || camp)
             {
                 BuildMode.regarder(suite == PlacementClose.Suite.ENCORE, before);
+                montrerLeChantier();
                 if (minecraft.screen != this)
                 {
                     // MineColonies' camp window closes the screen on its way out: the view is the player's to leave
@@ -1249,6 +1257,70 @@ public final class BuildModeScreen extends Screen
                 BuildMode.pickUp();
             }
         }
+    }
+
+    /**
+     * The view slides just enough to bring the site into the free area: set down at the bottom of the screen, it went up
+     * behind the buttons (fourth visit, 173 to 175). A site already in sight does not move.
+     */
+    private void montrerLeChantier()
+    {
+        final List<Vec3> coins = BuildMode.coinsDuChantier();
+        if (coins == null)
+        {
+            return;
+        }
+        double x0 = Double.MAX_VALUE;
+        double y0 = Double.MAX_VALUE;
+        double x1 = -Double.MAX_VALUE;
+        double y1 = -Double.MAX_VALUE;
+        for (final Vec3 coin : coins)
+        {
+            final double[] at = AerialCamera.ecran(coin);
+            if (at == null)
+            {
+                return;
+            }
+            x0 = Math.min(x0, at[0] * width);
+            x1 = Math.max(x1, at[0] * width);
+            y0 = Math.min(y0, at[1] * height);
+            y1 = Math.max(y1, at[1] * height);
+        }
+        final double dx = ramener(x0, x1, colonne + MARGE_CHANTIER, width - MARGE_CHANTIER);
+        final double dy = ramener(y0, y1, 2 * MARGE_CHANTIER, bottom - DOCK_H - MARGE_CHANTIER);
+        if (dx == 0 && dy == 0)
+        {
+            return;
+        }
+        final double sol = coins.getFirst().y;
+        final Vec3 ici = auSol((x0 + x1) / 2, (y0 + y1) / 2, sol);
+        final Vec3 la = auSol((x0 + x1) / 2 + dx, (y0 + y1) / 2 + dy, sol);
+        if (ici != null && la != null)
+        {
+            AerialCamera.glisser(ici.x - la.x, ici.z - la.z);
+        }
+    }
+
+    /** How far to move the span {@code lo..hi} to bring it within {@code min..max}: centred when it is too long for it. */
+    static double ramener(final double lo, final double hi, final double min, final double max)
+    {
+        if (hi - lo > max - min)
+        {
+            return (min + max - lo - hi) / 2;
+        }
+        return lo < min ? min - lo : hi > max ? max - hi : 0;
+    }
+
+    /** Where the ray through this point of the screen meets the height {@code sol}, or null when it does not. */
+    @Nullable
+    private Vec3 auSol(final double x, final double y, final double sol)
+    {
+        final Vec3[] ray = AerialCamera.ray(x / width, y / height);
+        if (ray == null || ray[0].y <= sol || ray[1].y >= sol)
+        {
+            return null;
+        }
+        return ray[0].lerp(ray[1], (ray[0].y - sol) / (ray[0].y - ray[1].y));
     }
 
     /**

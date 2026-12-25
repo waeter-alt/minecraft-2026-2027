@@ -31,7 +31,8 @@ import org.lwjgl.glfw.GLFW;
  * block is picked up (MineColonies' {@link PickupBlockMessage}) and the build mode takes it again, following the mouse.
  * <p>
  * It opens over the build mode's view and gives it back once the town is founded: the player watches his town hall go up.
- * Closing it leaves the town hall's block in place: a right click on it asks the server again and this window comes back.
+ * Closed over the view, it gives the town hall back to the mouse; closed in the game, it leaves the block in place: a right
+ * click on it asks the server again and this window comes back.
  */
 public final class NomVilleScreen extends ParchmentScreen
 {
@@ -240,7 +241,12 @@ public final class NomVilleScreen extends ParchmentScreen
     @Override
     public void onClose()
     {
-        BuildMode.end();
+        if (BuildMode.active())
+        {
+            // Opened over the view: only Escape in the view itself leaves it (retour R7 de Duncan)
+            autreEndroit();
+            return;
+        }
         super.onClose();
     }
 

@@ -60,6 +60,9 @@ public final class AerialCamera
     private static final Matrix4f PROJECTION = new Matrix4f();
     private static final Matrix4f VIEW = new Matrix4f();
     private static boolean matrices;
+    /** What is left of a slide the game asked for ({@link #glisser}). */
+    private static double glisseX;
+    private static double glisseZ;
 
     private AerialCamera()
     {
@@ -88,6 +91,8 @@ public final class AerialCamera
         focusZ = at.getZ() + 0.5;
         yaw = startYaw;
         matrices = false;
+        glisseX = 0;
+        glisseZ = 0;
     }
 
     public static void stop()
@@ -158,11 +163,26 @@ public final class AerialCamera
         distance = Mth.clamp(distance * factor, MIN_DISTANCE, maxDistance);
     }
 
+    /** Slides the focus by this much over about half a second; the player's own keys put an end to it. */
+    public static void glisser(final double dx, final double dz)
+    {
+        glisseX = dx;
+        glisseZ = dz;
+    }
+
     /**
      * Slides the focus over the ground: forward along the view, right across it, kept within range of the start point.
      */
     public static void move(final double forward, final double right, final double seconds)
     {
+        if (forward != 0 || right != 0)
+        {
+            glisser(0, 0);
+        }
+        final double part = Math.min(1, seconds * 6);
+        focusX += glisseX * part;
+        focusZ += glisseZ * part;
+        glisser(glisseX * (1 - part), glisseZ * (1 - part));
         final double y = Math.toRadians(yaw);
         focusX += -Math.sin(y) * forward - Math.cos(y) * right;
         focusZ += Math.cos(y) * forward - Math.sin(y) * right;
