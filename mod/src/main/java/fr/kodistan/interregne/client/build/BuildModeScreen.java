@@ -155,6 +155,7 @@ public final class BuildModeScreen extends Screen
         final double seconds = Math.min(0.1, (now - lastFrame) / 1000.0);
         lastFrame = now;
         montrerLeChantier(seconds);
+        AerialCamera.tenirHauteur(BuildMode.vuePosee());
         steer(seconds);
         BuildMode.suivreSol(false);
         BuildMode.checks();
@@ -1264,7 +1265,7 @@ public final class BuildModeScreen extends Screen
     }
 
     /**
-     * The view slides just enough to bring the site into the free area, and stands back when it is too big for it: set down at
+     * The view slides until the site is in the middle of the free area, and stands back when it is too big for it: set down at
      * the bottom of the screen, it went up behind the buttons (fourth visit, 173 to 175). Asked again at each frame: the ground
      * under the camera, levelled or lower, moves the picture. A site already in sight does not move.
      */
@@ -1316,7 +1317,8 @@ public final class BuildModeScreen extends Screen
         {
             AerialCamera.zoom(1 + seconds);
         }
-        AerialCamera.glisser(dx * (approche ? 1 : Math.abs(part)), dz * (approche ? 1 : Math.abs(part)));
+        approche |= part != 0;
+        AerialCamera.glisser(approche ? dx : 0, approche ? dz : 0);
     }
 
     /** Whether the building takes less than {@link #PART_CHANTIER} of the free picture ({@code large} by {@code haut}), both ways. */

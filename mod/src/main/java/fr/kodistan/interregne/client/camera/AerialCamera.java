@@ -64,6 +64,7 @@ public final class AerialCamera
     /** What is left of a slide the game asked for ({@link #glisser}). */
     private static double glisseX;
     private static double glisseZ;
+    private static boolean hauteurTenue;
 
     private AerialCamera()
     {
@@ -179,6 +180,12 @@ public final class AerialCamera
         distance = Mth.clamp(distance * factor, MIN_DISTANCE, maxDistance);
     }
 
+    /** For the next {@link #move} only: the view keeps its height, whatever is built under it. */
+    public static void tenirHauteur(final boolean tenue)
+    {
+        hauteurTenue = tenue;
+    }
+
     /** Slides the focus by this much over about half a second; the player's own keys put an end to it. */
     public static void glisser(final double dx, final double dz)
     {
@@ -225,7 +232,8 @@ public final class AerialCamera
                 focusX = avantX;
             }
         }
-        final double ground = groundAround((int) Math.floor(focusX), (int) Math.floor(focusZ));
+        final double ground = hauteurTenue ? Double.NaN : groundAround((int) Math.floor(focusX), (int) Math.floor(focusZ));
+        hauteurTenue = false;
         if (!Double.isNaN(ground))
         {
             // Up quickly so the ground never swallows the view, down slowly so a hole does not drop it

@@ -153,8 +153,8 @@ public final class BuildMode
     private static double aMontrer;
     @Nullable
     private static BoundingBox murs;
-    /** Fewer blocks than that on the ground is not a building to go and look at: the smallest hen house is 4 by 4. */
-    private static final int MURS_MIN = 16;
+    /** The player has moved the view since the order. */
+    private static boolean vueTouchee;
     /** How long after the order a red line of the server is taken for its refusal. */
     private static final long REFUS_MS = 5000;
     /** The second click of a double click on « Construire » would land on « Quitter », which takes its place. */
@@ -840,6 +840,7 @@ public final class BuildMode
         annulee = false;
         chantier = footprint();
         aMontrer = MONTRER_S;
+        vueTouchee = false;
         range = RenderingCache.removeBlueprint(key);
         murs = chantier == null || range == null || range.getBlueprint() == null ? null : murs(chantier, surface == null ? chantier.minY() : surface.getY(), range.getBlueprint());
         encore = autre;
@@ -869,11 +870,19 @@ public final class BuildMode
             AerialCamera.glisser(0, 0);
         }
         aMontrer = 0;
+        vueTouchee = true;
+    }
+
+    /** The view stands still over the building going up: it does not climb with the roof. */
+    static boolean vuePosee()
+    {
+        return regarde() && aMontrer <= 0 && !vueTouchee;
     }
 
     /**
      * The box of the walls and roofs, in the world: the lot is as large and as high as the last level needs, a lawn at first.
-     * The whole lot for a quarry, whose shed is not the site, and when next to nothing stands on it (a mine's shaft).
+     * The whole lot for a quarry or a farm's field, whose shed is not the site: a university stands on 18 % of its lot, a farm's
+     * shed on 3 to 6 %.
      */
     private static BoundingBox murs(final BoundingBox lot, final int sol, final Blueprint plan)
     {
@@ -893,7 +902,7 @@ public final class BuildMode
                 murs = murs == null ? new BoundingBox(ici) : murs.encapsulate(ici);
             }
         }
-        return murs == null || murs.getXSpan() * murs.getZSpan() < MURS_MIN ? lot : murs;
+        return murs == null || murs.getXSpan() * murs.getZSpan() * 10 < lot.getXSpan() * lot.getZSpan() ? lot : murs;
     }
 
     /** The corners of the building going up, from its ground up (a quarry's pit does not count), or null without a plan. */
