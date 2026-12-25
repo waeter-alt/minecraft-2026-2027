@@ -55,6 +55,14 @@ public abstract class ProtectionEnGuerreMixin
         }
     }
 
+    /** Storming the tutorial's rival, a blow that misses a guard hits the scenery: refused, but not told at each swing. */
+    @WrapWithCondition(method = "cancelEvent(Lnet/neoforged/bus/api/Event;Lnet/minecraft/world/entity/Entity;Lcom/minecolonies/core/colony/Colony;Lcom/minecolonies/api/colony/permissions/Action;Lnet/minecraft/core/BlockPos;Ljava/util/function/Consumer;)V",
+      at = @At(value = "INVOKE", target = "Lcom/minecolonies/api/util/MessageUtils$MessageBuilder;sendTo([Lnet/minecraft/world/entity/player/Player;)V"))
+    private boolean interregne$refusMuetEnAssaut(final com.minecolonies.api.util.MessageUtils.MessageBuilder message, final Player[] players)
+    {
+        return players.length == 0 || !fr.kodistan.interregne.war.WarAssaults.affronteLaRivale(players[0], colony);
+    }
+
     /** Every right MineColonies asks for before a right-click on some block: a hut, a chest, any other. */
     @Unique
     private boolean interregne$toutPermis(final Player player)

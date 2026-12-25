@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.minecolonies.api.colony.ICitizenData;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.entity.citizen.happiness.IHappinessModifier;
@@ -59,6 +60,13 @@ public abstract class CitizenHappinessHandlerMixin
             }
         }
         cir.setReturnValue(NO_GARRISON);
+    }
+
+    /** MineColonies averages only the factors that differ from 1: a citizen with no worry at all divided zero by zero (« NaN / 10 »). */
+    @ModifyReturnValue(method = "getHappiness", at = @At("RETURN"))
+    private double interregne$sansSouci(final double happiness)
+    {
+        return Double.isNaN(happiness) ? 10.0 : happiness;
     }
 
     /**

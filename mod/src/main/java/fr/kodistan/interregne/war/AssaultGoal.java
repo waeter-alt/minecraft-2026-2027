@@ -148,7 +148,7 @@ public class AssaultGoal extends Goal
 
         if (anchor == null)
         {
-            if (horizontalDistSqr(hut) > SPOT_RADIUS_SQ)
+            if (horizontalDistSqr(hut) > SPOT_RADIUS_SQ && !troop.frappeDIci(hut))
             {
                 // Kept until the troop is there: asked again at every step, two corners as good as each other would hold it
                 if (etape == null || !hut.equals(etapeVers) || troop.getNavigation().isDone())
@@ -174,7 +174,7 @@ public class AssaultGoal extends Goal
             struck = false;
         }
 
-        if (horizontalDistSqr(anchor) > REACH_SQ)
+        if (horizontalDistSqr(anchor) > REACH_SQ && !troop.frappeDIci(hut))
         {
             // Progress, not nav state: walkToPos re-requests whenever the nav is done, so isDone() flickers.
             final double left = horizontalDistSqr(standAt);

@@ -109,6 +109,22 @@ public final class AssautSansCombatTests
         }, false);
     }
 
+    /** Set down inside a shut building, a légionnaire was put back at the same place for five minutes without a blow. */
+    @GameTest(template = "empty", batch = "assaut_troupe_postee", timeoutTicks = 300)
+    public static void aTroopSetDownTwiceStrikesFromThere(final GameTestHelper helper)
+    {
+        scenario(helper, "po", (attacker, defender, town) -> {
+            final AssaultTroop troop = WarAssaults.troopsOf(town).get(0);
+            final BlockPos cible = town.getCenter();
+            helper.assertTrue(!troop.frappeDIci(cible), "une troupe qui n'a pas été posée frappe déjà de loin");
+            troop.poster(cible);
+            helper.assertTrue(troop.frappeDIci(cible), "posée, elle ne frappe pas");
+            helper.assertTrue(!troop.frappeDIci(cible.above()), "elle frappe un autre bâtiment que le sien");
+            troop.setPos(troop.getX() + 5.0D, troop.getY(), troop.getZ());
+            helper.assertTrue(!troop.frappeDIci(cible), "repartie, elle frappe encore de loin");
+        }, false);
+    }
+
     /** A sword's sweep reached the player's own soldiers, and the others killed him for it. */
     @GameTest(template = "empty", batch = "assaut_tir_ami", timeoutTicks = 300)
     public static void aPlayerAndHisTroopsDoNotHurtEachOther(final GameTestHelper helper)

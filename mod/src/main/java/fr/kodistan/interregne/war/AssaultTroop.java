@@ -16,6 +16,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.core.BlockPos;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.util.GeckoLibUtil;
@@ -144,6 +145,22 @@ public abstract class AssaultTroop extends AbstractEntityMinecoloniesRaider impl
     private Vec3 dernierPas;
     private int immobile;
     private int blocages;
+
+    private BlockPos posteDe;
+    private Vec3 poste;
+
+    /** Put twice in a row on its way to this building without a blow: it strikes from where it has just been set down. */
+    public void poster(final BlockPos hut)
+    {
+        posteDe = hut;
+        poste = position();
+    }
+
+    /** Whether it strikes that building from here, however far the wall it aims at (set down inside, door shut, it never got out). */
+    public boolean frappeDIci(final BlockPos hut)
+    {
+        return hut.equals(posteDe) && position().distanceToSqr(poste) < 9.0D;
+    }
 
     /** It just struck its target: it is where it must be. */
     public void avance()

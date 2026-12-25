@@ -808,6 +808,10 @@ public final class WarAssaults
             InterregneMod.LOGGER.info("[war] troupe {} bloquée en {}, remise en {}", id, troop.blockPosition().toShortString(), at.toShortString());
             troop.getNavigation().stop();
             troop.teleportTo(at.getX() + 0.5D, at.getY(), at.getZ() + 0.5D);
+            if (blocages > 1 && assault.wallBreach == null)
+            {
+                troop.poster(cible);
+            }
         }
     }
 
