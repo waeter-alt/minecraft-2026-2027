@@ -114,16 +114,19 @@ public final class AssautSansCombatTests
     public static void aPlayerAndHisTroopsDoNotHurtEachOther(final GameTestHelper helper)
     {
         scenario(helper, "ami", (attacker, defender, town) -> {
-            final AssaultTroop troop = helper.getLevel().getEntitiesOfClass(AssaultTroop.class,
-              new net.minecraft.world.phys.AABB(attacker.blockPosition()).inflate(200), t -> t.getColony() == town).get(0);
-            final var sources = helper.getLevel().damageSources();
+            final AssaultTroop troop = WarAssaults.troopsOf(town).get(0);
+            // A kind of damage that goes through the moment of protection of a raider just spawned: only the rule may refuse it
+            final var kind = helper.getLevel().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DamageTypes.GENERIC_KILL);
             troop.invulnerableTime = 0;
-            helper.assertTrue(!troop.hurt(sources.playerAttack(attacker), 3), "le joueur blesse sa propre troupe");
+            troop.hurt(new DamageSource(kind, attacker), 1.0F);
+            helper.assertTrue(troop.getHealth() == troop.getMaxHealth(), "le joueur blesse sa propre troupe");
             helper.assertTrue(troop.getLastHurtByMob() != attacker, "la troupe garde rancune à son joueur");
             attacker.invulnerableTime = 0;
-            ArenaBatTests.setSpawnInvulnerability(attacker, 0);
-            helper.assertTrue(!attacker.hurt(sources.mobAttack(troop), 3), "la troupe blesse son propre joueur");
-            helper.assertTrue(troop.hurt(sources.playerAttack(defender), 1), "le défenseur ne blesse plus la troupe");
+            attacker.hurt(new DamageSource(kind, troop), 1.0F);
+            helper.assertTrue(attacker.getHealth() == attacker.getMaxHealth(), "la troupe blesse son propre joueur");
+            troop.invulnerableTime = 0;
+            troop.hurt(new DamageSource(kind, defender), 1.0F);
+            helper.assertTrue(troop.getHealth() < troop.getMaxHealth(), "le défenseur ne blesse plus la troupe");
         }, true);
     }
 
