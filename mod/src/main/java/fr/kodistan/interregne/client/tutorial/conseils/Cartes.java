@@ -25,6 +25,8 @@ public final class Cartes
     public static final String TERRAIN = "terrain";
     /** Blocks still to walk away from another town before founding is allowed (absent when it is). */
     public static final String VOISINE = "villeVoisine";
+    /** How long he still waits after leaving his town, written out; absent when he may found. */
+    public static final String ATTENTE = "attenteFondation";
     /** The player is down in a ravine or a cave, the arrow's goal far above. */
     public static final String ENFONCE = "enfonce";
     static final String REMONTER = "Remonte d'abord : creuse un escalier.";
@@ -581,6 +583,13 @@ public final class Cartes
         {
             return new Consigne("Reviens dans l'Empire", "Tu ne peux pas fonder de ville ici.", null, baguette, null, List.of(), null, null, null, ch.nom(),
               ch.faites(), ch.total(), false, false);
+        }
+        // The card sent him to found while the refusal waited behind his last click (verif11)
+        final String attente = ctx.fait(ATTENTE, null);
+        if (attente != null)
+        {
+            return new Consigne("Attends avant de refonder", "Encore " + attente + ", car tu as quitté ta ville.", null, baguette, null, List.of(), null, null, null,
+              ch.nom(), ch.faites(), ch.total(), true, false);
         }
         if (ctx.fait(SORTIE, null) != null)
         {

@@ -128,6 +128,11 @@ public final class RevueVilleTests
             town = AdminTests.town(helper, player, "Réveil", new BlockPos(2, 1, 6));
             final Vec3 at = reveil(player);
             helper.assertTrue(at.distanceTo(Vec3.atCenterOf(town.getCenter())) < 20, "ville fondée : on renaît près de l'hôtel de ville, pas en " + at);
+            final var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(player.server.overworld());
+            zombie.moveTo(at.x + 3, at.y, at.z);
+            player.server.overworld().addFreshEntity(zombie);
+            reveil(player);
+            helper.assertTrue(zombie.isRemoved(), "un zombie attend le joueur là où il renaît");
         }
         finally
         {

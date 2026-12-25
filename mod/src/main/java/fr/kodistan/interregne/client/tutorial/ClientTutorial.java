@@ -523,7 +523,8 @@ public final class ClientTutorial
     static BlockPos terrain()
     {
         final Parcours.Objectif suivi = actif() && !villeFondee() ? suivi() : null;
-        return suivi == null || !suivi.id().equals(Parcours.FONDER) || dansLesMurs() ? null : TerrainLibre.cible();
+        return suivi == null || !suivi.id().equals(Parcours.FONDER) || dansLesMurs() || fr.kodistan.interregne.client.hut.membres.ClientMembres.attente() > 0
+                 ? null : TerrainLibre.cible();
     }
 
     public static BlockPos cibleMonde()

@@ -529,6 +529,11 @@ public final class CarteHud
         plus.put("chantierNiveau2", chantierNiveau2() ? "oui" : "non");
         if (!ClientTutorial.villeFondee() && minecraft.player != null && minecraft.level != null)
         {
+            final long attente = fr.kodistan.interregne.client.hut.membres.ClientMembres.attente();
+            if (attente > 0)
+            {
+                plus.put(Cartes.ATTENTE, fr.kodistan.interregne.politics.membres.Regles.duree(attente));
+            }
             final String vise = GesteHud.vise(minecraft, null);
             if (vise != null)
             {

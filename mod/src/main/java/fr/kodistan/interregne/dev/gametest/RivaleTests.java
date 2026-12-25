@@ -4,6 +4,7 @@ import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.mojang.authlib.GameProfile;
+import fr.kodistan.interregne.politics.Membership;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.Fondation;
 import fr.kodistan.interregne.economy.RegionalTreasury;
@@ -227,6 +228,41 @@ public final class RivaleTests
         });
     }
 
+    /** Two players at the tutorial's war together, each in his town: neither's rival, troops nor defeat reaches the other. */
+    @GameTest(template = "empty", batch = "tuto_rivale_deux", timeoutTicks = 600)
+    public static void deuxVillesOntChacuneLeurGuerre(final GameTestHelper helper)
+    {
+        final Monde a = monde(helper, "da");
+        final Monde b = monde(helper, "db", 900);
+        final Monde deux = new Monde(a.server, a.level, a.joueur, a.ville, () -> {
+            a.nettoyer.run();
+            b.nettoyer.run();
+        }, a.hotelRival);
+        etape(helper, deux, () -> {
+            final RivaleData.Entree ea = a.data().entree(a.ville.getID());
+            final RivaleData.Entree eb = b.data().entree(b.ville.getID());
+            helper.assertTrue(Rivale.fonder(a.level, a.ville, ea), "la rivale de A n'a pas pu être fondée");
+            helper.assertTrue(Rivale.fonder(b.level, b.ville, eb), "la rivale de B n'a pas pu être fondée");
+            helper.assertTrue(ea.rivale != eb.rivale, "A et B ont la même rivale");
+            ea.phase = RivaleData.DEFENSE;
+            eb.phase = RivaleData.DEFENSE;
+            helper.assertTrue(Rivale.attaquer(a.level, a.ville, rivale(a, ea), ea) == null, "assaut sur A refusé");
+            helper.assertTrue(Rivale.attaquer(b.level, b.ville, rivale(b, eb), eb) == null, "assaut sur B refusé pendant celui sur A");
+            final int attendues = Rivale.LEGION_ATTAQUE.size() + Rivale.ARCHERES_ATTAQUE.size();
+            helper.assertTrue(WarAssaults.troopsOf(a.ville).size() == attendues && WarAssaults.troopsOf(b.ville).size() == attendues, "troupes mélangées");
+            helper.assertTrue(java.util.Collections.disjoint(WarAssaults.troopsOf(a.ville), WarAssaults.troopsOf(b.ville)), "une troupe attaque les deux villes");
+            helper.assertTrue(Membership.colonyOf(a.server, b.joueur.getUUID()) == b.ville, "le joueur B n'est pas dans sa ville");
+            // A loses: B fights on, and only A counts a defeat
+            WarAssaults.recall(rivale(a, ea), a.ville.getID());
+            Diplomacy.victory(a.server, rivale(a, ea), a.ville);
+            helper.assertTrue(ea.defaites == 1 && eb.defaites == 0, "défaites comptées : " + ea.defaites + " et " + eb.defaites);
+            helper.assertTrue(WarAssaults.hasAssault(b.ville) && !WarAssaults.hasAssault(a.ville), "la fin de l'assaut sur A touche B");
+            helper.assertTrue(eb.phase == RivaleData.DEFENSE && rivale(b, eb) != null, "la rivale de B a changé avec la défaite de A");
+            helper.succeed();
+            deux.nettoyer.run();
+        });
+    }
+
     /** The tutorial's defeat takes nothing: what a building held is still there once it has fallen (verif8). */
     @GameTest(template = "empty", batch = "tuto_rivale_stock", timeoutTicks = 600)
     public static void leStockResteQuandLaRivaleRaseUnBatiment(final GameTestHelper helper)
@@ -309,19 +345,25 @@ public final class RivaleTests
 
     private static Monde monde(final GameTestHelper helper, final String tag)
     {
+        return monde(helper, tag, 0);
+    }
+
+    /** @param loin blocks to the east of the test's plot, for a second town */
+    private static Monde monde(final GameTestHelper helper, final String tag, final int loin)
+    {
         Rivale.auto = false;
         Rivale.oublierEnvois();
         final ServerLevel level = helper.getLevel();
         final MinecraftServer server = level.getServer();
-        for (final BlockPos pos : BlockPos.betweenClosed(helper.absolutePos(new BlockPos(-4, 1, -4)), helper.absolutePos(new BlockPos(8, 1, 8))))
+        for (final BlockPos pos : BlockPos.betweenClosed(helper.absolutePos(new BlockPos(loin - 4, 1, -4)), helper.absolutePos(new BlockPos(loin + 8, 1, 8))))
         {
             level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
         }
         final ServerPlayer joueur = ArenaSessionTests.join(helper, new GameProfile(UUID.randomUUID(), "rivale_" + tag + NEXT.incrementAndGet()));
-        final BlockPos at = helper.absolutePos(new BlockPos(1, 2, 1));
+        final BlockPos at = helper.absolutePos(new BlockPos(loin + 1, 2, 1));
         joueur.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
         joueur.setGameMode(GameType.SURVIVAL);
-        final IColony ville = AdminTests.town(helper, joueur, "Tuto rivale " + tag + NEXT.get(), new BlockPos(2, 2, 2));
+        final IColony ville = AdminTests.town(helper, joueur, "Tuto rivale " + tag + NEXT.get(), new BlockPos(loin + 2, 2, 2));
         final int cx = ville.getCenter().getX() >> 4;
         final int cz = ville.getCenter().getZ() >> 4;
         for (int dx = -FORCE; dx <= FORCE; dx++)

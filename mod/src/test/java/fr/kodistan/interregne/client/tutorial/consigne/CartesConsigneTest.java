@@ -184,6 +184,16 @@ class CartesConsigneTest
         assertEquals("1 bloc", compteur(new E().fait(Cartes.SORTIE, "1").consigne(false)));
     }
 
+    /** He left his town: until the wait is over, the card neither sends him away nor points at the ground (verif11). */
+    @Test
+    void apresUnAbandonLaCarteDitDAttendre()
+    {
+        final Consigne c = new E().fait(Cartes.ATTENTE, "23 h 59").fait(Cartes.VOISINE, "640").fait(Cartes.TERRAIN, "oui").consigne(false);
+        assertEquals("Attends avant de refonder", c.texte());
+        assertEquals("Encore 23 h 59, car tu as quitté ta ville.", c.raison());
+        assertNull(c.compteur());
+    }
+
     /** Two players start at the same time: the second one's town must stand 900 blocks from the first one's. */
     @Test
     void presDUneAutreVilleLaCarteDitDeSEloigner()
