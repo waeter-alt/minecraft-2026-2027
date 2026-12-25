@@ -7,7 +7,6 @@ import com.minecolonies.api.util.ColonyUtils;
 import fr.kodistan.interregne.client.colony.ClientFondation;
 import fr.kodistan.interregne.client.colony.VilleJoueur;
 import fr.kodistan.interregne.client.music.ClientMusic;
-import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.colony.FondationLimites;
 import fr.kodistan.interregne.music.CityZone;
 import net.minecraft.client.Minecraft;
@@ -48,21 +47,11 @@ public final class BaguettePortee
         }
         final BlockPos ici = minecraft.player.blockPosition();
         final boolean ville = VilleJoueur.aUneVille();
-        final IColony sienne = ville ? VilleJoueur.ville() : null;
-        final boolean memeMonde = sienne != null && sienne.getDimension().equals(minecraft.level.dimension());
-        final BlockPos centre = memeMonde ? sienne.getCenter() : null;
         final CityZone cite = ClientMusic.cityZone();
         final FondationLimites.Refus fondation = ville ? null : ClientFondation.refus(minecraft.level, ici.getX(), ici.getZ());
-        return RegleBaguette.refus(new RegleBaguette.Lieu(minecraft.player.isCreative(), ville ? nom(sienne) : null, constructible(ici.getX(), ici.getZ()),
-          centre == null ? null : (int) Math.round(Math.hypot(ici.getX() - centre.getX(), ici.getZ() - centre.getZ())),
+        return RegleBaguette.refus(new RegleBaguette.Lieu(minecraft.player.isCreative(), ville, constructible(ici.getX(), ici.getZ()),
           cite != null && cite.contains(minecraft.level.dimension().location().toString(), ici.getX(), ici.getZ(), false),
           proprietaire(ici.getX(), ici.getZ()) != 0, fondation == null ? null : fondation.phrase()));
-    }
-
-    private static String nom(@Nullable final IColony sienne)
-    {
-        final String nom = ClientTutorial.nomVille();
-        return !nom.isEmpty() || sienne == null ? nom : sienne.getName();
     }
 
     /** Whether this column, or one {@link RegleBaguette#MARGE} blocks around it, is land where the player may build. */

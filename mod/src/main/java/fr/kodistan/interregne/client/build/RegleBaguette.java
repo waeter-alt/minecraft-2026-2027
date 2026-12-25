@@ -12,19 +12,20 @@ final class RegleBaguette
     /** Building at the edge, the player often stands a few steps out of his land. */
     static final int MARGE = 16;
 
+    /** Duncan's own words (2026-12-25). */
+    static final String HORS_DE_SA_VILLE = "Tu ne peux pas utiliser la baguette de construction en dehors de ta ville";
+
     /**
      * What the rule looks at.
      *
      * @param admin        in creative
-     * @param ville        the name of his town, empty when it is not known here, null without a town
+     * @param ville        whether he has a town
      * @param surSesTerres on land where he may build, {@link #MARGE} included
-     * @param distance     blocks to his town's centre, or null when it is not known (another dimension)
      * @param cite         inside the imperial city
      * @param chezAutrui   on another town's land
      * @param fondation    why a town may not be founded here, or null
      */
-    record Lieu(boolean admin, @Nullable String ville, boolean surSesTerres, @Nullable Integer distance, boolean cite, boolean chezAutrui,
-                @Nullable String fondation)
+    record Lieu(boolean admin, boolean ville, boolean surSesTerres, boolean cite, boolean chezAutrui, @Nullable String fondation)
     {
     }
 
@@ -32,7 +33,7 @@ final class RegleBaguette
     {
     }
 
-    /** Why the wand stays closed here, with the way out of it, or null when it opens. */
+    /** Why the wand stays closed here, or null when it opens. */
     @Nullable
     static String refus(final Lieu lieu)
     {
@@ -40,10 +41,9 @@ final class RegleBaguette
         {
             return null;
         }
-        if (lieu.ville() != null)
+        if (lieu.ville())
         {
-            return (lieu.ville().isBlank() ? "Rentre dans ta ville" : "Rentre à " + lieu.ville()) + " pour construire"
-                     + (lieu.distance() == null ? "" : " (" + lieu.distance() + " blocs)");
+            return HORS_DE_SA_VILLE;
         }
         if (!lieu.cite() && !lieu.chezAutrui())
         {
