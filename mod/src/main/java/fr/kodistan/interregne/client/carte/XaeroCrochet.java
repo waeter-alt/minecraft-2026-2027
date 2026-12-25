@@ -5,6 +5,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 /**
@@ -25,6 +26,49 @@ public final class XaeroCrochet
 
     private XaeroCrochet()
     {
+    }
+
+    @EventBusSubscriber(modid = InterregneMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
+    public static final class Init
+    {
+        private Init()
+        {
+        }
+
+        @SubscribeEvent
+        public static void onSetup(final FMLClientSetupEvent event)
+        {
+            if (ModList.get().isLoaded(XAERO))
+            {
+                event.enqueueWork(XaeroCrochet::chargerServiceClient);
+            }
+        }
+    }
+
+    /**
+     * XaeroLib 1.7.3 looks this service up through the context class loader of whichever thread asks first, usually World
+     * Map's own thread. That thread is born on a "Worker-Main" one and inherits its loader, which on some launches is the
+     * JVM's: it does not see the mods, the lookup fails, and the game crashes on entering a world. Loaded here once, before
+     * any world and with the right loader, the class stays initialized for every thread.
+     */
+    private static void chargerServiceClient()
+    {
+        final Thread fil = Thread.currentThread();
+        final ClassLoader avant = fil.getContextClassLoader();
+        final ClassLoader mods = XaeroCrochet.class.getClassLoader();
+        fil.setContextClassLoader(mods);
+        try
+        {
+            Class.forName("xaero.lib.platform.ClientOnlyServices", true, mods);
+        }
+        catch (final ClassNotFoundException | LinkageError e)
+        {
+            InterregneMod.LOGGER.warn("L'Interregne: service client de XaeroLib non préchargé", e);
+        }
+        finally
+        {
+            fil.setContextClassLoader(avant);
+        }
     }
 
     @SubscribeEvent
