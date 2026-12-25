@@ -233,7 +233,11 @@ public final class Cartes
         final String cible = ctx.fait("cible", null);
         final Consigne.Cible vers = cible == null ? null
           : new Consigne.Cible(RIVALE.equals(cible) ? ctx.fait(RIVALE_NOM, "Ville rivale") : Monde.titre(cible), ctx.nombre("distanceCible"));
-        final String loin = cible == null ? null : "Suis la flèche, ou ouvre-" + Monde.pronom(cible) + " depuis la baguette.";
+        // Out of the town the wand stays closed: only the arrow, which leads back
+        final boolean dehors = ctx.oui("horsDeSaVille");
+        final String baguette = dehors ? "Suis la flèche." : BAGUETTE;
+        final String loin = cible == null ? null : dehors ? "Suis la flèche."
+          : "Suis la flèche, ou ouvre-" + Monde.pronom(cible) + " depuis la baguette.";
         final List<Consigne.Pas> pas = pas(suivi, t, etat);
         if (chantier(t, etat))
         {
@@ -369,7 +373,7 @@ public final class Cartes
                 }
                 final Categorie c = categorie.apply(t.cle());
                 final String rayon = c == null ? null : c.nom();
-                relance = suivi.facultatif() ? null : BAGUETTE;
+                relance = suivi.facultatif() ? null : baguette;
                 switch (t.cle())
                 {
                     case "warehouse" -> texte = "Construis un entrepôt";
@@ -387,7 +391,7 @@ public final class Cartes
                         texte = "Construis la banque";
                         final boolean mine = etat.poses("mine_couronnes") > 0;
                         raison = mine ? "Sans elle, impossible de ramasser l'or de la mine." : raison;
-                        relance = mine ? null : BAGUETTE;
+                        relance = mine ? null : baguette;
                     }
                     case "mine_couronnes" ->
                     {
@@ -429,6 +433,13 @@ public final class Cartes
                 // The category alone: the task already names the building, and its exact name cost the card a sixth line
                 ou = rayon == null ? null : new Consigne.Ou("Catalogue › " + rayon, c.id());
             }
+        }
+        if (dehors && vers != null && !Parcours.INVITATION.equals(t.cle()) && !Parcours.SOIN.equals(t.cle()))
+        {
+            // At once, and without the way through a catalogue that does not open here
+            raison = "Suis la flèche.";
+            relance = null;
+            ou = null;
         }
         return new Consigne(texte, raison, relance, image, compteur, pas, vers, ou, null, ch.nom(), ch.faites(), ch.total(), false, ch.pret());
     }

@@ -4,6 +4,7 @@
   "package": "fr.kodistan.interregne.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "BaguetteChezAutruiMixin",
     "BlueprintCachesMixin",
     "BlueprintUtilMixin",
     "MontureCabrageMixin",
@@ -89,6 +90,7 @@
     "ItemStackHandlerMixin",
     "ItemStackMixin",
     "MobAiRegistryMixin",
+    "PickupBlockMessageMixin",
     "PlayerListAccessor",
     "PlayerTeamColorMixin",
     "NewBobberEntityMixin",

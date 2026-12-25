@@ -526,6 +526,8 @@ public final class CarteHud
         plus.put("caleMonde", ClientTutorial.cibleMonde() != null && Secours.caleMonde(true, Secours.depuisMonde()) ? "oui" : "non");
         plus.put("seul", seul() ? "oui" : "non");
         plus.put(Cartes.AUTRE_VILLE, ClientTutorial.autreVille(ClientTutorial.colony()) ? "oui" : "non");
+        // Out of the town the wand stays closed: the card does not offer it
+        plus.put("horsDeSaVille", GesteHud.horsDeSaVille() ? "oui" : "non");
         plus.put("chantierNiveau2", chantierNiveau2() ? "oui" : "non");
         if (!ClientTutorial.villeFondee() && minecraft.player != null && minecraft.level != null)
         {

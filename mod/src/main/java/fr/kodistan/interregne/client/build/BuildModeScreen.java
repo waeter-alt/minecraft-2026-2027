@@ -26,6 +26,7 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.DoublePredicate;
 
 /**
  * The build mode's screen: the world seen from above is the background, the mouse points where the building goes and a
@@ -63,6 +64,11 @@ public final class BuildModeScreen extends Screen
     private final List<int[]> plaques = new ArrayList<>();
     /** The room left around the site when the view goes to it. */
     private static final int MARGE_CHANTIER = 16;
+    private static final int PAS_CHANTIER = 40;
+    /** The least the building going up takes of the free picture, across or up. */
+    private static final double PART_CHANTIER = 0.7;
+    /** The view is getting nearer to the site: it goes on to the middle of it. */
+    private boolean approche;
     private long lastFrame;
     private long lastSent;
     private boolean orbiting;
@@ -148,6 +154,8 @@ public final class BuildModeScreen extends Screen
         final long now = Util.getMillis();
         final double seconds = Math.min(0.1, (now - lastFrame) / 1000.0);
         lastFrame = now;
+        montrerLeChantier(seconds);
+        BuildMode.tenirLaVue();
         steer(seconds);
         BuildMode.suivreSol(false);
         BuildMode.checks();
@@ -160,7 +168,10 @@ public final class BuildModeScreen extends Screen
         plaques.clear();
         if (!BuildMode.forPath() && !BuildMode.forTerra())
         {
-            fr.kodistan.interregne.client.colony.BuildingNames.draw(graphics, AerialCamera::ecran, ClientTutorial.actif() ? height - 26 : height);
+            fr.kodistan.interregne.client.colony.BuildingNames.draw(graphics,
+              // The name of the building going up would hide it
+              at -> BuildMode.surLeChantier(net.minecraft.core.BlockPos.containing(at)) ? null : AerialCamera.ecran(at),
+              ClientTutorial.actif() ? height - 26 : height);
         }
         final int right;
         if (panelOpen)
@@ -219,6 +230,10 @@ public final class BuildModeScreen extends Screen
         }
         final double forward = (held(minecraft.options.keyUp) ? 1 : 0) - (held(minecraft.options.keyDown) ? 1 : 0);
         final double right = (held(minecraft.options.keyRight) ? 1 : 0) - (held(minecraft.options.keyLeft) ? 1 : 0);
+        if (forward != 0 || right != 0)
+        {
+            BuildMode.vueAuJoueur();
+        }
         final double speed = AerialCamera.distance() * (held(minecraft.options.keySprint) ? 1.8 : 0.9) * seconds;
         AerialCamera.move(forward * speed, right * speed, seconds);
     }
@@ -1244,7 +1259,6 @@ public final class BuildModeScreen extends Screen
             if (forBuilding || camp)
             {
                 BuildMode.regarder(suite == PlacementClose.Suite.ENCORE, before);
-                montrerLeChantier();
                 if (minecraft.screen != this)
                 {
                     // MineColonies' camp window closes the screen on its way out: the view is the player's to leave
@@ -1260,55 +1274,96 @@ public final class BuildModeScreen extends Screen
     }
 
     /**
-     * The view slides just enough to bring the site into the free area: set down at the bottom of the screen, it went up
-     * behind the buttons (fourth visit, 173 to 175). A site already in sight does not move.
+     * The view slides until the site is in the middle of the free area, and stands back when it is too big for it: set down at
+     * the bottom of the screen, it went up behind the buttons (fourth visit, 173 to 175). Asked again at each frame: the ground
+     * under the camera, levelled or lower, moves the picture. A site already in sight does not move.
      */
-    private void montrerLeChantier()
+    private void montrerLeChantier(final double seconds)
     {
+        if (!BuildMode.montre(seconds) || bottom == 0)
+        {
+            approche = false;
+            return;
+        }
         final List<Vec3> coins = BuildMode.coinsDuChantier();
         if (coins == null)
         {
             return;
         }
-        double x0 = Double.MAX_VALUE;
-        double y0 = Double.MAX_VALUE;
-        double x1 = -Double.MAX_VALUE;
-        double y1 = -Double.MAX_VALUE;
+        // Folded, the column is only a line at the top
+        final double x0 = (panelOpen ? colonne : 0) + MARGE_CHANTIER;
+        final double x1 = width - MARGE_CHANTIER;
+        final double y0 = panelOpen ? 2 * MARGE_CHANTIER : PAD + 18 + MARGE_CHANTIER;
+        final double y1 = bottom - DOCK_H - MARGE_CHANTIER;
+        Vec3 centre = Vec3.ZERO;
+        for (final Vec3 coin : coins)
+        {
+            centre = centre.add(coin.scale(1.0 / coins.size()));
+        }
+        final Vec3 vise = auSol((x0 + x1) / 2, (y0 + y1) / 2, centre.y);
+        if (vise == null)
+        {
+            // The camera is lower than the middle of the building
+            AerialCamera.zoom(1 + seconds);
+            return;
+        }
+        final double dx = centre.x - vise.x;
+        final double dz = centre.z - vise.z;
+        if (tropLoin(coins, x1 - x0, y1 - y0))
+        {
+            // A small building seen from high above: nearer, and in the middle so that it stays in view on the way
+            approche = true;
+            AerialCamera.zoom(1 - seconds);
+            AerialCamera.glisser(dx, dz);
+            return;
+        }
+        // The camera slid by that much, or the corners the other way: the same picture
+        final double part = partSuffisante(p -> coins.stream().allMatch(coin ->
+        {
+            final double[] at = AerialCamera.ecran(coin.subtract(dx * p, 0, dz * p));
+            return at != null && at[0] * width >= x0 && at[0] * width <= x1 && at[1] * height >= y0 && at[1] * height <= y1;
+        }));
+        if (part < 0)
+        {
+            AerialCamera.zoom(1 + seconds);
+        }
+        approche |= part != 0;
+        AerialCamera.glisser(approche ? dx : 0, approche ? dz : 0);
+    }
+
+    /** Whether the building takes less than {@link #PART_CHANTIER} of the free picture ({@code large} by {@code haut}), both ways. */
+    private boolean tropLoin(final List<Vec3> coins, final double large, final double haut)
+    {
+        double minX = Double.MAX_VALUE;
+        double maxX = -Double.MAX_VALUE;
+        double minY = Double.MAX_VALUE;
+        double maxY = -Double.MAX_VALUE;
         for (final Vec3 coin : coins)
         {
             final double[] at = AerialCamera.ecran(coin);
             if (at == null)
             {
-                return;
+                return false;
             }
-            x0 = Math.min(x0, at[0] * width);
-            x1 = Math.max(x1, at[0] * width);
-            y0 = Math.min(y0, at[1] * height);
-            y1 = Math.max(y1, at[1] * height);
+            minX = Math.min(minX, at[0] * width);
+            maxX = Math.max(maxX, at[0] * width);
+            minY = Math.min(minY, at[1] * height);
+            maxY = Math.max(maxY, at[1] * height);
         }
-        final double dx = ramener(x0, x1, colonne + MARGE_CHANTIER, width - MARGE_CHANTIER);
-        final double dy = ramener(y0, y1, 2 * MARGE_CHANTIER, bottom - DOCK_H - MARGE_CHANTIER);
-        if (dx == 0 && dy == 0)
-        {
-            return;
-        }
-        final double sol = coins.getFirst().y;
-        final Vec3 ici = auSol((x0 + x1) / 2, (y0 + y1) / 2, sol);
-        final Vec3 la = auSol((x0 + x1) / 2 + dx, (y0 + y1) / 2 + dy, sol);
-        if (ici != null && la != null)
-        {
-            AerialCamera.glisser(ici.x - la.x, ici.z - la.z);
-        }
+        return Math.max((maxX - minX) / large, (maxY - minY) / haut) < PART_CHANTIER;
     }
 
-    /** How far to move the span {@code lo..hi} to bring it within {@code min..max}: centred when it is too long for it. */
-    static double ramener(final double lo, final double hi, final double min, final double max)
+    /** The smallest part of the way (0..1) that is enough, or -1 when even the whole of it is not. */
+    static double partSuffisante(final DoublePredicate assez)
     {
-        if (hi - lo > max - min)
+        for (int i = 0; i <= PAS_CHANTIER; i++)
         {
-            return (min + max - lo - hi) / 2;
+            if (assez.test(i / (double) PAS_CHANTIER))
+            {
+                return i / (double) PAS_CHANTIER;
+            }
         }
-        return lo < min ? min - lo : hi > max ? max - hi : 0;
+        return -1;
     }
 
     /** Where the ray through this point of the screen meets the height {@code sol}, or null when it does not. */
@@ -1492,18 +1547,11 @@ public final class BuildModeScreen extends Screen
                         }
                     }
                 }
-                else
+                else if (!BuildMode.regarde())
                 {
+                    // Watching the building rise, a click on the ground does nothing: only the buttons end it
                     final BlockHitResult hit = AerialCamera.pick(mouseX / (double) width, mouseY / (double) height, BuildMode.aimsAtWater());
-                    if (hit != null && BuildMode.encore())
-                    {
-                        // A click on the ground beside the site asks for the next one, as « Poser encore »
-                        if (!BuildMode.surLeChantier(hit.getBlockPos()))
-                        {
-                            BuildMode.reprendre(false);
-                        }
-                    }
-                    else if (hit != null)
+                    if (hit != null)
                     {
                         BuildMode.setDown(hit);
                     }
@@ -1540,6 +1588,7 @@ public final class BuildModeScreen extends Screen
     {
         if (button == 2)
         {
+            BuildMode.vueAuJoueur();
             AerialCamera.rotate(dragX * 0.5, dragY * 0.4);
             return true;
         }
@@ -1569,6 +1618,7 @@ public final class BuildModeScreen extends Screen
             TerraTool.changerTaille(scrollY > 0 ? 1 : scrollY < 0 ? -1 : 0);
             return true;
         }
+        BuildMode.vueAuJoueur();
         AerialCamera.zoom(Math.pow(0.88, scrollY));
         return true;
     }

@@ -149,6 +149,13 @@ public final class BuildMode
     private static BlueprintPreviewData range;
     /** Another of the same building may follow, when the player asks for it. */
     private static boolean encore;
+    /** How long the view follows the site by itself, once ordered: the ground levelled under it moves the camera too. */
+    private static final double MONTRER_S = 3;
+    private static double aMontrer;
+    @Nullable
+    private static BoundingBox murs;
+    /** The player has moved the view since the order. */
+    private static boolean vueTouchee;
     /** How long after the order a red line of the server is taken for its refusal. */
     private static final long REFUS_MS = 5000;
     /** The second click of a double click on « Construire » would land on « Quitter », which takes its place. */
@@ -231,6 +238,10 @@ public final class BuildMode
             minecraft.player.displayClientMessage(Component.literal("Trop près de la cité : éloigne-toi encore de " + cite + (cite > 1 ? " blocs." : " bloc.")), true);
             return;
         }
+        if (!on && !BaguettePortee.ouvre())
+        {
+            return;
+        }
         if (ChoixStyle.doitChoisir())
         {
             minecraft.setScreen(StyleScreen.premierChoix(BuildMode::open));
@@ -292,6 +303,10 @@ public final class BuildMode
             minecraft.player.displayClientMessage(Component.translatable("structurize.gui.missing.pos"), false);
             return;
         }
+        if (!on && !BaguettePortee.ouvre())
+        {
+            return;
+        }
         final boolean back = switching && supplies != null;
         switching = false;
         path = false;
@@ -338,6 +353,10 @@ public final class BuildMode
     {
         final Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null)
+        {
+            return;
+        }
+        if (!on && !BaguettePortee.ouvre())
         {
             return;
         }
@@ -700,6 +719,7 @@ public final class BuildMode
         if (!ClientTutorial.guide())
         {
             AerialCamera.start(player, minecraft.player.getYRot(), Math.min(RANGE, charge));
+            retenir();
             return;
         }
         // During the tutorial the mode always opens the same way: north at the top, over the town hall (over the player
@@ -711,11 +731,24 @@ public final class BuildMode
         if (hall == null || loin > charge)
         {
             AerialCamera.start(player, NORD, Math.min(RANGE, charge));
+            retenir();
             return;
         }
         final BlockPos centre = hall.getPosition();
         AerialCamera.start(centre, NORD, player, Math.min(RANGE + loin, charge));
         AerialCamera.standBackAtLeast(vueVille(centre, town.getBuildings().stream().map(IBuildingView::getPosition).toList()));
+        retenir();
+    }
+
+    /**
+     * The view stays over the player's town, or from its edge it would still fly over the neighbour's; without a town, it goes
+     * anywhere but over another's. Free for an admin.
+     */
+    private static void retenir()
+    {
+        // Asked at each move: the town may be founded while the view is open
+        AerialCamera.retenir((x, z) -> Minecraft.getInstance().player.isCreative()
+          || (fr.kodistan.interregne.client.colony.VilleJoueur.aUneVille() ? BaguettePortee.constructible(x, z) : BaguettePortee.survolable(x, z)));
     }
 
     /** The camera's yaw looking north: north at the top of the screen. */
@@ -814,7 +847,10 @@ public final class BuildMode
         refuse = false;
         annulee = false;
         chantier = footprint();
+        aMontrer = MONTRER_S;
+        vueTouchee = false;
         range = RenderingCache.removeBlueprint(key);
+        murs = chantier == null || range == null || range.getBlueprint() == null ? null : murs(chantier, surface == null ? chantier.minY() : surface.getY(), range.getBlueprint());
         encore = autre;
         placed = false;
         checks = List.of();
@@ -827,22 +863,78 @@ public final class BuildMode
         }
     }
 
-    /** The corners of the site being watched, from its ground up (a quarry's pit does not count), or null without a plan. */
+    /** Whether the view still goes to the site by itself, for this frame of {@code seconds}. */
+    static boolean montre(final double seconds)
+    {
+        aMontrer = regarde() ? aMontrer - seconds : 0;
+        return aMontrer > 0;
+    }
+
+    /** The player has moved the view: it is his. */
+    static void vueAuJoueur()
+    {
+        if (aMontrer > 0)
+        {
+            AerialCamera.glisser(0, 0);
+        }
+        aMontrer = 0;
+        vueTouchee = true;
+    }
+
+    /** The view does not climb with the walls and the roof going up, whoever holds it. */
+    static void tenirLaVue()
+    {
+        AerialCamera.chantier(surface == null ? null : chantier, surface == null ? 0 : surface.getY() + 1);
+    }
+
+    /**
+     * The box of the walls and roofs, in the world: the lot is as large and as high as the last level needs, a lawn at first.
+     * The whole lot, no higher than the walls, for a quarry or a field, whose shed is not the site: a university stands on 18 %
+     * of its lot, a farm's shed on 3 to 6 %.
+     */
+    private static BoundingBox murs(final BoundingBox lot, final int sol, final Blueprint plan)
+    {
+        if (plan.getSizeX() != lot.getXSpan() || plan.getSizeZ() != lot.getZSpan())
+        {
+            return lot;
+        }
+        BoundingBox murs = null;
+        final BlockPos coin = new BlockPos(lot.minX(), lot.maxY() - plan.getSizeY() + 1, lot.minZ());
+        // From three blocks over the ground: no path, no flower, no garden lamp
+        for (final BlockPos pos : BlockPos.betweenClosed(0, Math.max(0, sol + 3 - coin.getY()), 0, plan.getSizeX() - 1, plan.getSizeY() - 1, plan.getSizeZ() - 1))
+        {
+            final var state = plan.getBlockState(pos);
+            if (state != null && !state.isAir() && !(state.getBlock() instanceof com.ldtteam.structurize.blocks.schematic.BlockSubstitution))
+            {
+                final BlockPos ici = pos.offset(coin);
+                murs = murs == null ? new BoundingBox(ici) : murs.encapsulate(ici);
+            }
+        }
+        if (murs == null)
+        {
+            return lot;
+        }
+        final boolean champ = buildingId.contains("quarry") || buildingId.equals("farmer") || buildingId.equals("plantation");
+        return champ || murs.getXSpan() * murs.getZSpan() * 10 < lot.getXSpan() * lot.getZSpan()
+                 ? new BoundingBox(lot.minX(), lot.minY(), lot.minZ(), lot.maxX(), murs.maxY(), lot.maxZ()) : murs;
+    }
+
+    /** The corners of the building going up, from its ground up (a quarry's pit does not count), or null without a plan. */
     @Nullable
     static List<Vec3> coinsDuChantier()
     {
-        if (chantier == null || range == null || surface == null)
+        if (chantier == null || range == null || surface == null || murs == null)
         {
             return null;
         }
-        final double haut = Math.max(surface.getY(), chantier.maxY()) + 1;
+        final double haut = Math.max(surface.getY(), murs.maxY()) + 1;
         final List<Vec3> coins = new ArrayList<>();
         for (final double y : new double[] {surface.getY(), haut})
         {
-            for (final int x : new int[] {chantier.minX(), chantier.maxX() + 1})
+            for (final int x : new int[] {murs.minX(), murs.maxX() + 1})
             {
-                coins.add(new Vec3(x, y, chantier.minZ()));
-                coins.add(new Vec3(x, y, chantier.maxZ() + 1));
+                coins.add(new Vec3(x, y, murs.minZ()));
+                coins.add(new Vec3(x, y, murs.maxZ() + 1));
             }
         }
         return coins;
@@ -932,12 +1024,29 @@ public final class BuildMode
         range = null;
     }
 
+    /** The order is given up from the window it opened: the ghost comes back where it was set down. False when there is none. */
+    public static boolean renoncer()
+    {
+        if (!on || !regarde() || range == null)
+        {
+            return false;
+        }
+        reprendre(true);
+        fermerFenetre();
+        return true;
+    }
+
     /**
      * To call by a window the server opened over the view (the town's name, the farm's crop) when the player is done with it:
      * back to the building going up, or to the game when he came from there.
      */
     public static void fermerFenetre()
     {
+        if (!vueTouchee)
+        {
+            // Behind the window the view stood still
+            aMontrer = MONTRER_S;
+        }
         Minecraft.getInstance().setScreen(on ? new BuildModeScreen(buildingId) : null);
     }
 

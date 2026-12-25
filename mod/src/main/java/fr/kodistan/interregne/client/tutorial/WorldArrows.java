@@ -274,7 +274,8 @@ public final class WorldArrows
         // Without an arrow too: the vendors' names ask where they fall
         event.getProjectionMatrix().mul(event.getModelViewMatrix(), VERS_ECRAN);
         oeil = event.getCamera().getPosition();
-        if (!ClientTutorial.actif())
+        // Huge from the sky, over the town and the building going up
+        if (!ClientTutorial.actif() || fr.kodistan.interregne.client.build.BuildMode.active())
         {
             return;
         }
