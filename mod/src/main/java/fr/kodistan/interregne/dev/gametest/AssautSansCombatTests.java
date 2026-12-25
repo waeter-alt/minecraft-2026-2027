@@ -109,6 +109,24 @@ public final class AssautSansCombatTests
         }, false);
     }
 
+    /** A sword's sweep reached the player's own soldiers, and the others killed him for it. */
+    @GameTest(template = "empty", batch = "assaut_tir_ami", timeoutTicks = 300)
+    public static void aPlayerAndHisTroopsDoNotHurtEachOther(final GameTestHelper helper)
+    {
+        scenario(helper, "ami", (attacker, defender, town) -> {
+            final AssaultTroop troop = helper.getLevel().getEntitiesOfClass(AssaultTroop.class,
+              new net.minecraft.world.phys.AABB(attacker.blockPosition()).inflate(200), t -> t.getColony() == town).get(0);
+            final var sources = helper.getLevel().damageSources();
+            troop.invulnerableTime = 0;
+            helper.assertTrue(!troop.hurt(sources.playerAttack(attacker), 3), "le joueur blesse sa propre troupe");
+            helper.assertTrue(troop.getLastHurtByMob() != attacker, "la troupe garde rancune à son joueur");
+            attacker.invulnerableTime = 0;
+            ArenaBatTests.setSpawnInvulnerability(attacker, 0);
+            helper.assertTrue(!attacker.hurt(sources.mobAttack(troop), 3), "la troupe blesse son propre joueur");
+            helper.assertTrue(troop.hurt(sources.playerAttack(defender), 1), "le défenseur ne blesse plus la troupe");
+        }, true);
+    }
+
     private static int secondesAvantBlocage(final AssaultTroop troop)
     {
         for (int i = 1; i < 100; i++)

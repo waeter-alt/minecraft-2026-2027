@@ -22,7 +22,9 @@ import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.Tiers;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.HitResult;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
@@ -155,7 +157,7 @@ public final class Messager implements ShopBehaviour
             }
             e.messager = null;
         }
-        final BlockPos pos = place(level, ville, pres.blockPosition());
+        final BlockPos pos = place(level, ville, pres);
         final ShopkeeperEntity messager = pos == null ? null : ShopEntities.VENDEUR.get().create(level);
         if (messager == null)
         {
@@ -193,18 +195,44 @@ public final class Messager implements ShopBehaviour
 
     /** Open, dry ground under the sky a few blocks from the player, else around the town hall, inside the town; null if none. */
     @Nullable
-    static BlockPos place(final ServerLevel level, final IColony ville, final BlockPos joueur)
+    static BlockPos place(final ServerLevel level, final IColony ville, final ServerPlayer joueur)
     {
-        final BlockPos pres = autour(level, ville, joueur, 3, 10);
-        return pres != null ? pres : autour(level, ville, ville.getCenter(), 6, 24);
+        // In sight first: he used to come up behind the player's back
+        final int[] ordre = devant(joueur.getYRot());
+        final BlockPos enVue = autour(level, ville, joueur.blockPosition(), 3, 8, java.util.Arrays.copyOf(ordre, 5), joueur);
+        if (enVue != null)
+        {
+            return enVue;
+        }
+        final BlockPos pres = autour(level, ville, joueur.blockPosition(), 3, 10, ordre, null);
+        return pres != null ? pres : autour(level, ville, ville.getCenter(), 6, 24, ordre, null);
+    }
+
+    /** The sixteen directions (k × 22.5° from +x to +z), the nearest to where this yaw looks first. */
+    static int[] devant(final float yaw)
+    {
+        final int face = Math.floorMod(Math.round((yaw + 90) / 22.5F), 16);
+        final int[] out = new int[16];
+        for (int i = 0; i < 16; i++)
+        {
+            out[i] = Math.floorMod(face + (i % 2 == 0 ? -i / 2 : (i + 1) / 2), 16);
+        }
+        return out;
+    }
+
+    private static boolean visible(final ServerLevel level, final ServerPlayer joueur, final BlockPos pos)
+    {
+        return level.clip(new ClipContext(joueur.getEyePosition(), pos.getBottomCenter().add(0, 1.6, 0), ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, joueur)).getType()
+                 == HitResult.Type.MISS;
     }
 
     @Nullable
-    private static BlockPos autour(final ServerLevel level, final IColony ville, final BlockPos centre, final int min, final int max)
+    private static BlockPos autour(final ServerLevel level, final IColony ville, final BlockPos centre, final int min, final int max,
+      final int[] directions, @Nullable final ServerPlayer vuDe)
     {
         for (int r = min; r <= max; r++)
         {
-            for (int k = 0; k < 16; k++)
+            for (final int k : directions)
             {
                 final int x = centre.getX() + (int) Math.round(Math.cos(k * Math.PI / 8) * r);
                 final int z = centre.getZ() + (int) Math.round(Math.sin(k * Math.PI / 8) * r);
@@ -216,7 +244,8 @@ public final class Messager implements ShopBehaviour
                 // Neither a roof nor the bottom of a cliff
                 if (Math.abs(pos.getY() - centre.getY()) <= 3 && ville.isCoordInColony(level, pos)
                       && level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), net.minecraft.core.Direction.UP)
-                      && level.getBlockState(pos).getCollisionShape(level, pos).isEmpty() && level.getFluidState(pos).isEmpty())
+                      && level.getBlockState(pos).getCollisionShape(level, pos).isEmpty() && level.getFluidState(pos).isEmpty()
+                      && (vuDe == null || visible(level, vuDe, pos)))
                 {
                     return pos;
                 }

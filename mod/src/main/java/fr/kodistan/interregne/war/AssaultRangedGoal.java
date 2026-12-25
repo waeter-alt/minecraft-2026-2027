@@ -54,6 +54,8 @@ public class AssaultRangedGoal extends Goal
     private BlockPos standAt;
     private WarAssaults.SiegeSpot spot;
     private BlockPos marching;
+    private BlockPos etape;
+    private BlockPos etapeVers;
     private int fireTick;
     private int stalled;
     private double closest;
@@ -135,7 +137,13 @@ public class AssaultRangedGoal extends Goal
         {
             if (horizontalDistSqr(hut) > SPOT_RADIUS_SQ)
             {
-                march(hut);
+                // Kept until the troop is there: asked again at every step, two corners as good as each other would hold it
+                if (etape == null || !hut.equals(etapeVers) || troop.getNavigation().isDone())
+                {
+                    etape = wallTarget ? hut : WarAssaults.etape(troop, hut);
+                    etapeVers = hut;
+                }
+                march(etape);
                 return;
             }
             spot = wallTarget ? WarAssaults.wallSiegeSpot(troop, WarAssaults.RANGED_STANDOFF)

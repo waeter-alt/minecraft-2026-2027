@@ -168,9 +168,13 @@ public final class FilonsScene
         }
 
         final String precision = "Précision " + game.precision();
-        final String record = "Record " + game.record();
+        final String record = game.recordAffiche();
         final int row2 = row1 + 11;
         graphics.drawString(font, precision, x + pad, row2, MUTED, true);
+        if (record == null)
+        {
+            return;
+        }
         if (font.width(precision) + font.width(record) + 3 * pad <= width)
         {
             graphics.drawString(font, record, x + width - pad - font.width(record), row2, MUTED, true);
@@ -190,8 +194,11 @@ public final class FilonsScene
         final Component big = Component.literal(game.hits() + (game.hits() > 1 ? " pépites" : " pépite")).withStyle(ChatFormatting.BOLD);
         final float scale = Math.max(1f, Math.min(2f, (width - 12) / (float) font.width(big)));
         final List<FormattedCharSequence> lines = new ArrayList<>();
-        final String recordLine = game.newRecord() ? "Nouveau record !" : "Record : " + game.record();
-        lines.addAll(font.split(Component.literal(recordLine), width - 12));
+        final String recordLine = game.ligneRecord();
+        if (recordLine != null)
+        {
+            lines.addAll(font.split(Component.literal(recordLine), width - 12));
+        }
         final List<FormattedCharSequence> rest = font.split(Component.literal((game.shots() == 0 ? "" : "Précision " + game.precision() + "  ·  ") + "bonus +" + game.bonusPercent() + " %"), width - 12);
 
         final int bigH = Math.round(9 * scale);

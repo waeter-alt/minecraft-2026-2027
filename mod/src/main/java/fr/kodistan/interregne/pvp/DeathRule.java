@@ -159,7 +159,7 @@ public final class DeathRule
             stashWorn(player);
         }
 
-        SUMMARIES.put(player.getUUID(), summary(player, killer, kept, backpacks, coins, destroyed));
+        SUMMARIES.put(player.getUUID(), summary(player, killer, kept, backpacks, coins, destroyed, !keepInventory && !sansPerte));
     }
 
     /**
@@ -368,7 +368,7 @@ public final class DeathRule
     }
 
     private static Component summary(final ServerPlayer player, @Nullable final ServerPlayer killer, final int kept, final List<String> backpacks,
-      final long coins, @Nullable final String destroyed)
+      final long coins, @Nullable final String destroyed, final boolean xpPerdue)
     {
         final MutableComponent text = Component.literal("☠ Bilan de ta mort" + (killer == null ? "" : " (tué par " + killer.getGameProfile().getName() + ")"))
                                         .withStyle(ChatFormatting.GRAY, ChatFormatting.BOLD);
@@ -383,6 +383,11 @@ public final class DeathRule
         {
             text.append(line("Perdu : " + (destroyed == null ? Wallet.couronnes(coins, "tombée") + " au sol, là où tu es mort"
               : Wallet.couronnes(coins, "détruite") + " " + destroyed), ChatFormatting.RED));
+            lost = true;
+        }
+        if (xpPerdue && player.experienceLevel > 0)
+        {
+            text.append(line("Perdu : " + player.experienceLevel + (player.experienceLevel > 1 ? " niveaux" : " niveau") + " d'expérience", ChatFormatting.RED));
             lost = true;
         }
         if (!lost)

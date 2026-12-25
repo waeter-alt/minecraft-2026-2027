@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.client.hut;
 
+import fr.kodistan.interregne.client.tutorial.conseils.Cartes;
 import fr.kodistan.interregne.tutorial.Parcours;
 import org.jetbrains.annotations.Nullable;
 
@@ -9,7 +10,7 @@ import org.jetbrains.annotations.Nullable;
  */
 enum PageTouche
 {
-    MEMBRES, INTENDANCE, DIPLOMATIE, SOLDATS, ENSEMBLE;
+    MEMBRES, INTENDANCE, DIPLOMATIE, BATIMENT, ENSEMBLE;
 
     /**
      * @param suivi the objective the tutorial follows, null without the tutorial
@@ -24,10 +25,10 @@ enum PageTouche
         {
             return DIPLOMATIE;
         }
-        // Soldiers are recruited in the academy's own window: the hub says nothing of them
-        if (suivi != null && "combatacademy".equals(aOuvrir))
+        // Soldiers, crates, the mine's gold: in the building's own window, the hub says nothing of them
+        if (suivi != null && aOuvrir != null && !aOuvrir.equals("townhall") && !aOuvrir.equals(Cartes.RIVALE) && !aOuvrir.equals(Cartes.MESSAGER))
         {
-            return SOLDATS;
+            return BATIMENT;
         }
         if (suivi == null || suivi.facultatif() || suivi.id().equals(Parcours.FIN))
         {

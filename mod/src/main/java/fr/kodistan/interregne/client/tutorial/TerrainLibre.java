@@ -32,6 +32,8 @@ final class TerrainLibre
     /** Half the side of the ground wanted. */
     private static final int DEMI = 16;
     private static final int DENIVELE = 3;
+    /** In hilly woods nothing within reach is flatter (verif3, 060-063): the town's ground is levelled when it is founded. */
+    private static final int DENIVELE_LARGE = 5;
     /** Between two columns looked at: a tree's crown does not slip through (every 8 blocks, whole woods did). */
     private static final int MAILLE = 2;
     private static final int COTE = 2 * DEMI / MAILLE + 1;
@@ -126,7 +128,7 @@ final class TerrainLibre
                     return ClientFondation.refus(level, x, z) == null;
                 }
             };
-            final Avis avis = cible == null ? Avis.NON : avis(sol, cible.getX(), cible.getZ());
+            final Avis avis = cible == null ? Avis.NON : avis(sol, cible.getX(), cible.getZ(), DENIVELE_LARGE);
             if (aChanger(avis, cible == null ? 0 : plat(cible, ici)))
             {
                 final BlockPos vu = chercher(sol, ici.getX(), ici.getZ());
@@ -177,6 +179,13 @@ final class TerrainLibre
     static BlockPos chercher(final Sol sol, final int x, final int z)
     {
         final Sol lu = lire(sol, x, z);
+        final BlockPos plat = chercher(lu, x, z, DENIVELE);
+        return plat != null ? plat : chercher(lu, x, z, DENIVELE_LARGE);
+    }
+
+    @Nullable
+    private static BlockPos chercher(final Sol lu, final int x, final int z, final int denivele)
+    {
         BlockPos mieux = null;
         double court = Double.MAX_VALUE;
         for (int dx = -RAYON; dx <= RAYON; dx += PAS)
@@ -184,7 +193,7 @@ final class TerrainLibre
             for (int dz = -RAYON; dz <= RAYON; dz += PAS)
             {
                 final double d = Math.hypot(dx, dz);
-                if (d > RAYON || d >= court || !convient(lu, x + dx, z + dz))
+                if (d > RAYON || d >= court || avis(lu, x + dx, z + dz, denivele) != Avis.OUI)
                 {
                     continue;
                 }
@@ -251,10 +260,10 @@ final class TerrainLibre
 
     static boolean convient(final Sol sol, final int x, final int z)
     {
-        return avis(sol, x, z) == Avis.OUI;
+        return avis(sol, x, z, DENIVELE) == Avis.OUI;
     }
 
-    static Avis avis(final Sol sol, final int x, final int z)
+    static Avis avis(final Sol sol, final int x, final int z, final int denivele)
     {
         boolean inconnu = false;
         int bati = 0;
@@ -278,7 +287,7 @@ final class TerrainLibre
                 }
                 bas = Math.min(bas, y);
                 haut = Math.max(haut, y);
-                if (haut - bas > DENIVELE)
+                if (haut - bas > denivele)
                 {
                     return Avis.NON;
                 }

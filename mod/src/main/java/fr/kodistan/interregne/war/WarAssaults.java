@@ -622,9 +622,69 @@ public final class WarAssaults
     public static boolean affronteLaRivale(@Nullable final Player player, final IColony defender)
     {
         final Assault assault = BY_DEFENDER.isEmpty() || player == null ? null : BY_DEFENDER.get(defender.getID());
-        return assault != null && player.getServer() != null && assault.defender.getDimension() == defender.getDimension()
-                 && fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(player.getServer(), assault.attacker.getID(), defender.getID())
+        // The assault's own server, not the player's: in solo the client's copy of the player comes here too and has none, and a
+        // refusal on that side fills the chat with « Tu n'as pas le droit »
+        return assault != null && assault.defender.getWorld() instanceof ServerLevel level && assault.defender.getDimension() == defender.getDimension()
+                 && fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(level.getServer(), assault.attacker.getID(), defender.getID())
                  && assault.attacker.getPermissions().isColonyMember(player);
+    }
+
+    /**
+     * The troops and the players of one assaulting side do not hurt each other: a sword's sweep killed the player's own
+     * soldiers, and the others turned on him.
+     */
+    @SubscribeEvent
+    public static void onFriendlyFire(final net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent event)
+    {
+        if (BY_DEFENDER.isEmpty() || !(event.getSource().getEntity() instanceof LivingEntity from) || from == event.getEntity())
+        {
+            return;
+        }
+        if (event.getEntity() instanceof AssaultTroop troop && memeCamp(troop, from) || from instanceof AssaultTroop other && memeCamp(other, event.getEntity()))
+        {
+            event.setCanceled(true);
+        }
+    }
+
+    private static boolean memeCamp(final AssaultTroop troop, final LivingEntity other)
+    {
+        final Assault assault = BY_DEFENDER.get(colonyOf(troop));
+        if (assault == null || assault.attacker == assault.defender)
+        {
+            return false;
+        }
+        return other instanceof AssaultTroop second ? colonyOf(second) == colonyOf(troop)
+                 : other instanceof Player player && assault.attacker.getPermissions().isColonyMember(player);
+    }
+
+    /**
+     * Where a troop walks to next on its way to {@code hut}: the hut itself, or the corner of the building that stands in
+     * between. The pathfinder gives up on a building as wide as a town hall and its walls: the whole band stood in front of
+     * it, its target right behind.
+     */
+    static BlockPos etape(final AssaultTroop troop, final BlockPos hut)
+    {
+        final Assault assault = BY_DEFENDER.get(colonyOf(troop));
+        if (assault == null || hut.equals(assault.wallBreach == null ? null : assault.wallBreach.center()))
+        {
+            return hut;
+        }
+        final List<int[]> boites = new ArrayList<>();
+        for (final IBuilding building : assault.defender.getBuildingManager().getBuildings().values())
+        {
+            if (!building.getPosition().equals(hut) && building.getBuildingLevel() > 0)
+            {
+                final Tuple<BlockPos, BlockPos> c = building.getCorners();
+                boites.add(new int[] {Math.min(c.getA().getX(), c.getB().getX()), Math.min(c.getA().getZ(), c.getB().getZ()),
+                  Math.max(c.getA().getX(), c.getB().getX()), Math.max(c.getA().getZ(), c.getB().getZ())});
+            }
+        }
+        final int[] coin = Contournement.etape(boites, troop.getBlockX(), troop.getBlockZ(), hut.getX(), hut.getZ());
+        if (coin == null || !(troop.level() instanceof ServerLevel level) || !level.isLoaded(new BlockPos(coin[0], hut.getY(), coin[1])))
+        {
+            return hut;
+        }
+        return level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(coin[0], 0, coin[1]));
     }
 
     /** A guard of {@code colony}, alive or not (a dying guard is already dead to isAlive). */
@@ -729,7 +789,10 @@ public final class WarAssaults
                 continue;
             }
             BlockPos vers = assault.breche != null ? assault.breche : assault.rallyPoint;
-            if (blocages > 1 && assault.wallBreach == null)
+            // Already past the breach: sent back there, it would only walk the same way to the same dead end
+            final boolean dedans = assault.breche == null
+                                     || troop.blockPosition().distSqr(assault.defender.getCenter()) < assault.breche.distSqr(assault.defender.getCenter());
+            if ((blocages > 1 || dedans) && assault.wallBreach == null)
             {
                 final IBuilding building = assault.defender.getBuildingManager().getBuilding(cible);
                 if (building != null)
@@ -1282,11 +1345,14 @@ public final class WarAssaults
             // One deep crash reads "building coming down" from anywhere in the colony.
             level.playSound(null, hut, net.minecraft.world.level.block.SoundType.STONE.getBreakSound(),
               net.minecraft.sounds.SoundSource.HOSTILE, 3.0F, 0.6F);
-            announce(assault, Component.literal("§c").append(Component.translatableEscape(building.getBuildingDisplayName()))
-              .append(Component.literal("§r en ruines" + (loot > 0 ? " — butin " + loot + " couronnes"
-                : pillaged > 0 || !depotLine.isEmpty() ? "" : " — rien à piller")
+            // In the tutorial neither side has anything to take from the other
+            final boolean tuto = sansPillage || fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(level.getServer(), assault.attacker.getID(), assault.defender.getID());
+            final Component suite = Component.literal("§r en ruines" + (loot > 0 ? " — butin " + loot + " couronnes"
+                : tuto || pillaged > 0 || !depotLine.isEmpty() ? "" : " — rien à piller")
                 + (pillaged > 0 ? " — or de la mine pillé : " + pillaged + " couronnes" : "")
-                + (depotLine.isEmpty() ? "" : " — " + depotLine) + ".")));
+                + (depotLine.isEmpty() ? "" : " — " + depotLine) + ".");
+            final Component nom = Component.translatableEscape(building.getBuildingDisplayName());
+            announceParCamp(assault, Component.literal("§a").append(nom).append(suite), Component.literal("§c").append(nom).append(suite));
         }
         removeBar(assault, hut);
         WarRuinsData.get(level).markRuined(hut);
@@ -2666,7 +2732,10 @@ public final class WarAssaults
         }
         if (gone < 0)
         {
-            announce(assault, line);
+            // Good news for one side, bad for the other; a plain line (recall, truce) stays plain
+            final String nu = net.minecraft.ChatFormatting.stripFormatting(line);
+            final boolean issue = line.startsWith("§");
+            announceParCamp(assault, issue ? (repelled ? "§c" : "§a") + nu : line, issue ? (repelled ? "§a" : "§c") + nu : line);
         }
         // With a colony gone the caller tells the other one; an attacker still there hears only about its troops
         if (assault.sent > 0 && assault.attacker.getID() != gone && world != null)
@@ -2711,17 +2780,22 @@ public final class WarAssaults
     /** The same news, good for one side and bad for the other. */
     private static void announceParCamp(final Assault assault, final String attaque, final String defense)
     {
+        announceParCamp(assault, Component.literal(attaque), Component.literal(defense));
+    }
+
+    private static void announceParCamp(final Assault assault, final Component attaque, final Component defense)
+    {
         if (assault.defender.getWorld() instanceof ServerLevel level)
         {
             for (final ServerPlayer player : level.getServer().getPlayerList().getPlayers())
             {
                 if (assault.defender.getPermissions().isColonyMember(player))
                 {
-                    player.sendSystemMessage(Component.literal(defense));
+                    player.sendSystemMessage(defense);
                 }
                 else if (player.getUUID().equals(assault.commander) || assault.attacker.getPermissions().isColonyMember(player))
                 {
-                    player.sendSystemMessage(Component.literal(attaque));
+                    player.sendSystemMessage(attaque);
                 }
             }
         }

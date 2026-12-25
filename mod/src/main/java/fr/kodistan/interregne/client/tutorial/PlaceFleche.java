@@ -80,13 +80,15 @@ final class PlaceFleche
     }
 
     /**
-     * Whether this box hides an arrow seen in the world, tip at (px, py) and {@code haut} tall above it: its tip, or more than
-     * half of it (under the card, only the very tip came out: G9).
+     * Whether this box hides an arrow seen in the world, tip at (px, py) and {@code haut} tall above it: its tip, or a part of
+     * its body that shows (verif3, 046).
+     *
+     * @param deja it did at the last frame: a step of the walk does not make it flicker
      */
-    static boolean couverte(final double px, final double py, final double haut, final int[] box)
+    static boolean couverte(final double px, final double py, final double haut, final int[] box, final boolean deja)
     {
         return px > box[0] - 4 && px < box[2] + 4
-                 && (py > box[1] - 4 && py < box[3] + 4 || Math.min(py, box[3]) - Math.max(py - haut, box[1]) > haut / 2);
+                 && (py > box[1] - 4 && py < box[3] + 4 || Math.min(py, box[3]) - Math.max(py - haut, box[1]) > haut * (deja ? 0.05 : 0.15));
     }
 
     /** An edge arrow's label, on the side it comes from. */

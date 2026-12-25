@@ -402,17 +402,56 @@ public final class ClientTutorial
     @Nullable
     static BlockPos cibleFleche()
     {
+        etapeRoute = null;
         final BlockPos cible = CarteHud.annoncee() ? cibleMonde() : null;
         final Minecraft minecraft = Minecraft.getInstance();
         final IColonyView ville = cible == null ? null : colony();
         final fr.kodistan.interregne.network.WallSyncPayload mur = ville == null ? null : fr.kodistan.interregne.client.walls.ClientWalls.of(ville);
         if (mur == null || !mur.closed() || mur.level() < 1 || minecraft.player == null || minecraft.level == null)
         {
-            return cible;
+            return parLaRoute(cible);
         }
         final fr.kodistan.interregne.walls.WallTrace.Point porte = PorteMuraille.porte(fr.kodistan.interregne.walls.WallTrace.unflat(mur.points()),
           fr.kodistan.interregne.walls.WallTrace.unflat(mur.gates()), minecraft.player.getX(), minecraft.player.getZ(), cible.getX() + 0.5, cible.getZ() + 0.5);
-        return porte == null ? cible : auSol(porte.x(), porte.z());
+        return porte == null ? parLaRoute(cible) : auSol(porte.x(), porte.z());
+    }
+
+    @Nullable
+    private static BlockPos etapeRoute;
+
+    /** Whether the arrow shows a step of the war road, not its goal. */
+    static boolean surLaRoute(final BlockPos cible)
+    {
+        return cible.equals(etapeRoute);
+    }
+
+    /** To the rival's town, the next steps of the road that leads there, once built: straight on, the arrow left it for the woods. */
+    @Nullable
+    private static BlockPos parLaRoute(@Nullable final BlockPos cible)
+    {
+        final IColonyView ville = colony();
+        final net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
+        if (cible == null || ville == null || player == null || !fr.kodistan.interregne.client.tutorial.conseils.Cartes.RIVALE.equals(GesteHud.cibleType()))
+        {
+            return cible;
+        }
+        for (final fr.kodistan.interregne.client.walls.ClientRoads.Ligne each : fr.kodistan.interregne.client.walls.ClientRoads.lignes())
+        {
+            final int i = each.a() == ville.getID() || each.b() == ville.getID()
+                            ? RouteGuide.etape(each.x(), each.z(), player.getX(), player.getZ(), cible.getX(), cible.getZ()) : -1;
+            if (i >= 0)
+            {
+                etapeRoute = auSol(each.x()[i], each.z()[i]);
+                return etapeRoute;
+            }
+        }
+        return cible;
+    }
+
+    /** Whether the arrow's goal is the rival's messenger. */
+    static boolean estMessager(final BlockPos cible)
+    {
+        return fr.kodistan.interregne.client.tutorial.conseils.Cartes.MESSAGER.equals(GesteHud.cibleType()) && cible.equals(cibleMonde());
     }
 
     private static BlockPos auSol(final int x, final int z)
@@ -517,7 +556,8 @@ public final class ClientTutorial
         if (fr.kodistan.interregne.client.tutorial.conseils.Cartes.MESSAGER.equals(type))
         {
             final long messager = RivaleSyncPayload.lastReceived.messager();
-            return messager == 0L ? null : BlockPos.of(messager);
+            // His head, as the dealer's
+            return messager == 0L ? null : BlockPos.of(messager).above();
         }
         final IBuildingView view = type == null ? null : building(type);
         return view == null ? null : view.getPosition();

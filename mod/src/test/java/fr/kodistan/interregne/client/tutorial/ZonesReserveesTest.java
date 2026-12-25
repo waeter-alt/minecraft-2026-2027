@@ -38,10 +38,13 @@ class ZonesReserveesTest
     void laFlecheSousLaCarte()
     {
         final int[] carte = {5, 5, 240, 92};
-        assertTrue(PlaceFleche.couverte(217, 98, 34, carte), "seule la pointe dépasse");
-        assertTrue(PlaceFleche.couverte(100, 50, 34, carte));
-        assertFalse(PlaceFleche.couverte(217, 122, 34, carte), "presque entière dessous");
-        assertFalse(PlaceFleche.couverte(271, 90, 34, carte), "à côté");
+        assertTrue(PlaceFleche.couverte(217, 98, 34, carte, false), "seule la pointe dépasse");
+        assertTrue(PlaceFleche.couverte(100, 50, 34, carte, false));
+        assertFalse(PlaceFleche.couverte(217, 122, 34, carte, false), "presque entière dessous");
+        assertTrue(PlaceFleche.couverte(217, 112, 34, carte, false), "le haut caché");
+        assertTrue(PlaceFleche.couverte(217, 122, 34, carte, true), "elle l'était : pas de clignotement");
+        assertFalse(PlaceFleche.couverte(217, 130, 34, carte, true));
+        assertFalse(PlaceFleche.couverte(271, 90, 34, carte, false), "à côté");
     }
 
     @Test

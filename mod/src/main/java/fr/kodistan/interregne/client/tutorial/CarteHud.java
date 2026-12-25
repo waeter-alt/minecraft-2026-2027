@@ -91,6 +91,12 @@ public final class CarteHud
     @Nullable
     private static Rendu rendu;
     private static final List<int[]> fleches = new ArrayList<>();
+    /** The world arrow on the screen, when it is the one drawn. */
+    @Nullable
+    private static int[] flecheMonde;
+    /** The HUD hides a part of the world arrow: the small arrow stands for it, and it is not drawn ({@link WorldArrows}). */
+    private static boolean remplacee;
+    private static boolean dejaRemplacee;
     // Captures: a sequence frozen at a time, the nudge held
     @Nullable
     private static Changement.Sequence figee;
@@ -184,10 +190,20 @@ public final class CarteHud
         return out;
     }
 
-    /** The boxes of the arrow and its label at this frame. */
+    /** The boxes of the arrow, in the world or on the HUD, and of its label at this frame. */
     public static List<int[]> fleches()
     {
-        return fleches;
+        final List<int[]> out = new ArrayList<>(fleches);
+        if (flecheMonde != null)
+        {
+            out.add(flecheMonde);
+        }
+        return out;
+    }
+
+    static boolean remplaceLaFlecheDuMonde()
+    {
+        return remplacee;
     }
 
     /** The central plate of a change of task at this frame, or null. */
@@ -301,6 +317,9 @@ public final class CarteHud
         carte = null;
         rendu = null;
         fleches.clear();
+        flecheMonde = null;
+        dejaRemplacee = remplacee;
+        remplacee = false;
         if (!ClientTutorial.actif())
         {
             aFaire = false;
@@ -412,16 +431,17 @@ public final class CarteHud
             final List<int[]> obstacles = ZonesReservees.toutes(minecraft, width, height);
             final String type = GesteHud.cibleType();
             final String sortie = libelleSortie(cible);
-            final boolean porte = repere == null && !cible.equals(ClientTutorial.cibleMonde());
+            // Along the war road the arrow shows the next steps, its label the town at the end
+            final boolean route = repere == null && ClientTutorial.surLaRoute(cible);
+            final int distance = WorldArrows.distance(route ? ClientTutorial.cibleMonde() : cible);
+            final boolean porte = repere == null && !route && !cible.equals(ClientTutorial.cibleMonde());
             final String libelle = porte ? nomEtBlocs("Porte", WorldArrows.distance(cible)) : repere != null ? nomEtBlocs(ClientTutorial.repereNom(), WorldArrows.distance(cible))
               : sortie != null ? sortie : type == null ? blocs(WorldArrows.distance(cible))
-                : nomEtBlocs(Cartes.RIVALE.equals(type) ? ClientTutorial.nomRivale() : fr.kodistan.interregne.client.tutorial.conseils.Monde.titre(type), WorldArrows.distance(cible));
+                : nomEtBlocs(Cartes.RIVALE.equals(type) ? ClientTutorial.nomRivale() : fr.kodistan.interregne.client.tutorial.conseils.Monde.titre(type), distance);
             // Somebody whose own name floats over his head: close by, the distance is enough, and his name stays readable
-            final int distance = WorldArrows.distance(cible);
-            final BlockPos tete = cible.equals(PremierChevalClient.cible()) ? cible
-                                    : Cartes.MESSAGER.equals(type) && cible.equals(ClientTutorial.cibleMonde()) ? cible.above() : null;
+            final BlockPos tete = cible.equals(PremierChevalClient.cible()) || ClientTutorial.estMessager(cible) ? cible : null;
             final boolean nomme = tete != null && distance < 32;
-            final String court = nomme ? blocs(distance) : libelle;
+            final String court = nomme && distance > 0 ? blocs(distance) : libelle;
             boolean enVue = false;
             if (nomme)
             {
@@ -720,29 +740,37 @@ public final class CarteHud
         {
             final double px = ecran[0] * width;
             final double py = ecran[1] * height;
+            double pied = py;
             // Under the card or a banner, the world arrow does not show: another points at it. Over the bottom of the screen
             // its body stands clear: a second one, sideways, said « turn right » of a goal straight ahead (G9)
             for (final int[] box : occupees)
             {
-                if (box[3] >= height - 60 || !PlaceFleche.couverte(px, py, haut, box))
+                if (box[3] >= height - 60 || !PlaceFleche.couverte(px, py, haut, box, dejaRemplacee))
                 {
                     continue;
                 }
                 if (py < box[3])
                 {
-                    versLaBoite(graphics, font, width, height, px, py, box, distance, obstacles);
+                    remplacee = versLaBoite(graphics, font, width, height, px, py, box, distance, obstacles);
                     return;
                 }
-                // Only its tip comes out below: the same arrow again, whole, under the box
+                // Its lower part comes out below: the arrow whole, under the box, in its place
                 final float cy = box[3] + PlaceFleche.FLECHE / 2f + 9;
                 if (PlaceFleche.libre(PlaceFleche.boite((float) px, cy), obstacles))
                 {
                     pointe(graphics, (float) px, cy, Math.PI / 2);
                     obstacles.add(PlaceFleche.boite((float) px, cy));
+                    remplacee = true;
+                    pied = cy + PlaceFleche.FLECHE / 2f;
                 }
                 break;
             }
-            final int[] label = PlaceFleche.sous(px, py, font.width(court), width, height, obstacles);
+            if (!remplacee)
+            {
+                // Its head is 1.8 blocks wide for 3 tall
+                flecheMonde = new int[] {(int) (px - haut * 0.3), (int) (py - haut), (int) (px + haut * 0.3), (int) py};
+            }
+            final int[] label = PlaceFleche.sous(px, pied, font.width(court), width, height, obstacles);
             if (label != null)
             {
                 etiquette(graphics, font, label, court);
@@ -768,7 +796,7 @@ public final class CarteHud
     }
 
     /** The world arrow is under this box of the HUD: a small arrow outside it, on the side nearest to it, points at it. */
-    private static void versLaBoite(final GuiGraphics graphics, final Font font, final int width, final int height, final double px, final double py, final int[] box,
+    private static boolean versLaBoite(final GuiGraphics graphics, final Font font, final int width, final int height, final double px, final double py, final int[] box,
       final String distance, final List<int[]> obstacles)
     {
         final float half = PlaceFleche.FLECHE / 2f + 9;
@@ -795,6 +823,7 @@ public final class CarteHud
         {
             petiteFleche(graphics, font, width, height, (float) best[1], (float) best[2], best[3], distance);
         }
+        return best != null;
     }
 
     private static void petiteFleche(final GuiGraphics graphics, final Font font, final int width, final int height, final float cx, final float cy, final double angle,

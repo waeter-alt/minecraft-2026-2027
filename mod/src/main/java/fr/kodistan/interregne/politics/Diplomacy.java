@@ -354,7 +354,7 @@ public final class Diplomacy
         final long tribute = fr.kodistan.interregne.tutorial.Rivale.estRivaleDe(server, attacker.getID(), defender.getID()) ? 0L
           : WarRules.takeTribute(RegionalTreasury.get(server), attacker, defender, Config.WAR_TRIBUTE_PERCENT.get(), Config.WAR_TREASURY_RESERVE.get());
         settle(server, attacker, defender, WarRecapPayload.REPOUSSE,
-          "§a" + defender.getName() + " repousse l'assaut§r de " + attacker.getName() + " et gagne la guerre"
+          defender.getName() + " repousse l'assaut de " + attacker.getName() + " et gagne la guerre"
             + (tribute > 0 ? " : " + tribute + " couronnes de tribut." : "."), tribute, engaged);
     }
 
@@ -565,7 +565,7 @@ public final class Diplomacy
      */
     public static void victory(final MinecraftServer server, final IColony winner, final IColony loser)
     {
-        settle(server, winner, loser, WarRecapPayload.CONQUEST, "§c" + loser.getName() + " est tombée§r : " + winner.getName() + " a pris son hôtel de ville.", 0);
+        settle(server, winner, loser, WarRecapPayload.CONQUEST, loser.getName() + " est tombée : " + winner.getName() + " a pris son hôtel de ville.", 0);
         fr.kodistan.interregne.tutorial.Rivale.onVictoire(server, winner, loser);
     }
 

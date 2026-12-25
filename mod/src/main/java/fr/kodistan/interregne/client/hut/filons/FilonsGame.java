@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.client.hut.filons;
 
 import fr.kodistan.interregne.economy.mine.MineTuning;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -112,6 +113,7 @@ public final class FilonsGame
     private int shots;
     private int record;
     private boolean newRecord;
+    private boolean premier;
     private final List<Target> targets = new ArrayList<>();
     private final List<Particle> particles = new ArrayList<>();
     private final List<Floater> floaters = new ArrayList<>();
@@ -131,6 +133,7 @@ public final class FilonsGame
         hits = 0;
         shots = 0;
         newRecord = false;
+        premier = false;
         targets.clear();
         particles.clear();
         floaters.clear();
@@ -207,6 +210,7 @@ public final class FilonsGame
         time = MineTuning.GAME_SECONDS;
         if (hits > record)
         {
+            premier = record == 0;
             record = hits;
             newRecord = true;
         }
@@ -342,6 +346,20 @@ public final class FilonsGame
     public int record()
     {
         return record;
+    }
+
+    /** The record to show, null as long as there is none: neither « Record 0 », nor the figure of the game that sets the first. */
+    @Nullable
+    public String recordAffiche()
+    {
+        return record == 0 || premier ? null : "Record " + record;
+    }
+
+    /** The result's line about the record, null after the first game: it has beaten nothing. */
+    @Nullable
+    public String ligneRecord()
+    {
+        return record == 0 || premier ? null : newRecord ? "Nouveau record !" : "Record : " + record;
     }
 
     public boolean newRecord()

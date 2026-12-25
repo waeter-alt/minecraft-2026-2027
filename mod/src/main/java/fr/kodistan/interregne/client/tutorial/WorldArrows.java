@@ -201,7 +201,7 @@ public final class WorldArrows
             return new AABB(Math.min(a.getX(), b.getX()), Math.min(a.getY(), b.getY()), Math.min(a.getZ(), b.getZ()),
               Math.max(a.getX(), b.getX()) + 1, Math.max(a.getY(), b.getY()) + 1, Math.max(a.getZ(), b.getZ()) + 1);
         }
-        if (target.equals(PremierChevalClient.cible()))
+        if (target.equals(PremierChevalClient.cible()) || ClientTutorial.estMessager(target))
         {
             // A person, not a building: « 0 bloc » was said while he was out of reach (T3)
             return new AABB(target);
@@ -232,6 +232,13 @@ public final class WorldArrows
         {
             // « Parler » is on screen: the arrow would hide the dealer's face
             return true;
+        }
+        if (ClientTutorial.estMessager(target))
+        {
+            // Two blocks behind him, nothing showed the messenger (verif3, 213-218): the arrow stays until he is looked at
+            return minecraft.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
+                     && hit.getEntity() instanceof fr.kodistan.interregne.cite.shop.ShopkeeperEntity vendeur
+                     && fr.kodistan.interregne.tutorial.Messager.VENDOR.equals(vendeur.vendor());
         }
         if (minecraft.player != null && (ClientTutorial.sortieCite() > 0 || PremierChevalClient.cible() != null))
         {
@@ -273,7 +280,7 @@ public final class WorldArrows
         }
         final BlockPos repere = ClientTutorial.repere();
         final BlockPos target = repere != null ? repere : ClientTutorial.cibleFleche();
-        if (target == null || cachee(target))
+        if (target == null || cachee(target) || CarteHud.remplaceLaFlecheDuMonde())
         {
             return;
         }

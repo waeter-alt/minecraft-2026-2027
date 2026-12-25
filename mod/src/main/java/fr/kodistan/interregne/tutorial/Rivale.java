@@ -105,6 +105,12 @@ public final class Rivale
     public static final List<Integer> RENFORTS_ARCHERES = Collections.nCopies(3, 2);
     /** Legionnaires waiting for the player's assault, between its gate and its town hall: somebody to fight. */
     public static final int DEFENSEURS = 4;
+    /**
+     * Recruits, half a real guard: an assault troop has some 12 health and deals 2, and a guard of the first level (24 health,
+     * 5 damage) cut the nine offered troops down in ten seconds.
+     */
+    public static final double DEFENSEUR_VIE = 12;
+    public static final double DEFENSEUR_DEGATS = 2.5;
     /** How far in front of its town hall they stand. */
     private static final int DEFENSEURS_DEVANT = 20;
     /** Chunk radius forced around the rival while the player's troops may fight there. */

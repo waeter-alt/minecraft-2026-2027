@@ -134,6 +134,13 @@ public final class ConsigneSuite
         return c.texte() + (c.attente() ? "|attente" : "");
     }
 
+    /** The end card is no task: the big banner has just said « Tutoriel terminé », the plate said it again (verif3, 437). */
+    @Nullable
+    private static Consigne aAnnoncer(@Nullable final Consigne c)
+    {
+        return c == null || !c.pas().isEmpty() && c.pas().stream().allMatch(p -> p.etat() == Consigne.Etat.IDEE) ? null : c;
+    }
+
     /**
      * @param maintenant ms
      * @param c          the task of the moment, or null
@@ -167,7 +174,11 @@ public final class ConsigneSuite
             {
                 if (maintenant - debut < Changement.debutAnnonce(sequence))
                 {
-                    sequence = new Changement.Sequence(sequence.reussite(), sequence.recompense(), c);
+                    sequence = new Changement.Sequence(sequence.reussite(), sequence.recompense(), aAnnoncer(c));
+                }
+                else if (aAnnoncer(c) == null)
+                {
+                    sequence = null;
                 }
                 else
                 {
@@ -225,7 +236,11 @@ public final class ConsigneSuite
             return new Vue(c, null, 0, sons);
         }
         final boolean change = nouvelle != null && !nouvelle.equals(cle);
-        if (!payees.isEmpty() || change && !c.attente())
+        if (change && !libre && aAnnoncer(c) == null)
+        {
+            return new Vue(null, null, 0, sons);
+        }
+        if (!payees.isEmpty() || change && !c.attente() && aAnnoncer(c) != null)
         {
             if (!libre)
             {
@@ -235,7 +250,7 @@ public final class ConsigneSuite
             {
                 avantVisite = visite && payees.stream().anyMatch(p -> p.id().equals(or));
                 final String recompense = additionner(payees.stream().map(Payee::recompense).toList());
-                sequence = new Changement.Sequence(payees.get(payees.size() - 1).texte(), recompense.isEmpty() ? null : recompense, avantVisite ? null : c);
+                sequence = new Changement.Sequence(payees.get(payees.size() - 1).texte(), recompense.isEmpty() ? null : recompense, avantVisite ? null : aAnnoncer(c));
                 jouees = List.copyOf(payees);
                 payees.clear();
                 annoncee = false;

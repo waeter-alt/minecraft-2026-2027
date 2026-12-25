@@ -14,7 +14,18 @@ public final class ClientRoads
 {
     /** Cell (WallRegistry.cell) to {colonyA, colonyB}. */
     private static Map<Long, int[]> cells = Map.of();
+    private static List<Ligne> lignes = List.of();
     private static int version;
+
+    /** A road's cells in order, from the town {@code a}'s or {@code b}'s end to the other. */
+    public record Ligne(int a, int b, int[] x, int[] z)
+    {
+    }
+
+    public static List<Ligne> lignes()
+    {
+        return lignes;
+    }
 
     private ClientRoads()
     {
@@ -23,6 +34,7 @@ public final class ClientRoads
     public static void put(final RoadLinesPayload payload)
     {
         final Map<Long, int[]> next = new HashMap<>();
+        final List<Ligne> nextLignes = new java.util.ArrayList<>();
         final List<Integer> data = payload.data();
         int i = 0;
         while (i + 2 < data.size())
@@ -30,12 +42,18 @@ public final class ClientRoads
             final int[] ends = {data.get(i), data.get(i + 1)};
             final int n = data.get(i + 2);
             i += 3;
+            final int cases = Math.min(n, (data.size() - i) / 2);
+            final Ligne ligne = new Ligne(ends[0], ends[1], new int[cases], new int[cases]);
+            nextLignes.add(ligne);
             for (int k = 0; k < n && i + 1 < data.size(); k++, i += 2)
             {
                 next.put(WallRegistry.cell(data.get(i), data.get(i + 1)), ends);
+                ligne.x()[k] = data.get(i);
+                ligne.z()[k] = data.get(i + 1);
             }
         }
         cells = next;
+        lignes = List.copyOf(nextLignes);
         version++;
         // Terrain read before the roads arrived still counts their paving as a building
         WallPlanner.forgetTerrain();
