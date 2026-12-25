@@ -313,6 +313,12 @@ public final class TerritoireLisseTests
             vider(level, o, R);
             vider(level, carre, CARRE);
         };
+        // The runner's own timeout runs no clean-up: the town left standing then refused the tests next to it (six at once)
+        helper.runAfterDelay(2390, () -> {
+            final TerritoireLisse.Chantier c = TerritoireLisse.de(ville.getID());
+            fin.run();
+            helper.fail("lissage pas fini : " + (c == null ? "pas commencé" : c.ligne()));
+        });
         helper.onEachTick(() -> {
             final TerritoireLisse.Chantier c = TerritoireLisse.de(ville.getID());
             if (c == null || !c.fini())

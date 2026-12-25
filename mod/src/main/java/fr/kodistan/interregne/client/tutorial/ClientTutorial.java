@@ -203,6 +203,14 @@ public final class ClientTutorial
     }
 
     /**
+     * Same, for a decoration: the course's first one.
+     */
+    public static boolean decorationAcceleree()
+    {
+        return state != null && state.actif() && !etat().payes().contains(Parcours.DECORATION);
+    }
+
+    /**
      * How many buildings of this type the town has placed, sites not finished included.
      */
     public static int placed(@Nullable final String type)

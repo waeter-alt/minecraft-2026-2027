@@ -37,6 +37,7 @@ public final class BuildNow
         try
         {
             building.requestUpgrade(serverPlayer, BlockPos.ZERO);
+            FarmChoice.neuve(serverPlayer, building);
         }
         finally
         {
