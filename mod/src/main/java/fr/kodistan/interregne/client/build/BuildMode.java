@@ -153,6 +153,8 @@ public final class BuildMode
     private static double aMontrer;
     @Nullable
     private static BoundingBox murs;
+    /** Fewer blocks than that on the ground is not a building to go and look at: the smallest hen house is 4 by 4. */
+    private static final int MURS_MIN = 16;
     /** How long after the order a red line of the server is taken for its refusal. */
     private static final long REFUS_MS = 5000;
     /** The second click of a double click on « Construire » would land on « Quitter », which takes its place. */
@@ -871,11 +873,11 @@ public final class BuildMode
 
     /**
      * The box of the walls and roofs, in the world: the lot is as large and as high as the last level needs, a lawn at first.
-     * The whole lot when what stands on it is a shed (a quarry), or nothing.
+     * The whole lot for a quarry, whose shed is not the site, and when next to nothing stands on it (a mine's shaft).
      */
     private static BoundingBox murs(final BoundingBox lot, final int sol, final Blueprint plan)
     {
-        if (plan.getSizeX() != lot.getXSpan() || plan.getSizeZ() != lot.getZSpan())
+        if (plan.getSizeX() != lot.getXSpan() || plan.getSizeZ() != lot.getZSpan() || buildingId.contains("quarry"))
         {
             return lot;
         }
@@ -891,7 +893,7 @@ public final class BuildMode
                 murs = murs == null ? new BoundingBox(ici) : murs.encapsulate(ici);
             }
         }
-        return murs == null || murs.getXSpan() * murs.getZSpan() * 5 < lot.getXSpan() * lot.getZSpan() ? lot : murs;
+        return murs == null || murs.getXSpan() * murs.getZSpan() < MURS_MIN ? lot : murs;
     }
 
     /** The corners of the building going up, from its ground up (a quarry's pit does not count), or null without a plan. */
