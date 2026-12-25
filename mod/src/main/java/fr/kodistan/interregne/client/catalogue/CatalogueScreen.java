@@ -664,7 +664,8 @@ public final class CatalogueScreen extends ParchmentScreen
             final int[] cell = categoryRect(i);
             final boolean on = each == need && !fresh;
             Ui.navItem(graphics, font, cell[0], cell[1], cell[2], Icon.of(each.icon()), rail() ? railLabel(each) : each.label(), on,
-              inside(mouseX, mouseY, cell[0], cell[1], cell[2], cell[3]));
+              // In a rail, hovering writes the name over the list beside it: not for the category that list already shows
+              inside(mouseX, mouseY, cell[0], cell[1], cell[2], cell[3]) && !(on && rail()));
             Anchors.mark(Anchors.category(each.name()), cell[0], cell[1], cell[2], cell[3]);
             nav = nav == null ? cell.clone() : union(nav, cell);
             if (starred(each, stars))

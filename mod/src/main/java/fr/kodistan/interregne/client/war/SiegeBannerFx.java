@@ -343,9 +343,9 @@ public final class SiegeBannerFx
             final boolean behind = v.w <= 0.01F;
             if (behind)
             {
-                // Not divided by w yet: its sign already is the right side
-                sx = v.x;
-                sy = v.y;
+                // On the side to turn to, as the tutorial's arrow: straight behind, it stood at the top, « go forward » (verif7)
+                sx = v.x < 0 ? -1F : 1F;
+                sy = 0F;
             }
             else
             {

@@ -667,6 +667,16 @@ public final class Montures
         return refus;
     }
 
+    private static boolean atteint(final AbstractHorse horse, final ServerPlayer player)
+    {
+        if (horse.distanceToSqr(player) < 16)
+        {
+            return true;
+        }
+        final var chemin = horse.getNavigation().createPath(player, 2);
+        return chemin != null && chemin.canReach();
+    }
+
     @Nullable
     private static String venir(final ServerPlayer player)
     {
@@ -700,7 +710,8 @@ public final class Montures
             {
                 return monture.nom() + " est attelé : détache d'abord sa charrette.";
             }
-            if (horse.level() == player.level() && horse.distanceToSqr(player) <= PROCHE_SQ)
+            // Behind a fence (the town hall founded from the saddle closes on it), it would follow without ever coming: it is fetched
+            if (horse.level() == player.level() && horse.distanceToSqr(player) <= PROCHE_SQ && atteint(horse, player))
             {
                 horse.ejectPassengers();
                 MontureEntites.suivre(horse);

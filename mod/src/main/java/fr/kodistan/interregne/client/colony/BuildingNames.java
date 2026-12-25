@@ -59,6 +59,9 @@ public final class BuildingNames
     {
     }
 
+    /** The parts of the screen no name is written over; none from the sky, whose screen keeps its own room. */
+    private static List<int[]> occupees = List.of();
+
     public static List<int[]> boites()
     {
         return List.copyOf(BOITES);
@@ -91,6 +94,7 @@ public final class BuildingNames
             return;
         }
         PROJECTION.mul(VIEW, WORLD_TO_CLIP);
+        occupees = fr.kodistan.interregne.client.tutorial.ZonesReservees.occupees(mc, graphics.guiWidth(), graphics.guiHeight());
         draw(graphics, at -> {
             if (at.distanceToSqr(eye) > RANGE * RANGE)
             {
@@ -99,6 +103,7 @@ public final class BuildingNames
             WORLD_TO_CLIP.transform(CLIP.set((float) (at.x - eye.x), (float) (at.y - eye.y), (float) (at.z - eye.z), 1));
             return CLIP.w <= 0.01f ? null : new double[] {(CLIP.x / CLIP.w + 1) / 2, (1 - CLIP.y / CLIP.w) / 2};
         });
+        occupees = List.of();
     }
 
     /**
@@ -137,7 +142,9 @@ public final class BuildingNames
                 continue;
             }
             final double half = (label.width() / 2.0 + 3) * SCALE;
-            boolean covered = false;
+            // « Dépôt Régional » was written across the title of the assault's bar (G9)
+            boolean covered = !fr.kodistan.interregne.client.tutorial.ZonesReservees.libre(
+              new int[] {(int) (cx - half), (int) (cy - 2 * SCALE), (int) Math.ceil(cx + half), (int) Math.ceil(cy + 9 * SCALE)}, occupees);
             for (final Object[] other : kept)
             {
                 if (Math.abs(cx - (double) other[1]) < half + (double) other[3] && Math.abs(cy - (double) other[2]) < 11 * SCALE)

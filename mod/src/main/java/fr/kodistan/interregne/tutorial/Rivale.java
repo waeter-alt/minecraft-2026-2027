@@ -98,8 +98,8 @@ public final class Rivale
     {
         return ARCHERES_ATTAQUE;
     }
-    /** Share of their health the rival's troops keep. */
-    public static final double VIE = 0.35;
+    /** Share of their health the rival's troops keep: at 0.35 a single legionnaire felled all three in five seconds, the player far away. */
+    public static final double VIE = 0.7;
     /** Troops offered to the player's assault on it, on top of his own. */
     public static final List<Integer> RENFORTS_LEGION = Collections.nCopies(6, 2);
     public static final List<Integer> RENFORTS_ARCHERES = Collections.nCopies(3, 2);
@@ -760,17 +760,26 @@ public final class Rivale
         for (final Plan plan : plans(front))
         {
             final IBuilding modele = modele(ville, plan.type());
-            if (modele == null)
+            // Without a barracks it would have no defender: built from the town hall's style when the player has pulled his down
+            final boolean sans = modele == null && "barracks".equals(plan.type());
+            if (modele == null && !sans)
             {
                 continue;
             }
+            final com.minecolonies.api.colony.buildings.registry.BuildingEntry type = sans
+              ? com.minecolonies.api.colony.buildings.ModBuildings.barracks.get() : modele.getBuildingType();
             final BlockPos site = rival.getCenter().offset(plan.dx(), 0, plan.dz());
-            if (rival.getBuildingManager().getBuildings().values().stream().anyMatch(b -> b.getBuildingType() == modele.getBuildingType()
+            if (rival.getBuildingManager().getBuildings().values().stream().anyMatch(b -> b.getBuildingType() == type
                   && b.getPosition().distManhattan(site) < 40))
             {
                 continue;
             }
-            final IBuilding hutte = hutte(level, rival, site, modele);
+            IBuilding hutte = hutte(level, rival, site, type, sans ? hotel.getStructurePack() : modele.getStructurePack(),
+              sans ? "military/barracks1.blueprint" : modele.getBlueprintPath());
+            if (hutte == null && sans)
+            {
+                hutte = hutte(level, rival, site, type, hotel.getStructurePack(), "military/alternative/barracks1.blueprint");
+            }
             if (hutte != null)
             {
                 InstantBuilder.proceed(rival, WorkOrderBuilding.create(WorkOrderType.BUILD, hutte), null);
@@ -855,17 +864,17 @@ public final class Rivale
     }
 
     @Nullable
-    private static IBuilding hutte(final ServerLevel level, final IColony rival, final BlockPos site, final IBuilding modele)
+    private static IBuilding hutte(final ServerLevel level, final IColony rival, final BlockPos site,
+      final com.minecolonies.api.colony.buildings.registry.BuildingEntry type, final String pack, final String modele)
     {
-        final String pack = modele.getStructurePack();
-        final String chemin = niveau(modele.getBlueprintPath(), 1);
+        final String chemin = niveau(modele, 1);
         final Blueprint plan = StructurePacks.getBlueprint(pack, chemin, true, level.registryAccess());
         if (plan == null)
         {
             return null;
         }
         final BlockPos pos = ancre(level, site, plan);
-        final BlockState state = modele.getBuildingType().getBuildingBlock().defaultBlockState();
+        final BlockState state = type.getBuildingBlock().defaultBlockState();
         level.setBlock(pos, state, Block.UPDATE_ALL);
         state.getBlock().setPlacedBy(level, pos, state, null, ItemStack.EMPTY);
         if (!(level.getBlockEntity(pos) instanceof AbstractTileEntityColonyBuilding hut))

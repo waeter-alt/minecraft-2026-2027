@@ -79,6 +79,46 @@ public final class ClicMurs
     {
     }
 
+    /** As far as the server lets a right click reach somebody (three past the player's own reach), with a margin. */
+    private static final double PARLER = 5.5;
+
+    /**
+     * Whoever sells or carries a message, aimed at a step past the vanilla reach: at three blocks the wand opened the town hall
+     * behind the messenger, twice in a row (verif7).
+     */
+    @Nullable
+    private static net.minecraft.world.entity.Entity personne(final Level level, final Player player)
+    {
+        final Vec3 eye = player.getEyePosition();
+        final Vec3 vue = player.getViewVector(1f).scale(PARLER);
+        final HitResult mur = level.clip(new ClipContext(eye, eye.add(vue), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+        final Vec3 fin = mur.getLocation();
+        final var hit = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(player, eye, fin, player.getBoundingBox().expandTowards(vue).inflate(1),
+          each -> each instanceof fr.kodistan.interregne.cite.shop.ShopkeeperEntity && !each.isSpectator(), eye.distanceToSqr(fin));
+        return hit == null ? null : hit.getEntity();
+    }
+
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
+    public static void onParler(final net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered event)
+    {
+        final Minecraft minecraft = Minecraft.getInstance();
+        if (!event.isUseItem() || minecraft.level == null || minecraft.player == null || minecraft.gameMode == null
+              || minecraft.hitResult != null && minecraft.hitResult.getType() == HitResult.Type.ENTITY)
+        {
+            return;
+        }
+        final net.minecraft.world.entity.Entity lui = personne(minecraft.level, minecraft.player);
+        if (lui != null)
+        {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            if (event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND)
+            {
+                minecraft.gameMode.interact(minecraft.player, lui, event.getHand());
+            }
+        }
+    }
+
     /**
      * The building a right click would open now (aimed at within reach, the rules met), or null.
      */
@@ -86,7 +126,7 @@ public final class ClicMurs
     public static IBuildingView vise()
     {
         final Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || minecraft.player == null || minecraft.screen != null)
+        if (minecraft.level == null || minecraft.player == null || minecraft.screen != null || personne(minecraft.level, minecraft.player) != null)
         {
             return null;
         }

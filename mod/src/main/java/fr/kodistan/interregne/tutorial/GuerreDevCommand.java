@@ -27,7 +27,24 @@ public final class GuerreDevCommand
         event.getDispatcher().register(Commands.literal("interregne")
           .then(Commands.literal("dev").requires(source -> source.hasPermission(2))
             .then(Commands.literal("tuto")
-              .then(Commands.literal("guerre").executes(c -> guerre(c.getSource()))))));
+              .then(Commands.literal("guerre").executes(c -> guerre(c.getSource())))
+              .then(Commands.literal("sans_soldats").executes(c -> sansSoldats(c.getSource()))))));
+    }
+
+    /** Dismisses every soldier of the caller's town, even under assault: the only sure way to play a lost defence. */
+    private static int sansSoldats(final CommandSourceStack source)
+    {
+        final IColony colony = source.getEntity() instanceof ServerPlayer player ? Tutorial.referenceColony(player) : null;
+        if (colony == null)
+        {
+            source.sendFailure(Component.literal("Pas de ville."));
+            return 0;
+        }
+        final var soldats = colony.getCitizenManager().getCitizens().stream()
+          .filter(each -> each.getJob() instanceof com.minecolonies.core.colony.jobs.AbstractJobGuard<?>).toList();
+        soldats.forEach(each -> fr.kodistan.interregne.garrison.Garrison.dismiss(source.getServer(), colony, each));
+        source.sendSuccess(() -> Component.literal("Soldats renvoyés : " + soldats.size() + "."), false);
+        return soldats.size();
     }
 
     private static int guerre(final CommandSourceStack source)

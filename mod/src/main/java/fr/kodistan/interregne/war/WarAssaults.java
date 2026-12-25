@@ -654,7 +654,20 @@ public final class WarAssaults
             return false;
         }
         return other instanceof AssaultTroop second ? colonyOf(second) == colonyOf(troop)
-                 : other instanceof Player player && assault.attacker.getPermissions().isColonyMember(player);
+                 : other instanceof Player player && (assault.attacker.getPermissions().isColonyMember(player) || allie(assault, player));
+    }
+
+    /** A member of a town allied to the attacker, come to help. */
+    private static boolean allie(final Assault assault, final Player player)
+    {
+        final net.minecraft.server.MinecraftServer server = player.getServer();
+        if (server == null || assault.defender.getPermissions().isColonyMember(player))
+        {
+            return false;
+        }
+        final fr.kodistan.interregne.politics.Alliances alliances = fr.kodistan.interregne.politics.Alliances.get(server);
+        return com.minecolonies.api.colony.IColonyManager.getInstance().getAllColonies().stream()
+                 .anyMatch(each -> each.getPermissions().isColonyMember(player) && alliances.areAllied(assault.attacker.getID(), each.getID()));
     }
 
     /**
@@ -790,8 +803,8 @@ public final class WarAssaults
             }
             BlockPos vers = assault.breche != null ? assault.breche : assault.rallyPoint;
             // Already past the breach: sent back there, it would only walk the same way to the same dead end
-            final boolean dedans = assault.breche == null
-                                     || troop.blockPosition().distSqr(assault.defender.getCenter()) < assault.breche.distSqr(assault.defender.getCenter());
+            final boolean dedans = assault.breche != null
+                                     && troop.blockPosition().distSqr(assault.defender.getCenter()) < assault.breche.distSqr(assault.defender.getCenter());
             if ((blocages > 1 || dedans) && assault.wallBreach == null)
             {
                 final IBuilding building = assault.defender.getBuildingManager().getBuilding(cible);
