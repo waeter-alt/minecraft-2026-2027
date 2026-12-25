@@ -22,6 +22,7 @@ import fr.kodistan.interregne.colony.ConstructionManager;
 import fr.kodistan.interregne.colony.InstantBuildHandler;
 import fr.kodistan.interregne.colony.PlacementOverlap;
 import fr.kodistan.interregne.dev.ControleBati;
+import fr.kodistan.interregne.colony.ArbresEmprise;
 import fr.kodistan.interregne.terrain.RegleSol;
 import fr.kodistan.interregne.terrain.Sol;
 import fr.kodistan.interregne.terrain.SolAuto;
@@ -82,6 +83,7 @@ public final class SolAutoTests
     private static final String MAISON = "fundamentals/residence1.blueprint";
     private static final String MAISON2 = "fundamentals/residence2.blueprint";
     private static final String HOTEL = "fundamentals/townhall1.blueprint";
+    private static final String CARRIERE = "infrastructure/mineshafts/simplequarryshaft1.blueprint";
     /** Demi-côté du terrain fabriqué : l'emprise au niveau max, le talus et un peu plus. */
     private static final int R = 30;
     /** Demi-côté du terrain des grands dénivelés : l'emprise et le plus large talus ({@link Sol#MARGE_MAX}) tiennent dedans. */
@@ -242,6 +244,49 @@ public final class SolAutoTests
         }
         finally
         {
+            vider(level, o);
+        }
+    }
+
+    /**
+     * Le puits d'une carrière (un aménagement, donc sans sol automatique) creusé sous un grand arbre : l'arbre part entier au lieu
+     * de rester en l'air, et une cabane en rondins à côté ne bouge pas.
+     */
+    @GameTest(template = "empty", batch = "solauto_carriere", timeoutTicks = 200)
+    public static void carriereSansArbreFlottant(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos o = helper.absolutePos(new BlockPos(1, BAS, 1));
+        StructurePacks.waitUntilFinishedLoading();
+        final int h = o.getY() + 4;
+        terrain(level, o, (dx, dz) -> h);
+        final BlockPos rondin = new BlockPos(o.getX() + 1, h + 1, o.getZ() + 1);
+        try
+        {
+            final Blueprint plan = StructurePacks.getBlueprint("Minecolonies Original", CARRIERE, true, level.registryAccess());
+            check(plan != null, "plan du puits introuvable");
+            final BlockPos origine = new BlockPos(o.getX(), h - BlueprintTagUtils.getGroundAnchorOffset(plan, 1), o.getZ());
+            final BoundingBox arbre = grandArbre(level, new BlockPos(o.getX() + 5, h + 1, o.getZ() + 5));
+            level.setBlock(rondin, Blocks.SPRUCE_LOG.defaultBlockState(), Block.UPDATE_ALL);
+            final List<Sol.Cible> cibles = ArbresEmprise.aAbattre(level, plan, origine.offset(plan.getPrimaryBlockOffset()));
+            check(!cibles.isEmpty(), "aucun tronc trouvé sur le puits");
+            Terrassier.abattre(level, cibles);
+            int restes = 0;
+            for (final BlockPos at : BlockPos.betweenClosed(arbre.minX(), arbre.minY(), arbre.minZ(), arbre.maxX(), arbre.maxY(), arbre.maxZ()))
+            {
+                final BlockState s = level.getBlockState(at);
+                if (s.is(Blocks.OAK_LOG) || s.getBlock() instanceof LeavesBlock)
+                {
+                    restes++;
+                }
+            }
+            check(restes == 0, restes + " blocs de l'arbre flottent (bûches ou feuilles)");
+            check(level.getBlockState(rondin).is(Blocks.SPRUCE_LOG), "un rondin posé par un joueur a été abattu");
+            helper.succeed();
+        }
+        finally
+        {
+            level.setBlock(rondin, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             vider(level, o);
         }
     }
@@ -892,6 +937,15 @@ public final class SolAutoTests
             final Sol.Plan sol = etude.plan();
             check(sol.verdict() == Sol.Verdict.APLANIR, "pente douce : " + sol.verdict() + " " + sol.raison());
             check(SolAuto.refus(level, null, plan, PACK, HOTEL, ancre, RotationMirror.NONE) == null, "la baguette refuse le sol de l'hôtel de ville");
+            // « Un autre endroit » a rendu le bloc au joueur : la nouvelle pose le reprend, un seul, et rien d'autre
+            final ServerPlayer joueur = joueur(level, "solauto_hotel", new ArrayList<>());
+            joueur.moveTo(o.getX() + 0.5, o.getY() + 60, o.getZ() + 0.5);
+            final net.minecraft.world.item.Item bloc = plan.getBlockState(plan.getPrimaryBlockOffset()).getBlock().asItem();
+            joueur.getInventory().add(new net.minecraft.world.item.ItemStack(bloc, 2));
+            new SurvivalHandler().handle(plan, PACK, HOTEL, false, level, joueur, ancre, RotationMirror.NONE);
+            check(level.getBlockState(ancre).getBlock().asItem() == bloc, "la baguette n'a pas posé l'hôtel de ville");
+            check(joueur.getInventory().countItem(bloc) == 1, "blocs d'hôtel de ville gardés : " + joueur.getInventory().countItem(bloc) + " au lieu de 1");
+            level.setBlock(ancre, Blocks.AIR.defaultBlockState(), DRAPEAUX);
             Terrassier.appliquer(level, sol.cibles(), sol.hauteur(), -1, ancre);
             poser(level, plan, ancre);
             solPlein(level, emprise, sol.hauteur());
