@@ -184,6 +184,16 @@ class CartesConsigneTest
         assertEquals("1 bloc", compteur(new E().fait(Cartes.SORTIE, "1").consigne(false)));
     }
 
+    /** Two players start at the same time: the second one's town must stand 900 blocks from the first one's. */
+    @Test
+    void presDUneAutreVilleLaCarteDitDeSEloigner()
+    {
+        final Consigne c = new E().fait(Cartes.VOISINE, "640").consigne(false);
+        assertEquals("Éloigne-toi de l'autre ville", c.texte());
+        assertEquals("640 blocs", compteur(c));
+        assertEquals("Trouve où fonder ta ville", new E().fait(Cartes.VOISINE, "20").fait(Cartes.TERRAIN, "oui").consigne(false).texte());
+    }
+
     @Test
     void auFondDUnRavinDAbordRemonter()
     {
@@ -587,6 +597,7 @@ class CartesConsigneTest
         }
         toutes.add(new E().fait(Cartes.SORTIE, "480").fait("dansLesMurs", "oui").consigne(false));
         toutes.add(new E().fait(Cartes.SORTIE, "2480").fait("dansLesMurs", "non").consigne(false));
+        toutes.add(new E().fait(Cartes.VOISINE, "640").consigne(false));
         toutes.add(new E().fait("horsEmpire", "oui").consigne(false));
         toutes.add(new E().bati("townhall", 0).consigne());
         toutes.add(new E().bati("townhall", 1).paye(Parcours.FONDER).consigne());

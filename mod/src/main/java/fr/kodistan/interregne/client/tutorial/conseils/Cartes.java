@@ -23,6 +23,8 @@ public final class Cartes
     public static final String SORTIE = "sortieCite";
     /** Fact: « oui » when the arrow leads to a clear, free ground to found on ({@code TerrainLibre}). */
     public static final String TERRAIN = "terrain";
+    /** Blocks still to walk away from another town before founding is allowed (absent when it is). */
+    public static final String VOISINE = "villeVoisine";
     /** The player is down in a ravine or a cave, the arrow's goal far above. */
     public static final String ENFONCE = "enfonce";
     static final String REMONTER = "Remonte d'abord : creuse un escalier.";
@@ -592,6 +594,12 @@ public final class Cartes
         {
             return new Consigne("Nomme ta ville", null, "Clic droit sur le bloc posé.", icone.apply("townhall"), null, List.of(), null, null, null, ch.nom(),
               ch.faites(), ch.total(), false, false);
+        }
+        if (ctx.fait(VOISINE, null) != null && !ctx.oui(TERRAIN))
+        {
+            final int reste = ctx.nombre(VOISINE);
+            return new Consigne("Éloigne-toi de l'autre ville", null, "Toutes les directions conviennent, sauf vers elle.", baguette,
+              new Consigne.Compteur(reste, 0, reste > 1 ? "blocs" : "bloc"), List.of(), null, null, AMI, ch.nom(), ch.faites(), ch.total(), false, false);
         }
         return new Consigne("Trouve où fonder ta ville", ctx.oui(TERRAIN) ? "Suis la flèche ou choisis ailleurs, puis ouvre la baguette." : "Puis ouvre la baguette de ton inventaire.",
           ctx.oui(TERRAIN) ? "Suis la flèche, ou fonde ici : baguette en main, clic droit." : "L'endroit te plaît ? Baguette en main, clic droit.", baguette,

@@ -609,7 +609,16 @@ public final class Diplomacy
         {
             Influence.add(server, winner.getID(), influence, "victoire sur " + loser.getName());
         }
-        Proclamations.announce(server, news);
+        if (rivalePerd || rivaleGagne)
+        {
+            // A town's tutorial is its own business: no horn for everybody else on the server
+            notifyMembers(server, winner, news);
+            notifyMembers(server, loser, news);
+        }
+        else
+        {
+            Proclamations.announce(server, news);
+        }
         final int minutes = (int) Math.ceil(shieldTicks / 1200.0);
         // Tutorial n°2: the rival comes back once the town is rebuilt, whatever the shield says
         final boolean tuto = rivaleGagne;

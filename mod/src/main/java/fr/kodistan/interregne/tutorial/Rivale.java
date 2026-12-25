@@ -371,7 +371,15 @@ public final class Rivale
                 }
                 continue;
             }
-            piloter(server, level, ville, e);
+            try
+            {
+                piloter(server, level, ville, e);
+            }
+            catch (final RuntimeException ex)
+            {
+                // One town's trouble must not stop the others' rivals
+                InterregneMod.LOGGER.error("Rivale du tuto : échec pour {}", ville.getName(), ex);
+            }
         }
         // Rivals whose town is gone, beaten ones included: MineColonies hands the id to the next town founded
         for (final RivaleData.Entree e : data.toutes())
@@ -1064,6 +1072,14 @@ public final class Rivale
         e.pret = true;
         e.prochain = 0;
         RivaleData.get(player.server).changer();
+        // Only the one who spoke to the messenger had his sword and armour: the others of the town fight too
+        for (final ServerPlayer autre : player.serverLevel().players())
+        {
+            if (autre != player && Membership.isMember(ville, autre.getUUID()) && autre.blockPosition().distSqr(e.messagerPos) <= 64 * 64 && Messager.equiper(autre))
+            {
+                autre.sendSystemMessage(net.minecraft.network.chat.Component.literal("Le messager t'a donné une épée et une armure en fer."));
+            }
+        }
     }
 
     /**

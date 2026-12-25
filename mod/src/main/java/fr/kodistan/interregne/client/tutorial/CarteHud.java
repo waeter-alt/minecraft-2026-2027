@@ -570,7 +570,11 @@ public final class CarteHud
         }
         if (type == null || cible == null)
         {
-            return ctx.avecFaits(Map.of(Cartes.TERRAIN, terrain));
+            final var joueur = net.minecraft.client.Minecraft.getInstance().player;
+            final var refus = joueur == null ? null : fr.kodistan.interregne.client.colony.ClientFondation.refus(joueur.level(), joueur.getBlockX(), joueur.getBlockZ());
+            return refus != null && refus.regle() == fr.kodistan.interregne.colony.FondationLimites.Regle.VILLE
+                     ? ctx.avecFaits(Map.of(Cartes.TERRAIN, terrain, Cartes.VOISINE, Integer.toString(refus.manque())))
+                     : ctx.avecFaits(Map.of(Cartes.TERRAIN, terrain));
         }
         // The same test as the world arrow and the edge arrow: the card names the arrow only while one is drawn
         return ctx.avecFaits(Map.of(Cartes.ENFONCE, ClientTutorial.enfonce(cible) ? "oui" : "non", "cible", type, "distanceCible", Integer.toString(WorldArrows.distance(cible)), "fleche", WorldArrows.cachee(cible) ? "non" : "oui"));
