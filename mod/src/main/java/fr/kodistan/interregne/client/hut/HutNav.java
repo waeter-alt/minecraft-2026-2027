@@ -18,7 +18,6 @@ import fr.kodistan.interregne.client.ui.Ui;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.resources.language.I18n;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
@@ -162,7 +161,7 @@ public final class HutNav
     }
 
     /**
-     * Chest, whole stock, help when MineColonies has a text for this building, and the colony hub when the window was
+     * Chest, whole stock, help when we wrote one for this building, and the colony hub when the window was
      * not opened from it.
      */
     private static List<Tool> tools(final IBuildingView building, final HutScreen hut)
@@ -179,7 +178,7 @@ public final class HutNav
         {
             tools.add(new Tool("Tout le stock", Icon.module("inventory"), () -> StockScreen.open(building, hut)));
         }
-        if (I18n.exists(HelpScreen.prefix(building) + "0"))
+        if (HelpScreen.aide(building) != null)
         {
             tools.add(new Tool("Aide", Icon.of(Items.BOOK), () -> HelpScreen.open(building, hut)));
         }

@@ -1,23 +1,26 @@
 package fr.kodistan.interregne.client.hut;
 
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
-import com.minecolonies.api.util.constant.TranslationConstants;
+import fr.kodistan.interregne.client.catalogue.CatalogueIndex;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.Ui;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * A building's help, every page one after the other instead of a little book to flip through. Replaces MineColonies'
- * info window.
+ * A building's help, in three short paragraphs of ours ({@link CatalogueIndex#aide}): what it is for, what it needs, what
+ * its next level brings. Replaces MineColonies' info window, whose texts describe buildings that no longer work that way.
  */
 public final class HelpScreen extends ModuleScreen
 {
+    /** The help shown for every building during a capture (UiShot); null in play. */
+    @Nullable
+    private static CatalogueIndex.Aide preview;
+
     private HelpScreen(final IBuildingView building, @Nullable final Screen parent)
     {
         super("Aide", building, parent, 340);
@@ -29,12 +32,18 @@ public final class HelpScreen extends ModuleScreen
         Minecraft.getInstance().setScreen(new HelpScreen(building, parent));
     }
 
-    /**
-     * The translation key of the building's help pages, numbered from 0.
-     */
-    public static String prefix(final IBuildingView building)
+    public static void preview(@Nullable final CatalogueIndex.Aide aide)
     {
-        return TranslationConstants.PARTIAL_INFO_TEXT + building.getBuildingType().getTranslationKey().replace("com.minecolonies.building.", "") + ".";
+        preview = aide;
+    }
+
+    /**
+     * The building's help, or null when it has none: no « Aide » entry then.
+     */
+    @Nullable
+    static CatalogueIndex.Aide aide(final IBuildingView building)
+    {
+        return preview != null ? preview : CatalogueIndex.aide(building.getBuildingType().getRegistryName().getPath());
     }
 
     @Override
@@ -46,12 +55,20 @@ public final class HelpScreen extends ModuleScreen
     @Override
     protected int renderBody(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, int y, final int width)
     {
-        final String prefix = prefix(building);
-        for (int i = 0; I18n.exists(prefix + i); i++)
+        final CatalogueIndex.Aide aide = aide(building);
+        if (aide == null)
         {
-            graphics.drawString(font, Component.translatable(prefix + i + ".name").withStyle(ChatFormatting.BOLD), x + 2, y, Palette.INK, false);
-            y = Ui.wrapped(graphics, font, Component.translatable(prefix + i), x + 2, y + 12, width - 4, Palette.MUTED, 10) + 8;
+            return y;
         }
-        return y;
+        y = paragraph(graphics, "À quoi ça sert", aide.role(), x, y, width);
+        y = paragraph(graphics, "Ce qu'il lui faut", aide.besoin(), x, y, width);
+        // At its top level (or its only one) a building has no next level to speak of
+        return building.getBuildingLevel() < building.getBuildingMaxLevel() ? paragraph(graphics, "Au niveau suivant", aide.niveau(), x, y, width) : y;
+    }
+
+    private int paragraph(final GuiGraphics graphics, final String title, final String text, final int x, final int y, final int width)
+    {
+        graphics.drawString(font, Component.literal(title).withStyle(ChatFormatting.BOLD), x + 2, y, Palette.INK, false);
+        return Ui.wrapped(graphics, font, Component.literal(text), x + 2, y + 12, width - 4, Palette.MUTED, 10) + 8;
     }
 }

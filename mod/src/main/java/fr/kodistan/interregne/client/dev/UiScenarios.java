@@ -68,6 +68,8 @@ import java.util.function.Supplier;
  * <li>{@code hubtool:<tool>|all}: the hub's other pages (clipboard, permissions, appearance, mercenary, stats).</li>
  * <li>{@code building:<type>|all}: a hut window and every page of its left column, the colony's first building of that
  * type ({@code list} names the types present).</li>
+ * <li>{@code aide:<type>|all}: a hut's help page, whether or not the colony has that building; {@code aide:exemple} is the
+ * page of every hut with a made-up text, to check the layout.</li>
  * <li>{@code citizen:<n>}: the n-th citizen's sheet (0 by default).</li>
  * <li>{@code hud}: no screen, the in-game HUD alone.</li>
  * <li>{@code hud-war}: the HUD with the war indicator forced on.</li>
@@ -254,6 +256,7 @@ public final class UiScenarios
                 case "hub" -> hub(targets, arg, colony);
                 case "hubtool" -> hubTools(targets, arg, colony);
                 case "building" -> buildings(targets, arg, colony);
+                case "aide" -> aide(targets, arg, colony);
                 case "citizen" -> citizen(targets, arg, colony);
                 case "recettes" -> dishes(targets, colony);
                 case "artisans" -> artisans(targets, arg, colony);
@@ -928,6 +931,71 @@ public final class UiScenarios
         {
             throw new IllegalArgumentException("No building of type " + arg + " (present: " + types.keySet() + ")");
         }
+    }
+
+    private static void aide(final List<Target> targets, final String arg, final IColonyView colony)
+    {
+        final boolean exemple = arg.equals("exemple");
+        for (final BuildingUnlocks.Rule rule : BuildingUnlocks.rules())
+        {
+            final String id = rule.id();
+            // The town hall opens its hub and the postbox its order form (BOWindowMixin): neither has an « Aide » entry
+            if (id.equals("townhall") || id.equals("postbox") || !exemple && !(arg.isEmpty() || arg.equals("all") || arg.equals(id))
+                  || !exemple && fr.kodistan.interregne.client.catalogue.CatalogueIndex.aide(id) == null)
+            {
+                continue;
+            }
+            // The first one waits for the « Nouvelle(s) recette(s) » toasts of a world just opened to go
+            targets.add(new Target((exemple ? "aide-exemple-" : "aide-") + id, targets.isEmpty() ? 120 : 0, () -> {
+                if (exemple)
+                {
+                    fr.kodistan.interregne.client.hut.HelpScreen.preview(new fr.kodistan.interregne.client.catalogue.CatalogueIndex.Aide(
+                      "Texte d'exemple : une ou deux phrases qui disent à quoi sert ce bâtiment dans la ville, sans répéter sa description du catalogue.",
+                      "Texte d'exemple : un habitant pour y travailler, et ce que l'Entrepôt doit lui fournir.",
+                      "Texte d'exemple : ce que le niveau suivant change vraiment, dit sans chiffre quand il se règle."));
+                    cleanup = () -> fr.kodistan.interregne.client.hut.HelpScreen.preview(null);
+                }
+                final IBuildingView building = unbuilt(colony, id);
+                HutScreen.open(building);
+                fr.kodistan.interregne.client.hut.HelpScreen.open(building, Minecraft.getInstance().screen);
+            }, fr.kodistan.interregne.client.hut.HelpScreen.class::isInstance));
+        }
+        if (targets.isEmpty())
+        {
+            throw new IllegalArgumentException("No help page for " + (arg.isEmpty() ? "all" : arg) + " in building_info.json");
+        }
+    }
+
+    /**
+     * A building of this type at level 1 that stands nowhere: enough for a page that reads nothing from the town. Its top
+     * level comes from the integrated server, the only side that knows it without a real building.
+     */
+    private static IBuildingView unbuilt(final IColonyView colony, final String id)
+    {
+        final var type = com.minecolonies.api.colony.buildings.registry.IBuildingRegistry.getInstance().stream()
+          .filter(entry -> entry.getRegistryName().getPath().equals(id)).findFirst().orElseThrow(() -> new IllegalArgumentException("Unknown building " + id));
+        final var server = Minecraft.getInstance().getSingleplayerServer();
+        if (server == null)
+        {
+            throw new IllegalStateException("aide needs a single-player world");
+        }
+        final int max = server.submit(() -> type.produceBuilding(NOWHERE,
+          com.minecolonies.api.colony.IColonyManager.getInstance().getColonyByDimension(colony.getID(), colony.getDimension())).getMaxBuildingLevel()).join();
+        final IBuildingView building = type.produceBuildingView(NOWHERE, colony);
+        try
+        {
+            for (final Map.Entry<String, Integer> level : Map.of("buildingLevel", 1, "buildingMaxLevel", max).entrySet())
+            {
+                final java.lang.reflect.Field field = com.minecolonies.core.colony.buildings.views.AbstractBuildingView.class.getDeclaredField(level.getKey());
+                field.setAccessible(true);
+                field.setInt(building, level.getValue());
+            }
+        }
+        catch (final ReflectiveOperationException e)
+        {
+            throw new IllegalStateException("Cannot set the level of " + id + " for the capture", e);
+        }
+        return building;
     }
 
     /** The tooltip of a MineColonies vegetable, as hovering it shows it. */
@@ -1933,6 +2001,6 @@ public final class UiScenarios
 
     static String describe()
     {
-        return Arrays.toString(new String[] {"hub:<page|all>", "hubtool:<tool|all>", "building:<type|all>", "citizen:<n>", "artisans:<hut>[@niveau]", "hud", "hud-war", "hud-caisses", "block:<name|all> (dont relais, relais-escorte, carte)", "catalogue", "ecrans", "tuto", "terra", "chemin", "creatif[:<onglet>]", "boutique[:<vendeur>] (-riche, -categorie, -revente, -fiche, -rachat)", "services (hdv-achat, hdv-vente, -riche, -fiche, -rachat)", "casino", "inventaire", "conteneur"});
+        return Arrays.toString(new String[] {"hub:<page|all>", "hubtool:<tool|all>", "building:<type|all>", "aide:<type|all|exemple>", "citizen:<n>", "artisans:<hut>[@niveau]", "hud", "hud-war", "hud-caisses", "block:<name|all> (dont relais, relais-escorte, carte)", "catalogue", "ecrans", "tuto", "terra", "chemin", "creatif[:<onglet>]", "boutique[:<vendeur>] (-riche, -categorie, -revente, -fiche, -rachat)", "services (hdv-achat, hdv-vente, -riche, -fiche, -rachat)", "casino", "inventaire", "conteneur"});
     }
 }
