@@ -11,8 +11,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.TraceableEntity;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -20,6 +18,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.VanillaGameEvent;
+import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
 import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
@@ -94,16 +93,21 @@ public final class ArenaIncognito
         return player != null && HIDDEN.contains(player);
     }
 
-    /** The hidden admin who shot, threw or dropped this, null for anything else. */
+    /** The hidden admin who shot or threw this, null for anything else. */
     @Nullable
     public static ServerPlayer sender(final Entity entity)
     {
-        if (HIDDEN.isEmpty() || !(entity instanceof Projectile || entity instanceof ItemEntity))
+        return !HIDDEN.isEmpty() && entity instanceof Projectile projectile && projectile.getOwner() instanceof ServerPlayer owner && is(owner) ? owner : null;
+    }
+
+    /** What he drops is gone: on the ground it would show he was there, and hand the players whatever creative gives. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onToss(final ItemTossEvent event)
+    {
+        if (is(event.getPlayer()))
         {
-            return null;
+            event.setCanceled(true);
         }
-        final Entity owner = ((TraceableEntity) entity).getOwner();
-        return is(owner) ? (ServerPlayer) owner : null;
     }
 
     /** From here on the others neither see nor hear him: before the teleport in, so that no one is ever shown him. */

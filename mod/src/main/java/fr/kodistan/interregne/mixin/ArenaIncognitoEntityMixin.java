@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** An arrow, a potion or an item coming out of nowhere would point at the hidden admin: only he sees what he throws. */
+/** An arrow or a potion coming out of nowhere would point at the hidden admin: only he sees it. */
 @Mixin(Entity.class)
 public abstract class ArenaIncognitoEntityMixin
 {
