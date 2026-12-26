@@ -344,7 +344,7 @@ Les fichiers sont lus au chargement des données (`AddReloadListenerEvent`) : un
 
 ### 4.1 Le guichetier
 
-**En jeu** : à chacun des 4 points d'apparition, un comptoir tenu par un PNJ. Clic droit : le menu des kits.
+**En jeu** : à chacun des 4 points d'apparition, un comptoir tenu par un PNJ, « Changer de kit » (son nom affiché, sans autre panneau). Clic droit : le menu des kits.
 
 **Comment** : entité à nous, `ArenaVendor` (pas un villageois, pas un citoyen MineColonies) : immobile, invulnérable, sans IA sauf regarder le joueur proche, non persistante. Elle est posée à l'ouverture de l'arène aux positions `guichets` du fichier de l'arène, et retirée à la fermeture. Le comptoir lui-même fait partie du build (lots 5-8) ; d'ici là, rien.
 
