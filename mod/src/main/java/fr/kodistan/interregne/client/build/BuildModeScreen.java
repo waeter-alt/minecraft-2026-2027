@@ -32,7 +32,7 @@ import java.util.function.DoublePredicate;
  * The build mode's screen: the world seen from above is the background, the mouse points where the building goes and a
  * click sets the ghost down. The ghost can then be nudged, turned, flipped or swapped for another variant, and the
  * order only leaves when the player validates. The movement keys slide the camera, the middle button orbits, the right
- * button opens the catalogue. The game is not paused.
+ * button goes one notch back, then opens the catalogue ({@link ClicDroit}). The game is not paused.
  * <p>
  * The interface is a column of cards on the left (what is being placed, what the checks say, the ghost's tools, the
  * shortcuts), which folds into a small tab, and one dock at the bottom for the action of the moment.
@@ -53,6 +53,8 @@ public final class BuildModeScreen extends Screen
     /** Whether the shortcuts are open; null until the first screen decides from its size. */
     @Nullable
     private static Boolean helpOpen;
+    /** The open shortcuts do not fit under the other cards: they take the whole column, as in the walls' view. */
+    private boolean helpSeul;
 
     private record Button(int x, int y, int width, int height, Runnable action)
     {
@@ -120,6 +122,7 @@ public final class BuildModeScreen extends Screen
         BuildMode.ensureStarted();
         lastFrame = Util.getMillis();
         touches.amorcer(this::enfoncee);
+        helpSeul = false;
         if (helpOpen == null)
         {
             helpOpen = height >= HELP_MIN_HEIGHT;
@@ -307,6 +310,13 @@ public final class BuildModeScreen extends Screen
         final int w = cardWidth();
         final int inner = w - 12;
         int y = PAD;
+        if (Boolean.TRUE.equals(helpOpen) && helpSeul)
+        {
+            // The icons' names are at the bottom, as when the card shows them
+            terraIcones = BuildMode.forTerra() && terraLayout(inner).icons();
+            renderHelp(graphics, mouseX, mouseY, y, w);
+            return PAD + w + PAD;
+        }
 
         // What is being placed
         final boolean fantome = BuildMode.hasBuilding();
@@ -468,42 +478,28 @@ public final class BuildModeScreen extends Screen
     {
         final List<GestesVue.Ligne> rows = helpRows();
         final boolean open = Boolean.TRUE.equals(helpOpen);
-        // Unfolded only if it fits under the other cards and above the bottom
-        List<List<FormattedCharSequence>> texts = helpTexts(rows, w);
+        final List<List<FormattedCharSequence>> texts = helpTexts(rows, w);
         final int full = helpHeight(texts);
-        final boolean show = open && y + full <= height - PAD;
+        final boolean show = open && (helpSeul || y + full <= height - PAD);
+        // No room under the other cards: from the next frame, the list alone in the column. Beside it, it hid the building
+        helpSeul = open && (helpSeul || !show);
         final int h = show ? full : 6 + 12 + 6 - 4;
         card(graphics, PAD, y, w, h);
-        // No room below (the brush's card is tall): the list opens beside, else the click did nothing
-        final int beside = open && !show ? PAD + w + GAP : -1;
-        if (beside >= 0)
-        {
-            // As wide as its longest line when there is room: wrapped, the list went down over the dock's buttons
-            int listW = w;
-            for (final GestesVue.Ligne row : rows)
-            {
-                listW = Math.max(listW, 12 + font.width(row.touches()) + 8 + 4 + font.width(row.effet()));
-            }
-            listW = Math.min(listW, width - PAD - beside);
-            texts = helpTexts(rows, listW);
-            card(graphics, beside, PAD, listW, Math.min(helpHeight(texts) - 14, height - 2 * PAD));
-        }
         Anchors.mark(Anchors.BUILD_KEYS, PAD, y, w, h);
         final boolean hover = Ui.inside(mouseX, mouseY, PAD, y, w, 18);
         graphics.drawString(font, "Raccourcis", PAD + 6, y + 6, hover ? Palette.INK : Palette.MUTED, false);
         graphics.drawString(font, open ? "v" : ">", PAD + w - 6 - font.width(">"), y + 6, hover ? Palette.INK : Palette.MUTED, false);
         add(PAD, y, w, 18, () -> helpOpen = !open);
-        if (open)
+        if (show)
         {
-            final int left = show ? PAD : beside;
-            int ry = show ? y + 6 + 14 : PAD + 6;
+            int ry = y + 6 + 14;
             for (int i = 0; i < rows.size(); i++)
             {
-                final int caps = keycaps(graphics, left + 6, ry, rows.get(i).touches());
+                final int caps = keycaps(graphics, PAD + 6, ry, rows.get(i).touches());
                 final List<FormattedCharSequence> lines = texts.get(i);
                 for (int l = 0; l < lines.size(); l++)
                 {
-                    graphics.drawString(font, lines.get(l), left + 6 + caps + 4, ry + 2 + l * 10, Palette.INK, false);
+                    graphics.drawString(font, lines.get(l), PAD + 6 + caps + 4, ry + 2 + l * 10, Palette.INK, false);
                 }
                 ry += ROW + (Math.max(1, lines.size()) - 1) * 10;
             }
@@ -897,9 +893,9 @@ public final class BuildModeScreen extends Screen
         final String figure = price == 0 ? "gratuit" : payable ? Long.toString(price) : owned + " / " + price;
         final int priceW = 9 + 3 + font.width(figure);
         final int content = font.width(label) + 8 + priceW;
-        final String undo = PathTool.tracing() ? "Annuler le segment" : "Retirer le segment";
+        final String undo = PathTool.tracing() ? "Annuler le segment" : "Retirer le point";
         // Sized for the longer of its two labels, so « Valider » does not move when a run starts
-        final int undoW = Math.max(font.width("Annuler le segment"), font.width("Retirer le segment")) + 16;
+        final int undoW = Math.max(font.width("Annuler le segment"), font.width("Retirer le point")) + 16;
         final int[] at = dockLayout(left, y, Math.max(84, undoW), undoW, content + 20, content + 12);
         button(graphics, mouseX, mouseY, at[0], at[1], at[2], DOCK_H, undo, Ui.ButtonStyle.SECONDARY, true, PathTool::undo);
         final int cx = at[3];
@@ -1570,21 +1566,9 @@ public final class BuildModeScreen extends Screen
         }
         if (button == 1)
         {
-            if (!BuildMode.forTerra() && !surPanneau(mouseX, mouseY))
+            if (!surPanneau(mouseX, mouseY))
             {
-                if (BuildMode.forPath())
-                {
-                    PathTool.undo();
-                }
-                else if (BuildMode.placed())
-                {
-                    BuildMode.geste(false, BuildMode::pickUp);
-                }
-                else if (BuildMode.hasBuilding() && !BuildMode.forSupplies())
-                {
-                    // The camp and the ship have no catalogue to choose another from
-                    BuildMode.geste(false, BuildMode::lacher);
-                }
+                clicDroit();
             }
             return true;
         }
@@ -1731,6 +1715,28 @@ public final class BuildModeScreen extends Screen
             }
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    /** One notch back in the preview, then the catalogue ({@link ClicDroit}). */
+    private void clicDroit()
+    {
+        final ClicDroit.Cran cran = BuildMode.forTerra() ? ClicDroit.terrain(TerraTool.tenu())
+          : BuildMode.forPath() ? ClicDroit.chemin(PathTool.points())
+            : ClicDroit.batiment(!BuildMode.forSupplies(), BuildMode.placed(), BuildMode.hasBuilding());
+        switch (cran)
+        {
+            case REPRENDRE -> BuildMode.geste(false, BuildMode::pickUp);
+            case LACHER ->
+            {
+                BuildMode.geste(false, BuildMode::lacher);
+                openCatalogue();
+            }
+            case RETIRER -> PathTool.undo();
+            case CATALOGUE -> openCatalogue();
+            case RIEN ->
+            {
+            }
+        }
     }
 
     /** One step back, then out. */
