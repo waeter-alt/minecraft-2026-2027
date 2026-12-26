@@ -1780,8 +1780,9 @@ public final class WallPlannerScreen extends Screen
         final int rayon = level.towerSize() / 2;
         final java.util.function.BiPredicate<Integer, Integer> mur = (x, z) -> ville.test(x + 1 - mi, z + 1 - mi) && ville.test(x + mi, z + 1 - mi)
           && ville.test(x + 1 - mi, z + mi) && ville.test(x + mi, z + mi);
-        final java.util.function.BiPredicate<Integer, Integer> tour = (x, z) -> ville.test(x + 1 - rayon, z + 1 - rayon) && ville.test(x + rayon, z + 1 - rayon)
-          && ville.test(x + 1 - rayon, z + rayon) && ville.test(x + rayon, z + rayon) && centreLibre(x, z);
+        final java.util.function.BiPredicate<Integer, Integer> limite = (x, z) -> ville.test(x + 1 - rayon, z + 1 - rayon) && ville.test(x + rayon, z + 1 - rayon)
+          && ville.test(x + 1 - rayon, z + rayon) && ville.test(x + rayon, z + rayon);
+        final java.util.function.BiPredicate<Integer, Integer> tour = (x, z) -> limite.test(x, z) && centreLibre(x, z);
         final int coeur = WallPlanner.huttes().indexOf(townHall.getPosition());
         final int marge = level.towerSize() / 2 + 3;
         // The wall's three blocks on its wider side, and the block a building keeps clear round it
@@ -1792,7 +1793,8 @@ public final class WallPlannerScreen extends Screen
           coeur, enclos);
         if (enclos == null)
         {
-            final int coupable = fr.kodistan.interregne.walls.WallEnclos.coupable(boites, coeur, tour, mur, marge, ecart);
+            // The town's limit alone: a neighbour's room under a corner of the ring round the town hall is no fault of the limit
+            final int coupable = fr.kodistan.interregne.walls.WallEnclos.coupable(boites, coeur, limite, mur, marge, ecart);
             final String gene = coupable >= 0 && coupable < WallPlanner.noms().size() ? le(WallPlanner.noms().get(coupable)) : "";
             avis = coupable >= 0 && coupable == coeur ? "Ton hôtel de ville est trop près de la limite : aucun mur ne passe derrière."
                      : gene.isEmpty() ? "Tes bâtiments sont trop près de la limite : trace ta muraille à la main."

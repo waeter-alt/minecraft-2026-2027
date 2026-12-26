@@ -623,4 +623,20 @@ class WallReglesTest
             assertTrue(seen.add(Walls.raison(causes)), "cause " + cause + " has its own words");
         }
     }
+
+    /** SandboxV2, relevé en jeu : seul un tracé en L tient. L'hôtel de ville, au milieu de la ville, n'y est pour rien. */
+    @Test
+    void uneVilleSansRectangleNAccusePasLHotelDeVille()
+    {
+        final java.util.List<WallEnclos.Boite> boites = java.util.List.of(new WallEnclos.Boite(57, 83, 81, 119), new WallEnclos.Boite(58, 26, 82, 50),
+          new WallEnclos.Boite(33, 51, 57, 75), new WallEnclos.Boite(83, 51, 122, 75), new WallEnclos.Boite(40, 83, 52, 95));
+        final java.util.function.BiPredicate<Integer, Integer> ville = (x, z) -> x >= -16 && z >= -64 && z < 160 && x < (z < 112 ? 160 : 128);
+        final java.util.function.BiPredicate<Integer, Integer> mur = (x, z) -> ville.test(x - 2, z - 2) && ville.test(x + 3, z + 3) && ville.test(x + 3, z - 2) && ville.test(x - 2, z + 3);
+        final java.util.function.BiPredicate<Integer, Integer> limite = (x, z) -> ville.test(x - 3, z - 3) && ville.test(x + 4, z + 4) && ville.test(x + 4, z - 3) && ville.test(x - 3, z + 4);
+        final java.util.function.BiPredicate<Integer, Integer> tour = (x, z) -> limite.test(x, z)
+          && boites.stream().noneMatch(b -> x >= b.minX() - 1 && x <= b.maxX() + 1 && z >= b.minZ() - 1 && z <= b.maxZ() + 1);
+        assertNull(WallEnclos.proposer(boites, 1, tour, mur, 7, 4, 3));
+        assertEquals(1, WallEnclos.coupable(boites, 1, tour, mur, 7, 4), "avec les voisins, l'hôtel de ville était accusé");
+        assertEquals(-1, WallEnclos.coupable(boites, 1, limite, mur, 7, 4));
+    }
 }
