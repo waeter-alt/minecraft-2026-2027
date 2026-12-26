@@ -8,6 +8,7 @@ import com.mojang.brigadier.context.CommandContext;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.commerce.Contracts;
+import fr.kodistan.interregne.economy.PaiementVille;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.network.DiplomacyActionPayload;
 import fr.kodistan.interregne.network.WarRecapPayload;
@@ -205,7 +206,8 @@ public final class Diplomacy
         // Sans route entre les deux colonies, la déclaration en trace une (payée par le trésor du déclarant).
         final boolean needsRoad = RouteRegistry.get(player.server).roadBetween(me, you) < 0 && !WarRoad.building(me, you);
         final long roadCost = needsRoad && !tuto ? Config.WAR_ROAD_COST.get() : 0L;
-        final String refusal = tuto ? null : payDeclaration(player.server, colony, Config.WAR_DECLARATION_COST.get(), roadCost);
+        final PaiementVille[] route = new PaiementVille[1];
+        final String refusal = tuto ? null : payDeclaration(player.server, player, colony, Config.WAR_DECLARATION_COST.get(), roadCost, paid -> route[0] = paid);
         if (refusal != null)
         {
             return refusal;
@@ -214,7 +216,7 @@ public final class Diplomacy
         wars.declare(me, you, player.server.overworld().getGameTime() - (tuto ? noticeTicks() + 1 : 0));
         if (needsRoad)
         {
-            WarRoad.start(player.serverLevel(), colony, other, roadCost);
+            WarRoad.start(player.serverLevel(), colony, other, route[0]);
         }
         if (tuto)
         {
@@ -225,32 +227,32 @@ public final class Diplomacy
 
     /**
      * Pays a war declaration from the declaring colony: its Influence is checked before anything is taken, then the
-     * treasury pays the road ({@code roadCost}, 0 without one), then the Influence is spent. Nothing is ever taken
-     * without the rest: a failed Influence spend gives the road back to the treasury.
+     * treasury and {@code player}'s coins (null for the treasury alone) pay the road ({@code roadCost}, 0 without one), then
+     * the Influence is spent. Nothing is ever taken without the rest: a failed Influence spend gives the road's price back.
      *
+     * @param route told what was paid for the road, to give it back if none can be traced
      * @return the refusal, or null once everything is paid
      */
     @Nullable
-    public static String payDeclaration(final MinecraftServer server, final IColony colony, final long cost, final long roadCost)
+    public static String payDeclaration(final MinecraftServer server, @Nullable final ServerPlayer player, final IColony colony, final long cost, final long roadCost,
+      final java.util.function.Consumer<PaiementVille> route)
     {
         final String lacking = "Déclarer la guerre coûte " + cost + " d'Influence de ta ville : il lui en manque.";
         if (Influence.get(server, colony.getID()) < cost)
         {
             return lacking;
         }
-        final RegionalTreasury treasury = RegionalTreasury.get(server);
-        if (roadCost > 0 && !treasury.spend(colony, roadCost))
+        final PaiementVille paid = PaiementVille.payer(server, player, colony, roadCost);
+        if (paid == null)
         {
-            return "Il faut " + roadCost + " couronnes au Trésor pour la route de guerre.";
+            return PaiementVille.manque(server, player, colony, roadCost, "la route de guerre");
         }
         if (!Influence.trySpend(server, colony.getID(), cost, "déclaration de guerre"))
         {
-            if (roadCost > 0)
-            {
-                treasury.credit(colony, roadCost);
-            }
+            paid.rendre(server);
             return lacking;
         }
+        route.accept(paid);
         return null;
     }
 
@@ -413,7 +415,7 @@ public final class Diplomacy
         wars.declare(me, you, immediate ? now - noticeTicks() - 1 : now);
         if (RouteRegistry.get(server).roadBetween(me, you) < 0 && !WarRoad.building(me, you))
         {
-            WarRoad.start(server.overworld(), attacker, defender, 0);
+            WarRoad.start(server.overworld(), attacker, defender, null);
         }
         if (wasAllied)
         {

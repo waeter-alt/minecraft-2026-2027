@@ -5,7 +5,7 @@ import com.minecolonies.api.colony.IColonyManager;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.colony.RouteSite;
-import fr.kodistan.interregne.economy.RegionalTreasury;
+import fr.kodistan.interregne.economy.PaiementVille;
 import fr.kodistan.interregne.politics.Diplomacy;
 import fr.kodistan.interregne.routes.RouteBuilder;
 import fr.kodistan.interregne.routes.RouteEnds;
@@ -20,6 +20,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -34,7 +35,7 @@ import java.util.Set;
 /**
  * The roads from colonies to the Empire (see {@link ImperialGate} for where they end: the city's south gate, recorded
  * by its key {@code colony|porte_sud}, or an Entrepôts de la Couronne by its position). A colony opens one from its
- * Relais commercial and pays it from its treasury; it is traced and built like the war road, and like every road it
+ * Relais commercial, paid by its treasury and, for the rest, by the coins of whoever asks; it is traced and built like the war road, and like every road it
  * stays for good. Caravans to the Empire ({@link Contracts#sellImperial}) walk it.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
@@ -46,10 +47,10 @@ public final class ImperialRoutes extends SavedData
     private static final Set<String> BUILDING = new HashSet<>();
 
     /**
-     * Routes paid and still being studied (no site yet), with the colony that paid: a site under way is finished at the
+     * Routes paid and still being studied (no site yet), with what was paid: a site under way is finished at the
      * stop like every site, a study is not, so its price is given back then.
      */
-    private static final java.util.Map<String, IColony> STUDYING = new java.util.HashMap<>();
+    private static final java.util.Map<String, PaiementVille> STUDYING = new java.util.HashMap<>();
 
     /** Roads whose last study found no way, so the Relais says why it stays closed. Not saved: a restart only forgets the warning. */
     private static final Set<String> FAILED = new HashSet<>();
@@ -146,7 +147,16 @@ public final class ImperialRoutes extends SavedData
         }
         final String prefix = colony + "|";
         BUILDING.removeIf(key -> key.startsWith(prefix));
-        STUDYING.keySet().removeIf(key -> key.startsWith(prefix));
+        final MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        STUDYING.entrySet().removeIf(entry -> {
+            if (!entry.getKey().startsWith(prefix))
+            {
+                return false;
+            }
+            // Its treasury goes with the town, not the coins a member added
+            new PaiementVille(null, entry.getValue().paiement(), entry.getValue().payeur()).rendre(server);
+            return true;
+        });
         FAILED.removeIf(key -> key.startsWith(prefix));
     }
 
@@ -173,13 +183,14 @@ public final class ImperialRoutes extends SavedData
     }
 
     /**
-     * The checks and the payment of opening a road: the colony's treasury pays {@code imperialRoadCost}, and the road
-     * counts as being built until {@link #complete} or {@link #abandon}.
+     * The checks and the payment of opening a road: {@code imperialRoadCost}, and the road counts as being built until
+     * {@link #complete} or {@link #abandon}.
      *
+     * @param player who asks and completes the treasury with their coins, null for a command
      * @return a refusal for the player, or null once paid.
      */
     @Nullable
-    public String pay(final MinecraftServer server, final IColony colony, final BlockPos market)
+    public String pay(final MinecraftServer server, @Nullable final ServerPlayer player, final IColony colony, final BlockPos market)
     {
         if (isOpen(colony.getID(), market))
         {
@@ -190,26 +201,29 @@ public final class ImperialRoutes extends SavedData
             return "La route impériale est déjà en chantier.";
         }
         final long cost = Config.IMPERIAL_ROAD_COST.get();
-        if (!RegionalTreasury.get(server).spend(colony, cost))
+        final PaiementVille paid = PaiementVille.payer(server, player, colony, cost);
+        if (paid == null)
         {
-            return "Il faut " + cost + " couronnes au Trésor pour ouvrir la route impériale (il y en a "
-                     + RegionalTreasury.get(server).balance(colony) + ").";
+            return PaiementVille.manque(server, player, colony, cost, "ouvrir la route impériale");
         }
         BUILDING.add(key(colony.getID(), market));
-        STUDYING.put(key(colony.getID(), market), colony);
+        STUDYING.put(key(colony.getID(), market), paid);
         FAILED.remove(key(colony.getID(), market));
         return null;
     }
 
     /**
-     * No road could be traced: the colony gets its money back.
+     * No road could be traced: its price goes back where it came from.
+     *
+     * @return where it went, for the players
      */
-    public void abandon(final MinecraftServer server, final IColony colony, final BlockPos market)
+    public String abandon(final MinecraftServer server, final int colony, final BlockPos market)
     {
-        BUILDING.remove(key(colony.getID(), market));
-        STUDYING.remove(key(colony.getID(), market));
-        FAILED.add(key(colony.getID(), market));
-        RegionalTreasury.get(server).credit(colony, Config.IMPERIAL_ROAD_COST.get());
+        final String key = key(colony, market);
+        BUILDING.remove(key);
+        FAILED.add(key);
+        final PaiementVille paid = STUDYING.remove(key);
+        return paid == null ? "" : paid.rendre(server);
     }
 
     /**
@@ -219,14 +233,14 @@ public final class ImperialRoutes extends SavedData
      * @return a refusal for the player, or null once the work is under way.
      */
     @Nullable
-    public String open(final ServerLevel level, final IColony colony, final BlockPos market)
+    public String open(final ServerLevel level, @Nullable final ServerPlayer player, final IColony colony, final BlockPos market)
     {
         if (Contracts.relaisLevel(colony) < 1)
         {
             return "Il faut un Relais commercial construit.";
         }
         final RouteEnds.End there = ImperialGate.estPorteSud(market) ? RouteEnds.empire(market) : RouteEnds.of(level, null, market, colony.getCenter());
-        return open(level, colony, market, RouteEnds.of(level, colony, colony.getCenter(), market), there);
+        return open(level, player, colony, market, RouteEnds.of(level, colony, colony.getCenter(), market), there);
     }
 
     /**
@@ -234,12 +248,12 @@ public final class ImperialRoutes extends SavedData
      * no real colony).
      */
     @Nullable
-    public String open(final ServerLevel level, final IColony colony, final BlockPos market, final RouteEnds.End endA, final RouteEnds.End given)
+    public String open(final ServerLevel level, @Nullable final ServerPlayer player, final IColony colony, final BlockPos market, final RouteEnds.End endA, final RouteEnds.End given)
     {
         // The Empire is a named end: a later road to it may end on this one, and the caravans follow both to the gate
         final RouteEnds.End endB = given.colony() == RouteRegistry.EMPIRE ? given
                                    : new RouteEnds.End(given.at(), given.lead(), RouteRegistry.EMPIRE, given.gate(), given.border());
-        final String refusal = pay(level.getServer(), colony, market);
+        final String refusal = pay(level.getServer(), player, colony, market);
         if (refusal != null)
         {
             return refusal;
@@ -249,7 +263,7 @@ public final class ImperialRoutes extends SavedData
         // Reach of the kingdom, not of a road between towns: a town founded at the edge must reach the south gate
         final int portee = RoutePlanning.porteeImperiale(level);
         final boolean started = RoutePlanning.study(level, endA, endB, null, portee, RoutePlanning.IMPERIAL_BUDGET_MILLIS, plan -> {
-            if (STUDYING.remove(key) == null)
+            if (!STUDYING.containsKey(key))
             {
                 // Already refunded (server stopping) or abandoned: no site for a road nobody pays for any more
                 return;
@@ -259,9 +273,10 @@ public final class ImperialRoutes extends SavedData
                 fail(level, id, market);
                 return;
             }
+            final PaiementVille paid = STUDYING.remove(key);
             if (plan.joined)
             {
-                joined(level, colony);
+                joined(level, id, paid);
             }
             final int seconds = Config.IMPERIAL_ROAD_SECONDS.get();
             RouteSite.launch(level, new RouteBuilder(level, plan), seconds, Component.literal("⚒ Route impériale"), () -> {
@@ -306,17 +321,16 @@ public final class ImperialRoutes extends SavedData
     /**
      * The road ends on one already leading to the Empire: only its branch is built, so part of its price goes back.
      */
-    private static void joined(final ServerLevel level, final IColony colony)
+    private static void joined(final ServerLevel level, final int colony, final PaiementVille paid)
     {
-        final long back = joinRefund(Config.IMPERIAL_ROAD_COST.get(), Config.IMPERIAL_ROAD_JOIN_SHARE.get());
+        final long back = joinRefund(paid.total(), Config.IMPERIAL_ROAD_JOIN_SHARE.get());
         if (back <= 0)
         {
             return;
         }
-        RegionalTreasury.get(level.getServer()).credit(colony, back);
-        InterregneMod.LOGGER.info("[route impériale] #{} : se greffe sur une route impériale déjà bâtie, {} couronnes rendues au trésor", colony.getID(), back);
-        tell(level, colony.getID(), "⚒ La route impériale rejoint une route impériale déjà bâtie : seul l'embranchement est construit, " + back
-                                      + " couronnes rendues au Trésor.");
+        final String rendu = paid.rendre(level.getServer(), back);
+        InterregneMod.LOGGER.info("[route impériale] #{} : se greffe sur une route impériale déjà bâtie, {}", colony, rendu);
+        tell(level, colony, "⚒ La route impériale rejoint une route impériale déjà bâtie : seul l'embranchement est construit, " + rendu + ".");
     }
 
     /** What a road that ends on another gets back of its price. */
@@ -325,16 +339,11 @@ public final class ImperialRoutes extends SavedData
         return Math.round(cost * Math.clamp(share, 0.0, 1.0));
     }
 
-    private static void fail(final ServerLevel level, final int colonyId, final BlockPos market)
+    private static void fail(final ServerLevel level, final int colony, final BlockPos market)
     {
-        final IColony colony = IColonyManager.getInstance().getColonyByWorld(colonyId, level.getServer().overworld());
-        if (colony == null)
-        {
-            BUILDING.remove(key(colonyId, market));
-            return;
-        }
-        get(level.getServer()).abandon(level.getServer(), colony, market);
-        tell(level, colonyId, "Aucune route possible jusqu'" + (ImperialGate.estPorteSud(market) ? "à la porte sud de la Cité impériale" : "aux Entrepôts de la Couronne") + " (relief, eau, autres villes, ou terres de la cité impériale, qu'aucune route ne traverse) : " + Config.IMPERIAL_ROAD_COST.get() + " couronnes rendues au Trésor.");
+        final String rendu = get(level.getServer()).abandon(level.getServer(), colony, market);
+        tell(level, colony, "Aucune route possible jusqu'" + (ImperialGate.estPorteSud(market) ? "à la porte sud de la Cité impériale" : "aux Entrepôts de la Couronne")
+                              + " (relief, eau, autres villes, ou terres de la cité impériale, qu'aucune route ne traverse)" + (rendu.isEmpty() ? "." : " : " + rendu + "."));
     }
 
     private static void tell(final ServerLevel level, final int colonyId, final String text)
@@ -358,11 +367,7 @@ public final class ImperialRoutes extends SavedData
      */
     public static void refundUnbuilt(final MinecraftServer server)
     {
-        final long cost = Config.IMPERIAL_ROAD_COST.get();
-        STUDYING.forEach((key, colony) -> {
-            RegionalTreasury.get(server).credit(colony, cost);
-            InterregneMod.LOGGER.info("[route impériale] #{} : étude interrompue par l'arrêt, {} couronnes rendues au trésor", colony.getID(), cost);
-        });
+        STUDYING.forEach((key, paid) -> InterregneMod.LOGGER.info("[route impériale] {} : étude interrompue par l'arrêt, {}", key, paid.rendre(server)));
         STUDYING.clear();
         BUILDING.clear();
         FAILED.clear();

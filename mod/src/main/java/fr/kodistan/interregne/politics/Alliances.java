@@ -181,8 +181,8 @@ public final class Alliances extends SavedData
                 case DiplomacyActionPayload.RECALL_TROOPS -> WarMarches.marching(colony.getID(), other.getID())
                   ? WarMarches.recall(player.server, colony, other.getID())
                   : WarAssaults.recall(colony, other.getID());
-                case DiplomacyActionPayload.REFILL_AID -> AllyAid.refill(player.server, colony, other);
-                case DiplomacyActionPayload.TRACE_ROAD -> AllianceRoad.request(player.server, colony, other);
+                case DiplomacyActionPayload.REFILL_AID -> AllyAid.refill(player, colony, other);
+                case DiplomacyActionPayload.TRACE_ROAD -> AllianceRoad.request(player.server, player, colony, other);
                 default -> Diplomacy.apply(player, colony, other, payload.action());
             };
             if (refusal == null && (payload.action() == DiplomacyActionPayload.LAUNCH_ASSAULT || payload.action() == DiplomacyActionPayload.RECALL_TROOPS

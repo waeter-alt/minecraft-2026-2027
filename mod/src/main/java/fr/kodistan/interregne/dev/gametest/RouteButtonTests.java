@@ -116,7 +116,7 @@ public final class RouteButtonTests
         treasury.credit(first, cost + 50);
 
         // Not allied yet: refused, nothing paid
-        if (AllianceRoad.request(server, first, second, endA, endB) == null || treasury.balance(first) != cost + 50)
+        if (AllianceRoad.request(server, null, first, second, endA, endB) == null || treasury.balance(first) != cost + 50)
         {
             helper.fail("a road to a colony that is not an ally must be refused without paying");
             return;
@@ -130,13 +130,13 @@ public final class RouteButtonTests
             return;
         }
         // The other ally has no money: it is refused, and nothing starts
-        if (AllianceRoad.request(server, second, first, endB, endA) == null || AllianceRoad.building(first.getID(), second.getID()))
+        if (AllianceRoad.request(server, null, second, first, endB, endA) == null || AllianceRoad.building(first.getID(), second.getID()))
         {
             helper.fail("a treasury short of the price must be refused, and no study started");
             return;
         }
         // The button: paid by the treasury, the study starts
-        final String refusal = AllianceRoad.request(server, first, second, endA, endB);
+        final String refusal = AllianceRoad.request(server, null, first, second, endA, endB);
         if (refusal != null || treasury.balance(first) != 50)
         {
             helper.fail("the button must pay " + cost + " from the treasury and start: refusal " + refusal + ", balance " + treasury.balance(first));
@@ -149,7 +149,7 @@ public final class RouteButtonTests
         }
         // A second click while it is under way takes nothing
         treasury.credit(first, cost);
-        if (AllianceRoad.request(server, first, second, endA, endB) == null || treasury.balance(first) != 50 + cost)
+        if (AllianceRoad.request(server, null, first, second, endA, endB) == null || treasury.balance(first) != 50 + cost)
         {
             helper.fail("a road already under way must be refused without taking anything");
             return;
@@ -164,7 +164,7 @@ public final class RouteButtonTests
             helper.assertTrue(registry.level(road) == 1, "a new trade road is level 1");
             helper.assertTrue(registry.areLinked(first.getID(), second.getID()), "the two colonies must be linked");
             helper.assertTrue(treasury.balance(first) == 50 + cost, "the price is not given back once the road stands");
-            helper.assertTrue(AllianceRoad.request(server, first, second, endA, endB) != null, "a second road between the same allies must be refused");
+            helper.assertTrue(AllianceRoad.request(server, null, first, second, endA, endB) != null, "a second road between the same allies must be refused");
         });
     }
 
@@ -214,13 +214,13 @@ public final class RouteButtonTests
         final RouteEnds.End endA = new RouteEnds.End(groundA, null, colony.getID(), -1, false);
         final RouteEnds.End endB = new RouteEnds.End(market.below(), null, 0, -1, false);
         final ImperialRoutes routes = ImperialRoutes.get(server);
-        if (routes.open(helper.getLevel(), colony, market, endA, endB) == null)
+        if (routes.open(helper.getLevel(), null, colony, market, endA, endB) == null)
         {
             helper.fail("an empty treasury must be refused");
             return;
         }
         treasury.credit(colony, cost);
-        final String refusal = routes.open(helper.getLevel(), colony, market, endA, endB);
+        final String refusal = routes.open(helper.getLevel(), null, colony, market, endA, endB);
         if (refusal != null || treasury.balance(colony) != 0 || !ImperialRoutes.isBuilding(colony.getID(), market))
         {
             helper.fail("the road must be paid and started: refusal " + refusal + ", balance " + treasury.balance(colony));

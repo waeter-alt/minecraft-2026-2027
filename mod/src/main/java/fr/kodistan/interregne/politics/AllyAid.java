@@ -6,7 +6,7 @@ import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.core.entity.citizen.EntityCitizen;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
-import fr.kodistan.interregne.economy.RegionalTreasury;
+import fr.kodistan.interregne.economy.PaiementVille;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.garrison.Garrison;
 import net.minecraft.core.HolderLookup;
@@ -14,6 +14,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -189,7 +190,7 @@ public final class AllyAid extends SavedData
         final long cost = missing * price();
         if (!pay.test(cost))
         {
-            return "Il faut " + Wallet.format(cost) + " couronnes au Trésor pour remplir le contingent.";
+            return "Il faut " + Wallet.couronnes(cost, null) + " pour remplir le contingent.";
         }
         reserves.put(pair(helper, helped), max());
         setDirty();
@@ -413,13 +414,18 @@ public final class AllyAid extends SavedData
         enlisting = citizen;
     }
 
-    /** Pays a refill from {@code helper}'s town hall treasury; a refusal or null. */
+    /** Pays a refill from {@code helper}'s town hall treasury, then {@code player}'s coins; a refusal or null. */
     @Nullable
-    public static String refill(final MinecraftServer server, final IColony helper, final IColony helped)
+    public static String refill(final ServerPlayer player, final IColony helper, final IColony helped)
     {
-        final RegionalTreasury treasury = RegionalTreasury.get(server);
-        return get(server).refill(helper.getID(), helped.getID(), Alliances.get(server).areAllied(helper.getID(), helped.getID()),
-          cost -> treasury.spend(helper, cost));
+        final MinecraftServer server = player.server;
+        final long[] lacking = {0};
+        final String refusal = get(server).refill(helper.getID(), helped.getID(), Alliances.get(server).areAllied(helper.getID(), helped.getID()), cost -> {
+            final boolean paid = PaiementVille.payer(server, player, helper, cost) != null;
+            lacking[0] = paid ? 0 : cost;
+            return paid;
+        });
+        return lacking[0] > 0 ? PaiementVille.manque(server, player, helper, lacking[0], "remplir le contingent") : refusal;
     }
 
     /** Called once an assault on {@code defender} is under way: the allies' contingents appear. */

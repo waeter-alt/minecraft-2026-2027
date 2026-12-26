@@ -9,6 +9,7 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.cite.services.Appraisal;
 import fr.kodistan.interregne.cite.services.HdvLedger;
 import fr.kodistan.interregne.cite.services.ResaleStock;
+import fr.kodistan.interregne.economy.PaiementVille;
 import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.economy.TreasuryPayment;
 import fr.kodistan.interregne.politics.Alliances;
@@ -1250,12 +1251,19 @@ public final class Contracts extends SavedData
             final ImperialMarket market = ImperialMarket.get(server);
             market.setStock(crate, market.stock(crate) + undelivered);
         }
+        final String rendu = rendrePrix(server, contract, buyer, refund);
         if (buyer != null)
         {
-            RegionalTreasury.get(server).credit(buyer, refund);
-            Diplomacy.notifyMembers(server, buyer, "L'achat à l'Empire est annulé (" + reason + ") : " + refund + " sont rendus au Trésor.");
+            Diplomacy.notifyMembers(server, buyer, "L'achat à l'Empire est annulé (" + reason + ") : " + rendu + ".");
         }
         contract.prix -= refund;
+        contract.prixBourse -= Math.min(refund, contract.prixBourse);
+    }
+
+    /** Gives back this much of a purchase's price to whoever paid it; says where it went. */
+    private static String rendrePrix(final MinecraftServer server, final Contract contract, @Nullable final IColony buyer, final long amount)
+    {
+        return new PaiementVille(buyer, new TreasuryPayment(contract.prix - contract.prixBourse, contract.prixBourse), contract.payeur).rendre(server, amount);
     }
 
     private static void dropCrates(final ServerLevel level, final BlockPos at, final Crate crate, final int count)
@@ -1474,8 +1482,8 @@ public final class Contracts extends SavedData
     }
 
     /**
-     * A town buys crates from the Empire by its imperial road. The price is paid at once from the regional treasury and the
-     * crates leave the Empire's stock at once (the price shown is the price paid); an empty caravan goes to the south gate
+     * A town buys crates from the Empire by its imperial road. The price is paid at once (the regional treasury, then the
+     * player's coins) and the crates leave the Empire's stock at once (the price shown is the price paid); an empty caravan goes to the south gate
      * and brings them back to the warehouse.
      *
      * @param porte the road's destination (the city's south gate, or an Entrepôts block in a world without a city)
@@ -1510,17 +1518,18 @@ public final class Contracts extends SavedData
         {
             return "Il faut un Entrepôt construit pour recevoir les caisses.";
         }
-        return commanderImperial(server, buyer, crate, quantity, path);
+        return commanderImperial(server, player, buyer, crate, quantity, path);
     }
 
     /**
      * The second half of {@link #buyImperial}, once the town may buy: the Empire's stock checked, the price taken from the
-     * regional treasury, the caravan sent. Public for the GameTests, whose colonies have no Relais nor warehouse.
+     * regional treasury then from {@code player}'s coins (null for the treasury alone), the caravan sent. Public for the GameTests, whose colonies have no Relais nor warehouse.
      *
      * @return a refusal, or null once the caravan has left.
      */
     @Nullable
-    public String commanderImperial(final MinecraftServer server, final IColony buyer, final Crate crate, final int quantity, final long[] path)
+    public String commanderImperial(final MinecraftServer server, @Nullable final ServerPlayer player, final IColony buyer, final Crate crate, final int quantity,
+      final long[] path)
     {
         final ImperialMarket market = ImperialMarket.get(server);
         if (market.stock(crate) < quantity)
@@ -1528,11 +1537,14 @@ public final class Contracts extends SavedData
             return "L'Empire n'a que " + market.stock(crate) + " " + crate.displayName().toLowerCase() + " en réserve.";
         }
         final long prix = prixAchatImperial(server, crate, quantity);
-        if (!RegionalTreasury.get(server).spend(buyer, prix))
+        final PaiementVille paid = PaiementVille.payer(server, player, buyer, prix);
+        if (paid == null)
         {
-            return "Il faut " + prix + " au Trésor.";
+            return PaiementVille.manque(server, player, buyer, prix, "cet achat");
         }
-        orderImperial(server, buyer.getID(), crate, quantity, path, prix);
+        final Contract contract = orderImperial(server, buyer.getID(), crate, quantity, path, prix);
+        contract.prixBourse = paid.paiement().fromPurse();
+        contract.payeur = paid.payeur();
         Diplomacy.notifyMembers(server, buyer, "Achat à l'Empire : " + quantity + " × " + crate.displayName().toLowerCase() + " pour " + prix
                                                  + ". La caravane part les chercher à la porte de la Cité impériale.");
         return null;
@@ -2119,12 +2131,13 @@ public final class Contracts extends SavedData
                 final ImperialMarket market = ImperialMarket.get(server);
                 market.setStock(crate, market.stock(crate) + contract.quantity);
             }
+            final String rendu = rendrePrix(server, contract, buyer, contract.prix);
             if (buyer != null)
             {
-                RegionalTreasury.get(server).credit(buyer, contract.prix);
-                Diplomacy.notifyMembers(server, buyer, "§cVotre caravane vers l'Empire a été pillée à l'aller§r : " + contract.prix + " rendus au Trésor.");
+                Diplomacy.notifyMembers(server, buyer, "§cVotre caravane vers l'Empire a été pillée à l'aller§r : " + rendu + ".");
             }
             contract.prix = 0;
+            contract.prixBourse = 0;
             return;
         }
         final int carried = contract.carried();

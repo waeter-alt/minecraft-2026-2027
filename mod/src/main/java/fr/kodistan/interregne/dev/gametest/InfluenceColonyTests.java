@@ -245,14 +245,14 @@ public final class InfluenceColonyTests
 
         final long cost = Config.WAR_DECLARATION_COST.get();
         Influence.add(server, X, cost + 4, "test");
-        check(helper, Diplomacy.payDeclaration(server, home, cost, 0) == null, "the declaration without a road is paid");
+        check(helper, Diplomacy.payDeclaration(server, null, home, cost, 0, paid -> { }) == null, "the declaration without a road is paid");
         expect(helper, 4, Influence.get(server, X), "the colony pays the declaration's Influence");
 
         // With a road to trace, the treasury pays the road as well
         final RegionalTreasury treasury = RegionalTreasury.get(server);
         Influence.add(server, X, cost, "test");
         treasury.credit(home, 150);
-        check(helper, Diplomacy.payDeclaration(server, home, cost, 100) == null, "the declaration with a road is paid");
+        check(helper, Diplomacy.payDeclaration(server, null, home, cost, 100, paid -> { }) == null, "the declaration with a road is paid");
         expect(helper, 4, Influence.get(server, X), "the colony pays the Influence again");
         expect(helper, 50, treasury.balance(home), "the treasury pays the road");
         helper.succeed();
@@ -269,7 +269,7 @@ public final class InfluenceColonyTests
 
         Influence.add(server, X, cost - 1, "test");
         treasury.credit(home, 500);
-        final String refusal = Diplomacy.payDeclaration(server, home, cost, 100);
+        final String refusal = Diplomacy.payDeclaration(server, null, home, cost, 100, paid -> { });
         check(helper, refusal != null, "a colony short of Influence cannot declare war");
         check(helper, refusal != null && refusal.contains("ville"), "the refusal speaks of the colony: " + refusal);
         expect(helper, 500, treasury.balance(home), "the treasury keeps the road's gold");

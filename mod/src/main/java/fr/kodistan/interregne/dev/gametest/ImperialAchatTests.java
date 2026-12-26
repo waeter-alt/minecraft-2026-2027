@@ -98,13 +98,13 @@ public final class ImperialAchatTests
               "the road must cost more than the counter: " + prix + " against " + counter);
 
             final IColony poor = town(treasury, 9702, prix - 1);
-            EcoTests.check(helper, contracts.commanderImperial(server, poor, crate, 3, road(helper, 6)) != null, "a treasury one short must be refused");
+            EcoTests.check(helper, contracts.commanderImperial(server, null, poor, crate, 3, road(helper, 6)) != null, "a treasury one short must be refused");
             EcoTests.expect(helper, prix - 1, treasury.balance(poor), "a refusal takes nothing");
             EcoTests.expect(helper, 40, market.stock(crate), "a refusal leaves the Empire's stock");
-            EcoTests.check(helper, contracts.commanderImperial(server, town, crate, 41, road(helper, 6)) != null, "more than the Empire has must be refused");
+            EcoTests.check(helper, contracts.commanderImperial(server, null, town, crate, 41, road(helper, 6)) != null, "more than the Empire has must be refused");
 
             final int count = contracts.all().size();
-            final String refusal = contracts.commanderImperial(server, town, crate, 3, road(helper, 6));
+            final String refusal = contracts.commanderImperial(server, null, town, crate, 3, road(helper, 6));
             EcoTests.check(helper, refusal == null, "the order must pass: " + refusal);
             EcoTests.check(helper, contracts.all().size() == count + 1, "one caravan must be on the road");
             final Contract contract = contracts.all().get(contracts.all().size() - 1);
@@ -197,7 +197,7 @@ public final class ImperialAchatTests
         final RackSink warehouse = RackSink.ready(4, 4);
         final long[] path = road(helper, 24);
         final int count = contracts.all().size();
-        final String refusal = contracts.commanderImperial(server, town, crate, 4, path);
+        final String refusal = contracts.commanderImperial(server, null, town, crate, 4, path);
         if (refusal != null || contracts.all().size() != count + 1)
         {
             market.setStock(crate, before);
@@ -452,7 +452,7 @@ public final class ImperialAchatTests
             final long prix = Contracts.prixAchatImperial(server, crate, 5);
             EcoTests.drain(treasury, town);
             treasury.credit(town, prix);
-            final String refusal = contracts.commanderImperial(server, town, crate, 5, road(helper, 6));
+            final String refusal = contracts.commanderImperial(server, null, town, crate, 5, road(helper, 6));
             EcoTests.check(helper, refusal == null, "the order must pass: " + refusal);
             contract = contracts.all().get(contracts.all().size() - 1);
             EcoTests.check(helper, contract.achatImperial() && contract.buyer == town.getID(), "the caravan on the road is this town's purchase");

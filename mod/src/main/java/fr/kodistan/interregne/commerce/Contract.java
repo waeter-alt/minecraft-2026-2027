@@ -86,6 +86,11 @@ public final class Contract
      * comes back if the caravan is lost on the way out or turned back.
      */
     public long prix;
+    /** The part of {@link #prix} that came from the coins of {@link #payeur}, not from the treasury. */
+    public long prixBourse;
+    /** Who ordered the purchase, null when the treasury alone paid. */
+    @Nullable
+    public UUID payeur;
 
     public Contract(final long id, final int seller, final int buyer, final String crate, final int quantity, final long unitPrice)
     {
@@ -207,6 +212,11 @@ public final class Contract
         tag.putLong("fixedTotal", fixedTotal);
         tag.putInt("phase", phase);
         tag.putLong("prix", prix);
+        tag.putLong("prixBourse", prixBourse);
+        if (payeur != null)
+        {
+            tag.putUUID("payeur", payeur);
+        }
         return tag;
     }
 
@@ -228,6 +238,8 @@ public final class Contract
         contract.fixedTotal = tag.getLong("fixedTotal");
         contract.phase = tag.getInt("phase");
         contract.prix = tag.getLong("prix");
+        contract.prixBourse = tag.getLong("prixBourse");
+        contract.payeur = tag.hasUUID("payeur") ? tag.getUUID("payeur") : null;
         return contract;
     }
 }

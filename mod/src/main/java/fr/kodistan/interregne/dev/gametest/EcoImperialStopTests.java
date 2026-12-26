@@ -31,7 +31,7 @@ public final class EcoImperialStopTests
         final long cost = fr.kodistan.interregne.Config.IMPERIAL_ROAD_COST.get();
         treasury.credit(home, cost + 100);
         final BlockPos market = new BlockPos(5000, 64, 5000);
-        EcoTests.check(helper, ImperialRoutes.get(server).pay(server, home, market) == null, "set-up: the road is paid");
+        EcoTests.check(helper, ImperialRoutes.get(server).pay(server, null, home, market) == null, "set-up: the road is paid");
         EcoTests.expect(helper, 100, treasury.balance(home), "set-up: paid from the treasury");
 
         ImperialRoutes.refundUnbuilt(server);
