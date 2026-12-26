@@ -168,6 +168,17 @@ public final class GrisemontTests
                     }
                     or.add(vide);
                     or.forEach(p -> level.setBlock(p, Blocks.GOLD_BLOCK.defaultBlockState(), Block.UPDATE_ALL));
+                    // The troops raze one building before the hall falls: its torches used to rain on the ground
+                    final IBuilding rase = rival.getBuildingManager().getBuildings().values().stream()
+                      .filter(b -> b != rival.getBuildingManager().getTownHall() && b != maison).findFirst().orElseThrow();
+                    for (final BlockPos p : BlockPos.betweenClosed(rase.getCorners().getA(), rase.getCorners().getB()))
+                    {
+                        if (p.getY() > sol[0] + 1 && (p.getX() + p.getY() + p.getZ()) % 3 != 0)
+                        {
+                            WarAssaults.raser(level, p.immutable(), true);
+                        }
+                    }
+                    propre(helper, level, rival.getCenter(), "un bâtiment rasé");
                     e.phase = RivaleData.VENGEANCE;
                     Diplomacy.victory(m.server(), m.ville(), rival);
                     Rivale.etape(m.server(), m.ville());

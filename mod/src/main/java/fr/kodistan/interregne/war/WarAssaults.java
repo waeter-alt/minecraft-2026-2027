@@ -43,6 +43,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -132,12 +134,14 @@ public final class WarAssaults
     {
         final ServerLevel   level;
         final int           ville;
+        final boolean       rivale;
         final Deque<BlockPos> remaining;
 
         SweepJob(final ServerLevel level, final int ville, final List<BlockPos> blocks)
         {
             this.level = level;
             this.ville = ville;
+            this.rivale = fr.kodistan.interregne.tutorial.Rivale.estRivale(level.getServer(), ville);
             this.remaining = new ArrayDeque<>(blocks);
         }
     }
@@ -1857,13 +1861,32 @@ public final class WarAssaults
             final SweepJob job = jobs.next();
             for (int i = 0; i < SWEEP_BLOCKS_PER_TICK && !job.remaining.isEmpty(); i++)
             {
-                job.level.destroyBlock(job.remaining.poll(), false);
+                raser(job.level, job.remaining.poll(), job.rivale);
             }
             if (job.remaining.isEmpty())
             {
                 jobs.remove();
             }
         }
+    }
+
+    /** A block of a fallen building goes; in the tutorial's rival, what hung on it leaves no item on the ground either. */
+    public static void raser(final ServerLevel level, final BlockPos pos, final boolean rivale)
+    {
+        if (!rivale)
+        {
+            level.destroyBlock(pos, false);
+            return;
+        }
+        final BlockState state = level.getBlockState(pos);
+        if (state.isAir())
+        {
+            return;
+        }
+        level.levelEvent(net.minecraft.world.level.block.LevelEvent.PARTICLES_DESTROY_BLOCK, pos, Block.getId(state));
+        // setBlock forgets the « no drops » flag for the neighbours it updates: they are told by hand
+        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        Blocks.AIR.defaultBlockState().updateNeighbourShapes(level, pos, Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS);
     }
 
     /** How often the taking of a ruined town hall looks at who stands around it, in ticks. */
