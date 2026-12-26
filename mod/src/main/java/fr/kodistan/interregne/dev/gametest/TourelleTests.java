@@ -195,7 +195,10 @@ public final class TourelleTests
         com.ldtteam.structurize.storage.StructurePacks.waitUntilFinishedLoading();
         final List<String> problems = new java.util.ArrayList<>();
         final List<String> seen = new java.util.ArrayList<>();
-        int slot = 1;
+        // They stay in the test world: from 480 blocks on, past the widest tests built around their own spot. The tutorial's rival
+        // town stands 300 blocks from the player's; the 64 point wall, up to 180 blocks east of the first column, took the dirt under a
+        // tower hanging over it for its ground
+        int slot = 5;
         for (final String[] style : STYLES)
         {
             for (final String building : new String[] {"guardtower", "barracks"})
