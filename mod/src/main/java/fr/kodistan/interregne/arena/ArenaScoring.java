@@ -204,7 +204,7 @@ public final class ArenaScoring
         final List<UUID> opponents = new ArrayList<>();
         if (arena != null)
         {
-            for (final ServerPlayer other : ArenaSessions.playersIn(player.server, arena))
+            for (final ServerPlayer other : ArenaSessions.playingIn(player.server, arena))
             {
                 if (other != player && !ArenaCamps.sameColony(player, other))
                 {

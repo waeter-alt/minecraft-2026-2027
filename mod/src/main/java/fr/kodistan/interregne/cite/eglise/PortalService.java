@@ -394,7 +394,7 @@ public final class PortalService
             if (!def.dungeon())
             {
                 final String open = ArenaRuntime.open();
-                final int inside = open == null ? 0 : ArenaSessions.playersIn(server, open).size();
+                final int inside = open == null ? 0 : ArenaSessions.playingIn(server, open).size();
                 final String why = status == PortalStatePayload.ACTIVE ? "" : ArenaSessions.unavailable(server);
                 rows.add(new PortalStatePayload.Row(def.index(), name, false, status, inside, 0, why == null ? "" : why));
                 continue;

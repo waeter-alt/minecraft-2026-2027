@@ -25,6 +25,7 @@ import fr.kodistan.interregne.admin.net.AdminRequestPayload;
 import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaDimensions;
 import fr.kodistan.interregne.arena.ArenaImporter;
+import fr.kodistan.interregne.arena.ArenaIncognito;
 import fr.kodistan.interregne.arena.ArenaRotation;
 import fr.kodistan.interregne.arena.ArenaRuntime;
 import fr.kodistan.interregne.arena.ArenaSessions;
@@ -366,8 +367,12 @@ public final class AdminTests
               dungeon.getZ() + 0.5, 0), new PortalConfig.Destination(arenaLevel.dimension().location(), 0.5, 100, 0.5, 0)));
             expect(helper, run(op, act(AdminAction.TP_DONJON, "donjon_1", "", 0)), AdminAction.TP_DONJON, done);
             helper.assertTrue(near(op, dungeon.getX() + 0.5, dungeon.getZ() + 0.5, 1), "TP donjon ailleurs");
+            ArenaState.get(server).markPlaced("portes", portes.version(), 1);
             expect(helper, run(op, act(AdminAction.TP_ARENE, "portes", "", 0)), AdminAction.TP_ARENE, done);
-            helper.assertTrue(ArenaDimensions.isArena(op.level()) && op.isSpectator(), "TP arène : pas dans l'arène en spectateur");
+            helper.assertTrue(ArenaDimensions.isArena(op.level()) && op.isCreative() && ArenaIncognito.is(op), "TP arène : pas dans l'arène, en créatif et invisible");
+            expect(helper, run(op, act(AdminAction.ARENE_SORTIR, "", "", 0)), AdminAction.ARENE_SORTIR, done);
+            helper.assertTrue(op.level() == helper.getLevel() && !ArenaIncognito.is(op), "pas sorti de l'arène");
+            helper.assertTrue(run(op, act(AdminAction.TP_ARENE, "portes", "", 0)).ok(), "seconde visite refusée");
             expect(helper, run(op, act(AdminAction.TP_CITE, "", "", 0)), AdminAction.TP_CITE, done);
             helper.assertTrue(op.level() == helper.getLevel(), "pas revenu de l'arène");
             run(op, act(AdminAction.MODE, "", "", 0));
@@ -986,8 +991,8 @@ public final class AdminTests
 
     /**
      * The arena: an arena that cannot open is refused with a reason; closing with a player inside sends him home with
-     * his inventory; the admin's mode and teleports are refused while he plays; the arena teleport makes him a
-     * spectator, which the arena does not send back.
+     * his inventory; the admin's mode and teleports are refused while he plays; the arena teleport takes him in
+     * unseen and in creative, and the arena leaves him there.
      */
     @GameTest(template = "empty", batch = "admin_arene", timeoutTicks = 200)
     public static void arenaActionsKeepPlayersSafe(final GameTestHelper helper)
@@ -1025,12 +1030,12 @@ public final class AdminTests
             helper.runAfterDelay(40, () -> {
                 try
                 {
-                    helper.assertTrue(ArenaDimensions.isArena(op.level()) && op.isSpectator(), "l'admin spectateur a été renvoyé de l'arène");
+                    helper.assertTrue(ArenaDimensions.isArena(op.level()) && op.isCreative() && ArenaIncognito.is(op), "l'admin invisible a été renvoyé de l'arène");
                     helper.succeed();
                 }
                 finally
                 {
-                    op.setGameMode(GameType.SURVIVAL);
+                    ArenaSessions.exit(op, true);
                     ArenaState.get(server).setForcing(ArenaRotation.Forcing.AUTO);
                     ArenaRuntime.apply(server);
                     quit(op);

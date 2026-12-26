@@ -462,7 +462,7 @@ public final class ArenaItemParts
     private static boolean enemyOf(final ArenaThrownItem thrown, final ServerPlayer player)
     {
         final Integer colony = thrown.colony();
-        return (thrown.getOwner() == null || !thrown.getOwner().getUUID().equals(player.getUUID())) && ArenaCamps.hasSession(player)
+        return !ArenaIncognito.is(thrown.getOwner()) && (thrown.getOwner() == null || !thrown.getOwner().getUUID().equals(player.getUUID())) && ArenaCamps.hasSession(player)
           && !ArenaDeath.isDead(player) && !(colony != null && colony.equals(ArenaCamps.colonyOf(player)));
     }
 

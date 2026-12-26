@@ -1,0 +1,11 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "interregne:block/portail_arene"
+    },
+    "axis=z": {
+      "model": "interregne:block/portail_arene",
+      "y": 90
+    }
+  }
+}

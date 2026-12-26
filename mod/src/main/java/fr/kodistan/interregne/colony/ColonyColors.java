@@ -6,6 +6,7 @@ import com.minecolonies.api.colony.IColonyManager;
 import com.minecolonies.api.eventbus.events.colony.ColonyCreatedModEvent;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaCamps;
+import fr.kodistan.interregne.arena.ArenaIncognito;
 import fr.kodistan.interregne.economy.ImperialBank;
 import fr.kodistan.interregne.network.ColonyColorsPayload;
 import net.minecraft.ChatFormatting;
@@ -190,6 +191,16 @@ public final class ColonyColors extends SavedData
         for (final ServerPlayer player : server.getPlayerList().getPlayers())
         {
             final Integer colony;
+            if (ArenaIncognito.is(player))
+            {
+                // A colour that changes when an admin enters an arena would tell the others where he is
+                final Integer kept = players.get(player.getUUID());
+                if (kept != null)
+                {
+                    now.put(player.getUUID(), kept);
+                }
+                continue;
+            }
             if (ArenaCamps.hasSession(player))
             {
                 colony = ArenaCamps.colonyOf(player);

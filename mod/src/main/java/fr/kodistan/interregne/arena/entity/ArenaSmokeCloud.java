@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.arena.entity;
 
 import fr.kodistan.interregne.arena.ArenaCamps;
+import fr.kodistan.interregne.arena.ArenaIncognito;
 import fr.kodistan.interregne.arena.ArenaDeath;
 import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.arena.ArenaSmokeOptions;
@@ -223,7 +224,7 @@ public class ArenaSmokeCloud extends Entity implements ArenaEntity
 
     private boolean enemy(final ServerPlayer player)
     {
-        return !player.getUUID().equals(owner) && ArenaSessions.inGame(player) && !ArenaDeath.isDead(player) && ArenaCamps.hasSession(player)
+        return !ArenaIncognito.isHidden(owner) && !player.getUUID().equals(owner) && ArenaSessions.inGame(player) && !ArenaDeath.isDead(player) && ArenaCamps.hasSession(player)
           && !(colony != null && colony.equals(ArenaCamps.colonyOf(player)));
     }
 

@@ -2,13 +2,17 @@ package fr.kodistan.interregne.arena;
 
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.arena.gimmick.ArenaEvents;
+import fr.kodistan.interregne.cite.eglise.EgliseBlocks;
 import fr.kodistan.interregne.network.ArenaGimmickPayload;
 import fr.kodistan.interregne.network.ArenaKitsPayload;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -23,15 +27,23 @@ import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -112,7 +124,9 @@ public final class ArenaSafeZones
         ArenaRuntime.addCloseHook((level, arena) -> ALLOWED.clear());
         ArenaRuntime.addTimer(ArenaSafeZones::tick);
         ArenaRuntime.addFixture(ArenaSafeZones::placeReturnPortals);
-        ArenaRuntime.addCloseHook((level, arena) -> removeReturnPortals(level, arena, false));
+        ArenaRuntime.addCloseHook((level, arena) -> removeReturnPortals(level, arena, PORTALS_UP.contains(arena.id())));
+        // Before the levels close: at the stopped server's closing hook they can no longer be read
+        NeoForge.EVENT_BUS.addListener(ServerStoppingEvent.class, event -> takeDown(event.getServer()));
         ArenaDamageRules.addCancel(ArenaSafeZones::cancels);
         ArenaTargets.setSafeZoneTest(player -> zoneOf(player) != null);
         ArenaLoadout.setCounterRule(ArenaSafeZones::mayUseCounter);
@@ -207,7 +221,8 @@ public final class ArenaSafeZones
     {
         ALLOWED.remove(player.getUUID());
         final ArenaLayout.SafeZone zone = zoneOf(player);
-        if (zone != null)
+        // Nobody throws a hidden admin out: no countdown for him
+        if (zone != null && !ArenaIncognito.is(player))
         {
             allow(player, zone);
         }
@@ -222,6 +237,10 @@ public final class ArenaSafeZones
     /** In an arena with safe zones, the counter is for the sheltered; otherwise the lots 1 to 4 rule (just appeared). */
     private static boolean mayUseCounter(final ServerPlayer player)
     {
+        if (ArenaIncognito.is(player))
+        {
+            return true;
+        }
         if (zones(player).isEmpty())
         {
             return ArenaLoadout.justAppeared(player);
@@ -257,6 +276,14 @@ public final class ArenaSafeZones
                 continue;
             }
             final ArenaLayout.SafeZone zone = zoneOf(player);
+            if (ArenaIncognito.is(player))
+            {
+                if (zone != null)
+                {
+                    returnPortalCheck(player, zone, now);
+                }
+                continue;
+            }
             final Stay stay = ALLOWED.get(player.getUUID());
             if (stay != null && zone != null && zone.side().equals(stay.side))
             {
@@ -280,85 +307,169 @@ public final class ArenaSafeZones
     }
 
     // ---------------------------------------------------------------------------------------------------------------
-    // Return portal: against the wall facing the throw-out, a way back to the hall of portals
+    // Return portal: a stone gate standing in the room, a way back to the hall of portals
 
-    /** The doorway of a zone: a 2-wide, 2-high opening in a crying-obsidian frame, in the plane against the far wall. */
-    record ReturnPortal(net.minecraft.core.BlockPos low, boolean alongX, net.minecraft.world.phys.AABB doorway,
-      List<net.minecraft.core.BlockPos> frame)
+    /** Frame columns along the side wall, from the wall behind the spawn; the opening is what is between them. */
+    private static final int PORTAL_NEAR = 1;
+    private static final int PORTAL_FAR = 4;
+    /** The lintel's height: the opening under it is 2 wide and 3 high. */
+    private static final int PORTAL_LINTEL = 3;
+
+    /** Arenas whose return portals were put up since the start of the server: what a closing has to look for. */
+    private static final Set<String> PORTALS_UP = ConcurrentHashMap.newKeySet();
+
+    /**
+     * The gate of a zone: a frame around an opening 2 wide and 3 high from the floor, its surface, and the thin slab in
+     * the middle of the opening that sends home whoever touches it.
+     */
+    public record ReturnPortal(Direction.Axis axis, AABB threshold, List<BlockPos> frame, List<BlockPos> surface)
     {
     }
 
     /**
-     * Derived from the layout, no new data: the plane is the box's edge opposite the opening (the pad looks towards
-     * {@code exit}), the doorway is centred on the pad's line.
+     * Derived from the layout, no new data. The 28 rooms are built alike: the players appear at the far wall under two
+     * banners, look at the pad, and have the counter against the side wall 3 blocks from the pad's line. The gate stands
+     * in the free column along the opposite side wall: in front of the wall, clear of the banners, and out of reach of a
+     * player who appears and steps back.
      */
-    static ReturnPortal returnPortal(final ArenaLayout.SafeZone zone)
+    public static ReturnPortal returnPortal(final ArenaLayout.SafeZone zone)
     {
-        final net.minecraft.core.BlockPos pad = zone.pad();
-        final net.minecraft.core.BlockPos exit = zone.exit();
-        final net.minecraft.world.level.levelgen.structure.BoundingBox box = zone.box();
+        final BlockPos pad = zone.pad();
+        final BlockPos exit = zone.exit();
+        final BoundingBox box = zone.box();
         final int dx = exit.getX() - pad.getX();
         final int dz = exit.getZ() - pad.getZ();
-        final boolean alongX = Math.abs(dx) >= Math.abs(dz);
-        final int y = box.minY() + 1;
-        final List<net.minecraft.core.BlockPos> frame = new java.util.ArrayList<>();
-        final int plane = alongX ? (dx < 0 ? box.maxX() : box.minX()) : (dz < 0 ? box.maxZ() : box.minZ());
-        final int centre = alongX ? pad.getZ() : pad.getX();
-        for (int l = centre - 2; l <= centre + 1; l++)
+        final boolean depthOnX = Math.abs(dx) >= Math.abs(dz);
+        final int inwards = (depthOnX ? dx : dz) < 0 ? -1 : 1;
+        final int wall = depthOnX ? (dx < 0 ? box.maxX() : box.minX()) : (dz < 0 ? box.maxZ() : box.minZ());
+        final int plane = (depthOnX ? box.minZ() : box.minX()) + 1;
+        final int y = box.minY();
+        final List<BlockPos> frame = new ArrayList<>();
+        final List<BlockPos> surface = new ArrayList<>();
+        for (int d = PORTAL_NEAR; d <= PORTAL_FAR; d++)
         {
-            for (int h = 0; h <= 2; h++)
+            for (int h = 0; h <= PORTAL_LINTEL; h++)
             {
-                final boolean inside = l >= centre - 1 && l <= centre && h < 2;
-                if (!inside)
-                {
-                    frame.add(alongX ? new net.minecraft.core.BlockPos(plane, y + h, l) : new net.minecraft.core.BlockPos(l, y + h, plane));
-                }
+                final int depth = wall + inwards * d;
+                final BlockPos pos = depthOnX ? new BlockPos(depth, y + h, plane) : new BlockPos(plane, y + h, depth);
+                (d > PORTAL_NEAR && d < PORTAL_FAR && h < PORTAL_LINTEL ? surface : frame).add(pos);
             }
         }
-        final net.minecraft.world.phys.AABB doorway = alongX
-          ? new net.minecraft.world.phys.AABB(plane, y, centre - 1, plane + 1, y + 2, centre + 1)
-          : new net.minecraft.world.phys.AABB(centre - 1, y, plane, centre + 1, y + 2, plane + 1);
-        return new ReturnPortal(new net.minecraft.core.BlockPos(plane, y, centre), alongX, doorway, frame);
+        final AABB opening = AABB.encapsulatingFullBlocks(surface.getFirst(), surface.getLast());
+        return new ReturnPortal(depthOnX ? Direction.Axis.X : Direction.Axis.Z,
+          depthOnX ? opening.deflate(0, 0, 7 / 16.0) : opening.deflate(7 / 16.0, 0, 0), List.copyOf(frame), List.copyOf(surface));
+    }
+
+    private static BlockState frameState()
+    {
+        return EgliseBlocks.PIERRE_RUNIQUE.get().defaultBlockState();
     }
 
     private static void placeReturnPortals(final ServerLevel level, final ArenaDefinition arena)
     {
         for (final ArenaLayout.SafeZone zone : ArenaLayouts.get(arena).safeZones())
         {
+            mendWall(level, zone, false);
             final ReturnPortal portal = returnPortal(zone);
-            for (final net.minecraft.core.BlockPos pos : portal.frame())
+            for (final BlockPos pos : portal.frame())
             {
-                ArenaRuntime.ensureBlock(level, pos, net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN.defaultBlockState());
+                ArenaRuntime.ensureBlock(level, pos, frameState());
+            }
+            for (final BlockPos pos : portal.surface())
+            {
+                ArenaRuntime.ensureBlock(level, pos, ArenaSafeZoneParts.RETURN_PORTAL.get().defaultBlockState().setValue(ArenaReturnPortalBlock.AXIS, portal.axis()));
+            }
+            PORTALS_UP.add(arena.id());
+        }
+    }
+
+    /**
+     * Up to 1.0.1 the frame was sunk into the wall behind the spawn, and closing the arena dug it out: the worlds already
+     * opened keep crying obsidian or holes there. The wall is the same block all over, so each column gets back the one
+     * at its foot, which the old frame never touched.
+     */
+    private static void mendWall(final ServerLevel level, final ArenaLayout.SafeZone zone, final boolean load)
+    {
+        final BlockPos pad = zone.pad();
+        final BlockPos exit = zone.exit();
+        final BoundingBox box = zone.box();
+        final int dx = exit.getX() - pad.getX();
+        final int dz = exit.getZ() - pad.getZ();
+        final boolean depthOnX = Math.abs(dx) >= Math.abs(dz);
+        final int wall = depthOnX ? (dx < 0 ? box.maxX() : box.minX()) : (dz < 0 ? box.maxZ() : box.minZ());
+        final int centre = depthOnX ? pad.getZ() : pad.getX();
+        for (int l = centre - 2; l <= centre + 1; l++)
+        {
+            final BlockPos foot = depthOnX ? new BlockPos(wall, box.minY(), l) : new BlockPos(l, box.minY(), wall);
+            if (!load && !level.isLoaded(foot))
+            {
+                continue;
+            }
+            final BlockState stone = level.getBlockState(foot);
+            for (int h = 1; h <= 3; h++)
+            {
+                final BlockState there = level.getBlockState(foot.above(h));
+                if (!there.equals(stone) && (there.is(Blocks.CRYING_OBSIDIAN) || there.isAir()))
+                {
+                    level.setBlock(foot.above(h), stone, Block.UPDATE_CLIENTS);
+                }
             }
         }
     }
 
-    /** At the closing the frames go: they must not outlive the layout that asked for them (a test's, a re-placed arena's). */
-    /** @param load whether to load the chunks to find the frames (the GameTests, which clean up before anyone plays) */
+    /**
+     * The gates go: they must not outlive the layout that asked for them (a test's, a re-placed arena's). Nothing of the
+     * room is lost, they stand where it is empty.
+     *
+     * @param load whether to load the chunks to find them
+     */
     public static void removeReturnPortals(final ServerLevel level, final ArenaDefinition arena, final boolean load)
     {
-        for (final ArenaLayout.SafeZone zone : ArenaLayouts.fromFile(arena.id()).safeZones())
+        PORTALS_UP.remove(arena.id());
+        // The layout in use too, which a test may have replaced
+        final Set<ArenaLayout.SafeZone> zones = new LinkedHashSet<>(ArenaLayouts.fromFile(arena.id()).safeZones());
+        zones.addAll(ArenaLayouts.get(arena).safeZones());
+        for (final ArenaLayout.SafeZone zone : zones)
         {
-            for (final net.minecraft.core.BlockPos pos : returnPortal(zone).frame())
+            mendWall(level, zone, load);
+            final ReturnPortal portal = returnPortal(zone);
+            for (final BlockPos pos : portal.surface())
             {
-                if ((load || level.isLoaded(pos)) && level.getBlockState(pos).is(net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN))
-                {
-                    level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
-                }
+                clear(level, pos, ArenaSafeZoneParts.RETURN_PORTAL.get(), load);
             }
+            for (final BlockPos pos : portal.frame())
+            {
+                clear(level, pos, frameState().getBlock(), load);
+            }
+        }
+    }
+
+    private static void takeDown(final MinecraftServer server)
+    {
+        for (final String id : List.copyOf(PORTALS_UP))
+        {
+            final ArenaDefinition arena = Arenas.get(id);
+            final ServerLevel level = arena == null ? null : ArenaImporter.level(server, arena);
+            if (level != null)
+            {
+                removeReturnPortals(level, arena, true);
+            }
+        }
+        PORTALS_UP.clear();
+    }
+
+    private static void clear(final ServerLevel level, final BlockPos pos, final Block block, final boolean load)
+    {
+        if ((load || level.isLoaded(pos)) && level.getBlockState(pos).is(block))
+        {
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
         }
     }
 
     /** Stepping into the doorway of one's own zone leaves the arena (the same exit as /arene quitter). */
     private static void returnPortalCheck(final ServerPlayer player, final ArenaLayout.SafeZone zone, final int now)
     {
-        final ReturnPortal portal = returnPortal(zone);
-        if (now % 10 == 0 && player.level() instanceof ServerLevel level)
-        {
-            final net.minecraft.world.phys.AABB d = portal.doorway();
-            level.sendParticles(ParticleTypes.PORTAL, d.getCenter().x, d.getCenter().y, d.getCenter().z, 6, 0.4, 0.6, 0.4, 0.2);
-        }
-        if (!portal.doorway().intersects(player.getBoundingBox()))
+        if (!returnPortal(zone).threshold().intersects(player.getBoundingBox()))
         {
             return;
         }

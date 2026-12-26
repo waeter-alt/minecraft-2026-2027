@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaCamps;
+import fr.kodistan.interregne.arena.ArenaIncognito;
 import fr.kodistan.interregne.arena.ArenaDeath;
 import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaLayout;
@@ -262,7 +263,7 @@ public final class AbyssesGimmick implements ArenaGimmick
         {
             breathe(level, arena);
         }
-        carry(arena, layout, fighters);
+        carry(arena, layout, ArenaTargets.present(level, arena));
         if (ticks % TUBES_EVERY == 1)
         {
             sendTubes(level, layout);
@@ -309,7 +310,7 @@ public final class AbyssesGimmick implements ArenaGimmick
         }
         for (final ServerPlayer player : fighters)
         {
-            if (!ArenaTargets.isFighter(player, arena))
+            if (!ArenaTargets.isPresent(player, arena))
             {
                 continue;
             }
@@ -325,11 +326,13 @@ public final class AbyssesGimmick implements ArenaGimmick
                     steer(player, direction.scale(current.speed()), grip);
                     // The trail: a dense wake of bubbles just behind the swimmer
                     final Vec3 wake = centre.subtract(direction.scale(0.8));
-                    player.serverLevel().sendParticles(ParticleTypes.BUBBLE, wake.x, wake.y, wake.z, TRAIL, 0.35, 0.35, 0.35, 0.08);
-                    if (player.tickCount % 2 == 0)
-                    {
-                        player.serverLevel().sendParticles(ParticleTypes.BUBBLE_COLUMN_UP, wake.x, wake.y, wake.z, 2, 0.3, 0.3, 0.3, 0.05);
-                    }
+                    ArenaIncognito.quietly(player, () -> {
+                        player.serverLevel().sendParticles(ParticleTypes.BUBBLE, wake.x, wake.y, wake.z, TRAIL, 0.35, 0.35, 0.35, 0.08);
+                        if (player.tickCount % 2 == 0)
+                        {
+                            player.serverLevel().sendParticles(ParticleTypes.BUBBLE_COLUMN_UP, wake.x, wake.y, wake.z, 2, 0.3, 0.3, 0.3, 0.05);
+                        }
+                    });
                     break;
                 }
             }

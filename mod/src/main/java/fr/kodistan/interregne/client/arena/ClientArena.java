@@ -76,10 +76,13 @@ public final class ClientArena
         }
     }
 
+    private static boolean incognito;
+
     private static void leave()
     {
         events.clear();
         arena = null;
+        incognito = false;
         state = ArenaStatePayload.EMPTY;
     }
 
@@ -106,6 +109,17 @@ public final class ClientArena
         enteredAtMillis = System.currentTimeMillis();
         state = ArenaStatePayload.EMPTY;
         events.clear();
+    }
+
+    /** An admin in the arena without the others seeing him. */
+    public static boolean incognito()
+    {
+        return incognito;
+    }
+
+    public static void onIncognito(final boolean hidden)
+    {
+        incognito = hidden;
     }
 
     public static void onState(final ArenaStatePayload payload)

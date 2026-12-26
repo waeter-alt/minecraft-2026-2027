@@ -59,7 +59,7 @@ public final class ArenaReinforcements
     @Nullable
     public static Component plant(final ServerPlayer player, final Vec3 at)
     {
-        if (!ArenaSessions.inGame(player) || !ArenaCamps.hasSession(player) || !ArenaDimensions.isArena(player.level()) || ArenaDeath.isDead(player))
+        if (!ArenaSessions.inGame(player) || !ArenaCamps.hasSession(player) && !ArenaIncognito.is(player) || !ArenaDimensions.isArena(player.level()) || ArenaDeath.isDead(player))
         {
             return Component.translatable("interregne.arena.dev.not_in_game");
         }
@@ -288,7 +288,7 @@ public final class ArenaReinforcements
 
     private static boolean inGame(final ServerPlayer player, final net.minecraft.world.level.Level level)
     {
-        return ArenaCamps.hasSession(player) && player.level() == level;
+        return (ArenaCamps.hasSession(player) || ArenaIncognito.is(player)) && player.level() == level;
     }
 
     /** The soldier's owner, online and in an arena game in the soldier's level; null otherwise. */
@@ -307,7 +307,7 @@ public final class ArenaReinforcements
     /**
      * Whom a soldier goes after: a living player in an arena game, not its owner, not of its owner's arena colony, not
      * dead in the arena, not under spawn protection (the blow would be lost). A player without a colony is everyone's
-     * enemy. Nobody while the owner is gone.
+     * enemy. Nobody while the owner is gone, nor for a hidden admin's soldiers.
      */
     public static boolean isEnemy(final ArenaSoldier troop, @Nullable final LivingEntity target)
     {
@@ -316,7 +316,7 @@ public final class ArenaReinforcements
             return false;
         }
         final ServerPlayer owner = owner(troop);
-        if (owner == null || owner == player || !ArenaCamps.hasSession(player) || ArenaDeath.isDead(player) || ArenaDeath.isProtected(player))
+        if (owner == null || owner == player || ArenaIncognito.is(owner) || !ArenaCamps.hasSession(player) || ArenaDeath.isDead(player) || ArenaDeath.isProtected(player))
         {
             return false;
         }

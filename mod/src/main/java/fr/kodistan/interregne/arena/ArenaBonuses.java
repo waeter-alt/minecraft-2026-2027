@@ -360,7 +360,7 @@ public final class ArenaBonuses
                 PLAYERS.remove(entry.getKey());
                 continue;
             }
-            ArenaSessions.safely(player, "bonus d'arène", () -> tick(player, entry.getValue(), 1));
+            ArenaSessions.safely(player, "bonus d'arène", () -> ArenaIncognito.quietly(player, () -> tick(player, entry.getValue(), 1)));
         }
     }
 
@@ -525,7 +525,7 @@ public final class ArenaBonuses
         for (final ServerPlayer near : level.players())
         {
             final double distance = near.distanceTo(player);
-            if (near != player && distance < SHAKE_RANGE)
+            if (near != player && distance < SHAKE_RANGE && !ArenaIncognito.is(player))
             {
                 PacketDistributor.sendToPlayer(near, new ArenaShakePayload((float) (1.6 * (1 - distance / SHAKE_RANGE)), 6));
             }

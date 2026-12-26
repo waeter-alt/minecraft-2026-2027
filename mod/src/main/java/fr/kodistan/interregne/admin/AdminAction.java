@@ -14,7 +14,7 @@ public enum AdminAction
     TP_CITE(1, 0, 0, false),
     /** cible = town id. */
     TP_VILLE(2, 0, 0, true),
-    /** cible = arena id. Puts the admin in spectator. */
+    /** cible = arena id. The admin enters it in creative, unseen ({@link fr.kodistan.interregne.arena.ArenaIncognito}). */
     TP_ARENE(3, 0, 0, false),
     /** cible = donjon_1…donjon_3. */
     TP_DONJON(4, 0, 0, false),
@@ -97,7 +97,9 @@ public enum AdminAction
     /** cible = town id, n = the town hall's level. */
     NIVEAU_HDV(47, 1, 5, true),
     /** n = how many times faster the server runs, 1 for the normal speed. */
-    VITESSE(48, 1, 10, false);
+    VITESSE(48, 1, 10, false),
+    /** Out of the arena the admin visits: his own things back, where he came from. */
+    ARENE_SORTIR(49, 0, 0, false);
 
     private final int id;
     private final long min;

@@ -35,9 +35,26 @@ public final class ArenaTargets
     /** Whether this player can be aimed at by the arena: in a game of it, alive, out of the safe zones, in the box. */
     public static boolean isFighter(final ServerPlayer player, final ArenaDefinition arena)
     {
+        return !ArenaIncognito.is(player) && isPresent(player, arena);
+    }
+
+    /**
+     * Whether what the arena offers (its currents, gates, chimneys, consoles) answers this player: a fighter, or an admin
+     * hidden in it ({@link ArenaIncognito}), whom nothing aims at.
+     */
+    public static boolean isPresent(final ServerPlayer player, final ArenaDefinition arena)
+    {
         return arena.id().equals(ArenaSessions.arenaOf(player)) && !ArenaDeath.isDead(player) && !inSafeZone(player)
           && player.level().dimension().location().equals(arena.dimension())
           && AABB.of(arena.box()).inflate(1).contains(player.position());
+    }
+
+    /** {@link #fighters} and the hidden admins: whom the arena carries. */
+    public static List<ServerPlayer> present(final ServerLevel level, final ArenaDefinition arena)
+    {
+        final List<ServerPlayer> list = new ArrayList<>(ArenaSessions.playersIn(level.getServer(), arena.id()));
+        list.removeIf(player -> !isPresent(player, arena));
+        return list;
     }
 
     /** The players a gimmick may aim at in the arena, in no particular order. */

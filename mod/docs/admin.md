@@ -14,8 +14,19 @@
 - **Finir un chantier** : bâtiments, démolitions et murailles. Les routes sont exclues, parce qu'une route appartient à deux villes ou au calendrier d'une guerre. Refusé si la ville subit un assaut en cours.
 - **Fin de guerre forcée** : marches et assauts rappelés, retours d'assaut oubliés. « Sans vainqueur » ne verse rien. Avec un vainqueur, c'est le règlement normal : bouclier au perdant, Influence au vainqueur, tribut nul.
 - **Dons** : couronnes plafonnées à la capacité du trésor ; caisses déposées à l'entrepôt (pas d'entrepôt, pas de don) ; Influence directe.
-- **Téléports** : refusés en partie d'arène (« Quitte d'abord la partie ») et sur l'écran de mort. Un admin monté descend de sa monture. Vers l'arène, il arrive en spectateur.
+- **Téléports** : refusés en partie d'arène (« Quitte d'abord la partie ») et sur l'écran de mort. Un admin monté descend de sa monture. Une visite d'arène en cours se termine d'elle-même avant le départ.
 - **Joueur de test** : l'admin quitte l'Intendance, passe en survie et peut fonder une seconde ville, qui devient sa ville de référence. « Redevenir Intendant » rend tout.
+
+## Dans l'arène
+
+« Entrer » (onglet Arène), « Arène ouverte » (onglet Tests) et « Y aller » vers un joueur en arène y mettent l'admin **en créatif et invisible**, jamais en spectateur. Code : `arena/ArenaIncognito`.
+
+- **Vraie partie** : même mise à l'abri de l'inventaire, même kit, mêmes sorties qu'un joueur (« Sortir » sur la carte de l'arène, portail de retour de n'importe quelle salle, autre téléport de la tablette, fermeture, déconnexion, arrêt). Mode et inventaire d'avant rendus, aucun objet d'arène ne sort. Après un crash, la réconciliation de connexion rend tout, comme pour un joueur.
+- **Invisible** : ni corps, ni nom, ni objet en main, ni ligne dans la liste des joueurs (Tab) ; les sons et particules qu'il provoque n'arrivent qu'à lui. Une plaque « Invisible » reste à son écran. Ce qui trahit quand même une présence : un socle qui se vide, un coffre qui s'ouvre, un piège qui part, ses soldats de renfort, et sa voix (Simple Voice Chat).
+- **Hors du jeu** : sans camp (`ArenaCamps.hasSession` faux), donc ni score, ni prime, ni objectif capturé, ni adversaire ; personne ne le vise et il ne blesse personne, dans les deux sens. Un piège qu'il tire fonctionne sans toucher personne, et refuse de partir si un joueur est dessus.
+- **Ce qui lui répond** : tremplins, socles, coffres, comptoir de kits (gratuit), consoles, courants, portails, cheminées, tapis roulants, glace. Dans le code : `ArenaTargets.isPresent` / `present` (contre `isFighter` / `fighters` pour ce qui vise).
+- **Arène fermée** : il y entre aussi, mais ses mécanismes dorment tant qu'elle n'est pas ouverte. Une arène jamais installée est refusée.
+- Perdre le rang d'opérateur le fait sortir dans la seconde.
 
 ## Pilotage d'une partie à plusieurs villes
 

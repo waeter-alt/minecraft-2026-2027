@@ -35,6 +35,17 @@ public final class ArenaSafeZoneParts
 
     public static final DeferredItem<BlockItem> LAUNCHPAD_ITEM = ITEMS.registerSimpleBlockItem("arena_launchpad", LAUNCHPAD, new Item.Properties());
 
+    /** Placed and taken away by {@link ArenaSafeZones}: no item. */
+    public static final DeferredBlock<ArenaReturnPortalBlock> RETURN_PORTAL = BLOCKS.registerBlock("arene_portail_retour", ArenaReturnPortalBlock::new,
+      BlockBehaviour.Properties.of()
+        .noCollission()
+        .noOcclusion()
+        .strength(-1.0F, 3_600_000.0F)
+        .noLootTable()
+        .lightLevel(state -> 11)
+        .pushReaction(PushReaction.BLOCK)
+        .sound(SoundType.AMETHYST));
+
     private ArenaSafeZoneParts()
     {
     }

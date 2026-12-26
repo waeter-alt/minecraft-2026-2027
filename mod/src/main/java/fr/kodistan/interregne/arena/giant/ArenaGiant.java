@@ -3,6 +3,7 @@ package fr.kodistan.interregne.arena.giant;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaBat;
+import fr.kodistan.interregne.arena.ArenaIncognito;
 import fr.kodistan.interregne.arena.ArenaBonuses;
 import fr.kodistan.interregne.arena.ArenaCamps;
 import fr.kodistan.interregne.arena.ArenaDeath;
@@ -412,7 +413,7 @@ public final class ArenaGiant
     private static boolean isTarget(final ServerPlayer giant, final LivingEntity e)
     {
         return e instanceof ServerPlayer p ? p != giant && p.isAlive() && !p.isSpectator() && ArenaCamps.hasSession(p) && !ArenaDeath.isDead(p)
-          && !ArenaCamps.sameColony(p, giant) : e instanceof ArenaMannequin dummy && dummy.isAlive() && dummy.arena() != null;
+          && !ArenaIncognito.is(giant) && !ArenaCamps.sameColony(p, giant) : e instanceof ArenaMannequin dummy && dummy.isAlive() && dummy.arena() != null;
     }
 
     /** Still standing after the blow: a mortal blow ran the arena death inside {@code hurt}. */

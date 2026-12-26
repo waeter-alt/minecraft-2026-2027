@@ -389,7 +389,7 @@ public final class PiegeGimmick implements ArenaGimmick
             markArcs(level, layout, now);
         }
         arcs(level, arena, now);
-        pushOnBelts(level, layout, fighters);
+        pushOnBelts(level, layout, ArenaTargets.present(level, arena));
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -407,7 +407,7 @@ public final class PiegeGimmick implements ArenaGimmick
         }
         final String open = ArenaRuntime.open();
         final ArenaDefinition arena = open == null ? null : Arenas.get(open);
-        if (arena == null || !ArenaTargets.isFighter(player, arena))
+        if (arena == null || !ArenaTargets.isPresent(player, arena))
         {
             return ArenaTraps.Pull.NOT_PLAYING;
         }
@@ -1108,7 +1108,7 @@ public final class PiegeGimmick implements ArenaGimmick
      * Where an ally who fell through the opened floor goes: onto the platform under the Noyau, or, the Noyau elsewhere,
      * onto the nearest standing place just off the trapdoors' floors (worked out once, here).
      */
-    private static Consumer<ServerPlayer> rescue(final ServerLevel level, final List<ArenaTraps.Trap> traps, @Nullable final BoundingBox platformFloor,
+    public static Consumer<ServerPlayer> rescue(final ServerLevel level, final List<ArenaTraps.Trap> traps, @Nullable final BoundingBox platformFloor,
       final Vec3 where)
     {
         if (platformFloor != null)

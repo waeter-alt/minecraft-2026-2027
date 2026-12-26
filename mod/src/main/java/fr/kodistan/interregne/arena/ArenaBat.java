@@ -443,7 +443,7 @@ public final class ArenaBat
         double bestDistance = Double.MAX_VALUE;
         for (final LivingEntity other : batter.serverLevel().getEntitiesOfClass(LivingEntity.class, around,
           e -> e instanceof ServerPlayer p ? p != batter && p.isAlive() && !p.isSpectator() && ArenaCamps.hasSession(p) && !ArenaDeath.isDead(p)
-            && !ArenaCamps.sameColony(p, batter) : e instanceof ArenaMannequin dummy && dummy.isAlive() && dummy.arena() != null))
+            && !ArenaIncognito.is(batter) && !ArenaCamps.sameColony(p, batter) : e instanceof ArenaMannequin dummy && dummy.isAlive() && dummy.arena() != null))
         {
             final AABB box = other.getBoundingBox();
             final Vec3 nearest = new Vec3(Math.max(box.minX, Math.min(eye.x, box.maxX)), Math.max(box.minY, Math.min(eye.y, box.maxY)),

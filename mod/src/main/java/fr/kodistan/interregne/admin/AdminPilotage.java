@@ -159,7 +159,7 @@ final class AdminPilotage
         {
             return AdminActions.Result.no(other.getGameProfile().getName() + " est mort : attends qu'il réapparaisse.");
         }
-        final String refusal = AdminTeleports.move(other, actor.serverLevel(), actor.getX(), actor.getY(), actor.getZ(), actor.getYRot() + 180, false, false);
+        final String refusal = AdminTeleports.move(other, actor.serverLevel(), actor.getX(), actor.getY(), actor.getZ(), actor.getYRot() + 180, false);
         if (refusal == null)
         {
             other.sendSystemMessage(Component.literal("L'Intendance t'a fait venir."));

@@ -79,7 +79,7 @@ final class AdminJoueursPage extends AdminPage
         final String offline = name + " n'est pas en ligne.";
         final AdminScreen.Flow flow = new AdminScreen.Flow(x, y, width);
         s.button(g, mx, my, flow.place(s.buttonW("Y aller")), flow.y(), "Y aller", Ui.ButtonStyle.SECONDARY, on,
-          on ? "Te téléporte près de " + name + (chosen.lieu().startsWith("Arène") ? ", en spectateur." : ".") : offline,
+          on ? "Te téléporte près de " + name + (chosen.lieu().startsWith("Arène") ? ", invisible et en créatif." : ".") : offline,
           () -> ClientAdmin.act(AdminAction.TP_JOUEUR, who, "", 0));
         s.button(g, mx, my, flow.place(s.buttonW("Faire venir")), flow.y(), "Faire venir", Ui.ButtonStyle.SECONDARY, on,
           on ? name + " arrive près de toi." : offline, () -> ClientAdmin.act(AdminAction.JOUEUR_FAIRE_VENIR, who, "", 0));
@@ -122,7 +122,7 @@ final class AdminJoueursPage extends AdminPage
         if (row.enLigne())
         {
             s.button(g, mx, my, x + width - 5 - bw, y + (ROW_H - AdminScreen.BH) / 2, "Y aller", Ui.ButtonStyle.SECONDARY, true,
-              "Te téléporte près de " + row.nom() + (row.lieu().startsWith("Arène") ? ", en spectateur." : "."),
+              "Te téléporte près de " + row.nom() + (row.lieu().startsWith("Arène") ? ", invisible et en créatif." : "."),
               () -> ClientAdmin.act(AdminAction.TP_JOUEUR, row.uuid().toString(), "", 0));
         }
 

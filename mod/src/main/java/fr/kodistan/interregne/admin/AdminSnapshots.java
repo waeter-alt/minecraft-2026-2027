@@ -304,7 +304,7 @@ public final class AdminSnapshots
         for (final ArenaDefinition arena : all)
         {
             rows.add(new AdminArenePayload.ArenaRow(arena.id(), arena.name(), ArenaRuntime.openable(server, arena.id()),
-              ArenaSessions.playersIn(server, arena.id()).size()));
+              ArenaSessions.playingIn(server, arena.id()).size()));
         }
         final List<AdminArenePayload.EventRow> events = new ArrayList<>();
         final ArenaEventClock.Status now = ArenaEvents.status();

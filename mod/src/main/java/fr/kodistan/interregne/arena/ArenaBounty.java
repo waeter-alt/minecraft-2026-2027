@@ -124,6 +124,10 @@ public final class ArenaBounty
      */
     static void consider(final ServerPlayer player)
     {
+        if (ArenaIncognito.is(player))
+        {
+            return;
+        }
         final String arena = ArenaSessions.arenaOf(player);
         if (arena == null || ArenaDeath.isDead(player))
         {

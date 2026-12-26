@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaCombat;
+import fr.kodistan.interregne.arena.ArenaIncognito;
 import fr.kodistan.interregne.arena.ArenaDeath;
 import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaHud;
@@ -534,6 +535,14 @@ public final class FeuGimmick implements ArenaGimmick
                 player.setRemainingFireTicks(BOUNCE_FIRE_TICKS);
             }
             chimney(level, layout, arena, player, vent);
+        }
+        for (final ServerPlayer player : ArenaTargets.present(level, arena))
+        {
+            // The chimneys carry a hidden admin too; the lava leaves him alone
+            if (ArenaIncognito.is(player))
+            {
+                ArenaIncognito.quietly(player, () -> chimney(level, layout, arena, player, ventAround(chimneys, player.position())));
+            }
         }
         moltenTick(level, arena, now);
     }

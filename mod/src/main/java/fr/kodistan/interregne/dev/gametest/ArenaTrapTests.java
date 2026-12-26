@@ -295,6 +295,33 @@ public final class ArenaTrapTests
         });
     }
 
+    /** A hidden admin's console works, but touches no player: refused with one on the trap, harmless to one who comes after. */
+    @GameTest(template = "empty", batch = "arene_piege_admin", timeoutTicks = 400)
+    public static void aHiddenAdminFiresATrapThatHurtsNobody(final GameTestHelper helper)
+    {
+        final ArenaDefinition arena = open(helper);
+        final ServerPlayer player = fighter(helper, 2);
+        final ServerPlayer admin = player(helper);
+        admin.server.getPlayerList().getOps().add(new net.minecraft.server.players.ServerOpListEntry(admin.getGameProfile(), 4, false));
+        helper.assertTrue(ArenaSessions.enterHidden(admin, arena) == null, "entrée de l'admin refusée");
+        final ServerLevel level = setUp(helper, arena, "gaz");
+        helper.runAfterDelay(JOINED, () -> {
+            standAt(admin, level, CONSOLE.offset(0, 0, 1));
+            standAt(player, level, BASE.offset(2, 0, 0));
+            helper.assertTrue(ArenaTraps.pull(admin, CONSOLE) == ArenaTraps.Pull.OCCUPIED, "piège tiré sur un joueur");
+            standAt(player, level, CONSOLE.offset(2, 0, 1));
+            helper.assertTrue(ArenaTraps.pull(admin, CONSOLE) == ArenaTraps.Pull.FIRED, "levier refusé à l'admin");
+            helper.assertFalse(ready(level), "la console reste verte après le levier");
+            standAt(player, level, BASE.offset(2, 0, 0));
+            helper.runAfterDelay(signal() + 20, () -> {
+                helper.assertTrue(player.getHealth() == FULL && !player.hasEffect(MobEffects.POISON), "le piège de l'admin blesse un joueur : " + player.getHealth());
+                admin.server.getPlayerList().deop(admin.getGameProfile());
+                done(helper, level, player, admin);
+                helper.succeed();
+            });
+        });
+    }
+
     /** Refused while recharging, the light red; green and fired again after trapCooldownSeconds. */
     @GameTest(template = "empty", batch = "arene_piege_recharge", timeoutTicks = 600)
     public static void theTrapRechargesBeforeFiringAgain(final GameTestHelper helper)
