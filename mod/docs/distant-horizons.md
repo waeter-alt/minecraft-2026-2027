@@ -47,6 +47,10 @@ arrête le serveur, puis compare les blocs de chaque chunk avant et après (`too
 est en erreur si un seul chunk existant a changé. Résultat dans `run/client/saves/<MONDE>_dh`, journal dans
 `run/dh-precharge/`.
 
+Une zone effacée ou refaite dans un monde fini garde son ancienne image au loin. `tools/cite_monde/remettre_origine.py`
+retire ses tuiles (`lod-vider`), puis reprend (`lod-greffer`) celles d'un préchargement fait sur une copie jetable avec
+`SANS_VERIF=1` (sans la comparaison, environ 10 min) : les autres tuiles ne changent pas.
+
 En jeu, la même chose à la main : `/dh pregen start minecraft:overworld <x> <z> <rayon>`, `/dh pregen status`.
 
 ## Monde de playtest préchargé (2026-12-21)

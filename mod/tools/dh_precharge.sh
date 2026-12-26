@@ -7,7 +7,8 @@
 # dans run/client/saves ; remplacée si elle existe), MAX_S (durée max du préchargement, défaut 36000).
 # Pendant le préchargement, le serveur ne fait pas vivre le monde (pas de tick aléatoire, de feu ni de monstres, rayon
 # des chunks de spawn à 0) ; les règles d'origine sont remises avant l'arrêt. Vérification : tools/dh_verif_regions.py
-# compare les blocs de chaque chunk avant et après (sortie en erreur si un chunk existant a changé).
+# compare les blocs de chaque chunk avant et après (sortie en erreur si un chunk existant a changé). SANS_VERIF=1 la saute
+# (environ 10 min), quand la copie préchargée ne sert qu'à prendre ses tuiles (cite_monde/remettre_origine.py lod-greffer).
 # Journal : run/dh-precharge/journal.log, serveur.log, verif.txt.
 set -u
 cd "$(dirname "$0")/.."
@@ -33,7 +34,7 @@ cleanup() {
 trap cleanup EXIT
 echo "Serveur dédié : préchargement Distant Horizons ($MONDE)" > "$FLAG"
 
-python -I -X utf8 tools/dh_verif_regions.py photo "$SRC" "$R/avant.json" | tee -a "$R/journal.log"
+[ "${SANS_VERIF:-0}" = 1 ] || python -I -X utf8 tools/dh_verif_regions.py photo "$SRC" "$R/avant.json" | tee -a "$R/journal.log"
 rm -rf run/server/world && cp -r "$SRC" run/server/world && rm -f run/server/world/session.lock
 rm -rf run/server/scenario
 echo eula=true > run/server/eula.txt
@@ -107,10 +108,12 @@ log("serveur arrêté")
 PY
 rc=$?
 [ $rc = 0 ] || { echo "préchargement en échec ($rc)"; exit $rc; }
+if [ "${SANS_VERIF:-0}" = 1 ]; then vrc=0; else
 python -I -X utf8 tools/dh_verif_regions.py photo run/server/world "$R/apres.json" | tee -a "$R/journal.log"
 python -I -X utf8 tools/dh_verif_regions.py compare "$R/avant.json" "$R/apres.json" > "$R/verif.txt"; vrc=$?
 cat "$R/verif.txt" | tee -a "$R/journal.log"
-rm -rf "run/client/saves/$SORTIE" && cp -r run/server/world "run/client/saves/$SORTIE"
+fi
+rm -rf "run/client/saves/$SORTIE" && { [ "${SANS_VERIF:-0}" = 1 ] && mv run/server/world "run/client/saves/$SORTIE" || cp -r run/server/world "run/client/saves/$SORTIE"; }
 du -sh "run/client/saves/$SORTIE" | tee -a "$R/journal.log"
 find "run/client/saves/$SORTIE" -iname "*distant*" -exec du -sh {} \; | tee -a "$R/journal.log"
 exit $vrc
