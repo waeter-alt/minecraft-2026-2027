@@ -16,7 +16,7 @@ import java.util.Set;
 /**
  * A path traced by hand, laid cell after cell along its centre line like a trade route is ({@link RouteSite} shows the works):
  * three columns across, each on the ground it finds when its turn comes, the air above it cleared and the natural trees on
- * it felled whole. Nothing a player built is touched and nothing outside the colony is laid.
+ * it felled whole, down to the last leaf they held. Nothing a player built is touched and nothing outside the colony is laid.
  */
 public final class PathWork implements RouteWork
 {
@@ -60,6 +60,7 @@ public final class PathWork implements RouteWork
         final HandPath.Cell centre = line.get(i);
         final List<RouteStep> out = new ArrayList<>();
         final Set<Long> logs = new HashSet<>();
+        final Set<Long> cleared = new HashSet<>();
         final List<RouteStep> surface = new ArrayList<>();
         for (int dz = -HandPath.HALF_WIDTH; dz <= HandPath.HALF_WIDTH; dz++)
         {
@@ -97,6 +98,10 @@ public final class PathWork implements RouteWork
                     else if (Terrain.clearable(level, above, state))
                     {
                         out.add(new RouteStep(above, AIR));
+                        if (state.is(BlockTags.LEAVES))
+                        {
+                            cleared.add(above.asLong());
+                        }
                     }
                 }
                 final BlockState top = surfaceOf(level.getBlockState(ground));
@@ -106,18 +111,16 @@ public final class PathWork implements RouteWork
                 }
             }
         }
-        if (!logs.isEmpty())
+        for (final long packed : logs)
         {
-            final Set<Long> leaves = new HashSet<>();
-            TreeFelling.orphans(level, logs, leaves);
-            for (final long packed : logs)
-            {
-                out.add(new RouteStep(BlockPos.of(packed), AIR));
-            }
-            for (final long packed : leaves)
-            {
-                out.add(new RouteStep(BlockPos.of(packed), AIR));
-            }
+            out.add(new RouteStep(BlockPos.of(packed), AIR));
+        }
+        cleared.addAll(logs);
+        final Set<Long> leaves = new HashSet<>();
+        TreeFelling.unheld(level, cleared, leaves);
+        for (final long packed : leaves)
+        {
+            out.add(new RouteStep(BlockPos.of(packed), AIR));
         }
         // The air is cleared before the surface goes down: a trodden path under a solid block turns back to dirt
         out.addAll(surface);

@@ -10,9 +10,12 @@ import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -142,5 +145,80 @@ public final class TreeFelling
                 leaves.add(entry.getKey());
             }
         }
+    }
+
+    /**
+     * Same question as {@link #orphans}, for a caller that fells many trees in the same tick (a path laid at once): the distance
+     * a leaf carries is only brought up to date by the game over the next ticks, so right after a neighbour fell it still tells
+     * of a log that is gone. Here nothing is read from it: every distance is counted again from the logs that stand.
+     *
+     * @param removed the logs and leaves about to go
+     * @param leaves  receives every natural leaf that nothing holds without them
+     */
+    public static void unheld(final ServerLevel level, final Set<Long> removed, final Set<Long> leaves)
+    {
+        // The leaves the removal may leave hanging, then those through which a log further off may hold them
+        final Map<Long, Integer> reached = new HashMap<>();
+        final Set<Long> natural = new HashSet<>();
+        Set<Long> held = new HashSet<>();
+        Collection<Long> ring = removed;
+        for (int reach = 1; reach <= 2 * LEAF_DISTANCE && !ring.isEmpty(); reach++)
+        {
+            final List<Long> next = new ArrayList<>();
+            for (final long from : ring)
+            {
+                for (final Direction dir : Direction.values())
+                {
+                    final long near = BlockPos.offset(from, dir);
+                    if (removed.contains(near))
+                    {
+                        continue;
+                    }
+                    final BlockPos pos = BlockPos.of(near);
+                    final boolean known = level.isLoaded(pos);
+                    final BlockState state = known ? level.getBlockState(pos) : null;
+                    if (!known || state.is(BlockTags.LOGS))
+                    {
+                        // What is not loaded may be a log: better a leaf too many than a neighbour stripped
+                        if (reach > 1)
+                        {
+                            held.add(from);
+                        }
+                    }
+                    else if (reach < 2 * LEAF_DISTANCE && state.getBlock() instanceof LeavesBlock && reached.putIfAbsent(near, reach) == null)
+                    {
+                        next.add(near);
+                        if (reach <= LEAF_DISTANCE && !state.getValue(LeavesBlock.PERSISTENT))
+                        {
+                            natural.add(near);
+                        }
+                    }
+                }
+            }
+            ring = next;
+        }
+        // Leaf after leaf from the logs that stand
+        for (int d = 1; d <= LEAF_DISTANCE && !held.isEmpty(); d++)
+        {
+            final Set<Long> next = new HashSet<>();
+            for (final long at : held)
+            {
+                if (reached.remove(at) == null)
+                {
+                    continue;
+                }
+                natural.remove(at);
+                for (final Direction dir : Direction.values())
+                {
+                    final long near = BlockPos.offset(at, dir);
+                    if (reached.containsKey(near))
+                    {
+                        next.add(near);
+                    }
+                }
+            }
+            held = next;
+        }
+        leaves.addAll(natural);
     }
 }

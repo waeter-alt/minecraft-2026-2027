@@ -22,12 +22,15 @@ import fr.kodistan.interregne.routes.RouteWork;
 import fr.kodistan.interregne.tutorial.Tutorial;
 import fr.kodistan.interregne.walls.Terrain;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.worldgen.features.TreeFeatures;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
@@ -35,15 +38,20 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+import org.jetbrains.annotations.Nullable;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.locks.LockSupport;
@@ -426,6 +434,148 @@ public final class HandPathTests
             }
             return false;
         });
+    }
+
+    // --- Through a wood ---
+
+    private static final int WOOD_RZ = 16;
+    private static final int HEADROOM = 3;
+
+    /** The logs and natural leaves standing over the strip. */
+    private static void standingWood(final Town ground, final Set<BlockPos> logs, final Set<BlockPos> leaves)
+    {
+        for (final BlockPos pos : BlockPos.betweenClosed(ground.o().offset(-RX - 8, 0, -WOOD_RZ - 8), ground.o().offset(RX + 8, TOP + 8, WOOD_RZ + 8)))
+        {
+            final BlockState state = ground.level().getBlockState(pos);
+            if (state.is(BlockTags.LOGS))
+            {
+                logs.add(pos.immutable());
+            }
+            else if (state.getBlock() instanceof LeavesBlock)
+            {
+                leaves.add(pos.immutable());
+            }
+        }
+    }
+
+    /** Those of these leaves that these logs hold, by the game's rule: six leaves from a log at most. */
+    private static Set<BlockPos> held(final Set<BlockPos> logs, final Set<BlockPos> leaves)
+    {
+        final Set<BlockPos> out = new HashSet<>();
+        Set<BlockPos> ring = logs;
+        for (int reach = 0; reach < 6; reach++)
+        {
+            final Set<BlockPos> next = new HashSet<>();
+            for (final BlockPos from : ring)
+            {
+                for (final Direction dir : Direction.values())
+                {
+                    final BlockPos near = from.relative(dir);
+                    if (leaves.contains(near) && out.add(near))
+                    {
+                        next.add(near);
+                    }
+                }
+            }
+            ring = next;
+        }
+        return out;
+    }
+
+    /** Trees whose crowns touch, on the run and beside it; the birches of the two far rows are never on it. */
+    private static void plant(final Town ground, final long seed)
+    {
+        final RandomSource random = RandomSource.create(seed);
+        final List<ResourceKey<ConfiguredFeature<?, ?>>> kinds = List.of(TreeFeatures.OAK, TreeFeatures.FANCY_OAK, TreeFeatures.BIRCH, TreeFeatures.OAK, TreeFeatures.DARK_OAK);
+        final Registry<ConfiguredFeature<?, ?>> trees = ground.level().registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE);
+        for (int x = -20; x <= 20; x += 4)
+        {
+            for (int z = -8; z <= 8; z += 4)
+            {
+                final ResourceKey<ConfiguredFeature<?, ?>> kind = Math.abs(z) == 8 ? TreeFeatures.BIRCH : kinds.get(random.nextInt(kinds.size()));
+                final BlockPos foot = ground.at(x + random.nextInt(2), z + (Math.abs(z) == 8 ? 0 : random.nextInt(3) - 1)).above();
+                trees.getOrThrow(kind).place(ground.level(), ground.level().getChunkSource().getGenerator(), random, foot);
+            }
+        }
+    }
+
+    /**
+     * Right as the laying ends, not a leaf hangs from nothing, and nothing else is gone: every leaf that the trees left
+     * standing still hold is there. The felled trees share their crowns, and several fall in the same tick.
+     */
+    @GameTest(template = "empty", batch = "chemin_foret", timeoutTicks = 1200)
+    public static void aPathThroughAWoodLeavesNoHangingLeaves(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos o = helper.absolutePos(new BlockPos(1, LOW, 1));
+        final Town ground = new Town(level, o, o, null, null);
+        final int woods = 4;
+        final int each = 80;
+        final Set<BlockPos> logs = new HashSet<>();
+        final Set<BlockPos> leaves = new HashSet<>();
+        final int[] doneAt = {-1};
+        final String[] fault = {null};
+        for (int wood = 0; wood < woods; wood++)
+        {
+            final int seed = wood + 1;
+            helper.runAfterDelay(wood * each + 1, () -> {
+                fill(level, o, RX + 8, WOOD_RZ + 8, true);
+                fill(level, o, RX, WOOD_RZ, false);
+                plant(ground, seed);
+            });
+            // The game has settled the leaves' own distances by then
+            helper.runAfterDelay(wood * each + 40, () -> {
+                logs.clear();
+                leaves.clear();
+                standingWood(ground, logs, leaves);
+                doneAt[0] = -1;
+                final HandPath.Ground reader = (x, z) -> Terrain.probe(level, x, z);
+                final HandPath.Plan plan = HandPath.analyse(List.of(new int[] {o.getX() - 20, o.getZ()}, new int[] {o.getX() + 20, o.getZ()}), reader, (x, z) -> true);
+                check(plan.valid(), "set-up: " + HandPath.refusal(plan));
+                final long start = helper.getTick();
+                RouteSite.poser(level, new PathWork(level, plan.cells(), (x, z) -> true, reader), () -> {
+                    doneAt[0] = (int) (helper.getTick() - start);
+                    fault[0] = woodAfter(ground, seed, logs, leaves);
+                });
+            });
+            helper.runAfterDelay(wood * each + 70, () -> {
+                check(doneAt[0] >= 0 && doneAt[0] < 20, "wood " + seed + ": laid in " + doneAt[0] + " ticks");
+                if (fault[0] != null)
+                {
+                    fill(level, o, RX + 8, WOOD_RZ + 8, true);
+                    helper.fail(fault[0]);
+                }
+            });
+        }
+        helper.runAfterDelay(woods * each, () -> {
+            fill(level, o, RX + 8, WOOD_RZ + 8, true);
+            helper.succeed();
+        });
+    }
+
+    /** What is wrong with the wood once the path is laid, null for nothing. */
+    @Nullable
+    private static String woodAfter(final Town ground, final int seed, final Set<BlockPos> logsBefore, final Set<BlockPos> leavesBefore)
+    {
+        final Set<BlockPos> logs = new HashSet<>();
+        final Set<BlockPos> leaves = new HashSet<>();
+        standingWood(ground, logs, leaves);
+        final Set<BlockPos> kept = new HashSet<>(leavesBefore);
+        kept.removeIf(pos -> Math.abs(pos.getZ() - ground.o().getZ()) <= 1 && Math.abs(pos.getX() - ground.o().getX()) <= 21
+                               && pos.getY() > ground.ground() && pos.getY() <= ground.ground() + HEADROOM);
+        final Set<BlockPos> expected = held(logs, kept);
+        final Set<BlockPos> hanging = new HashSet<>(leaves);
+        hanging.removeAll(held(logs, leaves));
+        final Set<BlockPos> stripped = new HashSet<>(expected);
+        stripped.removeAll(leaves);
+        final long birches = logsBefore.stream().filter(pos -> Math.abs(pos.getZ() - ground.o().getZ()) == 8 && !logs.contains(pos)).count();
+        InterregneMod.LOGGER.info("[chemin] wood {}: {} logs of {} and {} leaves of {} left, {} hanging, {} stripped", seed, logs.size(), logsBefore.size(), leaves.size(), leavesBefore.size(), hanging.size(), stripped.size());
+        if (logs.size() == logsBefore.size())
+        {
+            return "set-up: wood " + seed + " had no tree on the path";
+        }
+        return hanging.isEmpty() && stripped.isEmpty() && birches == 0 ? null
+                 : "wood " + seed + ": " + hanging.size() + " leaves hang from nothing, " + stripped.size() + " taken from standing trees, " + birches + " logs of the far rows felled";
     }
 
     // --- The pace of the site ---
