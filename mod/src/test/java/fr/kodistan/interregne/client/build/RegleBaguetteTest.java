@@ -24,7 +24,7 @@ class RegleBaguetteTest
     @Test
     void horsDeSaVilleElleResteFermee()
     {
-        final String attendu = "Tu ne peux pas utiliser la baguette de construction en dehors de ta ville";
+        final String attendu = "Tu ne peux pas utiliser le sceptre de bâtisseur en dehors de ta ville";
         assertEquals(attendu, refus(false, true, false, false, false, null));
         assertEquals(attendu, refus(false, true, false, true, true, null));
     }

@@ -33,7 +33,7 @@ public final class Acte1
     public static final String VALIDER       = "Bien placé ? Construis.";
     public static final String DEBORDE       = "Trop près du bord : rapproche-la de l'hôtel de ville.";
     /** The build mode stays open after the first path (a network is traced in several stretches, conception 8.7). */
-    public static final String CHEMIN_LANCE  = "Chemin lancé. Continue, ou Échap pour sortir.";
+    public static final String CHEMIN_LANCE  = "Chemin posé. Continue, ou Échap pour sortir.";
     /** The brush's held gesture: the step's single instruction. */
     public static final String TERRA_POSE    = "Maintiens le clic et glisse sur le sol.";
     /** The first pass ticks the step, whatever the mode and even on ground that needed nothing: no mode is named. */

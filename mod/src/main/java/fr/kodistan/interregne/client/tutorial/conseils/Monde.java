@@ -22,8 +22,8 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class Monde
 {
-    public static final String BAGUETTE = "Ouvrir la baguette";
-    public static final String PRENDRE  = "Prendre la baguette";
+    public static final String BAGUETTE = "Utiliser le sceptre";
+    public static final String PRENDRE  = "Prendre le sceptre";
     public static final String NOMMER   = "Nommer ta ville";
     public static final String PARLER   = "Parler";
 
@@ -61,7 +61,7 @@ public final class Monde
         {
             return null;
         }
-        // Far from home there is nothing to place (« Prendre la baguette », 245 blocks away)
+        // Far from home there is nothing to place (« Prendre le sceptre », 245 blocks away)
         if (ctx.oui("loin"))
         {
             return null;

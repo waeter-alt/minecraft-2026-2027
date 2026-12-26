@@ -1252,7 +1252,7 @@ public final class Tutorial
         }
         WAND_GIVEN.put(id, now);
         WAND_MISSING.remove(id);
-        player.displayClientMessage(Component.literal("Voici une nouvelle baguette."), true);
+        player.displayClientMessage(Component.literal("Voici un nouveau sceptre de bâtisseur."), true);
         return true;
     }
 

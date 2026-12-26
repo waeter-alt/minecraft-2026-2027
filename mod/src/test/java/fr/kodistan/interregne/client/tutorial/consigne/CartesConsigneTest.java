@@ -139,8 +139,8 @@ class CartesConsigneTest
     {
         final Consigne c = new E().consigne(false);
         assertEquals("Trouve où fonder ta ville", c.texte());
-        assertEquals("Puis ouvre la baguette de ton inventaire.", c.raison());
-        assertEquals("L'endroit te plaît ? Baguette en main, clic droit.", c.texteLong());
+        assertEquals("Puis utilise le sceptre de bâtisseur de ton inventaire.", c.raison());
+        assertEquals("L'endroit te plaît ? Sceptre en main, clic droit.", c.texteLong());
         assertEquals(Cartes.AMI, c.note());
         assertEquals(Cartes.CHAPITRE1, c.chapitre());
         assertEquals(2, c.total());
@@ -180,7 +180,7 @@ class CartesConsigneTest
           new E().fait(Cartes.SORTIE, "120").fait("dansLesMurs", "non").fait(Cartes.TERRAIN, "oui").consigne(false).texteLong());
         // The arrow writes its own distance: « 3 blocs » beside « 135 blocs » (G3)
         assertNull(new E().fait(Cartes.SORTIE, "3").fait(Cartes.TERRAIN, "oui").consigne(false).compteur());
-        assertEquals("Suis la flèche, ou fonde ici : baguette en main, clic droit.", new E().fait(Cartes.TERRAIN, "oui").consigne(false).texteLong());
+        assertEquals("Suis la flèche, ou fonde ici : sceptre en main, clic droit.", new E().fait(Cartes.TERRAIN, "oui").consigne(false).texteLong());
         assertEquals("1 bloc", compteur(new E().fait(Cartes.SORTIE, "1").consigne(false)));
     }
 
@@ -253,7 +253,7 @@ class CartesConsigneTest
         assertEquals("1/2", compteur(poser));
         assertNull(poser.raison());
         assertEquals("Catalogue › Fondamentaux", ou(poser));
-        assertEquals("Ouvre la baguette : clic droit.", poser.texteLong());
+        assertEquals("Utilise le sceptre : clic droit.", poser.texteLong());
         assertEquals(Cartes.CHAPITRE2, poser.chapitre());
         assertFalse(poser.attente());
 
@@ -269,7 +269,7 @@ class CartesConsigneTest
         assertEquals("2/2", compteur(ouvrir));
         assertEquals("Un cadeau t'attend.", ouvrir.raison());
         assertNull(ouvrir.ou());
-        assertEquals("Suis la flèche, ou ouvre-le depuis la baguette.", ouvrir.texteLong());
+        assertEquals("Suis la flèche, ou ouvre-le avec le sceptre.", ouvrir.texteLong());
     }
 
     @Test
@@ -354,7 +354,7 @@ class CartesConsigneTest
         assertEquals("Ramasse l'or de la mine", ramasser.texte());
         assertEquals("3/3", compteur(ramasser));
         assertNull(ramasser.raison());
-        assertEquals("Suis la flèche, ou ouvre-la depuis la baguette.", ramasser.texteLong());
+        assertEquals("Suis la flèche, ou ouvre-la avec le sceptre.", ramasser.texteLong());
         assertNull(ramasser.ou());
     }
 
@@ -429,7 +429,7 @@ class CartesConsigneTest
         assertEquals("Recrute 3 soldats", recruter.texte());
         assertEquals("0/3", compteur(recruter));
         assertEquals("Les deux derniers sont offerts.", recruter.raison());
-        assertEquals("Suis la flèche, ou ouvre-la depuis la baguette.", recruter.texteLong());
+        assertEquals("Suis la flèche, ou ouvre-la avec le sceptre.", recruter.texteLong());
         final Consigne encore = g.action(Parcours.recrue(1)).consigne();
         assertEquals("1/3", compteur(encore));
         assertNull(encore.raison());

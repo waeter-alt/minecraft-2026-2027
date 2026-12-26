@@ -89,7 +89,7 @@ public final class RegionalBank
             final IColony here = IColonyManager.getInstance().getIColony(player.level(), pos);
             final BuildingBanqueRegionale active = here == null ? null : of(here);
             player.sendSystemMessage(Component.literal(active == null
-              ? "Cette banque n'est pas encore construite : le Trésor y sera gardé dès que le bâtisseur aura fini."
+              ? "Cette banque gardera le Trésor une fois construite."
               : "Une ville n'a qu'une banque : celle de " + here.getName() + " est en " + active.getPosition().toShortString() + ". Celle-ci est en trop, tu peux la démolir.")
                                        .withStyle(ChatFormatting.GRAY));
             return;

@@ -394,6 +394,8 @@ public final class UiScenarios
                 case "tableau" -> targets.add(new Target("tableau", () -> fr.kodistan.interregne.client.cite.GroupBoardScreen.openForUiShot()));
                 case "services" -> {
                     // The auction house (buy and sell tabs) with fake lines: plain, rich purse, a lot's sheet, recent sales
+                    // The build wand on sale: its name on the sheet and in the sale's line (R12)
+                    targets.add(new Target("services-hdv-vente-sceptre", () -> fr.kodistan.interregne.client.cite.ServiceScreen.openForUiShot("hdv-vente-sceptre", true, false)));
                     for (final String state : new String[] {"hdv-achat", "hdv-vente"})
                     {
                         targets.add(new Target("services-" + state, () -> fr.kodistan.interregne.client.cite.ServiceScreen.openForUiShot(state, false, false)));

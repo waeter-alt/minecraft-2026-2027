@@ -177,7 +177,7 @@ final class AdminPilotage
         }
         if (!StarterKit.give(other))
         {
-            return AdminActions.Result.no("Le sceptre de construction manque sur le serveur : pas de kit.");
+            return AdminActions.Result.no("Le sceptre de bâtisseur manque sur le serveur : pas de kit.");
         }
         other.sendSystemMessage(Component.literal("L'Intendance te rend ton équipement de départ."));
         return AdminActions.Result.ok("Équipement de départ rendu à " + other.getGameProfile().getName() + ".", AdminRequestPayload.JOUEURS);

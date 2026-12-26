@@ -12,7 +12,9 @@ import fr.kodistan.interregne.client.ui.CatalogScreen;
 import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.rarete.Raretes;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -250,7 +252,8 @@ public final class ServiceScreen extends CatalogScreen
      */
     public static void openForUiShot(final String which, final boolean sheet, final boolean recent)
     {
-        final boolean selling = which.equals("hdv-vente");
+        final boolean sceptre = which.equals("hdv-vente-sceptre");
+        final boolean selling = sceptre || which.equals("hdv-vente");
         final List<Integer> none = List.of();
         final List<Row> resale = List.of(
           new Row(1, new ItemStack(Items.DIAMOND), "Diamant", "En stock : 6", 32, true, "", none, 0),
@@ -269,17 +272,19 @@ public final class ServiceScreen extends CatalogScreen
         bag.set(10, new ItemStack(Items.EMERALD, 12));
         bag.set(11, new ItemStack(Items.BOOK));
         bag.set(12, new ItemStack(Items.COBBLESTONE, 64));
+        bag.set(13, new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("structurize", "sceptergold"))));
         bag.set(0, new ItemStack(Items.IRON_SWORD));
         DevOverrides.bag = bag;
         final List<Row> sellable = List.of(
           new Row(9, bag.get(9).copy(), "48 × Blé", "1 la pièce", 48, true, "", none, 0),
           new Row(10, bag.get(10).copy(), "12 × Émeraude", "8 la pièce", 96, true, "", none, 0),
           new Row(11, bag.get(11).copy(), "Livre", "", 1, true, "", none, 0),
+          new Row(13, bag.get(13).copy(), bag.get(13).getHoverName().getString(), "", 1, true, "", none, 0),
           new Row(0, bag.get(0).copy(), "Épée en fer", "", 12, true, "", none, 0));
         final List<ShopStatePayload.Recent> sales = recent
           ? List.of(new ShopStatePayload.Recent(7, new ItemStack(Items.WHEAT, 48), 48, 48), new ShopStatePayload.Recent(8, new ItemStack(Items.EMERALD, 12), 12, 96))
           : List.of();
-        final String notice = recent ? "Vendu : 48 × Blé pour " + Wallet.format(48) + " couronnes." : "";
+        final String notice = sceptre ? "Vendu : 1 × " + bag.get(13).getHoverName().getString() + " pour 1 Couronnes." : recent ? "Vendu : 48 × Blé pour " + Wallet.format(48) + " couronnes." : "";
         final ServiceScreen screen = new ServiceScreen(new ServiceStatePayload(-1, "commissaire_priseur", "Commissaire-priseur", resale, sellable, notice, true,
           sales, 144));
         if (selling)
@@ -287,7 +292,7 @@ public final class ServiceScreen extends CatalogScreen
             screen.showTab(SELL);
             if (sheet)
             {
-                screen.preselectSlot(10);
+                screen.preselectSlot(sceptre ? 13 : 10);
             }
         }
         else if (sheet)

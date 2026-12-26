@@ -12,8 +12,8 @@ final class RegleBaguette
     /** Building at the edge, the player often stands a few steps out of his land. */
     static final int MARGE = 16;
 
-    /** Duncan's own words (2026-12-25). */
-    static final String HORS_DE_SA_VILLE = "Tu ne peux pas utiliser la baguette de construction en dehors de ta ville";
+    /** Duncan's own words (2026-12-25), under the item's new name. */
+    static final String HORS_DE_SA_VILLE = "Tu ne peux pas utiliser le sceptre de bâtisseur en dehors de ta ville";
 
     /**
      * What the rule looks at.

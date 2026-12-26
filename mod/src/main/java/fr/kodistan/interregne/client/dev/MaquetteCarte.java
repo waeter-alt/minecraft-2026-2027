@@ -120,8 +120,8 @@ public final class MaquetteCarte
         final Icone selle = icones ? new Icone(new ItemStack(Items.SADDLE), null) : new Icone(null, "ARMY");
         final Icone mur = new Icone(null, "WALLS");
 
-        out.add(new Cas("explorer", new Consigne("Trouve où fonder ta ville", "Puis ouvre la baguette de ton inventaire.",
-          "Ouvre la baguette de ton inventaire quand l'endroit te plaît.", baguette, null, List.of(), null, null,
+        out.add(new Cas("explorer", new Consigne("Trouve où fonder ta ville", "Puis utilise le sceptre de bâtisseur de ton inventaire.",
+          "L'endroit te plaît ? Sceptre en main, clic droit.", baguette, null, List.of(), null, null,
           "Un ami a déjà une ville ? Demande-lui de t'y ajouter.", ACTE1, 0, 2, false, false), false, false));
         out.add(new Cas("cheval", new Consigne("Parle au marchand de chevaux", "Il te portera loin de la cité.", null, selle, null,
           List.of(new Pas("Parle au marchand de chevaux", Etat.EN_COURS), new Pas("Choisis sa robe et son nom", Etat.A_VENIR), new Pas("Monte en selle", Etat.A_VENIR)),
