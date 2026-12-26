@@ -122,6 +122,7 @@
     "client.FoundingCovenantMixin",
     "client.ParticularCascadesMixin",
     "client.DistantHorizonsFonduMixin",
+    "client.BrouillardSansShaderMixin",
     "client.AbstractBlueprintManipulationWindowAccessor",
     "client.AbstractWindowModuleBuildingAccessor",
     "client.AbstractWindowModuleBuildingMixin",

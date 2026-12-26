@@ -2,7 +2,7 @@ hash-format = "sha256"
 
 [[files]]
 file = "config/DistantHorizons.toml"
-hash = "c24f5e95d505ab2636913e0d54dd6535e470d33e0ce4a9443d9660856d1e2d80"
+hash = "a22950b7608c913cdc4a75d1eec772b8b62cb613335946d7cca3550f8423a36c"
 
 [[files]]
 file = "config/fancymenu/assets/kodistan/titre_avant.afma"

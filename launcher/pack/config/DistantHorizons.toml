@@ -894,7 +894,7 @@ _version = 6
 				# 
 				# 0.0: No fog. 
 				# 1.0: Fully opaque fog.
-				farFogMax = "1.0"
+				farFogMax = "0.0"
 				#
 				# Determines if fog is drawn on DH LODs.
 				enableDhFog = true
