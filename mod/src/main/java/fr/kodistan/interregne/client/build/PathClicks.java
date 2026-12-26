@@ -2,6 +2,7 @@ package fr.kodistan.interregne.client.build;
 
 import fr.kodistan.interregne.routes.HandPath;
 import net.minecraft.core.BlockPos;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,6 +18,12 @@ final class PathClicks
     private final List<BlockPos> points = new ArrayList<>();
     /** A run is started and waits for its end: the line follows the mouse from the last point. */
     private boolean open;
+    private final Historique<Etat> historique = new Historique<>();
+
+    /** The line at one moment, for Ctrl+Z and Ctrl+Y. */
+    private record Etat(List<BlockPos> points, boolean open)
+    {
+    }
 
     List<BlockPos> points()
     {
@@ -40,6 +47,7 @@ final class PathClicks
     {
         if (!open)
         {
+            historique.noter(etat());
             if (points.isEmpty())
             {
                 points.add(at);
@@ -52,6 +60,7 @@ final class PathClicks
         {
             return;
         }
+        historique.noter(etat());
         points.add(at);
         open = false;
     }
@@ -61,6 +70,11 @@ final class PathClicks
      */
     boolean undo()
     {
+        if (points.isEmpty())
+        {
+            return false;
+        }
+        historique.noter(etat());
         if (open)
         {
             open = false;
@@ -70,10 +84,6 @@ final class PathClicks
             }
             return true;
         }
-        if (points.isEmpty())
-        {
-            return false;
-        }
         points.removeLast();
         if (points.size() == 1)
         {
@@ -82,18 +92,57 @@ final class PathClicks
         return true;
     }
 
+    /** The player wipes the whole line: a gesture like another, that Ctrl+Z gives back. */
+    void effacer()
+    {
+        if (!points.isEmpty())
+        {
+            historique.noter(etat());
+            points.clear();
+            open = false;
+        }
+    }
+
+    /** Ctrl+Z: the line as it was before the last gesture. */
+    void annuler()
+    {
+        remettre(historique.annuler(etat()));
+    }
+
+    /** Ctrl+Y. */
+    void retablir()
+    {
+        remettre(historique.retablir(etat()));
+    }
+
+    private Etat etat()
+    {
+        return new Etat(List.copyOf(points), open);
+    }
+
+    private void remettre(@Nullable final Etat etat)
+    {
+        if (etat != null)
+        {
+            points.clear();
+            points.addAll(etat.points());
+            open = etat.open();
+        }
+    }
+
+    /** The line is gone for good (sent, or the tool left): Ctrl+Z must not give it back, it would be paid twice. */
     void clear()
     {
         points.clear();
         open = false;
+        historique.vider();
     }
 
-    /** Runs already set down come back as they were. */
+    /** Runs already set down come back as they were (path refused), with nothing to undo. */
     void restore(final List<BlockPos> trace)
     {
-        points.clear();
+        clear();
         points.addAll(trace);
-        open = false;
     }
 
     static boolean same(final BlockPos a, final BlockPos b)
