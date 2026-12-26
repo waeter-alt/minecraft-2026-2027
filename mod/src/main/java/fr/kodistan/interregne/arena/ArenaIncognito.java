@@ -121,8 +121,17 @@ public final class ArenaIncognito
     /** Seen again: before the teleport home. Harmless for a player who was not hidden. */
     static void end(final ServerPlayer player)
     {
-        if (HIDDEN.remove(player.getUUID()))
+        if (is(player))
         {
+            // An arrow stuck in a wall would show itself to all once he is no longer hidden
+            for (final Entity entity : player.serverLevel().getAllEntities())
+            {
+                if (sender(entity) == player)
+                {
+                    entity.discard();
+                }
+            }
+            HIDDEN.remove(player.getUUID());
             listed(player, true);
             PacketDistributor.sendToPlayer(player, new ArenaIncognitoPayload(false));
         }

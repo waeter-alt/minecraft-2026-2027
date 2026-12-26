@@ -123,7 +123,7 @@ final class AdminArenePage extends AdminPage
         final String id = row.id();
         final boolean here = ClientArena.incognito() && ClientArena.arena() != null && ClientArena.arena().arena().equals(id);
         final String visit = here ? "Sortir" : "Entrer";
-        final String visitHint = here ? "Tu retrouves ta place, ton mode et ton inventaire." : ENTRER;
+        final String visitHint = here ? "Tu reviens d'où tu es parti." : ENTRER;
         final Runnable go = () -> ClientAdmin.act(here ? AdminAction.ARENE_SORTIR : AdminAction.TP_ARENE, here ? "" : id, "", 0);
         // Seven cards, the same two buttons each: named by arena for the PlayDriver (the first one on the card is Ouvrir, or Entrer when open)
         fr.kodistan.interregne.client.dev.PlayDriver.seen((isOpen ? "entrer " : "ouvrir ") + id, x + 5, by, s.buttonW(isOpen ? visit : "Ouvrir"), AdminScreen.BH,

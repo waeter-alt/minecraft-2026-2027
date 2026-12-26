@@ -27,7 +27,7 @@ public final class IncognitoHud
         final Font font = mc.font;
         final int width = font.width(TEXT) + 10;
         final int x = (graphics.guiWidth() - width) / 2;
-        final int y = graphics.guiHeight() - 38;
+        final int y = graphics.guiHeight() - 36;
         Ui.plate(graphics, x, y, x + width, y + 13, Palette.AMBER_SOFT, Palette.AMBER, Palette.AMBER_SOFT);
         graphics.drawString(font, TEXT, x + 5, y + 3, Palette.AMBER_TEXT, false);
     }

@@ -27,8 +27,12 @@ import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.WallSignBlock;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
@@ -316,13 +320,16 @@ public final class ArenaSafeZones
     private static final int PORTAL_LINTEL = 3;
 
     /** Arenas whose return portals were put up since the start of the server: what a closing has to look for. */
+    private static final Block SIGN = Blocks.DARK_OAK_WALL_SIGN;
+    private static final List<String> SIGN_WORDS = List.of("PORTAIL", "DE RETOUR");
     private static final Set<String> PORTALS_UP = ConcurrentHashMap.newKeySet();
 
     /**
      * The gate of a zone: a frame around an opening 2 wide and 3 high from the floor, its surface, and the thin slab in
-     * the middle of the opening that sends home whoever touches it.
+     * the middle of the opening that sends home whoever touches it. The room's own « SORTIE » board points at the arena:
+     * the two signs of the lintel, left to right, say which way is home.
      */
-    public record ReturnPortal(Direction.Axis axis, AABB threshold, List<BlockPos> frame, List<BlockPos> surface)
+    public record ReturnPortal(Direction.Axis axis, AABB threshold, List<BlockPos> frame, List<BlockPos> surface, Direction front, List<BlockPos> signs)
     {
     }
 
@@ -356,8 +363,13 @@ public final class ArenaSafeZones
             }
         }
         final AABB opening = AABB.encapsulatingFullBlocks(surface.getFirst(), surface.getLast());
+        // Seen from the room, x grows to the right on a wall facing south, z to the left on one facing east
+        final Direction front = depthOnX ? Direction.SOUTH : Direction.EAST;
+        final BlockPos left = (depthOnX ? BlockPos.containing(opening.minX, y + PORTAL_LINTEL, plane)
+          : BlockPos.containing(plane, y + PORTAL_LINTEL, opening.maxZ - 1)).relative(front);
         return new ReturnPortal(depthOnX ? Direction.Axis.X : Direction.Axis.Z,
-          depthOnX ? opening.deflate(0, 0, 7 / 16.0) : opening.deflate(7 / 16.0, 0, 0), List.copyOf(frame), List.copyOf(surface));
+          depthOnX ? opening.deflate(0, 0, 7 / 16.0) : opening.deflate(7 / 16.0, 0, 0), List.copyOf(frame), List.copyOf(surface),
+          front, List.of(left, left.relative(front.getCounterClockWise())));
     }
 
     private static BlockState frameState()
@@ -378,6 +390,16 @@ public final class ArenaSafeZones
             for (final BlockPos pos : portal.surface())
             {
                 ArenaRuntime.ensureBlock(level, pos, ArenaSafeZoneParts.RETURN_PORTAL.get().defaultBlockState().setValue(ArenaReturnPortalBlock.AXIS, portal.axis()));
+            }
+            for (int i = 0; i < portal.signs().size(); i++)
+            {
+                final BlockPos pos = portal.signs().get(i);
+                if (ArenaRuntime.ensureBlock(level, pos, SIGN.defaultBlockState().setValue(WallSignBlock.FACING, portal.front()))
+                  && level.getBlockEntity(pos) instanceof SignBlockEntity sign)
+                {
+                    sign.setText(new SignText().setMessage(1, Component.literal(SIGN_WORDS.get(i))).setColor(DyeColor.WHITE).setHasGlowingText(true), true);
+                    sign.setWaxed(true);
+                }
             }
             PORTALS_UP.add(arena.id());
         }
@@ -433,6 +455,11 @@ public final class ArenaSafeZones
         {
             mendWall(level, zone, load);
             final ReturnPortal portal = returnPortal(zone);
+            // Before the lintel that holds them, or they would drop
+            for (final BlockPos pos : portal.signs())
+            {
+                clear(level, pos, SIGN, load);
+            }
             for (final BlockPos pos : portal.surface())
             {
                 clear(level, pos, ArenaSafeZoneParts.RETURN_PORTAL.get(), load);
