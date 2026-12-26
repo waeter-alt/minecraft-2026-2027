@@ -31,12 +31,12 @@ Sans aide (`false`) : **townhall** (sa fiche est le centre de la ville, sans ent
 | residence | Au niveau suivant | Un lit de plus. | jar MineColonies 1.1.1041, `core/colony/buildings/modules/LivingBuildingModule.java:84` (décompilé Vineflower) |
 | cook | À quoi ça sert | Un habitant affamé travaille au ralenti. | `colony/Malus.java:10` |
 | cook | À quoi ça sert | Une fois tes habitants servis, le cuisinier cuit aussi pour toi la nourriture crue de l'entrepôt. | `production/Kitchen.java:49` |
-| cook | Ce qu'il lui faut | De la nourriture crue à l'entrepôt. Le menu se remplit seul tant que tu n'y choisis rien. | `production/Kitchen.java:109` |
-| cook | Au niveau suivant | Plus de plats au menu, et plus de nourriture cuite pour toi à chaque passage. | jar MineColonies 1.1.1041, `core/colony/buildings/modules/RestaurantMenuModule.java:56` (décompilé Vineflower) ; `production/Kitchen.java:64` |
-| ecurie | À quoi ça sert | Tu peux garder plus de chevaux que les trois places de départ, et un cheval blessé s'y remet plus vite. | `ecurie/Ecuries.java:18` ; `ecurie/Ecuries.java:21` |
+| cook | Ce qu'il lui faut | De la nourriture crue à l'entrepôt. Un menu vide se remplit seul avec ce qu'il y a à cuire, puis ne bouge plus : ajoute toi-même les plats suivants dans Menu. | `production/Kitchen.java:114` (rien ne s'ajoute dès que le menu a un plat) ; `production/Kitchen.java:119` ; ajout à la main : `client/hut/MenuScreen.java:128` |
+| cook | Au niveau suivant | De la place pour cinq plats de plus au menu, et plus de nourriture cuite pour toi à chaque passage. | jar MineColonies 1.1.1041, `core/colony/buildings/modules/RestaurantMenuModule.java:56` (décompilé Vineflower) ; `production/Kitchen.java:64` |
+| ecurie | À quoi ça sert | Un cheval blessé s'y remet plus vite. À partir du niveau 2, tu peux garder plus de trois chevaux. | `ecurie/Ecuries.java:21` ; places par niveau, de 0 à 5 : 3, 3, 4, 5, 6, 8 (`ecurie/Ecuries.java:18`, `ecurie/Ecuries.java:47`) |
 | ecurie | Ce qu'il lui faut | Des chevaux, achetés au marchand de la cité impériale. | `ecurie/EcurieService.java:78` |
 | ecurie | Ce qu'il lui faut | Chaque membre de la ville n'y voit que les siens. | `ecurie/EcurieVille.java:28` |
-| ecurie | Au niveau suivant | Un repos plus court. À partir du niveau 3, tes chevaux vont plus vite un moment en sortant de l'écurie. | `ecurie/Ecuries.java:21` ; `ecurie/Ecuries.java:26` ; `client/hut/EcurieBody.java:125` |
+| ecurie | Au niveau suivant | Une place de cheval de plus, deux au niveau 5, et un repos plus court. À partir du niveau 3, tes chevaux vont plus vite un moment en sortant de l'écurie. | `ecurie/Ecuries.java:18` ; `ecurie/Ecuries.java:21` ; `ecurie/Ecuries.java:26` ; `client/hut/EcurieBody.java:125` |
 | relais_commercial | À quoi ça sert | Tu y vends les caisses de ta région et tu y achètes celles qui te manquent. | `client/hut/RelaisBody.java:239` ; `client/hut/RelaisBody.java:307` |
 | relais_commercial | Ce qu'il lui faut | Un allié relié par une route, ou la route impériale : payée une fois au Trésor, elle reste ouverte. | `commerce/Contracts.java:152` ; `client/hut/RelaisBody.java:231` |
 | relais_commercial | Au niveau suivant | Deux contrats de plus en même temps, et une escorte plus forte pour tes caravanes. | `commerce/Contracts.java:144` ; `client/hut/RelaisBody.java:517` |
