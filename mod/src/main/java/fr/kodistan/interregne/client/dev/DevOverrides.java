@@ -64,6 +64,10 @@ public final class DevOverrides
     @Nullable
     public static Boolean bankFar;
 
+    /** What the warehouse's window believes its racks hold; the real stock when null. */
+    @Nullable
+    public static java.util.List<com.minecolonies.api.crafting.ItemStorage> stock;
+
     private DevOverrides()
     {
     }
@@ -84,5 +88,6 @@ public final class DevOverrides
         crates = null;
         bag = null;
         bankFar = null;
+        stock = null;
     }
 }

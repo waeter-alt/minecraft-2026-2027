@@ -254,6 +254,8 @@ public final class UiScenarios
             switch (kind)
             {
                 case "hub" -> hub(targets, arg, colony);
+                case "pastille" -> VilleShots.pastille(targets, colony);
+                case "entrepot" -> VilleShots.entrepot(targets, colony);
                 case "hubtool" -> hubTools(targets, arg, colony);
                 case "building" -> buildings(targets, arg, colony);
                 case "aide" -> aide(targets, arg, colony);
