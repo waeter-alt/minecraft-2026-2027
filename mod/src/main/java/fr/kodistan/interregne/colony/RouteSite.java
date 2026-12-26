@@ -22,6 +22,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
@@ -36,6 +37,8 @@ import java.util.List;
  * toward the middle, one cell of the centre line after another, and each cell's blocks are only worked out when its
  * turn comes ({@link RouteBuilder#slice}): the site holds the chunks around its two fronts and nothing else, however
  * long the route.
+ * <p>
+ * A path traced by hand uses the same laying without the show ({@link #poser}): half a second, no works.
  */
 public final class RouteSite implements Site
 {
@@ -45,11 +48,17 @@ public final class RouteSite implements Site
     private static final int FLIGHT_TICKS = 8;
     private static final int FLY_EVERY = 5;
     private static final int MAX_FLYING = 40;
+    /** {@link #poser}: not one tick, a path of 320 cells through a wood would freeze the integrated server, and the image with it. */
+    private static final int POSE_TICKS = 10;
+    /** {@link #poser}: puffs of dust along the whole path at the end, at most. */
+    private static final int MAX_PUFFS = 40;
 
     private final ServerLevel level;
     private final RouteWork builder;
     private final int cells;
     private final int durationTicks;
+    /** Laid at once ({@link #poser}): no bar, no flying block, no works sound. */
+    private final boolean discret;
     private final Component title;
     private final ServerBossEvent bossBar;
     private final AABB area;
@@ -66,16 +75,19 @@ public final class RouteSite implements Site
     private int placed;
     /** Set before onDone runs: a callback that throws makes the manager call finishNow, which must not run it again. */
     private boolean finished;
+    /** The longest tick of a {@link #poser}, for the log. */
+    private long slowest;
     @Nullable
     private RouteStep last;
 
-    private RouteSite(final ServerLevel level, final RouteWork builder, final int seconds, final Component title, final Runnable onDone)
+    private RouteSite(final ServerLevel level, final RouteWork builder, final int durationTicks, final boolean discret, final Component title, final Runnable onDone)
     {
         this.level = level;
         this.builder = builder;
         this.cells = builder.cells();
         this.high = cells - 1;
-        this.durationTicks = Math.max(20, seconds * 20);
+        this.durationTicks = durationTicks;
+        this.discret = discret;
         this.title = title;
         this.onDone = onDone;
         this.random = level.getRandom();
@@ -95,12 +107,25 @@ public final class RouteSite implements Site
      */
     public static void launch(final ServerLevel level, final RouteWork builder, final int seconds, final Component title, final Runnable onDone)
     {
-        ConstructionManager.start(new RouteSite(level, builder, seconds, title, onDone));
+        ConstructionManager.start(new RouteSite(level, builder, Math.max(20, seconds * 20), false, title, onDone));
+    }
+
+    /**
+     * Lays the whole line in half a second, without works: one sound and dust along it at the end. Unlike
+     * {@link #launch}, onDone always runs, exactly once: laid, failed or abandoned, so what it frees never stays taken.
+     */
+    public static void poser(final ServerLevel level, final RouteWork builder, final Runnable onDone)
+    {
+        ConstructionManager.start(new RouteSite(level, builder, POSE_TICKS, true, Component.empty(), onDone));
     }
 
     @Override
     public void start()
     {
+        if (discret)
+        {
+            return;
+        }
         for (final int end : new int[] {0, cells - 1})
         {
             final BlockPos pos = builder.cell(end).above();
@@ -115,9 +140,20 @@ public final class RouteSite implements Site
     {
         age++;
         final int target = age >= durationTicks ? cells : (int) Math.ceil((double) cells * age / durationTicks);
+        final long from = System.nanoTime();
         while (built < Math.min(target, cells))
         {
-            buildNext(true);
+            buildNext(!discret);
+        }
+        if (discret)
+        {
+            slowest = Math.max(slowest, System.nanoTime() - from);
+            if (built < cells)
+            {
+                return false;
+            }
+            finish();
+            return true;
         }
         if (age % 100 == 0)
         {
@@ -145,17 +181,37 @@ public final class RouteSite implements Site
         {
             return;
         }
-        while (built < cells)
+        boolean whole = false;
+        try
         {
-            buildNext(false);
+            while (built < cells)
+            {
+                buildNext(false);
+            }
+            whole = true;
+        }
+        finally
+        {
+            if (!whole && discret)
+            {
+                // The manager drops a site whose finishing fails too
+                finished = true;
+                onDone.run();
+            }
         }
         FlyingBlocks.tickFlights(level, flights, age, true, FLIGHT_TICKS);
         finish();
     }
 
-    /** Stops here: no further block, onDone never runs. */
+    /** Stops here: no further block, and onDone never runs, but for {@link #poser}. */
     void abandon()
     {
+        if (discret && !finished)
+        {
+            finished = true;
+            onDone.run();
+            return;
+        }
         finished = true;
         FlyingBlocks.tickFlights(level, flights, age, true, FLIGHT_TICKS);
         bossBar.removeAllPlayers();
@@ -301,6 +357,13 @@ public final class RouteSite implements Site
             return;
         }
         finished = true;
+        if (discret)
+        {
+            InterregneMod.LOGGER.info("Path laid: {} cells, {} blocks, {} ticks, slowest {} ms", cells, placed, age, slowest / 1_000_000);
+            onDone.run();
+            poseEffects();
+            return;
+        }
         bossBar.setProgress(1);
         bossBar.removeAllPlayers();
         InterregneMod.LOGGER.info("Route done: {} cells, {} blocks, {} ticks for {} planned", cells, placed, age, durationTicks);
@@ -311,5 +374,24 @@ public final class RouteSite implements Site
             level.playSound(null, pos, SoundEvents.FIREWORK_ROCKET_TWINKLE, SoundSource.BLOCKS, 1.0F, 1.0F);
         }
         onDone.run();
+    }
+
+    /**
+     * The end of a {@link #poser}: one sound in the middle, loud enough for the view from above, and dust along the line,
+     * sent whatever the distance since the view may be far from the player's body.
+     */
+    private void poseEffects()
+    {
+        final SoundType sound = last == null ? SoundType.GRAVEL : last.state().getSoundType();
+        level.playSound(null, builder.cell(cells / 2), sound.getPlaceSound(), SoundSource.BLOCKS, 4.0F, 0.8F);
+        final int every = Math.max(1, (cells + MAX_PUFFS - 1) / MAX_PUFFS);
+        for (int i = 0; i < cells; i += every)
+        {
+            final BlockPos pos = builder.cell(i);
+            for (final ServerPlayer player : level.players())
+            {
+                level.sendParticles(player, ParticleTypes.POOF, true, pos.getX() + 0.5, pos.getY() + 1.2, pos.getZ() + 0.5, 4, 0.9, 0.2, 0.9, 0.02);
+            }
+        }
     }
 }

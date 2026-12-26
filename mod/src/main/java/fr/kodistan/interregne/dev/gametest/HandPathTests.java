@@ -1,24 +1,59 @@
 package fr.kodistan.interregne.dev.gametest;
 
+import com.ldtteam.structurize.storage.StructurePacks;
+import com.minecolonies.api.blocks.ModBlocks;
+import com.minecolonies.api.colony.IColony;
+import com.minecolonies.api.colony.IColonyManager;
+import com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding;
+import com.mojang.authlib.GameProfile;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.colony.BuildCosts;
+import fr.kodistan.interregne.colony.ConstructionManager;
+import fr.kodistan.interregne.colony.RouteSite;
+import fr.kodistan.interregne.economy.RegionalTreasury;
+import fr.kodistan.interregne.economy.TreasuryPayment;
+import fr.kodistan.interregne.economy.Wallet;
 import fr.kodistan.interregne.routes.HandPath;
+import fr.kodistan.interregne.routes.HandPathPayload;
+import fr.kodistan.interregne.routes.HandPaths;
 import fr.kodistan.interregne.routes.PathWork;
 import fr.kodistan.interregne.routes.RouteStep;
+import fr.kodistan.interregne.routes.RouteWork;
+import fr.kodistan.interregne.tutorial.Tutorial;
 import fr.kodistan.interregne.walls.Terrain;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.data.worldgen.features.TreeFeatures;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Proxy;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.locks.LockSupport;
+import java.util.function.IntPredicate;
 
 /**
- * A path traced by hand, laid on real ground: run with {@code ./gradlew runGameTestServer}. The colony, the payment and the
- * network are not in play here (they need a colony: see the scenarios); what is checked is the line and what the works set.
- * The ground is read by hand because the test structure sits under a roof of barriers that the real reading would take for it.
+ * A path traced by hand, laid on real ground: run with {@code ./gradlew runGameTestServer}. Two kinds of tests: the line and
+ * what is set, on a meadow whose ground is read by hand because the test structure sits under a roof of barriers that the real
+ * reading would take for it; and the whole order as the server receives it ({@link HandPaths#onBuild}), in a town on open
+ * ground: time, price, refusals, lock. The pace of {@link RouteSite} itself is checked here too, both ways.
  */
 @GameTestHolder(InterregneMod.MODID)
 @PrefixGameTestTemplate(false)
@@ -129,5 +164,397 @@ public final class HandPathTests
             return;
         }
         helper.succeed();
+    }
+
+    // --- The whole order, in a town ---
+
+    private static final String PACK = "Medieval Spruce";
+    private static final int RX = 24;
+    private static final int RZ = 8;
+    private static final int LOW = 8;
+    private static final int TOP = 30;
+    private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+
+    /** A flat strip of grass in a town of its own, far over the test structures, and the player who orders. */
+    private record Town(ServerLevel level, BlockPos o, BlockPos hall, ServerPlayer player, IColony colony)
+    {
+        int ground()
+        {
+            return o.getY() + 4;
+        }
+
+        BlockPos at(final int dx, final int dz)
+        {
+            return new BlockPos(o.getX() + dx, ground(), o.getZ() + dz);
+        }
+
+        long money()
+        {
+            return TreasuryPayment.available(player, colony);
+        }
+
+        void give(final long amount)
+        {
+            Wallet.give(new PlayerMainInvWrapper(player.getInventory()), amount, stack -> player.drop(stack, false));
+        }
+
+        /** The order as it comes from the client: a straight run along x, at this z. */
+        void order(final int dz)
+        {
+            HandPaths.onBuild(new HandPathPayload(colony.getID(), List.of(o.getX() - 20, o.getZ() + dz, o.getX() + 20, o.getZ() + dz)), from(player));
+        }
+
+        /** Columns of the run at this z, three wide, that are trodden and clear above. */
+        int laid(final int dz)
+        {
+            int n = 0;
+            for (int x = -20; x <= 20; x++)
+            {
+                for (int z = dz - 1; z <= dz + 1; z++)
+                {
+                    if (level.getBlockState(at(x, z)).is(Blocks.DIRT_PATH) && level.getBlockState(at(x, z).above()).isAir())
+                    {
+                        n++;
+                    }
+                }
+            }
+            return n;
+        }
+
+        void remove()
+        {
+            ArenaSessionTests.leave(player);
+            IColonyManager.getInstance().deleteColonyByWorld(colony.getID(), false, level);
+            fill(level, o, RX, RZ, true);
+            fill(level, hall.below(4), 4, 4, true);
+        }
+    }
+
+    private static final int COLUMNS = 41 * 3;
+
+    private static IPayloadContext from(final ServerPlayer player)
+    {
+        return (IPayloadContext) Proxy.newProxyInstance(HandPathTests.class.getClassLoader(), new Class<?>[] {IPayloadContext.class}, (proxy, method, args) -> {
+            if ("player".equals(method.getName()))
+            {
+                return player;
+            }
+            throw new UnsupportedOperationException(method.getName());
+        });
+    }
+
+    private static void fill(final ServerLevel level, final BlockPos o, final int rx, final int rz, final boolean empty)
+    {
+        for (final BlockPos pos : BlockPos.betweenClosed(o.offset(-rx, -LOW, -rz), o.offset(rx, TOP, rz)))
+        {
+            final int depth = o.getY() + 4 - pos.getY();
+            final Block block = empty || depth < 0 ? Blocks.AIR : depth == 0 ? Blocks.GRASS_BLOCK : Blocks.DIRT;
+            if (!level.getBlockState(pos).is(block))
+            {
+                level.removeBlockEntity(pos);
+                level.setBlock(pos, block.defaultBlockState(), FLAGS);
+            }
+        }
+    }
+
+    private static Town town(final GameTestHelper helper, final String name)
+    {
+        StructurePacks.waitUntilFinishedLoading();
+        final ServerLevel level = helper.getLevel();
+        final BlockPos o = helper.absolutePos(new BlockPos(1, LOW, 1));
+        fill(level, o, RX, RZ, false);
+        final ServerPlayer player = ArenaSessionTests.join(helper, new GameProfile(UUID.randomUUID(), name));
+        player.moveTo(o.getX() + 0.5, o.getY() + 24, o.getZ() + 0.5);
+        final BlockPos hall = o.offset(0, 4, -(RZ + 14));
+        for (final BlockPos pos : BlockPos.betweenClosed(hall.offset(-2, -1, -2), hall.offset(2, -1, 2)))
+        {
+            level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+        }
+        final BlockState hut = ModBlocks.blockHutTownHall.defaultBlockState();
+        level.setBlock(hall, hut, Block.UPDATE_ALL);
+        ModBlocks.blockHutTownHall.setPlacedBy(level, hall, hut, null, ItemStack.EMPTY);
+        if (!(level.getBlockEntity(hall) instanceof AbstractTileEntityColonyBuilding entity))
+        {
+            throw new GameTestAssertException("set-up: no town hall");
+        }
+        entity.setStructurePack(StructurePacks.getStructurePack(PACK));
+        entity.setBlueprintPath("fundamentals/townhall1.blueprint");
+        final IColony colony = IColonyManager.getInstance().createColony(level, hall, player, name, PACK);
+        if (colony == null)
+        {
+            throw new GameTestAssertException("set-up: no town");
+        }
+        colony.getBuildingManager().addNewBuilding(entity, level);
+        Tutorial.exempt(colony);
+        final Town town = new Town(level, o, hall, player, colony);
+        final RegionalTreasury treasury = RegionalTreasury.get(level.getServer());
+        treasury.spend(colony, treasury.balance(colony));
+        player.getInventory().clearContent();
+        return town;
+    }
+
+    private static void check(final boolean ok, final String message)
+    {
+        if (!ok)
+        {
+            throw new GameTestAssertException(message);
+        }
+    }
+
+    /** Plays {@code step} each tick with the tick's number until it says it is over, then takes the town away, passed or failed. */
+    private static void play(final GameTestHelper helper, final Town town, final IntPredicate step)
+    {
+        final int[] tick = {0};
+        final boolean[] over = {false};
+        final CompletableFuture<?>[] light = {null};
+        helper.onEachTick(() -> {
+            if (over[0])
+            {
+                // Light still pending would fail the lighting tests after this one
+                if (light[0] != null && light[0].isDone())
+                {
+                    helper.succeed();
+                }
+                LockSupport.parkNanos(5_000_000L);
+                return;
+            }
+            try
+            {
+                over[0] = step.test(tick[0]++);
+            }
+            catch (final RuntimeException e)
+            {
+                over[0] = true;
+                town.remove();
+                throw e;
+            }
+            if (over[0])
+            {
+                town.remove();
+                light[0] = town.level().getChunkSource().getLightEngine().waitForPendingTasks(town.o().getX() >> 4, town.o().getZ() >> 4);
+            }
+        });
+    }
+
+    /**
+     * Too poor: refused, nothing taken, nothing laid. Then paid: the exact price, the whole path with its tree down in less
+     * than 20 ticks, a second order refused free of charge meanwhile and accepted afterwards.
+     */
+    @GameTest(template = "empty", batch = "chemin_commande", timeoutTicks = 1200)
+    public static void anOrderedPathIsLaidWithinTheSecond(final GameTestHelper helper)
+    {
+        final Town town = town(helper, "chemin_commande");
+        final long price = BuildCosts.forPath(41);
+        final ServerLevel level = town.level();
+        // On the side of the run: its centre line is clear, the column beside it carries the trunk
+        final BlockPos trunk = town.at(6, -3).above();
+        level.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE).getOrThrow(TreeFeatures.OAK)
+          .place(level, level.getChunkSource().getGenerator(), RandomSource.create(7), trunk);
+        final int[] doneAt = {-1};
+        final int start = 20;
+        play(helper, town, tick -> {
+            if (tick == 0)
+            {
+                check(price > 1, "set-up: a path must cost something, got " + price);
+                check(level.getBlockState(trunk).is(BlockTags.LOGS), "set-up: no tree");
+                town.give(price - 1);
+                town.order(-4);
+                check(town.money() == price - 1, "a refused order took money: " + town.money());
+            }
+            else if (tick == start)
+            {
+                check(town.laid(-4) == 0, "a refused order laid " + town.laid(-4) + " columns");
+                town.give(2 * price + 1);
+                final long before = town.money();
+                town.order(-4);
+                check(before - town.money() == price, "took " + (before - town.money()) + " instead of " + price);
+                final long after = town.money();
+                town.order(4);
+                check(town.money() == after, "a second order during the laying took money");
+            }
+            else if (tick > start && doneAt[0] < 0)
+            {
+                if (town.laid(-4) == COLUMNS)
+                {
+                    doneAt[0] = tick - start;
+                    check(doneAt[0] < 20, "laid in " + doneAt[0] + " ticks");
+                    InterregneMod.LOGGER.info("[chemin] 41 cells and a tree laid in {} ticks", doneAt[0]);
+                }
+                check(tick - start < 20, "after 20 ticks, " + town.laid(-4) + " columns of " + COLUMNS);
+            }
+            else if (tick == start + 25)
+            {
+                check(level.getBlockState(trunk).isAir(), "the tree on the path still stands");
+                check(town.laid(4) == 0, "the order refused during the laying was laid");
+                final long before = town.money();
+                town.order(4);
+                check(before - town.money() == price, "the second path was not accepted once the first was laid");
+            }
+            else if (tick == start + 45)
+            {
+                check(town.laid(4) == COLUMNS, "the second path is not whole: " + town.laid(4));
+                return true;
+            }
+            return false;
+        });
+    }
+
+    /** The lock goes with a path given up half way: the town can order again. */
+    @GameTest(template = "empty", batch = "chemin_abandon", timeoutTicks = 1200)
+    public static void aPathGivenUpFreesTheTown(final GameTestHelper helper)
+    {
+        final Town town = town(helper, "chemin_abandon");
+        final long price = BuildCosts.forPath(41);
+        play(helper, town, tick -> {
+            if (tick == 0)
+            {
+                town.give(2 * price);
+                town.order(-4);
+            }
+            else if (tick == 4)
+            {
+                final int laid = town.laid(-4);
+                check(laid > 0 && laid < COLUMNS, "set-up: the path should be half laid, got " + laid);
+                ConstructionManager.abandonRoads();
+                town.order(4);
+                check(town.money() == 0, "the town is still locked after a path given up");
+            }
+            else if (tick == 24)
+            {
+                check(town.laid(4) == COLUMNS, "the path ordered next is not whole: " + town.laid(4));
+                return true;
+            }
+            return false;
+        });
+    }
+
+    // --- The pace of the site ---
+
+    /** Cobblestone in a row; the cells of {@code failing} throw when their turn comes. */
+    private static RouteWork row(final GameTestHelper helper, final int cells, final IntPredicate failing)
+    {
+        final BlockPos from = helper.absolutePos(new BlockPos(0, 1, 0));
+        return new RouteWork()
+        {
+            @Override
+            public int cells()
+            {
+                return cells;
+            }
+
+            @Override
+            public BlockPos cell(final int i)
+            {
+                return from.offset(i % 5, i / 25, i / 5 % 5);
+            }
+
+            @Override
+            public List<RouteStep> slice(final int i)
+            {
+                if (failing.test(i))
+                {
+                    throw new IllegalStateException("cell " + i + " fails on purpose");
+                }
+                return List.of(new RouteStep(cell(i), Blocks.COBBLESTONE.defaultBlockState()));
+            }
+        };
+    }
+
+    private static int standing(final GameTestHelper helper, final RouteWork work)
+    {
+        int n = 0;
+        for (int i = 0; i < work.cells(); i++)
+        {
+            n += helper.getLevel().getBlockState(work.cell(i)).is(Blocks.COBBLESTONE) ? 1 : 0;
+        }
+        return n;
+    }
+
+    @GameTest(template = "empty", batch = "chemin_rythme", timeoutTicks = 100)
+    public static void layingEndsOnce(final GameTestHelper helper)
+    {
+        final RouteWork work = row(helper, 50, i -> false);
+        final int[] done = {0};
+        RouteSite.poser(helper.getLevel(), work, () -> done[0]++);
+        helper.runAfterDelay(3, () -> check(done[0] == 0 && standing(helper, work) < 50, "everything was laid at once: the server would freeze on a long path"));
+        helper.runAfterDelay(19, () -> check(done[0] == 1 && standing(helper, work) == 50, "after 19 ticks: " + standing(helper, work) + " blocks of 50, ended " + done[0] + " times"));
+        helper.runAfterDelay(60, () -> {
+            check(done[0] == 1, "ended " + done[0] + " times");
+            helper.succeed();
+        });
+    }
+
+    /** What the server does with every site when it stops, here on this one only. */
+    @GameTest(template = "empty", batch = "chemin_finir", timeoutTicks = 100)
+    public static void finishingHalfWayLaysTheRestAndEndsOnce(final GameTestHelper helper)
+    {
+        final RouteWork work = row(helper, 50, i -> false);
+        final int[] done = {0};
+        RouteSite.poser(helper.getLevel(), work, () -> done[0]++);
+        helper.runAfterDelay(4, () -> {
+            final int before = standing(helper, work);
+            check(before > 0 && before < 50, "set-up: half laid, got " + before);
+            final RouteSite site = lastSite();
+            site.finishNow();
+            check(standing(helper, work) == 50 && done[0] == 1, "finished: " + standing(helper, work) + " blocks of 50, ended " + done[0] + " times");
+            site.finishNow();
+        });
+        helper.runAfterDelay(40, () -> {
+            check(done[0] == 1, "ended " + done[0] + " times");
+            helper.succeed();
+        });
+    }
+
+    private static RouteSite lastSite()
+    {
+        try
+        {
+            final Field field = ConstructionManager.class.getDeclaredField("SITES");
+            field.setAccessible(true);
+            return (RouteSite) ((List<?>) field.get(null)).getLast();
+        }
+        catch (final ReflectiveOperationException e)
+        {
+            throw new GameTestAssertException("sites unreadable: " + e);
+        }
+    }
+
+    /** One bad cell: the rest is laid. Every cell bad from the middle on: given up. Both end once, so the town is freed. */
+    @GameTest(template = "empty", batch = "chemin_echec", timeoutTicks = 100)
+    public static void aFailedLayingStillEndsOnce(final GameTestHelper helper)
+    {
+        final RouteWork one = row(helper, 50, i -> i == 10);
+        final int[] done = {0, 0};
+        RouteSite.poser(helper.getLevel(), one, () -> done[0]++);
+        RouteSite.poser(helper.getLevel(), row(helper, 50, i -> i >= 10), () -> done[1]++);
+        helper.runAfterDelay(30, () -> {
+            check(done[0] == 1 && standing(helper, one) == 49, "one bad cell: " + standing(helper, one) + " blocks of 49, ended " + done[0] + " times");
+            check(done[1] == 1, "a laying that fails for good ended " + done[1] + " times");
+            helper.succeed();
+        });
+    }
+
+    /** The other roads keep their works: two seconds asked are two seconds, and never less than one. */
+    @GameTest(template = "empty", batch = "chemin_route", timeoutTicks = 200)
+    public static void aTradeRoadKeepsItsPace(final GameTestHelper helper)
+    {
+        final RouteWork work = row(helper, 50, i -> false);
+        final long start = helper.getTick();
+        final long[] done = {-1};
+        RouteSite.launch(helper.getLevel(), work, 2, Component.literal("Route d'essai"), () -> done[0] = helper.getTick() - start);
+        helper.runAfterDelay(20, () -> {
+            final int half = standing(helper, work);
+            check(half >= 22 && half <= 28, "half way, " + half + " blocks of 50");
+        });
+        helper.runAfterDelay(80, () -> {
+            check(done[0] >= 38 && done[0] <= 60, "two seconds of works ended after " + done[0] + " ticks");
+            final long again = helper.getTick();
+            RouteSite.launch(helper.getLevel(), row(helper, 5, i -> false), 0, Component.literal("Route d'essai"), () -> done[0] = helper.getTick() - again);
+            done[0] = -1;
+        });
+        helper.runAfterDelay(130, () -> {
+            check(done[0] >= 18 && done[0] <= 40, "the shortest works ended after " + done[0] + " ticks");
+            helper.succeed();
+        });
     }
 }

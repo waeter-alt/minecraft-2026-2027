@@ -87,7 +87,7 @@ public final class EcransShots
                   }
               }), mc);
         }));
-        // La ligne verte que le serveur envoie quand le chemin est lancé : cadre vert, pas la plaque rouge des refus
+        // La ligne verte que le serveur envoie quand le chemin est posé : cadre vert, pas la plaque rouge des refus
         targets.add(new UiScenarios.Target("construction-chemin", 100, () -> {
             loger();
             StructurePacks.ensureSelectedPack();
@@ -99,7 +99,7 @@ public final class EcransShots
                   {
                       mc.setScreen(new BuildModeScreen("residence"));
                       BuildMode.onChat(new net.neoforged.neoforge.client.event.ClientChatReceivedEvent.System(
-                        net.minecraft.network.chat.Component.literal("Chantier du chemin : 18 s.").withStyle(net.minecraft.ChatFormatting.GREEN), false));
+                        net.minecraft.network.chat.Component.literal("Chemin posé, payé 36 couronnes du Trésor.").withStyle(net.minecraft.ChatFormatting.GREEN), false));
                   }
               }), mc);
         }));
