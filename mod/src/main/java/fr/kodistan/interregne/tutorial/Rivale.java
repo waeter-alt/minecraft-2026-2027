@@ -956,6 +956,9 @@ public final class Rivale
                 fr.kodistan.interregne.colony.DemolitionSite.reboucher(level, b.getPosition(), dessin);
             }
         }
+        // Raising the town hall to level 2 knocks its first torches off: they lay on the floor
+        level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+          net.minecraft.world.phys.AABB.encapsulatingFullBlocks(hotel.getCorners().getA(), hotel.getCorners().getB()).inflate(3)).forEach(net.minecraft.world.entity.Entity::discard);
         ATTENTE.remove(rival.getID());
         return true;
     }

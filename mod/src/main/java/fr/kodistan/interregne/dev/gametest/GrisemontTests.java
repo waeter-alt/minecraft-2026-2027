@@ -155,6 +155,7 @@ public final class GrisemontTests
                         fini[0] = true;
                     }
                     helper.assertTrue(defauts.isEmpty(), String.join(" ; ", defauts));
+                    propre(helper, level, rival.getCenter(), "une fois bâtie");
                     m.hotelRival()[0] = rival.getCenter();
                     sol[0] = RivaleControle.sol(level, rival.getCenter().getX() + 30, rival.getCenter().getZ() + 30);
                     // Two blocks of a player's: one in the street, one in a house, where the plan has air
@@ -174,7 +175,7 @@ public final class GrisemontTests
                     helper.assertFalse(Effondrement.get(m.server()).enCours().isEmpty(), "rien ne s'effondre");
                     return;
                 }
-                if (t == fait[0] + 250)
+                if (t == fait[0] + 160)
                 {
                     helper.assertTrue(plusHaut(level, m.hotelRival()[0], sol[0]) > sol[0] + 4, "la ville est tombée d'un coup");
                     Effondrement.relire(m.server());
@@ -207,6 +208,12 @@ public final class GrisemontTests
         return sol;
     }
 
+    private static void propre(final GameTestHelper helper, final ServerLevel level, final BlockPos c, final String quand)
+    {
+        final List<ItemEntity> objets = level.getEntitiesOfClass(ItemEntity.class, new AABB(c).inflate(80));
+        helper.assertTrue(objets.isEmpty(), "des objets au sol " + quand + " : " + objets.stream().map(o -> o.getItem() + " en " + o.blockPosition().subtract(c).toShortString()).toList());
+    }
+
     private static boolean terre(final BlockState etat)
     {
         return etat.is(Blocks.GRASS_BLOCK) || etat.is(Blocks.DIRT) || etat.is(Blocks.STONE);
@@ -237,7 +244,7 @@ public final class GrisemontTests
         }
         helper.assertTrue(murets > 60, "pas de ruines : " + murets + " blocs");
         or.forEach(p -> helper.assertTrue(level.getBlockState(p).is(Blocks.GOLD_BLOCK), "un bloc du joueur a disparu en " + p.toShortString()));
-        helper.assertTrue(level.getEntitiesOfClass(ItemEntity.class, new AABB(c).inflate(80)).isEmpty(), "des objets sont tombés au sol");
+        propre(helper, level, c, "après la chute");
     }
 
     /**

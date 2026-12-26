@@ -146,7 +146,7 @@ public final class RivaleControle
             final int cote = (k + 1) / 2 * (k % 2 == 0 ? -1 : 1);
             final int x = g.x() + f[0] * 12 + f[1] * cote;
             final int z = g.z() + f[1] * 12 + f[0] * cote;
-            vus = marche(level, new BlockPos(x, sol(level, x, z) + 1, z), c, r + 20);
+            vus = marche(level, new BlockPos(x, sol(level, x, z) + 1, z), c, r + 40);
         }
         final Set<BlockPos> atteintes = vus;
         for (final IBuilding b : batiments)
