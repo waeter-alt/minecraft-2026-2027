@@ -285,6 +285,8 @@ public final class Terraformation
         final LongArrayList pos = new LongArrayList();
         final IntArrayList avant = new IntArrayList();
         final IntArrayList apres = new IntArrayList();
+        /** Les positions (rang dans {@link #pos}) écrites par un arbre abattu, et le pied de cet arbre. */
+        final IntArrayList rangsArbres = new IntArrayList();
         final LongArrayList pieds = new LongArrayList();
         final Long2IntOpenHashMap index = new Long2IntOpenHashMap();
         final Long2ObjectOpenHashMap<CompoundTag> entites = new Long2ObjectOpenHashMap<>();
@@ -308,7 +310,11 @@ public final class Terraformation
             pos.add(k);
             avant.add(indice(av));
             apres.add(indice(ap));
-            pieds.add(pied);
+            if (pied != SOL)
+            {
+                rangsArbres.add(pos.size() - 1);
+                pieds.add(pied);
+            }
             if (entite != null)
             {
                 entites.put(k, entite);
@@ -996,26 +1002,26 @@ public final class Terraformation
         final long[] pos = new long[n];
         final int[] avant = new int[n];
         final int[] apres = new int[n];
-        int nSol = 0;
-        for (int i = 0; i < n; i++)
+        // Le sol d'abord, les arbres à la fin. Par blocs entiers : un geste de 30 s laisse 270 000 positions, qu'une boucle
+        // pas encore compilée mettait 30 ms à copier, un gel à la première fin de geste.
+        final int nArbres = j.rangsArbres.size();
+        final int nSol = n - nArbres;
+        int lu = 0;
+        for (int t = 0; t <= nArbres; t++)
         {
-            nSol += j.pieds.getLong(i) == SOL ? 1 : 0;
-        }
-        final long[] pieds = new long[n - nSol];
-        int a = 0;
-        int t = nSol;
-        for (int i = 0; i < n; i++)
-        {
-            final boolean sol = j.pieds.getLong(i) == SOL;
-            final int k = sol ? a++ : t++;
-            pos[k] = j.pos.getLong(i);
-            avant[k] = j.avant.getInt(i);
-            apres[k] = j.apres.getInt(i);
-            if (!sol)
+            final int rang = t < nArbres ? j.rangsArbres.getInt(t) : n;
+            j.pos.getElements(lu, pos, lu - t, rang - lu);
+            j.avant.getElements(lu, avant, lu - t, rang - lu);
+            j.apres.getElements(lu, apres, lu - t, rang - lu);
+            if (t < nArbres)
             {
-                pieds[k - nSol] = j.pieds.getLong(i);
+                pos[nSol + t] = j.pos.getLong(rang);
+                avant[nSol + t] = j.avant.getInt(rang);
+                apres[nSol + t] = j.apres.getInt(rang);
             }
+            lu = rang + 1;
         }
+        final long[] pieds = j.pieds.toLongArray();
         final Faconnage journal = Faconnage.get(g.level);
         final Long2ObjectOpenHashMap<int[]> faconnageApres = new Long2ObjectOpenHashMap<>();
         for (final long c : g.faconnageAvant.keySet())
