@@ -77,6 +77,7 @@ import java.util.Locale;
  * use x y z [face]             (right-click that block's face, default up: opens huts, places the held block)
  * useitem      hit [type]      (attack the nearest entity in reach, optionally whose type id contains [type])
  * slot 0-8     look yaw pitch     walk ticks     sneak on|off
+ * liste name                   (like shot, the player list open: the Tab key)
  * shot name                    (playdriver/out/name.png)      state      inv      close      log text
  * escrevive                    (Escape on the kit menu in the very frame an arena respawn arrives, before the screen ticks)
  * tuto on|off                  (the tutorial's overlay, HUD card and arrows; off by default in a driven client)
@@ -707,6 +708,15 @@ public final class PlayDriver
             case "walk":
                 mc.options.keyUp.setDown(waited < Integer.parseInt(a[0]));
                 return waited >= Integer.parseInt(a[0]) ? "ok" : null;
+            case "liste":
+                // The player list is drawn as long as its key is down
+                mc.options.keyPlayerList.setDown(true);
+                if (waited < 4)
+                {
+                    return null;
+                }
+                mc.options.keyPlayerList.setDown(false);
+                // fall through: the frame just drawn still shows it
             case "shot":
             {
                 final Path file = dir().resolve("out").resolve(arg + ".png");

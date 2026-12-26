@@ -11,6 +11,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.TraceableEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -90,6 +92,18 @@ public final class ArenaIncognito
     public static boolean isHidden(@Nullable final UUID player)
     {
         return player != null && HIDDEN.contains(player);
+    }
+
+    /** The hidden admin who shot, threw or dropped this, null for anything else. */
+    @Nullable
+    public static ServerPlayer sender(final Entity entity)
+    {
+        if (HIDDEN.isEmpty() || !(entity instanceof Projectile || entity instanceof ItemEntity))
+        {
+            return null;
+        }
+        final Entity owner = ((TraceableEntity) entity).getOwner();
+        return is(owner) ? (ServerPlayer) owner : null;
     }
 
     /** From here on the others neither see nor hear him: before the teleport in, so that no one is ever shown him. */

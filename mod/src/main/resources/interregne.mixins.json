@@ -44,6 +44,7 @@
     "ArenaCommandBlockMixin",
     "ArenaDeadPlayerMixin",
     "ArenaIncognitoAdvancementsMixin",
+    "ArenaIncognitoEntityMixin",
     "ArenaIncognitoPacketsMixin",
     "ArenaIncognitoParticlesMixin",
     "ArenaIncognitoPickupMixin",

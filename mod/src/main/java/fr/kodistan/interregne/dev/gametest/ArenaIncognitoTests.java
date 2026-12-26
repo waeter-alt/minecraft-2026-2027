@@ -176,6 +176,17 @@ public final class ArenaIncognitoTests
             late = ArenaSessionTests.join(helper, ArenaSessionTests.profile());
             helper.assertTrue(listed(sent(late), admin) == Boolean.FALSE, "un joueur qui se connecte le voit dans la liste");
 
+            // What he shoots and drops is his alone too
+            final net.minecraft.world.entity.projectile.Arrow arrow = new net.minecraft.world.entity.projectile.Arrow(EntityType.ARROW, admin.level());
+            arrow.setOwner(admin);
+            final net.minecraft.world.entity.item.ItemEntity item =
+              new net.minecraft.world.entity.item.ItemEntity(admin.level(), admin.getX(), admin.getY(), admin.getZ(), new ItemStack(Items.APPLE));
+            item.setThrower(admin);
+            helper.assertTrue(!arrow.broadcastToPlayer(fighter) && arrow.broadcastToPlayer(admin), "sa flèche est montrée au joueur, ou cachée à lui-même");
+            helper.assertTrue(!item.broadcastToPlayer(fighter) && item.broadcastToPlayer(admin), "l'objet qu'il jette est montré au joueur, ou caché à lui-même");
+            arrow.setOwner(fighter);
+            helper.assertTrue(arrow.broadcastToPlayer(admin), "la flèche d'un joueur est cachée");
+
             // What he does makes no sound nor particle for the other; the same thing by a player does
             final ServerLevel level = admin.serverLevel();
             sent(fighter);
