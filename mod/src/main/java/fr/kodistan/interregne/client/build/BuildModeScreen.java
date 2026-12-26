@@ -563,7 +563,6 @@ public final class BuildModeScreen extends Screen
             {
                 case APLANIR -> GestesVue.Etat.APLANIR;
                 case LISSER -> GestesVue.Etat.LISSER;
-                case ELEVER -> GestesVue.Etat.ELEVER;
             };
         }
         if (BuildMode.forPath())
@@ -956,11 +955,10 @@ public final class BuildModeScreen extends Screen
 
     // --- Terraforming tool (conception v2, 2.6) ---
 
-    /** The brush's three modes, in the order of their buttons and of the keys 1, 2, 3, with the item shown when they turn into icons. */
-    private static final Brosse.Mode[] MODES = {Brosse.Mode.APLANIR, Brosse.Mode.LISSER, Brosse.Mode.ELEVER};
-    private static final String[] MODE_NAMES = {"Aplanir", "Lisser", "Élever"};
-    private static final net.minecraft.world.item.Item[] MODE_ICONS = {net.minecraft.world.item.Items.IRON_SHOVEL, net.minecraft.world.item.Items.IRON_HOE,
-      net.minecraft.world.item.Items.IRON_PICKAXE};
+    /** The brush's two modes, in the order of their buttons and of the keys 1 and 2, with the item shown when they turn into icons. */
+    private static final Brosse.Mode[] MODES = {Brosse.Mode.APLANIR, Brosse.Mode.LISSER};
+    private static final String[] MODE_NAMES = {"Aplanir", "Lisser"};
+    private static final net.minecraft.world.item.Item[] MODE_ICONS = {net.minecraft.world.item.Items.IRON_SHOVEL, net.minecraft.world.item.Items.IRON_HOE};
     private static final int TOGGLE_H = 14;
     private static final int TOGGLE_GAP = 2;
 
@@ -982,7 +980,7 @@ public final class BuildModeScreen extends Screen
         {
             widest = Math.max(widest, font.width(name));
         }
-        final boolean icons = minecraft.getWindow().getGuiScale() >= 4 || widest + 6 > (inner - 2 * TOGGLE_GAP) / 3;
+        final boolean icons = minecraft.getWindow().getGuiScale() >= 4 || widest + 6 > (inner - TOGGLE_GAP) / 2;
         final String phrase = terraEtat();
         // An empty state line takes no room: font.split would still give one blank line
         final List<FormattedCharSequence> etat = phrase.isEmpty() ? List.of() : font.split(Component.literal(phrase), inner);
@@ -991,7 +989,7 @@ public final class BuildModeScreen extends Screen
         return new TerraLayout(icons, etat, height);
     }
 
-    /** The card's one sentence: what the server is doing, what it kept, what the last gesture moved, else nothing. */
+    /** The card's one sentence: what the server is doing, what it kept, else nothing. */
     private static String terraEtat()
     {
         if (TerraTool.occupe())
@@ -1002,12 +1000,6 @@ public final class BuildModeScreen extends Screen
         if (gardees > 0)
         {
             return gardees + (gardees > 1 ? " colonnes gardées" : " colonne gardée") + " : modifiée" + (gardees > 1 ? "s" : "") + " depuis";
-        }
-        // Partie j2 : un geste d'un bloc ne se voyait pas
-        final int deplaces = TerraTool.deplaces();
-        if (deplaces >= 0)
-        {
-            return deplaces == 0 ? "Rien à déplacer ici" : deplaces + (deplaces > 1 ? " blocs déplacés" : " bloc déplacé");
         }
         return "";
     }
@@ -1032,7 +1024,7 @@ public final class BuildModeScreen extends Screen
       final TerraLayout layout)
     {
         int cy = top + 1;
-        final int modeW = (inner - 2 * TOGGLE_GAP) / 3;
+        final int modeW = (inner - TOGGLE_GAP) / 2;
         for (int i = 0; i < MODES.length; i++)
         {
             final Brosse.Mode mode = MODES[i];
@@ -1108,9 +1100,7 @@ public final class BuildModeScreen extends Screen
             return;
         }
         final String refus = TerraTool.refus();
-        final String text = refus != null ? refus
-          : TerraTool.mode() == Brosse.Mode.ELEVER ? "Élever : clic gauche · Creuser : clic droit"
-            : terraIcones ? MODE_NAMES[modeIndex(TerraTool.mode())] : null;
+        final String text = refus != null ? refus : terraIcones ? MODE_NAMES[modeIndex(TerraTool.mode())] : null;
         if (text != null)
         {
             renderHintPlate(graphics, left, centre, y, text, Palette.INK);
@@ -1462,7 +1452,7 @@ public final class BuildModeScreen extends Screen
     }
 
     /**
-     * The brush's keys: Ctrl+Z undoes, Ctrl+Y and Ctrl+Shift+Z redo (read by the letter, so AZERTY's Z works), 1 2 3 pick the
+     * The brush's keys: Ctrl+Z undoes, Ctrl+Y and Ctrl+Shift+Z redo (read by the letter, so AZERTY's Z works), 1 and 2 pick the
      * mode, the up and down arrows and the keypad's + and − change the size. True when the key was the tool's.
      */
     private boolean terraKey(final int keyCode, final int scanCode, final int modifiers)
@@ -1489,7 +1479,6 @@ public final class BuildModeScreen extends Screen
         {
             case GLFW.GLFW_KEY_1, GLFW.GLFW_KEY_KP_1 -> TerraTool.setMode(MODES[0]);
             case GLFW.GLFW_KEY_2, GLFW.GLFW_KEY_KP_2 -> TerraTool.setMode(MODES[1]);
-            case GLFW.GLFW_KEY_3, GLFW.GLFW_KEY_KP_3 -> TerraTool.setMode(MODES[2]);
             case GLFW.GLFW_KEY_UP, GLFW.GLFW_KEY_KP_ADD -> TerraTool.changerTaille(1);
             case GLFW.GLFW_KEY_DOWN, GLFW.GLFW_KEY_KP_SUBTRACT -> TerraTool.changerTaille(-1);
             default ->
@@ -1547,7 +1536,7 @@ public final class BuildModeScreen extends Screen
                 if (BuildMode.forTerra())
                 {
                     // Shift is read now only: held for the whole gesture or not at all
-                    TerraTool.appuyer(0, hasShiftDown(), AerialCamera.ray(mouseX / (double) width, mouseY / (double) height));
+                    TerraTool.appuyer(hasShiftDown());
                 }
                 else if (BuildMode.placed())
                 {
@@ -1581,15 +1570,7 @@ public final class BuildModeScreen extends Screen
         }
         if (button == 1)
         {
-            if (BuildMode.forTerra())
-            {
-                // The right button digs here
-                if (!overUi(mouseX, mouseY))
-                {
-                    TerraTool.appuyer(1, hasShiftDown(), AerialCamera.ray(mouseX / (double) width, mouseY / (double) height));
-                }
-            }
-            else if (!surPanneau(mouseX, mouseY))
+            if (!BuildMode.forTerra() && !surPanneau(mouseX, mouseY))
             {
                 if (BuildMode.forPath())
                 {
@@ -1630,9 +1611,9 @@ public final class BuildModeScreen extends Screen
     @Override
     public boolean mouseReleased(final double mouseX, final double mouseY, final int button)
     {
-        if (button == 0 || button == 1)
+        if (button == 0)
         {
-            TerraTool.relacher(button);
+            TerraTool.relacher();
         }
         if (button == 2)
         {

@@ -121,7 +121,7 @@ public final class Terraformation
     // État par joueur
 
     /** Une passe reçue, revalidée, en attente ; ou la fin d'un geste ({@code fin}). */
-    private record Recue(int geste, boolean debut, boolean fin, int ville, Brosse.Mode mode, int sens, int diametre, int x, int z)
+    private record Recue(int geste, boolean debut, boolean fin, int ville, Brosse.Mode mode, int diametre, int x, int z)
     {
     }
 
@@ -552,8 +552,7 @@ public final class Terraformation
             return;
         }
         final Brosse.Mode mode = p.lisser() ? Brosse.Mode.LISSER : Brosse.Mode.values()[p.mode()];
-        final int sens = p.bouton() == 1 ? -1 : 1;
-        final Recue r = new Recue(p.geste(), p.debut(), false, p.ville(), mode, sens, p.diametre(), p.x(), p.z());
+        final Recue r = new Recue(p.geste(), p.debut(), false, p.ville(), mode, p.diametre(), p.x(), p.z());
         if (p.debut())
         {
             s.gesteRecu = p.geste();
@@ -572,7 +571,7 @@ public final class Terraformation
                 for (int i = 1; i <= n; i++)
                 {
                     final double t = i / (double) (n + 1);
-                    enfiler(s, new Recue(r.geste(), false, false, r.ville(), mode, sens, r.diametre(),
+                    enfiler(s, new Recue(r.geste(), false, false, r.ville(), mode, r.diametre(),
                       (int) Math.round(s.dernierX + dx * t), (int) Math.round(s.dernierZ + dz * t)));
                 }
             }
@@ -590,7 +589,7 @@ public final class Terraformation
             return;
         }
         s.finRecue = true;
-        s.file.add(new Recue(p.geste(), false, true, s.villeRecue, Brosse.Mode.APLANIR, 1, 0, 0, 0));
+        s.file.add(new Recue(p.geste(), false, true, s.villeRecue, Brosse.Mode.APLANIR, 0, 0, 0));
     }
 
     /**
@@ -632,7 +631,7 @@ public final class Terraformation
 
     private static boolean valide(final ServerPlayer player, final TerraPassePayload p)
     {
-        if (p.mode() < 0 || p.mode() >= Brosse.Mode.values().length || p.bouton() < 0 || p.bouton() > 1
+        if (p.mode() < 0 || p.mode() >= Brosse.Mode.values().length
               || p.diametre() < Config.TERRA_BROSSE_MIN.get() || p.diametre() > Config.TERRA_BROSSE_MAX.get())
         {
             return false;
@@ -841,7 +840,7 @@ public final class Terraformation
         {
             return;
         }
-        s.geste = new Geste(r.geste(), level, colony, new Brosse.Geste(r.mode(), r.sens()));
+        s.geste = new Geste(r.geste(), level, colony, new Brosse.Geste(r.mode()));
         s.bloque = false;
         s.gardees = 0;
     }
@@ -928,14 +927,10 @@ public final class Terraformation
         return true;
     }
 
-    /** Sous le pinceau d'Aplanir ou de Lisser, les colonnes que la passe laisse à leur hauteur. Une fois par geste chacune. */
+    /** Sous le pinceau, les colonnes que la passe laisse à leur hauteur. Une fois par geste chacune. */
     private static ArrayDeque<BlockPos> dalles(final Geste g, final Brosse.Passe passe, final int cx, final int cz, final int d)
     {
         final ArrayDeque<BlockPos> dalles = new ArrayDeque<>();
-        if (g.brosse.mode() == Brosse.Mode.ELEVER)
-        {
-            return dalles;
-        }
         passe.cibles().forEach(c -> g.verdies.add(cle(c.x(), c.z())));
         passe.interdites().forEach(p -> g.verdies.add(cle(p.x(), p.z())));
         for (int z = cz - d / 2; z <= cz + d / 2; z++)

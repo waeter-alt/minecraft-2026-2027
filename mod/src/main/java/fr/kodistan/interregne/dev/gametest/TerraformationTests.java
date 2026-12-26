@@ -242,17 +242,30 @@ public final class TerraformationTests
         return j;
     }
 
+    /** Une marche à l'ouest, plus haute de {@code haut} : Aplanir pris là-haut puis glissé vers l'est monte le terrain plat. */
+    private static IntBinaryOperator marche(final int bord, final int haut)
+    {
+        return (dx, dz) -> dx <= bord ? haut : 0;
+    }
+
+    /** Une colonne plus haute d'un bloc : Aplanir pris dessus monte le terrain plat autour. */
+    private static void butte(final Scene s, final int dx, final int dz)
+    {
+        s.level.setBlock(new BlockPos(s.x(dx), s.h, s.z(dz)), Blocks.DIRT.defaultBlockState(), DRAPEAUX);
+        s.level.setBlock(new BlockPos(s.x(dx), s.h + 1, s.z(dz)), Blocks.GRASS_BLOCK.defaultBlockState(), DRAPEAUX);
+    }
+
     // ---------------------------------------------------------------------------------------------------------------
     // Gestes
 
-    private static void passe(final Scene s, final ServerPlayer j, final int geste, final boolean debut, final Brosse.Mode mode, final int bouton,
-      final int d, final int x, final int z)
+    private static void passe(final Scene s, final ServerPlayer j, final int geste, final boolean debut, final Brosse.Mode mode, final int d,
+      final int x, final int z)
     {
-        Terraformation.recevoirPasse(j, new TerraPassePayload(s.ville.getID(), geste, debut, mode.ordinal(), d, bouton, false, x, z));
+        Terraformation.recevoirPasse(j, new TerraPassePayload(s.ville.getID(), geste, debut, mode.ordinal(), d, false, x, z));
     }
 
     /** Un geste entier : une passe par tick sur ces centres (coordonnées relatives à o), la fin, puis l'attente qu'il soit écrit. */
-    private static Script geste(final Script sc, final Scene s, final ServerPlayer j, final Brosse.Mode mode, final int bouton, final int d,
+    private static Script geste(final Script sc, final Scene s, final ServerPlayer j, final Brosse.Mode mode, final int d,
       final int[]... centres)
     {
         final int id = prochainGeste++;
@@ -260,7 +273,7 @@ public final class TerraformationTests
         {
             final boolean debut = k == 0;
             final int[] c = centres[k];
-            sc.faire(() -> passe(s, j == null ? s.joueur() : j, id, debut, mode, bouton, d, s.x(c[0]), s.z(c[1]))).attendre(1);
+            sc.faire(() -> passe(s, j == null ? s.joueur() : j, id, debut, mode, d, s.x(c[0]), s.z(c[1]))).attendre(1);
         }
         return sc.faire(() -> Terraformation.recevoirFin(j == null ? s.joueur() : j, new TerraFinPayload(id))).jusqua(() -> !Terraformation.actif(j == null ? s.joueur() : j));
     }
@@ -282,18 +295,18 @@ public final class TerraformationTests
     @GameTest(template = "empty", batch = "terra_temps_reel", timeoutTicks = 1200)
     public static void passeEcriteEnDeuxTicks(final GameTestHelper helper)
     {
-        final Scene s = scene(helper, "terra_temps_reel", R, R, (dx, dz) -> 0, false);
+        final Scene s = scene(helper, "terra_temps_reel", R, R, (dx, dz) -> dx == 0 && dz == 0 ? 1 : 0, false);
         final int h = s.h;
         final int petit = prochainGeste++;
         final int grand = prochainGeste++;
         final Script sc = new Script();
-        sc.faire(() -> passe(s, s.joueur(), petit, true, Brosse.Mode.ELEVER, 0, 9, s.x(0), s.z(0))).attendre(2)
-          .faire(() -> check(sol(s, 0, 0) == h + 1 && s.level.getBlockState(s.o.atY(h + 1)).is(Blocks.GRASS_BLOCK),
-            "pinceau 9 : la passe n'est pas écrite 2 ticks après (sol " + sol(s, 0, 0) + " au lieu de " + (h + 1) + ")"))
+        sc.faire(() -> passe(s, s.joueur(), petit, true, Brosse.Mode.APLANIR, 9, s.x(0), s.z(0))).attendre(2)
+          .faire(() -> check(sol(s, 3, 0) == h + 1 && s.level.getBlockState(new BlockPos(s.x(3), h + 1, s.z(0))).is(Blocks.GRASS_BLOCK),
+            "pinceau 9 : la passe n'est pas écrite 2 ticks après (sol " + sol(s, 3, 0) + " au lieu de " + (h + 1) + ")"))
           .faire(() -> Terraformation.recevoirFin(s.joueur(), new TerraFinPayload(petit))).jusqua(() -> !Terraformation.actif(s.joueur()))
-          .faire(() -> passe(s, s.joueur(), grand, true, Brosse.Mode.ELEVER, 0, 21, s.x(0), s.z(0))).attendre(5)
-          .faire(() -> check(sol(s, 0, 0) == h + 2 && sol(s, 6, 0) == h + 1,
-            "pinceau 21 : la passe n'est pas écrite 5 ticks après (centre " + sol(s, 0, 0) + ", à 6 colonnes " + sol(s, 6, 0) + ")"))
+          .faire(() -> passe(s, s.joueur(), grand, true, Brosse.Mode.APLANIR, 21, s.x(0), s.z(0))).attendre(5)
+          .faire(() -> check(sol(s, 0, 0) == h + 1 && sol(s, 8, 0) == h + 1 && sol(s, 0, -8) == h + 1,
+            "pinceau 21 : la passe n'est pas écrite 5 ticks après (centre " + sol(s, 0, 0) + ", à 8 colonnes " + sol(s, 8, 0) + ")"))
           .faire(() -> Terraformation.recevoirFin(s.joueur(), new TerraFinPayload(grand))).jusqua(() -> !Terraformation.actif(s.joueur()))
           .faire(() -> check(Terraformation.etat(s.joueur()).annulables() == 2, "deux gestes annulables attendus : " + Terraformation.etat(s.joueur())));
         jouer(s, sc);
@@ -302,6 +315,22 @@ public final class TerraformationTests
     // ---------------------------------------------------------------------------------------------------------------
     // A4 : annuler, rétablir
 
+    /** Où sont les arbres du test, chacun sur une butte d'un bloc. */
+    private static final int[][] ARBRES = {{-12, -14}, {10, -14}, {-12, 6}, {10, 6}, {-1, -4}};
+
+    /** Des rangées de bosses et de creux de 2 blocs, et une butte sous chaque arbre : chaque geste a de quoi changer. */
+    private static int bosses(final int dx, final int dz)
+    {
+        for (final int[] a : ARBRES)
+        {
+            if (Math.abs(dx - a[0]) <= 3 && Math.abs(dz - a[1]) <= 2)
+            {
+                return 1;
+            }
+        }
+        return (Math.floorMod(dx, 11) == 3 ? 2 : 0) - (Math.floorMod(dz, 10) == 4 ? 2 : 0);
+    }
+
     /**
      * 20 gestes de modes mêlés sur un terrain avec arbres, neige, bambou et nid d'abeilles ; 20 annulations rendent le
      * monde d'origine bloc pour bloc (le nid avec son entité) ; 20 rétablissements rendent l'état d'après les gestes.
@@ -309,24 +338,24 @@ public final class TerraformationTests
     @GameTest(template = "empty", batch = "terra_historique", timeoutTicks = 1500)
     public static void vingtGestesAnnulesPuisRetablis(final GameTestHelper helper)
     {
-        final Scene s = scene(helper, "terra_historique", R, R, (dx, dz) -> 0, false);
+        final Scene s = scene(helper, "terra_historique", R, R, TerraformationTests::bosses, false);
         final GameRules.IntegerValue tick = s.level.getGameRules().getRule(GameRules.RULE_RANDOMTICKING);
         final int vitesse = tick.get();
         // Le monde ne doit changer que par les gestes : pas d'herbe qui pousse ni de feuille qui tombe pendant le test
         tick.set(0, s.level.getServer());
         s.menage.add(() -> tick.set(vitesse, s.level.getServer()));
         final int h = s.h;
-        final int[][] arbres = {{-12, -14}, {10, -14}, {-12, 6}, {10, 6}, {-1, -4}};
+        final int[][] arbres = ARBRES;
         for (final int[] a : arbres)
         {
-            check(arbre(s.level, new BlockPos(s.x(a[0]), h + 1, s.z(a[1]))), "mise en place : arbre non posé en " + a[0] + "," + a[1]);
+            check(arbre(s.level, new BlockPos(s.x(a[0]), h + 2, s.z(a[1]))), "mise en place : arbre non posé en " + a[0] + "," + a[1]);
         }
-        final BlockPos nid = new BlockPos(s.x(arbres[0][0] + 1), h + 2, s.z(arbres[0][1]));
+        final BlockPos nid = new BlockPos(s.x(arbres[0][0] + 1), h + 3, s.z(arbres[0][1]));
         s.level.setBlock(nid, Blocks.BEE_NEST.defaultBlockState(), Block.UPDATE_ALL);
         check(s.level.getBlockEntity(nid) instanceof BeehiveBlockEntity, "mise en place : nid sans entité");
         for (int y = 1; y <= 5; y++)
         {
-            s.level.setBlock(new BlockPos(s.x(arbres[1][0] + 3), h + y, s.z(arbres[1][1] + 1)), Blocks.BAMBOO.defaultBlockState(), DRAPEAUX);
+            s.level.setBlock(new BlockPos(s.x(arbres[1][0] + 3), h + 1 + y, s.z(arbres[1][1] + 1)), Blocks.BAMBOO.defaultBlockState(), DRAPEAUX);
         }
         for (final int[] a : arbres)
         {
@@ -352,10 +381,10 @@ public final class TerraformationTests
         {
             final int x = a[0];
             final int z = a[1];
-            geste(sc, s, s.joueur(), Brosse.Mode.ELEVER, 0, 5, new int[] {x, z}, new int[] {x, z}, new int[] {x, z}, new int[] {x, z});
-            geste(sc, s, s.joueur(), Brosse.Mode.APLANIR, 0, 7, new int[] {x, z}, new int[] {x + 2, z}, new int[] {x + 3, z + 1}, new int[] {x + 5, z});
-            geste(sc, s, s.joueur(), Brosse.Mode.ELEVER, 1, 3, new int[] {x, z + 5}, new int[] {x, z + 5}, new int[] {x, z + 5}, new int[] {x, z + 5});
-            geste(sc, s, s.joueur(), Brosse.Mode.LISSER, 0, 5, new int[] {x, z + 5}, new int[] {x + 1, z + 5}, new int[] {x, z + 6}, new int[] {x, z + 5});
+            geste(sc, s, s.joueur(), Brosse.Mode.APLANIR, 7, new int[] {x + 5, z}, new int[] {x + 3, z + 1}, new int[] {x + 2, z}, new int[] {x, z});
+            geste(sc, s, s.joueur(), Brosse.Mode.APLANIR, 3, new int[] {x, z + 8}, new int[] {x, z + 7}, new int[] {x, z + 6}, new int[] {x, z + 5});
+            geste(sc, s, s.joueur(), Brosse.Mode.LISSER, 5, new int[] {x, z + 5}, new int[] {x + 1, z + 5}, new int[] {x, z + 6}, new int[] {x, z + 5});
+            geste(sc, s, s.joueur(), Brosse.Mode.LISSER, 7, new int[] {x, z + 8}, new int[] {x, z + 8}, new int[] {x, z + 8}, new int[] {x, z + 8});
         }
         sc.faire(() -> {
             check(Terraformation.etat(s.joueur()).annulables() == 20, "20 gestes annulables attendus : " + Terraformation.etat(s.joueur()));
@@ -394,9 +423,9 @@ public final class TerraformationTests
     @GameTest(template = "empty", batch = "terra_annuler_nature", timeoutTicks = 1200)
     public static void annulationMalgreLaNature(final GameTestHelper helper)
     {
-        final Scene s = scene(helper, "terra_annuler_nature", R, R, (dx, dz) -> 0, false);
+        final Scene s = scene(helper, "terra_annuler_nature", R, R, marche(-6, 2), false);
         final Script sc = new Script();
-        geste(sc, s, s.joueur(), Brosse.Mode.ELEVER, 0, 9, new int[] {0, 0}, new int[] {0, 0});
+        geste(sc, s, s.joueur(), Brosse.Mode.APLANIR, 9, new int[] {-6, 0}, new int[] {0, 0});
         sc.faire(() -> {
             check(sol(s, 0, 0) > s.h && sol(s, 1, 0) > s.h && sol(s, 0, 1) > s.h, "mise en place : sol non monté");
             s.level.setBlock(new BlockPos(s.x(0), sol(s, 0, 0), s.z(0)), Blocks.DIRT.defaultBlockState(), DRAPEAUX);
@@ -461,7 +490,7 @@ public final class TerraformationTests
             }
             s.level.setBlock(new BlockPos(s.x(0), s.h, s.z(0)), Blocks.IRON_ORE.defaultBlockState(), DRAPEAUX);
         });
-        geste(sc, s, s.joueur(), Brosse.Mode.APLANIR, 0, 9, new int[] {0, 0}, new int[] {0, 0});
+        geste(sc, s, s.joueur(), Brosse.Mode.APLANIR, 9, new int[] {0, 0}, new int[] {0, 0});
         sc.faire(() -> check(s.level.getBlockState(new BlockPos(s.x(1), s.h, s.z(1))).is(Blocks.GRASS_BLOCK), "la dalle est restée en pierre"));
         sc.faire(() -> check(s.level.getBlockState(new BlockPos(s.x(0), s.h, s.z(0))).is(Blocks.GRASS_BLOCK), "un minerai est resté à nu dans l'herbe"));
         histoire(sc, s, s.joueur(), false);
@@ -476,15 +505,12 @@ public final class TerraformationTests
     @GameTest(template = "empty", batch = "terra_annuler_garde", timeoutTicks = 1200)
     public static void annulationGardeLesColonnesBaties(final GameTestHelper helper)
     {
-        final Scene s = scene(helper, "terra_annuler_garde", R, R, (dx, dz) -> 0, false);
+        final Scene s = scene(helper, "terra_annuler_garde", R, R, marche(-8, 4), false);
         final int h = s.h;
-        final int[] c = {0, 0};
-        final int[][] tenu = new int[12][];
-        java.util.Arrays.fill(tenu, c);
         final BoundingBox[] boite = new BoundingBox[1];
         final int[] temoin = new int[1];
         final Script sc = new Script();
-        geste(sc, s, s.joueur(), Brosse.Mode.ELEVER, 0, 15, tenu);
+        geste(sc, s, s.joueur(), Brosse.Mode.APLANIR, 15, new int[] {-8, 0}, new int[] {-4, 0}, new int[] {0, 0});
         sc.faire(() -> {
             check(sol(s, 0, 0) >= h + 3, "mise en place : le geste n'a pas monté le centre de 3 (" + (sol(s, 0, 0) - h) + ")");
             check(sol(s, -3, 3) > h && sol(s, -3, -3) > h && sol(s, -4, 0) > h, "mise en place : colonnes témoins non montées");
@@ -527,16 +553,16 @@ public final class TerraformationTests
     @GameTest(template = "empty", batch = "terra_hors_ville", timeoutTicks = 1200)
     public static void horsVilleIgnore(final GameTestHelper helper)
     {
-        final Scene s = scene(helper, "terra_hors_ville", R, R, (dx, dz) -> 0, false);
+        final Scene s = scene(helper, "terra_hors_ville", R, R, (dx, dz) -> dx == 0 && dz == 0 ? 0 : 1, false);
         final int loin = 150;
         check(!s.ville.isCoordInColony(s.level, new BlockPos(s.x(0), 0, s.z(loin))), "mise en place : le centre lointain est dans la ville");
         final Script sc = new Script();
         final int id = prochainGeste++;
-        sc.faire(() -> passe(s, s.joueur(), id, true, Brosse.Mode.ELEVER, 0, 9, s.x(0), s.z(loin))).attendre(1)
-          .faire(() -> passe(s, s.joueur(), id, false, Brosse.Mode.ELEVER, 0, 9, s.x(0), s.z(0))).attendre(3)
+        sc.faire(() -> passe(s, s.joueur(), id, true, Brosse.Mode.APLANIR, 9, s.x(0), s.z(loin))).attendre(1)
+          .faire(() -> passe(s, s.joueur(), id, false, Brosse.Mode.APLANIR, 9, s.x(0), s.z(0))).attendre(3)
           .faire(() -> {
               check(!Terraformation.actif(s.joueur()) && Terraformation.etat(s.joueur()).annulables() == 0, "passe hors ville acceptée");
-              check(sol(s, 0, 0) == s.h, "la suite d'un geste refusé a écrit");
+              check(sol(s, 0, 0) == s.h && sol(s, 1, 0) == s.h + 1, "la suite d'un geste refusé a écrit");
           });
         jouer(s, sc);
     }
@@ -545,11 +571,11 @@ public final class TerraformationTests
     @GameTest(template = "empty", batch = "terra_bloc_joueur", timeoutTicks = 1200)
     public static void blocDeJoueurIntact(final GameTestHelper helper)
     {
-        final Scene s = scene(helper, "terra_bloc_joueur", R, R, (dx, dz) -> 0, false);
+        final Scene s = scene(helper, "terra_bloc_joueur", R, R, marche(-5, 1), false);
         final BlockPos planche = new BlockPos(s.x(1), s.h + 1, s.z(0));
         s.level.setBlock(planche, Blocks.OAK_PLANKS.defaultBlockState(), DRAPEAUX);
         final Script sc = new Script();
-        geste(sc, s, s.joueur(), Brosse.Mode.ELEVER, 0, 7, new int[] {0, 0}, new int[] {0, 0});
+        geste(sc, s, s.joueur(), Brosse.Mode.APLANIR, 7, new int[] {-5, 0}, new int[] {0, 0});
         sc.faire(() -> {
             check(s.level.getBlockState(planche).is(Blocks.OAK_PLANKS) && s.level.getBlockState(planche.below()).is(Blocks.GRASS_BLOCK)
                     && s.level.getBlockState(planche.above()).isAir(), "le bloc de joueur ou son sol a changé");
@@ -576,9 +602,9 @@ public final class TerraformationTests
         }
         final Script sc = new Script();
         // La moitié d'abord : l'eau qui reste doit tenir
-        geste(sc, s, s.joueur(), Brosse.Mode.APLANIR, 0, 7, new int[] {-6, 0}, new int[] {-3, 0});
+        geste(sc, s, s.joueur(), Brosse.Mode.APLANIR, 7, new int[] {-6, 0}, new int[] {-3, 0});
         sc.attendre(30).faire(() -> check(horsBassin(s) == 0, horsBassin(s) + " blocs d'eau hors du bassin"));
-        geste(sc, s, s.joueur(), Brosse.Mode.APLANIR, 0, 13, new int[] {-8, 0}, new int[] {0, 0});
+        geste(sc, s, s.joueur(), Brosse.Mode.APLANIR, 13, new int[] {-8, 0}, new int[] {0, 0});
         sc.attendre(30).faire(() -> {
             for (int dx = -4; dx <= 4; dx++)
             {
@@ -604,13 +630,13 @@ public final class TerraformationTests
         return n;
     }
 
-    /** « Boucher un trou gênant » : 10 blocs de fond (le plus que la scène permet), un geste, à fleur et plein jusqu'en bas. */
+    /** « Boucher un trou gênant » : 10 blocs de fond (le plus que la scène permet), un geste depuis son bord, à fleur et plein jusqu'en bas. */
     @GameTest(template = "empty", batch = "terra_trou", timeoutTicks = 1200)
     public static void trouBoucheEnUnGeste(final GameTestHelper helper)
     {
         final Scene s = scene(helper, "terra_trou", R, R, (dx, dz) -> dx * dx + dz * dz <= 25 ? -10 : 0, false);
         final Script sc = new Script();
-        geste(sc, s, s.joueur(), Brosse.Mode.ELEVER, 0, 13, new int[] {0, 0}, new int[] {3, 0}, new int[] {-3, 1}, new int[] {0, -3});
+        geste(sc, s, s.joueur(), Brosse.Mode.APLANIR, 13, new int[] {-9, 0}, new int[] {-4, 0}, new int[] {0, 0}, new int[] {4, 0});
         sc.faire(() -> {
             for (int dx = -10; dx <= 10; dx++)
             {
@@ -627,16 +653,13 @@ public final class TerraformationTests
         jouer(s, sc);
     }
 
-    /** Une montagne faite à l'outil, tenue longtemps, redevient plate avec Aplanir ; aucune colonne ne reste dressée. */
+    /** Une montagne très raide redevient plate avec Aplanir pris à son pied ; aucune colonne ne reste dressée. */
     @GameTest(template = "empty", batch = "terra_montagne", timeoutTicks = 1200)
     public static void montagneRaideAplanie(final GameTestHelper helper)
     {
-        final Scene s = scene(helper, "terra_montagne", R, R, (dx, dz) -> 0, false);
+        final Scene s = scene(helper, "terra_montagne", R, R, (dx, dz) -> Math.max(0, 15 - 3 * Math.max(Math.abs(dx), Math.abs(dz))), false);
         final Script sc = new Script();
-        final int[][] tenu = new int[26][];
-        java.util.Arrays.fill(tenu, new int[] {0, 0});
-        geste(sc, s, s.joueur(), Brosse.Mode.ELEVER, 0, 7, tenu);
-        sc.faire(() -> check(sol(s, 0, 0) >= s.h + 13, "aucune limite de hauteur attendue : + " + (sol(s, 0, 0) - s.h)));
+        sc.faire(() -> check(sol(s, 0, 0) == s.h + 15, "mise en place : montagne de " + (sol(s, 0, 0) - s.h)));
         final List<int[]> balayage = new ArrayList<>();
         for (int dz = -16; dz <= 16; dz += 8)
         {
@@ -645,7 +668,7 @@ public final class TerraformationTests
                 balayage.add(new int[] {dx, dz});
             }
         }
-        geste(sc, s, s.joueur(), Brosse.Mode.APLANIR, 0, 13, balayage.toArray(new int[0][]));
+        geste(sc, s, s.joueur(), Brosse.Mode.APLANIR, 13, balayage.toArray(new int[0][]));
         sc.faire(() -> {
             for (int dx = -16; dx <= 16; dx++)
             {
@@ -673,14 +696,18 @@ public final class TerraformationTests
         check(bord >= 2 && bord + 6 < R, "mise en place : boîte de la maison " + boite);
         final Script sc = new Script();
         // Niveau 0 : en chantier
-        geste(sc, s, s.joueur(), Brosse.Mode.ELEVER, 0, 9, new int[] {bord + 2, 0}, new int[] {bord + 2, 0});
+        butte(s, bord + 2, 0);
+        geste(sc, s, s.joueur(), Brosse.Mode.APLANIR, 9, new int[] {bord + 2, 0}, new int[] {bord + 2, 0});
         sc.faire(() -> {
             check(sol(s, bord, 0) == h, "le plan d'un bâtiment en chantier a bougé");
-            check(sol(s, bord + 2, 0) == h + 1, "le terrain à côté du chantier n'est pas monté : " + (sol(s, bord + 2, 0) - h));
+            check(sol(s, bord + 3, 0) == h + 1, "le terrain à côté du chantier n'est pas monté : " + (sol(s, bord + 3, 0) - h));
         });
         histoire(sc, s, s.joueur(), false);
-        sc.faire(() -> maison.setBuildingLevel(1));
-        geste(sc, s, s.joueur(), Brosse.Mode.ELEVER, 0, 15, new int[] {0, 0}, new int[] {0, 0});
+        sc.faire(() -> {
+            maison.setBuildingLevel(1);
+            butte(s, 3, 3);
+        });
+        geste(sc, s, s.joueur(), Brosse.Mode.APLANIR, 15, new int[] {3, 3}, new int[] {0, 0});
         sc.faire(() -> {
             for (final int[] c : new int[][] {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}})
             {
@@ -697,14 +724,14 @@ public final class TerraformationTests
     @GameTest(template = "empty", batch = "terra_chantier", timeoutTicks = 1200)
     public static void colonneDeChantierIntacte(final GameTestHelper helper)
     {
-        final Scene s = scene(helper, "terra_chantier", R, R, (dx, dz) -> 0, false);
+        final Scene s = scene(helper, "terra_chantier", R, R, marche(-6, 1), false);
         final List<Sol.Cible> cibles = List.of(new Sol.Cible(s.x(1), s.z(0), s.h, s.h - 2, Sol.Nature.PLATEFORME, false),
           new Sol.Cible(s.x(2), s.z(0), s.h, s.h - 2, Sol.Nature.PLATEFORME, false));
         final Terrassier.Travail chantier = new Terrassier.Travail(s.level, cibles, s.h - 2, -1, null);
         s.menage.add(() -> chantier.avancer(Integer.MAX_VALUE));
         check(Terrassier.occupe(s.level, s.x(1), s.z(0)), "mise en place : la colonne du chantier n'est pas occupée");
         final Script sc = new Script();
-        geste(sc, s, s.joueur(), Brosse.Mode.ELEVER, 0, 9, new int[] {0, 0}, new int[] {0, 0});
+        geste(sc, s, s.joueur(), Brosse.Mode.APLANIR, 9, new int[] {-6, 0}, new int[] {0, 0});
         sc.faire(() -> {
             check(sol(s, 1, 0) == s.h && sol(s, 2, 0) == s.h, "une colonne du chantier a bougé");
             check(sol(s, -1, 0) == s.h + 1, "la colonne libre n'est pas montée");
@@ -716,7 +743,7 @@ public final class TerraformationTests
     @GameTest(template = "empty", batch = "terra_vivants", timeoutTicks = 1200)
     public static void aucunObjetEtPersonneEnseveli(final GameTestHelper helper)
     {
-        final Scene s = scene(helper, "terra_vivants", R, R, (dx, dz) -> 0, false);
+        final Scene s = scene(helper, "terra_vivants", R, R, marche(-8, 3), false);
         final int h = s.h;
         for (int dx = -4; dx <= 4; dx++)
         {
@@ -734,8 +761,7 @@ public final class TerraformationTests
         s.menage.add(vache::discard);
         s.joueur().teleportTo(s.x(-1) + 0.5, h + 1, s.z(0) + 0.5);
         final Script sc = new Script();
-        geste(sc, s, s.joueur(), Brosse.Mode.ELEVER, 0, 9, new int[] {0, 0}, new int[] {0, 0}, new int[] {0, 0}, new int[] {0, 0}, new int[] {0, 0},
-          new int[] {0, 0}, new int[] {0, 0}, new int[] {0, 0}, new int[] {0, 0});
+        geste(sc, s, s.joueur(), Brosse.Mode.APLANIR, 9, new int[] {-8, 0}, new int[] {0, 0});
         sc.faire(() -> {
             check(sol(s, 0, 0) >= h + 2, "mise en place : le centre n'est pas monté de 2");
             check(vache.getY() >= sol(s, 1, 1) + 1 - 0.01, "vache ensevelie : y " + vache.getY() + ", sol " + sol(s, 1, 1));
@@ -753,21 +779,21 @@ public final class TerraformationTests
     @GameTest(template = "empty", batch = "terra_deconnexion", timeoutTicks = 1200)
     public static void gesteCoupeParUneDeconnexion(final GameTestHelper helper)
     {
-        final Scene s = scene(helper, "terra_deconnexion", R, R, (dx, dz) -> 0, false);
+        final Scene s = scene(helper, "terra_deconnexion", R, R, marche(-6, 3), false);
         final int h = s.h;
         final GameProfile profil = s.joueur().getGameProfile();
         final int premier = prochainGeste++;
         final Script sc = new Script();
-        for (int k = 0; k < 10; k++)
+        for (int k = 0; k < 7; k++)
         {
-            final boolean debut = k == 0;
-            sc.faire(() -> passe(s, s.joueur(), premier, debut, Brosse.Mode.ELEVER, 0, 3, s.x(0), s.z(0))).attendre(1);
+            final int dx = k - 6;
+            sc.faire(() -> passe(s, s.joueur(), premier, dx == -6, Brosse.Mode.APLANIR, 3, s.x(dx), s.z(0))).attendre(1);
         }
         final int[] coupe = new int[1];
         sc.faire(() -> {
             // Encore deux passes en file au moment de partir
-            passe(s, s.joueur(), premier, false, Brosse.Mode.ELEVER, 0, 3, s.x(0), s.z(0));
-            passe(s, s.joueur(), premier, false, Brosse.Mode.ELEVER, 0, 3, s.x(0), s.z(0));
+            passe(s, s.joueur(), premier, false, Brosse.Mode.APLANIR, 3, s.x(2), s.z(0));
+            passe(s, s.joueur(), premier, false, Brosse.Mode.APLANIR, 3, s.x(4), s.z(0));
             ArenaSessionTests.leave(s.joueur());
             coupe[0] = sol(s, 0, 0);
             check(coupe[0] > h + 2, "mise en place : le centre n'est monté que de " + (coupe[0] - h));
@@ -777,8 +803,8 @@ public final class TerraformationTests
             revenu.moveTo(s.o.getX() + 0.5, h + 30, s.o.getZ() + 0.5);
             s.joueurs.set(0, revenu);
         });
-        geste(sc, s, null, Brosse.Mode.ELEVER, 0, 3, new int[] {0, 0}, new int[] {0, 0}, new int[] {0, 0});
-        sc.faire(() -> check(sol(s, 0, 0) > coupe[0], "le joueur revenu ne peut plus rien changer"));
+        geste(sc, s, null, Brosse.Mode.APLANIR, 3, new int[] {-6, 0}, new int[] {10, 0});
+        sc.faire(() -> check(sol(s, 10, 0) == h + 3, "le joueur revenu ne peut plus rien changer"));
         jouer(s, sc);
     }
 
@@ -796,7 +822,7 @@ public final class TerraformationTests
         }
         final int id = prochainGeste++;
         final Script sc = new Script();
-        sc.faire(() -> passe(s, s.joueur(), id, true, Brosse.Mode.APLANIR, 0, 3, s.x(0), s.z(0))).attendre(3).faire(() -> {
+        sc.faire(() -> passe(s, s.joueur(), id, true, Brosse.Mode.APLANIR, 3, s.x(0), s.z(0))).attendre(3).faire(() -> {
             check(Terraformation.etat(s.joueur()).bloque(), "le bit bloque n'est pas levé");
             check(Terraformation.etat(s.joueur()).raison() == Brosse.Raison.CONSTRUCTION.ordinal(), "raison " + Terraformation.etat(s.joueur()).raison());
         }).faire(() -> Terraformation.recevoirFin(s.joueur(), new TerraFinPayload(id))).jusqua(() -> !Terraformation.actif(s.joueur()));
@@ -814,7 +840,7 @@ public final class TerraformationTests
         final int id = prochainGeste++;
         final Script sc = new Script();
         sc.faire(() -> check(!Tutorial.entry(s.level.getServer(), s.ville).actions().contains(Parcours.TERRASSEMENT), "mise en place : étape déjà faite"))
-          .faire(() -> passe(s, s.joueur(), id, true, Brosse.Mode.APLANIR, 0, 5, s.x(0), s.z(0))).attendre(2)
+          .faire(() -> passe(s, s.joueur(), id, true, Brosse.Mode.APLANIR, 5, s.x(0), s.z(0))).attendre(2)
           .faire(() -> check(Tutorial.entry(s.level.getServer(), s.ville).actions().contains(Parcours.TERRASSEMENT), "l'étape n'est pas validée par la première passe"))
           .faire(() -> Terraformation.recevoirFin(s.joueur(), new TerraFinPayload(id))).jusqua(() -> !Terraformation.actif(s.joueur()))
           .faire(() -> check(Terraformation.etat(s.joueur()).annulables() == 0 && sol(s, 0, 0) == s.h, "un geste sans effet a été empilé ou a écrit"));
@@ -824,7 +850,7 @@ public final class TerraformationTests
     // ---------------------------------------------------------------------------------------------------------------
     // A6 : charge
 
-    /** Le plus gros pinceau tenu 30 s par deux joueurs sur de l'herbe : temps maximal d'un tick de l'outil dans le journal du serveur. */
+    /** Le pinceau 21 tenu 30 s par deux joueurs, l'un en Aplanir, l'autre en Lisser, sur des bosses : temps maximal d'un tick de l'outil dans le journal du serveur. */
     @GameTest(template = "empty", batch = "terra_tenu_herbe", timeoutTicks = 4000)
     public static void pinceau21TenuTrenteSecondesSurHerbe(final GameTestHelper helper)
     {
@@ -848,7 +874,8 @@ public final class TerraformationTests
 
     private static void tenu(final GameTestHelper helper, final String nom, final boolean foret)
     {
-        final Scene s = scene(helper, nom, 44, R, (dx, dz) -> 0, false);
+        // Des bosses de 6 tous les 8 blocs : sur du plat, ni Aplanir ni Lisser n'auraient rien à faire
+        final Scene s = scene(helper, nom, 44, R, (dx, dz) -> (int) Math.round(3 + 3 * Math.sin(dx * Math.PI / 4) * Math.cos(dz * Math.PI / 4)), false);
         final ServerPlayer b = membre(s, nom + "_b");
         int arbres = 0;
         if (foret)
@@ -857,7 +884,8 @@ public final class TerraformationTests
             {
                 for (int dz = -21; dz <= 21; dz += 6)
                 {
-                    arbres += arbre(s.level, new BlockPos(s.x(dx + (dz / 6 & 1) * 3), s.h + 1, s.z(dz))) ? 1 : 0;
+                    final int x = dx + (dz / 6 & 1) * 3;
+                    arbres += arbre(s.level, new BlockPos(s.x(x), sol(s, x, dz) + 1, s.z(dz))) ? 1 : 0;
                 }
             }
             check(arbres > 80, "mise en place : " + arbres + " arbres seulement");
@@ -872,11 +900,12 @@ public final class TerraformationTests
         {
             final boolean debut = t == 0;
             final double angle = t * 2 * Math.PI / 80;
-            final int ox = (int) Math.round(3 * Math.cos(angle));
+            // Le cercle avance pendant les 30 s : il reste toujours du relief neuf à façonner
+            final int ox = (int) Math.round(3 * Math.cos(angle)) + t * 10 / duree;
             final int oz = (int) Math.round(3 * Math.sin(angle));
             sc.faire(() -> {
-                passe(s, s.joueur(), idA, debut, Brosse.Mode.ELEVER, 0, 21, s.x(-16 + ox), s.z(oz));
-                passe(s, b, idB, debut, Brosse.Mode.ELEVER, 1, 21, s.x(16 - ox), s.z(-oz));
+                passe(s, s.joueur(), idA, debut, Brosse.Mode.APLANIR, 21, s.x(-22 + ox), s.z(oz));
+                passe(s, b, idB, debut, Brosse.Mode.LISSER, 21, s.x(22 - ox), s.z(-oz));
             }).attendre(1);
         }
         sc.faire(() -> {
@@ -890,10 +919,26 @@ public final class TerraformationTests
             check(m[3] <= LENTS_TOLERES, m[3] + " ticks au-delà de 15 ms, " + LENTS_TOLERES + " au plus (conception 2.5)");
             check(m[0] < GEL_NS, "l'outil a pris " + String.format(java.util.Locale.ROOT, "%.1f", m[0] / 1e6) + " ms en un tick : gel");
             check(Terraformation.etat(s.joueur()).annulables() == 1 && Terraformation.etat(b).annulables() == 1, "les deux gestes tenus doivent être annulables");
-            check(sol(s, -16, 0) > s.h + 6 && sol(s, 16, 0) < s.h - 6, "les gestes tenus n'ont presque rien fait : " + (sol(s, -16, 0) - s.h) + ", "
-                                                                     + (sol(s, 16, 0) - s.h));
+            check(ecart(s, -26, -10) == 0 && ecart(s, 10, 26) <= 3, "les gestes tenus n'ont presque rien fait : relief restant " + ecart(s, -26, -10)
+                                                                      + " (Aplanir), " + ecart(s, 10, 26) + " (Lisser), 6 au départ");
         });
         jouer(s, sc);
+    }
+
+    /** Du plus bas au plus haut sol, sur la bande du milieu entre ces deux colonnes. */
+    private static int ecart(final Scene s, final int de, final int a)
+    {
+        int bas = Integer.MAX_VALUE;
+        int haut = Integer.MIN_VALUE;
+        for (int dx = de; dx <= a; dx++)
+        {
+            for (int dz = -8; dz <= 8; dz++)
+            {
+                bas = Math.min(bas, sol(s, dx, dz));
+                haut = Math.max(haut, sol(s, dx, dz));
+            }
+        }
+        return haut - bas;
     }
 
     // ---------------------------------------------------------------------------------------------------------------

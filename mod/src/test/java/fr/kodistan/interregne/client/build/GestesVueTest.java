@@ -93,10 +93,9 @@ class GestesVueTest
     void leTerrainGardeSesTouches()
     {
         assertEquals(List.of(
-          new Ligne("Clic gauche", "Élever"),
-          new Ligne("Clic droit", "Creuser"),
+          new Ligne("Clic maintenu", "Façonner"),
           new Ligne("Maj clic", "Lisser"),
-          new Ligne("1 2 3", "Mode"),
+          new Ligne("1 2", "Mode"),
           new Ligne("Ctrl molette", "Taille"),
           new Ligne("↑↓", "Taille"),
           new Ligne("Ctrl Z", "Annuler"),
@@ -107,8 +106,7 @@ class GestesVueTest
           new Ligne("ZQSD", "Caméra"),
           new Ligne("Clic molette", "Orbiter"),
           new Ligne("Molette", "Zoom"),
-          new Ligne("Échap", "Quitter")), GestesVue.lignes(Etat.ELEVER, 0, "ZQSD"));
-        assertTrue(GestesVue.lignes(Etat.APLANIR, 0, "ZQSD").contains(new Ligne("Clic maintenu", "Façonner")));
+          new Ligne("Échap", "Quitter")), GestesVue.lignes(Etat.APLANIR, 0, "ZQSD"));
         assertFalse(GestesVue.agit(Etat.LISSER, Geste.MAJ_CLIC));
     }
 

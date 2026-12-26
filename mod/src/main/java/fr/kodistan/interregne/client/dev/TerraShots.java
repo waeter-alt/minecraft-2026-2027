@@ -61,7 +61,10 @@ import java.util.function.Predicate;
  * handlers: {@code terra-contour-plat}, {@code terra-pente}, {@code terra-foret} (oaks planted around), {@code terra-nuit}
  * (the slope at midnight): the outline before any click; {@code terra-aplanir} (a gesture done, the outline over its
  * result), {@code terra-aplanir-cible} (a gesture still held: the ring at the height aimed at), {@code terra-lisser} (on the
- * slope's eastern cliff), {@code terra-elever}, {@code terra-creuser} (left and right button held three seconds on the flat),
+ * slope's eastern cliff), {@code terra-lisser-raide} (on the slope of 2 a block), {@code terra-trou}, {@code terra-faille} (a hole
+ * and a fault ten blocks deep, {@code -avant} untouched, then flattened from their edge), {@code terra-trou-lisse} (the smoothing
+ * alone on a smaller hole), {@code terra-gros} (the size 33 brush dragged over the steep slope: the log says how many ticks the
+ * ground was late),
  * {@code terra-bloque} (the brush at the edge of deep water, and the red outline of a pass the server refused, forced), {@code terra-shaders} (the slope by day under Solas, turned off after the capture);</li>
  * <li>{@code aerienne-jour}, {@code aerienne-nuit}, {@code aerienne-nuit-pluie}: the same framing over the town, at noon, at
  * midnight, at midnight under a thunderstorm; {@code temoin-nuit-pluie}: the same scene seen from the same place outside the
@@ -85,8 +88,14 @@ public final class TerraShots
 
     private enum Profil
     {
-        PLAT, PENTE, MUR, RAIDE, EAU
+        PLAT, PENTE, MUR, RAIDE, EAU,
+        /** Dug in the flat square: a round hole, a fault from one side to the other, a smaller hole. */
+        TROU, FAILLE, CUVETTE
     }
+
+    /** The profiles that need a square of their own. */
+    private static final int NB_CARRES = Profil.TROU.ordinal();
+    private static final int FOND = 10;
 
     private record Etape(int tick, Runnable action)
     {
@@ -149,12 +158,20 @@ public final class TerraShots
         // The brush: nothing clicked (outline only), a gesture done, a gesture still held
         targets.add(new UiScenarios.Target("terra-contour-plat", 60, () -> outil(scene(Profil.PLAT, Brosse.Mode.APLANIR, 9)), pose));
         targets.add(new UiScenarios.Target("terra-pente", 60, () -> outil(scene(Profil.PENTE, Brosse.Mode.APLANIR, 13)), pose));
-        targets.add(new UiScenarios.Target("terra-foret", 60, () -> outil(scene(Profil.PLAT, Brosse.Mode.ELEVER, 13).avecForet()), pose));
-        targets.add(new UiScenarios.Target("terra-aplanir", 110, () -> outil(scene(Profil.PENTE, Brosse.Mode.APLANIR, 11).geste(0, 50, 6)), pose));
-        targets.add(new UiScenarios.Target("terra-aplanir-cible", 90, () -> outil(scene(Profil.PENTE, Brosse.Mode.APLANIR, 11).geste(0, -1, 6)), pose));
-        targets.add(new UiScenarios.Target("terra-lisser", 110, () -> outil(scene(Profil.PENTE, Brosse.Mode.LISSER, 11).geste(0, 50, 0).surFalaise()), pose));
-        targets.add(new UiScenarios.Target("terra-elever", 110, () -> outil(scene(Profil.PLAT, Brosse.Mode.ELEVER, 9).geste(0, 60, 0)), pose));
-        targets.add(new UiScenarios.Target("terra-creuser", 110, () -> outil(scene(Profil.PLAT, Brosse.Mode.ELEVER, 9).geste(1, 60, 0)), pose));
+        targets.add(new UiScenarios.Target("terra-foret", 60, () -> outil(scene(Profil.PLAT, Brosse.Mode.APLANIR, 13).avecForet()), pose));
+        targets.add(new UiScenarios.Target("terra-aplanir", 110, () -> outil(scene(Profil.PENTE, Brosse.Mode.APLANIR, 11).geste(50, 6)), pose));
+        targets.add(new UiScenarios.Target("terra-aplanir-cible", 90, () -> outil(scene(Profil.PENTE, Brosse.Mode.APLANIR, 11).geste(-1, 6)), pose));
+        targets.add(new UiScenarios.Target("terra-lisser", 110, () -> outil(scene(Profil.PENTE, Brosse.Mode.LISSER, 11).geste(50, 0).surFalaise()), pose));
+        targets.add(new UiScenarios.Target("terra-raide-avant", 60, () -> outil(scene(Profil.RAIDE, Brosse.Mode.LISSER, 21)), pose));
+        targets.add(new UiScenarios.Target("terra-lisser-raide", 130, () -> outil(scene(Profil.RAIDE, Brosse.Mode.LISSER, 21).geste(80, 0)), pose));
+        for (final Profil creux : new Profil[] {Profil.TROU, Profil.FAILLE})
+        {
+            final String nom = "terra-" + creux.name().toLowerCase(java.util.Locale.ROOT);
+            targets.add(new UiScenarios.Target(nom + "-avant", 60, () -> outil(scene(creux, Brosse.Mode.APLANIR, 17)), pose));
+            targets.add(new UiScenarios.Target(nom, 140, () -> outil(scene(creux, Brosse.Mode.APLANIR, 17).geste(84, 20)), pose));
+        }
+        targets.add(new UiScenarios.Target("terra-trou-lisse", 130, () -> outil(scene(Profil.CUVETTE, Brosse.Mode.LISSER, 21).geste(80, 0)), pose));
+        targets.add(new UiScenarios.Target("terra-gros", 130, () -> outil(scene(Profil.RAIDE, Brosse.Mode.APLANIR, 33).geste(-1, 16)), pose));
         targets.add(new UiScenarios.Target("terra-bloque", 60, () -> outil(scene(Profil.EAU, Brosse.Mode.APLANIR, 13).auBord()), pose));
         // In the town hall's yard (its extent at the highest level, kept by the server): hatched red columns, red outline, held
         targets.add(new UiScenarios.Target("terra-nuit", 60, () -> outil(scene(Profil.PENTE, Brosse.Mode.APLANIR, 13).deNuit()), pose));
@@ -180,7 +197,7 @@ public final class TerraShots
         {
             R = cote;
             chercher(colony);
-            if (CARRES.size() == Profil.values().length)
+            if (CARRES.size() == NB_CARRES)
             {
                 break;
             }
@@ -224,7 +241,7 @@ public final class TerraShots
                 continue;
             }
             CARRES.add(new BlockPos(cx, 0, cz));
-            if (CARRES.size() == Profil.values().length)
+            if (CARRES.size() == NB_CARRES)
             {
                 break;
             }
@@ -256,7 +273,7 @@ public final class TerraShots
 
     private static BlockPos carre(final Profil profil)
     {
-        return CARRES.get(Math.min(profil.ordinal(), CARRES.size() - 1));
+        return CARRES.get(profil.ordinal() >= NB_CARRES ? 0 : Math.min(profil.ordinal(), CARRES.size() - 1));
     }
 
     /** Height of the slope over the flat ground at this column ({@code i} from -R to R, rising eastwards). */
@@ -268,15 +285,27 @@ public final class TerraShots
             case PENTE -> k / 3;
             case MUR -> 2 * k / 3;
             case RAIDE -> Math.min(2 * k, 40);
-            case PLAT, EAU -> 0;
+            case PLAT, EAU, TROU, FAILLE, CUVETTE -> 0;
+        };
+    }
+
+    /** Depth dug at this column of the square (from its middle). */
+    private static int creux(final Profil profil, final int i, final int k)
+    {
+        return switch (profil)
+        {
+            case TROU -> i * i + k * k <= 49 ? FOND : 0;
+            case FAILLE -> Math.abs(i + Math.round(2 * Math.sin(k / 5.0))) <= 4 ? FOND : 0;
+            case CUVETTE -> i * i + k * k <= 9 ? 5 : 0;
+            default -> 0;
         };
     }
 
     /**
      * On the server: the square cleared to its flat ground, then the slope of this profile built over it, grass on top. The
      * flat ground is the lowest top of the square (the foot of a slope left by a previous run), read before the brush of
-     * earlier runs (the shaping journal's ground); the journal is then cleared there. Without that, each run's dig sank the flat
-     * square a little more while the journal kept the first ground, until the brush's limit stopped {@code terra-creuser}.
+     * earlier runs (the shaping journal's ground); the journal is then cleared there. Without that, a hole left open by one
+     * target sank the flat square for the next.
      */
     private static void preparer(final Profil profil)
     {
@@ -316,6 +345,19 @@ public final class TerraShots
                 if (h >= 1)
                 {
                     commande(server, "fill " + x + " " + (sol + h) + " " + z0 + " " + x + " " + (sol + h) + " " + z1 + " minecraft:grass_block");
+                }
+            }
+            for (int i = -R; i <= R; i++)
+            {
+                for (int k = -R; k <= R; k++)
+                {
+                    final int fond = creux(profil, i, k);
+                    if (fond > 0)
+                    {
+                        final String colonne = "fill " + (c.getX() + i) + " %d " + (c.getZ() + k) + " " + (c.getX() + i) + " %d " + (c.getZ() + k);
+                        commande(server, colonne.formatted(sol - fond + 1, sol) + " minecraft:air");
+                        commande(server, colonne.formatted(sol - fond, sol - fond) + " minecraft:grass_block");
+                    }
                 }
             }
             if (profil == Profil.EAU)
@@ -566,41 +608,41 @@ public final class TerraShots
     }
 
     /**
-     * What a brush target shows: the square, the mode, the size, and optionally a gesture (button, ticks held, -1 = still held
+     * What a brush target shows: the square, the mode, the size, and optionally a gesture (ticks held, 0 = none, -1 = still held
      * at the capture; {@code glisse}: columns the mouse slides eastwards while held).
      */
-    private record Scene(Profil profil, Brosse.Mode mode, int diametre, int bouton, int tenir, int glisse, boolean foret, boolean nuit, boolean falaise,
+    private record Scene(Profil profil, Brosse.Mode mode, int diametre, int tenir, int glisse, boolean foret, boolean nuit, boolean falaise,
                          boolean bord)
     {
-        Scene geste(final int b, final int t, final int g)
+        Scene geste(final int t, final int g)
         {
-            return new Scene(profil, mode, diametre, b, t, g, foret, nuit, falaise, bord);
+            return new Scene(profil, mode, diametre, t, g, foret, nuit, falaise, bord);
         }
 
         Scene avecForet()
         {
-            return new Scene(profil, mode, diametre, bouton, tenir, glisse, true, nuit, falaise, bord);
+            return new Scene(profil, mode, diametre, tenir, glisse, true, nuit, falaise, bord);
         }
 
         Scene deNuit()
         {
-            return new Scene(profil, mode, diametre, bouton, tenir, glisse, foret, true, falaise, bord);
+            return new Scene(profil, mode, diametre, tenir, glisse, foret, true, falaise, bord);
         }
 
         Scene surFalaise()
         {
-            return new Scene(profil, mode, diametre, bouton, tenir, glisse, foret, nuit, true, bord);
+            return new Scene(profil, mode, diametre, tenir, glisse, foret, nuit, true, bord);
         }
 
         Scene auBord()
         {
-            return new Scene(profil, mode, diametre, bouton, tenir, glisse, foret, nuit, falaise, true);
+            return new Scene(profil, mode, diametre, tenir, glisse, foret, nuit, falaise, true);
         }
     }
 
     private static Scene scene(final Profil profil, final Brosse.Mode mode, final int diametre)
     {
-        return new Scene(profil, mode, diametre, -1, 0, 0, false, false, false, false);
+        return new Scene(profil, mode, diametre, 0, 0, false, false, false, false);
     }
 
     /** When the mouse goes down on the ground in a brush target. */
@@ -629,31 +671,56 @@ public final class TerraShots
         DevOverrides.treasury = 1_000_000L;
         final BlockPos c = carre(scene.profil());
         // The pond reaches a quarter of the square east of the middle: its shore there, deep water west of the brush's centre
-        final BlockPos centre = scene.falaise() ? c.offset(R, 0, 0) : scene.bord() ? c.offset(R / 4, 0, 0) : c;
+        // A hole is filled from its edge: the mouse goes down west of it, then drags across
+        final boolean traverse = scene.glisse() > 0 && scene.profil().ordinal() >= Profil.EAU.ordinal();
+        final BlockPos centre = scene.falaise() ? c.offset(R, 0, 0) : scene.bord() ? c.offset(R / 4, 0, 0) : traverse ? c.offset(-10, 0, 0) : c;
         final List<Etape> etapes = new ArrayList<>();
         etapes.add(new Etape(OUVRIR, () -> {
             BuildMode.openTerra();
             // The cliff is seen from the east, facing it; the rest from the south
-            cadrer(solClient(centre), scene.falaise() ? 90 : 180, 30, 50);
+            cadrer(solClient(traverse ? c.offset(-10, 0, 0) : centre).offset(traverse ? 10 : 0, 0, 0), scene.falaise() ? 90 : 180, scene.diametre() > 13 ? 44 : 30, 50);
         }));
         etapes.add(new Etape(POSER, () -> {
             TerraTool.setMode(scene.mode());
             TerraTool.setDiametre(scene.diametre());
         }));
         etapes.add(new Etape(SOURIS, () -> sourisSur(solClient(centre))));
-        if (scene.bouton() >= 0)
+        if (scene.tenir() != 0)
         {
+            final BlockPos c0 = centre;
+            final BlockPos[] depart = {centre};
+            final BlockPos[] vers = new BlockPos[1];
+            final int[] depuis = new int[1];
+            final int[] retard = new int[1];
             etapes.add(new Etape(APPUI, () -> {
+                // The gesture reads the mouse on the plane of its first click
+                depart[0] = solClient(centre);
                 final int[] at = DevOverrides.hover;
                 if (mc.screen instanceof BuildModeScreen screen && at != null)
                 {
-                    screen.mouseClicked(at[0], at[1], scene.bouton());
+                    screen.mouseClicked(at[0], at[1], 0);
                 }
             }));
             for (int g = 1; g <= scene.glisse(); g++)
             {
                 final int pas = g;
-                etapes.add(new Etape(APPUI + 4 * g, () -> sourisSur(solClient(centre).offset(pas, 0, 0))));
+                etapes.add(new Etape(APPUI + 4 * g, () -> {
+                    sourisSur(depart[0].offset(pas, 0, 0));
+                    vers[0] = c0.offset(pas, 0, 0);
+                    depuis[0] = ticks;
+                }));
+            }
+            // How late the ground under the mouse is, tick by tick, as the player sees it
+            for (int t = APPUI + 1; scene.mode() == Brosse.Mode.APLANIR && t < APPUI + 4 * scene.glisse() + 20; t++)
+            {
+                etapes.add(new Etape(t, () -> {
+                    if (vers[0] != null && TerraTool.tenu() && solClient(vers[0]).getY() == TerraTool.visee())
+                    {
+                        retard[0] = Math.max(retard[0], ticks - depuis[0]);
+                        InterregneMod.LOGGER.info("[TerraShots] sol à {} sous la souris {} ticks après elle (pire {})", vers[0].toShortString(), ticks - depuis[0], retard[0]);
+                        vers[0] = null;
+                    }
+                }));
             }
             if (scene.tenir() > 0)
             {
@@ -661,7 +728,7 @@ public final class TerraShots
                     final int[] at = DevOverrides.hover;
                     if (mc.screen instanceof BuildModeScreen screen && at != null)
                     {
-                        screen.mouseReleased(at[0], at[1], scene.bouton());
+                        screen.mouseReleased(at[0], at[1], 0);
                     }
                 }));
                 // The outline back over the new ground, where the gesture began

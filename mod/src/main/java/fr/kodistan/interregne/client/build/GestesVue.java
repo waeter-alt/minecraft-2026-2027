@@ -68,8 +68,7 @@ public final class GestesVue
         MURAILLE_EN_CHANTIER(Vue.MURAILLE),
 
         APLANIR(Vue.TERRAIN),
-        LISSER(Vue.TERRAIN),
-        ELEVER(Vue.TERRAIN);
+        LISSER(Vue.TERRAIN);
 
         public final Vue vue;
 
@@ -183,10 +182,6 @@ public final class GestesVue
         new Declaration(Etat.LISSER).terrain()
           .fait(Geste.CLIC_GAUCHE, "Clic maintenu", "Façonner")
           .sansObjet(Geste.CLIC_DROIT, Geste.MAJ_CLIC);
-        new Declaration(Etat.ELEVER).terrain()
-          .fait(Geste.CLIC_GAUCHE, "Clic gauche", "Élever")
-          .fait(Geste.CLIC_DROIT, "Clic droit", "Creuser")
-          .fait(Geste.MAJ_CLIC, "Maj clic", "Lisser");
     }
 
     private GestesVue()
@@ -357,7 +352,7 @@ public final class GestesVue
         private Declaration terrain()
         {
             return camera().annulable().catalogue()
-                     .fait(Geste.CHIFFRES, "1 2 3", "Mode")
+                     .fait(Geste.CHIFFRES, "1 2", "Mode")
                      .fait(Geste.CTRL_MOLETTE, "Ctrl molette", "Taille")
                      .fait(Geste.FLECHES, "↑↓", "Taille")
                      .fait(Geste.CHEMIN, "P", "Tracer un chemin")
