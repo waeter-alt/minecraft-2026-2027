@@ -3,6 +3,7 @@ package fr.kodistan.interregne.client.build;
 import fr.kodistan.interregne.client.dev.PlayDriver;
 import com.mojang.blaze3d.platform.InputConstants;
 import fr.kodistan.interregne.client.camera.AerialCamera;
+import fr.kodistan.interregne.client.camera.OrientationVue;
 import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
 import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.client.tutorial.ClientTutorial;
@@ -1444,6 +1445,8 @@ public final class BuildModeScreen extends Screen
     {
         TerraTool.relacher();
         touches.vider();
+        orbiting = false;
+        OrientationVue.garder();
         super.removed();
     }
 
@@ -1586,7 +1589,7 @@ public final class BuildModeScreen extends Screen
         if (button == 2)
         {
             BuildMode.vueAuJoueur();
-            AerialCamera.rotate(dragX * 0.5, dragY * 0.4);
+            OrientationVue.tourner(dragX * 0.5, dragY * 0.4);
             return true;
         }
         return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
@@ -1602,6 +1605,7 @@ public final class BuildModeScreen extends Screen
         if (button == 2)
         {
             orbiting = false;
+            OrientationVue.garder();
             return true;
         }
         return super.mouseReleased(mouseX, mouseY, button);

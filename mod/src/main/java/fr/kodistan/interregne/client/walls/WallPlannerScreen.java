@@ -8,6 +8,7 @@ import fr.kodistan.interregne.client.build.ClicDroit;
 import fr.kodistan.interregne.client.build.GestesVue;
 import fr.kodistan.interregne.client.build.Historique;
 import fr.kodistan.interregne.client.camera.AerialCamera;
+import fr.kodistan.interregne.client.camera.OrientationVue;
 import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
 import fr.kodistan.interregne.client.hut.ColonyHubScreen;
 import fr.kodistan.interregne.client.tutorial.Anchors;
@@ -1167,8 +1168,11 @@ public final class WallPlannerScreen extends Screen
         touches.amorcer(this::enfoncee);
         if (!WallPlanner.active())
         {
-            final Brouillon brouillon = reprendreBrouillon();
-            // Straight (north up, hardly tilted) and far enough back for the whole town and its limit to be in the
+            // Where he was looking when he opened the catalogue, even if the wall went up a little since and his draft is stale
+            final Brouillon quittee = auCatalogue ? BROUILLONS.get(cle()) : null;
+            final Brouillon repris = reprendreBrouillon();
+            final Brouillon brouillon = repris != null ? repris : quittee;
+            // Straight (north up until the player turns the view himself, hardly tilted) and far enough back for the whole town and its limit to be in the
             // picture: the first tower goes where the player sees his town end, not where his character happened to look
             final List<int[]> limite = colonyBorder();
             BlockPos at = focus != null ? focus : townHall.getPosition();
@@ -1188,7 +1192,7 @@ public final class WallPlannerScreen extends Screen
                     x1 = Math.max(x1, edge[0] + 1);
                     z1 = Math.max(z1, edge[1] + 1);
                 }
-                final double tout = Math.min(reculPour((x1 - x0) / 2.0 + 3, (z1 - z0) / 2.0 + 3, VUE_PITCH), Math.max(60, WallPlanner.reculVisible()));
+                final double tout = Math.min(reculPour((x1 - x0) / 2.0 + 3, (z1 - z0) / 2.0 + 3, OrientationVue.ouverture(VUE_PITCH)), Math.max(60, WallPlanner.reculVisible()));
                 fr.kodistan.interregne.InterregneMod.LOGGER.info("Murailles, vue d'ouverture : limite de {},{} à {},{} ({} arêtes), recul {} (fenêtre {}x{}, champ {})",
                   x0, z0, x1, z1, limite.size(), tout, width, height, minecraft.options.fov().get());
                 plafond = Math.max(plafond, Math.min(tout * 1.2, WallPlanner.reculVisible()));
@@ -1202,13 +1206,16 @@ public final class WallPlannerScreen extends Screen
             if (brouillon != null)
             {
                 // Back from the catalogue: the view he left, not the whole town again
-                WallPlanner.start(BlockPos.containing(brouillon.x(), townHall.getPosition().getY(), brouillon.z()), brouillon.yaw(), townHall.getPosition(), RANGE);
-                AerialCamera.cadrer(brouillon.yaw(), brouillon.pitch(), brouillon.recul(), Math.max(plafond, brouillon.recul()));
+                final OrientationVue.Vue vue = OrientationVue.choisie();
+                final float lacet = vue != null ? vue.lacet() : brouillon.yaw();
+                WallPlanner.start(BlockPos.containing(brouillon.x(), townHall.getPosition().getY(), brouillon.z()), lacet, townHall.getPosition(), RANGE);
+                AerialCamera.cadrer(lacet, vue != null ? vue.inclinaison() : brouillon.pitch(), brouillon.recul(), Math.max(plafond, brouillon.recul()));
             }
             else
             {
-                WallPlanner.start(at, NORD, townHall.getPosition(), RANGE);
-                AerialCamera.cadrer(NORD, pitch, recul, plafond);
+                final OrientationVue.Vue vue = OrientationVue.ouverture(pitch);
+                WallPlanner.start(at, vue.lacet(), townHall.getPosition(), RANGE);
+                AerialCamera.cadrer(vue.lacet(), vue.inclinaison(), recul, plafond);
             }
             WallPlanner.border(limite);
             borderAge = 0;
@@ -1232,24 +1239,28 @@ public final class WallPlannerScreen extends Screen
         seeThrough();
     }
 
-    /** Minecraft's yaw looking north: north is up on the screen. */
-    private static final float NORD = 180;
     /** Nearly a plan, with just enough tilt for the buildings and the ghost to keep their relief. */
     private static final float VUE_PITCH = 80;
 
     /**
-     * How far back the camera stands, looking north at this pitch, for a rectangle of ground of these half sides
+     * How far back the camera stands, looking this way, for a rectangle of ground of these half sides
      * around the point looked at to fit between the thread of steps (top) and the buttons (bottom).
      */
-    private double reculPour(final double demiX, final double demiZ, final float pitch)
+    private double reculPour(final double demiEst, final double demiNord, final OrientationVue.Vue vue)
     {
+        // The rectangle as the screen sees it, turned: across, then up
+        final double c = Math.abs(Math.cos(Math.toRadians(vue.lacet())));
+        final double s = Math.abs(Math.sin(Math.toRadians(vue.lacet())));
+        final double demiX = demiEst * c + demiNord * s;
+        final double demiZ = demiEst * s + demiNord * c;
+        final float pitch = vue.inclinaison();
         final double t = Math.tan(Math.toRadians(minecraft.options.fov().get() / 2.0));
         final double aspect = width / (double) Math.max(1, height);
         final double sin = Math.sin(Math.toRadians(pitch));
         final double cos = Math.cos(Math.toRadians(pitch));
         for (double d = 30; d < 400; d += 2)
         {
-            // The far side (north) shrinks, the near one grows: both are checked
+            // The far side shrinks, the near one grows: both are checked
             final double far = d + demiZ * cos;
             final double near = d - demiZ * cos;
             if (near > 1 && demiZ * sin / (far * t) <= 0.56 && demiZ * sin / (near * t) <= 0.62 && demiX / (near * t * aspect) <= 0.94)
@@ -1340,6 +1351,7 @@ public final class WallPlannerScreen extends Screen
     public void removed()
     {
         touches.vider();
+        OrientationVue.garder();
         WallPlanner.stop();
         WallPlanner.own(List.of());
         WallPlanner.fresh(false);
@@ -3456,7 +3468,7 @@ public final class WallPlannerScreen extends Screen
             rightTravel += Math.abs(dragX) + Math.abs(dragY);
             if (button == 2 || rightTravel > DRAG_SLOP)
             {
-                AerialCamera.rotate(dragX * 0.5, dragY * 0.4);
+                OrientationVue.tourner(dragX * 0.5, dragY * 0.4);
             }
             return true;
         }
@@ -3550,6 +3562,10 @@ public final class WallPlannerScreen extends Screen
             gates.add(Math.min(heldIndex, gates.size()), gateSpot != null && heldTravel > DRAG_SLOP ? gateSpot : heldGate);
             heldGate = null;
             return true;
+        }
+        if (button == 1 || button == 2)
+        {
+            OrientationVue.garder();
         }
         if (button == 1 && rightDown)
         {
