@@ -319,7 +319,7 @@ metafile = true
 
 [[files]]
 file = "mods/interregne.pw.toml"
-hash = "2758c2bad5c55056bc0cebcb2c505440e71f9b469c4ebffb895995f9d4447a8f"
+hash = "44b19bd63014144a4fddd6be8b0d49c2ce718a4f3e87b908ecf05b887a772027"
 metafile = true
 
 [[files]]

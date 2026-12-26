@@ -6,4 +6,4 @@ pin = true
 [download]
 url = "https://raw.githubusercontent.com/waeter-alt/minecraft-2026-2027/main/launcher/pack/files/interregne-1.0.1.jar"
 hash-format = "sha512"
-hash = "21cb9476b79edc4bc4170be5f29b68e8961c001a299388ecf6332233b35b8c3f5ff65c4304f3e9985128bbbfafd08c91beea532f5bb6883276614b74f0359ebc"
+hash = "fee8fb3282dea518a6dd5f8b7e0ff9f839938ad868589713aea7f281b0def790108889666ba0f7366827c6573cf70146e40cc19cd5efa7abcc5a0722692df59a"
