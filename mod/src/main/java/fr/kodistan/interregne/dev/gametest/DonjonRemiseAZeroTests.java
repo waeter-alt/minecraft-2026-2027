@@ -5,6 +5,7 @@ import fr.kodistan.interregne.cite.eglise.DonjonInstances;
 import fr.kodistan.interregne.cite.eglise.PortalConfig;
 import fr.kodistan.interregne.cite.eglise.PortalDefs;
 import fr.kodistan.interregne.cite.eglise.PortalService;
+import net.minecraft.Util;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.AfterBatch;
@@ -36,6 +37,9 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -45,7 +49,7 @@ import java.util.stream.StreamSupport;
  * The next group finds Luca's dungeon as his reset leaves it, from the moment it arrives: the blocks, what the lockers
  * hold, no monster of the group before, no door twice. The dungeon's zone unloads once everybody has left, and a command
  * does nothing to an unloaded block: the same run with the zone kept loaded tells the reset itself from the loading
- * around it. Nothing is reset around somebody who is still in it, dead or not.
+ * around it. Nothing is reset around somebody who is still in it, dead or not, and no fight is won for want of seeing its monsters.
  */
 @GameTestHolder(InterregneMod.MODID)
 @PrefixGameTestTemplate(false)
@@ -56,6 +60,9 @@ public final class DonjonRemiseAZeroTests
     private static final String KEPT_LOADED = "donjon_remise_a_zero_chargee";
     private static final String INTERRUPTED = "donjon_remise_a_zero_interrompue";
     private static final String DEAD = "donjon_remise_a_zero_groupe_mort";
+    private static final String FIGHTS = "donjon_remise_a_zero_combats";
+    private static final String BOSS = "donjon_remise_a_zero_boss";
+    private static final String FAR = "donjon_remise_a_zero_loin";
 
     /** The ticks of a GameTest server do not wait for each other, and chunks take their time. */
     private static final int TIMEOUT = 200_000;
@@ -198,6 +205,8 @@ public final class DonjonRemiseAZeroTests
             DonjonInstances.markPosed(server, instance, true);
             trial.run("charger");
             trial.keep(true);
+            // Nobody in it yet: as in the city, where they run every tick, the rules forget the group of the test before
+            trial.rules();
             return trial;
         }
 
@@ -239,6 +248,12 @@ public final class DonjonRemiseAZeroTests
             return player.level() == dungeon;
         }
 
+        /** Whether anybody is in it, dead or not. */
+        boolean occupied()
+        {
+            return dungeon.getServer().getPlayerList().getPlayers().stream().anyMatch(this::inside);
+        }
+
         /** A group goes in, plays, leaves by the way back. */
         void firstGroup()
         {
@@ -256,12 +271,37 @@ public final class DonjonRemiseAZeroTests
         void play()
         {
             script.blocks().forEach(at -> dungeon.setBlock(at, PLAYED.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
+            monster(script.monsters(), stray);
+        }
+
+        void monster(final String tag, final BlockPos at)
+        {
             final Husk monster = EntityType.HUSK.create(dungeon);
-            monster.moveTo(stray.getX() + 0.5, stray.getY(), stray.getZ() + 0.5, 0f, 0f);
+            monster.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
             monster.setNoAi(true);
+            monster.setInvulnerable(true);
             monster.setPersistenceRequired();
-            monster.addTag(script.monsters());
+            monster.addTag(tag);
             dungeon.addFreshEntity(monster);
+        }
+
+        /** One tick of the dungeon's own rules: the test's world has no city, they only run here. */
+        boolean rules()
+        {
+            return DonjonInstances.tick(dungeon.getServer(), instance);
+        }
+
+        int score(final String objective, final String holder)
+        {
+            final Scoreboard scores = dungeon.getServer().getScoreboard();
+            final ReadOnlyScoreInfo score = scores.getPlayerScoreInfo(ScoreHolder.forNameOnly(holder), scores.getObjective(objective));
+            return score == null ? 0 : score.value();
+        }
+
+        void score(final String objective, final String holder, final int value)
+        {
+            final Scoreboard scores = dungeon.getServer().getScoreboard();
+            scores.getOrCreatePlayerScore(ScoreHolder.forNameOnly(holder), scores.getObjective(objective)).set(value);
         }
 
         // The zone: blocks and entities loaded, nothing ticking
@@ -333,9 +373,7 @@ public final class DonjonRemiseAZeroTests
 
         int loot()
         {
-            final Scoreboard scores = dungeon.getServer().getScoreboard();
-            final ReadOnlyScoreInfo turn = scores.getPlayerScoreInfo(ScoreHolder.forNameOnly(script.loot()), scores.getObjective("butin"));
-            return turn == null ? 0 : turn.value();
+            return score("butin", script.loot());
         }
 
         long tagged(final String tag, final boolean alive)
@@ -563,6 +601,105 @@ public final class DonjonRemiseAZeroTests
         deadGroup(helper, "donjon_2", STRAY_2);
     }
 
+    /**
+     * Luca's rules take a fight for won as soon as they see no monster of it: whoever dies in it, walks away or comes back must
+     * find it as they left it.
+     *
+     * @param monsters one for each fight, by tag;
+     * @param left     the scores of the fights when the only player goes, {@code expected} those they must find;
+     * @param leave    how they go, {@code back} how they return once the zone had time to unload.
+     */
+    private static void fightsLeft(final GameTestHelper helper, final String id, final String objective, final Map<String, BlockPos> monsters,
+      final Map<String, Integer> left, final Map<String, Integer> expected, final BiConsumer<Trial, ServerPlayer> leave,
+      final BiFunction<Trial, ServerPlayer, ServerPlayer> back)
+    {
+        final Trial trial = Trial.start(helper, id, BlockPos.ZERO);
+        final List<ServerPlayer> alone = new ArrayList<>();
+        final AtomicLong gone = new AtomicLong();
+        helper.startSequence()
+          .thenWaitUntil(trial::waitLoaded)
+          .thenExecute(() -> {
+              final ServerPlayer player = trial.inPortal();
+              trial.use(player);
+              trial.check(trial.inside(player), "le joueur n'entre pas tout de suite");
+              player.hasChangedDimension();
+              alone.add(player);
+              monsters.forEach(trial::monster);
+              left.forEach((holder, value) -> trial.score(objective, holder, value));
+              TIDY.add(() -> left.keySet().forEach(holder -> trial.score(objective, holder, 0)));
+              leave.accept(trial, player);
+              trial.keep(false);
+              gone.set(Util.getMillis());
+          })
+          .thenWaitUntil(() -> {
+              trial.rules();
+              // Somebody still in it, even dead, may hold it loaded: ten seconds then, far more than it takes to unload
+              if (!trial.occupied() || Util.getMillis() - gone.get() < 10_000)
+              {
+                  trial.waitUnloaded();
+              }
+          })
+          .thenExecute(() -> {
+              alone.set(0, back.apply(trial, alone.getFirst()));
+              trial.check(trial.inside(alone.getFirst()), "le joueur n'est pas revenu dans le donjon");
+          })
+          .thenWaitUntil(() -> trial.check(trial.rules(), "les règles du donjon ne repartent pas"))
+          .thenExecute(() -> {
+              final List<String> wrong = new ArrayList<>();
+              expected.forEach((holder, value) -> {
+                  if (trial.score(objective, holder) != value)
+                  {
+                      wrong.add(holder + " vaut " + trial.score(objective, holder) + " au lieu de " + value);
+                  }
+              });
+              trial.check(wrong.isEmpty(), "au retour du joueur, " + String.join(", ", wrong));
+              trial.check(trial.rules(), "les règles s'arrêtent alors que le joueur est là");
+          })
+          .thenSucceed();
+    }
+
+    /** In the small room and against the prowler, the fights go on. The green room is already built: its first visit keeps a part of the zone loaded. */
+    @GameTest(template = "empty", batch = FIGHTS, timeoutTicks = TIMEOUT)
+    public static void donjon1MourirNeGagneAucunCombat(final GameTestHelper helper)
+    {
+        fightsLeft(helper, "donjon_1", "suspendu", Map.of("suspendu_ss1a", new BlockPos(7, 2, -3), "suspendu_ss1m", new BlockPos(-30, -26, -30)),
+          Map.of("#s2", 1, "#s4", 1, "#verte2", 2), Map.of("#s2", 1, "#s4", 1),
+          (trial, player) -> DonjonPortailTests.die(helper, player), (trial, player) -> DonjonPortailTests.respawn(player));
+    }
+
+    /** At the pool, the ambush goes on. At the control room, the last wave with all its monsters out: nobody is there any more, the waves start again. */
+    @GameTest(template = "empty", batch = FIGHTS, timeoutTicks = TIMEOUT)
+    public static void donjon2MourirNeGagneAucunCombat(final GameTestHelper helper)
+    {
+        fightsLeft(helper, "donjon_2", "station", Map.of("station_emb", new BlockPos(-5, 20, -60), "station_vg", new BlockPos(45, 23, -192)),
+          Map.of("#emb", 1, "#vg", 3, "#vgn", 16), Map.of("#emb", 1, "#vg", 0),
+          (trial, player) -> DonjonPortailTests.die(helper, player), (trial, player) -> DonjonPortailTests.respawn(player));
+    }
+
+    /** At the entrance, too far to load the pool: walked away, or back there before the game counts their death. The ambush goes on. */
+    @GameTest(template = "empty", batch = FAR, timeoutTicks = TIMEOUT)
+    public static void donjon2SEloignerNeGagneAucunCombat(final GameTestHelper helper)
+    {
+        fightsLeft(helper, "donjon_2", "station", Map.of("station_emb", new BlockPos(7, 20, -66)), Map.of("#emb", 1), Map.of("#emb", 1),
+          (trial, player) -> {}, (trial, player) -> player);
+    }
+
+    /** Disconnected in the middle of the boss fight, and back in its basin. */
+    @GameTest(template = "empty", batch = BOSS, timeoutTicks = TIMEOUT)
+    public static void donjon2RevenirSeulNeGagnePasContreLeBoss(final GameTestHelper helper)
+    {
+        final BlockPos basin = new BlockPos(0, -55, -143);
+        fightsLeft(helper, "donjon_2", "station", Map.of("station_boss", basin), Map.of("#boss", 1), Map.of("#boss", 1),
+          (trial, player) -> ArenaSessionTests.leave(player),
+          (trial, player) -> {
+              final ServerPlayer back = trial.inPortal();
+              // No basin in the test's world, only stone
+              back.setInvulnerable(true);
+              back.teleportTo(trial.dungeon(), basin.getX() + 0.5, basin.getY(), basin.getZ() + 6.5, 0f, 0f);
+              return back;
+          });
+    }
+
     @AfterBatch(batch = UNLOADED)
     public static void tidyUnloaded(final ServerLevel level)
     {
@@ -577,6 +714,24 @@ public final class DonjonRemiseAZeroTests
 
     @AfterBatch(batch = DEAD)
     public static void tidyDead(final ServerLevel level)
+    {
+        tidy();
+    }
+
+    @AfterBatch(batch = FIGHTS)
+    public static void tidyFights(final ServerLevel level)
+    {
+        tidy();
+    }
+
+    @AfterBatch(batch = BOSS)
+    public static void tidyBoss(final ServerLevel level)
+    {
+        tidy();
+    }
+
+    @AfterBatch(batch = FAR)
+    public static void tidyFar(final ServerLevel level)
     {
         tidy();
     }
