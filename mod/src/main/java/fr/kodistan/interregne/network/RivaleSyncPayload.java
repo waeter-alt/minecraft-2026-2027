@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.network;
 
 import fr.kodistan.interregne.InterregneMod;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -14,24 +15,29 @@ import java.util.function.Consumer;
  *
  * @param nom   its name, empty without a rival
  * @param pos   its town hall ({@code BlockPos.asLong}), 0 without a rival
- * @param phase {@link #AUCUNE}, {@link #APPROCHE}, {@link #ASSAUT}, {@link #RECONSTRUIRE}, {@link #VENGEANCE}, {@link #DETRUITE}
+ * @param phase {@link #AUCUNE}, {@link #APPROCHE}, {@link #ASSAUT}, {@link #RECONSTRUIRE}, {@link #VENGEANCE}, {@link #DETRUITE}, {@link #SANS_SOLDAT}
+ * @param messager where its messenger stands ({@code BlockPos.asLong}), 0 without one
  */
-public record RivaleSyncPayload(String nom, long pos, int phase) implements CustomPacketPayload
+public record RivaleSyncPayload(String nom, long pos, int phase, long messager) implements CustomPacketPayload
 {
     /** No rival (yet, or the town is out of the tutorial). */
     public static final int AUCUNE = 0;
-    /** The rival stands and its troops are about to attack. */
+    /** Its messenger waits in the player's town: the assault starts on « Je suis prêt ». */
     public static final int APPROCHE = 1;
     /** Its troops assault the player's town. */
     public static final int ASSAUT = 2;
-    /** The player lost: its town has ruins to rebuild before the rival attacks again. */
+    /** Its town has ruins, which rise again by themselves and for free. */
     public static final int RECONSTRUIRE = 3;
     /** The assault repelled: the player's turn (declare, launch, take its town hall). */
     public static final int VENGEANCE = 4;
     /** Its town hall taken: only ruins are left. */
     public static final int DETRUITE = 5;
+    /** As {@link #APPROCHE}, and the player's town has no soldier. */
+    public static final int SANS_SOLDAT = 6;
+    /** The rival is being built, or its troops are on their way: nothing to do. */
+    public static final int EN_ROUTE = 7;
 
-    public static final RivaleSyncPayload VIDE = new RivaleSyncPayload("", 0L, AUCUNE);
+    public static final RivaleSyncPayload VIDE = new RivaleSyncPayload("", 0L, AUCUNE, 0L);
 
     public static final Type<RivaleSyncPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "tutorial_rivale"));
 
@@ -40,8 +46,9 @@ public record RivaleSyncPayload(String nom, long pos, int phase) implements Cust
           buf.writeUtf(p.nom(), 128);
           buf.writeLong(p.pos());
           buf.writeVarInt(p.phase());
+          buf.writeLong(p.messager());
       },
-      buf -> new RivaleSyncPayload(buf.readUtf(128), buf.readLong(), buf.readVarInt()));
+      buf -> new RivaleSyncPayload(buf.readUtf(128), buf.readLong(), buf.readVarInt(), buf.readLong()));
 
     /** Client side: who keeps it (client/tutorial); a dedicated server never links a client class. */
     public static volatile Consumer<RivaleSyncPayload> clientSink = p -> {
@@ -53,6 +60,15 @@ public record RivaleSyncPayload(String nom, long pos, int phase) implements Cust
     public RivaleSyncPayload
     {
         nom = nom == null ? "" : nom;
+    }
+
+    /**
+     * Whether a town of the diplomacy page is this rival: same town hall column (or same name), in every phase. It is
+     * {@link #AUCUNE} as well while the rival stands and no member is near the town.
+     */
+    public boolean designe(final int x, final int z, final String ville)
+    {
+        return pos != 0L && (x == BlockPos.getX(pos) && z == BlockPos.getZ(pos) || !nom.isEmpty() && nom.equals(ville));
     }
 
     public static void deliver(final RivaleSyncPayload payload)

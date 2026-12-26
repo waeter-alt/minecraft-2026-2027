@@ -107,7 +107,7 @@ final class GarrisonBody implements HutBody
         kit.anchor(Anchors.GARRISON_RECRUIT, x, y, width, 20);
         return kit.priceButton(graphics, mouseX, mouseY, x, y, width, archers ? "Recruter une archère" : "Recruter un légionnaire", garrison.price(),
           garrison.available(), why, () -> {
-              // The town's first recruit of the tutorial closes the window (Duncan, retour 2); the next ones do not
+              // The tutorial's last recruit closes the window (Duncan, retour 2); the others do not
               FermetureEtape.armer(Parcours.RECRUTEMENT);
               PacketDistributor.sendToServer(new GarrisonActionPayload(GarrisonActionPayload.BUY, garrison.colony(), kind));
           });

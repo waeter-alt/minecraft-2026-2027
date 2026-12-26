@@ -77,7 +77,7 @@ public final class ColonyHubScreen extends ParchmentScreen
     {
         OVERVIEW("Vue d'ensemble", Icon.module("main")),
         BUILDINGS("Bâtiments", Icon.of(Items.BRICKS)),
-        CITIZENS("Citoyens", Icon.module("workers")),
+        CITIZENS("Habitants", Icon.module("workers")),
         INTENDANCE("Intendance", Icon.of(Items.GOLD_INGOT)),
         WALLS("Murailles", Icon.of(Items.STONE_BRICK_WALL)),
         DIPLOMACY("Diplomatie", Icon.of(Items.WRITABLE_BOOK));
@@ -460,7 +460,7 @@ public final class ColonyHubScreen extends ParchmentScreen
         viewTop = top;
         viewBottom = bottom;
         final int my = Ui.inside(mouseX, mouseY, x, top, width, bottom - top) ? mouseY : Integer.MIN_VALUE;
-        graphics.enableScissor(x, top, x + width, bottom);
+        graphics.enableScissor(x, top - 3, x + width, bottom);
         int y = top - scroll;
         if (notice != null && Util.getMillis() < noticeUntil)
         {
@@ -826,7 +826,7 @@ public final class ColonyHubScreen extends ParchmentScreen
         final boolean hires = !HutNav.isGuardTower(building) && !HutNav.isGuardSchool(building);
         if (hires && !jobs.isEmpty() && jobs.stream().allMatch(m -> m.getAssignedCitizens().isEmpty()))
         {
-            return new BuildingState(Ui.State.BAD, "Sans ouvrier");
+            return Embauche.personneLibre(colony) ? new BuildingState(Ui.State.WAIT, "Attend un habitant libre") : new BuildingState(Ui.State.BAD, "Sans ouvrier");
         }
         final int requests = requestsOf(building).size();
         if (requests > 0)

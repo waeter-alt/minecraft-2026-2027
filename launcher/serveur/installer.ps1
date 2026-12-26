@@ -27,7 +27,8 @@ $kit = $PSScriptRoot
 New-Item -ItemType Directory -Force $Dossier | Out-Null
 $Dossier = (Resolve-Path $Dossier).Path
 
-$javaVersion = (& java -version 2>&1 | Out-String)
+# Par cmd : sous Windows PowerShell 5.1, "2>&1" sur java leve une erreur fatale avec ErrorActionPreference = Stop
+$javaVersion = (cmd /c 'java -version 2>&1' | Out-String)
 if ($javaVersion -notmatch 'version "21') { throw "Java 21 requis (java -version dit : $($javaVersion.Trim()))" }
 
 Push-Location $Dossier

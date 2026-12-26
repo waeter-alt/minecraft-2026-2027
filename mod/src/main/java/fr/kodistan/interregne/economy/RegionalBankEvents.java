@@ -21,7 +21,10 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * Server side of the regional banks: who may place one, and keeping vaults and clients in step with the treasuries.
@@ -35,6 +38,11 @@ public final class RegionalBankEvents
      * Vaults whose chunk was not loaded when their treasury changed, retried until it is.
      */
     private static final Map<String, RegionalTreasury.Vault> PENDING = new HashMap<>();
+
+    /**
+     * Per player, the treasuries already told: one who joins a town in the middle of a session has never received its balance.
+     */
+    private static final Map<UUID, Set<String>> TOLD = new HashMap<>();
 
     private static int ticks;
 
@@ -84,6 +92,7 @@ public final class RegionalBankEvents
             sync(server, vault);
         }
         PENDING.values().removeIf(vault -> refreshVault(server, vault));
+        server.getPlayerList().getPlayers().forEach(RegionalBankEvents::tellNewTreasuries);
     }
 
     @SubscribeEvent
@@ -93,12 +102,27 @@ public final class RegionalBankEvents
         {
             return;
         }
+        TOLD.remove(player.getUUID());
+        tellNewTreasuries(player);
+    }
+
+    /**
+     * Send the balance of every town the player has access to and has not been told about yet.
+     */
+    private static void tellNewTreasuries(final ServerPlayer player)
+    {
         final RegionalTreasury treasury = RegionalTreasury.get(player.server);
+        final Set<String> told = TOLD.computeIfAbsent(player.getUUID(), id -> new HashSet<>());
         for (final IColony colony : IColonyManager.getInstance().getAllColonies())
         {
-            if (colony.getPermissions().hasPermission(player, Action.ACCESS_HUTS))
+            final String key = RegionalTreasury.keyOf(colony);
+            if (!colony.getPermissions().hasPermission(player, Action.ACCESS_HUTS))
             {
-                PacketDistributor.sendToPlayer(player, new TreasurySyncPayload(RegionalTreasury.keyOf(colony), treasury.balance(colony)));
+                told.remove(key);
+            }
+            else if (told.add(key))
+            {
+                PacketDistributor.sendToPlayer(player, new TreasurySyncPayload(key, treasury.balance(colony)));
             }
         }
     }
@@ -107,6 +131,7 @@ public final class RegionalBankEvents
     public static void onServerStopping(final ServerStoppingEvent event)
     {
         PENDING.clear();
+        TOLD.clear();
     }
 
     /**

@@ -123,7 +123,7 @@ final class HubOverviewPage
         }
         else if (troubled > 0)
         {
-            y += Ui.banner(graphics, hub.font(), x, y, width, Ui.State.WAIT, "À surveiller", troubled + (troubled == 1 ? " citoyen a" : " citoyens ont") + " des doléances");
+            y += Ui.banner(graphics, hub.font(), x, y, width, Ui.State.WAIT, "À surveiller", troubled + (troubled == 1 ? " habitant a" : " habitants ont") + " des doléances");
             hub.addHit(x, y, width, 14, () -> hub.show(ColonyHubScreen.Page.CITIZENS));
         }
         else if (requests > 0)
@@ -151,7 +151,7 @@ final class HubOverviewPage
         final double happiness = hub.colony.getOverallHappiness();
         final int tilesTop = y;
         y = tileRow(graphics, mouseX, mouseY, x, y, tileW, columns, List.of(
-          new Tile("Citoyens", citizens.size() + " / " + hub.colony.getCitizenCountLimit(), Icon.module("workers"), Ui.State.OK, () -> hub.show(ColonyHubScreen.Page.CITIZENS)),
+          new Tile("Habitants", citizens.size() + " / " + hub.colony.getCitizenCountLimit(), Icon.module("workers"), Ui.State.OK, () -> hub.show(ColonyHubScreen.Page.CITIZENS)),
           new Tile("Bonheur", ColonyHubScreen.format(happiness) + " / 10", Icon.module("happiness"), happiness < 4 ? Ui.State.BAD : happiness < 7 ? Ui.State.WAIT : Ui.State.OK,
             () -> hub.show(ColonyHubScreen.Page.CITIZENS)),
           new Tile("Doléances", Integer.toString(grievances), Icon.of(Items.WRITABLE_BOOK), grievances > 0 ? Ui.State.WAIT : Ui.State.OK, () -> hub.show(ColonyHubScreen.Page.CITIZENS)),
@@ -220,6 +220,9 @@ final class HubOverviewPage
           () -> MercenaryScreen.open(hub.townHall, hub));
     }
 
+    /** What level 2 opens, as the tutorial's card promises it ({@code BuildingUnlocks}, checked by BuildingUnlocksTest). */
+    static final String NIVEAU_2 = "+ Armée, commerce, murailles";
+
     /**
      * The town hall's next level, as a hut shows it but laid out across the page: what it unlocks, what it costs and
      * the buttons; or its site while one is running.
@@ -240,7 +243,9 @@ final class HubOverviewPage
         final int textW = wide ? (width - 2 * pad - 2 * gap - buttonW) / 3 : width - 2 * pad;
         final String unlock = offer == null ? "" : "+ Bâtiments jusqu'au niveau " + offer.target();
         final boolean map = offer != null && offer.target() == ColonyMaps.UNLOCK_LEVEL;
-        final int unlockH = offer == null ? 0 : (hub.font().split(Component.literal(unlock), textW).size() + (map ? 1 : 0)) * 10;
+        final boolean niveau2 = offer != null && offer.target() == 2;
+        final int unlockH = offer == null ? 0 : (hub.font().split(Component.literal(unlock), textW).size() + (map ? 1 : 0)
+                                                  + (niveau2 ? hub.font().split(Component.literal(NIVEAU_2), textW).size() : 0)) * 10;
         final int priceH = offer == null ? 0 : 11 * (1 + offer.crates().size());
         final int height;
         if (site)
@@ -314,7 +319,7 @@ final class HubOverviewPage
         {
             final int bw = wide ? buttonW : width - 2 * pad;
             final int bx = x + width - pad - bw;
-            hub.seatButton(graphics, mouseX, mouseY, bx, buttonY, bw, "Réparer, démolir…", Ui.ButtonStyle.SECONDARY, true, this::openBuildWindow);
+            hub.seatButton(graphics, mouseX, mouseY, bx, buttonY, bw, "Réparer…", Ui.ButtonStyle.SECONDARY, true, this::openBuildWindow);
             return y + height + 6;
         }
 
@@ -323,6 +328,10 @@ final class HubOverviewPage
         final int priceW = wide ? x + width - pad - buttonW - gap - c2 : width - 2 * pad;
         Ui.label(graphics, hub.font(), "DÉBLOQUE", c1, bodyY);
         int ly = Ui.wrapped(graphics, hub.font(), Component.literal(unlock), c1, bodyY + 13, textW, Palette.GREEN, 10);
+        if (niveau2)
+        {
+            ly = Ui.wrapped(graphics, hub.font(), Component.literal(NIVEAU_2), c1, ly, textW, Palette.GREEN, 10);
+        }
         if (map)
         {
             ly = Ui.wrapped(graphics, hub.font(), Component.literal("+ Carte de la ville"), c1, ly, textW, Palette.GREEN, 10);
@@ -350,11 +359,11 @@ final class HubOverviewPage
         if (wide)
         {
             graphics.fill(c3 - gap / 2, bodyY, c3 - gap / 2 + 1, y + height - pad, ruleColor);
-            hub.seatButton(graphics, mouseX, mouseY, c3, buttonY - Ui.BUTTON_H - 5, buttonW, "Réparer, démolir…", Ui.ButtonStyle.SECONDARY, true, this::openBuildWindow);
+            hub.seatButton(graphics, mouseX, mouseY, c3, buttonY - Ui.BUTTON_H - 5, buttonW, "Réparer…", Ui.ButtonStyle.SECONDARY, true, this::openBuildWindow);
         }
         else
         {
-            hub.seatButton(graphics, mouseX, mouseY, c1, buttonY, buttonW, "Réparer, démolir…", Ui.ButtonStyle.SECONDARY, true, this::openBuildWindow);
+            hub.seatButton(graphics, mouseX, mouseY, c1, buttonY, buttonW, "Réparer…", Ui.ButtonStyle.SECONDARY, true, this::openBuildWindow);
         }
         // Green when it can be done now, grey with the reason otherwise
         Anchors.mark(Anchors.HUB_UPGRADE_BUTTON, c3, buttonY, buttonW, Ui.BUTTON_H, hub.viewTop, hub.viewBottom);

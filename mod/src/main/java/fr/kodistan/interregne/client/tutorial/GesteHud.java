@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.client.tutorial;
 
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
+import fr.kodistan.interregne.client.build.BaguettePortee;
 import fr.kodistan.interregne.client.tutorial.conseils.Monde;
 import fr.kodistan.interregne.tutorial.Parcours;
 import net.minecraft.Util;
@@ -92,11 +93,14 @@ public final class GesteHud
     {
         final Map<String, String> faits = new HashMap<>();
         final String baguette = baguette(minecraft);
-        if (baguette != null)
+        // No gesture for a wand that would stay closed here
+        if (baguette != null && BaguettePortee.refus() == null)
         {
             faits.put("baguette", baguette);
         }
-        final String cible = cibleType();
+        // Not the task's building before the card told the task (T1): the gesture stays pale
+        final String cible = CarteHud.annoncee() ? cibleType() : null;
+        faits.put("attente", CarteHud.attente() ? "oui" : "non");
         if (cible != null)
         {
             faits.put("cible", cible);
@@ -115,6 +119,7 @@ public final class GesteHud
         final Parcours.Tache tache = ClientTutorial.tache();
         final boolean aBatir = !ClientTutorial.villeFondee() || tache != null && tache.type() == Parcours.Tache.Type.BATIR;
         faits.put("caleMonde", Secours.caleMonde(aBatir, Secours.depuisMonde()) ? "oui" : "non");
+        faits.put("loin", ClientTutorial.loinDeChezSoi() ? "oui" : "non");
         faits.putAll(PremierChevalClient.faits());
         final int sortie = ClientTutorial.sortieCite();
         if (sortie > 0)
@@ -158,6 +163,12 @@ public final class GesteHud
         {
             return null;
         }
+        if (tache.cle().equals(Parcours.REPOUSSE) && ClientTutorial.phaseRivale() == fr.kodistan.interregne.network.RivaleSyncPayload.AUCUNE
+              && !ClientTutorial.loinDeChezSoi())
+        {
+            // The arrow only brings him home; there, nothing to open before the rival comes
+            return null;
+        }
         return switch (tache.type())
         {
             case OUVRIR -> tache.cle();
@@ -168,12 +179,20 @@ public final class GesteHud
                 case Parcours.RECRUTEMENT -> "combatacademy";
                 // The binôme is invited from the town hall's Membres page
                 case Parcours.INVITATION, Parcours.SOIN -> "townhall";
+                // Done with the wand, which opens in the town only
+                case Parcours.CHEMIN, Parcours.TERRASSEMENT, Parcours.MURAILLE, Parcours.DECORE -> horsDeSaVille() ? "townhall" : null;
                 // The war act: its own hub page, the rival's town hall, or nothing during its assault
                 default -> fr.kodistan.interregne.client.tutorial.conseils.Cartes.cibleGuerre(tache.cle(), ClientTutorial.phaseRivale(), tache.cle().equals(Parcours.CONQUETE) && ClientTutorial.relancer());
             };
-            // Far from home (back from the rival's ruins), the arrow leads back to the town hall
-            case BATIR -> tache.nombre() == 1 && tache.niveau() > 1 ? tache.cle() : ClientTutorial.loinDeChezSoi() ? "townhall" : null;
+            // Far from home (back from the rival's ruins), or where the wand stays closed: the arrow leads back to the town hall
+            case BATIR -> tache.nombre() == 1 && tache.niveau() > 1 && !CarteHud.chantierNiveau2() ? tache.cle()
+              : ClientTutorial.loinDeChezSoi() || horsDeSaVille() ? "townhall" : null;
         };
+    }
+
+    static boolean horsDeSaVille()
+    {
+        return ClientTutorial.villeFondee() && BaguettePortee.refus() != null;
     }
 
     /**

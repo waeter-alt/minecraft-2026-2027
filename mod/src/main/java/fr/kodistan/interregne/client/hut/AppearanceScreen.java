@@ -133,12 +133,12 @@ public final class AppearanceScreen extends ModuleScreen
         y += 4;
 
         // The citizens' look and names
-        Ui.label(graphics, font, "ALLURE DES CITOYENS", x, y);
+        Ui.label(graphics, font, "ALLURE DES HABITANTS", x, y);
         y += 11;
         y = choices(graphics, mouseX, mouseY, x, y, width, TEXTURE_PACKS, colony.getTextureStyleId(), allowed, why,
           id -> new ColonyTextureStyleMessage(colony, id).sendToServer());
         y += 6;
-        Ui.label(graphics, font, "NOMS DES CITOYENS", x, y);
+        Ui.label(graphics, font, "NOMS DES HABITANTS", x, y);
         y += 11;
         y = choices(graphics, mouseX, mouseY, x, y, width, colony.getNameFileIds(), colony.getNameStyle(), allowed, why,
           id -> new ColonyNameStyleMessage(colony, id).sendToServer());

@@ -7,6 +7,7 @@ import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -81,6 +82,7 @@ class FilonsGameTest
         game.start();
         run(game, 1);
         assertEquals(100, game.accuracy(), "100 % before the first shot");
+        assertEquals("—", game.precision(), "but nothing to show the player yet");
         final FilonsGame.Target target = game.targets().get(0);
         game.shoot(target.yaw, target.pitch);
         // Up above the rock face, where no nugget ever is
@@ -88,6 +90,26 @@ class FilonsGameTest
         assertEquals(2, game.shots());
         assertEquals(1, game.hits());
         assertEquals(50, game.accuracy());
+        assertEquals("50 %", game.precision());
+    }
+
+    /** « Record 0 », then « Nouveau record ! » at the very first try (verif3, 145-146). */
+    @Test
+    void theFirstGameSetsTheRecordWithoutBeatingOne()
+    {
+        final FilonsGame game = new FilonsGame(new Random(6), 0);
+        game.start();
+        assertNull(game.recordAffiche());
+        run(game, 1);
+        game.shoot(game.targets().get(0).yaw, game.targets().get(0).pitch);
+        run(game, MineTuning.GAME_SECONDS + 1);
+        assertTrue(game.newRecord(), "kept all the same");
+        assertNull(game.ligneRecord());
+        assertNull(game.recordAffiche());
+        game.start();
+        assertEquals("Record 1", game.recordAffiche());
+        run(game, MineTuning.GAME_SECONDS + 2);
+        assertEquals("Record : 1", game.ligneRecord());
     }
 
     @Test

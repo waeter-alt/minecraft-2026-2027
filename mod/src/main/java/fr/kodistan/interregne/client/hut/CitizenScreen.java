@@ -196,7 +196,7 @@ public final class CitizenScreen extends ParchmentScreen
         int y = y0 + 26;
         if (!Ui.rail(navW()))
         {
-            Ui.label(graphics, font, "CITOYEN", x + 2, y0 + 25);
+            Ui.label(graphics, font, "HABITANT", x + 2, y0 + 25);
             y = y0 + 36;
         }
         for (final Page p : Page.values())

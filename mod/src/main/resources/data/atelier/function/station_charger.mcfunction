@@ -73,6 +73,7 @@ execute in interregne:donjon_2 run execute unless score #vest station matches -2
 execute in interregne:donjon_2 run execute unless score #cape station matches -2147483648.. run scoreboard players set #cape station 0
 execute in interregne:donjon_2 run execute unless score #sasp station matches -2147483648.. run scoreboard players set #sasp station 0
 execute in interregne:donjon_2 run execute unless score #dep station matches -2147483648.. run scoreboard players set #dep station 0
+execute in interregne:donjon_2 run execute unless score #sclev station matches -2147483648.. run scoreboard players set #sclev station 0
 execute in interregne:donjon_2 run execute unless score #attente station matches -2147483648.. run scoreboard players set #attente station 0
 execute in interregne:donjon_2 run execute unless score #etape station matches -2147483648.. run scoreboard players set #etape station 0
 execute in interregne:donjon_2 run execute unless score #calme station matches -2147483648.. run scoreboard players set #calme station 0

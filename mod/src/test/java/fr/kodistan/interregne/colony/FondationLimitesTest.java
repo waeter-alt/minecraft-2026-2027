@@ -13,6 +13,20 @@ class FondationLimitesTest
 {
     private static final String OW = "minecraft:overworld";
     /** A city of 200 × 200 around the origin, counted whole: its edge is x = 100. */
+    /** The way out goes 16 blocks past the limit, the refusal itself does not move (G10). */
+    @Test
+    void laSortieGardeUneMarge()
+    {
+        final FondationLimites.Limites vraies = new FondationLimites.Limites(500, 400, 3000);
+        final FondationLimites.Limites marge = FondationLimites.avecMarge(vraies);
+        assertEquals(1, FondationLimites.resteAvantCite(CITE, OW, 615, 0, marge));
+        assertEquals(0, FondationLimites.resteAvantCite(CITE, OW, 616, 0, marge));
+        assertNull(FondationLimites.refus(CITE, OW, 601, 0, List.of(), vraies));
+        assertEquals(FondationLimites.Limites.AUCUNE, FondationLimites.avecMarge(FondationLimites.Limites.AUCUNE));
+        final FondationLimites.Point p = FondationLimites.sortie(CITE, 300, 0, marge.citeExclusion());
+        assertEquals(0, FondationLimites.resteAvantCite(CITE, OW, p.x(), p.z(), marge), "au bout de la flèche, la carte change");
+    }
+
     private static final CityZone CITE = new CityZone(OW, List.of(), List.of(), List.of(new CityZone.Box(-100, -100, 100, 100)));
     private static final FondationLimites.Limites REGLES = new FondationLimites.Limites(300, 900, 3000);
 
@@ -34,6 +48,7 @@ class FondationLimitesTest
           FondationLimites.refus(CITE, OW, 100 + 60, 0, List.of(), REGLES).phrase());
         assertEquals("Trop près d'une autre ville : éloigne-toi encore de 100 blocs.",
           FondationLimites.Refus.phrase(FondationLimites.Regle.VILLE, 100));
+        assertEquals("Trop près de la cité impériale : éloigne-toi encore de 1 bloc.", FondationLimites.Refus.phrase(FondationLimites.Regle.CITE, 1));
         assertEquals("Trop loin de la cité impériale : rapproche-toi de 3 blocs.", FondationLimites.Refus.phrase(FondationLimites.Regle.ROYAUME, 3));
     }
 

@@ -3,6 +3,8 @@ package fr.kodistan.interregne.client.war;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.client.tutorial.CarteHud;
+import fr.kodistan.interregne.client.tutorial.ZonesReservees;
 import fr.kodistan.interregne.network.SiegeBannerSyncPayload;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -341,8 +343,9 @@ public final class SiegeBannerFx
             final boolean behind = v.w <= 0.01F;
             if (behind)
             {
-                sx = -v.x;
-                sy = v.y;
+                // On the side to turn to, as the tutorial's arrow: straight behind, it stood at the top, « go forward » (verif7)
+                sx = v.x < 0 ? -1F : 1F;
+                sy = 0F;
             }
             else
             {
@@ -359,7 +362,11 @@ public final class SiegeBannerFx
             }
             final int px = Mth.clamp(Math.round((sx + 1F) / 2F * w), margin, w - margin);
             final int py = Mth.clamp(Math.round((1F - sy) / 2F * h), margin, h - margin - 10);
-            drawMarker(g, mc, px, py, e, shown.progress, (int) Math.round(dist), fade);
+            final int demi = Math.max(5, mc.font.width((int) Math.round(dist) + " m") / 2 + 1);
+            final java.util.List<int[]> zones = ZonesReservees.toutes(mc, w, h);
+            zones.addAll(CarteHud.fleches());
+            final int[] libre = ZonesReservees.place(Mth.clamp(px, demi, w - demi), py, new int[] {demi, 10, demi, 20}, w, h, zones);
+            drawMarker(g, mc, libre[0], libre[1], e, shown.progress, (int) Math.round(dist), fade);
         }
     }
 

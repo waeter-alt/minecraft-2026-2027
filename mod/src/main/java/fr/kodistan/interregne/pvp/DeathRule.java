@@ -8,6 +8,7 @@ import fr.kodistan.interregne.arena.ArenaDimensions;
 import fr.kodistan.interregne.arena.ArenaSessions;
 import fr.kodistan.interregne.economy.CoinItem;
 import fr.kodistan.interregne.economy.Wallet;
+import fr.kodistan.interregne.ecurie.Montures;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -158,7 +159,7 @@ public final class DeathRule
             stashWorn(player);
         }
 
-        SUMMARIES.put(player.getUUID(), summary(player, killer, kept, backpacks, coins, destroyed));
+        SUMMARIES.put(player.getUUID(), summary(player, killer, kept, backpacks, coins, destroyed, !keepInventory && !sansPerte));
     }
 
     /**
@@ -270,7 +271,9 @@ public final class DeathRule
         final Component summary = SUMMARIES.remove(event.getEntity().getUUID());
         if (summary != null)
         {
-            event.getEntity().sendSystemMessage(summary);
+            final Component cheval = event.getEntity() instanceof ServerPlayer player ? Montures.apresLaMort(player) : null;
+            event.getEntity().sendSystemMessage(cheval == null ? summary : summary.copy().append(
+              Component.literal("\n  ").append(cheval).withStyle(style -> style.withBold(false).withColor(ChatFormatting.GREEN))));
         }
     }
 
@@ -365,7 +368,7 @@ public final class DeathRule
     }
 
     private static Component summary(final ServerPlayer player, @Nullable final ServerPlayer killer, final int kept, final List<String> backpacks,
-      final long coins, @Nullable final String destroyed)
+      final long coins, @Nullable final String destroyed, final boolean xpPerdue)
     {
         final MutableComponent text = Component.literal("☠ Bilan de ta mort" + (killer == null ? "" : " (tué par " + killer.getGameProfile().getName() + ")"))
                                         .withStyle(ChatFormatting.GRAY, ChatFormatting.BOLD);
@@ -380,6 +383,11 @@ public final class DeathRule
         {
             text.append(line("Perdu : " + (destroyed == null ? Wallet.couronnes(coins, "tombée") + " au sol, là où tu es mort"
               : Wallet.couronnes(coins, "détruite") + " " + destroyed), ChatFormatting.RED));
+            lost = true;
+        }
+        if (xpPerdue && player.experienceLevel > 0)
+        {
+            text.append(line("Perdu : " + player.experienceLevel + (player.experienceLevel > 1 ? " niveaux" : " niveau") + " d'expérience", ChatFormatting.RED));
             lost = true;
         }
         if (!lost)

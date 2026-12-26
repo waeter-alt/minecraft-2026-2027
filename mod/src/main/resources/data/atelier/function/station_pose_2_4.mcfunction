@@ -39,4 +39,3 @@ execute in interregne:donjon_2 run fill 66 -62 -114 96 -32 -84 minecraft:stone
 execute in interregne:donjon_2 run fill 66 -62 -83 96 -32 -53 minecraft:stone
 execute in interregne:donjon_2 run fill 66 -62 -52 96 -32 -22 minecraft:stone
 execute in interregne:donjon_2 run fill 66 -62 -21 96 -32 1 minecraft:stone
-execute in interregne:donjon_2 run schedule function atelier:station_pose_2_5 2t

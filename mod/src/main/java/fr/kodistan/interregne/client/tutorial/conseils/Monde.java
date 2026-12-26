@@ -43,6 +43,11 @@ public final class Monde
         {
             return Geste.clicDroit(NOMMER);
         }
+        // A site or the enemy to wait for: opening anything is not the step (T2)
+        if (ctx.oui("attente"))
+        {
+            return null;
+        }
         // Any building of the town a right click opens now, the target or not (naif-3, 102: the bank with the wand)
         if (vise != null)
         {
@@ -53,6 +58,11 @@ public final class Monde
         }
         // Still in the imperial city's ring: no town hall can stand here, the card and the arrow lead out first
         if (!ctx.ville() && ctx.fait(Cartes.SORTIE, null) != null)
+        {
+            return null;
+        }
+        // Far from home there is nothing to place (« Prendre la baguette », 245 blocks away)
+        if (ctx.oui("loin"))
         {
             return null;
         }
@@ -106,6 +116,7 @@ public final class Monde
         {
             case "townhall" -> "l'hôtel de ville";
             case "warehouse" -> "l'entrepôt";
+            case Cartes.MESSAGER -> "le messager";
             case "mine_couronnes" -> "la mine";
             case "depot_regional" -> "le dépôt";
             case "banque_regionale" -> "la banque";

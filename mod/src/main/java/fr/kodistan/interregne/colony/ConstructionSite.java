@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.colony;
 
+import fr.kodistan.interregne.terrain.AncreSol;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
 import com.ldtteam.structurize.operations.PlaceStructureOperation;
 import com.ldtteam.structurize.placement.StructurePlacer;
@@ -9,14 +10,15 @@ import com.minecolonies.api.colony.workorders.IServerWorkOrder;
 import com.minecolonies.api.colony.workorders.WorkOrderType;
 import com.minecolonies.core.colony.workorders.AbstractWorkOrder;
 import com.minecolonies.core.colony.workorders.WorkOrderBuilding;
+import com.minecolonies.core.colony.workorders.WorkOrderDecoration;
 import com.mojang.math.Transformation;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.terrain.Sol;
 import fr.kodistan.interregne.terrain.SolAuto;
 import fr.kodistan.interregne.terrain.Terrassier;
+import fr.kodistan.interregne.terrain.TerritoireLisse;
 import fr.kodistan.interregne.walls.Terrain;
-import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -103,6 +105,10 @@ public final class ConstructionSite implements Site
     @Nullable
     private Terrassier.Travail            terrassement;
 
+    /** The trees on a decoration's plan, felled before its first block. */
+    @Nullable
+    private Terrassier.Abattage           abattage;
+
     private int        age;
     private int        placed;
     private int        dustThisTick;
@@ -129,7 +135,7 @@ public final class ConstructionSite implements Site
         this.operation = new PlaceStructureOperation(new StructurePlacer(handler), player);
         this.expected = Math.max(1, countChanges(level, order.getLocation(), handler.getBluePrint()));
         this.durationTicks = durationSeconds(colony, order) * 20;
-        this.plateau = order.getLocation().getY() - BlueprintTagUtils.getGroundAnchorOffset(blueprint, 1);
+        this.plateau = order.getLocation().getY() - AncreSol.decalage(blueprint);
         this.area = areaOf(order, blueprint);
 
         final boolean leveled = order instanceof WorkOrderBuilding && order.getWorkOrderType() != WorkOrderType.REPAIR;
@@ -228,6 +234,16 @@ public final class ConstructionSite implements Site
             {
                 return false;
             }
+            solFini();
+        }
+        if (abattage != null)
+        {
+            abattage.avancer(Terrassier.PAR_TICK);
+            if (!abattage.fini())
+            {
+                return false;
+            }
+            abattage = null;
             solFini();
         }
         age++;
@@ -513,12 +529,24 @@ public final class ConstructionSite implements Site
     }
 
     /**
+     * Largeur du talus gardée autour de l'hôtel de ville qu'on fonde : l'emprise du bâtiment dépasse de deux colonnes celle
+     * de son plan, et la place nette n'y touche pas.
+     */
+    private static final int LISERE = 3;
+
+    /**
      * The automatic ground (chantier terraformation): levelled, sloped and shored up before the plan's first block,
      * {@link Terrassier#PAR_TICK} blocks per tick from the next tick on, while the plan waits. Not for a repair or a removal;
      * a plan made for water, or one the build tool would have refused, is laid as before.
      */
     private void preparerSol(final BlockPos center)
     {
+        if (order instanceof WorkOrderDecoration && order.getWorkOrderType() == WorkOrderType.BUILD)
+        {
+            final List<Sol.Cible> arbres = ArbresEmprise.aAbattre(level, handler.getBluePrint(), order.getLocation());
+            abattage = arbres.isEmpty() ? null : new Terrassier.Abattage(level, arbres, null);
+            return;
+        }
         if (!(order instanceof WorkOrderBuilding) || order.getWorkOrderType() == WorkOrderType.REPAIR || order.getWorkOrderType() == WorkOrderType.REMOVE)
         {
             return;
@@ -554,10 +582,12 @@ public final class ConstructionSite implements Site
                        : plan.verdict() == Sol.Verdict.INCONNU ? "terrain non chargé" : "sol déjà prêt, rien à déplacer");
             return;
         }
-        terrassement = new Terrassier.Travail(level, plan.cibles(), plan.hauteur(), colony.getID(), order.getLocation());
+        final java.util.List<Sol.Cible> cibles = order.getStructurePath().contains("townhall") && TerritoireLisse.attendue(level, colony.getID())
+                                                   ? plan.socle(LISERE) : plan.cibles();
+        terrassement = new Terrassier.Travail(level, cibles, plan.hauteur(), colony.getID(), order.getLocation());
         InterregneMod.LOGGER.info("Sol automatique : {} en {}, P {}, {} ({}), marge {}, pente {} %, {} blocs de sol, {} colonnes, {} blocs à poser, "
                                     + "lu et planifié en {} ms", order.getStructurePath(), order.getLocation(), plan.hauteur(), etude.mode(),
-          reprise != null ? "étude de la baguette reprise" : "étude relue", plan.marge(), plan.pente(), plan.blocs(), plan.cibles().size(), terrassement.total(),
+          reprise != null ? "étude de la baguette reprise" : "étude relue", plan.marge(), plan.pente(), plan.blocs(), cibles.size(), terrassement.total(),
           String.format(java.util.Locale.ROOT, "%.1f", (System.nanoTime() - debut) / 1e6));
         level.sendParticles(ParticleTypes.POOF, center.getX() + 0.5, plan.hauteur() + 1.5, center.getZ() + 0.5, 40, area.getXsize() / 4, 0.5,
           area.getZsize() / 4, 0.05);

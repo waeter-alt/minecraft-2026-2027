@@ -12,9 +12,11 @@ def son(note, hauteur, volume=1):
     return sc.son(note, hauteur, volume)
 
 
-def fonctions(scenes, orig, camera=sc.PORTE_ARMURE):
-    """`camera` : le type de camera (suspendu_cine.PORTE_ARMURE, la camera d'origine, ou suspendu_cine.AFFICHAGE, qu'aucun spectateur ne voit)."""
+def fonctions(scenes, orig, camera=sc.PORTE_ARMURE, sauf=None):
+    """`camera` : le type de camera (suspendu_cine.PORTE_ARMURE, la camera d'origine, ou suspendu_cine.AFFICHAGE, qu'aucun spectateur ne voit).
+    `sauf` : une etiquette de joueur ; ceux qui la portent ne sont jamais pris par une cinematique."""
     f = {}
+    qui = "gamemode=!spectator" + (f",tag=!{sauf}" if sauf else "")
     toutes, une, proche = sc.selecteurs(camera)
     ids = {nom: 10 + k for k, nom in enumerate(sorted(scenes))}
     for nom, s in scenes.items():
@@ -24,7 +26,7 @@ def fonctions(scenes, orig, camera=sc.PORTE_ARMURE):
             f"# [claude-build] Lance la cinematique « {nom} » : la camera, puis les joueurs proches (en spectateur, par les yeux de la camera).",
             f"scoreboard players set #id cine {ids[nom]}", "scoreboard players set #t cine 1", "scoreboard players set #nb cine 0",
             sc.invocation(camera, x + orig[0], y + orig[1], z + orig[2], yaw, pitch),
-            f"execute positioned {s['centre']} as @a[distance=..{s['rayon']},gamemode=!spectator] at @s run function atelier:station_cine_joueur"]) + "\n"
+            f"execute positioned {s['centre']} as @a[distance=..{s['rayon']},{qui}] at @s run function atelier:station_cine_joueur"]) + "\n"
     f["station_cine_joueur"] = "\n".join([
         "# [claude-build] Un joueur entre dans la cinematique : sa place et son mode de jeu sont gardes, puis il regarde par la camera. Execute en tant que ce joueur.",
         "tag @s add cine", "scoreboard players add #nb cine 1", "scoreboard players operation @s cine = #nb cine",

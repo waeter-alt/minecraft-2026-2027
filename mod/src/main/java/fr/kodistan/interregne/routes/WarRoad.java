@@ -63,6 +63,11 @@ public final class WarRoad
         final int a = declarer.getID();
         final int b = target.getID();
         final boolean started = RoutePlanning.study(level, endA, endB, null, plan -> {
+            if (!debout(level, declarer, target))
+            {
+                BUILDING.remove(pair);
+                return;
+            }
             if (plan == null)
             {
                 fail(level, pair, a, b, paid);
@@ -71,6 +76,10 @@ public final class WarRoad
             final int seconds = Config.WAR_ROAD_SECONDS.get();
             RouteSite.launch(level, new RouteBuilder(level, plan, true), seconds, Component.literal("⚔ Route de guerre"), () -> {
                 BUILDING.remove(pair);
+                if (!debout(level, declarer, target))
+                {
+                    return;
+                }
                 final RouteRegistry registry = RouteRegistry.get(level.getServer());
                 registry.linkColonies(a, b);
                 registry.record(plan, endA, endB, true);
@@ -87,6 +96,15 @@ public final class WarRoad
         }
     }
 
+    /**
+     * Whether both towns still stand. The very same ones: MineColonies gives a deleted town's number to the next one, and a
+     * road studied for the first would then be traced to the second.
+     */
+    private static boolean debout(final ServerLevel level, final IColony declarer, final IColony target)
+    {
+        return colony(level, declarer.getID()) == declarer && colony(level, target.getID()) == target;
+    }
+
     private static void fail(final ServerLevel level, final RouteRegistry.Pair pair, final int a, final int b, final long paid)
     {
         BUILDING.remove(pair);
@@ -95,6 +113,11 @@ public final class WarRoad
         if (declarer != null && paid > 0)
         {
             RegionalTreasury.get(level.getServer()).credit(declarer, paid);
+        }
+        if (fr.kodistan.interregne.tutorial.Rivale.estRivale(level.getServer(), b) || fr.kodistan.interregne.tutorial.Rivale.estRivale(level.getServer(), a))
+        {
+            // The tutorial's troops take no road
+            return;
         }
         tell(level, a, "Aucune route de guerre possible jusqu'à l'ennemi" + (paid > 0 ? " : " + paid + " couronnes rendues au Trésor." : ".")
           + " Les troupes partiront sans route.");

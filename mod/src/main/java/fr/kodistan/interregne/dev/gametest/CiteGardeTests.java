@@ -561,6 +561,71 @@ public final class CiteGardeTests
         });
     }
 
+    /**
+     * In another town the build wand is not refused as an interaction, the client says itself why it stays closed: in the air
+     * it passes, on a chest the click is refused without a word nor the levitation of repeated refusals. A potion, or the
+     * chest without the wand, still get MineColonies' message.
+     */
+    @GameTest(template = "empty")
+    public static void theWandIsNotAnInteractionInAnotherTown(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos centre = helper.absolutePos(BlockPos.ZERO);
+        final IColony colony = IColonyManager.getInstance().createColony(level, centre, net.neoforged.neoforge.common.util.FakePlayerFactory.get(level,
+          new GameProfile(UUID.randomUUID(), "maire_test")), "Ville d'essai", PACK);
+        try
+        {
+            check(IColonyManager.getInstance().getColonyByPosFromWorld(level, centre) == colony, "la ville d'essai ne tient pas son propre centre");
+            final List<Object> recus = new ArrayList<>();
+            final ServerPlayer etranger = joueur(level, "etranger_baguette", recus);
+            etranger.moveTo(centre.getX() + 0.5, centre.getY() + 2, centre.getZ() + 0.5);
+            check(refuse(etranger, new ItemStack(net.minecraft.world.item.Items.SPLASH_POTION)), "témoin : une potion doit être refusée chez une autre ville");
+            final ItemStack baguette = new ItemStack(com.ldtteam.structurize.items.ModItems.buildTool.get());
+            check(!refuse(etranger, baguette), "la baguette est encore refusée par MineColonies");
+            final BlockPos coffre = centre.above(3);
+            level.setBlock(coffre, Blocks.CHEST.defaultBlockState(), 3);
+            try
+            {
+                final ServerPlayer patient = joueur(level, "patient_baguette", recus);
+                patient.moveTo(centre.getX() + 0.5, centre.getY() + 2, centre.getZ() + 0.5);
+                recus.clear();
+                for (int i = 0; i < 30; i++)
+                {
+                    check(refuseBloc(patient, baguette, coffre), "la baguette en main ouvre le coffre d'une autre ville");
+                }
+                check(recus.isEmpty(), "MineColonies parle encore à la place de la baguette : " + recus);
+                check(!patient.hasEffect(net.minecraft.world.effect.MobEffects.LEVITATION), "la baguette répétée fait léviter");
+                check(refuseBloc(patient, ItemStack.EMPTY, coffre) && !recus.isEmpty(), "témoin : le coffre sans la baguette doit être refusé avec un message");
+            }
+            finally
+            {
+                level.setBlock(coffre, Blocks.AIR.defaultBlockState(), 3);
+            }
+        }
+        finally
+        {
+            IColonyManager.getInstance().deleteColonyByDimension(colony.getID(), false, level.dimension());
+        }
+        helper.succeed();
+    }
+
+    private static boolean refuseBloc(final ServerPlayer player, final ItemStack enMain, final BlockPos pos)
+    {
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, enMain);
+        final var event = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(player, net.minecraft.world.InteractionHand.MAIN_HAND, pos,
+          new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos), net.minecraft.core.Direction.UP, pos, false));
+        NeoForge.EVENT_BUS.post(event);
+        return event.isCanceled();
+    }
+
+    private static boolean refuse(final ServerPlayer player, final ItemStack enMain)
+    {
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, enMain);
+        final var event = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem(player, net.minecraft.world.InteractionHand.MAIN_HAND);
+        NeoForge.EVENT_BUS.post(event);
+        return event.isCanceled();
+    }
+
     // --- Founding (B) ---
 
     @GameTest(template = "empty")

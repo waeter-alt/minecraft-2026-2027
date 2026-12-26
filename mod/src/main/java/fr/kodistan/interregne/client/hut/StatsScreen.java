@@ -161,7 +161,7 @@ public final class StatsScreen extends ModuleScreen
             }
         }
         final boolean full = citizens >= limit;
-        y += Ui.banner(graphics, font, x, y, width, full ? Ui.State.WAIT : Ui.State.OK, citizens + " / " + limit + " citoyens",
+        y += Ui.banner(graphics, font, x, y, width, full ? Ui.State.WAIT : Ui.State.OK, citizens + " / " + limit + " habitants",
           (full ? "plus de lit libre · " : "") + idle + " sans emploi · " + children + (children > 1 ? " enfants" : " enfant"));
         return y + 21;
     }

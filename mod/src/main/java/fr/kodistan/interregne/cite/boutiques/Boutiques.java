@@ -28,6 +28,7 @@ public final class Boutiques
     {
         ShopBehaviour.register("crieur_marche", new CrieurMarche());
         ShopBehaviour.register("aubergiste", new Aubergiste());
+        ShopBehaviour.register(fr.kodistan.interregne.tutorial.Messager.VENDOR, new fr.kodistan.interregne.tutorial.Messager());
         ShopBehaviour.register(fr.kodistan.interregne.cite.entrepots.CommisEntrepots.VENDOR, new fr.kodistan.interregne.cite.entrepots.CommisEntrepots());
         fr.kodistan.interregne.cite.shop.Figurants.register();
     }

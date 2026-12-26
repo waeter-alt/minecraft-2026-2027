@@ -57,8 +57,54 @@ public final class WorldArrows
     private static final float[] MID   = {0.92f, 0.70f, 0.18f, 0.95f};
     private static final float[] DARK  = {0.70f, 0.50f, 0.08f, 0.95f};
 
+    private static final Matrix4f VERS_ECRAN = new Matrix4f();
+    private static Vec3 oeil = Vec3.ZERO;
+
     private WorldArrows()
     {
+    }
+
+    /**
+     * Where a point of the world falls on the screen, in fractions from its top left, as this frame was really drawn (sprint,
+     * bow, camera over the shoulder: the angles worked out from the settings said « off screen » of an arrow in full view, G9).
+     * Null behind the camera.
+     */
+    @org.jetbrains.annotations.Nullable
+    public static double[] ecran(final Vec3 at)
+    {
+        final org.joml.Vector4f p = VERS_ECRAN.transform(new org.joml.Vector4f((float) (at.x - oeil.x), (float) (at.y - oeil.y), (float) (at.z - oeil.z), 1));
+        return p.w <= 0.01f ? null : new double[] {(p.x / p.w + 1) / 2, (1 - p.y / p.w) / 2};
+    }
+
+    /** The share of the screen's height one block takes at this point, 0 behind the camera. */
+    public static double parBloc(final Vec3 at)
+    {
+        final org.joml.Vector4f p = VERS_ECRAN.transform(new org.joml.Vector4f((float) (at.x - oeil.x), (float) (at.y - oeil.y), (float) (at.z - oeil.z), 1));
+        final double vertical = Math.sqrt(VERS_ECRAN.m01() * VERS_ECRAN.m01() + VERS_ECRAN.m11() * VERS_ECRAN.m11() + VERS_ECRAN.m21() * VERS_ECRAN.m21());
+        return p.w <= 0.01f ? 0 : vertical / (2 * p.w);
+    }
+
+    /** How tall the arrow is on the screen, as a share of its height. */
+    static double hauteurDessinee(final BlockPos target)
+    {
+        return HEIGHT * echelle(target, pointe(target)) * parBloc(pointeDessinee(target));
+    }
+
+    /** Where the arrow's tip is really drawn: far away it grows, and floats higher ({@link #LIFT}). */
+    static Vec3 pointeDessinee(final BlockPos target)
+    {
+        final Vec3 tip = pointe(target);
+        return tip.add(0, LIFT * Math.max(0, echelle(target, tip) - 1), 0);
+    }
+
+    private static float echelle(final BlockPos target, final Vec3 tip)
+    {
+        final boolean near = near(target);
+        final double distance = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceTo(tip);
+        final boolean facade = !near && !tip.equals(arrowPoint(target, false));
+        final float wanted = near ? ArrowAim.NEAR_SCALE : facade || distance <= SAME_SIZE ? 1f : (float) Math.min(MAX_SCALE, distance / SAME_SIZE);
+        // Never taller than a fifth of the screen (016: the façade arrow, 1.5 blocks away, filled half of it)
+        return Math.min(wanted, ArrowAim.plafond(distance, Minecraft.getInstance().options.fov().get(), HEIGHT));
     }
 
     /**
@@ -87,7 +133,7 @@ public final class WorldArrows
         }
         final ClientLevel level = Minecraft.getInstance().level;
         int top = target.getY() + NO_ROOF;
-        if (level != null && level.hasChunkAt(target))
+        if (level != null && ClientTutorial.charge(level, target.getX(), target.getZ()))
         {
             int highest = target.getY() + 1;
             for (int dx = -ROOF_REACH; dx <= ROOF_REACH; dx += 2)
@@ -95,7 +141,7 @@ public final class WorldArrows
                 for (int dz = -ROOF_REACH; dz <= ROOF_REACH; dz += 2)
                 {
                     final BlockPos at = target.offset(dx, 0, dz);
-                    if (level.hasChunkAt(at))
+                    if (ClientTutorial.charge(level, at.getX(), at.getZ()))
                     {
                         highest = Math.max(highest, level.getHeight(Heightmap.Types.MOTION_BLOCKING, at.getX(), at.getZ()));
                     }
@@ -155,6 +201,11 @@ public final class WorldArrows
             return new AABB(Math.min(a.getX(), b.getX()), Math.min(a.getY(), b.getY()), Math.min(a.getZ(), b.getZ()),
               Math.max(a.getX(), b.getX()) + 1, Math.max(a.getY(), b.getY()) + 1, Math.max(a.getZ(), b.getZ()) + 1);
         }
+        if (target.equals(PremierChevalClient.cible()) || ClientTutorial.estMessager(target))
+        {
+            // A person, not a building: « 0 bloc » was said while he was out of reach (T3)
+            return new AABB(target);
+        }
         return new AABB(target.getX() - 3, target.getY(), target.getZ() - 3, target.getX() + 4, target.getY() + 6, target.getZ() + 4);
     }
 
@@ -182,7 +233,14 @@ public final class WorldArrows
             // « Parler » is on screen: the arrow would hide the dealer's face
             return true;
         }
-        if (minecraft.player != null && ClientTutorial.sortieCite() > 0)
+        if (ClientTutorial.estMessager(target))
+        {
+            // Two blocks behind him, nothing showed the messenger (verif3, 213-218): the arrow stays until he is looked at
+            return minecraft.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit
+                     && hit.getEntity() instanceof fr.kodistan.interregne.cite.shop.ShopkeeperEntity vendeur
+                     && fr.kodistan.interregne.tutorial.Messager.VENDOR.equals(vendeur.vendor());
+        }
+        if (minecraft.player != null && (ClientTutorial.sortieCite() > 0 || PremierChevalClient.cible() != null))
         {
             return false;
         }
@@ -209,24 +267,27 @@ public final class WorldArrows
     @SubscribeEvent
     public static void onRender(final RenderLevelStageEvent event)
     {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || !ClientTutorial.actif())
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS)
+        {
+            return;
+        }
+        // Without an arrow too: the vendors' names ask where they fall
+        event.getProjectionMatrix().mul(event.getModelViewMatrix(), VERS_ECRAN);
+        oeil = event.getCamera().getPosition();
+        // Huge from the sky, over the town and the building going up
+        if (!ClientTutorial.actif() || fr.kodistan.interregne.client.build.BuildMode.active())
         {
             return;
         }
         final BlockPos repere = ClientTutorial.repere();
-        final BlockPos target = repere != null ? repere : ClientTutorial.cibleMonde();
-        if (target == null || cachee(target))
+        final BlockPos target = repere != null ? repere : ClientTutorial.cibleFleche();
+        if (target == null || cachee(target) || CarteHud.remplaceLaFlecheDuMonde())
         {
             return;
         }
-        final boolean near = near(target);
         final Vec3 tip = pointe(target);
         final Vec3 camera = event.getCamera().getPosition();
-        final double distance = camera.distanceTo(tip);
-        final boolean facade = !near && !tip.equals(arrowPoint(target, false));
-        final float wanted = near ? ArrowAim.NEAR_SCALE : facade || distance <= SAME_SIZE ? 1f : (float) Math.min(MAX_SCALE, distance / SAME_SIZE);
-        // Never taller than a fifth of the screen (016: the façade arrow, 1.5 blocks away, filled half of it)
-        final float scale = Math.min(wanted, ArrowAim.plafond(distance, Minecraft.getInstance().options.fov().get(), HEIGHT));
+        final float scale = echelle(target, tip);
         final float time = (net.minecraft.Util.getMillis() % 100_000L) / 1000f;
         final float bob = 0.25f * scale * (float) Math.sin(time * 3f);
 

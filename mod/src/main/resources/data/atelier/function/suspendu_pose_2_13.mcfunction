@@ -18,4 +18,3 @@ execute in interregne:donjon_1 run fill 236 61 7 261 63 37 minecraft:air
 execute in interregne:donjon_1 run fill 236 61 38 261 63 68 minecraft:air
 execute in interregne:donjon_1 run fill 236 61 69 261 63 99 minecraft:air
 execute in interregne:donjon_1 run fill 236 61 100 261 63 121 minecraft:air
-execute in interregne:donjon_1 run schedule function atelier:suspendu_pose_2_14 2t

@@ -117,6 +117,8 @@ public class InterregneMod
         WallsNetwork.register(registrar);
         WarNetwork.register(registrar);
         WarehouseNetwork.register(registrar);
+        registrar.playToServer(fr.kodistan.interregne.network.VueAeriennePayload.TYPE, fr.kodistan.interregne.network.VueAeriennePayload.STREAM_CODEC,
+          fr.kodistan.interregne.pvp.VueAerienne::recevoir);
         registrar.playToServer(fr.kodistan.interregne.network.TutorialActionPayload.TYPE, fr.kodistan.interregne.network.TutorialActionPayload.STREAM_CODEC,
           fr.kodistan.interregne.tutorial.Tutorial::onAction);
         fr.kodistan.interregne.network.Net.toClient(registrar, fr.kodistan.interregne.network.TutorialSyncPayload.TYPE,
@@ -125,6 +127,8 @@ public class InterregneMod
           fr.kodistan.interregne.network.BandeauPayload.STREAM_CODEC, p -> fr.kodistan.interregne.network.BandeauPayload.deliver(p));
         fr.kodistan.interregne.network.Net.toClient(registrar, fr.kodistan.interregne.network.RivaleSyncPayload.TYPE,
           fr.kodistan.interregne.network.RivaleSyncPayload.STREAM_CODEC, p -> fr.kodistan.interregne.network.RivaleSyncPayload.deliver(p));
+        fr.kodistan.interregne.network.Net.toClient(registrar, fr.kodistan.interregne.network.MessagerPayload.TYPE,
+          fr.kodistan.interregne.network.MessagerPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.tutorial.MessagerScreen.ouvrir(p));
         fr.kodistan.interregne.rpg.RpgCompat.registerPayloads(registrar);
     }
 

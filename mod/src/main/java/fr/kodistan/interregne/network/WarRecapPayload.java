@@ -37,6 +37,9 @@ public record WarRecapPayload(boolean victory, int outcome, String winner, Strin
           shieldTicks, 0, 0);
     }
 
+    /** {@code shieldTicks} of a battle lost in the tutorial's war: nothing is lost, and it can be tried again. */
+    public static final long TUTO = -1;
+
     /** The loser's town hall fell. */
     public static final int CONQUEST     = 0;
     /** The loser paid the tribute. */

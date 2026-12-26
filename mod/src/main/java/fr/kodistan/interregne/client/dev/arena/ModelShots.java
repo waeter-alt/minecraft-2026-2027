@@ -306,7 +306,7 @@ public final class ModelShots
             entity(graphics, vendor, third / 2, top - 12, top / 2.6F, 200);
             entity(graphics, falling, third + third / 2, top - 12, top / 6.5F, 215);
             entity(graphics, landed, 2 * third + third / 2, top - 12, top / 5.4F, 215);
-            label(graphics, "Guichetier", third / 2, top - 8);
+            label(graphics, "Changer de kit", third / 2, top - 8);
             label(graphics, "Coffre (chute)", third + third / 2, top - 8);
             label(graphics, "Coffre (posé)", 2 * third + third / 2, top - 8);
 

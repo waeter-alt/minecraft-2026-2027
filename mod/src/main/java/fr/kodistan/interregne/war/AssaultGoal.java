@@ -49,6 +49,8 @@ public class AssaultGoal extends Goal
     private BlockPos standAt;
     private WarAssaults.SiegeSpot spot;
     private BlockPos marching;
+    private BlockPos etape;
+    private BlockPos etapeVers;
     private int batterTick;
     private int stalled;
     private double closest;
@@ -146,9 +148,15 @@ public class AssaultGoal extends Goal
 
         if (anchor == null)
         {
-            if (horizontalDistSqr(hut) > SPOT_RADIUS_SQ)
+            if (horizontalDistSqr(hut) > SPOT_RADIUS_SQ && !troop.frappeDIci(hut))
             {
-                march(hut);
+                // Kept until the troop is there: asked again at every step, two corners as good as each other would hold it
+                if (etape == null || !hut.equals(etapeVers) || troop.getNavigation().isDone())
+                {
+                    etape = wallTarget ? hut : WarAssaults.etape(troop, hut);
+                    etapeVers = hut;
+                }
+                march(etape);
                 return;
             }
             spot = wallTarget ? WarAssaults.wallSiegeSpot(troop, 1)
@@ -166,7 +174,7 @@ public class AssaultGoal extends Goal
             struck = false;
         }
 
-        if (horizontalDistSqr(anchor) > REACH_SQ)
+        if (horizontalDistSqr(anchor) > REACH_SQ && !troop.frappeDIci(hut))
         {
             // Progress, not nav state: walkToPos re-requests whenever the nav is done, so isDone() flickers.
             final double left = horizontalDistSqr(standAt);

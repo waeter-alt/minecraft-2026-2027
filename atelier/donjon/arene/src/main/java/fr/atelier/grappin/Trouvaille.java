@@ -8,6 +8,10 @@
 // Pour un datapack : rien a faire si l'objet est dans le tag (un datapack peut l'allonger : data/donjon/tags/item/trouvailles.json, replace false).
 // Forcer ou interdire sur un coffre precis : {NeoForgeData:{trouvaille:1b}} ou {NeoForgeData:{trouvee:1b}} dans le setblock. Un coffre deja trouve
 // (trouvee:1b, pose par la trouvaille) s'ouvre ensuite comme un coffre normal ; accroupi, on l'ouvre aussi normalement (pour construire).
+// Un coffre par joueur (demande de Luca, 2026-12-23, pour le grappin) : {NeoForgeData:{par_joueur:"suspendu"}} a cote des Items. Chacun a sa scene et son
+// exemplaire du contenu, une fois par tour du donjon (le meme tour et la meme liste que le butin : Butin.dejaServi), un par un ou tous ensemble. Le contenu
+// reste dans le coffre et n'en sort que par la scene : ni accroupi, ni en cassant le coffre (sauf en creatif). Deja servi, on voit un coffre vide.
+// La liste des servis (NeoForgeData.par_joueur_pris, du tour par_joueur_tour) s'ecrit a la fin de la scene : un datapack peut l'y attendre.
 package fr.atelier.grappin;
 
 import java.util.ArrayList;
@@ -19,14 +23,22 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.RandomizableContainer;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
@@ -39,12 +51,18 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 @EventBusSubscriber(modid = Grappin.MODID)
 public final class Trouvaille {
     public static final TagKey<Item> TROUVAILLES = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(Grappin.MODID, "trouvailles"));
+
+    /** La marque d'un coffre par joueur ; sa valeur est le groupe du donjon dans l'objectif « butin ». */
+    static final String PAR_JOUEUR = "par_joueur";
+    /** L'etiquette (/tag) du joueur pendant sa scene : un datapack l'exclut de ses cinematiques avec tag=!donjon_trouvaille. */
+    static final String EN_SCENE = "donjon_trouvaille";
 
     /** Une trouvaille en cours : qui, quel coffre, depuis quand, ou le joueur est fige et ce qu'il va recevoir. */
     static final class EnCours {
@@ -94,9 +112,13 @@ public final class Trouvaille {
         return false;
     }
 
+    static boolean parJoueur(BaseContainerBlockEntity coffre) {
+        return coffre.getPersistentData().contains(PAR_JOUEUR, Tag.TAG_STRING);
+    }
+
     @SubscribeEvent
     static void clic(PlayerInteractEvent.RightClickBlock evenement) {
-        if (!(evenement.getEntity() instanceof ServerPlayer joueur) || joueur.isSpectator() || joueur.isShiftKeyDown()) {
+        if (!(evenement.getEntity() instanceof ServerPlayer joueur) || joueur.isSpectator()) {
             return;
         }
         BlockPos pos = evenement.getPos();
@@ -109,12 +131,26 @@ public final class Trouvaille {
         if (!(be instanceof BaseContainerBlockEntity coffre)) {
             return;
         }
+        boolean parJoueur = parJoueur(coffre);
+        if (joueur.isShiftKeyDown() && !parJoueur) {
+            return;
+        }
         if (be instanceof RandomizableContainer tirage) {
             tirage.unpackLootTable(joueur);                                  // le butin tire a la premiere ouverture, comme un coffre normal
         }
-        if (enCours(joueur) || EN_COURS.values().stream().anyMatch(e -> e.coffre.equals(ici))) {
+        if (enCours(joueur) || (!parJoueur && EN_COURS.values().stream().anyMatch(e -> e.coffre.equals(ici)))) {
             evenement.setCanceled(true);                                     // une trouvaille deja en cours : le coffre ne s'ouvre pas en meme temps
             evenement.setCancellationResult(InteractionResult.CONSUME);
+            return;
+        }
+        if (parJoueur) {
+            evenement.setCanceled(true);
+            evenement.setCancellationResult(InteractionResult.CONSUME);
+            if (coffre.isEmpty() || Butin.dejaServi(joueur, coffre, PAR_JOUEUR)) {
+                montrerVide(joueur, coffre);
+            } else {
+                commencer(joueur, coffre);
+            }
             return;
         }
         if (!estUneTrouvaille(coffre)) {
@@ -129,7 +165,32 @@ public final class Trouvaille {
         commencer(joueur, coffre);
     }
 
-    /** Demarre la trouvaille : le coffre est ferme a tous jusqu'a la fin (clic), le joueur se fige face au coffre. */
+    /** Un joueur deja servi voit un coffre vide, comme nos autres coffres deja trouves ; ce qu'il y pose lui revient quand il le ferme. */
+    private static void montrerVide(ServerPlayer joueur, BaseContainerBlockEntity coffre) {
+        joueur.openMenu(new SimpleMenuProvider((id, sac, j) -> menuVide(id, sac), coffre.getDisplayName()));
+    }
+
+    static ChestMenu menuVide(int id, net.minecraft.world.entity.player.Inventory sac) {
+        return new ChestMenu(MenuType.GENERIC_9x3, id, sac, new SimpleContainer(27), 3) {
+            @Override
+            public void removed(Player joueur) {
+                super.removed(joueur);
+                clearContainer(joueur, getContainer());
+            }
+        };
+    }
+
+    /** Le contenu reste dans un coffre par joueur : le casser priverait les autres. */
+    @SubscribeEvent
+    static void casse(BlockEvent.BreakEvent evenement) {
+        BlockState etat = evenement.getState();
+        BlockPos pos = etat.getBlock() instanceof CasierBloc ? CasierBloc.bas(etat, evenement.getPos()) : evenement.getPos();
+        if (!evenement.getPlayer().isCreative() && evenement.getLevel().getBlockEntity(pos) instanceof BaseContainerBlockEntity coffre && parJoueur(coffre)) {
+            evenement.setCanceled(true);
+        }
+    }
+
+    /** Demarre la trouvaille : le coffre est ferme aux autres jusqu'a la fin (clic ; sauf un coffre par joueur), le joueur se fige face au coffre. */
     public static void commencer(ServerPlayer joueur, BaseContainerBlockEntity coffre) {
         ItemStack montre = ItemStack.EMPTY;
         for (int i = 0; i < coffre.getContainerSize(); i++) {
@@ -143,6 +204,7 @@ public final class Trouvaille {
         float versCoffre = (float) (Mth.atan2(centre.z - joueur.getZ(), centre.x - joueur.getX()) * Mth.RAD_TO_DEG) - 90.0F;
         EnCours e = new EnCours(joueur, coffre, joueur.position(), Mth.wrapDegrees(versCoffre));
         EN_COURS.put(joueur.getUUID(), e);
+        joueur.addTag(EN_SCENE);
         joueur.closeContainer();
         figer(e, e.versCoffre, 20.0F);
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(joueur, new TrouvaillePayload(joueur.getId(), pos, montre.copyWithCount(1), TrouvaillePayload.DEBUT));
@@ -160,6 +222,15 @@ public final class Trouvaille {
         }
         for (EnCours e : new ArrayList<>(EN_COURS.values())) {
             avancer(e);
+        }
+    }
+
+    /** Un son de la scene : pour tous ceux qui sont autour ; sur un coffre par joueur, ou plusieurs scenes se recouvrent, chacun n'entend que la sienne. */
+    private static void son(EnCours e, SoundEvent son, SoundSource source, BlockPos ou) {
+        if (parJoueur(e.entite)) {
+            e.joueur.playNotifySound(son, source, 1.0F, 1.0F);
+        } else {
+            e.joueur.serverLevel().playSound(null, ou, son, source, 1.0F, 1.0F);
         }
     }
 
@@ -183,7 +254,7 @@ public final class Trouvaille {
         }
         Vec3 c = Vec3.atBottomCenterOf(e.coffre);
         if (t == 0) {
-            niveau.playSound(null, e.coffre, BruitagesRacines.TROUVAILLE_OUVERTURE.get(), SoundSource.BLOCKS, 1.0F, 1.0F);
+            son(e, BruitagesRacines.TROUVAILLE_OUVERTURE.get(), SoundSource.BLOCKS, e.coffre);
         }
         if (t == TrouvailleLogique.OUVERTURE) {
             couvercle(niveau, e.coffre, true);
@@ -196,7 +267,7 @@ public final class Trouvaille {
             }
         }
         if (t == TrouvailleLogique.LEVER) {
-            niveau.playSound(null, joueur.blockPosition(), BruitagesRacines.TROUVAILLE_FANFARE.get(), SoundSource.PLAYERS, 1.0F, 1.0F);
+            son(e, BruitagesRacines.TROUVAILLE_FANFARE.get(), SoundSource.PLAYERS, joueur.blockPosition());
             PacketDistributor.sendToPlayersTrackingEntityAndSelf(joueur, new TrouvaillePayload(joueur.getId(), e.coffre, ItemStack.EMPTY, TrouvaillePayload.LEVER));
         }
         if (t >= TrouvailleLogique.LEVER && t < TrouvailleLogique.FIN && t % 4 == 0) {
@@ -208,24 +279,38 @@ public final class Trouvaille {
     }
 
     /** Fin : le joueur recoit le contenu du coffre (au sol s'il n'a plus de place), le coffre est « trouve », le couvercle retombe. S'il est mort
-     *  en pleine scene, on ne lui donne rien : le coffre reste plein et se rejouera. Un coffre casse entre-temps a deja lache son contenu. */
+     *  en pleine scene, on ne lui donne rien : le coffre reste plein et se rejouera. Un coffre casse entre-temps a deja lache son contenu.
+     *  Un coffre par joueur garde son contenu et note seulement ce joueur ; son couvercle retombe apres la derniere scene en cours. */
     static void finir(EnCours e) {
         EN_COURS.remove(e.joueur.getUUID());
         ServerPlayer joueur = e.joueur;
+        joueur.removeTag(EN_SCENE);
         ServerLevel niveau = joueur.serverLevel();
         boolean vivant = joueur.isAlive();
         if (vivant && niveau.getBlockEntity(e.coffre) == e.entite) {
+            boolean parJoueur = parJoueur(e.entite);
             for (int i = 0; i < e.entite.getContainerSize(); i++) {
-                ItemStack o = e.entite.removeItemNoUpdate(i);
+                ItemStack o = parJoueur ? e.entite.getItem(i).copy() : e.entite.removeItemNoUpdate(i);
                 if (!o.isEmpty() && !joueur.getInventory().add(o) && !o.isEmpty()) {
-                    niveau.addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(niveau, joueur.getX(), joueur.getY() + 0.5, joueur.getZ(), o));
+                    ItemEntity tombe = new ItemEntity(niveau, joueur.getX(), joueur.getY() + 0.5, joueur.getZ(), o);
+                    if (parJoueur) {                        // le coffre ne lui en redonnera pas : l'objet l'attend, et lui seul
+                        tombe.setTarget(joueur.getUUID());
+                        tombe.setUnlimitedLifetime();
+                    }
+                    niveau.addFreshEntity(tombe);
                 }
             }
-            e.entite.getPersistentData().putBoolean("trouvee", true);
-            e.entite.setChanged();
+            if (parJoueur) {
+                Butin.noterServi(joueur, e.entite, PAR_JOUEUR);
+            } else {
+                e.entite.getPersistentData().putBoolean("trouvee", true);
+                e.entite.setChanged();
+            }
         }
         joueur.containerMenu.broadcastChanges();
-        couvercle(joueur.serverLevel(), e.coffre, false);
+        if (EN_COURS.values().stream().noneMatch(autre -> autre.entite == e.entite)) {
+            couvercle(joueur.serverLevel(), e.coffre, false);
+        }
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(joueur, new TrouvaillePayload(joueur.getId(), e.coffre, ItemStack.EMPTY, TrouvaillePayload.FIN));
     }
 
@@ -248,6 +333,18 @@ public final class Trouvaille {
         if (evenement.getEntity() instanceof ServerPlayer joueur && enCours(joueur)) {
             evenement.setCanceled(true);
         }
+    }
+
+    /** Un arret brutal du serveur en pleine scene a sauve l'etiquette avec le joueur. */
+    @SubscribeEvent
+    static void arrivee(PlayerEvent.PlayerLoggedInEvent evenement) {
+        evenement.getEntity().removeTag(EN_SCENE);
+    }
+
+    /** Une reapparition recopie les etiquettes du mort, dont la scene n'est peut-etre pas encore finie. */
+    @SubscribeEvent
+    static void reapparition(PlayerEvent.PlayerRespawnEvent evenement) {
+        evenement.getEntity().removeTag(EN_SCENE);
     }
 
     @SubscribeEvent

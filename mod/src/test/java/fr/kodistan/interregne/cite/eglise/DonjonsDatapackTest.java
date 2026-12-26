@@ -1,14 +1,18 @@
 package fr.kodistan.interregne.cite.eglise;
 
+import net.minecraft.world.level.ChunkPos;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -16,8 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Luca's dungeons as mod/tools/donjons_datapack.py puts them in the mod: every command of a dungeon runs in its own
- * dimension, no selector sees the city's players, no game rule touches the whole server, and the last step of each pose
- * marks it done for {@link DonjonInstances}.
+ * dimension, no selector sees the city's players, no game rule touches the whole server, the last step of each pose marks it
+ * done for {@link DonjonInstances}, and the zone this one loads before a reset holds all the reset touches.
  */
 class DonjonsDatapackTest
 {
@@ -77,8 +81,7 @@ class DonjonsDatapackTest
     void chaquePoseSeTermineParSaMarque() throws IOException
     {
         final Path functions = modDir().resolve("src/main/resources/data/atelier/function");
-        for (final DonjonInstances.Instance instance : List.of(
-          new DonjonInstances.Instance("donjon_1", null, null, null, null), new DonjonInstances.Instance("donjon_2", null, null, null, null)))
+        for (final DonjonInstances.Instance instance : DonjonInstances.all())
         {
             final String mark = "scoreboard players set " + instance.holder() + " " + DonjonInstances.OBJECTIVE + " 1";
             final long count;
@@ -99,6 +102,122 @@ class DonjonsDatapackTest
             assertTrue(Files.isRegularFile(modDir().resolve("src/main/resources/data/interregne/tags/function/" + instance.id() + "_tick.json")));
             assertTrue(Files.isRegularFile(modDir().resolve("src/main/resources/data/interregne/dimension/" + instance.id() + ".json")));
         }
+    }
+
+    /** The pose runs at once before the first player comes in: a step that schedules another one would freeze the game later. */
+    @Test
+    void laPoseSeJoueDUneTraite() throws IOException
+    {
+        final Path data = modDir().resolve("src/main/resources/data");
+        for (final String id : List.of("donjon_1", "donjon_2"))
+        {
+            final List<String> templates = new ArrayList<>();
+            final List<String> schedules = new ArrayList<>();
+            String cleared = "";
+            for (final String list : List.of("chunks", "terrain", "pose"))
+            {
+                final Matcher m = Pattern.compile("\"atelier:(\\w+)\"").matcher(Files.readString(data.resolve("interregne/tags/function/" + id + "_" + list + ".json")));
+                while (m.find())
+                {
+                    final String text = Files.readString(data.resolve("atelier/function/" + m.group(1) + ".mcfunction"));
+                    assertEquals(list.equals("chunks"), text.contains(" forceload add "), m.group(1) + " : les chunks se chargent dans la liste « chunks »");
+                    cleared += list.equals("chunks") ? text : "";
+                    text.lines().filter(l -> l.contains(" place template ")).forEach(l -> templates.add(list));
+                    text.lines().filter(l -> l.contains(" schedule function ")).forEach(schedules::add);
+                }
+            }
+            assertTrue(!templates.isEmpty() && templates.stream().allMatch("pose"::equals), id + " : les gabarits sont dans la liste « pose » : " + templates);
+            assertTrue(schedules.size() == 1 && schedules.get(0).contains("_pose_fin "), id + " : seule la fin se programme : " + schedules);
+            // A step left in level.dat by a pose cut before this one would fill the dungeon with stone afterwards
+            final String prefix = id.equals("donjon_1") ? "suspendu_pose" : "station_pose";
+            try (Stream<Path> files = Files.list(data.resolve("atelier/function")))
+            {
+                for (final String step : files.map(f -> f.getFileName().toString().replace(".mcfunction", "")).filter(f -> f.startsWith(prefix)).toList())
+                {
+                    assertTrue(cleared.lines().anyMatch(l -> l.endsWith("run schedule clear atelier:" + step)), step + " n'est pas annulée au début de la pose");
+                }
+            }
+        }
+    }
+
+    /**
+     * Before a reset, {@link DonjonInstances} loads the dungeon's zone: the one the pose loads, and no block the reset touches
+     * is out of it, where its commands would do nothing.
+     */
+    @Test
+    void laZoneCouvreLaPoseEtLaRemiseAZero() throws IOException
+    {
+        for (final DonjonInstances.Instance instance : DonjonInstances.all())
+        {
+            final List<ChunkPos> loaded = new ArrayList<>();
+            for (final String line : commands(instance, "chunks"))
+            {
+                final Matcher m = Pattern.compile(" run forceload add (-?\\d+) (-?\\d+) (-?\\d+) (-?\\d+)").matcher(line);
+                if (m.find())
+                {
+                    loaded.addAll(ChunkPos.rangeClosed(new ChunkPos(Integer.parseInt(m.group(1)) >> 4, Integer.parseInt(m.group(2)) >> 4),
+                      new ChunkPos(Integer.parseInt(m.group(3)) >> 4, Integer.parseInt(m.group(4)) >> 4)).toList());
+                }
+            }
+            final Set<ChunkPos> zone = ChunkPos.rangeClosed(instance.from().toChunkPos(), instance.to().toChunkPos()).collect(Collectors.toSet());
+            assertEquals(new HashSet<>(loaded), zone, instance.id() + " : la zone n'est pas celle que la pose charge");
+
+            int touched = 0;
+            final List<String> outside = new ArrayList<>();
+            for (final String line : commands(instance, "reset"))
+            {
+                final Matcher command = Pattern.compile("\\b(?:setblock|fill|clone|summon \\S+|place template \\S+|(?:get|merge|modify) block)((?: -?\\d+(?:\\.\\d+)?)+)").matcher(line);
+                while (command.find())
+                {
+                    final String[] at = command.group(1).strip().split(" ");
+                    for (int i = 0; i + 2 < at.length; i += 3)
+                    {
+                        touched++;
+                        if (!zone.contains(new ChunkPos((int) Math.floor(Double.parseDouble(at[i])) >> 4, (int) Math.floor(Double.parseDouble(at[i + 2])) >> 4)))
+                        {
+                            outside.add(line);
+                        }
+                    }
+                }
+            }
+            assertTrue(touched > 100, instance.id() + " : trop peu de commandes de la remise à zéro reconnues : " + touched);
+            assertTrue(outside.isEmpty(), instance.id() + " : " + outside.size() + " commandes hors de la zone, dont : " + outside.subList(0, Math.min(5, outside.size())));
+        }
+    }
+
+    /** The commands of a dungeon's function tag, with those of the functions they call at once. */
+    private static List<String> commands(final DonjonInstances.Instance instance, final String what) throws IOException
+    {
+        final Pattern call = Pattern.compile("(?<!schedule )function atelier:(\\w+)");
+        final List<String> commands = new ArrayList<>();
+        final List<String> functions = new ArrayList<>();
+        final Matcher tagged = Pattern.compile("atelier:(\\w+)").matcher(
+          Files.readString(modDir().resolve("src/main/resources/data/interregne/tags/function/" + instance.id() + "_" + what + ".json")));
+        while (tagged.find())
+        {
+            functions.add(tagged.group(1));
+        }
+        for (int i = 0; i < functions.size(); i++)
+        {
+            for (final String raw : Files.readAllLines(modDir().resolve("src/main/resources/data/atelier/function/" + functions.get(i) + ".mcfunction")))
+            {
+                final String line = raw.strip();
+                if (line.isEmpty() || line.startsWith("#"))
+                {
+                    continue;
+                }
+                commands.add(line);
+                final Matcher m = call.matcher(line);
+                while (m.find())
+                {
+                    if (!functions.contains(m.group(1)))
+                    {
+                        functions.add(m.group(1));
+                    }
+                }
+            }
+        }
+        return commands;
     }
 
     /** Whether the selector whose '[' ends at {@code from} names a distance or a box (then it only sees its own dimension). */

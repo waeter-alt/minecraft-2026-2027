@@ -1651,16 +1651,29 @@ public final class WallPlannerScreen extends Screen
         }
         final java.util.Map<Long, Boolean> dedans = new java.util.HashMap<>();
         final java.util.function.BiPredicate<Integer, Integer> ville = (x, z) -> dedans.computeIfAbsent(WallRegistryCell.of(x, z), k -> inColony(x, z));
-        final int demi = WallLevels.WIDTH / 2 + 1;
-        final fr.kodistan.interregne.walls.WallEnclos.Enclos enclos = fr.kodistan.interregne.walls.WallEnclos.proposer(boites, WallPlanner.huttes().indexOf(townHall.getPosition()),
-          (x, z) -> tourDansLaVille(new WallTrace.Point(x, z)),
-          (x, z) -> ville.test(x - demi, z - demi) && ville.test(x + demi, z - demi) && ville.test(x - demi, z + demi) && ville.test(x + demi, z + demi),
-          level.towerSize() / 2 + 3, WallLevels.WIDTH / 2 + 2, ENTOURER_RETRAIT, this::batissable);
+        // The very cells WallLayout covers (the axis runs half a block past the trace's cells), not one more: a block too
+        // many at a corner and a town whose buildings all hold was told no rectangle fits
+        final int mi = WallLevels.WIDTH / 2;
+        final int rayon = level.towerSize() / 2;
+        final java.util.function.BiPredicate<Integer, Integer> mur = (x, z) -> ville.test(x + 1 - mi, z + 1 - mi) && ville.test(x + mi, z + 1 - mi)
+          && ville.test(x + 1 - mi, z + mi) && ville.test(x + mi, z + mi);
+        final java.util.function.BiPredicate<Integer, Integer> tour = (x, z) -> ville.test(x + 1 - rayon, z + 1 - rayon) && ville.test(x + rayon, z + 1 - rayon)
+          && ville.test(x + 1 - rayon, z + rayon) && ville.test(x + rayon, z + rayon) && centreLibre(x, z);
+        final int coeur = WallPlanner.huttes().indexOf(townHall.getPosition());
+        final int marge = level.towerSize() / 2 + 3;
+        // The wall's three blocks on its wider side, and the block a building keeps clear round it
+        final int ecart = mi + 1;
+        final fr.kodistan.interregne.walls.WallEnclos.Enclos enclos =
+          fr.kodistan.interregne.walls.WallEnclos.proposer(boites, coeur, tour, mur, marge, ecart, ENTOURER_RETRAIT, this::batissable);
         fr.kodistan.interregne.InterregneMod.LOGGER.info("Murailles, « Entourer ma ville » : {} bâtiment(s) {}, hôtel de ville n° {} -> {}", boites.size(), boites,
-          WallPlanner.huttes().indexOf(townHall.getPosition()), enclos);
+          coeur, enclos);
         if (enclos == null)
         {
-            avis = "Pas de rectangle possible autour de ta ville : trace ta muraille à la main.";
+            final int coupable = fr.kodistan.interregne.walls.WallEnclos.coupable(boites, coeur, tour, mur, marge, ecart);
+            final String gene = coupable >= 0 && coupable < WallPlanner.noms().size() ? le(WallPlanner.noms().get(coupable)) : "";
+            avis = coupable >= 0 && coupable == coeur ? "Ton hôtel de ville est trop près de la limite : aucun mur ne passe derrière."
+                     : gene.isEmpty() ? "Tes bâtiments sont trop près de la limite : trace ta muraille à la main."
+                         : Character.toUpperCase(gene.charAt(0)) + gene.substring(1) + " bloque le passage du mur : trace ta muraille à la main.";
             avisKey = shapeKey();
             return;
         }
@@ -1776,8 +1789,14 @@ public final class WallPlannerScreen extends Screen
         // Nor may its centre fall in a building's footprint: the click is brought back to the footprint's edge
         return inColony(at.x(), at.z()) && inColony(at.x() - r, at.z() - r) && inColony(at.x() + r, at.z() - r)
                  && inColony(at.x() - r, at.z() + r) && inColony(at.x() + r, at.z() + r)
-                 && !WallPlanner.probe(at.x(), at.z()).blocked() && !WallPlanner.probe(at.x() + 1, at.z()).blocked()
-                 && !WallPlanner.probe(at.x(), at.z() + 1).blocked() && !WallPlanner.probe(at.x() + 1, at.z() + 1).blocked();
+                 && centreLibre(at.x(), at.z());
+    }
+
+    /** Whether the four centre cells of a tower, the only ones that condemn it, are free. */
+    private static boolean centreLibre(final int x, final int z)
+    {
+        return !WallPlanner.probe(x, z).blocked() && !WallPlanner.probe(x + 1, z).blocked() && !WallPlanner.probe(x, z + 1).blocked()
+                 && !WallPlanner.probe(x + 1, z + 1).blocked();
     }
 
     /**
@@ -1793,12 +1812,53 @@ public final class WallPlannerScreen extends Screen
             gateMode = false;
             return;
         }
-        final WallTrace.Point seule = WallLayout.bestGate(trace.points(), trace.closed(), List.of(), level, WallPlanner::probe, this::inColony);
+        final WallTrace.Point seule = WallLayout.bestGate(trace.points(), trace.closed(), List.of(), level, WallPlanner::probe, this::inColony,
+          WallPlannerScreen::chemin, versLaRivale());
         if (seule != null)
         {
             gates.add(seule);
         }
         gateMode = seule == null && trace.closed();
+    }
+
+    /** A path on the ground here, outside the buildings: one the player laid, or that was there before him. */
+    private static boolean chemin(final int x, final int z)
+    {
+        final net.minecraft.world.level.Level monde = net.minecraft.client.Minecraft.getInstance().level;
+        final fr.kodistan.interregne.walls.Terrain.Probe sol = WallPlanner.probe(x, z);
+        if (monde == null || !sol.loaded() || sol.blocked())
+        {
+            return false;
+        }
+        return monde.getBlockState(new BlockPos(x, sol.ground(), z)).is(net.minecraft.world.level.block.Blocks.DIRT_PATH)
+                 || monde.getBlockState(new BlockPos(x, sol.ground() + 1, z)).is(net.minecraft.world.level.block.Blocks.DIRT_PATH);
+    }
+
+    /**
+     * Which way the tutorial's rival town lies, null without one. The wall is asked for before the rival is founded: until
+     * then, the way {@code Rivale.emplacement} tries first, straight away from the imperial city.
+     */
+    @Nullable
+    private double[] versLaRivale()
+    {
+        final fr.kodistan.interregne.network.RivaleSyncPayload rivale = fr.kodistan.interregne.network.RivaleSyncPayload.lastReceived;
+        if (!fr.kodistan.interregne.client.tutorial.ClientTutorial.actif() || rivale.phase() == fr.kodistan.interregne.network.RivaleSyncPayload.DETRUITE)
+        {
+            return null;
+        }
+        final BlockPos centre = townHall.getPosition();
+        if (rivale.pos() != 0L)
+        {
+            final BlockPos pos = BlockPos.of(rivale.pos());
+            return new double[] {pos.getX() - centre.getX(), pos.getZ() - centre.getZ()};
+        }
+        final fr.kodistan.interregne.music.CityZone cite = fr.kodistan.interregne.client.music.ClientMusic.cityZone();
+        if (cite == null)
+        {
+            return null;
+        }
+        final double[] b = cite.bounds();
+        return new double[] {centre.getX() - (b[0] + b[2]) / 2, centre.getZ() - (b[1] + b[3]) / 2};
     }
 
     /**

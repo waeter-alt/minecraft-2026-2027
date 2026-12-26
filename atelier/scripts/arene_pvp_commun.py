@@ -328,7 +328,6 @@ def balcon(s, cote, seuil, palette, largeur=7, profondeur=6, hauteur=4, sortie="
 COULEUR_COTE = {"nord": "blue", "est": "yellow", "sud": "red", "ouest": "lime"}
 NOM_COTE = {"nord": "Nord", "est": "Est", "sud": "Sud", "ouest": "Ouest"}
 FACE = {(1, 0): "east", (-1, 0): "west", (0, 1): "south", (0, -1): "north"}
-ROTATION = {(0, 1): 0, (-1, 0): 4, (0, -1): 8, (1, 0): 12}
 # Ce qui laisse passer le faisceau d'une balise (BeaconBlockEntity : s'arrete sur un bloc qui bloque toute la lumiere)
 LAISSE_PASSER = ("air", "glass", "_glass", "_glass_pane", "water", "_leaves", "barrier", "light", "chain", "iron_bars", "lantern",
                  "vine", "_carpet", "_banner", "_sign", "end_rod", "lightning_rod", "_fence", "_wall")
@@ -352,9 +351,9 @@ def texte_panneau(lignes, couleur="white", lumineux=True):
         Compound({"messages": List[String](vide), "color": String("black"), "has_glowing_text": nbtlib.Byte(0)})
 
 
-def nbt_panneau(lignes, suspendu=False, couleur="white"):
+def nbt_panneau(lignes, couleur="white"):
     avant, arriere = texte_panneau(lignes, couleur)
-    return Compound({"id": String("minecraft:hanging_sign" if suspendu else "minecraft:sign"), "front_text": avant,
+    return Compound({"id": String("minecraft:sign"), "front_text": avant,
                      "back_text": arriere, "is_waxed": nbtlib.Byte(1)})
 
 
@@ -376,7 +375,7 @@ def habiller_zone(s, z, theme):
     - sol : liseré de la couleur du cote de l'apparition au seuil, seuil raye jaune et noir (« ici on sort ») ;
     - plafond : blocs lumineux du theme encastres ;
     - guichet : comptoir de 3 devant le guichetier (dalle au milieu, cloche et deco sur les cotes), auvent et banniere
-      dans son dos, enseigne suspendue « GUICHET » ;
+      dans son dos (aucun panneau : son nom affiché dit déjà « Changer de kit ») ;
     - panneaux lumineux au seuil : « ZONE NEUTRE » et la sortie ;
     - fond : deux bannieres du cote derriere l'apparition ;
     - toit : balise (socle 3 x 3, verre de la couleur du cote) si son faisceau voit le ciel, sinon vitres de la couleur
@@ -459,9 +458,6 @@ def habiller_zone(s, z, theme):
     for k in (-1, 0, 1):
         s.poser(case(pd + k, demi, haut_z - 1), f"minecraft:{couleur}_wool")
     s.poser(case(pd, demi, 2), f"minecraft:{couleur}_wall_banner", {"facing": FACE[(-lx, -lz)]}, nbt_banniere())
-    s.poser(case(pd, demi - 1, haut_z - 1), f"minecraft:{theme['bois']}_hanging_sign",
-            {"rotation": str(ROTATION[(-lx, -lz)]), "attached": "false", "waterlogged": "false"},
-            nbt_panneau(["GUICHET", "changer de kit", "juste après", "l'apparition"], suspendu=True))
 
     # Fond : bannieres du cote de part et d'autre de l'apparition
     for lat in (-1, 1):

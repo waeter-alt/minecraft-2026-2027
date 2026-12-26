@@ -29,9 +29,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * What the client can tell, before the order goes out, of the spot where a building would stand. A red line is a sure
@@ -43,7 +43,14 @@ import java.util.concurrent.ConcurrentHashMap;
 final class PlacementCheck
 {
     /** Blueprints read for the maximum-level test, by pack and path: the checks run again every few hundred milliseconds. */
-    private static final Map<String, Optional<Blueprint>> LUS = new ConcurrentHashMap<>();
+    private static final Map<String, CompletableFuture<Blueprint>> LUS = new HashMap<>();
+    /** Whether {@link #lire} waits for a plan not read yet: only when an order is about to leave. */
+    private static boolean attendre;
+    /** Whether {@link #lire} had to answer without a plan still being read. */
+    private static boolean manque;
+    /** The last plan being read that was asked for, whatever its level. */
+    @Nullable
+    private static String enLecture;
     /** The world {@link #LUS} was read in: a plan keeps the first world it was turned in, and throws « World mismatch » in any other. */
     private static java.lang.ref.WeakReference<Level> mondeLu = new java.lang.ref.WeakReference<>(null);
 
@@ -87,6 +94,7 @@ final class PlacementCheck
     static List<Row> of(final Level level, final BoundingBox box, @Nullable final BlockPos anchor, final String buildingId, final boolean hut, final Plan plan,
       @Nullable final Sol.Plan sol)
     {
+        gene = null;
         final List<Row> rows = new ArrayList<>();
         final BlockPos centre = new BlockPos(box.getCenter().getX(), anchor == null ? box.minY() : anchor.getY(), box.getCenter().getZ());
         final IColonyView colony = IColonyManager.getInstance().getClosestColonyView(level, centre);
@@ -261,8 +269,8 @@ final class PlacementCheck
         return rows.isEmpty() ? List.of(new Row(Ui.State.BAD, "Terrain inadapté")) : rows;
     }
 
-    /** A building of the town and its extent, grown to its maximum level when near the spot as the server grows it. */
-    record Voisin(IBuildingView building, BoundingBox existing)
+    /** A building of the town, its extent as it stands, and that extent grown to its maximum level when near the spot as the server grows it. */
+    record Voisin(IBuildingView building, BoundingBox current, BoundingBox existing)
     {
     }
 
@@ -298,13 +306,34 @@ final class PlacementCheck
             final BoundingBox existing = building.getStructurePack() == null || building.getStructurePath() == null ? current
               : PlacementOverlap.existingBox(level, current, building.getBuildingLevel(), building.getBuildingMaxLevel(), building.getStructurePack(),
                 building.getStructurePath(), building.getPosition(), building.getRotationMirror(), placed, (pack, path) -> lire(level, pack, path));
-            voisins.add(new Voisin(building, existing));
+            voisins.add(new Voisin(building, current, existing));
         }
         return voisins;
     }
 
+    /** The room of the building in the way at the last check, null when none: the build view draws it, or the ground looks free. */
+    @Nullable
+    private static BoundingBox gene;
+
+    @Nullable
+    static BoundingBox gene()
+    {
+        return gene;
+    }
+
     /**
-     * The name of a building whose present extent the footprint touches, or null.
+     * What stands in the way, and why when nothing shows on the ground yet.
+     *
+     * @param murs  the building as it stands is touched
+     * @param place the room it will take at its highest level is touched by the footprint as it is drawn
+     */
+    static String touche(final String nom, final boolean murs, final boolean place)
+    {
+        return murs ? nom : place ? nom + " (place gardée pour l'agrandir)" : nom + ", une fois agrandi";
+    }
+
+    /**
+     * The building the footprint touches, at their highest levels, or null.
      */
     @Nullable
     private static String touched(final Level level, final IColonyView colony, final BoundingBox box, @Nullable final BlockPos anchor, final Plan plan)
@@ -313,7 +342,7 @@ final class PlacementCheck
         final BoundingBox placed = maxBox(level, box, anchor, plan);
         for (final Voisin voisin : voisins(level, colony, placed, anchor))
         {
-            if (placed.intersects(voisin.existing()))
+            if (PlacementOverlap.memesColonnes(placed, voisin.existing()))
             {
                 // A building its parent's plan put down (the warehouse's « Hutte du Livre ») is named by that parent: the
                 // player never placed it (naif-2, 057). The catalogue's name: the registry id read « Touche : warehouse » (integ-1)
@@ -321,11 +350,41 @@ final class PlacementCheck
                 final BlockPos parentPos = building.getParent();
                 final IBuildingView parent = parentPos == null || BlockPos.ZERO.equals(parentPos) ? null : colony.getBuilding(parentPos);
                 final IBuildingView named = parent != null && parent.getBuildingType() != null ? parent : building;
-                return CatalogueIndex.buildingName(named.getBuildingType().getRegistryName().getPath(),
-                  Component.translatable(named.getBuildingDisplayName()).getString());
+                gene = voisin.existing();
+                return touche(CatalogueIndex.buildingName(named.getBuildingType().getRegistryName().getPath(),
+                  Component.translatable(named.getBuildingDisplayName()).getString()), PlacementOverlap.memesColonnes(box, voisin.current()),
+                  PlacementOverlap.memesColonnes(box, voisin.existing()));
             }
         }
+        final var mur = fr.kodistan.interregne.client.walls.ClientWalls.of(colony);
+        if (mur != null && fr.kodistan.interregne.walls.WallTrace.touche(fr.kodistan.interregne.walls.WallTrace.unflat(mur.points()), mur.closed(),
+          placed.minX(), placed.minZ(), placed.maxX(), placed.maxZ()))
+        {
+            return "ta muraille";
+        }
         return null;
+    }
+
+    /**
+     * Runs a question that reads plans; those not read yet are read in the background, never in the frame (each one held it 10
+     * to 30 ms, and a town has dozens).
+     *
+     * @return whether it had all of them: if not, its answer is a stopgap, to be asked again at the next frame
+     */
+    static boolean complet(final boolean jusquAuBout, final Runnable question)
+    {
+        attendre = jusquAuBout;
+        manque = false;
+        enLecture = null;
+        try
+        {
+            question.run();
+            return !manque;
+        }
+        finally
+        {
+            attendre = false;
+        }
     }
 
     @Nullable
@@ -335,18 +394,24 @@ final class PlacementCheck
         {
             // Reconnected, or back from another dimension (arena, dungeon): the game crashed on the next building placed
             LUS.clear();
+            PlacementOverlap.oublierBoitesLues();
             mondeLu = new java.lang.ref.WeakReference<>(level);
         }
-        return LUS.computeIfAbsent(pack + "|" + path, key -> {
-            try
-            {
-                return Optional.ofNullable(StructurePacks.getBlueprint(pack, path, true, level.registryAccess()));
-            }
-            catch (final RuntimeException e)
-            {
-                return Optional.empty();
-            }
-        }).orElse(null);
+        final String sansNiveau = pack + "|" + path.replaceFirst("\\d+(\\.blueprint)?$", "");
+        if (!attendre && sansNiveau.equals(enLecture) && !LUS.containsKey(pack + "|" + path))
+        {
+            // The search for the highest level goes down from 5 and stops at the first that exists: one level at a time
+            return null;
+        }
+        final CompletableFuture<Blueprint> plan = LUS.computeIfAbsent(pack + "|" + path,
+          key -> StructurePacks.getBlueprintFuture(pack, path, true, level.registryAccess()).exceptionally(e -> null));
+        if (!attendre && !plan.isDone())
+        {
+            manque = true;
+            enLecture = sansNiveau;
+            return null;
+        }
+        return plan.join();
     }
 
     /**

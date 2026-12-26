@@ -8,6 +8,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class WallTraceTest
 {
     @Test
+    void unBatimentNeSePosePasSurLaMuraille()
+    {
+        final java.util.List<WallTrace.Point> carre = java.util.List.of(new WallTrace.Point(0, 0), new WallTrace.Point(40, 0), new WallTrace.Point(40, 40),
+          new WallTrace.Point(0, 40));
+        final int demi = WallLevels.WIDTH / 2;
+        assertTrue(WallTrace.touche(carre, true, 35, 10, 50, 25), "à cheval sur le mur");
+        assertFalse(WallTrace.touche(carre, true, 10, 10, 25, 25), "au milieu de la ville");
+        assertTrue(WallTrace.touche(carre, true, 10, 10, 40 - demi, 25), "contre l'épaisseur du mur");
+        assertFalse(WallTrace.touche(carre, true, 10, 10, 39 - demi, 25), "juste à côté");
+        assertTrue(WallTrace.touche(carre, true, 0, 10, 5, 12), "le côté qui ferme le tour");
+        assertFalse(WallTrace.touche(carre, false, 0, 10, 5, 12), "un tour resté ouvert");
+    }
+
+    @Test
     void recliquerAuMemeEndroitFinitMemeQuandLaTourSEstCaleeAilleurs()
     {
         final WallTrace trace = new WallTrace();

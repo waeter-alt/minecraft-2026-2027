@@ -226,6 +226,8 @@ public final class Walls
         final WallLayout layout = WallLayout.of(points, closed, gates, look, reader, claim, keep);
         if (layout.blocked() > 0 && !forgiving)
         {
+            InterregneMod.LOGGER.info("Muraille refusée : causes {}, tracé {} → {}, portes {} → {}", java.util.Arrays.toString(layout.causes()), trace, points, userGates,
+              layout.gates());
             refuse(player, raison(layout.causes()));
             return;
         }
@@ -352,6 +354,36 @@ public final class Walls
             removals.sort(Comparator.comparingInt((WallBlocks.Step step) -> level.getBlockState(step.pos()).isCollisionShapeFullBlock(level, step.pos()) ? 1 : 0)
                             .thenComparing(Comparator.comparingInt((WallBlocks.Step step) -> step.pos().getY()).reversed()));
             steps.addAll(0, removals);
+        }
+        // The way in and out of the gates, once the wall stands. Kept out of the blocks the wall owns: the ground stays opened
+        // when the wall comes down, and what was remembered of it no longer holds
+        final Set<Long> mur = new HashSet<>();
+        for (final Set<Long> blocs : List.of(placed, old == null ? Set.<Long>of() : java.util.Arrays.stream(old.placed()).boxed().collect(java.util.stream.Collectors.toSet())))
+        {
+            blocs.forEach(packed -> mur.add(WallRegistry.cell(BlockPos.getX(packed), BlockPos.getZ(packed))));
+        }
+        final fr.kodistan.interregne.terrain.SondeSol.Intouchable emprises = emprises(level, colony);
+        final java.util.function.LongPredicate roads = fr.kodistan.interregne.routes.RouteRegistry.get(level.getServer())::onRoad;
+        // The town's land and nobody's, as for the terrain brush: never another town's, never the imperial city's
+        final fr.kodistan.interregne.terrain.RegleBrosse.Terres terres = fr.kodistan.interregne.terrain.RegleBrosse.terres(level, colony.getID(),
+          (x, z) -> fr.kodistan.interregne.cite.CiteGarde.chunkProtege(level, x >> 4, z >> 4) ? fr.kodistan.interregne.terrain.Brosse.Raison.CITE
+                      : fr.kodistan.interregne.terrain.Brosse.Raison.AUCUNE);
+        final Set<Long> abords = new HashSet<>();
+        for (final WallLayout.Gate gate : layout.gates())
+        {
+            for (int d = -20; d <= 20; d += 10)
+            {
+                abords.add(WallRegistry.cell(gate.x() + d, gate.z()));
+                abords.add(WallRegistry.cell(gate.x(), gate.z() + d));
+            }
+        }
+        charger(level, abords);
+        for (final WallBlocks.Step step : WallApproach.steps(level, layout, (x, z) -> !mur.contains(WallRegistry.cell(x, z)) && !emprises.test(x, z)
+                                                                                      && !WallLayout.nearRoad(x, z, roads)
+                                                                                      && terres.de(x, z) == fr.kodistan.interregne.terrain.Brosse.Raison.AUCUNE))
+        {
+            ground.remove(WallRegistry.cell(step.pos().getX(), step.pos().getZ()));
+            steps.add(step);
         }
 
         // A retouch that changes a stretch takes the time of that stretch

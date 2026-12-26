@@ -4,6 +4,7 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.client.music.ClientMusic;
 import fr.kodistan.interregne.colony.FondationLimites;
 import fr.kodistan.interregne.colony.FondationPayload;
+import fr.kodistan.interregne.colony.StructuresPayload;
 import net.minecraft.world.level.Level;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -23,6 +24,7 @@ public final class ClientFondation
 {
     private static FondationLimites.Limites limites = FondationLimites.Limites.AUCUNE;
     private static List<FondationLimites.Centre> villes = List.of();
+    private static List<int[]> structures = List.of();
 
     private ClientFondation()
     {
@@ -32,6 +34,24 @@ public final class ClientFondation
     {
         limites = payload.limites();
         villes = payload.villes();
+    }
+
+    public static void structures(final StructuresPayload payload)
+    {
+        structures = payload.emprises();
+    }
+
+    /** Whether this column of the overworld lies in a structure the world came with (a village, a fort), as far as the server told. */
+    public static boolean dansUneStructure(final int x, final int z)
+    {
+        for (final int[] each : structures)
+        {
+            if (x >= each[0] && z >= each[1] && x <= each[2] && z <= each[3])
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static FondationLimites.Limites limites()
@@ -67,5 +87,6 @@ public final class ClientFondation
     {
         limites = FondationLimites.Limites.AUCUNE;
         villes = List.of();
+        structures = List.of();
     }
 }

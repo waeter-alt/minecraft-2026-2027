@@ -129,7 +129,7 @@ public final class Bandeaux
     {
         // A change of task, playing or waiting, holds the top of the screen as a banner does (the visit of the counters and
         // the town's sign wait for it)
-        return courant != null || !FILE.isEmpty() || CarteHud.annonce();
+        return courant != null || prochain() != null || CarteHud.annonce();
     }
 
     /**
@@ -140,6 +140,25 @@ public final class Bandeaux
     static boolean retient()
     {
         return courant != null || prochainGrand() != null;
+    }
+
+    /** The next banner: a big one first; the network's panel waits for a pause, never over a task to do (G8). */
+    @Nullable
+    private static Bandeau prochain()
+    {
+        final Bandeau grand = prochainGrand();
+        if (grand != null)
+        {
+            return grand;
+        }
+        for (final Bandeau each : FILE)
+        {
+            if (!each.reseau() || !CarteHud.aFaire())
+            {
+                return each;
+            }
+        }
+        return null;
     }
 
     @Nullable
@@ -249,6 +268,11 @@ public final class Bandeaux
         return true;
     }
 
+    private static boolean maladie(final Bandeau b)
+    {
+        return b.titre().endsWith(" est malade");
+    }
+
     static void render(final GuiGraphics g, final DeltaTracker delta)
     {
         final Minecraft minecraft = Minecraft.getInstance();
@@ -257,15 +281,20 @@ public final class Bandeaux
             return;
         }
         final long now = Util.getMillis();
+        if (ClientTutorial.actif() && ClientTutorial.etat().actions().contains(Parcours.SOIN))
+        {
+            // Cured before the banner had its turn (the Intendance's screen was open): it is no longer true
+            FILE.removeIf(Bandeaux::maladie);
+            courant = courant != null && maladie(courant) ? null : courant;
+        }
         if (courant == null)
         {
             if (FILE.isEmpty())
             {
                 return;
             }
-            final Bandeau grand = prochainGrand();
-            final Bandeau prochain = grand != null ? grand : FILE.peek();
-            if (!libre(minecraft, prochain.grand()))
+            final Bandeau prochain = prochain();
+            if (prochain == null || !libre(minecraft, prochain.grand()))
             {
                 return;
             }

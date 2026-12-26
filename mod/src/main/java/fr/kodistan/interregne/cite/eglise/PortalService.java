@@ -158,9 +158,17 @@ public final class PortalService
         {
             return PortalStatePayload.UNAVAILABLE;
         }
-        // One of Luca's dungeons, still being posed in this world
+        // One of Luca's dungeons, still being posed in this world, or reset for its next group
         final DonjonInstances.Instance instance = DonjonInstances.byDimension(d.dimension());
-        return instance != null && !DonjonInstances.posed(server, instance) ? PortalStatePayload.PREPARING : PortalStatePayload.ACTIVE;
+        return instance != null && (!DonjonInstances.posed(server, instance) || DonjonInstances.preparing(instance)) ? PortalStatePayload.PREPARING
+                 : PortalStatePayload.ACTIVE;
+    }
+
+    /** Whether this destination takes a player now: one of Luca's dungeons is first reset for each new group, which waits in line. */
+    private static boolean ready(final MinecraftServer server, final PortalConfig.Destination d)
+    {
+        final DonjonInstances.Instance instance = DonjonInstances.byDimension(d.dimension());
+        return instance == null || DonjonInstances.ready(server, instance);
     }
 
     /**
@@ -211,10 +219,13 @@ public final class PortalService
             {
                 return new Result(DonjonInstances.JUST_BACK, false);
             }
-            QUEUES.leave(player.getUUID());
-            enterDungeon(player, d, portal);
-            return mover.move(player, level, d) ? new Result("Tu franchis le portail : " + name + ".", true)
-                     : new Result("Le portail " + name + " n'a pas pu t'emmener.", false);
+            if (ready(server, d))
+            {
+                QUEUES.leave(player.getUUID());
+                enterDungeon(player, d, portal);
+                return mover.move(player, level, d) ? new Result("Tu franchis le portail : " + name + ".", true)
+                         : new Result("Le portail " + name + " n'a pas pu t'emmener.", false);
+            }
         }
         final UUID id = player.getUUID();
         if (d == null)
@@ -250,15 +261,15 @@ public final class PortalService
     }
 
     /**
-     * Before going into one of Luca's dungeons: the way back, in front of the portal used (where the player stands when
-     * they came by the keeper's window or a line).
+     * Before going into one of Luca's dungeons: the way back, in front of the portal used, or of the one the player stands in
+     * while they wait in its line (else where they stand: the keeper's window, a line left on foot).
      */
     private static void enterDungeon(final ServerPlayer player, final PortalConfig.Destination d, @Nullable final BlockPos portal)
     {
         final DonjonInstances.Instance instance = DonjonInstances.byDimension(d.dimension());
         if (instance != null)
         {
-            final CompoundTag departure = portal == null ? PortalExit.standing(player) : PortalExit.inFront(player.serverLevel(), portal, player.position());
+            final CompoundTag departure = PortalExit.inFront(player.serverLevel(), portal == null ? player.blockPosition() : portal, player.position());
             DonjonInstances.enter(player, instance, departure != null ? departure : PortalExit.standing(player));
         }
     }
@@ -482,6 +493,10 @@ public final class PortalService
                 continue;
             }
             final PortalConfig.Destination d = PortalConfig.destination(def);
+            if (!ready(server, d))
+            {
+                continue;
+            }
             final ServerLevel level = levelOf(server, d);
             for (final UUID id : QUEUES.drain(line))
             {
@@ -501,6 +516,11 @@ public final class PortalService
         return sent;
     }
 
+    public static int release(final MinecraftServer server)
+    {
+        return release(server, id -> server.getPlayerList().getPlayer(id), REAL_MOVER);
+    }
+
     @SubscribeEvent
     public static void onServerTick(final ServerTickEvent.Post event)
     {
@@ -518,7 +538,7 @@ public final class PortalService
                 player.displayClientMessage(Component.literal("Ton attente à la salle des portails a expiré : tu n'es plus en file."), false);
             }
         }
-        release(server, id -> server.getPlayerList().getPlayer(id), REAL_MOVER);
+        release(server);
     }
 
     @SubscribeEvent

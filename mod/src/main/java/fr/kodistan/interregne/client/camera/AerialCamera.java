@@ -10,6 +10,7 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -39,6 +40,8 @@ public final class AerialCamera
     private static final double MIN_CLEARANCE = 5;
     /** The ground is sampled on a square this many blocks either side of the focus. */
     private static final int SAMPLE = 2;
+    /** Radius of the ring that tells a pit from low ground. */
+    private static final int RIM = 14;
     /** How many blocks of foliage a mouse ray goes through before giving up. */
     private static final int FOLIAGE_PASSES = 24;
 
@@ -58,6 +61,15 @@ public final class AerialCamera
     private static final Matrix4f PROJECTION = new Matrix4f();
     private static final Matrix4f VIEW = new Matrix4f();
     private static boolean matrices;
+    /** Where the focus may go, on top of the range ({@link #retenir}); null for anywhere. */
+    @Nullable
+    private static Terres terres;
+    /** What is left of a slide the game asked for ({@link #glisser}). */
+    private static double glisseX;
+    private static double glisseZ;
+    @Nullable
+    private static BoundingBox chantier;
+    private static int solChantier;
 
     private AerialCamera()
     {
@@ -86,11 +98,28 @@ public final class AerialCamera
         focusZ = at.getZ() + 0.5;
         yaw = startYaw;
         matrices = false;
+        glisseX = 0;
+        glisseZ = 0;
+        terres = null;
+    }
+
+    /** The columns the focus may stand over. */
+    @FunctionalInterface
+    public interface Terres
+    {
+        boolean permet(double x, double z);
+    }
+
+    /** Until the camera stops or starts again, keeps the focus over these lands; one that is already out of them moves freely. */
+    public static void retenir(final Terres ou)
+    {
+        terres = ou;
     }
 
     public static void stop()
     {
         active = false;
+        terres = null;
         matrices = false;
         maxDistance = MAX_DISTANCE;
         distance = Math.min(distance, MAX_DISTANCE);
@@ -156,11 +185,35 @@ public final class AerialCamera
         distance = Mth.clamp(distance * factor, MIN_DISTANCE, maxDistance);
     }
 
+    /** For the next {@link #move} only: on this lot the ground is at {@code sol}, whatever is being built on it. */
+    public static void chantier(@Nullable final BoundingBox lot, final int sol)
+    {
+        chantier = lot;
+        solChantier = sol;
+    }
+
+    /** Slides the focus by this much over about half a second; the player's own keys put an end to it. */
+    public static void glisser(final double dx, final double dz)
+    {
+        glisseX = dx;
+        glisseZ = dz;
+    }
+
     /**
      * Slides the focus over the ground: forward along the view, right across it, kept within range of the start point.
      */
     public static void move(final double forward, final double right, final double seconds)
     {
+        if (forward != 0 || right != 0)
+        {
+            glisser(0, 0);
+        }
+        final double avantX = focusX;
+        final double avantZ = focusZ;
+        final double part = Math.min(1, seconds * 6);
+        focusX += glisseX * part;
+        focusZ += glisseZ * part;
+        glisser(glisseX * (1 - part), glisseZ * (1 - part));
         final double y = Math.toRadians(yaw);
         focusX += -Math.sin(y) * forward - Math.cos(y) * right;
         focusZ += Math.cos(y) * forward - Math.sin(y) * right;
@@ -172,7 +225,21 @@ public final class AerialCamera
             focusX = anchorX + dx * range / far;
             focusZ = anchorZ + dz * range / far;
         }
+        if (terres != null && !terres.permet(focusX, focusZ) && terres.permet(avantX, avantZ))
+        {
+            // Along the border when one of the two directions stays inside, else no farther
+            if (terres.permet(focusX, avantZ))
+            {
+                focusZ = avantZ;
+            }
+            else
+            {
+                focusZ = terres.permet(avantX, focusZ) ? focusZ : avantZ;
+                focusX = avantX;
+            }
+        }
         final double ground = groundAround((int) Math.floor(focusX), (int) Math.floor(focusZ));
+        chantier = null;
         if (!Double.isNaN(ground))
         {
             // Up quickly so the ground never swallows the view, down slowly so a hole does not drop it
@@ -201,7 +268,8 @@ public final class AerialCamera
                 if (minecraft.level.hasChunk(bx >> 4, bz >> 4))
                 {
                     // MOTION_BLOCKING is one of the heightmaps the server sends to clients
-                    final int ground = minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
+                    final boolean bati = chantier != null && bx >= chantier.minX() && bx <= chantier.maxX() && bz >= chantier.minZ() && bz <= chantier.maxZ();
+                    final int ground = bati ? solChantier : minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
                     if (ground > minecraft.level.getMinBuildHeight() && (Double.isNaN(best) || ground > best))
                     {
                         best = ground;
@@ -209,7 +277,27 @@ public final class AerialCamera
                 }
             }
         }
-        return best;
+        return Math.max(best, pitRim(minecraft.level, x, z));
+    }
+
+    /**
+     * The lowest ground on a ring around the column. Higher than the ground below only in a pit: digging under the focus took
+     * the view down into the hole with it.
+     */
+    private static double pitRim(final Level level, final int x, final int z)
+    {
+        double lowest = Double.MAX_VALUE;
+        for (int i = 0; i < 8; i++)
+        {
+            final int bx = x + (int) Math.round(RIM * Math.cos(i * Math.PI / 4));
+            final int bz = z + (int) Math.round(RIM * Math.sin(i * Math.PI / 4));
+            if (!level.hasChunk(bx >> 4, bz >> 4))
+            {
+                return -Double.MAX_VALUE;
+            }
+            lowest = Math.min(lowest, level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz));
+        }
+        return lowest;
     }
 
     /**

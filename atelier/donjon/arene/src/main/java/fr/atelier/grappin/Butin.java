@@ -116,17 +116,39 @@ public final class Butin {
         return coffre.getPersistentData().contains("butin", Tag.TAG_STRING);
     }
 
-    /** Ce joueur a-t-il deja eu son objet dans ce coffre, a ce tour du donjon ? (un tour en retard efface la liste) */
+    /** Ce joueur a-t-il deja eu son objet dans ce coffre, a ce tour du donjon ? */
     static boolean dejaServi(ServerPlayer joueur, BaseContainerBlockEntity coffre) {
+        return dejaServi(joueur, coffre, "butin");
+    }
+
+    /** La marque du coffre (« butin » ou Trouvaille.PAR_JOUEUR) dit son donjon ; a cote, <marque>_tour et <marque>_pris gardent le tour vu et les
+     *  joueurs servis (un tour en retard efface la liste). */
+    static boolean dejaServi(ServerPlayer joueur, BaseContainerBlockEntity coffre, String marque) {
         CompoundTag d = coffre.getPersistentData();
-        int tour = tour(joueur.serverLevel(), d.getString("butin"));
-        if (d.getInt("butin_tour") != tour) {
-            d.remove("butin_pris");
-            d.putInt("butin_tour", tour);
+        int tour = tour(joueur.serverLevel(), d.getString(marque));
+        if (d.getInt(marque + "_tour") != tour) {
+            d = aLuiSeul(coffre);
+            d.remove(marque + "_pris");
+            d.putInt(marque + "_tour", tour);
             coffre.setChanged();
         }
-        ListTag pris = d.getList("butin_pris", Tag.TAG_STRING);
-        return pris.contains(StringTag.valueOf(joueur.getStringUUID()));
+        return d.getList(marque + "_pris", Tag.TAG_STRING).contains(StringTag.valueOf(joueur.getStringUUID()));
+    }
+
+    static void noterServi(ServerPlayer joueur, BaseContainerBlockEntity coffre, String marque) {
+        CompoundTag d = aLuiSeul(coffre);
+        ListTag pris = d.getList(marque + "_pris", Tag.TAG_STRING);
+        pris.add(StringTag.valueOf(joueur.getStringUUID()));
+        d.put(marque + "_pris", pris);
+        coffre.setChanged();
+    }
+
+    /** Les donnees du coffre, pour y ecrire. Un coffre pose par setblock partage les siennes avec la commande, qui les redonnerait, liste des joueurs
+     *  servis comprise, au coffre suivant : on lui en fait d'abord une copie. */
+    private static CompoundTag aLuiSeul(BaseContainerBlockEntity coffre) {
+        var registres = coffre.getLevel().registryAccess();
+        coffre.loadWithComponents(coffre.saveWithoutMetadata(registres), registres);
+        return coffre.getPersistentData();
     }
 
     /** Le tour du donjon : le score du groupe dans l'objectif « butin » (0 sans objectif ni score). */
@@ -171,11 +193,7 @@ public final class Butin {
             gagnes.add(o);
             montres.add(ButinVanilla.marquer(o, r));
         }
-        CompoundTag d = coffre.getPersistentData();
-        ListTag pris = d.getList("butin_pris", Tag.TAG_STRING);
-        pris.add(StringTag.valueOf(joueur.getStringUUID()));
-        d.put("butin_pris", pris);
-        coffre.setChanged();
+        noterServi(joueur, coffre, "butin");
 
         // La bande de la roue : chaque objet possible, du poids de sa rarete et de sa famille (les cases vanilla sont enchantees pour l'oeil).
         List<ItemStackEntry> roue = new ArrayList<>();

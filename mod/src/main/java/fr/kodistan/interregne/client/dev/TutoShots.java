@@ -287,7 +287,7 @@ public final class TutoShots
         });
         // Right after « Ta ville tient debout ! »: the « À découvrir » chapter, its dots, never the end card yet (naif-2)
         carte(targets, "tuto-carte-decouvrir", () -> {
-            apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE, Parcours.DECORE), "");
+            apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE, Parcours.DECORE, Parcours.LUE), "");
             mc.setScreen(null);
         });
         carte(targets, "tuto-carte-fin", () -> {
@@ -877,7 +877,7 @@ public final class TutoShots
     private static fr.kodistan.interregne.network.RivaleSyncPayload sombreval(final int phase)
     {
         final Minecraft mc = Minecraft.getInstance();
-        return new fr.kodistan.interregne.network.RivaleSyncPayload("Sombreval", mc.player.blockPosition().offset(300, 0, 0).asLong(), phase);
+        return new fr.kodistan.interregne.network.RivaleSyncPayload("Sombreval", mc.player.blockPosition().offset(300, 0, 0).asLong(), phase, mc.player.blockPosition().offset(6, 0, 0).asLong());
     }
 
     /** The diplomacy list: another town, and the rival at peace (status 0) or at war with no troops out (5). */

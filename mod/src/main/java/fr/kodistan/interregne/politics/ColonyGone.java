@@ -167,6 +167,12 @@ public final class ColonyGone
         WarRuinsData.forget(server, treasuryKey);
         Empire.get(server).forgetDelivered(Level.OVERWORLD.location() + ":" + colony);
         GarrisonRoster.get(server).forget(colony);
+        // A beaten rival's entry would leave the next town of this id without one; a standing rival goes with its driver
+        final var rivale = fr.kodistan.interregne.tutorial.RivaleData.get(server).entreeSiPresente(colony);
+        if (rivale != null && rivale.rivale < 0)
+        {
+            fr.kodistan.interregne.tutorial.RivaleData.get(server).oublier(colony);
+        }
         if (!founding)
         {
             // At a founding, the new town may just have become a test player's reference
@@ -212,6 +218,7 @@ public final class ColonyGone
     private static boolean hasOwnData(final MinecraftServer server, final int colony)
     {
         return WarRuinsData.marked(server, RegionalTreasury.keyOf(Level.OVERWORLD, colony))
+                 || fr.kodistan.interregne.tutorial.RivaleData.get(server).entreeSiPresente(colony) != null
                  || Empire.get(server).hasDelivered(Level.OVERWORLD.location() + ":" + colony);
     }
 

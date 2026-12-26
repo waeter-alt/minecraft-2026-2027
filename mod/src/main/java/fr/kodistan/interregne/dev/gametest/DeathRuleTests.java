@@ -5,6 +5,7 @@ import fr.kodistan.interregne.arena.ArenaAccessories;
 import fr.kodistan.interregne.arena.ArenaCurios;
 import fr.kodistan.interregne.arena.ArenaImporter;
 import fr.kodistan.interregne.arena.ArenaSessions;
+import fr.kodistan.interregne.cite.eglise.DonjonInstances;
 import fr.kodistan.interregne.economy.Couronnes;
 import fr.kodistan.interregne.pvp.SansPerte;
 import net.minecraft.core.BlockPos;
@@ -111,18 +112,32 @@ public final class DeathRuleTests
         check(victim.getKillCredit() == killer, "la mort n'est pas mise au compte du joueur");
     }
 
-    /**
-     * A dimension of the « sans_perte » tag, as a dungeon will be: an arena's, entered without a game, is one. Gold,
-     * cursed item, worn accessories and experience all stay, lava and void included, with and without keepInventory.
-     */
+    /** A dimension of the « sans_perte » tag: an arena's, entered without a game, is one. */
     @GameTest(template = "empty", batch = "mort_sans_perte", timeoutTicks = 200)
     public static void nothingIsLostInALosslessDimension(final GameTestHelper helper)
     {
         final ServerLevel lossless = ArenaImporter.level(helper.getLevel().getServer(), ArenaSessionTests.openPlain(helper));
         check(SansPerte.est(lossless) && !SansPerte.est(helper.getLevel()), "étiquette sans_perte mal lue");
+        nothingIsLostIn(helper, List.of(lossless));
+    }
+
+    /** Luca's dungeons, through the city's portals. */
+    @GameTest(template = "empty", batch = "mort_donjons", timeoutTicks = 200)
+    public static void nothingIsLostInTheDungeons(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        nothingIsLostIn(helper, DonjonInstances.all().stream().map(dungeon -> server.getLevel(dungeon.dimension())).toList());
+    }
+
+    /**
+     * Gold, cursed item, worn accessories and experience all stay, lava and void included, with and without keepInventory.
+     */
+    private static void nothingIsLostIn(final GameTestHelper helper, final List<ServerLevel> levels)
+    {
         final List<Function<ServerPlayer, DamageSource>> causes = List.of(p -> p.damageSources().genericKill(), p -> p.damageSources().lava(),
           p -> p.damageSources().fellOutOfWorld());
-        final ServerPlayer[] players = new ServerPlayer[causes.size() * 2];
+        final int cases = causes.size() * 2;
+        final ServerPlayer[] players = new ServerPlayer[levels.size() * cases];
         for (int i = 0; i < players.length; i++)
         {
             players[i] = ArenaSessionTests.player(helper);
@@ -136,14 +151,15 @@ public final class DeathRuleTests
         };
         helper.runAfterDelay(JOINED, () -> ArenaPickupTests.step(cleanup, () -> {
             final MinecraftServer server = helper.getLevel().getServer();
-            final GameRules.BooleanValue keep = lossless.getGameRules().getRule(GameRules.RULE_KEEPINVENTORY);
+            final GameRules.BooleanValue keep = levels.getFirst().getGameRules().getRule(GameRules.RULE_KEEPINVENTORY);
             final boolean keepBefore = keep.get();
             try
             {
                 for (int i = 0; i < players.length; i++)
                 {
                     keep.set(i % 2 == 1, server);
-                    players[i] = dieLossless(players[i], lossless, causes.get(i / 2), "cas " + i);
+                    final ServerLevel level = levels.get(i / cases);
+                    players[i] = dieLossless(players[i], level, causes.get(i % cases / 2), level.dimension().location() + ", cas " + i % cases);
                 }
             }
             finally

@@ -36,6 +36,13 @@ public final class CropTests
     @GameTest(template = "empty")
     public static void vegetablesArePlantedByHandInAnyBiome(final GameTestHelper helper)
     {
+        // Nothing is planted under light 8, and a fresh test's light takes a few ticks to come
+        helper.setBlock(new BlockPos(1, 2, 1).west(), Blocks.GLOWSTONE);
+        helper.succeedWhen(() -> plantAll(helper));
+    }
+
+    private static void plantAll(final GameTestHelper helper)
+    {
         final BlockPos soil = new BlockPos(1, 1, 1);
         final BlockPos plant = soil.above();
         final var biome = helper.getLevel().getBiome(helper.absolutePos(plant));
@@ -67,8 +74,24 @@ public final class CropTests
         }
         if (foreign == 0 || !refused.isEmpty())
         {
-            throw new GameTestAssertException(foreign + " vegetables foreign to this biome, refused or lost: " + refused);
+            throw new GameTestAssertException(foreign + " vegetables foreign to this biome, refused or lost: " + refused
+              + " (light " + helper.getLevel().getRawBrightness(helper.absolutePos(plant), 0) + ", sky " + helper.getLevel().canSeeSky(helper.absolutePos(plant))
+              + ", above " + couvert(helper, plant) + ")");
         }
-        helper.succeed();
+    }
+
+    /** What stands over the plant: another test's leftovers there put it in the dark, where nothing is planted. */
+    private static String couvert(final GameTestHelper helper, final BlockPos plant)
+    {
+        final BlockPos.MutableBlockPos at = helper.absolutePos(plant).mutable();
+        for (int i = 1; i < 300; i++)
+        {
+            final var state = helper.getLevel().getBlockState(at.move(Direction.UP));
+            if (!state.isAir())
+            {
+                return state + " +" + i;
+            }
+        }
+        return "nothing";
     }
 }

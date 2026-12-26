@@ -52,8 +52,19 @@ public final class BuildingNames
     private static final Vector4f CLIP = new Vector4f();
     private static Vec3 eye = Vec3.ZERO;
 
+    /** Where the names were written at this frame, {left, top, right, bottom}: the tutorial's arrow keeps off them. */
+    private static final List<int[]> BOITES = new ArrayList<>();
+
     private BuildingNames()
     {
+    }
+
+    /** The parts of the screen no name is written over; none from the sky, whose screen keeps its own room. */
+    private static List<int[]> occupees = List.of();
+
+    public static List<int[]> boites()
+    {
+        return List.copyOf(BOITES);
     }
 
     @SubscribeEvent
@@ -76,12 +87,14 @@ public final class BuildingNames
     private static void walking(final GuiGraphics graphics)
     {
         final Minecraft mc = Minecraft.getInstance();
+        BOITES.clear();
         // A screen says what it shows itself: the build mode writes these names from the sky
         if (mc.level == null || mc.player == null || mc.screen != null && !(mc.screen instanceof ChatScreen))
         {
             return;
         }
         PROJECTION.mul(VIEW, WORLD_TO_CLIP);
+        occupees = fr.kodistan.interregne.client.tutorial.ZonesReservees.occupees(mc, graphics.guiWidth(), graphics.guiHeight());
         draw(graphics, at -> {
             if (at.distanceToSqr(eye) > RANGE * RANGE)
             {
@@ -90,6 +103,7 @@ public final class BuildingNames
             WORLD_TO_CLIP.transform(CLIP.set((float) (at.x - eye.x), (float) (at.y - eye.y), (float) (at.z - eye.z), 1));
             return CLIP.w <= 0.01f ? null : new double[] {(CLIP.x / CLIP.w + 1) / 2, (1 - CLIP.y / CLIP.w) / 2};
         });
+        occupees = List.of();
     }
 
     /**
@@ -97,7 +111,16 @@ public final class BuildingNames
      */
     public static void draw(final GuiGraphics graphics, final Function<Vec3, double[]> project)
     {
+        draw(graphics, project, graphics.guiHeight());
+    }
+
+    /**
+     * @param bas no name is written below this line of the screen: a line of help without a plate is there
+     */
+    public static void draw(final GuiGraphics graphics, final Function<Vec3, double[]> project, final int bas)
+    {
         final Minecraft mc = Minecraft.getInstance();
+        BOITES.clear();
         refresh(mc);
         final var font = mc.font;
         // Nearest first: a name that would land on one already placed is left out, so two touching houses show one
@@ -114,8 +137,14 @@ public final class BuildingNames
             }
             final double cx = f[0] * graphics.guiWidth();
             final double cy = f[1] * graphics.guiHeight();
+            if (bas < graphics.guiHeight() && cy + 9 * SCALE > bas)
+            {
+                continue;
+            }
             final double half = (label.width() / 2.0 + 3) * SCALE;
-            boolean covered = false;
+            // « Dépôt Régional » was written across the title of the assault's bar (G9)
+            boolean covered = !fr.kodistan.interregne.client.tutorial.ZonesReservees.libre(
+              new int[] {(int) (cx - half), (int) (cy - 2 * SCALE), (int) Math.ceil(cx + half), (int) Math.ceil(cy + 9 * SCALE)}, occupees);
             for (final Object[] other : kept)
             {
                 if (Math.abs(cx - (double) other[1]) < half + (double) other[3] && Math.abs(cy - (double) other[2]) < 11 * SCALE)
@@ -136,6 +165,8 @@ public final class BuildingNames
             final double cx = (double) kept.get(i)[1];
             final double cy = (double) kept.get(i)[2];
             final int w = label.width();
+            final double demi = (double) kept.get(i)[3];
+            BOITES.add(new int[] {(int) (cx - demi), (int) (cy - 2 * SCALE), (int) Math.ceil(cx + demi), (int) Math.ceil(cy + 9 * SCALE)});
             graphics.pose().pushPose();
             graphics.pose().translate(cx, cy, 0);
             graphics.pose().scale(SCALE, SCALE, 1);

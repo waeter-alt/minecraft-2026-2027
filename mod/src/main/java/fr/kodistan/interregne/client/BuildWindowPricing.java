@@ -52,6 +52,40 @@ public final class BuildWindowPricing
     private static final int INFO = -1;
 
     /**
+     * Amount of a red warning row: no price, no icon.
+     */
+    private static final int WARNING = -2;
+
+    /** A double click must not confirm what it has just asked. */
+    private static final long DELAI_CONFIRMATION_MS = 400;
+
+    /** The window whose « Démolir » was clicked once: the next click tears the building down. */
+    @Nullable
+    private static WindowBuildBuilding demolitionDemandee;
+    private static long demandeeA;
+
+    /**
+     * « Démolir » was clicked: true once it may go, on the second click.
+     */
+    public static boolean confirmeDemolition(final WindowBuildBuilding window, final IBuildingView building)
+    {
+        final long now = net.minecraft.Util.getMillis();
+        if (window == demolitionDemandee)
+        {
+            if (now - demandeeA < DELAI_CONFIRMATION_MS)
+            {
+                return false;
+            }
+            demolitionDemandee = null;
+            return true;
+        }
+        demolitionDemandee = window;
+        demandeeA = now;
+        apply(window, building);
+        return false;
+    }
+
+    /**
      * One line of the price list.
      */
     private record PriceRow(Component label, int amount, boolean affordable, ItemStack icon)
@@ -94,6 +128,10 @@ public final class BuildWindowPricing
 
         // No builders any more: the builder picker is meaningless
         window.findPaneOfTypeByID(DROPDOWN_BUILDER_ID, DropDownList.class).hide();
+        // The town has one style: this picker only ever held the building's own, by its English name
+        window.findPaneOfTypeByID("previousStyle", Button.class).hide();
+        window.findPaneOfTypeByID("style", DropDownList.class).hide();
+        window.findPaneOfTypeByID("nextStyle", Button.class).hide();
         // No hut blocks any more either: picking the hut back up as a block is meaningless
         window.findPaneOfTypeByID(BUTTON_PICKUP_BUILDING, Button.class).hide();
 
@@ -141,10 +179,19 @@ public final class BuildWindowPricing
         }
 
         final Button demolish = window.findPaneOfTypeByID(BUTTON_DECONSTRUCT_BUILDING, Button.class);
+        if (building instanceof ITownHallView)
+        {
+            demolish.hide();
+        }
         if (demolish.isVisible())
         {
             final int cost = Config.DEMOLITION_COST.get();
-            priceButton(demolish, "Démolir", cost, free, owned);
+            final boolean confirm = window == demolitionDemandee;
+            priceButton(demolish, confirm ? "Confirmer" : "Démolir", cost, free, owned);
+            if (confirm)
+            {
+                rows.add(0, new PriceRow(Component.literal("Démolir ce bâtiment ? Rien n'est remboursé."), WARNING, false));
+            }
             rows.add(new PriceRow(Component.literal("Démolir · " + BuildCosts.formatSeconds(Config.DEMOLITION_SECONDS.get())), cost, free || owned >= cost));
         }
 
@@ -207,6 +254,13 @@ public final class BuildWindowPricing
                 final Text name = rowPane.findPaneOfTypeByID(RESOURCE_NAME, Text.class);
                 final Text quantity = rowPane.findPaneOfTypeByID(RESOURCE_QUANTITY_MISSING, Text.class);
                 name.setText(row.label());
+                if (row.amount() == WARNING)
+                {
+                    quantity.setText(Component.empty());
+                    name.setColors(RED);
+                    rowPane.findPaneOfTypeByID(RESOURCE_ICON, ItemIcon.class).setItem(ItemStack.EMPTY);
+                    return;
+                }
                 if (row.amount() == INFO)
                 {
                     quantity.setText(Component.empty());
