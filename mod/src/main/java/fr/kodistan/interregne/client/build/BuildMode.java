@@ -655,11 +655,18 @@ public final class BuildMode
         {
             return;
         }
-        final RotationMirror rotation = RenderingCache.getOrCreateBlueprintPreviewData(key).getRotationMirror();
+        final BlueprintPreviewData avant = RenderingCache.getOrCreateBlueprintPreviewData(key);
+        final RotationMirror rotation = avant.getRotationMirror();
+        final BlockPos pos = avant.getPos();
         final BlockPos milieu = milieu();
         if (load(variants.get(next), rotation))
         {
             variantIndex = next;
+            if (pos != null)
+            {
+                // A preview without a position hides its plan: neither the middle nor the advised height could be read from it
+                RenderingCache.getOrCreateBlueprintPreviewData(key).setPos(pos);
+            }
             surface = milieu == null ? surface : centrer(milieu);
             applyPosition();
         }
