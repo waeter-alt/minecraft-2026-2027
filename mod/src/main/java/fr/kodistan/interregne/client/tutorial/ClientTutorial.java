@@ -960,6 +960,8 @@ public final class ClientTutorial
             PremierChevalClient.receive(null);
             sent.clear();
             seenLocally.clear();
+            // Kept, a world opened next in the same session skipped the tips closed in this one (R28)
+            Conseils.oublier();
             Signals.clear();
         }
     }

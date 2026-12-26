@@ -165,6 +165,7 @@
     "client.WindowPostBoxAccessor",
     "client.WindowRequestDetailAccessor",
     "client.WindowSuggestBuildToolMixin",
-    "client.WindowSuppliesInvoker"
+    "client.WindowSuppliesInvoker",
+    "client.WindowSuppliesMixin"
   ]
 }

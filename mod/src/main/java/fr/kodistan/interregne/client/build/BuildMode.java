@@ -321,6 +321,16 @@ public final class BuildMode
         {
             return;
         }
+        if (ChoixStyle.doitChoisir())
+        {
+            // The starting camp too: the style first, then a new window, which reads the plan of that style. The ghost goes
+            // meanwhile: left there, it would stay in the world once the gallery is closed without a choice
+            final BlockPos at = RenderingCache.removeBlueprint(SUPPLIES_KEY).getPos();
+            HighlightManager.clearHighlightsForKey(SUPPLIES_HIGHLIGHTS);
+            final String type = WindowSuppliesInvoker.interregne$type();
+            minecraft.setScreen(StyleScreen.premierChoix(() -> new WindowSupplies(at, type).open()));
+            return;
+        }
         final boolean back = switching && supplies != null;
         oublierGestes();
         switching = false;
@@ -496,6 +506,12 @@ public final class BuildMode
     static boolean isCamp()
     {
         return supplies != null && ((AbstractBlueprintManipulationWindowAccessor) supplies).interregne$groundstyle() == Constants.GROUNDSTYLE_LEGACY_CAMP;
+    }
+
+    /** Whether the player is picking another style for the camp or ship being placed: that pick holds, not his town's style. */
+    public static boolean changeDeStyle()
+    {
+        return switching;
     }
 
     /**

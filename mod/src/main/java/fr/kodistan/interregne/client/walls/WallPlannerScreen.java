@@ -218,7 +218,10 @@ public final class WallPlannerScreen extends Screen
     static
     {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut.class,
-          event -> BROUILLONS.clear());
+          event -> {
+              BROUILLONS.clear();
+              WallPlannerScreen.DESSINS.clear();
+          });
     }
 
     /** This screen is under the catalogue, and comes back with its draft. */

@@ -9,12 +9,20 @@ import java.util.HashMap;
 import java.util.Map;
 
 /** The colonies' war-ruin counts as the server last told this client. */
+@net.neoforged.fml.common.EventBusSubscriber(modid = fr.kodistan.interregne.InterregneMod.MODID, value = net.neoforged.api.distmarker.Dist.CLIENT)
 public final class ClientWarRuins
 {
     private static final Map<String, WarRuinsSyncPayload> RUINS = new HashMap<>();
 
     private ClientWarRuins()
     {
+    }
+
+    /** Another world numbers its towns from 1 again: kept, its first town showed the previous world's. */
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void onLogout(final net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event)
+    {
+        RUINS.clear();
     }
 
     public static void put(final WarRuinsSyncPayload payload)

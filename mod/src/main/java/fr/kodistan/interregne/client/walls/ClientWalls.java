@@ -11,6 +11,7 @@ import java.util.Map;
 /**
  * The colonies' walls as the server last told this client.
  */
+@net.neoforged.fml.common.EventBusSubscriber(modid = fr.kodistan.interregne.InterregneMod.MODID, value = net.neoforged.api.distmarker.Dist.CLIENT)
 public final class ClientWalls
 {
     private static final Map<String, WallSyncPayload> WALLS = new HashMap<>();
@@ -21,6 +22,14 @@ public final class ClientWalls
 
     private ClientWalls()
     {
+    }
+
+    /** Another world numbers its towns from 1 again: kept, its first town showed the previous world's. */
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void onLogout(final net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event)
+    {
+        WALLS.clear();
+        offersUsed = null;
     }
 
     public static void put(final WallSyncPayload payload)

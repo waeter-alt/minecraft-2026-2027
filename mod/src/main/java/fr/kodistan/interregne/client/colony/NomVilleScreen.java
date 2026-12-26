@@ -6,6 +6,7 @@ import com.minecolonies.core.network.messages.server.CreateColonyMessage;
 import com.minecolonies.core.network.messages.server.PickupBlockMessage;
 import fr.kodistan.interregne.client.build.BuildMode;
 import fr.kodistan.interregne.client.catalogue.ChoixStyle;
+import fr.kodistan.interregne.client.catalogue.StyleScreen;
 import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.client.ui.Palette;
 import fr.kodistan.interregne.client.ui.ParchmentField;
@@ -67,6 +68,13 @@ public final class NomVilleScreen extends ParchmentScreen
      */
     public static void fondation(final BlockPos pos, final String voisin, final int distanceVoisin)
     {
+        if (ChoixStyle.doitChoisir())
+        {
+            // A town hall he did not set down through the build mode (a friend's, or a block in creative): the town founded here
+            // would take the style Structurize drew at random
+            Minecraft.getInstance().setScreen(StyleScreen.premierChoix(() -> fondation(pos, voisin, distanceVoisin)));
+            return;
+        }
         Minecraft.getInstance().setScreen(new NomVilleScreen(Component.literal("Fonde ta ville"), pos, voisin, distanceVoisin, null));
     }
 

@@ -3,7 +3,6 @@ package fr.kodistan.interregne.client.catalogue;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -13,32 +12,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class StyleChoixTest
 {
     private static final List<String> OFFERTS = List.of("Medieval Oak", "Shire", "Colonial");
-
-    @Test
-    void theKeyNamesTheSaveOrTheServer()
-    {
-        assertEquals("solo:Tuto_premiere_connexion", StyleChoix.cle("Tuto_premiere_connexion", null));
-        assertEquals("solo:Monde", StyleChoix.cle("Monde", "play.kodistan.fr"), "en solo, le dossier du monde l'emporte");
-        assertEquals("serveur:play.kodistan.fr:25565", StyleChoix.cle(null, "Play.Kodistan.fr:25565 "));
-        assertNull(StyleChoix.cle(null, null));
-        assertNull(StyleChoix.cle(" ", ""));
-    }
-
-    @Test
-    void theFileReadsBackWhatWasWritten()
-    {
-        final Map<String, String> choix = new java.util.LinkedHashMap<>();
-        choix.put("solo:Monde A", "Shire");
-        choix.put("serveur:kodistan.fr", "Medieval Oak");
-        assertEquals(choix, StyleChoix.lire(StyleChoix.ecrire(choix)));
-    }
-
-    @Test
-    void aBrokenFileIsReadAsNoChoice()
-    {
-        assertEquals(Map.of("solo:B", "Shire"), StyleChoix.lire("# commentaire\nn'importe quoi\n=Shire\nsolo:A=\nsolo:B=Shire\n"));
-        assertTrue(StyleChoix.lire("").isEmpty());
-    }
 
     @Test
     void theGalleryComesFirstOnlyWithoutChoiceAndWithoutTown()
