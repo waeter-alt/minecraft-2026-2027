@@ -69,7 +69,7 @@ public final class ArenaKitParts
             }
             ArenaCommands.devLog(context.getSource(), "guichet ouvert sans protection");
             ArenaLoadout.openCounterForDev(player);
-            context.getSource().sendSuccess(() -> Component.literal("Guichet ouvert pour " + ArenaLoadout.COUNTER_WINDOW_TICKS / 20 + " s"), false);
+            context.getSource().sendSuccess(() -> Component.literal("Changement de kit ouvert pour " + ArenaLoadout.COUNTER_WINDOW_TICKS / 20 + " s"), false);
             return 1;
         }));
     }
