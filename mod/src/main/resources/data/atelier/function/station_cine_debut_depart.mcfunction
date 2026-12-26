@@ -3,4 +3,4 @@ execute in interregne:donjon_2 run scoreboard players set #id cine_d2 16
 execute in interregne:donjon_2 run scoreboard players set #t cine_d2 1
 execute in interregne:donjon_2 run scoreboard players set #nb cine_d2 0
 execute in interregne:donjon_2 run summon minecraft:item_display 36.500 33.500 -51.500 {Silent:1b,Invulnerable:1b,teleport_duration:3,Tags:["cine_cam"],Rotation:[91.181f,2.361f]}
-execute in interregne:donjon_2 run execute positioned -1 23 -53 as @a[distance=..70,gamemode=!spectator] at @s run function atelier:station_cine_joueur
+execute in interregne:donjon_2 run execute positioned -1 23 -53 as @a[distance=..70,gamemode=!spectator,tag=!donjon_trouvaille] at @s run function atelier:station_cine_joueur

@@ -7,27 +7,22 @@ import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.api.eventbus.events.colony.ColonyCreatedModEvent;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
-import fr.kodistan.interregne.colony.PlacementOverlap;
+import fr.kodistan.interregne.colony.ConstructionManager;
 import fr.kodistan.interregne.dev.ScenarioRunner;
+import fr.kodistan.interregne.walls.Terrain;
 import fr.kodistan.interregne.walls.Walls;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
-import com.ldtteam.structurize.blueprints.v1.Blueprint;
-import com.ldtteam.structurize.storage.StructurePacks;
-import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTestServer;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.BlockTags;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SnowyDirtBlock;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.loading.FMLEnvironment;
@@ -38,75 +33,80 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.Util;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Le premier territoire lissé à la fondation d'une ville (conception D, arbitrage 9, 28 à 33, 43). Consigne de Duncan :
- * « pas un truc trop agressif […] mais suffisamment pour simplifier la vie du joueur », forêt gardée en bordure.
+ * Place nette à la fondation d'une ville : terrain plat autour de l'hôtel de ville, trous bouchés, plus un arbre alentour.
+ * Demande de Duncan le 24/12/2026, qui remplace le lissage léger d'avant (« n'a rien aplani du tout ni bouché de trous »).
  * <ul>
- *   <li>Part quand la ville a un hôtel de ville enregistré (60 s d'attente au plus après sa création), jamais sur un
- *   serveur de GameTests ni pendant un scénario de dev, sauf {@link #forcer}.</li>
- *   <li>Zone : les 11 × 11 chunks autour de l'hôtel de ville ({@link Walls#COLONY_RADIUS}), écrits seulement dans le
- *   territoire de la ville ; le reste est lu comme bord.</li>
- *   <li>Colonnes fixes : eau, lave, glace, intouchable, grotte (air dans les 4 cases sous le sol), emprise au niveau max
- *   des bâtiments + 25, chunk non chargé, chunk déjà lissé ; ancres élargies de 2 : bloc non naturel et arbre gardé.</li>
- *   <li>Arbres ({@link Lissage#arbreGarde}) : rasés jusqu'à {@code TERRA_RASE}, sauf un sur six, lisière jusqu'à
- *   {@code TERRA_BOIS}, forêt au-delà ; abattus entiers par {@link Terrassier}, souche recouverte, leurs blocs comptés dans
- *   le budget du tick.</li>
- *   <li>Étalé : lecture 1 chunk par tick, puis l'air des flancs, trois ticks de calcul, écriture en spirale depuis le centre,
- *   2 chunks et {@value #BUDGET} blocs par tick au plus. Un chunk non chargé est remis en file, abandonné après 60 s.</li>
- *   <li>Une seule fois par endroit : chunks notés dans la {@code SavedData} {@value #NOM}. À l'arrêt du serveur, seuls les
- *   chunks chargés sont finis, les autres sont abandonnés sans être notés.</li>
+ *   <li>Part quand le sol de l'hôtel de ville est posé, jamais sur un serveur de GameTests ni pendant un scénario de dev, sauf
+ *   {@link #forcer}. Le sol visé est le sien.</li>
+ *   <li>Relief : {@link Lissage}. Ne bougent pas : l'emprise des bâtiments (+ 1), une construction déjà là (un village), les
+ *   lacs et rivières, les terres qui ne sont pas à la ville.</li>
+ *   <li>Arbres : tous ceux dont le pied est dans le rayon, entiers ({@link Foret}), puis un balayage retire tout ce qui flotte
+ *   encore (feuilles, lianes, neige, bois).</li>
+ *   <li>Étalé : lecture 1 chunk par tick, calcul, écriture en spirale depuis le centre, {@value #ECRITURE} chunks et
+ *   {@value #BUDGET} blocs par tick au plus, balayage un tiers de chunk par tick. Un chunk non chargé est remis en file, abandonné après
+ *   60 s.</li>
+ *   <li>Le fondateur est prévenu quand tout est fini, et seulement si rien n'a été abandonné.</li>
  * </ul>
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class TerritoireLisse
 {
     public static final String MESSAGE = "Le terrain de ta ville est préparé.";
-    public static final String NOM = "interregne_territoires_lisses";
 
-    /** Chunks lus par tick : 16 coûtaient jusqu'à 107 ms d'un tick sur le monde accidenté, 4 jusqu'à 89 ms (mesures T8). */
+    /** Chunks lus par tick : 4 coûtaient jusqu'à 89 ms d'un tick sur un monde accidenté. */
     static final int LECTURE = 1;
     static final int ECRITURE = 2;
     static final int BUDGET = 1500;
     static final int ATTENTE = 1200;
-    /** Le talus du sol automatique d'un bâtiment va jusqu'à 24 colonnes de son emprise : cette bande lui est laissée. */
-    static final int MARGE_BATI = 25;
-    static final int GROTTE = 4;
-    static final int ECART = 2;
-    /** Bornes des anneaux du bilan des arbres (blocs depuis l'hôtel de ville). */
-    static final int[] ANNEAUX = {48, 72};
+    /** Ticks laissés au chantier de l'hôtel de ville pour commencer. */
+    private static final int DEPART = 100;
+    /** Un vide aussi près sous le sol plat est rebouché. */
+    static final int GROTTE = 3;
+    /** Rien ne pousse plus haut au-dessus du sol. */
+    private static final int BALAYAGE = 64;
+    /** Rangées de 16 colonnes balayées par tick : un chunk entier de forêt prenait 23 ms. */
+    private static final int RANGEES = 6;
+    private static final int PASSES_MAX = 6;
+    /** L'eau d'un marais jusqu'à cette profondeur est une flaque à combler. */
+    private static final int FLAQUE = 24;
+    /** Le plancher d'une cabane sur pilotis est à moins de blocs que cela de son sol. */
+    private static final int PILOTIS = 9;
+    /** Une eau plus grande, même entourée de bâti, est un étang. */
+    private static final int BASSIN = 64;
 
     private static boolean force;
     private static boolean abonne;
     private static final List<Attente> ATTENTES = new ArrayList<>();
     private static final Deque<Chantier> CHANTIERS = new ArrayDeque<>();
     private static final List<Chantier> FINIS = new ArrayList<>();
-    private static final List<Pret> PRETS = new ArrayList<>();
 
     private record Attente(ResourceKey<Level> dimension, int ville, long depuis)
     {
     }
 
     /**
-     * Ce qu'un lissage couvre.
+     * Ce qu'une place nette couvre.
      *
-     * @param cx,cz       centre (l'hôtel de ville), pour les arbres
-     * @param dansZone    vrai si le chunk (cx, cz) peut être écrit (territoire de la ville)
-     * @param boites      bâtiments, au niveau max : leur emprise + {@value #MARGE_BATI} reste au sol automatique
-     * @param unique      chunks déjà lissés laissés tels quels, chunks finis notés
-     * @param fondateur   prévenu par {@link #MESSAGE}, ou null
+     * @param cx,cz     centre (l'hôtel de ville)
+     * @param hauteur   le sol visé
+     * @param dansZone  vrai si le chunk (cx, cz) peut être écrit (territoire de la ville)
+     * @param boites    emprises des bâtiments
+     * @param plat      rayon du disque plat
+     * @param rayon     au-delà, plus rien ne bouge et la forêt commence
+     * @param fondateur prévenu par {@link #MESSAGE}, ou null
      */
-    public record Zone(int cx, int cz, int minX, int minZ, int maxX, int maxZ, ChunkFiltre dansZone, List<BoundingBox> boites, int rase,
-                       int bois, int combleMax, boolean unique, @Nullable UUID fondateur, int ville)
+    public record Zone(int cx, int cz, int hauteur, int minX, int minZ, int maxX, int maxZ, ChunkFiltre dansZone, List<BoundingBox> boites, int plat,
+                       int rayon, @Nullable UUID fondateur, int ville)
     {
     }
 
@@ -146,7 +146,6 @@ public final class TerritoireLisse
         ATTENTES.clear();
         CHANTIERS.clear();
         FINIS.clear();
-        PRETS.clear();
         if (abonne)
         {
             return;
@@ -167,22 +166,16 @@ public final class TerritoireLisse
     @SubscribeEvent
     public static void onTick(final ServerTickEvent.Post event)
     {
-        if (ATTENTES.isEmpty() && CHANTIERS.isEmpty() && PRETS.isEmpty())
+        if (ATTENTES.isEmpty() && CHANTIERS.isEmpty())
         {
             return;
         }
         final MinecraftServer server = event.getServer();
         final long debut = System.nanoTime();
         final long tick = server.getTickCount();
-        if (tick % 20 == 0)
+        if (tick % 10 == 0)
         {
             attendre(server, tick);
-        }
-        if (demarrerPrets())
-        {
-            // Le lancement (emprises des bâtiments, chunks notés) a son propre tick
-            ((ArrayDeque<Chantier>) CHANTIERS).peekLast().lancement = System.nanoTime() - debut;
-            return;
         }
         final Chantier c = CHANTIERS.peek();
         if (c == null)
@@ -203,7 +196,6 @@ public final class TerritoireLisse
     public static void onServerStopping(final ServerStoppingEvent event)
     {
         ATTENTES.clear();
-        PRETS.clear();
         final long tick = event.getServer().getTickCount();
         while (!CHANTIERS.isEmpty())
         {
@@ -226,35 +218,17 @@ public final class TerritoireLisse
             }
             else if (ville.getBuildingManager().getTownHall() != null)
             {
-                it.remove();
-                if (actif(server))
+                // Le terrassement de l'hôtel de ville d'abord : son sol donne la hauteur
+                final IBuilding hotel = ville.getBuildingManager().getTownHall();
+                final BlockPos p = hotel.getPosition();
+                final boolean commence = hotel.getBuildingLevel() > 0 || ConstructionManager.siteAt(p) || tick - a.depuis() > DEPART;
+                if (commence && !Terrassier.enCoursPres(level, p.getX(), p.getZ(), 48))
                 {
-                    // Les plans au niveau max se lisent hors du fil du serveur (88 ms sur le monde accidenté, mesure T8)
-                    final List<String[]> voulus = new ArrayList<>();
-                    for (final IBuilding b : ville.getBuildingManager().getBuildings().values())
+                    it.remove();
+                    if (actif(server))
                     {
-                        final String chemin = b.getBlueprintPath() == null ? null : PlacementOverlap.cheminNiveau(b.getBlueprintPath(), b.getMaxBuildingLevel());
-                        if (b.getStructurePack() != null && chemin != null)
-                        {
-                            voulus.add(new String[] {b.getStructurePack(), chemin});
-                        }
+                        lancer(level, ville);
                     }
-                    final var acces = level.registryAccess();
-                    PRETS.add(new Pret(level, ville, CompletableFuture.supplyAsync(() -> {
-                        final Map<String, Blueprint> plans = new HashMap<>();
-                        for (final String[] v : voulus)
-                        {
-                            try
-                            {
-                                plans.put(v[0] + "|" + v[1], StructurePacks.getBlueprint(v[0], v[1], true, acces));
-                            }
-                            catch (final RuntimeException e)
-                            {
-                                // Lu plus tard sur le fil du serveur, ou emprise actuelle
-                            }
-                        }
-                        return plans;
-                    }, Util.backgroundExecutor())));
                 }
             }
             else if (tick - a.depuis() > ATTENTE)
@@ -263,35 +237,6 @@ public final class TerritoireLisse
                 InterregneMod.LOGGER.info("Territoire de la ville {} non lissé : pas d'hôtel de ville au bout de 60 s", a.ville());
             }
         }
-    }
-
-    private record Pret(ServerLevel level, IColony ville, CompletableFuture<Map<String, Blueprint>> plans)
-    {
-    }
-
-    /** Lance les lissages dont les plans sont lus. */
-    private static boolean demarrerPrets()
-    {
-        boolean lance = false;
-        for (final var it = PRETS.iterator(); it.hasNext(); )
-        {
-            final Pret p = it.next();
-            if (!p.plans().isDone())
-            {
-                continue;
-            }
-            it.remove();
-            final Map<String, Blueprint> plans = p.plans().getNow(Map.of());
-            final PlacementOverlap.Chargeur lus = (pack, path) -> plans.containsKey(pack + "|" + path) ? plans.get(pack + "|" + path)
-                                                                     : PlacementOverlap.chargeur(p.level()).charger(pack, path);
-            final Zone zone = zone(p.level(), p.ville(), lus);
-            if (zone != null)
-            {
-                CHANTIERS.add(new Chantier(p.level(), zone, p.level().getServer().getTickCount()));
-                lance = true;
-            }
-        }
-        return lance;
     }
 
     private static void terminer(final Chantier c)
@@ -307,7 +252,7 @@ public final class TerritoireLisse
     // ---------------------------------------------------------------------------------------------------------------
     // Lancement
 
-    /** Le lissage du premier territoire de cette ville, mis en file (étalé sur les ticks). Null sans hôtel de ville. */
+    /** La place nette de cette ville, mis en file (étalé sur les ticks). Null sans hôtel de ville. */
     @Nullable
     public static Chantier lancer(final ServerLevel level, final IColony ville)
     {
@@ -324,36 +269,59 @@ public final class TerritoireLisse
     @Nullable
     public static Zone zone(final ServerLevel level, final IColony ville)
     {
-        return zone(level, ville, PlacementOverlap.chargeur(level));
-    }
-
-    @Nullable
-    private static Zone zone(final ServerLevel level, final IColony ville, final PlacementOverlap.Chargeur chargeur)
-    {
         final IBuilding hotel = ville.getBuildingManager().getTownHall();
         if (hotel == null)
         {
             return null;
         }
-        final BlockPos c = hotel.getPosition();
+        final List<BoundingBox> boites = boites(ville);
+        final var coins = hotel.getCorners();
+        final BoundingBox b = BoundingBox.fromCorners(coins.getA(), coins.getB());
+        final int cx = (b.minX() + b.maxX()) / 2;
+        final int cz = (b.minZ() + b.maxZ()) / 2;
         final int r = Walls.COLONY_RADIUS;
-        final int ccx = c.getX() >> 4;
-        final int ccz = c.getZ() >> 4;
-        final int minX = (ccx - r) << 4;
-        final int minZ = (ccz - r) << 4;
-        final int maxX = ((ccx + r) << 4) + 15;
-        final int maxZ = ((ccz + r) << 4) + 15;
-        final BoundingBox tout = new BoundingBox(minX, level.getMinBuildHeight(), minZ, maxX, level.getMaxBuildHeight(), maxZ);
+        final int ccx = cx >> 4;
+        final int ccz = cz >> 4;
+        return new Zone(cx, cz, hauteur(level, b, hotel.getPosition().getY() - 1), (ccx - r) << 4, (ccz - r) << 4, ((ccx + r) << 4) + 15,
+          ((ccz + r) << 4) + 15, (x, z) -> ville.isCoordInColony(level, new BlockPos((x << 4) + 8, 0, (z << 4) + 8)), boites,
+          Config.TERRA_TERRITOIRE_PLAT.get(), Config.TERRA_TERRITOIRE_RAYON.get(), ville.getPermissions().getOwner(), ville.getID());
+    }
+
+    /** La hauteur la plus fréquente du sol juste autour de cette emprise : celle que son terrassement vient de poser. */
+    private static int hauteur(final ServerLevel level, final BoundingBox b, final int defaut)
+    {
+        final java.util.Map<Integer, Integer> compte = new java.util.TreeMap<>();
+        for (int x = b.minX() - 1; x <= b.maxX() + 1; x++)
+        {
+            for (int z = b.minZ() - 1; z <= b.maxZ() + 1; z++)
+            {
+                if (x < b.minX() || x > b.maxX() || z < b.minZ() || z > b.maxZ())
+                {
+                    final Terrain.Probe p = Terrain.probe(level, x, z);
+                    if (p.loaded() && !p.blocked() && !p.water())
+                    {
+                        compte.merge(p.ground(), 1, Integer::sum);
+                    }
+                }
+            }
+        }
+        return compte.entrySet().stream().max(java.util.Map.Entry.comparingByValue()).map(java.util.Map.Entry::getKey).orElse(defaut);
+    }
+
+    private static List<BoundingBox> boites(final IColony ville)
+    {
         final List<BoundingBox> boites = new ArrayList<>();
         for (final IBuilding b : ville.getBuildingManager().getBuildings().values())
         {
-            final var coins = b.getCorners();
-            boites.add(PlacementOverlap.existingBox(level, BoundingBox.fromCorners(coins.getA(), coins.getB()), b.getBuildingLevel(),
-              b.getMaxBuildingLevel(), b.getStructurePack(), b.getBlueprintPath(), b.getPosition(), b.getRotationMirror(), tout, chargeur));
+            boites.add(BoundingBox.fromCorners(b.getCorners().getA(), b.getCorners().getB()));
         }
-        return new Zone(c.getX(), c.getZ(), minX, minZ, maxX, maxZ,
-          (x, z) -> ville.isCoordInColony(level, new BlockPos((x << 4) + 8, 0, (z << 4) + 8)), boites, Config.TERRA_RASE.get(),
-          Config.TERRA_BOIS.get(), Config.TERRA_COMBLE_MAX.get(), true, ville.getPermissions().getOwner(), ville.getID());
+        return boites;
+    }
+
+    /** Vrai tant que la place nette de cette ville n'a pas commencé : le talus de l'hôtel de ville est alors son affaire. */
+    public static boolean attendue(final ServerLevel level, final int ville)
+    {
+        return actif(level.getServer()) && ATTENTES.stream().anyMatch(a -> a.ville() == ville && a.dimension() == level.dimension());
     }
 
     /** Un lissage hors file, que l'appelant mène lui-même ({@link Chantier#finir}) : tests. */
@@ -386,23 +354,7 @@ public final class TerritoireLisse
     /** Vrai tant qu'une ville attend son hôtel de ville ou qu'un lissage tourne. */
     public static boolean occupe()
     {
-        return !ATTENTES.isEmpty() || !CHANTIERS.isEmpty() || !PRETS.isEmpty();
-    }
-
-    /** Oublie que ces chunks ont été lissés (tests). */
-    public static void oublier(final ServerLevel level, final int minX, final int minZ, final int maxX, final int maxZ)
-    {
-        final Marques m = Marques.get(level);
-        for (int cx = minX >> 4; cx <= maxX >> 4; cx++)
-        {
-            for (int cz = minZ >> 4; cz <= maxZ >> 4; cz++)
-            {
-                if (m.chunks.remove(ChunkPos.asLong(cx, cz)))
-                {
-                    m.setDirty();
-                }
-            }
-        }
+        return !ATTENTES.isEmpty() || !CHANTIERS.isEmpty();
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -410,7 +362,7 @@ public final class TerritoireLisse
 
     private enum Phase
     {
-        LIRE, FLANC, ARBRES, LISSAGE, LISTES, ECRIRE, FINI
+        LIRE, CALCUL, LISTES, ECRIRE, BALAYER, FINI
     }
 
     private static final class Tuile
@@ -445,28 +397,30 @@ public final class TerritoireLisse
         private final Zone zone;
         private final int largeur;
         private final int profondeur;
+        private final Lissage.Grille grille;
         private final int[] sol;
-        private final boolean[] fixe;
-        private final boolean[] ancre;
         private final boolean[] arbre;
-        /** Colonne qu'on peut écrire : chunk dans la zone, pas intouchable. */
+        /** Du vide juste sous le sol. */
+        private final boolean[] creuse;
+        /** Colonne qu'on peut écrire : chunk à la ville, hors des bâtiments. */
         private final boolean[] libre;
-        private final int[] eau;
-        private final int[] flanc;
         private int[] cible;
+        @Nullable
+        private CompletableFuture<int[]> calcul;
+        /** Mené d'un coup par {@link #finir}. */
+        private boolean enchaine;
+        @Nullable
+        private boolean[] lacs;
         private final List<Tuile> tuiles = new ArrayList<>();
         private final Deque<Tuile> file = new ArrayDeque<>();
         private Phase phase = Phase.LIRE;
         @Nullable
         private Terrassier.Travail travail;
-        @Nullable
-        private Tuile enCours;
 
         // Bilan
         private final long debut;
         private long fin = -1;
         private long maxNanos;
-        private long lancement;
         private int lents;
         private long pireLecture;
         private String pireTuile = "";
@@ -479,13 +433,23 @@ public final class TerritoireLisse
         private int ecartMax;
         private int blocs;
         private int abandonnes;
-        private int marchesCreees;
-        private int marchesAgrandies;
-        private int isolees;
-        private int pics;
+        private int balayes;
+        private int dejaBalayes;
+        /** Le premier bloc dur vu d'en haut : le sol, ou la plus haute racine d'un palétuvier. */
+        private final int[] pied;
+        /** Colonnes dont les racines partent avec le palétuvier. */
+        private final boolean[] racine;
+        /** Le bas de ce qui est bâti au-dessus du sol d'un marais ; 0 ailleurs. */
+        private final int[] dessous;
+        private final boolean[] pilotis;
+        private int passeBalai;
+        /** Plus un arbre à abattre : le sol peut bouger. */
+        private boolean abattu;
+        private int rangee;
         private boolean prevenu;
-        private final int[] abattus = new int[ANNEAUX.length + 1];
-        private final int[] gardes = new int[ANNEAUX.length + 1];
+        private int abattus;
+        private int gardes;
+        private int verdis;
 
         private Chantier(final ServerLevel level, final Zone zone, final long debut)
         {
@@ -495,23 +459,22 @@ public final class TerritoireLisse
             largeur = zone.maxX() - zone.minX() + 1;
             profondeur = zone.maxZ() - zone.minZ() + 1;
             final int n = largeur * profondeur;
-            sol = new int[n];
-            fixe = new boolean[n];
-            ancre = new boolean[n];
+            grille = new Lissage.Grille(largeur, profondeur);
+            sol = grille.sol();
             arbre = new boolean[n];
+            creuse = new boolean[n];
+            pied = new int[n];
+            racine = new boolean[n];
+            dessous = new int[n];
+            pilotis = new boolean[n];
             libre = new boolean[n];
-            eau = new int[n];
-            flanc = new int[n];
-            Arrays.fill(eau, Lissage.AUCUNE);
-            Arrays.fill(flanc, Lissage.AUCUNE);
-            final Marques marques = zone.unique() ? Marques.get(level) : null;
             for (int cx = zone.minX() >> 4; cx <= zone.maxX() >> 4; cx++)
             {
                 for (int cz = zone.minZ() >> 4; cz <= zone.maxZ() >> 4; cz++)
                 {
                     final Tuile t = new Tuile(cx, cz, Math.max(cx << 4, zone.minX()) - zone.minX(), Math.max(cz << 4, zone.minZ()) - zone.minZ(),
                       Math.min((cx << 4) + 15, zone.maxX()) - zone.minX(), Math.min((cz << 4) + 15, zone.maxZ()) - zone.minZ());
-                    t.dansZone = zone.dansZone().test(cx, cz) && (marques == null || !marques.chunks.contains(ChunkPos.asLong(cx, cz)));
+                    t.dansZone = zone.dansZone().test(cx, cz);
                     tuiles.add(t);
                 }
             }
@@ -552,51 +515,76 @@ public final class TerritoireLisse
                     }
                     if (file.isEmpty())
                     {
-                        phase = Phase.FLANC;
-                        for (final Tuile t : tuiles)
-                        {
-                            if (!t.inconnue && t.dansZone)
-                            {
-                                file.add(t);
-                            }
-                        }
+                        bassins();
+                        pilotis();
+                        phase = Phase.CALCUL;
                     }
                 }
-                case FLANC ->
+                case CALCUL ->
                 {
-                    for (int n = 0; n < (arret ? Integer.MAX_VALUE : LECTURE) && !file.isEmpty(); n++)
+                    // Noyau pur : 45 ms qui n'ont rien à faire dans un tick
+                    if (calcul == null)
                     {
-                        flanc(file.poll());
+                        calcul = CompletableFuture.supplyAsync(
+                          () -> Lissage.cibles(grille, zone.cx() - zone.minX(), zone.cz() - zone.minZ(), zone.hauteur(), zone.plat(), zone.rayon()), Util.backgroundExecutor());
                     }
-                    if (file.isEmpty())
+                    if (arret || enchaine || calcul.isDone())
                     {
-                        phase = Phase.ARBRES;
+                        cible = calcul.join();
+                        phase = Phase.LISTES;
                     }
-                }
-                // Le calcul en trois ticks : un seul tick passait 50 ms sur le monde accidenté (mesure T8)
-                case ARBRES ->
-                {
-                    arbresEtBatiments();
-                    phase = Phase.LISSAGE;
-                }
-                case LISSAGE ->
-                {
-                    cible = Lissage.cibles(sol, fixe, ancre, eau, flanc, largeur, profondeur, zone.combleMax(), ECART);
-                    phase = Phase.LISTES;
                 }
                 case LISTES ->
                 {
                     listes();
                     phase = Phase.ECRIRE;
-                    prevenir();
                 }
                 case ECRIRE ->
                 {
                     ecrire(tick, arret);
                     if (travail == null && file.isEmpty())
                     {
+                        if (!abattu)
+                        {
+                            abattu = true;
+                            deraciner();
+                            sousLesPilotis();
+                            aEcrire();
+                            break;
+                        }
+                        phase = Phase.BALAYER;
+                        aBalayer();
+                    }
+                }
+                case BALAYER ->
+                {
+                    do
+                    {
+                        final Tuile t = file.peek();
+                        if (t != null && level.hasChunk(t.cx, t.cz))
+                        {
+                            balayer(t, t.z0 + rangee, Math.min(t.z1, t.z0 + rangee + RANGEES - 1));
+                        }
+                        rangee += RANGEES;
+                        if (t == null || t.z0 + rangee > t.z1 || !level.hasChunk(t.cx, t.cz))
+                        {
+                            file.poll();
+                            rangee = 0;
+                        }
+                    }
+                    while (arret && !file.isEmpty());
+                    // Deux fois au moins, puis tant qu'il part quelque chose : une feuille ou un bois ôté lâche ce qu'il tenait
+                    // dans une colonne déjà vue
+                    if (file.isEmpty() && (++passeBalai < 2 || balayes > dejaBalayes && passeBalai < PASSES_MAX))
+                    {
+                        dejaBalayes = balayes;
+                        aBalayer();
+                    }
+                    if (file.isEmpty())
+                    {
                         phase = Phase.FINI;
                         fin = tick;
+                        prevenir();
                     }
                 }
                 case FINI ->
@@ -609,6 +597,7 @@ public final class TerritoireLisse
         /** Tout d'un coup (tests, arrêt du serveur). */
         public void finir(final long tick, final boolean arret)
         {
+            enchaine = true;
             for (int garde = 0; garde < 100_000 && !avancer(tick, arret); garde++)
             {
                 // Hors arrêt, chaque appel garde son budget d'un tick : on enchaîne
@@ -673,51 +662,255 @@ public final class TerritoireLisse
                     final int i = (x - zone.minX()) + largeur * (z - zone.minZ());
                     final Sol.Colonne col = carte.en(x, z);
                     lues++;
-                    sol[i] = col.sol();
                     if (col.a(Sol.INCONNU))
                     {
-                        sol[i] = level.getMinBuildHeight();
-                        ancre[i] = true;
+                        fixer(i);
                         continue;
                     }
-                    if (col.a(Sol.EAU))
-                    {
-                        eau[i] = col.sol();
-                    }
-                    if (col.a(Sol.LAVE) || col.a(Sol.INTOUCHABLE))
-                    {
-                        fixe[i] = true;
-                    }
-                    if (col.a(Sol.BATI))
-                    {
-                        ancre[i] = true;
-                    }
+                    sol[i] = col.sol();
+                    pied[i] = col.sol();
+                    grille.lit()[i] = col.lit();
+                    grille.eau()[i] = col.a(Sol.EAU) || col.a(Sol.LAVE);
+                    grille.marais()[i] = col.a(Sol.EAU) && col.sol() - col.lit() <= FLAQUE && marais(pos.set(x, col.sol(), z));
                     arbre[i] = col.a(Sol.ARBRE);
-                    libre[i] = t.dansZone && !col.a(Sol.INTOUCHABLE);
-                    if (!t.dansZone)
+                    libre[i] = t.dansZone && !col.a(Sol.INTOUCHABLE) && !col.a(Sol.BATI) && !dansBoite(zone.boites(), x, z, 1);
+                    grille.fixe()[i] = !libre[i];
+                    if (dansBoite(zone.boites(), x, z, 1))
                     {
-                        fixe[i] = true;
+                        // Le toit de l'hôtel de ville n'est pas le terrain
+                        sol[i] = zone.hauteur();
+                        grille.eau()[i] = false;
                     }
-                    if (fixe[i] || col.a(Sol.EAU))
+                    else if (col.a(Sol.BATI))
                     {
-                        continue;
-                    }
-                    // Glace (lac gelé) et grotte juste sous le sol : intouchées
-                    if (level.getBlockState(pos.set(x, sol[i], z)).is(BlockTags.ICE))
-                    {
-                        fixe[i] = true;
-                        continue;
-                    }
-                    for (int d = 1; d <= GROTTE; d++)
-                    {
-                        if (level.getBlockState(pos.set(x, sol[i] - d, z)).isAir())
+                        sol[i] = Terrain.through(level, x, z, null).ground();
+                        // Rien de naturel dessous (un pont, une île bâtie) : le sol n'a pas à la rejoindre
+                        grille.construit()[i] = sol[i] > level.getMinBuildHeight() && !level.getBlockState(pos.set(x, sol[i], z)).isAir();
+                        if (grille.construit()[i] && marais(pos))
                         {
-                            fixe[i] = true;
-                            break;
+                            dessous[i] = dessous(x, z, sol[i]);
                         }
+                    }
+                    if (libre[i] && !Lissage.arbreGarde(x, z, zone.cx(), zone.cz(), zone.rayon()))
+                    {
+                        sousLesRacines(i, x, z);
+                    }
+                    for (int d = 1; libre[i] && d <= GROTTE; d++)
+                    {
+                        creuse[i] |= level.getBlockState(pos.set(x, sol[i] - d, z)).isAir();
                     }
                 }
             }
+        }
+
+        private boolean marais(final BlockPos pos)
+        {
+            final var biome = level.getBiome(pos);
+            return biome.is(net.minecraft.world.level.biome.Biomes.SWAMP) || biome.is(net.minecraft.world.level.biome.Biomes.MANGROVE_SWAMP);
+        }
+
+        /**
+         * Des racines de palétuvier ne sont pas du sol : changées en terre avec le reste, elles laissaient dans l'eau des piliers
+         * coiffés d'herbe (contre-visite 4). Le sol est dessous, ou la surface de l'eau où elles trempent.
+         */
+        private void sousLesRacines(final int i, final int x, final int z)
+        {
+            final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, pied[i], z);
+            int eau = Integer.MIN_VALUE;
+            int y = pied[i];
+            for (; y > level.getMinBuildHeight(); y--)
+            {
+                final var s = level.getBlockState(pos.setY(y));
+                if (eau == Integer.MIN_VALUE && s.getFluidState().is(net.minecraft.tags.FluidTags.WATER))
+                {
+                    eau = y;
+                }
+                if (!s.is(Blocks.MANGROVE_ROOTS) && s.getFluidState().isEmpty() && !Terrain.clearable(level, pos, s))
+                {
+                    break;
+                }
+            }
+            if (!level.getBlockState(pos.setY(pied[i])).is(Blocks.MANGROVE_ROOTS) || !Terrain.natural(level.getBlockState(pos.setY(y))))
+            {
+                return;
+            }
+            racine[i] = true;
+            grille.lit()[i] = y;
+            grille.eau()[i] = eau != Integer.MIN_VALUE;
+            grille.marais()[i] = grille.eau()[i] && eau - y <= FLAQUE && marais(pos.setY(eau));
+            sol[i] = Math.max(y, eau);
+        }
+
+        /** La hauteur du premier bloc bâti au-dessus du sol. */
+        private int dessous(final int x, final int z, final int depuis)
+        {
+            final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, depuis, z);
+            for (int y = depuis + 1; y <= depuis + PILOTIS; y++)
+            {
+                final var s = level.getBlockState(pos.setY(y));
+                if (s.getFluidState().isEmpty() && !Terrain.clearable(level, pos, s))
+                {
+                    return y;
+                }
+            }
+            return 0;
+        }
+
+        /**
+         * Une cabane de marais sur ses pilotis : le sol rejoint son plancher, pas le fond du marais. Tout autour remblayé, elle
+         * restait dans une cuvette sèche de cinq blocs (contre-visite 6).
+         */
+        private void pilotis()
+        {
+            final boolean[] vue = new boolean[dessous.length];
+            for (int depart = 0; depart < dessous.length; depart++)
+            {
+                if (dessous[depart] == 0 || vue[depart])
+                {
+                    continue;
+                }
+                final List<Integer> bati = new ArrayList<>(List.of(depart));
+                vue[depart] = true;
+                final List<Integer> enLAir = new ArrayList<>();
+                for (int k = 0; k < bati.size(); k++)
+                {
+                    final int i = bati.get(k);
+                    if (dessous[i] > sol[i] + 1)
+                    {
+                        enLAir.add(dessous[i]);
+                    }
+                    final int x = i % largeur;
+                    for (final int v : new int[] {x > 0 ? i - 1 : -1, x < largeur - 1 ? i + 1 : -1, i - largeur, i + largeur})
+                    {
+                        if (v >= 0 && v < dessous.length && dessous[v] != 0 && !vue[v])
+                        {
+                            vue[v] = true;
+                            bati.add(v);
+                        }
+                    }
+                }
+                if (enLAir.size() * 4 >= bati.size() * 3)
+                {
+                    // Un poteau qui flotte est plus bas que le plancher, le bord du toit plus haut
+                    enLAir.sort(null);
+                    final int plancher = enLAir.get(enLAir.size() / 4);
+                    for (final int i : bati)
+                    {
+                        pilotis[i] = true;
+                        sol[i] = Math.max(sol[i], plancher - 1);
+                    }
+                }
+            }
+        }
+
+        /** L'eau d'une fontaine ou d'un potager est à la construction qui l'entoure : comblée, le potager séchait (contre-visite 7). */
+        private void bassins()
+        {
+            final boolean[] vue = new boolean[sol.length];
+            for (int depart = 0; depart < sol.length; depart++)
+            {
+                if (!grille.eau()[depart] || vue[depart])
+                {
+                    continue;
+                }
+                final List<Integer> eau = new ArrayList<>(List.of(depart));
+                vue[depart] = true;
+                int bord = 0;
+                int bati = 0;
+                for (int k = 0; k < eau.size(); k++)
+                {
+                    final int i = eau.get(k);
+                    final int x = i % largeur;
+                    for (final int v : new int[] {x > 0 ? i - 1 : -1, x < largeur - 1 ? i + 1 : -1, i - largeur, i + largeur})
+                    {
+                        if (v < 0 || v >= sol.length)
+                        {
+                            continue;
+                        }
+                        if (!grille.eau()[v])
+                        {
+                            bord++;
+                            bati += grille.construit()[v] ? 1 : 0;
+                        }
+                        else if (!vue[v])
+                        {
+                            vue[v] = true;
+                            eau.add(v);
+                        }
+                    }
+                }
+                if (eau.size() <= BASSIN && bati * 2 >= bord)
+                {
+                    for (final int i : eau)
+                    {
+                        grille.eau()[i] = false;
+                        grille.marais()[i] = false;
+                        grille.construit()[i] = true;
+                        grille.fixe()[i] = true;
+                        libre[i] = false;
+                    }
+                }
+            }
+        }
+
+        private void sousLesPilotis()
+        {
+            final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            for (int i = 0; i < pilotis.length; i++)
+            {
+                final int x = zone.minX() + i % largeur;
+                final int z = zone.minZ() + i / largeur;
+                if (!pilotis[i] || !level.hasChunk(x >> 4, z >> 4))
+                {
+                    continue;
+                }
+                for (int y = sol[i]; y > level.getMinBuildHeight(); y--)
+                {
+                    final var s = level.getBlockState(pos.set(x, y, z));
+                    if (Terrain.natural(s) && !Terrain.clearable(level, pos, s) && s.getFluidState().isEmpty())
+                    {
+                        break;
+                    }
+                    if (Terrain.clearable(level, pos, s) || !s.getFluidState().isEmpty())
+                    {
+                        level.setBlock(pos, (y == sol[i] && level.getBlockState(pos.above()).isAir() ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState(),
+                          Terrassier.DRAPEAUX);
+                    }
+                }
+            }
+        }
+
+        /** Les racines des palétuviers abattus partent, l'eau reprend sa place. */
+        private void deraciner()
+        {
+            final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            for (int i = 0; i < racine.length; i++)
+            {
+                final int x = zone.minX() + i % largeur;
+                final int z = zone.minZ() + i / largeur;
+                if (!racine[i] || !level.hasChunk(x >> 4, z >> 4) || Terrassier.occupe(level, x, z))
+                {
+                    continue;
+                }
+                if (level.getBlockState(pos.set(x, pied[i] + 1, z)).is(Blocks.MOSS_CARPET))
+                {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), Terrassier.DRAPEAUX);
+                }
+                for (int y = pied[i]; y > grille.lit()[i]; y--)
+                {
+                    if (level.getBlockState(pos.setY(y)).is(Blocks.MANGROVE_ROOTS))
+                    {
+                        level.setBlock(pos, (grille.eau()[i] && y <= sol[i] ? Blocks.WATER : Blocks.AIR).defaultBlockState(), Terrassier.DRAPEAUX);
+                    }
+                }
+            }
+        }
+
+        private void fixer(final int i)
+        {
+            sol[i] = zone.hauteur();
+            grille.fixe()[i] = true;
+            libre[i] = false;
         }
 
         private void inconnue(final Tuile t)
@@ -726,133 +919,10 @@ public final class TerritoireLisse
             {
                 for (int x = t.x0; x <= t.x1; x++)
                 {
-                    final int i = x + largeur * z;
-                    sol[i] = level.getMinBuildHeight();
-                    ancre[i] = true;
-                    libre[i] = false;
+                    fixer(x + largeur * z);
                     lues++;
                 }
             }
-        }
-
-        /**
-         * L'air souterrain au flanc d'une colonne : la plus basse case d'air d'une colonne voisine plus haute, au-dessus du
-         * sol de cette colonne et sous celui de la voisine. Lissage laisse la colonne si son comblement la couvrirait :
-         * c'est une entrée de grotte (arbitrage 28).
-         */
-        private void flanc(final Tuile t)
-        {
-            final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-            for (int z = t.z0; z <= t.z1; z++)
-            {
-                for (int x = t.x0; x <= t.x1; x++)
-                {
-                    final int i = x + largeur * z;
-                    if (fixe[i] || ancre[i] || eau[i] != Lissage.AUCUNE)
-                    {
-                        continue;
-                    }
-                    int bas = Lissage.AUCUNE;
-                    for (final int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
-                    {
-                        final int vx = x + d[0];
-                        final int vz = z + d[1];
-                        if (vx < 0 || vz < 0 || vx >= largeur || vz >= profondeur)
-                        {
-                            continue;
-                        }
-                        final int v = vx + largeur * vz;
-                        final int ax = zone.minX() + vx;
-                        final int az = zone.minZ() + vz;
-                        if (sol[v] <= sol[i] + 1 || !level.hasChunk(ax >> 4, az >> 4))
-                        {
-                            continue;
-                        }
-                        final int haut = Math.min(sol[v] - 1, sol[i] + zone.combleMax());
-                        for (int y = sol[i] + 1; y <= haut; y++)
-                        {
-                            if (level.getBlockState(pos.set(ax, y, az)).isAir())
-                            {
-                                bas = bas == Lissage.AUCUNE ? y : Math.min(bas, y);
-                                break;
-                            }
-                        }
-                    }
-                    flanc[i] = bas;
-                }
-            }
-        }
-
-        private void arbresEtBatiments()
-        {
-            // Arbres : un arbre de 2 × 2 a jusqu'à 4 colonnes de tronc, décidées ensemble depuis son coin
-            final boolean[] vu = new boolean[arbre.length];
-            for (int z = 0; z < profondeur; z++)
-            {
-                for (int x = 0; x < largeur; x++)
-                {
-                    final int i = x + largeur * z;
-                    if (!arbre[i] || vu[i] || !libre[i])
-                    {
-                        continue;
-                    }
-                    final int ax = zone.minX() + x;
-                    final int az = zone.minZ() + z;
-                    if (dansBoite(ax, az, 0))
-                    {
-                        continue;
-                    }
-                    final boolean garde = Lissage.arbreGarde(ax, az, zone.cx(), zone.cz(), zone.rase(), zone.bois());
-                    final double r = Math.hypot(ax - zone.cx(), az - zone.cz());
-                    int anneau = 0;
-                    while (anneau < ANNEAUX.length && r >= ANNEAUX[anneau])
-                    {
-                        anneau++;
-                    }
-                    for (int dz = 0; dz <= 1; dz++)
-                    {
-                        for (int dx = 0; dx <= 1; dx++)
-                        {
-                            final int v = (x + dx) + largeur * (z + dz);
-                            if (x + dx < largeur && z + dz < profondeur && arbre[v])
-                            {
-                                vu[v] = true;
-                                if (garde)
-                                {
-                                    ancre[v] = true;
-                                }
-                            }
-                        }
-                    }
-                    if (garde)
-                    {
-                        gardes[anneau]++;
-                    }
-                    else
-                    {
-                        abattus[anneau]++;
-                        tuile(x, z).arbres.add(new Sol.Cible(ax, az, sol[i], sol[i], Sol.Nature.TALUS, true));
-                    }
-                }
-            }
-
-            // Le sol automatique a la main sous les bâtiments et autour
-            for (int z = 0; z < profondeur; z++)
-            {
-                for (int x = 0; x < largeur; x++)
-                {
-                    final int i = x + largeur * z;
-                    if (!fixe[i] && dansBoite(zone.minX() + x, zone.minZ() + z, MARGE_BATI))
-                    {
-                        fixe[i] = true;
-                    }
-                    if (fixe[i] || ancre[i] || eau[i] != Lissage.AUCUNE)
-                    {
-                        fixes++;
-                    }
-                }
-            }
-
         }
 
         private void listes()
@@ -862,104 +932,183 @@ public final class TerritoireLisse
                 for (int x = 0; x < largeur; x++)
                 {
                     final int i = x + largeur * z;
+                    final int ax = zone.minX() + x;
+                    final int az = zone.minZ() + z;
+                    if (arbre[i])
+                    {
+                        if (!tuile(x, z).dansZone || dansBoite(zone.boites(), ax, az, 0)
+                              || Lissage.arbreGarde(ax, az, zone.cx(), zone.cz(), zone.rayon()) && cible[i] == sol[i])
+                        {
+                            gardes++;
+                        }
+                        else
+                        {
+                            abattus++;
+                            tuile(x, z).arbres.add(new Sol.Cible(ax, az, pied[i], pied[i], Sol.Nature.TALUS, true));
+                        }
+                    }
                     if (!libre[i])
                     {
+                        fixes++;
                         cible[i] = sol[i];
+                        continue;
                     }
-                    if (cible[i] == sol[i])
+                    final boolean plat = Math.hypot(ax - zone.cx(), az - zone.cz()) <= zone.plat();
+                    if (cible[i] == sol[i] && !(plat && creuse[i]) && !(grille.eau()[i] && !lac(i)))
                     {
                         continue;
                     }
                     modifiees++;
-                    if (cible[i] > sol[i])
-                    {
-                        montees++;
-                    }
-                    else
-                    {
-                        descendues++;
-                    }
+                    montees += cible[i] > sol[i] ? 1 : 0;
+                    descendues += cible[i] < sol[i] ? 1 : 0;
                     ecartMax = Math.max(ecartMax, Math.abs(cible[i] - sol[i]));
-                    tuile(x, z).cibles.add(new Sol.Cible(zone.minX() + x, zone.minZ() + z, sol[i], cible[i], Sol.Nature.TALUS, false));
+                    tuile(x, z).cibles.add(new Sol.Cible(ax, az, sol[i], cible[i], plat ? Sol.Nature.PLATEFORME : Sol.Nature.TALUS, false));
                 }
             }
-            juger();
+            aEcrire();
+        }
 
-            // Spirale depuis le chunk du centre : anneau de chunks, puis angle
+        /**
+         * Toute la forêt d'abord, puis le sol : le remblai d'un chunk touchait les branches d'un arbre du chunk voisin pas
+         * encore abattu, elles passaient pour un arbre à part, et sa cime restait sortie de terre.
+         */
+        private void aEcrire()
+        {
+            spirale(t -> t.dansZone && !t.inconnue && !(abattu ? t.cibles : t.arbres).isEmpty());
+        }
+
+        private boolean lac(final int i)
+        {
+            if (lacs == null)
+            {
+                lacs = Lissage.lacs(grille, zone.cx() - zone.minX(), zone.cz() - zone.minZ(), zone.hauteur(), zone.plat());
+            }
+            return lacs[i];
+        }
+
+        /** Remet ces tuiles en file, du chunk du centre vers l'extérieur. */
+        private void spirale(final java.util.function.Predicate<Tuile> voulue)
+        {
             final int ccx = zone.cx() >> 4;
             final int ccz = zone.cz() >> 4;
             file.clear();
             tuiles.stream()
-              .filter(t -> t.dansZone && !t.inconnue && (!t.cibles.isEmpty() || !t.arbres.isEmpty()))
+              .filter(voulue)
               .sorted(Comparator.<Tuile>comparingInt(t -> Math.max(Math.abs(t.cx - ccx), Math.abs(t.cz - ccz)))
                         .thenComparingDouble(t -> Math.atan2(t.cz - ccz, t.cx - ccx)))
               .forEach(file::add);
-            for (final Tuile t : tuiles)
+        }
+
+        private void aBalayer()
+        {
+            spirale(t -> t.dansZone && !t.inconnue);
+        }
+
+        /** Retire ce qui flotte au-dessus du sol : feuilles sans tronc, lianes et neige que rien ne tient, bois sans pied. */
+        private void balayer(final Tuile t, final int de, final int a)
+        {
+            final Terrassier.Verdure verdure = new Terrassier.Verdure(level);
+            for (int z = zone.minZ() + de; z <= zone.minZ() + a; z++)
             {
-                if (t.dansZone && !t.inconnue && t.cibles.isEmpty() && t.arbres.isEmpty())
+                for (int x = zone.minX() + t.x0; x <= zone.minX() + t.x1; x++)
                 {
-                    marquer(t);
+                    if (dansBoite(zone.boites(), x, z, 1))
+                    {
+                        delester(x, z);
+                        if (passeBalai > 0 && level.getBlockState(new BlockPos(x, zone.hauteur(), z)).is(Blocks.MANGROVE_ROOTS))
+                        {
+                            verdure.racines(x, zone.hauteur(), z);
+                        }
+                        // La terrasse de l'hôtel de ville dessinait un rectangle vert dans la neige
+                        final BlockPos dessus = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, new BlockPos(x, 0, z));
+                        if (passeBalai > 0 && level.getBlockState(dessus.below()).is(Blocks.GRASS_BLOCK))
+                        {
+                            enneiger(x, z);
+                        }
+                        continue;
+                    }
+                    final int sommet = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+                    final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, sommet, z);
+                    for (int y = sommet; y > sommet - BALAYAGE && y > level.getMinBuildHeight(); y--)
+                    {
+                        pos.setY(y);
+                        final var etat = level.getBlockState(pos);
+                        if (etat.isAir())
+                        {
+                            continue;
+                        }
+                        if (Terrain.natural(etat) || !etat.getFluidState().isEmpty())
+                        {
+                            break;
+                        }
+                        // Un bambou n'a ni tronc ni feuille : il restait seul, haut comme un arbre, au milieu de la place nette
+                        if (etat.is(Blocks.LILY_PAD) && level.getFluidState(pos.below()).isEmpty()
+                              || etat.is(Blocks.BAMBOO) && !Lissage.arbreGarde(x, z, zone.cx(), zone.cz(), zone.rayon())
+                              // Un tronc que l'abattage d'à côté a laissé sans feuilles ne se reconnaît plus comme un arbre
+                              || etat.is(net.minecraft.tags.BlockTags.LOGS) && arbre[x - zone.minX() + largeur * (z - zone.minZ())]
+                                   && !Lissage.arbreGarde(x, z, zone.cx(), zone.cz(), zone.rayon())
+                              || Foret.flotte(level, pos.immutable(), p -> dansBoite(zone.boites(), p.getX(), p.getZ(), 0)))
+                        {
+                            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Terrassier.DRAPEAUX);
+                            balayes++;
+                        }
+                    }
+                    final int i = x - zone.minX() + largeur * (z - zone.minZ());
+                    if (passeBalai > 0 && libre[i])
+                    {
+                        if (!grille.eau()[i] || !lac(i))
+                        {
+                            verdis += verdure.racines(x, cible[i], z) || verdure.poser(x, cible[i], z) ? 1 : 0;
+                        }
+                        enneiger(x, z);
+                    }
                 }
             }
         }
 
-        /** Ce qui se verrait : marches de plus d'un bloc créées ou agrandies, colonnes changées seules ou en pic. */
-        private void juger()
+        /** Au-dessus de l'hôtel de ville, le feuillage que son arbre ne tient plus ; autour, dans son emprise, les bambous. */
+        private void delester(final int x, final int z)
         {
-            for (int z = 0; z < profondeur; z++)
+            final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, 0, z);
+            for (int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z); y > zone.hauteur(); y--)
             {
-                for (int x = 0; x < largeur; x++)
+                final var etat = level.getBlockState(pos.setY(y));
+                if (etat.isAir())
                 {
-                    final int i = x + largeur * z;
-                    if (ancre[i] && sol[i] == level.getMinBuildHeight())
-                    {
-                        continue;
-                    }
-                    for (final int[] d : new int[][] {{1, 0}, {0, 1}})
-                    {
-                        if (x + d[0] >= largeur || z + d[1] >= profondeur)
-                        {
-                            continue;
-                        }
-                        final int v = (x + d[0]) + largeur * (z + d[1]);
-                        if (cible[i] == sol[i] && cible[v] == sol[v] || ancre[v] && sol[v] == level.getMinBuildHeight())
-                        {
-                            continue;
-                        }
-                        final int avant = Math.abs(sol[i] - sol[v]);
-                        final int apres = Math.abs(cible[i] - cible[v]);
-                        if (apres > 1 && avant <= 1)
-                        {
-                            marchesCreees++;
-                        }
-                        else if (apres > 1 && apres > avant)
-                        {
-                            marchesAgrandies++;
-                        }
-                    }
-                    if (cible[i] == sol[i] || x == 0 || z == 0 || x == largeur - 1 || z == profondeur - 1)
-                    {
-                        continue;
-                    }
-                    boolean seule = true;
-                    boolean plusHaut = true;
-                    boolean plusBas = true;
-                    for (final int[] d : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
-                    {
-                        final int v = (x + d[0]) + largeur * (z + d[1]);
-                        seule &= cible[v] == sol[v];
-                        plusHaut &= cible[i] > cible[v];
-                        plusBas &= cible[i] < cible[v];
-                    }
-                    if (seule)
-                    {
-                        isolees++;
-                    }
-                    if (plusHaut || plusBas)
-                    {
-                        pics++;
-                    }
+                    continue;
                 }
+                // Un bambou au pied du mur, dans l'emprise du plan : ni le chantier ni l'abattage ne le retiraient
+                if (etat.is(Blocks.BAMBOO) || etat.is(Blocks.LILY_PAD) && level.getFluidState(pos.below()).isEmpty())
+                {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), Terrassier.DRAPEAUX);
+                    balayes++;
+                    continue;
+                }
+                if (!Foret.feuille(etat) && !etat.is(Blocks.VINE) && !etat.is(Blocks.MANGROVE_PROPAGULE))
+                {
+                    return;
+                }
+                if (Foret.flotte(level, pos.immutable(), p -> dansBoite(zone.boites(), p.getX(), p.getZ(), 0)))
+                {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), Terrassier.DRAPEAUX);
+                    balayes++;
+                }
+            }
+        }
+
+        /** Là où le biome a de la neige au sol, l'ombre des arbres abattus n'en avait pas : un damier d'herbe et de neige. */
+        private void enneiger(final int x, final int z)
+        {
+            final BlockPos p = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, new BlockPos(x, 0, z));
+            if (!level.getBlockState(p).isAir() || !level.getBiome(p).value().shouldSnow(level, p))
+            {
+                return;
+            }
+            level.setBlock(p, Blocks.SNOW.defaultBlockState(), Terrassier.DRAPEAUX);
+            final var sol = level.getBlockState(p.below());
+            if (sol.hasProperty(SnowyDirtBlock.SNOWY))
+            {
+                level.setBlock(p.below(), sol.setValue(SnowyDirtBlock.SNOWY, true), Terrassier.DRAPEAUX);
             }
         }
 
@@ -982,11 +1131,13 @@ public final class TerritoireLisse
                         continue;
                     }
                     ouvertes++;
-                    enCours = t;
-                    // Les arbres d'abord, puis le sol : une colonne donnée deux fois garde sa cible de sol
-                    final List<Sol.Cible> tout = new ArrayList<>(t.arbres);
-                    tout.addAll(t.cibles);
-                    travail = new Terrassier.Travail(level, tout, Integer.MIN_VALUE, -1, null);
+                    final List<Sol.Cible> tout = new ArrayList<>(abattu ? t.cibles : t.arbres);
+                    // Un bâtiment posé depuis le calcul a fait son propre sol
+                    final IColony ville = IColonyManager.getInstance().getColonyByWorld(zone.ville(), level);
+                    final List<BoundingBox> depuis = ville == null ? zone.boites() : boites(ville);
+                    tout.removeIf(c -> dansBoite(depuis, c.x(), c.z(), 1) && !dansBoite(zone.boites(), c.x(), c.z(), 1)
+                                         || Terrassier.occupe(level, c.x(), c.z()));
+                    travail = new Terrassier.Travail(level, tout, zone.hauteur(), -1, null);
                 }
                 final int avant = travail.ecrits();
                 budget -= travail.pousser(budget);
@@ -995,27 +1146,13 @@ public final class TerritoireLisse
                 {
                     return;
                 }
-                marquer(enCours);
                 travail = null;
-                enCours = null;
-            }
-        }
-
-        private void marquer(final Tuile t)
-        {
-            if (zone.unique())
-            {
-                final Marques m = Marques.get(level);
-                if (m.chunks.add(ChunkPos.asLong(t.cx, t.cz)))
-                {
-                    m.setDirty();
-                }
             }
         }
 
         private void prevenir()
         {
-            if (zone.fondateur() == null || modifiees == 0 && Arrays.stream(abattus).sum() == 0)
+            if (zone.fondateur() == null || abandonnes > 0)
             {
                 return;
             }
@@ -1027,11 +1164,17 @@ public final class TerritoireLisse
             }
         }
 
-        private boolean dansBoite(final int x, final int z, final int marge)
+        /**
+         * À {@code marge} colonnes de l'emprise ou moins, comptées pas à pas : le coin n'en est pas. Personne ne remplissait
+         * celui de l'hôtel de ville, il restait un puits de 34 blocs.
+         */
+        private boolean dansBoite(final List<BoundingBox> boites, final int x, final int z, final int marge)
         {
-            for (final BoundingBox b : zone.boites())
+            for (final BoundingBox b : boites)
             {
-                if (x >= b.minX() - marge && x <= b.maxX() + marge && z >= b.minZ() - marge && z <= b.maxZ() + marge)
+                final int dx = Math.max(0, Math.max(b.minX() - x, x - b.maxX()));
+                final int dz = Math.max(0, Math.max(b.minZ() - z, z - b.maxZ()));
+                if (dx + dz <= marge)
                 {
                     return true;
                 }
@@ -1081,24 +1224,24 @@ public final class TerritoireLisse
             return blocs;
         }
 
-        public int[] abattus()
+        public int abattus()
         {
-            return abattus.clone();
+            return abattus;
         }
 
-        public int[] gardes()
+        public int balayes()
         {
-            return gardes.clone();
+            return balayes;
+        }
+
+        public int abandonnes()
+        {
+            return abandonnes;
         }
 
         public boolean prevenu()
         {
             return prevenu;
-        }
-
-        public int marchesCreees()
-        {
-            return marchesCreees;
         }
 
         public long duree()
@@ -1108,49 +1251,18 @@ public final class TerritoireLisse
 
         public double maxMs()
         {
-            return Math.max(maxNanos, lancement) / 1e6;
+            return maxNanos / 1e6;
         }
 
         public String ligne()
         {
             return String.format(Locale.ROOT,
-              "ville %d, colonnes lues %d, fixes %d, modifiées %d (montées %d, descendues %d, écart max %d), blocs %d, arbres abattus %s gardés %s "
-                + "(anneaux 0-%d, %d-%d, %d+), chunks abandonnés %d, marches > 1 créées %d agrandies %d, colonnes seules %d, pics %d, "
-                + "durée %d ticks, %d ticks > 50 ms, pire chunk lu %.1f ms en %s, max %.2f ms par tick (lancement %.1f, lire %.1f, flancs %.1f, arbres %.1f, lissage %.1f, listes %.1f, écrire %.1f), fondateur prévenu %s",
-              zone.ville(), lues, fixes, modifiees, montees, descendues, ecartMax, blocs, Arrays.toString(abattus), Arrays.toString(gardes),
-              ANNEAUX[0], ANNEAUX[0], ANNEAUX[1], ANNEAUX[1], abandonnes, marchesCreees, marchesAgrandies, isolees, pics, duree(), lents, pireLecture / 1e6, pireTuile, maxMs(), lancement / 1e6,
-              maxParPhase[0] / 1e6, maxParPhase[1] / 1e6, maxParPhase[2] / 1e6, maxParPhase[3] / 1e6, maxParPhase[4] / 1e6, maxParPhase[5] / 1e6,
+              "ville %d, sol visé %d, colonnes lues %d, fixes %d, modifiées %d (montées %d, descendues %d, écart max %d), blocs %d, pieds d'arbre abattus %d "
+                + "gardés %d, blocs flottants balayés %d, colonnes de pierre nue remises en herbe %d, chunks abandonnés %d, durée %d ticks, %d ticks > 50 ms, pire chunk lu %.1f ms en %s, max %.2f ms par tick "
+                + "(lire %.1f, calcul %.1f, listes %.1f, écrire %.1f, balayer %.1f), fondateur prévenu %s",
+              zone.ville(), zone.hauteur(), lues, fixes, modifiees, montees, descendues, ecartMax, blocs, abattus, gardes, balayes, verdis, abandonnes, duree(), lents,
+              pireLecture / 1e6, pireTuile, maxMs(), maxParPhase[0] / 1e6, maxParPhase[1] / 1e6, maxParPhase[2] / 1e6, maxParPhase[3] / 1e6, maxParPhase[4] / 1e6,
               prevenu ? "oui" : "non");
-        }
-    }
-
-    // ---------------------------------------------------------------------------------------------------------------
-    // Une seule fois par endroit
-
-    static final class Marques extends SavedData
-    {
-        final LongOpenHashSet chunks = new LongOpenHashSet();
-
-        static Marques get(final ServerLevel level)
-        {
-            return level.getDataStorage().computeIfAbsent(new Factory<>(Marques::new, Marques::lire, null), NOM);
-        }
-
-        private static Marques lire(final CompoundTag tag, final HolderLookup.Provider registries)
-        {
-            final Marques m = new Marques();
-            for (final long c : tag.getLongArray("chunks"))
-            {
-                m.chunks.add(c);
-            }
-            return m;
-        }
-
-        @Override
-        public CompoundTag save(final CompoundTag tag, final HolderLookup.Provider registries)
-        {
-            tag.putLongArray("chunks", chunks.toLongArray());
-            return tag;
         }
     }
 }

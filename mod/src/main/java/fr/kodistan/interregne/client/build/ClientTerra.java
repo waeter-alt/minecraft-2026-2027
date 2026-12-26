@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.client.build;
 
 import fr.kodistan.interregne.InterregneMod;
+import fr.kodistan.interregne.terrain.Brosse;
 import fr.kodistan.interregne.terrain.TerraEtatPayload;
 import net.minecraft.Util;
 import net.neoforged.api.distmarker.Dist;
@@ -46,6 +47,13 @@ public final class ClientTerra
     public static boolean bloque()
     {
         return aBloque && Util.getMillis() - bloqueA < BLOQUE_MS;
+    }
+
+    /** Pourquoi la dernière passe n'a rien pu changer. */
+    public static Brosse.Raison raison()
+    {
+        final Brosse.Raison[] r = Brosse.Raison.values();
+        return etat.raison() > 0 && etat.raison() < r.length ? r[etat.raison()] : Brosse.Raison.AUCUNE;
     }
 
     public static boolean occupe()

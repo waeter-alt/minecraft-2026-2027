@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.colony;
 
+import fr.kodistan.interregne.terrain.AncreSol;
 import com.ldtteam.structurize.api.RotationMirror;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
 import com.ldtteam.structurize.storage.StructurePacks;
@@ -63,7 +64,7 @@ public final class PlacementOverlap
             {
                 continue;
             }
-            if (placed.intersects(existingBox(world, building, placed)))
+            if (memesColonnes(placed, existingBox(world, building, placed)))
             {
                 return Component.literal("Impossible de construire ici : l'emprise touche ")
                   .append(Component.translatable(building.getBuildingDisplayName()))
@@ -71,7 +72,22 @@ public final class PlacementOverlap
                   .withStyle(ChatFormatting.RED);
             }
         }
+        // A depot put on a wall still being built left a hole in it, open for good
+        final var mur = world.getServer() == null ? null : fr.kodistan.interregne.walls.WallRegistry.get(world.getServer()).of(colony);
+        if (mur != null && fr.kodistan.interregne.walls.WallTrace.touche(mur.points(), mur.closed(), placed.minX(), placed.minZ(), placed.maxX(), placed.maxZ()))
+        {
+            return Component.literal("Impossible de construire ici : l'emprise touche ta muraille.").withStyle(ChatFormatting.RED);
+        }
         return null;
+    }
+
+    /**
+     * Whether two footprints share a column, whatever their heights: a tavern aimed low in a slope went under the yard of the
+     * bank above it, and left that yard hanging over a cave (terrain v3).
+     */
+    public static boolean memesColonnes(final BoundingBox a, final BoundingBox b)
+    {
+        return a.intersects(b.minX(), b.minZ(), b.maxX(), b.maxZ());
     }
 
     /** Reads a blueprint of a pack, or null; the build mode keeps what it read (PlacementCheck), the server reads again. */
@@ -191,7 +207,7 @@ public final class PlacementOverlap
       final BoundingBox near,
       final Boite boite)
     {
-        if (!current.inflatedBy(MAX_LEVEL_MARGIN).intersects(near) || level >= maxLevel)
+        if (!memesColonnes(current.inflatedBy(MAX_LEVEL_MARGIN), near) || level >= maxLevel)
         {
             return current;
         }
@@ -209,7 +225,7 @@ public final class PlacementOverlap
     public static int plateau(final BlockPos pos, final String pack, final String path, final Chargeur chargeur)
     {
         final Blueprint plan = chargeur.charger(pack, path);
-        return plan == null ? Integer.MIN_VALUE : pos.getY() - com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils.getGroundAnchorOffset(plan, 1);
+        return plan == null ? Integer.MIN_VALUE : pos.getY() - AncreSol.decalage(plan);
     }
 
     /** {@link #plateau(BlockPos, String, String, Chargeur)} server side, each plan read once. */
@@ -217,7 +233,7 @@ public final class PlacementOverlap
     {
         return ANCRES_SOL.computeIfAbsent(new Forme(pack, path, RotationMirror.NONE), f -> {
             final Blueprint plan = load(world, pack, path);
-            return plan == null ? Optional.empty() : Optional.of(com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils.getGroundAnchorOffset(plan, 1));
+            return plan == null ? Optional.empty() : Optional.of(AncreSol.decalage(plan));
         }).map(offset -> pos.getY() - offset).orElse(Integer.MIN_VALUE);
     }
 

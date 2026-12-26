@@ -140,6 +140,11 @@ public final class TourelleTirs
 
     private static void tickColony(final ServerLevel level, final IColony colony)
     {
+        // The tutorial's rival has its four guards: arrows from nowhere killed the band once they had fallen
+        if (fr.kodistan.interregne.tutorial.Rivale.estRivale(level.getServer(), colony.getID()))
+        {
+            return;
+        }
         final long now = level.getGameTime();
         IColony attaquant = null;
         Predicate<Entity> ennemi = null;

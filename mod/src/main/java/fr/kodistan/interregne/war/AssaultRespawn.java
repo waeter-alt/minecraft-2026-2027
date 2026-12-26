@@ -245,7 +245,7 @@ public final class AssaultRespawn
      * A free spot to stand on near the town hall's hut block, closest rings first, so the player lands in or right by
      * the town hall rather than on its roof; the top of the column above the hut if nothing fits.
      */
-    private static Vec3 standNear(final ServerLevel level, final BlockPos hall)
+    public static Vec3 standNear(final ServerLevel level, final BlockPos hall)
     {
         for (int r = 2; r <= 10; r++)
         {

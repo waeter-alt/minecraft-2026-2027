@@ -85,7 +85,7 @@ public final class SettingsScreen extends ModuleScreen
      * Settings MineColonies left without a text (the town hall's): their name and what they do.
      */
     private static final Map<String, String[]> UNTRANSLATED = Map.of(
-      "minecolonies:kidspawn", new String[] {"Nouveaux citoyens", "Des citoyens naissent ou s'installent quand il y a des lits libres."},
+      "minecolonies:kidspawn", new String[] {"Nouveaux habitants", "Des habitants naissent ou s'installent quand il y a des lits libres."},
       "minecolonies:enterleave", new String[] {"Messages d'entrée et de sortie", null},
       "minecolonies:autohiring", new String[] {"Embauche automatique", null},
       "minecolonies:autohousing", new String[] {"Logement automatique", null},

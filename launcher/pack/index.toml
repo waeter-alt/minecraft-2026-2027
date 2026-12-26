@@ -279,7 +279,7 @@ metafile = true
 
 [[files]]
 file = "mods/donjon.pw.toml"
-hash = "be52e8b39c6964b775d0afd3f653206d033b26388683209fa76f0e24ed2c1cf9"
+hash = "0ee26c16712c6bf912c77865df28658f9c6d2bc4d8c82d8dd3e275c123220e7e"
 metafile = true
 
 [[files]]
@@ -319,7 +319,7 @@ metafile = true
 
 [[files]]
 file = "mods/interregne.pw.toml"
-hash = "0ad7197db95d248c9eecb71484ffc2987e8a181f78a57ae11308b10aa2ef63cd"
+hash = "44b19bd63014144a4fddd6be8b0d49c2ce718a4f3e87b908ecf05b887a772027"
 metafile = true
 
 [[files]]

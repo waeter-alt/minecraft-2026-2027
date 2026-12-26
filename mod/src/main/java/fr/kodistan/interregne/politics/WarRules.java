@@ -151,4 +151,23 @@ public final class WarRules
         return outcome == fr.kodistan.interregne.network.WarRecapPayload.REDDITION || outcome == fr.kodistan.interregne.network.WarRecapPayload.REPOUSSE
                ? attacker : defender;
     }
+
+    /** Whether a town of this player is at war with that one, whoever declared it. */
+    public static boolean enGuerreContre(final net.minecraft.world.entity.player.Player player, final IColony ville)
+    {
+        final MinecraftServer server = player.getServer();
+        if (server == null)
+        {
+            return false;
+        }
+        final Wars wars = Wars.get(server);
+        for (final IColony sienne : com.minecolonies.api.colony.IColonyManager.getInstance().getAllColonies())
+        {
+            if (sienne != ville && sienne.getPermissions().isColonyMember(player) && wars.between(sienne.getID(), ville.getID()))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 }

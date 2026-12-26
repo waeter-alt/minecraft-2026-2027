@@ -1,8 +1,8 @@
 package fr.kodistan.interregne.dev;
 
+import fr.kodistan.interregne.terrain.AncreSol;
 import com.ldtteam.structurize.blocks.ModBlocks;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
-import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import com.ldtteam.structurize.storage.StructurePacks;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
@@ -145,7 +145,7 @@ public final class ControleBati
         {
             return null;
         }
-        final int decalage = BlueprintTagUtils.getGroundAnchorOffset(plan, 1);
+        final int decalage = AncreSol.decalage(plan);
         plan.setRotationMirror(building.getRotationMirror(), level);
         final BlockPos ancre = building.getPosition();
         final Mesure m = mesurer(level, building.getBuildingType().getRegistryName().getPath() + " niv " + niveau, plan, ancre, ancre.getY() - decalage);

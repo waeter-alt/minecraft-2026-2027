@@ -1,8 +1,8 @@
 package fr.kodistan.interregne.dev;
 
+import fr.kodistan.interregne.terrain.AncreSol;
 import com.ldtteam.structurize.api.RotationMirror;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
-import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import com.ldtteam.structurize.storage.StructurePackMeta;
 import com.ldtteam.structurize.storage.StructurePacks;
 import com.minecolonies.api.colony.IColony;
@@ -100,7 +100,7 @@ final class TerrainJ1 implements ScenarioRunner.WithoutColony
             done = true;
             return;
         }
-        final int decalage = BlueprintTagUtils.getGroundAnchorOffset(plan, 1);
+        final int decalage = AncreSol.decalage(plan);
         final BlockPos provisoire = new BlockPos(pose.x(), 71, pose.z());
         final int p = SolAuto.hauteurConseillee(level, colony, plan, pose.pack(), pose.path(), provisoire, RotationMirror.NONE);
         final BlockPos ancre = new BlockPos(pose.x(), (p == Sol.SANS_HAUTEUR ? 70 : p) + decalage, pose.z());
@@ -227,7 +227,7 @@ final class TerrainJ1 implements ScenarioRunner.WithoutColony
                     continue;
                 }
                 lus++;
-                final int couche = plan.getPrimaryBlockOffset().getY() - BlueprintTagUtils.getGroundAnchorOffset(plan, 1);
+                final int couche = plan.getPrimaryBlockOffset().getY() - AncreSol.decalage(plan);
                 final int part = RegleSol.partEau(plan, couche);
                 if (RegleSol.pourLEau(plan, couche))
                 {

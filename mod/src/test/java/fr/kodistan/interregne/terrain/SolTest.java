@@ -174,7 +174,7 @@ class SolTest
     {
         final Monde m = new Monde(new Emprise(0, 0, 3, 0), (x, z) -> 70 + x);
         assertEquals(71, hauteurConseillee(m.carte(), m.emprise, new int[0]));
-        assertEquals(71, hauteurConseillee(m.carte(), m.emprise, null));
+        assertEquals(71, hauteurConseillee(m.carte(), m.emprise, new int[0]));
     }
 
     @Test
@@ -202,6 +202,69 @@ class SolTest
         assertEquals(Verdict.OK, plan.verdict());
         assertEquals(0, plan.blocs());
         assertTrue(plan.cibles().isEmpty());
+    }
+
+    /** Le lot d'à côté contient un gouffre : son fond ne retient pas le remblai, qui descend en pente et pas en mur. */
+    @Test
+    void unGouffreChezLeVoisinNArretePasLeRemblai()
+    {
+        final Monde m = new Monde(new Emprise(0, 0, 14, 14), (x, z) -> 67);
+        for (int z = 30; z < m.minZ + m.h; z++)
+        {
+            for (int x = m.minX; x < m.minX + m.w; x++)
+            {
+                m.poser(x, z, new Colonne(x > 3 && x < 9 && z > 31 ? 20 : 67, 20, INTOUCHABLE));
+            }
+        }
+        m.appliquer(m.plan(71));
+        for (int z = 14; z < 29; z++)
+        {
+            final int marche = m.en(7, z).sol() - m.en(7, z + 1).sol();
+            assertTrue(marche <= 1, "marche de " + marche + " en z " + z);
+        }
+    }
+
+    /** Contre-visite 2 du 24/12 : la terrasse de l'hôpital murait la porte de la banque, à deux colonnes d'elle. */
+    @Test
+    void leSolRejointCeluiDuVoisinSansMur()
+    {
+        for (final int ecart : new int[] {1, 2, 3, 4, 5, 6, 8, 12})
+        {
+            for (final int haut : new int[] {-9, -5, 0, 5, 9})
+            {
+                final Emprise voisine = new Emprise(-20, -5, -1 - ecart, 25);
+                // Le voisin et son anneau à 70, la pente du terrain au-delà
+                final Monde m = new Monde(new Emprise(0, 0, 14, 14), (x, z) -> x <= -ecart ? 70 : 70 + (int) Math.round(haut * Math.min(1, (x + ecart) / 4.0)));
+                for (int z = -6; z <= 26; z++)
+                {
+                    for (int x = -21; x <= -ecart; x++)
+                    {
+                        m.poser(x, z, new Colonne(70, 70, INTOUCHABLE));
+                    }
+                }
+                final int p = hauteurConseillee(m.carte(), m.emprise, java.util.List.of(new Sol.Voisin(voisine, 70)));
+                assertTrue(Math.abs(p - 70) <= Math.max(0, ecart - 2), "écart " + ecart + ", terrain " + haut + " : P " + p);
+                final int[][] avant = new int[15][ecart + 1];
+                for (int z = 0; z <= 14; z++)
+                {
+                    for (int x = -ecart; x <= 0; x++)
+                    {
+                        avant[z][x + ecart] = m.en(x, z).sol();
+                    }
+                }
+                m.appliquer(m.plan(p));
+                for (int z = 0; z <= 14; z++)
+                {
+                    for (int x = -ecart; x < 0; x++)
+                    {
+                        final int marche = Math.abs(m.en(x + 1, z).sol() - m.en(x, z).sol());
+                        // Une marche déjà là entre les deux n'est pas de notre fait, mais on n'en ajoute aucune
+                        final int permise = Math.max(1, Math.abs(avant[z][x + 1 + ecart] - avant[z][x + ecart]));
+                        assertTrue(marche <= permise, "écart " + ecart + ", terrain " + haut + " : marche de " + marche + " en " + x + "," + z);
+                    }
+                }
+            }
+        }
     }
 
     @Test
@@ -287,7 +350,7 @@ class SolTest
     {
         // Un versant à 0,3 bloc par colonne : la marge grandit jusqu'à rejoindre le relief, la pente reste douce
         final Monde m = new Monde(new Emprise(0, 0, 7, 7), (x, z) -> 70 + (int) Math.floor(0.3 * x));
-        final int p = hauteurConseillee(m.carte(), m.emprise, null);
+        final int p = hauteurConseillee(m.carte(), m.emprise, new int[0]);
         final Plan plan = m.plan(p);
         assertEquals(Verdict.APLANIR, plan.verdict());
         assertEquals(40, plan.pente(), "la marge suffit : pente douce");
@@ -363,7 +426,7 @@ class SolTest
     private static void poseSurVersant(final double pente, final int deniveleMin)
     {
         final Monde m = versant(pente);
-        final int p = hauteurConseillee(m.carte(), m.emprise, null);
+        final int p = hauteurConseillee(m.carte(), m.emprise, new int[0]);
         final Plan plan = m.plan(p);
         assertEquals(Verdict.APLANIR, plan.verdict(), plan.raison());
         assertTrue(plan.denivele() >= deniveleMin - 3, "dénivelé " + plan.denivele());
@@ -395,7 +458,7 @@ class SolTest
     void deniveleQuaranteHuitSansRefus()
     {
         final Monde m = versant(3.0);
-        final int p = hauteurConseillee(m.carte(), m.emprise, null);
+        final int p = hauteurConseillee(m.carte(), m.emprise, new int[0]);
         final Plan plan = m.plan(p);
         assertEquals(Verdict.APLANIR, plan.verdict(), plan.raison());
         assertEquals(100, plan.pente(), "relief hors d'atteinte : la pente plafonne à un bloc par colonne");
@@ -533,7 +596,7 @@ class SolTest
         // Une carte lue sur l'emprise + 10 seulement (l'ancienne largeur de la v1) : le talus tient dans ce qui est lu
         final int lu = 9;
         final Monde m = new Monde(new Emprise(0, 0, 15, 11), lu + 1, (x, z) -> 70 + x);
-        final int p = hauteurConseillee(m.carte(), m.emprise, null);
+        final int p = hauteurConseillee(m.carte(), m.emprise, new int[0]);
         final Plan plan = m.plan(p);
         assertEquals(Verdict.APLANIR, plan.verdict(), plan.raison());
         assertEquals(lu, plan.marge());
@@ -778,8 +841,10 @@ class SolTest
         {
             assertTrue(c.x() < 13, "écrit chez le voisin : " + c);
         }
-        assertEquals(Nature.SOUTENEMENT, cibleEn(plan, 12, 5).nature());
-        m.sansMarche(plan);
+        // Le remblai descend jusqu'au voisin : le mur qui reste est contre le bâtiment posé trop haut, jamais chez le voisin
+        assertNull(cibleEn(plan, 12, 5), "le sol devant le voisin ne monte pas");
+        m.appliquer(plan);
+        assertTrue(m.en(11, 5).sol() <= 65, "sol à " + m.en(11, 5).sol() + " à deux colonnes du voisin");
     }
 
     @Test
@@ -916,7 +981,7 @@ class SolTest
     {
         // Versant d'un bloc par colonne : les lignes de niveau du déblai ne longent plus le bâtiment
         final Monde m = versant(1.0);
-        final int p = hauteurConseillee(m.carte(), m.emprise, null);
+        final int p = hauteurConseillee(m.carte(), m.emprise, new int[0]);
         final Plan plan = m.plan(p);
         final Map<Long, Cible> f = m.parColonne(plan);
         for (final int niveau : new int[] {5, 6})
@@ -1062,7 +1127,7 @@ class SolTest
     void poseRejoueeSurTerrainBossele()
     {
         final Monde m = new Monde(new Emprise(0, 0, 7, 5), (x, z) -> 70 + (int) Math.round(2 * Math.sin(x * 0.7) + 1.5 * Math.cos(z * 0.5)));
-        final int p = hauteurConseillee(m.carte(), m.emprise, null);
+        final int p = hauteurConseillee(m.carte(), m.emprise, new int[0]);
         m.sansMarche(m.plan(p));
         rejoueSansRien(m, p);
     }
@@ -1071,7 +1136,7 @@ class SolTest
     void poseRejoueeGrandBatimentSurPente()
     {
         final Monde m = new Monde(new Emprise(0, 0, 29, 15), (x, z) -> 70 + Math.floorDiv(x, 3) / 2 + Math.floorDiv(z, 4));
-        final int p = hauteurConseillee(m.carte(), m.emprise, null);
+        final int p = hauteurConseillee(m.carte(), m.emprise, new int[0]);
         m.sansMarche(m.plan(p));
         rejoueSansRien(m, p);
     }
@@ -1087,7 +1152,7 @@ class SolTest
             final double raideur = 0.2 + 0.03 * graine;
             final Emprise e = new Emprise(0, 0, 5 + graine % 17, 4 + graine % 11);
             final Monde m = new Monde(e, (x, z) -> 70 + (int) Math.round(raideur * (10 * Bruit.lisse(x, z, 12, g) + 4 * Bruit.lisse(x, z, 5, g + 1000))));
-            final int p = hauteurConseillee(m.carte(), e, null);
+            final int p = hauteurConseillee(m.carte(), e, new int[0]);
             final Plan plan = m.plan(p);
             assertNotEquals(Verdict.REFUS, plan.verdict(), "graine " + graine + " : " + plan.raison());
             m.sansMarche(plan);
@@ -1121,7 +1186,7 @@ class SolTest
     void entretienNeRemetQueLaPlateforme()
     {
         final Monde m = versant(1.0);
-        final int p = hauteurConseillee(m.carte(), m.emprise, null);
+        final int p = hauteurConseillee(m.carte(), m.emprise, new int[0]);
         final Plan pose = m.plan(p);
         m.appliquer(pose);
         assertTrue(m.plan(p, Mode.ENTRETIEN).cibles().isEmpty(), "rien n'a bougé : rien à entretenir");
@@ -1154,7 +1219,7 @@ class SolTest
     void entretienSurTerrainJamaisTerrasseSansTalus()
     {
         final Monde m = versant(1.0);
-        final int p = hauteurConseillee(m.carte(), m.emprise, null);
+        final int p = hauteurConseillee(m.carte(), m.emprise, new int[0]);
         final Plan plan = m.plan(p, Mode.ENTRETIEN);
         assertEquals(Verdict.APLANIR, plan.verdict());
         for (final Cible c : plan.cibles())
@@ -1305,7 +1370,7 @@ class SolTest
         {
             // Une habitation de 14 × 24 dont le long côté fait face à l'amont
             final Monde m = new Monde(new Emprise(0, 0, 13, 23), (x, z) -> 70 + (int) Math.floor(raideur * x));
-            final int p = hauteurConseillee(m.carte(), m.emprise, null);
+            final int p = hauteurConseillee(m.carte(), m.emprise, new int[0]);
             final Plan plan = m.plan(p);
             final int[] etendue = lignes(m, plan, p, niveaux);
             System.out.println("versant " + raideur + " : marge " + plan.marge() + ", pente " + plan.pente() + " %, talus large de "

@@ -667,6 +667,16 @@ public final class Montures
         return refus;
     }
 
+    private static boolean atteint(final AbstractHorse horse, final ServerPlayer player)
+    {
+        if (horse.distanceToSqr(player) < 16)
+        {
+            return true;
+        }
+        final var chemin = horse.getNavigation().createPath(player, 2);
+        return chemin != null && chemin.canReach();
+    }
+
     @Nullable
     private static String venir(final ServerPlayer player)
     {
@@ -700,7 +710,8 @@ public final class Montures
             {
                 return monture.nom() + " est attelé : détache d'abord sa charrette.";
             }
-            if (horse.level() == player.level() && horse.distanceToSqr(player) <= PROCHE_SQ)
+            // Behind a fence (the town hall founded from the saddle closes on it), it would follow without ever coming: it is fetched
+            if (horse.level() == player.level() && horse.distanceToSqr(player) <= PROCHE_SQ && atteint(horse, player))
             {
                 horse.ejectPassengers();
                 MontureEntites.suivre(horse);
@@ -749,6 +760,24 @@ public final class Montures
         EcurieData.get(player.server).setDirty();
         MontureEntites.suivre(horse);
         return null;
+    }
+
+    /** What became of their horse, for a player who wakes after a death; null without one. */
+    @Nullable
+    public static Component apresLaMort(final ServerPlayer player)
+    {
+        final Monture monture = disponible() ? EcurieData.get(player.server).de(player.getUUID()).active() : null;
+        if (monture == null)
+        {
+            return null;
+        }
+        if (monture.reste(maintenant(player.server)) > 0)
+        {
+            return Component.literal(seRepose(monture, player.server));
+        }
+        // During an assault the whistle is refused
+        return interdit(player) != null ? Component.literal(monture.nom() + " est sauf.")
+                 : Component.literal(monture.nom() + " est sauf : siffle-le, touche ").append(Component.keybind("key.icys-better-horses.call")).append(".");
     }
 
     private static String seRepose(final Monture monture, final MinecraftServer server)

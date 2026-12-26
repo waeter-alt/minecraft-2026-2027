@@ -1,13 +1,16 @@
 package fr.kodistan.interregne.colony;
 
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
+import com.minecolonies.api.colony.ICitizenData;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.buildings.IBuilding;
 import com.minecolonies.api.colony.workorders.IServerWorkOrder;
 import com.minecolonies.api.entity.ai.workers.util.IBuilderUndestroyable;
+import com.minecolonies.core.colony.buildings.modules.LivingBuildingModule;
 import com.minecolonies.core.colony.workorders.AbstractWorkOrder;
 import com.mojang.math.Transformation;
 import fr.kodistan.interregne.Config;
+import fr.kodistan.interregne.terrain.AncreSol;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -21,9 +24,15 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.block.AbstractBannerBlock;
+import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LevelEvent;
+import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -33,7 +42,9 @@ import org.joml.Vector3f;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * One demolition in progress: takes the building apart from the roof down over a set duration, the reverse show
@@ -57,6 +68,7 @@ public final class DemolitionSite implements Site
     private final IServerWorkOrder order;
     @Nullable
     private final IBuilding        building;
+    private final Blueprint        blueprint;
     private final ServerBossEvent  bossBar;
     private final Component        title;
     private final AABB             area;
@@ -74,6 +86,7 @@ public final class DemolitionSite implements Site
         this.colony = colony;
         this.order = order;
         this.building = building;
+        this.blueprint = blueprint;
         this.random = level.getRandom();
         this.toRemove = blocksToRemove(level, order.getLocation(), blueprint, random);
         this.durationTicks = Config.DEMOLITION_SECONDS.get() * 20;
@@ -173,7 +186,16 @@ public final class DemolitionSite implements Site
         {
             return;
         }
-        if (withEffects)
+        if (accroche(state))
+        {
+            // Without waking its other half or what hangs beside it: they would drop as items
+            if (withEffects)
+            {
+                level.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, pos, Block.getId(state));
+            }
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        }
+        else if (withEffects)
         {
             // Break particles and sound, without drops
             level.destroyBlock(pos, false);
@@ -242,9 +264,95 @@ public final class DemolitionSite implements Site
         level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, center.x, area.minY + 1, center.z, 1, 0, 0, 0, 0);
         level.sendParticles(ParticleTypes.POOF, center.x, area.minY + 1, center.z, 60, area.getXsize() / 3, 1.0, area.getZsize() / 3, 0.05);
         level.playSound(null, center.x, area.minY, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 0.6F, 0.8F);
+        final List<ICitizenData> loges = building == null ? List.of()
+          : colony.getCitizenManager().getCitizens().stream().filter(c -> c.getHomeBuilding() == building).toList();
         InstantBuilder.completeDemolition(colony, order, building);
+        reboucher(level, order.getLocation(), blueprint);
         colony.getMessagePlayerEntities().forEach(p -> p.sendSystemMessage(
           Component.literal("Démolition terminée : ").append(DecoNames.of(order)).withStyle(ChatFormatting.GRAY)));
+        // Those the town's other houses take in move by themselves: only the others are the player's business
+        final String sansToit = sansToit(loges.stream().map(ICitizenData::getName).toList(), placesLibres());
+        if (sansToit != null)
+        {
+            colony.getMessagePlayerEntities().forEach(p -> p.sendSystemMessage(Component.literal(sansToit).withStyle(ChatFormatting.GOLD)));
+        }
+    }
+
+    private int placesLibres()
+    {
+        int libres = 0;
+        for (final IBuilding autre : colony.getBuildingManager().getBuildings().values())
+        {
+            for (final LivingBuildingModule logement : autre.getModulesByType(LivingBuildingModule.class))
+            {
+                libres += Math.max(0, logement.getModuleMax() - logement.getAssignedCitizen().size());
+            }
+        }
+        return libres;
+    }
+
+    /** Who lost his home for good, in one line, or null when the other houses have room for all of them. */
+    @Nullable
+    static String sansToit(final List<String> loges, final int places)
+    {
+        final int dehors = loges.size() - places;
+        if (dehors <= 0)
+        {
+            return null;
+        }
+        final String qui = places > 0 ? dehors == 1 ? "Un habitant n'a" : dehors + " habitants n'ont"
+          : dehors == 1 ? loges.getFirst() + " n'a"
+          : String.join(", ", loges.subList(0, loges.size() - 1)) + " et " + loges.getLast() + " n'ont";
+        return qui + " plus de logement : construis une habitation.";
+    }
+
+    /**
+     * The plan's ground layer went with the building and left a pit one block deep: every cell of the plan at or under its
+     * ground is earth again, with the skin of the place on top (water where water stands beside it).
+     */
+    public static void reboucher(final ServerLevel level, final BlockPos anchor, final Blueprint blueprint)
+    {
+        final BlockState[] palette = blueprint.getPalette();
+        final short[][][] structure = blueprint.getStructure();
+        final BlockPos origin = anchor.subtract(blueprint.getPrimaryBlockOffset());
+        final int sol = anchor.getY() - AncreSol.decalage(blueprint);
+        final Map<Long, BlockState> peaux = new HashMap<>();
+        for (int y = 0; y < structure.length && origin.getY() + y <= sol; y++)
+        {
+            for (int z = 0; z < structure[y].length; z++)
+            {
+                for (int x = 0; x < structure[y][z].length; x++)
+                {
+                    final BlockPos pos = origin.offset(x, y, z);
+                    // A cell the plan left as it found it was never the building's
+                    if (palette[structure[y][z][x]].is(com.ldtteam.structurize.blocks.ModBlocks.blockSubstitution.get()) || !level.getBlockState(pos).isAir())
+                    {
+                        continue;
+                    }
+                    level.setBlock(pos, auBordDeLEau(level, pos) ? Blocks.WATER.defaultBlockState()
+                      : pos.getY() == sol ? InstantBuildHandler.peau(level, pos, peaux) : Blocks.DIRT.defaultBlockState(), Block.UPDATE_ALL);
+                }
+            }
+        }
+    }
+
+    private static boolean auBordDeLEau(final ServerLevel level, final BlockPos pos)
+    {
+        for (final net.minecraft.core.Direction cote : net.minecraft.core.Direction.Plane.HORIZONTAL)
+        {
+            if (level.getFluidState(pos.relative(cote)).is(Fluids.WATER))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** What only holds on another block, or in two halves: torches, doors, lanterns, carpets, beds, signs. */
+    private static boolean accroche(final BlockState state)
+    {
+        return state.getPistonPushReaction() == PushReaction.DESTROY || state.getBlock() instanceof SignBlock
+                 || state.getBlock() instanceof AbstractBannerBlock || state.getBlock() instanceof BaseRailBlock;
     }
 
     private void updateBossBar(final boolean refreshViewers)
@@ -261,7 +369,8 @@ public final class DemolitionSite implements Site
     }
 
     /**
-     * The building's own blocks still standing, roof first, shuffled within each layer so it crumbles unevenly.
+     * The building's own blocks still standing, roof first, shuffled within each layer so it crumbles unevenly. What hangs on
+     * them goes before them all: left for its layer, it fell as an item once its wall was gone.
      * Same rules as MineColonies' builders: skip placeholders, huts and other undestroyable blocks, and water.
      */
     private static List<BlockPos> blocksToRemove(final ServerLevel level, final BlockPos anchor, final Blueprint blueprint, final RandomSource random)
@@ -291,7 +400,8 @@ public final class DemolitionSite implements Site
             }
         }
         Collections.shuffle(positions, new java.util.Random(random.nextLong()));
-        positions.sort(Comparator.comparingInt((BlockPos pos) -> pos.getY()).reversed());
+        positions.sort(Comparator.comparing((BlockPos pos) -> !accroche(level.getBlockState(pos)))
+          .thenComparing(Comparator.comparingInt((BlockPos pos) -> pos.getY()).reversed()));
         return positions;
     }
 }

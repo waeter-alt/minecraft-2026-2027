@@ -1,5 +1,6 @@
 package fr.kodistan.interregne.dev.playtest;
 
+import fr.kodistan.interregne.terrain.AncreSol;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -411,7 +412,7 @@ public final class PlaytestBot
     private static net.minecraft.core.BlockPos ecurieSpot(final net.minecraft.server.level.ServerLevel world, final IColony colony,
       final com.ldtteam.structurize.blueprints.v1.Blueprint blueprint, final java.util.List<net.minecraft.world.phys.AABB> taken)
     {
-        final int anchorHeight = com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils.getGroundAnchorOffset(blueprint, 1);
+        final int anchorHeight = AncreSol.decalage(blueprint);
         final var c = colony.getCenter();
         for (int r = 20; r <= 110; r += 4)
         {

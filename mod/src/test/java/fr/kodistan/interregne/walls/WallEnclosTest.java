@@ -109,6 +109,68 @@ class WallEnclosTest
         assertTrue(ronde.test(enclos.x0() - RETRAIT, enclos.z0() - RETRAIT) && ronde.test(enclos.x1() + RETRAIT, enclos.z1() + RETRAIT), "retrait gardé");
     }
 
+    /** The town of the check of 24/12: thirteen buildings, all inside the limit, « Pas de rectangle possible ». */
+    private static final List<WallEnclos.Boite> VERIF = List.of(new WallEnclos.Boite(76, 2527, 107, 2558), new WallEnclos.Boite(112, 2538, 127, 2553),
+      new WallEnclos.Boite(122, 2568, 137, 2575), new WallEnclos.Boite(94, 2562, 109, 2577), new WallEnclos.Boite(42, 2518, 66, 2548),
+      new WallEnclos.Boite(71, 2582, 86, 2613), new WallEnclos.Boite(52, 2575, 67, 2590), new WallEnclos.Boite(153, 2520, 181, 2539),
+      new WallEnclos.Boite(70, 2561, 85, 2576), new WallEnclos.Boite(102, 2508, 117, 2523), new WallEnclos.Boite(133, 2510, 148, 2525),
+      new WallEnclos.Boite(71, 2508, 86, 2523), new WallEnclos.Boite(146, 2552, 161, 2559));
+
+    private static boolean limiteVerif(final int x, final int z)
+    {
+        final int rang = Math.floorDiv(z, 16) * 16;
+        final int debut = rang == 2624 || rang == 2640 ? 16 : 0;
+        final int fin = switch (rang)
+        {
+            case 2448, 2624 -> 175;
+            case 2464, 2608 -> 191;
+            case 2592 -> 207;
+            case 2640 -> 127;
+            default -> rang >= 2480 && rang <= 2576 ? 223 : -1;
+        };
+        return x >= debut && x <= fin;
+    }
+
+    private static BiPredicate<Integer, Integer> couvre(final BiPredicate<Integer, Integer> ville, final int avant, final int apres)
+    {
+        return (x, z) -> ville.test(x - avant, z - avant) && ville.test(x + apres, z - avant) && ville.test(x - avant, z + apres) && ville.test(x + apres, z + apres);
+    }
+
+    @Test
+    void laVilleDeLaVerificationEstEntouree()
+    {
+        final BiPredicate<Integer, Integer> tour = couvre(WallEnclosTest::limiteVerif, 3, 4);
+        final BiPredicate<Integer, Integer> mur = couvre(WallEnclosTest::limiteVerif, 2, 3);
+        final WallEnclos.Enclos enclos = WallEnclos.proposer(VERIF, 0, tour, mur, MARGE, 4, 3, e -> true);
+        assertNotNull(enclos);
+        assertEquals(List.of(), enclos.dehors(), "tous les bâtiments dedans");
+        for (final WallTrace.Point coin : enclos.coins())
+        {
+            assertTrue(tour.test(coin.x(), coin.z()), "tour " + coin + " dans la ville");
+        }
+    }
+
+    @Test
+    void unCoinDeVilleManquantNeLaisseQuUnBatimentDehors()
+    {
+        // No land to the south-east: both sides came in together and both houses stayed outside, when one is enough
+        final BiPredicate<Integer, Integer> tour = (x, z) -> ville(72).test(x, z) && (x <= 30 || z <= 30);
+        final List<WallEnclos.Boite> boites = List.of(HOTEL, new WallEnclos.Boite(40, -5, 50, 5), new WallEnclos.Boite(-5, 40, 5, 50));
+        final WallEnclos.Enclos enclos = WallEnclos.proposer(boites, 0, tour, tour, MARGE, ECART, RETRAIT);
+        assertNotNull(enclos);
+        assertEquals(1, enclos.dehors().size(), "dehors : " + enclos.dehors());
+    }
+
+    @Test
+    void leCoupableEstNomme()
+    {
+        assertEquals(0, WallEnclos.coupable(List.of(HOTEL), 0, ville(12), ville(12), MARGE, ECART), "l'hôtel de ville lui-même");
+        // Against the town hall, up to the limit: the wall passes neither behind nor in front
+        final WallEnclos.Boite colle = new WallEnclos.Boite(10, -5, 70, 5);
+        assertNull(WallEnclos.proposer(List.of(HOTEL, colle), 0, ville(72), ville(68), MARGE, ECART, RETRAIT));
+        assertEquals(1, WallEnclos.coupable(List.of(HOTEL, colle), 0, ville(72), ville(68), MARGE, ECART));
+    }
+
     @Test
     void pasDeRectangleQuandLHotelDeVilleToucheLaLimite()
     {

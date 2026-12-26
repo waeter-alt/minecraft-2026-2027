@@ -12,7 +12,7 @@ public final class PoliticsNetwork
         r.playToServer(BoardRefreshPayload.TYPE, BoardRefreshPayload.STREAM_CODEC, IntendantBoardBlock::onRefresh);
         Net.toClient(r, OpenBoardPayload.TYPE, OpenBoardPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.blocks.BoardScreen.open(p));
         Net.toClient(r, InfluenceSyncPayload.TYPE, InfluenceSyncPayload.STREAM_CODEC,
-          p -> fr.kodistan.interregne.client.hud.InterregneHud.setInfluence(p.influence(), p.delta()));
+          p -> fr.kodistan.interregne.client.hud.InterregneHud.setInfluence(p.influence(), p.delta(), p.colony()));
         r.playToServer(DiplomacyActionPayload.TYPE, DiplomacyActionPayload.STREAM_CODEC, Alliances::onAction);
         Net.toClient(r, DiplomacySyncPayload.TYPE, DiplomacySyncPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.hut.ClientDiplomacy.put(p));
     }

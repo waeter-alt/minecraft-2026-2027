@@ -173,6 +173,12 @@ public final class ConsigneMise
         return false;
     }
 
+    /** The room the chapter's dots take before its name: none for « Facultatif ». */
+    private static int points(final Consigne c)
+    {
+        return c.total() > 0 ? c.total() * (PASTILLE + 2) - 2 + 5 : 0;
+    }
+
     // --- A and B: the card of the top left corner ---
 
     private static Mise carte(final Mesure m, final Style style, final Consigne c, final Place place, final boolean relance)
@@ -198,8 +204,8 @@ public final class ConsigneMise
         final String second = relance && c.texteLong() != null ? c.texteLong() : c.raison();
         // The long sentence of the nudge often says where: the line « où » is not written twice
         final Consigne.Ou ou = c.ou() != null && second != null && second.contains(c.ou().texte()) ? null : c.ou();
-        final int dots = c.total() * (PASTILLE + 2) - 2;
-        final int pied = c.total() > 0 ? 2 * PAD + dots + 5 + m.largeur(c.chapitre(), false) : 0;
+        final int dots = points(c);
+        final int pied = !c.chapitre().isEmpty() ? 2 * PAD + dots + m.largeur(c.chapitre(), false) : 0;
 
         final int min = Math.max(120, pied);
         final int max = Math.max(min, largeurMax(place.largeur()));
@@ -278,12 +284,12 @@ public final class ConsigneMise
             y += lignes.size() * LIGNE + 2;
         }
         int[] filet = null;
-        if (c.total() > 0)
+        if (!c.chapitre().isEmpty())
         {
             y += 1;
             filet = new int[] {x0 + PAD, y, x0 + w - PAD};
             y += 4;
-            blocs.add(new Bloc(Genre.PIED, x0 + PAD + dots + 5, y, List.of(c.chapitre()), w - 2 * PAD - dots - 5, false, c.chapitre(), false));
+            blocs.add(new Bloc(Genre.PIED, x0 + PAD + dots, y, List.of(c.chapitre()), w - 2 * PAD - dots, false, c.chapitre(), false));
             y += 9;
         }
         final int h = y + PAD - 2;
@@ -375,8 +381,8 @@ public final class ConsigneMise
 
         // The tags hang under the plate: dots and chapter, then where to go when the plate had no room for it
         final List<int[]> onglets = new ArrayList<>();
-        final int dots = c.total() * (PASTILLE + 2) - 2;
-        final int piedW = c.total() > 0 ? 6 + dots + 5 + m.largeur(c.chapitre(), false) + 6 : 0;
+        final int dots = points(c);
+        final int piedW = !c.chapitre().isEmpty() ? 6 + dots + m.largeur(c.chapitre(), false) + 6 : 0;
         final int dehorsW = vers != null && !dedans ? 6 + versW + 6 : 0;
         final boolean pile = piedW + 3 + dehorsW > max;
         int oy = boite[3] - 1;
@@ -388,7 +394,7 @@ public final class ConsigneMise
         {
             final int px = pile ? centre - piedW / 2 : ox;
             onglets.add(new int[] {px, oy, px + piedW, oy + ONGLET_H});
-            blocs.add(new Bloc(Genre.PIED, px + 6 + dots + 5, oy + 2, List.of(c.chapitre()), piedW - 12 - dots - 5, false, c.chapitre(), true));
+            blocs.add(new Bloc(Genre.PIED, px + 6 + dots, oy + 2, List.of(c.chapitre()), piedW - 12 - dots, false, c.chapitre(), true));
             ox = px + piedW + 3;
             bas = oy + ONGLET_H;
             if (pile)

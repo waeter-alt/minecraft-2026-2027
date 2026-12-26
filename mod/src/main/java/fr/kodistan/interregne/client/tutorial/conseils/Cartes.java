@@ -21,6 +21,15 @@ public final class Cartes
     public static final String AMI = "Un ami a déjà une ville ? Demande-lui de t'y ajouter.";
     /** Fact: the blocks the founder still has to walk away from the imperial city (colony.FondationLimites). */
     public static final String SORTIE = "sortieCite";
+    /** Fact: « oui » when the arrow leads to a clear, free ground to found on ({@code TerrainLibre}). */
+    public static final String TERRAIN = "terrain";
+    /** Blocks still to walk away from another town before founding is allowed (absent when it is). */
+    public static final String VOISINE = "villeVoisine";
+    /** How long he still waits after leaving his town, written out; absent when he may found. */
+    public static final String ATTENTE = "attenteFondation";
+    /** The player is down in a ravine or a cave, the arrow's goal far above. */
+    public static final String ENFONCE = "enfonce";
+    static final String REMONTER = "Remonte d'abord : creuse un escalier.";
     /**
      * Fact: the step of the free horse (ecurie.PremierCheval: 1 talk to the dealer, 2 choose, 3 ride), while still in the city.
      * With it, {@code marchand} (« oui » when the crosshair is on him) and {@code sifflet} (the key that calls the horse).
@@ -47,8 +56,10 @@ public final class Cartes
     // (ClientTutorial.guide), without a line to say it: nobody found them by it
     public static final List<String> FIN = List.of(
       "Vise le niveau 3.",
-      "Trouve des alliés : touche G.",
       "Cité impériale : boutiques, arène.");
+    /** One more idea, when there is a town to ally with (fact {@link #AUTRE_VILLE}); the tutorial's rival is none. */
+    public static final String ALLIES = "Trouve des alliés : touche G.";
+    public static final String AUTRE_VILLE = "autreVille";
     public static final String FIN_NOTE = "D'autres idées : hôtel de ville › Tutoriel.";
     // --- The war act (tuto n°2): the rival town, as the server says it (network.RivaleSyncPayload) ---
     /** The world arrow's target type for the rival's town hall (not a building of the player's town). */
@@ -57,8 +68,12 @@ public final class Cartes
     public static final String RIVALE_NOM = "rivaleNom";
     /** Fact: its phase, a {@code RivaleSyncPayload} constant. */
     public static final String RIVALE_PHASE = "rivalePhase";
+    /** The rival's messenger, as a target of the arrow. */
+    public static final String MESSAGER = "messager";
     /** Fact: « oui » when the town is at war with it and has no troops out (an assault lost): « Lance l'assaut » again. */
     public static final String RELANCER = "relancer";
+    /** The troops wait before the rival for the player: the assault starts when he gets there. */
+    public static final String ATTENDU = "attendu";
     public static final String DIPLOMATIE = "Hôtel de ville › Diplomatie";
     public static final String RECONSTRUIRE = "Hôtel de ville › Tout reconstruire";
     public static final String CHAPITRE_GUERRE = "La guerre";
@@ -111,7 +126,7 @@ public final class Cartes
 
     public static final String CHAPITRE1 = "Fonde ta ville";
     public static final String CHAPITRE2 = "Vers le niveau 2";
-    public static final String DECOUVRIR = "À découvrir";
+    public static final String DECOUVRIR = "Facultatif";
     /** The end card's title: the words of the server's last banner, so that nobody wonders whether it is over (naif-2). */
     public static final String ET_MAINTENANT = "Tutoriel terminé";
     public static final String AMELIORER = "Hôtel de ville › Améliorer";
@@ -172,6 +187,15 @@ public final class Cartes
     @Nullable
     public static Consigne consigne(final Contexte ctx, final Function<String, Categorie> categorie, final Function<String, Consigne.Icone> icone)
     {
+        final Consigne c = laTache(ctx, categorie, icone);
+        // The arrow goes through the rock: first the way up
+        return c == null || c.attente() || !ctx.oui(ENFONCE) ? c
+          : new Consigne(c.texte(), REMONTER, null, c.icone(), c.compteur(), c.pas(), c.cible(), c.ou(), c.note(), c.chapitre(), c.faites(), c.total(), false, c.pret());
+    }
+
+    @Nullable
+    private static Consigne laTache(final Contexte ctx, final Function<String, Categorie> categorie, final Function<String, Consigne.Icone> icone)
+    {
         final Parcours.Etat etat = ctx.etat();
         final Parcours.Objectif suivi = suiviEffectif(ctx.suivi(), etat);
         if (suivi == null)
@@ -186,11 +210,15 @@ public final class Cartes
         {
             final List<Consigne.Pas> idees = new ArrayList<>();
             FIN.forEach(each -> idees.add(new Consigne.Pas(each, Consigne.Etat.IDEE)));
+            if (ctx.oui(AUTRE_VILLE))
+            {
+                idees.add(1, new Consigne.Pas(ALLIES, Consigne.Etat.IDEE));
+            }
             if ("non".equals(ctx.fait("classe", null)))
             {
                 idees.add(new Consigne.Pas(CLASSE, Consigne.Etat.IDEE));
             }
-            return new Consigne(ET_MAINTENANT, null, null, null, null, idees, null, null, FIN_NOTE, GRANDIR, 0, 0, false, false);
+            return new Consigne(ET_MAINTENANT, null, null, null, null, idees, null, null, FIN_NOTE, "", 0, 0, false, false);
         }
         final Chapitre ch = chapitre(suivi, ctx);
         if (!ctx.ville())
@@ -269,10 +297,11 @@ public final class Cartes
                     case Parcours.TERRASSEMENT ->
                     {
                         texte = "Aplanis une zone";
-                        raison = null;
+                        // The card's name in the catalogue is another word: said at once, not in the nudge only
+                        raison = "Carte « Terraformation ».";
                         image = new Consigne.Icone(null, "GROUNDS");
                         ou = new Consigne.Ou("Catalogue › Aménagements", "GROUNDS");
-                        relance = "Carte « Terraformation ».";
+                        relance = null;
                     }
                     case Parcours.FILONS ->
                     {
@@ -289,8 +318,10 @@ public final class Cartes
                     }
                     case Parcours.RECRUTEMENT ->
                     {
-                        texte = "Recrute un légionnaire";
-                        raison = null;
+                        texte = "Recrute " + Parcours.RECRUES + " soldats";
+                        final int recrues = Parcours.recrues(etat.actions());
+                        compteur = new Consigne.Compteur(recrues, Parcours.RECRUES);
+                        raison = recrues > 0 ? null : "Les deux derniers sont offerts.";
                         image = icone.apply("combatacademy");
                         relance = loin;
                     }
@@ -455,7 +486,8 @@ public final class Cartes
         return new Chapitre(switch (suivi.acte())
         {
             case FONDER -> CHAPITRE1;
-            case NIVEAU_2 -> CHAPITRE2;
+            // Level 2 bought early, what is left of the act no longer leads there
+            case NIVEAU_2 -> niveau2 != null && Parcours.fait(niveau2, ctx.etat()) ? GRANDIR : CHAPITRE2;
             case DEFENDRE -> GRANDIR;
             case GUERRE -> CHAPITRE_GUERRE;
             default -> DECOUVRIR;
@@ -481,11 +513,15 @@ public final class Cartes
                 {
                     case RivaleSyncPayload.ASSAUT -> new Consigne("Repousse l'assaut", "Abats ses soldats, ou tiens jusqu'au bout.", null, bouclier, null, List.of(), null, null,
                       null, ch.nom(), ch.faites(), ch.total(), false, ch.pret());
-                    case RivaleSyncPayload.RECONSTRUIRE -> new Consigne("Reconstruis ta ville", nom.isEmpty() ? null : nom + " reviendra ensuite.",
-                      null, icone.apply("townhall"), null, List.of(), vers, new Consigne.Ou(RECONSTRUIRE, null), null,
-                      ch.nom(), ch.faites(), ch.total(), false, ch.pret());
-                    case RivaleSyncPayload.APPROCHE -> new Consigne("Repousse l'assaut", nom.isEmpty() ? "Une ville rivale attaque bientôt." : nom + " attaque bientôt.",
-                      null, bouclier, null, List.of(), vers, null, null, ch.nom(), ch.faites(), ch.total(), false, ch.pret());
+                    case RivaleSyncPayload.RECONSTRUIRE -> new Consigne("Ta ville se relève…", "Sans frais.", null, icone.apply("townhall"), null, List.of(), null, null, null,
+                      ch.nom(), ch.faites(), ch.total(), true, ch.pret());
+                    case RivaleSyncPayload.EN_ROUTE -> new Consigne("Une ville rivale approche…", null, null, bouclier, null, List.of(), null, null, null,
+                      ch.nom(), ch.faites(), ch.total(), true, ch.pret());
+                    case RivaleSyncPayload.APPROCHE -> new Consigne("Parle au messager", nom.isEmpty() ? "Une ville rivale l'envoie." : nom + " l'envoie.", null, bouclier, null, List.of(), vers,
+                      null, null, ch.nom(), ch.faites(), ch.total(), false, ch.pret());
+                    // His legionnaire of the act before may be dead by now, and nothing else told him
+                    case RivaleSyncPayload.SANS_SOLDAT -> new Consigne("Recrute un légionnaire", (nom.isEmpty() ? "Une ville rivale" : nom) + " va attaquer, et tu n'as aucun soldat.", null,
+                      icone.apply("combatacademy"), null, List.of(), vers, null, null, ch.nom(), ch.faites(), ch.total(), false, ch.pret());
                     // Posed only once a member stands in his town
                     default -> new Consigne("Repousse l'assaut", "Une ville rivale va attaquer la tienne.", "Rentre dans ta ville.", bouclier, null, List.of(), vers,
                       null, null, ch.nom(), ch.faites(), ch.total(), false, ch.pret());
@@ -510,7 +546,7 @@ public final class Cartes
                     return new Consigne("Relance l'assaut", "Des renforts se joignent à toi.", null, epee, null, pas, vers, diplomatie, null, ch.nom(), ch.faites(),
                       ch.total(), false, ch.pret());
                 }
-                return new Consigne("Prends son hôtel de ville", "Tes troupes y marchent : rejoins-les.", null, epee, null, pas, vers, null, null, ch.nom(),
+                return new Consigne("Prends son hôtel de ville", ctx.oui(ATTENDU) ? "Tes troupes t'attendent devant" + (nom.isEmpty() ? "" : " " + nom) + "." : "Tes troupes l'attaquent en dernier.", null, epee, null, pas, vers, null, null, ch.nom(),
                   ch.faites(), ch.total(), false, ch.pret());
             }
         }
@@ -525,7 +561,15 @@ public final class Cartes
     {
         return switch (action)
         {
-            case Parcours.REPOUSSE -> phase == RivaleSyncPayload.ASSAUT ? null : "townhall";
+            // Nothing to open while its troops come or fight
+            case Parcours.REPOUSSE -> switch (phase)
+            {
+                case RivaleSyncPayload.APPROCHE -> MESSAGER;
+                case RivaleSyncPayload.SANS_SOLDAT -> "combatacademy";
+                // No rival yet: he is away from his town
+                case RivaleSyncPayload.AUCUNE -> "townhall";
+                default -> null;
+            };
             case Parcours.GUERRE, Parcours.ASSAUT -> "townhall";
             case Parcours.CONQUETE -> relancer ? "townhall" : RIVALE;
             default -> null;
@@ -551,20 +595,34 @@ public final class Cartes
             return new Consigne("Reviens dans l'Empire", "Tu ne peux pas fonder de ville ici.", null, baguette, null, List.of(), null, null, null, ch.nom(),
               ch.faites(), ch.total(), false, false);
         }
+        // The card sent him to found while the refusal waited behind his last click (verif11)
+        final String attente = ctx.fait(ATTENTE, null);
+        if (attente != null)
+        {
+            return new Consigne("Attends avant de refonder", "Encore " + attente + ", car tu as quitté ta ville.", null, baguette, null, List.of(), null, null, null,
+              ch.nom(), ch.faites(), ch.total(), true, false);
+        }
         if (ctx.fait(SORTIE, null) != null)
         {
             final int reste = ctx.nombre(SORTIE);
             final boolean murs = ctx.oui("dansLesMurs");
             return new Consigne(murs ? "Sors de la cité" : "Éloigne-toi de la cité", SORTIE_RAISON,
-              murs ? "Sors par le pont-levis, au sud." : "Continue tout droit.", baguette,
-              murs ? null : new Consigne.Compteur(reste, 0, reste > 1 ? "blocs" : "bloc"), List.of(), null, null, AMI, ch.nom(), ch.faites(), ch.total(), false, false);
+              murs ? "Sors par le pont-levis, au sud." : ctx.oui(TERRAIN) ? "Suis la flèche jusqu'au terrain dégagé." : "Toutes les directions conviennent.", baguette,
+              murs || ctx.oui(TERRAIN) ? null : new Consigne.Compteur(reste, 0, reste > 1 ? "blocs" : "bloc"), List.of(), null, null, AMI, ch.nom(), ch.faites(), ch.total(), false, false);
         }
         if ("nom".equals(ctx.fait("vise", null)))
         {
             return new Consigne("Nomme ta ville", null, "Clic droit sur le bloc posé.", icone.apply("townhall"), null, List.of(), null, null, null, ch.nom(),
               ch.faites(), ch.total(), false, false);
         }
-        return new Consigne("Trouve où fonder ta ville", "Puis ouvre la baguette de ton inventaire.", "L'endroit te plaît ? Baguette en main, clic droit.", baguette,
+        if (ctx.fait(VOISINE, null) != null && !ctx.oui(TERRAIN))
+        {
+            final int reste = ctx.nombre(VOISINE);
+            return new Consigne("Éloigne-toi de la ville", null, "Toutes les directions conviennent, sauf vers elle.", baguette,
+              new Consigne.Compteur(reste, 0, reste > 1 ? "blocs" : "bloc"), List.of(), null, null, AMI, ch.nom(), ch.faites(), ch.total(), false, false);
+        }
+        return new Consigne("Trouve où fonder ta ville", ctx.oui(TERRAIN) ? "Suis la flèche ou choisis ailleurs, puis ouvre la baguette." : "Puis ouvre la baguette de ton inventaire.",
+          ctx.oui(TERRAIN) ? "Suis la flèche, ou fonde ici : baguette en main, clic droit." : "L'endroit te plaît ? Baguette en main, clic droit.", baguette,
           null, List.of(), null, null, AMI, ch.nom(), ch.faites(), ch.total(), false, false);
     }
 
@@ -575,14 +633,14 @@ public final class Cartes
     {
         return switch (o.id())
         {
-            case Parcours.STOCK -> "Ouvre ton entrepôt";
+            case Parcours.STOCK -> "Construis un entrepôt";
             case Parcours.DIRIGER -> "Ouvre ton hôtel de ville";
             case Parcours.BINOME -> "Invite ton binôme";
             case Parcours.LOGER -> "Construis " + Parcours.HABITATIONS + " habitations";
             case Parcours.OR -> "Ramasse l'or de la mine";
             case Parcours.NOURRIR -> "Construis le restaurant";
             case Parcours.NIVEAU2 -> "Améliore l'hôtel de ville";
-            case Parcours.GARNISON -> "Recrute un légionnaire";
+            case Parcours.GARNISON -> "Recrute " + Parcours.RECRUES + " soldats";
             case Parcours.CAISSES -> "Récolte les caisses";
             case Parcours.DECORATION -> "Construis une décoration";
             case Parcours.TOUR -> "Construis une tour";

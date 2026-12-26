@@ -64,7 +64,7 @@ Dans la salle : le portail d'arène occupe une **grande baie** sur les travées 
 - Les ids sont `arene` et `donjon_1` à `donjon_3` (les anciens `arene_1` à `arene_7` sont refusés, avec une ligne dans le journal). `nom` est facultatif. `orientation` : sens du regard à l'arrivée (0 = sud, 90 = ouest, 180 = nord, -90 = est).
 - L'arène n'a qu'un nom : une `destination` ou des `jours` laissés pour elle sont ignorés, avec une ligne dans le journal.
 - **Aujourd'hui les trois destinations de donjon sont vides** : les donjons n'existent que comme mondes séparés (mod de Luca). Pour en ouvrir un, remplir les quatre champs puis `/reload`.
-- **Dans un donjon, on ne perd rien en mourant** (décision de Duncan, 2026-12-20) : ni or, ni sac à dos, ni objet, ni accessoire, ni XP, lave et vide compris. Cela se déclare à un seul endroit, `data/interregne/tags/dimension_type/sans_perte.json` : **à l'ouverture d'un donjon, y ajouter une ligne**, le type de sa dimension (par exemple `"interregne:donjon_1"`, le fichier de `dimension_type/`). Le donjon a donc besoin de son propre type de dimension : ajouter `minecraft:overworld` supprimerait la perte dans tout le monde normal. Si un portail ouvert mène à une dimension oubliée, le journal le dit au démarrage et à chaque `/reload`. Les deux types des arènes y sont déjà. Code : `pvp/SansPerte`, lu par `pvp/DeathRule`.
+- **Dans un donjon, on ne perd rien en mourant** (décision de Duncan, 2026-12-20) : ni or, ni sac à dos, ni objet, ni accessoire, ni XP, lave et vide compris. Cela se déclare à un seul endroit, `data/interregne/tags/dimension_type/sans_perte.json`, par type de dimension. Les donjons ont le leur, `interregne:donjon`, réglé comme celui de la surface ; les deux types des arènes y sont aussi. **À l'ouverture d'un donjon, donner ce type à sa dimension** (`"type": "interregne:donjon"` dans `dimension/donjon_N.json`), jamais `minecraft:overworld` : le mettre dans l'étiquette supprimerait la perte dans tout le monde normal. Une dimension oubliée fait tomber `SansPerteTest`, et le journal le dit au démarrage et à chaque `/reload`. Code : `pvp/SansPerte`, lu par `pvp/DeathRule`.
 - Une destination à moitié remplie, ou une dimension qui n'existe pas, laisse le portail inactif, avec une ligne dans le journal ; elle n'abîme jamais le reste du fichier.
 
 **Ce qui se passe quand on s'approche d'un donjon** (`PortalService`, tout côté serveur) :
@@ -72,11 +72,13 @@ Dans la salle : le portail d'arène occupe une **grande baie** sur les travées 
 | Le portail est… | Clic droit sur la surface | Marcher dedans |
 |---|---|---|
 | ouvert | téléporte, et sort de toute file | téléporte |
-| en préparation (donjon de Luca en cours de pose) | s'inscrit dans sa file ; un deuxième clic en sort | s'inscrit (jamais ne sort, et pas plus d'une fois par 3 s) |
+| en préparation (donjon de Luca en cours de pose, ou remis à neuf pour le groupe suivant) | s'inscrit dans sa file ; un deuxième clic en sort | s'inscrit (jamais ne sort, et pas plus d'une fois par 3 s) |
 | sans destination (« Bientôt ») | « pas encore ouvert », aucune inscription (une file qui ne s'ouvrirait jamais) | idem |
 | ouvert mais sa dimension n'existe pas | message d'erreur, rien ne bouge, pas d'inscription | idem |
 
 La file : ordre d'arrivée, **une file par joueur** (s'inscrire ailleurs le déplace), 64 places par portail, expiration après 30 minutes, vidée à la déconnexion et au redémarrage du serveur. Toutes les secondes, un portail qui vient de recevoir sa destination **envoie dans l'ordre tous ceux qui l'attendent** (message « s'ouvre : tu y es envoyé »).
+
+**Un donjon neuf pour chaque groupe** (`DonjonInstances`) : quand plus personne n'est dans un donjon de Luca, le premier qui se présente à son portail le fait remettre à zéro, coffres et boss compris. Il attend dans la file que la zone du donjon se recharge, en général quelques secondes. **Une mort n'en fait pas sortir** (choix de Luca, 2026-12-25) : on réapparaît au point donné par le donjon, sinon à son entrée, et rien n'est remis à zéro, même quand tout le groupe meurt ensemble. En sortant, chacun retrouve son point de réapparition d'avant. Un joueur déconnecté ne compte plus comme présent.
 
 **Le portier** (`portier_portails`, comportement spécial du vendeur, skin fait par `art/cite-eglise/gen_portier.py`) : un clic droit ouvre sa fenêtre, qui explique le principe et liste les quatre portails (arène : Ouverte · n joueurs / En préparation / Fermée ; donjons : Ouvert / Fermé · n en file / ta place), avec le bouton « Entrer », « S'inscrire » ou « Quitter ». Chaque clic est contrôlé par le serveur : le portier doit être là et à moins de 6 blocs.
 

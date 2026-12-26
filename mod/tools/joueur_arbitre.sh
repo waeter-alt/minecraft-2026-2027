@@ -13,6 +13,7 @@
 # Échelle GUI : 0 = automatique (3 en 1280 × 720, ce qu'aurait un joueur dans cette fenêtre), sinon 1 à 4.
 # Fenêtre : JOUEUR_FENETRE=1920x1080 (défaut 1280x720). Minecraft plafonne l'échelle à la fenêtre : 3 au plus en
 # 1280 × 720, donc l'échelle 4 demande JOUEUR_FENETRE=1920x1080 (les X Y de joueur.sh sont alors sur 1920 × 1080).
+# Compte : JOUEUR_NOM=Dev pour celui de runClient (défaut Joueur).
 # Journal d'arbitre (jamais montré au joueur) : $JOUEUR_JOURNAUX/<partie>/journal.txt, par défaut
 # .claude/oneshot/tuto-refonte/parties/<partie>/journal.txt à la racine du worktree. Captures : run/joueur/parties/<partie>/.
 # Modèle du monde : run/joueur/modeles/Tuto_premiere_connexion, pris dans run/client/saves s'il y est neuf, sinon fabriqué
@@ -118,7 +119,7 @@ demarrer() {
   rm -f "$PILOTE"/ordre.* "$PILOTE"/reponse.* "$PILOTE/etat.txt"
   printf 'partie=%s\njournal=%s\n' "$partie" "$JOURNAUX/$partie/journal.txt" > "$PILOTE/partie.txt"
   mkdir -p "$(dirname "$FLAG")" && echo "joueur $partie ($NOM_WT)" > "$FLAG"
-  ONESHOT_TIMEOUT="${ONESHOT_TIMEOUT:-14400}" nohup bash "$HEAVY" "joueur-$partie" -- ./gradlew runPiloteJoueur -PjoueurMonde="$partie" -PjoueurFenetre="${JOUEUR_FENETRE:-1280x720}" --console=plain \
+  ONESHOT_TIMEOUT="${ONESHOT_TIMEOUT:-14400}" nohup bash "$HEAVY" "joueur-$partie" -- ./gradlew runPiloteJoueur -PjoueurMonde="$partie" -PjoueurFenetre="${JOUEUR_FENETRE:-1280x720}" -PjoueurNom="${JOUEUR_NOM:-Joueur}" --console=plain \
     > "$PILOTE/client.log" 2>&1 &
   echo $! > "$PILOTE/client.pid"
   echo "arbitre : client lancé (journal du lancement : $MOD/$PILOTE/client.log), attente de l'entrée en jeu"

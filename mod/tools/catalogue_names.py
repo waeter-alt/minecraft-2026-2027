@@ -240,7 +240,7 @@ OVERRIDES = {
  'brandybuck_cafe': 'Café Brandebouc', 'mountdoom': 'Montagne du Destin', 'yinyang_bw': 'Yin-yang noir et blanc',
  'illumination_orb_fruit_cultivation_unit': 'Serre à baies lumineuses', 'niflheim_crimson_vine': 'Lianes pourpres de Niflheim',
  '1by1flowergarden': 'Parterre de fleurs 1×1', 'kongming_blue': 'Lanterne céleste bleue', 'kongming_red': 'Lanterne céleste rouge',
- 'war_encampment': 'Campement de guerre', 'small_wheat_cart': 'Petite charrette de blé', 'citizenalt': 'Maison de citoyen',
+ 'war_encampment': 'Campement de guerre', 'small_wheat_cart': 'Petite charrette de blé', 'citizenalt': "Maison d'habitant",
  'meat_grinder': 'Hachoir à viande', 'auto_smelter': 'Fonderie automatique', 'concrete_machine': 'Bétonnière',
  'headsman_post': 'Billot du bourreau', 'hot_cage': 'Cage ardente', 'wooden_cage': 'Cage en bois', 'pharao': 'Statue de pharaon',
  'dwarfking': 'Statue du roi nain', 'cornerknight': "Chevalier d'angle", 'purification_shrine': 'Sanctuaire de purification',

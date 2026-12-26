@@ -44,9 +44,10 @@ public final class Visite
      * @param assaut     an assault of his town runs
      * @param combat     he gave or took a blow lately, or an enemy is on him
      * @param occupe     dead, falling, gliding, or a mouse button held
+     * @param etape      {@link #attend}: the visit waits for a pause (a site rising, between two tasks)
      */
     public record Moment(boolean tuto, boolean vue, boolean or, boolean compteurs, boolean ecran, boolean bandeau, boolean arene, boolean assaut,
-                         boolean combat, boolean occupe)
+                         boolean combat, boolean occupe, boolean etape)
     {
         /** It is due for this player, now or later. */
         public boolean due()
@@ -57,7 +58,7 @@ public final class Visite
         /** Nothing in the way. */
         public boolean calme()
         {
-            return compteurs && !ecran && !bandeau && !danger() && !occupe;
+            return compteurs && !ecran && !bandeau && !danger() && !occupe && !etape;
         }
 
         /** What closes a visit under way: the server does not pause behind it. */
@@ -65,6 +66,12 @@ public final class Visite
         {
             return arene || assaut || combat;
         }
+    }
+
+    /** The card holds a task to do now, or the war act is followed: its messenger comes in the pauses of the card (G8). */
+    static boolean attend(final boolean aFaire, @org.jetbrains.annotations.Nullable final fr.kodistan.interregne.tutorial.Parcours.Objectif suivi)
+    {
+        return aFaire || suivi != null && suivi.acte() == fr.kodistan.interregne.tutorial.Parcours.Acte.GUERRE;
     }
 
     private int calme;
@@ -110,7 +117,7 @@ public final class Visite
         calme = 0;
     }
 
-    static final int NOMBRE = 6;
+    static final int NOMBRE = 4;
 
     /**
      * The bubbles, in order.
@@ -121,10 +128,7 @@ public final class Visite
     {
         return List.of(
           new Etape(Compteur.INFLUENCE, "L'Influence",
-            "Le trône ira à la ville qui en a le plus. Elle sert aussi de monnaie."),
-          new Etape(Compteur.INFLUENCE, "Gagner de l'Influence",
-            "En jouant, en signant des alliances, en repoussant un assaut, en gagnant une guerre."),
-          new Etape(Compteur.OR, "Ton or", "C'est la somme des trois réserves du dessous."),
+            "Le trône ira à la ville qui en a le plus. Alliances et guerres gagnées en rapportent."),
           new Etape(Compteur.REGIONALE, "La banque régionale",
             "Le Trésor, qui paie tes chantiers. Pendant un assaut, l'ennemi peut en piller une partie."),
           new Etape(Compteur.BOURSE, "L'or sur toi", "Il tombe au sol si tu meurs. N'importe qui peut le ramasser."),

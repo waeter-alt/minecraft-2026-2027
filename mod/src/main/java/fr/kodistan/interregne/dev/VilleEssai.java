@@ -1,8 +1,8 @@
 package fr.kodistan.interregne.dev;
 
+import fr.kodistan.interregne.terrain.AncreSol;
 import com.ldtteam.structurize.api.RotationMirror;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
-import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import com.ldtteam.structurize.storage.StructurePacks;
 import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
@@ -321,7 +321,7 @@ final class VilleEssai implements ScenarioRunner.WithoutColony
         final int x = cx - plan.getSizeX() / 2 + offset.getX();
         final int z = cz - plan.getSizeZ() / 2 + offset.getZ();
         final int sol = Terrain.probe(level, x, z).ground();
-        final int decalage = BlueprintTagUtils.getGroundAnchorOffset(plan, 1);
+        final int decalage = AncreSol.decalage(plan);
         return new BlockPos(x, sol + decalage, z);
     }
 

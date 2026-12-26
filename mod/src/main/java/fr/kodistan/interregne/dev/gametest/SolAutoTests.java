@@ -1,8 +1,9 @@
 package fr.kodistan.interregne.dev.gametest;
 
+import fr.kodistan.interregne.terrain.AncreSol;
+import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import com.ldtteam.structurize.api.RotationMirror;
 import com.ldtteam.structurize.blueprints.v1.Blueprint;
-import com.ldtteam.structurize.blueprints.v1.BlueprintTagUtils;
 import com.ldtteam.structurize.operations.PlaceStructureOperation;
 import com.ldtteam.structurize.placement.StructurePlacer;
 import com.ldtteam.structurize.placement.structure.CreativeStructureHandler;
@@ -128,7 +129,7 @@ public final class SolAutoTests
             ville = ville(level, proprio, o.offset(0, 0, -R - 16), "Sol auto pente");
             final BlockPos provisoire = ancre(o, plan, o.getY());
             final int p = SolAuto.etudier(level, ville, plan, PACK, MAISON, provisoire, RotationMirror.NONE).conseillee();
-            final BlockPos ancre = ancre(o, plan, p + BlueprintTagUtils.getGroundAnchorOffset(plan, 1));
+            final BlockPos ancre = ancre(o, plan, p + AncreSol.decalage(plan));
             final Sol.Emprise emprise = SolAuto.emprise(level, plan, PACK, MAISON, ancre, RotationMirror.NONE);
 
             // Un habitant en contrebas, dans une colonne qui sera remblayée
@@ -191,7 +192,7 @@ public final class SolAutoTests
         try
         {
             final Blueprint plan = plan(level, MAISON);
-            final BlockPos ancre = ancre(o, plan, o.getY() + 6 + BlueprintTagUtils.getGroundAnchorOffset(plan, 1));
+            final BlockPos ancre = ancre(o, plan, o.getY() + 6 + AncreSol.decalage(plan));
             final Sol.Plan sol = SolAuto.plan(level, null, plan, PACK, MAISON, ancre, RotationMirror.NONE);
             check(sol.verdict() == Sol.Verdict.APLANIR, "le creux devait être aplani : " + sol.verdict() + " " + sol.raison());
             Terrassier.appliquer(level, sol.cibles(), sol.hauteur(), -1, ancre);
@@ -223,7 +224,7 @@ public final class SolAutoTests
         try
         {
             final Blueprint plan = plan(level, MAISON);
-            final BlockPos ancre = ancre(o, plan, h + BlueprintTagUtils.getGroundAnchorOffset(plan, 1));
+            final BlockPos ancre = ancre(o, plan, h + AncreSol.decalage(plan));
             final BlockPos pied = new BlockPos(o.getX() + 2, h + 1, o.getZ() + 2);
             final BoundingBox arbre = grandArbre(level, pied);
             final Sol.Plan sol = SolAuto.plan(level, null, plan, PACK, MAISON, ancre, RotationMirror.NONE);
@@ -265,7 +266,7 @@ public final class SolAutoTests
         {
             final Blueprint plan = StructurePacks.getBlueprint("Minecolonies Original", CARRIERE, true, level.registryAccess());
             check(plan != null, "plan du puits introuvable");
-            final BlockPos origine = new BlockPos(o.getX(), h - BlueprintTagUtils.getGroundAnchorOffset(plan, 1), o.getZ());
+            final BlockPos origine = new BlockPos(o.getX(), h - AncreSol.decalage(plan), o.getZ());
             final BoundingBox arbre = grandArbre(level, new BlockPos(o.getX() + 5, h + 1, o.getZ() + 5));
             level.setBlock(rondin, Blocks.SPRUCE_LOG.defaultBlockState(), Block.UPDATE_ALL);
             final List<Sol.Cible> cibles = ArbresEmprise.aAbattre(level, plan, origine.offset(plan.getPrimaryBlockOffset()));
@@ -304,7 +305,7 @@ public final class SolAutoTests
         final int h = o.getY() + 4;
         terrain(level, o, (dx, dz) -> h);
         final Blueprint plan = plan(level, MAISON);
-        final BlockPos ancre = ancre(o, plan, h + BlueprintTagUtils.getGroundAnchorOffset(plan, 1));
+        final BlockPos ancre = ancre(o, plan, h + AncreSol.decalage(plan));
         final Sol.Emprise emprise = SolAuto.emprise(level, plan, PACK, MAISON, ancre, RotationMirror.NONE);
         // La mare : 3 rangées sous l'emprise, 4 dans la marge, surface un bloc sous l'herbe
         final int x0 = (emprise.minX() + emprise.maxX()) / 2 - 3;
@@ -381,7 +382,7 @@ public final class SolAutoTests
         {
             final Blueprint plan = plan(level, MAISON);
             final int p = sol(o, 0, 0, pente);
-            final BlockPos ancre = ancre(o, plan, p + BlueprintTagUtils.getGroundAnchorOffset(plan, 1));
+            final BlockPos ancre = ancre(o, plan, p + AncreSol.decalage(plan));
             final Sol.Emprise emprise = SolAuto.emprise(level, plan, PACK, MAISON, ancre, RotationMirror.NONE);
             // En amont, à 3 colonnes de l'emprise : là où le talus creuse
             final int vx = emprise.maxX() + 3;
@@ -433,7 +434,7 @@ public final class SolAutoTests
             terrain(level, o, raide);
             final BlockPos provisoire = ancre(o, hotel, o.getY());
             final int pRaide = SolAuto.etudier(level, null, hotel, PACK, HOTEL, provisoire, RotationMirror.NONE).conseillee();
-            final BlockPos ancreRaide = ancre(o, hotel, pRaide + BlueprintTagUtils.getGroundAnchorOffset(hotel, 1));
+            final BlockPos ancreRaide = ancre(o, hotel, pRaide + AncreSol.decalage(hotel));
             final net.minecraft.network.chat.Component raideRefus = SolAuto.refus(level, null, hotel, PACK, HOTEL, ancreRaide, RotationMirror.NONE);
             check(raideRefus == null, "la pente de 1 sur 1 est encore refusée : " + (raideRefus == null ? "" : raideRefus.getString()));
 
@@ -501,7 +502,7 @@ public final class SolAutoTests
         try
         {
             final Blueprint plan = plan(level, HOTEL);
-            final BlockPos ancre = ancre(o, plan, p + BlueprintTagUtils.getGroundAnchorOffset(plan, 1));
+            final BlockPos ancre = ancre(o, plan, p + AncreSol.decalage(plan));
             rapport.add("P " + p + ", couche de sol du plan : " + couches(plan));
 
             // 1. Déblai brut de 2 (la terre à nu), placeur de Structurize : ce qu'il laisse
@@ -542,8 +543,9 @@ public final class SolAutoTests
             // correction doit seulement y rhabiller le sol du plan
             check(brutApres.sol().getOrDefault("dirt", 0) < brutAvant.sol().getOrDefault("dirt", 0) && brutApres.nues() < brutAvant.nues(),
               "déblai brut, la correction doit rhabiller le sol du plan : " + brutAvant + " → " + brutApres);
-            check(chaineAvant.surface().getOrDefault("dirt", 0) > 0 && chaineApres.surface().getOrDefault("grass_block", 0) > 0,
-              "la cause doit se voir : terre avant, herbe après : " + chaineAvant + " → " + chaineApres);
+            // Derrière le terrassier, la terre nue était le fond du fossé que le plan creusait autour de lui, posé un bloc trop
+            // bas : à sa vraie hauteur (AncreSol), même l'ancien placeur n'en laisse plus. La cause se voit au déblai brut
+            check(chaineApres.surface().getOrDefault("grass_block", 0) > 0, "le sol du plan est de l'herbe : " + chaineAvant + " → " + chaineApres);
             check(chaineApres.nues() == 0 && m.terreNue() == 0, "chantier, après correction : " + chaineApres + " ; " + m.ligne());
             check(m.absents() == 0, "contrôle : " + m.ligne());
             helper.succeed();
@@ -590,7 +592,7 @@ public final class SolAutoTests
         try
         {
             final int p = SolAuto.etudier(level, null, plan, PACK, MAISON, provisoire, RotationMirror.NONE).conseillee();
-            final BlockPos ancre = ancre(o, plan, p + BlueprintTagUtils.getGroundAnchorOffset(plan, 1));
+            final BlockPos ancre = ancre(o, plan, p + AncreSol.decalage(plan));
 
             // Le tick de pose comme en jeu, dans l'ordre et à froid (aucun plan lu depuis le démarrage) : le refus de la
             // baguette lit le terrain, puis le chantier qui démarre dans le même tick reprend son étude, planifie et crée
@@ -659,7 +661,7 @@ public final class SolAutoTests
             ville = ville(level, proprio, o.offset(0, 0, -R - 16), "Sol auto niveau 2");
             final BlockPos provisoire = ancre(o, plan, o.getY());
             final int p = SolAuto.etudier(level, ville, plan, PACK, MAISON, provisoire, RotationMirror.NONE).conseillee();
-            final BlockPos ancre = ancre(o, plan, p + BlueprintTagUtils.getGroundAnchorOffset(plan, 1));
+            final BlockPos ancre = ancre(o, plan, p + AncreSol.decalage(plan));
             final Sol.Emprise emprise = SolAuto.emprise(level, plan, PACK, MAISON, ancre, RotationMirror.NONE);
 
             final IBuilding maison = hutte(level, ville, ancre, ModBlocks.blockHutHome.defaultBlockState(), MAISON);
@@ -792,7 +794,7 @@ public final class SolAutoTests
         final BlockState[] palette = plan.getPalette();
         final short[][][] structure = plan.getStructure();
         final Block substitution = com.ldtteam.structurize.blocks.ModBlocks.blockSolidSubstitution.get();
-        final StringBuilder s = new StringBuilder("ancre de sol " + BlueprintTagUtils.getGroundAnchorOffset(plan, 1) + ", bloc principal y "
+        final StringBuilder s = new StringBuilder("ancre de sol " + AncreSol.decalage(plan) + ", bloc principal y "
                                                   + plan.getPrimaryBlockOffset().getY());
         for (int y = 0; y < plan.getSizeY(); y++)
         {
@@ -921,7 +923,7 @@ public final class SolAutoTests
             final Blueprint plan = plan(level, HOTEL);
             final BlockPos provisoire = ancre(o, plan, o.getY());
             final int p = SolAuto.etudier(level, null, plan, PACK, HOTEL, provisoire, RotationMirror.NONE).conseillee();
-            final BlockPos ancre = ancre(o, plan, p + BlueprintTagUtils.getGroundAnchorOffset(plan, 1));
+            final BlockPos ancre = ancre(o, plan, p + AncreSol.decalage(plan));
             check(IColonyManager.getInstance().getColonyByPosFromWorld(level, ancre) == null, "mise en place : une ville existe déjà ici");
             final SolAuto.Etude etude = SolAuto.etudier(level, null, plan, PACK, HOTEL, ancre, RotationMirror.NONE);
             final Sol.Emprise emprise = etude.emprise();
@@ -992,7 +994,7 @@ public final class SolAutoTests
         final Blueprint plan = plan(level, HOTEL);
         final BlockPos provisoire = ancre(o, plan, o.getY());
         final int p = SolAuto.etudier(level, null, plan, PACK, HOTEL, provisoire, RotationMirror.NONE).conseillee();
-        final BlockPos ancre = ancre(o, plan, p + decalage + BlueprintTagUtils.getGroundAnchorOffset(plan, 1));
+        final BlockPos ancre = ancre(o, plan, p + decalage + AncreSol.decalage(plan));
         recus.clear();
         new SurvivalHandler().handle(plan, PACK, HOTEL, false, level, joueur, ancre, RotationMirror.NONE);
         check(recus.stream().anyMatch(m -> m.startsWith(raison)), "refus attendu « " + raison + " », reçu : " + recus);

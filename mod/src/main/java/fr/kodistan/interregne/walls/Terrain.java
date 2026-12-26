@@ -220,6 +220,10 @@ public final class Terrain
           Blocks.BAMBOO_SAPLING, Blocks.AZALEA, Blocks.FLOWERING_AZALEA);
     }
 
+    /** Rocks other mods put in the ground (Create's scoria…): in no common tag, one at the bottom of a pit passed for a build. */
+    public static final net.minecraft.tags.TagKey<Block> ROCHES_NATURELLES = BlockTags.create(
+      net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("interregne", "roches_naturelles"));
+
     /**
      * Natural ground: soil, sand, stone, ice, snow, ores, fluids.
      */
@@ -234,7 +238,7 @@ public final class Terrain
                  || state.is(Blocks.MAGMA_BLOCK) || state.is(Blocks.OBSIDIAN) || state.is(Blocks.BEDROCK)
                  || state.is(Blocks.SUSPICIOUS_GRAVEL) || state.is(Blocks.SMOOTH_BASALT) || state.is(Blocks.MANGROVE_ROOTS)
                  || state.is(BlockTags.CORAL_BLOCKS) || state.is(Blocks.AMETHYST_BLOCK) || state.is(Blocks.BUDDING_AMETHYST)
-                 || state.is(Blocks.SCULK);
+                 || state.is(Blocks.SCULK) || state.is(ROCHES_NATURELLES);
     }
 
     /**
@@ -284,6 +288,28 @@ public final class Terrain
     }
 
     /**
+     * An acacia's trunk leans: its next log is one step aside. Moves the cursor onto it.
+     */
+    private static boolean bend(final Function<BlockPos, BlockState> blocks, final BlockPos.MutableBlockPos cursor)
+    {
+        final BlockState log = blocks.apply(cursor);
+        if (log == null)
+        {
+            return false;
+        }
+        for (final BlockPos aside : BlockPos.betweenClosed(cursor.offset(-1, 1, -1), cursor.offset(1, 1, 1)))
+        {
+            final BlockState state = blocks.apply(aside);
+            if (state != null && state.is(BlockTags.LOGS) && state.is(log.getBlock()))
+            {
+                cursor.set(aside);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Same, reading blocks through the given function; a block it cannot tell (null) counts as natural leaves, so
      * a tree at the edge of what is known is still a tree.
      */
@@ -294,11 +320,18 @@ public final class Terrain
         while (climbed < TREE_HEIGHT)
         {
             final BlockState above = blocks.apply(cursor.above());
-            if (above == null || !above.is(BlockTags.LOGS))
+            if (above == null)
             {
                 break;
             }
-            cursor.move(0, 1, 0);
+            if (above.is(BlockTags.LOGS))
+            {
+                cursor.move(0, 1, 0);
+            }
+            else if (!bend(blocks, cursor))
+            {
+                break;
+            }
             climbed++;
         }
         final BlockPos top = cursor.immutable();

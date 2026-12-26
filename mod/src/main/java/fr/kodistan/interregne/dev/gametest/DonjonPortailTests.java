@@ -15,6 +15,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -26,21 +27,21 @@ import java.util.Map;
 /**
  * Luca's dungeons from the portal hall: through the dungeon's portal into its own dimension, at Luca's arrival point;
  * back by the portal at its entrance, in front of the hall's portal, with the respawn point from before (the dungeon's
- * checkpoints move it into the dungeon); the hall's portal does not take you straight back in. A dungeon not posed yet
- * is « en préparation » and takes no one.
+ * checkpoints move it into the dungeon); the hall's portal does not take you straight back in. A death does not lead out of
+ * the dungeon. A dungeon not posed yet is « en préparation » and takes no one.
  */
 @GameTestHolder(InterregneMod.MODID)
 @PrefixGameTestTemplate(false)
 public final class DonjonPortailTests
 {
     private static final String BATCH = "donjon_portail";
-    private static final BlockPos PORTAL = new BlockPos(2, 2, 2);
+    static final BlockPos PORTAL = new BlockPos(2, 2, 2);
 
     private DonjonPortailTests()
     {
     }
 
-    private static BlockPos hall(final GameTestHelper helper, final PortalDefs.Def def)
+    static BlockPos hall(final GameTestHelper helper, final PortalDefs.Def def)
     {
         for (int x = 0; x < 5; x++)
         {
@@ -58,13 +59,32 @@ public final class DonjonPortailTests
         return helper.absolutePos(PORTAL);
     }
 
-    private static ServerPlayer inPortal(final GameTestHelper helper)
+    static ServerPlayer inPortal(final GameTestHelper helper)
     {
         final ServerPlayer player = ArenaSessionTests.player(helper);
         final BlockPos at = helper.absolutePos(PORTAL);
         // The north half of the portal: the way back is on the north side
         player.teleportTo(helper.getLevel(), at.getX() + 0.5, at.getY(), at.getZ() + 0.2, 180f, 0);
         return player;
+    }
+
+    /** Dead, the respawn screen open: a second later, the game has taken the player out of the level's own list. */
+    static void die(final GameTestHelper helper, final ServerPlayer player)
+    {
+        player.hurt(player.damageSources().genericKill(), Float.MAX_VALUE);
+        for (int tick = 0; tick < 20; tick++)
+        {
+            player.doTick();
+        }
+        helper.assertTrue(player.isDeadOrDying() && player.isRemoved(), "la mort n'a pas eu lieu");
+    }
+
+    static ServerPlayer respawn(final ServerPlayer player)
+    {
+        final ServerPlayer back = player.server.getPlayerList().respawn(player, false, Entity.RemovalReason.KILLED);
+        // What the respawn button does once respawn() returns
+        back.connection.player = back;
+        return back;
     }
 
     private static void configure(final DonjonInstances.Instance instance)
@@ -122,6 +142,71 @@ public final class DonjonPortailTests
         }
         PortalConfig.put(Map.of());
         helper.succeed();
+    }
+
+    /**
+     * A death leads to the point the dungeon gave, else to its entrance, never to the city. Whatever the deaths, the way back
+     * gives the respawn point from before.
+     */
+    @GameTest(template = "empty", batch = BATCH, timeoutTicks = 200)
+    public static void uneMortNeFaitPasSortirDuDonjon(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        for (final DonjonInstances.Instance instance : DonjonInstances.all())
+        {
+            final ServerLevel dungeon = server.getLevel(instance.dimension());
+            configure(instance);
+            DonjonInstances.markPosed(server, instance, true);
+            final BlockPos portal = hall(helper, instance.def());
+            final BlockPos bed = helper.absolutePos(new BlockPos(0, 2, 0));
+            final BlockPos point = instance.gate().north(4);
+            final Vec3 entrance = new Vec3(instance.arrival().x(), instance.arrival().y(), instance.arrival().z());
+            ServerPlayer player = inPortal(helper);
+            player.setRespawnPosition(Level.OVERWORLD, bed, 0f, true, false);
+            try
+            {
+                PortalService.use(player, instance.def(), false, portal);
+                player.hasChangedDimension();
+
+                die(helper, player);
+                player = respawn(player);
+                cameBack(helper, instance, player, entrance, "sans point du donjon");
+
+                dungeon.setBlockAndUpdate(point, Blocks.AIR.defaultBlockState());
+                dungeon.setBlockAndUpdate(point.above(), Blocks.AIR.defaultBlockState());
+                player.setRespawnPosition(instance.dimension(), point, 0f, true, false);
+                die(helper, player);
+                player = respawn(player);
+                cameBack(helper, instance, player, new Vec3(point.getX() + 0.5, point.getY() + 0.1, point.getZ() + 0.5), "avec un point du donjon");
+
+                // As the chest that appears on the point of the Suspendu's green room
+                dungeon.setBlockAndUpdate(point, Blocks.STONE.defaultBlockState());
+                die(helper, player);
+                player = respawn(player);
+                cameBack(helper, instance, player, entrance, "point du donjon bouché");
+
+                PortalService.use(player, instance.def(), false, instance.gate());
+                player.hasChangedDimension();
+                helper.assertTrue(player.level() == helper.getLevel(), instance.id() + " : pas ressorti");
+                helper.assertTrue(player.getRespawnDimension() == Level.OVERWORLD && bed.equals(player.getRespawnPosition()),
+                  instance.id() + " : point de réapparition pas rendu (" + player.getRespawnDimension().location() + " " + player.getRespawnPosition() + ")");
+            }
+            finally
+            {
+                dungeon.setBlockAndUpdate(point, Blocks.AIR.defaultBlockState());
+                ArenaSessionTests.leave(player);
+                DonjonInstances.markPosed(server, instance, false);
+            }
+        }
+        PortalConfig.put(Map.of());
+        helper.succeed();
+    }
+
+    private static void cameBack(final GameTestHelper helper, final DonjonInstances.Instance instance, final ServerPlayer player, final Vec3 at,
+      final String when)
+    {
+        helper.assertTrue(player.level().dimension() == instance.dimension() && player.position().distanceTo(at) < 0.01,
+          instance.id() + ", " + when + " : réapparu dans " + player.level().dimension().location() + " en " + player.position() + " au lieu de " + at);
     }
 
     @GameTest(template = "empty", batch = BATCH)

@@ -44,7 +44,12 @@ final class Aubergiste implements ShopBehaviour
 
     static void rest(final ServerPlayer player, final ShopkeeperEntity vendor)
     {
-        player.setRespawnPosition(player.level().dimension(), vendor.blockPosition(), vendor.getYRot(), true, false);
+        // Whoever has a town comes back to life there (RetourEnVille): the inn promises its bed only to the others
+        final boolean sansVille = fr.kodistan.interregne.politics.Membership.colonyOf(player.server, player.getUUID()) == null;
+        if (sansVille)
+        {
+            player.setRespawnPosition(player.level().dimension(), vendor.blockPosition(), vendor.getYRot(), true, false);
+        }
         for (final MobEffectInstance effect : new ArrayList<>(player.getActiveEffects()))
         {
             if (effect.getEffect().value().getCategory() == MobEffectCategory.HARMFUL)
@@ -57,7 +62,8 @@ final class Aubergiste implements ShopBehaviour
         player.getFoodData().setSaturation(10.0F);
         player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 20 * 20, 1));
         player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 10 * 60 * 20, 1));
-        player.sendSystemMessage(Component.literal("L'aubergiste : « Bonne nuit ! Ta chambre t'attend, et tu te réveilleras ici si le sort t'est contraire. »")
+        player.sendSystemMessage(Component.literal(sansVille ? "L'aubergiste : « Bonne nuit ! Ta chambre t'attend, et tu te réveilleras ici si le sort t'est contraire. »"
+                                                   : "L'aubergiste : « Bonne nuit ! Ta chambre t'attend. »")
                                    .withStyle(ChatFormatting.GOLD));
     }
 }

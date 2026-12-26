@@ -244,6 +244,32 @@ public final class EcurieTests
         finir(helper, player);
     }
 
+    /** The town hall founded from the saddle is built around the horse. */
+    @GameTest(template = "empty_large", batch = BATCH)
+    public static void unChevalMureEstSortiSansMal(final GameTestHelper helper)
+    {
+        final ServerPlayer player = joueur(helper, 2_000);
+        final Monture noisette = achete(player, Race.APPALOOSA, Style.neuf(Race.APPALOOSA));
+        check(Montures.appeler(player) == null, "appelé");
+        final AbstractHorse horse = corps(player, noisette);
+        final BlockPos lieu = horse.blockPosition();
+        final java.util.List<BlockPos> murs = new java.util.ArrayList<>();
+        for (final BlockPos pos : BlockPos.betweenClosed(lieu.offset(-1, 0, -1), lieu.offset(1, 2, 1)))
+        {
+            if (helper.getLevel().getBlockState(pos).isAir())
+            {
+                murs.add(pos.immutable());
+                helper.getLevel().setBlock(pos, net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState(), 2);
+            }
+        }
+        final float vie = horse.getHealth();
+        horse.hurt(helper.getLevel().damageSources().inWall(), 5);
+        check(horse.getHealth() == vie, "le mur l'a blessé");
+        check(!horse.isRemoved() && helper.getLevel().noCollision(horse), "encore dans le mur en " + horse.blockPosition().toShortString());
+        murs.forEach(pos -> helper.getLevel().setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2));
+        finir(helper, player);
+    }
+
     @GameTest(template = "empty_large", batch = BATCH)
     public static void unChevalNeMeurtPasIlSeRepose(final GameTestHelper helper)
     {

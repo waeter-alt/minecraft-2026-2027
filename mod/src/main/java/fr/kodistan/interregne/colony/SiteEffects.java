@@ -20,6 +20,10 @@ final class SiteEffects
 {
     private static final double VIEW_DISTANCE_SQ = 48 * 48;
 
+    /** A town rising after an assault opens a dozen sites at once: past three bars, the tutorial's card was pushed over the chat. */
+    private static final int BARRES = 3;
+    private static final java.util.Set<ServerBossEvent> BARS = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
     private SiteEffects()
     {
     }
@@ -34,7 +38,11 @@ final class SiteEffects
         {
             if (player.distanceToSqr(center) <= VIEW_DISTANCE_SQ)
             {
-                bar.addPlayer(player);
+                if (!bar.getPlayers().contains(player) && BARS.stream().filter(each -> each.getPlayers().contains(player)).count() < BARRES)
+                {
+                    BARS.add(bar);
+                    bar.addPlayer(player);
+                }
             }
             else
             {

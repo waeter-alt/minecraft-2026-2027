@@ -966,6 +966,7 @@ execute in interregne:donjon_2 run scoreboard players set #vest station 0
 execute in interregne:donjon_2 run scoreboard players set #cape station 0
 execute in interregne:donjon_2 run scoreboard players set #sasp station 0
 execute in interregne:donjon_2 run scoreboard players set #dep station 0
+execute in interregne:donjon_2 run scoreboard players set #sclev station 0
 execute in interregne:donjon_2 run scoreboard players set #attente station 0
 execute in interregne:donjon_2 run scoreboard players set #etape station 0
 execute in interregne:donjon_2 run scoreboard players set #calme station 0

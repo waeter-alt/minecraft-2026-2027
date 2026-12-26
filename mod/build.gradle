@@ -136,7 +136,8 @@ neoForge {
             systemProperty 'interregne.joueur', 'true'
             // -PjoueurFenetre=1920x1080: Minecraft caps the GUI scale to the window (3 at most in 1280x720, 4 needs 1280x960)
             def fenetreJoueur = (project.findProperty('joueurFenetre') ?: '1280x720').toString().split('x')
-            programArguments.addAll '--username', 'Joueur', '--width', fenetreJoueur[0], '--height', fenetreJoueur[1]
+            // -PjoueurNom=Dev: the account of runClient, to replay what Duncan sees with it
+            programArguments.addAll '--username', (project.findProperty('joueurNom') ?: 'Joueur').toString(), '--width', fenetreJoueur[0], '--height', fenetreJoueur[1]
             if (project.hasProperty('joueurMonde')) {
                 programArguments.addAll '--quickPlaySingleplayer', project.property('joueurMonde').toString()
             }

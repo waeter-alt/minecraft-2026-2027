@@ -23,7 +23,6 @@ import fr.kodistan.interregne.tutorial.Parcours;
 import net.minecraft.Util;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -65,8 +64,6 @@ public final class CarteHud
 {
     private static final long FIN_MS = 3 * 60_000;
     private static final long PULSE_MS = 1200;
-    private static final int EDGE_ARROW = 22;
-    private static final int EDGE_MARGIN = 22;
     private static final int HALO = 0xB0000000;
 
     /**
@@ -94,6 +91,12 @@ public final class CarteHud
     @Nullable
     private static Rendu rendu;
     private static final List<int[]> fleches = new ArrayList<>();
+    /** The world arrow on the screen, when it is the one drawn. */
+    @Nullable
+    private static int[] flecheMonde;
+    /** The HUD hides a part of the world arrow: the small arrow stands for it, and it is not drawn ({@link WorldArrows}). */
+    private static boolean remplacee;
+    private static boolean dejaRemplacee;
     // Captures: a sequence frozen at a time, the nudge held
     @Nullable
     private static Changement.Sequence figee;
@@ -105,8 +108,66 @@ public final class CarteHud
     @Nullable
     private static Integer barresForcees;
 
+    /** The objective and task the card (or the change of task) told last, see {@link #annoncee}. */
+    @Nullable
+    private static String dite;
+    /** The card settled on screen holds a task to act on: nothing opens nor spreads over it (G8). */
+    private static boolean aFaire;
+    /** The task of the moment is a wait, as {@link Cartes} wrote it at the last frame. */
+    private static boolean enAttente;
+
     private CarteHud()
     {
+    }
+
+    private static String etape()
+    {
+        final Parcours.Objectif suivi = ClientTutorial.suivi();
+        final Parcours.Tache tache = ClientTutorial.tache();
+        return (suivi == null ? "" : suivi.id()) + "|" + (tache == null ? "" : tache.cle() + tache.type());
+    }
+
+    /**
+     * Whether the task of the moment was told: the arrow, the frame and the gesture of a task never come before its words (T1).
+     */
+    static boolean annoncee()
+    {
+        return fr.kodistan.interregne.client.dev.TutoShots.enCours() || etape().equals(dite);
+    }
+
+    static boolean aFaire()
+    {
+        return aFaire;
+    }
+
+    static boolean chantierNiveau2()
+    {
+        final IBuildingView hall = ClientTutorial.building("townhall");
+        return hall != null && hall.getBuildingLevel() == 1 && hall.isBuilding();
+    }
+
+    /** Nothing to do now but wait: a site rises, the rival comes or fights. */
+    static boolean attente()
+    {
+        final Parcours.Tache tache = ClientTutorial.tache();
+        if (tache != null && tache.cle().equals(Parcours.REPOUSSE))
+        {
+            return GesteHud.cibleType() == null;
+        }
+        return enAttente;
+    }
+
+    private static void dire(@Nullable final Consigne montree, @Nullable final Consigne voulue)
+    {
+        if (montree == null || voulue != null && !montree.texte().equals(voulue.texte()))
+        {
+            return;
+        }
+        dite = etape();
+        if (Parcours.DOLEANCES.equals(ClientTutorial.suivi() == null ? null : ClientTutorial.suivi().id()))
+        {
+            ClientTutorial.marquerVu(fr.kodistan.interregne.tutorial.Tutorial.DOLEANCE_DITE);
+        }
     }
 
     // --- What the rest of the HUD may ask ---
@@ -127,6 +188,22 @@ public final class CarteHud
             out.add(plaque);
         }
         return out;
+    }
+
+    /** The boxes of the arrow, in the world or on the HUD, and of its label at this frame. */
+    public static List<int[]> fleches()
+    {
+        final List<int[]> out = new ArrayList<>(fleches);
+        if (flecheMonde != null)
+        {
+            out.add(flecheMonde);
+        }
+        return out;
+    }
+
+    static boolean remplaceLaFlecheDuMonde()
+    {
+        return remplacee;
     }
 
     /** The central plate of a change of task at this frame, or null. */
@@ -179,6 +256,8 @@ public final class CarteHud
     static void oublier()
     {
         SUITE.oublier();
+        dite = null;
+        aFaire = false;
         figee = null;
         relanceForcee = null;
         texteAffiche = null;
@@ -238,8 +317,12 @@ public final class CarteHud
         carte = null;
         rendu = null;
         fleches.clear();
+        flecheMonde = null;
+        dejaRemplacee = remplacee;
+        remplacee = false;
         if (!ClientTutorial.actif())
         {
+            aFaire = false;
             SUITE.oublier();
             texteAffiche = null;
             return;
@@ -269,6 +352,7 @@ public final class CarteHud
         final Contexte ctx = contexte();
         // The level-up's banner and its points plate run under the card's right edge (integ-2): no box known, the card waits
         final Consigne consigne = Bandeaux.autreVisible() ? null : Cartes.consigne(ctx, CarteHud::categorie, CarteHud::icone);
+        enAttente = consigne != null ? consigne.attente() : enAttente && Bandeaux.autreVisible();
         final Place place = place(minecraft, width, height);
         final ConsigneMise.Mesure mesure = ConsigneDessin.mesure(font);
 
@@ -288,6 +372,9 @@ public final class CarteHud
         final ConsigneSuite.Vue vue = figee != null ? new ConsigneSuite.Vue(null, figee, figeeA, List.of())
                                         : SUITE.image(now, consigne, libre, visite, Parcours.OR);
         vue.sons().forEach(CarteHud::son);
+        dire(vue.carte() != null ? vue.carte() : vue.sequence() != null && vue.t() >= Changement.debutAnnonce(vue.sequence()) ? vue.sequence().nouvelle() : null, consigne);
+        aFaire = vue.carte() != null && !vue.carte().attente() || vue.sequence() != null && vue.sequence().nouvelle() != null
+                   && vue.t() >= Changement.debutAnnonce(vue.sequence()) && !vue.sequence().nouvelle().attente();
         if (vue.sequence() != null)
         {
             final Changement.Sequence s = vue.sequence();
@@ -336,40 +423,41 @@ public final class CarteHud
         }
 
         final BlockPos repere = ClientTutorial.repere();
-        final BlockPos cible = repere != null ? repere : ClientTutorial.cibleMonde();
+        final BlockPos cible = repere != null ? repere : ClientTutorial.cibleFleche();
         // Against its wall, or its gesture on screen: no edge arrow either (verif-t3, 010: « 1 bloc » beside « Ouvrir l'hôtel de ville »)
         if (cible != null && !WorldArrows.cachee(cible))
         {
-            // Never over the card nor the central plate (P9)
-            final List<int[]> obstacles = new ArrayList<>(boites());
-            obstacles.add(keyHintsBox(minecraft, width, height));
-            // Never on the hearts, the food or the hotbar (naif-5b, 033, 105, 114)
-            obstacles.add(barreBox(width, height));
-            // Nor on the action bar line, where the city's games write their timer and score (j2-capitale, 102-115)
-            obstacles.add(new int[] {width / 2 - 160, height - 82, width / 2 + 160, height - 54});
-            // Nor on the counters of the top right corner (UiShot: « Marchand de chevaux · 16 blocs » ran into the gold)
-            for (final InterregneHud.Compteur each : InterregneHud.Compteur.values())
-            {
-                final int[] zone = InterregneHud.zone(each);
-                if (zone != null && zone[2] > 0)
-                {
-                    obstacles.add(new int[] {zone[0], zone[1], zone[0] + zone[2], zone[1] + zone[3]});
-                }
-            }
-            // Never under a banner (T10)
-            for (final int[] each : new int[][] {Bandeaux.boitePetit(), Bandeaux.boiteGrand(), LimiteHud.boite(), GesteHud.boite()})
-            {
-                if (each != null)
-                {
-                    obstacles.add(each);
-                }
-            }
+            final List<int[]> occupees = ZonesReservees.occupees(minecraft, width, height);
+            final List<int[]> obstacles = ZonesReservees.toutes(minecraft, width, height);
             final String type = GesteHud.cibleType();
             final String sortie = libelleSortie(cible);
-            final String libelle = repere != null ? ClientTutorial.repereNom() + " · " + blocs(WorldArrows.distance(cible)) : sortie != null ? sortie
-              : (type == null ? "" : (Cartes.RIVALE.equals(type) ? ClientTutorial.nomRivale() : fr.kodistan.interregne.client.tutorial.conseils.Monde.titre(type)) + " · ")
-                + blocs(WorldArrows.distance(cible));
-            edgeArrow(g, font, width, height, minecraft, WorldArrows.pointe(cible), libelle, !WorldArrows.cachee(cible), obstacles);
+            // Along the war road the arrow shows the next steps, its label the town at the end
+            final boolean route = repere == null && ClientTutorial.surLaRoute(cible);
+            final int distance = WorldArrows.distance(route ? ClientTutorial.cibleMonde() : cible);
+            final boolean porte = repere == null && !route && !cible.equals(ClientTutorial.cibleMonde());
+            final String libelle = porte ? nomEtBlocs("Porte", WorldArrows.distance(cible)) : repere != null ? nomEtBlocs(ClientTutorial.repereNom(), WorldArrows.distance(cible))
+              : sortie != null ? sortie : type == null ? blocs(WorldArrows.distance(cible))
+                : nomEtBlocs(Cartes.RIVALE.equals(type) ? ClientTutorial.nomRivale() : fr.kodistan.interregne.client.tutorial.conseils.Monde.titre(type), distance);
+            // Somebody whose own name floats over his head: close by, the distance is enough, and his name stays readable
+            final BlockPos tete = cible.equals(PremierChevalClient.cible()) || ClientTutorial.estMessager(cible) ? cible : null;
+            final boolean nomme = tete != null && distance < 32;
+            final String court = nomme && distance > 0 ? blocs(distance) : libelle;
+            boolean enVue = false;
+            if (nomme)
+            {
+                final double[] nom = WorldArrows.ecran(new Vec3(tete.getX() + 0.5, tete.getY() + 1.35, tete.getZ() + 0.5));
+                if (nom != null)
+                {
+                    obstacles.add(new int[] {(int) (nom[0] * width) - 40, (int) (nom[1] * height) - 6, (int) (nom[0] * width) + 40, (int) (nom[1] * height) + 6});
+                }
+                enVue = surEcran(WorldArrows.ecran(Vec3.atCenterOf(tete)));
+            }
+            // He is right there on screen: an arrow at its edge, for a tip just above it, was drawn over his face (G9)
+            if (!enVue || surEcran(WorldArrows.ecran(WorldArrows.pointeDessinee(cible))))
+            {
+                edgeArrow(g, font, width, height, minecraft, WorldArrows.pointeDessinee(cible), WorldArrows.hauteurDessinee(cible) * height, libelle, court,
+                  occupees, obstacles);
+            }
         }
         if (rendu != null)
         {
@@ -437,12 +525,17 @@ public final class CarteHud
         // Stuck in the world (40 s without the wand nor progress) while a building is to go into: the wand is offered too
         plus.put("caleMonde", ClientTutorial.cibleMonde() != null && Secours.caleMonde(true, Secours.depuisMonde()) ? "oui" : "non");
         plus.put("seul", seul() ? "oui" : "non");
+        plus.put(Cartes.AUTRE_VILLE, ClientTutorial.autreVille(ClientTutorial.colony()) ? "oui" : "non");
         // Out of the town the wand stays closed: the card does not offer it
         plus.put("horsDeSaVille", GesteHud.horsDeSaVille() ? "oui" : "non");
-        final IBuildingView hall = ClientTutorial.building("townhall");
-        plus.put("chantierNiveau2", hall != null && hall.getBuildingLevel() == 1 && hall.isBuilding() ? "oui" : "non");
+        plus.put("chantierNiveau2", chantierNiveau2() ? "oui" : "non");
         if (!ClientTutorial.villeFondee() && minecraft.player != null && minecraft.level != null)
         {
+            final long attente = fr.kodistan.interregne.client.hut.membres.ClientMembres.attente();
+            if (attente > 0)
+            {
+                plus.put(Cartes.ATTENTE, fr.kodistan.interregne.politics.membres.Regles.duree(attente));
+            }
             final String vise = GesteHud.vise(minecraft, null);
             if (vise != null)
             {
@@ -476,17 +569,22 @@ public final class CarteHud
             return ctx.avecFaits(faits);
         }
         final int sortie = ClientTutorial.sortieCite();
+        final String terrain = cible != null && cible.equals(ClientTutorial.terrain()) ? "oui" : "non";
         if (sortie > 0)
         {
-            return ctx.avecFaits(Map.of(Cartes.SORTIE, Integer.toString(sortie), "dansLesMurs", ClientTutorial.dansLesMurs() ? "oui" : "non",
+            return ctx.avecFaits(Map.of(Cartes.TERRAIN, terrain, Cartes.SORTIE, Integer.toString(sortie), "dansLesMurs", ClientTutorial.dansLesMurs() ? "oui" : "non",
               "fleche", cible != null && !WorldArrows.cachee(cible) ? "oui" : "non"));
         }
         if (type == null || cible == null)
         {
-            return ctx;
+            final var joueur = net.minecraft.client.Minecraft.getInstance().player;
+            final var refus = joueur == null ? null : fr.kodistan.interregne.client.colony.ClientFondation.refus(joueur.level(), joueur.getBlockX(), joueur.getBlockZ());
+            return refus != null && refus.regle() == fr.kodistan.interregne.colony.FondationLimites.Regle.VILLE
+                     ? ctx.avecFaits(Map.of(Cartes.TERRAIN, terrain, Cartes.VOISINE, Integer.toString(refus.manque())))
+                     : ctx.avecFaits(Map.of(Cartes.TERRAIN, terrain));
         }
         // The same test as the world arrow and the edge arrow: the card names the arrow only while one is drawn
-        return ctx.avecFaits(Map.of("cible", type, "distanceCible", Integer.toString(WorldArrows.distance(cible)), "fleche", WorldArrows.cachee(cible) ? "non" : "oui"));
+        return ctx.avecFaits(Map.of(Cartes.ENFONCE, ClientTutorial.enfonce(cible) ? "oui" : "non", "cible", type, "distanceCible", Integer.toString(WorldArrows.distance(cible)), "fleche", WorldArrows.cachee(cible) ? "non" : "oui"));
     }
 
     /**
@@ -611,241 +709,161 @@ public final class CarteHud
     {
         if (PremierChevalClient.cible() != null)
         {
-            return "Marchand de chevaux · " + blocs(WorldArrows.distance(cible));
+            return nomEtBlocs("Marchand de chevaux", WorldArrows.distance(cible));
         }
         final int sortie = ClientTutorial.sortieCite();
+        if (cible.equals(ClientTutorial.terrain()))
+        {
+            return nomEtBlocs("Terrain dégagé", WorldArrows.distance(cible));
+        }
         if (sortie <= 0)
         {
             return null;
         }
-        return ClientTutorial.dansLesMurs() ? "Pont-levis · " + blocs(WorldArrows.distance(cible)) : blocs(sortie);
+        return ClientTutorial.dansLesMurs() ? nomEtBlocs("Pont-levis", WorldArrows.distance(cible)) : blocs(sortie);
     }
 
-    static String blocs(final int blocs)
+    private static boolean surEcran(@Nullable final double[] ecran)
     {
-        return blocs + (blocs > 1 ? " blocs" : " bloc");
+        return ecran != null && ecran[0] > 0.02 && ecran[0] < 0.98 && ecran[1] > 0.02 && ecran[1] < 0.98;
+    }
+
+    private static String blocs(final int blocs)
+    {
+        return ArrowAim.blocs(blocs);
+    }
+
+    private static String nomEtBlocs(final String nom, final int blocs)
+    {
+        return ArrowAim.nomEtBlocs(nom, blocs);
     }
 
     /**
-     * The arrow on the screen's edge when the target is off screen; on screen, the world arrow's label under its tip
-     * (« Académie · 50 blocs »: naif-4, 104-109, the arrow seemed to point at the warehouse in front of the academy).
+     * The arrow on the screen's edge when the world arrow is off screen; on screen, its label under its tip
+     * (« Académie · 50 blocs »: naif-4, 104-109, the arrow seemed to point at the warehouse in front of the academy), or a
+     * small arrow beside the box of the HUD that hides it.
      */
     private static void edgeArrow(final GuiGraphics graphics, final Font font, final int width, final int height, final Minecraft minecraft, final Vec3 target,
-      final String distance, final boolean monde, final List<int[]> obstacles)
+      final double haut, final String distance, final String court, final List<int[]> occupees, final List<int[]> obstacles)
     {
-        final Camera camera = minecraft.gameRenderer.getMainCamera();
-        final Vec3 eye = camera.getPosition();
-        final Vec3 d = target.subtract(eye);
-        final double horizontal = Math.sqrt(d.x * d.x + d.z * d.z);
-        final float yawTo = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-        final float pitchTo = (float) -Math.toDegrees(Math.atan2(d.y, horizontal));
-        final float dyaw = Mth.wrapDegrees(yawTo - camera.getYRot());
-        final float dpitch = pitchTo - camera.getXRot();
-        final double vfov = minecraft.options.fov().get();
-        final double aspect = (double) width / Math.max(1, height);
-        final double hfov = Math.toDegrees(2 * Math.atan(Math.tan(Math.toRadians(vfov / 2)) * aspect));
-        if (Math.abs(dyaw) < hfov / 2 * 0.85 && Math.abs(dpitch) < vfov / 2 * 0.85)
+        final double[] ecran = WorldArrows.ecran(target);
+        if (surEcran(ecran))
         {
-            // On screen: the world arrow shows it, unless the card, a banner or the key hints sit over it (naif-2, 127)
-            if (monde && !cacheeSous(graphics, font, width, height, camera, d, vfov, hfov, distance, obstacles))
+            final double px = ecran[0] * width;
+            final double py = ecran[1] * height;
+            double pied = py;
+            // Under the card or a banner, the world arrow does not show: another points at it. Over the bottom of the screen
+            // its body stands clear: a second one, sideways, said « turn right » of a goal straight ahead (G9)
+            for (final int[] box : occupees)
             {
-                sousLaFleche(graphics, font, width, height, camera, d, vfov, hfov, distance, barreBox(width, height));
+                if (box[3] >= height - 60 || !PlaceFleche.couverte(px, py, haut, box, dejaRemplacee))
+                {
+                    continue;
+                }
+                if (py < box[3])
+                {
+                    remplacee = versLaBoite(graphics, font, width, height, px, py, box, distance, obstacles);
+                    return;
+                }
+                // Its lower part comes out below: the arrow whole, under the box, in its place
+                final float cy = box[3] + PlaceFleche.FLECHE / 2f + 9;
+                if (PlaceFleche.libre(PlaceFleche.boite((float) px, cy), obstacles))
+                {
+                    pointe(graphics, (float) px, cy, Math.PI / 2);
+                    obstacles.add(PlaceFleche.boite((float) px, cy));
+                    remplacee = true;
+                    pied = cy + PlaceFleche.FLECHE / 2f;
+                }
+                break;
+            }
+            if (!remplacee)
+            {
+                // Its head is 1.8 blocks wide for 3 tall
+                flecheMonde = new int[] {(int) (px - haut * 0.3), (int) (py - haut), (int) (px + haut * 0.3), (int) py};
+            }
+            final int[] label = PlaceFleche.sous(px, pied, font.width(court), width, height, obstacles);
+            if (label != null)
+            {
+                etiquette(graphics, font, label, court);
             }
             return;
         }
+        final Camera camera = minecraft.gameRenderer.getMainCamera();
+        final Vec3 d = target.subtract(camera.getPosition());
+        final double horizontal = Math.sqrt(d.x * d.x + d.z * d.z);
+        final float dyaw = Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-d.x, d.z)) - camera.getYRot());
+        final float dpitch = (float) -Math.toDegrees(Math.atan2(d.y, horizontal)) - camera.getXRot();
         final double sx = Math.abs(dyaw) > 90 ? Math.signum(dyaw) : Math.sin(Math.toRadians(dyaw));
         final double sy = Math.abs(dyaw) > 90 ? 0 : Mth.clamp(dpitch / 90.0, -1, 1);
         final double angle = Math.atan2(sy, sx == 0 && sy == 0 ? 1 : sx);
         final double cos = Math.cos(angle);
         final double sin = Math.sin(angle);
-        final double halfW = width / 2.0 - EDGE_MARGIN;
-        final double halfH = height / 2.0 - EDGE_MARGIN;
+        final double halfW = width / 2.0 - PlaceFleche.MARGE;
+        final double halfH = height / 2.0 - PlaceFleche.MARGE;
         final double t = Math.min(Math.abs(cos) < 1e-4 ? Double.MAX_VALUE : halfW / Math.abs(cos), Math.abs(sin) < 1e-4 ? Double.MAX_VALUE : halfH / Math.abs(sin));
-        float cx = (float) (width / 2.0 + cos * t);
-        float cy = (float) (height / 2.0 + sin * t);
-        final int dw = font.width(distance);
-        int[] label = label(cx, cy, cos, sin, dw, width, height);
-        for (final int[] box : obstacles)
+        final float[] place = PlaceFleche.fleche((float) (width / 2.0 + cos * t), (float) (height / 2.0 + sin * t), cos, sin, font.width(distance), width, height,
+          obstacles);
+        petiteFleche(graphics, font, width, height, place[0], place[1], angle, distance);
+    }
+
+    /** The world arrow is under this box of the HUD: a small arrow outside it, on the side nearest to it, points at it. */
+    private static boolean versLaBoite(final GuiGraphics graphics, final Font font, final int width, final int height, final double px, final double py, final int[] box,
+      final String distance, final List<int[]> obstacles)
+    {
+        final float half = PlaceFleche.FLECHE / 2f + 9;
+        // Each side: its distance to the point, the arrow's centre, its angle (pointing back into the box)
+        final double[][] sides = {
+          {box[2] - px, box[2] + half, py, Math.PI},
+          {px - box[0], box[0] - half, py, 0},
+          {box[3] - py, px, box[3] + half, -Math.PI / 2},
+          {py - box[1], px, box[1] - half, Math.PI / 2}};
+        double[] best = null;
+        for (final double[] side : sides)
         {
-            if (hits(arrowBox(cx, cy), box) || hits(label, box))
+            final float cx = (float) side[1];
+            final float cy = (float) side[2];
+            final boolean fits = cx >= PlaceFleche.MARGE / 2f && cx <= width - PlaceFleche.MARGE / 2f && cy >= PlaceFleche.MARGE / 2f && cy <= height - PlaceFleche.MARGE / 2f;
+            // Out of this box is not into the next one: under the action bar line, « 281 blocs » was written on the hotbar
+            if (fits && (best == null || side[0] < best[0]) && PlaceFleche.libre(PlaceFleche.boite(cx, cy), obstacles)
+                  && PlaceFleche.libre(PlaceFleche.texte(cx, cy, Math.cos(side[3]), Math.sin(side[3]), font.width(distance), width, height), obstacles))
             {
-                final float half = EDGE_ARROW / 2f + 3 + 4;
-                final float above = box[1] - half;
-                final float below = box[3] + half;
-                final boolean aboveFits = above >= EDGE_MARGIN / 2f;
-                final boolean belowFits = below <= height - EDGE_MARGIN / 2f;
-                cy = aboveFits && (!belowFits || Math.abs(cy - above) <= Math.abs(cy - below)) ? above : belowFits ? below : cy;
-                label = label(cx, cy, cos, sin, dw, width, height);
+                best = side;
             }
         }
-        if (cos < 0)
+        if (best != null)
         {
-            // A card reaching down to the hotbar leaves no room above nor below it, and the arrow came back over its text
-            // (« Récolte les caisses » unreadable): it goes to the card's right, above the action bar line
-            for (final int[] box : obstacles)
-            {
-                if (hits(arrowBox(cx, cy), box) || hits(label, box))
-                {
-                    final float half = EDGE_ARROW / 2f + 3 + 4;
-                    cx = box[2] + half + 1;
-                    cy = Math.min(box[3], height - 82 - 4) - half;
-                    label = label(cx, cy, cos, sin, dw, width, height);
-                    break;
-                }
-            }
+            petiteFleche(graphics, font, width, height, (float) best[1], (float) best[2], best[3], distance);
         }
+        return best != null;
+    }
+
+    private static void petiteFleche(final GuiGraphics graphics, final Font font, final int width, final int height, final float cx, final float cy, final double angle,
+      final String distance)
+    {
+        pointe(graphics, cx, cy, angle);
+        etiquette(graphics, font, PlaceFleche.texte(cx, cy, Math.cos(angle), Math.sin(angle), font.width(distance), width, height), distance);
+    }
+
+    private static void pointe(final GuiGraphics graphics, final float cx, final float cy, final double angle)
+    {
+        final double cos = Math.cos(angle);
+        final double sin = Math.sin(angle);
         final float bounce = 2 * (0.5f + 0.5f * Mth.sin(Util.getMillis() / 160f));
-        Dessin.fleche(graphics, cx + (float) cos * bounce, cy + (float) sin * bounce, EDGE_ARROW + 4, (float) angle, HALO, HALO);
-        Dessin.fleche(graphics, cx + (float) cos * bounce, cy + (float) sin * bounce, EDGE_ARROW, (float) angle, Dessin.GOLD, Dessin.GOLD_EDGE);
+        Dessin.fleche(graphics, cx + (float) cos * bounce, cy + (float) sin * bounce, PlaceFleche.FLECHE + 4, (float) angle, HALO, HALO);
+        Dessin.fleche(graphics, cx + (float) cos * bounce, cy + (float) sin * bounce, PlaceFleche.FLECHE, (float) angle, Dessin.GOLD, Dessin.GOLD_EDGE);
+        fleches.add(PlaceFleche.boite(cx, cy));
+    }
+
+    private static void etiquette(final GuiGraphics graphics, final Font font, final int[] label, final String distance)
+    {
         graphics.fill(label[0], label[1], label[2], label[3], HALO);
         graphics.drawString(font, distance, label[0] + 2, label[1] + 2, Dessin.GOLD, false);
-        fleches.add(arrowBox(cx, cy));
         fleches.add(label);
-    }
-
-    /**
-     * The world arrow is on screen but under a box of the HUD: a small arrow just outside that box points at it, from the
-     * box's side nearest to it.
-     */
-    private static boolean cacheeSous(final GuiGraphics graphics, final Font font, final int width, final int height, final Camera camera, final Vec3 d,
-      final double vfov, final double hfov, final String distance, final List<int[]> obstacles)
-    {
-        final Vec3 look = new Vec3(camera.getLookVector());
-        final double forward = d.dot(look);
-        if (forward <= 0.1)
-        {
-            return true;
-        }
-        final double px = width / 2.0 - d.dot(new Vec3(camera.getLeftVector())) / forward / Math.tan(Math.toRadians(hfov / 2)) * width / 2.0;
-        final double py = height / 2.0 - d.dot(new Vec3(camera.getUpVector())) / forward / Math.tan(Math.toRadians(vfov / 2)) * height / 2.0;
-        for (final int[] box : obstacles)
-        {
-            if (px < box[0] - 4 || px > box[2] + 4 || py < box[1] - 4 || py > box[3] + 4)
-            {
-                continue;
-            }
-            final float half = EDGE_ARROW / 2f + 6;
-            // Each side: its distance to the point, the arrow's centre, its angle (pointing back into the box)
-            final double[][] sides = {
-              {box[2] - px, box[2] + half, py, Math.PI},
-              {px - box[0], box[0] - half, py, 0},
-              {box[3] - py, px, box[3] + half, -Math.PI / 2},
-              {py - box[1], px, box[1] - half, Math.PI / 2}};
-            double[] best = null;
-            for (final double[] side : sides)
-            {
-                final boolean fits = side[1] >= EDGE_MARGIN / 2.0 && side[1] <= width - EDGE_MARGIN / 2.0 && side[2] >= EDGE_MARGIN / 2.0
-                                     && side[2] <= height - EDGE_MARGIN / 2.0;
-                if (fits && (best == null || side[0] < best[0]))
-                {
-                    best = side;
-                }
-            }
-            if (best == null)
-            {
-                return true;
-            }
-            final float cx = (float) best[1];
-            final float cy = (float) Mth.clamp(best[2], EDGE_MARGIN, height - EDGE_MARGIN);
-            final double cos = Math.cos(best[3]);
-            final double sin = Math.sin(best[3]);
-            final int[] label = label(cx, cy, cos, sin, font.width(distance), width, height);
-            final float bounce = 2 * (0.5f + 0.5f * Mth.sin(Util.getMillis() / 160f));
-            Dessin.fleche(graphics, cx + (float) cos * bounce, cy + (float) sin * bounce, EDGE_ARROW + 4, (float) best[3], HALO, HALO);
-            Dessin.fleche(graphics, cx + (float) cos * bounce, cy + (float) sin * bounce, EDGE_ARROW, (float) best[3], Dessin.GOLD, Dessin.GOLD_EDGE);
-            graphics.fill(label[0], label[1], label[2], label[3], HALO);
-            graphics.drawString(font, distance, label[0] + 2, label[1] + 2, Dessin.GOLD, false);
-            fleches.add(arrowBox(cx, cy));
-            fleches.add(label);
-            return true;
-        }
-        return false;
-    }
-
-    /**
-     * The world arrow's label, just under its tip on screen: the building's name and the distance.
-     */
-    private static void sousLaFleche(final GuiGraphics graphics, final Font font, final int width, final int height, final Camera camera, final Vec3 d,
-      final double vfov, final double hfov, final String distance, final int[] barre)
-    {
-        final double forward = d.dot(new Vec3(camera.getLookVector()));
-        if (forward <= 0.1)
-        {
-            return;
-        }
-        final double px = width / 2.0 - d.dot(new Vec3(camera.getLeftVector())) / forward / Math.tan(Math.toRadians(hfov / 2)) * width / 2.0;
-        final double py = height / 2.0 - d.dot(new Vec3(camera.getUpVector())) / forward / Math.tan(Math.toRadians(vfov / 2)) * height / 2.0;
-        final int dw = font.width(distance);
-        final int lx = Mth.clamp((int) Math.round(px) - dw / 2, 2, width - dw - 2);
-        int ly = Mth.clamp((int) Math.round(py) + 8, 2, height - 10);
-        if (hits(new int[] {lx - 2, ly - 2, lx + dw + 2, ly + 9}, barre))
-        {
-            ly = Math.min(ly, barre[1] - 15);
-        }
-        // Nor over the card or the central plate: just under them
-        for (final int[] box : boites())
-        {
-            if (hits(new int[] {lx - 2, ly - 2, lx + dw + 2, ly + 9}, box))
-            {
-                ly = box[3] + 7;
-            }
-        }
-        graphics.fill(lx - 2, ly - 2, lx + dw + 2, ly + 9, HALO);
-        graphics.drawString(font, distance, lx, ly, Dessin.GOLD, false);
-        fleches.add(new int[] {lx - 2, ly - 2, lx + dw + 2, ly + 9});
-    }
-
-    private static int[] label(final float cx, final float cy, final double cos, final double sin, final int dw, final int width, final int height)
-    {
-        final double arrowHalf = EDGE_ARROW / 2.0 + 2;
-        final double clearX = arrowHalf + dw / 2.0 + 4;
-        final double clearY = arrowHalf + 8.5;
-        final double k = Math.min(Math.abs(cos) < 1e-4 ? Double.MAX_VALUE : clearX / Math.abs(cos), Math.abs(sin) < 1e-4 ? Double.MAX_VALUE : clearY / Math.abs(sin));
-        final int lx = Mth.clamp((int) Math.round(cx - cos * k) - dw / 2, 2, width - dw - 2);
-        final int ly = Mth.clamp((int) Math.round(cy - sin * k) - 4, 2, height - 10);
-        return new int[] {lx - 2, ly - 2, lx + dw + 2, ly + 9};
-    }
-
-    /**
-     * Where InterregneHud's key hints sit on the right edge ({@code left, top, right, bottom}).
-     */
-    private static int[] keyHintsBox(final Minecraft minecraft, final int width, final int height)
-    {
-        boolean skillTree = false;
-        for (final KeyMapping mapping : minecraft.options.keyMappings)
-        {
-            if ("key.puffish_skills.open".equals(mapping.getName()))
-            {
-                skillTree = true;
-                break;
-            }
-        }
-        final int tabs = skillTree ? 2 : 1;
-        final double guiScale = minecraft.getWindow().getGuiScale();
-        final double scale = guiScale > 2 ? 1.95 / guiScale : 1;
-        final double stack = (tabs * 20 + (tabs - 1) * 2) * scale;
-        final int left = (int) Math.floor(width - (4 + 52 + 5 + 1 + 16 + 2) * scale);
-        final int top = (int) Math.floor(height / 2.0 - stack / 2 - scale);
-        return new int[] {left, top, width, (int) Math.ceil(top + stack + 2 * scale)};
-    }
-
-    /**
-     * The vanilla hotbar with the hearts, armour and food rows above it ({@code left, top, right, bottom}).
-     */
-    private static int[] barreBox(final int width, final int height)
-    {
-        return new int[] {width / 2 - 91, height - 50, width / 2 + 91, height};
-    }
-
-    private static int[] arrowBox(final float cx, final float cy)
-    {
-        final int r = EDGE_ARROW / 2 + 4;
-        return new int[] {Math.round(cx) - r, Math.round(cy) - r, Math.round(cx) + r, Math.round(cy) + r};
     }
 
     private static boolean hits(final int[] a, final int[] box)
     {
-        return a[0] < box[2] + 4 && box[0] - 4 < a[2] && a[1] < box[3] + 4 && box[1] - 4 < a[3];
+        return PlaceFleche.touche(a, box);
     }
 
     // --- Wiring ---

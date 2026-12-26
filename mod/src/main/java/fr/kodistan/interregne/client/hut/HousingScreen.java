@@ -349,7 +349,7 @@ public final class HousingScreen extends ParchmentScreen
         return switch (building.getHiringMode())
         {
             case DEFAULT -> "Suit le réglage de la ville (" + (colony().isManualHousing() ? "manuelle" : "automatique") + ").";
-            case AUTO -> "La ville loge ici d'elle-même ses citoyens sans toit.";
+            case AUTO -> "La ville loge ici d'elle-même ses habitants sans toit.";
             case MANUAL -> "Toi seul choisis qui habite ici.";
             case LOCKED -> "Plus personne n'emménage ; les habitants restent.";
         };

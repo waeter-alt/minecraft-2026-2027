@@ -38,6 +38,15 @@ public final class FondationLimites
         public static final Limites AUCUNE = new Limites(0, 0, 0);
     }
 
+    /** The room the tutorial keeps beyond the city's limit: the town hall lands a few blocks from the player, maybe back toward the city (G10). */
+    public static final int MARGE = 16;
+
+    /** The limits as the tutorial sends the player past them; the refusals keep the real ones. */
+    public static Limites avecMarge(final Limites limites)
+    {
+        return limites.citeExclusion() <= 0 ? limites : new Limites(limites.citeExclusion() + MARGE, limites.espacementVilles(), limites.rayonRoyaume());
+    }
+
     /** A town's centre (its town hall), in its dimension ({@code minecraft:overworld}). */
     public record Centre(String dimension, int x, int z)
     {
@@ -70,11 +79,12 @@ public final class FondationLimites
 
         public static String phrase(final Regle regle, final int manque)
         {
+            final String blocs = manque + (manque == 1 ? " bloc" : " blocs");
             return switch (regle)
             {
-                case CITE -> "Trop près de la cité impériale : éloigne-toi encore de " + manque + " blocs.";
-                case VILLE -> "Trop près d'une autre ville : éloigne-toi encore de " + manque + " blocs.";
-                case ROYAUME -> "Trop loin de la cité impériale : rapproche-toi de " + manque + " blocs.";
+                case CITE -> "Trop près de la cité impériale : éloigne-toi encore de " + blocs + ".";
+                case VILLE -> "Trop près d'une autre ville : éloigne-toi encore de " + blocs + ".";
+                case ROYAUME -> "Trop loin de la cité impériale : rapproche-toi de " + blocs + ".";
             };
         }
     }

@@ -51,7 +51,7 @@ public final class WallEnclos
     public static Enclos proposer(final List<Boite> boites, final int coeur, final BiPredicate<Integer, Integer> tour,
       final BiPredicate<Integer, Integer> mur, final int marge, final int ecart, final int retrait)
     {
-        final Enclos serre = serre(boites, coeur, tour, mur, marge, ecart);
+        final Enclos serre = meilleurSerre(boites, coeur, tour, mur, marge, ecart);
         if (serre == null || retrait < 0)
         {
             return serre;
@@ -118,6 +118,120 @@ public final class WallEnclos
             }
         }
         return serre;
+    }
+
+    /**
+     * Why there is no rectangle at all: the town hall's index when it cannot be walled in even alone, else the index of the
+     * building that leaves no way for the wall round the town hall; -1 when no single building does.
+     */
+    public static int coupable(final List<Boite> boites, final int coeur, final BiPredicate<Integer, Integer> tour,
+      final BiPredicate<Integer, Integer> mur, final int marge, final int ecart)
+    {
+        if (coeur < 0 || coeur >= boites.size())
+        {
+            return -1;
+        }
+        final Boite hall = boites.get(coeur);
+        if (meilleurSerre(List.of(hall), 0, tour, mur, marge, ecart) == null)
+        {
+            return coeur;
+        }
+        for (int i = 0; i < boites.size(); i++)
+        {
+            if (i != coeur && meilleurSerre(List.of(hall, boites.get(i)), 0, tour, mur, marge, ecart) == null)
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * The tight rectangle; when bringing the sides in left somebody out or found nothing (one building left out crosses the
+     * next, down to the town hall), every rectangle drawn round some of the buildings is tried, the one holding the most wins.
+     */
+    @Nullable
+    private static Enclos meilleurSerre(final List<Boite> boites, final int coeur, final BiPredicate<Integer, Integer> tour,
+      final BiPredicate<Integer, Integer> mur, final int marge, final int ecart)
+    {
+        final Enclos premier = serre(boites, coeur, tour, mur, marge, ecart);
+        if (premier != null && premier.dehors().isEmpty() || coeur < 0 || coeur >= boites.size())
+        {
+            return premier;
+        }
+        final Boite hall = boites.get(coeur);
+        final int[][] places = new int[4][];
+        for (int side = 0; side < 4; side++)
+        {
+            final int s = side;
+            final int fond = bord(hall, side, ecart);
+            final java.util.stream.IntStream bords = boites.stream().mapToInt(b -> bord(b, s, ecart)).filter(v -> s < 2 ? v <= fond : v >= fond).distinct().sorted();
+            final int[] tries = bords.toArray();
+            // The innermost ones, the town hall's own included: past the sixteenth, the town is large enough for the first way
+            places[side] = tries.length <= PLACES_MAX ? tries
+                             : side < 2 ? java.util.Arrays.copyOfRange(tries, tries.length - PLACES_MAX, tries.length) : java.util.Arrays.copyOf(tries, PLACES_MAX);
+        }
+        Enclos mieux = premier;
+        int tenus = premier == null ? 0 : boites.size() - premier.dehors().size();
+        final int[] r = new int[4];
+        for (final int x0 : places[0])
+        {
+            for (final int z0 : places[1])
+            {
+                for (final int x1 : places[2])
+                {
+                    for (final int z1 : places[3])
+                    {
+                        r[0] = x0;
+                        r[1] = z0;
+                        r[2] = x1;
+                        r[3] = z1;
+                        final List<Integer> out = horsMurs(boites, r, ecart);
+                        if (out != null && boites.size() - out.size() > tenus && x1 - x0 >= COTE_MIN && z1 - z0 >= COTE_MIN && debout(r, tour, mur))
+                        {
+                            mieux = new Enclos(x0, z0, x1, z1, out);
+                            tenus = boites.size() - out.size();
+                        }
+                    }
+                }
+            }
+        }
+        return mieux;
+    }
+
+    /** Places tried for one side of the rectangle. */
+    private static final int PLACES_MAX = 16;
+
+    /** Where a side stands to pass just round this room. */
+    private static int bord(final Boite b, final int side, final int ecart)
+    {
+        return switch (side)
+        {
+            case 0 -> b.minX() - ecart - 1;
+            case 1 -> b.minZ() - ecart - 1;
+            case 2 -> b.maxX() + ecart + 1;
+            default -> b.maxZ() + ecart + 1;
+        };
+    }
+
+    /** The rooms left outside, or null when the wall crosses one. */
+    @Nullable
+    private static List<Integer> horsMurs(final List<Boite> boites, final int[] r, final int ecart)
+    {
+        final List<Integer> out = new ArrayList<>();
+        for (int i = 0; i < boites.size(); i++)
+        {
+            if (dedans(boites.get(i), r, ecart))
+            {
+                continue;
+            }
+            if (!dehors(boites.get(i), r, ecart))
+            {
+                return null;
+            }
+            out.add(i);
+        }
+        return out;
     }
 
     private static boolean debout(final int[] r, final BiPredicate<Integer, Integer> tour, final BiPredicate<Integer, Integer> mur)
