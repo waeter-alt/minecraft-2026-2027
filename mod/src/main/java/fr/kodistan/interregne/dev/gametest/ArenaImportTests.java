@@ -4,22 +4,30 @@ import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaImporter;
 import fr.kodistan.interregne.arena.ArenaLayouts;
+import fr.kodistan.interregne.arena.ArenaRotation;
 import fr.kodistan.interregne.arena.ArenaRuntime;
+import fr.kodistan.interregne.arena.ArenaState;
 import fr.kodistan.interregne.arena.ArenaVerifier;
 import fr.kodistan.interregne.arena.Arenas;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.AfterBatch;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CeilingHangingSignBlock;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
@@ -261,5 +269,73 @@ public final class ArenaImportTests
               + again.stream().map(entity -> entity.getType().toShortString()).sorted().toList());
             helper.assertTrue(second[0].result().entitiesRemoved() >= count[0], "la 2e pose n'a pas retiré les entités de la 1re");
         }).thenSucceed();
+    }
+
+    private static final String OLD_SIGNS_BATCH = "arene_panneaux_anciens";
+    private static final String AUTO_IMPORT = "interregne.arena.autoImport";
+
+    /**
+     * A world whose arena was placed with the « GUICHET » signs over the counters, whatever version it remembers: the
+     * arena opening by the game's own path (automatic placing on, as for a player) takes them away.
+     */
+    @GameTest(template = "empty", batch = OLD_SIGNS_BATCH, timeoutTicks = IMPORT_TICKS * 2)
+    public static void anOldArenaLosesItsCounterSignsWhenItOpens(final GameTestHelper helper)
+    {
+        final MinecraftServer server = helper.getLevel().getServer();
+        ArenaLayouts.clearOverride("croissant");
+        final ArenaDefinition arena = arena(helper, "croissant");
+        final ServerLevel level = level(helper, arena);
+        // Where the four signs hung in the Croissant (structure 4 25 54, 54 25 4, 54 25 99, 97 25 54)
+        final List<BlockPos> signs = List.of(new BlockPos(-48, 105, 2), new BlockPos(2, 105, -48), new BlockPos(2, 105, 47), new BlockPos(45, 105, 2));
+        ArenaState.get(server).setForcing(ArenaRotation.Forcing.CLOSED);
+        ArenaRuntime.apply(server);
+        final ArenaImporter.Job old = ArenaImporter.start(server, arena, null);
+        helper.startSequence().thenWaitUntil(() -> placed(old)).thenExecute(() -> {
+            for (final BlockPos pos : signs)
+            {
+                level.setBlock(pos, Blocks.SPRUCE_HANGING_SIGN.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                if (!(level.getBlockEntity(pos) instanceof SignBlockEntity sign))
+                {
+                    throw new GameTestAssertException("panneau pas posé en " + pos.toShortString());
+                }
+                sign.setText(new SignText().setMessage(0, Component.literal("GUICHET")), true);
+            }
+            helper.assertTrue(hangingSigns(level, arena.box()) >= 4, "l'arène ancienne n'a pas ses panneaux");
+            // The same version as the file's: it is the opening that places again, not a change of version
+            ArenaState.get(server).markPlaced("croissant", arena.version(), 0);
+            System.setProperty(AUTO_IMPORT, "true");
+            ArenaState.get(server).setForcing(ArenaRotation.Forcing.open("croissant"));
+            ArenaRuntime.apply(server);
+        }).thenWaitUntil(() -> helper.assertTrue("croissant".equals(ArenaRuntime.open()), "le Croissant n'est pas encore ouvert")).thenExecute(() -> {
+            helper.assertTrue(ArenaState.get(server).placed("croissant").at() > 0, "l'arène n'a pas été reposée à l'ouverture");
+            final int left = hangingSigns(level, arena.box());
+            helper.assertTrue(left == 0, left + " panneaux suspendus après la nouvelle pose");
+            for (final BlockPos pos : signs)
+            {
+                helper.assertTrue(level.getBlockState(pos).isAir() && level.getBlockEntity(pos) == null, "en " + pos.toShortString() + " : " + level.getBlockState(pos));
+            }
+        }).thenSucceed();
+    }
+
+    /** Also after a failure: the other tests want the automatic placing off and Les Portes open. */
+    @AfterBatch(batch = OLD_SIGNS_BATCH)
+    public static void afterTheOldSigns(final ServerLevel level)
+    {
+        System.setProperty(AUTO_IMPORT, "false");
+        ArenaState.get(level.getServer()).setForcing(ArenaRotation.Forcing.open("portes"));
+        ArenaRuntime.apply(level.getServer());
+    }
+
+    private static int hangingSigns(final ServerLevel level, final BoundingBox box)
+    {
+        int count = 0;
+        for (final BlockPos pos : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()))
+        {
+            if (level.getBlockState(pos).getBlock() instanceof CeilingHangingSignBlock)
+            {
+                count++;
+            }
+        }
+        return count;
     }
 }
