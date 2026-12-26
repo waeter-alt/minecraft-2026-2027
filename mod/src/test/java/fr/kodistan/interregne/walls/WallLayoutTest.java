@@ -384,6 +384,68 @@ class WallLayoutTest
         }
     }
 
+    /** R13: the side that opens is the player's choice. A gate slides along its own stretch, it never jumps to another. */
+    @Test
+    void laPorteDUneMurailleNeuveNeChangeJamaisDePan()
+    {
+        final WallLevels.Level level = WallLevels.of(1);
+        final WallLayout.Ground plat = (x, z) -> new Terrain.Probe(70, false, false, true);
+        final WallTrace.Point no = new WallTrace.Point(0, 0);
+        final WallTrace.Point milieu = new WallTrace.Point(30, 0);
+        final WallTrace.Point ne = new WallTrace.Point(60, 0);
+        final WallTrace.Point se = new WallTrace.Point(60, 60);
+        final WallTrace.Point so = new WallTrace.Point(0, 60);
+        final WallTrace.Etat carre = new WallTrace.Etat(List.of(no, ne, se, so), true, true);
+        final WallTrace.Etat cinq = new WallTrace.Etat(List.of(no, new WallTrace.Point(30, -20), ne, se, so), true, true);
+        final List<WallTrace.Point> nord = List.of(milieu);
+
+        // The far end of its stretch pushed out along it, then two blocks aside: the gate stays, or follows close by
+        final WallTrace.Etat long1 = new WallTrace.Etat(List.of(no, new WallTrace.Point(80, 0), se, so), true, true);
+        assertEquals(new WallLayout.Suivi(nord, 0, 0), WallLayout.suivre(nord, carre, long1, true, level, plat, ALWAYS));
+        final WallTrace.Etat biais = new WallTrace.Etat(List.of(no, new WallTrace.Point(60, -2), se, so), true, true);
+        final WallLayout.Suivi suivi = WallLayout.suivre(nord, carre, biais, true, level, plat, ALWAYS);
+        assertEquals(1, suivi.gates().size());
+        assertTrue(suivi.gates().getFirst().z() <= 0 && suivi.gates().getFirst().z() >= -2, "toujours au nord : " + suivi);
+
+        // Its stretch turned into a diagonal by a tower that goes away, or by one that is dragged: it comes off
+        final List<WallTrace.Point> est = List.of(new WallTrace.Point(60, 30));
+        final WallTrace.Etat sansSe = new WallTrace.Etat(List.of(no, ne, so), true, true);
+        assertEquals(new WallLayout.Suivi(List.of(), 1, 0), WallLayout.suivre(est, carre, sansSe, true, level, plat, ALWAYS));
+        final WallTrace.Etat tire = new WallTrace.Etat(List.of(no, ne, new WallTrace.Point(100, 60), so), true, true);
+        assertEquals(new WallLayout.Suivi(List.of(), 1, 0), WallLayout.suivre(est, carre, tire, true, level, plat, ALWAYS));
+        assertEquals(new WallLayout.Suivi(nord, 0, 0), WallLayout.suivre(nord, cinq, carre, true, level, plat, ALWAYS), "une porte dont la place tient ne bouge pas");
+
+        // A tower set where the gate stands: it slides along the same side
+        final WallTrace.Etat fendu = new WallTrace.Etat(List.of(no, milieu, ne, se, so), true, true);
+        final WallLayout.Suivi glisse = WallLayout.suivre(nord, carre, fendu, true, level, plat, ALWAYS);
+        assertEquals(1, glisse.gates().size());
+        assertEquals(0, glisse.gates().getFirst().z());
+
+        // A wall that stands keeps a gate, on another stretch, and says so
+        final WallLayout.Suivi debout = WallLayout.suivre(est, carre, sansSe, false, level, plat, ALWAYS);
+        assertEquals(1, debout.gates().size());
+        assertEquals(1, debout.changees());
+        assertEquals(0, debout.retirees());
+    }
+
+    /** The reason names what refuses the stretches: the town's limit, a building, or neither. */
+    @Test
+    void lePanRefuseDitPourquoi()
+    {
+        final WallLevels.Level level = WallLevels.of(1);
+        final List<WallTrace.Point> carre = List.of(new WallTrace.Point(0, 0), new WallTrace.Point(60, 0), new WallTrace.Point(60, 60), new WallTrace.Point(0, 60));
+        final int mur = level.thickness() / 2;
+        final WallLayout.Ground plat = (x, z) -> new Terrain.Probe(70, false, false, true);
+        final WallLayout.Claim juste = (x, z) -> x >= -mur - 2 && z >= -mur - 2 && x <= 60 + mur + 2 && z <= 60 + mur + 2;
+        final WallLayout.Claim ras = (x, z) -> (x >= -mur && x <= 60 + mur || z < 8 || z > 52) && (z >= -mur && z <= 60 + mur || x < 8 || x > 52);
+        final WallLayout nu = WallLayout.of(carre, true, List.of(), level, plat, ras);
+        assertEquals(0, nu.blocked(), "le mur, lui, tient");
+        assertTrue(nu.pansRefuses(List.of(), level, plat, ras)[0] && !nu.pansRefuses(List.of(), level, plat, ras)[1], "la limite seule");
+        assertTrue(!nu.pansRefuses(List.of(), level, plat, juste)[0], "la limite plus loin ne refuse rien");
+        final WallLayout.Ground bati = (x, z) -> new Terrain.Probe(70, x > mur && x < 60 - mur && z > mur && z < 60 - mur, false, true);
+        assertTrue(!nu.pansRefuses(List.of(), level, bati, ALWAYS)[0] && nu.pansRefuses(List.of(), level, bati, ALWAYS)[1], "les bâtiments seuls");
+    }
+
     @Test
     void uneEnceinteDefaiteNeLaissePasSaPorteALaSuivante()
     {

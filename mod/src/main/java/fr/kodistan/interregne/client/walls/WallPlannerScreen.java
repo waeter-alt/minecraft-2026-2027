@@ -167,6 +167,9 @@ public final class WallPlannerScreen extends Screen
     private String avisKey = "";
     /** The trace's version the gates were last checked against. */
     private int reposeVersion = -1;
+    /** The trace the gates stand on, as it was then. */
+    @Nullable
+    private WallTrace.Etat reposeTrace;
     /** The gates as they stood when a tower's drag began: until it is let go, they are set again from these. */
     @Nullable
     private List<WallTrace.Point> gatesAvant;
@@ -178,6 +181,8 @@ public final class WallPlannerScreen extends Screen
     private String refusKey = "";
     /** The stretches left for a gate of the player's, worked out with {@link #committed}. */
     private List<WallTrace.Point> pans = List.of();
+    /** With no stretch left: what refuses them ({@link WallLayout#pansRefuses}). */
+    private boolean[] pansRefuses = new boolean[2];
     /**
      * Dev captures only: a mock-up, cut off from the colony's real wall, with this much money.
      */
@@ -305,6 +310,7 @@ public final class WallPlannerScreen extends Screen
         gates.addAll(WallTrace.unflat(drawn ? dessin.userGates() : wall.gates()));
         originalKey = shapeKey();
         originalTrace = trace.points() + "|" + trace.closed();
+        reposeTrace = trace.etat();
         wasDone = true;
         gateMode = false;
         retouche = true;
@@ -1971,44 +1977,38 @@ public final class WallPlannerScreen extends Screen
     }
 
     /**
-     * After the trace moved (a tower dragged, added, taken off): a gate whose stretch is no longer straight goes to the
-     * nearest place that takes it, on its own; with none left it is taken off and the player is told.
+     * After the trace moved (a tower dragged, added, taken off): the gates follow it ({@link WallLayout#suivre}). Once the
+     * tower is let go, the player is told of a gate that lost its stretch, and a wall left without one waits for it.
      */
     private void reposerPortes()
     {
         final List<WallTrace.Point> base = gatesAvant != null ? gatesAvant : List.copyOf(gates);
+        final WallTrace.Etat etat = trace.etat();
+        final WallTrace.Etat avant = reposeTrace != null ? reposeTrace : etat;
+        if (dragging < 0)
+        {
+            reposeTrace = etat;
+        }
         if (base.isEmpty())
         {
             return;
         }
-        final WallLayout bare = WallLayout.of(trace.points(), trace.closed(), List.of(), level, WallPlanner::probe, this::inColony);
-        final List<WallTrace.Point> kept = new ArrayList<>();
-        int lost = 0;
-        for (final WallTrace.Point gate : base)
-        {
-            // Where the ground takes it if it can: set beside a building, it would hold « Bâtir » back
-            final WallTrace.Point libre = bare.holds(gate) ? gate
-                                            : WallLayout.plusProche(bare.pans(kept, level, WallPlanner::probe, this::inColony), gate, Integer.MAX_VALUE);
-            final WallTrace.Point spot = libre != null ? libre : bare.nearestSpot(gate, kept);
-            if (spot != null && !kept.contains(spot))
-            {
-                kept.add(spot);
-            }
-            else
-            {
-                lost++;
-            }
-        }
-        if (!kept.equals(gates))
+        final WallLayout.Suivi suivi = WallLayout.suivre(base, avant, etat, existing == null, level, WallPlanner::probe, this::inColony);
+        if (!suivi.gates().equals(gates))
         {
             gates.clear();
-            gates.addAll(kept);
+            gates.addAll(suivi.gates());
         }
-        if (lost > 0 && dragging < 0)
+        if (dragging >= 0 || suivi.retirees() + suivi.changees() == 0)
         {
-            avis = lost > 1 ? lost + " portes retirées : plus aucun pan droit pour elles." : "Une porte a été retirée : plus aucun pan droit pour elle.";
-            avisKey = shapeKey();
+            return;
         }
+        final int n = suivi.retirees();
+        avis = n == 0 ? "Une porte a changé de pan : vérifie sa place."
+                 : existing != null ? n > 1 ? n + " portes retirées : plus aucun pan droit pour elles." : "Une porte a été retirée : plus aucun pan droit pour elle."
+                 : n > 1 ? n + " portes n'ont plus leur pan : choisis où les remettre." : "Ta porte n'a plus son pan : choisis où la remettre.";
+        avisKey = shapeKey();
+        attendreLaPorte();
     }
 
     /**
@@ -2079,6 +2079,7 @@ public final class WallPlannerScreen extends Screen
             committedKey = key;
             committed = WallLayout.of(accommode(trace.points(), trace.closed()).points(), trace.closed(), all, level, WallPlanner::probe, this::inColony, forgive());
             pans = committed.pans(all, level, WallPlanner::probe, this::inColony);
+            pansRefuses = pans.isEmpty() ? committed.pansRefuses(all, level, WallPlanner::probe, this::inColony) : new boolean[2];
             creteDesPans = null;
         }
         return committed;
@@ -2671,7 +2672,7 @@ public final class WallPlannerScreen extends Screen
                                 : causes[WallLayout.HORS_VILLE] > 0 ? "Le tracé sort de la limite de ta ville, en orange. " + DEPLACER + ", à l'intérieur."
                                 : causes[WallLayout.PORTE] > 0 ? "Une porte ne tient pas à sa place, en rouge. Au pas 2, glisse-la sur un pan droit, ou clic droit pour la retirer."
                                 // Only a wall that closes the town in needs a way through: an open one is walked round
-                                : porteManque() ? pans.isEmpty() ? AUCUN_PAN + " : il en faut un tout droit, nord-sud ou est-ouest, de " + panPourPorte() + " blocs, à l'écart des bâtiments."
+                                : porteManque() ? pans.isEmpty() ? AUCUN_PAN + " : il en faut un tout droit, nord-sud ou est-ouest, de " + panPourPorte() + " blocs, " + ecartDesPans() + "."
                                                        : gateMode ? gateCount() > 0 ? SANS_LA_SIENNE : SANS_PORTE_ICI
                                                        : SANS_PORTE
                                 : !affordable ? offerte ? "Il te manque " + (cost - money) + " Couronnes : au pas 2, clic droit sur une porte pour la retirer."
@@ -2700,7 +2701,8 @@ public final class WallPlannerScreen extends Screen
             horsMurs = null;
         }
         // Before two towers stand, the reason only says to place them: a word of the planner's own comes first
-        final boolean mot = avis != null && (points < 2 || !trace.done());
+        // And « a wall needs a gate » does not say where his went
+        final boolean mot = avis != null && (points < 2 || !trace.done() || SANS_PORTE_ICI.equals(raison) || SANS_LA_SIENNE.equals(raison));
         final String ecrit = mot ? avis : raison != null ? raison : refusServeur != null ? refusServeur : avis != null ? avis : horsMurs;
         final boolean plaque = ecrit != null && (mot || !PAS_FINI.equals(raison) && !SANS_PORTE.equals(raison) && !DEUX_TOURS.equals(raison));
         final String build = ordre != null ? ordre : upgrade ? "Améliorer · niv. " + target() : resume ? "Reprendre le chantier" : repair ? "Réparer" : editing ? "Modifier" : "Bâtir";
@@ -2849,6 +2851,13 @@ public final class WallPlannerScreen extends Screen
     private static final String SANS_LA_SIENNE = "Ajoute ta porte, en plus de celle de la route.";
     private static final String AUCUN_PAN = "Aucun pan assez long pour une porte";
 
+    /** What a stretch for a gate must keep away from: what refuses it on this trace. */
+    private String ecartDesPans()
+    {
+        final boolean[] refus = pansRefuses;
+        return !refus[0] ? "à l'écart des bâtiments" : refus[1] ? "à l'écart des bâtiments et de la limite de ta ville" : "à l'écart de la limite de ta ville";
+    }
+
     /**
      * Blocks between two towers for a gate to fit between them: the two half towers and the gatehouse.
      */
@@ -2937,6 +2946,7 @@ public final class WallPlannerScreen extends Screen
         gates.addAll(plan.gates());
         wasDone = trace.done();
         reposeVersion = trace.version();
+        reposeTrace = trace.etat();
     }
 
     private void toutEffacer()
@@ -3442,13 +3452,7 @@ public final class WallPlannerScreen extends Screen
             if (trace.done())
             {
                 // The gates settle where the trace now leaves them; one with no place left is taken off, with a word
-                final List<WallTrace.Point> avant = gatesAvant;
                 reposerPortes();
-                if (avant != null && gates.size() < avant.size())
-                {
-                    avis = "Une porte a été retirée : plus aucun pan droit pour elle.";
-                    avisKey = shapeKey();
-                }
             }
             gatesAvant = null;
             return true;
