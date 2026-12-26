@@ -43,6 +43,7 @@
     "AbstractWorkOrderMixin",
     "ArenaCommandBlockMixin",
     "ArenaDeadPlayerMixin",
+    "ArenaIncognitoAdvancementsMixin",
     "ArenaIncognitoPacketsMixin",
     "ArenaIncognitoParticlesMixin",
     "ArenaIncognitoPickupMixin",

@@ -186,6 +186,9 @@ public final class ArenaIncognitoTests
             ArenaIncognito.quietly(fighter, () -> noise(level, fighter));
             helper.assertTrue(noises(sent(admin)) == 2, "les effets d'un joueur ordinaire sont étouffés");
 
+            final net.minecraft.advancements.AdvancementHolder diamonds = server.getAdvancements().get(net.minecraft.resources.ResourceLocation.withDefaultNamespace("story/mine_diamond"));
+            helper.assertTrue(diamonds != null && !admin.getAdvancements().award(diamonds, "diamond"), "un progrès gagné en arène est annoncé à tous");
+
             helper.assertTrue(ArenaScoring.objectiveUnpaid(fighter) != null, "l'admin compte comme adversaire");
 
             sent(fighter);

@@ -310,8 +310,8 @@ public final class ArenaSafeZones
     // Return portal: a stone gate standing in the room, a way back to the hall of portals
 
     /** Frame columns along the side wall, from the wall behind the spawn; the opening is what is between them. */
-    private static final int PORTAL_NEAR = 1;
-    private static final int PORTAL_FAR = 4;
+    private static final int PORTAL_NEAR = 2;
+    private static final int PORTAL_FAR = 5;
     /** The lintel's height: the opening under it is 2 wide and 3 high. */
     private static final int PORTAL_LINTEL = 3;
 

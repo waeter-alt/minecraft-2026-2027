@@ -233,10 +233,16 @@ public final class ArenaReturnPortalTests
             walk(where, List.of(front, goal), 0, 0, home, index);
         }
 
-        /** Two blocks of free room before the opening, over its whole width and height, with a floor. */
+        /** Two blocks of free room before the opening, over its whole width and height, with a floor; nothing hangs before the frame. */
         private void clearInFront(final ArenaLayout.SafeZone zone, final ArenaSafeZones.ReturnPortal portal, final String where)
         {
             final Vec3 middle = zone.aabb().getCenter();
+            for (final BlockPos pos : portal.frame())
+            {
+                final BlockPos free = portal.axis() == Direction.Axis.X ? pos.relative(middle.z > pos.getZ() + 0.5 ? Direction.SOUTH : Direction.NORTH)
+                  : pos.relative(middle.x > pos.getX() + 0.5 ? Direction.EAST : Direction.WEST);
+                helper.assertTrue(level.getBlockState(free).isAir(), where + " : " + level.getBlockState(free) + " devant l'encadrement en " + free.toShortString());
+            }
             for (final BlockPos pos : portal.surface())
             {
                 final Direction out = portal.axis() == Direction.Axis.X ? middle.z > pos.getZ() + 0.5 ? Direction.SOUTH : Direction.NORTH

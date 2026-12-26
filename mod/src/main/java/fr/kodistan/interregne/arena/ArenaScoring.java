@@ -490,6 +490,10 @@ public final class ArenaScoring
         SLOT.remove(player.getUUID());
         HURT.remove(player.getUUID());
         REBASED.remove(player.getUUID());
+        if (ArenaIncognito.is(player))
+        {
+            return;
+        }
         player.sendSystemMessage(Component.literal("Arène : " + stats.kills() + " kill(s), " + stats.deaths() + " mort(s), meilleure série "
           + stats.bestStreak() + ", " + stats.influence() + " Influence gagnée.").withStyle(ChatFormatting.LIGHT_PURPLE));
     }
