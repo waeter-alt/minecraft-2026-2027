@@ -225,11 +225,7 @@ public final class ArenaReturnPortalTests
                   + level.getBlockState(pos));
             }
             clearInFront(zone, portal, where);
-            for (final BlockPos pos : portal.signs())
-            {
-                helper.assertTrue(level.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.SignBlockEntity sign && sign.getFrontText().hasMessage(player)
-                  && level.getBlockState(pos).canSurvive(level, pos), where + " : pas de panneau « PORTAIL DE RETOUR » en " + pos.toShortString());
-            }
+            helper.assertTrue(ArenaSafeZones.labels(level, portal).size() == 1, where + " : " + ArenaSafeZones.labels(level, portal).size() + " « Retour » sur le linteau");
 
             // Along the room to the front of the opening, then straight into it
             final Vec3 goal = portal.threshold().getCenter();
@@ -246,7 +242,7 @@ public final class ArenaReturnPortalTests
             {
                 final BlockPos free = portal.axis() == Direction.Axis.X ? pos.relative(middle.z > pos.getZ() + 0.5 ? Direction.SOUTH : Direction.NORTH)
                   : pos.relative(middle.x > pos.getX() + 0.5 ? Direction.EAST : Direction.WEST);
-                helper.assertTrue(level.getBlockState(free).isAir() || portal.signs().contains(free), where + " : " + level.getBlockState(free) + " devant l'encadrement en " + free.toShortString());
+                helper.assertTrue(level.getBlockState(free).isAir(), where + " : " + level.getBlockState(free) + " devant l'encadrement en " + free.toShortString());
             }
             for (final BlockPos pos : portal.surface())
             {
@@ -304,7 +300,7 @@ public final class ArenaReturnPortalTests
                 final ArenaSafeZones.ReturnPortal portal = ArenaSafeZones.returnPortal(zone);
                 final List<BlockPos> all = new ArrayList<>(portal.frame());
                 all.addAll(portal.surface());
-                all.addAll(portal.signs());
+                helper.assertTrue(ArenaSafeZones.labels(level, portal).isEmpty(), arena.id() + "/" + zone.side() + " : « Retour » flotte encore après la fermeture");
                 for (final BlockPos pos : all)
                 {
                     helper.assertTrue(level.getBlockState(pos).isAir(), arena.id() + "/" + zone.side() + " : il reste " + level.getBlockState(pos) + " après la fermeture");

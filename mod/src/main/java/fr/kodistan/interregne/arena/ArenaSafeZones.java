@@ -11,6 +11,11 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.FloatTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -27,12 +32,8 @@ import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.WallSignBlock;
-import net.minecraft.world.level.block.entity.SignBlockEntity;
-import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
@@ -53,6 +54,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * The safe zones of the open arena (mod/docs/arenes-gameplay.md, 3): the four spawn balconies, where nobody takes nor
@@ -320,16 +322,16 @@ public final class ArenaSafeZones
     private static final int PORTAL_LINTEL = 3;
 
     /** Arenas whose return portals were put up since the start of the server: what a closing has to look for. */
-    private static final Block SIGN = Blocks.DARK_OAK_WALL_SIGN;
-    private static final List<String> SIGN_WORDS = List.of("PORTAIL", "DE RETOUR");
+    /** The words written over the gates: looked for in the world, those of a chunk whose entities still load would be missed. */
+    private static final List<Display.TextDisplay> LABELS = new CopyOnWriteArrayList<>();
     private static final Set<String> PORTALS_UP = ConcurrentHashMap.newKeySet();
 
     /**
      * The gate of a zone: a frame around an opening 2 wide and 3 high from the floor, its surface, and the thin slab in
      * the middle of the opening that sends home whoever touches it. The room's own « SORTIE » board points at the arena:
-     * the two signs of the lintel, left to right, say which way is home.
+     * the word written on the lintel, its bottom centre at {@code label}, says which way is home.
      */
-    public record ReturnPortal(Direction.Axis axis, AABB threshold, List<BlockPos> frame, List<BlockPos> surface, Direction front, List<BlockPos> signs)
+    public record ReturnPortal(Direction.Axis axis, AABB threshold, List<BlockPos> frame, List<BlockPos> surface, Direction front, Vec3 label)
     {
     }
 
@@ -363,13 +365,50 @@ public final class ArenaSafeZones
             }
         }
         final AABB opening = AABB.encapsulatingFullBlocks(surface.getFirst(), surface.getLast());
-        // Seen from the room, x grows to the right on a wall facing south, z to the left on one facing east
         final Direction front = depthOnX ? Direction.SOUTH : Direction.EAST;
-        final BlockPos left = (depthOnX ? BlockPos.containing(opening.minX, y + PORTAL_LINTEL, plane)
-          : BlockPos.containing(plane, y + PORTAL_LINTEL, opening.maxZ - 1)).relative(front);
+        final Vec3 label = new Vec3(depthOnX ? opening.getCenter().x : plane + 1.03, y + PORTAL_LINTEL + 0.25, depthOnX ? plane + 1.03 : opening.getCenter().z);
         return new ReturnPortal(depthOnX ? Direction.Axis.X : Direction.Axis.Z,
           depthOnX ? opening.deflate(0, 0, 7 / 16.0) : opening.deflate(7 / 16.0, 0, 0), List.copyOf(frame), List.copyOf(surface),
-          front, List.of(left, left.relative(front.getCounterClockWise())));
+          front, label);
+    }
+
+    /** The word over a gate, none when it is missing. */
+    public static List<Display.TextDisplay> labels(final ServerLevel level, final ReturnPortal portal)
+    {
+        LABELS.removeIf(Entity::isRemoved);
+        return LABELS.stream().filter(e -> e.level() == level && e.position().distanceToSqr(portal.label()) < 1).toList();
+    }
+
+    private static Display.TextDisplay label(final ServerLevel level, final ReturnPortal portal)
+    {
+        // Never saved: put back with the gate, none can outlive it in a chunk out of reach
+        final Display.TextDisplay display = new Display.TextDisplay(EntityType.TEXT_DISPLAY, level)
+        {
+            @Override
+            public boolean shouldBeSaved()
+            {
+                return false;
+            }
+        };
+        final CompoundTag tag = new CompoundTag();
+        display.saveWithoutId(tag);
+        tag.putString("text", Component.Serializer.toJson(Component.literal("Retour"), level.registryAccess()));
+        tag.putInt("background", 0xB0000000);
+        final CompoundTag light = new CompoundTag();
+        light.putInt("sky", 15);
+        light.putInt("block", 15);
+        tag.put("brightness", light);
+        final CompoundTag transformation = tag.getCompound("transformation");
+        final ListTag scale = new ListTag();
+        for (int i = 0; i < 3; i++)
+        {
+            scale.add(FloatTag.valueOf(2));
+        }
+        transformation.put("scale", scale);
+        tag.put("transformation", transformation);
+        display.load(tag);
+        display.moveTo(portal.label().x, portal.label().y, portal.label().z, portal.front().toYRot(), 0);
+        return display;
     }
 
     private static BlockState frameState()
@@ -391,14 +430,12 @@ public final class ArenaSafeZones
             {
                 ArenaRuntime.ensureBlock(level, pos, ArenaSafeZoneParts.RETURN_PORTAL.get().defaultBlockState().setValue(ArenaReturnPortalBlock.AXIS, portal.axis()));
             }
-            for (int i = 0; i < portal.signs().size(); i++)
+            if (level.isLoaded(BlockPos.containing(portal.label())) && labels(level, portal).isEmpty())
             {
-                final BlockPos pos = portal.signs().get(i);
-                if (ArenaRuntime.ensureBlock(level, pos, SIGN.defaultBlockState().setValue(WallSignBlock.FACING, portal.front()))
-                  && level.getBlockEntity(pos) instanceof SignBlockEntity sign)
+                final Display.TextDisplay label = label(level, portal);
+                if (level.addFreshEntity(label))
                 {
-                    sign.setText(new SignText().setMessage(1, Component.literal(SIGN_WORDS.get(i))).setColor(DyeColor.WHITE).setHasGlowingText(true), true);
-                    sign.setWaxed(true);
+                    LABELS.add(label);
                 }
             }
             PORTALS_UP.add(arena.id());
@@ -455,11 +492,7 @@ public final class ArenaSafeZones
         {
             mendWall(level, zone, load);
             final ReturnPortal portal = returnPortal(zone);
-            // Before the lintel that holds them, or they would drop
-            for (final BlockPos pos : portal.signs())
-            {
-                clear(level, pos, SIGN, load);
-            }
+            labels(level, portal).forEach(Entity::discard);
             for (final BlockPos pos : portal.surface())
             {
                 clear(level, pos, ArenaSafeZoneParts.RETURN_PORTAL.get(), load);
