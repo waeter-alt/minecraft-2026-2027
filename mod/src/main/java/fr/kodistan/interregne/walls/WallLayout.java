@@ -487,28 +487,78 @@ public final class WallLayout
     }
 
     /**
-     * Same, up to {@code portee} blocks from the mouse: the first gate is looked for from high above, far from the wall.
+     * Every cell a gate of the player's can take, in the order of the trace: the stretches the planner lights up. A
+     * gatehouse stands one block wider than the wall on each side: where the wall itself just passes beside a building or
+     * the town's limit, it may not.
      */
-    @Nullable
-    public WallTrace.Point gateSpot(final WallTrace.Point hover, final List<WallTrace.Point> others, final int portee)
+    public List<WallTrace.Point> pans(final List<WallTrace.Point> others, final WallLevels.Level level, final Ground ground, final Claim claim)
     {
-        return spot(hover, others, portee * portee);
-    }
-
-    /**
-     * Every cell {@link #gateSpot} can answer, in the order of the trace: the stretches the planner lights up.
-     */
-    public List<WallTrace.Point> pans(final List<WallTrace.Point> others)
-    {
+        final int depth = level.thickness() / 2 + 1;
         final List<WallTrace.Point> pans = new ArrayList<>();
         for (int i = 0; i < center.size(); i++)
         {
-            if (direction(center, i, closed, towerCells) != null && clearOf(center.get(i), others))
+            final WallTrace.Point cell = center.get(i);
+            final int[] u = direction(center, i, closed, towerCells);
+            if (u != null && clearOf(cell, others) && gateStatus(cell, u, depth, ground, claim) == Status.OK)
             {
-                pans.add(center.get(i));
+                pans.add(cell);
             }
         }
         return pans;
+    }
+
+    /** The cell of {@code pans} nearest this one, nearer than {@code carre} (a squared distance); null when none. */
+    @Nullable
+    public static WallTrace.Point plusProche(final List<WallTrace.Point> pans, final WallTrace.Point de, final int carre)
+    {
+        WallTrace.Point best = null;
+        int bestDistance = carre;
+        for (final WallTrace.Point pan : pans)
+        {
+            final int distance = pan.distanceSq(de);
+            if (distance < bestDistance)
+            {
+                best = pan;
+                bestDistance = distance;
+            }
+        }
+        return best;
+    }
+
+    /** What the ground under a gatehouse centred here says of it. */
+    private static Status gateStatus(final WallTrace.Point at, final int[] u, final int depth, final Ground ground, final Claim claim)
+    {
+        Status status = Status.OK;
+        for (int along = -GATE_HALF; along <= GATE_HALF; along++)
+        {
+            for (int across = -depth; across <= depth; across++)
+            {
+                final int x = at.x() + along * u[0] - across * u[1];
+                final int z = at.z() + along * u[1] + across * u[0];
+                status = worse(status, statusOf(ground.at(x, z), claim, x, z));
+            }
+        }
+        return status;
+    }
+
+    /**
+     * The gates that outlive a trace opened again (a tower taken off, its end undone). With fewer than two towers there is no
+     * wall left to hold any. On a new wall, one whose stretch is gone goes with it: kept, it would be set again on its own
+     * somewhere along the next enclosure, when the first gate is the player's to choose. A wall that stands keeps its own.
+     */
+    public static List<WallTrace.Point> portesGardees(final List<WallTrace.Point> points, final boolean neuve, final List<WallTrace.Point> gates,
+      final WallLevels.Level level, final Ground ground, final Claim claim)
+    {
+        if (gates.isEmpty() || points.size() < 2)
+        {
+            return List.of();
+        }
+        if (!neuve)
+        {
+            return List.copyOf(gates);
+        }
+        final WallLayout reste = of(points, false, List.of(), level, ground, claim);
+        return gates.stream().filter(reste::holds).toList();
     }
 
     /**
@@ -518,7 +568,7 @@ public final class WallLayout
      *
      * @param duJoueur the gates he placed
      * @param toutes   his and the roads' ({@link #accommoder})
-     * @param pans     the stretches left for his ({@link #pans}, given {@code toutes})
+     * @param pans     the cells left for his ({@link #pans}, given {@code toutes})
      */
     public static boolean porteAttendue(final boolean neuve, final boolean fermee, final List<WallTrace.Point> duJoueur, final List<WallTrace.Point> toutes,
       final List<WallTrace.Point> pans)
@@ -1319,7 +1369,7 @@ public final class WallLayout
                 continue;
             }
             int floor = Integer.MAX_VALUE;
-            Status status = Status.OK;
+            Status status = forgiving == null ? gateStatus(point, u, depth, ground, claim) : Status.OK;
             for (int along = -GATE_HALF; along <= GATE_HALF; along++)
             {
                 final int k = closed ? Math.floorMod(index + along, center.size()) : index + along;
@@ -1330,10 +1380,6 @@ public final class WallLayout
                     final int z = point.z() + along * u[1] + across * u[0];
                     gateCells.add(key(x, z));
                     final Terrain.Probe probe = ground.at(x, z);
-                    if (forgiving == null)
-                    {
-                        status = worse(status, statusOf(probe, claim, x, z));
-                    }
                     if (Math.abs(along) <= PASSAGE_HALF && probe.loaded() && (!probe.blocked() || forgiving != null && !forgiving.keep(x, z)))
                     {
                         floor = Math.min(floor, probe.ground());

@@ -45,15 +45,23 @@ public final class GestesVue
         CAMP_POSE(Vue.BATIMENT),
 
         CHEMIN_VIDE(Vue.CHEMIN),
-        /** Un segment suit la souris. */
+        /** Un segment suit la souris et aucun n'est posé : rien à valider encore. */
+        PREMIER_SEGMENT(Vue.CHEMIN),
+        /** Un segment suit la souris, après d'autres. */
         SEGMENT_OUVERT(Vue.CHEMIN),
         SEGMENTS_POSES(Vue.CHEMIN),
 
         MURAILLE_VIDE(Vue.MURAILLE),
         TRACE(Vue.MURAILLE),
+        /** Le tracé d'une muraille debout, rouvert : Échap n'efface pas ce qui est bâti. */
+        TRACE_BATIE(Vue.MURAILLE),
         TOUR_CHOISIE(Vue.MURAILLE),
+        /** Une tour choisie sur un tracé fini : les étapes et « Bâtir » restent à portée. */
+        TOUR_CHOISIE_RETOUCHE(Vue.MURAILLE),
         /** Tracé fini, repris à l'étape 1. */
         RETOUCHE(Vue.MURAILLE),
+        /** Pareil, sur une muraille debout. */
+        RETOUCHE_BATIE(Vue.MURAILLE),
         PORTES(Vue.MURAILLE),
         /** Étape 3, prête à bâtir. */
         MURAILLE_PRETE(Vue.MURAILLE),
@@ -75,6 +83,9 @@ public final class GestesVue
     public record Ligne(String touches, String effet)
     {
     }
+
+    /** La touche qui valide, que les vues retirent de la carte quand leur bouton est gris. */
+    public static final String ENTREE = "Entrée";
 
     /** Mis à la place des touches de déplacement, que le joueur peut avoir changées. */
     private static final String DEPLACEMENT = "";
@@ -117,51 +128,39 @@ public final class GestesVue
           .fait(Geste.CLIC_GAUCHE, "Clic gauche", "Début du segment")
           .fait(Geste.ECHAP, "Échap", "Quitter")
           .sansObjet(Geste.CLIC_DROIT, Geste.VALIDER);
-        new Declaration(Etat.SEGMENT_OUVERT).chemin()
-          .fait(Geste.CLIC_GAUCHE, "Clic gauche", "Fin du segment")
-          .fait(Geste.CLIC_DROIT, "Clic droit", "Annuler le segment")
-          .fait(Geste.VALIDER, "Entrée", "Valider")
-          .fait(Geste.ECHAP, "Échap", "Annuler le segment");
+        new Declaration(Etat.PREMIER_SEGMENT).segmentOuvert()
+          .sansObjet(Geste.VALIDER);
+        new Declaration(Etat.SEGMENT_OUVERT).segmentOuvert()
+          .fait(Geste.VALIDER, ENTREE, "Valider");
         new Declaration(Etat.SEGMENTS_POSES).chemin()
           .fait(Geste.CLIC_GAUCHE, "Clic gauche", "Nouveau segment")
           .fait(Geste.CLIC_DROIT, "Clic droit", "Retirer le segment")
-          .fait(Geste.VALIDER, "Entrée", "Valider")
+          .fait(Geste.VALIDER, ENTREE, "Valider")
           .fait(Geste.ECHAP, "Échap", "Tout effacer");
 
         new Declaration(Etat.MURAILLE_VIDE).muraille().annulable()
           .fait(Geste.CLIC_GAUCHE, "Clic au sol", "Poser une tour")
           .fait(Geste.ECHAP, "Échap", "Quitter")
           .sansObjet(Geste.CLIC_DROIT, Geste.MAJ_CLIC, Geste.GLISSER, Geste.DOUBLE_CLIC, Geste.CHIFFRES, Geste.VALIDER);
-        new Declaration(Etat.TRACE).muraille().annulable()
-          .fait(Geste.CLIC_GAUCHE, new Ligne("Clic au sol", "Poser une tour"), new Ligne("Clic 1ʳᵉ tour", "Fermer"),
-            new Ligne("Clic dernière tour", "Finir"), new Ligne("Clic tour puis sol", "Déplacer"))
-          .fait(Geste.CLIC_DROIT, "Clic droit", "Retirer une tour")
-          .fait(Geste.MAJ_CLIC, "Maj clic", "Angle libre")
-          .fait(Geste.GLISSER, "Glisser une tour", "Déplacer")
-          .fait(Geste.ECHAP, "Échap", "Tout effacer")
-          .sansObjet(Geste.DOUBLE_CLIC, Geste.CHIFFRES, Geste.VALIDER);
-        new Declaration(Etat.TOUR_CHOISIE).muraille().annulable()
-          .fait(Geste.CLIC_GAUCHE, "Clic au sol", "Déplacer la tour")
-          .fait(Geste.CLIC_DROIT, "Clic droit", "Retirer une tour")
-          .fait(Geste.MAJ_CLIC, "Maj clic", "Angle libre")
-          .fait(Geste.GLISSER, "Glisser une tour", "Déplacer")
-          .fait(Geste.ECHAP, "Échap", "Lâcher la tour")
-          .sansObjet(Geste.DOUBLE_CLIC, Geste.CHIFFRES, Geste.VALIDER);
-        new Declaration(Etat.RETOUCHE).muraille().annulable()
-          .fait(Geste.CLIC_GAUCHE, "Clic tour puis sol", "Déplacer")
-          .fait(Geste.CLIC_DROIT, "Clic droit", "Retirer une tour")
-          .fait(Geste.MAJ_CLIC, "Maj clic", "Angle libre")
-          .fait(Geste.GLISSER, "Glisser une tour", "Déplacer")
-          .fait(Geste.DOUBLE_CLIC, "Double clic sur un pan", "Ajouter une tour")
-          .fait(Geste.CHIFFRES, "1 2 3", "Étape")
-          .fait(Geste.VALIDER, "Entrée", "Bâtir")
+        new Declaration(Etat.TRACE).trace()
           .fait(Geste.ECHAP, "Échap", "Tout effacer");
+        new Declaration(Etat.TRACE_BATIE).trace()
+          .fait(Geste.ECHAP, "Échap", "Quitter");
+        new Declaration(Etat.TOUR_CHOISIE).tourChoisie()
+          .sansObjet(Geste.CHIFFRES, Geste.VALIDER);
+        new Declaration(Etat.TOUR_CHOISIE_RETOUCHE).tourChoisie()
+          .fait(Geste.CHIFFRES, "1 2 3", "Étape")
+          .fait(Geste.VALIDER, ENTREE, "Bâtir");
+        new Declaration(Etat.RETOUCHE).retouche()
+          .fait(Geste.ECHAP, "Échap", "Tout effacer");
+        new Declaration(Etat.RETOUCHE_BATIE).retouche()
+          .fait(Geste.ECHAP, "Échap", "Quitter");
         new Declaration(Etat.PORTES).muraille().annulable()
           .fait(Geste.CLIC_GAUCHE, "Clic sur un pan", "Poser une porte")
           .fait(Geste.CLIC_DROIT, "Clic droit", "Retirer une porte")
           .fait(Geste.GLISSER, "Glisser une porte", "Déplacer")
           .fait(Geste.CHIFFRES, "1 2 3", "Étape")
-          .fait(Geste.VALIDER, "Entrée", "Bâtir")
+          .fait(Geste.VALIDER, ENTREE, "Bâtir")
           .fait(Geste.ECHAP, "Échap", "Étape précédente")
           .sansObjet(Geste.MAJ_CLIC, Geste.DOUBLE_CLIC);
         new Declaration(Etat.MURAILLE_PRETE).muraille().annulable()
@@ -169,7 +168,7 @@ public final class GestesVue
           .fait(Geste.CLIC_DROIT, "Clic droit", "Retirer")
           .fait(Geste.GLISSER, "Glisser une tour", "Déplacer")
           .fait(Geste.CHIFFRES, "1 2 3", "Étape")
-          .fait(Geste.VALIDER, "Entrée", "Bâtir")
+          .fait(Geste.VALIDER, ENTREE, "Bâtir")
           .fait(Geste.ECHAP, "Échap", "Étape précédente")
           .sansObjet(Geste.MAJ_CLIC, Geste.DOUBLE_CLIC);
         new Declaration(Etat.MURAILLE_EN_CHANTIER).muraille()
@@ -292,7 +291,7 @@ public final class GestesVue
                      .fait(Geste.FLECHES, "Flèches", "Décaler")
                      .fait(Geste.CTRL_FLECHES, "Ctrl ↑↓", "Monter, descendre")
                      .fait(Geste.TOURNER, "R", "Tourner")
-                     .fait(Geste.VALIDER, "Entrée", "Valider")
+                     .fait(Geste.VALIDER, ENTREE, "Valider")
                      .fait(Geste.ECHAP, "Échap", "Reprendre en main");
         }
 
@@ -301,6 +300,48 @@ public final class GestesVue
             return camera().annulable().catalogue()
                      .sansObjet(Geste.MAJ_CLIC, Geste.GLISSER, Geste.DOUBLE_CLIC, Geste.CHIFFRES, Geste.CTRL_MOLETTE, Geste.FLECHES,
                        Geste.CTRL_FLECHES, Geste.TOURNER, Geste.CHEMIN, Geste.REPLIER);
+        }
+
+        private Declaration segmentOuvert()
+        {
+            return chemin()
+                     .fait(Geste.CLIC_GAUCHE, "Clic gauche", "Fin du segment")
+                     .fait(Geste.CLIC_DROIT, "Clic droit", "Annuler le segment")
+                     .fait(Geste.ECHAP, "Échap", "Annuler le segment");
+        }
+
+        private Declaration trace()
+        {
+            return tours()
+                     .fait(Geste.CLIC_GAUCHE, new Ligne("Clic au sol", "Poser une tour"), new Ligne("Clic 1ʳᵉ tour", "Fermer"),
+                       new Ligne("Clic dernière tour", "Finir"), new Ligne("Clic tour puis sol", "Déplacer"))
+                     .sansObjet(Geste.DOUBLE_CLIC, Geste.CHIFFRES, Geste.VALIDER);
+        }
+
+        private Declaration tourChoisie()
+        {
+            return tours()
+                     .fait(Geste.CLIC_GAUCHE, "Clic au sol", "Déplacer la tour")
+                     .fait(Geste.ECHAP, "Échap", "Lâcher la tour")
+                     .sansObjet(Geste.DOUBLE_CLIC);
+        }
+
+        private Declaration retouche()
+        {
+            return tours()
+                     .fait(Geste.CLIC_GAUCHE, "Clic tour puis sol", "Déplacer")
+                     .fait(Geste.DOUBLE_CLIC, "Double clic sur un pan", "Ajouter une tour")
+                     .fait(Geste.CHIFFRES, "1 2 3", "Étape")
+                     .fait(Geste.VALIDER, ENTREE, "Bâtir");
+        }
+
+        /** Ce qu'on fait des tours à l'étape 1, tracé fini ou non. */
+        private Declaration tours()
+        {
+            return muraille().annulable()
+                     .fait(Geste.CLIC_DROIT, "Clic droit", "Retirer une tour")
+                     .fait(Geste.MAJ_CLIC, "Maj clic", "Angle libre")
+                     .fait(Geste.GLISSER, "Glisser une tour", "Déplacer");
         }
 
         private Declaration muraille()

@@ -338,9 +338,10 @@ class WallLayoutTest
         final WallLayout layout = WallLayout.of(carre, true, List.of(), WallLevels.of(1), (x, z) -> new Terrain.Probe(70, false, false, true), (x, z) -> true);
         final WallTrace.Point milieu = new WallTrace.Point(33, 40);
         assertNull(layout.gateSpot(milieu, List.of()), "une porte de plus ne s'accroche qu'au pied du mur");
-        assertEquals(new WallTrace.Point(33, 60), layout.gateSpot(milieu, List.of(), 256), "la première suit la souris sur le pan le plus proche");
-        assertNull(layout.gateSpot(milieu, List.of(), 15), "pas au-delà de la portée");
-        final List<WallTrace.Point> pans = layout.pans(List.of());
+        final WallLayout.Ground plat = (x, z) -> new Terrain.Probe(70, false, false, true);
+        final List<WallTrace.Point> pans = layout.pans(List.of(), WallLevels.of(1), plat, ALWAYS);
+        assertEquals(new WallTrace.Point(33, 60), WallLayout.plusProche(pans, milieu, 256 * 256), "la première suit la souris sur le pan le plus proche");
+        assertNull(WallLayout.plusProche(pans, milieu, 15 * 15), "pas au-delà de la portée");
         assertTrue(pans.contains(new WallTrace.Point(33, 60)));
         assertFalse(pans.contains(new WallTrace.Point(0, 0)), "pas sur une tour");
         for (final WallTrace.Point pan : pans)
@@ -348,6 +349,57 @@ class WallLayoutTest
             assertEquals(pan, layout.gateSpot(pan, List.of()), "un pan éclairé prend la porte");
         }
         final List<WallTrace.Point> posee = List.of(new WallTrace.Point(33, 60));
-        assertFalse(layout.pans(posee).contains(new WallTrace.Point(35, 60)), "pas contre une autre porte");
+        assertFalse(layout.pans(posee, WallLevels.of(1), plat, ALWAYS).contains(new WallTrace.Point(35, 60)), "pas contre une autre porte");
+    }
+
+    /** The gatehouse stands one block wider than the wall: a building right beside the wall leaves the wall alone, not the gate. */
+    @Test
+    void unPanEclaireNeRefuseJamaisLaPorte()
+    {
+        final List<WallTrace.Point> carre = List.of(new WallTrace.Point(0, 0), new WallTrace.Point(60, 0), new WallTrace.Point(60, 60), new WallTrace.Point(0, 60));
+        for (int niveau = 1; niveau <= WallLevels.MAX; niveau++)
+        {
+            final WallLevels.Level level = WallLevels.of(niveau);
+            boolean murPasseEtPorteNon = false;
+            for (int ecart = 1; ecart <= 8; ecart++)
+            {
+                final int bord = ecart;
+                // A building along the whole west side, then the town's limit at the same place
+                for (final boolean limite : new boolean[] {false, true})
+                {
+                    final WallLayout.Ground sol = (x, z) -> new Terrain.Probe(70, !limite && x >= bord && x < bord + 12 && z > 12 && z < 48, false, true);
+                    final WallLayout.Claim ville = (x, z) -> !limite || x < bord || x >= bord + 12 || z <= 12 || z >= 48;
+                    final WallLayout nu = WallLayout.of(carre, true, List.of(), level, sol, ville);
+                    final List<WallTrace.Point> pans = nu.pans(List.of(), level, sol, ville);
+                    assertTrue(pans.contains(new WallTrace.Point(30, 0)), "le côté nord est libre");
+                    for (final WallTrace.Point pan : pans)
+                    {
+                        assertEquals(WallLayout.Status.OK, WallLayout.of(carre, true, List.of(pan), level, sol, ville).gates().getFirst().status(),
+                          "niveau " + niveau + ", écart " + bord + ", porte en " + pan);
+                    }
+                    murPasseEtPorteNon |= nu.blocked() == 0 && !pans.contains(new WallTrace.Point(0, 30));
+                }
+            }
+            assertTrue(murPasseEtPorteNon, "niveau " + niveau + " : le cas du mur qui passe et de la porte qui mord");
+        }
+    }
+
+    @Test
+    void uneEnceinteDefaiteNeLaissePasSaPorteALaSuivante()
+    {
+        final WallLevels.Level level = WallLevels.of(1);
+        final WallLayout.Ground plat = (x, z) -> new Terrain.Probe(70, false, false, true);
+        final List<WallTrace.Point> nord = List.of(new WallTrace.Point(30, 0));
+        final WallTrace.Point a = new WallTrace.Point(0, 0);
+        final WallTrace.Point b = new WallTrace.Point(60, 0);
+        final WallTrace.Point c = new WallTrace.Point(60, 60);
+        for (final boolean neuve : new boolean[] {true, false})
+        {
+            assertEquals(List.of(), WallLayout.portesGardees(List.of(), neuve, nord, level, plat, ALWAYS));
+            assertEquals(List.of(), WallLayout.portesGardees(List.of(a), neuve, nord, level, plat, ALWAYS), "une tour seule ne porte pas de porte");
+            assertEquals(nord, WallLayout.portesGardees(List.of(a, b, c), neuve, nord, level, plat, ALWAYS), "son pan est toujours là");
+        }
+        assertEquals(List.of(), WallLayout.portesGardees(List.of(b, c), true, nord, level, plat, ALWAYS), "son pan est parti");
+        assertEquals(nord, WallLayout.portesGardees(List.of(b, c), false, nord, level, plat, ALWAYS), "une muraille debout garde les siennes");
     }
 }

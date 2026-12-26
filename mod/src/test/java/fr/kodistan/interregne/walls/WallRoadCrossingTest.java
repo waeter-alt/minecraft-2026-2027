@@ -557,7 +557,12 @@ class WallRoadCrossingTest
     private static boolean attendue(final boolean neuve, final List<WallTrace.Point> points, final boolean closed, final List<WallTrace.Point> duJoueur, final Road road)
     {
         final Result r = plan(points, closed, duJoueur, road);
-        return WallLayout.porteAttendue(neuve, closed, duJoueur, r.gates(), r.layout().pans(r.gates()));
+        return WallLayout.porteAttendue(neuve, closed, duJoueur, r.gates(), pans(r, road));
+    }
+
+    private static List<WallTrace.Point> pans(final Result r, final Road road)
+    {
+        return r.layout().pans(r.gates(), LEVEL, road.ground(), ALWAYS);
     }
 
     @Test
@@ -575,7 +580,7 @@ class WallRoadCrossingTest
         assertTrue(attendue(true, carre, true, List.of(), route));
         // Only diagonals, no road: no way through at all, the wall waits (and the planner says no stretch is long enough)
         final List<WallTrace.Point> losange = List.of(p(0, 0), p(40, 40), p(0, 80), p(-40, 40));
-        assertTrue(plan(losange, true, List.of(), aucune).layout().pans(List.of()).isEmpty());
+        assertTrue(pans(plan(losange, true, List.of(), aucune), aucune).isEmpty());
         assertTrue(attendue(true, losange, true, List.of(), aucune));
     }
 
@@ -588,9 +593,9 @@ class WallRoadCrossingTest
         final Result r = plan(triangle, true, List.of(), route);
         assertTrue(!r.refused(), r.toString());
         assertEquals(1, r.gates().size(), r.toString());
-        final WallLayout sansRoute = plan(triangle, true, List.of(), new Road()).layout();
-        assertTrue(!sansRoute.pans(List.of()).isEmpty(), "sans la route, ce pan prend une porte");
-        assertTrue(r.layout().pans(r.gates()).isEmpty(), "la route a pris le seul pan");
+        final Road aucune = new Road();
+        assertTrue(!pans(plan(triangle, true, List.of(), aucune), aucune).isEmpty(), "sans la route, ce pan prend une porte");
+        assertTrue(pans(r, route).isEmpty(), "la route a pris le seul pan");
         assertTrue(!attendue(true, triangle, true, List.of(), route), "« Bâtir » est permis");
         assertTrue(attendue(true, triangle, true, List.of(), new Road()));
     }

@@ -1983,7 +1983,10 @@ public final class WallPlannerScreen extends Screen
         int lost = 0;
         for (final WallTrace.Point gate : base)
         {
-            final WallTrace.Point spot = bare.holds(gate) ? gate : bare.nearestSpot(gate, kept);
+            // Where the ground takes it if it can: set beside a building, it would hold « Bâtir » back
+            final WallTrace.Point libre = bare.holds(gate) ? gate
+                                            : WallLayout.plusProche(bare.pans(kept, level, WallPlanner::probe, this::inColony), gate, Integer.MAX_VALUE);
+            final WallTrace.Point spot = libre != null ? libre : bare.nearestSpot(gate, kept);
             if (spot != null && !kept.contains(spot))
             {
                 kept.add(spot);
@@ -2057,8 +2060,9 @@ public final class WallPlannerScreen extends Screen
         return best;
     }
 
-    /** How far from the mouse the first gate is looked for, in blocks: the whole town. The next ones, paid, only by the wall. */
-    private static final int PORTEE_PREMIERE = 256;
+    /** How far from the mouse the first gate is looked for (blocks, squared): the whole town. The next ones, paid, only by the wall. */
+    private static final int PORTEE_PREMIERE = 256 * 256;
+    private static final int PORTEE_SUIVANTE = 10;
 
     /**
      * The finished wall as its gates stand, without the one under the mouse, and the stretches left for another.
@@ -2071,7 +2075,7 @@ public final class WallPlannerScreen extends Screen
         {
             committedKey = key;
             committed = WallLayout.of(accommode(trace.points(), trace.closed()).points(), trace.closed(), all, level, WallPlanner::probe, this::inColony, forgive());
-            pans = committed.pans(all);
+            pans = committed.pans(all, level, WallPlanner::probe, this::inColony);
             creteDesPans = null;
         }
         return committed;
@@ -2140,7 +2144,7 @@ public final class WallPlannerScreen extends Screen
         final WallLayout committed = committed();
         final List<WallTrace.Point> all = withCrossings(trace.points(), trace.closed());
         gateSpot = hover == null || committed.ownGates() >= WallLevels.MAX_GATES || committed.gateAt(hover) != null ? null
-                     : gates.isEmpty() ? committed.gateSpot(hover, all, PORTEE_PREMIERE) : committed.gateSpot(hover, all);
+                     : WallLayout.plusProche(pans, hover, gates.isEmpty() ? PORTEE_PREMIERE : PORTEE_SUIVANTE);
         final String key = trace.version() + "|gate|" + gateSpot + "|" + all + "|" + target();
         if (!key.equals(layoutKey))
         {
@@ -2443,7 +2447,7 @@ public final class WallPlannerScreen extends Screen
         // The roads' own gates are listed under this line: they are not among the five
         final int next = layout == null ? 0 : Math.max(0, layout.ownGates() - (gateMode && gateSpot != null ? 1 : 0));
         ty = stat(graphics, x + pad, ty, inner, "Portes", next + " / " + WallLevels.MAX_GATES + (next >= WallLevels.MAX_GATES ? ""
-          : offerte() && next == 0 ? " · 1ʳᵉ offerte" : " · +" + level.gatePrice(next)), row);
+          : offerte() && next == 0 ? " · 1ʳᵉ offerte" : level.gatePrice(next) == 0 ? "" : " · +" + level.gatePrice(next)), row);
         for (final String road : roads)
         {
             graphics.drawString(font, Ui.fit(font, "  ⇄ " + road, inner), x + pad, ty, Palette.MUTED, false);
@@ -2492,28 +2496,39 @@ public final class WallPlannerScreen extends Screen
     }
 
     /**
-     * The shortcuts that apply now, read in the views' one table ({@link GestesVue}); what Escape does also depends on the
-     * wall that stands, and Enter only builds when the button is green.
+     * The shortcuts that apply now, read in the views' one table ({@link GestesVue}); Enter only builds when the button is
+     * green.
      */
     private List<GestesVue.Ligne> raccourcis()
     {
-        final GestesVue.Etat etat = building() ? GestesVue.Etat.MURAILLE_EN_CHANTIER : selected >= 0 ? GestesVue.Etat.TOUR_CHOISIE
-                                      : trace.isEmpty() ? GestesVue.Etat.MURAILLE_VIDE : !trace.done() ? GestesVue.Etat.TRACE
-                                      : gateMode ? GestesVue.Etat.PORTES : retouche ? GestesVue.Etat.RETOUCHE : GestesVue.Etat.MURAILLE_PRETE;
-        final List<GestesVue.Ligne> lignes = new ArrayList<>();
-        for (final GestesVue.Ligne ligne : GestesVue.lignes(etat, 0, keys().trim()))
+        final List<GestesVue.Ligne> lignes = GestesVue.lignes(etat(), 0, keys().trim());
+        if (!pretTuto)
         {
-            if (ligne.touches().equals("Échap"))
-            {
-                lignes.add(new GestesVue.Ligne("Échap", selected >= 0 ? "Lâcher la tour" : building() ? "Quitter" : pas() > 1 ? "Étape précédente"
-                                                           : existing == null && !trace.isEmpty() ? "Tout effacer" : "Quitter"));
-            }
-            else if (pretTuto || !ligne.touches().equals("Entrée"))
-            {
-                lignes.add(ligne);
-            }
+            lignes.removeIf(ligne -> ligne.touches().equals(GestesVue.ENTREE));
         }
         return lignes;
+    }
+
+    private GestesVue.Etat etat()
+    {
+        if (building())
+        {
+            return GestesVue.Etat.MURAILLE_EN_CHANTIER;
+        }
+        if (trace.isEmpty())
+        {
+            return GestesVue.Etat.MURAILLE_VIDE;
+        }
+        if (selected >= 0)
+        {
+            return trace.done() ? GestesVue.Etat.TOUR_CHOISIE_RETOUCHE : GestesVue.Etat.TOUR_CHOISIE;
+        }
+        if (!trace.done())
+        {
+            return existing == null ? GestesVue.Etat.TRACE : GestesVue.Etat.TRACE_BATIE;
+        }
+        return gateMode ? GestesVue.Etat.PORTES : !retouche ? GestesVue.Etat.MURAILLE_PRETE
+                 : existing == null ? GestesVue.Etat.RETOUCHE : GestesVue.Etat.RETOUCHE_BATIE;
     }
 
     /**
@@ -2653,8 +2668,8 @@ public final class WallPlannerScreen extends Screen
                                 : causes[WallLayout.HORS_VILLE] > 0 ? "Le tracé sort de la limite de ta ville, en orange. " + DEPLACER + ", à l'intérieur."
                                 : causes[WallLayout.PORTE] > 0 ? "Une porte ne tient pas à sa place, en rouge. Au pas 2, glisse-la sur un pan droit, ou clic droit pour la retirer."
                                 // Only a wall that closes the town in needs a way through: an open one is walked round
-                                : porteManque() ? pans.isEmpty() ? AUCUN_PAN + " : il en faut un tout droit, nord-sud ou est-ouest, de " + panPourPorte() + " blocs."
-                                                       : gateMode ? SANS_PORTE_ICI
+                                : porteManque() ? pans.isEmpty() ? AUCUN_PAN + " : il en faut un tout droit, nord-sud ou est-ouest, de " + panPourPorte() + " blocs, à l'écart des bâtiments."
+                                                       : gateMode ? gateCount() > 0 ? SANS_LA_SIENNE : SANS_PORTE_ICI
                                                        : SANS_PORTE
                                 : !affordable ? offerte ? "Il te manque " + (cost - money) + " Couronnes : au pas 2, clic droit sur une porte pour la retirer."
                                                   : "Il te manque " + (cost - money) + " Couronnes (Trésor et bourse comptés)."
@@ -2827,6 +2842,8 @@ public final class WallPlannerScreen extends Screen
     private static final String DEUX_TOURS = "Pose d'abord deux tours.";
     /** At step 2 the instruction under the thread already says where to click: the reason only names what is missing. */
     private static final String SANS_PORTE_ICI = "Une muraille fermée a besoin d'une porte.";
+    /** The same with a road's gate standing there in plain sight: why that one does not do. */
+    private static final String SANS_LA_SIENNE = "Ajoute ta porte, en plus de celle de la route.";
     private static final String AUCUN_PAN = "Aucun pan assez long pour une porte";
 
     /**
@@ -2986,18 +3003,27 @@ public final class WallPlannerScreen extends Screen
             return;
         }
         noter();
-        if (index >= 0)
-        {
-            trace.remove(index);
-        }
-        else if (pas() > 1 && !gates.isEmpty())
+        if (index < 0 && pas() > 1 && !gates.isEmpty())
         {
             gates.removeLast();
             attendreLaPorte();
         }
         else
         {
-            trace.undo();
+            if (index >= 0)
+            {
+                trace.remove(index);
+            }
+            else
+            {
+                trace.undo();
+            }
+            if (!trace.done())
+            {
+                final List<WallTrace.Point> gardees = WallLayout.portesGardees(trace.points(), existing == null, List.copyOf(gates), level, WallPlanner::probe, this::inColony);
+                gates.clear();
+                gates.addAll(gardees);
+            }
         }
         selected = -1;
         visee = null;
@@ -3499,11 +3525,12 @@ public final class WallPlannerScreen extends Screen
             }
             return true;
         }
-        if (keyCode >= GLFW.GLFW_KEY_1 && keyCode <= GLFW.GLFW_KEY_3)
+        final int pas = keyCode >= GLFW.GLFW_KEY_KP_1 ? keyCode - GLFW.GLFW_KEY_KP_0 : keyCode - GLFW.GLFW_KEY_0;
+        if (pas >= 1 && pas <= 3)
         {
             if (!building() && !gesteEnCours())
             {
-                allerAuPas(keyCode - GLFW.GLFW_KEY_0);
+                allerAuPas(pas);
             }
             return true;
         }
@@ -3511,7 +3538,13 @@ public final class WallPlannerScreen extends Screen
         {
             if (pretTuto && !building() && !gesteEnCours())
             {
-                build();
+                // The tower in hand goes back to its place: what is sent is the drawing as it was set, not the ghost's
+                final boolean enMain = selected >= 0;
+                selected = -1;
+                if (!enMain || apercu(trace.points(), trace.closed()).blocked() == 0)
+                {
+                    build();
+                }
             }
             return true;
         }

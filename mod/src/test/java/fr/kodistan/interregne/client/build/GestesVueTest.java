@@ -133,6 +133,34 @@ class GestesVueTest
     }
 
     @Test
+    void lePremierSegmentNAnnoncePasValider()
+    {
+        assertFalse(touches(Etat.PREMIER_SEGMENT, 0).contains(GestesVue.ENTREE));
+        assertTrue(touches(Etat.SEGMENT_OUVERT, 0).contains(GestesVue.ENTREE));
+    }
+
+    @Test
+    void uneTourChoisieSurUnTraceFiniGardeLesEtapesEtBatir()
+    {
+        assertTrue(touches(Etat.TOUR_CHOISIE_RETOUCHE, 0).containsAll(List.of("1 2 3", GestesVue.ENTREE)));
+        assertFalse(GestesVue.agit(Etat.TOUR_CHOISIE, Geste.CHIFFRES), "le tracé n'est pas fini : pas d'étape à rejoindre");
+        assertFalse(GestesVue.agit(Etat.TOUR_CHOISIE, Geste.VALIDER));
+    }
+
+    @Test
+    void echapNEffacePasUneMurailleDebout()
+    {
+        for (final Etat etat : List.of(Etat.TRACE_BATIE, Etat.RETOUCHE_BATIE))
+        {
+            assertEquals(List.of(new Ligne("Échap", "Quitter")), GestesVue.declare(etat, Geste.ECHAP));
+        }
+        for (final Etat etat : List.of(Etat.TRACE, Etat.RETOUCHE))
+        {
+            assertEquals(List.of(new Ligne("Échap", "Tout effacer")), GestesVue.declare(etat, Geste.ECHAP));
+        }
+    }
+
+    @Test
     void lesChiffresNeSontMontresQueSiUneVarianteLesAttend()
     {
         assertFalse(touches(Etat.BATIMENT_EN_MAIN, 1).contains("1 2"));

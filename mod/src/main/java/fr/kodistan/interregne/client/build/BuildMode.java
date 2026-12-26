@@ -272,8 +272,8 @@ public final class BuildMode
         oublierGestes();
         key = KEY;
         supplies = null;
+        // A path not validated yet stays behind: the catalogue's « Chemin » takes it up again
         path = false;
-        PathTool.reset();
         terraOutil = false;
         TerraTool.reset();
         if (refs.isEmpty() || !load(refs.get(Math.min(variant, refs.size() - 1)), RotationMirror.NONE))
@@ -407,7 +407,8 @@ public final class BuildMode
 
     /**
      * Starts tracing a path by hand instead of placing a building: points on the ground, priced by their length. From the
-     * catalogue when the mode is not up yet (the caller then shows a {@link BuildModeScreen}), or from the mode itself.
+     * catalogue when the mode is not up yet (the caller then shows a {@link BuildModeScreen}), or from the mode itself. A path
+     * left unfinished since the view was opened is taken up where it was.
      */
     public static void beginPath()
     {
@@ -431,7 +432,10 @@ public final class BuildMode
         message = null;
         checks = List.of();
         checksKey = null;
-        PathTool.reset();
+        if (PathTool.points() == 0)
+        {
+            PathTool.reset();
+        }
         terraOutil = false;
         TerraTool.reset();
         path = true;
@@ -460,7 +464,6 @@ public final class BuildMode
     {
         beginPath();
         path = false;
-        PathTool.reset();
         name = "Terraformation";
         terraOutil = true;
     }
@@ -655,21 +658,31 @@ public final class BuildMode
         {
             return;
         }
-        final BlueprintPreviewData avant = RenderingCache.getOrCreateBlueprintPreviewData(key);
-        final RotationMirror rotation = avant.getRotationMirror();
-        final BlockPos pos = avant.getPos();
         final BlockPos milieu = milieu();
-        if (load(variants.get(next), rotation))
+        if (changerDePlan(next, RenderingCache.getOrCreateBlueprintPreviewData(key).getRotationMirror()))
         {
-            variantIndex = next;
-            if (pos != null)
-            {
-                // A preview without a position hides its plan: neither the middle nor the advised height could be read from it
-                RenderingCache.getOrCreateBlueprintPreviewData(key).setPos(pos);
-            }
             surface = milieu == null ? surface : centrer(milieu);
             applyPosition();
         }
+    }
+
+    /**
+     * Loads this variant in the ghost's place. A preview without a position hides its plan: neither its middle nor the
+     * advised height could be read from it, so the new one starts where the old one stood.
+     */
+    private static boolean changerDePlan(final int variante, final RotationMirror rotation)
+    {
+        final BlockPos pos = mainsVides ? null : RenderingCache.getOrCreateBlueprintPreviewData(key).getPos();
+        if (!load(variants.get(variante), rotation))
+        {
+            return false;
+        }
+        variantIndex = variante;
+        if (pos != null)
+        {
+            RenderingCache.getOrCreateBlueprintPreviewData(key).setPos(pos);
+        }
+        return true;
     }
 
     public static int variantCount()
@@ -1232,12 +1245,11 @@ public final class BuildMode
         final BlockPos milieu = milieu();
         if (mainsVides || pose.variante() != variantIndex)
         {
-            if (!load(variants.get(pose.variante()), pose.rotation()))
+            if (!changerDePlan(pose.variante(), pose.rotation()))
             {
                 return;
             }
             mainsVides = false;
-            variantIndex = pose.variante();
         }
         else
         {

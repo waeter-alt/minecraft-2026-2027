@@ -540,12 +540,19 @@ public final class BuildModeScreen extends Screen
     {
         final List<GestesVue.Ligne> rows = GestesVue.lignes(etat(), BuildMode.variantCount(), keyName(minecraft.options.keyUp)
           + keyName(minecraft.options.keyLeft) + keyName(minecraft.options.keyDown) + keyName(minecraft.options.keyRight));
-        if (BuildMode.forPath() && PathTool.points() < 2)
+        if (!validable())
         {
-            // The very first segment is still open: there is nothing to validate yet
-            rows.removeIf(row -> row.touches().equals("Entrée"));
+            // The button is grey and Entrée does nothing: it is not listed
+            rows.removeIf(row -> row.touches().equals(GestesVue.ENTREE));
         }
         return rows;
+    }
+
+    /** Whether the validation button is green: what it needs (a place, a path) is there, and the server would not refuse it. */
+    private static boolean validable()
+    {
+        return BuildMode.forPath() ? PathTool.valid() && PathTool.price() <= PathTool.owned()
+                 : BuildMode.worst() != Ui.State.BAD || PlacementCheck.refus(BuildMode.checks()) == null;
     }
 
     private static GestesVue.Etat etat()
@@ -561,7 +568,7 @@ public final class BuildModeScreen extends Screen
         }
         if (BuildMode.forPath())
         {
-            return PathTool.tracing() ? GestesVue.Etat.SEGMENT_OUVERT : PathTool.points() > 0 ? GestesVue.Etat.SEGMENTS_POSES : GestesVue.Etat.CHEMIN_VIDE;
+            return PathTool.tracing() ? PathTool.points() < 2 ? GestesVue.Etat.PREMIER_SEGMENT : GestesVue.Etat.SEGMENT_OUVERT : PathTool.points() > 0 ? GestesVue.Etat.SEGMENTS_POSES : GestesVue.Etat.CHEMIN_VIDE;
         }
         if (BuildMode.regarde())
         {
@@ -886,7 +893,7 @@ public final class BuildModeScreen extends Screen
         final long price = PathTool.price();
         final long owned = PathTool.owned();
         final boolean payable = price <= owned;
-        final boolean enabled = payable && PathTool.valid();
+        final boolean enabled = validable();
         final String label = "Valider le chemin";
         final String figure = price == 0 ? "gratuit" : payable ? Long.toString(price) : owned + " / " + price;
         final int priceW = 9 + 3 + font.width(figure);
@@ -1249,7 +1256,7 @@ public final class BuildModeScreen extends Screen
         {
             BuildMode.suivreSol(true);
         }
-        if (forBuilding && PlacementCheck.refus(BuildMode.checks(true)) != null)
+        if (forBuilding && PlacementCheck.refus(BuildMode.checks(true)) != null || BuildMode.forPath() && !validable())
         {
             // The grey button says why; Entrée does not send it either
             return;
