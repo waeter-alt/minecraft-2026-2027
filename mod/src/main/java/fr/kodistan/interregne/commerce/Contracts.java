@@ -118,6 +118,14 @@ public final class Contracts extends SavedData
         return list;
     }
 
+    /**
+     * The places a colony's contracts take at its Relais: a cart walking home empty after a sale takes none.
+     */
+    public int occupied(final int colony)
+    {
+        return (int) of(colony).stream().filter(contract -> !contract.retourAVide()).count();
+    }
+
     // ------------------------------------------------------------------ rules
 
     /**
@@ -196,7 +204,7 @@ public final class Contracts extends SavedData
             // Without one the caravan would wait at the buyer's door forever
             return buyer.getName() + " n'a pas d'Entrepôt pour recevoir les caisses.";
         }
-        if (of(seller.getID()).size() >= capacity(seller))
+        if (occupied(seller.getID()) >= capacity(seller))
         {
             return "Trop de contrats en cours : améliore le Relais commercial ou attends.";
         }
@@ -767,6 +775,10 @@ public final class Contracts extends SavedData
             final String town = buyer == null ? "?" : buyer.getName();
             return contract.phase == Contract.ALLER ? "Caravane " + town + " → l'Empire (achat)" : "Caravane de l'Empire → " + town;
         }
+        if (contract.retourAVide())
+        {
+            return "Caravane vide → " + (seller == null ? "?" : seller.getName());
+        }
         return "Caravane " + (seller == null ? "?" : seller.getName()) + " → " + (contract.hotelVentes() ? "l'Hôtel des Ventes" : contract.imperial() ? "l'Empire" : buyer == null ? "?" : buyer.getName());
     }
 
@@ -1183,6 +1195,11 @@ public final class Contracts extends SavedData
             abortAchat(server, contract, colonies.apply(contract.buyer), reason);
             return;
         }
+        if (contract.retourAVide())
+        {
+            // Delivered and paid: nothing to give back
+            return;
+        }
         final IColony seller = colonies.apply(contract.seller);
         final IColony buyer = colonies.apply(contract.buyer);
         final Crate crate = Crate.byId(contract.crate);
@@ -1289,7 +1306,7 @@ public final class Contracts extends SavedData
         {
             return "Une caravane impériale porte de 1 à " + maxImperial() + " caisses.";
         }
-        if (of(seller.getID()).size() >= capacity(seller))
+        if (occupied(seller.getID()) >= capacity(seller))
         {
             return "Trop de contrats en cours : améliore le Relais commercial ou attends.";
         }
@@ -1360,11 +1377,21 @@ public final class Contracts extends SavedData
 
     private boolean tickImperial(final MinecraftServer server, final ServerLevel level, final Contract contract, final double step, final boolean check)
     {
-        if (contract.achatImperial())
-        {
-            return tickAchat(server, level, contract, step, check, check && server.getTickCount() % (CHECK_EVERY * 5) == 0,
-              id -> IColonyManager.getInstance().getColonyByWorld(id, level), CrateStores::sink);
-        }
+        final java.util.function.IntFunction<IColony> colonies = id -> IColonyManager.getInstance().getColonyByWorld(id, level);
+        return contract.achatImperial()
+                 ? tickAchat(server, level, contract, step, check, check && server.getTickCount() % (CHECK_EVERY * 5) == 0, colonies, CrateStores::sink)
+                 : tickVente(server, level, contract, step, check, colonies);
+    }
+
+    /**
+     * One tick of a sale to the Empire (crates or goods for the Hôtel des Ventes): loaded to the city, paid there once, then
+     * home empty along the same road. Public for the GameTests.
+     *
+     * @return true once the cart is home.
+     */
+    public boolean tickVente(final MinecraftServer server, final ServerLevel level, final Contract contract, final double step, final boolean check,
+      final java.util.function.IntFunction<IColony> colonies)
+    {
         contract.engaged = updateEngaged(level, contract);
         if (!contract.engaged)
         {
@@ -1372,22 +1399,31 @@ public final class Contracts extends SavedData
         }
         if (contract.progress >= contract.path.length - 1)
         {
-            final IColony seller = IColonyManager.getInstance().getColonyByWorld(contract.seller, level);
+            final IColony seller = colonies.apply(contract.seller);
+            if (contract.phase == Contract.RETOUR)
+            {
+                removePuppet(level, contract);
+                return true;
+            }
             final Crate crate = Crate.byId(contract.crate);
-            final int count = contract.quantity;
-            removePuppet(level, contract);
             effects(level, contract, true);
             final long paid = settle(server, seller, contract);
-            if (seller != null && contract.hotelVentes())
+            if (seller == null)
             {
-                Diplomacy.notifyMembers(server, seller, "La caravane de " + count + " objets est arrivée à l'Hôtel des Ventes : " + paid + " ont été versés au Trésor.");
+                removePuppet(level, contract);
+                return true;
             }
-            else if (seller != null && crate != null)
+            if (contract.hotelVentes())
             {
-                Diplomacy.notifyMembers(server, seller, "La caravane de " + count + " × " + crate.displayName().toLowerCase() + " est arrivée chez l'Empire : " + paid
+                Diplomacy.notifyMembers(server, seller, "La caravane de " + contract.quantity + " objets est arrivée à l'Hôtel des Ventes : " + paid + " ont été versés au Trésor.");
+            }
+            else if (crate != null)
+            {
+                Diplomacy.notifyMembers(server, seller, "La caravane de " + contract.quantity + " × " + crate.displayName().toLowerCase() + " est arrivée chez l'Empire : " + paid
                                                            + " ont été versés au Trésor.");
             }
-            return true;
+            demiTour(level, contract, seller, null);
+            return false;
         }
         if (check)
         {
@@ -1398,6 +1434,26 @@ public final class Contracts extends SavedData
             movePuppet(level, contract);
         }
         return false;
+    }
+
+    /** At the city: the same road the other way, the animal under its new name. */
+    private void demiTour(final ServerLevel level, final Contract contract, @Nullable final IColony seller, @Nullable final IColony buyer)
+    {
+        final long[] back = new long[contract.path.length];
+        for (int i = 0; i < back.length; i++)
+        {
+            back[i] = contract.path[back.length - 1 - i];
+        }
+        contract.path = back;
+        contract.progress = 0;
+        contract.phase = Contract.RETOUR;
+        final Entity animal = contract.puppet == null ? null : level.getEntity(contract.puppet);
+        if (animal != null)
+        {
+            animal.setCustomName(net.minecraft.network.chat.Component.literal(caravanName(contract, seller, buyer)));
+        }
+        movePuppet(level, contract);
+        setDirty();
     }
 
     /**
@@ -1446,7 +1502,7 @@ public final class Contracts extends SavedData
         {
             return "Une caravane impériale porte de 1 à " + maxImperial() + " caisses.";
         }
-        if (of(buyer.getID()).size() >= capacity(buyer))
+        if (occupied(buyer.getID()) >= capacity(buyer))
         {
             return "Trop de contrats en cours : améliore le Relais commercial ou attends.";
         }
@@ -1525,23 +1581,10 @@ public final class Contracts extends SavedData
         {
             if (contract.phase == Contract.ALLER)
             {
-                // Loaded at the gate: the same road the other way
+                // Loaded at the gate
                 effects(level, contract, false);
-                final long[] back = new long[contract.path.length];
-                for (int i = 0; i < back.length; i++)
-                {
-                    back[i] = contract.path[back.length - 1 - i];
-                }
-                contract.path = back;
-                contract.progress = 0;
-                contract.phase = Contract.RETOUR;
                 contract.left = contract.quantity;
-                final Entity mule = contract.puppet == null ? null : level.getEntity(contract.puppet);
-                if (mule != null)
-                {
-                    mule.setCustomName(net.minecraft.network.chat.Component.literal(caravanName(contract, null, colonies.apply(contract.buyer))));
-                }
-                setDirty();
+                demiTour(level, contract, null, colonies.apply(contract.buyer));
                 return false;
             }
             contract.state = Contract.WAITING;
@@ -1668,7 +1711,7 @@ public final class Contracts extends SavedData
         {
             return "Ouvre d'abord la route impériale.";
         }
-        if (of(seller.getID()).size() >= capacity(seller))
+        if (occupied(seller.getID()) >= capacity(seller))
         {
             return "Trop de contrats en cours : améliore le Relais commercial ou attends.";
         }
@@ -2010,6 +2053,17 @@ public final class Contracts extends SavedData
         if (contract.achatImperial())
         {
             plunderAchat(level, contract, at, colonies.apply(contract.buyer));
+            contracts.remove(contract);
+            setDirty();
+            return;
+        }
+        if (contract.retourAVide())
+        {
+            final IColony home = colonies.apply(contract.seller);
+            if (home != null)
+            {
+                Diplomacy.notifyMembers(level.getServer(), home, "§cVotre caravane de retour de l'Empire a été attaquée§r : elle rentrait vide, rien n'est perdu.");
+            }
             contracts.remove(contract);
             setDirty();
             return;

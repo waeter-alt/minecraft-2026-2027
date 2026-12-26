@@ -165,6 +165,12 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
     }
 
     @Override
+    public int visible()
+    {
+        return mainBottom() - mainTop();
+    }
+
+    @Override
     @Nullable
     public EditBox field()
     {
