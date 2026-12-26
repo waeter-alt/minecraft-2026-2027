@@ -590,6 +590,17 @@ class TestVannesEtBarrages(unittest.TestCase):
                 if a1.NIVEAUX["bas"] < y <= a1.NIVEAUX["haut"]:
                     self.assertIn(bloc + "false]", F[f"station_vide_{y}"])
 
+    def test_le_decor_de_la_cuve_seche_avec_elle(self):
+        """La Cuve pleine, le jeu mouille lui-meme les tuyaux, les conduites et les bouees pris dans l'eau. La vidange doit les secher, sinon l'eau en recoule."""
+        jamais_mouilles = {"minecraft:air", "minecraft:smooth_quartz", "create:copper_casing", "create:copper_tiles"}
+        cases = [(x, y, z) for y in range(a1.FOND_CUVE + 1, a1.SOL) for (xa, xb, z) in INFOS["cuve"]["rangees"] for x in range(xa, xb + 1)]
+        decor = {p: TOUT[p] for p in cases if TOUT.get(p, a1.AIR)[0] not in jamais_mouilles}
+        self.assertGreater(len([b for b in decor.values() if b[0] == "create:fluid_pipe"]), 1000)
+        vider = set(lignes("station_vider"))
+        oublies = [(p, nom) for p, (nom, props) in decor.items()
+                   if f"setblock {ds.txt(p)} {station_retouches.etat((nom, sorted({**dict(props), 'waterlogged': 'false'}.items())))}" not in vider]
+        self.assertEqual(oublies, [], f"{len(oublies)} blocs jamais seches")
+
     def test_les_portes_en_vannes_font_l_angle(self):
         """Mur courbe, coin de cage : jamais deux vannes debout qui ne se touchent que par un coin, et un angle (des bras) la ou la porte tourne, nulle part ailleurs."""
         debout = {p: dict(b[1]) for p, b in TOUT.items() if b[0] == "donjon:vanne_station" and dict(b[1])["axis"] != "y"}
