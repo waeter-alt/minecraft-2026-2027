@@ -589,6 +589,38 @@ public final class DonjonRemiseAZeroTests
           .thenSucceed();
     }
 
+    /**
+     * The group its reset lets in does not wait for the zone a second time: the dungeon's rules run as soon as it is there. Once it
+     * has left, the zone unloads.
+     */
+    @GameTest(template = "empty", batch = INTERRUPTED, timeoutTicks = TIMEOUT)
+    public static void donjon2NEstChargeQueLeTempsDuGroupe(final GameTestHelper helper)
+    {
+        final Trial trial = Trial.start(helper, "donjon_2", STRAY_2);
+        final List<ServerPlayer> next = new ArrayList<>();
+        helper.startSequence()
+          .thenWaitUntil(trial::waitLoaded)
+          .thenExecute(() -> {
+              trial.firstGroup();
+              trial.keep(false);
+              next.add(trial.inPortal());
+              trial.use(next.getFirst());
+              trial.check(!trial.inside(next.getFirst()), "entré sans attendre la remise à zéro");
+          })
+          .thenWaitUntil(() -> trial.check(trial.inside(next.getFirst()), "le groupe suivant n'arrive pas"))
+          .thenExecute(() -> {
+              trial.check(trial.rules(), "les règles du donjon attendent la zone une deuxième fois");
+              next.getFirst().hasChangedDimension();
+              trial.use(next.getFirst());
+              trial.check(!trial.inside(next.getFirst()), "le groupe suivant ne ressort pas");
+          })
+          .thenWaitUntil(() -> {
+              trial.rules();
+              trial.waitUnloaded();
+          })
+          .thenSucceed();
+    }
+
     @GameTest(template = "empty", batch = DEAD, timeoutTicks = TIMEOUT)
     public static void donjon1ResteAuGroupeMortEnsemble(final GameTestHelper helper)
     {
@@ -658,7 +690,7 @@ public final class DonjonRemiseAZeroTests
           .thenSucceed();
     }
 
-    /** In the small room and against the prowler, the fights go on. The green room is already built: its first visit keeps a part of the zone loaded. */
+    /** In the small room and against the prowler, the fights go on: there, the rules look by themselves whether the zone is loaded. The green room is already built: its first visit keeps a part of the zone loaded. */
     @GameTest(template = "empty", batch = FIGHTS, timeoutTicks = TIMEOUT)
     public static void donjon1MourirNeGagneAucunCombat(final GameTestHelper helper)
     {
