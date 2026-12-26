@@ -112,6 +112,16 @@ Et aussi : textes en « ville », tutoiement, aucun lore ni mécanique inventés
 | `client/colony/ClicMurs`, `MursRegle`, `NomVilleScreen`, `RefusFondation`, `BruitDuDebut`, `VilleJoueur` | Clic sur les murs, fenêtre du nom, refus, silence du début, ville du joueur. |
 | `client/catalogue/ChoixStyle`, `CatalogueScreen` ; `client/build/BuildModeScreen`, `PlacementClose` | Style retenu ; étoiles et « Ouvrir » ; mode construction du tuto, « Loin », dock. |
 
+## La ville rivale (usage unique)
+
+`tutorial/Rivale` la mène, `tutorial/Effondrement` la fait tomber. Demande de Duncan (26/12) : bien bâtie, puis détruite.
+
+- **Emplacement** : 18 directions à 300 blocs, une par passage. Le premier terrain régulier et sec est pris, sinon le moins mauvais de l'anneau, et les anneaux suivants si celui-ci n'a que de l'eau ou de la montagne. Jamais rien de bâti dessous. Le tuto n'attend plus un terrain parfait.
+- **Le sol d'abord** : tout le disque de la ville est aplani avant le premier bâtiment (`TerritoireLisse`, zone de la rivale). L'inverse laissait une maison au fond d'un trou et une autre sur une butte.
+- **Toujours les mêmes plans** : style Nordic Spruce, hôtel de ville niveau 2, caserne derrière, deux maisons sur les côtés, muraille à huit côtés. Rien n'est copié sur le joueur. Ne pas prendre un style à caves (les médiévaux).
+- **La fin** : l'hôtel de ville pris, la ville est supprimée tout de suite (droits, habitants, carte), et ses blocs tombent en une vingtaine de secondes. Chaque chute est décidée au départ avec le bloc attendu : un bloc posé par un joueur reste. L'état est enregistré, un redémarrage reprend où il en était.
+- **Vérifier** : `bash tools/monde_accidente.sh rivale` la bâtit sur six terrains réels et la contrôle (`dev/RivaleControle`) ; dans le monde laissé, `/rivale_tombe` fait tomber la ville où l'on se trouve. GameTests : `GrisemontTests`, `RivaleTests`.
+
 ## Données, commandes, config
 
 - `TutorialData` (`SavedData` `interregne_tuto`, monde principal) : par ville (actions, objectifs payés, caisses et objets en attente de place, hors tuto, fini, dernier objectif avancé) ; par joueur (fenêtres ouvertes, conseils vus, passé, fin lue, dernier objectif avancé). Les bâtiments ne sont jamais sauvés : relus sur la ville. Aucune migration des vieilles sauvegardes.

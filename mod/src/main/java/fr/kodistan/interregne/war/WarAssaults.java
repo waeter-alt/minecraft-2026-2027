@@ -131,11 +131,13 @@ public final class WarAssaults
     private static final class SweepJob
     {
         final ServerLevel   level;
+        final int           ville;
         final Deque<BlockPos> remaining;
 
-        SweepJob(final ServerLevel level, final List<BlockPos> blocks)
+        SweepJob(final ServerLevel level, final int ville, final List<BlockPos> blocks)
         {
             this.level = level;
+            this.ville = ville;
             this.remaining = new ArrayDeque<>(blocks);
         }
     }
@@ -150,6 +152,8 @@ public final class WarAssaults
         final IColony        attacker;
         final UUID           commander;
         final List<Integer>  troopIds   = new ArrayList<>();
+        /** The troops' lasting identity, to their current entity id: a troop read back from its chunk gets a new id. */
+        final Map<UUID, Integer> troupes = new HashMap<>();
         final List<BlockPos> targets    = new ArrayList<>();
         final Map<BlockPos, Integer> structure = new HashMap<>();
         final Map<BlockPos, Integer> spTotal   = new HashMap<>();
@@ -392,6 +396,8 @@ public final class WarAssaults
             troop.setColony(defender);
             troop.setEventID(event.getID());
             troop.setSenderColor(fr.kodistan.interregne.colony.ColonyColors.rgb(assault.attacker));
+            // Before it joins the world, which only takes in the troops of a running assault (onJoin)
+            assault.troupes.put(troop.getUUID(), troop.getId());
             level.addFreshEntity(troop);
             // Glowing outline, trackable from afar through walls: setGlowingTag alone doesn't stick, since
             // LivingEntity re-syncs that flag every tick from the real GLOWING effect (absent here, it
@@ -1182,7 +1188,7 @@ public final class WarAssaults
         }
         if (!toSweep.isEmpty())
         {
-            PENDING_SWEEPS.add(new SweepJob(level, new ArrayList<>(toSweep)));
+            PENDING_SWEEPS.add(new SweepJob(level, assault.defender.getID(), new ArrayList<>(toSweep)));
         }
         level.playSound(null, hut, net.minecraft.world.level.block.SoundType.STONE.getBreakSound(),
           net.minecraft.sounds.SoundSource.HOSTILE, 3.0F, 0.6F);
@@ -1354,7 +1360,7 @@ public final class WarAssaults
             }
             if (!toSweep.isEmpty())
             {
-                PENDING_SWEEPS.add(new SweepJob(level, toSweep));
+                PENDING_SWEEPS.add(new SweepJob(level, assault.defender.getID(), toSweep));
             }
             final long loot = takeLoot(assault, level.getServer());
             assault.destroyed++;
@@ -2689,6 +2695,8 @@ public final class WarAssaults
                 end(assault, "", false, server, colony);
             }
         }
+        // Nor does the land, given back to everyone, keep crumbling
+        PENDING_SWEEPS.removeIf(job -> job.ville == colony);
         // Its soldiers at war (marching or fighting) have no garrison to come back to
         fr.kodistan.interregne.garrison.GarrisonRoster.get(server).forgetCampaigns(colony);
     }
@@ -2753,6 +2761,7 @@ public final class WarAssaults
         final int lost = assault.sent - back - homeless;
         assault.marched.clear();
         assault.troopIds.clear();
+        assault.troupes.clear();
         if (assault.defender.getID() != gone)
         {
             for (final var entry : assault.defender.getEventManager().getEvents().values())
@@ -2796,6 +2805,48 @@ public final class WarAssaults
             if (repelled)
             {
                 Diplomacy.assaultRepelled(level.getServer(), assault.attacker, assault.defender, assault.engaged);
+            }
+        }
+    }
+
+    /** Whether a running assault counts this troop as its own; a free troop (no colony) belongs to nobody and stays. */
+    static boolean connue(final AssaultTroop troop)
+    {
+        final Assault assault = BY_DEFENDER.get(colonyOf(troop));
+        return troop.getColony() == null || assault != null && !assault.over && assault.troupes.containsKey(troop.getUUID());
+    }
+
+    /**
+     * A troop unloaded with its chunk comes back under another entity id: its assault follows it, or it would neither count
+     * nor go home, and stay in the town for good. One whose assault ended meanwhile is already home: it does not come back.
+     */
+    @SubscribeEvent
+    public static void onJoin(final net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event)
+    {
+        if (event.getLevel().isClientSide() || !(event.getEntity() instanceof AssaultTroop troop) || WarMarches.isPuppet(troop) || troop.getColony() == null)
+        {
+            return;
+        }
+        if (!connue(troop))
+        {
+            event.setCanceled(true);
+            return;
+        }
+        final Assault assault = BY_DEFENDER.get(colonyOf(troop));
+        final int id = troop.getId();
+        final int avant = assault.troupes.put(troop.getUUID(), id);
+        if (avant != id && assault.troopIds.remove(Integer.valueOf(avant)))
+        {
+            assault.troopIds.add(id);
+            final Marched marched = assault.marched.remove(avant);
+            if (marched != null)
+            {
+                assault.marched.put(id, marched);
+            }
+            final BlockPos stand = assault.standByTroop.remove(avant);
+            if (stand != null)
+            {
+                assault.standByTroop.put(id, stand);
             }
         }
     }
