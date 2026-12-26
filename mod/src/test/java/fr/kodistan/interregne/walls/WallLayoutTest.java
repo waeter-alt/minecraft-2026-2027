@@ -11,6 +11,8 @@ import java.util.Set;
 import java.util.function.IntBinaryOperator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -327,5 +329,25 @@ class WallLayoutTest
         final WallLayout layout = WallLayout.of(points, false, gates, LEVEL, aware, ALWAYS);
         assertEquals(WallLayout.Status.OK, layout.gates().get(0).status());
         assertEquals(0, layout.blocked());
+    }
+
+    @Test
+    void laPremierePorteSeViseDeLoinSurLesPansPossibles()
+    {
+        final List<WallTrace.Point> carre = List.of(new WallTrace.Point(0, 0), new WallTrace.Point(60, 0), new WallTrace.Point(60, 60), new WallTrace.Point(0, 60));
+        final WallLayout layout = WallLayout.of(carre, true, List.of(), WallLevels.of(1), (x, z) -> new Terrain.Probe(70, false, false, true), (x, z) -> true);
+        final WallTrace.Point milieu = new WallTrace.Point(33, 40);
+        assertNull(layout.gateSpot(milieu, List.of()), "une porte de plus ne s'accroche qu'au pied du mur");
+        assertEquals(new WallTrace.Point(33, 60), layout.gateSpot(milieu, List.of(), 256), "la première suit la souris sur le pan le plus proche");
+        assertNull(layout.gateSpot(milieu, List.of(), 15), "pas au-delà de la portée");
+        final List<WallTrace.Point> pans = layout.pans(List.of());
+        assertTrue(pans.contains(new WallTrace.Point(33, 60)));
+        assertFalse(pans.contains(new WallTrace.Point(0, 0)), "pas sur une tour");
+        for (final WallTrace.Point pan : pans)
+        {
+            assertEquals(pan, layout.gateSpot(pan, List.of()), "un pan éclairé prend la porte");
+        }
+        final List<WallTrace.Point> posee = List.of(new WallTrace.Point(33, 60));
+        assertFalse(layout.pans(posee).contains(new WallTrace.Point(35, 60)), "pas contre une autre porte");
     }
 }

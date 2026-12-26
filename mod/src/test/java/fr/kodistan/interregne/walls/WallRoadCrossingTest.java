@@ -552,4 +552,46 @@ class WallRoadCrossingTest
         assertEquals(trace, r.accommodement().points());
         assertEquals(List.of(WallLayout.NOTE_PORTE), r.accommodement().notes());
     }
+
+    /** The planner's rule for this trace, worked out as it aims: the stretches left once the roads have their gates. */
+    private static boolean attendue(final boolean neuve, final List<WallTrace.Point> points, final boolean closed, final List<WallTrace.Point> duJoueur, final Road road)
+    {
+        final Result r = plan(points, closed, duJoueur, road);
+        return WallLayout.porteAttendue(neuve, closed, duJoueur, r.gates(), r.layout().pans(r.gates()));
+    }
+
+    @Test
+    void uneMurailleNeuveEtFermeeAttendLaPorteDuJoueur()
+    {
+        final List<WallTrace.Point> carre = List.of(p(0, 0), p(60, 0), p(60, 60), p(0, 60));
+        final Road aucune = new Road();
+        assertTrue(attendue(true, carre, true, List.of(), aucune));
+        assertTrue(!attendue(true, carre, true, List.of(p(30, 0)), aucune), "sa porte est posée");
+        assertTrue(!attendue(true, carre, false, List.of(), aucune), "un mur ouvert se contourne");
+        assertTrue(!attendue(false, carre, true, List.of(), aucune), "une muraille déjà bâtie garde ses portes");
+        // A road through the north side gets its own gate: the player's is still his to choose
+        final Road route = new Road().line(30, -40, 30, 30);
+        assertEquals(1, plan(carre, true, List.of(), route).gates().size());
+        assertTrue(attendue(true, carre, true, List.of(), route));
+        // Only diagonals, no road: no way through at all, the wall waits (and the planner says no stretch is long enough)
+        final List<WallTrace.Point> losange = List.of(p(0, 0), p(40, 40), p(0, 80), p(-40, 40));
+        assertTrue(plan(losange, true, List.of(), aucune).layout().pans(List.of()).isEmpty());
+        assertTrue(attendue(true, losange, true, List.of(), aucune));
+    }
+
+    @Test
+    void leSeulPanDroitPrisParUneRouteNeBloquePasLaMuraille()
+    {
+        // One straight side just long enough for a gate, a road through its middle; the two other sides are diagonals
+        final List<WallTrace.Point> triangle = List.of(p(0, 0), p(20, 0), p(10, 45));
+        final Road route = new Road().line(10, -40, 10, 12);
+        final Result r = plan(triangle, true, List.of(), route);
+        assertTrue(!r.refused(), r.toString());
+        assertEquals(1, r.gates().size(), r.toString());
+        final WallLayout sansRoute = plan(triangle, true, List.of(), new Road()).layout();
+        assertTrue(!sansRoute.pans(List.of()).isEmpty(), "sans la route, ce pan prend une porte");
+        assertTrue(r.layout().pans(r.gates()).isEmpty(), "la route a pris le seul pan");
+        assertTrue(!attendue(true, triangle, true, List.of(), route), "« Bâtir » est permis");
+        assertTrue(attendue(true, triangle, true, List.of(), new Road()));
+    }
 }

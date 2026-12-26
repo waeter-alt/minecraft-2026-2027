@@ -300,31 +300,6 @@ class WallReglesTest
         assertNull(WallLayout.bestGate(List.of(p(0, 0), p(32, 32)), false, List.of(), LEVEL, flat(), ALWAYS));
     }
 
-    @Test
-    void laPorteVaSurLeCheminPuisDuCoteDeLaRivale()
-    {
-        final List<WallTrace.Point> carre = List.of(p(0, 0), p(60, 0), p(60, 40), p(0, 40));
-        final double[] sud = {10, 90};
-        final WallTrace.Point rivale = WallLayout.bestGate(carre, true, List.of(), LEVEL, flat(), ALWAYS, null, sud);
-        assertNotNull(rivale);
-        assertEquals(40, rivale.z(), "le pan sud, face à la rivale");
-        // Towards the west, a shorter side: it still faces the rival
-        final WallTrace.Point ouest = WallLayout.bestGate(carre, true, List.of(), LEVEL, flat(), ALWAYS, null, new double[] {-1, 0});
-        assertNotNull(ouest);
-        assertEquals(0, ouest.x());
-        // Water all along the south side, no way out there: another side, never no gate
-        final WallLayout.Ground douve = (x, z) -> new Terrain.Probe(70, false, z >= 44 && z <= 48, true);
-        final WallTrace.Point ailleurs = WallLayout.bestGate(carre, true, List.of(), LEVEL, douve, ALWAYS, null, sud);
-        assertNotNull(ailleurs);
-        assertTrue(ailleurs.z() < 40, "pas au bord de l'eau : " + ailleurs);
-        // A path three wide across the north side: the gate stands on its middle, whatever the rival's side
-        final WallTrace.Point surChemin = WallLayout.bestGate(carre, true, List.of(), LEVEL, flat(), ALWAYS, (x, z) -> x >= 14 && x <= 16 && z < 20, sud);
-        assertEquals(p(15, 0), surChemin);
-        // One that only runs along the wall, or stops at it, cuts nothing
-        assertEquals(40, WallLayout.bestGate(carre, true, List.of(), LEVEL, flat(), ALWAYS, (x, z) -> x >= 10 && x <= 50 && z >= 4 && z <= 6, sud).z());
-        assertEquals(40, WallLayout.bestGate(carre, true, List.of(), LEVEL, flat(), ALWAYS, (x, z) -> x >= 14 && x <= 16 && z >= 1 && z < 20, sud).z());
-    }
-
     /** Rises by one every two blocks from this distance on, four in all: no step of two, but four blocks across a gatehouse. */
     private static int pente(final int distance, final int depuis)
     {
@@ -334,24 +309,21 @@ class WallReglesTest
     @Test
     void laPorteNeDebouchePasContreUnTalus()
     {
-        // verif2: the passage is dug down to its lowest ground, and the slope it goes through ends up as a bank at the exit
-        final List<WallTrace.Point> carre = List.of(p(0, 0), p(60, 0), p(60, 40), p(0, 40));
-        final double[] sud = {0, 1};
+        // verif2: the passage is dug down to its lowest ground, and the slope it goes through ends up as a bank at the exit.
+        // Drawn from the south side, so that the gate goes there on flat ground
+        final List<WallTrace.Point> carre = List.of(p(60, 40), p(0, 40), p(0, 0), p(60, 0));
+        assertEquals(40, WallLayout.bestGate(carre, true, List.of(), LEVEL, flat(), ALWAYS).z());
         final WallLayout.Ground talus = (x, z) -> new Terrain.Probe(65 + pente(z, 36), false, false, true);
-        final WallTrace.Point gate = WallLayout.bestGate(carre, true, List.of(), LEVEL, talus, ALWAYS, null, sud);
+        final WallTrace.Point gate = WallLayout.bestGate(carre, true, List.of(), LEVEL, talus, ALWAYS);
         assertNotNull(gate);
         assertTrue(gate.z() < 36, "another side, not against the bank: " + gate);
-        // A path the player laid there does not make it walkable
-        final WallTrace.Point chemin = WallLayout.bestGate(carre, true, List.of(), LEVEL, talus, ALWAYS, (x, z) -> x >= 14 && x <= 16 && z > 20, sud);
-        assertNotNull(chemin);
-        assertTrue(chemin.z() < 36, "not on a path that runs into the bank: " + chemin);
         // A bank ten blocks past the gate is as much in the way
         final WallLayout.Ground loin = (x, z) -> new Terrain.Probe(z >= 53 ? 68 : 65, false, false, true);
-        assertTrue(WallLayout.bestGate(carre, true, List.of(), LEVEL, loin, ALWAYS, null, sud).z() < 40);
+        assertTrue(WallLayout.bestGate(carre, true, List.of(), LEVEL, loin, ALWAYS).z() < 40);
         // Slopes on every side, the east one the gentlest: the gate goes where there is the least to dig
         final WallLayout.Ground partout = (x, z) -> new Terrain.Probe(65 + (x > 56 && z > 5 && z < 35 ? Math.min(2, (x - 56) / 2)
           : Math.max(pente(z, 36), Math.max(pente(-z, -4), pente(-x, -4)))), false, false, true);
-        final WallTrace.Point moindre = WallLayout.bestGate(carre, true, List.of(), LEVEL, partout, ALWAYS, null, sud);
+        final WallTrace.Point moindre = WallLayout.bestGate(carre, true, List.of(), LEVEL, partout, ALWAYS);
         assertNotNull(moindre);
         assertEquals(60, moindre.x(), "the side with the least to dig");
     }

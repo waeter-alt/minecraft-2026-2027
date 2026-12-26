@@ -129,6 +129,43 @@ public final class WallTrace
         version++;
     }
 
+    /**
+     * Takes one tower off, its two neighbours now joined. A trace left with too few towers to stand as it was (two for a
+     * finished one, three for a closed one) goes on being drawn.
+     */
+    public void remove(final int index)
+    {
+        if (index < 0 || index >= points.size())
+        {
+            return;
+        }
+        points.remove(index);
+        closed &= points.size() >= 3;
+        finished &= points.size() >= 2;
+        version++;
+    }
+
+    /**
+     * The whole trace at one moment, for the planner's undo and its draft.
+     */
+    public record Etat(List<Point> points, boolean closed, boolean finished)
+    {
+    }
+
+    public Etat etat()
+    {
+        return new Etat(List.copyOf(points), closed, finished);
+    }
+
+    public void reprendre(final Etat etat)
+    {
+        points.clear();
+        points.addAll(etat.points());
+        closed = etat.closed();
+        finished = etat.finished();
+        version++;
+    }
+
     public void clear()
     {
         points.clear();

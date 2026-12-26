@@ -29,4 +29,13 @@ class PorteMurailleTest
         assertNull(PorteMuraille.porte(MUR, List.of(NORD), -50, 50, 200, 50));
         assertNull(PorteMuraille.porte(MUR, List.of(), 50, -20, 50, 50));
     }
+
+    @Test
+    void uneSeulePorteALOpposeDeLaRivaleMeneDAbordAElle()
+    {
+        // The player sets his gate himself: it may well turn its back on the rival town, here to the south
+        assertEquals(NORD, PorteMuraille.porte(MUR, List.of(NORD), 50, 50, 50, 400), "dans les murs : la flèche mène à la porte");
+        assertNull(PorteMuraille.porte(MUR, List.of(NORD), 50, -5, 50, 400), "sorti : droit sur la rivale");
+        assertNull(PorteMuraille.porte(MUR, List.of(NORD), 130, 50, 50, 400), "et plus jamais vers la porte en faisant le tour");
+    }
 }

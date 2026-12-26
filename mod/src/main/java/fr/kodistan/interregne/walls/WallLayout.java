@@ -275,27 +275,13 @@ public final class WallLayout
     }
 
     /**
-     * Where a gate goes on its own once the trace is finished: the middle of the longest straight stretch that takes
-     * one on dry land, or as near that middle as nothing is in the way. Null when no stretch takes a gate.
+     * A gate for the dev captures and the tests, which have nobody to choose one: the middle of the longest straight
+     * stretch that takes it on dry land, or as near that middle as nothing is in the way. Null when no stretch takes a
+     * gate. Never used on a player's trace: the first gate is his to place.
      */
     @Nullable
     public static WallTrace.Point bestGate(final List<WallTrace.Point> points, final boolean closed, final List<WallTrace.Point> others,
       final WallLevels.Level level, final Ground ground, final Claim claim)
-    {
-        return bestGate(points, closed, others, level, ground, claim, null, null);
-    }
-
-    /**
-     * Same, with what the player already does on foot: a path he laid across the trace takes the gate first; else, among
-     * stretches equally easy to walk up to, the side that looks {@code vers} (a direction, the tutorial's rival town), then the longest.
-     *
-     * @param chemin whether a path lies on this cell, null to look for none
-     * @param vers   x, z of a direction from the town, null for none
-     */
-    @Nullable
-    public static WallTrace.Point bestGate(final List<WallTrace.Point> points, final boolean closed, final List<WallTrace.Point> others,
-      final WallLevels.Level level, final Ground ground, final Claim claim, @Nullable final java.util.function.BiPredicate<Integer, Integer> chemin,
-      @Nullable final double[] vers)
     {
         if (points.size() < 2)
         {
@@ -323,39 +309,7 @@ public final class WallLayout
                 runs.add(new int[] {i, end});
             }
         }
-        final int[] cote = new int[n];
-        if (vers != null)
-        {
-            for (final int[] run : runs)
-            {
-                cote[run[0]] = cote(center, (run[0] + run[1]) / 2, direction(center, (run[0] + run[1]) / 2, closed, bare.towerCells), vers);
-            }
-        }
-        runs.sort((a, b) -> cote[a[0]] != cote[b[0]] ? Integer.compare(cote[a[0]], cote[b[0]]) : Integer.compare(b[1] - b[0], a[1] - a[0]));
-        if (chemin != null)
-        {
-            final int[] traverse = new int[n];
-            final List<Integer> passages = new ArrayList<>();
-            for (int i = 0; i < n; i++)
-            {
-                traverse[i] = fits[i] ? traverse(center.get(i), direction(center, i, closed, bare.towerCells), chemin) : 0;
-                if (traverse[i] > 0)
-                {
-                    passages.add(i);
-                }
-            }
-            passages.sort((a, b) -> Integer.compare(traverse[b], traverse[a]));
-            for (final int i : passages.subList(0, Math.min(passages.size(), ESSAIS_PAR_TRONCON)))
-            {
-                final List<WallTrace.Point> with = new ArrayList<>(others);
-                with.add(center.get(i));
-                if (praticable(bare, i, level, ground)
-                      && of(points, closed, with, level, ground, claim).gates().getLast().status() == Status.OK)
-                {
-                    return center.get(i);
-                }
-            }
-        }
+        runs.sort((a, b) -> Integer.compare(b[1] - b[0], a[1] - a[0]));
         // First a gate one walks through, from the middle of each run outwards
         int essais = 0;
         final List<Integer> auSec = new ArrayList<>();
@@ -444,61 +398,6 @@ public final class WallLayout
         return in;
     }
 
-    /** 0 for a stretch that faces this direction, 1 for one it only skims, 2 for one that turns its back on it. */
-    private static int cote(final List<WallTrace.Point> center, final int i, final int[] u, final double[] vers)
-    {
-        double mx = 0;
-        double mz = 0;
-        for (final WallTrace.Point cell : center)
-        {
-            mx += cell.x();
-            mz += cell.z();
-        }
-        final WallTrace.Point at = center.get(i);
-        double nx = -u[1];
-        double nz = u[0];
-        // Outwards: away from the middle of the trace
-        if (nx * (at.x() - mx / center.size()) + nz * (at.z() - mz / center.size()) < 0)
-        {
-            nx = -nx;
-            nz = -nz;
-        }
-        final double face = (nx * vers[0] + nz * vers[1]) / Math.max(1e-6, Math.hypot(vers[0], vers[1]));
-        return face > 0.5 ? 0 : face > 0 ? 1 : 2;
-    }
-
-    /**
-     * How well a path runs through the wall at this cell: 0 when it does not go on both sides of it, else the more path in
-     * the passage the higher, so that the gate stands on the path's middle.
-     */
-    private static int traverse(final WallTrace.Point at, final int[] u, final java.util.function.BiPredicate<Integer, Integer> chemin)
-    {
-        int dedans = 0;
-        final int[] rangs = new int[2];
-        for (int across = -CHEMIN_LOIN; across <= CHEMIN_LOIN; across++)
-        {
-            boolean rang = false;
-            for (int along = -GATE_HALF; along <= GATE_HALF; along++)
-            {
-                if (chemin.test(at.x() + along * u[0] - across * u[1], at.z() + along * u[1] + across * u[0]))
-                {
-                    rang = true;
-                    dedans += Math.abs(across) <= GATE_HALF ? GATE_HALF + 1 - Math.abs(along) : 0;
-                }
-            }
-            if (rang && across != 0)
-            {
-                rangs[across < 0 ? 0 : 1]++;
-            }
-        }
-        // A path running along the wall shows on a few ranks only
-        return Math.min(rangs[0], rangs[1]) >= CHEMIN_RANGS ? dedans : 0;
-    }
-
-    /** How far on each side of the wall a path is looked for, and how many of these ranks it must be seen on. */
-    private static final int CHEMIN_LOIN = 8;
-    private static final int CHEMIN_RANGS = 6;
-
     /** Whole layouts worked out to find a gate: in all, and on one run. Each reads the entire wall, on the drawing thread. */
     private static final int ESSAIS = 48;
     private static final int ESSAIS_PAR_TRONCON = 8;
@@ -585,6 +484,46 @@ public final class WallLayout
     public WallTrace.Point gateSpot(final WallTrace.Point hover, final List<WallTrace.Point> others)
     {
         return spot(hover, others, 10);
+    }
+
+    /**
+     * Same, up to {@code portee} blocks from the mouse: the first gate is looked for from high above, far from the wall.
+     */
+    @Nullable
+    public WallTrace.Point gateSpot(final WallTrace.Point hover, final List<WallTrace.Point> others, final int portee)
+    {
+        return spot(hover, others, portee * portee);
+    }
+
+    /**
+     * Every cell {@link #gateSpot} can answer, in the order of the trace: the stretches the planner lights up.
+     */
+    public List<WallTrace.Point> pans(final List<WallTrace.Point> others)
+    {
+        final List<WallTrace.Point> pans = new ArrayList<>();
+        for (int i = 0; i < center.size(); i++)
+        {
+            if (direction(center, i, closed, towerCells) != null && clearOf(center.get(i), others))
+            {
+                pans.add(center.get(i));
+            }
+        }
+        return pans;
+    }
+
+    /**
+     * Whether « Bâtir » waits for the player's own gate: a new wall that closes the town in, without one of his. A road's
+     * gate does not count, he has not chosen it; but when it leaves no stretch for his, the wall is built with it alone
+     * rather than never. With neither a stretch nor a road's gate the wall still waits: it has no way through.
+     *
+     * @param duJoueur the gates he placed
+     * @param toutes   his and the roads' ({@link #accommoder})
+     * @param pans     the stretches left for his ({@link #pans}, given {@code toutes})
+     */
+    public static boolean porteAttendue(final boolean neuve, final boolean fermee, final List<WallTrace.Point> duJoueur, final List<WallTrace.Point> toutes,
+      final List<WallTrace.Point> pans)
+    {
+        return neuve && fermee && duJoueur.isEmpty() && (!pans.isEmpty() || toutes.isEmpty());
     }
 
     @Nullable

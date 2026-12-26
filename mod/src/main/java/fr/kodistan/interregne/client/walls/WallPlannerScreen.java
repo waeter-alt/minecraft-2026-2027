@@ -4,7 +4,10 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.minecolonies.api.colony.IColonyView;
 import com.minecolonies.api.colony.buildings.views.IBuildingView;
 import fr.kodistan.interregne.client.ClientTreasury;
+import fr.kodistan.interregne.client.build.GestesVue;
+import fr.kodistan.interregne.client.build.Historique;
 import fr.kodistan.interregne.client.camera.AerialCamera;
+import fr.kodistan.interregne.client.catalogue.CatalogueScreen;
 import fr.kodistan.interregne.client.hut.ColonyHubScreen;
 import fr.kodistan.interregne.client.tutorial.Anchors;
 import fr.kodistan.interregne.economy.Wallet;
@@ -62,6 +65,9 @@ public final class WallPlannerScreen extends Screen
      */
     @Nullable
     private WallTrace.Point heldGate;
+    /** Its place among the gates, and how far the mouse went with it: a plain click leaves it where it stands. */
+    private int heldIndex;
+    private double heldTravel;
     private long lastClick;
     @Nullable
     private WallTrace.Point lastClickAt;
@@ -131,11 +137,8 @@ public final class WallPlannerScreen extends Screen
     private WallLayout layout;
     private String layoutKey = "";
 
-    /**
-     * The commands list, opened or closed with H; null follows the window size.
-     */
-    @Nullable
-    private Boolean helpOpen;
+    /** The « Raccourcis » drawer is open: it takes the panel, the figures come back when it folds. */
+    private boolean helpOpen;
     /**
      * The information panel folded into a small tab.
      */
@@ -173,17 +176,55 @@ public final class WallPlannerScreen extends Screen
     @Nullable
     private String refusServeur;
     private String refusKey = "";
-    /**
-     * Whether the finished trace has any stretch a gate fits on, for the trace it was worked out on.
-     */
-    private boolean places = true;
-    private String placesKey = "";
+    /** The stretches left for a gate of the player's, worked out with {@link #committed}. */
+    private List<WallTrace.Point> pans = List.of();
     /**
      * Dev captures only: a mock-up, cut off from the colony's real wall, with this much money.
      */
     private boolean maquette;
     @Nullable
     private Long maquetteBourse;
+    /** Dev captures only: the ground « under the mouse » while a gate is aimed. */
+    @Nullable
+    private WallTrace.Point maquetteSouris;
+
+    /** What Ctrl+Z gives back: the player's own drawing, never the step he is at. */
+    private record Plan(WallTrace.Etat trace, List<WallTrace.Point> gates)
+    {
+    }
+
+    /** Ctrl+Z and Ctrl+Y over what has not been sent; emptied whenever the server's wall is loaded ({@link #adopt}). */
+    private Historique<Plan> historique = new Historique<>();
+    private final GestesVue.SuiviTouches touches = new GestesVue.SuiviTouches();
+    /** When the trace was last finished and where the mouse last clicked then ({@link #clicRetenu}). */
+    private long finiA;
+    private double finiX;
+    private double finiY;
+    private double clicX;
+    private double clicY;
+
+    /**
+     * A town's planner as it was left for the catalogue: the same screen, or a new one (« Murailles » in the catalogue, back
+     * after placing a building), takes it up again with its view.
+     */
+    private record Brouillon(Plan plan, boolean gateMode, boolean retouche, boolean upgrade, Historique<Plan> historique,
+      @Nullable fr.kodistan.interregne.network.WallSyncPayload muraille, double x, double z, float yaw, float pitch, double recul)
+    {
+    }
+
+    /** By town (RegionalTreasury.keyOf). */
+    private static final java.util.Map<String, Brouillon> BROUILLONS = new java.util.HashMap<>();
+
+    static
+    {
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut.class,
+          event -> BROUILLONS.clear());
+    }
+
+    /** This screen is under the catalogue, and comes back with its draft. */
+    private boolean auCatalogue;
+    /** The trace's version when the screen was made: past it, a dev capture drew something the draft must not replace. */
+    private final int versionOuverture;
 
     private record Button(int x, int y, int width, int height, Runnable action)
     {
@@ -199,6 +240,7 @@ public final class WallPlannerScreen extends Screen
         this.townHall = townHall;
         this.colony = townHall.getColony();
         adopt(ClientWalls.of(colony));
+        versionOuverture = trace.version();
     }
 
     /**
@@ -228,8 +270,9 @@ public final class WallPlannerScreen extends Screen
     {
         existing = wall;
         upgrade = false;
-        dragging = -1;
-        heldGate = null;
+        lacherGestes();
+        // Ctrl+Z never goes back on what the server has taken
+        historique.vider();
         trace.clear();
         gates.clear();
         layoutKey = "";
@@ -350,7 +393,7 @@ public final class WallPlannerScreen extends Screen
      * {@code vide}, {@code trace} (two points), {@code sans-porte}, {@code aucune-place} (too short for a gate),
      * {@code diagonale}, {@code obstacles}, {@code offerte} (one gate: nothing to pay), {@code offerte-portes} (three
      * gates: two to pay), {@code payant}, {@code trop-cher}, {@code refus}, {@code porte-seule} (a square just closed:
-     * the gate sets itself), {@code limite} (a click past the town's limit, brought back onto it).
+     * the first gate follows the mouse, played by a point of the ground), {@code limite} (a click past the town's limit, brought back onto it).
      */
     public static void openMaquette(final IBuildingView townHall, final String cas)
     {
@@ -499,9 +542,14 @@ public final class WallPlannerScreen extends Screen
         }
         if (!cas.equals("porte-seule"))
         {
-            // A mock-up shows its moment as it is given: only « porte-seule » lets the planner set the gate itself
+            // A mock-up shows its moment as it is given: only « porte-seule » goes through the end of the trace as a player does
             screen.wasDone = screen.trace.done();
             screen.gateMode = screen.trace.done() && screen.gates.isEmpty();
+        }
+        else
+        {
+            // The mouse of a capture rests anywhere: a point of the square stands in for it, nearer its south side
+            screen.maquetteSouris = new WallTrace.Point(nw.x() + side / 2 + 3, nw.z() + side - 10);
         }
         if (cas.equals("choisie"))
         {
@@ -598,7 +646,7 @@ public final class WallPlannerScreen extends Screen
         }
         if (cas.startsWith("tour-"))
         {
-            // A beginner's enclosure: a square around the town hall, its gate set by the planner as for a player.
+            // A beginner's enclosure: a square around the town hall, with a gate set for him.
             // « tour-vrai-N » is the real planner (the server's offer, the player's own purse); « tour-bati-N » then
             // sends it: the server's own verdict shows on the screen (a site, or its refusal)
             final boolean bati = cas.startsWith("tour-bati-");
@@ -684,7 +732,7 @@ public final class WallPlannerScreen extends Screen
             net.minecraft.client.Minecraft.getInstance().setScreen(screen);
             if (bati)
             {
-                // The gate sets itself at the first frame; the order goes once it has
+                // An open trace needs no gate: the order goes at the first frame
                 screen.batirDesQuePret = true;
             }
             return;
@@ -1109,8 +1157,10 @@ public final class WallPlannerScreen extends Screen
     @Override
     protected void init()
     {
+        touches.amorcer(this::enfoncee);
         if (!WallPlanner.active())
         {
+            final Brouillon brouillon = reprendreBrouillon();
             // Straight (north up, hardly tilted) and far enough back for the whole town and its limit to be in the
             // picture: the first tower goes where the player sees his town end, not where his character happened to look
             final List<int[]> limite = colonyBorder();
@@ -1142,8 +1192,17 @@ public final class WallPlannerScreen extends Screen
                     pitch = VUE_PITCH;
                 }
             }
-            WallPlanner.start(at, NORD, townHall.getPosition(), RANGE);
-            AerialCamera.cadrer(NORD, pitch, recul, plafond);
+            if (brouillon != null)
+            {
+                // Back from the catalogue: the view he left, not the whole town again
+                WallPlanner.start(BlockPos.containing(brouillon.x(), townHall.getPosition().getY(), brouillon.z()), brouillon.yaw(), townHall.getPosition(), RANGE);
+                AerialCamera.cadrer(brouillon.yaw(), brouillon.pitch(), brouillon.recul(), Math.max(plafond, brouillon.recul()));
+            }
+            else
+            {
+                WallPlanner.start(at, NORD, townHall.getPosition(), RANGE);
+                AerialCamera.cadrer(NORD, pitch, recul, plafond);
+            }
             WallPlanner.border(limite);
             borderAge = 0;
             if (!vueReglee)
@@ -1213,18 +1272,76 @@ public final class WallPlannerScreen extends Screen
         }
     }
 
+    private String cle()
+    {
+        return fr.kodistan.interregne.economy.RegionalTreasury.keyOf(colony.getDimension(), colony.getID());
+    }
+
+    /**
+     * Tab: the catalogue over the planner, which keeps the drawing and the view for when he comes back.
+     */
+    private void ouvrirCatalogue()
+    {
+        if (!maquette)
+        {
+            // The camera says where it stands, not what it looks at: back along the view to the ground
+            final net.minecraft.world.phys.Vec3 oeil = AerialCamera.position();
+            final double yaw = Math.toRadians(AerialCamera.yaw());
+            final double horizontal = Math.cos(Math.toRadians(AerialCamera.pitch())) * AerialCamera.distance();
+            BROUILLONS.put(cle(), new Brouillon(plan(), gateMode, retouche, upgrade, historique, existing, oeil.x - Math.sin(yaw) * horizontal,
+              oeil.z + Math.cos(yaw) * horizontal, AerialCamera.yaw(), AerialCamera.pitch(), AerialCamera.distance()));
+        }
+        auCatalogue = true;
+        lacherGestes();
+        CatalogueScreen.open(minecraft.player.blockPosition(), this);
+    }
+
+    /**
+     * Takes up the town's draft, or null when there is none for this screen, or when the wall has changed since: it would
+     * overwrite the real one.
+     */
+    @Nullable
+    private Brouillon reprendreBrouillon()
+    {
+        if (maquette || !auCatalogue && (upgrade || trace.version() != versionOuverture))
+        {
+            return null;
+        }
+        auCatalogue = false;
+        final Brouillon brouillon = BROUILLONS.remove(cle());
+        final fr.kodistan.interregne.network.WallSyncPayload live = ClientWalls.of(colony);
+        if (brouillon == null || !java.util.Objects.equals(brouillon.muraille(), live) || !java.util.Objects.equals(existing, live))
+        {
+            return null;
+        }
+        historique = brouillon.historique();
+        setUpgrade(brouillon.upgrade());
+        reprendre(brouillon.plan());
+        gateMode = brouillon.gateMode();
+        retouche = brouillon.retouche();
+        return brouillon;
+    }
+
+    private boolean enfoncee(final int touche)
+    {
+        return InputConstants.isKeyDown(minecraft.getWindow().getWindow(), touche);
+    }
+
     @Override
     public void removed()
     {
+        touches.vider();
         WallPlanner.stop();
         WallPlanner.own(List.of());
         WallPlanner.fresh(false);
         minecraft.options.hideGui = hiddenGui;
     }
 
+    /** Leaving for good (Escape, « Quitter »): the draft goes with it. */
     @Override
     public void onClose()
     {
+        BROUILLONS.remove(cle());
         ColonyHubScreen.openWalls(townHall);
     }
 
@@ -1248,6 +1365,7 @@ public final class WallPlannerScreen extends Screen
         final long now = Util.getMillis();
         final double seconds = Math.min(0.1, (now - lastFrame) / 1000.0);
         lastFrame = now;
+        touches.purger(this::enfoncee);
         steer(seconds);
         aim(mouseX, mouseY);
         if (layout != fautifDe)
@@ -1268,7 +1386,6 @@ public final class WallPlannerScreen extends Screen
                 // A building appeared, grew or came into view: the wall is laid out again around it
                 layoutKey = "";
                 committedKey = "";
-                placesKey = "";
             }
         }
         buttons.clear();
@@ -1285,6 +1402,7 @@ public final class WallPlannerScreen extends Screen
             batirDesQuePret = false;
             build();
         }
+        renderPans(graphics);
         renderPanel(graphics, mouseX, mouseY);
         renderDemolish(graphics, mouseX, mouseY);
         renderActions(graphics, mouseX, mouseY);
@@ -1446,7 +1564,7 @@ public final class WallPlannerScreen extends Screen
     private boolean held(final KeyMapping key)
     {
         final InputConstants.Key bound = key.getKey();
-        return bound.getType() == InputConstants.Type.KEYSYM && InputConstants.isKeyDown(minecraft.getWindow().getWindow(), bound.getValue());
+        return bound.getType() == InputConstants.Type.KEYSYM && enfoncee(bound.getValue()) && !touches.consommee(bound.getValue());
     }
 
     /**
@@ -1455,6 +1573,11 @@ public final class WallPlannerScreen extends Screen
     private void aim(final int mouseX, final int mouseY)
     {
         final fr.kodistan.interregne.network.WallSyncPayload live = ClientWalls.of(colony);
+        if (!maquette && live != existing && java.util.Objects.equals(live, existing))
+        {
+            // Sent again unchanged: nothing to load, and the player's drawing stays
+            existing = live;
+        }
         if (!maquette && live != existing && dragging < 0 && heldGate == null)
         {
             // The server's wall changed (a site started or ended): show it as it now stands
@@ -1497,7 +1620,7 @@ public final class WallPlannerScreen extends Screen
         }
         if (gateMode)
         {
-            aimGate(overUi ? null : WallPlanner.pick(mouseX / (double) width, mouseY / (double) height));
+            aimGate(maquetteSouris != null ? maquetteSouris : overUi ? null : WallPlanner.pick(mouseX / (double) width, mouseY / (double) height));
             return;
         }
         gateSpot = null;
@@ -1677,6 +1800,7 @@ public final class WallPlannerScreen extends Screen
             avisKey = shapeKey();
             return;
         }
+        noter();
         trace.clear();
         gates.clear();
         selected = -1;
@@ -1800,65 +1924,45 @@ public final class WallPlannerScreen extends Screen
     }
 
     /**
-     * The trace has just been finished: its gate sets itself in the middle of the best straight stretch (the player
-     * may move it at step 2) and the planner goes on to step 3. When no stretch takes a gate, a closed trace says so
-     * at step 2; an open one needs none.
+     * The trace has just been finished. Nothing is set for the player: a wall that waits for its first gate goes to step 2,
+     * where the gate follows his mouse; any other goes on to step 3.
      */
     private void finDuTrace()
     {
         retouche = false;
-        if (gateCount() > 0)
-        {
-            gateMode = false;
-            return;
-        }
-        final WallTrace.Point seule = WallLayout.bestGate(trace.points(), trace.closed(), List.of(), level, WallPlanner::probe, this::inColony,
-          WallPlannerScreen::chemin, versLaRivale());
-        if (seule != null)
-        {
-            gates.add(seule);
-        }
-        gateMode = seule == null && trace.closed();
+        gateMode = porteManque();
+        finiA = Util.getMillis();
+        finiX = clicX;
+        finiY = clicY;
     }
 
-    /** A path on the ground here, outside the buildings: one the player laid, or that was there before him. */
-    private static boolean chemin(final int x, final int z)
+    /** How long, and how far in interface pixels, a click after the end of the trace may still be the one that ended it. */
+    private static final long DOUBLE_CLIC = 500;
+    private static final double DOUBLE_CLIC_PIXELS = 8;
+
+    /**
+     * A double click on the first tower closes the trace with its first click: the second one must not set a gate, nor press
+     * the button that has just come under the mouse. Either the time or the way the mouse went is enough to mean another click.
+     */
+    private boolean clicRetenu(final double mouseX, final double mouseY)
     {
-        final net.minecraft.world.level.Level monde = net.minecraft.client.Minecraft.getInstance().level;
-        final fr.kodistan.interregne.walls.Terrain.Probe sol = WallPlanner.probe(x, z);
-        if (monde == null || !sol.loaded() || sol.blocked())
-        {
-            return false;
-        }
-        return monde.getBlockState(new BlockPos(x, sol.ground(), z)).is(net.minecraft.world.level.block.Blocks.DIRT_PATH)
-                 || monde.getBlockState(new BlockPos(x, sol.ground() + 1, z)).is(net.minecraft.world.level.block.Blocks.DIRT_PATH);
+        return Util.getMillis() - finiA < DOUBLE_CLIC && Math.hypot(mouseX - finiX, mouseY - finiY) < DOUBLE_CLIC_PIXELS;
     }
 
     /**
-     * Which way the tutorial's rival town lies, null without one. The wall is asked for before the rival is founded: until
-     * then, the way {@code Rivale.emplacement} tries first, straight away from the imperial city.
+     * Whether « Bâtir » waits for a gate. A new wall waits for the player's own ({@link WallLayout#porteAttendue}); one that
+     * stands keeps to the older rule, any way through will do.
      */
-    @Nullable
-    private double[] versLaRivale()
+    private boolean porteManque()
     {
-        final fr.kodistan.interregne.network.RivaleSyncPayload rivale = fr.kodistan.interregne.network.RivaleSyncPayload.lastReceived;
-        if (!fr.kodistan.interregne.client.tutorial.ClientTutorial.actif() || rivale.phase() == fr.kodistan.interregne.network.RivaleSyncPayload.DETRUITE)
+        // The gate he is moving is still his
+        if (!trace.closed() || !gates.isEmpty() || heldGate != null)
         {
-            return null;
+            return false;
         }
-        final BlockPos centre = townHall.getPosition();
-        if (rivale.pos() != 0L)
-        {
-            final BlockPos pos = BlockPos.of(rivale.pos());
-            return new double[] {pos.getX() - centre.getX(), pos.getZ() - centre.getZ()};
-        }
-        final fr.kodistan.interregne.music.CityZone cite = fr.kodistan.interregne.client.music.ClientMusic.cityZone();
-        if (cite == null)
-        {
-            return null;
-        }
-        final double[] b = cite.bounds();
-        return new double[] {centre.getX() - (b[0] + b[2]) / 2, centre.getZ() - (b[1] + b[3]) / 2};
+        committed();
+        final List<WallTrace.Point> toutes = withCrossings(trace.points(), true);
+        return existing == null ? WallLayout.porteAttendue(true, true, gates, toutes, pans) : toutes.isEmpty();
     }
 
     /**
@@ -1925,6 +2029,7 @@ public final class WallPlannerScreen extends Screen
         }
         if (bestCell != null && !points.contains(bestCell))
         {
+            noter();
             trace.insert(best + 1, bestCell);
         }
     }
@@ -1950,8 +2055,79 @@ public final class WallPlannerScreen extends Screen
         return best;
     }
 
+    /** How far from the mouse the first gate is looked for, in blocks: the whole town. The next ones, paid, only by the wall. */
+    private static final int PORTEE_PREMIERE = 256;
+
     /**
-     * In gate mode: the gate would go on the straight stretch nearest the mouse; the layout shows it as a preview.
+     * The finished wall as its gates stand, without the one under the mouse, and the stretches left for another.
+     */
+    private WallLayout committed()
+    {
+        final List<WallTrace.Point> all = withCrossings(trace.points(), trace.closed());
+        final String key = trace.version() + "|" + all + "|" + target() + "|" + ClientRoads.version();
+        if (committed == null || !key.equals(committedKey))
+        {
+            committedKey = key;
+            committed = WallLayout.of(accommode(trace.points(), trace.closed()).points(), trace.closed(), all, level, WallPlanner::probe, this::inColony, forgive());
+            pans = committed.pans(all);
+            creteDesPans = null;
+        }
+        return committed;
+    }
+
+    /** The crest of the wall along {@link #pans}, {x, y, z}; null until drawn. */
+    @Nullable
+    private List<double[]> creteDesPans;
+    private static final int PAN = 0xE0FFD133;
+
+    /**
+     * While the first gate is to be placed: a gold line along every stretch that takes it. From above, the wall's ghost
+     * alone does not tell a straight stretch long enough from the others.
+     */
+    private void renderPans(final GuiGraphics graphics)
+    {
+        if (!gateMode || !gates.isEmpty() || building())
+        {
+            return;
+        }
+        final WallLayout shown = committed();
+        if (creteDesPans == null)
+        {
+            final java.util.Map<Long, Integer> tops = new java.util.HashMap<>();
+            for (final WallLayout.Column column : shown.columns())
+            {
+                tops.put(WallRegistryCell.of(column.x(), column.z()), column.top());
+            }
+            creteDesPans = new ArrayList<>();
+            for (final WallTrace.Point cell : pans)
+            {
+                final Integer top = tops.get(WallRegistryCell.of(cell.x(), cell.z()));
+                creteDesPans.add(new double[] {cell.x() + 1, (top != null ? top : WallPlanner.probe(cell.x(), cell.z()).ground() + level.height()) + 1.5, cell.z() + 1});
+            }
+        }
+        double[] avant = null;
+        double[] ecranAvant = null;
+        for (final double[] cell : creteDesPans)
+        {
+            final double[] at = gui(cell[0], cell[1], cell[2]);
+            if (at != null && ecranAvant != null && Math.abs(cell[0] - avant[0]) + Math.abs(cell[2] - avant[2]) <= 1)
+            {
+                final int pas = (int) Math.ceil(Math.max(Math.abs(at[0] - ecranAvant[0]), Math.abs(at[1] - ecranAvant[1])));
+                // A cell close to the camera may be drawn very large: no more points than the screen has
+                for (int k = 0; k < Math.min(pas, width); k++)
+                {
+                    final int x = (int) Math.round(ecranAvant[0] + (at[0] - ecranAvant[0]) * k / pas);
+                    final int y = (int) Math.round(ecranAvant[1] + (at[1] - ecranAvant[1]) * k / pas);
+                    graphics.fill(x, y, x + 2, y + 2, PAN);
+                }
+            }
+            avant = cell;
+            ecranAvant = at;
+        }
+    }
+
+    /**
+     * In gate mode: the gate would go on the straight stretch nearest the mouse (the first one, from anywhere); the layout shows it as a preview.
      */
     private void aimGate(@Nullable final WallTrace.Point hover)
     {
@@ -1959,14 +2135,10 @@ public final class WallPlannerScreen extends Screen
         closing = false;
         finishing = false;
         gateHover = hover;
+        final WallLayout committed = committed();
         final List<WallTrace.Point> all = withCrossings(trace.points(), trace.closed());
-        final String committedKey = trace.version() + "|" + all + "|" + target();
-        if (committed == null || !committedKey.equals(this.committedKey))
-        {
-            this.committedKey = committedKey;
-            committed = WallLayout.of(accommode(trace.points(), trace.closed()).points(), trace.closed(), all, level, WallPlanner::probe, this::inColony, forgive());
-        }
-        gateSpot = hover == null || committed.ownGates() >= WallLevels.MAX_GATES || committed.gateAt(hover) != null ? null : committed.gateSpot(hover, all);
+        gateSpot = hover == null || committed.ownGates() >= WallLevels.MAX_GATES || committed.gateAt(hover) != null ? null
+                     : gates.isEmpty() ? committed.gateSpot(hover, all, PORTEE_PREMIERE) : committed.gateSpot(hover, all);
         final String key = trace.version() + "|gate|" + gateSpot + "|" + all + "|" + target();
         if (!key.equals(layoutKey))
         {
@@ -2202,26 +2374,6 @@ public final class WallPlannerScreen extends Screen
         final int pad = 10;
         final int row = 12;
         final int inner = panelW - 2 * pad;
-        final List<String[]> help = gateMode ? List.of(
-          new String[] {"Clic sur un pan", "poser une porte"},
-          new String[] {"Glisser une porte", "la déplacer"},
-          new String[] {"Clic droit porte", "la retirer"},
-          new String[] {"G", "tracé"},
-          new String[] {keys(), "se déplacer"},
-          new String[] {"Molette", "zoom"},
-          new String[] {"Clic droit glissé", "pivoter"}) : List.of(
-          new String[] {"Clic au sol", "poser une tour"},
-          new String[] {"Clic 1ʳᵉ tour", "fermer"},
-          new String[] {"Clic dernière tour", "finir"},
-          new String[] {"Clic droit", "annuler"},
-          new String[] {"Clic tour puis sol", "déplacer"},
-          new String[] {"Glisser une tour", "déplacer"},
-          new String[] {"Double clic sur un pan", "tour"},
-          new String[] {"G", "portes"},
-          new String[] {keys(), "se déplacer"},
-          new String[] {"Molette", "zoom"},
-          new String[] {"Clic droit glissé", "pivoter"},
-          new String[] {"Maj + clic", "angle libre"});
         final int blocked = layout == null || forgiving() ? 0 : layout.blocked();
         final List<String> roads = roadLines();
         // What the game changed in the trace to let the roads through, said before the player pays for it
@@ -2237,37 +2389,34 @@ public final class WallPlannerScreen extends Screen
                 noteColors.add(note.equals(WallLayout.NOTE_ROUGE) ? 0xFFB03A2E : Palette.INK);
             }
         }
-        final boolean showHelp = helpOpen != null && helpOpen;
-        if (showHelp)
+        if (helpOpen)
         {
-            // The commands take the whole panel, the figures come back with H: every line whole, at any window size.
-            // A line too long for one row puts its effect on the next
+            // The shortcuts take the whole panel, the figures come back when it folds: every line whole, at any window
+            // size. A line too long for one row puts its effect on the next
+            final List<GestesVue.Ligne> help = raccourcis();
             final int helpRow = 10;
             int rows = 0;
-            for (final String[] line : help)
+            for (final GestesVue.Ligne line : help)
             {
-                rows += font.width(line[0]) + 8 + font.width(line[1]) <= inner ? 1 : 2;
+                rows += font.width(line.touches()) + 8 + font.width(line.effet()) <= inner ? 1 : 2;
             }
-            final int height = pad + 10 + 6 + rows * helpRow + 4 + helpRow + pad - 4;
+            final int height = pad + 10 + 6 + rows * helpRow + pad - 4;
             panelX1 = x + panelW;
             panelY1 = y + height;
             Ui.plate(graphics, x, y, x + panelW, y + height, translucent(Palette.PANEL), Palette.EDGE, translucent(Palette.PAPER_LIGHT));
             int hy = y + pad;
-            graphics.drawString(font, Ui.fitBold(font, "Commandes", inner), x + pad, hy, Palette.INK, false);
+            tiroir(graphics, mouseX, mouseY, x, hy, panelW, pad);
             hy += 10 + 6;
-            for (final String[] line : help)
+            for (final GestesVue.Ligne line : help)
             {
-                graphics.drawString(font, line[0], x + pad, hy, Palette.INK, false);
-                if (font.width(line[0]) + 8 + font.width(line[1]) > inner)
+                graphics.drawString(font, line.touches(), x + pad, hy, Palette.INK, false);
+                if (font.width(line.touches()) + 8 + font.width(line.effet()) > inner)
                 {
                     hy += helpRow;
                 }
-                graphics.drawString(font, line[1], x + pad + inner - font.width(line[1]), hy, Palette.MUTED, false);
+                graphics.drawString(font, line.effet(), x + pad + inner - font.width(line.effet()), hy, Palette.MUTED, false);
                 hy += helpRow;
             }
-            hy += 4;
-            graphics.drawString(font, "H", x + pad, hy, Palette.INK, false);
-            graphics.drawString(font, "infos", x + pad + 12, hy, Palette.MUTED, false);
             return;
         }
         final boolean batiment = layout != null && layout.causes()[WallLayout.BATIMENT] > 0;
@@ -2327,8 +2476,42 @@ public final class WallPlannerScreen extends Screen
         ty += 5;
         graphics.fill(x + pad, ty, x + pad + inner, ty + 1, 0x30000000);
         ty += 1 + 7;
-        graphics.drawString(font, "H", x + pad, ty, Palette.INK, false);
-        graphics.drawString(font, Ui.fit(font, "commandes", inner - 14), x + pad + 12, ty, Palette.MUTED, false);
+        tiroir(graphics, mouseX, mouseY, x, ty, panelW, pad);
+    }
+
+    /** The « Raccourcis » line of the panel, as in the building view: a click opens the drawer or folds it. */
+    private void tiroir(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int panelW, final int pad)
+    {
+        final int color = Ui.inside(mouseX, mouseY, x, y - 4, panelW, 16) ? Palette.INK : Palette.MUTED;
+        graphics.drawString(font, "Raccourcis", x + pad, y, color, false);
+        graphics.drawString(font, helpOpen ? "v" : ">", x + panelW - pad - font.width(">"), y, color, false);
+        fr.kodistan.interregne.client.dev.PlayDriver.seen("Raccourcis", x, y - 4, panelW, 16, true);
+        buttons.add(new Button(x, y - 4, panelW, 16, () -> helpOpen = !helpOpen));
+    }
+
+    /**
+     * The shortcuts that apply now, read in the views' one table ({@link GestesVue}); what Escape does also depends on the
+     * wall that stands, and Enter only builds when the button is green.
+     */
+    private List<GestesVue.Ligne> raccourcis()
+    {
+        final GestesVue.Etat etat = building() ? GestesVue.Etat.MURAILLE_EN_CHANTIER : selected >= 0 ? GestesVue.Etat.TOUR_CHOISIE
+                                      : trace.isEmpty() ? GestesVue.Etat.MURAILLE_VIDE : !trace.done() ? GestesVue.Etat.TRACE
+                                      : gateMode ? GestesVue.Etat.PORTES : retouche ? GestesVue.Etat.RETOUCHE : GestesVue.Etat.MURAILLE_PRETE;
+        final List<GestesVue.Ligne> lignes = new ArrayList<>();
+        for (final GestesVue.Ligne ligne : GestesVue.lignes(etat, 0, keys().trim()))
+        {
+            if (ligne.touches().equals("Échap"))
+            {
+                lignes.add(new GestesVue.Ligne("Échap", selected >= 0 ? "Lâcher la tour" : building() ? "Quitter" : pas() > 1 ? "Étape précédente"
+                                                           : existing == null && !trace.isEmpty() ? "Tout effacer" : "Quitter"));
+            }
+            else if (pretTuto || !ligne.touches().equals("Entrée"))
+            {
+                lignes.add(ligne);
+            }
+        }
+        return lignes;
     }
 
     /**
@@ -2468,7 +2651,7 @@ public final class WallPlannerScreen extends Screen
                                 : causes[WallLayout.HORS_VILLE] > 0 ? "Le tracé sort de la limite de ta ville, en orange. " + DEPLACER + ", à l'intérieur."
                                 : causes[WallLayout.PORTE] > 0 ? "Une porte ne tient pas à sa place, en rouge. Au pas 2, glisse-la sur un pan droit, ou clic droit pour la retirer."
                                 // Only a wall that closes the town in needs a way through: an open one is walked round
-                                : gateCount() == 0 && trace.closed() ? !placePourPorte() ? AUCUN_PAN + " : il en faut un tout droit, nord-sud ou est-ouest, de " + panPourPorte() + " blocs."
+                                : porteManque() ? pans.isEmpty() ? AUCUN_PAN + " : il en faut un tout droit, nord-sud ou est-ouest, de " + panPourPorte() + " blocs."
                                                        : gateMode ? SANS_PORTE_ICI
                                                        : SANS_PORTE
                                 : !affordable ? offerte ? "Il te manque " + (cost - money) + " Couronnes : au pas 2, clic droit sur une porte pour la retirer."
@@ -2482,7 +2665,11 @@ public final class WallPlannerScreen extends Screen
         // the main button offers that click instead (and « Bâtir » comes back after it)
         final String ordre = PAS_FINI.equals(raison) ? "Finir le tracé" : SANS_PORTE.equals(raison) ? "Placer une porte"
                                : raison != null && raison.startsWith(AUCUN_PAN) ? "Reprendre le tracé" : null;
-        final Runnable geste = PAS_FINI.equals(raison) ? trace::finish : SANS_PORTE.equals(raison) ? () -> allerAuPas(2) : () -> {
+        final Runnable geste = PAS_FINI.equals(raison) ? () -> {
+            noter();
+            trace.finish();
+        } : SANS_PORTE.equals(raison) ? () -> allerAuPas(2) : () -> {
+            noter();
             allerAuPas(1);
             trace.undo();
             visee = null;
@@ -2532,7 +2719,12 @@ public final class WallPlannerScreen extends Screen
             graphics.drawString(font, price, cx, ty, ready ? Palette.GREEN_TEXT : affordable ? Palette.MUTED : Palette.RED, false);
         }
         fr.kodistan.interregne.client.dev.PlayDriver.seen(build, bx, y, buildW, buttonH, ready || ordre != null);
-        buttons.add(new Button(bx, y, buildW, buttonH, ready ? this::build : ordre != null ? geste : () -> { }));
+        buttons.add(new Button(bx, y, buildW, buttonH, ready ? () -> {
+            if (!clicRetenu(clicX, clicY))
+            {
+                build();
+            }
+        } : ordre != null ? geste : () -> { }));
         Anchors.mark(Anchors.WALL_PLAN_BUILD, bx, y, buildW, buttonH);
         pretTuto = ready;
         right = bx - 6;
@@ -2571,9 +2763,10 @@ public final class WallPlannerScreen extends Screen
             Ui.button(graphics, font, ex, y, clearW, buttonH, clear, existing == null ? Ui.ButtonStyle.SECONDARY : Ui.ButtonStyle.DANGER, true,
               Ui.inside(mouseX, mouseY, ex, y, clearW, buttonH));
             buttons.add(new Button(ex, y, clearW, buttonH, () -> {
-                trace.clear();
-                gates.clear();
-                selected = -1;
+                if (!clicRetenu(clicX, clicY))
+                {
+                    toutEffacer();
+                }
             }));
         }
         else if (existing == null && trace.isEmpty() && !building())
@@ -2643,36 +2836,6 @@ public final class WallPlannerScreen extends Screen
     }
 
     /**
-     * Whether the finished trace has a stretch a gate fits on (straight, clear of the towers). A trace without one can
-     * never be built: the reason line says so instead of asking for a gate that has nowhere to go.
-     */
-    private boolean placePourPorte()
-    {
-        if (!trace.done() || layout == null)
-        {
-            return true;
-        }
-        final String key = trace.version() + "|" + target();
-        if (!key.equals(placesKey))
-        {
-            placesKey = key;
-            places = false;
-            final List<WallTrace.Point> points = trace.points();
-            final int n = points.size();
-            final int stretches = trace.closed() ? n : n - 1;
-            for (int i = 0; i < stretches && !places; i++)
-            {
-                final List<WallTrace.Point> cells = WallTrace.line(points.get(i), points.get((i + 1) % n));
-                for (int k = 0; k < cells.size() && !places; k += 2)
-                {
-                    places = layout.gateSpot(cells.get(k), List.of()) != null;
-                }
-            }
-        }
-        return places;
-    }
-
-    /**
      * The step the player is at: 1 tracing (or touching the trace up), 2 placing gates, 3 ready to build.
      */
     private int pas()
@@ -2686,8 +2849,164 @@ public final class WallPlannerScreen extends Screen
         {
             return;
         }
+        selected = -1;
         gateMode = pas == 2;
         retouche = pas == 1;
+    }
+
+    // --- Undo ---
+
+    private Plan plan()
+    {
+        return new Plan(trace.etat(), List.copyOf(gates));
+    }
+
+    /** Just before a gesture that changes the drawing. */
+    private void noter()
+    {
+        historique.noter(plan());
+    }
+
+    /** A tower or a gate is held under the left button: nothing else may touch the drawing meanwhile. */
+    private boolean gesteEnCours()
+    {
+        return pressed >= 0 || dragging >= 0 || heldGate != null;
+    }
+
+    private void lacherGestes()
+    {
+        dragging = -1;
+        pressed = -1;
+        selected = -1;
+        heldGate = null;
+        gatesAvant = null;
+        rightDown = false;
+        visee = null;
+    }
+
+    private void annuler(final boolean retablir)
+    {
+        final Plan autre = gesteEnCours() ? null : retablir ? historique.retablir(plan()) : historique.annuler(plan());
+        if (autre == null)
+        {
+            return;
+        }
+        final boolean fini = trace.done();
+        final boolean manquait = porteManque();
+        reprendre(autre);
+        if (!trace.done())
+        {
+            gateMode = false;
+            retouche = false;
+        }
+        else if (porteManque() != manquait || !fini)
+        {
+            // As when he does it by hand: the wall waits for its gate at step 2, and goes on to step 3 once it has it
+            allerAuPas(porteManque() ? 2 : 3);
+        }
+    }
+
+    /** Puts a drawing back as it was, the gestures under way dropped: the end of its trace is not a new one. */
+    private void reprendre(final Plan plan)
+    {
+        lacherGestes();
+        trace.reprendre(plan.trace());
+        gates.clear();
+        gates.addAll(plan.gates());
+        wasDone = trace.done();
+        reposeVersion = trace.version();
+    }
+
+    private void toutEffacer()
+    {
+        noter();
+        trace.clear();
+        gates.clear();
+        lacherGestes();
+    }
+
+    /** Escape, one notch: false when there is nothing left but to leave. */
+    private boolean reculer()
+    {
+        if (gesteEnCours())
+        {
+            return true;
+        }
+        if (selected >= 0)
+        {
+            selected = -1;
+            return true;
+        }
+        if (building())
+        {
+            return false;
+        }
+        if (pas() > 1)
+        {
+            allerAuPas(pas() - 1);
+            return true;
+        }
+        if (existing == null && !trace.isEmpty())
+        {
+            toutEffacer();
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Right click: the tower or the gate under the mouse, else the chosen tower, else the last thing done (a gate, the end
+     * of the trace, a tower). A road's gate is not the player's to take off.
+     */
+    private void retirer(final double mouseX, final double mouseY)
+    {
+        final int tour = towerAt(mouseX, mouseY);
+        if (trace.done() && tour < 0)
+        {
+            final WallTrace.Point sol = WallPlanner.pick(mouseX / width, mouseY / height);
+            final WallLayout.Gate visee = sol == null ? null : committed().gateAt(sol);
+            final WallTrace.Point porte = sol == null ? null : visee == null ? gateNear(sol) : new WallTrace.Point(visee.x(), visee.z());
+            if (porte != null)
+            {
+                if (gates.contains(porte))
+                {
+                    noter();
+                    gates.remove(porte);
+                    selected = -1;
+                    attendreLaPorte();
+                }
+                return;
+            }
+        }
+        final int index = tour >= 0 ? tour : selected;
+        if (index < 0 && trace.isEmpty())
+        {
+            return;
+        }
+        noter();
+        if (index >= 0)
+        {
+            trace.remove(index);
+        }
+        else if (pas() > 1 && !gates.isEmpty())
+        {
+            gates.removeLast();
+            attendreLaPorte();
+        }
+        else
+        {
+            trace.undo();
+        }
+        selected = -1;
+        visee = null;
+    }
+
+    private void attendreLaPorte()
+    {
+        if (porteManque())
+        {
+            allerAuPas(2);
+        }
     }
 
     /**
@@ -2703,7 +3022,7 @@ public final class WallPlannerScreen extends Screen
         }
         final String[] names = {"Trace", "Pose une porte", upgrade ? "Améliore" : "Bâtis"};
         final boolean done = trace.done();
-        final boolean[] fait = {done, done && gateCount() > 0, false};
+        final boolean[] fait = {done, done && gateCount() > 0 && !porteManque(), false};
         final int pas = pas();
         final int left = panelX1 + 6;
         final int room = Math.max(60, width - PAD - left);
@@ -2770,7 +3089,7 @@ public final class WallPlannerScreen extends Screen
         final int points = trace.points().size();
         if (selected >= 0)
         {
-            return "Tour choisie : clique sa nouvelle place (clic droit : annuler).";
+            return "Tour choisie : clique sa nouvelle place (Échap : la lâcher).";
         }
         if (!trace.done())
         {
@@ -2787,10 +3106,10 @@ public final class WallPlannerScreen extends Screen
         }
         if (gateMode)
         {
-            final int count = gateCount();
-            return count >= 1 ? "Glisse une porte pour la déplacer, clic droit pour la retirer."
+            committed();
+            return !gates.isEmpty() ? "Glisse une porte pour la déplacer, clic droit pour la retirer."
                      // The reason above the button says why and what to do: no second telling here
-                     : !placePourPorte() ? trace.closed() ? "" : "Aucun pan droit assez long pour une porte."
+                     : pans.isEmpty() ? porteManque() ? "" : "Aucun pan droit assez long pour une porte."
                          : "Clique un pan droit (nord-sud ou est-ouest), loin des tours.";
         }
         if (retouche)
@@ -2828,7 +3147,7 @@ public final class WallPlannerScreen extends Screen
 
     /**
      * Where the trace stands, for the tutorial: {@code chantier} (a site rises), {@code points} (fewer than two points),
-     * {@code finir} (to finish), {@code porte} (finished, no gate), {@code pret} (« Bâtir » can be pressed), {@code autre}.
+     * {@code finir} (to finish), {@code porte} (finished, its gate still to place), {@code pret} (« Bâtir » can be pressed), {@code autre}.
      */
     public String etapeTuto()
     {
@@ -2844,20 +3163,7 @@ public final class WallPlannerScreen extends Screen
         {
             return "pret";
         }
-        return gateCount() == 0 ? "porte" : "autre";
-    }
-
-    private void removeGateUnderMouse()
-    {
-        if (gateHover == null || layout == null)
-        {
-            return;
-        }
-        final WallLayout.Gate gate = layout.gateAt(gateHover);
-        if (gate != null)
-        {
-            gates.remove(new WallTrace.Point(gate.x(), gate.z()));
-        }
+        return porteManque() ? "porte" : "autre";
     }
 
     private static String compact(final long amount)
@@ -2882,6 +3188,8 @@ public final class WallPlannerScreen extends Screen
         fr.kodistan.interregne.client.ui.FermetureEtape.armer(fr.kodistan.interregne.tutorial.Parcours.MURAILLE);
         sentAt = Util.getMillis();
         refusServeur = null;
+        pretTuto = false;
+        BROUILLONS.remove(cle());
     }
 
     private boolean overUi(final double mouseX, final double mouseY)
@@ -2905,6 +3213,8 @@ public final class WallPlannerScreen extends Screen
     @Override
     public boolean mouseClicked(final double mouseX, final double mouseY, final int button)
     {
+        clicX = mouseX;
+        clicY = mouseY;
         for (final Button b : buttons)
         {
             if (button == 0 && Ui.inside(mouseX, mouseY, b.x, b.y, b.width, b.height))
@@ -2937,11 +3247,15 @@ public final class WallPlannerScreen extends Screen
             }
             if (gate != null)
             {
+                noter();
                 heldGate = gate;
+                heldIndex = gates.indexOf(gate);
+                heldTravel = 0;
                 gates.remove(gate);
             }
-            else if (button == 0 && gateSpot != null)
+            else if (button == 0 && gateSpot != null && !clicRetenu(mouseX, mouseY))
             {
+                noter();
                 gates.add(gateSpot);
                 if (gates.size() == 1)
                 {
@@ -2976,6 +3290,7 @@ public final class WallPlannerScreen extends Screen
             // The chosen tower goes where the click is (where its ghost stands)
             if (candidate != null)
             {
+                noter();
                 trace.move(selected, candidate);
             }
             selected = -1;
@@ -3005,6 +3320,7 @@ public final class WallPlannerScreen extends Screen
         }
         if (button == 0 && candidate != null)
         {
+            noter();
             if (closing)
             {
                 trace.close();
@@ -3051,6 +3367,7 @@ public final class WallPlannerScreen extends Screen
         {
             // The held gate follows the mouse as it moves: aimed only at each frame, it was set down where it was taken
             // and the ghost under the mouse read as a second gate to pay (naif-3, 121)
+            heldTravel += Math.abs(dragX) + Math.abs(dragY);
             aimGate(WallPlanner.pick(mouseX / (double) width, mouseY / (double) height));
             return true;
         }
@@ -3059,6 +3376,7 @@ public final class WallPlannerScreen extends Screen
             pressTravel += Math.abs(dragX) + Math.abs(dragY);
             if (dragging < 0 && pressTravel > DRAG_SLOP)
             {
+                noter();
                 dragging = pressed;
                 selected = -1;
                 gatesAvant = List.copyOf(gates);
@@ -3110,12 +3428,16 @@ public final class WallPlannerScreen extends Screen
             final int index = pressed;
             final int count = trace.points().size();
             pressed = -1;
+            clicX = mouseX;
+            clicY = mouseY;
             if (!trace.done() && selected < 0 && index == count - 1 && count >= 2)
             {
+                noter();
                 trace.finish();
             }
             else if (!trace.done() && selected < 0 && index == 0 && count >= 3)
             {
+                noter();
                 trace.close();
             }
             else
@@ -3126,31 +3448,18 @@ public final class WallPlannerScreen extends Screen
         }
         if (button == 0 && heldGate != null)
         {
-            // Set down where it now snaps, or back where it was
+            // Set down where it now snaps, or back where it was. In its own place among the gates: the first is the free one
             aimGate(WallPlanner.pick(mouseX / (double) width, mouseY / (double) height));
-            gates.add(gateSpot != null ? gateSpot : heldGate);
+            gates.add(Math.min(heldIndex, gates.size()), gateSpot != null && heldTravel > DRAG_SLOP ? gateSpot : heldGate);
             heldGate = null;
             return true;
         }
         if (button == 1 && rightDown)
         {
             rightDown = false;
-            if (rightTravel <= DRAG_SLOP)
+            if (rightTravel <= DRAG_SLOP && !building() && !gesteEnCours())
             {
-                if (gateMode)
-                {
-                    removeGateUnderMouse();
-                }
-                else if (selected >= 0)
-                {
-                    // The choice is let go, nothing is undone
-                    selected = -1;
-                }
-                else
-                {
-                    trace.undo();
-                    visee = null;
-                }
+                retirer(mouseX, mouseY);
             }
             return true;
         }
@@ -3167,36 +3476,50 @@ public final class WallPlannerScreen extends Screen
     @Override
     public boolean keyPressed(final int keyCode, final int scanCode, final int modifiers)
     {
-        if (keyCode == GLFW.GLFW_KEY_BACKSPACE || (keyCode == GLFW.GLFW_KEY_Z && hasControlDown()) || (keyCode == GLFW.GLFW_KEY_W && hasControlDown()))
+        final GestesVue.Appui appui = touches.appui(keyCode, scanCode, modifiers);
+        if (appui != GestesVue.Appui.AUTRE)
         {
-            if (gateMode && !gates.isEmpty())
+            if (appui != GestesVue.Appui.TENUE && !building())
             {
-                gates.removeLast();
-            }
-            else
-            {
-                trace.undo();
-                visee = null;
+                annuler(appui == GestesVue.Appui.RETABLIR);
             }
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_G && trace.done())
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE && reculer())
         {
-            allerAuPas(gateMode ? 1 : 2);
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_H)
+        if (keyCode == GLFW.GLFW_KEY_TAB)
         {
-            final boolean shown = helpOpen != null && helpOpen;
-            helpOpen = !shown;
+            if (!gesteEnCours())
+            {
+                ouvrirCatalogue();
+            }
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_F5)
+        if (keyCode >= GLFW.GLFW_KEY_1 && keyCode <= GLFW.GLFW_KEY_3)
         {
-            WallPlanner.forgetTerrain();
-            layoutKey = "";
+            if (!building() && !gesteEnCours())
+            {
+                allerAuPas(keyCode - GLFW.GLFW_KEY_0);
+            }
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER)
+        {
+            if (pretTuto && !building() && !gesteEnCours())
+            {
+                build();
+            }
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean keyReleased(final int keyCode, final int scanCode, final int modifiers)
+    {
+        touches.relacher(keyCode);
+        return super.keyReleased(keyCode, scanCode, modifiers);
     }
 }
