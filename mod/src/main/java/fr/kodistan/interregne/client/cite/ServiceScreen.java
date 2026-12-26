@@ -284,7 +284,7 @@ public final class ServiceScreen extends CatalogScreen
         final List<ShopStatePayload.Recent> sales = recent
           ? List.of(new ShopStatePayload.Recent(7, new ItemStack(Items.WHEAT, 48), 48, 48), new ShopStatePayload.Recent(8, new ItemStack(Items.EMERALD, 12), 12, 96))
           : List.of();
-        final String notice = sceptre ? "Vendu : 1 × " + bag.get(13).getHoverName().getString() + " pour 1 Couronnes." : recent ? "Vendu : 48 × Blé pour " + Wallet.format(48) + " couronnes." : "";
+        final String notice = sceptre ? "Vendu : 1 × " + bag.get(13).getHoverName().getString() + " pour " + Wallet.couronnes(1, null) + "." : recent ? "Vendu : 48 × Blé pour " + Wallet.format(48) + " couronnes." : "";
         final ServiceScreen screen = new ServiceScreen(new ServiceStatePayload(-1, "commissaire_priseur", "Commissaire-priseur", resale, sellable, notice, true,
           sales, 144));
         if (selling)
