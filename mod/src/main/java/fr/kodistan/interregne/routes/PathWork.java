@@ -16,7 +16,7 @@ import java.util.Set;
 /**
  * A path traced by hand, laid cell after cell along its centre line like a trade route is ({@link RouteSite} shows the works):
  * three columns across, each on the ground it finds when its turn comes, the air above it cleared and the natural trees on
- * it felled whole, down to the last leaf they held. Nothing a player built is touched and nothing outside the colony is laid.
+ * it felled whole, down to the last leaf they held, giant mushrooms and wild bee nests with them. Nothing a player built is touched and nothing outside the colony is laid.
  */
 public final class PathWork implements RouteWork
 {
@@ -61,6 +61,7 @@ public final class PathWork implements RouteWork
         final List<RouteStep> out = new ArrayList<>();
         final Set<Long> logs = new HashSet<>();
         final Set<Long> cleared = new HashSet<>();
+        final Set<Long> hanging = new HashSet<>();
         final List<RouteStep> surface = new ArrayList<>();
         for (int dz = -HandPath.HALF_WIDTH; dz <= HandPath.HALF_WIDTH; dz++)
         {
@@ -97,6 +98,10 @@ public final class PathWork implements RouteWork
                     }
                     else if (Terrain.clearable(level, above, state))
                     {
+                        if (state.is(Blocks.MUSHROOM_STEM))
+                        {
+                            TreeFelling.mushroom(level, above, hanging);
+                        }
                         out.add(new RouteStep(above, AIR));
                         if (state.is(BlockTags.LEAVES))
                         {
@@ -112,6 +117,11 @@ public final class PathWork implements RouteWork
             }
         }
         for (final long packed : logs)
+        {
+            out.add(new RouteStep(BlockPos.of(packed), AIR));
+        }
+        TreeFelling.nests(level, logs, hanging);
+        for (final long packed : hanging)
         {
             out.add(new RouteStep(BlockPos.of(packed), AIR));
         }

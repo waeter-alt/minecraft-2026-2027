@@ -50,6 +50,10 @@ public final class RouteSite implements Site
     private static final int MAX_FLYING = 40;
     /** {@link #poser}: not one tick, a path of 320 cells through a wood would freeze the integrated server, and the image with it. */
     private static final int POSE_TICKS = 10;
+    /** {@link #poser}: a tick stops there and leaves the rest to the next ones (a dense wood, a slow server)... */
+    private static final long POSE_NANOS = 20_000_000;
+    /** ... but the whole path is down within the second, whatever it costs. */
+    private static final int POSE_LAST_TICK = 18;
     /** {@link #poser}: puffs of dust along the whole path at the end, at most. */
     private static final int MAX_PUFFS = 40;
 
@@ -144,6 +148,10 @@ public final class RouteSite implements Site
         while (built < Math.min(target, cells))
         {
             buildNext(!discret);
+            if (discret && age < POSE_LAST_TICK && System.nanoTime() - from > POSE_NANOS)
+            {
+                break;
+            }
         }
         if (discret)
         {

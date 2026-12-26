@@ -553,6 +553,94 @@ public final class HandPathTests
         });
     }
 
+    /**
+     * A path through a trunk of the tallest kinds, a giant mushroom or a tree that carries a bee nest leaves nothing up there:
+     * logs, stems and caps never fall by themselves.
+     */
+    @GameTest(template = "empty", batch = "chemin_geants", timeoutTicks = 1200)
+    public static void aPathThroughAGiantLeavesNothingInTheAir(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final BlockPos o = helper.absolutePos(new BlockPos(1, LOW, 1));
+        final Town ground = new Town(level, o, o, null, null);
+        final List<ResourceKey<ConfiguredFeature<?, ?>>> kinds =
+          List.of(TreeFeatures.MEGA_SPRUCE, TreeFeatures.MEGA_JUNGLE_TREE, TreeFeatures.HUGE_RED_MUSHROOM, TreeFeatures.HUGE_BROWN_MUSHROOM);
+        final Registry<ConfiguredFeature<?, ?>> features = level.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE);
+        final int each = 60;
+        for (int k = 0; k < kinds.size(); k++)
+        {
+            final ResourceKey<ConfiguredFeature<?, ?>> kind = kinds.get(k);
+            final boolean tree = k < 2;
+            final BlockPos nest = ground.at(-1, 0).above(9);
+            final int[] before = {0};
+            helper.runAfterDelay(k * each + 1, () -> {
+                emptyAbove(ground);
+                fill(level, o, RX, WOOD_RZ, false);
+                // The tallest of a few draws: a short one would prove nothing
+                for (int seed = 1; seed < 60 && before[0] < (tree ? 80 : 1); seed++)
+                {
+                    emptyAbove(ground);
+                    features.getOrThrow(kind).place(level, level.getChunkSource().getGenerator(), RandomSource.create(seed), ground.at(0, 0).above());
+                    before[0] = aloft(ground).size();
+                }
+                if (tree)
+                {
+                    level.setBlock(nest, Blocks.BEE_NEST.defaultBlockState(), FLAGS);
+                }
+            });
+            helper.runAfterDelay(k * each + 10, () -> {
+                check(before[0] >= (tree ? 80 : 10), "set-up: " + kind.location() + " of " + before[0] + " blocks");
+                final HandPath.Ground reader = (x, z) -> Terrain.probe(level, x, z);
+                final HandPath.Plan plan = HandPath.analyse(List.of(new int[] {o.getX() - 20, o.getZ()}, new int[] {o.getX() + 20, o.getZ()}), reader, (x, z) -> true);
+                check(plan.valid(), "set-up: " + HandPath.refusal(plan));
+                RouteSite.poser(level, new PathWork(level, plan.cells(), (x, z) -> true, reader), () -> { });
+            });
+            helper.runAfterDelay(k * each + 40, () -> {
+                final List<BlockPos> left = aloft(ground);
+                InterregneMod.LOGGER.info("[chemin] {}: {} blocks, {} left", kind.location(), before[0], left.size());
+                emptyAbove(ground);
+                check(left.isEmpty(), kind.location() + ": " + left.size() + " blocks of " + before[0] + " left in the air, from " + (left.isEmpty() ? "" : left.getFirst().subtract(o)));
+            });
+        }
+        helper.runAfterDelay(kinds.size() * each, () -> {
+            emptyAbove(ground);
+            fill(level, o, RX, WOOD_RZ, true);
+            helper.succeed();
+        });
+    }
+
+    private static Iterable<BlockPos> above(final Town ground)
+    {
+        return BlockPos.betweenClosed(ground.at(-12, -12).above(), ground.at(12, 12).above(45));
+    }
+
+    private static void emptyAbove(final Town ground)
+    {
+        for (final BlockPos pos : above(ground))
+        {
+            if (!ground.level().getBlockState(pos).isAir())
+            {
+                ground.level().removeBlockEntity(pos);
+                ground.level().setBlock(pos, Blocks.AIR.defaultBlockState(), FLAGS);
+            }
+        }
+    }
+
+    /** What never falls by itself. */
+    private static List<BlockPos> aloft(final Town ground)
+    {
+        final List<BlockPos> out = new java.util.ArrayList<>();
+        for (final BlockPos pos : above(ground))
+        {
+            final BlockState state = ground.level().getBlockState(pos);
+            if (state.is(BlockTags.LOGS) || state.is(Blocks.MUSHROOM_STEM) || state.is(Blocks.RED_MUSHROOM_BLOCK) || state.is(Blocks.BROWN_MUSHROOM_BLOCK) || state.is(Blocks.BEE_NEST))
+            {
+                out.add(pos.immutable());
+            }
+        }
+        return out;
+    }
+
     /** What is wrong with the wood once the path is laid, null for nothing. */
     @Nullable
     private static String woodAfter(final Town ground, final int seed, final Set<BlockPos> logsBefore, final Set<BlockPos> leavesBefore)

@@ -6,6 +6,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -27,8 +28,12 @@ import java.util.Set;
  */
 public final class TreeFelling
 {
-    private static final int MAX_LOGS = 48;
+    /** The giants of the jungle and the old taiga are four logs a level, thirty levels high, branches besides. */
+    private static final int MAX_LOGS = 256;
     private static final int MAX_LEAVES = 1200;
+    /** The tallest giant mushroom's stem, and how far its cap goes from it. */
+    private static final int MUSHROOM_HEIGHT = 14;
+    private static final int CAP_REACH = 3;
     /** A leaf lives within this many leaves of a log (vanilla). */
     private static final int LEAF_DISTANCE = 6;
 
@@ -62,6 +67,65 @@ public final class TreeFelling
                 {
                     logs.add(near.asLong());
                     queue.add(near.immutable());
+                }
+            }
+        }
+    }
+
+    /**
+     * Adds to blocks the giant mushroom this stem belongs to, stem and cap. Its cap is what tells it from a player's work: a
+     * stem with none on top is left out. No wider than the game grows them, so a house in the same blocks beside it stays.
+     */
+    public static void mushroom(final ServerLevel level, final BlockPos stem, final Set<Long> blocks)
+    {
+        BlockPos top = stem;
+        while (level.getBlockState(top.above()).is(Blocks.MUSHROOM_STEM) && top.getY() - stem.getY() < MUSHROOM_HEIGHT)
+        {
+            top = top.above();
+        }
+        final Block cap = level.getBlockState(top.above()).getBlock();
+        if (cap != Blocks.RED_MUSHROOM_BLOCK && cap != Blocks.BROWN_MUSHROOM_BLOCK)
+        {
+            return;
+        }
+        for (BlockPos at = top; level.getBlockState(at).is(Blocks.MUSHROOM_STEM) && top.getY() - at.getY() < MUSHROOM_HEIGHT; at = at.below())
+        {
+            blocks.add(at.asLong());
+        }
+        final Deque<BlockPos> queue = new ArrayDeque<>(List.of(top.above()));
+        blocks.add(top.above().asLong());
+        while (!queue.isEmpty())
+        {
+            for (final BlockPos near : around(queue.poll()))
+            {
+                if (Math.abs(near.getX() - top.getX()) <= CAP_REACH && Math.abs(near.getZ() - top.getZ()) <= CAP_REACH && near.getY() > top.getY() - CAP_REACH
+                      && near.getY() <= top.getY() + 1 && level.getBlockState(near).is(cap) && blocks.add(near.asLong()))
+                {
+                    queue.add(near);
+                }
+            }
+        }
+    }
+
+    private static List<BlockPos> around(final BlockPos at)
+    {
+        final List<BlockPos> out = new ArrayList<>();
+        BlockPos.betweenClosed(at.offset(-1, -1, -1), at.offset(1, 1, 1)).forEach(near -> out.add(near.immutable()));
+        return out;
+    }
+
+    /** Adds to nests the wild bee nests that hung on these logs and that no other log beside them holds. */
+    public static void nests(final ServerLevel level, final Set<Long> logs, final Set<Long> nests)
+    {
+        for (final long log : logs)
+        {
+            for (final Direction dir : Direction.Plane.HORIZONTAL)
+            {
+                final BlockPos at = BlockPos.of(log).relative(dir);
+                if (level.getBlockState(at).is(Blocks.BEE_NEST)
+                      && Direction.Plane.HORIZONTAL.stream().map(at::relative).noneMatch(side -> !logs.contains(side.asLong()) && level.getBlockState(side).is(BlockTags.LOGS)))
+                {
+                    nests.add(at.asLong());
                 }
             }
         }
