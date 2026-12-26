@@ -89,6 +89,9 @@ import java.util.Locale;
  * maintenir x y ticks [droit] [nom]   (the same without moving)
  * survol x y                   (the mouse moved there and left there, no button; « survol » alone lets it go)
  * fps 200                      (frame rate over that many ticks, average and mean of the slowest 1 %; the background cap is lifted meanwhile)
+ * caravane 1300 fichier        (for that many ticks, the client's position of every horse, cart, driver and soldier of the caravan in
+ *                               view, one line each per tick in playdriver/fichier.csv, the player kept above it; read by
+ *                               tools/caravane_recul.py)
  * waitent 3000 text            (until an entity whose type id or shown name contains text is in the client's world: a caravan coming into view)
  * </pre>
  */
@@ -125,6 +128,8 @@ public final class PlayDriver
     /** « fps » : the length of each frame, in ns, while it measures. */
     private static final List<Long> IMAGES = new ArrayList<>();
     private static boolean mesure;
+    /** « caravane » : the lines written at its end. */
+    private static final List<String> SUIVI = new ArrayList<>();
     private static long    derniereImage;
 
     private PlayDriver()
@@ -615,6 +620,47 @@ public final class PlayDriver
                     }
                 }
                 return waited >= Integer.parseInt(a[0]) ? "ERREUR aucune entité « " + needle + " »" : null;
+            }
+            case "caravane":
+            {
+                if (player == null || mc.level == null)
+                {
+                    return "ERREUR pas en jeu";
+                }
+                if (waited == 0)
+                {
+                    SUIVI.clear();
+                    SUIVI.add("tick;type;id;x;y;z;yaw");
+                }
+                Entity guide = null;
+                for (final Entity e : mc.level.entitiesForRendering())
+                {
+                    final String type = BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath();
+                    final String role = e instanceof net.minecraft.world.entity.animal.horse.AbstractHorse && e.getName().getString().startsWith("Caravane") ? "cheval"
+                                          : type.equals("conducteur") || type.equals("escorte") ? type : type.contains("cart") && !type.contains("minecart") ? "charrette" : null;
+                    if (role != null)
+                    {
+                        SUIVI.add(String.format(Locale.ROOT, "%d;%s;%d;%.4f;%.4f;%.4f;%.2f", waited, role, e.getId(), e.getX(), e.getY(), e.getZ(), e.getYRot()));
+                        guide = role.equals("cheval") ? e : guide;
+                    }
+                }
+                if (guide != null && waited % 60 == 0)
+                {
+                    player.connection.sendCommand(String.format(Locale.ROOT, "tp @s %.1f %.1f %.1f", guide.getX(), guide.getY() + 14, guide.getZ()));
+                }
+                if (waited < Integer.parseInt(a[0]))
+                {
+                    return null;
+                }
+                try
+                {
+                    Files.write(dir().resolve(a[1] + ".csv"), SUIVI, StandardCharsets.UTF_8);
+                }
+                catch (final IOException e)
+                {
+                    return "ERREUR " + e.getMessage();
+                }
+                return "ok " + (SUIVI.size() - 1) + " positions";
             }
             case "useent":
             {

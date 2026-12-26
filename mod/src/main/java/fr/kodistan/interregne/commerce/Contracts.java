@@ -575,6 +575,10 @@ public final class Contracts extends SavedData
                     changed = true;
                 }
             }
+            if (contract.state == Contract.WAITING)
+            {
+                contracts.holdAtGate(level, contract);
+            }
             if (contract.state == Contract.WAITING && check && server.getTickCount() % (CHECK_EVERY * 5) == 0 && contracts.deliver(server, level, contract))
             {
                 it.remove();
@@ -621,7 +625,6 @@ public final class Contracts extends SavedData
         final IColony seller = IColonyManager.getInstance().getColonyByWorld(contract.seller, level);
         final IColony buyer = IColonyManager.getInstance().getColonyByWorld(contract.buyer, level);
         final String name = caravanName(contract, seller, buyer);
-        boolean added = false;
 
         final Entity animal = contract.puppet == null ? null : level.getEntity(contract.puppet);
         if (animal == null || !animal.isAlive())
@@ -644,9 +647,8 @@ public final class Contracts extends SavedData
             // positioned before joining the world: at (0,0,0) it lands in a chunk that is usually unloaded and the caravan never shows
             place(fresh, spotAt(contract, contract.progress));
             level.addFreshEntity(fresh);
-            added = true;
         }
-        added |= hitch(level, contract);
+        hitch(level, contract);
 
         final Entity driver = contract.driver == null ? null : level.getEntity(contract.driver);
         if (driver == null || !driver.isAlive())
@@ -660,7 +662,6 @@ public final class Contracts extends SavedData
                 contract.driver = fresh.getUUID();
                 place(fresh, spotAt(contract, contract.progress));
                 level.addFreshEntity(fresh);
-                added = true;
             }
         }
 
@@ -687,16 +688,15 @@ public final class Contracts extends SavedData
         }
         for (int i = swordsmen; i < contract.swordsmenLeft; i++)
         {
-            added |= spawnSoldier(level, contract, false);
+            spawnSoldier(level, contract, false, i);
         }
         for (int i = archers; i < contract.archersLeft; i++)
         {
-            added |= spawnSoldier(level, contract, true);
+            spawnSoldier(level, contract, true, contract.swordsmenLeft + i);
         }
-        if (added)
-        {
-            movePuppet(level, contract);
-        }
+        // Even when nothing was added: the horse's own tick has just pulled it back up to 4 blocks (CartRig.freezeWhenUnridden)
+        // and the client is told where it stands before the next tick, so a tick that does not place it is a step back
+        movePuppet(level, contract);
     }
 
     /**
@@ -725,23 +725,22 @@ public final class Contracts extends SavedData
 
     /**
      * The draft horse's cart, made when the horse has just joined the world or the cart has gone (a chunk, the mod's own
-     * tidying). Answers whether a cart was made. Nothing for a mule.
+     * tidying). Nothing for a mule.
      */
-    private static boolean hitch(final ServerLevel level, final Contract contract)
+    private static void hitch(final ServerLevel level, final Contract contract)
     {
         if (!fr.kodistan.interregne.ecurie.Montures.disponible() || contract.puppet == null
               || !(level.getEntity(contract.puppet) instanceof net.minecraft.world.entity.animal.horse.AbstractHorse horse) || horse instanceof net.minecraft.world.entity.animal.horse.Mule)
         {
-            return false;
+            return;
         }
         final Entity before = contract.cart == null ? null : level.getEntity(contract.cart);
         if (before != null && !before.isRemoved())
         {
-            return false;
+            return;
         }
         final Entity cart = CaravanEntities.Chariots.atteler(horse);
         contract.cart = cart == null ? null : cart.getUUID();
-        return cart != null;
     }
 
     /**
@@ -771,19 +770,19 @@ public final class Contracts extends SavedData
         return "Caravane " + (seller == null ? "?" : seller.getName()) + " → " + (contract.hotelVentes() ? "l'Hôtel des Ventes" : contract.imperial() ? "l'Empire" : buyer == null ? "?" : buyer.getName());
     }
 
-    private static boolean spawnSoldier(final ServerLevel level, final Contract contract, final boolean archer)
+    private static void spawnSoldier(final ServerLevel level, final Contract contract, final boolean archer, final int slot)
     {
         final EntEscorte soldier = CaravanEntities.ESCORTE.get().create(level);
         if (soldier == null)
         {
-            return false;
+            return;
         }
         soldier.equip(contract.escort, archer, contract.seller, contract.buyer);
         soldier.addTag(ESCORT_TAG);
         contract.escorts.add(soldier.getUUID());
-        place(soldier, spotAt(contract, contract.progress));
+        // In rank from the start: set down on the horse then moved, the client shows them walking there, half of them backwards
+        placeInRank(level, contract, soldier, slot);
         level.addFreshEntity(soldier);
-        return true;
     }
 
     /**
@@ -851,14 +850,26 @@ public final class Contracts extends SavedData
     private static Spot spotAt(final Contract contract, final double progress)
     {
         final double p = Math.clamp(progress, 0, Math.max(0, contract.path.length - 1));
+        final double[] at = pointAt(contract, p);
+        // The heading over a stretch, not over one cell: cell by cell it turns by 45 or 90 degrees at once, and whoever walks
+        // 1.3 to 1.6 blocks to the side is thrown backwards at each corner
+        final double[] behind = pointAt(contract, p - HEADING_REACH);
+        final double[] ahead = pointAt(contract, p + HEADING_REACH);
+        return new Spot(at[0], at[1], at[2], (float) Math.toDegrees(Math.atan2(-(ahead[0] - behind[0]), ahead[2] - behind[2])));
+    }
+
+    /** Cells before and after the caravan its heading is taken from. */
+    private static final double HEADING_REACH = 3.0;
+
+    /** The road's own point (x, y, z) at this progress, clamped to its two ends. */
+    private static double[] pointAt(final Contract contract, final double progress)
+    {
+        final double p = Math.clamp(progress, 0, Math.max(0, contract.path.length - 1));
         final int index = (int) p;
         final BlockPos a = contract.cell(index);
         final BlockPos b = contract.cell(index + 1);
-        // At the very end there is no next cell: keep the heading of the last stretch
-        final BlockPos from = a.equals(b) ? contract.cell(index - 1) : a;
         final double t = p - index;
-        final float yaw = (float) Math.toDegrees(Math.atan2(-(b.getX() - from.getX()), b.getZ() - from.getZ()));
-        return new Spot(a.getX() + 0.5 + (b.getX() - a.getX()) * t, a.getY() + 1.0, a.getZ() + 0.5 + (b.getZ() - a.getZ()) * t, yaw);
+        return new double[] {a.getX() + 0.5 + (b.getX() - a.getX()) * t, a.getY() + 1.0, a.getZ() + 0.5 + (b.getZ() - a.getZ()) * t};
     }
 
     /**
@@ -929,13 +940,8 @@ public final class Contracts extends SavedData
     private void arrive(final ServerLevel level, final Contract contract)
     {
         effects(level, contract, false);
-        final Spot spot = spotAt(contract, Math.max(0, contract.path.length - 1 - 1.5));
-        final Entity mule = contract.puppet == null ? null : level.getEntity(contract.puppet);
-        if (mule != null)
-        {
-            placeOnGround(level, mule, spot.x, spot.y, spot.z, spot.yaw + 90.0F);
-            cartFollows(level, contract, mule);
-        }
+        holdAtGate(level, contract);
+        final Spot spot = gateSpot(contract);
         final Entity driver = contract.driver == null ? null : level.getEntity(contract.driver);
         if (driver != null)
         {
@@ -949,6 +955,26 @@ public final class Contracts extends SavedData
             final double[] xz = spot.offset(-1.5 - 1.6 * (slot / 2), side);
             placeOnGround(level, soldier, xz[0], spot.y, xz[1], spot.yaw + 180.0F);
             slot++;
+        }
+    }
+
+    private static Spot gateSpot(final Contract contract)
+    {
+        return spotAt(contract, Math.max(0, contract.path.length - 1 - 1.5));
+    }
+
+    /**
+     * The animal and its cart across the road at the gate, put back every tick while the caravan waits there: the horse's
+     * own tick would pull it back to where the mod last froze it.
+     */
+    private void holdAtGate(final ServerLevel level, final Contract contract)
+    {
+        final Entity animal = contract.puppet == null ? null : level.getEntity(contract.puppet);
+        if (animal != null)
+        {
+            final Spot spot = gateSpot(contract);
+            placeOnGround(level, animal, spot.x, spot.y, spot.z, spot.yaw + 90.0F);
+            cartFollows(level, contract, animal);
         }
     }
 
@@ -1021,13 +1047,18 @@ public final class Contracts extends SavedData
         int slot = 0;
         for (final EntEscorte soldier : soldiers(level, contract))
         {
-            final int row = slot / 2;
-            final double side = slot % 2 == 0 ? -1.6 : 1.6;
-            final Spot there = spotAt(contract, contract.progress + 3.0 - 2.5 * row);
-            final double[] xz = there.offset(0, side);
-            placeOnGround(level, soldier, xz[0], there.y, xz[1], there.yaw);
+            placeInRank(level, contract, soldier, slot);
             slot++;
         }
+    }
+
+    private static void placeInRank(final ServerLevel level, final Contract contract, final EntEscorte soldier, final int slot)
+    {
+        final int row = slot / 2;
+        final double side = slot % 2 == 0 ? -1.6 : 1.6;
+        final Spot there = spotAt(contract, contract.progress + 3.0 - 2.5 * row);
+        final double[] xz = there.offset(0, side);
+        placeOnGround(level, soldier, xz[0], there.y, xz[1], there.yaw);
     }
 
     /**
@@ -1482,6 +1513,7 @@ public final class Contracts extends SavedData
     {
         if (contract.state == Contract.WAITING)
         {
+            holdAtGate(level, contract);
             return deliverNow && deliver(server, level, contract, colonies, sinks);
         }
         contract.engaged = updateEngaged(level, contract);

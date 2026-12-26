@@ -327,4 +327,99 @@ public final class CaravaneChariotTests
             helper.succeed();
         });
     }
+
+    /**
+     * R43: on the road the horse only ever goes forward, on the ticks where the server looks for players too (one in 20, where
+     * nobody placed it after the mod had pulled it back), and it stays put once at the gate.
+     */
+    @GameTest(template = "empty", batch = "caravaneChariot_5", timeoutTicks = 200)
+    public static void leChevalNeReculeJamais(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final Contracts contracts = Contracts.get(level.getServer());
+        final Contract contract = caravan(helper, contracts);
+        contract.progress = 1;
+        contracts.showOrHide(level.getServer(), level, contract, true);
+        final Entity horse = contract.puppet == null ? null : level.getEntity(contract.puppet);
+        if (horse == null)
+        {
+            fail(helper, contracts, contract, "no horse on the road");
+            return;
+        }
+        // Ticked by hand: the server's own tick would put it away, no player being near
+        contracts.all().remove(contract);
+        final int[] tick = {0};
+        final double[] last = {horse.getX()};
+        final double[] worst = {0};
+        final double[] gate = {0, 0};
+        final double sens = Math.signum(contract.cell(contract.path.length - 1).getX() - contract.cell(0).getX());
+        helper.onEachTick(() ->
+        {
+            tick[0]++;
+            if (tick[0] <= 85)
+            {
+                contract.progress += 0.15;
+                if (tick[0] % 20 == 0)
+                {
+                    contracts.showOrHide(level.getServer(), level, contract, true);
+                }
+                else
+                {
+                    contracts.movePuppet(level, contract);
+                }
+                worst[0] = Math.min(worst[0], (horse.getX() - last[0]) * sens);
+                last[0] = horse.getX();
+            }
+            else if (tick[0] <= 110)
+            {
+                contract.state = Contract.WAITING;
+                contracts.tickAchat(level.getServer(), level, contract, 0, false, false, id -> null, sink -> null);
+                gate[tick[0] == 86 ? 0 : 1] = horse.getX();
+            }
+        });
+        helper.runAfterDelay(115, () -> {
+            contracts.all().add(contract);
+            clean(helper, contracts, contract);
+            helper.assertTrue(worst[0] > -0.001, "the horse stepped back " + -worst[0] + " blocks");
+            helper.assertTrue(Math.abs(gate[0] - gate[1]) < 0.001, "the horse waiting at the gate moved " + Math.abs(gate[0] - gate[1]) + " blocks");
+            helper.succeed();
+        });
+    }
+
+    /** Its escort fighting, the whole caravan stands where the fight started, horse, cart and driver. */
+    @GameTest(template = "empty", batch = "caravaneChariot_6", timeoutTicks = 100)
+    public static void lEscorteQuiSeBatArreteLaCaravane(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        final Contracts contracts = Contracts.get(level.getServer());
+        final Contract contract = caravan(helper, contracts);
+        contract.escort = 1;
+        contract.swordsmenLeft = 2;
+        contracts.showOrHide(level.getServer(), level, contract, true);
+        final Entity horse = level.getEntity(contract.puppet);
+        final Entity cart = level.getEntity(contract.cart);
+        final Entity driver = level.getEntity(contract.driver);
+        final Mob soldier = (Mob) level.getEntity(contract.escorts.getFirst());
+        final var enemy = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityType.ZOMBIE, new BlockPos(9, 1, 9));
+        enemy.setInvulnerable(true);
+        contracts.all().remove(contract);
+        final double[] start = {horse.getX(), cart.getX(), driver.getX()};
+        final double progress = contract.progress;
+        final double[] moved = {0};
+        helper.onEachTick(() ->
+        {
+            soldier.setTarget(enemy);
+            contracts.tickAchat(level.getServer(), level, contract, 0.15, false, false, id -> null, sink -> null);
+            moved[0] = Math.max(moved[0], Math.max(Math.abs(horse.getX() - start[0]), Math.max(Math.abs(cart.getX() - start[1]), Math.abs(driver.getX() - start[2]))));
+        });
+        helper.runAfterDelay(50, () -> {
+            final boolean engaged = contract.engaged;
+            enemy.discard();
+            contracts.all().add(contract);
+            clean(helper, contracts, contract);
+            helper.assertTrue(engaged && contract.progress == progress, "a fighting escort must stop the caravan: engaged " + engaged + ", " + progress + " -> " + contract.progress);
+            helper.assertTrue(moved[0] < 0.001, "the stopped caravan moved " + moved[0] + " blocks");
+            helper.succeed();
+        });
+    }
 }
