@@ -20,6 +20,9 @@ public final class ClientWalls
     @Nullable
     private static java.util.Set<String> offersUsed;
 
+    /** Blocks missing from each town's wall, as the server last counted them; absent until it answers. */
+    private static final Map<String, Integer> MANQUES = new HashMap<>();
+
     private ClientWalls()
     {
     }
@@ -29,6 +32,7 @@ public final class ClientWalls
     public static void onLogout(final net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event)
     {
         WALLS.clear();
+        MANQUES.clear();
         offersUsed = null;
     }
 
@@ -40,6 +44,24 @@ public final class ClientWalls
             return;
         }
         WALLS.put(payload.colony(), payload);
+    }
+
+    public static void etat(final fr.kodistan.interregne.walls.WallsNetwork.EtatPayload payload)
+    {
+        MANQUES.put(payload.colony(), payload.manque());
+    }
+
+    /** Asks the server again what this town's wall misses: {@link #manque} is unknown until it answers. */
+    static void demanderEtat(final IColonyView colony)
+    {
+        MANQUES.remove(RegionalTreasury.keyOf(colony.getDimension(), colony.getID()));
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new fr.kodistan.interregne.walls.WallsNetwork.EtatDemandePayload(colony.getID()));
+    }
+
+    /** Blocks this town's wall misses; -1 while the server has not said. */
+    static int manque(final IColonyView colony)
+    {
+        return MANQUES.getOrDefault(RegionalTreasury.keyOf(colony.getDimension(), colony.getID()), -1);
     }
 
     public static void offers(final fr.kodistan.interregne.network.WallOfferPayload payload)

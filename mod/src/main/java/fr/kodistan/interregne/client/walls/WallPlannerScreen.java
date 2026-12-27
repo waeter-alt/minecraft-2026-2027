@@ -316,6 +316,11 @@ public final class WallPlannerScreen extends Screen
         wasDone = true;
         gateMode = false;
         retouche = true;
+        retoucheVoulue = true;
+        if (!wall.building())
+        {
+            ClientWalls.demanderEtat(colony);
+        }
     }
 
     /**
@@ -2662,6 +2667,10 @@ public final class WallPlannerScreen extends Screen
         final long money = maquetteBourse != null ? maquetteBourse
                              : ClientTreasury.of(colony) + (minecraft.player == null ? 0 : Wallet.value(new PlayerMainInvWrapper(minecraft.player.getInventory())));
         final boolean affordable = money >= cost;
+        // An unchanged trace is the repair of a wall whose ladders were knocked off or whose blocks (the gravel of the early
+        // levels) fell away. The server rebuilds only what is missing, and says whether anything is.
+        final boolean repair = editing && !upgrade && shapeKey().equals(originalKey);
+        final int manque = repair && !resume ? ClientWalls.manque(colony) : 1;
         final int points = trace.points().size();
         final int[] causes = layout == null ? new int[6] : layout.causes();
         final String raison = live != null && live.building() || Util.getMillis() - sentAt < 2500 ? "Chantier en cours."
@@ -2678,12 +2687,11 @@ public final class WallPlannerScreen extends Screen
                                 : porteManque() ? pans.isEmpty() ? AUCUN_PAN + " : il en faut un tout droit, nord-sud ou est-ouest, de " + panPourPorte() + " blocs, " + ecartDesPans() + "."
                                                        : gateMode ? gateCount() > 0 ? SANS_LA_SIENNE : SANS_PORTE_ICI
                                                        : SANS_PORTE
+                                : manque == 0 ? fr.kodistan.interregne.walls.Walls.RIEN_A_REPARER
+                                : manque < 0 ? ETAT_INCONNU
                                 : !affordable ? offerte ? "Il te manque " + (cost - money) + " Couronnes : au pas 2, clic droit sur une porte pour la retirer."
                                                   : "Il te manque " + (cost - money) + " Couronnes (Trésor et bourse comptés)."
                                 : null;
-        // An unchanged trace is not useless: it is the repair of a wall whose ladders were knocked off or whose
-        // blocks (the gravel of the early levels) fell away. The server rebuilds only what is missing.
-        final boolean repair = editing && !upgrade && shapeKey().equals(originalKey);
         final boolean ready = raison == null;
         // A grey button whose label would be an order is no button: when one click can lift what holds the wall back,
         // the main button offers that click instead (and « Bâtir » comes back after it)
@@ -2712,7 +2720,7 @@ public final class WallPlannerScreen extends Screen
         final boolean cadeau = offerte && cost == 0 && !creative;
         final String price = cadeau ? "Offerte" : creative || resume ? "gratuit" : affordable ? Integer.toString(cost) : compact(money) + "/" + compact(cost);
         // No price before there is anything to price
-        final boolean showPrice = points >= 2 && ordre == null;
+        final boolean showPrice = points >= 2 && ordre == null && manque > 0;
         final boolean coin = showPrice && !cadeau;
         final int buildW = font.width(build) + 14 + (showPrice ? 10 + (coin ? 12 : 0) + font.width(price) : 0);
         final int bx = right - buildW;
@@ -2848,6 +2856,8 @@ public final class WallPlannerScreen extends Screen
     private static final String SANS_PORTE = "Il manque une porte : va au pas 2, puis clique un pan droit.";
     /** Fewer than two towers: nothing to build yet. Never written (the instruction under the thread says it), but keeps the button grey. */
     private static final String DEUX_TOURS = "Pose d'abord deux tours.";
+    /** The server has not said yet whether the wall misses anything: a moment, never written. */
+    private static final String ETAT_INCONNU = "Un instant.";
     /** At step 2 the instruction under the thread already says where to click: the reason only names what is missing. */
     private static final String SANS_PORTE_ICI = "Une muraille fermée a besoin d'une porte.";
     /** The same with a road's gate standing there in plain sight: why that one does not do. */
