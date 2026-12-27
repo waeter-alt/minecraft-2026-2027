@@ -3165,7 +3165,7 @@ public final class WallPlannerScreen extends Screen
             return !gates.isEmpty() ? "Glisse une porte pour la déplacer, clic droit pour la retirer."
                      // The reason above the button says why and what to do: no second telling here
                      : pans.isEmpty() ? porteManque() ? "" : "Aucun pan droit assez long pour une porte."
-                         : "Clique un pan droit (nord-sud ou est-ouest), loin des tours.";
+                         : "Clique un pan doré.";
         }
         if (pasAffiche() == 1)
         {

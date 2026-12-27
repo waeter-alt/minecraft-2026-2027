@@ -384,6 +384,39 @@ class WallLayoutTest
         }
     }
 
+    /** The gate is told to stand clear of the towers: a click right beside one no longer sticks it there, unless the stretch is short. */
+    @Test
+    void laPorteSeTientLoinDesToursQuandLePanLePermet()
+    {
+        final WallLayout.Ground plat = (x, z) -> new Terrain.Probe(70, false, false, true);
+        for (int niveau = 1; niveau <= WallLevels.MAX; niveau++)
+        {
+            final WallLevels.Level level = WallLevels.of(niveau);
+            // The bare stretch between the two towers' feet, both ends included
+            final int debut = level.towerSize() / 2 + 1;
+            for (int cote = 2 * debut + 2 * WallLayout.GATE_HALF - 1; cote <= 60; cote++)
+            {
+                final List<WallTrace.Point> deux = List.of(new WallTrace.Point(0, 0), new WallTrace.Point(cote, 0));
+                final WallLayout nu = WallLayout.of(deux, false, List.of(), level, plat, ALWAYS);
+                final List<WallTrace.Point> tenables = java.util.stream.IntStream.rangeClosed(0, cote).mapToObj(x -> new WallTrace.Point(x, 0)).filter(nu::holds).toList();
+                final List<WallTrace.Point> pans = nu.pans(List.of(), level, plat, ALWAYS);
+                assertEquals(tenables.isEmpty(), pans.isEmpty(), "côté " + cote + " : une place reste une place");
+                if (tenables.isEmpty())
+                {
+                    continue;
+                }
+                final int premier = tenables.getFirst().x();
+                final int dernier = tenables.getLast().x();
+                final int voulue = Math.min(WallLayout.MARGE_TOUR, (dernier - premier) / 2);
+                for (final WallTrace.Point pan : pans)
+                {
+                    assertTrue(Math.min(pan.x() - premier, dernier - pan.x()) >= voulue, "niveau " + niveau + ", côté " + cote + " : porte en " + pan);
+                }
+                assertEquals(dernier - premier + 1 - 2 * voulue, pans.size(), "niveau " + niveau + ", côté " + cote + " : toutes les autres places restent");
+            }
+        }
+    }
+
     /** R13: the side that opens is the player's choice. A gate slides along its own stretch, it never jumps to another. */
     @Test
     void laPorteDUneMurailleNeuveNeChangeJamaisDePan()

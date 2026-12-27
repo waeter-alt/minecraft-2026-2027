@@ -489,12 +489,14 @@ public final class WallLayout
     /**
      * Every cell a gate of the player's can take, in the order of the trace: the stretches the planner lights up. A
      * gatehouse stands one block wider than the wall on each side: where the wall itself just passes beside a building or
-     * the town's limit, it may not.
+     * the town's limit, it may not. Off the towers by {@link #MARGE_TOUR} blocks; on a stretch too short for that, as far
+     * from them as it goes.
      */
     public List<WallTrace.Point> pans(final List<WallTrace.Point> others, final WallLevels.Level level, final Ground ground, final Claim claim)
     {
         final int depth = level.thickness() / 2 + 1;
         final List<WallTrace.Point> pans = new ArrayList<>();
+        final List<Integer> marges = new ArrayList<>();
         for (int i = 0; i < center.size(); i++)
         {
             final WallTrace.Point cell = center.get(i);
@@ -502,9 +504,49 @@ public final class WallLayout
             if (u != null && clearOf(cell, others) && gateStatus(cell, u, depth, ground, claim) == Status.OK)
             {
                 pans.add(cell);
+                marges.add(margeTour(i));
+            }
+            if (towerCells.contains(key(cell.x(), cell.z())) || i == center.size() - 1)
+            {
+                // The end of a stretch: its best cells only
+                final int voulue = marges.stream().mapToInt(Integer::intValue).max().orElse(0);
+                for (int k = marges.size() - 1; k >= 0; k--)
+                {
+                    if (marges.get(k) < voulue)
+                    {
+                        pans.remove(pans.size() - marges.size() + k);
+                        marges.remove(k);
+                    }
+                }
+                marges.clear();
             }
         }
         return pans;
+    }
+
+    /** Blocks of plain wall kept between a gatehouse and the towers beside it, where the stretch has room for them. */
+    static final int MARGE_TOUR = 3;
+
+    /** Blocks of plain wall between a gatehouse centred on this index and the nearest tower, {@link #MARGE_TOUR} at most. */
+    private int margeTour(final int i)
+    {
+        final int n = center.size();
+        for (int marge = 0; marge < MARGE_TOUR; marge++)
+        {
+            for (final int k : new int[] {i - GATE_HALF - 1 - marge, i + GATE_HALF + 1 + marge})
+            {
+                if (!closed && (k < 0 || k >= n))
+                {
+                    continue;
+                }
+                final WallTrace.Point cell = center.get(Math.floorMod(k, n));
+                if (towerCells.contains(key(cell.x(), cell.z())))
+                {
+                    return marge;
+                }
+            }
+        }
+        return MARGE_TOUR;
     }
 
     /**
