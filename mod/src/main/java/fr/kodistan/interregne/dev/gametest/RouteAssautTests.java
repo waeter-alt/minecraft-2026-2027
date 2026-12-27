@@ -116,12 +116,24 @@ public final class RouteAssautTests
         etape(nettoyer, () -> {
             final BlockPos plat = Rivale.ralliementAttaque(level, a, d);
             helper.assertTrue(plat != null && plat.getY() == d.getCenter().getY(), "ralliement attendu sur le plat : " + plat);
-            for (final BlockPos pos : BlockPos.betweenClosed(plat.offset(-20, -6, -1), plat.offset(20, -1, 1)))
+            for (final int demi : new int[] {1, 12})
             {
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                for (final BlockPos pos : BlockPos.betweenClosed(plat.offset(-20, -6, -demi), plat.offset(20, -1, demi)))
+                {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                }
+                final BlockPos choisi = Rivale.ralliementAttaque(level, a, d);
+                helper.assertTrue(choisi != null && choisi.getY() >= plat.getY(),
+                  "les troupes se rallient au fond d'un ravin large de " + (2 * demi + 1) + " : " + choisi + " au lieu de " + plat);
             }
-            final BlockPos choisi = Rivale.ralliementAttaque(level, a, d);
-            helper.assertTrue(choisi != null && choisi.getY() >= plat.getY(), "les troupes se rallient au fond du ravin : " + choisi + " au lieu de " + plat);
+            // The same spot in a valley a troop walks up on both sides is no ravine
+            for (final BlockPos pos : BlockPos.betweenClosed(plat.offset(-20, -6, -14), plat.offset(20, 9, 14)))
+            {
+                final boolean plein = pos.getY() - plat.getY() < Math.min(9, Math.abs(pos.getX() - plat.getX()));
+                level.setBlock(pos, (plein ? Blocks.DIRT : Blocks.AIR).defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            }
+            final BlockPos vallon = Rivale.ralliementAttaque(level, a, d);
+            helper.assertTrue(plat.equals(vallon), "un vallon praticable est écarté : " + vallon + " au lieu de " + plat);
         });
         nettoyer.run();
         helper.succeed();

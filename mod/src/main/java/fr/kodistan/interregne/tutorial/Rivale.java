@@ -57,11 +57,15 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -1007,8 +1011,9 @@ public final class Rivale
 
     /**
      * A loaded, solid spot between {@code min} and {@code max} blocks from {@code town}'s centre towards {@code vers}, out
-     * of the town's claim; null if none (the assault then picks its own). A ravine's bottom only if there is nothing else:
-     * troops that gather there never climb out.
+     * of the town's claim; null if none (the assault then picks its own). A spot no walkable
+     * ground leads out of towards the town (a ravine's bottom) only if there is nothing else, and then the highest one:
+     * troops that gather down there never climb out.
      */
     @Nullable
     private static BlockPos ralliement(final ServerLevel level, final IColony town, final BlockPos vers, final int min, final int max)
@@ -1032,28 +1037,55 @@ public final class Rivale
             {
                 continue;
             }
-            if (!dansUnCreux(level, pos))
+            if (menePlusPres(level, pos, dx / n, dz / n, 24))
             {
                 return pos;
             }
-            creux = creux == null ? pos : creux;
+            creux = creux == null || pos.getY() > creux.getY() ? pos : creux;
         }
         return creux;
     }
 
-    /** Whether the ground rises out of a troop's reach on two sides or more of this spot. */
-    private static boolean dansUnCreux(final ServerLevel level, final BlockPos pos)
+    /**
+     * Whether troops can walk {@code avance} blocks from this spot back along {@code ux, uz} (from the town outwards): up one
+     * block at a time, down three, no further than 40 blocks aside. A slope passes, the walls of a trench of any width do not.
+     */
+    private static boolean menePlusPres(final ServerLevel level, final BlockPos pos, final double ux, final double uz, final double avance)
     {
-        int bords = 0;
-        for (final Direction cote : Direction.Plane.HORIZONTAL)
+        final Set<Long> vus = new HashSet<>();
+        final Deque<BlockPos> file = new ArrayDeque<>();
+        vus.add(pos.asLong());
+        file.add(pos);
+        while (!file.isEmpty())
         {
-            final BlockPos la = pos.relative(cote, 6);
-            if (level.hasChunk(la.getX() >> 4, la.getZ() >> 4) && level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, la.getX(), la.getZ()) >= pos.getY() + 4)
+            final BlockPos ici = file.poll();
+            for (final Direction cote : Direction.Plane.HORIZONTAL)
             {
-                bords++;
+                final int x = ici.getX() + cote.getStepX();
+                final int z = ici.getZ() + cote.getStepZ();
+                final double fait = -((x - pos.getX()) * ux + (z - pos.getZ()) * uz);
+                final double ecart = Math.abs((x - pos.getX()) * uz - (z - pos.getZ()) * ux);
+                if (fait < -16 || ecart > 40 || !level.hasChunk(x >> 4, z >> 4))
+                {
+                    continue;
+                }
+                final int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                if (y > ici.getY() + 1 || y < ici.getY() - 3)
+                {
+                    continue;
+                }
+                if (fait >= avance)
+                {
+                    return true;
+                }
+                final BlockPos la = new BlockPos(x, y, z);
+                if (vus.add(la.asLong()))
+                {
+                    file.add(la);
+                }
             }
         }
-        return bords >= 2;
+        return false;
     }
 
     private static boolean aDesRuines(final ServerLevel level, final IColony ville)
