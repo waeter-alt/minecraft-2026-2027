@@ -20,6 +20,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -149,6 +150,18 @@ class AideHuttesTest
         final JsonObject infos = lire(getClass().getResource("/assets/interregne/building_info.json"));
         final List<String> fautes = fautes(infos, BuildingUnlocks.rules().stream().map(BuildingUnlocks.Rule::id).toList());
         assertTrue(fautes.isEmpty(), String.join("\n", fautes));
+    }
+
+    /** « Au niveau suivant » describes the step from the level the building has: nothing during its first site, nor at the top. */
+    @Test
+    void theNextLevelIsOnlyToldOnceBuilt()
+    {
+        assertFalse(HelpScreen.niveauSuivant(0, 5));
+        assertFalse(HelpScreen.niveauSuivant(0, 1));
+        assertTrue(HelpScreen.niveauSuivant(1, 5));
+        assertTrue(HelpScreen.niveauSuivant(4, 5));
+        assertFalse(HelpScreen.niveauSuivant(5, 5));
+        assertFalse(HelpScreen.niveauSuivant(1, 1));
     }
 
     /** A help that sends the player to a recipes page names it as the left column does. */
