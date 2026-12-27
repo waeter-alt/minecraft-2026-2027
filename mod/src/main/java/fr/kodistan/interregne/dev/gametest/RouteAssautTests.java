@@ -99,7 +99,7 @@ public final class RouteAssautTests
     public static void leRalliementEviteUnRavin(final GameTestHelper helper)
     {
         final ServerLevel level = helper.getLevel();
-        sol(helper);
+        sol(helper, false);
         final ServerPlayer pa = joueur(helper, "ra_a_ravin", new BlockPos(-20, SOL + 1, FIN));
         final ServerPlayer pd = joueur(helper, "ra_d_ravin", new BlockPos(3, SOL + 1, 3));
         final IColony a = AdminTests.town(helper, pa, "Route ravin " + NEXT.incrementAndGet(), new BlockPos(0, SOL + 1, 140));
@@ -135,7 +135,7 @@ public final class RouteAssautTests
     {
         final ServerLevel level = helper.getLevel();
         final MinecraftServer server = level.getServer();
-        sol(helper);
+        sol(helper, true);
         final ServerPlayer pa = joueur(helper, "ra_a_" + tag, new BlockPos(-20, SOL + 1, FIN));
         final ServerPlayer pd = joueur(helper, "ra_d_" + tag, new BlockPos(3, SOL + 1, 3));
         final IColony a = AdminTests.town(helper, pa, "Route assaillante " + tag + NEXT.incrementAndGet(), new BlockPos(0, SOL + 1, 140));
@@ -326,15 +326,15 @@ public final class RouteAssautTests
         return RoutePlan.restore(xs, zs, ys, mode, new boolean[n], half);
     }
 
-    /** Grass at {@link #SOL}, a hollow right across the plot under the bridge, nothing above. */
-    private static void sol(final GameTestHelper helper)
+    /** Grass at {@link #SOL}, with or without a hollow right across the plot under the bridge, nothing above. */
+    private static void sol(final GameTestHelper helper, final boolean creux)
     {
         final ServerLevel level = helper.getLevel();
         for (int x = -44; x <= 44; x++)
         {
             for (int z = -44; z <= FIN + 40; z++)
             {
-                final int haut = z > CREUX && z < CREUX_FIN ? 1 : SOL;
+                final int haut = creux && z > CREUX && z < CREUX_FIN ? 1 : SOL;
                 for (int y = 0; y <= SOL + 20; y++)
                 {
                     final BlockState state = y > haut ? Blocks.AIR.defaultBlockState() : y == haut ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.DIRT.defaultBlockState();
