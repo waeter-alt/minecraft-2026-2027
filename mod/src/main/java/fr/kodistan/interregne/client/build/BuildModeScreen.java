@@ -54,8 +54,12 @@ public final class BuildModeScreen extends Screen
     /** Whether the shortcuts are open; null until the first screen decides from its size. */
     @Nullable
     private static Boolean helpOpen;
-    /** The open shortcuts do not fit under the other cards: they take the whole column, as in the walls' view. */
-    private boolean helpSeul;
+    /**
+     * The player opened the shortcuts where they do not fit under the other cards: they take the whole column while this state
+     * lasts, as in the walls' view. Left open from elsewhere, they only fold: the cards stay.
+     */
+    @Nullable
+    private GestesVue.Etat helpSeul;
 
     private record Button(int x, int y, int width, int height, Runnable action)
     {
@@ -123,7 +127,7 @@ public final class BuildModeScreen extends Screen
         BuildMode.ensureStarted();
         lastFrame = Util.getMillis();
         touches.amorcer(this::enfoncee);
-        helpSeul = false;
+        helpSeul = null;
         if (helpOpen == null)
         {
             helpOpen = height >= HELP_MIN_HEIGHT;
@@ -268,7 +272,8 @@ public final class BuildModeScreen extends Screen
 
     private int cardWidth()
     {
-        return Mth.clamp(width / 4, 150, 190);
+        // Never so narrow that the longest shortcut breaks inside a word
+        return Mth.clamp(width / 4, 12 + font.width("Clic droit, Échap") + 8 + 4 + font.width("Reprendre") + 1, 190);
     }
 
     /**
@@ -311,7 +316,8 @@ public final class BuildModeScreen extends Screen
         final int w = cardWidth();
         final int inner = w - 12;
         int y = PAD;
-        if (Boolean.TRUE.equals(helpOpen) && helpSeul)
+        helpSeul = helpSeul == etat() ? helpSeul : null;
+        if (helpSeul != null)
         {
             // The icons' names are at the bottom, as when the card shows them
             terraIcones = BuildMode.forTerra() && terraLayout(inner).icons();
@@ -481,16 +487,19 @@ public final class BuildModeScreen extends Screen
         final boolean open = Boolean.TRUE.equals(helpOpen);
         final List<List<FormattedCharSequence>> texts = helpTexts(rows, w);
         final int full = helpHeight(texts);
-        final boolean show = open && (helpSeul || y + full <= height - PAD);
-        // No room under the other cards: from the next frame, the list alone in the column. Beside it, it hid the building
-        helpSeul = open && (helpSeul || !show);
+        final boolean place = y + full <= height - PAD;
+        final boolean show = helpSeul != null || open && place;
         final int h = show ? full : 6 + 12 + 6 - 4;
         card(graphics, PAD, y, w, h);
         Anchors.mark(Anchors.BUILD_KEYS, PAD, y, w, h);
         final boolean hover = Ui.inside(mouseX, mouseY, PAD, y, w, 18);
         graphics.drawString(font, "Raccourcis", PAD + 6, y + 6, hover ? Palette.INK : Palette.MUTED, false);
-        graphics.drawString(font, open ? "v" : ">", PAD + w - 6 - font.width(">"), y + 6, hover ? Palette.INK : Palette.MUTED, false);
-        add(PAD, y, w, 18, () -> helpOpen = !open);
+        graphics.drawString(font, show ? "v" : ">", PAD + w - 6 - font.width(">"), y + 6, hover ? Palette.INK : Palette.MUTED, false);
+        add(PAD, y, w, 18, () -> {
+            helpOpen = !show;
+            // No room under the other cards: the list alone in the column. Beside them, it hid the building
+            helpSeul = show || place ? null : etat();
+        });
         if (show)
         {
             int ry = y + 6 + 14;
