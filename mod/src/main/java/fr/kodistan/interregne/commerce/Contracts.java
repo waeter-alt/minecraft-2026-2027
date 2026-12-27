@@ -669,7 +669,8 @@ public final class Contracts extends SavedData
                 fresh.setSilent(true);
                 fresh.addTag(PUPPET_TAG);
                 contract.driver = fresh.getUUID();
-                place(fresh, spotAt(contract, contract.progress));
+                // Beside the horse from the start: moved there afterwards, the client shows it sliding, partly backwards
+                placeDriver(level, fresh, spotAt(contract, contract.progress));
                 level.addFreshEntity(fresh);
             }
         }
@@ -1050,8 +1051,7 @@ public final class Contracts extends SavedData
         final Entity driver = contract.driver == null ? null : level.getEntity(contract.driver);
         if (driver != null)
         {
-            final double[] xz = spot.offset(0, 1.3);
-            placeOnGround(level, driver, xz[0], spot.y, xz[1], spot.yaw);
+            placeDriver(level, driver, spot);
         }
         if (contract.engaged)
         {
@@ -1063,6 +1063,12 @@ public final class Contracts extends SavedData
             placeInRank(level, contract, soldier, slot);
             slot++;
         }
+    }
+
+    private static void placeDriver(final ServerLevel level, final Entity driver, final Spot spot)
+    {
+        final double[] xz = spot.offset(0, 1.3);
+        placeOnGround(level, driver, xz[0], spot.y, xz[1], spot.yaw);
     }
 
     private static void placeInRank(final ServerLevel level, final Contract contract, final EntEscorte soldier, final int slot)
