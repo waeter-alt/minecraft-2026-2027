@@ -283,6 +283,8 @@ public final class RelaisBody implements HutBody
     {
         static final Mesures LARGE = new Mesures(24, 66, 30, 98, 124, 60, 190, 219, COMPTOIR_H);
         static final Mesures SERRE = new Mesures(21, 52, 26, 76, 95, 50, 148, 174, 184);
+        /** SERRE with « Tu as » and the number on a line each. */
+        static final Mesures SERRE_DEUX = new Mesures(21, 58, 24, 82, 101, 50, 154, 180, 190);
     }
 
     private static final int SUIVI_H = 60;
@@ -296,12 +298,15 @@ public final class RelaisBody implements HutBody
     {
         final var font = kit.font();
         final RelaisStatePayload.Imperial imperial = relais.imperial();
-        final Mesures m = kit.visible() < COMPTOIR_H + 4 ? Mesures.SERRE : Mesures.LARGE;
+        final Crate[] crates = Crate.values();
+        final int[] tuiles = largeurs(kit.font(), width - 4);
+        // « Tu as 23 » on one line, or on two as soon as one tile is too narrow: a chest and 23 read as the Empire's stock
+        final boolean court = java.util.Arrays.stream(tuiles).anyMatch(t -> kit.font().width("Tu as 999") > t - 6);
+        final Mesures m = kit.visible() >= COMPTOIR_H + 4 ? Mesures.LARGE : court ? Mesures.SERRE_DEUX : Mesures.SERRE;
         final int half = (width - 2) / 2;
         volet(kit, graphics, mouseX, mouseY, x, y, half, "Acheter", true);
         volet(kit, graphics, mouseX, mouseY, x + width - half, y, half, "Vendre", false);
 
-        final Crate[] crates = Crate.values();
         final int[] dispo = new int[crates.length];
         for (int i = 0; i < crates.length; i++)
         {
@@ -313,12 +318,9 @@ public final class RelaisBody implements HutBody
             empireCrate = dispo[i] > 0 ? i : empireCrate;
         }
         empireNeuf = false;
-        final int tuile = (width - 4) / 5;
-        // The same words on the five tiles: « Tu as 23 », or the warehouse's chest and 23 as soon as one tile is too narrow
-        final boolean court = java.util.Arrays.stream(crates).anyMatch(c -> font.width("Tu as " + ClientCrateStock.get(c)) > tuile - 6);
-        for (int i = 0; i < crates.length; i++)
+        for (int i = 0, gauche = x; i < crates.length; gauche += tuiles[i] + 1, i++)
         {
-            caisse(kit, graphics, mouseX, mouseY, x + i * (width - tuile) / 4, y + m.tuiles, tuile, i, dispo[i], m, court);
+            caisse(kit, graphics, mouseX, mouseY, gauche, y + m.tuiles, tuiles[i], i, dispo[i], m, court);
         }
 
         final int max = Math.max(1, Math.min(imperial.maxCrates(), dispo[empireCrate]));
@@ -373,6 +375,41 @@ public final class RelaisBody implements HutBody
         });
     }
 
+    /**
+     * The five tiles' widths, one apart: equal, unless the longest name would touch its tile's edge (« Briques » at GUI
+     * scale 4), when the short names give it room.
+     */
+    private static int[] largeurs(final net.minecraft.client.gui.Font font, final int total)
+    {
+        final int[] out = new int[NOMS.length];
+        final int egale = total / NOMS.length;
+        java.util.Arrays.fill(out, egale);
+        if (java.util.Arrays.stream(NOMS).allMatch(n -> font.width(n) + 6 <= egale))
+        {
+            return out;
+        }
+        final int[] mini = java.util.Arrays.stream(NOMS).mapToInt(n -> Math.max(font.width(n) + 4, font.width("Aucune") + 2)).toArray();
+        int reste = total - java.util.Arrays.stream(mini).sum();
+        if (reste < 0)
+        {
+            return out;
+        }
+        System.arraycopy(mini, 0, out, 0, out.length);
+        final Integer[] parLongueur = java.util.stream.IntStream.range(0, NOMS.length).boxed()
+          .sorted((a, b) -> font.width(NOMS[b]) - font.width(NOMS[a])).toArray(Integer[]::new);
+        for (final int i : parLongueur)
+        {
+            final int plus = Math.min(2, reste);
+            out[i] += plus;
+            reste -= plus;
+        }
+        for (int i = 0; reste > 0; i = (i + 1) % out.length, reste--)
+        {
+            out[i]++;
+        }
+        return out;
+    }
+
     /** One crate to buy or to sell: its picture, its name, how many the town has (or that there is none to trade). */
     private static void caisse(final BodyKit kit, final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int width, final int i,
       final int dispo, final Mesures m, final boolean court)
@@ -398,24 +435,22 @@ public final class RelaisBody implements HutBody
         }
         final Component gras = Component.literal(NOMS[i]).withStyle(net.minecraft.ChatFormatting.BOLD);
         final Component nom = on && font.width(gras) <= width - 4 ? gras : Component.literal(NOMS[i]);
-        graphics.drawString(font, nom, x + (width - font.width(nom)) / 2, y + m.tuile - 29 + (m == Mesures.SERRE ? 8 : 0), ok ? Palette.INK : Palette.MUTED, false);
+        final boolean serre = m != Mesures.LARGE;
+        final int haut = y + (court ? m.image + (serre ? 6 : 5) : m.tuile - 29 + (serre ? 8 : 0));
+        graphics.drawString(font, nom, x + (width - font.width(nom)) / 2, haut, ok ? Palette.INK : Palette.MUTED, false);
         final int stock = ClientCrateStock.get(Crate.values()[i]);
         final String compte = empireBuy && !ok ? "Épuisé" : stock > 0 || empireBuy ? "Tu as " + stock : "Aucune";
-        final int ligne = y + m.tuile - (m == Mesures.SERRE ? 11 : 15);
+        final int couleur = empireBuy && !ok ? Palette.RED : Palette.MUTED;
         if (court && compte.startsWith("Tu as "))
         {
             final String nombre = String.valueOf(stock);
-            final int large = 13 + font.width(nombre);
-            Icon.of(Items.CHEST).draw(graphics, x + (width - large) / 2, ligne - 2, 11);
-            graphics.drawString(font, nombre, x + (width - large) / 2 + 13, ligne, Palette.MUTED, false);
-            if (Ui.inside(mouseX, mouseY, x, y, width, m.tuile))
-            {
-                kit.hint(compte);
-            }
+            graphics.drawString(font, "Tu as", x + (width - font.width("Tu as")) / 2, haut + (serre ? 9 : 10), couleur, false);
+            graphics.drawString(font, nombre, x + (width - font.width(nombre)) / 2, haut + (serre ? 18 : 20), couleur, false);
         }
         else
         {
-            graphics.drawString(font, compte, x + (width - font.width(compte)) / 2, ligne, empireBuy && !ok ? Palette.RED : Palette.MUTED, false);
+            graphics.drawString(font, compte, x + (width - font.width(compte)) / 2,
+              court ? haut + (serre ? 9 : 10) : y + m.tuile - (serre ? 11 : 15), couleur, false);
         }
         fr.kodistan.interregne.client.dev.PlayDriver.seen(NOMS[i], x, y, width, m.tuile, ok);
         if (ok)
