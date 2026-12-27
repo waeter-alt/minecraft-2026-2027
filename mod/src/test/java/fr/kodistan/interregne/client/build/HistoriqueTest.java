@@ -117,4 +117,20 @@ class HistoriqueTest
         assertEquals(false, retablir());
         assertEquals(List.of(1), present);
     }
+
+    /** Ce que la carte des raccourcis annonce est ce que les touches feront. */
+    @Test
+    void annulableDitCeQueFeraitLaTouche()
+    {
+        org.junit.jupiter.api.Assertions.assertFalse(historique.annulable(present) || historique.retablissable());
+        historique.noter(present);
+        org.junit.jupiter.api.Assertions.assertFalse(historique.annulable(present), "un geste sans effet ne s'annule pas");
+        geste(1);
+        org.junit.jupiter.api.Assertions.assertTrue(historique.annulable(present));
+        annuler();
+        org.junit.jupiter.api.Assertions.assertTrue(!historique.annulable(present) && historique.retablissable());
+        geste(2);
+        historique.vider();
+        org.junit.jupiter.api.Assertions.assertFalse(historique.annulable(present) || historique.retablissable(), "parti au serveur");
+    }
 }

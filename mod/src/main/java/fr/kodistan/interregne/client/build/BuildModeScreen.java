@@ -551,7 +551,7 @@ public final class BuildModeScreen extends Screen
             // The button is grey and Entrée does nothing: it is not listed
             rows.removeIf(row -> row.touches().equals(GestesVue.ENTREE));
         }
-        return rows;
+        return GestesVue.annulation(rows, BuildMode.annulable(), BuildMode.retablissable());
     }
 
     /** Whether the validation button is green: what it needs (a place, a path) is there, and the server would not refuse it. */

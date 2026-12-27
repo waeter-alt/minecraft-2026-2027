@@ -113,6 +113,16 @@ final class PathClicks
         remettre(historique.retablir(etat()));
     }
 
+    boolean annulable()
+    {
+        return historique.annulable(etat());
+    }
+
+    boolean retablissable()
+    {
+        return historique.retablissable();
+    }
+
     private Etat etat()
     {
         return new Etat(List.copyOf(points), open);

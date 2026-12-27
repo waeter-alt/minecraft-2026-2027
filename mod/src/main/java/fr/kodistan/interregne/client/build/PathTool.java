@@ -136,6 +136,16 @@ final class PathTool
         stamp = "";
     }
 
+    static boolean annulable()
+    {
+        return CLICKS.annulable();
+    }
+
+    static boolean retablissable()
+    {
+        return CLICKS.retablissable();
+    }
+
     private static boolean same(final BlockPos a, final BlockPos b)
     {
         return PathClicks.same(a, b);

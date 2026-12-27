@@ -1250,6 +1250,19 @@ public final class BuildMode
         remettre(present == null ? null : HISTORIQUE.retablir(present));
     }
 
+    /** Whether Ctrl+Z would do something now. */
+    static boolean annulable()
+    {
+        final Pose present = path || terraOutil ? null : pose();
+        return path ? PathTool.annulable() : terraOutil ? TerraTool.annulables() > 0 : present != null && HISTORIQUE.annulable(present);
+    }
+
+    /** Whether Ctrl+Y would do something now. */
+    static boolean retablissable()
+    {
+        return path ? PathTool.retablissable() : terraOutil ? TerraTool.retablissables() > 0 : pose() != null && HISTORIQUE.retablissable();
+    }
+
     private static void remettre(@Nullable final Pose pose)
     {
         if (pose == null)

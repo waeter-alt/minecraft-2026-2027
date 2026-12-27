@@ -41,6 +41,17 @@ public final class Historique<T>
         return passes.pop();
     }
 
+    /** Ce que ferait {@link #annuler}, sans le faire. */
+    public boolean annulable(final T present)
+    {
+        return passes.stream().anyMatch(etat -> !etat.equals(present));
+    }
+
+    public boolean retablissable()
+    {
+        return !annules.isEmpty();
+    }
+
     /** L'état à remettre à la place de {@code present}, ou null s'il n'y a rien à rétablir. */
     @Nullable
     public T retablir(final T present)

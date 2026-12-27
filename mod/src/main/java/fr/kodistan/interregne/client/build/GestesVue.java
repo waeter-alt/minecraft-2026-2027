@@ -86,6 +86,8 @@ public final class GestesVue
     /** La touche qui valide, que les vues retirent de la carte quand leur bouton est gris. */
     public static final String ENTREE = "Entrée";
 
+    private static final String ANNULATION = "Ctrl Z, Ctrl Y";
+
     /** Mis à la place des touches de déplacement, que le joueur peut avoir changées. */
     private static final String DEPLACEMENT = "";
 
@@ -241,6 +243,14 @@ public final class GestesVue
                  .map(ligne -> ligne.touches().equals(ENTREE) ? new Ligne(ENTREE, mot) : ligne).toList();
     }
 
+    /** La ligne d'annulation réduite à ce que les touches feraient maintenant ; sans elle quand il n'y a rien à annuler ni à rétablir. */
+    public static List<Ligne> annulation(final List<Ligne> lignes, final boolean annulable, final boolean retablissable)
+    {
+        return lignes.stream().filter(ligne -> annulable || retablissable || !ligne.touches().equals(ANNULATION))
+                 .map(ligne -> !ligne.touches().equals(ANNULATION) || annulable && retablissable ? ligne
+                                 : annulable ? new Ligne("Ctrl Z", "Annuler") : new Ligne("Ctrl Y", "Rétablir")).toList();
+    }
+
     /** Remplit la table pour un état ; un geste déclaré deux fois est une erreur d'écriture. */
     private static final class Declaration
     {
@@ -290,7 +300,7 @@ public final class GestesVue
 
         private Declaration annulable()
         {
-            return fait(Geste.ANNULER, "Ctrl Z, Ctrl Y", "Annuler, rétablir").avec(Geste.RETABLIR, Geste.ANNULER);
+            return fait(Geste.ANNULER, ANNULATION, "Annuler, rétablir").avec(Geste.RETABLIR, Geste.ANNULER);
         }
 
         /** Il reste quelque chose à retirer au clic droit : seul Tab ouvre le catalogue. */

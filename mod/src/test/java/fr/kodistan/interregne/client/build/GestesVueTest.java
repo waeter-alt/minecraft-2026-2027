@@ -341,4 +341,15 @@ class GestesVueTest
         assertEquals(lignes.size() - 1, GestesVue.valider(lignes, null).size());
         assertFalse(GestesVue.valider(lignes, null).stream().anyMatch(ligne -> ligne.touches().equals(GestesVue.ENTREE)));
     }
+
+    /** Chemin payé : plus rien à annuler, la ligne disparaît (joueur neuf 2, 27/12). */
+    @Test
+    void laLigneDAnnulationDitVrai()
+    {
+        final List<Ligne> lignes = GestesVue.lignes(Etat.CHEMIN_VIDE, 0, "ZQSD");
+        assertEquals(lignes, GestesVue.annulation(lignes, true, true));
+        assertEquals(lignes.size() - 1, GestesVue.annulation(lignes, false, false).size());
+        assertTrue(GestesVue.annulation(lignes, true, false).contains(new Ligne("Ctrl Z", "Annuler")));
+        assertTrue(GestesVue.annulation(lignes, false, true).contains(new Ligne("Ctrl Y", "Rétablir")));
+    }
 }

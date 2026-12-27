@@ -131,6 +131,9 @@ public final class WallPlannerScreen extends Screen
     private boolean wasDone;
     @Nullable
     private WallTrace.Point gateSpot;
+    /** Where the mouse is on the screen, for {@link #aimGate}. */
+    private double sourisX;
+    private double sourisY;
     @Nullable
     private WallTrace.Point gateHover;
     @Nullable
@@ -570,8 +573,8 @@ public final class WallPlannerScreen extends Screen
         }
         else
         {
-            // The mouse of a capture rests anywhere: a point of the square stands in for it, nearer its south side
-            screen.maquetteSouris = new WallTrace.Point(nw.x() + side / 2 + 3, nw.z() + side - 10);
+            // The mouse of a capture rests anywhere: a point of its south side stands in for it
+            screen.maquetteSouris = new WallTrace.Point(nw.x() + side / 2 + 3, nw.z() + side);
         }
         if (cas.equals("choisie"))
         {
@@ -1677,6 +1680,8 @@ public final class WallPlannerScreen extends Screen
         }
         if (gateMode)
         {
+            sourisX = mouseX;
+            sourisY = mouseY;
             aimGate(maquetteSouris != null ? maquetteSouris : overUi ? null : WallPlanner.pick(mouseX / (double) width, mouseY / (double) height));
             return;
         }
@@ -2122,8 +2127,10 @@ public final class WallPlannerScreen extends Screen
         return best;
     }
 
-    /** How far from the mouse the first gate is looked for (blocks, squared): the whole town. The next ones, paid, only by the wall. */
-    private static final int PORTEE_PREMIERE = 256 * 256;
+    /** How far from the mouse a gate being dragged looks for its stretch (blocks, squared): the whole town. A new one goes only where the player clicks. */
+    private static final int PORTEE_GLISSEE = 256 * 256;
+    /** On the screen, for the gold line drawn at the crest: from aslant it is several blocks away from the wall's foot. */
+    private static final double PRES_DU_PAN = 10;
     private static final int PORTEE_SUIVANTE = 10;
 
     /**
@@ -2159,24 +2166,9 @@ public final class WallPlannerScreen extends Screen
         {
             return;
         }
-        final WallLayout shown = committed();
-        if (creteDesPans == null)
-        {
-            final java.util.Map<Long, Integer> tops = new java.util.HashMap<>();
-            for (final WallLayout.Column column : shown.columns())
-            {
-                tops.put(WallRegistryCell.of(column.x(), column.z()), column.top());
-            }
-            creteDesPans = new ArrayList<>();
-            for (final WallTrace.Point cell : pans)
-            {
-                final Integer top = tops.get(WallRegistryCell.of(cell.x(), cell.z()));
-                creteDesPans.add(new double[] {cell.x() + 1, (top != null ? top : WallPlanner.probe(cell.x(), cell.z()).ground() + level.height()) + 1.5, cell.z() + 1});
-            }
-        }
         double[] avant = null;
         double[] ecranAvant = null;
-        for (final double[] cell : creteDesPans)
+        for (final double[] cell : crete())
         {
             final double[] at = gui(cell[0], cell[1], cell[2]);
             if (at != null && ecranAvant != null && Math.abs(cell[0] - avant[0]) + Math.abs(cell[2] - avant[2]) <= 1)
@@ -2195,8 +2187,30 @@ public final class WallPlannerScreen extends Screen
         }
     }
 
+    /** {@link #creteDesPans}, computed when needed. */
+    private List<double[]> crete()
+    {
+        final WallLayout shown = committed();
+        if (creteDesPans == null)
+        {
+            final java.util.Map<Long, Integer> tops = new java.util.HashMap<>();
+            for (final WallLayout.Column column : shown.columns())
+            {
+                tops.put(WallRegistryCell.of(column.x(), column.z()), column.top());
+            }
+            creteDesPans = new ArrayList<>();
+            for (final WallTrace.Point cell : pans)
+            {
+                final Integer top = tops.get(WallRegistryCell.of(cell.x(), cell.z()));
+                creteDesPans.add(new double[] {cell.x() + 1, (top != null ? top : WallPlanner.probe(cell.x(), cell.z()).ground() + level.height()) + 1.5, cell.z() + 1});
+            }
+        }
+        return creteDesPans;
+    }
+
     /**
-     * In gate mode: the gate would go on the straight stretch nearest the mouse (the first one, from anywhere); the layout shows it as a preview.
+     * In gate mode: the gate would go on the straight stretch under the mouse, as it is drawn or at its foot (the one being
+     * dragged, on the nearest); the layout shows it as a preview.
      */
     private void aimGate(@Nullable final WallTrace.Point hover)
     {
@@ -2207,7 +2221,9 @@ public final class WallPlannerScreen extends Screen
         final WallLayout committed = committed();
         final List<WallTrace.Point> all = withCrossings(trace.points(), trace.closed());
         gateSpot = hover == null || committed.ownGates() >= WallLevels.MAX_GATES || committed.gateAt(hover) != null ? null
-                     : WallLayout.plusProche(pans, hover, gates.isEmpty() ? PORTEE_PREMIERE : PORTEE_SUIVANTE);
+                     : heldGate != null ? WallLayout.plusProche(pans, hover, PORTEE_GLISSEE)
+                         : gates.isEmpty() && panSousLaSouris(sourisX, sourisY) != null ? panSousLaSouris(sourisX, sourisY)
+                             : WallLayout.plusProche(pans, hover, PORTEE_SUIVANTE);
         final String key = trace.version() + "|gate|" + gateSpot + "|" + all + "|" + target();
         if (!key.equals(layoutKey))
         {
@@ -2224,6 +2240,26 @@ public final class WallPlannerScreen extends Screen
             }
         }
         WallPlanner.show(layout, null, false, gateSpot);
+    }
+
+    /** The place on a gold line drawn under the mouse, null when none is near. */
+    @Nullable
+    private WallTrace.Point panSousLaSouris(final double mouseX, final double mouseY)
+    {
+        final List<double[]> crete = crete();
+        WallTrace.Point best = null;
+        double pres = PRES_DU_PAN * PRES_DU_PAN;
+        for (int i = 0; i < crete.size(); i++)
+        {
+            final double[] at = gui(crete.get(i)[0], crete.get(i)[1], crete.get(i)[2]);
+            final double ecart = at == null ? Double.MAX_VALUE : (at[0] - mouseX) * (at[0] - mouseX) + (at[1] - mouseY) * (at[1] - mouseY);
+            if (ecart < pres)
+            {
+                pres = ecart;
+                best = pans.get(i);
+            }
+        }
+        return best;
     }
 
     /**
@@ -2564,7 +2600,8 @@ public final class WallPlannerScreen extends Screen
      */
     private List<GestesVue.Ligne> raccourcis()
     {
-        return GestesVue.valider(GestesVue.lignes(etat(), 0, keys().trim()), pretTuto ? verbe : null);
+        return GestesVue.annulation(GestesVue.valider(GestesVue.lignes(etat(), 0, keys().trim()), pretTuto ? verbe : null),
+          historique.annulable(plan()), historique.retablissable());
     }
 
     private GestesVue.Etat etat()
@@ -3442,6 +3479,8 @@ public final class WallPlannerScreen extends Screen
             if (gate == null)
             {
                 // Where the mouse is now, not where it was at the last frame
+                sourisX = mouseX;
+                sourisY = mouseY;
                 aimGate(at);
             }
             if (gate != null)
@@ -3461,6 +3500,11 @@ public final class WallPlannerScreen extends Screen
                     // The one gate a wall needs is there: on to step 3
                     allerAuPas(3);
                 }
+            }
+            else if (button == 0 && gates.isEmpty() && !pans.isEmpty())
+            {
+                avis = "Pas de porte ici : clique un pan doré.";
+                avisKey = shapeKey();
             }
             else if (button == 1)
             {
