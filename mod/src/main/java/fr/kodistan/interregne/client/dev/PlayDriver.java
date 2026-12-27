@@ -89,6 +89,8 @@ import java.util.Locale;
  * maintenir x y ticks [droit] [nom]   (the same without moving)
  * survol x y                   (the mouse moved there and left there, no button; « survol » alone lets it go)
  * fps 200                      (frame rate over that many ticks, average and mean of the slowest 1 %; the background cap is lifted meanwhile)
+ * geste                        (the tutorial's gesture on screen now, the block under the crosshair and its distance, the step)
+ * monde name                   (open that singleplayer world of the client's saves, from the title screen)
  * waitent 3000 text            (until an entity whose type id or shown name contains text is in the client's world: a caravan coming into view)
  * </pre>
  */
@@ -351,6 +353,27 @@ public final class PlayDriver
                     mc.setScreen(new TitleScreen());
                 }
                 return mc.level == null ? "ok" : null;
+            case "monde":
+                if (waited == 0)
+                {
+                    if (mc.level != null)
+                    {
+                        return "ERREUR déjà en jeu";
+                    }
+                    mc.createWorldOpenFlows().openWorld(arg, () -> mc.setScreen(new TitleScreen()));
+                }
+                return mc.player != null && mc.level != null ? "ok, en jeu en " + waited + " ticks" : waited > 2400 ? "ERREUR monde trop long, écran " + describe(mc.screen) : null;
+            case "geste":
+            {
+                if (player == null)
+                {
+                    return "ERREUR pas en jeu";
+                }
+                final String vise = mc.hitResult instanceof BlockHitResult hit && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
+                  ? BuiltInRegistries.BLOCK.getKey(player.level().getBlockState(hit.getBlockPos()).getBlock()) + " " + hit.getBlockPos().toShortString()
+                      + String.format(Locale.ROOT, " à %.1f", player.getEyePosition().distanceTo(hit.getLocation())) : "rien à portée";
+                return "ok geste « " + fr.kodistan.interregne.client.tutorial.GesteHud.affiche() + " » · vise " + vise + " · " + ArbitreTuto.etape();
+            }
             case "quit":
                 mc.stop();
                 return "ok";
