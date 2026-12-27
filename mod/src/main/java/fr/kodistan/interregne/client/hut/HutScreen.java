@@ -1338,6 +1338,7 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
         Anchors.mark(Anchors.HUT_REPAIR, x, secondaryY, width, Ui.BUTTON_H);
         sideButton(graphics, mouseX, mouseY, x, secondaryY, width, secondary, Ui.ButtonStyle.SECONDARY, true, this::openBuildWindow);
         // Green when it can be done now, grey with the reason otherwise
+        Anchors.mark(Anchors.HUT_UPGRADE, x, buttonY, width, Ui.BUTTON_H);
         sideButton(graphics, mouseX, mouseY, x, buttonY, width, offer.action(font, width - 6), Ui.ButtonStyle.PRIMARY, offer.canBuy(), () ->
         {
             offer.buy(building);

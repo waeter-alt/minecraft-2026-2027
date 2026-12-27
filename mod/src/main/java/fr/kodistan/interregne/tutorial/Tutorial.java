@@ -995,12 +995,18 @@ public final class Tutorial
     /** Keeps « Règle une doléance » doable ({@link Doleance}) and tells who just fell sick. */
     private static void doleance(final MinecraftServer server, final IColony colony, final TutorialData.Colony entry)
     {
-        final List<ServerPlayer> presents = members(server, colony).stream().filter(player -> follows(server, player) && suitDoleance(server, colony, player)).toList();
+        final List<ServerPlayer> presents = suiveurs(server, colony, Parcours.DOLEANCES);
         final com.minecolonies.api.colony.ICitizenData malade = Doleance.tenir(server, colony, entry, presents);
         if (malade != null)
         {
             presents.forEach(player -> banner(player, malade.getName() + " est malade", "", false));
         }
+    }
+
+    /** The town's online members whose card is at this objective. */
+    private static List<ServerPlayer> suiveurs(final MinecraftServer server, final IColony colony, final String objectifId)
+    {
+        return members(server, colony).stream().filter(player -> follows(server, player) && suit(server, colony, player, objectifId)).toList();
     }
 
     /**
@@ -1009,10 +1015,15 @@ public final class Tutorial
      */
     public static boolean suitDoleance(final MinecraftServer server, final IColony colony, final ServerPlayer player)
     {
+        return suit(server, colony, player, Parcours.DOLEANCES);
+    }
+
+    private static boolean suit(final MinecraftServer server, final IColony colony, final ServerPlayer player, final String objectifId)
+    {
         final TutorialData.Colony entry = entry(server, colony);
         final Parcours.Etat etat = etat(server, colony, player);
         final Parcours.Objectif suivi = Parcours.suivi(etat, suivi(TutorialData.get(server).player(player.getUUID()), entry, etat));
-        return suivi != null && suivi.id().equals(Parcours.DOLEANCES);
+        return suivi != null && suivi.id().equals(objectifId);
     }
 
     static void banner(final ServerPlayer player, final String titre, final String sousTitre, final boolean grand)
@@ -1069,7 +1080,21 @@ public final class Tutorial
         final boolean actif = enabled() && (entry == null || !entry.horsTuto());
         return new TutorialSyncPayload(colony == null ? "" : RegionalTreasury.keyOf(colony), colony == null ? "" : colony.getName(), actif,
           state.passe(), etat.fini(), etat.batiments(), etat.actions(), etat.ouverts(), etat.payes(), etat.vus(),
-          suivi(state, entry, etat), entry == null ? 0 : entry.caissesEnAttenteTotal());
+          suivi(state, entry, etat), entry == null ? 0 : entry.caissesEnAttenteTotal(), region(server, colony));
+    }
+
+    private static String region(final MinecraftServer server, @Nullable final IColony colony)
+    {
+        try
+        {
+            final Crate region = colony == null ? null : RegionData.get(server).regionOf(colony);
+            return region == null ? "" : region.id();
+        }
+        catch (final RuntimeException e)
+        {
+            // A stand-in town of the GameTests
+            return "";
+        }
     }
 
     /**
@@ -1195,6 +1220,8 @@ public final class Tutorial
                 {
                     flushCrates(server, colony, entry);
                     doleance(server, colony, entry);
+                    // After the crates still waiting have been stored: those of « niveau2 » are not missing
+                    Amelioration.aider(server, colony, entry, suiveurs(server, colony, Parcours.AMELIORER));
                     advance(server, colony, null);
                 }
             });
@@ -1317,7 +1344,7 @@ public final class Tutorial
         return levels(colony, null).getOrDefault("warehouse", List.of()).stream().anyMatch(level -> level > 0);
     }
 
-    private static Collection<IBuilding> buildings(final IColony colony)
+    static Collection<IBuilding> buildings(final IColony colony)
     {
         final IRegisteredStructureManager manager = colony.getBuildingManager();
         return manager == null || manager.getBuildings() == null ? List.of() : manager.getBuildings().values();

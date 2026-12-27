@@ -140,8 +140,16 @@ public final class CarteHud
         return aFaire;
     }
 
+    /** The followed upgrade is paid and its site rises: the town hall's, or any other building's once that is the task. */
     static boolean chantierNiveau2()
     {
+        final Parcours.Tache tache = ClientTutorial.tache();
+        if (tache != null && Parcours.ameliorer(tache))
+        {
+            final com.minecolonies.api.colony.IColonyView ville = ClientTutorial.colony();
+            return ville != null && ville.getBuildings().stream().anyMatch(b -> b.getBuildingLevel() >= 1 && b.isBuilding() && b.getBuildingType() != null
+                                                                                    && !b.getBuildingType().getRegistryName().getPath().equals("townhall"));
+        }
         final IBuildingView hall = ClientTutorial.building("townhall");
         return hall != null && hall.getBuildingLevel() == 1 && hall.isBuilding();
     }

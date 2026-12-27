@@ -82,6 +82,8 @@ public final class Anchors
     public static final String HUT_TOOLS          = "hut.outils";
     /** A hut window's « Passer au niveau n » column. */
     public static final String HUT_LEVEL          = "hut.niveau";
+    /** The « Améliorer » button of that column. */
+    public static final String HUT_UPGRADE        = "hut.ameliorer";
     /** A hut window's « Réparer, démolir… ». */
     public static final String HUT_REPAIR         = "hut.reparer";
     /** A hut window's middle column (large zone: its core is the title and the first line). */
@@ -168,7 +170,7 @@ public final class Anchors
 
     private static final Set<String> FIXED = Set.of(CATALOGUE_PLACE, CATALOGUE_OPEN, CATALOGUE_STYLE, CATALOGUE_CATEGORIES, CATALOGUE_LIST, CATALOGUE_DESCRIPTION,
       CATALOGUE_PRICE, BUILD_CONFIRM, BUILD_KEYS, BUILD_DOCK, BUILD_CATALOGUE, BUILD_GHOST, FARM_CROP, DEPOT_HARVEST, DEPOT_RESERVE, DEPOT_CASH, DEPOT_BONUS,
-      MINE_PLAY, MINE_CASH, HUT_NAV, HUT_TOOLS, HUT_LEVEL, HUT_REPAIR, HUT_BODY, WAREHOUSE_SEARCH, WAREHOUSE_STORE, WAREHOUSE_LIST,
+      MINE_PLAY, MINE_CASH, HUT_NAV, HUT_TOOLS, HUT_LEVEL, HUT_UPGRADE, HUT_REPAIR, HUT_BODY, WAREHOUSE_SEARCH, WAREHOUSE_STORE, WAREHOUSE_LIST,
       GARRISON_PLACES, GARRISON_RECRUIT, HUB_TOOL_TUTORIAL, HUB_TREASURY, HUB_LEVEL, HUB_SETTLE, HUB_UPGRADE, HUB_UPGRADE_BUTTON, HUB_TILES,
       HUB_TOOLS, HDV_BUY, HDV_TAB_SELL, SHOP_BUY, SHOP_CATEGORY, SKILLS_TABS, SKILLS_POINTS, SKILLS_ZONE, STYLE_CARDS, STYLE_CHOOSE, TOWN_NAME_FIELD,
       TOWN_NAME_CONFIRM, PAIR_SECOND, HUB_TOOL_MEMBERS, HUB_GRIEVANCES_PAY, MEMBERS_INVITE, CATALOGUE_PATH, CATALOGUE_TERRA, CATALOGUE_WALL_TRACE, BUILD_PATH_HINT,

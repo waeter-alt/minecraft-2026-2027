@@ -633,6 +633,7 @@ public final class TutorielTests
             Tutorial.handle(player, col.colony(), TutorialActionPayload.of(TutorialActionPayload.Kind.FIN_LUE));
             check(helper, !paid(helper, col, Parcours.FIN), "la fin attend la décoration");
             Tutorial.onDecoration(col.colony(), player);
+            ameliore(col, built(col, "residence", 1));
             Tutorial.handle(player, col.colony(), TutorialActionPayload.of(TutorialActionPayload.Kind.FIN_LUE));
             check(helper, !paid(helper, col, Parcours.FIN), "la fin attend aussi la doléance réglée");
             Tutorial.onSoin(col.colony(), player);
@@ -800,6 +801,99 @@ public final class TutorielTests
         helper.succeed();
     }
 
+    private static void ameliore(final Col col, final IBuilding building)
+    {
+        building.setBuildingLevel(2);
+        finish(WorkOrderType.UPGRADE, building, 2);
+    }
+
+    /**
+     * « Améliore une habitation »: the town hall does not meet it, any other building does, even before level 2 is paid;
+     * a second member has nothing left to do. The war waits for it.
+     */
+    @GameTest(template = "empty")
+    public static void ameliorerNImporteQuelBatiment(final GameTestHelper helper)
+    {
+        final Col col = town(helper, 9738);
+        final ServerPlayer player = player(helper, "tuto-9738");
+        final ServerPlayer second = player(helper, "tuto-9738-b");
+        final IBuilding townhall = fondee(col, player);
+        ameliore(col, townhall);
+        check(helper, paid(helper, col, Parcours.NIVEAU2), "niveau 2 payé");
+        check(helper, !paid(helper, col, Parcours.AMELIORER), "l'hôtel de ville ne valide pas « améliorer »");
+        final long avant = balance(helper, col);
+        ameliore(col, built(col, "cook", 1));
+        check(helper, paid(helper, col, Parcours.AMELIORER), "le restaurant amélioré valide « améliorer »");
+        expect(helper, avant, balance(helper, col), "sans récompense");
+        check(helper, done(helper, col, second, Parcours.AMELIORER), "fait aussi pour le second membre");
+
+        final Col tot = town(helper, 9739);
+        fondee(tot, player);
+        ameliore(tot, built(tot, "mine_couronnes", 1));
+        check(helper, !paid(helper, tot, Parcours.NIVEAU2), "pas encore au niveau 2");
+        check(helper, paid(helper, tot, Parcours.AMELIORER), "un bâtiment amélioré avant l'étape la valide");
+        cleanUp(helper, col);
+        cleanUp(helper, tot);
+        helper.succeed();
+    }
+
+    /**
+     * Crates and Couronnes spent on something else: what is missing for the upgrade comes back while the card asks for it, no
+     * more than that, a few times; then the step is let go. Never a dead end.
+     */
+    @GameTest(template = "empty")
+    public static void ameliorerCaissesDepensees(final GameTestHelper helper)
+    {
+        final Col col = town(helper, 9740);
+        final ServerPlayer player = player(helper, "tuto-9740");
+        final MinecraftServer server = server(helper);
+        final IBuilding townhall = fondee(col, player);
+        ameliore(col, townhall);
+        built(col, "residence", 1);
+        final TutorialData.Colony entry = entry(helper, col);
+        final RegionalTreasury treasury = RegionalTreasury.get(server);
+        final int prix = fr.kodistan.interregne.colony.BuildCosts.forLevel("residence", 2);
+        final Map<Crate, Integer> caisses = fr.kodistan.interregne.region.CrateRequirements.forLevel(2);
+        for (int fois = 1; fois <= fr.kodistan.interregne.tutorial.Amelioration.AIDES; fois++)
+        {
+            treasury.spend(col.colony(), treasury.balance(col.colony()));
+            player.getInventory().clearContent();
+            fr.kodistan.interregne.tutorial.Amelioration.aider(server, col.colony(), entry, List.of(player));
+            expect(helper, (long) prix, fr.kodistan.interregne.economy.TreasuryPayment.available(player, col.colony()), "Couronnes complétées, fois " + fois);
+            caisses.forEach((caisse, nombre) -> expect(helper, nombre, fr.kodistan.interregne.region.CrateStores.count(
+              new net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper(player.getInventory()), caisse), "caisses complétées : " + caisse));
+            // Enough already: nothing more
+            fr.kodistan.interregne.tutorial.Amelioration.aider(server, col.colony(), entry, List.of(player));
+            expect(helper, (long) prix, fr.kodistan.interregne.economy.TreasuryPayment.available(player, col.colony()), "rien de plus, fois " + fois);
+        }
+        check(helper, !paid(helper, col, Parcours.AMELIORER), "pas lâchée tant que l'aide suffit");
+        treasury.spend(col.colony(), treasury.balance(col.colony()));
+        player.getInventory().clearContent();
+        fr.kodistan.interregne.tutorial.Amelioration.aider(server, col.colony(), entry, List.of(player));
+        Tutorial.advance(server, col.colony(), player);
+        check(helper, paid(helper, col, Parcours.AMELIORER), "dépensées une fois de trop : l'étape se coche seule");
+        cleanUp(helper, col);
+        helper.succeed();
+    }
+
+    /** The pauses read are kept by the server for this player only, and come again only after « Rejouer ». */
+    @GameTest(template = "empty")
+    public static void pausesVuesParJoueur(final GameTestHelper helper)
+    {
+        final Col col = town(helper, 9745);
+        final ServerPlayer player = player(helper, "tuto-9745");
+        final ServerPlayer second = player(helper, "tuto-9745-b");
+        fondee(col, player);
+        for (final String id : List.of("pause.mine", "pause.caisses", "pause.ameliorer"))
+        {
+            Tutorial.handle(player, col.colony(), TutorialActionPayload.seen(id));
+            check(helper, data(helper).player(player.getUUID()).vus().contains(id), id + " gardé");
+            check(helper, !data(helper).player(second.getUUID()).vus().contains(id), id + " encore à venir pour l'autre membre");
+        }
+        cleanUp(helper, col);
+        helper.succeed();
+    }
+
     /** Level 2 bought early: nobody falls sick for « Règle une doléance » before the card is there, what is left of act 2 comes first. */
     @GameTest(template = "empty")
     public static void pasDeMaladeAvantLaDoleance(final GameTestHelper helper)
@@ -827,6 +921,8 @@ public final class TutorielTests
         Tutorial.onRecolte(col.colony(), player, true);
         Tutorial.onTerrassement(col.colony(), player);
         Tutorial.onChemin(col.colony(), player);
+        check(helper, !Tutorial.suitDoleance(server, col.colony(), player), "un malade alors que la carte est à « Améliore une habitation »");
+        ameliore(col, built(col, "residence", 1));
         check(helper, Tutorial.suitDoleance(server, col.colony(), player), "personne à soigner une fois l'acte 2 fini, la carte suit « "
           + Parcours.suivi(etat(helper, col, player), "").id() + " »");
         cleanUp(helper, col);
@@ -920,12 +1016,13 @@ public final class TutorielTests
         {
             built(col, "residence", 1);
         }
+        ameliore(col, built(col, "residence", 1));
         check(helper, !done(helper, col, player, Parcours.STOCK), "pas d'entrepôt encore");
         built(col, "warehouse", 1);
         ouvrir(player, col, "warehouse");
         ouvrir(player, col, "townhall");
         final List<String> main = List.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.LOGER, Parcours.OR, Parcours.NOURRIR,
-          Parcours.CAISSES, Parcours.NIVEAU2, Parcours.DOLEANCES, Parcours.GARNISON, Parcours.CHEMINS, Parcours.TERRAFORMATION, Parcours.MURAILLES, Parcours.DECORATION);
+          Parcours.CAISSES, Parcours.NIVEAU2, Parcours.AMELIORER, Parcours.DOLEANCES, Parcours.GARNISON, Parcours.CHEMINS, Parcours.TERRAFORMATION, Parcours.MURAILLES, Parcours.DECORATION);
         long total = 0;
         for (final String id : main)
         {

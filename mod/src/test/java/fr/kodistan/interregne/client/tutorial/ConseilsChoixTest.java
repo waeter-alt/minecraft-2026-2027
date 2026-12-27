@@ -397,7 +397,7 @@ class ConseilsChoixTest
 
     private static E niveau2()
     {
-        return acte2().bati("residence", 1, 1, 1, 1, 1).bati("banque_regionale", 1).bati("mine_couronnes", 1).action(Parcours.FILONS)
+        return acte2().bati("residence", 2, 1, 1, 1, 1).bati("banque_regionale", 1).bati("mine_couronnes", 1).action(Parcours.FILONS)
           .action(Parcours.TERRASSEMENT).action(Parcours.CHEMIN).bati("chickenherder", 1).bati("cook", 1).bati("townhall", 2);
     }
 
@@ -494,6 +494,18 @@ class ConseilsChoixTest
         final Conseil payer = Batiments.hub(visibles(hub, Anchors.hubPage("INTENDANCE"), Anchors.HUB_GRIEVANCES_PAY));
         assertEquals(Anchors.HUB_GRIEVANCES_PAY, payer.ancre());
         assertNull(payer.texte());
+    }
+
+    /** « Améliore une habitation »: the button's frame alone, on a habitation, once it can be clicked. */
+    @Test
+    void habitationCadreSurAmeliorer()
+    {
+        final Contexte ctx = niveau2().bati("residence", 1, 1, 1, 1, 1).ctx(true);
+        assertEquals(Parcours.AMELIORER, ctx.suivi().id());
+        final Conseil c = Batiments.hutte(visibles(avec(ctx, "hutte", "residence", "achetable", "oui"), Anchors.HUT_UPGRADE));
+        assertEquals(Anchors.HUT_UPGRADE, c.ancre());
+        assertNull(c.texte());
+        assertNull(Batiments.hutte(visibles(avec(ctx, "hutte", "residence", "achetable", "non"), Anchors.HUT_UPGRADE)));
     }
 
     @Test

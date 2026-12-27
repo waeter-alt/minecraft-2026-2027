@@ -321,6 +321,13 @@ public final class ClientTutorial
         return state != null && !state.colonyKey().isEmpty();
     }
 
+    /** The crate the player's town produces, or null while it has no region. */
+    @Nullable
+    public static fr.kodistan.interregne.region.Crate region()
+    {
+        return state == null || state.region().isEmpty() ? null : fr.kodistan.interregne.region.Crate.byId(state.region());
+    }
+
     public static String nomVille()
     {
         if (state != null && !state.nomVille().isEmpty())
@@ -380,6 +387,42 @@ public final class ClientTutorial
                 best = view;
             }
         }
+        return best;
+    }
+
+    @Nullable
+    private static BlockPos ameliorable;
+
+    /**
+     * The building of this type to upgrade to this level: the nearest one that is just below it, kept while it holds so
+     * that the arrow does not jump from house to house as he walks.
+     */
+    @Nullable
+    private static IBuildingView aAmeliorer(final String type, final int niveau)
+    {
+        final IColonyView colony = colony();
+        final net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
+        IBuildingView best = null;
+        if (colony == null || player == null)
+        {
+            return null;
+        }
+        for (final IBuildingView view : colony.getBuildings())
+        {
+            if (view.getBuildingType() == null || !type.equals(view.getBuildingType().getRegistryName().getPath()) || view.getBuildingLevel() != niveau - 1 || view.isBuilding())
+            {
+                continue;
+            }
+            if (view.getPosition().equals(ameliorable))
+            {
+                return view;
+            }
+            if (best == null || view.getPosition().distSqr(player.blockPosition()) < best.getPosition().distSqr(player.blockPosition()))
+            {
+                best = view;
+            }
+        }
+        ameliorable = best == null ? null : best.getPosition();
         return best;
     }
 
@@ -560,7 +603,9 @@ public final class ClientTutorial
             // His head, as the dealer's
             return messager == 0L ? null : BlockPos.of(messager).above();
         }
-        final IBuildingView view = type == null ? null : building(type);
+        final Parcours.Tache tache = tache();
+        final IBuildingView view = type == null ? null
+          : tache != null && Parcours.ameliorer(tache) && tache.cle().equals(type) ? aAmeliorer(type, tache.niveau()) : building(type);
         return view == null ? null : view.getPosition();
     }
 

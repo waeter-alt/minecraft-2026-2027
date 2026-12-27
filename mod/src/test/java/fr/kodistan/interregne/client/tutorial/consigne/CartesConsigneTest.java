@@ -117,6 +117,12 @@ class CartesConsigneTest
 
     private static E niveau2()
     {
+        return avantAmeliorer().bati("residence", 2, 1, 1, 1, 1).paye(Parcours.AMELIORER);
+    }
+
+    /** Level 2 just reached: a habitation to upgrade. */
+    private static E avantAmeliorer()
+    {
         return avantOr().bati("townhall", 2).bati("banque_regionale", 1).bati("mine_couronnes", 1).action(Parcours.FILONS).bati("chickenherder", 1).bati("cook", 1)
           .paye(Parcours.OR, Parcours.NOURRIR, Parcours.NIVEAU2);
     }
@@ -406,6 +412,22 @@ class CartesConsigneTest
     // --- Act 3 ---
 
     @Test
+    void acte3CommenceParAmeliorerUneHabitation()
+    {
+        final E a = avantAmeliorer().fait("cible", "residence").fait("distanceCible", "20");
+        final Consigne c = a.consigne();
+        assertEquals("Améliore une habitation", c.texte());
+        assertEquals("Un lit de plus !", c.raison());
+        assertEquals("Suis la flèche, ou ouvre-la avec le sceptre.", c.texteLong());
+        assertEquals("Habitation", c.cible().nom());
+        assertNull(c.ou());
+        assertEquals(Cartes.GRANDIR, c.chapitre());
+        final Consigne chantier = avantAmeliorer().fait("chantierNiveau2", "oui").consigne();
+        assertEquals("Niveau 2 en chantier…", chantier.texte());
+        assertTrue(chantier.attente());
+    }
+
+    @Test
     void acte3DoleanceGarnisonMuraillesCaissesDecoration()
     {
         final Consigne doleance = niveau2().consigne();
@@ -413,7 +435,7 @@ class CartesConsigneTest
         assertEquals("Un habitant est malade.", doleance.raison());
         assertEquals(Cartes.INTENDANCE, ou(doleance));
         assertEquals(Cartes.GRANDIR, doleance.chapitre());
-        assertEquals(5, doleance.total());
+        assertEquals(6, doleance.total());
 
         final E g = niveau2().action(Parcours.SOIN).paye(Parcours.DOLEANCES);
         final Consigne caserne = g.consigne();
@@ -439,7 +461,7 @@ class CartesConsigneTest
         assertEquals("Trace une muraille", muraille.texte());
         assertEquals("Offerte, quelle que soit sa taille : entoure toute ta ville.", muraille.raison());
         assertEquals("Catalogue › Murailles", ou(muraille));
-        assertEquals(2, muraille.faites());
+        assertEquals(3, muraille.faites());
 
         final E d = m.action(Parcours.MURAILLE).paye(Parcours.MURAILLES);
         final Consigne depot = d.consigne();
@@ -631,6 +653,7 @@ class CartesConsigneTest
         toutes.add(avantOr().consigne());
         toutes.add(avantOr().bati("mine_couronnes", 0).consigne());
         toutes.add(avantOr().bati("banque_regionale", 1).consigne());
+        toutes.add(avantAmeliorer().fait("cible", "residence").fait("distanceCible", "20").consigne());
         toutes.add(niveau2().consigne());
         toutes.add(niveau2().action(Parcours.SOIN).paye(Parcours.DOLEANCES).bati("barracks", 1).consigne());
         toutes.add(niveau2().action(Parcours.SOIN).action(Parcours.RECRUTEMENT).paye(Parcours.DOLEANCES, Parcours.GARNISON).consigne());

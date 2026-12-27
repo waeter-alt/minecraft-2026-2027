@@ -361,11 +361,16 @@ public final class Cartes
                 image = icone.apply(t.cle());
                 if (t.nombre() == 1 && t.niveau() > 1)
                 {
-                    // The town hall's level 2
+                    // The town hall's level 2, or the habitation's right after it
                     final boolean tout = ctx.oui("peutAmeliorer");
                     if (ctx.oui("chantierNiveau2"))
                     {
                         return new Consigne("Niveau 2 en chantier…", null, null, image, null, List.of(), null, null, null, ch.nom(), ch.faites(), ch.total(), true, false);
+                    }
+                    if (Parcours.ameliorer(t))
+                    {
+                        return new Consigne(texte, dehors ? "Suis la flèche." : raison, dehors ? null : loin, image, null, List.of(), vers, null, null, ch.nom(), ch.faites(),
+                          ch.total(), false, false);
                     }
                     return new Consigne("Améliore l'hôtel de ville", tout ? "Tu as tout ! Débloque l'armée, le commerce, les murailles." : raison,
                       null, image, null, List.of(), vers, new Consigne.Ou(AMELIORER, null), null, ch.nom(), ch.faites(),
