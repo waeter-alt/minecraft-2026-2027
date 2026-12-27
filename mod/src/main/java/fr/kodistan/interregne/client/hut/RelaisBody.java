@@ -399,7 +399,7 @@ public final class RelaisBody implements HutBody
           .sorted((a, b) -> font.width(NOMS[b]) - font.width(NOMS[a])).toArray(Integer[]::new);
         for (final int i : parLongueur)
         {
-            final int plus = Math.min(2, reste);
+            final int plus = Math.min(4, reste);
             out[i] += plus;
             reste -= plus;
         }
@@ -437,7 +437,7 @@ public final class RelaisBody implements HutBody
         final Component nom = on && font.width(gras) <= width - 4 ? gras : Component.literal(NOMS[i]);
         final boolean serre = m != Mesures.LARGE;
         final int haut = y + (court ? m.image + (serre ? 6 : 5) : m.tuile - 29 + (serre ? 8 : 0));
-        graphics.drawString(font, nom, x + (width - font.width(nom)) / 2, haut, ok ? Palette.INK : Palette.MUTED, false);
+        graphics.drawString(font, nom, x + (width - font.width(nom) + 1) / 2, haut, ok ? Palette.INK : Palette.MUTED, false);
         final int stock = ClientCrateStock.get(Crate.values()[i]);
         final String compte = empireBuy && !ok ? "Épuisé" : stock > 0 || empireBuy ? "Tu as " + stock : "Aucune";
         final int couleur = empireBuy && !ok ? Palette.RED : Palette.MUTED;
