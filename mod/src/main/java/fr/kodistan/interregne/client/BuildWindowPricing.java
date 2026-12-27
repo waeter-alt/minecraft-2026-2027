@@ -190,17 +190,26 @@ public final class BuildWindowPricing
             priceButton(demolish, confirm ? "Confirmer" : "Démolir", cost, free, owned);
             if (confirm)
             {
-                rows.add(0, new PriceRow(Component.literal("Démolir ce bâtiment ? Rien n'est remboursé."), WARNING, false));
+                // The question alone with its price: nothing to scroll, so it cannot be out of sight under « Confirmer »
+                rows.clear();
+                rows.add(new PriceRow(Component.literal("Démolir ce bâtiment ? Rien n'est remboursé."), WARNING, false));
             }
             rows.add(new PriceRow(Component.literal("Démolir · " + BuildCosts.formatSeconds(Config.DEMOLITION_SECONDS.get())), cost, free || owned >= cost));
         }
 
-        addProductionRows(rows, building);
+        if (window != demolitionDemandee)
+        {
+            addProductionRows(rows, building);
+        }
 
         rows.add(new PriceRow(Component.literal("Trésor"), (int) Math.min(Integer.MAX_VALUE, treasury), true));
         rows.add(new PriceRow(free ? Component.literal("Mode créatif : gratuit") : Component.literal("Couronnes sur toi"), (int) Math.min(Integer.MAX_VALUE, carried), true));
 
         showRows(window, rows, payment);
+        if (window == demolitionDemandee)
+        {
+            window.findPaneOfTypeByID(LIST_RESOURCES, ScrollingList.class).setScrollY(0);
+        }
     }
 
     /**
