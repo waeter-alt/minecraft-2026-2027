@@ -494,10 +494,10 @@ public final class Ui
     {
         Icon.of(row.icon()).draw(graphics, x, y - 1, 10);
         // Narrow: the icon already says it is a crate, the name keeps only what is inside. Judged on the longest crate
-        // name, so every line of a list takes the same form (« 2 × briques » stood under « 2 × Caisse de bois »)
+        // name, so every line of a list takes the same form (« 2 × briques » stood under « 2 × Caisse de bois »), and on two digits whatever the line's own count
         String text = row.count() + " × " + row.label().getString();
         final boolean court = java.util.Arrays.stream(fr.kodistan.interregne.region.Crate.values())
-          .anyMatch(c -> font.width(row.count() + " × " + c.displayName()) > width - 12);
+          .anyMatch(c -> font.width("99 × " + c.displayName()) > width - 12);
         if (court)
         {
             text = row.count() + " × " + row.label().getString().replaceFirst("^Caisse (de |d'|d’)", "");

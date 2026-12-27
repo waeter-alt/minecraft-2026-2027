@@ -293,6 +293,15 @@ public final class BuildWindowPricing
         final int level = building.getBuildingLevel();
         final boolean producer = Yields.isRawProducer(building.getBuildingType());
         final boolean canUpgrade = level < building.getBuildingMaxLevel();
+        if ("residence".equals(building.getBuildingType().getRegistryName().getPath()))
+        {
+            // No one works here: the level is the number of beds, as on the hut's sheet
+            if (canUpgrade)
+            {
+                rows.add(new PriceRow(Component.literal("+ 1 lit"), INFO, true));
+            }
+            return;
+        }
         if (producer)
         {
             final String now = level == 0 ? "—" : "×" + format(Yields.outputMultiplier(level));

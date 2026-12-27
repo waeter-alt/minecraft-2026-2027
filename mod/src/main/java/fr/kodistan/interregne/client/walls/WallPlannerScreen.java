@@ -2127,7 +2127,7 @@ public final class WallPlannerScreen extends Screen
         return best;
     }
 
-    /** How far from the mouse a gate being dragged looks for its stretch (blocks, squared): the whole town. A new one goes only where the player clicks. */
+    /** How far from the mouse the only gate, being dragged, looks for its stretch (blocks, squared): the whole town. A new one goes only where the player clicks. */
     private static final int PORTEE_GLISSEE = 256 * 256;
     /** On the screen, for the gold line drawn at the crest: from aslant it is several blocks away from the wall's foot. */
     private static final double PRES_DU_PAN = 10;
@@ -2221,7 +2221,7 @@ public final class WallPlannerScreen extends Screen
         final WallLayout committed = committed();
         final List<WallTrace.Point> all = withCrossings(trace.points(), trace.closed());
         gateSpot = hover == null || committed.ownGates() >= WallLevels.MAX_GATES || committed.gateAt(hover) != null ? null
-                     : heldGate != null ? WallLayout.plusProche(pans, hover, PORTEE_GLISSEE)
+                     : heldGate != null ? WallLayout.plusProche(pans, hover, gates.isEmpty() ? PORTEE_GLISSEE : PORTEE_SUIVANTE)
                          : gates.isEmpty() && panSousLaSouris(sourisX, sourisY) != null ? panSousLaSouris(sourisX, sourisY)
                              : WallLayout.plusProche(pans, hover, PORTEE_SUIVANTE);
         final String key = trace.version() + "|gate|" + gateSpot + "|" + all + "|" + target();
@@ -2802,7 +2802,7 @@ public final class WallPlannerScreen extends Screen
         // And « a wall needs a gate » does not say where his went
         // Nor which buildings « Entourer ma ville » left out: said before the gate is placed, while the trace is still to judge
         final String dit = avis != null ? avis : horsMurs;
-        final boolean mot = dit != null && (points < 2 || !trace.done() || SANS_PORTE_ICI.equals(raison) || SANS_LA_SIENNE.equals(raison));
+        final boolean mot = dit != null && (points < 2 || !trace.done() || gateMode && avis != null || SANS_PORTE_ICI.equals(raison) || SANS_LA_SIENNE.equals(raison));
         final String ecrit = mot ? dit : raison != null ? raison : refusServeur != null ? refusServeur : dit;
         final boolean plaque = ecrit != null && (mot || !PAS_FINI.equals(raison) && !SANS_PORTE.equals(raison) && !DEUX_TOURS.equals(raison) && !ETAT_INCONNU.equals(raison));
         final String build = ordre != null ? ordre : upgrade ? "Améliorer · niv. " + target() : resume ? "Reprendre le chantier" : repair ? "Réparer" : editing ? "Modifier" : "Bâtir";
@@ -3501,9 +3501,11 @@ public final class WallPlannerScreen extends Screen
                     allerAuPas(3);
                 }
             }
-            else if (button == 0 && gates.isEmpty() && !pans.isEmpty())
+            else if (button == 0 && !pans.isEmpty() && !clicRetenu(mouseX, mouseY))
             {
-                avis = "Pas de porte ici : clique un pan doré.";
+                // The gold lines are drawn for the first gate only
+                avis = committed().ownGates() >= WallLevels.MAX_GATES ? "Pas plus de " + WallLevels.MAX_GATES + " portes."
+                         : gates.isEmpty() ? "Pas de porte ici : clique un pan doré." : "Pas de porte ici : clique un pan droit.";
                 avisKey = shapeKey();
             }
             else if (button == 1)
