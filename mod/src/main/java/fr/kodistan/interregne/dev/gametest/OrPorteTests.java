@@ -199,7 +199,7 @@ public final class OrPorteTests
         helper.succeed();
     }
 
-    @GameTest(template = "empty", batch = "orPorte_3", timeoutTicks = 600)
+    @GameTest(template = "empty", batch = "orPorte_3", timeoutTicks = 60_000)
     public static void laRouteVersUnAllieAccepteLOrPorteEtLeRend(final GameTestHelper helper)
     {
         final MinecraftServer server = helper.getLevel().getServer();
@@ -226,6 +226,7 @@ public final class OrPorteTests
         soldes(helper, town, player, 50, cost, "after the stop during the study");
 
         EcoTests.check(helper, AllianceRoad.request(server, player, town, ally, from, to) == null, "paid again");
+        // The study plans on its own thread while an idle test server runs hundreds of ticks a second: hence the long timeout
         helper.succeedWhen(() -> {
             helper.assertFalse(AllianceRoad.building(9_793, 9_794), "the study must end");
             helper.assertTrue(AllianceRoad.impossible(9_793, 9_794) != AllianceRoad.WHY_NONE, "no way must be found across the void");
