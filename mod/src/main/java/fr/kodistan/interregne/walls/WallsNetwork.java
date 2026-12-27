@@ -38,12 +38,12 @@ public final class WallsNetwork
     }
 
     /** Client to server: how many blocks this town's wall misses ({@link Walls#manque}). Asked when the planner loads it. */
-    public record EtatDemandePayload(int colony) implements CustomPacketPayload
+    public record EtatDemandePayload(int colony, int trous) implements CustomPacketPayload
     {
         public static final Type<EtatDemandePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "wall_etat_demande"));
 
         public static final StreamCodec<ByteBuf, EtatDemandePayload> STREAM_CODEC =
-          ByteBufCodecs.VAR_INT.map(EtatDemandePayload::new, EtatDemandePayload::colony);
+          StreamCodec.composite(ByteBufCodecs.VAR_INT, EtatDemandePayload::colony, ByteBufCodecs.VAR_INT, EtatDemandePayload::trous, EtatDemandePayload::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type()
@@ -53,13 +53,14 @@ public final class WallsNetwork
     }
 
     /** Server to client: the answer, by the town's key. */
-    public record EtatPayload(String colony, int manque) implements CustomPacketPayload
+    public record EtatPayload(String colony, int manque, int trous) implements CustomPacketPayload
     {
         public static final Type<EtatPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "wall_etat"));
 
         public static final StreamCodec<ByteBuf, EtatPayload> STREAM_CODEC = StreamCodec.composite(
           ByteBufCodecs.STRING_UTF8, EtatPayload::colony,
           ByteBufCodecs.VAR_INT, EtatPayload::manque,
+          ByteBufCodecs.VAR_INT, EtatPayload::trous,
           EtatPayload::new);
 
         @Override

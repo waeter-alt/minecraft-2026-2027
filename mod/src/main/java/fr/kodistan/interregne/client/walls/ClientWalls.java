@@ -21,7 +21,11 @@ public final class ClientWalls
     private static java.util.Set<String> offersUsed;
 
     /** Blocks missing from each town's wall, as the server last counted them; absent until it answers. */
-    private static final Map<String, Integer> MANQUES = new HashMap<>();
+    private static final Map<String, fr.kodistan.interregne.walls.WallsNetwork.EtatPayload> MANQUES = new HashMap<>();
+
+    /** How often an open planner asks whether the wall lost a block since. */
+    private static final long RAPPEL_MS = 2000;
+    private static long rappelA;
 
     private ClientWalls()
     {
@@ -44,24 +48,39 @@ public final class ClientWalls
             return;
         }
         WALLS.put(payload.colony(), payload);
+        // The wall itself changed: what it missed before says nothing any more
+        MANQUES.remove(payload.colony());
     }
 
     public static void etat(final fr.kodistan.interregne.walls.WallsNetwork.EtatPayload payload)
     {
-        MANQUES.put(payload.colony(), payload.manque());
+        MANQUES.put(payload.colony(), payload);
     }
 
     /** Asks the server again what this town's wall misses: {@link #manque} is unknown until it answers. */
     static void demanderEtat(final IColonyView colony)
     {
         MANQUES.remove(RegionalTreasury.keyOf(colony.getDimension(), colony.getID()));
-        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new fr.kodistan.interregne.walls.WallsNetwork.EtatDemandePayload(colony.getID()));
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new fr.kodistan.interregne.walls.WallsNetwork.EtatDemandePayload(colony.getID(), -1));
+        rappelA = net.minecraft.Util.getMillis();
+    }
+
+    /** The planner stays open while the wall is broken, or mended: the server answers only if something moved. */
+    static void rappelerEtat(final IColonyView colony)
+    {
+        final var connu = MANQUES.get(RegionalTreasury.keyOf(colony.getDimension(), colony.getID()));
+        if (net.minecraft.Util.getMillis() - rappelA >= RAPPEL_MS)
+        {
+            rappelA = net.minecraft.Util.getMillis();
+            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new fr.kodistan.interregne.walls.WallsNetwork.EtatDemandePayload(colony.getID(), connu == null ? -1 : connu.trous()));
+        }
     }
 
     /** Blocks this town's wall misses; -1 while the server has not said. */
     static int manque(final IColonyView colony)
     {
-        return MANQUES.getOrDefault(RegionalTreasury.keyOf(colony.getDimension(), colony.getID()), -1);
+        final var connu = MANQUES.get(RegionalTreasury.keyOf(colony.getDimension(), colony.getID()));
+        return connu == null ? -1 : connu.manque();
     }
 
     public static void offers(final fr.kodistan.interregne.network.WallOfferPayload payload)

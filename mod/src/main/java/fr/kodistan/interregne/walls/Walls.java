@@ -492,7 +492,28 @@ public final class Walls
         return manque;
     }
 
-    /** The planner opens on a standing wall: is there anything to repair? */
+    /** Blocks the wall set whose place is empty, among the loaded chunks: cheap, it only tells that something changed. */
+    public static int trous(final ServerLevel level, final IColony colony)
+    {
+        final WallRegistry.Wall wall = WallRegistry.get(level.getServer()).of(colony);
+        if (wall == null)
+        {
+            return 0;
+        }
+        int trous = 0;
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (final long packed : wall.placed())
+        {
+            pos.set(packed);
+            if (level.hasChunkAt(pos) && level.getBlockState(pos).isAir())
+            {
+                trous++;
+            }
+        }
+        return trous;
+    }
+
+    /** The planner opens on a standing wall, or is still open on it: is there anything to repair? */
     public static void onEtat(final WallsNetwork.EtatDemandePayload payload, final IPayloadContext context)
     {
         if (!(context.player() instanceof ServerPlayer player))
@@ -500,7 +521,8 @@ public final class Walls
             return;
         }
         final IColony colony = IColonyManager.getInstance().getColonyByWorld(payload.colony(), player.serverLevel());
-        if (colony != null && colony.getPermissions().isColonyMember(player) && !building(colony))
+        if (colony != null && colony.getPermissions().isColonyMember(player) && !building(colony)
+              && (payload.trous() < 0 || payload.trous() != trous(player.serverLevel(), colony)))
         {
             etat(player, colony);
         }
@@ -510,7 +532,8 @@ public final class Walls
     {
         if (player.connection != null)
         {
-            PacketDistributor.sendToPlayer(player, new WallsNetwork.EtatPayload(RegionalTreasury.keyOf(colony), manque(player.serverLevel(), colony)));
+            PacketDistributor.sendToPlayer(player, new WallsNetwork.EtatPayload(RegionalTreasury.keyOf(colony), manque(player.serverLevel(), colony),
+              trous(player.serverLevel(), colony)));
         }
     }
 

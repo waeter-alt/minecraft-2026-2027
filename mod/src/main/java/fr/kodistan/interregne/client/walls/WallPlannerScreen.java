@@ -2716,6 +2716,10 @@ public final class WallPlannerScreen extends Screen
         // An unchanged trace is the repair of a wall whose ladders were knocked off or whose blocks (the gravel of the early
         // levels) fell away. The server rebuilds only what is missing, and says whether anything is.
         final boolean repair = editing && !upgrade && intouchee();
+        if (repair && !resume && !maquette && !building())
+        {
+            ClientWalls.rappelerEtat(colony);
+        }
         final int manque = repair && !resume ? ClientWalls.manque(colony) : 1;
         final int points = trace.points().size();
         final int[] causes = layout == null ? new int[6] : layout.causes();

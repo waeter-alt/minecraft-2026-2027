@@ -517,7 +517,10 @@ public final class WallOfferTests
                     EcoTests.expect(helper, 0, registry(helper).of(colony).spent(), "rien ne s'ajoute à sa valeur");
 
                     EcoTests.check(helper, !level.getBlockState(bloc).isAir(), "le mur est là où le test le casse");
+                    final int trous = Walls.trous(level, colony);
                     level.setBlock(bloc, Blocks.AIR.defaultBlockState(), 2);
+                    EcoTests.expect(helper, trous + 1, Walls.trous(level, colony), "une brèche ouverte pendant que le planificateur est affiché se voit");
+                    EcoTests.check(helper, Walls.manque(level, colony) > 0, "et compte comme une réparation à faire");
                     Walls.build(player, colony, payload(colony, points, gates, false));
                     EcoTests.check(helper, Walls.building(colony), "un bloc manque : la réparation démarre");
                     EcoTests.expect(helper, avant[0] - LEVEL.retouchPrice(), balance(helper, colony), "au prix d'une retouche");
