@@ -169,6 +169,16 @@ def commandes_echelles(echelles, y, eau, txt):
     return [f"setblock {txt(p)} donjon:echelle_station[facing={ECHELLES[n][2]},waterlogged={'true' if eau else 'false'}]" for n, cases in echelles.items() for p in cases if p[1] == y]
 
 
+# Le decor de la Cuve qui prend l'eau : quand elle est pleine, le jeu mouille lui-meme un tuyau pris entre deux cases d'eau.
+MOUILLABLES = {"create:fluid_pipe", "donjon:bouee", "donjon:conduite_bride", "donjon:conduite_droit", "donjon:grille_bonde"}
+
+
+def commandes_decor(blocs, rangees, y, txt):
+    """Les commandes qui sechent le decor de la Cuve dans la couche y : un tuyau reste mouille une fois la Cuve vide, et son eau recoule."""
+    decor = [((x, y, z), blocs[(x, y, z)]) for (xa, xb, z) in rangees for x in range(xa, xb + 1) if blocs.get((x, y, z), AIR)[0] in MOUILLABLES]
+    return [f"setblock {txt(p)} {nom}[{','.join(f'{k}={v}' for k, v in sorted({**dict(props), 'waterlogged': 'false'}.items()))}]" for p, (nom, props) in decor]
+
+
 def refonte_piscine(blocs, sources):
     """La refonte du decor du Hall et du Vestiaire (atelier/docs/donjon_station/refonte/, validee par Luca le 10/12) : les blocs de la
     piscine (donjon 4.29.0) prennent la place des anciens, aux memes cases. Un bloc qui arrete le joueur ne se pose que la ou il y avait

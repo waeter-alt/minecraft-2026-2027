@@ -21,6 +21,8 @@ public final class ArenaTeams
     static final String PREFIX = "arene_";
     /** The dead of every camp, waiting for their respawn: never collide, never seen. */
     public static final String DEAD = PREFIX + "morts";
+    /** The admins no one sees ({@link ArenaIncognito}). */
+    static final String HIDDEN = PREFIX + "regie";
 
     private ArenaTeams()
     {
@@ -36,6 +38,12 @@ public final class ArenaTeams
     static void joinCamp(final ServerPlayer player)
     {
         join(player, team(player.server, campOf(player), false));
+    }
+
+    /** An admin hidden in an arena: no name over the head, pushed by nobody, of nobody's camp. */
+    static void joinHidden(final ServerPlayer player)
+    {
+        join(player, team(player.server, HIDDEN, true));
     }
 
     static void joinDead(final ServerPlayer player)

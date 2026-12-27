@@ -1,6 +1,7 @@
 package fr.kodistan.interregne.mixin;
 
 import fr.kodistan.interregne.arena.ArenaDeath;
+import fr.kodistan.interregne.arena.ArenaIncognito;
 import fr.kodistan.interregne.arena.ArenaTeams;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -23,7 +24,7 @@ public abstract class ArenaDeadPlayerMixin
     {
         final Player self = (Player) (Object) this;
         final PlayerTeam team = self.getTeam();
-        if (self instanceof ServerPlayer player ? ArenaDeath.isDead(player) : team != null && ArenaTeams.DEAD.equals(team.getName()))
+        if (self instanceof ServerPlayer player ? ArenaDeath.isDead(player) || ArenaIncognito.is(player) : team != null && ArenaTeams.DEAD.equals(team.getName()))
         {
             cir.setReturnValue(false);
         }

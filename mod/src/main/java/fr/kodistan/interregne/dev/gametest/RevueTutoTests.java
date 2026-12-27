@@ -218,6 +218,12 @@ public final class RevueTutoTests
             helper.assertTrue(m.level.getEntity(e.messager) != null, "le messager n'est pas dans le monde");
             Rivale.etape(m.server, m.ville);
             helper.assertTrue(!WarAssaults.hasAssault(m.ville), "assaut sans « Je suis prêt »");
+            // A building site laid over him: he comes out of it, the player has to be able to talk to him
+            final net.minecraft.core.BlockPos enterre = e.messagerPos;
+            m.level.setBlockAndUpdate(enterre, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            Rivale.etape(m.server, m.ville);
+            helper.assertTrue(e.messager != null && m.level.getEntity(e.messager) != null && !e.messagerPos.equals(enterre)
+              && m.level.getBlockState(e.messagerPos).isAir(), "le messager reste enterré sous le chantier");
             // Aucun soldat : le serveur refuse aussi
             m.joueur.setPos(e.messagerPos.getX() + 0.5, e.messagerPos.getY(), e.messagerPos.getZ() + 0.5);
             Tutorial.handle(m.joueur, m.ville, TutorialActionPayload.of(TutorialActionPayload.Kind.PRET));

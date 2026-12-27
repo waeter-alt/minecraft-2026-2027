@@ -14,6 +14,7 @@ import fr.kodistan.interregne.network.ArenaGiantInputPayload;
 import fr.kodistan.interregne.network.ArenaGiantPayload;
 import fr.kodistan.interregne.network.ArenaGimmickPayload;
 import fr.kodistan.interregne.network.ArenaHitPayload;
+import fr.kodistan.interregne.network.ArenaIncognitoPayload;
 import fr.kodistan.interregne.network.ArenaKitChoicePayload;
 import fr.kodistan.interregne.network.ArenaLeavePayload;
 import fr.kodistan.interregne.network.ArenaKitsPayload;
@@ -37,6 +38,8 @@ public final class ArenaNetwork
         Net.toClient(r, ArenaCampsPayload.TYPE, ArenaCampsPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.ClientArena.setCamps(p.camps()));
         Net.toClient(r, ArenaEventPayload.TYPE, ArenaEventPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.ClientArena.onEvent(p));
         Net.toClient(r, ArenaEnterPayload.TYPE, ArenaEnterPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.ClientArena.onEnter(p));
+        Net.toClient(r, ArenaIncognitoPayload.TYPE, ArenaIncognitoPayload.STREAM_CODEC,
+          p -> fr.kodistan.interregne.client.arena.ClientArena.onIncognito(p.hidden()));
         Net.toClient(r, ArenaStatePayload.TYPE, ArenaStatePayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.ClientArena.onState(p));
         Net.toClient(r, ArenaKitsPayload.TYPE, ArenaKitsPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.parts.KitClientParts.onKits(p));
         Net.toClient(r, ArenaBatHitPayload.TYPE, ArenaBatHitPayload.STREAM_CODEC, p -> fr.kodistan.interregne.client.arena.parts.BatClientParts.onBatHit(p));

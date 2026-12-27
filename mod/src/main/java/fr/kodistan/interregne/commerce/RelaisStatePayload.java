@@ -34,10 +34,13 @@ public record RelaisStatePayload(int colony, String colonyName, int level, int c
      * @param soldiers how many of its soldiers are still alive
      * @param goods    for a caravan of goods to the Hôtel des Ventes, one of them (its icon); EMPTY for crates
      * @param total    what the contract pays in all
-     * @param phase    for a purchase from the Empire, {@code Contract.ALLER} (out, empty) or {@code Contract.RETOUR} (back, loaded)
+     * @param phase    for a trade with the Empire, {@code Contract.ALLER} (to the city) or {@code Contract.RETOUR} (back to the town)
+     * @param progress blocks walked on the current leg
+     * @param length   blocks of that leg
+     * @param engaged  its escort is fighting: it stands still
      */
     public record Row(long id, int seller, String sellerName, int buyer, String buyerName, int crate, int quantity, long unitPrice, int state, int percent, int escort,
-      int soldiers, net.minecraft.world.item.ItemStack goods, long total, int phase)
+      int soldiers, net.minecraft.world.item.ItemStack goods, long total, int phase, double progress, int length, boolean engaged)
     {
         public boolean hotelVentes()
         {
@@ -49,6 +52,30 @@ public record RelaisStatePayload(int colony, String colonyName, int level, int c
         {
             return seller == Contract.IMPERIAL;
         }
+
+        /** Crates or goods sold to the Empire. */
+        public boolean venteImperiale()
+        {
+            return buyer == Contract.IMPERIAL;
+        }
+
+        /** A sale already paid, the cart walking home empty: no contract any more ({@code Contract.retourAVide}). */
+        public boolean retourAVide()
+        {
+            return venteImperiale() && phase == Contract.RETOUR;
+        }
+    }
+
+    /** The contracts that take a place at the Relais. */
+    public List<Row> enCours()
+    {
+        return contracts.stream().filter(row -> !row.retourAVide()).toList();
+    }
+
+    /** No place left for one more contract. */
+    public boolean complet()
+    {
+        return enCours().size() >= capacity;
     }
 
     /** Most kinds of warehouse goods sent to the window. */
@@ -76,17 +103,17 @@ public record RelaisStatePayload(int colony, String colonyName, int level, int c
      * What the colony needs to sell to the Empire: the destinations and the state of its road to each, the price of opening
      * one, the largest caravan, and the Empire's stock and price curve so the client can estimate a sale itself.
      *
-     * @param treasury the regional treasury, which pays the road
      * @param stock    the Empire's stock of each crate, in {@code Crate} order
      * @param curve    {baseStock, baseSell, elasticity, minFactor, maxFactor} (see {@code ImperialMarket.sellCurve})
      * @param buyCurve {baseStock, baseBuy, elasticity, minFactor, maxFactor, markup}: the counter's buy price and how much
      *                 dearer the road is ({@code Contracts.imperialBuyMarkup})
+     * @param vitesse  blocks a caravan walks in a second
      * @param joinRefund what a road that ends on another one leading to the Empire gets back of its price
      */
-    public record Imperial(long routeCost, long treasury, int maxCrates, int[] stock, double[] curve, double[] buyCurve, long joinRefund, List<Dock> docks,
+    public record Imperial(long routeCost, int maxCrates, int[] stock, double[] curve, double[] buyCurve, double vitesse, long joinRefund, List<Dock> docks,
       List<Good> goods)
     {
-        public static final Imperial NONE = new Imperial(0, 0, 0, new int[0], new double[5], new double[BUY_CURVE], 0, List.of(), List.of());
+        public static final Imperial NONE = new Imperial(0, 0, new int[0], new double[5], new double[BUY_CURVE], 1, 0, List.of(), List.of());
 
         /**
          * What buying this many crates by the road costs at the Empire's current stock, as the server will charge it
@@ -128,8 +155,9 @@ public record RelaisStatePayload(int colony, String colonyName, int level, int c
      * @param reach    how far a road to it may run, as the crow flies (the kingdom's reach for the south gate)
      * @param porteSud the south gate of the imperial city, not an Entrepôts de la Couronne
      * @param roads    how many other towns already have a road open to it (a new one may end on theirs)
+     * @param length   blocks of the open road, 0 while there is none
      */
-    public record Dock(long pos, int distance, int state, int reach, boolean porteSud, int roads)
+    public record Dock(long pos, int distance, int state, int reach, boolean porteSud, int roads, int length)
     {
         public static final int CLOSED = 0;
         public static final int BUILDING = 1;
@@ -177,6 +205,9 @@ public record RelaisStatePayload(int colony, String colonyName, int level, int c
             net.minecraft.world.item.ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, row.goods);
             buf.writeVarLong(row.total);
             buf.writeVarInt(row.phase);
+            buf.writeDouble(row.progress);
+            buf.writeVarInt(row.length);
+            buf.writeBoolean(row.engaged);
         }
         buf.writeVarInt(p.tiers.size());
         for (final Tier tier : p.tiers)
@@ -186,7 +217,6 @@ public record RelaisStatePayload(int colony, String colonyName, int level, int c
             buf.writeVarInt(tier.archers);
         }
         buf.writeVarLong(p.imperial.routeCost);
-        buf.writeVarLong(p.imperial.treasury);
         buf.writeVarInt(p.imperial.maxCrates);
         buf.writeVarInt(p.imperial.stock.length);
         for (final int stock : p.imperial.stock)
@@ -201,6 +231,7 @@ public record RelaisStatePayload(int colony, String colonyName, int level, int c
         {
             buf.writeDouble(i < p.imperial.buyCurve.length ? p.imperial.buyCurve[i] : 0);
         }
+        buf.writeDouble(p.imperial.vitesse);
         buf.writeVarLong(p.imperial.joinRefund);
         buf.writeVarInt(p.imperial.docks.size());
         for (final Dock dock : p.imperial.docks)
@@ -211,6 +242,7 @@ public record RelaisStatePayload(int colony, String colonyName, int level, int c
             buf.writeVarInt(dock.reach);
             buf.writeBoolean(dock.porteSud);
             buf.writeVarInt(dock.roads);
+            buf.writeVarInt(dock.length);
         }
         buf.writeVarInt(p.imperial.goods.size());
         for (final Good good : p.imperial.goods)
@@ -239,7 +271,7 @@ public record RelaisStatePayload(int colony, String colonyName, int level, int c
         {
             rows.add(new Row(buf.readVarLong(), buf.readVarInt(), buf.readUtf(), buf.readVarInt(), buf.readUtf(), buf.readVarInt(), buf.readVarInt(),
               buf.readVarLong(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), net.minecraft.world.item.ItemStack.OPTIONAL_STREAM_CODEC.decode(buf),
-              buf.readVarLong(), buf.readVarInt()));
+              buf.readVarLong(), buf.readVarInt(), buf.readDouble(), buf.readVarInt(), buf.readBoolean()));
         }
         final List<Tier> tiers = new ArrayList<>();
         for (int i = buf.readVarInt(); i > 0; i--)
@@ -247,7 +279,6 @@ public record RelaisStatePayload(int colony, String colonyName, int level, int c
             tiers.add(new Tier(buf.readVarLong(), buf.readVarInt(), buf.readVarInt()));
         }
         final long routeCost = buf.readVarLong();
-        final long treasury = buf.readVarLong();
         final int maxCrates = buf.readVarInt();
         final int[] stock = new int[buf.readVarInt()];
         for (int i = 0; i < stock.length; i++)
@@ -264,18 +295,19 @@ public record RelaisStatePayload(int colony, String colonyName, int level, int c
         {
             buyCurve[i] = buf.readDouble();
         }
+        final double vitesse = buf.readDouble();
         final long joinRefund = buf.readVarLong();
         final List<Dock> docks = new ArrayList<>();
         for (int i = buf.readVarInt(); i > 0; i--)
         {
-            docks.add(new Dock(buf.readVarLong(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean(), buf.readVarInt()));
+            docks.add(new Dock(buf.readVarLong(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean(), buf.readVarInt(), buf.readVarInt()));
         }
         final List<Good> goods = new ArrayList<>();
         for (int i = buf.readVarInt(); i > 0; i--)
         {
             goods.add(new Good(net.minecraft.world.item.ItemStack.STREAM_CODEC.decode(buf), buf.readVarInt(), buf.readVarLong()));
         }
-        return new RelaisStatePayload(colony, name, level, capacity, available, notice, partners, rows, tiers, new Imperial(routeCost, treasury, maxCrates, stock, curve, buyCurve,
+        return new RelaisStatePayload(colony, name, level, capacity, available, notice, partners, rows, tiers, new Imperial(routeCost, maxCrates, stock, curve, buyCurve, vitesse,
           joinRefund, docks, goods));
     }
 

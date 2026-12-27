@@ -36,6 +36,7 @@ public class InterregneMod
      * so a hook broken by a MineColonies update fails at launch instead of mid-game.
      */
     private static final List<String> MIXIN_TARGETS = List.of(
+      "com.ldtteam.structurize.items.ItemBuildTool",
       "com.minecolonies.core.colony.buildings.modules.EnchanterStationsModule",
       "com.minecolonies.core.colony.requestsystem.resolvers.DeliverymenRequestResolver",
       "com.minecolonies.core.colony.workorders.AbstractWorkOrder",
@@ -136,7 +137,6 @@ public class InterregneMod
      * Client-only mixin targets, checked the same way when running a client.
      */
     private static final List<String> CLIENT_MIXIN_TARGETS = List.of(
-      "com.ldtteam.structurize.items.ItemBuildTool",
       "com.minecolonies.core.client.gui.WindowSuggestBuildTool",
       "com.minecolonies.core.network.messages.client.OpenBuildWindowMessage",
       "com.minecolonies.api.blocks.AbstractBlockHut",

@@ -240,6 +240,7 @@ public final class BancFps
             server.overworld().setWeatherParameters(100000, 0, false, false);
             server.overworld().setDayTime(6000);
         });
+        fr.kodistan.interregne.client.catalogue.ChoixStyle.forcer(props.getProperty("style", "Pagoda").trim());
         StructurePacks.ensureSelectedPack();
         fr.kodistan.interregne.client.catalogue.StylePacks.ensureOfferedSelection();
         final StructurePackMeta pack = StructurePacks.getSelectedPack();

@@ -237,7 +237,7 @@ final class HubDiplomacyPage
                 // The HUD's live value for the player's own colony, the sync's for another one; the server checks again.
                 final boolean own = fr.kodistan.interregne.client.hud.InterregneHud.influenceColony() == hub.colony.getID();
                 final long influence = own ? fr.kodistan.interregne.client.hud.InterregneHud.influence() : sync.influence();
-                secondaryEnabled = mayDeclare && influence >= sync.warCost() && sync.treasury() >= warRoad;
+                secondaryEnabled = mayDeclare && influence >= sync.warCost() && money(sync) >= warRoad;
                 if (mayDeclare && influence < sync.warCost())
                 {
                     secondaryLack = "Il manque " + (sync.warCost() - influence) + " Influence à la ville.";
@@ -284,8 +284,8 @@ final class HubDiplomacyPage
         }
         if (secondary != null)
         {
-            final Component roadPrice = warRoad <= 0 ? null : Component.literal(sync.treasury() >= warRoad ? fr.kodistan.interregne.economy.Wallet.format(warRoad)
-              : fr.kodistan.interregne.economy.Wallet.format(sync.treasury()) + "/" + fr.kodistan.interregne.economy.Wallet.format(warRoad)).withStyle(ChatFormatting.BOLD);
+            final Component roadPrice = warRoad <= 0 ? null : Component.literal(money(sync) >= warRoad ? fr.kodistan.interregne.economy.Wallet.format(warRoad)
+              : fr.kodistan.interregne.economy.Wallet.format(money(sync)) + "/" + fr.kodistan.interregne.economy.Wallet.format(warRoad)).withStyle(ChatFormatting.BOLD);
             final int bw = hub.font().width(secondary) + 16 + (roadPrice == null ? 0 : ColonyHubScreen.PRICE_ICON + 9 + hub.font().width(roadPrice));
             if (roadPrice == null)
             {
@@ -321,7 +321,7 @@ final class HubDiplomacyPage
             }
             else
             {
-                warButton(graphics, mouseX, mouseY, sx, sy, bw, secondary, roadPrice, sync.treasury() >= warRoad, secondaryEnabled, press);
+                warButton(graphics, mouseX, mouseY, sx, sy, bw, secondary, roadPrice, money(sync) >= warRoad, secondaryEnabled, press);
             }
             if (secondaryLack != null && mouseX >= sx && mouseX < sx + bw && mouseY >= sy && mouseY < sy + Ui.BUTTON_H)
             {
@@ -410,9 +410,18 @@ final class HubDiplomacyPage
         return y + rowH + 2;
     }
 
+    /** What the server lets this player spend for the town: its treasury, then the coins they carry ({@code TreasuryPayment}). */
+    private static long money(final fr.kodistan.interregne.network.DiplomacySyncPayload sync)
+    {
+        final Long fake = fr.kodistan.interregne.client.dev.DevOverrides.purse;
+        final var player = net.minecraft.client.Minecraft.getInstance().player;
+        return sync.treasury() + (fake != null ? fake : player == null ? 0
+          : fr.kodistan.interregne.economy.Wallet.value(new net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper(player.getInventory())));
+    }
+
     /**
      * « Guerre » with both prices inside: the Influence in the label, then the couronnes of the war road, grey with have/cost
-     * in red when the treasury falls short.
+     * in red when the treasury and the player's coins fall short.
      */
     private void warButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int x, final int y, final int w, final String label,
       final Component price, final boolean afford, final boolean enabled, final Runnable press)
@@ -448,7 +457,7 @@ final class HubDiplomacyPage
         if (!out && entry.aidOut() < max)
         {
             final long cost = (long) (max - entry.aidOut()) * sync.aidPrice();
-            buttonX = refillButton(graphics, mouseX, mouseY, right, y, right - left, cost, sync.treasury(), mayAct, entry);
+            buttonX = refillButton(graphics, mouseX, mouseY, right, y, right - left, cost, money(sync), mayAct, entry);
         }
         // Longest wording that fits beside the button, so nothing is cut at GUI scale 4; the hint says it all anyway
         final String mine = out ? "Contingent engagé : " + entry.engagedOut() + " debout" : "Contingent : " + entry.aidOut() + "/" + max;
@@ -500,7 +509,7 @@ final class HubDiplomacyPage
         int buttonX = right;
         if (state == fr.kodistan.interregne.network.DiplomacySyncPayload.ROAD_NONE || retry)
         {
-            buttonX = traceButton(graphics, mouseX, mouseY, right, y, right - left, retry, sync.roadCost(), sync.treasury(), mayAct, entry);
+            buttonX = traceButton(graphics, mouseX, mouseY, right, y, right - left, retry, sync.roadCost(), money(sync), mayAct, entry);
         }
         final String[] wordings;
         final int color;
@@ -561,7 +570,7 @@ final class HubDiplomacyPage
 
     /**
      * « Tracer la route » (« Réessayer » after a failed attempt) with the price inside, right-aligned and ending at
-     * {@code right}: green when the regional treasury pays it, grey with have/cost in red when not. Returns its left edge.
+     * {@code right}: green when the treasury and the player's coins pay it, grey with have/cost in red when not. Returns its left edge.
      */
     private int traceButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int right, final int y, final int room, final boolean retry,
       final long cost, final long money, final boolean mayAct, final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry)
@@ -597,16 +606,16 @@ final class HubDiplomacyPage
         }
         if (over)
         {
-            hub.hint = money < cost ? "Il manque " + fr.kodistan.interregne.economy.Wallet.format(cost - money) + " Couronnes au Trésor."
+            hub.hint = money < cost ? "Il manque " + fr.kodistan.interregne.economy.Wallet.couronnes(cost - money, null) + " (Trésor et couronnes sur toi)."
                      : !mayAct ? "Réservé aux membres de la ville."
-                     : "Payée par le Trésor. Prix rendu si aucun tracé n'est possible.";
+                     : "Payée avec le Trésor d'abord, puis les couronnes sur toi. Prix rendu si aucun tracé n'est possible.";
         }
         return x;
     }
 
     /**
      * « Remplir » with the price inside, right-aligned and ending at {@code right}: green when the town hall treasury
-     * pays it, grey with have/cost in red when not. Returns the button's left edge.
+     * and the player's coins pay it, grey with have/cost in red when not. Returns the button's left edge.
      */
     private int refillButton(final GuiGraphics graphics, final int mouseX, final int mouseY, final int right, final int y, final int room, final long cost,
       final long money, final boolean mayAct, final fr.kodistan.interregne.network.DiplomacySyncPayload.Entry entry)
@@ -637,8 +646,8 @@ final class HubDiplomacyPage
         }
         if (over)
         {
-            hub.hint = money < cost ? "Il manque " + fr.kodistan.interregne.economy.Wallet.format(cost - money) + " Couronnes au Trésor."
-                                    : "Payé par le Trésor. Les soldats apparaissent chez " + entry.name() + " au premier assaut qu'elle subit.";
+            hub.hint = money < cost ? "Il manque " + fr.kodistan.interregne.economy.Wallet.couronnes(cost - money, null) + " (Trésor et couronnes sur toi)."
+                                    : "Payé avec le Trésor d'abord, puis les couronnes sur toi. Les soldats apparaissent chez " + entry.name() + " au premier assaut qu'elle subit.";
         }
         return x;
     }

@@ -233,12 +233,4 @@ public final class HandPath
         }
         return null;
     }
-
-    /**
-     * Seconds the works take: ten, plus a little per block, at most a minute.
-     */
-    public static int seconds(final int length)
-    {
-        return Math.min(60, 10 + length / 6);
-    }
 }

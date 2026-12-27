@@ -236,6 +236,8 @@ public final class UiShot
         savedWidth = window.getWidth();
         savedHeight = window.getHeight();
         savedScale = mc.options.guiScale().get();
+        // The same framing whatever the last player turned the view to; a driven client (screen=none) plays as a player
+        fr.kodistan.interregne.client.camera.OrientationVue.ignorer(!screen.equals("none"));
         // No tutorial bubble, card or arrow over the captures
         savedSuspended = ClientTutorial.suspended();
         ClientTutorial.setSuspended(true);
@@ -463,6 +465,7 @@ public final class UiShot
             BuildMode.end();
         }
         ClientTutorial.setSuspended(savedSuspended);
+        fr.kodistan.interregne.client.camera.OrientationVue.ignorer(false);
         UiScenarios.restorePlayer();
         GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), savedWidth, savedHeight);
         mc.options.guiScale().set(savedScale);

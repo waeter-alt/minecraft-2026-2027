@@ -120,8 +120,8 @@ public final class MaquetteCarte
         final Icone selle = icones ? new Icone(new ItemStack(Items.SADDLE), null) : new Icone(null, "ARMY");
         final Icone mur = new Icone(null, "WALLS");
 
-        out.add(new Cas("explorer", new Consigne("Trouve où fonder ta ville", "Puis ouvre la baguette de ton inventaire.",
-          "Ouvre la baguette de ton inventaire quand l'endroit te plaît.", baguette, null, List.of(), null, null,
+        out.add(new Cas("explorer", new Consigne("Trouve où fonder ta ville", "Puis utilise le sceptre de bâtisseur de ton inventaire.",
+          "L'endroit te plaît ? Sceptre en main, clic droit.", baguette, null, List.of(), null, null,
           "Un ami a déjà une ville ? Demande-lui de t'y ajouter.", ACTE1, 0, 2, false, false), false, false));
         out.add(new Cas("cheval", new Consigne("Parle au marchand de chevaux", "Il te portera loin de la cité.", null, selle, null,
           List.of(new Pas("Parle au marchand de chevaux", Etat.EN_COURS), new Pas("Choisis sa robe et son nom", Etat.A_VENIR), new Pas("Monte en selle", Etat.A_VENIR)),
@@ -367,10 +367,10 @@ public final class MaquetteCarte
     /** Level 2 reached, these actions done and their objectives paid, {@code suivi} followed. */
     private static void apres(final String key, final Set<String> actions, final boolean academie, final String suivi)
     {
-        final Map<String, List<Integer>> batiments = new HashMap<>(Map.of("townhall", List.of(2), "warehouse", List.of(1), "residence", List.of(1, 1, 1, 1, 1),
+        final Map<String, List<Integer>> batiments = new HashMap<>(Map.of("townhall", List.of(2), "warehouse", List.of(1), "residence", List.of(2, 1, 1, 1, 1),
           "banque_regionale", List.of(1), "mine_couronnes", List.of(1), "chickenherder", List.of(1), "cook", List.of(1), "barracks", List.of(1)));
         final Set<String> payes = new HashSet<>(Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.BINOME, Parcours.LOGER, Parcours.CHEMINS,
-          Parcours.OR, Parcours.NOURRIR, Parcours.NIVEAU2));
+          Parcours.OR, Parcours.NOURRIR, Parcours.NIVEAU2, Parcours.AMELIORER));
         final Set<String> faites = new HashSet<>(actions);
         faites.addAll(Set.of(Parcours.FILONS, Parcours.CHEMIN, Parcours.INVITATION));
         if (academie)
@@ -407,9 +407,11 @@ public final class MaquetteCarte
         PremierChevalClient.receive(null);
         ClientTutorial.setSuspended(false);
         Conseils.oublier();
-        // The visit of the counters seen: it would open by itself over the card once the gold objective is paid
+        // The tutorial's pauses seen: they would open by themselves over the card
         ClientTutorial.apply(new TutorialSyncPayload(key, "Bourg-Épine", true, false, false, batiments, actions, ouverts, payes,
-          Set.of(fr.kodistan.interregne.client.tutorial.Visite.ID), suivi, 0));
+          java.util.stream.Stream.concat(java.util.stream.Stream.of(fr.kodistan.interregne.client.tutorial.Visite.ID),
+            java.util.Arrays.stream(fr.kodistan.interregne.client.tutorial.Explication.values()).map(fr.kodistan.interregne.client.tutorial.Explication::id))
+            .collect(java.util.stream.Collectors.toSet()), suivi, 0));
     }
 
     // --- Drawing ---

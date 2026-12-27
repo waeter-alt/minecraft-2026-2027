@@ -1,3 +1,15 @@
 {
-  "com.minecolonies.coremod.colonysizechange": "Your colony grows: all land within %1$d chunk(s) is now yours."
+  "com.minecolonies.coremod.colonysizechange": "Your colony grows: all land within %1$d chunk(s) is now yours.",
+  "minecolonies.config.colonyteamborders.comment": "When true, the colony borders shown when holding the Sceptre de bâtisseur will be in the colony's team color. When false, the colony you're inside will be white and any other colony will be red.",
+  "minecolonies.config.suggestbuildtoolplacement": "Placement with the Sceptre de bâtisseur",
+  "minecolonies.config.suggestbuildtoolplacement.comment": "Suggest using the Sceptre de bâtisseur when trying to place a building without the Sceptre de bâtisseur.",
+  "com.minecolonies.coremod.gui.placement.warning": "We suggest using the Sceptre de bâtisseur to place this schematic. This will allow you to adjust the position.",
+  "com.minecolonies.coremod.gui.placement.buildtool": "Use Sceptre de bâtisseur",
+  "advancements.minecolonies.place_townhall.description": "Place the Town Hall using the Sceptre de bâtisseur - with this tool you can choose the style and position.",
+  "advancements.minecolonies.create_build_request_1_builder.description": "Craft and place a Builder's Hut with the Sceptre de bâtisseur, hire a Builder (automatic by default), and tell them to build their hut!",
+  "advancements.minecolonies.build.lumberjack.description": "Complete building a Forester's Hut (use your Sceptre de bâtisseur to place it) to collect wood for more huts",
+  "advancements.minecolonies.build.miner.description": "Complete building a Mine (use your Sceptre de bâtisseur to place it) to get some ores and cobble for your huts",
+  "com.minecolonies.coremod.workorder.nocolonyyet": "There's no colony here yet! To get started, click the supply camp or ship directly on the ground without using the Sceptre de bâtisseur.",
+  "item.buildtool.missing": "Missing Sceptre de bâtisseur in player inventory!",
+  "com.minecolonies.core.gui.supplies.guide": "Use these supplies to assemble a %s to serve as a foundation for your own colony. Within it, aside from §2ample resources§r, you shall find\na salvaged §2townhall block§r and §2Sceptre de bâtisseur§r to lay the groundworks of the new colony. Founding a colony demands resilience; beyond the basic necessities of shelter, sustenance, and healing, lies the imperative to fortify against the looming threats of piracy and barbarism. Yet, should you endure these trials, the potential for growth knows no bounds. From artisans to scholars, miners to alchemists, your settlement holds the promise of evolving into a §2self-sustaining bastion of prosperity and knowledge§r."
 }

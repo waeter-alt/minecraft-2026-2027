@@ -28,7 +28,7 @@ MineColonies dessine, quand on prévisualise un blueprint à côté d'un bâtime
 - `getMaxBuildingLevel()` à 5 sur la classe du bâtiment ;
 - un chemin de blueprint qui finit par un chiffre (`relais1.blueprint`) : MineColonies remplace ce chiffre par le niveau max ;
 - le plan du niveau max dans le pack partagé ;
-- l'outil de construction de MineColonies en main.
+- le sceptre de bâtisseur en main.
 
 À vérifier avec `/voisins` (commande client de dev) : le plan du niveau max doit se charger et la ligne du bâtiment doit apparaître avec son temps de chargement. Puis en jeu : approcher un blueprint du bâtiment, le fantôme niveau 5 doit apparaître.
 

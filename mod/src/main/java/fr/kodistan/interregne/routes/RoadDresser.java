@@ -177,6 +177,7 @@ public final class RoadDresser implements RouteWork
         {
             lamp(out, i);
         }
+        RouteRegistry.get(level.getServer()).lay(out);
         return out;
     }
 

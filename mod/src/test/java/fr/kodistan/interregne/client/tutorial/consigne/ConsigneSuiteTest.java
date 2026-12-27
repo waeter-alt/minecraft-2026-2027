@@ -222,6 +222,38 @@ class ConsigneSuiteTest
         assertNotNull(s.image(fin + ConsigneSuite.VISITE_MS, BINOME, true, true, "or").sequence());
     }
 
+    /** Only the pause of the objective paid is waited for, not another one still to come. */
+    @Test
+    void laPauseLueLibereLaConsigneMemeSiDAutresRestent()
+    {
+        final ConsigneSuite s = posee(OUVRIR);
+        s.reussite("caisses", "Récolte les caisses", "+10 Couronnes");
+        final long fin = Changement.duree(s.image(0, BINOME, true, java.util.Set.of("caisses", "ameliorer")).sequence());
+        assertNull(s.image(fin, BINOME, true, java.util.Set.of("caisses", "ameliorer")).sequence());
+        assertEquals(BINOME, s.image(fin + 100, BINOME, true, java.util.Set.of("ameliorer")).sequence().nouvelle());
+        // An objective without a pause: success and new task in one go
+        final ConsigneSuite autre = posee(OUVRIR);
+        autre.reussite("nourrir", "Construis le restaurant", "+15 Couronnes");
+        assertEquals(BINOME, autre.image(0, BINOME, true, java.util.Set.of("caisses", "ameliorer")).sequence().nouvelle());
+    }
+
+    /** A « … est malade » banner longer than the wait: the pause still comes first. */
+    @Test
+    void unBandeauQuiRetardeLaPauseRetientAussiLaConsigne()
+    {
+        final ConsigneSuite s = posee(OUVRIR);
+        s.reussite("ameliorer", "Améliore une habitation", "+10 Couronnes");
+        final java.util.Set<String> pauses = java.util.Set.of("ameliorer");
+        final long fin = Changement.duree(s.image(0, BINOME, true, pauses).sequence());
+        assertNull(s.image(fin, BINOME, true, pauses).sequence());
+        final long bandeau = fin + ConsigneSuite.VISITE_MS + 2000;
+        s.retenir(bandeau);
+        assertNull(s.image(bandeau, BINOME, true, pauses).sequence());
+        assertNull(s.image(bandeau + 1000, BINOME, true, pauses).sequence());
+        // The pause read: the task is announced
+        assertEquals(BINOME, s.image(bandeau + 1100, BINOME, true, java.util.Set.of()).sequence().nouvelle());
+    }
+
     @Test
     void uneConsigneQuiChangePendantLAnnonceALaSienne()
     {

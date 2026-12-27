@@ -27,8 +27,8 @@ public final class RoutesEnCours
         RoutePlanning.onServerStopping(null);
         ConstructionManager.abandonRoads();
         ImperialRoutes.refundUnbuilt(server);
-        WarRoad.onServerStopping(null);
-        AllianceRoad.onServerStopping(null);
+        WarRoad.refundUnbuilt(server);
+        AllianceRoad.refundUnbuilt(server);
         PosteCommercialBlock.onServerStopping(null);
         RoadUpgrade.onServerStopping(null);
         HandPaths.onServerStopping(null);

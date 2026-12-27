@@ -28,7 +28,7 @@ public final class RivaleData extends SavedData
     public static final int DEFENSE = 1;
     /** Assault repelled: the player's turn. */
     public static final int VENGEANCE = 2;
-    /** Its town hall taken: the town is deleted once its ruins settled, the blocks stay. */
+    /** Its town hall taken: the town is deleted and falls ({@link Effondrement}). */
     public static final int DETRUITE = 3;
 
     public static final class Entree
@@ -38,6 +38,10 @@ public final class RivaleData extends SavedData
         public BlockPos centre = BlockPos.ZERO;
         public String nom = "";
         public int phase = A_BATIR;
+        /** Its ground is flat: its buildings may rise. */
+        public boolean nivele;
+        /** Its buildings and its wall stand: the player's assault may begin. */
+        public boolean batie;
         /** Game time of the next step (assault, deletion…), 0 for at once. */
         public long prochain;
         /** « Je suis prêt » said to the messenger: the assault starts at the next pass. */
@@ -121,6 +125,8 @@ public final class RivaleData extends SavedData
             t.putLong("centre", e.centre.asLong());
             t.putString("nom", e.nom);
             t.putInt("phase", e.phase);
+            t.putBoolean("nivele", e.nivele);
+            t.putBoolean("batie", e.batie);
             t.putLong("prochain", e.prochain);
             t.putInt("defaites", e.defaites);
             t.putBoolean("pret", e.pret);
@@ -155,6 +161,9 @@ public final class RivaleData extends SavedData
             e.centre = BlockPos.of(t.getLong("centre"));
             e.nom = t.getString("nom");
             e.phase = t.getInt("phase");
+            // A rival standing before these two were kept is whole
+            e.nivele = t.getBoolean("nivele") || !t.contains("nivele") && e.phase != A_BATIR;
+            e.batie = t.getBoolean("batie") || !t.contains("batie") && e.phase != A_BATIR;
             e.prochain = t.getLong("prochain");
             e.defaites = t.getInt("defaites");
             e.pret = t.getBoolean("pret");

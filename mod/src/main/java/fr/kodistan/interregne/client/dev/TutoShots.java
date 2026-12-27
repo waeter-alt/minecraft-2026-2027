@@ -28,6 +28,9 @@ import fr.kodistan.interregne.client.tutorial.CarteHud;
 import fr.kodistan.interregne.client.tutorial.consigne.Changement;
 import fr.kodistan.interregne.client.tutorial.consigne.ConsigneMise;
 import fr.kodistan.interregne.client.tutorial.ClientTutorial;
+import fr.kodistan.interregne.client.tutorial.Explication;
+import fr.kodistan.interregne.client.tutorial.ExplicationScreen;
+import fr.kodistan.interregne.client.tutorial.Visite;
 import fr.kodistan.interregne.client.tutorial.VisiteScreen;
 import fr.kodistan.interregne.client.tutorial.Conseil;
 import fr.kodistan.interregne.client.tutorial.Conseils;
@@ -267,6 +270,10 @@ public final class TutoShots
             apres(key, Set.of(), Parcours.DOLEANCES);
             mc.setScreen(null);
         });
+        carte(targets, "tuto-carte-ameliorer", () -> {
+            apres(key, Set.of(), Parcours.AMELIORER, false);
+            mc.setScreen(null);
+        });
         carte(targets, "tuto-carte-chemin", () -> {
             chemins(key);
             mc.setScreen(null);
@@ -451,6 +458,16 @@ public final class TutoShots
             apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE), Parcours.DECORATION);
             CatalogueScreen.openForUiShot(mc.player.blockPosition(), CatalogueIndex.Need.FOOD);
         });
+        final IBuildingView habitation = colony.getBuildings().stream().filter(b -> b.getBuildingLevel() == 1
+                                             && b.getBuildingType().getRegistryName().getPath().equals("residence")).findFirst().orElse(null);
+        if (habitation != null)
+        {
+            target(targets, "tuto-habitation-ameliorer", "habitation.ameliorer", List.of(), () -> {
+                apres(key, Set.of(), Parcours.AMELIORER, false);
+                fr.kodistan.interregne.client.dev.DevOverrides.purse = 40L;
+                habitation.openGui(false);
+            });
+        }
         final IBuildingView hall = types.get("townhall");
         if (hall != null)
         {
@@ -500,6 +517,11 @@ public final class TutoShots
                 rivale(rivaleForce, diplomatie(colony, 5, 0));
                 ColonyHubScreen.openOn(hall, ColonyHubScreen.Page.DIPLOMACY);
             });
+            // The page the pauses are read again from, all their buttons there
+            targets.add(new UiScenarios.Target("tuto-page-revoir", SETTLE, () -> {
+                explication(key, "ble", 2);
+                fr.kodistan.interregne.client.tutorial.TutorialScreen.open(hall, null);
+            }));
             // No bubble in the planner before « Bâtir » any more (lot D): its own thread of three steps speaks
             target(targets, "tuto-muraille-plan", null, List.of(), () -> {
                 apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT), Parcours.MURAILLES);
@@ -586,7 +608,7 @@ public final class TutoShots
             Bandeaux.montrer("Tes habitants sont logés", "+1 caisse de bois", false);
         }));
         // The visit of the counters top right, bubble by bubble
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < Visite.etapes(0).size(); i++)
         {
             final int etape = i;
             targets.add(new UiScenarios.Target("tuto-visite-" + (i + 1), SETTLE, () -> {
@@ -594,6 +616,43 @@ public final class TutoShots
                 Bandeaux.vider();
                 VisiteScreen.montrer(etape);
             }));
+        }
+        // The three pauses that explain, bubble by bubble: the crates with two regions, the longest crate name included; upgrading
+        // with the levels after « Améliore une habitation », and with a town hall above level 3
+        for (final Explication quoi : Explication.values())
+        {
+            for (int i = 0; i < quoi.nombre(); i++)
+            {
+                final int etape = i;
+                final List<String> regions = quoi == Explication.CAISSES ? List.of("ble", "minerai", "brique") : List.of("ble");
+                for (final String region : regions)
+                {
+                    targets.add(new UiScenarios.Target("tuto-" + quoi.id().replace('.', '-') + "-" + (i + 1) + (regions.size() > 1 ? "-" + region : ""), SETTLE, () -> {
+                        explication(key, region, 2);
+                        ExplicationScreen.montrer(quoi, etape);
+                    }));
+                }
+            }
+        }
+        targets.add(new UiScenarios.Target("tuto-pause-ameliorer-2-haut", SETTLE, () -> {
+            explication(key, "ble", 4);
+            ExplicationScreen.montrer(Explication.AMELIORER, 1);
+        }));
+        // The light still turning over the crates
+        targets.add(new UiScenarios.Target("tuto-pause-caisses-tour", 30, () -> {
+            explication(key, "pierre", 2);
+            ExplicationScreen.montrer(Explication.CAISSES, 0);
+            ExplicationScreen.rejouer();
+        }));
+        for (final boolean equipe : new boolean[] {true, false})
+        {
+            for (final int soldats : new int[] {2, 0})
+            {
+                targets.add(new UiScenarios.Target("tuto-messager" + (equipe ? "-equipe" : "") + (soldats == 0 ? "-sans-soldat" : ""), SETTLE, () -> {
+                    explication(key, "ble", 2);
+                    fr.kodistan.interregne.client.tutorial.MessagerScreen.ouvrir(new fr.kodistan.interregne.network.MessagerPayload("Sombreval", soldats, equipe));
+                }));
+            }
         }
         // The magic network told, with circles open over the town's nearest buildings in view (one transfer each, as the server tells them)
         targets.add(new UiScenarios.Target("tuto-reseau", SETTLE, () -> {
@@ -790,10 +849,20 @@ public final class TutoShots
     /** Level 2 reached, these actions done (and their objectives paid when whole), {@code suivi} followed. */
     private static void apres(final String key, final Set<String> actions, final String suivi)
     {
-        final Map<String, List<Integer>> batiments = new HashMap<>(Map.of("townhall", List.of(2), "warehouse", List.of(1), "residence", List.of(1, 1, 1, 1, 1),
+        apres(key, actions, suivi, true);
+    }
+
+    /** @param ameliore a habitation at level 2, « Améliore une habitation » paid */
+    private static void apres(final String key, final Set<String> actions, final String suivi, final boolean ameliore)
+    {
+        final Map<String, List<Integer>> batiments = new HashMap<>(Map.of("townhall", List.of(2), "warehouse", List.of(1), "residence", List.of(ameliore ? 2 : 1, 1, 1, 1, 1),
           "banque_regionale", List.of(1), "mine_couronnes", List.of(1), "chickenherder", List.of(1), "cook", List.of(1)));
         final Set<String> payes = new java.util.HashSet<>(Set.of(Parcours.FONDER, Parcours.DIRIGER, Parcours.STOCK, Parcours.BINOME, Parcours.LOGER, Parcours.CHEMINS, Parcours.OR,
           Parcours.NOURRIR, Parcours.NIVEAU2));
+        if (ameliore)
+        {
+            payes.add(Parcours.AMELIORER);
+        }
         final Set<String> faites = new java.util.HashSet<>(actions);
         faites.add(Parcours.FILONS);
         faites.add(Parcours.CHEMIN);
@@ -849,6 +918,17 @@ public final class TutoShots
             payes.add(Parcours.TERRAFORMATION);
         }
         etat(key, batiments, faites, Set.of("townhall", "warehouse"), payes, suivi);
+    }
+
+    /** Everything the three pauses tell has happened, in a town of this region and this level; one habitation upgraded. */
+    private static void explication(final String key, final String region, final int hotel)
+    {
+        apres(key, Set.of(Parcours.SOIN, Parcours.RECRUTEMENT, Parcours.MURAILLE, Parcours.RECOLTE), Parcours.DECORATION);
+        final Map<String, List<Integer>> batiments = new HashMap<>(force.batiments());
+        batiments.put("townhall", List.of(hotel));
+        appliquer(new TutorialSyncPayload(key, "Bourg-Épine", true, false, false, batiments, force.actions(), force.ouverts(), force.payes(), Set.of(),
+          Parcours.DECORATION, 0, region));
+        Bandeaux.vider();
     }
 
     /** The war act's made-up rival (null: none) and diplomacy list (null: the real one). */

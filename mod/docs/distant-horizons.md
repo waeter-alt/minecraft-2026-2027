@@ -14,7 +14,7 @@ pack les charge : le journal du client dit « DH Ready, binding Iris event handl
 
 ## Réglages (`launcher/pack/config/DistantHorizons.toml`, copie dans `mod/env/config/`)
 
-Fichier écrit par DH 3.4.1 lui-même, cinq valeurs changées :
+Fichier écrit par DH 3.4.1 lui-même, six valeurs changées :
 
 | Réglage | Usine | Kodistan | Pourquoi |
 |---|---|---|---|
@@ -23,12 +23,40 @@ Fichier écrit par DH 3.4.1 lui-même, cinq valeurs changées :
 | `numberOfThreads` | 8 (calculé sur la machine qui écrit le fichier) | 4 | ne pas imposer 8 fils à un petit processeur |
 | `enableAutoUpdater` | true | false | le pack fixe la version ; une mise à jour seule casserait l'accord serveur/client |
 | `enableCloudRendering` | true | false | sans shader, les nuages LOD de DH sont de gros pavés blancs au ras de la caméra ; Solas dessine les siens |
+| `farFogMax` | 1.0 | 0.0 | sans shader, la brume bleutée du lointain (Duncan, 24/12 : « vire le complètement »). `enableDhFog = false` ne sert à rien : Iris remet ce réglage à chaque image, allumé sans shader, éteint avec |
 
 Gardés d'usine parce qu'ils sont déjà les meilleurs : distance LOD 256 chunks (4 km), résolution max `BLOCK`,
-transition `DOUBLE_PASS` avec les chunks vanilla et fondu tramé, SSAO et anticrénelage, brouillard lointain DH
-(sans shader ; avec Solas, c'est le shader qui dessine la brume).
+transition `DOUBLE_PASS` avec les chunks vanilla et fondu tramé, SSAO et anticrénelage. Avec Solas,
+c'est le shader qui dessine la brume.
 
 Le fichier n'est pas `preserve` dans le pack : il est remis à chaque mise à jour, comme les réglages de Solas.
+
+## Le voile bleuté sans shader (2026-12-26)
+
+Sans shader, les chunks chargés étaient couverts d'un voile turquoise et le lointain restait net. Essais au point de vue
+de la capture de Duncan, un seul changement à la fois, à midi et la nuit :
+
+| Essai | Changement | Voile sur les chunks |
+|---|---|---|
+| T0 | rien | oui |
+| T1 | Atmospherics coupé (`masterEnabled = false`) | **non** |
+| T2 | `airHazeEnabled = false` | oui |
+| T3 | distances du brouillard des biomes d'Atmospherics repoussées | **non** |
+| T4 | `haze.enabled = false` (global et par biome) | oui |
+| T5 | `enableDhFog = false`, puis `farFogMax = 0.0` | oui (le second enlève la brume du lointain) |
+
+Cause : DH repousse le brouillard du jeu, puis Atmospherics (`BackgroundRendererMixin`) réécrit ses propres distances à la
+fin de la même méthode, `FogRenderer.setupFog` (plaine : 15 à 350 blocs, nuit : 0 à 150, pluie : 0 à 166).
+
+Repousser ces distances dans `config/ambientfog/biome_fog.json` enlève le voile, mais Solas les lit aussi : ses couchants,
+ses nuits et sa pluie changeaient nettement. Le réglage n'est donc **pas** livré. `BrouillardSansShaderMixin` passe après
+Atmospherics et repousse le brouillard seulement si aucun shader n'est actif et si la caméra est à la surface de
+l'overworld. Gardent leur brouillard : l'eau, la lave, la neige poudreuse, la cécité, les biomes de grotte
+(`dripstone_caves`, `lush_caves`, `deep_dark`), le Nether, l'End, nos arènes et nos donjons. Ciel, étoiles, comètes et
+particules d'Atmospherics ne changent pas.
+
+Atmospherics écrit lui-même `config/ambientfog/biome_fog.json` au premier lancement : `checkEnv` le compte parmi les
+« fichiers de config locaux absents de env/config ». Cet AVERTISSEMENT est attendu. Ne pas le livrer avec `captureConfig`.
 
 ## Précharger un monde
 

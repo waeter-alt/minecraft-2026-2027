@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /** Each colony's view of the others (alliances and proposals) as the server last told this client. */
+@net.neoforged.fml.common.EventBusSubscriber(modid = fr.kodistan.interregne.InterregneMod.MODID, value = net.neoforged.api.distmarker.Dist.CLIENT)
 public final class ClientDiplomacy
 {
     private static final Map<Integer, DiplomacySyncPayload> BY_COLONY = new HashMap<>();
@@ -16,6 +17,14 @@ public final class ClientDiplomacy
 
     private ClientDiplomacy()
     {
+    }
+
+    /** Another world numbers its towns from 1 again: kept, its first town showed the previous world's. */
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void onLogout(final net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event)
+    {
+        BY_COLONY.clear();
+        RECEIVED_AT.clear();
     }
 
     public static void put(final DiplomacySyncPayload payload)

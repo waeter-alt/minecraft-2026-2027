@@ -295,7 +295,7 @@ public final class ArenaCommonTests
      * A victim drops a heart where they fell; a wounded fighter gets what a red heart gives (from 4 health to 10, a
      * full hunger bar); a fighter at full health takes it too; it is never saved.
      */
-    @GameTest(template = "empty", batch = "arene_communs_eclat", timeoutTicks = 300)
+    @GameTest(template = "empty", batch = "arene_communs_eclat", timeoutTicks = 6000)
     public static void aVictimDropsALifeShard(final GameTestHelper helper)
     {
         final MinecraftServer server = helper.getLevel().getServer();
@@ -313,7 +313,11 @@ public final class ArenaCommonTests
         };
         ArenaSessionTests.enter(helper, killer);
         ArenaSessionTests.enter(helper, victim);
-        helper.runAfterDelay(JOINED, () -> ArenaPickupTests.step(cleanup, () -> {
+        // The ground under the victim must tick its entities first, or the heart dropped there is kept out of every lookup
+        helper.runAfterDelay(JOINED, () -> ArenaPickupTests.whenAreaTicking(helper, level, victim.blockPosition(), release -> ArenaPickupTests.step(() -> {
+            release.run();
+            cleanup.run();
+        }, () -> {
             final Vec3 fell = victim.position();
             // Earlier tests of other batches die at the same spawn points: only the new shard counts
             final List<ArenaLifeShard> earlier = level.getEntitiesOfClass(ArenaLifeShard.class, new AABB(fell, fell).inflate(2));
@@ -339,9 +343,10 @@ public final class ArenaCommonTests
             helper.assertTrue(second != null, "second cœur pas posé");
             ArenaLifeShards.tick(second);
             helper.assertTrue(second.isRemoved(), "cœur laissé par un joueur sans blessure");
+            release.run();
             cleanup.run();
             helper.succeed();
-        }));
+        })));
     }
 
     /** The Frenzy fills every empty crystal pedestal with a red heart and clears the cooldowns; the bonus pedestals stay as they are. */

@@ -211,6 +211,12 @@ public abstract class AssaultTroop extends AbstractEntityMinecoloniesRaider impl
     {
         if (level().isClientSide || getColony() != null)
         {
+            // Its chunk asleep at the end of its assault, it was not there to be sent home: it leaves as soon as it wakes
+            if (!level().isClientSide && tickCount % 20 == 0 && !WarAssaults.connue(this))
+            {
+                discard();
+                return;
+            }
             super.aiStep();
             return;
         }

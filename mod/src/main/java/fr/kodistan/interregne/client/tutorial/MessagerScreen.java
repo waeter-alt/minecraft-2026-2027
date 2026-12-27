@@ -19,6 +19,9 @@ public final class MessagerScreen extends ParchmentScreen
     private static final String TARD = "Plus tard";
     private static final int LARGEUR = 260;
     private static final int HAUTEUR = 118;
+    /** An empty line. */
+    private static final int RESPIRATION = 10;
+    private static final String SOLDAT = "Il te faut un soldat : recrute-le à l'académie.";
 
     private final MessagerPayload message;
 
@@ -38,9 +41,26 @@ public final class MessagerScreen extends ParchmentScreen
     {
         super.init();
         w = Math.min(w, LARGEUR);
-        h = Math.min(h, HAUTEUR + (message.equipe() ? 14 : 0));
+        h = Math.min(h, message.equipe() ? 28 + 10 * lignes(attaque()) + RESPIRATION + 10 * lignes(equipement())
+                                             + (pret() ? 0 : 6 + 10 * lignes(Component.literal(SOLDAT))) + 8 + Ui.BUTTON_H + 10 : HAUTEUR);
         x0 = (width - w) / 2;
         y0 = (height - h) / 2;
+    }
+
+    private int lignes(final Component texte)
+    {
+        return font.split(texte, w - 24).size();
+    }
+
+    private Component attaque()
+    {
+        return Component.literal(message.rivale() + " va attaquer ta ville. Défends ton hôtel de ville : s'il tombe, la bataille est perdue.");
+    }
+
+    /** What the messenger does, not what he says: in italics, apart from his words. */
+    private static Component equipement()
+    {
+        return Component.literal("Il te remet une épée et une armure en fer.").withStyle(net.minecraft.ChatFormatting.ITALIC);
     }
 
     @Override
@@ -67,15 +87,14 @@ public final class MessagerScreen extends ParchmentScreen
     @Override
     protected void renderContent(final GuiGraphics g, final int mouseX, final int mouseY)
     {
-        int y = Ui.wrapped(g, font, Component.literal(message.rivale() + " va attaquer ta ville. Défends ton hôtel de ville : s'il tombe, la bataille est perdue."),
-          x0 + 12, y0 + 28, w - 24, Palette.INK, 10);
+        int y = Ui.wrapped(g, font, attaque(), x0 + 12, y0 + 28, w - 24, Palette.INK, 10);
         if (message.equipe())
         {
-            y = Ui.wrapped(g, font, Component.literal("Il te remet une épée et une armure en fer."), x0 + 12, y + 2, w - 24, Palette.INK, 10);
+            y = Ui.wrapped(g, font, equipement(), x0 + 12, y + RESPIRATION, w - 24, Palette.INK, 10);
         }
         if (!pret())
         {
-            Ui.wrapped(g, font, Component.literal("Il te faut un soldat : recrute-le à l'académie."), x0 + 12, y + 2, w - 24, Palette.RED, 10);
+            Ui.wrapped(g, font, Component.literal(SOLDAT), x0 + 12, y + 6, w - 24, Palette.RED, 10);
         }
         final int bw = boutonW();
         Ui.button(g, font, x0 + 10, boutonY(), bw, Ui.BUTTON_H, TARD, Ui.ButtonStyle.SECONDARY, true, Ui.inside(mouseX, mouseY, x0 + 10, boutonY(), bw, Ui.BUTTON_H));

@@ -391,12 +391,19 @@ public final class ArenaPickups
             for (final ServerPlayer player : players)
             {
                 if (player.level() == level && player.isAlive() && !ArenaDeath.isDead(player) && ArenaSessions.inGame(player)
-                  && player.getBoundingBox().intersects(over) && take(level, slot, player))
+                  && player.getBoundingBox().intersects(over) && taken(level, slot, player))
                 {
                     break;
                 }
             }
         }
+    }
+
+    private static boolean taken(final ServerLevel level, final Slot slot, final ServerPlayer player)
+    {
+        final boolean[] taken = new boolean[1];
+        ArenaIncognito.quietly(player, () -> taken[0] = take(level, slot, player));
+        return taken[0];
     }
 
     private static boolean take(final ServerLevel level, final Slot slot, final ServerPlayer player)

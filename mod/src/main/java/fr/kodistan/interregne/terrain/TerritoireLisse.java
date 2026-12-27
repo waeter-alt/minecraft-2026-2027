@@ -104,10 +104,16 @@ public final class TerritoireLisse
      * @param plat      rayon du disque plat
      * @param rayon     au-delà, plus rien ne bouge et la forêt commence
      * @param fondateur prévenu par {@link #MESSAGE}, ou null
+     * @param asseche   comble toute eau, pas seulement les flaques d'un marais (la rivale du tuto au bord d'un lac)
      */
     public record Zone(int cx, int cz, int hauteur, int minX, int minZ, int maxX, int maxZ, ChunkFiltre dansZone, List<BoundingBox> boites, int plat,
-                       int rayon, @Nullable UUID fondateur, int ville)
+                       int rayon, @Nullable UUID fondateur, int ville, boolean asseche)
     {
+        public Zone(final int cx, final int cz, final int hauteur, final int minX, final int minZ, final int maxX, final int maxZ, final ChunkFiltre dansZone,
+          final List<BoundingBox> boites, final int plat, final int rayon, @Nullable final UUID fondateur, final int ville)
+        {
+            this(cx, cz, hauteur, minX, minZ, maxX, maxZ, dansZone, boites, plat, rayon, fondateur, ville, false);
+        }
     }
 
     @FunctionalInterface
@@ -157,7 +163,9 @@ public final class TerritoireLisse
     private static void onVilleCreee(final ColonyCreatedModEvent event)
     {
         final IColony ville = event.getColony();
-        if (ville != null && ville.getWorld() instanceof final ServerLevel level && actif(level.getServer()))
+        // La rivale du tuto prépare son terrain elle-même, avant son premier bâtiment
+        if (ville != null && ville.getWorld() instanceof final ServerLevel level && actif(level.getServer())
+              && !fr.kodistan.interregne.tutorial.Rivale.estRivale(level.getServer(), ville.getID()))
         {
             ATTENTES.add(new Attente(level.dimension(), ville.getID(), level.getServer().getTickCount()));
         }
@@ -257,10 +265,12 @@ public final class TerritoireLisse
     public static Chantier lancer(final ServerLevel level, final IColony ville)
     {
         final Zone zone = zone(level, ville);
-        if (zone == null)
-        {
-            return null;
-        }
+        return zone == null ? null : lancer(level, zone);
+    }
+
+    /** Pareil, sur une zone que l'appelant a choisie. */
+    public static Chantier lancer(final ServerLevel level, final Zone zone)
+    {
         final Chantier c = new Chantier(level, zone, level.getServer().getTickCount());
         CHANTIERS.add(c);
         return c;
@@ -671,7 +681,7 @@ public final class TerritoireLisse
                     pied[i] = col.sol();
                     grille.lit()[i] = col.lit();
                     grille.eau()[i] = col.a(Sol.EAU) || col.a(Sol.LAVE);
-                    grille.marais()[i] = col.a(Sol.EAU) && col.sol() - col.lit() <= FLAQUE && marais(pos.set(x, col.sol(), z));
+                    grille.marais()[i] = col.a(Sol.EAU) && (zone.asseche() || col.sol() - col.lit() <= FLAQUE && marais(pos.set(x, col.sol(), z)));
                     arbre[i] = col.a(Sol.ARBRE);
                     libre[i] = t.dansZone && !col.a(Sol.INTOUCHABLE) && !col.a(Sol.BATI) && !dansBoite(zone.boites(), x, z, 1);
                     grille.fixe()[i] = !libre[i];
@@ -737,7 +747,7 @@ public final class TerritoireLisse
             racine[i] = true;
             grille.lit()[i] = y;
             grille.eau()[i] = eau != Integer.MIN_VALUE;
-            grille.marais()[i] = grille.eau()[i] && eau - y <= FLAQUE && marais(pos.setY(eau));
+            grille.marais()[i] = grille.eau()[i] && (zone.asseche() || eau - y <= FLAQUE && marais(pos.setY(eau)));
             sol[i] = Math.max(y, eau);
         }
 

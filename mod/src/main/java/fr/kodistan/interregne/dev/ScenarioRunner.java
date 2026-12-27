@@ -69,6 +69,7 @@ public final class ScenarioRunner
       Map.entry("ville-essai", VilleEssai::new),
       Map.entry("terrain-j1", TerrainJ1::new),
       Map.entry("territoire-mesure", TerritoireMesure::new),
+      Map.entry("rivale-sites", RivaleSites::new),
       Map.entry("reseau", ReseauScenario::new),
       Map.entry("rpg", RpgScenario::new));
 

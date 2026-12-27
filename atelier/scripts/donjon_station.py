@@ -267,6 +267,7 @@ def fonctions(infos, decalages):
                                 f"fill {va} {vb} minecraft:air replace minecraft:barrier\n")
     # la mise en eau : couche par couche, de 31 a 76 (HAUT) ; chaque couche, une fonction
     rangees = infos["cuve"]["rangees"]
+    ensemble = station_secteurs.tout()
     bas, haut = a1.FOND_CUVE + 1, a1.NIVEAUX["haut"]
     for y in range(bas, haut + 1):
         f[f"station_eau_{y}"] = "\n".join([f"# [claude-build] La mise en eau : la couche {y} de la Grande Cuve.",
@@ -279,7 +280,8 @@ def fonctions(infos, decalages):
                                        ]) + "\n"
     f["station_vider"] = "\n".join(["# [claude-build] Vide la Grande Cuve (remise a zero) : l'eau redevient de l'air, couche par couche.",
                                     *[f"fill {txt((xa, y, z))} {txt((xb, y, z))} minecraft:air replace minecraft:water" for y in range(bas, a1.SOL) for (xa, xb, z) in rangees],
-                                    *[c for y in range(bas, a1.SOL) for c in a1.commandes_echelles(infos["echelles"], y, False, txt)]]) + "\n"
+                                    *[c for y in range(bas, a1.SOL) for c in a1.commandes_echelles(infos["echelles"], y, False, txt)],
+                                    *[c for y in range(bas, a1.SOL) for c in a1.commandes_decor(ensemble, rangees, y, txt)]]) + "\n"
     f["station_mise_en_eau"] = "\n".join([
         "# [claude-build] Un joueur entre dans la Grande Cuve (par le Sas) : la station se met en route et la Cuve se remplit, en cinematique (ou d'un coup si une autre est en cours). Une seule fois.",
         "scoreboard players set #eau station 1", "scoreboard players operation #libre cine = #t cine",

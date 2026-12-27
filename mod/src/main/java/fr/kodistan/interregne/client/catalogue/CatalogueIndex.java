@@ -538,6 +538,47 @@ public final class CatalogueIndex
     }
 
     /**
+     * A building's help page, from the "aide" of its building_info.json entry: what it is for, what it needs, what its next
+     * level brings. {@code "aide": false} says on purpose that there is nothing useful to add.
+     */
+    public record Aide(String role, String besoin, String niveau)
+    {
+        /**
+         * The entry's help, or null when it has none or lacks one of its three texts.
+         */
+        @Nullable
+        public static Aide de(final JsonObject entry)
+        {
+            if (!(entry.get("aide") instanceof JsonObject aide))
+            {
+                return null;
+            }
+            final String role = texte(aide, "role");
+            final String besoin = texte(aide, "besoin");
+            final String niveau = texte(aide, "niveau");
+            return role == null || besoin == null || niveau == null ? null : new Aide(role, besoin, niveau);
+        }
+
+        @Nullable
+        private static String texte(final JsonObject aide, final String key)
+        {
+            final JsonElement value = aide.get(key);
+            return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isString() && !value.getAsString().isBlank()
+              ? value.getAsString() : null;
+        }
+    }
+
+    /**
+     * The building's help page, or null when it has none.
+     */
+    @Nullable
+    public static Aide aide(final String buildingId)
+    {
+        final JsonObject entry = info().get(buildingId);
+        return entry == null ? null : Aide.de(entry);
+    }
+
+    /**
      * What a building turns into what, as stages of items (building_info.json "flow"); empty when it transforms nothing.
      */
     public static List<List<ItemStack>> flow(final String buildingId)

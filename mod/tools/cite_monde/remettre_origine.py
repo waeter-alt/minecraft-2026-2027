@@ -26,7 +26,7 @@ from anvil_io import Compound, Region, read_dat, write_dat  # noqa: E402
 
 GENRES = ('region', 'entities', 'poi')
 # Données qui n'appartiennent qu'aux anciens joueurs : le jeu les recrée vides.
-A_JETER = ('icys-better-horses_horse_tracker.dat', 'interregne_classes.dat', 'interregne_ecurie.dat',
+A_JETER = ('icys-better-horses_horse_tracker.dat', 'interregne_classes.dat', 'interregne_ecurie.dat', 'interregne_styles.dat',
            'modonomicon_book_states.dat', 'puffish_skills.dat', 'idcounts.dat')
 
 

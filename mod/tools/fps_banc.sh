@@ -24,12 +24,10 @@ fi
 ROOT="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"; FLAG="$ROOT/.claude/testing.flag"
 SAUVE="$(mktemp -d)"
 cp "$C/options.txt" "$SAUVE/"; cp "$C/config/DistantHorizons.toml" "$C/config/iris.properties" "$SAUVE/"
-cp "$C/interregne-styles.txt" "$SAUVE/" 2>/dev/null
 mkdir -p "$SAUVE/mods"
 remettre() {
   cp "$SAUVE/options.txt" "$C/options.txt"; cp "$SAUVE/DistantHorizons.toml" "$SAUVE/iris.properties" "$C/config/"
   mv "$SAUVE/mods/"*.jar "$C/mods/" 2>/dev/null
-  if [ -f "$SAUVE/interregne-styles.txt" ]; then cp "$SAUVE/interregne-styles.txt" "$C/"; else rm -f "$C/interregne-styles.txt"; fi
   rm -rf "$C/saves/$COPIE" "$SAUVE"; rm -f "$FLAG"
 }
 trap remettre EXIT
@@ -46,16 +44,14 @@ if [ "${MODESTE:-0}" = 1 ]; then
   DISTANCE="${DISTANCE:-8}"; SIMULATION="${SIMULATION:-6}"
   JVM="${JVM:-} -Xmx3G -XX:ActiveProcessorCount=4"
 fi
-printf 'world=%s\nsize=%s\ndistance=%s\nsimulation=%s\ntuto=%s\nprofil=%s\n' "$COPIE" "${TAILLE:-1920x1080}" "${DISTANCE:-20}" \
-  "${SIMULATION:-12}" "${TUTO:-false}" "$([ "${PROFIL:-0}" = 1 ] && echo true || echo false)" > "$C/fpsbanc/request.properties"
+printf 'world=%s\nsize=%s\ndistance=%s\nsimulation=%s\ntuto=%s\nprofil=%s\nstyle=%s\n' "$COPIE" "${TAILLE:-1920x1080}" "${DISTANCE:-20}" \
+  "${SIMULATION:-12}" "${TUTO:-false}" "$([ "${PROFIL:-0}" = 1 ] && echo true || echo false)" "${STYLE:-Pagoda}" > "$C/fpsbanc/request.properties"
 [ "${DH:-1}" = 1 ] && DHM=DEFAULT || DHM=DISABLED
 sed -i -E "s/^(\s*rendererMode = )\"[A-Z_]+\"/\1\"$DHM\"/" "$C/config/DistantHorizons.toml"
 [ -n "${DHRAYON:-}" ] && sed -i -E "s/^(\s*lodChunkRenderDistanceRadius = )[0-9]+/\1$DHRAYON/" "$C/config/DistantHorizons.toml"
 grep -q "^shaderPack=" "$C/config/iris.properties" || echo "shaderPack=" >> "$C/config/iris.properties"
 if [ "${SHADERS:-0}" = 1 ]; then sed -i "s/^enableShaders=.*/enableShaders=true/; s/^shaderPack=.*/shaderPack=$(cd $C/shaderpacks && ls Solas*.zip | head -1)/" "$C/config/iris.properties"
 else sed -i "s/^enableShaders=.*/enableShaders=false/" "$C/config/iris.properties"; fi
-sed -i "/^solo:$COPIE=/d" "$C/interregne-styles.txt" 2>/dev/null
-echo "solo:$COPIE=${STYLE:-Pagoda}" >> "$C/interregne-styles.txt"
 sed -i 's/^guiScale:.*/guiScale:4/' "$C/options.txt"
 for motif in ${COUPER:-}; do mv "$C/mods/"*"$motif"*.jar "$SAUVE/mods/"; done
 [ -n "${JVM:-}" ] && export JAVA_TOOL_OPTIONS="$JVM"

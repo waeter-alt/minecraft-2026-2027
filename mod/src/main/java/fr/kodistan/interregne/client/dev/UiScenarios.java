@@ -68,6 +68,8 @@ import java.util.function.Supplier;
  * <li>{@code hubtool:<tool>|all}: the hub's other pages (clipboard, permissions, appearance, mercenary, stats).</li>
  * <li>{@code building:<type>|all}: a hut window and every page of its left column, the colony's first building of that
  * type ({@code list} names the types present).</li>
+ * <li>{@code aide:<type>|all}: a hut's help page, whether or not the colony has that building; {@code aide:exemple} is the
+ * page of every hut with a made-up text, to check the layout.</li>
  * <li>{@code citizen:<n>}: the n-th citizen's sheet (0 by default).</li>
  * <li>{@code hud}: no screen, the in-game HUD alone.</li>
  * <li>{@code hud-war}: the HUD with the war indicator forced on.</li>
@@ -252,8 +254,11 @@ public final class UiScenarios
             switch (kind)
             {
                 case "hub" -> hub(targets, arg, colony);
+                case "pastille" -> VilleShots.pastille(targets, colony);
+                case "entrepot" -> VilleShots.entrepot(targets, colony);
                 case "hubtool" -> hubTools(targets, arg, colony);
                 case "building" -> buildings(targets, arg, colony);
+                case "aide" -> aide(targets, arg, colony);
                 case "citizen" -> citizen(targets, arg, colony);
                 case "recettes" -> dishes(targets, colony);
                 case "artisans" -> artisans(targets, arg, colony);
@@ -391,6 +396,8 @@ public final class UiScenarios
                 case "tableau" -> targets.add(new Target("tableau", () -> fr.kodistan.interregne.client.cite.GroupBoardScreen.openForUiShot()));
                 case "services" -> {
                     // The auction house (buy and sell tabs) with fake lines: plain, rich purse, a lot's sheet, recent sales
+                    // The build wand on sale: its name on the sheet and in the sale's line (R12)
+                    targets.add(new Target("services-hdv-vente-sceptre", () -> fr.kodistan.interregne.client.cite.ServiceScreen.openForUiShot("hdv-vente-sceptre", true, false)));
                     for (final String state : new String[] {"hdv-achat", "hdv-vente"})
                     {
                         targets.add(new Target("services-" + state, () -> fr.kodistan.interregne.client.cite.ServiceScreen.openForUiShot(state, false, false)));
@@ -930,6 +937,71 @@ public final class UiScenarios
         }
     }
 
+    private static void aide(final List<Target> targets, final String arg, final IColonyView colony)
+    {
+        final boolean exemple = arg.equals("exemple");
+        for (final BuildingUnlocks.Rule rule : BuildingUnlocks.rules())
+        {
+            final String id = rule.id();
+            // The town hall opens its hub and the postbox its order form (BOWindowMixin): neither has an « Aide » entry
+            if (id.equals("townhall") || id.equals("postbox") || !exemple && !(arg.isEmpty() || arg.equals("all") || arg.equals(id))
+                  || !exemple && fr.kodistan.interregne.client.catalogue.CatalogueIndex.aide(id) == null)
+            {
+                continue;
+            }
+            // The first one waits for the « Nouvelle(s) recette(s) » toasts of a world just opened to go
+            targets.add(new Target((exemple ? "aide-exemple-" : "aide-") + id, targets.isEmpty() ? 120 : 0, () -> {
+                if (exemple)
+                {
+                    fr.kodistan.interregne.client.hut.HelpScreen.preview(new fr.kodistan.interregne.client.catalogue.CatalogueIndex.Aide(
+                      "Texte d'exemple : une ou deux phrases qui disent à quoi sert ce bâtiment dans la ville, sans répéter sa description du catalogue.",
+                      "Texte d'exemple : un habitant pour y travailler, et ce que l'Entrepôt doit lui fournir.",
+                      "Texte d'exemple : ce que le niveau suivant change vraiment, dit sans chiffre quand il se règle."));
+                    cleanup = () -> fr.kodistan.interregne.client.hut.HelpScreen.preview(null);
+                }
+                final IBuildingView building = unbuilt(colony, id);
+                HutScreen.open(building);
+                fr.kodistan.interregne.client.hut.HelpScreen.open(building, Minecraft.getInstance().screen);
+            }, fr.kodistan.interregne.client.hut.HelpScreen.class::isInstance));
+        }
+        if (targets.isEmpty())
+        {
+            throw new IllegalArgumentException("No help page for " + (arg.isEmpty() ? "all" : arg) + " in building_info.json");
+        }
+    }
+
+    /**
+     * A building of this type at level 1 that stands nowhere: enough for a page that reads nothing from the town. Its top
+     * level comes from the integrated server, the only side that knows it without a real building.
+     */
+    private static IBuildingView unbuilt(final IColonyView colony, final String id)
+    {
+        final var type = com.minecolonies.api.colony.buildings.registry.IBuildingRegistry.getInstance().stream()
+          .filter(entry -> entry.getRegistryName().getPath().equals(id)).findFirst().orElseThrow(() -> new IllegalArgumentException("Unknown building " + id));
+        final var server = Minecraft.getInstance().getSingleplayerServer();
+        if (server == null)
+        {
+            throw new IllegalStateException("aide needs a single-player world");
+        }
+        final int max = server.submit(() -> type.produceBuilding(NOWHERE,
+          com.minecolonies.api.colony.IColonyManager.getInstance().getColonyByDimension(colony.getID(), colony.getDimension())).getMaxBuildingLevel()).join();
+        final IBuildingView building = type.produceBuildingView(NOWHERE, colony);
+        try
+        {
+            for (final Map.Entry<String, Integer> level : Map.of("buildingLevel", 1, "buildingMaxLevel", max).entrySet())
+            {
+                final java.lang.reflect.Field field = com.minecolonies.core.colony.buildings.views.AbstractBuildingView.class.getDeclaredField(level.getKey());
+                field.setAccessible(true);
+                field.setInt(building, level.getValue());
+            }
+        }
+        catch (final ReflectiveOperationException e)
+        {
+            throw new IllegalStateException("Cannot set the level of " + id + " for the capture", e);
+        }
+        return building;
+    }
+
     /** The tooltip of a MineColonies vegetable, as hovering it shows it. */
     private static net.minecraft.client.gui.screens.Screen vegetableTooltip()
     {
@@ -1226,21 +1298,40 @@ public final class UiScenarios
      * The Empire's price curves as the server sends them: base stock 100, base sell price 10, base buy price 60, elasticity 1,
      * factor between 0.5 and 2, the road 1.5 times dearer than the counter. Two Entrepôts de la Couronne (world without a city).
      */
-    private static RelaisStatePayload.Imperial imperial(final int state, final long treasury)
+    private static RelaisStatePayload.Imperial imperial(final int state)
     {
-        return imperial(treasury, new int[] {140, 100, 60, 100, 100}, List.of(new RelaisStatePayload.Dock(1L, 840, state, 2_600, false, 0),
-          new RelaisStatePayload.Dock(2L, 1_920, RelaisStatePayload.Dock.CLOSED, 2_600, false, 0)));
+        return imperial(new int[] {140, 100, 60, 100, 100}, List.of(new RelaisStatePayload.Dock(1L, 840, state, 2_600, false, 0, 720),
+          new RelaisStatePayload.Dock(2L, 1_920, RelaisStatePayload.Dock.CLOSED, 2_600, false, 0, 0)));
     }
 
     /** The south gate of the imperial city, the one destination of a world with a city, 3 100 blocks away. */
-    private static RelaisStatePayload.Imperial porteSud(final int state, final long treasury, final int brique, final int roads)
+    private static RelaisStatePayload.Imperial porteSud(final int state, final int brique, final int roads)
     {
-        return imperial(treasury, new int[] {140, brique, 60, 100, 100}, List.of(new RelaisStatePayload.Dock(3L, 3_100, state, 3_840, true, roads)));
+        return imperial(new int[] {140, brique, 60, 100, 100}, List.of(new RelaisStatePayload.Dock(3L, 3_100, state, 3_840, true, roads, 630)));
     }
 
-    private static RelaisStatePayload.Imperial imperial(final long treasury, final int[] stock, final List<RelaisStatePayload.Dock> docks)
+    private static void suivi(final IColonyView colony, final List<RelaisStatePayload.Tier> tiers, final boolean achat, final int caisse, final int nombre, final long or,
+      final java.util.function.IntFunction<List<RelaisStatePayload.Row>> caravanes)
     {
-        return new RelaisStatePayload.Imperial(400, treasury, 64, stock, new double[] {100, 10, 1, 0.5, 2}, new double[] {100, 60, 1, 0.5, 2, 1.5}, 200, docks,
+        fr.kodistan.interregne.client.ClientCrateStock.set(List.of(4, 0, 23, 2, 0));
+        RelaisBody.previewEmpire(achat, caisse, nombre);
+        relais(colony, "empire", 1, 2, or, "", List.of(), caravanes, tiers, 0, new RelaisStatePayload.Imperial(400, 64, new int[] {32, 32, 41, 18, 0},
+          new double[] {32, 25, 1, 0.5, 2.5}, new double[] {32, 60, 1, 0.5, 2.5, 1.5}, 3, 200,
+          List.of(new RelaisStatePayload.Dock(3L, 3_100, RelaisStatePayload.Dock.OPEN, 3_840, true, 0, 630)), entrepotHdv()));
+    }
+
+    /** A caravan of the Empire tab, {@code trajet} trips done: 0.45 almost half way out, 1.45 almost half way back. */
+    private static RelaisStatePayload.Row caravane(final long id, final int ville, final boolean achat, final int caisse, final int nombre, final double trajet)
+    {
+        final double fait = trajet - Math.floor(trajet);
+        return new RelaisStatePayload.Row(id, achat ? Contract.IMPERIAL : ville, achat ? "l'Empire" : "Vielle Ville", achat ? ville : Contract.IMPERIAL,
+          achat ? "Vielle Ville" : "l'Empire", caisse, nombre, 20, Contract.TRANSIT, (int) (100 * fait), 0, 0, net.minecraft.world.item.ItemStack.EMPTY, 20L * nombre,
+          trajet >= 1 ? Contract.RETOUR : Contract.ALLER, fait * 630, 630, false);
+    }
+
+    private static RelaisStatePayload.Imperial imperial(final int[] stock, final List<RelaisStatePayload.Dock> docks)
+    {
+        return new RelaisStatePayload.Imperial(400, 64, stock, new double[] {100, 10, 1, 0.5, 2}, new double[] {100, 60, 1, 0.5, 2, 1.5}, 3, 200, docks,
           entrepotHdv());
     }
 
@@ -1397,59 +1488,68 @@ public final class UiScenarios
         final var tiers = List.of(new RelaisStatePayload.Tier(150, 2, 1), new RelaisStatePayload.Tier(400, 3, 1), new RelaisStatePayload.Tier(900, 4, 2),
           new RelaisStatePayload.Tier(2_000, 5, 3), new RelaisStatePayload.Tier(4_500, 6, 4));
         final java.util.function.IntFunction<List<RelaisStatePayload.Row>> relaisRows = cid -> List.of(
-          new RelaisStatePayload.Row(1, cid, "Vielle Ville", 2, "Ville Neuve", 0, 40, 5, Contract.TRANSIT, 62, 2, 4, net.minecraft.world.item.ItemStack.EMPTY, 200, 0),
-          new RelaisStatePayload.Row(2, 3, "Marches de l'Ouest", cid, "Vielle Ville", 2, 25, 12, Contract.OFFER, 0, 0, 0, net.minecraft.world.item.ItemStack.EMPTY, 300, 0),
-          new RelaisStatePayload.Row(3, cid, "Vielle Ville", 3, "Marches de l'Ouest", 4, 8, 30, Contract.OFFER, 0, 3, 6, net.minecraft.world.item.ItemStack.EMPTY, 240, 0),
+          new RelaisStatePayload.Row(1, cid, "Vielle Ville", 2, "Ville Neuve", 0, 40, 5, Contract.TRANSIT, 62, 2, 4, net.minecraft.world.item.ItemStack.EMPTY, 200, 0, 0, 0, false),
+          new RelaisStatePayload.Row(2, 3, "Marches de l'Ouest", cid, "Vielle Ville", 2, 25, 12, Contract.OFFER, 0, 0, 0, net.minecraft.world.item.ItemStack.EMPTY, 300, 0, 0, 0, false),
+          new RelaisStatePayload.Row(3, cid, "Vielle Ville", 3, "Marches de l'Ouest", 4, 8, 30, Contract.OFFER, 0, 3, 6, net.minecraft.world.item.ItemStack.EMPTY, 240, 0, 0, 0, false),
           new RelaisStatePayload.Row(4, cid, "Vielle Ville", Contract.IMPERIAL, "l'Empire", 0, 214, 0, Contract.TRANSIT, 35, 0, 0,
-            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND), 1_076, 0));
+            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND), 1_076, 0, 252, 720, false));
         // Purchases from the Empire on their way: out empty, back loaded, waiting at the warehouse door
         final java.util.function.IntFunction<List<RelaisStatePayload.Row>> achatRows = cid -> List.of(
           new RelaisStatePayload.Row(5, Contract.IMPERIAL, "l'Empire", cid, "Vielle Ville", 1, 3, 90, Contract.TRANSIT, 40, 0, 0,
-            net.minecraft.world.item.ItemStack.EMPTY, 270, Contract.ALLER),
+            net.minecraft.world.item.ItemStack.EMPTY, 270, Contract.ALLER, 288, 720, false),
           new RelaisStatePayload.Row(6, Contract.IMPERIAL, "l'Empire", cid, "Vielle Ville", 3, 12, 81, Contract.TRANSIT, 75, 0, 0,
-            net.minecraft.world.item.ItemStack.EMPTY, 972, Contract.RETOUR),
+            net.minecraft.world.item.ItemStack.EMPTY, 972, Contract.RETOUR, 540, 720, false),
           new RelaisStatePayload.Row(7, Contract.IMPERIAL, "l'Empire", cid, "Vielle Ville", 0, 20, 70, Contract.WAITING, 100, 0, 0,
-            net.minecraft.world.item.ItemStack.EMPTY, 1_400, Contract.RETOUR));
+            net.minecraft.world.item.ItemStack.EMPTY, 1_400, Contract.RETOUR, 720, 720, false));
         blocks.put("relais", () -> relais(colony, null, 2, 4, 5_000, "", partners, relaisRows, tiers, 0));
         blocks.put("relais-offre", () -> relais(colony, "offre", 2, 4, 5_000, "", partners, relaisRows, tiers, 0));
         blocks.put("relais-escorte", () -> relais(colony, "offre", 3, 6, 5_000, "", partners, relaisRows, tiers, 2));
         blocks.put("relais-escorte-chere", () -> relais(colony, "offre", 5, 10, 300, "", partners, relaisRows, tiers, 5));
-        blocks.put("relais-empire-ferme", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.CLOSED, 5_000)));
-        blocks.put("relais-empire-pauvre", () -> relais(colony, "empire", 2, 4, 120, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.CLOSED, 120)));
+        blocks.put("relais-empire-ferme", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.CLOSED)));
+        blocks.put("relais-empire-pauvre", () -> relais(colony, "empire", 2, 4, 120, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.CLOSED)));
         blocks.put("relais-empire-ouvert", () -> {
             RelaisBody.previewEmpire(false, 1, 5);
-            relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.OPEN, 5_000));
+            relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.OPEN));
         });
         // Buying crates by the road (routes-citadelle): the price in the button, green, grey with « have / cost » in red, no stock.
         // A level 3 Relais (6 contracts), so the 4 sample contracts leave room for one more
         blocks.put("relais-empire-achat", () -> {
             RelaisBody.previewEmpire(true, 1, 5);
-            relais(colony, "empire", 3, 6, 5_000, "", partners, relaisRows, tiers, 0, porteSud(RelaisStatePayload.Dock.OPEN, 5_000, 100, 0));
+            relais(colony, "empire", 3, 6, 5_000, "", partners, relaisRows, tiers, 0, porteSud(RelaisStatePayload.Dock.OPEN, 100, 0));
         });
         blocks.put("relais-empire-achat-pauvre", () -> {
             RelaisBody.previewEmpire(true, 1, 12);
-            relais(colony, "empire", 3, 6, 5_000, "", partners, relaisRows, tiers, 0, porteSud(RelaisStatePayload.Dock.OPEN, 120, 100, 0));
+            relais(colony, "empire", 3, 6, 120, "", partners, relaisRows, tiers, 0, porteSud(RelaisStatePayload.Dock.OPEN, 100, 0));
         });
         blocks.put("relais-empire-achat-vide", () -> {
             RelaisBody.previewEmpire(true, 1, 5);
-            relais(colony, "empire", 3, 6, 5_000, "", partners, relaisRows, tiers, 0, porteSud(RelaisStatePayload.Dock.OPEN, 5_000, 0, 0));
+            relais(colony, "empire", 3, 6, 5_000, "", partners, relaisRows, tiers, 0, porteSud(RelaisStatePayload.Dock.OPEN, 0, 0));
         });
+        // The states of the validated mockup (R42), same stocks, purse and progress, to lay side by side
+        blocks.put("relais-suivi-achat-repos", () -> suivi(colony, tiers, true, 1, 5, 1_002, cid -> List.of()));
+        blocks.put("relais-suivi-achat-aller", () -> suivi(colony, tiers, true, 1, 5, 1_002, cid -> List.of(caravane(1, cid, true, 1, 5, 0.45))));
+        blocks.put("relais-suivi-achat-retour", () -> suivi(colony, tiers, true, 1, 5, 1_002, cid -> List.of(caravane(1, cid, true, 1, 5, 1.45))));
+        blocks.put("relais-suivi-vente-repos", () -> suivi(colony, tiers, false, 2, 10, 1_002, cid -> List.of()));
+        blocks.put("relais-suivi-vente-aller", () -> suivi(colony, tiers, false, 2, 10, 1_002, cid -> List.of(caravane(1, cid, false, 2, 10, 0.45))));
+        blocks.put("relais-suivi-vente-retour", () -> suivi(colony, tiers, false, 2, 10, 1_002, cid -> List.of(caravane(1, cid, false, 2, 10, 1.45))));
+        blocks.put("relais-suivi-deux", () -> suivi(colony, tiers, true, 1, 5, 1_002, cid -> List.of(caravane(1, cid, true, 1, 5, 1.3), caravane(2, cid, false, 2, 10, 0.3))));
+        blocks.put("relais-suivi-pauvre", () -> suivi(colony, tiers, true, 1, 30, 1_002, cid -> List.of()));
         blocks.put("relais-empire-achats", () -> relais(colony, null, 2, 4, 5_000, "", partners, achatRows, tiers, 0));
         blocks.put("relais-empire-porte-sud", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0,
-          porteSud(RelaisStatePayload.Dock.CLOSED, 5_000, 100, 0)));
+          porteSud(RelaisStatePayload.Dock.CLOSED, 100, 0)));
         blocks.put("relais-empire-jonction", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0,
-          porteSud(RelaisStatePayload.Dock.CLOSED, 5_000, 100, 2)));
-        blocks.put("relais-empire-chantier", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.BUILDING, 5_000)));
-        blocks.put("relais-empire-echec", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.FAILED, 5_000)));
-        blocks.put("relais-empire-loin", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.TOO_FAR, 5_000)));
+          porteSud(RelaisStatePayload.Dock.CLOSED, 100, 2)));
+        blocks.put("relais-empire-chantier", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.BUILDING)));
+        blocks.put("relais-empire-echec", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.FAILED)));
+        blocks.put("relais-empire-loin", () -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.TOO_FAR)));
         blocks.put("relais-hdv", () -> {
             HutBodies.previewRelaisChosen(List.of(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND),
               new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT)));
-            relais(colony, "hdv", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.OPEN, 5_000));
+            relais(colony, "hdv", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.OPEN));
         });
         blocks.put("relais-hdv-ferme", () -> {
             HutBodies.previewRelaisChosen(List.of());
-            relais(colony, "hdv", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.CLOSED, 5_000));
+            relais(colony, "hdv", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, imperial(RelaisStatePayload.Dock.CLOSED));
         });
         blocks.put("relais-empire-aucun",() -> relais(colony, "empire", 2, 4, 5_000, "", partners, relaisRows, tiers, 0, RelaisStatePayload.Imperial.NONE));
         blocks.put("relais-refus", () -> relais(colony, null, 1, 2, 20, "L'entrepôt n'a pas assez de caisses de bois.", List.of(), cid -> List.of(), tiers, 0));
@@ -1933,6 +2033,6 @@ public final class UiScenarios
 
     static String describe()
     {
-        return Arrays.toString(new String[] {"hub:<page|all>", "hubtool:<tool|all>", "building:<type|all>", "citizen:<n>", "artisans:<hut>[@niveau]", "hud", "hud-war", "hud-caisses", "block:<name|all> (dont relais, relais-escorte, carte)", "catalogue", "ecrans", "tuto", "terra", "chemin", "creatif[:<onglet>]", "boutique[:<vendeur>] (-riche, -categorie, -revente, -fiche, -rachat)", "services (hdv-achat, hdv-vente, -riche, -fiche, -rachat)", "casino", "inventaire", "conteneur"});
+        return Arrays.toString(new String[] {"hub:<page|all>", "hubtool:<tool|all>", "building:<type|all>", "aide:<type|all|exemple>", "citizen:<n>", "artisans:<hut>[@niveau]", "hud", "hud-war", "hud-caisses", "block:<name|all> (dont relais, relais-escorte, carte)", "catalogue", "ecrans", "tuto", "terra", "chemin", "creatif[:<onglet>]", "boutique[:<vendeur>] (-riche, -categorie, -revente, -fiche, -rachat)", "services (hdv-achat, hdv-vente, -riche, -fiche, -rachat)", "casino", "inventaire", "conteneur"});
     }
 }

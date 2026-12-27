@@ -28,7 +28,7 @@ import java.util.Set;
 /**
  * The server side of the paths traced by hand in the build mode: a colony member sends a few points, the server works the line
  * out again on the ground it sees, refuses what a path cannot cross, charges the length (treasury first, then the purse) and
- * starts the works. The price is never taken from the client.
+ * lays it at once. The price is never taken from the client.
  */
 @EventBusSubscriber(modid = InterregneMod.MODID)
 public final class HandPaths
@@ -36,7 +36,7 @@ public final class HandPaths
     /** How far from the town hall a point may lie. */
     private static final int REACH = 200;
 
-    /** Colonies whose path is being laid: one site at a time each. */
+    /** Colonies whose path is being laid: one at a time each. */
     private static final Set<String> BUILDING = new HashSet<>();
 
     private HandPaths()
@@ -93,12 +93,10 @@ public final class HandPaths
             refuse(player, "Il te faut " + Wallet.couronnes(cost, null) + " pour ce chemin (Trésor compris).");
             return;
         }
-        final int seconds = HandPath.seconds(plan.length());
         BUILDING.add(key);
-        RouteSite.launch(level, new PathWork(level, plan.cells(), claim, ground), seconds, Component.literal("Chemin"), () -> BUILDING.remove(key));
+        RouteSite.poser(level, new PathWork(level, plan.cells(), claim, ground), () -> BUILDING.remove(key));
         fr.kodistan.interregne.tutorial.Tutorial.onChemin(colony, player);
-        player.sendSystemMessage(Component.literal("Chantier du chemin : " + seconds + " s"
-                                                     + (cost > 0 ? ", payé " + payment.describe() : "") + ".").withStyle(ChatFormatting.GREEN));
+        player.sendSystemMessage(Component.literal("Chemin posé" + (cost > 0 ? ", payé " + payment.describe() : "") + ".").withStyle(ChatFormatting.GREEN));
     }
 
     private static void refuse(final ServerPlayer player, final String message)

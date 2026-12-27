@@ -273,7 +273,10 @@ public final class MembresTests
             ok(lettre.invitations().get(0).villeNom().equals("Membres Accepter") && lettre.invitations().get(0).parNom().equals(a.getGameProfile().getName()),
               "la lettre dit la ville et qui invite");
             ok(Membres.aInvite(ville), "la ville a invité (tutoriel)");
+            final var styles = fr.kodistan.interregne.colony.StylesJoueurs.get(helper.getLevel().getServer());
+            styles.choisir(b.getUUID(), "Pagoda");
             reussi(Membres.accepter(b, lettre.invitations().get(0).id()), "accepter");
+            helper.assertTrue(styles.de(b.getUUID()).isEmpty(), "le style choisi seul passe avant celui de la ville rejointe");
             ok(Membership.isMember(ville, b.getUUID()) && Membership.members(ville).size() == 2, "l'invité est membre");
             ok(Membership.colonyOf(helper.getLevel().getServer(), b.getUUID()) == ville, "sa ville est celle-ci");
             ok(aRecuAvis(a, MembresAvisPayload.T_REJOINT), "celui qui a invité est prévenu");

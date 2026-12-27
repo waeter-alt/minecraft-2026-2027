@@ -4,7 +4,6 @@ import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.IColonyManager;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.cite.shop.DoubleAchat;
-import fr.kodistan.interregne.economy.RegionalTreasury;
 import fr.kodistan.interregne.economy.TreasuryPayment;
 import fr.kodistan.interregne.region.Crate;
 import fr.kodistan.interregne.region.ImperialMarket;
@@ -55,7 +54,7 @@ public final class RelaisDesk
             case RelaisActionPayload.OPEN_ROUTE ->
             {
                 final BlockPos market = ImperialGate.find(player.server, colony, payload.contract());
-                notice = market == null ? "Pas d'Entrepôts de la Couronne dans ce monde : préviens un Intendant." : ImperialRoutes.get(player.server).open(player.serverLevel(), colony, market);
+                notice = market == null ? "Pas d'Entrepôts de la Couronne dans ce monde : préviens un Intendant." : ImperialRoutes.get(player.server).open(player.serverLevel(), player, colony, market);
             }
             case RelaisActionPayload.SELL_IMPERIAL ->
             {
@@ -139,7 +138,7 @@ public final class RelaisDesk
               crate == null ? 0 : crate.ordinal(), contract.quantity, contract.unitPrice, contract.state, percent, contract.escort,
               contract.state == Contract.OFFER ? Escort.headcount(contract.escort) : contract.swordsmenLeft + contract.archersLeft,
               contract.hotelVentes() && !contract.goods.isEmpty() ? contract.goods.getFirst().copyWithCount(1) : net.minecraft.world.item.ItemStack.EMPTY, contract.total(),
-              contract.phase));
+              contract.phase, contract.progress, Math.max(0, contract.path.length - 1), contract.engaged));
         }
         final List<RelaisStatePayload.Tier> tiers = new ArrayList<>();
         for (int tier = 1; tier <= Escort.MAX_TIER; tier++)
@@ -162,6 +161,7 @@ public final class RelaisDesk
                                 : ImperialRoutes.isBuilding(colony.getID(), dock.pos()) ? RelaisStatePayload.Dock.BUILDING
                                 : dock.distance() > reach ? RelaisStatePayload.Dock.TOO_FAR
                                 : ImperialRoutes.failed(colony.getID(), dock.pos()) ? RelaisStatePayload.Dock.FAILED : RelaisStatePayload.Dock.CLOSED;
+            final long[] path = routes.pathOf(colony.getID(), dock.pos());
             int roads = 0;
             for (final int other : routes.colonyIds())
             {
@@ -170,7 +170,7 @@ public final class RelaisDesk
                     roads++;
                 }
             }
-            docks.add(new RelaisStatePayload.Dock(dock.pos().asLong(), dock.distance(), state, reach, dock.porteSud(), roads));
+            docks.add(new RelaisStatePayload.Dock(dock.pos().asLong(), dock.distance(), state, reach, dock.porteSud(), roads, path == null ? 0 : path.length - 1));
         }
         final ImperialMarket market = ImperialMarket.get(server);
         final int[] stock = new int[Crate.values().length];
@@ -187,8 +187,8 @@ public final class RelaisDesk
             }
             goods.add(new RelaisStatePayload.Good(good.copyWithCount(1), good.getCount(), fr.kodistan.interregne.cite.services.Appraisal.unit(good)));
         }
-        return new RelaisStatePayload.Imperial(Config.IMPERIAL_ROAD_COST.get(), RegionalTreasury.get(server).balance(colony), Contracts.maxImperial(), stock,
-          ImperialMarket.sellCurve(), buyCurve(), ImperialRoutes.joinRefund(Config.IMPERIAL_ROAD_COST.get(), Config.IMPERIAL_ROAD_JOIN_SHARE.get()), docks, goods);
+        return new RelaisStatePayload.Imperial(Config.IMPERIAL_ROAD_COST.get(), Contracts.maxImperial(), stock,
+          ImperialMarket.sellCurve(), buyCurve(), Config.CARAVAN_BLOCKS_PER_SECOND.get(), ImperialRoutes.joinRefund(Config.IMPERIAL_ROAD_COST.get(), Config.IMPERIAL_ROAD_JOIN_SHARE.get()), docks, goods);
     }
 
     /**

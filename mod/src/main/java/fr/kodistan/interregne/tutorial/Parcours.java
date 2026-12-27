@@ -137,6 +137,7 @@ public final class Parcours
     public static final String NIVEAU2   = "niveau2";
     public static final String CHEMINS   = "chemins";
     public static final String TERRAFORMATION = "terraformation";
+    public static final String AMELIORER = "ameliorer";
     public static final String DOLEANCES = "doleances";
     public static final String GARNISON  = "garnison";
     public static final String MURAILLES = "murailles";
@@ -174,6 +175,8 @@ public final class Parcours
     public static final String ASSAUT      = "assaut";
     /** The rival town's town hall taken. */
     public static final String CONQUETE    = "conquete";
+    /** « Améliore une habitation » let go: the town spent what {@link Amelioration} topped up, too many times. */
+    public static final String AMELIORATION_LACHEE = "ameliorer.lachee";
     /** The end card was read (also the action of {@link #FIN}). */
     public static final String LUE         = "fin";
 
@@ -216,6 +219,10 @@ public final class Parcours
         // Doable as soon as the crates are there; listed after the three, so the card proposes it last
         add(new Objectif(NIVEAU2, Acte.NIVEAU_2, "Passe ta ville au niveau 2", "",
           List.of(batir("townhall", 2, 1, "Améliore l'hôtel de ville")), List.of(STOCK), false));
+        // The town hall has just shown what upgrading is: the same gesture on another building, before anything else. Any
+        // building does (bati); « niveau2 » brings what it costs, and Amelioration what was spent elsewhere
+        add(new Objectif(AMELIORER, Acte.DEFENDRE, "Améliore une habitation", "Un lit de plus !",
+          List.of(batir("residence", 2, 1, "Améliore une habitation")), List.of(NIVEAU2), false));
         // Doleance keeps one citizen sick, and the cure payable, as long as it is open
         add(new Objectif(DOLEANCES, Acte.DEFENDRE, "Règle une doléance", "Un habitant est malade.",
           List.of(action(SOIN, "Règle une doléance")), List.of(NIVEAU2), false));
@@ -233,7 +240,7 @@ public final class Parcours
           List.of(action(DECORE, "Construis une décoration")), List.of(NIVEAU2), false));
         // Tuto n°2 (tutoriel-2): a rival town attacks once the town can defend itself, then the player takes revenge
         add(new Objectif(DEFENSE, Acte.GUERRE, "Repousse l'assaut", "Une ville rivale attaque la tienne.",
-          List.of(action(REPOUSSE, "Repousse l'assaut")), List.of(DOLEANCES, GARNISON, MURAILLES, CAISSES, DECORATION), false));
+          List.of(action(REPOUSSE, "Repousse l'assaut")), List.of(AMELIORER, DOLEANCES, GARNISON, MURAILLES, CAISSES, DECORATION), false));
         add(new Objectif(VENGEANCE, Acte.GUERRE, "Venge-toi", "Des renforts t'attendent.",
           List.of(action(GUERRE, "Déclare la guerre"), action(ASSAUT, "Lance l'assaut"), action(CONQUETE, "Prends son hôtel de ville")),
           List.of(DEFENSE), false));
@@ -327,11 +334,21 @@ public final class Parcours
 
     // --- Tasks ---
 
+    /** An upgrade other than the town hall's: any building but the town hall meets it, the one named is only the one shown. */
+    public static boolean ameliorer(final Tache tache)
+    {
+        return tache.type() == Tache.Type.BATIR && tache.nombre() == 1 && tache.niveau() > 1 && !tache.cle().equals("townhall");
+    }
+
     /**
      * Whether the town's buildings meet a BATIR task right now: a building at the level, or enough placed for a count.
      */
     static boolean bati(final Tache tache, final Map<String, ? extends Collection<Integer>> batiments)
     {
+        if (ameliorer(tache))
+        {
+            return batiments.entrySet().stream().anyMatch(e -> !e.getKey().equals("townhall") && e.getValue().stream().anyMatch(level -> level >= tache.niveau()));
+        }
         final Collection<Integer> levels = batiments.get(tache.cle());
         if (levels == null)
         {
@@ -367,7 +384,7 @@ public final class Parcours
     {
         return switch (tache.type())
         {
-            case BATIR -> bati(tache, etat.batiments());
+            case BATIR -> bati(tache, etat.batiments()) || ameliorer(tache) && etat.actions().contains(AMELIORATION_LACHEE);
             case ACTION -> etat.actions().contains(tache.cle());
             case OUVRIR -> false;
         };

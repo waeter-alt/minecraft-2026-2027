@@ -3,6 +3,7 @@ package fr.kodistan.interregne.arena.gimmick;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.InterregneMod;
 import fr.kodistan.interregne.arena.ArenaCamps;
+import fr.kodistan.interregne.arena.ArenaIncognito;
 import fr.kodistan.interregne.arena.ArenaDefinition;
 import fr.kodistan.interregne.arena.ArenaLayout;
 import fr.kodistan.interregne.arena.ArenaLayouts;
@@ -245,7 +246,11 @@ public final class CroissantGimmick implements ArenaGimmick
         }
         for (final ServerPlayer player : ArenaSessions.playersIn(level.getServer(), arena.id()))
         {
-            if (fighting.contains(player.getUUID()))
+            if (ArenaIncognito.is(player))
+            {
+                ArenaIncognito.quietly(player, () -> updateSpeed(level, player));
+            }
+            else if (fighting.contains(player.getUUID()))
             {
                 updateSpeed(level, player);
                 // the warmth belongs to the colony and outlives a death, the HUD line does not: given back with its time left

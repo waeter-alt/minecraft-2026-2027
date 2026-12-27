@@ -89,7 +89,7 @@ public final class ImperialTradeTests
         final long cost = Config.IMPERIAL_ROAD_COST.get();
         treasury.credit(colony, cost + 50);
 
-        final String refusal = routes.pay(server, colony, market);
+        final String refusal = routes.pay(server, null, colony, market);
         if (refusal != null || treasury.balance(colony) != 50)
         {
             helper.fail("the road must be paid by the treasury: refusal " + refusal + ", balance " + treasury.balance(colony));
@@ -97,7 +97,7 @@ public final class ImperialTradeTests
         }
         // A site under way is not paid twice
         treasury.credit(colony, cost);
-        if (routes.pay(server, colony, market) == null || treasury.balance(colony) != 50 + cost)
+        if (routes.pay(server, null, colony, market) == null || treasury.balance(colony) != 50 + cost)
         {
             helper.fail("a road already under way must be refused without taking anything");
             return;
@@ -109,7 +109,7 @@ public final class ImperialTradeTests
             return;
         }
         // An open road is reused: nothing to pay again
-        if (routes.pay(server, colony, market) == null || treasury.balance(colony) != 50 + cost)
+        if (routes.pay(server, null, colony, market) == null || treasury.balance(colony) != 50 + cost)
         {
             helper.fail("an open road must be reused, not paid again");
             return;
@@ -132,7 +132,7 @@ public final class ImperialTradeTests
         }
         treasury.credit(colony, cost - 1);
         final ImperialRoutes routes = ImperialRoutes.get(server);
-        if (routes.pay(server, colony, market) == null)
+        if (routes.pay(server, null, colony, market) == null)
         {
             helper.fail("a treasury one couronne short must be refused");
             return;
@@ -144,12 +144,12 @@ public final class ImperialTradeTests
         }
         // A road that cannot be traced gives the money back
         treasury.credit(colony, 1);
-        if (routes.pay(server, colony, market) != null || treasury.balance(colony) != 0)
+        if (routes.pay(server, null, colony, market) != null || treasury.balance(colony) != 0)
         {
             helper.fail("paying with exactly the price must work");
             return;
         }
-        routes.abandon(server, colony, market);
+        routes.abandon(server, colony.getID(), market);
         if (treasury.balance(colony) != cost || ImperialRoutes.isBuilding(colony.getID(), market))
         {
             helper.fail("an abandoned road must give the price back, got " + treasury.balance(colony));

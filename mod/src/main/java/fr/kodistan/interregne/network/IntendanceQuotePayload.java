@@ -53,6 +53,15 @@ public record IntendanceQuotePayload(int colony, List<Care> care, long careGold,
         }
     }
 
+    /**
+     * Whether one of the page's two « Tout régler » can be pressed for a price: false whenever both say « Rien à régler »,
+     * a list of rare items only (never sold) included.
+     */
+    public boolean aRegler()
+    {
+        return careGold > 0 || supplyGold > 0;
+    }
+
     public static final Type<IntendanceQuotePayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(InterregneMod.MODID, "intendance_quote"));
 
     private static final StreamCodec<RegistryFriendlyByteBuf, List<Care>>   CARE_LIST   = Care.CODEC.apply(ByteBufCodecs.list());
