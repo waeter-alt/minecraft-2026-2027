@@ -303,7 +303,7 @@ public final class TerraShots
 
     /**
      * On the server: the square cleared to its flat ground, then the slope of this profile built over it, grass on top. The
-     * flat ground is the lowest top of the square (the foot of a slope left by a previous run), read before the brush of
+     * flat ground is the lowest top of its western edge (the foot of a slope left by a previous run), read before the brush of
      * earlier runs (the shaping journal's ground); the journal is then cleared there. Without that, a hole left open by one
      * target sank the flat square for the next.
      */
@@ -321,7 +321,8 @@ public final class TerraShots
                 for (int z = -R; z <= R; z++)
                 {
                     final int haut = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.getX() + x, c.getZ() + z) - 1;
-                    sol = Math.min(sol, journal.origine(ville, c.getX() + x, c.getZ() + z, haut));
+                    // Its western edge, the foot of every slope: in the middle, a hole dug by another target would sink the square
+                    sol = x > -R ? sol : Math.min(sol, journal.origine(ville, c.getX() + x, c.getZ() + z, haut));
                     journal.effacer(ville, c.getX() + x, c.getZ() + z);
                 }
             }
