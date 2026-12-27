@@ -119,15 +119,51 @@ public final class DonjonInstances
 
     /** Holds a dungeon's zone loaded, its blocks and its entities, nothing ticking in it; a little longer than needed, for the walk in. */
     private static final TicketType<ChunkPos> TICKET = TicketType.create("interregne_donjon", Comparator.comparingLong(ChunkPos::toLong), 100);
-    /** Past this, the dungeon goes on with what is loaded: a chunk that cannot be read never says it is, and the dungeon would stay shut. */
-    private static final long LONGEST_LOADING_MS = 30_000;
+    /**
+     * Past both with nothing more loaded, the dungeon goes on with what is: a chunk that cannot be read never says it is, and the
+     * dungeon would stay shut. Time alone would not do: a single tick may freeze, and a slow server serves the city's chunks first.
+     */
+    private static final long LONGEST_STALL_MS = 30_000;
+    private static final int LONGEST_STALL_TICKS = 600;
+
+    /** How a zone loads: a slow server takes its time (68 s at 6 ticks a second), but always moves on. */
+    static final class Loading
+    {
+        private boolean asked;
+        private int missing = -1;
+        private long moved;
+        private int stillTicks;
+
+        /**
+         * To call every tick, from the one that asks for the zone.
+         *
+         * @param blocks   how many of its chunks miss their blocks.
+         * @param entities how many miss their entities: on a slow server none may come in for a long while, as the blocks do.
+         * @return whether to wait no longer: nothing is missing, or nothing has come in for so long that the rest will not.
+         */
+        boolean over(final int blocks, final int entities, final long now)
+        {
+            if (!asked)
+            {
+                // A chunk on its way out still says its entities are loaded, and hides them
+                asked = true;
+                return false;
+            }
+            if (blocks + entities != missing)
+            {
+                missing = blocks + entities;
+                moved = now;
+                stillTicks = 0;
+            }
+            return missing == 0 || stillTicks++ >= LONGEST_STALL_TICKS && now - moved >= LONGEST_STALL_MS;
+        }
+    }
 
     /** The whole zone of a dungeon, loaded and kept so for as long as it is held. */
     private static final class Zone
     {
         private final long since = Util.getMillis();
-        /** Whether it has been held for a whole tick. */
-        private boolean held;
+        private final Loading loading = new Loading();
         /** Whether all of it is loaded, or never will be. */
         private boolean ready;
 
@@ -148,20 +184,18 @@ public final class DonjonInstances
             {
                 return true;
             }
-            // Not in the tick that asks for the zone: a chunk on its way out still says its entities are loaded, and hides them
-            final boolean loaded = held
-                                     && chunks.stream().allMatch(c -> level.getChunkSource().getChunkNow(c.x, c.z) != null && level.areEntitiesLoaded(c.toLong()));
-            held = true;
-            final long loading = Util.getMillis() - since;
-            if (loaded)
+            final int blocks = (int) chunks.stream().filter(chunk -> level.getChunkSource().getChunkNow(chunk.x, chunk.z) == null).count();
+            final int entities = (int) chunks.stream().filter(chunk -> !level.areEntitiesLoaded(chunk.toLong())).count();
+            final long now = Util.getMillis();
+            ready = loading.over(blocks, entities, now);
+            if (ready && blocks + entities == 0)
             {
-                InterregneMod.LOGGER.info("Donjons : {} chargé en {} ms", instance.id(), loading);
+                InterregneMod.LOGGER.info("Donjons : {} chargé en {} ms", instance.id(), now - since);
             }
-            else if (loading >= LONGEST_LOADING_MS)
+            else if (ready)
             {
-                InterregneMod.LOGGER.warn("Donjons : {} pas entièrement chargé après {} ms, ouvert tel quel", instance.id(), loading);
+                InterregneMod.LOGGER.warn("Donjons : {} pas entièrement chargé après {} ms, ouvert tel quel", instance.id(), now - since);
             }
-            ready = loaded || loading >= LONGEST_LOADING_MS;
             return ready;
         }
     }
