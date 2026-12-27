@@ -922,12 +922,26 @@ public final class WallPlannerScreen extends Screen
     }
 
     /**
+     * The wall is drawn as it stands. A chosen tower shown at another place already counts as a change: it is what
+     * « Entrée » sends, so the ghost, the word and the price must be those of a change, not of a repair.
+     */
+    private boolean intouchee()
+    {
+        return !tourDeplacee() && shapeKey().equals(originalKey);
+    }
+
+    private boolean tourDeplacee()
+    {
+        return trace.bougerait(selected, candidate);
+    }
+
+    /**
      * The wall standing, improved or repaired on its own trace: a wall once placed is improvable whatever happens,
      * so the planner shows no obstacle and refuses nothing (the server builds through, see Walls#forgivingReader).
      */
     private boolean forgiving()
     {
-        return existing != null && (upgrade || (trace.points() + "|" + trace.closed()).equals(originalTrace));
+        return existing != null && (upgrade || !tourDeplacee() && (trace.points() + "|" + trace.closed()).equals(originalTrace));
     }
 
     @org.jetbrains.annotations.Nullable
@@ -943,7 +957,7 @@ public final class WallPlannerScreen extends Screen
      */
     private boolean overBuiltWall()
     {
-        return existing != null && !upgrade && shapeKey().equals(originalKey);
+        return existing != null && !upgrade && intouchee();
     }
 
     /**
@@ -2691,7 +2705,7 @@ public final class WallPlannerScreen extends Screen
         final boolean editing = existing != null;
         final fr.kodistan.interregne.network.WallSyncPayload live = maquette ? null : ClientWalls.of(colony);
         // A site cut short by a server stop is already paid: validating its unchanged trace resumes it for free
-        final boolean resume = editing && !upgrade && live != null && live.unfinished() && shapeKey().equals(originalKey);
+        final boolean resume = editing && !upgrade && live != null && live.unfinished() && intouchee();
         final boolean offerte = offerte();
         // A first wall is a gift, with its towers and its first gate: only the gates beyond that one are paid
         final int cost = layout == null || creative || resume ? 0 : offerte ? layout.gatesCost(level) : upgrade || !editing ? layout.cost(level)
@@ -2701,7 +2715,7 @@ public final class WallPlannerScreen extends Screen
         final boolean affordable = money >= cost;
         // An unchanged trace is the repair of a wall whose ladders were knocked off or whose blocks (the gravel of the early
         // levels) fell away. The server rebuilds only what is missing, and says whether anything is.
-        final boolean repair = editing && !upgrade && shapeKey().equals(originalKey);
+        final boolean repair = editing && !upgrade && intouchee();
         final int manque = repair && !resume ? ClientWalls.manque(colony) : 1;
         final int points = trace.points().size();
         final int[] causes = layout == null ? new int[6] : layout.causes();

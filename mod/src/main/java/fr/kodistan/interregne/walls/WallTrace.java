@@ -121,6 +121,14 @@ public final class WallTrace
     }
 
     /**
+     * Whether {@link #move} would change the trace: a tower held at another place than its own.
+     */
+    public boolean bougerait(final int index, @org.jetbrains.annotations.Nullable final Point point)
+    {
+        return point != null && index >= 0 && index < points.size() && !points.get(index).equals(point);
+    }
+
+    /**
      * A new tower on the trace, before the point at this index.
      */
     public void insert(final int index, final Point point)
