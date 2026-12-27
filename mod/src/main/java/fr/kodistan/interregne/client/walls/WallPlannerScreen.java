@@ -1813,7 +1813,7 @@ public final class WallPlannerScreen extends Screen
             final int coupable = fr.kodistan.interregne.walls.WallEnclos.coupable(boites, coeur, limite, mur, marge, ecart);
             final String gene = coupable >= 0 && coupable < WallPlanner.noms().size() ? le(WallPlanner.noms().get(coupable)) : "";
             avis = coupable >= 0 && coupable == coeur ? "Ton hôtel de ville est trop près de la limite : aucun mur ne passe derrière."
-                     : gene.isEmpty() ? "Tes bâtiments sont trop près de la limite : trace ta muraille à la main."
+                     : gene.isEmpty() ? "Aucun rectangle ne tient autour de ta ville : trace ta muraille à la main."
                          : Character.toUpperCase(gene.charAt(0)) + gene.substring(1) + " bloque le passage du mur : trace ta muraille à la main.";
             avisKey = shapeKey();
             return;
@@ -1827,19 +1827,29 @@ public final class WallPlannerScreen extends Screen
             trace.add(coin);
         }
         trace.close();
-        final List<String> dehors = new ArrayList<>();
+        // Kept out by the limit, or only by the rectangle: the second kind, the player can wall in by hand
+        final List<String> limites = new ArrayList<>();
+        final List<String> angles = new ArrayList<>();
         for (final int index : enclos.dehors())
         {
-            final String nom = index < WallPlanner.noms().size() ? WallPlanner.noms().get(index) : "";
-            if (!dehors.contains(le(nom)))
+            final String nom = le(index < WallPlanner.noms().size() ? WallPlanner.noms().get(index) : "");
+            final List<String> dehors = fr.kodistan.interregne.walls.WallEnclos.colleALaLimite(boites.get(index), mur, ecart) ? limites : angles;
+            if (!dehors.contains(nom))
             {
-                dehors.add(le(nom));
+                dehors.add(nom);
             }
         }
         horsMursVersion = trace.version();
-        horsMurs = dehors.isEmpty() ? null
-                     : dehors.size() == 1 ? Character.toUpperCase(dehors.getFirst().charAt(0)) + dehors.getFirst().substring(1) + " reste hors des murs : trop près de la limite."
-                         : "Restent hors des murs, trop près de la limite : " + String.join(", ", dehors) + ".";
+        final String parLimite = limites.isEmpty() ? "" : limites.size() == 1 ? majuscule(limites.getFirst()) + " reste hors des murs : trop près de la limite."
+                                   : "Restent hors des murs, trop près de la limite : " + String.join(", ", limites) + ".";
+        final String parAngle = angles.isEmpty() ? "" : angles.size() == 1 ? majuscule(angles.getFirst()) + " reste hors des murs : trace à la main pour l'entourer."
+                                  : "Restent hors des murs : " + String.join(", ", angles) + ". Trace à la main pour les entourer.";
+        horsMurs = enclos.dehors().isEmpty() ? null : (parLimite + " " + parAngle).trim();
+    }
+
+    private static String majuscule(final String texte)
+    {
+        return Character.toUpperCase(texte.charAt(0)) + texte.substring(1);
     }
 
     /**
@@ -2713,9 +2723,11 @@ public final class WallPlannerScreen extends Screen
         }
         // Before two towers stand, the reason only says to place them: a word of the planner's own comes first
         // And « a wall needs a gate » does not say where his went
-        final boolean mot = avis != null && (points < 2 || !trace.done() || SANS_PORTE_ICI.equals(raison) || SANS_LA_SIENNE.equals(raison));
-        final String ecrit = mot ? avis : raison != null ? raison : refusServeur != null ? refusServeur : avis != null ? avis : horsMurs;
-        final boolean plaque = ecrit != null && (mot || !PAS_FINI.equals(raison) && !SANS_PORTE.equals(raison) && !DEUX_TOURS.equals(raison));
+        // Nor which buildings « Entourer ma ville » left out: said before the gate is placed, while the trace is still to judge
+        final String dit = avis != null ? avis : horsMurs;
+        final boolean mot = dit != null && (points < 2 || !trace.done() || SANS_PORTE_ICI.equals(raison) || SANS_LA_SIENNE.equals(raison));
+        final String ecrit = mot ? dit : raison != null ? raison : refusServeur != null ? refusServeur : dit;
+        final boolean plaque = ecrit != null && (mot || !PAS_FINI.equals(raison) && !SANS_PORTE.equals(raison) && !DEUX_TOURS.equals(raison) && !ETAT_INCONNU.equals(raison));
         final String build = ordre != null ? ordre : upgrade ? "Améliorer · niv. " + target() : resume ? "Reprendre le chantier" : repair ? "Réparer" : editing ? "Modifier" : "Bâtir";
         final boolean cadeau = offerte && cost == 0 && !creative;
         final String price = cadeau ? "Offerte" : creative || resume ? "gratuit" : affordable ? Integer.toString(cost) : compact(money) + "/" + compact(cost);

@@ -8,7 +8,7 @@ import java.util.function.BiPredicate;
 /**
  * « Entourer ma ville » : the rectangle a beginner means, worked out for him. It goes round the room of every building
  * (each box at its highest level), is brought back inside the town's limit, and leaves outside any building it cannot
- * go round (too close to the limit). Then it is pushed out as far as the limit lets it, a small setback kept: tight
+ * go round (too close to the limit, or out of the reach of a rectangle: see {@link #colleALaLimite}). Then it is pushed out as far as the limit lets it, a small setback kept: tight
  * round the buildings of the day, it left no room inside for the next ones (naif-2, 183: the trade post built outside
  * the walls). Free of any Minecraft class, so it is tested alone.
  */
@@ -144,6 +144,18 @@ public final class WallEnclos
             }
         }
         return -1;
+    }
+
+    /**
+     * Whether the town's limit alone keeps this room out of any wall: none can run right round it. False for a room that only
+     * a rectangle cannot hold together with the others.
+     *
+     * @param mur whether the wall may run on this cell, as for {@link #proposer}
+     */
+    public static boolean colleALaLimite(final Boite boite, final BiPredicate<Integer, Integer> mur, final int ecart)
+    {
+        final int[] r = {bord(boite, 0, ecart), bord(boite, 1, ecart), bord(boite, 2, ecart), bord(boite, 3, ecart)};
+        return !(libre(r[0], true, r[1], r[3], mur) && libre(r[2], true, r[1], r[3], mur) && libre(r[1], false, r[0], r[2], mur) && libre(r[3], false, r[0], r[2], mur));
     }
 
     /**
