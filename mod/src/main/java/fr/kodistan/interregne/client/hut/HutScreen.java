@@ -1313,6 +1313,12 @@ public final class HutScreen extends ParchmentScreen implements BodyKit.Host
                 }
                 y += 2;
             }
+            else if ("residence".equals(idOf(building)))
+            {
+                // No one works here: the level is the number of beds (MineColonies), and a work speed said nothing
+                graphics.drawString(font, fit("+ 1 lit", width), x, y, Palette.GREEN, false);
+                y += 12;
+            }
             else
             {
                 if (Yields.isRawProducer(building.getBuildingType()))
