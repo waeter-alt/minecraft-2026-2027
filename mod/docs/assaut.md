@@ -44,10 +44,13 @@ Un mur ou un labyrinthe posé par les joueurs donne du temps et un couloir où p
 - Elles cassent à coups visibles (fissures, coups, sons) : le bois, le verre, la laine cèdent vite (1 s + 0,5 s par point de dureté), ce qui demande une pioche tient plus longtemps (2 s + 1 s par point), 15 s au plus par bloc. Rien n'est imprenable, obsidienne comprise.
 - Le chrono s'arrête pendant qu'elles cassent (« arrêté (mur attaqué) » dans la barre), 60 s au plus par assaut. Elles cassent de plus en plus vite (jusqu'à 4 fois), puis, les 60 s épuisées, une charge explosive (1 s de mèche) ouvre d'un coup le reste du couloir. La charge ne blesse personne et ne touche pas le terrain.
 - Le terrain naturel (terre, pierre, arbres) n'est jamais touché : le couloir s'arrête devant, et la téléportation reste le dernier recours. Les bâtiments de la ville et sa muraille ne sont jamais coupés par un couloir (la muraille a sa propre brèche).
+- Nos routes (de guerre, commerciales, impériales) ne sont jamais cassées : chaussée, parapets, lanternes, ponts, décor des côtés. `RouteRegistry` retient chaque bloc qu'un chantier de route pose (`roadBlock`) : un mur de joueur en travers de la route se perce donc toujours, même bâti dans la même pierre. Une route posée avant cette règle (R36, 2026-12-27) n'est pas retenue : elle reste cassable tant qu'elle n'est pas refaite.
+- Vers la muraille, la troupe marche jusqu'au pied de la brèche, côté campagne. Viser la brèche elle-même menait au chemin de ronde : le chemin y monte par l'intérieur de la ville, passait pour un labyrinthe, et les troupes perçaient tout droit au lieu d'avancer.
+- Dans la guerre du tuto, les troupes ne se rallient pas au fond d'un ravin (`Rivale.ralliement`) : elles n'en sortaient jamais.
 - Un bloc cassé par les troupes ne lâche rien. Ce que contenait un coffre tombe sur place, comme quand un bâtiment s'effondre.
 - « Tout reconstruire » (hôtel de ville) remet chaque bloc cassé, retenu avec sa position et son type, même après un redémarrage : les murs percés tout de suite (prix au tarif des décorations, ajouté au bouton), les blocs du joueur dans l'emprise d'un bâtiment tombé quand ce bâtiment est rebâti à son niveau, ceux de la brèche quand la muraille est réparée. Un endroit où le joueur a construit depuis reste tel quel ; un coffre revient vide.
 
-Valeurs de départ, à régler après un essai en jeu (`WallPierce`). Code : `WallPierce` (règles), `PlayerWalls` (monde, couloir, reconstruction), `WallBreaker` (la troupe). Tests : `WallPierceTest` (JUnit), `PlayerWallTests` (GameTests).
+Valeurs de départ, à régler après un essai en jeu (`WallPierce`). Code : `WallPierce` (règles), `PlayerWalls` (monde, couloir, reconstruction), `WallBreaker` (la troupe). Tests : `WallPierceTest` (JUnit), `PlayerWallTests` et `RouteAssautTests` (GameTests).
 
 ## Garnison
 

@@ -4,6 +4,7 @@ import com.minecolonies.api.colony.IColony;
 import com.minecolonies.api.colony.buildings.IBuilding;
 import fr.kodistan.interregne.Config;
 import fr.kodistan.interregne.economy.RegionalTreasury;
+import fr.kodistan.interregne.routes.RouteRegistry;
 import fr.kodistan.interregne.walls.Terrain;
 import fr.kodistan.interregne.walls.WallRegistry;
 import net.minecraft.core.BlockPos;
@@ -80,7 +81,7 @@ public final class PlayerWalls
         }
     }
 
-    /** What a spot holds, for the corridor: a player's block, natural terrain, a kept block (building, rampart) or nothing. */
+    /** What a spot holds, for the corridor: a player's block, natural terrain, a kept block (building, rampart, road) or nothing. */
     static WallPierce.Cell cell(final ServerLevel level, final BlockPos pos, final Kept kept)
     {
         final BlockState state = level.getBlockState(pos);
@@ -96,7 +97,11 @@ public final class PlayerWalls
         {
             return WallPierce.Cell.KEPT;
         }
-        return playerBlock(level, pos, state) ? WallPierce.Cell.PLAYER : WallPierce.Cell.NATURAL;
+        if (!playerBlock(level, pos, state))
+        {
+            return WallPierce.Cell.NATURAL;
+        }
+        return RouteRegistry.get(level.getServer()).roadBlock(pos, state) ? WallPierce.Cell.KEPT : WallPierce.Cell.PLAYER;
     }
 
     /** Built by a player: man-made ({@link WarAssaults#isDesignedBlock}) and no natural tree; obsidian too (Duncan: nothing unbreakable). */
