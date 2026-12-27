@@ -335,6 +335,18 @@ public final class Effondrement extends SavedData
 
     // --- The fall ---
 
+    /** The recap of the taken rival, for each winner, and the server tick it opens at: once there is nothing left to watch fall. */
+    private record Bilan(java.util.UUID joueur, fr.kodistan.interregne.network.WarRecapPayload recap, int tick)
+    {
+    }
+
+    private static final List<Bilan> BILANS = new ArrayList<>();
+
+    public static void bilanApres(final MinecraftServer server, final ServerPlayer joueur, final fr.kodistan.interregne.network.WarRecapPayload recap)
+    {
+        BILANS.add(new Bilan(joueur.getUUID(), recap, server.getTickCount() + ATTENTE + DUREE + 40));
+    }
+
     @SubscribeEvent
     public static void onServerTick(final ServerTickEvent.Post event)
     {
@@ -349,6 +361,14 @@ public final class Effondrement extends SavedData
             poudre(level, new BlockParticleOption(ParticleTypes.BLOCK, c.etat()), c.bloc().getX() + 0.5, c.sol() + 0.3, c.bloc().getZ() + 0.5, 10, 0.4);
             c.bloc().discard();
             return true;
+        });
+        BILANS.removeIf(b -> {
+            final ServerPlayer joueur = tick < b.tick() ? null : event.getServer().getPlayerList().getPlayer(b.joueur());
+            if (joueur != null)
+            {
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(joueur, b.recap());
+            }
+            return joueur != null;
         });
         for (final Chantier c : List.copyOf(data.chantiers))
         {
@@ -518,6 +538,7 @@ public final class Effondrement extends SavedData
     public static void onServerStopped(final ServerStoppedEvent event)
     {
         CHUTES.clear();
+        BILANS.clear();
     }
 
     // --- Saved ---
