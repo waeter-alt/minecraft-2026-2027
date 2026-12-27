@@ -40,7 +40,7 @@ public final class RelaisBody implements HutBody
     private static final String IMPERIAL = "empire";
     private static final String HDV = "hdv";
     private static final int TILE = 30;
-    private static final String[] CRATES = {"Bois", "Brique", "Blé", "Pierre", "Minerai"};
+    private static final String[] CRATES = {"Bois", "Briques", "Blé", "Pierre", "Minerai"};
 
     @Nullable
     private static RelaisStatePayload state;

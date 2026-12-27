@@ -606,9 +606,9 @@ final class HubDiplomacyPage
         }
         if (over)
         {
-            hub.hint = money < cost ? "Il manque " + fr.kodistan.interregne.economy.Wallet.format(cost - money) + " couronnes (Trésor et couronnes sur toi)."
+            hub.hint = money < cost ? "Il manque " + fr.kodistan.interregne.economy.Wallet.couronnes(cost - money, null) + " (Trésor et couronnes sur toi)."
                      : !mayAct ? "Réservé aux membres de la ville."
-                     : "Payée par le Trésor, puis par tes couronnes. Prix rendu si aucun tracé n'est possible.";
+                     : "Payée avec le Trésor d'abord, puis les couronnes sur toi. Prix rendu si aucun tracé n'est possible.";
         }
         return x;
     }
@@ -646,8 +646,8 @@ final class HubDiplomacyPage
         }
         if (over)
         {
-            hub.hint = money < cost ? "Il manque " + fr.kodistan.interregne.economy.Wallet.format(cost - money) + " couronnes (Trésor et couronnes sur toi)."
-                                    : "Payé par le Trésor, puis par tes couronnes. Les soldats apparaissent chez " + entry.name() + " au premier assaut qu'elle subit.";
+            hub.hint = money < cost ? "Il manque " + fr.kodistan.interregne.economy.Wallet.couronnes(cost - money, null) + " (Trésor et couronnes sur toi)."
+                                    : "Payé avec le Trésor d'abord, puis les couronnes sur toi. Les soldats apparaissent chez " + entry.name() + " au premier assaut qu'elle subit.";
         }
         return x;
     }
