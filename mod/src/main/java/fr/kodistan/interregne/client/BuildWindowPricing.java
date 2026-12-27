@@ -20,6 +20,7 @@ import fr.kodistan.interregne.colony.BuildCosts;
 import fr.kodistan.interregne.economy.Wallet;
 import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
 import fr.kodistan.interregne.colony.Yields;
+import fr.kodistan.interregne.client.hud.InterregneHud;
 import fr.kodistan.interregne.client.tutorial.ClientTutorial;
 import fr.kodistan.interregne.tutorial.TutorialSpeed;
 import net.minecraft.client.Minecraft;
@@ -43,7 +44,8 @@ public final class BuildWindowPricing
 {
     private static final int WHITE = Color.getByName("white", 0);
     private static final int RED   = Color.getByName("red", 0);
-    private static final int GOLD  = Color.getByName("gold", 0);
+    /** Written out: Structurize's colours have no « gold », and the default was black on this dark window. */
+    private static final int GOLD  = 0xFFFFAA00;
     private static final int AQUA  = Color.getByName("aqua", 0);
 
     /**
@@ -277,7 +279,8 @@ public final class BuildWindowPricing
                     rowPane.findPaneOfTypeByID(RESOURCE_ICON, ItemIcon.class).setItem(ItemStack.EMPTY);
                     return;
                 }
-                quantity.setText(Component.literal(Integer.toString(row.amount())));
+                // Four digits fit the column: « 12490 » was cut to « 1249 »
+                quantity.setText(Component.literal(row.amount() < 10_000 ? Integer.toString(row.amount()) : InterregneHud.compact(row.amount())));
                 name.setColors(last ? GOLD : WHITE);
                 quantity.setColors(row.affordable() ? (last ? GOLD : WHITE) : RED);
                 rowPane.findPaneOfTypeByID(RESOURCE_ICON, ItemIcon.class).setItem(row.icon().isEmpty() ? new ItemStack(payment) : row.icon());
