@@ -1,6 +1,5 @@
 package fr.kodistan.interregne.client.colony;
 
-import fr.kodistan.interregne.client.colony.MursRegle.Main;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -12,35 +11,31 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MursRegleTest
 {
     @Test
-    void anEmptyHandOpensAFinishedBuilding()
+    void theWandOpensAnyFinishedBuildingButNotTheGround()
     {
-        assertTrue(MursRegle.ouvre(true, false, false, Main.VIDE, true, false, false));
+        assertTrue(MursRegle.ouvre(true, false, false, true, true, false, false), "la banque, sceptre en main (naif-3, 102)");
+        assertFalse(MursRegle.ouvre(true, false, false, true, true, false, true), "viser le sol : le catalogue");
+        assertTrue(MursRegle.ouvre(true, false, false, true, true, true, true), "le sol du bâtiment que le tuto demande");
     }
 
+    /** « la feature qui permet d'ouvrir les bâtiments de loin ne doivent être dispo qu'avec le sceptre en main » (Duncan). */
     @Test
-    void theWandOpensAnyBuildingButNotTheGround()
+    void withoutTheWandNoWallOpensAnythingTutorialIncluded()
     {
-        assertTrue(MursRegle.ouvre(true, false, false, Main.BAGUETTE, true, false, false), "la banque, baguette en main (naif-3, 102)");
-        assertFalse(MursRegle.ouvre(true, false, false, Main.BAGUETTE, true, false, true), "viser le sol : le catalogue");
-        assertFalse(MursRegle.ouvre(true, true, false, Main.BAGUETTE, true, false, false), "accroupi : le catalogue");
-        assertTrue(MursRegle.ouvre(true, false, false, Main.VIDE, true, false, true), "main nue : le sol de la cour ouvre aussi");
-    }
-
-    @Test
-    void anythingElseHeldOpensOnlyTheBuildingTheTutorialAsks()
-    {
-        assertFalse(MursRegle.ouvre(true, false, false, Main.AUTRE, true, false, false), "poser un bloc contre un mur reste possible");
-        assertTrue(MursRegle.ouvre(true, false, false, Main.BAGUETTE, true, true, false));
-        assertTrue(MursRegle.ouvre(true, false, false, Main.AUTRE, true, true, false));
+        for (int cas = 0; cas < 64; cas++)
+        {
+            assertFalse(MursRegle.ouvre((cas & 1) != 0, (cas & 2) != 0, (cas & 4) != 0, false, (cas & 8) != 0, (cas & 16) != 0, (cas & 32) != 0),
+              "cas " + cas);
+        }
     }
 
     @Test
     void neverSneakingNeverOnABlockWithItsOwnUseNeverOnASite()
     {
-        assertFalse(MursRegle.ouvre(true, true, false, Main.VIDE, true, true, false), "accroupi");
-        assertFalse(MursRegle.ouvre(true, false, true, Main.VIDE, true, true, false), "porte, coffre, établi, bloc de hutte…");
-        assertFalse(MursRegle.ouvre(true, false, false, Main.VIDE, false, true, false), "chantier pas terminé");
-        assertFalse(MursRegle.ouvre(false, false, false, Main.VIDE, true, true, false), "coupé par la config");
+        assertFalse(MursRegle.ouvre(true, true, false, true, true, true, false), "accroupi : le catalogue");
+        assertFalse(MursRegle.ouvre(true, false, true, true, true, true, false), "porte, coffre, établi, bloc de hutte…");
+        assertFalse(MursRegle.ouvre(true, false, false, true, false, true, false), "chantier pas terminé");
+        assertFalse(MursRegle.ouvre(false, false, false, true, true, true, false), "coupé par la config");
     }
 
     @Test
