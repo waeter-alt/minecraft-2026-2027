@@ -86,9 +86,9 @@ public final class Contract
      * comes back if the caravan is lost on the way out or turned back.
      */
     public long prix;
-    /** The part of {@link #prix} that came from the coins of {@link #payeur}, not from the treasury. */
+    /** The part of {@link #prix}, or of {@link #escrow} between towns, that came from the coins of {@link #payeur}, not from the treasury. */
     public long prixBourse;
-    /** Who ordered the purchase, null when the treasury alone paid. */
+    /** Who ordered the purchase or accepted the contract, null when the treasury alone paid. */
     @Nullable
     public UUID payeur;
 

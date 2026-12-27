@@ -312,6 +312,8 @@ public final class Contracts extends SavedData
             contract.path[i] = path[i].asLong();
         }
         contract.escrow = contract.total();
+        contract.prixBourse = payment.fromPurse();
+        contract.payeur = player == null ? null : player.getUUID();
         contract.progress = 0;
         contract.left = contract.quantity;
         contract.swordsmenLeft = Escort.swordsmen(contract.escort);
@@ -1226,10 +1228,10 @@ public final class Contracts extends SavedData
                 dropCrates(level, contract.cell((int) contract.progress), crate, back - stored);
             }
         }
+        final String rendu = rendreSequestre(server, contract, buyer, contract.escrow - earned);
         if (buyer != null)
         {
-            RegionalTreasury.get(server).credit(buyer, contract.escrow - earned);
-            Diplomacy.notifyMembers(server, buyer, "Le contrat est annulé (" + reason + ") : " + (contract.escrow - earned) + " sont rendus au Trésor.");
+            Diplomacy.notifyMembers(server, buyer, "Le contrat est annulé (" + reason + ") : " + rendu + ".");
         }
         if (seller != null)
         {
@@ -1270,6 +1272,12 @@ public final class Contracts extends SavedData
     private static String rendrePrix(final MinecraftServer server, final Contract contract, @Nullable final IColony buyer, final long amount)
     {
         return new PaiementVille(buyer, new TreasuryPayment(contract.prix - contract.prixBourse, contract.prixBourse), contract.payeur).rendre(server, amount);
+    }
+
+    /** Gives back this much of what the buyer of a contract between towns paid, the coins to the member who paid them. */
+    private static String rendreSequestre(final MinecraftServer server, final Contract contract, @Nullable final IColony buyer, final long amount)
+    {
+        return new PaiementVille(buyer, new TreasuryPayment(contract.escrow - contract.prixBourse, contract.prixBourse), contract.payeur).rendre(server, amount);
     }
 
     private static void dropCrates(final ServerLevel level, final BlockPos at, final Crate crate, final int count)
@@ -2104,10 +2112,10 @@ public final class Contracts extends SavedData
         }
         final IColony buyer = colonies.apply(contract.buyer);
         final IColony seller = colonies.apply(contract.seller);
+        final String rendu = rendreSequestre(level.getServer(), contract, buyer, contract.escrow - earned);
         if (buyer != null)
         {
-            RegionalTreasury.get(level.getServer()).credit(buyer, contract.escrow - earned);
-            Diplomacy.notifyMembers(level.getServer(), buyer, "§cLa caravane de " + (seller == null ? "?" : seller.getName()) + " a été pillée§r : " + (contract.escrow - earned) + " rendus au Trésor.");
+            Diplomacy.notifyMembers(level.getServer(), buyer, "§cLa caravane de " + (seller == null ? "?" : seller.getName()) + " a été pillée§r : " + rendu + ".");
         }
         if (seller != null)
         {
