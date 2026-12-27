@@ -9,8 +9,8 @@ import org.jetbrains.annotations.Nullable;
  * The gesture under the crosshair (conception tuto-refonte 3.2 and 8.15), pure: only when there is one to make now.
  * Facts read from {@link Contexte#faits}:
  * <ul>
- * <li>{@code baguette}: {@code main} when the wand is in hand, the hotbar key (« 3 ») when it is in another slot of the
- * bar, absent otherwise;</li>
+ * <li>{@code baguette}: {@code main} when the wand is in hand, the key that leads to it otherwise (« 3 » for its slot
+ * of the bar, the inventory's, the hands' swap), absent without a wand;</li>
  * <li>{@code vise}: the building type a right click opens now ({@code townhall}…), or {@code nom} for a town
  * hall block set down whose town is not named yet; {@code viseNom}, its name when it has no article here;</li>
  * <li>{@code cible}: the building type the followed task sends the player into (the world arrow's);</li>
@@ -18,7 +18,8 @@ import org.jetbrains.annotations.Nullable;
  * <li>{@code sortieCite}: the blocks left before the player without a town is far enough from the imperial city.</li>
  * </ul>
  * The wand's gesture shows in the guided and accompanied acts (found the town: only once in hand; the warehouse), and later only when the
- * player is stuck. Aiming at the building to open always shows its gesture.
+ * player is stuck. Aiming at the building to open always shows its gesture; without the wand in hand, a task that sends into a
+ * building invites to take it, since the walls open with it only (R33).
  */
 public final class Monde
 {
@@ -66,6 +67,12 @@ public final class Monde
         {
             return null;
         }
+        final String baguette = ctx.fait("baguette", null);
+        final boolean aPrendre = baguette != null && !baguette.isEmpty() && !"main".equals(baguette);
+        if (aPrendre && envoieDansUnBatiment(ctx))
+        {
+            return Geste.touche(baguette, PRENDRE);
+        }
         final boolean aBatir = !ctx.ville() || ctx.batirAuCatalogue();
         if (!aBatir)
         {
@@ -76,17 +83,27 @@ public final class Monde
         {
             return null;
         }
-        final String baguette = ctx.fait("baguette", null);
         if ("main".equals(baguette))
         {
             return Geste.clicDroit(BAGUETTE);
         }
         // Before the town the player looks for his spot: the card names the wand, nothing presses him to take it out
-        if (ctx.ville() && baguette != null && !baguette.isEmpty())
+        if (ctx.ville() && aPrendre)
         {
             return Geste.touche(baguette, PRENDRE);
         }
         return null;
+    }
+
+    /**
+     * Whether the followed task is done in the window of a building of his own town. The messenger is spoken to whatever he
+     * holds, and the rival's town hall never opens; the imperial road is opened from the Relais, which no arrow shows.
+     */
+    private static boolean envoieDansUnBatiment(final Contexte ctx)
+    {
+        final String cible = ctx.fait("cible", null);
+        return ctx.ville() && (cible != null && !cible.equals(Cartes.MESSAGER) && !cible.equals(Cartes.RIVALE)
+                                 || ctx.tache() != null && Parcours.ROUTE.equals(ctx.tache().cle()));
     }
 
     /**

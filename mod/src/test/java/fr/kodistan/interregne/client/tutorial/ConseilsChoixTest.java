@@ -2,6 +2,7 @@ package fr.kodistan.interregne.client.tutorial;
 
 import fr.kodistan.interregne.client.tutorial.conseils.Acte1;
 import fr.kodistan.interregne.client.tutorial.conseils.Batiments;
+import fr.kodistan.interregne.client.tutorial.conseils.Cartes;
 import fr.kodistan.interregne.client.tutorial.conseils.Monde;
 import fr.kodistan.interregne.tutorial.Parcours;
 import org.junit.jupiter.api.Test;
@@ -633,6 +634,31 @@ class ConseilsChoixTest
         assertTrue(Monde.geste(avec(ctx, "cible", "townhall", "vise", "banque_regionale")).discret());
         assertEquals("Ouvrir le poulailler", Monde.geste(avec(ctx, "vise", "chickenherder")).texte());
         assertEquals("Ouvrir Bibliothèque", Monde.geste(avec(ctx, "vise", "library", "viseNom", "Bibliothèque")).texte());
+    }
+
+    /** R33: the walls open with the wand only, so every step that sends into a building asks for it first. */
+    @Test
+    void sansLeSceptreEnMainLEtapeInviteALePrendre()
+    {
+        final Contexte ouvrir = new E().bati("townhall", 1).ctx(Parcours.DIRIGER);
+        final Geste g = Monde.geste(avec(ouvrir, "cible", "townhall", "baguette", "3"));
+        assertEquals(Monde.PRENDRE, g.texte());
+        assertEquals("3", g.touche());
+        for (final String cible : List.of("warehouse", "mine_couronnes", "combatacademy", "depot_regional"))
+        {
+            assertEquals(Monde.PRENDRE, Monde.geste(avec(ouvrir, "cible", cible, "baguette", "E")).texte(), cible);
+        }
+        // At its hut block, which opens whatever he holds
+        assertEquals("Ouvrir l'hôtel de ville", Monde.geste(avec(ouvrir, "cible", "townhall", "vise", "townhall", "baguette", "3")).texte());
+        // In hand and nothing aimed at: the arrow shows the way
+        assertNull(Monde.geste(avec(ouvrir, "cible", "townhall", "baguette", "main")));
+        // Lost, far from home, or nothing but to wait: silent
+        assertNull(Monde.geste(avec(ouvrir, "cible", "townhall")));
+        assertNull(Monde.geste(avec(ouvrir, "cible", "townhall", "baguette", "3", "loin", "oui")));
+        assertNull(Monde.geste(avec(ouvrir, "cible", "townhall", "baguette", "3", "attente", "oui")));
+        // Not a window of his own town
+        assertNull(Monde.geste(avec(ouvrir, "cible", Cartes.MESSAGER, "baguette", "3")));
+        assertNull(Monde.geste(avec(ouvrir, "cible", Cartes.RIVALE, "baguette", "3")));
     }
 
     // --- Secours ---
