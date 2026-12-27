@@ -35,6 +35,7 @@ import fr.kodistan.interregne.network.WallBuildPayload;
 import fr.kodistan.interregne.war.AssaultTroop;
 import fr.kodistan.interregne.war.WarAssaults;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -1006,7 +1007,8 @@ public final class Rivale
 
     /**
      * A loaded, solid spot between {@code min} and {@code max} blocks from {@code town}'s centre towards {@code vers}, out
-     * of the town's claim; null if none (the assault then picks its own).
+     * of the town's claim; null if none (the assault then picks its own). A ravine's bottom only if there is nothing else:
+     * troops that gather there never climb out.
      */
     @Nullable
     private static BlockPos ralliement(final ServerLevel level, final IColony town, final BlockPos vers, final int min, final int max)
@@ -1015,13 +1017,14 @@ public final class Rivale
         final double dx = vers.getX() - c.getX();
         final double dz = vers.getZ() - c.getZ();
         final double n = Math.max(1, Math.sqrt(dx * dx + dz * dz));
+        BlockPos creux = null;
         for (int d = min; d <= max; d += 8)
         {
             final int x = c.getX() + (int) Math.round(dx / n * d);
             final int z = c.getZ() + (int) Math.round(dz / n * d);
             if (!level.hasChunk(x >> 4, z >> 4))
             {
-                return null;
+                return creux;
             }
             final BlockPos pos = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
             final IColony owner = IColonyManager.getInstance().getColonyByPosFromWorld(level, pos);
@@ -1029,9 +1032,28 @@ public final class Rivale
             {
                 continue;
             }
-            return pos;
+            if (!dansUnCreux(level, pos))
+            {
+                return pos;
+            }
+            creux = creux == null ? pos : creux;
         }
-        return null;
+        return creux;
+    }
+
+    /** Whether the ground rises out of a troop's reach on two sides or more of this spot. */
+    private static boolean dansUnCreux(final ServerLevel level, final BlockPos pos)
+    {
+        int bords = 0;
+        for (final Direction cote : Direction.Plane.HORIZONTAL)
+        {
+            final BlockPos la = pos.relative(cote, 6);
+            if (level.hasChunk(la.getX() >> 4, la.getZ() >> 4) && level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, la.getX(), la.getZ()) >= pos.getY() + 4)
+            {
+                bords++;
+            }
+        }
+        return bords >= 2;
     }
 
     private static boolean aDesRuines(final ServerLevel level, final IColony ville)

@@ -13,6 +13,7 @@ import fr.kodistan.interregne.routes.RouteBuilder;
 import fr.kodistan.interregne.routes.RouteRegistry;
 import fr.kodistan.interregne.routes.RouteStep;
 import fr.kodistan.interregne.routes.plan.RoutePlan;
+import fr.kodistan.interregne.tutorial.Rivale;
 import fr.kodistan.interregne.walls.WallRegistry;
 import fr.kodistan.interregne.walls.WallTrace;
 import fr.kodistan.interregne.walls.Walls;
@@ -91,6 +92,39 @@ public final class RouteAssautTests
     public static void unMurDeJoueurEnTraversDeLaRouteEstPerce(final GameTestHelper helper)
     {
         assaut(helper, "mur", FIN - 4, Blocks.COBBLED_DEEPSLATE);
+    }
+
+    /** The tutorial's troops gather on open ground, never at the bottom of a ravine they could not climb out of. */
+    @GameTest(template = "empty", batch = "route_assaut_ravin", timeoutTicks = 200)
+    public static void leRalliementEviteUnRavin(final GameTestHelper helper)
+    {
+        final ServerLevel level = helper.getLevel();
+        sol(helper);
+        final ServerPlayer pa = joueur(helper, "ra_a_ravin", new BlockPos(-20, SOL + 1, FIN));
+        final ServerPlayer pd = joueur(helper, "ra_d_ravin", new BlockPos(3, SOL + 1, 3));
+        final IColony a = AdminTests.town(helper, pa, "Route ravin " + NEXT.incrementAndGet(), new BlockPos(0, SOL + 1, 140));
+        final IColony d = AdminTests.town(helper, pd, "Route ravinée " + NEXT.incrementAndGet(), new BlockPos(0, SOL + 1, 0));
+        final Runnable nettoyer = () -> {
+            for (final IColony town : new IColony[] {a, d})
+            {
+                IColonyManager.getInstance().deleteColonyByWorld(town.getID(), false, level);
+            }
+            ArenaSessionTests.leave(pa);
+            ArenaSessionTests.leave(pd);
+            vider(helper);
+        };
+        etape(nettoyer, () -> {
+            final BlockPos plat = Rivale.ralliementAttaque(level, a, d);
+            helper.assertTrue(plat != null && plat.getY() == d.getCenter().getY(), "ralliement attendu sur le plat : " + plat);
+            for (final BlockPos pos : BlockPos.betweenClosed(plat.offset(-20, -6, -1), plat.offset(20, -1, 1)))
+            {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            }
+            final BlockPos choisi = Rivale.ralliementAttaque(level, a, d);
+            helper.assertTrue(choisi != null && choisi.getY() >= plat.getY(), "les troupes se rallient au fond du ravin : " + choisi + " au lieu de " + plat);
+        });
+        nettoyer.run();
+        helper.succeed();
     }
 
     /**
@@ -298,7 +332,7 @@ public final class RouteAssautTests
         final ServerLevel level = helper.getLevel();
         for (int x = -44; x <= 44; x++)
         {
-            for (int z = -44; z <= FIN + 12; z++)
+            for (int z = -44; z <= FIN + 40; z++)
             {
                 final int haut = z > CREUX && z < CREUX_FIN ? 1 : SOL;
                 for (int y = 0; y <= SOL + 20; y++)
@@ -313,7 +347,7 @@ public final class RouteAssautTests
     private static void vider(final GameTestHelper helper)
     {
         final ServerLevel level = helper.getLevel();
-        for (final BlockPos pos : BlockPos.betweenClosed(helper.absolutePos(new BlockPos(-44, 2, -44)), helper.absolutePos(new BlockPos(44, SOL + 20, FIN + 12))))
+        for (final BlockPos pos : BlockPos.betweenClosed(helper.absolutePos(new BlockPos(-44, 2, -44)), helper.absolutePos(new BlockPos(44, SOL + 20, FIN + 40))))
         {
             if (!level.getBlockState(pos).isAir())
             {

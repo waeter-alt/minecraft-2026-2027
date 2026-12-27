@@ -836,7 +836,9 @@ public final class RouteRegistry extends SavedData
     {
         for (final RouteStep step : steps)
         {
-            if (RouteBuilder.laid(step.state()) && laid.add(step.pos().asLong()))
+            // A later cell of the same road clears what an earlier one laid, in its bends
+            final long at = step.pos().asLong();
+            if (RouteBuilder.laid(step.state()) ? laid.add(at) : laid.remove(at))
             {
                 setDirty();
             }
